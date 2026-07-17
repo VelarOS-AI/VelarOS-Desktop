@@ -5,6 +5,7 @@ import {
   type RefObject,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -25,10 +26,15 @@ import { Input } from '@velaros/ui/primitives/forms/Input'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'
+import { useTimerScope } from '@hooks/generic'
 import {
   formatBrowserAddressLabel,
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/browser/browserAddress.utils'
+import {
+  consumeOnboardingBrowserStartPageDraft,
+  OnboardingBrowserPageChoiceSelectedEventName,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 
 import { computeBrowserViewportPresentation } from './browserViewportPresentation'
@@ -82,8 +88,10 @@ export function BrowserWorkspaceStage({
   const {
     browser: { config: browserConfig },
   } = useSystemConfig()
+  const timers = useTimerScope('BrowserWorkspaceStage')
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
   const [startPageDraft, setStartPageDraft] = useState('')
+  const startPageInputRef = useRef<HTMLInputElement>(null)
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
@@ -122,10 +130,34 @@ export function BrowserWorkspaceStage({
     const nextUrl = resolveBrowserSearchOrNavigationInput(startPageDraft, {
       searchEngine: browserConfig.searchEngine,
     })
-    if (!nextUrl) return
+    if (!nextUrl || !onNavigateAddress) return
 
-    onNavigateAddress?.(nextUrl)
+    onNavigateAddress(nextUrl)
   }
+
+  useEffect(() => {
+    const applyPendingTourDraft = (): void => {
+      const address = consumeOnboardingBrowserStartPageDraft()
+      if (isNull(address)) return
+
+      setStartPageDraft(address)
+      timers.nextFrame(
+        () => {
+          startPageInputRef.current?.focus()
+          startPageInputRef.current?.select()
+        },
+        { label: 'browser.startPage.focusTourDraft' }
+      )
+    }
+
+    applyPendingTourDraft()
+    window.addEventListener(OnboardingBrowserPageChoiceSelectedEventName, applyPendingTourDraft)
+    return () =>
+      window.removeEventListener(
+        OnboardingBrowserPageChoiceSelectedEventName,
+        applyPendingTourDraft
+      )
+  }, [timers])
 
   useEffect(() => {
     if (!renderWebview) {
@@ -289,6 +321,7 @@ export function BrowserWorkspaceStage({
             <div className={styles.startPage} role="region" aria-label={t('browser.startPage')}>
               <form
                 className={styles.startPageForm}
+                data-tour-id="browser-start-search"
                 aria-label={t('browser.startSearchInput')}
                 onSubmit={(event) => {
                   event.preventDefault()
@@ -299,6 +332,7 @@ export function BrowserWorkspaceStage({
                 <label className={styles.startSearchBox}>
                   <MagnifyingGlassIcon className={styles.startSearchIcon} aria-hidden="true" />
                   <Input
+                    ref={startPageInputRef}
                     variant="ghost"
                     size="default"
                     className={styles.startSearchInput}

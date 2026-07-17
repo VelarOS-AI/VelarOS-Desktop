@@ -355,6 +355,77 @@ export interface SystemMemoryConfig {
   capture: SystemMemoryCaptureConfig
 }
 
+/** OpenAI Realtime 当前内置音色；其他厂商仍允许填写自己的音色名称。 */
+export type SystemOpenAIRealtimeAudioVoice =
+  | 'alloy'
+  | 'ash'
+  | 'ballad'
+  | 'coral'
+  | 'echo'
+  | 'sage'
+  | 'shimmer'
+  | 'verse'
+  | 'marin'
+  | 'cedar'
+
+export type SystemRealtimeAudioReasoningEffort = 'low' | 'medium' | 'high'
+export type SystemRealtimeAudioProviderId = 'velar' | 'openai' | 'google'
+export type SystemDirectRealtimeAudioProviderId = Exclude<SystemRealtimeAudioProviderId, 'velar'>
+export type SystemRealtimeAudioTransport = 'openai-webrtc' | 'gemini-live-websocket'
+
+export interface SystemRealtimeAudioProviderConfig {
+  baseURL: string
+  model: string
+  voice: string
+  reasoningEffort: SystemRealtimeAudioReasoningEffort
+}
+
+export type SystemRealtimeAudioProviderConfigs = Record<
+  SystemDirectRealtimeAudioProviderId,
+  SystemRealtimeAudioProviderConfig
+>
+
+/**
+ * 哈吉米实时语音使用的独立运行配置。
+ *
+ * 每个厂商的 API Key 都不属于此对象：它们由主进程分别持有，renderer 只会收到
+ * 是否已配置和厂商签发的短期凭据，避免把长期凭据带进页面环境。
+ */
+export interface SystemRealtimeAudioConfig {
+  enabled: boolean
+  provider: SystemRealtimeAudioProviderId
+  providers: SystemRealtimeAudioProviderConfigs
+}
+
+/** 设置页读取的脱敏快照。 */
+export interface RealtimeAudioSettingsSnapshot extends SystemRealtimeAudioConfig {
+  apiKeyConfigured: Record<SystemDirectRealtimeAudioProviderId, boolean>
+}
+
+/** 设置页保存请求；apiKey 省略表示保留现有密钥。 */
+export interface RealtimeAudioSettingsUpdateRequest {
+  config: SystemRealtimeAudioConfig
+  apiKey?: string
+  apiKeyProvider?: SystemDirectRealtimeAudioProviderId
+  clearApiKey?: boolean
+}
+
+/** renderer 建立哈吉米 WebRTC 会话前向主进程申请的短期凭据。 */
+export interface RealtimeAudioClientSecretRequest {
+  safetyIdentifier?: string
+}
+
+export interface RealtimeAudioClientSecret {
+  provider: SystemRealtimeAudioProviderId
+  transport: SystemRealtimeAudioTransport
+  value: string
+  expiresAt: number
+  realtimeEndpoint: string
+  model: string
+  voice: string
+  reasoningEffort: SystemRealtimeAudioReasoningEffort
+}
+
 /** Settings IPC 使用的只读记忆树诊断快照。 */
 export interface MemoryTreeDiagnosticsSnapshot {
   evidenceCount: number
@@ -398,6 +469,7 @@ export interface SystemConfig {
   auxiliaryModels: AuxiliaryModelConfigs
   browser: SystemBrowserConfig
   appResourcePlugins: SystemAppResourcePluginConfig
+  realtimeAudio: SystemRealtimeAudioConfig
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }
@@ -994,6 +1066,7 @@ export interface BrowserTargetActionOptions {
   action: BrowserTargetActionKind
   target: BrowserElementTargetHint
   value?: BrowserTargetActionValue
+  waitForNavigation?: boolean
 }
 
 export type BrowserObservedActionSource = 'action' | 'link' | 'form_field'

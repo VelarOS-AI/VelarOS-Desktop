@@ -795,6 +795,7 @@ export interface BrowserTargetActionOptions {
     action: BrowserTargetActionKind;
     target: BrowserElementTargetHint;
     value?: BrowserTargetActionValue;
+    waitForNavigation?: boolean;
 }
 export type BrowserObservedActionSource = 'action' | 'link' | 'form_field';
 export type BrowserObservedActionKind = BrowserTargetActionKind | 'upload';

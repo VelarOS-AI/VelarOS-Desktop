@@ -37,11 +37,12 @@ import {
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import {
+  dispatchOnboardingBrowserPageChoiceSelected,
   dispatchOnboardingCloseComposerMenus,
   dispatchOnboardingCloseWorkspaceDockMenus,
+  dispatchOnboardingStopBrowserElementPicker,
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { StyleUtils } from '@utils/style/style.utils'
-import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
 import {
@@ -52,11 +53,16 @@ import {
   inflateSpotlightRect,
   isSameSpotlightRect,
   type SpotlightRect,
+  unionSpotlightRects,
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement } from '../model/tourAnchors'
 import { selectTourBranch, selectTourOptionalFeatures } from '../model/tourController'
-import type { TourStepDefinition, TourTopicChoiceIcon } from '../model/tourTypes'
+import type {
+  TourStepDefinition,
+  TourTopicChoiceDefinition,
+  TourTopicChoiceIcon,
+} from '../model/tourTypes'
 
 import { TourOnboardingProfile } from './TourOnboardingSetup'
 import { TourPluginOffer } from './TourPluginOffer'
@@ -108,14 +114,23 @@ function TopicChoiceIcon({ icon }: { icon: TourTopicChoiceIcon }): ReactElement 
 
 function measureAnchorElement(element: HTMLElement): SpotlightRect {
   const baseRect = element.getBoundingClientRect()
+  const toSpotlightRect = (rect: DOMRect): SpotlightRect => ({
+    top: rect.top,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height,
+  })
+  const ownRect = toSpotlightRect(baseRect)
+  const renderedAnchorRect =
+    unionSpotlightRects([ownRect]) ??
+    unionSpotlightRects(
+      Array.from(element.querySelectorAll<HTMLElement>('*')).map((child) =>
+        toSpotlightRect(child.getBoundingClientRect())
+      )
+    ) ??
+    ownRect
   const includeMenuPanels = element.dataset.tourIncludeMenuPanels
-  if (!includeMenuPanels)
-    return {
-      top: baseRect.top,
-      left: baseRect.left,
-      width: baseRect.width,
-      height: baseRect.height,
-    }
+  if (!includeMenuPanels) return renderedAnchorRect
 
   const menuPanels =
     includeMenuPanels === 'workspace-dock'
@@ -126,15 +141,15 @@ function measureAnchorElement(element: HTMLElement): SpotlightRect {
             ?.querySelectorAll<HTMLElement>('.velar-cascading-menu-submenu-panel') ?? []
         )
   const panelRects = [
-    baseRect,
+    renderedAnchorRect,
     ...menuPanels
       .map((panel) => panel.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0),
   ]
   const left = Math.min(...panelRects.map((rect) => rect.left))
   const top = Math.min(...panelRects.map((rect) => rect.top))
-  const right = Math.max(...panelRects.map((rect) => rect.right))
-  const bottom = Math.max(...panelRects.map((rect) => rect.bottom))
+  const right = Math.max(...panelRects.map((rect) => rect.left + rect.width))
+  const bottom = Math.max(...panelRects.map((rect) => rect.top + rect.height))
 
   return { top, left, width: right - left, height: bottom - top }
 }
@@ -154,11 +169,18 @@ function resolveInitialAnchor(anchorId: TourStepDefinition['anchorId']): Initial
   return element ? { element, rect: measureAnchorElement(element) } : { element: null, rect: null }
 }
 
+function normalizeWheelDelta(delta: number, mode: number, pageSize: number): number {
+  if (mode === WheelEvent.DOM_DELTA_LINE) return delta * 16
+  if (mode === WheelEvent.DOM_DELTA_PAGE) return delta * pageSize
+  return delta
+}
+
 interface TourOverlayProps {
   step: TourStepDefinition
   stepNumber: number
   totalSteps: number
   onAdvance: () => void
+  onSkipStep?: (targetStepId?: string) => void
   onRetreat: () => void
   onSkipTour: () => void
   onEnsureLocation: () => void
@@ -171,6 +193,7 @@ export function TourOverlay({
   stepNumber,
   totalSteps,
   onAdvance,
+  onSkipStep,
   onRetreat,
   onSkipTour,
   onEnsureLocation,
@@ -196,11 +219,15 @@ export function TourOverlay({
   // 旧步骤的 mouseleave 会先关掉菜单，新步骤锚点随即脱挂，造成遮罩退出和闪烁循环。
   useLayoutEffect(() => {
     document.documentElement.dataset.tourStep = step.id
+    if (step.lockComposerSend) document.documentElement.dataset.tourComposerSendLocked = 'true'
+    else delete document.documentElement.dataset.tourComposerSendLocked
     return () => {
-      if (document.documentElement.dataset.tourStep === step.id)
+      if (document.documentElement.dataset.tourStep === step.id) {
         delete document.documentElement.dataset.tourStep
+        delete document.documentElement.dataset.tourComposerSendLocked
+      }
     }
-  }, [step.id])
+  }, [step.id, step.lockComposerSend])
 
   const isCentered = !step.anchorId || centerFallbackActive
   const isInteractive = !isCentered
@@ -209,6 +236,7 @@ export function TourOverlay({
   const advanceOnce = useMemoizedFn((): void => {
     if (advancedRef.current) return
     advancedRef.current = true
+    if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
     onAdvance()
   })
 
@@ -216,12 +244,27 @@ export function TourOverlay({
   const retreatOnce = useMemoizedFn((): void => {
     if (advancedRef.current) return
     advancedRef.current = true
+    if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
     onRetreat()
+  })
+
+  const skipStepOnce = useMemoizedFn((targetStepId?: string): void => {
+    if (advancedRef.current) return
+    advancedRef.current = true
+    if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
+    if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
+    if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
+    if (onSkipStep) {
+      onSkipStep(targetStepId)
+      return
+    }
+    onAdvance()
   })
 
   const skipOnce = useMemoizedFn((): void => {
     if (skippedRef.current) return
     skippedRef.current = true
+    if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
     onSkipTour()
   })
 
@@ -245,12 +288,17 @@ export function TourOverlay({
       const element = findTourAnchorElement(anchorId)
       if (element) {
         setAnchorElement(element)
-        element.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        element.scrollIntoView({ block: 'nearest', behavior: 'auto' })
       }
       return element
     }
 
     if (resolve()) return
+
+    const observer = new MutationObserver(() => {
+      resolve()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
 
     let polls = 0
     const lease = timers.every(
@@ -270,14 +318,17 @@ export function TourOverlay({
             setCenterFallbackActive(true)
             return
           }
-          advanceOnce()
+          skipStepOnce(step.skipTargetStepId)
         }
       },
       { label: 'tour.anchorPoll' }
     )
 
-    return () => lease.dispose()
-  }, [step, anchorElement, centerFallbackActive, timers, onEnsureLocation, advanceOnce])
+    return () => {
+      observer.disconnect()
+      lease.dispose()
+    }
+  }, [step, anchorElement, centerFallbackActive, timers, onEnsureLocation, skipStepOnce])
 
   // 位置跟踪：观察者 + 慢速兜底轮询；元素脱挂即回到解析态重找。
   useEffect(() => {
@@ -314,14 +365,38 @@ export function TourOverlay({
     }
   }, [anchorElement, timers])
 
-  // anchor-click 推进：直接监听目标元素的冒泡 click，不拦截应用自身行为。
+  // 遮罩说明可能盖在聊天区上方；回答生成和自由追问时，无论鼠标停在孔内还是说明文字上，
+  // 滚轮都应控制真实消息列表，不能被 scrim 吃掉。
+  useEffect(() => {
+    const scrollTargetAnchorId = step.scrollTargetAnchorId
+    if (!scrollTargetAnchorId) return
+
+    const handleWheel = (event: WheelEvent): void => {
+      const scrollTarget = findTourAnchorElement(scrollTargetAnchorId)
+      if (!scrollTarget) return
+
+      event.preventDefault()
+      scrollTarget.scrollBy({
+        left: normalizeWheelDelta(event.deltaX, event.deltaMode, scrollTarget.clientWidth),
+        top: normalizeWheelDelta(event.deltaY, event.deltaMode, scrollTarget.clientHeight),
+        behavior: 'auto',
+      })
+    }
+
+    window.addEventListener('wheel', handleWheel, { capture: true, passive: false })
+    return () => window.removeEventListener('wheel', handleWheel, { capture: true })
+  }, [step.scrollTargetAnchorId])
+
+  // anchor-click 推进：等真实控件自己的 React click 完成后再切步，确保菜单/页面先挂载。
   useEffect(() => {
     if (step.advance.kind !== 'anchor-click' || !anchorElement) return
 
-    const handleClick = (): void => advanceOnce()
+    const handleClick = (): void => {
+      timers.after(0, advanceOnce, { label: 'tour.anchorClickAdvance' })
+    }
     anchorElement.addEventListener('click', handleClick)
     return () => anchorElement.removeEventListener('click', handleClick)
-  }, [step, anchorElement, advanceOnce])
+  }, [step, anchorElement, advanceOnce, timers])
 
   // 气泡实测尺寸（定位需要）。锚定模式下气泡随 spotlight 出现才挂载，
   // 所以「有无 anchorRect」必须进依赖，否则首测扑空后永远 hidden。
@@ -394,6 +469,10 @@ export function TourOverlay({
       for (const branch of step.fallbackBranches ?? []) selectTourBranch(branch.group, branch.value)
     if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
     if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
+    if (centerFallbackActive && step.skipTargetStepId) {
+      skipStepOnce(step.skipTargetStepId)
+      return
+    }
     advanceOnce()
   }
 
@@ -404,12 +483,21 @@ export function TourOverlay({
     retreatOnce()
   }
 
-  const chooseTopic = (promptKey: MessageKey): void => {
+  const chooseTopic = (choice: TourTopicChoiceDefinition): void => {
+    if (isPresent(choice.browserAddress)) {
+      dispatchOnboardingBrowserPageChoiceSelected({
+        address: choice.browserAddress,
+        prompt: t(choice.promptKey),
+      })
+      advanceOnce()
+      return
+    }
+
     const generation = topicInsertGenerationRef.current + 1
     topicInsertGenerationRef.current = generation
     const insert = (): void => {
       if (topicInsertGenerationRef.current !== generation) return
-      if (requestInsertChatDraft(t(promptKey), { replace: true })) {
+      if (requestInsertChatDraft(t(choice.promptKey), { replace: true })) {
         advanceOnce()
         return
       }
@@ -522,7 +610,7 @@ export function TourOverlay({
                 key={choice.promptKey}
                 type="button"
                 className={cx('choiceButton', 'topicChoiceButton')}
-                onClick={() => chooseTopic(choice.promptKey)}
+                onClick={() => chooseTopic(choice)}
               >
                 <span className={styles.topicChoiceMeta} aria-hidden>
                   <span className={styles.topicChoiceIcon}>
@@ -580,7 +668,11 @@ export function TourOverlay({
             </button>
           )}
           {!!step.allowSkipStep && !centerFallbackActive && (
-            <button type="button" className={styles.ghostButton} onClick={advanceOnce}>
+            <button
+              type="button"
+              className={styles.ghostButton}
+              onClick={() => skipStepOnce(step.skipTargetStepId)}
+            >
               {t('tour.skipStep')}
             </button>
           )}

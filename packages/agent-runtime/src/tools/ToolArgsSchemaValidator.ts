@@ -370,6 +370,18 @@ class ToolArgsSchemaValidator {
       if (parsed.ok && (isPlainObject(parsed.value) || isArray(parsed.value))) return { changed: true, value: parsed.value }
     }
 
+    // union 变体失败时 zod 只报 "Invalid input"、不带 expected 线索（真实事故：
+    // browser_capture_screenshot 的 fullPage:"false" 连续硬拒）。该路径已确定解析失败，
+    // 对无歧义字面量做保守转换再重试；若目标其实要字符串，重试仍会失败并回落原始报错。
+    if (!expected) {
+      if (trimmed === 'true') return { changed: true, value: true }
+      if (trimmed === 'false') return { changed: true, value: false }
+      if (/^-?(?:\d+|\d*\.\d+)$/.test(trimmed)) {
+        const number = Number(trimmed)
+        if (Number.isFinite(number)) return { changed: true, value: number }
+      }
+    }
+
     return { changed: false, value }
   }
 

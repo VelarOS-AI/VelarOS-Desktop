@@ -86,6 +86,10 @@ import { ComposerVirtualPastePreview } from './ComposerVirtualPastePreview'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
+function isOnboardingComposerSendLocked(): boolean {
+  return document.documentElement.dataset.tourComposerSendLocked === 'true'
+}
+
 export interface ChatInputFieldControl {
   value: string
   selection?: LooseOptional<ChatInputSelectionRange>
@@ -286,6 +290,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onVirtualPasteReferencesChange,
     onSend,
   } = control.input
+  const guardedOnSend = useCallback(
+    (draft?: ChatInputSendDraft): void | Promise<void> => {
+      if (isOnboardingComposerSendLocked()) return
+      return onSend(draft)
+    },
+    [onSend]
+  )
   const { files, onFilesChange, onOpenFile } = control.attachments
   const {
     queuedDrafts = EmptyQueuedDrafts,
@@ -434,7 +445,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     disabled,
     hideSubmit,
     isStreaming,
-    onSend,
+    onSend: guardedOnSend,
     isComposing,
     voiceInsertBridgeRef,
     setComposerMenuOpenState,

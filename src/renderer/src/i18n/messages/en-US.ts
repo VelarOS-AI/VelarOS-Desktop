@@ -3110,6 +3110,39 @@ export const enUSMessages = {
     baseUrlHint: 'API endpoint for a custom or local OpenAI-compatible provider.',
     modelLabel: 'Default model',
     modelHint: 'Sets the default model. Pick a suggestion or type the provider’s latest model ID.',
+    realtimeAudioTitle: 'Hajimi realtime voice',
+    realtimeAudioDescription:
+      'Use Velar routing with one switch, or connect OpenAI or Gemini directly. Hajimi can talk live and operate VelarOS through its control plane.',
+    realtimeAudioProvider: 'Voice provider',
+    realtimeAudioProviderVelar: 'Velar (recommended)',
+    realtimeAudioVelarHint:
+      'One-click mode: Velar chooses the upstream, model, voice, and fallback route internally.',
+    realtimeAudioDirectProviderHint:
+      'Direct mode uses that provider’s own key and exposes its model and voice settings.',
+    realtimeAudioEnabled: 'Enable realtime voice',
+    realtimeAudioEnabledHint: 'Start a live voice session from Hajimi’s speech bubble.',
+    realtimeAudioApiKey: 'Provider API Key',
+    realtimeAudioApiKeyHint: 'The long-lived key stays in encrypted main-process storage.',
+    realtimeAudioApiKeyConfiguredHint: 'Securely saved. Leave blank to keep the current key.',
+    realtimeAudioApiKeyConfiguredPlaceholder: 'Securely saved',
+    realtimeAudioBaseUrl: 'Realtime API URL',
+    realtimeAudioBaseUrlHint:
+      'Defaults to the selected provider’s official short-lived credential endpoint.',
+    realtimeAudioModel: 'Realtime model',
+    realtimeAudioModelHint: 'Model used for speech-to-speech and tool calling.',
+    realtimeAudioVoice: 'Hajimi voice',
+    realtimeAudioVoiceHint: 'Enter a voice name supported by the selected provider.',
+    realtimeAudioReasoning: 'Realtime reasoning effort',
+    realtimeAudioReasoningHint: 'Low responds faster; raise it for more complex operations.',
+    realtimeAudioReasoningLow: 'Low (recommended)',
+    realtimeAudioReasoningMedium: 'Medium',
+    realtimeAudioReasoningHigh: 'High',
+    realtimeAudioSave: 'Save realtime voice',
+    realtimeAudioSaving: 'Saving…',
+    realtimeAudioClearKey: 'Clear key',
+    realtimeAudioSaved: 'Realtime voice settings saved',
+    realtimeAudioKeyCleared: 'API Key cleared for the current provider',
+    realtimeAudioNotSaved: 'Save after making changes',
     adapterProviderIdLabel: 'Adapter Provider ID',
     adapterProviderIdHint: 'Real provider identifier passed to the JS adapter, such as acme-ai.',
     adapterFileLabel: 'JS Adapter',
@@ -3205,11 +3238,11 @@ export const enUSMessages = {
     anchorUnavailableHint: 'This location is not available right now; continue to the next step',
     welcomeTitle: 'Welcome to VelarOS',
     welcomeBody:
-      'VelarOS is an AI workbench that brings everyday work, web work, and project development onto one desktop.\nFollow the bubbles to learn the core modules and key settings.',
+      'VelarOS is your personal AI operating system. VelarOS Kernel unifies execution, memory, capabilities, and safety boundaries, and Desktop is the first product built on it.\nNext, explore the workspaces and core capabilities available in Desktop today.',
     welcomeCta: 'Start tour',
     profileTitle: 'Tell me how you prefer to work',
     profileBody:
-      'Choose your role, primary workspace interest, and experience. Advanced topics are optional; the tour only includes what you select.',
+      'Choose your role, the Desktop workspace you want to try first, and your experience. Ecosystem capabilities such as Skills and plugins are optional; the tour only includes what you select.',
     profileHint: 'Complete the required choices to continue',
     profileRoleLabel: 'Your role',
     profileRoleDeveloper: 'Developer',
@@ -3260,17 +3293,6 @@ export const enUSMessages = {
     workspaceSpacesBody:
       'You have finished one workspace demo. Open Daily tasks, Project coding, or Web work here: select an existing member to switch immediately, or use the item at the bottom to create another workspace.',
     workspaceSpacesCta: 'Done exploring',
-    sidebarWorkspacesTitle: 'Sidebar: conversations and workspaces',
-    sidebarWorkspacesBody:
-      'Each conversation folder can contain Daily tasks, Project coding, and Web work members. Selecting one switches the page on the right; the folder + adds another member.',
-    workspaceFolderAddTitle: 'Open the workspace choices',
-    workspaceFolderAddBody:
-      'Hover any conversation folder and click the + that appears on its right.',
-    workspaceFolderAddHint: 'Click the + beside the folder',
-    workspacePickTitle: 'Pick one of three',
-    workspacePickBody:
-      'The monitor is Daily tasks, the folder is Project coding, and the monochrome Chrome icon is Web work. The theme-colored option is your preference-based recommendation; any choice creates and opens a real workspace.',
-    workspacePickHint: 'Click any workspace icon',
     topicChoiceBody:
       'Choose something that interests you. I’ll put it in the real composer, where you can still edit it before sending.',
     systemTopicTitle: 'What would you like it to handle?',
@@ -3299,19 +3321,33 @@ export const enUSMessages = {
     projectTopicRisk: 'Check potential risks',
     projectTopicRiskPrompt:
       'Inspect this project read-only, identify the three most important risks or maintenance concerns, and cite the evidence. Do not modify files.',
-    browserTopicTitle: 'What would you like it to research?',
-    browserTopicNews: 'Today’s technology news',
-    browserTopicNewsPrompt:
-      'Browse the web for three technology developments worth knowing today and summarize their sources.',
-    browserTopicLearn: 'Find a beginner tutorial',
-    browserTopicLearnPrompt:
-      'Find a practical beginner-friendly tutorial and explain why you recommend it.',
-    browserTopicCompare: 'Compare two options',
-    browserTopicComparePrompt:
-      'Compare two popular AI coding tools on the web, including who each suits and their main differences.',
-    browserTopicVerify: 'Verify a popular claim',
-    browserTopicVerifyPrompt:
-      'Browse the web to verify a recent popular claim about AI. Cite at least two reliable sources and explain the conclusion and remaining uncertainty.',
+    browserPageChoiceTitle: 'Open a webpage that interests you first',
+    browserPageChoiceBody:
+      'Choose a demo page or use your own URL. The URL and task stay separate: you open and explore the page on the left first, then move to the right when you are ready for AI to work.',
+    browserPageCustom: 'Enter my own URL',
+    browserPageCustomPrompt:
+      'Explore the current webpage safely and read-only, then summarize the important information and the actions you actually completed. Choose the most appropriate browser tools and steps for the current page. Do not sign in, submit forms, purchase anything, or perform other sensitive actions.',
+    browserPageTechNews: 'Browse technology news',
+    browserPageTechNewsPrompt:
+      'Browse the current Hacker News page, select three technology stories worth following, and explain why with sources. Open related pages as needed to verify the information. Choose the most appropriate browsing approach for the current page, and do not sign in or submit anything.',
+    browserPageOpenSource: 'Browse trending open source',
+    browserPageOpenSourcePrompt:
+      'Browse the current GitHub Trending page and recommend three representative projects with their purpose and highlights. Open project pages as needed to verify the information. Choose the most appropriate browsing approach for the current page, and do not sign in, star, or change anything.',
+    browserPageTutorial: 'Open a web beginner tutorial',
+    browserPageTutorialPrompt:
+      'Browse the current MDN page, find a suitable starting point for a beginner, consult related content as needed, and finish with a concise learning path and first exercise. Choose the most appropriate browsing approach for the current page.',
+    browserBrowseLeftTitle: 'Explore freely on the left first',
+    browserBrowseLeftBody:
+      'The demo URL is in the start-page field on the left; enter one first if you chose a custom URL. Press Enter to open it, then keep scrolling, clicking, and exploring. When you have seen enough, click Next to move to the right.',
+    browserBrowseLeftCta: 'Done browsing — go right',
+    browserAiTaskTitle: 'Then let AI work on the right',
+    browserAiTaskBody:
+      'The separate demo task is now in the composer on the right. It describes only the goal and safety boundaries; AI decides how to browse based on the current page. Edit it if you like, then continue configuring the run before you send it yourself.',
+    browserAiTaskCta: 'Configure the task',
+    browserLiveDemoTitle: 'Watch the webpage and AI together',
+    browserLiveDemoBody:
+      'The live webpage stays on the left while conversation and tool progress stay on the right. Watch AI understand the current page, choose suitable tools and steps on its own, and complete the goal within the safety boundaries. Continue after the task finishes.',
+    browserLiveDemoHint: 'Demonstrating browser automation',
     composerAddOpenTitle: 'See what the + can add',
     composerAddOpenBody: 'Click the + at the lower left of the composer to open task enhancements.',
     composerAddOpenHint: 'Click + to open the menu',
@@ -3329,7 +3365,7 @@ export const enUSMessages = {
     modelChoiceDone: 'Done choosing',
     topicSendTitle: 'Review it, then send',
     topicSendBody:
-      'Your chosen topic is in the composer. Edit it if you like, then click Send when ready.',
+      'The prepared task is in the composer. Edit it if you like, then click Send when ready.',
     topicSendHint: 'Click Send to start the demo',
     chatOutputTitle: 'Watch the complete response',
     chatOutputBody:
@@ -3337,7 +3373,7 @@ export const enUSMessages = {
     chatOutputHint: 'Waiting for the complete response',
     resultLinkTitle: 'Links in answers are interactive',
     resultLinkBody:
-      'File links open the matching file in the project or workspace; web links open in the web area. Try one now or continue.',
+      'File links open the matching file in the current project or workspace. Web links create a browser workspace in the current folder, open that site, and switch to it with the side chat hidden on the first screen. Try one now or continue.',
     chatFollowupTitle: 'What would you like to do now?',
     chatFollowupBody: 'Choose whether to ask another question or return to the tour.',
     chatFollowupHint: 'Choose the next action',
@@ -3366,11 +3402,18 @@ export const enUSMessages = {
       'Pages appear here. You can click and type directly, and the AI’s browser actions are shown in the same area as they happen.',
     browserToolbarTitle: 'The top toolbar controls the page',
     browserToolbarBody:
-      'Home, back, forward, and reload are on the left; search or enter a URL in the middle; artifacts, scripts, screenshots, and exit are on the right. Exit only hides the web area.',
-    browserAddressTitle: 'Open a webpage yourself',
-    browserAddressBody:
-      'Click the address bar, enter a URL or search terms, and press Enter. You can also skip this and continue to layout controls.',
-    browserAddressHint: 'Enter text and press Enter',
+      'Home, back, forward, and reload are on the left; search or enter a URL in the middle; artifacts, scripts, screenshots, Element Picker, and exit are on the right. Exit only hides the web area.',
+    browserElementPickerTitle: 'Give the agent a webpage target with Element Picker',
+    browserElementPickerBody:
+      'If a webpage is open on the left, click the cursor button to enter picking mode. If the agent did not open a page or the left side is still the start page, skip this lesson—or ask the agent below to open one, or use the address bar manually.',
+    browserElementPickerHint: 'Pick when a page is open; otherwise skip',
+    browserElementPickerPageTitle: 'Move over a target and click it',
+    browserElementPickerPageBody:
+      'A blue outline follows the pointer. A normal click records an element; hold Command on macOS or Ctrl on Windows/Linux while clicking to operate the page for real and add consecutive actions to the step chain. When finished, click the Element Picker button again.',
+    browserElementPickerPageHint: 'Pick one or more elements, then click the button again',
+    browserElementSelectionTitle: 'The selected element is attached to the composer',
+    browserElementSelectionBody:
+      'Its selector, text, position, and interaction chain will be sent to the agent with your next message. Add an instruction, remove the chip, or send it now.',
     browserLayoutControlsTitle: 'Choose which areas stay visible',
     browserLayoutControlsBody:
       'The three upper-right buttons toggle the web area, auxiliary panel, and current chat. Pick one and see the layout respond.',
@@ -3417,6 +3460,10 @@ export const enUSMessages = {
     optionalVelarOSControlTitle: 'VelarOS Control: let other agents use your active provider',
     optionalVelarOSControlBody:
       'Install this Skill, then export it from Installed and give it to Codex, Claude Code, Cursor, or another agent. Through the local-only control plane, they can send tasks to VelarOS and use your currently configured provider to do the work, then wait for and read results or navigate the interface. Sensitive actions still require your confirmation.',
+    optionalPluginMenuTitle: 'Open Plugins to find the exact capability',
+    optionalPluginMenuBody:
+      'Select Plugins to expand the capability list. The next step will spotlight the exact control.',
+    optionalPluginMenuHint: 'Select Plugins to continue',
     optionalOfficeTitle: 'Office: deliver editable documents',
     optionalOfficeBody:
       'Open “+ → Plugins → Office” in the composer. Enable the full suite or only Word, Excel, PowerPoint, PDF, or LaTeX. Give the AI the content, data, and destination, and it will create a real file you can keep editing.',
@@ -3434,7 +3481,8 @@ export const enUSMessages = {
       'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
     finishTitle: 'You’re all set',
     finishBody:
-      'Hajimi will say hello when you finish. Ask it whenever you are unsure — it can take tasks and build a custom walkthrough around your question. Next, the lower-left account panel will open and highlight the replay entry.',
+      'Finally, select the account entry at the bottom left to see exactly where this tour can be replayed. Hajimi will say hello when you finish, and you can ask it whenever something is unclear.',
+    finishOpenAccountHint: 'Select the account entry at the bottom left',
     petTourGreeting:
       'Hi, I’m Hajimi. Ask me whenever something is unclear, and I’ll build a walkthrough around what you want to learn.',
     finishCta: 'Done',
@@ -3487,6 +3535,15 @@ export const enUSMessages = {
     petStatusBusy: 'Hold on meow, still thinking about the last thing…',
     petStatusFailed: 'Mrrp, lost my train of thought. Say it again?',
     petStatusModelMissing: 'No model configured yet, meow — pick one in Settings',
+    petRealtimeStart: 'Talk live with Hajimi',
+    petRealtimeGreetingPrompt:
+      "You've just joined a live voice conversation. As Hajimi, greet the user first in one short, warm English sentence, then invite them to talk.",
+    petRealtimeStop: 'End',
+    petRealtimeConnecting: 'Connecting Hajimi…',
+    petRealtimeListening: "I'm listening — just speak, meow.",
+    petRealtimeSpeaking: 'Hajimi is speaking',
+    petRealtimeActing: 'Hajimi is operating VelarOS…',
+    petRealtimeFailed: 'Realtime voice is unavailable. Check model settings and microphone access.',
     petClose: 'Quit Hajimi',
   },
   memory: {

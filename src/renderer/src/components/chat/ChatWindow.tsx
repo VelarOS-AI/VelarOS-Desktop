@@ -5,6 +5,7 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 interface ChatWindowProps {
+  tourId?: string
   mainPane: ReactNode
   sidePane?: ReactNode
   sidePaneClassName?: string
@@ -13,6 +14,7 @@ interface ChatWindowProps {
 }
 
 export function ChatWindow({
+  tourId,
   mainPane,
   sidePane,
   sidePaneClassName,
@@ -25,7 +27,11 @@ export function ChatWindow({
     : styles.chatSidePaneSlot
 
   return (
-    <section className={styles.root} aria-label={t('chat.workspaceAriaLabel')}>
+    <section
+      className={styles.root}
+      data-tour-id={tourId}
+      aria-label={t('chat.workspaceAriaLabel')}
+    >
       <div className={styles.layout}>
         <div className={styles.mainPaneSlot}>
           {mainPane}

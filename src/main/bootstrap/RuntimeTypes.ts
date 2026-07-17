@@ -28,6 +28,7 @@ import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
+import type { RealtimeAudioService } from '../realtimeAudio/Service'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
@@ -74,6 +75,8 @@ interface ServiceBundle {
   memoryService: MemoryService
   /** 模型供应商配置与校验。 */
   modelService: ModelService
+  /** 哈基米 OpenAI Realtime 语音配置和短期凭据签发。 */
+  realtimeAudioService: RealtimeAudioService
   /** 定时任务 CRUD、调度 tick 和立即运行。 */
   scheduledTaskService: ScheduledTaskService
   /** 建议任务卡账本与采纳执行（flag_task 工具的服务端）。 */

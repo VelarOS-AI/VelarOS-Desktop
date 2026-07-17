@@ -1,5 +1,13 @@
 # VelarOS Desktop 项目协作规范
 
+## 产品定位与对外表达
+
+- VelarOS 的品牌终局是属于个人的 AI 操作系统，以及围绕 VelarOS Kernel 生长的完整 AI 应用生态。
+- VelarOS Kernel 是让不同 AI 应用快速复用执行、能力、记忆、权限、上下文、状态与 API 的共同内核。
+- VelarOS Desktop 是首款真实产品、桌面 Shell、内核验证产品和 reference product；它必须认真建设，但不能反向定义 VelarOS 的最终边界。
+- Workbench、系统/项目/浏览器工作区都是 Desktop 的具体产品面，不得用“AI 工作台”“桌面 Agent 工具”或“三个工作区的集合”回答“VelarOS 是什么”。
+- 官网、客户端引导、SEO、客服知识和法律材料必须同时区分品牌终局、Kernel 根基与当前可交付的 Desktop，不能用阶段性功能替代品牌定位，也不能把未来能力伪装成已经发布。
+
 ## 发布、签名与 Apple 公证
 
 - macOS 候选产物以 `source commit + version + platform + fileName + sizeBytes + SHA-256` 作为唯一身份。以上字段一致时就是同一份产物，必须复用，不得因为所在目录、上传状态、远端清单状态或工作流状态不同而重新构建、签名或公证。

@@ -40,7 +40,6 @@ import {
   resolveBrowserNavigationInput,
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/browser/browserAddress.utils'
-import { dispatchOnboardingBrowserNavigationSubmitted } from '@utils/onboarding/onboardingInteractionEvents'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -154,8 +153,6 @@ function BrowserHeaderControlsInner({
         resetAddressDraft()
         return
       }
-
-      dispatchOnboardingBrowserNavigationSubmitted()
 
       const currentUrl = resolveBrowserNavigationInput(addressUrl)
       setAddressDraft(nextUrl)

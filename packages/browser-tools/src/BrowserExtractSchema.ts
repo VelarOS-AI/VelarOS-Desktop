@@ -49,7 +49,7 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
       ),
       ...commonSaveFields,
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('list'),
@@ -67,7 +67,7 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
       ),
       ...commonSaveFields,
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('paginate'),
@@ -97,7 +97,7 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
       ),
       ...commonSaveFields,
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('content'),
@@ -133,7 +133,7 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
         })
       ),
     })
-    .strict(),
+    ,
 ])
 
 const browserExtractSchema = z
@@ -212,7 +212,6 @@ const browserExtractSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     const exactParseResult = browserExtractExactSchema.safeParse(input)
     if (exactParseResult.success) return

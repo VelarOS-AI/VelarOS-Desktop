@@ -58,6 +58,7 @@ type PersistedAuxiliaryModelConfigsInput =
 type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
 type PersistedAppResourcePluginConfigInput =
   NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
+type PersistedRealtimeAudioConfigInput = NonNullable<PersistedSystemConfigInput>['realtimeAudio']
 type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
@@ -239,8 +240,36 @@ class ConfigNormalizer {
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       browser: this.normalizeBrowserConfig(input?.browser),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
+      realtimeAudio: this.normalizeRealtimeAudioConfig(input?.realtimeAudio),
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
+    }
+  }
+
+  /** 直连厂商各自保存配置；Velar 线路只保存选择状态，具体模型由云端内部决策。 */
+  private normalizeRealtimeAudioConfig(
+    input?: PersistedRealtimeAudioConfigInput
+  ): SystemConfig['realtimeAudio'] {
+    const defaults = DefaultSystemConfig.realtimeAudio
+    const normalizeProvider = (
+      provider: 'openai' | 'google'
+    ): SystemConfig['realtimeAudio']['providers'][typeof provider] => {
+      const providerInput = input?.providers?.[provider]
+      const providerDefaults = defaults.providers[provider]
+      return {
+        baseURL: providerInput?.baseURL?.trim().replace(/\/+$/u, '') || providerDefaults.baseURL,
+        model: providerInput?.model?.trim() || providerDefaults.model,
+        voice: providerInput?.voice?.trim() || providerDefaults.voice,
+        reasoningEffort: providerInput?.reasoningEffort ?? providerDefaults.reasoningEffort,
+      }
+    }
+    return {
+      enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
+      provider: input?.provider ?? defaults.provider,
+      providers: {
+        openai: normalizeProvider('openai'),
+        google: normalizeProvider('google'),
+      },
     }
   }
 

@@ -102,7 +102,6 @@ const browserPerformance = defineBrowserTool<{
         })
       ),
     })
-    .strict()
     // 缺 action 但带 insight 字段 → 推断 analyze_insight(这两个字段只属于该动作,推断无歧义)。
     .transform((input) => {
       if (!input.action && (input.insightSetId?.trim() || input.insightName?.trim())) return { ...input, action: 'analyze_insight' as const }

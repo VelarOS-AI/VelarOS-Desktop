@@ -1,12 +1,48 @@
 import type { BrowserEvaluateScriptOptions } from './types'
 
+/**
+ * 只编译不执行的用户脚本语法预检；返回错误消息，语法合法时返回 null。
+ *
+ * 页面内不能 new Function/eval（撞站点 CSP 的 unsafe-eval），用户脚本必须内联进
+ * executeJavaScript 源码；主进程侧用与内联完全相同的 async 包装形状先行编译，
+ * 把语法错误转成结构化结果，避免拼接后炸掉整个包装脚本。
+ */
+function precheckBrowserInlineScriptSyntax(functionBody: string): Nullable<string> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- 仅编译校验语法，绝不调用。
+    new Function(`return (async function () {\n${functionBody}\n})`)
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
 /** 构造页面内自定义脚本执行器。 */
 class BrowserEvaluateScriptBuilder {
   /** 构建 evaluate 脚本，并把返回值序列化成安全 JSON。 */
   public buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
+    const mode = options.mode ?? 'expression'
+    // 用户脚本直接内联进 executeJavaScript 的源码：不能在页面里 new Function/eval——
+    // 那会撞上站点 CSP 的 unsafe-eval（HN 等严格 CSP 站点直接拒绝），而
+    // executeJavaScript 本身不受页面 CSP 限制。
+    const functionBody = mode === 'function-body'
+      ? options.script
+      : `return ( ${options.script} );`
+    const syntaxError = precheckBrowserInlineScriptSyntax(functionBody)
+    if (syntaxError) return `(() => ({
+        url: location.href,
+        ok: false,
+        mode: ${JSON.stringify(mode)},
+        result: null,
+        resultText: '',
+        resultTruncated: false,
+        error: { name: 'SyntaxError', message: ${JSON.stringify(syntaxError)}, stack: null },
+        durationMs: 0,
+        capturedAt: Date.now(),
+      }))()`
+
     const payload = JSON.stringify({
-      script: options.script,
-      mode: options.mode ?? 'expression',
+      mode,
       timeoutMs: this.clampInteger(options.timeoutMs, 1, 30_000, 5_000),
       maxResultChars: this.clampInteger(options.maxResultChars, 1, 200_000, 20_000),
     })
@@ -15,7 +51,6 @@ class BrowserEvaluateScriptBuilder {
     return `(() => {
       const payload = ${payload}
       const startedAt = Date.now()
-      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
       const truncateText = (value, max) => {
         const text = String(value || '')
         return {
@@ -92,14 +127,13 @@ class BrowserEvaluateScriptBuilder {
           resultTruncated: truncated.truncated,
         }
       }
+      const userScript = async function () {
+${functionBody}
+      }
       const run = async () => {
-        const source = payload.mode === 'function-body'
-          ? payload.script
-          : 'return (' + payload.script + ')'
-        const fn = new AsyncFunction(source)
         let timeoutHandle
         return Promise.race([
-          fn.call(window),
+          userScript.call(window),
           new Promise((_, reject) => {
             timeoutHandle = setTimeout(() => reject(new Error('browser evaluate timeout after ' + payload.timeoutMs + 'ms')), payload.timeoutMs)
           }),
@@ -155,4 +189,4 @@ class BrowserEvaluateScriptBuilder {
   }
 }
 
-export { BrowserEvaluateScriptBuilder }
+export { BrowserEvaluateScriptBuilder, precheckBrowserInlineScriptSyntax }

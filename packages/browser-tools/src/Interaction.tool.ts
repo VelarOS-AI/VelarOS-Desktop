@@ -40,6 +40,7 @@ const browserPerformTargetAction = defineBrowserTool<{
   action: BrowserTargetActionOptions['action']
   target: BrowserTargetHintInput
   value?: BrowserTargetActionOptions['value']
+  waitForNavigation?: boolean
 }>({
   name: 'browser_perform_target_action',
   role: 'control',
@@ -161,7 +162,7 @@ const browserPerformTargetAction = defineBrowserTool<{
   },
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
-  execute: async ({ action, target, value }, ctx) => {
+  execute: async ({ action, target, value, waitForNavigation }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
@@ -170,6 +171,7 @@ const browserPerformTargetAction = defineBrowserTool<{
         action,
         target: normalizeBrowserTargetHint(target),
         value,
+        waitForNavigation,
       },
       ctx
     )
@@ -1008,6 +1010,7 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
             action: parsed.targetAction,
             target: parsed.target,
             value: parsed.value,
+            waitForNavigation: parsed.waitForNavigation,
           },
           ctx
         )

@@ -202,6 +202,21 @@ export function WorkbenchTourContinuationHost({
       targetIndex >= 0 && targetIndex < currentIndex ? targetIndex : Math.max(0, currentIndex - 1)
     )
   }, [step])
+  const goToStep = useCallback(
+    (targetStepId?: string): void => {
+      if (targetStepId) {
+        const targetIndex = WorkbenchTourSteps.findIndex(
+          (candidate) => candidate.id === targetStepId
+        )
+        if (targetIndex >= 0) {
+          setStepIndex(targetIndex)
+          return
+        }
+      }
+      advance()
+    },
+    [advance]
+  )
 
   useEffect(() => {
     if (!running || !step || step.advance.kind !== 'event') return
@@ -233,20 +248,12 @@ export function WorkbenchTourContinuationHost({
       stepNumber={stepIndex + 1}
       totalSteps={WorkbenchTourSteps.length}
       onAdvance={advance}
+      onSkipStep={goToStep}
       onRetreat={retreat}
       onSkipTour={() => finish('skipped')}
       onEnsureLocation={() => undefined}
       onChatFollowupChoice={(choice, targetStepId) => {
-        if (targetStepId) {
-          const targetIndex = WorkbenchTourSteps.findIndex(
-            (candidate) => candidate.id === targetStepId
-          )
-          if (targetIndex >= 0) {
-            setStepIndex(targetIndex)
-            return
-          }
-        }
-        advance()
+        goToStep(targetStepId)
       }}
     />
   )

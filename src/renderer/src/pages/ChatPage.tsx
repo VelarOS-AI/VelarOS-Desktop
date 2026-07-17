@@ -4,8 +4,9 @@
  * 阅读流向：先看聊天页表面钩子，再看分组字段：
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
-import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
@@ -13,6 +14,10 @@ import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTy
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
+import {
+  resolveBrowserLinkWorkspaceAction,
+  shouldOpenBrowserSideChatInitially,
+} from '@/features/chat/models/browserLinkWorkspaceRouting'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
@@ -117,6 +122,40 @@ function ChatPage({
     persistedWorkspace,
   } = browser
   const isBrowserLayoutActive = !!browserContext || browserStartPageActive
+  const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
+  const currentBrowserPageUrlRef = useRef<Nullable<string>>(
+    toNullable(browserContext?.url ?? session.browserSiteUrl)
+  )
+  useEffect(() => {
+    currentBrowserPageUrlRef.current = toNullable(browserContext?.url ?? session.browserSiteUrl)
+  }, [browserContext?.url, session.browserSiteUrl, session.id])
+  const handleCurrentBrowserUrlChange = useMemoizedFn((url: Nullable<string>): void => {
+    currentBrowserPageUrlRef.current = url
+  })
+  const openBrowserLink = useMemoizedFn(async (url: string): Promise<void> => {
+    const action = resolveBrowserLinkWorkspaceAction({
+      currentSpace: session.space,
+      currentUrl: currentBrowserPageUrlRef.current,
+      targetUrl: url,
+    })
+    if (action.kind === 'ignore' || browserLinkOpenInFlightRef.current === action.url) return
+
+    browserLinkOpenInFlightRef.current = action.url
+    try {
+      if (action.kind === 'navigate-current') {
+        await enterBrowserSite(action.url)
+        return
+      }
+
+      await workspace.addWorkspaceToFolder(session.folderId, WorkspaceSpaceKind.Browser, {
+        browserSiteUrl: action.url,
+        forceNew: true,
+      })
+    } finally {
+      if (browserLinkOpenInFlightRef.current === action.url)
+        browserLinkOpenInFlightRef.current = null
+    }
+  })
   useEffect(() => {
     if (browserStartPageActive && browserContext) {
       onCloseBrowserStartPage?.()
@@ -276,7 +315,7 @@ function ChatPage({
       }}
       showLandingWorkspaceControl={false}
       variant={variant}
-      onOpenBrowserLink={enterBrowserSite}
+      onOpenBrowserLink={openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
       selectedWorkerThreadId={selectedWorkerThreadId}
       onOpenWorkerThread={openWorkerThreadInStage}
@@ -304,7 +343,7 @@ function ChatPage({
         workspaceRoots={workspace.projectRoots}
         workspaceRootPath={workspace.activeProjectRootPath}
         onDebugOpenChange={debug.onOpenChange}
-        onOpenBrowserLink={enterBrowserSite}
+        onOpenBrowserLink={openBrowserLink}
         onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
         onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
         onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
@@ -348,6 +387,7 @@ function ChatPage({
       {isBrowserLayoutActive ? (
         <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
           <LazyChatBrowserStageEntryPoint
+            key={session.id}
             browserContext={browserContext}
             enterBrowserSite={enterBrowserSite}
             leaveBrowserSite={leaveBrowserSite}
@@ -365,8 +405,13 @@ function ChatPage({
             debugPane={debugPane}
             debugSidePaneExpanded={debugPanelWidthExpanded}
             isWorkspaceMutating={execution.isWorkspaceMutating}
+            initialBrowserSideChatOpen={shouldOpenBrowserSideChatInitially({
+              browserSiteUrl: session.browserSiteUrl,
+              isLanding: conversation.isLanding,
+            })}
             sessionId={session.id}
             onBrowserElementPicked={composer.addBrowserElementSelection}
+            onCurrentBrowserUrlChange={handleCurrentBrowserUrlChange}
             onDryRunRecipe={handleDryRunRecipe}
             onDebugOpenChange={debug.onOpenChange}
             onOpenBrowserHome={onOpenBrowserStartPage}

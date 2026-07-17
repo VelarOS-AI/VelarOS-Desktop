@@ -21,6 +21,8 @@ import type {
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
   ModelPricingCatalog,
+  RealtimeAudioClientSecret,
+  RealtimeAudioClientSecretRequest,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -58,8 +60,13 @@ const DevicePlatformLabels: Readonly<Record<string, string>> = {
 function describeThisDevice(): { deviceName?: string; devicePlatform: string } {
   const platform = DevicePlatformLabels[process.platform] ?? process.platform
   try {
-    const hostname = os.hostname().replace(/\.(local|lan|home)$/iu, '').trim()
-    return hostname ? { deviceName: hostname.slice(0, 120), devicePlatform: platform } : { devicePlatform: platform }
+    const hostname = os
+      .hostname()
+      .replace(/\.(local|lan|home)$/iu, '')
+      .trim()
+    return hostname
+      ? { deviceName: hostname.slice(0, 120), devicePlatform: platform }
+      : { devicePlatform: platform }
   } catch {
     // arch-guard:silent-catch-ok 设备名只是展示用元数据，读取失败不能影响登录。
     return { devicePlatform: platform }
@@ -468,6 +475,16 @@ export class CloudAccountService {
     const response = await this.#fetch(requestInput, { ...init, headers })
     if (response.status === 401) await this.#signOutIfCurrent(lease)
     return response
+  }
+
+  /** Velar 实时语音：只把登录态和意图交给云端，上游路由参数由 Cloud 决定。 */
+  public async createRealtimeAudioClientSecret(
+    request: RealtimeAudioClientSecretRequest
+  ): Promise<RealtimeAudioClientSecret> {
+    return this.#authorizedJson<RealtimeAudioClientSecret>('/v1/model/realtime/client_secrets', {
+      method: 'POST',
+      body: request,
+    })
   }
 
   public async fetchPluginResource(

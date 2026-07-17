@@ -31,6 +31,7 @@ type ChatRuntimePick = Pick<
   | 'selectOrCreateActiveSessionProjectWorkspaceContext'
   | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
   | 'selectOrCreateActiveSessionSystemWorkspaceContext'
+  | 'addWorkspaceToFolder'
   | 'clearActiveSessionSelection'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'

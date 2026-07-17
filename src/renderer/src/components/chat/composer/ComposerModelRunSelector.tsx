@@ -15,7 +15,10 @@ import {
   BusinessCascadingSubmenuSection,
 } from '@components/business/menu'
 import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
-import { OnboardingCloseComposerMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import {
+  dispatchOnboardingComposerModelMenuOpened,
+  OnboardingCloseComposerMenusEventName,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import type { MessageKey } from '@/i18n'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
@@ -176,6 +179,7 @@ function ComposerModelRunSelectorImpl({
   const handleOpenChange = useCallback((nextOpen: boolean): void => {
     setOpen(nextOpen)
     if (!nextOpen) setActiveProvider(null)
+    else dispatchOnboardingComposerModelMenuOpened()
   }, [])
 
   useEffect(() => {

@@ -92,6 +92,7 @@ export function ComposerAddMenuPrimaryPanel({
             <Button
               variant="ghost"
               size="block"
+              data-tour-id="chat-html-artifact-toggle"
               {...menu.getLeafItemProps<HTMLButtonElement>({
                 className: menu.classes.item,
               })}
@@ -224,6 +225,7 @@ export function ComposerAddMenuPrimaryPanel({
             <Button
               variant="ghost"
               size="block"
+              data-tour-id="chat-add-menu-plugins"
               {...menu.getSubmenuTriggerProps<HTMLButtonElement>('plugins', {
                 className: menu.classes.item,
               })}

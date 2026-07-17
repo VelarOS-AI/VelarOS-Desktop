@@ -584,15 +584,34 @@ class ElectronBrowserRuntime {
         throw new AppError('VALIDATION', '内嵌浏览器页面不可用，无法接管页面会话。')
       }
 
-      this.sessionManager.attachWebContents(sessionId, embeddedWebContents)
-      // 恢复历史只是优化，失败时 ensureContextPageUnlocked 会正常加载 context.url。
-      await this.restoreNavigationHistory(
-        embeddedWebContents,
-        target.navigationHistory,
-        abortSignal
-      )
-      const session = await this.ensureContextPageUnlocked(sessionId, target.context, abortSignal)
+      const session = this.sessionManager.attachWebContents(sessionId, embeddedWebContents)
       session.visible = true
+
+      // attach 只负责展示，绝不按 context.url 反向纠偏活页面：attach 请求在 IPC 到达时
+      // 快照 context，却排在 actionQueue 里模型/用户导航之后执行——用滞后的 context 强制
+      // loadURL 会把刚导航到的页面拉回去，形成两 URL 之间的自持振荡（页面来回闪烁的根因）。
+      // 页面 URL 是运行态唯一权威，context 经 did-finish-load 的 site-change 回调跟随页面。
+      if (this.getLoadedPageUrl(session)) {
+        if (this.isWebContentsLoading(session.webContents)) {
+          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+        }
+        session.url = this.getLoadedPageUrl(session) ?? session.url
+      } else {
+        // 全新/占位 webview：先尝试恢复历史；恢复不了才按 context.url 加载。
+        const restored = await this.restoreNavigationHistory(
+          embeddedWebContents,
+          target.navigationHistory,
+          abortSignal
+        )
+        if (restored) {
+          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+          session.url = this.getLoadedPageUrl(session) ?? session.url
+        }
+        if (!this.getLoadedPageUrl(session)) {
+          await this.ensureContextPageUnlocked(sessionId, target.context, abortSignal)
+        }
+      }
+
       if (session.viewport) {
         await this.getPageDriver(sessionId, session).setViewport?.(session.viewport)
       }
@@ -1866,11 +1885,12 @@ class ElectronBrowserRuntime {
   }
 
   /** 恢复 Electron navigation history。 */
+  /** 尝试把历史快照恢复到占位 webContents；返回是否真的发起了恢复导航。 */
   private async restoreNavigationHistory(
     webContents: Electron.WebContents,
     navigationHistory?: BrowserNavigationHistoryRestore,
     abortSignal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<boolean> {
     abortSignal?.throwIfAborted()
     if (
       !navigationHistory ||
@@ -1878,7 +1898,7 @@ class ElectronBrowserRuntime {
       webContents.isDestroyed() ||
       !this.isPlaceholderUrl(webContents.getURL())
     )
-      return
+      return false
 
     const entries = navigationHistory.entries
       .map((entry): Nullable<Electron.NavigationEntry> => {
@@ -1898,17 +1918,19 @@ class ElectronBrowserRuntime {
       })
       .filter((entry): entry is Electron.NavigationEntry => !!entry)
 
-    if (entries.length < 2) return
+    if (entries.length < 2) return false
 
     const index = clampInteger(navigationHistory.index, 0, entries.length - 1, entries.length - 1)
 
     try {
       await webContents.navigationHistory.restore({ entries, index })
+      return true
     } catch (error) {
       this.log.debug('恢复浏览器导航历史失败，回退到加载页面', {
         error: AppError.from(error).message,
       })
       // History restore is a convenience; normal loading below remains the fallback.
+      return false
     }
   }
 

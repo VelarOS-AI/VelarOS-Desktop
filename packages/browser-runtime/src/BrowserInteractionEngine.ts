@@ -9,7 +9,6 @@ import type {
   BrowserDragOptions,
   BrowserDragResult,
   BrowserElementTargetHint,
-  BrowserMouseButton,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
   BrowserPageInspection,
@@ -258,7 +257,10 @@ export class BrowserInteractionEngine {
 
     if (actionResult.matched && options.action === 'click') {
       // 点击可能触发导航或 SPA 路由，等它稳定后再回传最终 URL。
-      await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
+      // 显式 waitForNavigation=true 时按完整导航稳定窗口等待，而不是短暂 settle。
+      await (options.waitForNavigation
+        ? this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+        : this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal))
       this.targetRefs.clear(sessionId)
     }
 
@@ -759,10 +761,15 @@ export class BrowserInteractionEngine {
     const clickCount = clampInteger(options.clickCount, 1, 5, 1)
     const pointerPath = this.buildPointerPath(session, x, y)
 
-    // 页面内虚拟指针完全受控；实际输入直接投递给 WebContents，不受外部遮挡影响。
+    // 页面内虚拟指针完全受控；实际输入经 driver（CDP 优先）投递，不受外部遮挡影响。
     await this.animateVirtualPointer(session, pointerPath, false)
     this.focusWebContents(session)
-    this.sendElectronMouseClick(session, x, y, button, clickCount)
+    await this.getPageDriver(sessionId, session).clickCoordinates?.({
+      x,
+      y,
+      button,
+      clickCount,
+    })
 
     await this.updateVirtualPointer(session, x, y, true)
     await this.delay(90)
@@ -943,7 +950,7 @@ export class BrowserInteractionEngine {
 
     await this.animateVirtualPointer(session, pointerPath, false)
     this.focusWebContents(session)
-    this.sendElectronMouseMove(session, x, y)
+    await this.getPageDriver(sessionId, session).moveMouse?.({ x, y })
 
     return {
       url: this.resolveCurrentPageUrl(session, context.url),
@@ -1044,46 +1051,6 @@ export class BrowserInteractionEngine {
     }
 
     return path
-  }
-
-  private sendElectronMouseMove(session: BrowserSession, x: number, y: number): void {
-    session.webContents.sendInputEvent({
-      type: 'mouseMove',
-      x,
-      y,
-      button: 'left',
-      clickCount: 1,
-    })
-  }
-
-  private sendElectronMouseClick(
-    session: BrowserSession,
-    x: number,
-    y: number,
-    button: BrowserMouseButton,
-    clickCount: number
-  ): void {
-    session.webContents.sendInputEvent({
-      type: 'mouseMove',
-      x,
-      y,
-      button,
-      clickCount,
-    })
-    session.webContents.sendInputEvent({
-      type: 'mouseDown',
-      x,
-      y,
-      button,
-      clickCount,
-    })
-    session.webContents.sendInputEvent({
-      type: 'mouseUp',
-      x,
-      y,
-      button,
-      clickCount,
-    })
   }
 
   private async animateVirtualPointer(

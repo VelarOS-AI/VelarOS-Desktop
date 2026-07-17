@@ -23,6 +23,33 @@ const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
 const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
 const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
 
+const RealtimeAudioProviderConfigSchema = z.looseObject({
+  baseURL: z.string().max(2_048),
+  model: z.string().max(300),
+  voice: z.string().max(300),
+  reasoningEffort: z.enum(['low', 'medium', 'high']),
+})
+
+const RealtimeAudioConfigSchema = z.looseObject({
+  enabled: z.boolean(),
+  provider: z.enum(['velar', 'openai', 'google']),
+  providers: z.looseObject({
+    openai: RealtimeAudioProviderConfigSchema,
+    google: RealtimeAudioProviderConfigSchema,
+  }),
+})
+
+const RealtimeAudioSettingsUpdateRequestSchema = z.looseObject({
+  config: RealtimeAudioConfigSchema,
+  apiKey: z.string().max(2_048).optional(),
+  apiKeyProvider: z.enum(['openai', 'google']).optional(),
+  clearApiKey: z.boolean().optional(),
+})
+
+const RealtimeAudioClientSecretRequestSchema = z.looseObject({
+  safetyIdentifier: z.string().max(512).optional(),
+})
+
 const SessionRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
 })
@@ -464,6 +491,11 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_SaveFolderRegistry]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistrySync]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
+  [IpcChannel.RealtimeAudio_GetSettings]: EmptyArgsSchema,
+  [IpcChannel.RealtimeAudio_UpdateSettings]: single(RealtimeAudioSettingsUpdateRequestSchema),
+  [IpcChannel.RealtimeAudio_CreateClientSecret]: optionalSingle(
+    RealtimeAudioClientSecretRequestSchema
+  ),
   [IpcChannel.Execution_AbortSubAgentWorker]: single(ExecutionAbortSubAgentWorkerRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),
   [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),

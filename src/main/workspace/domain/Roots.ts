@@ -296,6 +296,25 @@ class WorkspaceRootService {
 
   /** 获取当前/指定 session 的浏览器站点上下文。 */
   public getBrowserSiteContext(sessionId?: string): Nullable<BrowserSiteContext> {
+    const scopedState = this.contextStorage.getStore()
+    if (scopedState && (!sessionId || scopedState.sessionId === sessionId)) {
+      // 显式浏览器工作区覆盖作用域（runWithBrowserWorkspace / crew lane）优先生效。
+      if (
+        scopedState.browserSiteContext &&
+        scopedState.executionRootOverride === scopedState.browserSiteContext.workspaceRoot
+      )
+        return scopedState.browserSiteContext
+
+      // 普通 run 快照必须读穿持久态：站点上下文跟随页面导航，而导航事件与浏览器
+      // actionQueue 里的站点同步发生在 ALS 作用域之外、永远更新不到 run 克隆——
+      // 读克隆会让整个 run 拿着过期站点 URL，经工具前奏 openPage 反复把页面拉回
+      // 旧站点（跨站点击后页面自动回跳的根因）。
+      const persistentState = this.sessionStates.get(scopedState.sessionId)
+      if (persistentState) return persistentState.browserSiteContext
+
+      return scopedState.browserSiteContext
+    }
+
     return this.getCurrentState(sessionId).browserSiteContext
   }
 

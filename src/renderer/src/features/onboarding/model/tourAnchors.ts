@@ -42,24 +42,26 @@ export const TourAnchorSelectors = {
   'chat-model-run-menu': '[data-tour-id="chat-model-run-menu"]',
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
+  'chat-add-menu-plugins': '[data-tour-id="chat-add-menu-plugins"]',
+  'chat-plugin-office': '[data-tour-id="chat-plugin-office"]',
+  'chat-plugin-widget': '[data-tour-id="chat-plugin-widget"]',
+  'chat-html-artifact-toggle': '[data-tour-id="chat-html-artifact-toggle"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
   /** 顶部工作区切换 dock（复用既有属性；无会话时不存在）。 */
   'workspace-dock': '[data-chat-space-dock]',
   'workspace-dock-system': '[data-tour-id="workspace-dock-system"]',
   'workspace-dock-project': '[data-tour-id="workspace-dock-project"]',
   'workspace-dock-browser': '[data-tour-id="workspace-dock-browser"]',
-  /** 左侧会话文件夹与工作区成员列表。 */
-  'sidebar-workspace-list': '[data-tour-id="sidebar-workspace-list"]',
-  /** 无会话时右侧占位页的三种工作区启动入口。 */
+  /** 右侧无会话占位页的三种工作区启动入口。 */
   'workspace-launcher-options': '[data-tour-id="workspace-launcher-options"]',
-  /** 文件夹行悬浮后出现的添加入口，以及入口弹出的项目工作区按钮。 */
-  'sidebar-folder-add': '[data-tour-id="sidebar-folder-add"]',
-  'sidebar-folder-add-menu': '[data-tour-id="sidebar-folder-add-menu"]',
-  'sidebar-folder-add-project': '[data-tour-id="sidebar-folder-add-project"]',
   'project-setup-open-folder': '[data-tour-id="project-setup-open-folder"]',
   'browser-main-pane': '[data-tour-id="browser-main-pane"]',
+  'browser-automation-stage': '[data-tour-id="browser-automation-stage"]',
+  'browser-start-search': '[data-tour-id="browser-start-search"]',
   'browser-toolbar': '[data-tour-id="browser-toolbar"]',
   'browser-address': '[data-tour-id="browser-address"]',
+  'browser-element-picker-button': '[data-tour-id="browser-element-picker-button"]',
+  'chat-browser-element-selection': '[data-plugin-id="browser-element"]',
   'browser-layout-controls': '[data-tour-id="browser-layout-controls"]',
   'workbench-overview': '[data-tour-id="workbench-overview"]',
   'workbench-file-tree': '[data-tour-id="workbench-file-tree"]',
@@ -71,7 +73,58 @@ export const TourAnchorSelectors = {
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors
 
+function hasRenderedBox(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect()
+  if (rect.width > 0 && rect.height > 0) return true
+
+  // 部分锚点为了不改变真实工具栏布局使用 display: contents；容器没有盒子，
+  // 但它的按钮仍然是可见且可交互的，不能把这类锚点误判为失效。
+  return Array.from(element.querySelectorAll<HTMLElement>('*')).some((child) => {
+    const childRect = child.getBoundingClientRect()
+    return childRect.width > 0 && childRect.height > 0
+  })
+}
+
+function findLatestAssistantResultLink(): Nullable<HTMLElement> {
+  const outputSelector = TourAnchorSelectors['chat-output']
+  const linkSelector = TourAnchorSelectors['chat-result-link']
+  const outputs = Array.from(document.querySelectorAll<HTMLElement>(outputSelector)).filter(
+    hasRenderedBox
+  )
+
+  // 同一会话可能经历全屏/分栏切换，DOM 中会暂时同时存在旧输出区和当前输出区。
+  // 从当前仍有布局的输出区倒序寻找，再从最后一条助手回答倒序寻找，避免永远命中
+  // 首次生成的文件链接。
+  for (let outputIndex = outputs.length - 1; outputIndex >= 0; outputIndex -= 1) {
+    const output = outputs[outputIndex]
+    const assistantMessages = Array.from(
+      output.querySelectorAll<HTMLElement>('[data-message-role="assistant"]')
+    )
+
+    for (let messageIndex = assistantMessages.length - 1; messageIndex >= 0; messageIndex -= 1) {
+      const links = Array.from(
+        assistantMessages[messageIndex].querySelectorAll<HTMLElement>(linkSelector)
+      ).filter(hasRenderedBox)
+      const latestLink = links[links.length - 1]
+      if (latestLink) return latestLink
+    }
+
+    const outputLinks = Array.from(output.querySelectorAll<HTMLElement>(linkSelector)).filter(
+      hasRenderedBox
+    )
+    const latestOutputLink = outputLinks[outputLinks.length - 1]
+    if (latestOutputLink) return latestOutputLink
+  }
+
+  const renderedLinks = Array.from(document.querySelectorAll<HTMLElement>(linkSelector)).filter(
+    hasRenderedBox
+  )
+  return renderedLinks[renderedLinks.length - 1] ?? null
+}
+
 export function findTourAnchorElement(id: TourAnchorId): Nullable<HTMLElement> {
-  const element = document.querySelector(TourAnchorSelectors[id])
-  return element instanceof HTMLElement ? element : null
+  if (id === 'chat-result-link') return findLatestAssistantResultLink()
+
+  const elements = Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors[id]))
+  return elements.find(hasRenderedBox) ?? elements[0] ?? null
 }

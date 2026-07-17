@@ -48,7 +48,7 @@ const browserScreencast = defineBrowserTool<{
         })
       ),
     })
-    .strict(),
+    ,
   permissions: ['fs:write'],
   capabilities: BrowserControlCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),

@@ -1,5 +1,5 @@
 {
-  "__sharedDefs": "bc38a0331aa6e79548f8d0c69ae395c9511c5bcb9d18389ed62616ea23e0bda6",
+  "__sharedDefs": "63c31b8dc38e9a26e019f1c77f98accfb73a4ff0a470f962e394fb73e88bb8d4",
   "enter_browser_site": "791e9cedcfef33087dde5c4e7f580aad938fa412f90853d81f0375a601467d64",
   "leave_browser_site": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
   "browser_get_page_state": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
@@ -12,7 +12,7 @@
   "browser_inspect_page": "cab78ea9ce01ebe38c911e7e7a1302a5e81458095e525629f45156ef08057bf0",
   "browser_observe_actions": "8cc900f4e96cf7fcec637b46ec556812dc7b49fe44dba6495eb73b2b1988368c",
   "browser_capture_screenshot": "91830b0916a0978d0f4cc2cd4becd3ef7806fb290d600cd73782bf6e8513247c",
-  "browser_act": "0b9daebdef1e1e877829cd01c8797aeef1d95ad4fdd1ea5c31127c8fe5ba0a7e",
+  "browser_act": "2843d567b73315b8712b88ce3c5d85c43d437ce71f32f37bfa58cb7d89a457cf",
   "browser_query_elements": "4099cfd5a39e1cf73376a3908c4146c65a7f5fb99b082943929ce11c0e4cd8bd",
   "browser_get_page_diagnostics": "6efd50d12b20059063220b91c23cab13d011c60bdf4714499e09609e2aa2dd80",
   "browser_list_console_events": "c87c201a10cc216c1fb5dc5c299ff171603210092ee9275d41cb2295f71692d8",
@@ -32,12 +32,12 @@
   "browser_list_page_resources": "e58d5f60dde8f43291d6246f0c6a003b50b35aeca615155ca6b57f428f789e64",
   "browser_read_page_storage": "e1193f50f46c09754dda110e1a4a32e63499bb2f64218d2b9054140d078eb178",
   "browser_evaluate_script": "738febfacdf0dae9069a6b81285831b73e35f2df2cefebf063e642bad411bf90",
-  "browser_extract": "5235f16d06507677bac97890d9ea761ebe3f93e7aaeeb33078138cbd00ce1b7c",
+  "browser_extract": "fc2a7ab01765139c7bd91b89397d9ee3366def2065250139123744a486ea9075",
   "browser_export_page": "d3cbffe0626d39cc88c1ba7c797a02487a10c62e4fd1ae853ee41340b66d17ea",
   "browser_capture_region": "0329a0829b4c3fa966898ed52fedb99cc7e43d583bbb8f5f65fe08a406acfded",
   "browser_performance": "cd0f2542ddce4919866ed356c18d2ded6cbc51ecf198e93ced415891482a1d3d",
-  "browser_screencast": "1ef59ff37e84f0c7ae0645470a30a67df85b54f38f700b711264c9202f1fb48d",
-  "browser_files": "f7e51f6d53d79d182eb606d4bdf2fdffcd9ce70a032a07fd6f2291544d613232",
-  "browser_recipe": "f0c4ed2ef4a396bbb92aa117646ce1dedc2299e103fd2b8933428dd05e2b702d",
+  "browser_screencast": "af27e98dedb142a08258279e23a4b63f1ad4710ed7a51d3bc8601954f8bc47d1",
+  "browser_files": "fc081c6858de939a9a95f3f00e7210078b1e4c16e03a0d37427ca001393e78a0",
+  "browser_recipe": "833a5ae49158cf0d795b07a11d3168c4af34b1dd694c1bd59561da69fff30937",
   "browser_user_scripts": "dfe4d159af89aa13387dab2db770e6ef6b35d6bf067dbcdd13f1046f9804219c"
 }

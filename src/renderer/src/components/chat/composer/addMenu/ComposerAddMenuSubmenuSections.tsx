@@ -122,6 +122,13 @@ export function ComposerAddMenuSubmenuSections({
                 className={styles.composerPluginItem}
                 data-plugin-id={option.id}
                 data-plugin-item="true"
+                data-tour-id={
+                  option.id === 'office'
+                    ? 'chat-plugin-office'
+                    : option.id === 'widget'
+                      ? 'chat-plugin-widget'
+                      : undefined
+                }
                 data-selected={selected}
                 aria-pressed={selected}
                 title={t(option.labelKey)}

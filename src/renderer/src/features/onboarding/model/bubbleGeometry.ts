@@ -30,6 +30,23 @@ export const BubbleGapPx = 30
 export const ViewportPaddingPx = 28
 const ArrowInsetPx = 18
 
+/**
+ * 把一个逻辑锚点的多个实际盒子合成一个聚光区域。
+ * 用于 display: contents 一类本身没有布局盒子、但子按钮有真实坐标的控件组。
+ */
+export function unionSpotlightRects(
+  rects: readonly SpotlightRect[]
+): Nullable<SpotlightRect> {
+  const visibleRects = rects.filter((rect) => rect.width > 0 && rect.height > 0)
+  if (!visibleRects.length) return null
+
+  const left = Math.min(...visibleRects.map((rect) => rect.left))
+  const top = Math.min(...visibleRects.map((rect) => rect.top))
+  const right = Math.max(...visibleRects.map((rect) => rect.left + rect.width))
+  const bottom = Math.max(...visibleRects.map((rect) => rect.top + rect.height))
+  return { top, left, width: right - left, height: bottom - top }
+}
+
 /** 入场「光圈收拢」用：把孔从外扩状态过渡到目标实位。 */
 export function inflateSpotlightRect(spot: SpotlightRect, amount: number): SpotlightRect {
   return {

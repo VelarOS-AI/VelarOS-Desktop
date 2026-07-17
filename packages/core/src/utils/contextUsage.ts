@@ -102,6 +102,17 @@ function sanitizeContextValue(value: unknown): unknown {
       data: summarizeBinaryValue(record.data),
     }
 
+  // 工具结果里的二进制内容块（截图走 image-data）：不摘要的话一张截图的 base64
+  // 会被当普通文本计税（曾把 166KB 模型图记成 ~5.5 万 token，直接压穿治理水位
+  // 触发连环压缩）。供应方对图片按视觉口径计费，远低于字符口径。
+  if (
+    (record.type === 'image-data' || record.type === 'media' || record.type === 'file-data')
+    && isPresent(record.data)
+  ) return {
+      ...record,
+      data: summarizeBinaryValue(record.data),
+    }
+
   return Object.fromEntries(
     Object.entries(record).map(([key, entry]) => {
       if (key === 'imageAttachments' && isArray(entry)) return [

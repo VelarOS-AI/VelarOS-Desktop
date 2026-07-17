@@ -108,14 +108,15 @@ VelarOS 在很短时间内经历了产品形态、会话模型、工具体系和
 
 ## 今天的产品与架构结论
 
-经过上述演进，VelarOS 当前形成了六个清晰事实：
+经过上述演进和产品层级收口，VelarOS 当前形成了七个清晰事实：
 
-1. Desktop 是真实产品，不是临时 Demo。
-2. 日常任务、Workbench 和浏览器构成三个主要产品面，而不是一套通用聊天壳的不同皮肤。
-3. Workbench 是 VelarOS 自己的项目工作台，不借用第三方编辑器界面冒充。
-4. Browser 是可见、可接管的会话能力；Tasks 让即时、后台和定时执行拥有可追踪生命周期。
-5. Agent Runtime、工具、模型、记忆和 Workspace 通过明确 package / owner 边界复用。
-6. Cloud 管账户、授权和发布；Desktop 管本地工作与执行。
+1. VelarOS 的终局是属于个人的 AI 操作系统与完整 AI 应用生态，不是“AI 工作台”。
+2. VelarOS Kernel 是不同 AI 应用复用执行、能力、策略、记忆、状态与 API 的共同根基。
+3. Desktop 是首款真实产品、桌面 Shell、内核验证产品和 reference product，不是临时 Demo。
+4. 系统、项目、Workbench 和浏览器是 Desktop 的主要产品面，不是整个 VelarOS 品牌的边界。
+5. Workbench 是 VelarOS 自己的项目工作台，不借用第三方编辑器界面冒充。
+6. Agent Runtime、工具、模型、记忆和 Workspace 通过明确 package / owner 边界复用，并逐步下沉 Kernel。
+7. Cloud 管账户、授权和发布；Desktop 管本地工作与执行；后续应用通过稳定 Kernel 边界进入生态。
 
 ## 反复出现的教训
 

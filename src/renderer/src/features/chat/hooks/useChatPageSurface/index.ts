@@ -48,6 +48,7 @@ export interface UseChatPageSurfaceResult {
     selectOrCreateBrowserWorkspaceContext: ReturnType<
       typeof useChat
     >['selectOrCreateActiveSessionBrowserWorkspaceContext']
+    addWorkspaceToFolder: ReturnType<typeof useChat>['addWorkspaceToFolder']
     setSystemWorkspaceActive: ReturnType<
       typeof useChatPageWorkspaceSlice
     >['setSystemWorkspaceActive']
@@ -99,8 +100,6 @@ export function useChatPageSurface({
   const workspaceBrowser = useChatPageWorkspaceSlice({
     sessionId: chatContext.chatRuntime.currentSession.id,
     workspaceRefreshKey: chatContext.workspaceRefreshKey,
-    selectOrCreateBrowserWorkspaceContext:
-      chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
   })
   const sessionVm = useChatPageSessionVmSlice({
     chat: chatContext,
@@ -140,6 +139,7 @@ export function useChatPageSurface({
         chatContext.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
       selectOrCreateBrowserWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
+      addWorkspaceToFolder: chatContext.chatRuntime.addWorkspaceToFolder,
       setSystemWorkspaceActive: workspaceBrowser.setSystemWorkspaceActive,
       selectOrCreateSystemWorkspaceContext:
         chatContext.chatRuntime.selectOrCreateActiveSessionSystemWorkspaceContext,

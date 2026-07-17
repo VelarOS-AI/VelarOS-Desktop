@@ -1,22 +1,29 @@
-# VelarOS Kernel 演进计划
+# VelarOS Kernel 与 AI 应用生态演进计划
 
-> 本文件定义 VelarOS 从当前桌面应用形态演进为 AI Agent OS Kernel 的路线。
+> 本文件定义 VelarOS 从当前桌面应用形态演进为个人 AI 操作系统与完整 AI 应用生态的路线，
+> VelarOS Kernel 是这条路线的共同系统根基。
 > 产品定位见 [product.md](./product.md)，工程组织规则见 [engineering.md](./engineering.md)。
 
 ## 演进目标
 
-VelarOS 的最终目标是成为上层 AI 产品可以复用的 Agent OS Kernel。
+VelarOS 的最终目标不是停在一款桌面应用，也不是只交付一个开发框架，而是成为属于个人的 AI
+操作系统与完整 AI 应用生态。VelarOS Kernel 是生态中可被不同 AI 产品复用的 Agent OS Kernel，
+负责提供共同的执行、能力、策略、记忆、状态和 API 根基。
 
-当前阶段仍然要先把桌面应用做出来。它是第一款验证产品，用来证明内核能支撑真实用户任务，并暴露 execution、capability、policy、memory 和 API 的设计问题。
+当前阶段仍然要先把 VelarOS Desktop 做成真实可用的首款产品。它既是个人 AI 操作系统当前的
+桌面 Shell，也是第一款验证产品和 reference product，用来证明内核能支撑真实用户任务，并暴露
+execution、capability、policy、memory 和 API 的设计问题。
 
 最终状态应该是：
 
 - 内核可以 headless 运行
 - Electron 桌面应用是第一款 reference product，并通过稳定 API 使用内核
 - 上层产品通过稳定 API 调用内核
+- 不同 AI 应用可以在同一内核上拥有自己的产品形态、领域能力和策略
 - 能力通过 capability provider 接入
 - 执行、工具、记忆、权限和产物都有统一状态模型
 - 所有长任务都可观测、可恢复、可审计
+- Skills、插件、provider、独立应用与产品 Shell 共同形成可持续扩展的生态
 
 ## 当前基础
 
@@ -76,7 +83,8 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 
 ### Phase 0：文档和边界收口
 
-目标：明确“先做桌面验证产品，最终沉淀 AI Agent OS Kernel”的双层路线。
+目标：明确“先做 Desktop 首款产品，以 VelarOS Kernel 为根基，最终形成个人 AI 操作系统与完整
+AI 应用生态”的三层路线。
 
 交付：
 
@@ -84,6 +92,7 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 - 更新演进计划
 - 标记过时的单一桌面产品路线
 - 明确桌面应用是第一验证产品和 reference product
+- 明确 VelarOS、VelarOS Kernel、VelarOS Desktop 与 AI 应用生态的层级
 - 在工程规范中明确 kernel 分层
 - 后续新设计必须先说明属于 kernel 还是 desktop reference product
 
@@ -91,11 +100,12 @@ Agent 内核越复杂，越需要 trace、replay、scenario eval 和 regression 
 
 - 文档不再把持续感知、提醒、日报等产品功能列为主线
 - 文档也不再否定当前桌面应用的验证价值
+- 官网和客户端不再把 VelarOS 定义成“AI 工作台”或三个工作区的集合
 - 新增能力默认按 runtime、capability、state、policy、API、desktop product 归属
 
 ### Phase 1：Desktop Reference Product
 
-目标：先把当前桌面应用做成能真实使用的第一验证产品。
+目标：先把当前桌面应用做成能真实使用的首款个人 AI 操作系统产品与第一验证产品。
 
 优先任务：
 

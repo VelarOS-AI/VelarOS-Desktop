@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactElement, useState } from 'react'
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
@@ -18,7 +18,6 @@ import {
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
 import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
-import { OnboardingOpenAccountMenuEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import type { PageId } from '@/config/pages.config'
 import { NewUserTour, requestTourStart } from '@/features/onboarding'
 import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
@@ -62,12 +61,6 @@ export function SidebarAccountMenu({
       : desktopUpdate.state.phase === 'error'
         ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
         : t('sidebar.updateAvailableLabel', { version: desktopUpdate.state.targetVersion ?? '' })
-
-  useEffect(() => {
-    const openAccountMenu = (): void => setOpen(true)
-    window.addEventListener(OnboardingOpenAccountMenuEventName, openAccountMenu)
-    return () => window.removeEventListener(OnboardingOpenAccountMenuEventName, openAccountMenu)
-  }, [])
 
   const navigate = (page: PageId): void => {
     setOpen(false)

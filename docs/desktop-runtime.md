@@ -1,15 +1,17 @@
-# VelarOS 桌面验证产品与系统能力专项
+# VelarOS Desktop 首款产品与系统能力专项
 
-> 本文件是桌面验证产品和本机系统能力接入说明。
+> 本文件是 VelarOS 首款产品、桌面 Shell 和本机系统能力接入说明。
 > VelarOS 的主演进路线见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。本文件不再承担“未来产品路线”职责。
 
 ## 当前定位
 
-当前仓库仍通过 Electron 桌面应用验证内核能力。这个桌面应用是 VelarOS Kernel 的第一款测试产品和 reference product，因此需要认真建设桌面入口、IPC、preload、renderer 和本机能力接入。
+当前仓库通过 Electron 桌面应用交付个人 AI 操作系统的首款真实产品并验证内核能力。VelarOS
+Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也是用户当前直接进入 VelarOS
+生态的桌面 Shell，因此需要认真建设桌面入口、IPC、preload、renderer 和本机能力接入。
 
 但这些能力的定位已经变化：
 
-- 桌面应用是 VelarOS Kernel 的第一验证产品
+- 桌面应用是 VelarOS Kernel 的第一验证产品，也是当前可交付的首款产品
 - 桌面 shell 是 Kernel API 的内置调用入口之一
 - 系统、工作区、浏览器能力是 capability provider 的候选形态
 - 桌面 UI 可以验证产品体验，但不能反向定义内核边界
@@ -222,6 +224,7 @@
 
 ## 结论
 
-桌面能力仍然重要，当前桌面应用也是 VelarOS 必须做好的第一测试产品。但它不是 VelarOS 的最终边界。
+桌面能力仍然重要，当前桌面应用也是 VelarOS 必须做好的首款真实产品。但它不是 VelarOS 的
+最终边界，不能反向把整个品牌定义成桌面 Agent、AI 工作台或若干工作空间的集合。
 
 它们是内核 capability layer 的一部分：负责把本机工作区、系统、浏览器和应用能力以受控、可审计、可扩展的方式暴露给 agent execution。

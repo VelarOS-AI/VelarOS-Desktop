@@ -80,7 +80,8 @@
 }
 
 .root.iconOnly.compacting {
-  background: color-mix(in srgb, var(--status-amber) 8%, transparent);
+  border-color: transparent;
+  background: transparent;
 }
 
 .iconOrb {

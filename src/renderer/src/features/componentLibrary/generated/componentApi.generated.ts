@@ -701,6 +701,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "DefaultCloseDelayMs"
     },
     {
+      "name": "CascadingMenu.keyboardNavigation",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
       "name": "CascadingMenu.onActiveSubmenuChange",
       "description": "Auto-generated from TypeScript props.",
       "type": "(submenuId: Nullable<string>) => void",

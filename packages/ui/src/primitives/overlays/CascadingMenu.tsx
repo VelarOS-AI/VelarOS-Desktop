@@ -6,6 +6,7 @@ import React, {
   type ReactNode,
   type Ref,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -35,6 +36,8 @@ const cascadingMenuClasses = {
 
 const ViewportPadding = 8
 const SubmenuViewportPadding = 16
+const CascadingMenuPanelSelector =
+  '.velar-cascading-menu-primary-panel, .velar-cascading-menu-submenu-panel'
 
 type CascadingMenuSide = ComponentPropsWithoutRef<typeof AnchoredPopover>['side']
 type CascadingMenuAlign = ComponentPropsWithoutRef<typeof AnchoredPopover>['align']
@@ -76,6 +79,7 @@ export interface CascadingMenuProps {
   children: (props: CascadingMenuRenderProps) => ReactNode
   className?: string
   closeDelayMs?: number
+  keyboardNavigation?: boolean
   onActiveSubmenuChange: (submenuId: Nullable<string>) => void
   onCloseSubmenus?: () => void
   onOpenChange: (open: boolean) => void
@@ -131,6 +135,7 @@ export function CascadingMenu({
   children,
   className,
   closeDelayMs = DefaultCloseDelayMs,
+  keyboardNavigation = false,
   onActiveSubmenuChange,
   onCloseSubmenus,
   onOpenChange,
@@ -143,6 +148,7 @@ export function CascadingMenu({
   widthStrategy = 'content',
 }: CascadingMenuProps): ReactElement {
   const closeTimerRef = useRef<TimerLease>(null)
+  const menuGridRef = useRef<HTMLDivElement>(null)
   const timersRef = useRef<TimerScope>(null)
   const submenuPanelsRef = useRef(new Set<HTMLDivElement>())
   const [submenuAnchorTop, setSubmenuAnchorTop] = useState(0)
@@ -390,6 +396,105 @@ export function CascadingMenu({
     [scheduleSubmenuClose]
   )
 
+  useEffect(() => {
+    const menuGrid = menuGridRef.current
+    if (!open || !keyboardNavigation || !menuGrid) return
+
+    const activeMenuGrid = menuGrid
+    const ownerDocument = activeMenuGrid.ownerDocument
+
+    function getPanelItems(panel: HTMLElement): HTMLButtonElement[] {
+      return Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).filter(
+        (item) =>
+          item.closest(CascadingMenuPanelSelector) === panel &&
+          !item.disabled &&
+          item.getAttribute('aria-disabled') !== 'true'
+      )
+    }
+
+    function focusMenuItem(item: HTMLButtonElement): void {
+      item.focus({ preventScroll: true })
+      item.scrollIntoView({ block: 'nearest' })
+    }
+
+    function handleKeyboardNavigation(event: KeyboardEvent): void {
+      if (event.defaultPrevented) return
+
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        close()
+        return
+      }
+
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+
+      const activeElement = ownerDocument.activeElement
+      const focusedMenuElement =
+        activeElement instanceof HTMLElement && activeMenuGrid.contains(activeElement)
+          ? activeElement
+          : null
+      const focusedPanel = focusedMenuElement?.closest<HTMLElement>(CascadingMenuPanelSelector)
+
+      if (
+        event.key === 'Enter' &&
+        focusedMenuElement instanceof HTMLButtonElement &&
+        focusedMenuElement.dataset.cascadingMenuSubmenuTrigger === 'true'
+      ) {
+        const submenuPanel = Array.from(activeMenuGrid.children).find(
+          (element) =>
+            element instanceof HTMLElement &&
+            element.classList.contains('velar-cascading-menu-submenu-panel')
+        )
+        const firstSubmenuItem =
+          submenuPanel instanceof HTMLElement ? getPanelItems(submenuPanel).first : null
+
+        if (firstSubmenuItem) {
+          event.preventDefault()
+          focusMenuItem(firstSubmenuItem)
+        }
+        return
+      }
+
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+
+      const primaryPanel = Array.from(activeMenuGrid.children).find(
+        (element) =>
+          element instanceof HTMLElement &&
+          element.classList.contains('velar-cascading-menu-primary-panel')
+      )
+      const navigationPanel = focusedPanel ?? primaryPanel
+      if (!(navigationPanel instanceof HTMLElement)) return
+
+      const items = getPanelItems(navigationPanel)
+      if (items.isEmpty) return
+
+      event.preventDefault()
+      const currentIndex =
+        focusedMenuElement instanceof HTMLButtonElement ? items.indexOf(focusedMenuElement) : -1
+      const nextIndex =
+        currentIndex < 0
+          ? event.key === 'ArrowDown'
+            ? 0
+            : items.length - 1
+          : event.key === 'ArrowDown'
+            ? (currentIndex + 1) % items.length
+            : (currentIndex - 1 + items.length) % items.length
+      const nextItem = items[nextIndex]
+      if (!nextItem) return
+
+      if (
+        navigationPanel === primaryPanel &&
+        nextItem.dataset.cascadingMenuSubmenuTrigger !== 'true'
+      ) {
+        closeSubmenus()
+      }
+      focusMenuItem(nextItem)
+    }
+
+    ownerDocument.addEventListener('keydown', handleKeyboardNavigation)
+    return () => ownerDocument.removeEventListener('keydown', handleKeyboardNavigation)
+  }, [close, closeSubmenus, keyboardNavigation, open])
+
   useUnmount(() => {
     timersRef.current?.dispose()
   })
@@ -420,6 +525,7 @@ export function CascadingMenu({
       onPointerLeave={handleContentPointerLeave}
     >
       <div
+        ref={menuGridRef}
         className={'velar-cascading-menu-grid'}
         data-submenu-align={submenuAlign}
         style={submenuGridStyle}

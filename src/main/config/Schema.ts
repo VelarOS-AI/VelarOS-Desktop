@@ -133,6 +133,30 @@ export const PersistedAppResourcePluginConfigSchema = z
   })
   .partial()
 
+/** 哈吉米实时语音的非敏感配置；API Key 单独进入系统安全存储。 */
+const PersistedRealtimeAudioProviderConfigSchema = z
+  .object({
+    baseURL: z.string().optional(),
+    model: z.string().optional(),
+    voice: z.string().optional(),
+    reasoningEffort: z.enum(['low', 'medium', 'high']).optional(),
+  })
+  .partial()
+
+export const PersistedRealtimeAudioConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    provider: z.enum(['velar', 'openai', 'google']).optional(),
+    providers: z
+      .object({
+        openai: PersistedRealtimeAudioProviderConfigSchema.optional(),
+        google: PersistedRealtimeAudioProviderConfigSchema.optional(),
+      })
+      .partial()
+      .optional(),
+  })
+  .partial()
+
 /** 提示词段启用状态覆盖。 */
 export const PersistedPromptSegmentOverrideSchema = z.object({
   id: z.string().trim(),
@@ -207,6 +231,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   browser: PersistedBrowserConfigSchema.optional(),
   appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
+  realtimeAudio: PersistedRealtimeAudioConfigSchema.optional(),
   memory: PersistedMemoryConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })

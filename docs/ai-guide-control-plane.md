@@ -38,9 +38,9 @@
 
 ## 新手引导两段式
 
-1. **固定起手（静态步骤，不依赖模型）**：欢迎 → 装 airjelly-injector（插件市场，等安装事件）→
-   模型设置选「AirJelly Auto」。起手必须静态：此时用户还没有可用模型，AI 引导没法跑。
-2. **AI 接管（动态引导）**：起手完成后编排器上线（跑在 AirJelly Auto / 辅助模型选择机制上）。
+1. **固定起手（静态步骤，不依赖模型）**：欢迎 → 选择角色、经验、工作区和感兴趣能力 →
+   按实际账号与已安装能力进入演示。起手必须静态：此时用户可能还没有可用模型。
+2. **AI 接管（动态引导）**：模型可用后编排器上线，始终使用用户当前配置的服务商；
    AI 用 `ui_guide` 出选项气泡（3-4 个兴趣点 + 自由输入框），按用户应答用 `ui_navigate` 带逛、
    `ui_guide` 讲解锚点、必要时 `send_task` 开演示会话发提示词展示真实运行效果。
    用户随时可跳过/退出；每步都有可见的窗口聚焦（窗口先行原则沿用）。
@@ -91,10 +91,19 @@ CLI 动词：`navigate` / `config get|patch` / `bubble show|wait|hide` / `schedu
 
 1. `AgentSurfaceId` union + `AgentSurfaceProfiles` 加 `guide`（最小上下文收集、禁子 agent、
    禁记忆自治）；参考 `docs/agent-surface-profiles.md`。
-2. `AuxiliaryModelTaskId` 加 `guideOrchestrator`（默认 chat-config——起手选完 AirJelly Auto
-   后即有模型可用；这是「先静态起手再 AI 接管」的根本原因）。
+2. `AuxiliaryModelTaskId` 加 `guideOrchestrator`（默认 chat-config，跟随当前配置服务商；
+   这是「先静态起手、确认模型可用后再 AI 接管」的根本原因）。
 3. 新建 guide 工具族（main 侧 native tools，直调 gateway 适配器，不走 HTTP）：
    `guide_show_bubble` / `guide_wait_result` / `guide_navigate` / `guide_demo_send`（包装
    send_task）/ `guide_read_state`（list_sessions+plugin list+config get 汇总）。
 4. 触发：静态 tour 收尾步（官方账号）出「让 AI 带你逛？」选项 → TourHost 经
    `rendererIpc.hooks.invokeVelarHookCommand` 或专用 IPC 启动编排器运行。
+
+## 哈吉米实时语音
+
+哈吉米是动态引导和日常控制的语音角色。设置页中的 Realtime 配置独立于普通聊天服务商：
+长期 OpenAI API Key 只进入主进程安全存储，主进程向 OpenAI 签发短期 client secret，宠物
+renderer 再用短期凭据建立 WebRTC 会话。远端语音由 `gpt-realtime-2.1` 生成，字幕事件同步写入
+哈吉米气泡；需要操作时通过 `open_velaros_page`、`show_velaros_guide`、`start_velaros_task`
+三个函数进入既有 hooks 控制面。正式任务继续由用户当前配置的服务商执行，不由 Realtime 模型
+替换聊天 provider。

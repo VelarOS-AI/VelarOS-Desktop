@@ -72,8 +72,13 @@ const browserActTargetSchema = z
         usage: ['targetAction=fill 使用字符串；targetAction=select 可使用字符串或字符串数组。'],
       })
     ),
+    waitForNavigation: z.boolean().optional().describe(
+      parameterDescription({
+        description: '动作后是否等待可能的页面导航完成。',
+        notes: ['默认对 click 短暂等待；显式 true 时按完整导航稳定窗口等待。'],
+      })
+    ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     if (input.targetAction === 'fill' && !isString(input.value)) {
       ctx.addIssue({
@@ -113,7 +118,6 @@ const browserActNavigateSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     if (!input.navigationAction && !input.url?.trim()) {
       ctx.addIssue({
@@ -164,7 +168,6 @@ const browserActScrollSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActTypeSchema = z
   .object({
@@ -175,7 +178,6 @@ const browserActTypeSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActPressKeySchema = z
   .object({
@@ -214,7 +216,6 @@ const browserActPressKeySchema = z
       })
     ),
   })
-  .strict()
 
 const browserActMoveMouseSchema = z
   .object({
@@ -230,7 +231,6 @@ const browserActMoveMouseSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActClickCoordinatesSchema = z
   .object({
@@ -265,7 +265,6 @@ const browserActClickCoordinatesSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActDragSchema = z
   .object({
@@ -295,7 +294,6 @@ const browserActDragSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActWaitForSelectorSchema = z
   .object({
@@ -330,7 +328,6 @@ const browserActWaitForSelectorSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActWaitForUrlSchema = z
   .object({
@@ -348,7 +345,6 @@ const browserActWaitForUrlSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActWaitForFunctionSchema = z
   .object({
@@ -367,7 +363,6 @@ const browserActWaitForFunctionSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActWaitForTextSchema = z
   .object({
@@ -385,7 +380,6 @@ const browserActWaitForTextSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActWaitSchema = z
   .object({
@@ -413,7 +407,6 @@ const browserActWaitSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     if (!isNumber(input.durationMs) && !isPresent(input.loadState)) {
       ctx.addIssue({
@@ -438,7 +431,6 @@ const browserActSetViewportSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActSetPageZoomSchema = z
   .object({
@@ -469,7 +461,6 @@ const browserActSetPageZoomSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     if (input.zoomAction === 'set' && !isNumber(input.zoomFactor)) {
       ctx.addIssue({
@@ -509,7 +500,6 @@ const browserNetworkMockResponseSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActConfigureNetworkSchema = z
   .object({
@@ -545,7 +535,6 @@ const browserActConfigureNetworkSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     if (
       !isPresent(input.offline)
@@ -581,7 +570,6 @@ const browserGeolocationSchema = z
       })
     ),
   })
-  .strict()
 
 const browserActConfigureEmulationSchema = z
   .object({
@@ -635,7 +623,6 @@ const browserActConfigureEmulationSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     if (
       !isPresent(input.colorScheme)
@@ -920,7 +907,6 @@ const browserActSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     const exactParseResult = browserActExactSchema.safeParse(input)
     if (exactParseResult.success) return
@@ -942,6 +928,7 @@ type ParsedBrowserActInput =
       targetAction: BrowserTargetActionKind
       target: BrowserTargetHintInput
       value?: BrowserTargetActionValue
+      waitForNavigation?: boolean
     }
   | {
       action: 'navigate'

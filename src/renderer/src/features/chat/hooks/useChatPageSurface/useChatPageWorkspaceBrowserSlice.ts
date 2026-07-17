@@ -26,12 +26,10 @@ export interface UseChatPageWorkspaceBrowserSliceResult
 
 export function useChatPageWorkspaceBrowserSlice({
   sessionId,
-  selectOrCreateBrowserWorkspaceContext,
   workspaceRefreshKey,
 }: UseChatPageWorkspaceBrowserSliceParams): UseChatPageWorkspaceBrowserSliceResult {
   const workspace = useChatPageWorkspaceSlice({
     sessionId,
-    selectOrCreateBrowserWorkspaceContext,
     workspaceRefreshKey,
   })
   const { workspaceOverview, persistedWorkspace, enterBrowserSite, leaveBrowserSite } = workspace

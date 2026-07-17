@@ -219,7 +219,6 @@ const browserFilesSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     const exactParseResult = browserFilesExactSchema.safeParse(input)
     if (exactParseResult.success) return

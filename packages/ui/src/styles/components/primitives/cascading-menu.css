@@ -126,8 +126,9 @@
   cursor: pointer;
 }
 
-.velar-cascading-menu-item:hover, .velar-cascading-menu-item:active, .velar-cascading-menu-item[data-active='true'] {
+.velar-cascading-menu-item:hover, .velar-cascading-menu-item:focus-visible, .velar-cascading-menu-item:active, .velar-cascading-menu-item[data-active='true'] {
   background: var(--cascading-menu-item-hover-bg);
+  outline: none;
   transform: none;
 }
 

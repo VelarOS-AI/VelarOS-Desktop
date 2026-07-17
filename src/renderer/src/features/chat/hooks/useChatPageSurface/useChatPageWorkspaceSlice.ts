@@ -5,10 +5,6 @@ import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 export interface UseChatPageWorkspaceSliceParams {
   sessionId: string
   workspaceRefreshKey: number
-  selectOrCreateBrowserWorkspaceContext?: (
-    url?: LooseOptional<string>,
-    contextId?: LooseOptional<string>
-  ) => boolean
 }
 
 export interface UseChatPageWorkspaceSliceResult {
@@ -23,7 +19,6 @@ export interface UseChatPageWorkspaceSliceResult {
 
 export function useChatPageWorkspaceSlice({
   sessionId,
-  selectOrCreateBrowserWorkspaceContext,
   workspaceRefreshKey,
 }: UseChatPageWorkspaceSliceParams): UseChatPageWorkspaceSliceResult {
   const {
@@ -37,10 +32,9 @@ export function useChatPageWorkspaceSlice({
   } = useSessionWorkspace(sessionId, workspaceRefreshKey)
   const enterBrowserWorkspaceSite = useCallback(
     async (url: string): Promise<void> => {
-      selectOrCreateBrowserWorkspaceContext?.(url)
       await enterBrowserSite(url)
     },
-    [enterBrowserSite, selectOrCreateBrowserWorkspaceContext]
+    [enterBrowserSite]
   )
 
   return {

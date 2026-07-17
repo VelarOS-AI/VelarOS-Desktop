@@ -121,7 +121,7 @@ const browserRecipeExactSchema = z.discriminatedUnion('action', [
         })
       ),
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('generate_skeleton_from_snapshot'),
@@ -148,7 +148,7 @@ const browserRecipeExactSchema = z.discriminatedUnion('action', [
         })
       ),
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('read_skeleton'),
@@ -160,27 +160,27 @@ const browserRecipeExactSchema = z.discriminatedUnion('action', [
         })
       ),
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('run_skeleton'),
       path: recipePathSchema,
       ...runOptionsFields,
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('read_run'),
       path: runPathSchema,
     })
-    .strict(),
+    ,
   z
     .object({
       action: z.literal('rerun_from_run'),
       path: runPathSchema,
       ...runOptionsFields,
     })
-    .strict(),
+    ,
 ])
 
 const browserRecipeSchema = z
@@ -273,7 +273,6 @@ const browserRecipeSchema = z
       })
     ),
   })
-  .strict()
   .superRefine((input, ctx) => {
     const exactParseResult = browserRecipeExactSchema.safeParse(input)
     if (exactParseResult.success) return

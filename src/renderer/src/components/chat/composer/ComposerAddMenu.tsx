@@ -1,11 +1,14 @@
-import { type ReactElement, useEffect } from 'react'
+import { type ReactElement, useCallback, useEffect } from 'react'
 import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { cn } from '@velaros/ui/lib/cn'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { BusinessCascadingMenu } from '@components/business/menu'
-import { OnboardingCloseComposerMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import {
+  dispatchOnboardingComposerAddMenuOpened,
+  OnboardingCloseComposerMenusEventName,
+} from '@utils/onboarding/onboardingInteractionEvents'
 
 import type { ComposerAddMenuProps } from './addMenu/composerAddMenu.types'
 import { ComposerAddMenuPrimaryPanel } from './addMenu/ComposerAddMenuPrimaryPanel'
@@ -36,17 +39,25 @@ export function ComposerAddMenu({
 }: ComposerAddMenuProps): ReactElement {
   const SubmenuDisclosureIcon = CaretRightIcon
   const isCompact = density === 'compact'
+  const handleMenuOpenChange = useCallback(
+    (nextOpen: boolean): void => {
+      onMenuOpenChange(nextOpen)
+      if (nextOpen) dispatchOnboardingComposerAddMenuOpened()
+    },
+    [onMenuOpenChange]
+  )
 
   useEffect(() => {
-    const closeMenu = (): void => onMenuOpenChange(false)
+    const closeMenu = (): void => handleMenuOpenChange(false)
     window.addEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
     return () => window.removeEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
-  }, [onMenuOpenChange])
+  }, [handleMenuOpenChange])
 
   return (
     <BusinessCascadingMenu
       open={menuOpen}
-      onOpenChange={onMenuOpenChange}
+      keyboardNavigation
+      onOpenChange={handleMenuOpenChange}
       activeSubmenuId={activeSubmenuId}
       onActiveSubmenuChange={onActiveSubmenuChangeFromCascading}
       onCloseSubmenus={onCloseSubmenus}

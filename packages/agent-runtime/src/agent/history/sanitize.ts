@@ -126,6 +126,18 @@ const MaxModelHistoryToolResultsSerializedLength = 280_000
  */
 const MinRecentToolResultsToProtect = 20
 const MaxRecentToolResultContentImagesToKeep = 1
+
+/**
+ * 浏览器页面快照类工具:结果是「当时页面」的 DOM 视图,一旦同类工具产生了更新的
+ * 快照,旧快照的大体积正文（inspect 单条可达 ~28K 字符）就只剩误导价值——按每个
+ * 工具只保留最新一条完整结果,旧的塌缩成可 recall 的句柄短语。
+ */
+const BrowserPageSnapshotToolNames = new Set([
+  'browser_inspect_page',
+  'browser_observe_actions',
+  'browser_query_elements',
+])
+const StaleBrowserSnapshotMinPruneLength = 2_000
 const HistoricalImagePlaceholder = '[historical image omitted before provider replay]'
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
 const HistoricalToolImagePlaceholder =
@@ -1000,6 +1012,81 @@ function pruneToolResultBinaryContentForProvider(
   return { history: nextHistory, changedMessages }
 }
 
+function buildStaleBrowserSnapshotStub(toolName: string, serializedValue: string): string {
+  try {
+    const parsed = JSON.parse(serializedValue) as Record<string, unknown>
+    const ref = parsed.ref ?? parsed.payloadRef
+    if (isString(ref) && !ref.isBlank) return JSON.stringify({
+        __contextRef: 'stale-page-snapshot',
+        toolName,
+        ref,
+        note: '此页面快照已被更新的同类快照取代；如确需旧页面数据，用 recall_context 按 ref 取回。',
+      })
+  } catch {
+    // arch-guard:silent-catch-ok 非 JSON 结果按纯文本截断降级。
+  }
+
+  return `${serializedValue.slice(0, 400)}…[stale page snapshot truncated; superseded by a newer snapshot of the same tool]`
+}
+
+/** 每个页面快照类工具只保留最新一条完整结果,更早的塌缩为句柄短语。 */
+function pruneStaleBrowserPageSnapshotsForProvider(
+  history: ModelMessage[]
+): ModelHistorySanitizationResult {
+  const latestByTool = new Map<string, string>()
+  history.forEach((message, messageIndex) => {
+    if (message.role !== 'tool' || !isArray(message.content)) return
+
+    const content: unknown[] = message.content
+    content.forEach((part, partIndex) => {
+      if (!isRecord(part) || part.type !== 'tool-result') return
+      const toolName = part.toolName
+      if (!isString(toolName) || !BrowserPageSnapshotToolNames.has(toolName)) return
+
+      latestByTool.set(toolName, `${messageIndex}:${partIndex}`)
+    })
+  })
+
+  if (latestByTool.size === 0) return { history, changedMessages: 0 }
+
+  let changedMessages = 0
+  const nextHistory = history.map((message, messageIndex) => {
+    if (message.role !== 'tool' || !isArray(message.content)) return message
+
+    let changed = false
+    const content: unknown[] = message.content
+    const nextContent = content.map((part, partIndex) => {
+      if (!isRecord(part) || part.type !== 'tool-result') return part
+      const toolName = part.toolName
+      if (!isString(toolName) || !BrowserPageSnapshotToolNames.has(toolName)) return part
+      if (latestByTool.get(toolName) === `${messageIndex}:${partIndex}`) return part
+
+      const output = part.output
+      if (!isRecord(output) || output.type !== 'text' || !isString(output.value)) return part
+      if (output.value.length < StaleBrowserSnapshotMinPruneLength) return part
+
+      changed = true
+      return {
+        ...part,
+        output: {
+          ...output,
+          value: buildStaleBrowserSnapshotStub(toolName, output.value),
+        },
+      }
+    })
+
+    if (!changed) return message
+
+    changedMessages += 1
+    return {
+      ...message,
+      content: nextContent as ModelMessage['content'],
+    } as ModelMessage
+  })
+
+  return { history: nextHistory, changedMessages }
+}
+
 function sanitizeToolCallPart(part: ToolCallPart): { part: ToolCallPart; changed: boolean } {
   const input = readToolInputRecord(part.input)
   const compactedInput = compactToolInputForModel(input)
@@ -1541,8 +1628,12 @@ export function sanitizeModelHistory(
   changedMessages += prunedHistory.changedMessages
   const prunedToolBinaryHistory = pruneToolResultBinaryContentForProvider(prunedHistory.history)
   changedMessages += prunedToolBinaryHistory.changedMessages
+  const prunedSnapshotHistory = pruneStaleBrowserPageSnapshotsForProvider(
+    prunedToolBinaryHistory.history
+  )
+  changedMessages += prunedSnapshotHistory.changedMessages
 
-  const sanitizedHistory = prunedToolBinaryHistory.history.map((message) => {
+  const sanitizedHistory = prunedSnapshotHistory.history.map((message) => {
     const result = sanitizeModelMessage(message)
     const textResult = sanitizeInvalidSurrogatesFromMessage(result.message)
     if (result.changed || textResult.changed) {

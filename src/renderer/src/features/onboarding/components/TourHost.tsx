@@ -14,7 +14,8 @@ import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import {
-  dispatchOnboardingOpenAccountMenu,
+  dispatchOnboardingShowBrowserSideChat,
+  readOnboardingBrowserPageChoice,
   readOnboardingProjectRoot,
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
@@ -23,7 +24,6 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
-import { showLocalDynamicGuideBubble } from '../model/dynamicGuideStore'
 import { readOnboardingProfile } from '../model/onboardingProfileStore'
 import {
   advanceTour,
@@ -179,17 +179,28 @@ export function TourHost(): Nullable<ReactElement> {
     if (
       status !== 'running' ||
       !currentStep ||
-      (!currentStep.demoDraftKey && !currentStep.resetComposer)
+      (!currentStep.demoDraftKey &&
+        !currentStep.demoDraftFromBrowserPageChoice &&
+        !currentStep.resetComposer)
     )
       return
 
-    const prompt = currentStep.demoDraftKey ? t(currentStep.demoDraftKey) : ''
+    const prompt = currentStep.demoDraftKey
+      ? t(currentStep.demoDraftKey)
+      : currentStep.demoDraftFromBrowserPageChoice
+        ? (readOnboardingBrowserPageChoice()?.prompt ?? '')
+        : ''
     const tryInsert = (attempt: number): void => {
       if (requestInsertChatDraft(prompt, { replace: true }) || attempt >= 15) return
       timers.after(250, () => tryInsert(attempt + 1), { label: 'tour.demoDraftRetry' })
     }
     tryInsert(0)
   }, [status, currentStep, t, timers])
+
+  useEffect(() => {
+    if (status !== 'running' || !currentStep?.ensureBrowserSideChatOpen) return
+    dispatchOnboardingShowBrowserSideChat()
+  }, [status, currentStep])
 
   // 步骤切换时立即做一次位置强制（锚点等待期间由 TourOverlay 周期性补触发）。
   useEffect(() => {
@@ -225,19 +236,8 @@ export function TourHost(): Nullable<ReactElement> {
     }
   }, [status, currentStep, tour])
 
-  const showRestartLocation = useMemoizedFn((): void => {
-    dispatchOnboardingOpenAccountMenu()
-    showLocalDynamicGuideBubble(`tour-restart-location-${Date.now()}`, {
-      anchorId: 'sidebar-account-tour',
-      title: t('tour.skipRestartTitle'),
-      body: t('tour.skipRestartBody'),
-      placement: 'right',
-    })
-  })
-
   const handleSkipTour = useMemoizedFn((): void => {
     skipTour()
-    showRestartLocation()
   })
 
   const handleProjectSurfaceChoice = useMemoizedFn(
@@ -288,7 +288,6 @@ export function TourHost(): Nullable<ReactElement> {
         greetingAutoDismissMs: 6000,
       })
       advanceTour()
-      showRestartLocation()
       return
     }
     advanceTour()
@@ -296,6 +295,14 @@ export function TourHost(): Nullable<ReactElement> {
 
   const handleRetreat = useMemoizedFn((): void => {
     retreatTour(currentStep?.retreatTargetStepId)
+  })
+
+  const handleSkipStep = useMemoizedFn((targetStepId?: string): void => {
+    if (targetStepId) {
+      goToTourStep(targetStepId)
+      return
+    }
+    advanceTour()
   })
 
   if (status !== 'running' || !currentStep) return null
@@ -307,6 +314,7 @@ export function TourHost(): Nullable<ReactElement> {
       stepNumber={stepIndex + 1}
       totalSteps={steps.length}
       onAdvance={handleAdvance}
+      onSkipStep={handleSkipStep}
       onRetreat={handleRetreat}
       onSkipTour={handleSkipTour}
       onEnsureLocation={ensureStepLocation}

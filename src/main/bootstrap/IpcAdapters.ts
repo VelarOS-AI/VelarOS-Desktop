@@ -10,6 +10,7 @@ import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
 import { MemoryIpc } from '../memory/Ipc'
 import { ModelIpc } from '../model/Ipc'
+import { RealtimeAudioIpc } from '../realtimeAudio/Ipc'
 import { SchedulerIpc } from '../scheduler/Ipc'
 import { ScheduleRuleGenerator } from '../scheduler/ScheduleRuleGenerator'
 import { SystemIpc } from '../system/Ipc'
@@ -95,6 +96,10 @@ const IpcDefinitions = [
   {
     id: 'model',
     create: (services): IpcAdapter => new ModelIpc(services.modelService),
+  },
+  {
+    id: 'realtime-audio',
+    create: (services): IpcAdapter => new RealtimeAudioIpc(services.realtimeAudioService),
   },
   {
     id: 'scheduler',

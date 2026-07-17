@@ -118,6 +118,58 @@
   overflow-wrap: anywhere;
 }
 
+.realtimeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin-bottom: 0.55rem;
+}
+
+.realtimeStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--ui-font-caption);
+  font-weight: 700;
+}
+
+.realtimeStatus::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  background: rgb(33 163 89);
+  box-shadow: 0 0 0 0.125rem rgb(33 163 89 / 20%);
+}
+
+.realtimeStatus[data-state='connecting']::before,
+.realtimeStatus[data-state='acting']::before {
+  background: rgb(218 143 27);
+  box-shadow: 0 0 0 0.125rem rgb(218 143 27 / 20%);
+}
+
+.realtimeStatus[data-state='speaking']::before {
+  animation: pet-realtime-pulse 800ms steps(2, jump-none) infinite;
+}
+
+.realtimeStop {
+  @apply cursor-pointer;
+  padding: 0.15rem 0.45rem;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--pet-ink);
+  font-size: var(--ui-font-caption);
+  font-weight: 700;
+}
+
+@keyframes pet-realtime-pulse {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+}
+
 /* 思考中「…」：三个像素点轮流亮（steps 保像素味）。 */
 .thinkingDots {
   display: flex;
@@ -157,6 +209,27 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.7rem;
+}
+
+.realtimeStart {
+  @apply flex shrink-0 cursor-pointer items-center justify-center;
+  width: 2rem;
+  padding: 0;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: var(--pet-paper);
+  color: var(--pet-ink);
+  box-shadow: 0.2rem 0.2rem 0 rgb(0 0 0 / 30%);
+}
+
+.realtimeStart:hover {
+  background: rgb(240 240 236);
+}
+
+.realtimeStart:active,
+.realtimeStop:active {
+  transform: translate(0.125rem, 0.125rem);
+  box-shadow: none;
 }
 
 /* 像素按钮：硬阴影，按下时位移+阴影收起（经典按压手感）。 */
@@ -242,6 +315,7 @@
   .creature,
   .speech,
   .status,
+  .realtimeStatus[data-state='speaking']::before,
   .thinkingDots span {
     animation: none;
   }

@@ -13,6 +13,8 @@ import {
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
 
+import { RealtimeAudioSettingsCard } from './RealtimeAudioSettingsCard'
+
 interface ModelSettingsSectionProps {
   providerCardRef?: RefObject<Nullable<HTMLDivElement>>
 }
@@ -58,6 +60,8 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           validationInvalidLabel: t('settings.providerValidationInvalid'),
         }}
       />
+
+      <RealtimeAudioSettingsCard />
 
       {!managedByCloud && (
         <SettingsSection

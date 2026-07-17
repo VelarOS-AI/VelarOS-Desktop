@@ -121,6 +121,34 @@ export function areBrowserSiteUrlsEquivalent(
   return !!leftKey && leftKey === rightKey
 }
 
+function normalizeBrowserPageUrlForComparison(
+  url?: LooseOptional<string>
+): LooseOptional<string> {
+  const displayUrl = normalizeBrowserDisplayUrl(url)
+  if (!displayUrl) return undefined
+
+  try {
+    return new URL(getBrowserUrlCandidate(displayUrl)).toString()
+  } catch (error) {
+    // arch-guard:silent-catch-ok 无法解析时仍可用稳定文本避免相同输入重复导航。
+    getBrowserAddressLog()?.debug('规范化浏览器页面比较地址失败', {
+      url: displayUrl,
+      error,
+    })
+    return displayUrl.toLowerCase()
+  }
+}
+
+/** 比较完整页面 URL；与站点级去重不同，路径、查询和 hash 都属于页面身份。 */
+export function areBrowserPageUrlsEquivalent(
+  leftUrl?: LooseOptional<string>,
+  rightUrl?: LooseOptional<string>
+): boolean {
+  const leftPageUrl = normalizeBrowserPageUrlForComparison(leftUrl)
+  const rightPageUrl = normalizeBrowserPageUrlForComparison(rightUrl)
+  return !!leftPageUrl && leftPageUrl === rightPageUrl
+}
+
 export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: string): string {
   const displayUrl = normalizeBrowserDisplayUrl(url)
   if (!displayUrl) return fallback

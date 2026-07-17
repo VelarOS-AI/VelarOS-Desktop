@@ -328,6 +328,11 @@ export const rendererIpc = {
     getChatConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
+    getRealtimeAudioSettings: () => invokeIpc(IpcChannel.RealtimeAudio_GetSettings),
+    updateRealtimeAudioSettings: (request) =>
+      invokeIpc(IpcChannel.RealtimeAudio_UpdateSettings, request),
+    createRealtimeAudioClientSecret: (request?) =>
+      invokeIpc(IpcChannel.RealtimeAudio_CreateClientSecret, request),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     installAppResourcePlugin: (request) =>
@@ -481,8 +486,7 @@ export const rendererIpc = {
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
-    createProjectDirectory: (name) =>
-      invokeIpc(IpcChannel.System_CreateProjectDirectory, { name }),
+    createProjectDirectory: (name) => invokeIpc(IpcChannel.System_CreateProjectDirectory, { name }),
     addWorkspaceRoot: (sessionId, path, options?: SystemWorkspaceRootAddOptions) =>
       invokeIpc(IpcChannel.System_AddWorkspaceRoot, {
         sessionId,

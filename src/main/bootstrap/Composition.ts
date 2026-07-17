@@ -56,6 +56,7 @@ import { MemoryService } from '../memory/Service'
 import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { ModelService } from '../model/Service'
 import { PetButlerService } from '../pet/PetButlerService'
+import { RealtimeAudioService } from '../realtimeAudio/Service'
 import { AirJellyInjectorRuntime } from '../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
@@ -75,6 +76,7 @@ import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
+import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
 import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
@@ -488,6 +490,11 @@ class MainComposition {
         allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
       }),
       modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
+      realtimeAudioService: new RealtimeAudioService(
+        configService,
+        new RealtimeAudioCredentialStore(),
+        { velarClient: cloudAccountService }
+      ),
       scheduledTaskService,
       flaggedTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
@@ -529,12 +536,20 @@ function createVelarHookCommandGateway(
   pluginOpDependencies: VelarHookPluginOpDependencies,
   desktopActions: SystemRuntimeDesktopActions = {}
 ): VelarHookCommandGateway {
-  const { appResourcePluginService, appResourcePluginInstaller, configService, guideRelay, controlPlaneAccess } =
-    pluginOpDependencies
+  const {
+    appResourcePluginService,
+    appResourcePluginInstaller,
+    configService,
+    guideRelay,
+    controlPlaneAccess,
+  } = pluginOpDependencies
   /** 控制面 op 内测门（official/administrator）；未达标直接判失败，不泄漏能力面。 */
   const assertControlPlaneAccess = (): void => {
     if (!controlPlaneAccess()) {
-      throw new AppError('VALIDATION', 'FEATURE_GATED: control-plane ops require an official/administrator account.')
+      throw new AppError(
+        'VALIDATION',
+        'FEATURE_GATED: control-plane ops require an official/administrator account.'
+      )
     }
   }
   /** 主窗口页面 id → hash 路径（settings 走 buildMainSettingsWindowRoute 深链）。 */

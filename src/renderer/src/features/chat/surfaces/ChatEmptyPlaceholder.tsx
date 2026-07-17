@@ -36,7 +36,7 @@ export function ChatEmptyPlaceholder({
     setLaunchFailed(false)
     try {
       await onLaunchWorkspace(space)
-      dispatchOnboardingWorkspaceDemoSelected(space, 'launcher')
+      dispatchOnboardingWorkspaceDemoSelected(space)
     } catch (error) {
       log.warn('从启动页创建工作区失败', { error, space })
       setLaunchFailed(true)

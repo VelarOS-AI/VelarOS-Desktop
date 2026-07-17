@@ -1,23 +1,35 @@
 import { isString } from '@velaros/core'
 
+import { precheckBrowserInlineScriptSyntax } from './BrowserEvaluateScriptBuilder'
 import type { BrowserPageWaitOptions } from './types'
 
 /** 构造页面等待脚本。 */
 class BrowserPageWaitScriptBuilder {
   public buildPageWaitScript(options: BrowserPageWaitOptions): string {
+    const functionExpression = this.normalizeString(options.functionExpression)
     const payload = JSON.stringify({
       durationMs: this.clampInteger(options.durationMs, 0, 60_000, 0),
       loadState: toNullable(options.loadState),
       timeoutMs: this.clampInteger(options.timeoutMs, 1, 60_000, 5_000),
       urlPattern: this.normalizeString(options.urlPattern),
-      functionExpression: this.normalizeString(options.functionExpression),
+      functionExpression,
       text: this.normalizeString(options.text),
     })
+    // 表达式内联进脚本源码而不是页面内 new Function（撞站点 CSP 的 unsafe-eval）；
+    // 语法坏掉的表达式退化为 null runner，并把编译错误落进 functionResult。
+    const functionSyntaxError = functionExpression
+      ? precheckBrowserInlineScriptSyntax(`return ( ${functionExpression} );`)
+      : null
+    const functionRunnerSource = functionExpression && !functionSyntaxError
+      ? `async function () { return ( ${functionExpression} ); }`
+      : 'null'
+    const initialFunctionResult = functionSyntaxError
+      ? JSON.stringify({ error: functionSyntaxError })
+      : 'null'
 
     return `(() => {
       const payload = ${payload}
       const startedAt = Date.now()
-      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
       const regexSpecialChars = new Set(['.', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '\\\\'])
       const escapeRegExp = (value) =>
         value.split('').map((char) => regexSpecialChars.has(char) ? '\\\\' + char : char).join('')
@@ -49,18 +61,9 @@ class BrowserPageWaitScriptBuilder {
         if (type === 'object') return Object.prototype.toString.call(value)
         return String(value)
       }
-      let functionRunner = null
+      const functionRunner = ${functionRunnerSource}
       let lastFunctionMatched = !payload.functionExpression
-      let lastFunctionResult = null
-      if (payload.functionExpression) {
-        try {
-          functionRunner = new AsyncFunction('return (' + payload.functionExpression + ')')
-        } catch (error) {
-          lastFunctionResult = {
-            error: error instanceof Error ? error.message : String(error),
-          }
-        }
-      }
+      let lastFunctionResult = ${initialFunctionResult}
       const matchesUrl = () => {
         if (!payload.urlPattern) return true
         const currentUrl = location.href

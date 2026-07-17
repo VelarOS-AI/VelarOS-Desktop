@@ -1,0 +1,507 @@
+import { AppError } from '@velaros/core/error'
+import type { RealtimeAudioClientSecret } from '@velaros/core/types'
+
+export interface PetRealtimeFunctionCall {
+  name: string
+  callId: string
+  arguments: Record<string, unknown>
+}
+
+export interface PetRealtimeFunctionOutput {
+  name: string
+  callId: string
+  output: Record<string, unknown>
+}
+
+export interface PetRealtimeTransportCallbacks {
+  onListening: () => void
+  onSpeechStarted: () => void
+  onSpeaking: () => void
+  onTranscriptDelta: (delta: string) => void
+  onTranscriptDone: (transcript: string) => void
+  onFunctionCalls: (calls: PetRealtimeFunctionCall[]) => void
+  onError: (message: string) => void
+}
+
+export interface PetRealtimeTransport {
+  dispose: () => void
+  sendFunctionOutputs: (outputs: PetRealtimeFunctionOutput[]) => void
+}
+
+interface OpenAIRealtimeServerEvent {
+  type?: unknown
+  delta?: unknown
+  transcript?: unknown
+  error?: { message?: unknown }
+  response?: { output?: unknown[] }
+}
+
+interface GeminiFunctionCall {
+  id?: unknown
+  name?: unknown
+  args?: unknown
+}
+
+interface GeminiLiveServerEvent {
+  setupComplete?: unknown
+  error?: { message?: unknown }
+  toolCall?: { functionCalls?: unknown[] }
+  serverContent?: {
+    inputTranscription?: { text?: unknown }
+    outputTranscription?: { text?: unknown }
+    modelTurn?: { parts?: unknown[] }
+    turnComplete?: unknown
+    generationComplete?: unknown
+  }
+}
+
+const HajimiInstructions = [
+  '你是哈吉米（Hajimi），VelarOS 的实时语音桌面管家猫。',
+  '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
+  '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
+  'open_velaros_page 用于打开页面；show_velaros_guide 用于聚焦并讲解界面；',
+  'start_velaros_task 用于把调研、写代码、网页自动化等重活交给当前配置的服务商执行。',
+  '不要声称动作已经完成，除非工具结果明确成功；工具失败时直接向用户解释。',
+].join('\n')
+
+const GeminiTools = [
+  {
+    functionDeclarations: [
+      {
+        name: 'open_velaros_page',
+        description: '在 VelarOS 主窗口打开指定页面；打开设置时可带设置页签。',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            page: {
+              type: 'STRING',
+              enum: [
+                'chat',
+                'workbench',
+                'tasks',
+                'archive',
+                'profile',
+                'usage',
+                'token-usage',
+                'settings',
+              ],
+            },
+            settingsTab: { type: 'STRING' },
+          },
+          required: ['page'],
+        },
+      },
+      {
+        name: 'show_velaros_guide',
+        description: '在 VelarOS 主窗口聚焦一个功能位置并展示简短教学。',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            anchorId: { type: 'STRING' },
+            title: { type: 'STRING' },
+            body: { type: 'STRING' },
+          },
+          required: ['title', 'body'],
+        },
+      },
+      {
+        name: 'start_velaros_task',
+        description: '创建正式任务，让 VelarOS 当前配置的服务商执行较长或需要工具的工作。',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            message: { type: 'STRING' },
+            browserSiteUrl: { type: 'STRING' },
+          },
+          required: ['message'],
+        },
+      },
+    ],
+  },
+] as const
+
+function parseArguments(value: unknown): Record<string, unknown> {
+  if (isObject(value)) return value as Record<string, unknown>
+  if (!isString(value)) return {}
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return isObject(parsed) ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    // arch-guard:silent-catch-ok 厂商工具参数异常时按空参数返回，让工具输出可解释错误。
+    return {}
+  }
+}
+
+function parseOpenAIFunctionCall(value: unknown): Nullable<PetRealtimeFunctionCall> {
+  if (!isObject(value)) return null
+  const record = value as Record<string, unknown>
+  if (record.type !== 'function_call' || !isString(record.name) || !isString(record.call_id))
+    return null
+  return {
+    name: record.name,
+    callId: record.call_id,
+    arguments: parseArguments(record.arguments),
+  }
+}
+
+/** OpenAI Realtime / Velar 当前路由：媒体走 WebRTC，事件与工具走 data channel。 */
+export async function connectOpenAIRealtime(
+  secret: RealtimeAudioClientSecret,
+  microphone: MediaStream,
+  openingPrompt: string,
+  callbacks: PetRealtimeTransportCallbacks
+): Promise<PetRealtimeTransport> {
+  const peer = new RTCPeerConnection()
+  const audio = new Audio()
+  audio.autoplay = true
+  const channel = peer.createDataChannel('oai-events')
+  let disposed = false
+
+  const dispose = (): void => {
+    if (disposed) return
+    disposed = true
+    microphone.getTracks().forEach((track) => track.stop())
+    channel.close()
+    peer.close()
+    audio.pause()
+    audio.srcObject = null
+  }
+
+  const microphoneTrack = microphone.getAudioTracks()[0]
+  if (!microphoneTrack) {
+    dispose()
+    throw new AppError('PLATFORM', '麦克风没有提供可用的音频轨道。')
+  }
+  peer.addTrack(microphoneTrack, microphone)
+  peer.addEventListener('track', (event) => {
+    const stream = event.streams[0]
+    if (!stream) return
+    audio.srcObject = stream
+    void audio.play().catch(() => undefined)
+  })
+  peer.addEventListener('connectionstatechange', () => {
+    if (disposed || (peer.connectionState !== 'failed' && peer.connectionState !== 'disconnected'))
+      return
+    callbacks.onError('Realtime connection was interrupted')
+    dispose()
+  })
+  channel.addEventListener('open', () => {
+    callbacks.onListening()
+    channel.send(
+      JSON.stringify({
+        type: 'conversation.item.create',
+        item: {
+          type: 'message',
+          role: 'user',
+          content: [{ type: 'input_text', text: openingPrompt }],
+        },
+      })
+    )
+    channel.send(JSON.stringify({ type: 'response.create' }))
+  })
+  channel.addEventListener('message', (messageEvent) => {
+    if (!isString(messageEvent.data)) return
+    let event: OpenAIRealtimeServerEvent
+    try {
+      event = JSON.parse(messageEvent.data) as OpenAIRealtimeServerEvent
+    } catch {
+      // arch-guard:silent-catch-ok 忽略非 JSON data-channel 帧。
+      return
+    }
+    if (!isString(event.type)) return
+    if (event.type === 'input_audio_buffer.speech_started') {
+      callbacks.onSpeechStarted()
+      return
+    }
+    if (event.type === 'response.output_audio_transcript.delta' && isString(event.delta)) {
+      callbacks.onSpeaking()
+      callbacks.onTranscriptDelta(event.delta)
+      return
+    }
+    if (event.type === 'response.output_audio_transcript.done' && isString(event.transcript)) {
+      callbacks.onTranscriptDone(event.transcript)
+      return
+    }
+    if (event.type === 'response.done') {
+      const calls = (event.response?.output ?? []).map(parseOpenAIFunctionCall).filter(isPresent)
+      if (!calls.isEmpty) callbacks.onFunctionCalls(calls)
+      else callbacks.onListening()
+      return
+    }
+    if (event.type === 'error') {
+      callbacks.onError(isString(event.error?.message) ? event.error.message : 'Realtime API error')
+      dispose()
+    }
+  })
+
+  try {
+    const offer = await peer.createOffer()
+    await peer.setLocalDescription(offer)
+    const response = await fetch(secret.realtimeEndpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secret.value}`,
+        'Content-Type': 'application/sdp',
+      },
+      body: offer.sdp,
+    })
+    if (!response.ok) {
+      throw new AppError('NETWORK', `Realtime WebRTC 连接失败（HTTP ${response.status}）。`)
+    }
+    await peer.setRemoteDescription({ type: 'answer', sdp: await response.text() })
+  } catch (error) {
+    dispose()
+    throw error
+  }
+
+  return {
+    dispose,
+    sendFunctionOutputs: (outputs) => {
+      if (disposed || channel.readyState !== 'open') return
+      outputs.forEach((output) => {
+        channel.send(
+          JSON.stringify({
+            type: 'conversation.item.create',
+            item: {
+              type: 'function_call_output',
+              call_id: output.callId,
+              output: JSON.stringify(output.output),
+            },
+          })
+        )
+      })
+      channel.send(JSON.stringify({ type: 'response.create' }))
+    },
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
+  }
+  return btoa(binary)
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+function resampleToPCM16(input: Float32Array, sourceRate: number, targetRate: number): Uint8Array {
+  const ratio = sourceRate / targetRate
+  const sampleCount = Math.max(1, Math.floor(input.length / ratio))
+  const output = new Int16Array(sampleCount)
+  for (let outputIndex = 0; outputIndex < sampleCount; outputIndex += 1) {
+    const start = Math.floor(outputIndex * ratio)
+    const end = Math.min(input.length, Math.max(start + 1, Math.floor((outputIndex + 1) * ratio)))
+    let sum = 0
+    for (let inputIndex = start; inputIndex < end; inputIndex += 1) sum += input[inputIndex] ?? 0
+    const sample = Math.max(-1, Math.min(1, sum / (end - start)))
+    output[outputIndex] = sample < 0 ? sample * 0x8000 : sample * 0x7fff
+  }
+  return new Uint8Array(output.buffer)
+}
+
+function mapGeminiThinkingLevel(
+  effort: RealtimeAudioClientSecret['reasoningEffort']
+): 'LOW' | 'HIGH' {
+  return effort === 'low' ? 'LOW' : 'HIGH'
+}
+
+/** Gemini Live：短期 token 走受限 WebSocket，麦克风/扬声器使用 16-bit PCM。 */
+export async function connectGeminiRealtime(
+  secret: RealtimeAudioClientSecret,
+  microphone: MediaStream,
+  openingPrompt: string,
+  callbacks: PetRealtimeTransportCallbacks
+): Promise<PetRealtimeTransport> {
+  if (!microphone.getAudioTracks()[0]) {
+    microphone.getTracks().forEach((track) => track.stop())
+    throw new AppError('PLATFORM', '麦克风没有提供可用的音频轨道。')
+  }
+  const socketURL = `${secret.realtimeEndpoint}?access_token=${encodeURIComponent(secret.value)}`
+  const socket = new WebSocket(socketURL)
+  const InputAudioContext = window.AudioContext
+  const inputContext = new InputAudioContext()
+  const outputContext = new InputAudioContext()
+  const source = inputContext.createMediaStreamSource(microphone)
+  const processor = inputContext.createScriptProcessor(2048, 1, 1)
+  const silentGain = inputContext.createGain()
+  silentGain.gain.value = 0
+  source.connect(processor)
+  processor.connect(silentGain)
+  silentGain.connect(inputContext.destination)
+  let disposed = false
+  let readyForAudio = false
+  let nextOutputAt = 0
+  const playingSources = new Set<AudioBufferSourceNode>()
+
+  const dispose = (): void => {
+    if (disposed) return
+    disposed = true
+    readyForAudio = false
+    microphone.getTracks().forEach((track) => track.stop())
+    processor.disconnect()
+    source.disconnect()
+    silentGain.disconnect()
+    playingSources.forEach((playingSource) => playingSource.stop())
+    playingSources.clear()
+    socket.close()
+    void inputContext.close().catch(() => undefined)
+    void outputContext.close().catch(() => undefined)
+  }
+
+  const playPCM = (encoded: string): void => {
+    const bytes = base64ToBytes(encoded)
+    const sampleCount = Math.floor(bytes.byteLength / 2)
+    if (sampleCount <= 0) return
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const samples = new Float32Array(sampleCount)
+    for (let index = 0; index < sampleCount; index += 1) {
+      samples[index] = view.getInt16(index * 2, true) / 0x8000
+    }
+    const buffer = outputContext.createBuffer(1, sampleCount, 24_000)
+    buffer.copyToChannel(samples, 0)
+    const playingSource = outputContext.createBufferSource()
+    playingSource.buffer = buffer
+    playingSource.connect(outputContext.destination)
+    playingSources.add(playingSource)
+    const startsAt = Math.max(outputContext.currentTime, nextOutputAt)
+    nextOutputAt = startsAt + buffer.duration
+    playingSource.addEventListener('ended', () => playingSources.delete(playingSource))
+    playingSource.start(startsAt)
+    callbacks.onSpeaking()
+  }
+
+  processor.addEventListener('audioprocess', (event) => {
+    if (!readyForAudio || disposed || socket.readyState !== WebSocket.OPEN) return
+    const pcm = resampleToPCM16(
+      event.inputBuffer.getChannelData(0),
+      inputContext.sampleRate,
+      16_000
+    )
+    socket.send(
+      JSON.stringify({
+        realtimeInput: {
+          audio: {
+            data: bytesToBase64(pcm),
+            mimeType: 'audio/pcm;rate=16000',
+          },
+        },
+      })
+    )
+  })
+
+  socket.addEventListener('open', () => {
+    socket.send(
+      JSON.stringify({
+        setup: {
+          model: `models/${secret.model.replace(/^models\//u, '')}`,
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: secret.voice } },
+            },
+            thinkingConfig: { thinkingLevel: mapGeminiThinkingLevel(secret.reasoningEffort) },
+          },
+          systemInstruction: { parts: [{ text: HajimiInstructions }] },
+          tools: GeminiTools,
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+        },
+      })
+    )
+  })
+  socket.addEventListener('message', (event) => {
+    if (!isString(event.data)) return
+    let message: GeminiLiveServerEvent
+    try {
+      message = JSON.parse(event.data) as GeminiLiveServerEvent
+    } catch {
+      // arch-guard:silent-catch-ok 忽略 Gemini Live 的非 JSON 帧。
+      return
+    }
+    if (message.setupComplete) {
+      readyForAudio = true
+      void inputContext.resume()
+      void outputContext.resume()
+      callbacks.onListening()
+      socket.send(
+        JSON.stringify({
+          clientContent: {
+            turns: [{ role: 'user', parts: [{ text: openingPrompt }] }],
+            turnComplete: true,
+          },
+        })
+      )
+    }
+    if (isString(message.error?.message)) {
+      callbacks.onError(message.error.message)
+      dispose()
+      return
+    }
+    if (isString(message.serverContent?.inputTranscription?.text)) {
+      callbacks.onSpeechStarted()
+    }
+    if (isString(message.serverContent?.outputTranscription?.text)) {
+      callbacks.onTranscriptDelta(message.serverContent.outputTranscription.text)
+    }
+    const parts = message.serverContent?.modelTurn?.parts ?? []
+    parts.forEach((part) => {
+      if (!isObject(part)) return
+      const inlineData = (part as { inlineData?: unknown }).inlineData
+      if (!isObject(inlineData)) return
+      const data = (inlineData as { data?: unknown }).data
+      if (isString(data)) playPCM(data)
+    })
+    const functionCalls = (message.toolCall?.functionCalls ?? [])
+      .map((value): Nullable<PetRealtimeFunctionCall> => {
+        const call = value as GeminiFunctionCall
+        if (!isString(call.name) || !isString(call.id)) return null
+        return { name: call.name, callId: call.id, arguments: parseArguments(call.args) }
+      })
+      .filter(isPresent)
+    if (!functionCalls.isEmpty) callbacks.onFunctionCalls(functionCalls)
+    else if (message.serverContent?.turnComplete || message.serverContent?.generationComplete) {
+      callbacks.onListening()
+    }
+  })
+  socket.addEventListener('error', () => {
+    if (disposed) return
+    callbacks.onError('Gemini Live connection failed')
+    dispose()
+  })
+  socket.addEventListener('close', () => {
+    if (disposed) return
+    callbacks.onError('Gemini Live connection was interrupted')
+    dispose()
+  })
+
+  try {
+    await Promise.all([inputContext.resume(), outputContext.resume()])
+  } catch (error) {
+    dispose()
+    throw error
+  }
+  return {
+    dispose,
+    sendFunctionOutputs: (outputs) => {
+      if (disposed || socket.readyState !== WebSocket.OPEN) return
+      socket.send(
+        JSON.stringify({
+          toolResponse: {
+            functionResponses: outputs.map((output) => ({
+              id: output.callId,
+              name: output.name,
+              response: { result: output.output },
+            })),
+          },
+        })
+      )
+    },
+  }
+}

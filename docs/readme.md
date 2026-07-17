@@ -1,6 +1,7 @@
 # VelarOS 文档中心
 
-> 本目录是 VelarOS Desktop 的长期知识库。文档按“产品事实、当前架构、工程规范、运行维护、历史档案”分层；历史计划不能冒充当前实现。
+> 本目录是 VelarOS、VelarOS Kernel 与首款产品 VelarOS Desktop 的长期知识库。文档按“产品与
+> 生态事实、当前架构、工程规范、运行维护、历史档案”分层；历史计划不能冒充当前实现。
 
 ## 第一次阅读
 
@@ -12,73 +13,74 @@
 
 ## 1. 产品
 
-| 文档 | 状态 | 用途 |
-| --- | --- | --- |
-| [product.md](./product.md) | 现行 | 桌面产品定位、能力、边界与官网表达 |
-| [brand.md](./brand.md) | 现行 | 名称、语气、视觉与截图规则 |
-| [history.md](./history.md) | 历史总览 | 产品和技术如何演进到今天 |
-| [design-principles.md](./design-principles.md) | 现行 | 新增机制前的减法与所有权原则 |
-| [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 专题规格 | 记忆树已确认需求；不等于全部已发布 |
-| [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 候选架构 | 记忆树数据模型和演进设计 |
+| 文档                                                                         | 状态     | 用途                                                        |
+| ---------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| [product.md](./product.md)                                                   | 现行     | VelarOS、Kernel、Desktop 与 AI 应用生态的产品层级和对外表达 |
+| [brand.md](./brand.md)                                                       | 现行     | 个人 AI 操作系统品牌、语气、视觉与禁止降维的表达规则        |
+| [history.md](./history.md)                                                   | 历史总览 | 产品和技术如何演进到今天                                    |
+| [design-principles.md](./design-principles.md)                               | 现行     | 新增机制前的减法与所有权原则                                |
+| [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 专题规格 | 记忆树已确认需求；不等于全部已发布                          |
+| [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 候选架构 | 记忆树数据模型和演进设计                                    |
 
 ## 2. 技术与架构
 
-| 文档 | 用途 |
-| --- | --- |
-| [architecture-map.md](./architecture-map.md) | 启动、聊天执行、Agent、工具、Workspace 的主路径 |
-| [engineering.md](./engineering.md) | 目录、package 和代码归属 |
-| [modules/readme.md](./modules/readme.md) | 模块级文档总索引 |
-| [agent-role-execution.md](./agent-role-execution.md) | 角色、执行和派发边界 |
-| [agent-surface-profiles.md](./agent-surface-profiles.md) | Chat、Workbench、Browser 等专用场景的隔离 |
-| [context-management-architecture.md](./context-management-architecture.md) | 上下文治理架构 |
-| [context-compaction.md](./context-compaction.md) | 长历史压缩与保护区 |
-| [tool-result-compaction.md](./tool-result-compaction.md) | 工具结果折叠和召回 |
-| [tool-surface-profiles.md](./tool-surface-profiles.md) | 工具面按产品场景收敛 |
-| [prompt-architecture.md](./prompt-architecture.md) | Prompt 组成和 owner |
-| [chat-session-persistence.md](./chat-session-persistence.md) | 会话写入、恢复和生命周期 |
-| [storage-schema.md](./storage-schema.md) | 正式存储基线与版本化迁移规则 |
-| [workbench-editor.md](./workbench-editor.md) | Workbench 编辑器结构与行为 |
-| [hooks.md](./hooks.md) | renderer React hooks 选择手册（ahooks/项目专有） |
-| [ai-guide-control-plane.md](./ai-guide-control-plane.md) | AI 引导与应用控制面架构（hooks 升格正式能力） |
-| [onboarding-tour.md](./onboarding-tour.md) | 新手引导系统（静态 tour + AI 动态气泡基元） |
-| [pet-butler.md](./pet-butler.md) | 桌宠管家：headless agent + 临时对话窗口 + 记忆沉淀 |
-| [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 工作区协作和租约 |
-| [dev-environment-context-plan.md](./dev-environment-context-plan.md) | 系统观测、项目发现与证据化推断的实施规划 |
+| 文档                                                                               | 用途                                               |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [architecture-map.md](./architecture-map.md)                                       | 启动、聊天执行、Agent、工具、Workspace 的主路径    |
+| [engineering.md](./engineering.md)                                                 | 目录、package 和代码归属                           |
+| [modules/readme.md](./modules/readme.md)                                           | 模块级文档总索引                                   |
+| [agent-role-execution.md](./agent-role-execution.md)                               | 角色、执行和派发边界                               |
+| [agent-surface-profiles.md](./agent-surface-profiles.md)                           | Chat、Workbench、Browser 等专用场景的隔离          |
+| [context-management-architecture.md](./context-management-architecture.md)         | 上下文治理架构                                     |
+| [context-compaction.md](./context-compaction.md)                                   | 长历史压缩与保护区                                 |
+| [tool-result-compaction.md](./tool-result-compaction.md)                           | 工具结果折叠和召回                                 |
+| [tool-surface-profiles.md](./tool-surface-profiles.md)                             | 工具面按产品场景收敛                               |
+| [prompt-architecture.md](./prompt-architecture.md)                                 | Prompt 组成和 owner                                |
+| [chat-session-persistence.md](./chat-session-persistence.md)                       | 会话写入、恢复和生命周期                           |
+| [storage-schema.md](./storage-schema.md)                                           | 正式存储基线与版本化迁移规则                       |
+| [workbench-editor.md](./workbench-editor.md)                                       | Workbench 编辑器结构与行为                         |
+| [hooks.md](./hooks.md)                                                             | renderer React hooks 选择手册（ahooks/项目专有）   |
+| [ai-guide-control-plane.md](./ai-guide-control-plane.md)                           | AI 引导与应用控制面架构（hooks 升格正式能力）      |
+| [onboarding-tour.md](./onboarding-tour.md)                                         | 新手引导系统（静态 tour + AI 动态气泡基元）        |
+| [pet-butler.md](./pet-butler.md)                                                   | 桌宠管家：headless agent + 临时对话窗口 + 记忆沉淀 |
+| [workspace-collaboration-coordinator.md](./workspace-collaboration-coordinator.md) | 工作区协作和租约                                   |
+| [dev-environment-context-plan.md](./dev-environment-context-plan.md)               | 系统观测、项目发现与证据化推断的实施规划           |
 
-长期内核方向见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。它是方向性文档，不能替代当前架构地图。
+Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。它定义演进目标，
+不能替代描述当前代码 owner 的架构地图。
 
 ## 3. 工程规范
 
-| 文档 | 用途 |
-| --- | --- |
-| [rules.md](./rules.md) | 全仓库硬规则 |
-| [js-ts-code-style.md](./js-ts-code-style.md) | JS/TS、缺席值和数据重组规则 |
-| [service-rules.md](./service-rules.md) | main、preload、IPC、shared 边界 |
-| [renderer-rules.md](./renderer-rules.md) | renderer 组件、hooks 与样式规则 |
-| [frontend-development.md](./frontend-development.md) | 前端开发速查 |
-| [frontend/css-standard.md](./frontend/css-standard.md) | CSS 与布局标准 |
-| [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md) | 聊天流式渲染串行铁律（单一起搏权威） |
-| [frontend/renderer-stale-chunk-selfheal.md](./frontend/renderer-stale-chunk-selfheal.md) | 消息渲染失败根治：陈旧 chunk 机制与四层防御 |
-| [frontend/html-artifact-streaming.md](./frontend/html-artifact-streaming.md) | HTML artifact 流式渲染：协议解析开关的权威来源（会话级 feature） |
-| [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md) | 工具结果截断根治：预算体系、数据保全与续读契约 |
-| [office-tools-hardening.md](./office-tools-hardening.md) | Office 工具族首次验收：三个致命 bug 根治与依赖清单 |
-| [ui-velar-surfaces.md](./ui-velar-surfaces.md) | Velar 浅色业务表面约定 |
-| [harness/readme.md](./harness/readme.md) | AI 修改、验证与交接总协议 |
-| [harness/documentation-sync.md](./harness/documentation-sync.md) | 代码变化应同步哪份文档 |
-| [package-scripts.md](./package-scripts.md) | 根命令与 package scripts |
+| 文档                                                                                     | 用途                                                             |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [rules.md](./rules.md)                                                                   | 全仓库硬规则                                                     |
+| [js-ts-code-style.md](./js-ts-code-style.md)                                             | JS/TS、缺席值和数据重组规则                                      |
+| [service-rules.md](./service-rules.md)                                                   | main、preload、IPC、shared 边界                                  |
+| [renderer-rules.md](./renderer-rules.md)                                                 | renderer 组件、hooks 与样式规则                                  |
+| [frontend-development.md](./frontend-development.md)                                     | 前端开发速查                                                     |
+| [frontend/css-standard.md](./frontend/css-standard.md)                                   | CSS 与布局标准                                                   |
+| [frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md)   | 聊天流式渲染串行铁律（单一起搏权威）                             |
+| [frontend/renderer-stale-chunk-selfheal.md](./frontend/renderer-stale-chunk-selfheal.md) | 消息渲染失败根治：陈旧 chunk 机制与四层防御                      |
+| [frontend/html-artifact-streaming.md](./frontend/html-artifact-streaming.md)             | HTML artifact 流式渲染：协议解析开关的权威来源（会话级 feature） |
+| [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md)             | 工具结果截断根治：预算体系、数据保全与续读契约                   |
+| [office-tools-hardening.md](./office-tools-hardening.md)                                 | Office 工具族首次验收：三个致命 bug 根治与依赖清单               |
+| [ui-velar-surfaces.md](./ui-velar-surfaces.md)                                           | Velar 浅色业务表面约定                                           |
+| [harness/readme.md](./harness/readme.md)                                                 | AI 修改、验证与交接总协议                                        |
+| [harness/documentation-sync.md](./harness/documentation-sync.md)                         | 代码变化应同步哪份文档                                           |
+| [package-scripts.md](./package-scripts.md)                                               | 根命令与 package scripts                                         |
 
 ## 4. 问题、排障与踩坑
 
-| 文档 | 用途 |
-| --- | --- |
-| [gotchas.md](./gotchas.md) | 已复现、已解释、可防回归的工程坑 |
-| [logging.md](./logging.md) | 日志位置、级别和排查入口 |
-| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴专项 |
-| [dev-startup-performance.md](./dev-startup-performance.md) | 开发启动性能与测量 |
-| [packaging.md](./packaging.md) | 打包、签名、资源和分发 |
-| [account-device-seats.md](./account-device-seats.md) | 账号设备座位模型：登录抢占、官网设备管理、离线租约参数（跨 Cloud/Desktop/Website） |
-| [release-candidates.md](./release-candidates.md) | 当前私有 Release 候选链路 |
-| [headless-driving.md](./headless-driving.md) | Velar Hooks 无头驱动与常见失败 |
+| 文档                                                                       | 用途                                                                               |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [gotchas.md](./gotchas.md)                                                 | 已复现、已解释、可防回归的工程坑                                                   |
+| [logging.md](./logging.md)                                                 | 日志位置、级别和排查入口                                                           |
+| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴专项                                                              |
+| [dev-startup-performance.md](./dev-startup-performance.md)                 | 开发启动性能与测量                                                                 |
+| [packaging.md](./packaging.md)                                             | 打包、签名、资源和分发                                                             |
+| [account-device-seats.md](./account-device-seats.md)                       | 账号设备座位模型：登录抢占、官网设备管理、离线租约参数（跨 Cloud/Desktop/Website） |
+| [release-candidates.md](./release-candidates.md)                           | 当前私有 Release 候选链路                                                          |
+| [headless-driving.md](./headless-driving.md)                               | Velar Hooks 无头驱动与常见失败                                                     |
 
 当前缺陷必须由可复现证据和 owner 文档承载；不要把一次性聊天结论直接写成“已知问题”。已经完成的审计、评审和实施计划进入历史档案。
 

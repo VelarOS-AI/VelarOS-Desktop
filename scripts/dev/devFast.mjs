@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { resolveConfig } from 'electron-vite'
 import { build as esbuild } from 'esbuild'
@@ -717,6 +718,13 @@ async function main() {
   logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
 
   if (options.buildOnly) return
+
+  // 未发布的最新 Skill 还不在远端 Release 清单里。开发实例每次启动都从源码重新
+  // 打包本地市场，保证设置页与新手引导看到的就是当前工作树，而不是旧版远端目录。
+  if (!process.env.VELAROS_SKILL_MARKET_BASE?.trim()) {
+    await import('../build/packageSkillMarket.mjs')
+    process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(join(options.root, 'dist-skills')).href
+  }
 
   await cleanupStaleElectronProcessGroup()
   await startRendererAndElectron(options)

@@ -1117,8 +1117,10 @@
   cursor: pointer;
 }
 
-.composerPluginItem:hover {
-  background: var(--composer-plugin-bg);
+.composerPluginItem:hover,
+.composerPluginItem:focus-visible {
+  background: var(--composer-plugin-bg, var(--background-muted));
+  outline: none;
 }
 
 .composerMenuItem:disabled,
@@ -1531,6 +1533,17 @@
   background: var(--chat-input-send-disabled);
   color: var(--chat-input-send-disabled-fg);
   transform: none;
+}
+
+/* 引导的任务准备阶段允许继续编辑草稿，但正式发送只能在发送步骤发生。 */
+:global(html[data-tour-composer-send-locked='true']) .sendButton {
+  pointer-events: none;
+  color: var(--chat-input-send-disabled-fg);
+  background: var(--chat-input-send-disabled);
+  border-color: transparent;
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.7;
 }
 
 .stopButton {

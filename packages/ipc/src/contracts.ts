@@ -124,6 +124,10 @@ import type {
   ModelPricingCatalog,
   OnboardingGuideCommandEvent,
   ProviderModelCatalog,
+  RealtimeAudioClientSecret,
+  RealtimeAudioClientSecretRequest,
+  RealtimeAudioSettingsSnapshot,
+  RealtimeAudioSettingsUpdateRequest,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -687,6 +691,18 @@ export type IpcRequestContracts = {
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
     Result<void>
+  >
+  [IpcChannel.RealtimeAudio_GetSettings]: IpcRequestContract<
+    undefined,
+    Result<RealtimeAudioSettingsSnapshot>
+  >
+  [IpcChannel.RealtimeAudio_UpdateSettings]: IpcRequestContract<
+    RealtimeAudioSettingsUpdateRequest,
+    Result<RealtimeAudioSettingsSnapshot>
+  >
+  [IpcChannel.RealtimeAudio_CreateClientSecret]: IpcRequestContract<
+    RealtimeAudioClientSecretRequest | undefined,
+    Result<RealtimeAudioClientSecret>
   >
 
   [IpcChannel.Skill_List]: IpcRequestContract<

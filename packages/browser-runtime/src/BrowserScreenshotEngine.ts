@@ -93,6 +93,16 @@ const DefaultScreenshotModelImageMaxHeight = 900
 
 const DefaultScreenshotModelImageQuality = 72
 
+/**
+ * 模型图编码字节预算。
+ *
+ * 模型图会以 base64 进对话历史,超预算的图（曾出现 425×900 q72 却 166KB 的高熵页面）
+ * 会显著抬高上下文占用；超预算时按质量阶梯降质,仍超则整体再缩一档。
+ */
+const ModelImageByteBudget = 96_000
+
+const ModelImageQualityLadder = [60, 45, 32]
+
 const DefaultScreenshotFullPageMaxWidth = 10_000
 
 const DefaultScreenshotFullPageMaxHeight = 16_000
@@ -943,18 +953,42 @@ export class BrowserScreenshotEngine {
         : resizedImage
 
     try {
-      const bytes = modelImage.toJPEG(modelOptions.quality)
+      let bytes = modelImage.toJPEG(modelOptions.quality)
+      let effectiveQuality = modelOptions.quality
+      let effectiveImage = modelImage
+      let effectiveWidth = targetWidth
+      let effectiveHeight = targetHeight
+      // 高熵页面（密集小字）在既定质量下可能远超字节预算,先降质、再整体缩一档。
+      for (const quality of ModelImageQualityLadder) {
+        if (bytes.byteLength <= ModelImageByteBudget || quality >= effectiveQuality) continue
+        bytes = effectiveImage.toJPEG(quality)
+        effectiveQuality = quality
+      }
+      if (bytes.byteLength > ModelImageByteBudget) {
+        effectiveWidth = Math.max(1, Math.round(effectiveWidth * 0.75))
+        effectiveHeight = Math.max(1, Math.round(effectiveHeight * 0.75))
+        effectiveImage = effectiveImage.resize({
+          width: effectiveWidth,
+          height: effectiveHeight,
+          quality: 'good',
+        })
+        bytes = effectiveImage.toJPEG(effectiveQuality)
+      }
       return {
         data: bytes.toString('base64'),
         mediaType: 'image/jpeg',
-        width: targetWidth,
-        height: targetHeight,
+        width: effectiveWidth,
+        height: effectiveHeight,
         bytes: bytes.byteLength,
         sourceWidth,
         sourceHeight,
-        scale: targetWidth / sourceWidth,
-        quality: modelOptions.quality,
-        coordinateMap,
+        scale: effectiveWidth / sourceWidth,
+        quality: effectiveQuality,
+        coordinateMap: this.buildScreenshotModelCoordinateMap(
+          capture,
+          effectiveWidth,
+          effectiveHeight
+        ),
       }
     } catch (error) {
       this.log.debug('压缩浏览器截图失败，回退 PNG 模型图', {

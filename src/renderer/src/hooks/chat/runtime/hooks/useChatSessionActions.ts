@@ -29,6 +29,7 @@ import {
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
 } from '@hooks/workspace/sessionWorkspacePersistence'
+import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -144,6 +145,7 @@ export interface UseChatSessionActionsReturn {
     space: WorkspaceSpaceKind,
     options?: {
       projectRef?: LooseOptional<string>
+      browserSiteUrl?: LooseOptional<string>
       forceNew?: boolean
       deferProjectBinding?: boolean
     }
@@ -552,6 +554,7 @@ export function useChatSessionActions({
       space: WorkspaceSpaceKind,
       options?: {
         projectRef?: LooseOptional<string>
+        browserSiteUrl?: LooseOptional<string>
         forceNew?: boolean
         deferProjectBinding?: boolean
       }
@@ -560,6 +563,10 @@ export function useChatSessionActions({
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
+      const browserSiteUrl =
+        space === WorkspaceSpaceKind.Browser
+          ? toNullable(normalizeBrowserDisplayUrl(options?.browserSiteUrl))
+          : null
       if (space === WorkspaceSpaceKind.Project && !projectRef && !options?.deferProjectBinding) {
         projectRef = toNullable(
           toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
@@ -574,7 +581,12 @@ export function useChatSessionActions({
         const next = selectOrCreateFolderMemberSession(activated, folderId, {
           space,
           projectRef,
-          title: resolveWorkspaceBaseTitle(space, projectRef),
+          browserSiteUrl,
+          // 直接打开链接的新网页成员用站点 host 命名；无 URL 的起始页仍用本地化分类名。
+          title:
+            space === WorkspaceSpaceKind.Browser && browserSiteUrl
+              ? undefined
+              : resolveWorkspaceBaseTitle(space, projectRef),
           // 侧边栏/切换器里的「新增」是显式创建动作；系统和浏览器都允许同 folder 多实例。
           forceNew:
             !!options?.forceNew ||
@@ -630,7 +642,11 @@ export function useChatSessionActions({
           )
         }
       } else if (space === WorkspaceSpaceKind.Browser) {
-        void syncBrowserWorkspaceForSelectedWorkspaceContext(memberId, null, rendererIpc.workspace)
+        await syncBrowserWorkspaceForSelectedWorkspaceContext(
+          memberId,
+          browserSiteUrl,
+          rendererIpc.workspace
+        )
       } else {
         void syncSystemWorkspaceForSelectedWorkspaceContext(memberId, rendererIpc.workspace)
       }

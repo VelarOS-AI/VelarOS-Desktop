@@ -104,6 +104,11 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'cloud-installation-identity.bin')
   }
 
+  /** 哈基米 OpenAI Realtime 长期 API Key 的系统加密存储文件。 */
+  public getRealtimeAudioCredentialPath(): string {
+    return join(this.getRootDir(), 'realtime-audio-credential.bin')
+  }
+
   /** 已验签 Desktop 路由清单的本机缓存。 */
   public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
     return join(this.getRootDir(), `desktop-routing-${market}.json`)

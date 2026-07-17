@@ -95,6 +95,7 @@ export interface UseChatReturn {
     space: WorkspaceSpaceKind,
     options?: {
       projectRef?: LooseOptional<string>
+      browserSiteUrl?: LooseOptional<string>
       forceNew?: boolean
       deferProjectBinding?: boolean
     }

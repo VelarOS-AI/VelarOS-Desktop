@@ -27,6 +27,8 @@ export interface TourTopicChoiceDefinition {
   labelKey: MessageKey
   promptKey: MessageKey
   icon: TourTopicChoiceIcon
+  /** 浏览器演示专用：网址先进入左侧起始页；promptKey 随后才进入右侧输入框。 */
+  browserAddress?: string
 }
 
 /**
@@ -84,7 +86,7 @@ export interface TourStepDefinition {
     | 'chat-followup-choice'
   /** topic-choice 按工作区类型展示不同的卡片语言。 */
   topicChoiceWorkspace?: WorkspaceSpaceKind
-  /** topic-choice 展示的用户决策项；选中后把 prompt 写入真实输入框。 */
+  /** topic-choice 展示的用户决策项；普通选题直接写入输入框，浏览器选题先打开网页。 */
   topicChoices?: readonly TourTopicChoiceDefinition[]
   /** chat-followup-choice 选择继续追问时进入的自由对话步骤。 */
   followupTargetStepId?: string
@@ -92,11 +94,21 @@ export interface TourStepDefinition {
   followupNextStepId?: string
   /** 演示预填：进入本步后把该提示词填进聊天输入框，让用户亲手点发送。 */
   demoDraftKey?: MessageKey
+  /** 浏览器选页后，在本步把与网址分离的任务描述填入右侧聊天输入框。 */
+  demoDraftFromBrowserPageChoice?: boolean
+  /** 浏览器演示需要同时展示左侧网页与右侧聊天时，进入本步强制恢复双栏。 */
+  ensureBrowserSideChatOpen?: boolean
+  /** 任务准备阶段仍可编辑草稿，但发送必须等到正式发送步骤，避免提前触发后续事件。 */
+  lockComposerSend?: boolean
+  /** 遮罩存在时把滚轮稳定转发到指定区域，供回答生成和自由追问阶段查看聊天记录。 */
+  scrollTargetAnchorId?: TourAnchorId
   /** 进入本步时清空输入框，让用户亲手输入内容。 */
   resetComposer?: boolean
   advance: TourAdvanceRule
   /** 交互步骤是否允许「跳过此步」（例如安装可能因网络失败）。 */
   allowSkipStep?: boolean
+  /** 「跳过此步」应直接落到的稳定步骤；用于跳过“打开临时菜单 + 讲解菜单”整组。 */
+  skipTargetStepId?: string
   /** 锚点等待超时后的行为：跳过该步（默认）或降级为居中卡片。 */
   missingAnchor?: 'skip' | 'center'
   /** 锚点缺失时点“下一步”所需的默认分支，避免交互分支未决导致后续步骤全部保留。 */
@@ -107,6 +119,8 @@ export interface TourStepDefinition {
   closeComposerMenusOnAdvance?: boolean
   /** 点击本步“下一步”时收起顶部工作区切换菜单。 */
   closeWorkspaceMenusOnAdvance?: boolean
+  /** 离开本步时结束网页元素选取，避免跳步或关闭引导后仍残留十字光标。 */
+  closeBrowserElementPickerOnAdvance?: boolean
   placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'
   spotlightPadding?: number
   /** 运行时分支；用户做出选择后，同组未选中的后续步骤会从序列移除。 */

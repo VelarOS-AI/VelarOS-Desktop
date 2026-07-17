@@ -2,6 +2,7 @@ import type electron from 'electron'
 
 import { isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserClickCoordinatesOptions,
   BrowserDragCoordinatesOptions,
@@ -315,6 +316,15 @@ const webContentsNetworkHolds = new WeakMap<
 /** 嵌入式网络诊断缓冲上限,与外部 CDP driver 的诊断窗口一致。 */
 const MaxEmbeddedNetworkDiagnostics = 300
 
+const embeddedDriverLog = logRuntime.tag('ElectronWebContentsBrowserPageDriver')
+
+/** CDP MouseEvent buttons 位掩码：left=1、right=2、middle=4。 */
+function cdpMouseButtonsMask(button: BrowserMouseButton): number {
+  if (button === 'right') return 2
+  if (button === 'middle') return 4
+  return 1
+}
+
 function clampEmbeddedDiagnosticLimit(value: unknown): number {
   const numberValue = Number(value)
   if (!Number.isFinite(numberValue)) return 100
@@ -575,82 +585,84 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
     return Promise.resolve()
   }
 
-  public clickCoordinates(options: BrowserPageDriverClickCoordinatesOptions): Promise<void> {
+  /**
+   * 嵌入式鼠标输入统一走 CDP Input.dispatchMouseEvent。
+   *
+   * sendInputEvent 对 <webview> guest 的坐标按嵌入方/物理像素空间解释，受
+   * devicePixelRatio、页面缩放与 device metrics override 复合缩放，实际命中点
+   * 会整体偏移（曾把页面脚本校验过的正确坐标点进导航栏）。CDP 坐标是页面 CSS
+   * 视口空间，与页面内 getBoundingClientRect/elementFromPoint 同一坐标系。
+   * 持久 attach、不主动 detach（与 emulation/network hold 的语义一致）。
+   */
+  private async dispatchCdpMouseEvents(events: Array<Record<string, unknown>>): Promise<boolean> {
+    if (this.webContents.isDestroyed()) return false
+
+    try {
+      if (!this.webContents.debugger.isAttached()) {
+        this.webContents.debugger.attach('1.3')
+      }
+      for (const event of events) {
+        await this.debuggerSend('Input.dispatchMouseEvent', event)
+      }
+      return true
+    } catch (error) {
+      embeddedDriverLog.debug('CDP 鼠标事件派发失败，回退 sendInputEvent', {
+        error: AppError.from(error).message,
+      })
+      return false
+    }
+  }
+
+  public async clickCoordinates(options: BrowserPageDriverClickCoordinatesOptions): Promise<void> {
     const x = Math.round(options.x)
     const y = Math.round(options.y)
     const button = options.button ?? 'left'
     const clickCount = Math.max(1, Math.round(options.clickCount ?? 1))
     this.webContents.focus()
-    this.webContents.sendInputEvent({
-      type: 'mouseMove',
-      x,
-      y,
-      button,
-      clickCount,
-    })
-    this.webContents.sendInputEvent({
-      type: 'mouseDown',
-      x,
-      y,
-      button,
-      clickCount,
-    })
+
+    const buttons = cdpMouseButtonsMask(button)
+    const dispatched = await this.dispatchCdpMouseEvents([
+      { type: 'mouseMoved', x, y, button: 'none', buttons: 0 },
+      { type: 'mousePressed', x, y, button, buttons, clickCount },
+      { type: 'mouseReleased', x, y, button, buttons: 0, clickCount },
+    ])
+    if (!dispatched) {
+      this.webContents.sendInputEvent({
+        type: 'mouseMove',
+        x,
+        y,
+        button,
+        clickCount,
+      })
+      this.webContents.sendInputEvent({
+        type: 'mouseDown',
+        x,
+        y,
+        button,
+        clickCount,
+      })
+      this.webContents.sendInputEvent({
+        type: 'mouseUp',
+        x,
+        y,
+        button,
+        clickCount,
+      })
+    }
+
     options.onPointerEvent?.({ x, y, phase: 'down', button })
-    this.webContents.sendInputEvent({
-      type: 'mouseUp',
-      x,
-      y,
-      button,
-      clickCount,
-    })
     options.onPointerEvent?.({ x, y, phase: 'up', button })
-    return Promise.resolve()
   }
 
-  public moveMouse(options: BrowserPageDriverMoveMouseOptions): Promise<void> {
+  public async moveMouse(options: BrowserPageDriverMoveMouseOptions): Promise<void> {
     const x = Math.round(options.x)
     const y = Math.round(options.y)
     this.webContents.focus()
-    this.webContents.sendInputEvent({
-      type: 'mouseMove',
-      x,
-      y,
-      button: 'left',
-      clickCount: 1,
-    })
-    options.onPointerEvent?.({ x, y, phase: 'move' })
-    return Promise.resolve()
-  }
 
-  public dragCoordinates(options: BrowserPageDriverDragCoordinatesOptions): Promise<void> {
-    const startX = Math.round(options.startX)
-    const startY = Math.round(options.startY)
-    const endX = Math.round(options.endX)
-    const endY = Math.round(options.endY)
-    const steps = Math.max(1, Math.round(options.steps ?? 10))
-
-    this.webContents.focus()
-    this.webContents.sendInputEvent({
-      type: 'mouseMove',
-      x: startX,
-      y: startY,
-      button: 'left',
-      clickCount: 1,
-    })
-    options.onPointerEvent?.({ x: startX, y: startY, phase: 'move' })
-    this.webContents.sendInputEvent({
-      type: 'mouseDown',
-      x: startX,
-      y: startY,
-      button: 'left',
-      clickCount: 1,
-    })
-    options.onPointerEvent?.({ x: startX, y: startY, phase: 'down', button: 'left' })
-
-    for (let index = 1; index <= steps; index += 1) {
-      const progress = index / steps
-      const x = Math.round(startX + (endX - startX) * progress)
-      const y = Math.round(startY + (endY - startY) * progress)
+    const dispatched = await this.dispatchCdpMouseEvents([
+      { type: 'mouseMoved', x, y, button: 'none', buttons: 0 },
+    ])
+    if (!dispatched) {
       this.webContents.sendInputEvent({
         type: 'mouseMove',
         x,
@@ -658,18 +670,79 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
         button: 'left',
         clickCount: 1,
       })
-      options.onPointerEvent?.({ x, y, phase: 'move', button: 'left' })
     }
 
-    this.webContents.sendInputEvent({
-      type: 'mouseUp',
-      x: endX,
-      y: endY,
-      button: 'left',
-      clickCount: 1,
-    })
+    options.onPointerEvent?.({ x, y, phase: 'move' })
+  }
+
+  public async dragCoordinates(options: BrowserPageDriverDragCoordinatesOptions): Promise<void> {
+    const startX = Math.round(options.startX)
+    const startY = Math.round(options.startY)
+    const endX = Math.round(options.endX)
+    const endY = Math.round(options.endY)
+    const steps = Math.max(1, Math.round(options.steps ?? 10))
+
+    const path: Array<{ x: number; y: number }> = []
+    for (let index = 1; index <= steps; index += 1) {
+      const progress = index / steps
+      path.push({
+        x: Math.round(startX + (endX - startX) * progress),
+        y: Math.round(startY + (endY - startY) * progress),
+      })
+    }
+
+    this.webContents.focus()
+    const dispatched = await this.dispatchCdpMouseEvents([
+      { type: 'mouseMoved', x: startX, y: startY, button: 'none', buttons: 0 },
+      { type: 'mousePressed', x: startX, y: startY, button: 'left', buttons: 1, clickCount: 1 },
+      ...path.map((point) => ({
+        type: 'mouseMoved',
+        x: point.x,
+        y: point.y,
+        button: 'left',
+        buttons: 1,
+      })),
+      { type: 'mouseReleased', x: endX, y: endY, button: 'left', buttons: 0, clickCount: 1 },
+    ])
+    if (!dispatched) {
+      this.webContents.sendInputEvent({
+        type: 'mouseMove',
+        x: startX,
+        y: startY,
+        button: 'left',
+        clickCount: 1,
+      })
+      this.webContents.sendInputEvent({
+        type: 'mouseDown',
+        x: startX,
+        y: startY,
+        button: 'left',
+        clickCount: 1,
+      })
+      for (const point of path) {
+        this.webContents.sendInputEvent({
+          type: 'mouseMove',
+          x: point.x,
+          y: point.y,
+          button: 'left',
+          clickCount: 1,
+        })
+      }
+      this.webContents.sendInputEvent({
+        type: 'mouseUp',
+        x: endX,
+        y: endY,
+        button: 'left',
+        clickCount: 1,
+      })
+    }
+
+    options.onPointerEvent?.({ x: startX, y: startY, phase: 'move' })
+    options.onPointerEvent?.({ x: startX, y: startY, phase: 'down', button: 'left' })
+    for (const point of path) {
+      options.onPointerEvent?.({ x: point.x, y: point.y, phase: 'move', button: 'left' })
+    }
     options.onPointerEvent?.({ x: endX, y: endY, phase: 'up', button: 'left' })
-    return Promise.resolve()
   }
 
   public async setViewport(options: BrowserViewportOptions): Promise<void> {

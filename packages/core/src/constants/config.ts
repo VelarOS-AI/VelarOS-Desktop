@@ -73,6 +73,24 @@ export const DefaultSystemConfig: SystemConfig = {
   appResourcePlugins: {
     disabled: [],
   },
+  realtimeAudio: {
+    enabled: false,
+    provider: 'velar',
+    providers: {
+      openai: {
+        baseURL: 'https://api.openai.com/v1',
+        model: 'gpt-realtime-2.1',
+        voice: 'marin',
+        reasoningEffort: 'low',
+      },
+      google: {
+        baseURL: 'https://generativelanguage.googleapis.com/v1alpha',
+        model: 'gemini-3.1-flash-live-preview',
+        voice: 'Kore',
+        reasoningEffort: 'low',
+      },
+    },
+  },
   memory: {
     enabled: true,
     backgroundGrowthEnabled: true,

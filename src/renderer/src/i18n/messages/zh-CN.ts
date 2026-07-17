@@ -2978,6 +2978,36 @@ export const zhCNMessages = {
     baseUrlHint: '自定义或本地 OpenAI-compatible 供应商的 API 入口地址。',
     modelLabel: '默认模型',
     modelHint: '设置默认模型；可以从建议里选择，也可以直接输入供应商最新模型 ID。',
+    realtimeAudioTitle: '哈吉米实时语音',
+    realtimeAudioDescription:
+      '可一键使用 Velar 云端路由，也可直连 OpenAI 或 Gemini。哈吉米会与用户实时对话，并通过 VelarOS 控制面操作界面。',
+    realtimeAudioProvider: '语音服务商',
+    realtimeAudioProviderVelar: 'Velar（推荐）',
+    realtimeAudioVelarHint: '一键启用；上游、模型、音色和故障切换均由 Velar 内部路由决定。',
+    realtimeAudioDirectProviderHint: '直连模式使用该厂商自己的 Key，并允许单独选择模型和音色。',
+    realtimeAudioEnabled: '启用实时语音',
+    realtimeAudioEnabledHint: '启用后可从哈吉米气泡开始实时语音会话。',
+    realtimeAudioApiKey: '厂商 API Key',
+    realtimeAudioApiKeyHint: '长期 Key 只保存在主进程的系统加密存储中。',
+    realtimeAudioApiKeyConfiguredHint: '已安全保存；留空不会覆盖现有 Key。',
+    realtimeAudioApiKeyConfiguredPlaceholder: '已安全保存',
+    realtimeAudioBaseUrl: 'Realtime API 地址',
+    realtimeAudioBaseUrlHint: '默认使用所选厂商的官方短期凭据接口。',
+    realtimeAudioModel: '实时模型',
+    realtimeAudioModelHint: '语音到语音及工具调用使用的模型。',
+    realtimeAudioVoice: '哈吉米音色',
+    realtimeAudioVoiceHint: '填写所选厂商支持的音色名称。',
+    realtimeAudioReasoning: '实时推理强度',
+    realtimeAudioReasoningHint: '低档响应更快；复杂操作可提高。',
+    realtimeAudioReasoningLow: '低（推荐）',
+    realtimeAudioReasoningMedium: '中',
+    realtimeAudioReasoningHigh: '高',
+    realtimeAudioSave: '保存实时语音配置',
+    realtimeAudioSaving: '保存中…',
+    realtimeAudioClearKey: '清除 Key',
+    realtimeAudioSaved: '实时语音配置已保存',
+    realtimeAudioKeyCleared: '当前厂商的 API Key 已清除',
+    realtimeAudioNotSaved: '修改后点击保存',
     adapterProviderIdLabel: 'Adapter Provider ID',
     adapterProviderIdHint: '传给 JS adapter 的真实供应商标识，例如 acme-ai。',
     adapterFileLabel: 'JS Adapter',
@@ -3065,11 +3095,11 @@ export const zhCNMessages = {
     anchorUnavailableHint: '暂时没有定位到这个位置，可以直接进入下一步',
     welcomeTitle: '欢迎使用 VelarOS',
     welcomeBody:
-      'VelarOS 是一个把日常工作、网页办公和项目开发装进同一张桌面的 AI 工作台。\n接下来带你认识常用模块和关键配置，跟着气泡一步步做就好。',
+      'VelarOS 是属于你的个人 AI 操作系统。它以 VelarOS Kernel 统一执行、记忆、能力与安全边界，Desktop 是基于这套内核打造的首款产品。\n接下来带你认识 Desktop 当前的工作区与关键能力。',
     welcomeCta: '开始引导',
     profileTitle: '告诉我你偏好的使用方式',
     profileBody:
-      '选择你的角色、最感兴趣的工作区和熟悉程度。进阶功能完全可选，只介绍你主动勾选的内容。',
+      '选择你的角色、最想先体验的 Desktop 工作区和熟悉程度。Skills、插件等生态能力完全可选，只介绍你主动勾选的内容。',
     profileHint: '选完必选项后继续',
     profileRoleLabel: '你的角色',
     profileRoleDeveloper: '开发者',
@@ -3119,16 +3149,6 @@ export const zhCNMessages = {
     workspaceSpacesBody:
       '刚才已经完成了一个工作区演示。现在可以点击「日常任务」「项目开发」或「网页办公」打开下拉：点已有成员会立即切换，点底部的新建项可以再创建一个。',
     workspaceSpacesCta: '操作好了',
-    sidebarWorkspacesTitle: '侧边栏：会话与工作区',
-    sidebarWorkspacesBody:
-      '每个会话文件夹都能放日常任务、项目开发和网页办公成员。点击成员会同步切换右侧页面；文件夹右侧的「+」负责添加新成员。',
-    workspaceFolderAddTitle: '先打开工作区选择',
-    workspaceFolderAddBody: '把鼠标移到任意会话文件夹，点击右侧出现的「+」。',
-    workspaceFolderAddHint: '点击文件夹右侧的 +',
-    workspacePickTitle: '三选一，选你想试的',
-    workspacePickBody:
-      '电脑图标是日常任务，文件夹是项目开发，黑白 Chrome 图标是网页办公。带主题色的是根据你偏好给出的推荐；点击任意一个都会真实创建并进入。',
-    workspacePickHint: '点击任意一个工作区图标',
     topicChoiceBody: '选一个你感兴趣的话题。我会把它放进真实输入框，你可以发送前继续修改。',
     systemTopicTitle: '你想先让它处理什么？',
     systemTopicFiles: '看看怎么整理文件',
@@ -3150,16 +3170,33 @@ export const zhCNMessages = {
     projectTopicRisk: '检查潜在风险',
     projectTopicRiskPrompt:
       '请只读检查这个项目，指出三个最值得关注的潜在风险或维护问题，并给出依据，不要修改文件。',
-    browserTopicTitle: '你想让它上网查什么？',
-    browserTopicNews: '看看今天的科技动态',
-    browserTopicNewsPrompt: '请浏览网页，找出今天值得关注的三条科技动态，并简要总结来源。',
-    browserTopicLearn: '找一份入门教程',
-    browserTopicLearnPrompt: '请找一份适合初学者的实用教程，并告诉我为什么推荐它。',
-    browserTopicCompare: '比较两个选择',
-    browserTopicComparePrompt: '请在网页上比较两款热门 AI 编程工具，列出各自适合的人群和主要差异。',
-    browserTopicVerify: '核实一个热门说法',
-    browserTopicVerifyPrompt:
-      '请浏览网页，核实近期一个热门 AI 说法，至少引用两个可靠来源，并说明结论和不确定性。',
+    browserPageChoiceTitle: '先打开一个你感兴趣的网页',
+    browserPageChoiceBody:
+      '选择一个演示网页，或使用自己的网址。网址和任务会分开：先把网址放到左侧，由你手动打开并自由浏览；觉得差不多后，再到右侧让 AI 工作。',
+    browserPageCustom: '我自己输入网址',
+    browserPageCustomPrompt:
+      '请浏览当前网页，理解页面内容并完成一次安全、只读的探索，最后总结重要信息和你实际完成的操作。请根据页面状态自主选择最合适的浏览器工具与步骤；不要登录、提交表单、购买或执行其他敏感操作。',
+    browserPageTechNews: '看看科技资讯',
+    browserPageTechNewsPrompt:
+      '请浏览当前 Hacker News 页面，挑出三条值得关注的科技动态，说明理由和来源；可以按需打开相关页面核实信息。请根据当前页面自主选择最合适的浏览方式，不要登录或提交任何内容。',
+    browserPageOpenSource: '浏览热门开源项目',
+    browserPageOpenSourcePrompt:
+      '请浏览当前 GitHub Trending 页面，推荐三个有代表性的项目并概括用途与亮点；可以按需打开项目页面核实信息。请根据当前页面自主选择最合适的浏览方式，不要登录、Star 或修改任何内容。',
+    browserPageTutorial: '找一份网页入门教程',
+    browserPageTutorialPrompt:
+      '请浏览当前 MDN 页面，为新手找到合适的学习起点，按需查阅相关内容，最后整理一条简明学习路径和第一个练习。请根据当前页面自主选择最合适的浏览方式。',
+    browserBrowseLeftTitle: '先在左侧自由浏览',
+    browserBrowseLeftBody:
+      '演示网址已放进左侧起始页的输入框；如果选择了自定义网址，请先填写。按回车打开网页后，你可以继续滚动、点击和查看内容。觉得差不多了，再点「下一步」进入右侧。',
+    browserBrowseLeftCta: '浏览好了，去右侧',
+    browserAiTaskTitle: '再到右侧让 AI 工作',
+    browserAiTaskBody:
+      '与网址分开的演示任务已经放进右侧输入框。任务只描述目标和安全边界，具体浏览方式由 AI 根据当前页面自主决定；你可以先修改描述，再继续配置并亲手发送。',
+    browserAiTaskCta: '继续配置任务',
+    browserLiveDemoTitle: '同时看网页和 AI 的操作过程',
+    browserLiveDemoBody:
+      '左侧保留真实网页，右侧保留对话与工具过程。留意 AI 如何理解当前页面、按任务自主选择合适的工具和步骤，并在安全边界内完成目标；任务结束后再继续。',
+    browserLiveDemoHint: '正在展示浏览器自动化能力',
     composerAddOpenTitle: '先看看「+」里有什么',
     composerAddOpenBody: '点击输入框左下角的「+」，打开任务增强菜单。',
     composerAddOpenHint: '点击 + 打开菜单',
@@ -3175,7 +3212,7 @@ export const zhCNMessages = {
       '档位控制资源投入，思考深度控制推理力度，模型决定由谁来完成。亲手调整到你想要的组合；不确定时保留默认也可以。',
     modelChoiceDone: '选好了',
     topicSendTitle: '确认后，亲手发送',
-    topicSendBody: '选中的话题已经放进输入框。你可以修改文字；准备好后点击发送。',
+    topicSendBody: '准备好的任务已经放进输入框。你可以修改文字；准备好后点击发送。',
     topicSendHint: '点击发送后开始演示',
     chatOutputTitle: '看它怎样完成回答',
     chatOutputBody:
@@ -3183,7 +3220,7 @@ export const zhCNMessages = {
     chatOutputHint: '等待模型完整回答',
     resultLinkTitle: '回答里的链接可以直接操作',
     resultLinkBody:
-      '文件链接会在项目或工作区中打开对应文件，网页链接会在网页区打开。现在可以点一下试试，也可以继续。',
+      '文件链接会在当前项目或工作区中打开对应文件。网页链接会在当前文件夹下新建一个直达该网站的网页工作区并切换过去，首屏默认收起右侧聊天区。现在可以点一下试试，也可以继续。',
     chatFollowupTitle: '这次回答之后，想怎么继续？',
     chatFollowupBody: '由你决定继续追问，还是回到引导认识下一个功能。',
     chatFollowupHint: '选择下一步',
@@ -3210,10 +3247,18 @@ export const zhCNMessages = {
       '网页会显示在这里。你可以直接点击和输入，AI 的网页操作也会在同一区域实时呈现。',
     browserToolbarTitle: '上方工具栏负责网页操作',
     browserToolbarBody:
-      '左侧是主页、后退、前进和刷新；中间地址栏可搜索或输入网址；右侧依次管理产物、用户脚本、截图和退出。退出只隐藏网页区，不切换工作区。',
-    browserAddressTitle: '亲手打开一个网页',
-    browserAddressBody: '点击地址栏，输入网址或关键词后按回车。你也可以跳过，继续认识布局按钮。',
-    browserAddressHint: '输入并按回车后自动继续',
+      '左侧是主页、后退、前进和刷新；中间地址栏可搜索或输入网址；右侧依次管理产物、用户脚本、截图、选取元素和退出。退出只隐藏网页区，不切换工作区。',
+    browserElementPickerTitle: '用「选取元素」把网页目标交给 Agent',
+    browserElementPickerBody:
+      '如果左侧已经打开网页，点击光标按钮进入选取模式。如果 Agent 没有打开页面或左侧仍是起始页，可以跳过；也可以在下方输入让 Agent 打开，或使用顶部地址栏手动打开。',
+    browserElementPickerHint: '有网页时点击选取元素；没有就跳过',
+    browserElementPickerPageTitle: '把鼠标移到目标上并点击',
+    browserElementPickerPageBody:
+      '蓝框会跟随鼠标。普通点击会记录元素；macOS 按住 ⌘、Windows/Linux 按住 Ctrl 再点击，可以真实操作网页控件并把连续操作加入步骤链。选好后，再点一次上方的选取元素按钮结束。',
+    browserElementPickerPageHint: '选择一个或多个元素，再点一次按钮完成',
+    browserElementSelectionTitle: '选中的元素已经附加到输入框',
+    browserElementSelectionBody:
+      '元素的选择器、文字、位置和步骤链会随下一条消息发送给 Agent。你可以继续输入要求、移除标签，或直接发送。',
     browserLayoutControlsTitle: '决定右侧要保留哪些区域',
     browserLayoutControlsBody:
       '右上角三个按钮依次控制网页区、辅助面板和当前对话。任选一个点一下，看看布局怎样变化。',
@@ -3257,6 +3302,9 @@ export const zhCNMessages = {
     optionalVelarOSControlTitle: 'VelarOS Control：让其他 Agent 使用当前服务商',
     optionalVelarOSControlBody:
       '安装后可在「已安装」中导出这项 Skill，交给 Codex、Claude Code、Cursor 等其他 Agent。它们会通过仅限本机的安全控制面向 VelarOS 发送任务，并使用你当前配置的服务商完成工作，也可以等待并读取结果、导航界面；敏感操作仍需你的确认。',
+    optionalPluginMenuTitle: '进入「插件」找到具体能力',
+    optionalPluginMenuBody: '点击「插件」展开能力列表，下一步会直接聚焦对应的开关。',
+    optionalPluginMenuHint: '点击「插件」继续',
     optionalOfficeTitle: 'Office：直接交付可编辑文档',
     optionalOfficeBody:
       '从输入框左下角「+」进入「插件 → Office」，可以整体开启，也可以只选 Word、Excel、PowerPoint、PDF 或 LaTeX。告诉 AI 内容、数据和保存位置，它会生成可继续编辑的真实文件。',
@@ -3274,7 +3322,8 @@ export const zhCNMessages = {
       '这里决定 AI 执行敏感操作（改文件、跑命令）前要不要先征求确认。默认稳妥模式会弹卡片等你批准；熟悉之后可以放宽，让它更自主。旁边还有沙箱和系统通知开关。',
     finishTitle: '就绪，开始使用吧',
     finishBody:
-      '完成后哈基米会出来打招呼。以后哪里不懂，直接问它；它既能接任务，也能按你的问题定制引导。接下来会直接打开左下角账户面板，并标出重新观看入口。',
+      '最后点击左下角账户入口，确认以后从哪里重新观看。完成后哈基米会出来打招呼；以后哪里不懂，也可以直接问它。',
+    finishOpenAccountHint: '点击左下角账户入口',
     petTourGreeting: '你好，我是哈基米喵。有不懂的地方就问我，我会按你想学的内容定制引导。',
     finishCta: '完成',
     skipRestartTitle: '从这里重新打开新手引导',
@@ -3324,6 +3373,15 @@ export const zhCNMessages = {
     petStatusBusy: '等等喵，我正想着上一件事…',
     petStatusFailed: '呜喵，这次没想明白，再说一遍？',
     petStatusModelMissing: '还没配置模型喵，先去设置里选一个吧',
+    petRealtimeStart: '和哈吉米实时说话',
+    petRealtimeGreetingPrompt:
+      '你刚接通与用户的实时语音。请以哈吉米的身份先用一句简短、自然的中文问候用户，再邀请用户直接和你说话。',
+    petRealtimeStop: '结束',
+    petRealtimeConnecting: '正在接通哈吉米…',
+    petRealtimeListening: '我在听，直接说就好喵。',
+    petRealtimeSpeaking: '哈吉米正在说话',
+    petRealtimeActing: '哈吉米正在操作 VelarOS…',
+    petRealtimeFailed: '实时语音暂时不可用，请检查模型设置和麦克风权限',
     petClose: '退出哈基米',
   },
   memory: {

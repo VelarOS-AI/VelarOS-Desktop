@@ -1,10 +1,15 @@
+import { type ReactElement, useEffect, useRef } from 'react'
 import { CursorClickIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import type { BrowserElementSelection } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
+import { useMemoizedFn } from '@hooks/generic'
+import {
+  dispatchOnboardingBrowserElementPickerFinished,
+  OnboardingStopBrowserElementPickerEventName,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
@@ -22,9 +27,34 @@ export function BrowserElementPickerButton({
 }: BrowserElementPickerButtonProps): ReactElement {
   const { t } = useI18n()
   const title = stage.isPickingElement ? t('browser.finishPickingElement') : t('browser.pickElement')
+  const deliveredSelectionIdsRef = useRef(new Set<string>())
+
+  const deliverSelection = useMemoizedFn((selection: BrowserElementSelection): void => {
+    if (deliveredSelectionIdsRef.current.has(selection.id)) return
+    deliveredSelectionIdsRef.current.add(selection.id)
+    onPicked(selection)
+  })
+  const notifyPickerFinished = useMemoizedFn((): void => {
+    // 首次点击由 anchor-click 先切到实操步骤；延后一拍再发完成事件，
+    // 即使 webview 尚未就绪并立即返回，也不会让事件早于下一步的订阅。
+    window.setTimeout(dispatchOnboardingBrowserElementPickerFinished, 0)
+  })
+
+  useEffect(() => {
+    const stopPicking = (): void => {
+      void stage.stopPickingElement().then((selection) => {
+        if (selection) deliverSelection(selection)
+        notifyPickerFinished()
+      })
+    }
+
+    window.addEventListener(OnboardingStopBrowserElementPickerEventName, stopPicking)
+    return () => window.removeEventListener(OnboardingStopBrowserElementPickerEventName, stopPicking)
+  }, [stage, deliverSelection, notifyPickerFinished])
 
   return (
     <IconButton
+      data-tour-id="browser-element-picker-button"
       label={title}
       title={title}
       size="icon"
@@ -33,12 +63,13 @@ export function BrowserElementPickerButton({
       aria-pressed={stage.isPickingElement}
       onClick={() => {
         void (async () => {
+          if (!stage.isPickingElement) deliveredSelectionIdsRef.current.clear()
+
           const selection = stage.isPickingElement
             ? await stage.stopPickingElement()
-            : await stage.pickElement({ onSelection: onPicked })
-          if (selection) {
-            onPicked(selection)
-          }
+            : await stage.pickElement({ onSelection: deliverSelection })
+          if (selection) deliverSelection(selection)
+          notifyPickerFinished()
         })()
       }}
     >

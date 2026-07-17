@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { MicrophoneIcon } from '@phosphor-icons/react'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
@@ -27,8 +28,11 @@ import { rendererIpc } from '@/ipc'
 import { type ExplorationEntry, pickExplorationEntries } from '../onboarding/tours/explorationPool'
 
 import onekoSheetUrl from './assets/oneko.gif'
+import { usePetRealtimeVoice } from './usePetRealtimeVoice'
 
 import styles from '@/styles/features/pet/PetWindow.module.css'
+
+const log = Log.tag('pet-window')
 
 const MoodPollMs = 2500
 const ActiveMoodHoldMs = 6000
@@ -163,6 +167,7 @@ type PetMood = 'idle' | 'active'
 export function PetWindowPage(): ReactElement {
   const { t } = useI18n()
   const timers = useTimerScope('PetWindowPage')
+  const realtimeVoice = usePetRealtimeVoice()
   const [mood, setMood] = useState<PetMood>('idle')
   const [sleeping, setSleeping] = useState(false)
   const [menuEntries, setMenuEntries] = useState<Nullable<ExplorationEntry[]>>(null)
@@ -173,7 +178,7 @@ export function PetWindowPage(): ReactElement {
   const [thinking, setThinking] = useState(false)
   /** 管家最近一条回复；显示在猫头顶气泡里，点猫或超时收起。 */
   const [replyText, setReplyText] = useState<Nullable<string>>(null)
-  const expanded = !!(menuEntries || thinking || replyText || statusText)
+  const expanded = !!(menuEntries || thinking || replyText || statusText || realtimeVoice.active)
   const [panelReady, setPanelReady] = useState(false)
   const [grabbed, setGrabbed] = useState(false)
   const [framePosition, setFramePosition] = useState<OnekoFrame>(OnekoPoses.idle[0])
@@ -299,7 +304,16 @@ export function PetWindowPage(): ReactElement {
   // 面板变化后重新命中；动画切帧不反复切换穿透，避免按下前一瞬间闪断。
   useLayoutEffect(() => {
     syncMousePassthrough()
-  }, [menuEntries, panelReady, replyText, statusText, thinking, syncMousePassthrough])
+  }, [
+    menuEntries,
+    panelReady,
+    realtimeVoice.active,
+    realtimeVoice.transcript,
+    replyText,
+    statusText,
+    thinking,
+    syncMousePassthrough,
+  ])
 
   const finishDrag = useMemoizedFn((event: ReactPointerEvent<HTMLDivElement>): void => {
     const drag = dragStateRef.current
@@ -436,7 +450,7 @@ export function PetWindowPage(): ReactElement {
     const lease = timers.every(
       SleepCheckMs,
       () => {
-        if (menuEntries || sleeping || thinking || replyText) return
+        if (menuEntries || sleeping || thinking || replyText || realtimeVoice.active) return
         if (Date.now() - lastInteractionRef.current >= SleepAfterIdleMs) {
           sleepStartedAtRef.current = Date.now()
           setSleeping(true)
@@ -445,7 +459,7 @@ export function PetWindowPage(): ReactElement {
       { label: 'pet.sleepCheck' }
     )
     return () => lease.dispose()
-  }, [timers, menuEntries, sleeping, thinking, replyText])
+  }, [timers, menuEntries, sleeping, thinking, replyText, realtimeVoice.active])
 
   // 闲时小动作：醒着且没在说话时，随机来一段（挠痒/打哈欠/刨地），让 idle 活起来。
   useEffect(() => {
@@ -453,19 +467,21 @@ export function PetWindowPage(): ReactElement {
     const lease = timers.every(
       QuirkEveryMs,
       () => {
-        if (sleeping || menuEntries || thinking) return
+        if (sleeping || menuEntries || thinking || realtimeVoice.active) return
         quirkPoseRef.current = quirkPool[Math.floor(Math.random() * quirkPool.length)]
         quirkUntilRef.current = Date.now() + QuirkDurationMs
       },
       { label: 'pet.quirk' }
     )
     return () => lease.dispose()
-  }, [timers, sleeping, menuEntries, thinking])
+  }, [timers, sleeping, menuEntries, thinking, realtimeVoice.active])
 
   /** 帧引擎：按状态机选姿势，节拍推帧。 */
   useEffect(() => {
     const resolvePose = (): OnekoPoseName => {
-      if (thinking) return 'thinking'
+      if (thinking || realtimeVoice.state === 'connecting' || realtimeVoice.state === 'acting')
+        return 'thinking'
+      if (realtimeVoice.state === 'speaking') return 'scratchSelf'
       if (sleeping) {
         // 入睡先打个哈欠（tired），一秒后进入睡眠循环帧。
         return Date.now() - sleepStartedAtRef.current < 1200 ? 'tired' : 'sleeping'
@@ -486,12 +502,18 @@ export function PetWindowPage(): ReactElement {
       { label: 'pet.frameTick' }
     )
     return () => lease.dispose()
-  }, [timers, sleeping, mood, thinking])
+  }, [timers, sleeping, mood, thinking, realtimeVoice.state])
 
   const showStatus = useMemoizedFn((text: string): void => {
     setStatusText(text)
     timers.after(StatusHoldMs, () => setStatusText(null), { label: 'pet.statusHold' })
   })
+
+  // 连接或麦克风失败时，语音面板收起并在猫上方给出可见反馈。
+  useEffect(() => {
+    if (realtimeVoice.state !== 'error') return
+    showStatus(t('tour.petRealtimeFailed'))
+  }, [realtimeVoice.state, showStatus, t])
 
   /** 庆祝一下：挠痒两秒。 */
   const celebrate = useMemoizedFn((): void => {
@@ -524,6 +546,10 @@ export function PetWindowPage(): ReactElement {
 
   const toggleMenu = useMemoizedFn((): void => {
     markInteraction()
+    if (realtimeVoice.active) {
+      realtimeVoice.stop()
+      return
+    }
     // 思考中点猫不打断；先收回复气泡，再点才开菜单。
     if (thinking) return
     if (replyText) {
@@ -537,6 +563,23 @@ export function PetWindowPage(): ReactElement {
     setGreetingKey(GreetingKeys[Math.floor(Math.random() * GreetingKeys.length)])
     setMenuEntries(pickExplorationEntries(3))
   })
+
+  const startRealtimeVoice = useMemoizedFn(async (): Promise<void> => {
+    setMenuEntries(null)
+    setThinking(false)
+    dismissReply()
+    markInteraction()
+    await realtimeVoice.start(t('tour.petRealtimeGreetingPrompt'))
+  })
+
+  const realtimeStatusText =
+    realtimeVoice.state === 'connecting'
+      ? t('tour.petRealtimeConnecting')
+      : realtimeVoice.state === 'speaking'
+        ? t('tour.petRealtimeSpeaking')
+        : realtimeVoice.state === 'acting'
+          ? t('tour.petRealtimeActing')
+          : t('tour.petRealtimeListening')
 
   /** 探索芯片：经 hooks 控制面在主窗口拉起「导航 + 聚光讲解」。 */
   const exploreEntry = useMemoizedFn(async (entry: ExplorationEntry): Promise<void> => {
@@ -603,7 +646,8 @@ export function PetWindowPage(): ReactElement {
     try {
       const sent = await rendererIpc.app.petChat({ message })
       if (!sent.accepted) failSend(sent.reason)
-    } catch {
+    } catch (error) {
+      log.warn('哈基米文字任务发送失败', error)
       failSend(null)
     }
   })
@@ -616,7 +660,24 @@ export function PetWindowPage(): ReactElement {
         </div>
       )}
 
-      {panelReady && thinking && (
+      {panelReady && realtimeVoice.active && (
+        <div className={styles.speech} data-pet-mouse-target>
+          <div className={styles.realtimeHeader}>
+            <span className={styles.realtimeStatus} data-state={realtimeVoice.state}>
+              {realtimeStatusText}
+            </span>
+            <button type="button" className={styles.realtimeStop} onClick={realtimeVoice.stop}>
+              {t('tour.petRealtimeStop')}
+            </button>
+          </div>
+          <div className={styles.speechReply} aria-live="polite">
+            {realtimeVoice.transcript || realtimeStatusText}
+          </div>
+          <span className={styles.speechTail} aria-hidden />
+        </div>
+      )}
+
+      {panelReady && thinking && !realtimeVoice.active && (
         <div className={styles.speech} data-pet-mouse-target>
           <div className={styles.thinkingDots} aria-label="thinking">
             <span />
@@ -627,7 +688,7 @@ export function PetWindowPage(): ReactElement {
         </div>
       )}
 
-      {panelReady && !!replyText && !thinking && (
+      {panelReady && !!replyText && !thinking && !realtimeVoice.active && (
         <div
           className={styles.speech}
           data-pet-mouse-target
@@ -644,7 +705,7 @@ export function PetWindowPage(): ReactElement {
         </div>
       )}
 
-      {panelReady && !!menuEntries && (
+      {panelReady && !!menuEntries && !realtimeVoice.active && (
         <div className={styles.speech} data-pet-mouse-target>
           <div className={styles.speechTitle}>{t(greetingKey)}</div>
           <div className={styles.speechChips}>
@@ -669,6 +730,15 @@ export function PetWindowPage(): ReactElement {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) void submitTask()
               }}
             />
+            <button
+              type="button"
+              className={styles.realtimeStart}
+              title={t('tour.petRealtimeStart')}
+              aria-label={t('tour.petRealtimeStart')}
+              onClick={() => void startRealtimeVoice()}
+            >
+              <MicrophoneIcon size={16} weight="bold" aria-hidden />
+            </button>
             <button type="button" className={styles.speechSend} onClick={() => void submitTask()}>
               {t('tour.guideInputSend')}
             </button>

@@ -165,6 +165,11 @@ export enum IpcChannel {
   Config_Get = 'config:get',
   Config_Set = 'config:set',
 
+  // 哈基米 OpenAI Realtime 语音（长期 Key 只在主进程）
+  RealtimeAudio_GetSettings = 'realtime-audio:get-settings',
+  RealtimeAudio_UpdateSettings = 'realtime-audio:update-settings',
+  RealtimeAudio_CreateClientSecret = 'realtime-audio:create-client-secret',
+
   // Scheduler（定时任务）
   Scheduler_ListTasks = 'scheduler:list-tasks',
   Scheduler_GetTask = 'scheduler:get-task',

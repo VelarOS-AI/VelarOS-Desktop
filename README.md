@@ -1,6 +1,8 @@
 # VelarOS
 
-VelarOS 是一个以日常任务、Workbench 和浏览器三个主要工作空间组织执行的桌面 Agent 产品。仓库同时沉淀可复用的 Agent Runtime、模型、工具、浏览器、记忆与 Workspace packages，但当前产品事实以 Desktop 为准。
+VelarOS 是属于个人的 AI 操作系统，也是围绕 VelarOS Kernel 生长的 AI 应用生态。Kernel 为不同
+AI 应用提供可复用的执行、能力、记忆、权限、上下文、状态与 API 根基；VelarOS Desktop 是基于
+这套内核构建的首款真实产品、桌面 Shell、内核验证产品和 reference product。
 
 启动时 Desktop 会按 `VELAROS_MARKET=auto|cn|global` 读取官网发布的 Ed25519 签名路由清单，并将 Cloud 账户事实源绑定到清单中的 `dataSourceId`；显式的 `VELAROS_WEBSITE_URL` / `VELAROS_CLOUD_URL` 仍用于开发和受控部署覆盖。Cloud 在线验证成功后会保存签名离线租约，断网执行只能在服务器签发的活跃额度与硬过期时间内继续，不能由本机延长。
 
@@ -8,6 +10,7 @@ VelarOS 是一个以日常任务、Workbench 和浏览器三个主要工作空�
 
 - 文档中心：[docs/readme.md](./docs/readme.md)
 - 产品说明：[docs/product.md](./docs/product.md)
+- Kernel 与生态路线：[docs/kernel-evolution-plan.md](./docs/kernel-evolution-plan.md)
 - 发展历史：[docs/history.md](./docs/history.md)
 - 当前架构：[docs/architecture-map.md](./docs/architecture-map.md)
 - 模块索引：[docs/modules/readme.md](./docs/modules/readme.md)
@@ -35,9 +38,10 @@ VelarOS 是一个以日常任务、Workbench 和浏览器三个主要工作空�
 
 ## 目录概览
 
-- `src/main`: 主进程内核、服务 façade、domain、tools、存储
+- `packages`: VelarOS Kernel、Agent/模型运行时与可复用能力包
+- `src/main`: Electron 主进程宿主、服务 façade、domain、tools、存储
 - `src/preload`: Electron preload 与 IPC 暴露
-- `src/renderer`: 桌面验证产品的页面、组件、hooks、配置
+- `src/renderer`: 首款 Desktop 产品的页面、组件、hooks、配置
 - `src/shared`: 跨端共享类型、常量、纯工具
 - `docs`: 产品、架构、历史、规范、问题复盘与历史档案
 

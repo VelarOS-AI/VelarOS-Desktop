@@ -117,6 +117,10 @@ import type {
   ModelPricingCatalog,
   OnboardingGuideCommandEvent,
   ProviderModelCatalog,
+  RealtimeAudioClientSecret,
+  RealtimeAudioClientSecretRequest,
+  RealtimeAudioSettingsSnapshot,
+  RealtimeAudioSettingsUpdateRequest,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -366,9 +370,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Nullable<TurnContextPeekSnapshot>>
   onTurnContextChanged: (cb: (event: ChatTurnContextChangedEvent) => void) => () => void
   listFlaggedTasks: (sessionId: string) => Promise<Result<FlaggedTaskRecord[]>>
-  listFlaggedTasksByRoot: (
-    workspaceRoot: Nullable<string>
-  ) => Promise<Result<FlaggedTaskRecord[]>>
+  listFlaggedTasksByRoot: (workspaceRoot: Nullable<string>) => Promise<Result<FlaggedTaskRecord[]>>
   getFlaggedTaskDetail: (taskId: string) => Promise<Result<FlaggedTaskDetail>>
   acceptFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
   acceptFlaggedTasks: (taskIds: string[]) => Promise<Result<FlaggedTaskRecord[]>>
@@ -596,6 +598,13 @@ export interface RendererIpcMethodTable {
   setChatConfig: (config: ChatConfig) => Promise<Result<void>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
   setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
+  getRealtimeAudioSettings: () => Promise<Result<RealtimeAudioSettingsSnapshot>>
+  updateRealtimeAudioSettings: (
+    request: RealtimeAudioSettingsUpdateRequest
+  ) => Promise<Result<RealtimeAudioSettingsSnapshot>>
+  createRealtimeAudioClientSecret: (
+    request?: RealtimeAudioClientSecretRequest
+  ) => Promise<Result<RealtimeAudioClientSecret>>
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -1118,6 +1127,9 @@ export interface RendererIpcApi {
     | 'setSystemConfig'
     | 'getChatConfig'
     | 'setChatConfig'
+    | 'getRealtimeAudioSettings'
+    | 'updateRealtimeAudioSettings'
+    | 'createRealtimeAudioClientSecret'
     | 'getToolOverview'
     | 'listAppResourcePlugins'
     | 'installAppResourcePlugin'

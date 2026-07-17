@@ -32,6 +32,7 @@ import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
+import { OnboardingShowBrowserSideChatEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { StyleUtils } from '@utils/style/style.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
@@ -100,12 +101,14 @@ export interface ChatBrowserStageSurfaceProps {
   debugOpen?: boolean
   debugPane?: ReactNode
   debugSidePaneExpanded?: boolean
+  initialBrowserSideChatOpen?: boolean
   isWorkspaceMutating: boolean
   overlay?: ReactNode
   sessionId: string
   stageToolbarSlot?: ReactNode
   onDryRunRecipe?: (relativePath: string) => void
   onDebugOpenChange?: (open: boolean) => void
+  onCurrentBrowserUrlChange?: (url: Nullable<string>) => void
   onOpenBrowserHome?: () => void
   onRequestedBrowserWorkspacePathConsumed?: () => void
   requestedBrowserWorkspacePath?: LooseOptional<string>
@@ -122,12 +125,14 @@ export function ChatBrowserStageSurface({
   debugOpen = false,
   debugPane,
   debugSidePaneExpanded = false,
+  initialBrowserSideChatOpen = true,
   isWorkspaceMutating,
   overlay,
   sessionId,
   stageToolbarSlot,
   onDryRunRecipe,
   onDebugOpenChange,
+  onCurrentBrowserUrlChange,
   onOpenBrowserHome,
   onRequestedBrowserWorkspacePathConsumed,
   requestedBrowserWorkspacePath = null,
@@ -141,7 +146,7 @@ export function ChatBrowserStageSurface({
   const [activeBrowserPanel, setActiveBrowserPanel] =
     useState<Nullable<'artifacts' | 'user-scripts'>>(null)
   const [browserMainPaneOpen, setBrowserMainPaneOpen] = useState(true)
-  const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
+  const [browserSideChatOpen, setBrowserSideChatOpen] = useState(initialBrowserSideChatOpen)
   const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
@@ -169,6 +174,16 @@ export function ChatBrowserStageSurface({
   useEffect(() => {
     browserSideChatWidthRef.current = browserSideChatWidth
   }, [browserSideChatWidth])
+
+  useEffect(() => {
+    onCurrentBrowserUrlChange?.(
+      toNullable(browserSurface.stage.addressUrl ?? browserSurface.browserContext?.url)
+    )
+  }, [
+    browserSurface.browserContext?.url,
+    browserSurface.stage.addressUrl,
+    onCurrentBrowserUrlChange,
+  ])
 
   const syncBrowserSideChatWidth = useCallback((): void => {
     setBrowserSideChatWidth((currentWidth) => {
@@ -250,6 +265,16 @@ export function ChatBrowserStageSurface({
   useEffect(() => {
     setBrowserMainPaneOpen(true)
   }, [sessionId])
+
+  useEffect(() => {
+    const showTourStage = (): void => {
+      setBrowserMainPaneOpen(true)
+      setBrowserSideChatOpen(true)
+      setActiveBrowserPanel(null)
+    }
+    window.addEventListener(OnboardingShowBrowserSideChatEventName, showTourStage)
+    return () => window.removeEventListener(OnboardingShowBrowserSideChatEventName, showTourStage)
+  }, [])
 
   useEffect(() => {
     if (isBrowserLayoutActive && requestedBrowserWorkspacePath?.trim()) {
@@ -463,6 +488,7 @@ export function ChatBrowserStageSurface({
   return (
     <>
       <ChatWindow
+        tourId={isBrowserLayoutActive ? 'browser-automation-stage' : undefined}
         mainPane={mainPane}
         sidePane={sidePane}
         sidePaneClassName={sidePaneClassName}
