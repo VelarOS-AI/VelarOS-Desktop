@@ -179,7 +179,7 @@ async function stageMacReleaseCandidates({
       channel,
     })
     console.log('macOS candidate layout preflight ok; starting signed/notarized package build')
-    await runCommand('node', ['scripts/package-scripts/run.mjs', 'package:mac'])
+    await runCommand('bun', ['run', 'scripts:run', 'package:mac'])
     const installersDirectory = await collectMacInstallers()
     const softwarePlan = await buildSoftwarePlan({
       installersDirectory,
