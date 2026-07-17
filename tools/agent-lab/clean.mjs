@@ -15,16 +15,19 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DATA = join(HERE, '..', '..', '.data', 'storage', 'chat')
 
-// harness 造的会话 id 前缀;加新电池若用新前缀,记得同步这里。
+// 电池造的会话 id 前缀;加新电池若用新前缀,记得同步这里。
 const JUNK_SESSION_PREFIXES = [
   'bridge-probe',
   'friction-',
   'agentlab-',
   'marathon-',
+  'journey-',
+  'bgjob-',
   'labp',
   'lab-',
   'hookseed',
   'hook-trunc-',
+  'hook-lab',
   'session-hook-',
   'trunc-',
 ]

@@ -39,7 +39,7 @@
 ## 3. 测试与验证基建(怎么用)
 
 - **摩擦回归门**:`bun tools/agent-lab/run.mjs friction` —— 10 个真实任务驱动运行中的 app,覆盖 20+ 工具,基线是零调用失败。动过 agent 链路后跑一遍即知有没有弄坏。
-- **agent-lab 工作台**(`tools/agent-lab/`):场景驱动 + 全量上下文归档 + 断言 + 报告;`scenarios/` 下加场景即扩展电池。
+- **agent-lab 工作台**(`tools/agent-lab/`):连续旅程电池(单会话多轮)+ 全量归档 + 地面真值断言;`batteries/` 下加旅程即扩展(scenarios 单测层已退役,2026-07-17)。
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
 - **schema 完整性检查**:`bun run check` 链内的 `check:schemas`(tools/agent-lab/check-schemas.mjs)—— 61 个包级工具 bundle 构建不抛+零参数退化拦截+browser 40 工具模型面哈希对基线(tools/agent-lab/baselines/)。有意变化用 `SCHEMA_BASELINE_UPDATE=1` 重生成并在提交里说明。
 - 质量策略:重要规则内置为 check(如 `check:schemas`/架构守卫)或 agent-lab 场景;`tests/` 层按维护者决定不再维护、不要新增。

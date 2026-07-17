@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
-// 浏览器马拉松:browser 空间同一会话连续跑真实站点的连续任务(6 轮),
-// 覆盖:导航+提取/站内跳转/结构化提取/跨页对比/会话内回引(考前面看过的内容)/调研总结落盘。
-// 站点选稳定公共页(Wikipedia/example.com),地面真值用稳定事实字符串,断言保持容错。
+// 浏览器空间旅程(摩擦门 3/3):browser 空间同一会话连续跑真实站点的连续任务(8 轮),
+// 覆盖:导航+提取/鼠标点击站内跳转(锁坐标派发+跨站上下文回归)/结构化提取/跨页对比/
+// 会话内回引/截图/性能分析/调研总结落盘。站点选稳定公共页(Wikipedia),
+// 地面真值用稳定事实字符串,断言保持容错。门判据:全程零工具调用失败(结尾全量扫)。
 //
-// 用法:bun tools/agent-lab/marathon-browser.mjs
+// 用法:bun tools/agent-lab/batteries/journey-browser.mjs
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
@@ -26,9 +27,15 @@ const Rounds = [
     groundTruth: (a) => ({ ok: /\b2\b/.test(a) && /He/.test(a), detail: a.slice(0, 100).replace(/\n/g, ' ') }),
   },
   {
-    id: 'B2-inpage-hop',
-    message: '在当前页面里找到指向 Hydrogen(氢)的链接点进去,告诉我氢的原子序数,以及它和氦哪个沸点更低(页面里应该有数据)。',
-    groundTruth: (a) => ({ ok: /\b1\b/.test(a) && /(氦|helium|He)/i.test(a), detail: a.slice(0, 120).replace(/\n/g, ' ') }),
+    id: 'B2-mouse-click-hop',
+    // 防回归锚点(2026-07-17 大修):点击必须真实命中目标链接(坐标 CDP 派发),
+    // 且点击后的截图/检查必须反映新页面(跨导航站点上下文跟随,不许被拉回旧页)。
+    message:
+      '在当前页面里找到指向 Hydrogen(氢)的链接,用鼠标点击进去(不要直接 goto)。进去后先截一张图确认,再告诉我:当前页面 URL、氢的原子序数,以及它和氦哪个沸点更低。',
+    groundTruth: (a) => ({
+      ok: /hydrogen/i.test(a) && /\b1\b/.test(a) && /(氦|helium|He)/i.test(a),
+      detail: `URL提及Hydrogen=${/hydrogen/i.test(a)} ${a.slice(0, 100).replace(/\n/g, ' ')}`,
+    }),
   },
   {
     id: 'B3-structured-extract',
@@ -49,6 +56,15 @@ const Rounds = [
     groundTruth: (a, h) => ({
       ok: /\b2\b/.test(a) && (h.lastTurnToolCalls ?? 0) <= 1,
       detail: `原子序数=${/\b2\b/.test(a)} 本轮工具=${h.lastTurnToolCalls}`,
+    }),
+  },
+  {
+    id: 'B5b-performance',
+    // 吸收旧 browser-perf 核心:性能分析链路真实触发且有量化产出。
+    message: '对当前页面做一次性能分析(trace):告诉我页面加载的关键耗时指标(如 LCP/加载时长),一两句结论即可。',
+    groundTruth: (a, h) => ({
+      ok: /\d/.test(a) && h.lastTurnToolCalls >= 1 && /(ms|毫秒|秒|LCP|load)/i.test(a),
+      detail: `量化指标=${/(ms|毫秒|秒|LCP)/i.test(a)} 本轮工具=${h.lastTurnToolCalls}`,
     }),
   },
   {
@@ -98,7 +114,7 @@ async function health(sessionId) {
 async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
   mkdirSync(LAB_DIR, { recursive: true })
-  console.info(`▶ 浏览器马拉松 会话=${SESSION}\n  归档 → ${RUN_DIR}`)
+  console.info(`▶ 浏览器旅程 会话=${SESSION}\n  归档 → ${RUN_DIR}`)
 
   const records = []
   for (const round of Rounds) {
@@ -126,9 +142,25 @@ async function main() {
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
   }
 
+  // 门判据:整会话全量扫工具失败。
+  const finalSweep = await command({ kind: 'get_debug', sessionId: SESSION, limit: 60, full: true }).catch(() => null)
+  const failures = []
+  for (const t of finalSweep?.data?.turns ?? []) {
+    for (const m of t.messages ?? []) {
+      if (!Array.isArray(m?.content)) continue
+      for (const p of m.content) {
+        if (p?.type !== 'tool-result') continue
+        const s = JSON.stringify(p.output ?? '').slice(0, 400)
+        if (/isError|tool_execution_failed|VALIDATION|schema_validation_failed/.test(s)) failures.push({ tool: p.toolName, sample: s.slice(0, 200) })
+      }
+    }
+  }
+
   const passed = records.filter((r) => r.groundTruth.ok).length
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, records }, null, 2))
-  console.info(`\n▶ 浏览器马拉松完成:${passed}/${records.length} 轮通过 · 报告 ${RUN_DIR}/report.json`)
+  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, failures, records }, null, 2))
+  console.info(`\n▶ 浏览器旅程完成:${passed}/${records.length} 轮通过 · 工具调用失败 ${failures.length}(门=0)· ${RUN_DIR}/report.json`)
+  for (const f of failures.slice(0, 8)) console.info(`  ⚠ ${f.tool}: ${f.sample}`)
+  if (failures.length > 0) process.exitCode = 1
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

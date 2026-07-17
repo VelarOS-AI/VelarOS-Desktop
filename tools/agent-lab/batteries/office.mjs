@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
-// office 工具族回归门:创建/预览/简化面/PDF链/转换器兜底的真机电池。
+// office 工具族回归门:同一会话连续推进一条"文档生产流水线"(A 创建/预览/简化面 → B PDF 链/转换器兜底)。
 // 起源=2026-07 首次验收抓出 3 个致命 bug(整族不可达/授权误拒子目录/docx 双实例空文档,
 // 见 docs/office-tools-hardening.md);本电池锁住修复不回退。
-// 设计约束:连续长任务;A/B 两会话并发;fixtures 自生成(含内嵌金标 PDF)零机器依赖;
+// 设计约束:单会话连续长任务;fixtures 自生成(含内嵌金标 PDF)零机器依赖;
 // 断言开箱验产物内容(金标 token/内容 needle),不信模型自报;分类跑:
 //   bun tools/agent-lab/batteries/office.mjs --only A   # 创建+预览+guided 简化面
 //   bun tools/agent-lab/batteries/office.mjs --only B   # PDF 链+转换器兜底
@@ -21,6 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '..', '..', '..')
 const RUN_DIR = join(HERE, 'runs', `office-${Date.now()}`)
 const FIX = join(homedir(), 'VelarLab', 'office-fixtures')
+const SESSION = `lab-office-${Date.now()}`
 const GOLD_TOKEN = 'JADE-4471'
 
 // 最小合法单页 PDF(手工计算 xref 偏移),内嵌金标 token 供 pdf→word 提取断言。
@@ -68,12 +69,13 @@ async function readZipPart(path, partSuffix) {
   return name ? zip.files[name].async('string') : ''
 }
 
-const Tasks = [
+// 同一会话按阶段推进;--only A|B 只跑对应阶段(阶段自洽,不依赖对方产物)。
+const Phases = [
   {
     id: 'A-create-surfaces',
     steps: [
       { config: { promptFeatures: ['office'] }, message: [
-        '这是 office 工具连续验收任务,按编号完成,每步汇报一行。产物用相对路径放 office-lab/ 下。',
+        '这是 office 工具连续验收流水线的第一阶段,按编号完成,每步汇报一行。产物用相对路径放 office-lab/ 下。',
         `1. create_word_document 创建 office-lab/report.docx:标题「验收报告」,content 用 Markdown 且必须包含短语 GOLD-DOC-Alpha。`,
         `2. create_spreadsheet 创建 office-lab/data.xlsx:先用 bash 读 ${FIX}/inventory.csv,把内容作为 content 传入。`,
         `3. create_presentation 创建 office-lab/deck.pptx:content 两页(--- 分隔),标题「验收演示」。`,
@@ -102,7 +104,7 @@ const Tasks = [
     id: 'B-pdf-converters',
     steps: [
       { config: { promptFeatures: ['office'] }, message: [
-        '这是 office PDF 链路连续验收任务,按编号完成,每步汇报一行。产物用相对路径放 office-lab/ 下。',
+        '继续流水线第二阶段(PDF 链路),按编号完成,每步汇报一行。产物仍放 office-lab/ 下。',
         `1. 用 bash 把 ${FIX}/sample.pdf 复制到 office-lab/sample.pdf。`,
         '2. edit_pdf_document 给它加文字戳「APPENDED-PAGE」,输出 office-lab/edited.pdf。',
         '3. convert_pdf_to_word 把 office-lab/sample.pdf 转成 office-lab/from-pdf.docx。',
@@ -114,8 +116,7 @@ const Tasks = [
     assert: async (sid, finals, debugText) => {
       const problems = []
       const ws = join(sessionWorkspace(sid), 'office-lab')
-      const editedPath = join(ws, 'edited.pdf')
-      if (!existsSync(editedPath)) problems.push('B2 edited.pdf 不存在')
+      if (!existsSync(join(ws, 'edited.pdf'))) problems.push('B2 edited.pdf 不存在')
       // 金标:pdf→word 必须提取出 token(曾因 docx 双实例静默产空文档)。
       const fromPdf = await readZipPart(join(ws, 'from-pdf.docx'), 'word/document.xml').catch(() => '')
       if (!fromPdf.includes(GOLD_TOKEN)) problems.push(`B3 from-pdf.docx 缺金标 ${GOLD_TOKEN}(空文档回退?)`)
@@ -139,31 +140,29 @@ function readOnlyFilter() {
   return process.argv[index + 1].trim().toUpperCase()
 }
 
-async function runTask(task) {
-  const sid = `lab-office-${task.id}-${Date.now()}`
+async function runPhase(phase) {
   const startedAt = Date.now()
   const finals = []
-  for (const step of task.steps) {
+  for (const step of phase.steps) {
     const sent = await command({
       kind: 'send_task',
-      sessionId: sid,
+      sessionId: SESSION,
       message: step.message,
       ...(step.config ? { config: step.config } : {}),
     })
-    if (!sent?.ok) return { id: task.id, sid, ok: false, problems: [`send 失败:${JSON.stringify(sent?.error)}`] }
-    // 写授权确认卡自动批准,直到该步收敛(与 truncation 电池同一封装)。
-    await waitIdle(sid, { timeoutMs: 300_000, autoApprove: true })
-    const transcript = await waitForTranscript(sid, (t) => finalText(t ?? {}).trim().length > 0, {
+    if (!sent?.ok) return { id: phase.id, ok: false, problems: [`send 失败:${JSON.stringify(sent?.error)}`] }
+    // 写授权确认卡自动批准,直到该步收敛。
+    await waitIdle(SESSION, { timeoutMs: 300_000, autoApprove: true })
+    const transcript = await waitForTranscript(SESSION, (t) => finalText(t ?? {}).trim().length > 0, {
       timeoutMs: 20_000,
     }).catch(() => null)
     finals.push(finalText(transcript ?? {}))
   }
-  const debugResult = await command({ kind: 'get_debug', sessionId: sid, limit: 8, full: true }).catch(() => null)
+  const debugResult = await command({ kind: 'get_debug', sessionId: SESSION, limit: 10, full: true }).catch(() => null)
   const debugText = JSON.stringify(debugResult?.data ?? {})
-  const problems = await task.assert(sid, finals, debugText)
+  const problems = await phase.assert(SESSION, finals, debugText)
   return {
-    id: task.id,
-    sid,
+    id: phase.id,
     ok: problems.length === 0,
     problems,
     seconds: Math.round((Date.now() - startedAt) / 1000),
@@ -177,21 +176,22 @@ async function main() {
   await ensureBridgeAlive()
 
   const only = readOnlyFilter()
-  const selected = only ? Tasks.filter((t) => t.id.toUpperCase().startsWith(only)) : Tasks
+  const selected = only ? Phases.filter((t) => t.id.toUpperCase().startsWith(only)) : Phases
   if (selected.length === 0) {
-    console.error(`--only ${only} 未匹配;可选:${Tasks.map((t) => t.id).join(', ')}`)
+    console.error(`--only ${only} 未匹配;可选:${Phases.map((t) => t.id).join(', ')}`)
     process.exitCode = 1
     return
   }
-  const skipped = Tasks.filter((t) => !selected.includes(t))
+  const skipped = Phases.filter((t) => !selected.includes(t))
   if (skipped.length > 0) console.info(`(分类跑:跳过 ${skipped.map((t) => t.id).join(', ')})`)
 
-  console.info(`━━ 电池 batteries/office.mjs(${selected.map((t) => t.id).join('+')} 并发)━━`)
-  const results = await Promise.all(selected.map((task) => runTask(task)))
+  console.info(`━━ 电池 batteries/office.mjs 会话=${SESSION}(${selected.map((t) => t.id).join(' → ')} 连续)━━`)
+  const results = []
+  for (const phase of selected) results.push(await runPhase(phase))
 
   let failed = 0
   for (const r of results) {
-    console.info(`\n── ${r.id}(${r.sid},${r.seconds ?? '?'}s)──`)
+    console.info(`\n── ${r.id}(${r.seconds ?? '?'}s)──`)
     if (r.ok) {
       console.info('  ✅ 全部断言通过')
     } else {
@@ -199,9 +199,9 @@ async function main() {
       for (const p of r.problems) console.info(`  ❌ ${p}`)
     }
   }
-  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify(results, null, 2))
+  await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, results }, null, 2))
   console.info(`\n报告:${join(RUN_DIR, 'report.json')}`)
-  console.info(failed === 0 ? '✅ office 门通过' : `❌ office 门失败:${failed} 组`)
+  console.info(failed === 0 ? '✅ office 门通过' : `❌ office 门失败:${failed} 阶段`)
   if (failed > 0) process.exitCode = 1
 }
 

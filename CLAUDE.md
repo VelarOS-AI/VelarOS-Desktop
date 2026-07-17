@@ -6,12 +6,13 @@
 
 ```bash
 bun tools/agent-lab/run.mjs              # 列套件
-bun tools/agent-lab/run.mjs friction     # 摩擦回归门(默认门,基线=零调用失败)
-bun tools/agent-lab/run.mjs quick        # PR 级(friction+resilience)
+bun tools/agent-lab/run.mjs friction     # 摩擦回归门(默认门,三大空间连续旅程,基线=零调用失败)
+bun tools/agent-lab/run.mjs quick        # PR 级(=friction)
 bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 app)
 ```
 
 前置:app 正在运行(`bun run dev`)。改动 agent 链路(工具/提示词/上下文/派发)后必过 `friction` 门。
+形态铁律:测试只写「同一会话持续推进一个任务」的连续旅程电池,不写散装单测/逐案例开会话的探针(scenarios 层已退役)。
 
 ## 质量门策略
 
