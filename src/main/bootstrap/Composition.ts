@@ -12,7 +12,7 @@ import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
 import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import type { UserActionCardResult } from '@velaros/core/types'
+import type { ChatProviderId, UserActionCardResult } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
@@ -233,7 +233,15 @@ class MainComposition {
     synchronizeOfficialPluginAccess = (allowed) =>
       airJellyInjectorRuntime.setOfficialAccess(allowed)
     synchronizeInstalledPlugin = async (id) => {
-      if (id === 'airjelly-injector') await airJellyInjectorRuntime.synchronize()
+      if (id !== 'airjelly-injector') return
+
+      await airJellyInjectorRuntime.synchronize()
+      const airJellyProvider = 'airjelly' as ChatProviderId
+      if (providerScriptRegistry.supportsProvider(airJellyProvider)) {
+        configService.selectChatProviderDefault(airJellyProvider, 'lite')
+      } else {
+        configService.selectChatProviderDefault('velar')
+      }
     }
     announcePluginCatalogChange = () => appResourcePluginInstaller.announceChange()
     void airJellyInjectorRuntime.setOfficialAccess(officialPluginAccess).catch((error) => {

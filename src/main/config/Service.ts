@@ -2,6 +2,7 @@ import {
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
   getModelProviderManifest,
+  getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
 import { AppError } from '@velaros/core/error'
@@ -103,6 +104,30 @@ class ConfigService {
     const current = this.configStore.store
     const synchronized = this.applyProviderScriptAvailability(current)
     if (synchronized !== current) this.configStore.writeStore(synchronized)
+  }
+
+  /**
+   * 把刚完成安装并成功注册的 provider-script 设为聊天默认服务商。
+   *
+   * 这属于插件激活事务的一部分，不能留给某一个 renderer 页面补写：否则关闭引导页、
+   * 从设置页安装，或安装完成时页面被切走，都会出现“脚本已安装但聊天仍沿用旧服务商”。
+   */
+  public selectChatProviderDefault(provider: ChatProviderId, model?: string): void {
+    const manifest = getModelProviderManifest(provider)
+    if (
+      manifest.adapterKind === 'provider-script' &&
+      !this.isProviderScriptAvailable(provider)
+    ) {
+      throw new AppError('UNAVAILABLE', `${manifest.label} provider script 尚未就绪。`)
+    }
+
+    this.chatConfig = {
+      ...this.chatConfig,
+      provider,
+      apiKey: manifest.defaultApiKey ?? '',
+      baseURL: manifest.defaultBaseURL,
+      model: getResolvedProviderModel(provider, model?.trim() || manifest.defaultModel),
+    }
   }
 
   /**

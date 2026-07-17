@@ -68,13 +68,13 @@ function createInjectedProviderStore(): MemoryConfigStore {
 void describe('ConfigService provider-script availability', () => {
   afterEach(() => registerProviderScriptManifests([]))
 
-  void test('disables an unavailable injected provider and migrates chat to Velar', () => {
+  void test('disables an unavailable injected provider without erasing the pending chat choice', () => {
     const store = createInjectedProviderStore()
 
     new ConfigService(store, { isProviderScriptAvailable: () => false })
 
-    assert.equal(store.value.chat.provider, DefaultChatConfig.provider)
-    assert.equal(store.value.chat.model, DefaultChatConfig.model)
+    assert.equal(store.value.chat.provider, InjectedProviderId)
+    assert.equal(store.value.chat.model, InjectedProviderManifest.defaultModel)
     assert.equal(
       store.value.system.providerRuntimeConfigs.find(
         ({ provider }) => provider === InjectedProviderId
@@ -102,5 +102,23 @@ void describe('ConfigService provider-script availability', () => {
       )?.enabled,
       true
     )
+  })
+
+  void test('selects an installed provider script as the persisted chat default', () => {
+    const store = createInjectedProviderStore()
+    store.value.chat = structuredClone(DefaultChatConfig)
+    const service = new ConfigService(store, {
+      isProviderScriptAvailable: (provider) => provider === InjectedProviderId,
+    })
+
+    service.selectChatProviderDefault(InjectedProviderId)
+
+    assert.deepEqual(store.value.chat, {
+      ...DefaultChatConfig,
+      provider: InjectedProviderId,
+      apiKey: InjectedProviderManifest.defaultApiKey ?? '',
+      baseURL: InjectedProviderManifest.defaultBaseURL,
+      model: InjectedProviderManifest.defaultModel,
+    })
   })
 })
