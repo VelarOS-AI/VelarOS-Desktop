@@ -8,6 +8,7 @@ export interface CloudAccountIdentitySnapshot {
   displayName: string
   email: string
   initials: string
+  market?: 'cn' | 'en'
   registeredAt?: string
   official?: boolean
   administrator?: boolean
@@ -43,9 +44,18 @@ export interface CloudApiBalanceBucketSnapshot {
   resetsAt?: string
 }
 
+export interface CloudAccountCampaignSnapshot {
+  market: 'cn' | 'en'
+  phase: 'free-access' | 'promotional-pricing' | 'standard-pricing'
+  freeAccessEndsAt?: string
+  promotionalPricingStartsAt?: string
+  promotionalPricingEndsAt?: string
+}
+
 export interface CloudAccountSnapshot {
   account: CloudAccountIdentitySnapshot
   software: CloudSoftwareEntitlementSnapshot
+  campaign?: CloudAccountCampaignSnapshot
   features: CloudSoftwareFeatureAccessSnapshot
   api: {
     currency: string

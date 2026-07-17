@@ -1,34 +1,67 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { unionSpotlightRects } from '../../../../../../src/renderer/src/features/onboarding/model/bubbleGeometry'
 import { resolveHookEventAfterSequence } from '../../../../../../src/renderer/src/features/onboarding/model/hookEventCursor'
+import type { OnboardingOptionalFeature } from '../../../../../../src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
 import {
+  clearTourStartRequest,
+  goToTourStep,
+  requestTourStart,
   retreatTour,
   selectTourBranch,
   selectTourOptionalFeatures,
+  skipTourStep,
   shouldAutoStartTour,
   startTour,
   tourStore,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourController'
-import type { OnboardingOptionalFeature } from '../../../../../../src/renderer/src/features/onboarding/model/onboardingProfileStore'
 import {
   markTourShown,
   resetTourProgress,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourProgressStore'
+import {
+  resolveTourTopicChoices,
+  resolveTourTopicPromptEnhancement,
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourTopicPrompt'
 import type {
   TourDefinition,
   TourStepDefinition,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourTypes'
+import {
+  normalizeTourDisplayName,
+  resolveTourWelcomeTitle,
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourWelcome'
+import { buildWorkbenchTourSteps } from '../../../../../../src/renderer/src/features/onboarding/model/workbenchTourSteps'
 import { NewUserTour } from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
+import {
+  getWorkbenchProjectAiIndexDecision,
+  suppressWorkbenchProjectAiIndexPromptForRootPath,
+} from '../../../../../../src/renderer/src/features/workbench/models/project/workbenchProjectAiIndexDecision'
+import {
+  ActivateChatPromptFeatureEventName,
+  claimChatPromptFeatureActivation,
+  requestActivateChatPromptFeature,
+} from '../../../../../../src/renderer/src/utils/chat/chatPromptFeatureActivation.utils'
 import {
   consumeOnboardingBrowserStartPageDraft,
   dispatchOnboardingBrowserPageChoiceSelected,
+  dispatchOnboardingBrowserStartPageSubmitted,
+  dispatchOnboardingProjectBound,
+  dispatchOnboardingSidebarDemoFolderArchived,
+  dispatchOnboardingSidebarDemoFolderCreated,
+  dispatchOnboardingSidebarDemoFolderRestored,
   dispatchOnboardingWorkspaceDemoSelected,
+  OnboardingBrowserStartPageSubmittedEventName,
+  OnboardingSidebarDemoFolderArchivedEventName,
+  OnboardingSidebarDemoFolderRestoredEventName,
   OnboardingWorkspaceDemoSelectedEventName,
   readOnboardingBrowserPageChoice,
+  readOnboardingProjectSelection,
+  readOnboardingSidebarDemoFolderId,
   resetOnboardingInteractionState,
 } from '../../../../../../src/renderer/src/utils/onboarding/onboardingInteractionEvents'
 
@@ -175,6 +208,141 @@ void describe('onboarding runtime', () => {
     )
   })
 
+  void test('lets project onboarding create a project or open an existing one', () => {
+    const chooseFolder = NewUserTour.steps.find((step) => step.id === 'project-choose-folder')
+    const setupSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/chat/surfaces/ProjectWorkspaceSetupPlaceholder.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.equal(chooseFolder?.anchorId, 'project-setup-folder-actions')
+    assert.deepEqual(chooseFolder?.advance, { kind: 'event', event: 'project-bound' })
+    assert.equal(chooseFolder?.skipTargetStepId, 'sidebar-pages')
+    assert.match(setupSource, /data-tour-id="project-setup-folder-actions"/)
+    assert.match(setupSource, /workspace\.openProject/)
+    assert.match(setupSource, /workspace\.createProject/)
+    assert.doesNotMatch(setupSource, /project-setup-open-folder/)
+  })
+
+  void test('adapts project recommendations and CodeGraph teaching to the project source', () => {
+    const projectTopic = NewUserTour.steps.find((step) => step.id === 'project-topic')
+    assert.ok(projectTopic)
+
+    const existingChoices = resolveTourTopicChoices(projectTopic, {
+      'project-source': 'existing',
+    })
+    const newChoices = resolveTourTopicChoices(projectTopic, { 'project-source': 'new' })
+    assert.equal(existingChoices.length, 4)
+    assert.equal(newChoices.length, 4)
+    assert.notDeepEqual(
+      newChoices.map((choice) => choice.promptKey),
+      existingChoices.map((choice) => choice.promptKey)
+    )
+    assert.equal(
+      newChoices.every((choice) => `${choice.promptKey}`.startsWith('tour.projectNewTopic')),
+      true
+    )
+
+    const existingWorkbenchSteps = buildWorkbenchTourSteps('existing')
+    const newWorkbenchSteps = buildWorkbenchTourSteps('new')
+    const codeGraphStep = existingWorkbenchSteps.find(
+      (step) => step.id === 'workbench-codegraph-choice'
+    )
+    assert.equal(codeGraphStep?.anchorId, 'workbench-codegraph-choice')
+    assert.deepEqual(codeGraphStep?.advance, {
+      kind: 'event',
+      event: 'workbench-codegraph-decided',
+    })
+    assert.equal(
+      newWorkbenchSteps.some((step) => step.id === 'workbench-codegraph-choice'),
+      false
+    )
+    assert.deepEqual(
+      newWorkbenchSteps
+        .find((step) => step.id === 'workbench-project-topic')
+        ?.topicChoices?.map((choice) => choice.promptKey),
+      newChoices.map((choice) => choice.promptKey)
+    )
+  })
+
+  void test('records project source and suppresses CodeGraph auto-prompt for a new empty project', () => {
+    withTestWindow(() => {
+      resetOnboardingInteractionState()
+      resetTourStore()
+      startTour(NewUserTour, NewUserTour.steps)
+      selectTourBranch('workspace-demo', WorkspaceSpaceKind.Project)
+      let projectBoundEmitted = false
+      const cleanup = NewUserTour.eventSources?.['project-bound']?.(() => {
+        projectBoundEmitted = true
+      })
+      dispatchOnboardingProjectBound('/tmp/velaros-empty-project', 'new')
+      cleanup?.()
+
+      assert.deepEqual(readOnboardingProjectSelection(), {
+        projectRoot: '/tmp/velaros-empty-project',
+        source: 'new',
+      })
+      assert.equal(projectBoundEmitted, true)
+      assert.equal(tourStore.getState().branchSelections['project-source'], 'new')
+
+      const storage = new MemoryStorage()
+      const projectId = suppressWorkbenchProjectAiIndexPromptForRootPath(
+        '/tmp/velaros-empty-project',
+        storage
+      )
+      assert.equal(getWorkbenchProjectAiIndexDecision(projectId, storage), 'skipped')
+      resetOnboardingInteractionState()
+      resetTourStore()
+    })
+  })
+
+  void test('adapts daily-task prompts to the visual capabilities selected at onboarding', () => {
+    const systemTopic = NewUserTour.steps.find((step) => step.id === 'system-topic')
+    const choices = systemTopic?.topicChoices ?? []
+
+    assert.equal(choices.length, 4)
+    assert.deepEqual(
+      choices.map((choice) => resolveTourTopicPromptEnhancement(choice, ['widget'])?.feature),
+      ['widget', 'widget', 'widget', 'widget']
+    )
+    assert.deepEqual(
+      choices.map(
+        (choice) => resolveTourTopicPromptEnhancement(choice, ['html-artifact'])?.feature
+      ),
+      ['html-artifact', 'html-artifact', 'html-artifact', 'html-artifact']
+    )
+    assert.equal(resolveTourTopicPromptEnhancement(choices[2]!, [])?.feature, undefined)
+  })
+
+  void test('lets the visible composer claim a requested prompt feature activation', () => {
+    withTestWindow(() => {
+      let activatedFeature: unknown = null
+      const handleActivation = (event: Event): void => {
+        activatedFeature = claimChatPromptFeatureActivation(event)
+      }
+      window.addEventListener(ActivateChatPromptFeatureEventName, handleActivation)
+
+      const handled = requestActivateChatPromptFeature('html-artifact')
+
+      window.removeEventListener(ActivateChatPromptFeatureEventName, handleActivation)
+      assert.equal(handled, true)
+      assert.equal(activatedFeature, 'html-artifact')
+    })
+  })
+
+  void test('offers theme selection before onboarding profile preferences', () => {
+    const themeStepIndex = NewUserTour.steps.findIndex((step) => step.content === 'theme-choice')
+    const profileStepIndex = NewUserTour.steps.findIndex(
+      (step) => step.content === 'onboarding-profile'
+    )
+
+    assert.equal(themeStepIndex > 0, true)
+    assert.equal(profileStepIndex, themeStepIndex + 1)
+  })
+
   void test('keeps every selected workspace route internally reachable through finish', () => {
     const workspaces = [
       WorkspaceSpaceKind.System,
@@ -211,11 +379,16 @@ void describe('onboarding runtime', () => {
         )
       }
 
+      const normalizedOptionalFeatures = new Set(tourStore.getState().optionalFeatures ?? [])
       for (const feature of optionalFeatures) {
+        const shouldIncludeFeature =
+          normalizedOptionalFeatures.has(feature) &&
+          (!['office', 'widget', 'html-artifact'].includes(feature) ||
+            workspace === WorkspaceSpaceKind.System)
         assert.equal(
           selectedSteps.some((step) => step.optionalFeature === feature),
-          true,
-          `${workspace} route should include optional feature ${feature}`
+          shouldIncludeFeature,
+          `${workspace} route should apply the scope for optional feature ${feature}`
         )
       }
 
@@ -276,29 +449,146 @@ void describe('onboarding runtime', () => {
     }
   })
 
-  void test('opens optional composer capabilities and spotlights their real controls', () => {
+  void test('skips interaction chains directly to the next stage', () => {
+    resetTourStore()
+    startTour(NewUserTour, NewUserTour.steps)
+    selectTourOptionalFeatures(['office'])
+    selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
+
+    goToTourStep('system-plugin-menu-open')
+    skipTourStep('system-rendering-menu-open')
+    assert.equal(
+      tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
+      'system-model-menu-open'
+    )
+
+    goToTourStep('system-send')
+    skipTourStep('sidebar-pages')
+    assert.equal(tourStore.getState().steps[tourStore.getState().stepIndex]?.id, 'sidebar-pages')
+
+    for (const step of NewUserTour.steps.filter((candidate) => candidate.allowSkipStep)) {
+      assert.equal(
+        typeof step.skipTargetStepId,
+        'string',
+        `${step.id} should skip to the next stage`
+      )
+    }
+
+    resetTourStore()
+  })
+
+  void test('inserts every selected daily capability into the already-open composer menu', () => {
     const expectedAnchors = new Map([
-      ['optional-office-menu-open', 'chat-add-menu-trigger'],
-      ['optional-office-plugins-open', 'chat-add-menu-plugins'],
-      ['optional-office', 'chat-plugin-office'],
-      ['optional-widget-menu-open', 'chat-add-menu-trigger'],
-      ['optional-widget-plugins-open', 'chat-add-menu-plugins'],
-      ['optional-widget', 'chat-plugin-widget'],
-      ['optional-html-artifact-menu-open', 'chat-add-menu-trigger'],
-      ['optional-html-artifact', 'chat-html-artifact-toggle'],
+      ['system-plugin-menu-open', 'chat-add-menu-plugins'],
+      ['system-office', 'chat-plugin-office'],
+      ['system-rendering-menu-open', 'chat-add-menu-rendering'],
+      ['system-widget', 'chat-rendering-widget'],
+      ['system-html-artifact', 'chat-rendering-html-artifact'],
     ])
 
     for (const [stepId, anchorId] of expectedAnchors) {
       const step = NewUserTour.steps.find((candidate) => candidate.id === stepId)
       assert.equal(step?.anchorId, anchorId)
       assert.deepEqual(step?.location, { page: 'chat' })
+      assert.deepEqual(step?.runtimeBranch, {
+        group: 'workspace-demo',
+        value: WorkspaceSpaceKind.System,
+      })
     }
 
-    for (const stepId of ['optional-office', 'optional-widget', 'optional-html-artifact']) {
+    for (const stepId of ['system-office', 'system-widget', 'system-html-artifact']) {
       const step = NewUserTour.steps.find((candidate) => candidate.id === stepId)
       assert.equal(step?.missingAnchor, 'skip')
-      assert.equal(step?.closeComposerMenusOnAdvance, true)
+      assert.deepEqual(step?.advance, { kind: 'next' })
     }
+
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'system-add-menu')?.composerMenuLock,
+      'primary'
+    )
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'system-plugin-menu-open')?.composerMenuLock,
+      'primary'
+    )
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'system-office')?.composerMenuLock,
+      'plugins'
+    )
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'system-widget')?.composerMenuLock,
+      'rendering'
+    )
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'system-html-artifact')?.composerMenuLock,
+      'rendering'
+    )
+    assert.equal(
+      NewUserTour.steps.find((step) => step.id === 'system-model-menu-open')
+        ?.closeComposerMenusOnEnter,
+      true
+    )
+
+    resetTourStore()
+    startTour(NewUserTour, NewUserTour.steps)
+    selectTourOptionalFeatures(['office', 'widget'])
+    selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
+    const selectedIds = tourStore.getState().steps.map((step) => step.id)
+    assert.equal(selectedIds.includes('system-widget'), true)
+    assert.equal(selectedIds.includes('system-html-artifact'), false)
+    assert.equal(selectedIds.includes('system-office'), true)
+    assert.equal(selectedIds.filter((id) => id === 'system-plugin-menu-open').length, 1)
+    assert.equal(selectedIds.filter((id) => id === 'system-rendering-menu-open').length, 1)
+
+    resetTourStore()
+    startTour(NewUserTour, NewUserTour.steps)
+    selectTourOptionalFeatures(['html-artifact'])
+    selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
+    const htmlOnlyIds = tourStore.getState().steps.map((step) => step.id)
+    assert.equal(htmlOnlyIds.includes('system-html-artifact'), true)
+    assert.equal(htmlOnlyIds.includes('system-widget'), false)
+    assert.equal(htmlOnlyIds.includes('system-plugin-menu-open'), false)
+    assert.equal(htmlOnlyIds.includes('system-rendering-menu-open'), true)
+    assert.deepEqual(tourStore.getState().optionalFeatures, ['html-artifact'])
+
+    for (const legacyStepId of [
+      'optional-office-menu-open',
+      'optional-office-plugins-open',
+      'optional-office',
+      'optional-widget-menu-open',
+      'optional-widget-plugins-open',
+      'optional-widget',
+      'optional-html-artifact-menu-open',
+      'optional-html-artifact',
+    ])
+      assert.equal(
+        NewUserTour.steps.some((step) => step.id === legacyStepId),
+        false
+      )
+
+    resetTourStore()
+  })
+
+  void test('keeps HTML Artifact beside Widget in the rendering submenu', () => {
+    const source = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const pluginSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.doesNotMatch(source, /case 'html-artifact'/)
+    assert.match(source, /case 'rendering'/)
+    assert.match(pluginSource, /option\.id === 'html-artifact'/)
+    assert.match(pluginSource, /chat-rendering-widget/)
+    assert.match(pluginSource, /chat-rendering-html-artifact/)
   })
 
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
@@ -314,10 +604,31 @@ void describe('onboarding runtime', () => {
     assert.equal(control?.missingAnchor, 'skip')
   })
 
+  void test('turns the final replay click into a clean restart from the first step', () => {
+    resetTourStore()
+    startTour(NewUserTour, NewUserTour.steps)
+    goToTourStep('finish')
+
+    requestTourStart(NewUserTour.id)
+
+    assert.equal(tourStore.getState().status, 'idle')
+    assert.equal(tourStore.getState().tour, null)
+    assert.equal(tourStore.getState().steps.length, 0)
+    assert.equal(tourStore.getState().requestedTourId, NewUserTour.id)
+
+    clearTourStartRequest()
+    startTour(NewUserTour, NewUserTour.steps)
+    assert.equal(tourStore.getState().status, 'running')
+    assert.equal(tourStore.getState().stepIndex, 0)
+    assert.equal(tourStore.getState().steps[0]?.id, NewUserTour.steps[0]?.id)
+
+    resetTourStore()
+  })
+
   void test('routes follow-up chat into an interactive full-conversation spotlight', () => {
     const expectedTargets = new Map([
-      ['system-followup', { freeChatId: 'system-free-chat', nextStepId: 'workspace-spaces' }],
-      ['project-followup', { freeChatId: 'project-free-chat', nextStepId: 'workspace-spaces' }],
+      ['system-followup', { freeChatId: 'system-free-chat', nextStepId: 'sidebar-pages' }],
+      ['project-followup', { freeChatId: 'project-free-chat', nextStepId: 'sidebar-pages' }],
       [
         'browser-followup',
         { freeChatId: 'browser-free-chat', nextStepId: 'browser-layout-controls' },
@@ -339,6 +650,8 @@ void describe('onboarding runtime', () => {
   void test('teaches browser element picking without trapping an empty browser workspace', () => {
     const openPage = NewUserTour.steps.find((step) => step.id === 'browser-topic')
     const browseLeft = NewUserTour.steps.find((step) => step.id === 'browser-browse-left')
+    const toolbar = NewUserTour.steps.find((step) => step.id === 'browser-toolbar')
+    const mainPane = NewUserTour.steps.find((step) => step.id === 'browser-main-pane')
     const aiTask = NewUserTour.steps.find((step) => step.id === 'browser-ai-task')
     const liveDemo = NewUserTour.steps.find((step) => step.id === 'browser-output')
     const picker = NewUserTour.steps.find((step) => step.id === 'browser-element-picker')
@@ -367,9 +680,16 @@ void describe('onboarding runtime', () => {
     )
     assert.deepEqual(openPage?.advance, { kind: 'anchor-click' })
 
-    assert.equal(browseLeft?.anchorId, 'browser-main-pane')
-    assert.deepEqual(browseLeft?.advance, { kind: 'next' })
+    assert.equal(browseLeft?.anchorId, 'browser-start-search')
+    assert.deepEqual(browseLeft?.advance, {
+      kind: 'event',
+      event: 'browser-start-page-submitted',
+    })
+    assert.equal(browseLeft?.ctaKey, undefined)
     assert.equal(browseLeft?.retreatTargetStepId, 'browser-topic')
+    assert.equal(toolbar?.anchorId, 'browser-toolbar')
+    assert.equal(toolbar?.retreatTargetStepId, 'browser-browse-left')
+    assert.equal(mainPane?.retreatTargetStepId, 'browser-toolbar')
     assert.equal(aiTask?.anchorId, 'chat-composer')
     assert.equal(aiTask?.demoDraftFromBrowserPageChoice, true)
     assert.equal(aiTask?.ensureBrowserSideChatOpen, true)
@@ -381,8 +701,8 @@ void describe('onboarding runtime', () => {
     assert.equal(picker?.anchorId, 'browser-element-picker-button')
     assert.deepEqual(picker?.advance, { kind: 'anchor-click' })
     assert.equal(picker?.allowSkipStep, true)
-    assert.equal(picker?.skipTargetStepId, 'browser-followup')
-    assert.equal(picker?.retreatTargetStepId, 'browser-toolbar')
+    assert.equal(picker?.skipTargetStepId, 'browser-ai-task')
+    assert.equal(picker?.retreatTargetStepId, 'browser-main-pane')
 
     assert.equal(page?.anchorId, 'browser-main-pane')
     assert.deepEqual(page?.advance, {
@@ -390,7 +710,7 @@ void describe('onboarding runtime', () => {
       event: 'browser-element-picker-finished',
     })
     assert.equal(page?.closeBrowserElementPickerOnAdvance, true)
-    assert.equal(page?.skipTargetStepId, 'browser-followup')
+    assert.equal(page?.skipTargetStepId, 'browser-ai-task')
 
     assert.equal(selection?.anchorId, 'chat-browser-element-selection')
     assert.equal(selection?.missingAnchor, 'skip')
@@ -430,23 +750,40 @@ void describe('onboarding runtime', () => {
     expectOrdered([
       'browser-topic',
       'browser-browse-left',
-      'browser-ai-task',
-      'browser-send',
-      'browser-output',
-      'browser-main-pane',
       'browser-toolbar',
+      'browser-main-pane',
       'browser-element-picker',
       'browser-element-picker-page',
       'browser-element-selection',
+      'browser-ai-task',
+      'browser-send',
+      'browser-output',
       'browser-followup',
       'browser-layout-controls',
     ])
     expectOrdered([
-      'workspace-spaces',
-      'optional-office-menu-open',
-      'optional-widget-menu-open',
-      'optional-html-artifact-menu-open',
+      'system-add-menu-open',
+      'system-add-menu',
+      'system-plugin-menu-open',
+      'system-office',
+      'system-rendering-menu-open',
+      'system-widget',
+      'system-html-artifact',
+      'system-model-menu-open',
+      'system-send',
       'sidebar-pages',
+      'sidebar-session-new-folder',
+      'sidebar-workspaces',
+      'workspace-folder-add',
+      'workspace-pick',
+      'sidebar-folder-archive',
+      'sidebar-folder-archive-confirm',
+      'sidebar-archive-account',
+      'sidebar-archive-entry',
+      'archive-demo-session',
+      'archive-demo-restore',
+      'sidebar-session-search',
+      'workspace-spaces',
       'optional-scheduled-tasks',
       'optional-memory',
       'optional-skills',
@@ -458,10 +795,25 @@ void describe('onboarding runtime', () => {
     ])
   })
 
-  void test('uses only the right-side launcher and keeps a safe missing-anchor branch', () => {
+  void test('closes the create-archive-manage-restore loop before search and the Dock', () => {
     const chatHome = NewUserTour.steps.find((step) => step.id === 'chat-home')
     const launcher = NewUserTour.steps.find((step) => step.id === 'workspace-launcher-pick')
-    const sidebarStepIds = ['sidebar-workspaces', 'workspace-folder-add', 'workspace-pick']
+    const newFolder = NewUserTour.steps.find((step) => step.id === 'sidebar-session-new-folder')
+    const workspaces = NewUserTour.steps.find((step) => step.id === 'sidebar-workspaces')
+    const folderAdd = NewUserTour.steps.find((step) => step.id === 'workspace-folder-add')
+    const workspacePick = NewUserTour.steps.find((step) => step.id === 'workspace-pick')
+    const archive = NewUserTour.steps.find((step) => step.id === 'sidebar-folder-archive')
+    const archiveConfirm = NewUserTour.steps.find(
+      (step) => step.id === 'sidebar-folder-archive-confirm'
+    )
+    const archiveAccount = NewUserTour.steps.find(
+      (step) => step.id === 'sidebar-archive-account'
+    )
+    const archiveEntry = NewUserTour.steps.find((step) => step.id === 'sidebar-archive-entry')
+    const archiveSession = NewUserTour.steps.find((step) => step.id === 'archive-demo-session')
+    const archiveRestore = NewUserTour.steps.find((step) => step.id === 'archive-demo-restore')
+    const search = NewUserTour.steps.find((step) => step.id === 'sidebar-session-search')
+    const dock = NewUserTour.steps.find((step) => step.id === 'workspace-spaces')
 
     assert.equal(chatHome?.anchorId, 'sidebar-nav-chat')
     assert.deepEqual(chatHome?.advance, { kind: 'anchor-click' })
@@ -472,11 +824,83 @@ void describe('onboarding runtime', () => {
       event: 'workspace-demo-selected',
     })
     assert.deepEqual(launcher?.fallbackBranches, [{ group: 'workspace-demo', value: 'system' }])
+    assert.equal(newFolder?.anchorId, 'sidebar-session-new-folder')
+    assert.deepEqual(newFolder?.advance, { kind: 'event', event: 'sidebar-demo-folder-created' })
+    assert.equal(newFolder?.skipTargetStepId, 'sidebar-session-search')
+    assert.equal(workspaces?.anchorId, 'sidebar-workspace-list')
+    assert.equal(folderAdd?.anchorId, 'sidebar-demo-folder-add')
+    assert.deepEqual(folderAdd?.advance, { kind: 'anchor-click' })
+    assert.equal(folderAdd?.skipTargetStepId, 'sidebar-folder-archive')
+    assert.equal(workspacePick?.anchorId, 'sidebar-folder-add-menu')
+    assert.deepEqual(workspacePick?.advance, { kind: 'anchor-click' })
+    assert.equal(workspacePick?.skipTargetStepId, 'sidebar-folder-archive')
+    assert.equal(archive?.anchorId, 'sidebar-folder-archive')
+    assert.equal(archive?.skipTargetStepId, 'sidebar-session-search')
+    assert.equal(archiveConfirm?.anchorId, 'sidebar-folder-archive-confirm')
+    assert.deepEqual(archiveConfirm?.advance, {
+      kind: 'event',
+      event: 'sidebar-demo-folder-archived',
+    })
+    assert.equal(archiveAccount?.anchorId, 'sidebar-account')
+    assert.equal(archiveEntry?.anchorId, 'sidebar-account-archive')
+    assert.equal(archiveSession?.anchorId, 'archive-demo-session')
+    assert.deepEqual(archiveSession?.location, { page: 'archive' })
+    assert.equal(archiveRestore?.anchorId, 'archive-demo-restore')
+    assert.deepEqual(archiveRestore?.advance, {
+      kind: 'event',
+      event: 'sidebar-demo-folder-restored',
+    })
+    assert.equal(search?.anchorId, 'sidebar-session-search')
+    assert.equal(dock?.anchorId, 'workspace-dock')
 
-    for (const stepId of sidebarStepIds) {
-      const step = NewUserTour.steps.find((candidate) => candidate.id === stepId)
-      assert.equal(step, undefined)
-    }
+    const orderedIds = [
+      'sidebar-pages',
+      'sidebar-session-new-folder',
+      'sidebar-workspaces',
+      'workspace-folder-add',
+      'workspace-pick',
+      'sidebar-folder-archive',
+      'sidebar-folder-archive-confirm',
+      'sidebar-archive-account',
+      'sidebar-archive-entry',
+      'archive-demo-session',
+      'archive-demo-restore',
+      'sidebar-session-search',
+      'workspace-spaces',
+    ]
+    const indexes = orderedIds.map((stepId) =>
+      NewUserTour.steps.findIndex((step) => step.id === stepId)
+    )
+    assert.equal(
+      indexes.every(
+        (index, position) => index >= 0 && (position === 0 || indexes[position - 1] < index)
+      ),
+      true,
+      orderedIds.join(' -> ')
+    )
+  })
+
+  void test('tracks only the created onboarding folder through archive and restore events', () => {
+    withTestWindow(() => {
+      resetOnboardingInteractionState()
+      let archived = 0
+      let restored = 0
+      window.addEventListener(OnboardingSidebarDemoFolderArchivedEventName, () => archived++)
+      window.addEventListener(OnboardingSidebarDemoFolderRestoredEventName, () => restored++)
+
+      dispatchOnboardingSidebarDemoFolderCreated('demo-folder')
+      dispatchOnboardingSidebarDemoFolderArchived('another-folder')
+      dispatchOnboardingSidebarDemoFolderRestored('another-folder')
+      assert.equal(readOnboardingSidebarDemoFolderId(), 'demo-folder')
+      assert.equal(archived, 0)
+      assert.equal(restored, 0)
+
+      dispatchOnboardingSidebarDemoFolderArchived('demo-folder')
+      dispatchOnboardingSidebarDemoFolderRestored('demo-folder')
+      assert.equal(archived, 1)
+      assert.equal(restored, 1)
+      resetOnboardingInteractionState()
+    })
   })
 
   void test('publishes the selected workspace without a sidebar entry branch', () => {
@@ -511,8 +935,33 @@ void describe('onboarding runtime', () => {
     })
   })
 
+  void test('publishes Enter submission so the browser tour can continue automatically', () => {
+    withTestWindow(() => {
+      let submitted = false
+      const handleSubmitted = (): void => {
+        submitted = true
+      }
+      window.addEventListener(OnboardingBrowserStartPageSubmittedEventName, handleSubmitted, {
+        once: true,
+      })
+
+      dispatchOnboardingBrowserStartPageSubmitted()
+
+      assert.equal(submitted, true)
+    })
+  })
+
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 23)
+    assert.equal(NewUserTour.version, 34)
+  })
+
+  void test('greets the signed-in user before explaining the tour', () => {
+    const translate = (key: string, params?: Record<string, string | number>): string =>
+      key === 'tour.welcomeTitleNamed' ? `你好，${params?.name ?? ''}` : '你好，欢迎来到 VelarOS'
+
+    assert.equal(normalizeTourDisplayName('  Zhang   Zhenglian  '), 'Zhang Zhenglian')
+    assert.equal(resolveTourWelcomeTitle(translate, '  Zhang   Zhenglian  '), '你好，Zhang Zhenglian')
+    assert.equal(resolveTourWelcomeTitle(translate, '   '), '你好，欢迎来到 VelarOS')
   })
 
   void test('auto-starts each onboarding version only once', () => {

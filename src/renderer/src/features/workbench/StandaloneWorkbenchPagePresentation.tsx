@@ -438,7 +438,10 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 setAiIndexPromptOpen(open)
               }}
             >
-              <DialogContent className={styles.aiIndexPromptDialog}>
+              <DialogContent
+                className={styles.aiIndexPromptDialog}
+                data-tour-id="workbench-codegraph-choice"
+              >
                 <DialogHeader>
                   <DialogTitle>{t('workbench.aiIndexPromptTitle')}</DialogTitle>
                   <DialogDescription>

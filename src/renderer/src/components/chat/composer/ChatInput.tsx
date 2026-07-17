@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpIcon } from '@phosphor-icons/react'
 
+import { getUnavailablePromptFeaturesForWorkspace } from '@velaros/core/constants/promptFeatures'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
@@ -17,6 +20,8 @@ import {
   findHighestConfidenceNextStepSuggestion,
   isNextStepSuggestionExactMatch,
   matchNextStepSuggestionPrefix,
+  NoNextStepSuggestionHighlightIndex,
+  resolveNextStepSuggestionKeyboardAction,
 } from '@hooks/chat/composer/nextStepSuggestionCompletion.pure'
 import {
   type ChatInputVoiceInsertBridge,
@@ -24,6 +29,7 @@ import {
 } from '@hooks/chat/composer/useChatInputDraftActions'
 import { useChatInputFileAttachments } from '@hooks/chat/composer/useChatInputFileAttachments'
 import { useChatInputInsertDraftBridge } from '@hooks/chat/composer/useChatInputInsertDraftBridge'
+import { useChatInputPromptFeatureActivationBridge } from '@hooks/chat/composer/useChatInputPromptFeatureActivationBridge'
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
@@ -133,6 +139,8 @@ export interface ChatInputExecutionControl {
 }
 
 export interface ChatInputFeaturesControl {
+  /** 当前会话的真实工作区；用于把有作用域的插件从错误空间隐藏并清出草稿。 */
+  workspaceSpace?: WorkspaceSpaceKind
   browserElementSelections?: BrowserElementSelection[]
   /** 环境回合上下文待附加 delta（已减 dismissed）；chips 可删，发送时冻结。 */
   turnContextDeltas?: TurnContextDelta[]
@@ -200,7 +208,6 @@ const EmptyBrowserElementSelections: BrowserElementSelection[] = []
 const EmptyTurnContextDeltas: TurnContextDelta[] = []
 const EmptyPromptFeatures: ChatPromptFeatureId[] = []
 const EmptyUnavailablePromptFeatures = new Set<ChatPromptFeatureId>()
-const ComputerUseUnavailablePromptFeatures = new Set<ChatPromptFeatureId>(['computer-use'])
 const EmptyAvailableSkills: ChatInputSkillOption[] = []
 const EmptySelectedSkillIds: string[] = []
 const EmptyCommentMentions: ChatInputCommentMentionOption[] = []
@@ -312,6 +319,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
     browserElementSelections = EmptyBrowserElementSelections,
+    workspaceSpace,
     turnContextDeltas = EmptyTurnContextDeltas,
     workbenchCurrentFilePath,
     lockedPromptFeatures = EmptyPromptFeatures,
@@ -358,6 +366,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const [draftLimitError, setDraftLimitError] = useState<Nullable<string>>(null)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const [isStopPending, setIsStopPending] = useState(false)
+  const [followUpSuggestionsDismissed, setFollowUpSuggestionsDismissed] = useState(false)
+  const [dismissFollowUpSuggestionsWhenFilesClear, setDismissFollowUpSuggestionsWhenFilesClear] =
+    useState(false)
+  const [highlightedFollowUpSuggestionIndex, setHighlightedFollowUpSuggestionIndex] = useState(
+    NoNextStepSuggestionHighlightIndex
+  )
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const {
     composerMenuOpen,
@@ -471,10 +485,14 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const recommendedFollowUpSuggestion = findHighestConfidenceNextStepSuggestion(
     visibleFollowUpSuggestions
   )
+  const highlightedFollowUpSuggestion =
+    visibleFollowUpSuggestions[highlightedFollowUpSuggestionIndex]
+  const followUpSuggestionForCompletion =
+    highlightedFollowUpSuggestion ?? recommendedFollowUpSuggestion
   const canAcceptInlineCompletion =
     !composerDisabled &&
-    !!recommendedFollowUpSuggestion &&
-    !isNextStepSuggestionExactMatch(recommendedFollowUpSuggestion, value)
+    !!followUpSuggestionForCompletion &&
+    !isNextStepSuggestionExactMatch(followUpSuggestionForCompletion, value)
   const visibleSelectedFollowUpSuggestionId = visibleFollowUpSuggestions.some(
     (suggestion) =>
       suggestion.id === selectedFollowUpSuggestionId &&
@@ -482,6 +500,46 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   )
     ? selectedFollowUpSuggestionId
     : undefined
+  const activeFollowUpSuggestionId =
+    highlightedFollowUpSuggestion?.id ?? visibleSelectedFollowUpSuggestionId
+  const followUpSuggestionMenuOpen =
+    !followUpSuggestionsDismissed && !visibleFollowUpSuggestions.isEmpty
+  const suggestionKeyboardHint = !composerDisabled
+    ? followUpSuggestionMenuOpen
+      ? canAcceptInlineCompletion
+        ? 'complete'
+        : null
+      : !visibleFollowUpSuggestions.isEmpty
+        ? 'open'
+        : null
+    : null
+
+  function dismissFollowUpSuggestionMenu(): void {
+    setFollowUpSuggestionsDismissed(true)
+    setHighlightedFollowUpSuggestionIndex(NoNextStepSuggestionHighlightIndex)
+  }
+
+  function requestFollowUpSuggestionMenuDismiss(): void {
+    if (filesRef.current.length > 0) {
+      setDismissFollowUpSuggestionsWhenFilesClear(true)
+      return
+    }
+
+    dismissFollowUpSuggestionMenu()
+  }
+
+  useEffect(() => {
+    setFollowUpSuggestionsDismissed(false)
+    setDismissFollowUpSuggestionsWhenFilesClear(false)
+    setHighlightedFollowUpSuggestionIndex(NoNextStepSuggestionHighlightIndex)
+  }, [followUpSuggestions])
+
+  useEffect(() => {
+    if (!dismissFollowUpSuggestionsWhenFilesClear || files.length > 0) return
+
+    setDismissFollowUpSuggestionsWhenFilesClear(false)
+    dismissFollowUpSuggestionMenu()
+  }, [dismissFollowUpSuggestionsWhenFilesClear, files.length])
 
   const completeFollowUpSuggestion = (suggestion: ChatSuggestionItem): void => {
     onSelectFollowUpSuggestion?.(suggestion.id)
@@ -494,11 +552,47 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
 
   const sendFollowUpSuggestion = (suggestion: ChatSuggestionItem): void => {
     onSelectFollowUpSuggestion?.(suggestion.id)
+    requestFollowUpSuggestionMenuDismiss()
     void requestSend({
       value: suggestion.prompt,
       files,
       virtualPasteReferences: [...virtualPasteReferences],
     })
+  }
+
+  const handleFollowUpSuggestionKeyDown = (
+    event: React.KeyboardEvent<HTMLTextAreaElement>
+  ): boolean => {
+    if (composerDisabled || visibleFollowUpSuggestions.isEmpty) return false
+    const action = resolveNextStepSuggestionKeyboardAction(
+      event.key,
+      highlightedFollowUpSuggestionIndex,
+      visibleFollowUpSuggestions.length,
+      followUpSuggestionMenuOpen,
+      value.length === 0,
+      onFilesChange ? files.length : 0
+    )
+    if (action.kind === 'ignore') return false
+    if (action.kind === 'submit' && event.nativeEvent.isComposing) return false
+
+    event.preventDefault()
+    if (action.kind === 'open') {
+      setDismissFollowUpSuggestionsWhenFilesClear(false)
+      setFollowUpSuggestionsDismissed(false)
+      setHighlightedFollowUpSuggestionIndex(action.index)
+    } else if (action.kind === 'highlight') {
+      setHighlightedFollowUpSuggestionIndex(action.index)
+    } else if (action.kind === 'submit') {
+      const suggestion = visibleFollowUpSuggestions[action.index]
+      if (suggestion) sendFollowUpSuggestion(suggestion)
+    } else if (action.kind === 'remove-attachment') {
+      handleRemoveFile(action.index)
+      if (action.dismissWhenEmpty) setDismissFollowUpSuggestionsWhenFilesClear(true)
+    } else {
+      dismissFollowUpSuggestionMenu()
+    }
+
+    return true
   }
 
   const {
@@ -524,6 +618,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     [handleFileSelect]
   )
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
+  const unavailablePromptFeatures = useMemo(() => {
+    const unavailable = new Set<ChatPromptFeatureId>(
+      workspaceSpace ? getUnavailablePromptFeaturesForWorkspace(workspaceSpace) : []
+    )
+    if (!appResourcePlugins.availableIds.has('computeruse')) unavailable.add('computer-use')
+    return unavailable.size > 0 ? unavailable : EmptyUnavailablePromptFeatures
+  }, [appResourcePlugins.availableIds, workspaceSpace])
 
   const {
     selectedPromptFeatures,
@@ -536,9 +637,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     lockedPromptFeatures,
     promptFeatures,
     onPromptFeaturesChange,
-    unavailablePromptFeatures: appResourcePlugins.availableIds.has('computeruse')
-      ? EmptyUnavailablePromptFeatures
-      : ComputerUseUnavailablePromptFeatures,
+    unavailablePromptFeatures,
     resourceAvailabilityResolved: appResourcePlugins.resolved,
   })
   const selectedSkillIdSet = new Set(selectedSkillIds)
@@ -602,6 +701,11 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   }
 
   useChatInputInsertDraftBridge(textareaRef, valueRef, onValueChangeLatest, timers)
+  useChatInputPromptFeatureActivationBridge(
+    textareaRef,
+    selectedPromptFeatures,
+    updatePromptFeature
+  )
 
   const handleClearPlanMode = useCallback((): void => {
     updatePromptFeature('plan', false)
@@ -623,12 +727,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       }
     },
     [onGoalModeChange, updateExclusivePromptFeature]
-  )
-  const handleHtmlArtifactsChange = useCallback(
-    (enabled: boolean): void => {
-      updatePromptFeature('html-artifact', enabled)
-    },
-    [updatePromptFeature]
   )
   const handleWorkbenchEditorControlChange = useCallback(
     (enabled: boolean): void => {
@@ -914,10 +1012,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canToggleProposalFeature: !!onPromptFeaturesChange,
     proposalModeActive: selectedPromptFeatures.has('proposal'),
     updateProposalMode: handleProposalModeChange,
-    // HTML Artifact 是所有用户可用的本地展示能力，不依赖 Cloud 套餐或实验功能权限。
-    canToggleHtmlArtifacts: !!onPromptFeaturesChange,
-    htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
-    updateHtmlArtifacts: handleHtmlArtifactsChange,
     // 「AI 操控编辑器」仍在开发中，暂时隐藏。
     canToggleWorkbenchEditorControl: false,
     workbenchEditorControlActive: selectedPromptFeatures.has('workbench-editor'),
@@ -1006,8 +1100,8 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
       />
 
       <ComposerNextStepSuggestionMenu
-        suggestions={visibleFollowUpSuggestions}
-        selectedId={visibleSelectedFollowUpSuggestionId}
+        suggestions={followUpSuggestionMenuOpen ? visibleFollowUpSuggestions : []}
+        selectedId={activeFollowUpSuggestionId}
         onSelect={sendFollowUpSuggestion}
         label={t('chat.nextStepSuggestionsTitle')}
         disabled={composerDisabled}
@@ -1032,7 +1126,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             disabled={composerDisabled}
             planModeActive={selectedPromptFeatures.has('plan')}
             proposalModeActive={selectedPromptFeatures.has('proposal')}
-            htmlArtifactsActive={selectedPromptFeatures.has('html-artifact')}
             goalModeActive={goalMode}
             onClearPlanMode={handleClearPlanMode}
             onClearProposalMode={handleClearProposalMode}
@@ -1048,7 +1141,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             onRemoveCommentSelection={(id) => commentMentions?.onToggleSelected(id, false)}
             onOpenSkillDetail={onOpenSkillDetail}
             lockedPromptFeatures={lockedPromptFeatures}
-            updateHtmlArtifacts={handleHtmlArtifactsChange}
             updatePromptFeatureGroup={updatePromptFeatureGroup}
             updateSelectedSkill={updateSelectedSkill}
           />
@@ -1114,18 +1206,29 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 }
               }}
               onKeyDown={(event) => {
+                if (commentMentionMenu.handleKeyDown(event)) return
+                if (slashSkillMenu.handleKeyDown(event)) return
+                if (handleFollowUpSuggestionKeyDown(event)) return
                 if (
                   !isComposing.current &&
                   event.key === 'Tab' &&
+                  followUpSuggestionMenuOpen &&
                   canAcceptInlineCompletion &&
-                  recommendedFollowUpSuggestion
+                  followUpSuggestionForCompletion
                 ) {
                   event.preventDefault()
-                  completeFollowUpSuggestion(recommendedFollowUpSuggestion)
+                  completeFollowUpSuggestion(followUpSuggestionForCompletion)
                   return
                 }
-                if (commentMentionMenu.handleKeyDown(event)) return
-                if (slashSkillMenu.handleKeyDown(event)) return
+                if (
+                  !isComposing.current &&
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  followUpSuggestionMenuOpen &&
+                  interactionState.canSend
+                ) {
+                  requestFollowUpSuggestionMenuDismiss()
+                }
                 handleKeyDown(event)
               }}
               onCompositionStart={() => {
@@ -1137,11 +1240,18 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
               placeholder={placeholder}
               disabled={composerDisabled}
               rows={isCompact ? 1 : 2}
-              className={cx('textarea', canAcceptInlineCompletion && 'textareaWithCompletion')}
+              className={cx('textarea', !!suggestionKeyboardHint && 'textareaWithCompletion')}
             />
-            {canAcceptInlineCompletion && (
+            {!!suggestionKeyboardHint && (
               <span className={styles.inlineCompletionHint} aria-hidden>
-                {t('chat.suggestionTabHint')}
+                {suggestionKeyboardHint === 'open' && (
+                  <ArrowUpIcon size={10} weight="bold" aria-hidden />
+                )}
+                {t(
+                  suggestionKeyboardHint === 'open'
+                    ? 'chat.suggestionOpenHint'
+                    : 'chat.suggestionTabHint'
+                )}
               </span>
             )}
             {!!visibleLimitMessage && (
@@ -1175,7 +1285,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 disabled={composerDisabled}
                 planModeActive={selectedPromptFeatures.has('plan')}
                 proposalModeActive={selectedPromptFeatures.has('proposal')}
-                htmlArtifactsActive={selectedPromptFeatures.has('html-artifact')}
                 goalModeActive={goalMode}
                 onClearPlanMode={handleClearPlanMode}
                 onClearProposalMode={handleClearProposalMode}
@@ -1191,7 +1300,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 onRemoveCommentSelection={(id) => commentMentions?.onToggleSelected(id, false)}
                 onOpenSkillDetail={onOpenSkillDetail}
                 lockedPromptFeatures={lockedPromptFeatures}
-                updateHtmlArtifacts={handleHtmlArtifactsChange}
                 updatePromptFeatureGroup={updatePromptFeatureGroup}
                 updateSelectedSkill={updateSelectedSkill}
               />

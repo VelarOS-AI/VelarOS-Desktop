@@ -1,4 +1,7 @@
-import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  filterPromptFeaturesForWorkspace,
+  getToolCategoriesForPromptFeatures,
+} from '@velaros/core/constants/promptFeatures'
 import {
   AllToolCategories,
   DefaultResidentToolCategories,
@@ -299,14 +302,14 @@ function deriveAgentSurfaceRunPolicy({
 }: DeriveSurfaceRunPolicyInput): DerivedAgentSurfaceRunPolicy {
   const allowedCategories = profile.toolPolicy.allowedCategories
   const memoryAutonomyEnabled = profile.memoryPolicy.allowAutoWrite && autoMemoryEnabled
-  const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
-    ? [...promptFeatures]
-    : []
   const activeSpace = resolveActiveWorkspaceSpace({
     browserModeActive,
     hasProjectWorkspace,
     declaredSpace,
   })
+  const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
+    ? filterPromptFeaturesForWorkspace(promptFeatures, activeSpace)
+    : []
   // 子 Agent 目前只承担项目内/跨项目协作。System 与 Browser 身份即使属于同一
   // surface，也不能装配或保留派发入口；Workbench 切回 Project 后才重新可用。
   const projectCollaborationActive = activeSpace === WorkspaceSpaceKind.Project

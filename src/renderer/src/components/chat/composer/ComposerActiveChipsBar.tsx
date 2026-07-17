@@ -1,7 +1,6 @@
 import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import {
   ChatCircleDotsIcon,
-  CodeIcon,
   CursorClickIcon,
   FileCodeIcon,
   ListChecksIcon,
@@ -81,7 +80,6 @@ export interface ComposerActiveChipsBarProps {
   disabled: boolean
   planModeActive: boolean
   proposalModeActive: boolean
-  htmlArtifactsActive: boolean
   goalModeActive: boolean
   onClearPlanMode: () => void
   onClearProposalMode: () => void
@@ -99,7 +97,6 @@ export interface ComposerActiveChipsBarProps {
   onRemoveCommentSelection?: (id: string) => void
   onOpenSkillDetail?: ChatInputSkillDetailHandler
   lockedPromptFeatures?: ChatPromptFeatureId[]
-  updateHtmlArtifacts: (next: boolean) => void
   updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
   updateSelectedSkill: (skillId: string, selected: boolean) => void
 }
@@ -111,7 +108,6 @@ function ComposerActiveChipsBarInner({
   disabled,
   planModeActive,
   proposalModeActive,
-  htmlArtifactsActive,
   goalModeActive,
   onClearPlanMode,
   onClearProposalMode,
@@ -127,7 +123,6 @@ function ComposerActiveChipsBarInner({
   onRemoveCommentSelection,
   onOpenSkillDetail,
   lockedPromptFeatures = EmptyLockedPromptFeatures,
-  updateHtmlArtifacts,
   updatePromptFeatureGroup,
   updateSelectedSkill,
 }: ComposerActiveChipsBarProps): Nullable<ReactElement> {
@@ -172,24 +167,6 @@ function ComposerActiveChipsBarInner({
                   disabled={disabled}
                   onRemove={onClearProposalMode}
                   removeAriaLabel={t('chat.composerProposalMode')}
-                />,
-              ]
-            : []),
-        ]
-      case 'html-artifact':
-        return [
-          ...(htmlArtifactsActive
-            ? [
-                <ComposerActiveChip
-                  key="html-artifact"
-                  className={resolveComposerFunctionBarChipClassName(slot)}
-                  chipDataPluginId="html-artifact"
-                  title={t('chat.composerHtmlArtifacts')}
-                  label={t('chat.composerHtmlArtifacts')}
-                  icon={<CodeIcon size={12} weight="bold" />}
-                  disabled={disabled}
-                  onRemove={() => updateHtmlArtifacts(false)}
-                  removeAriaLabel={t('chat.composerHtmlArtifacts')}
                 />,
               ]
             : []),

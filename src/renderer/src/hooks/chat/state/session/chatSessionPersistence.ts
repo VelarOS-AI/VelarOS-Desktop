@@ -50,6 +50,7 @@ import {
   rewindSessionBeforeMessage,
   type RewindSessionBeforeMessageResult,
 } from './chatSessionMessageState'
+import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
 
@@ -1162,6 +1163,9 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       debugNetworkTrace: isArray(stored.debugNetworkTrace) ? stored.debugNetworkTrace : [],
       debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
       executionGraph: null,
+      nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(
+        stored.nextStepSuggestionCache
+      ),
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
       crewAgentRuns: normalizeStoredCrewAgentRuns(stored.crewAgentRuns),
       rootPath:

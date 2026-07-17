@@ -1,17 +1,19 @@
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 
 import { AppError } from '@velaros/core/error'
+import type { DesktopUpdateChannel } from '@velaros/core/types'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'
 import type { ResolvedSoftwareReleaseCatalog, SoftwareReleaseSource } from './ReleaseSource'
 
 interface DesktopUpdateServiceOptions {
-  readonly channel?: string
+  readonly channel?: DesktopUpdateChannel
   readonly currentVersion: string
   readonly isPackaged: boolean
   readonly platform?: NodeJS.Platform
   readonly arch?: string
+  readonly onChannelChange?: (channel: DesktopUpdateChannel) => void | Promise<void>
 }
 
 type DesktopUpdateListener = (state: DesktopUpdateState) => void
@@ -36,7 +38,7 @@ function expectedUpdateFiles(platform: NodeJS.Platform): Nullable<{
 export class DesktopUpdateService {
   readonly #log = Log.tag('DesktopUpdateService')
   readonly #listeners = new Set<DesktopUpdateListener>()
-  readonly #channel: string
+  #channel: DesktopUpdateChannel
   readonly #currentVersion: string
   readonly #isPackaged: boolean
   readonly #platform: NodeJS.Platform
@@ -49,16 +51,22 @@ export class DesktopUpdateService {
   public constructor(
     private readonly releases: SoftwareReleaseSource,
     private readonly updater: AppUpdater,
-    options: DesktopUpdateServiceOptions
+    private readonly options: DesktopUpdateServiceOptions
   ) {
     this.#channel = options.channel ?? 'stable'
     this.#currentVersion = options.currentVersion
     this.#isPackaged = options.isPackaged
     this.#platform = options.platform ?? process.platform
     this.#arch = options.arch ?? process.arch
-    this.#state = { revision: 0, phase: 'idle', currentVersion: this.#currentVersion }
+    this.#state = {
+      revision: 0,
+      phase: 'idle',
+      channel: this.#channel,
+      currentVersion: this.#currentVersion,
+    }
 
     this.updater.autoDownload = false
+    this.updater.allowPrerelease = this.#channel !== 'stable'
     this.updater.autoInstallOnAppQuit = true
     this.updater.autoRunAppAfterInstall = true
     this.updater.disableDifferentialDownload = true
@@ -99,6 +107,30 @@ export class DesktopUpdateService {
     })
     this.#checkPromise = operation
     return operation
+  }
+
+  public async setChannel(channel: DesktopUpdateChannel): Promise<DesktopUpdateState> {
+    if (channel === this.#channel) return this.getState()
+    if (
+      this.#checkPromise ||
+      this.#downloadPromise ||
+      this.#state.phase === 'checking' ||
+      this.#state.phase === 'downloading' ||
+      this.#state.phase === 'downloaded'
+    ) {
+      throw new AppError('CONFLICT', '更新检查或安装期间不能切换 Desktop 更新通道。')
+    }
+    await this.options.onChannelChange?.(channel)
+    await this.#replaceFeed(null)
+    this.#channel = channel
+    this.updater.allowPrerelease = channel !== 'stable'
+    this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
+    try {
+      return await this.checkForUpdates()
+    } catch (error) {
+      this.#log.caught('update check after channel change failed', error)
+      return this.getState()
+    }
   }
 
   public downloadUpdate(): Promise<DesktopUpdateState> {
@@ -281,10 +313,11 @@ export class DesktopUpdateService {
     })
   }
 
-  #setState(state: Omit<DesktopUpdateState, 'revision'>): void {
+  #setState(state: Omit<DesktopUpdateState, 'revision' | 'channel'>): void {
+    const nextState = { ...state, channel: this.#channel }
     const { revision: _revision, ...currentState } = this.#state
-    if (JSON.stringify(currentState) === JSON.stringify(state)) return
-    this.#state = { ...state, revision: this.#state.revision + 1 }
+    if (JSON.stringify(currentState) === JSON.stringify(nextState)) return
+    this.#state = { ...nextState, revision: this.#state.revision + 1 }
     const snapshot = this.getState()
     for (const listener of this.#listeners) listener(snapshot)
   }

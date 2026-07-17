@@ -11,10 +11,12 @@ import {
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
+import type { DesktopUpdateChannel } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 
 import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
+import { setDesktopUpdateChannel, useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { getPagePath } from '@utils/app/layout.utils'
 import { useI18n } from '@/i18n'
@@ -65,6 +67,9 @@ export default function ProfilePage(): ReactElement {
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const [now] = useState(Date.now)
   const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
+  const [updateChannelChanging, setUpdateChannelChanging] = useState(false)
+  const [updateChannelError, setUpdateChannelError] = useState(false)
+  const desktopUpdate = useDesktopUpdateState()
 
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const isPreview = state.status === 'ready' && state.isPreview
@@ -107,6 +112,11 @@ export default function ProfilePage(): ReactElement {
             ? t('account.signedOutDescription')
             : t('account.unavailableDescription')}
         </p>
+        <div className={styles.stateVersionMeta}>
+          <span>{t('account.profileCurrentVersion')}</span>
+          <strong>{desktopUpdate.currentVersion ? `v${desktopUpdate.currentVersion}` : '—'}</strong>
+          <small>{t('account.profileVersionNumber')}</small>
+        </div>
         <Button variant="outline" size="sm" onClick={() => void refresh()}>
           <ArrowsClockwiseIcon size={15} />
           {t('account.refresh')}
@@ -145,6 +155,21 @@ export default function ProfilePage(): ReactElement {
       description: t('account.profileExperimentalDescription'),
     },
   ]
+  const canUsePreviewChannel =
+    !!snapshot.account.official ||
+    !!snapshot.account.administrator ||
+    desktopUpdate.channel === 'canary'
+
+  const changeUpdateChannel = (channel: DesktopUpdateChannel): void => {
+    setUpdateChannelChanging(true)
+    setUpdateChannelError(false)
+    void setDesktopUpdateChannel(channel)
+      .catch((error) => {
+        Log.tag('ProfilePage').caught('change Desktop update channel failed', error)
+        setUpdateChannelError(true)
+      })
+      .finally(() => setUpdateChannelChanging(false))
+  }
 
   return (
     <main className={styles.root}>
@@ -205,6 +230,38 @@ export default function ProfilePage(): ReactElement {
             <strong>{registeredAt ? formatAccountDate(locale, registeredAt) : '—'}</strong>
             <span>{t('account.profileJoinedAt')}</span>
           </div>
+        </section>
+
+        <section className={styles.desktopVersionPanel}>
+          <div className={styles.desktopVersionIdentity}>
+            <span>{t('account.profileDesktopVersion')}</span>
+            <strong>{t('account.profileCurrentVersion')}</strong>
+          </div>
+          <div className={styles.desktopVersionNumber}>
+            <strong>
+              {desktopUpdate.currentVersion ? `v${desktopUpdate.currentVersion}` : '—'}
+            </strong>
+            <span>{t('account.profileVersionNumber')}</span>
+          </div>
+          <label className={styles.updateChannelField}>
+            <span>{t('account.profileUpdateChannel')}</span>
+            <select
+              value={desktopUpdate.channel}
+              disabled={updateChannelChanging}
+              onChange={(event) => changeUpdateChannel(event.target.value as DesktopUpdateChannel)}
+            >
+              <option value="stable">{t('account.profileUpdateChannelStable')}</option>
+              <option value="beta">{t('account.profileUpdateChannelBeta')}</option>
+              {canUsePreviewChannel && (
+                <option value="canary">{t('account.profileUpdateChannelCanary')}</option>
+              )}
+            </select>
+          </label>
+          <p data-error={updateChannelError}>
+            {updateChannelError
+              ? t('account.profileUpdateChannelFailed')
+              : t('account.profileUpdateChannelHint')}
+          </p>
         </section>
 
         <div className={styles.contentGrid}>

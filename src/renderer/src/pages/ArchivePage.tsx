@@ -28,6 +28,10 @@ import { WORKSPACE_SPACE_ORDER } from '@components/business/workspace/workspaceS
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import {
+  dispatchOnboardingSidebarDemoFolderRestored,
+  readOnboardingSidebarDemoFolderId,
+} from '@utils/onboarding/onboardingInteractionEvents'
 
 import styles from './ArchivePage.module.css'
 
@@ -84,8 +88,13 @@ function resolveBrowserSiteHost(group: SidebarFolderGroup): Nullable<string> {
 
 export default function ArchivePage(): ReactElement {
   const { locale, t, tLatest, messageLatest } = useStableGlobalMessageTranslate()
-  const { archivedFolderGroups, deleteSession, deletingSessionId, unarchiveSession } =
-    useChatSessionList()
+  const {
+    archivedFolderGroups,
+    deleteSession,
+    deletingSessionId,
+    selectSession,
+    unarchiveSession,
+  } = useChatSessionList()
   const [query, setQuery] = useState('')
   const [pendingDelete, setPendingDelete] = useState<Nullable<ArchivedFolderView>>(null)
 
@@ -204,7 +213,14 @@ export default function ArchivePage(): ReactElement {
 
   const restoreFolder = async (folder: ArchivedFolderView): Promise<void> => {
     try {
+      const restoreAsOnboardingDemo =
+        folder.group.folderId === readOnboardingSidebarDemoFolderId() &&
+        document.documentElement.dataset.tourStep === 'archive-demo-restore'
       await unarchiveSession(folder.group.folderId)
+      if (restoreAsOnboardingDemo) {
+        selectSession(folder.group.folderId, folder.group.members[0]?.memberSessionId)
+        dispatchOnboardingSidebarDemoFolderRestored(folder.group.folderId)
+      }
       // 工作台会话恢复后只在对应项目的工作台里可见，不进聊天侧边栏——明确告知去向。
       if (folder.source === 'workbench') {
         messageLatest.current.open({
@@ -234,11 +250,17 @@ export default function ArchivePage(): ReactElement {
 
   const renderSessionRow = (folder: ArchivedFolderView, showMetaLine: boolean): ReactElement => {
     const pending = deletingSessionId === folder.group.folderId
+    const isOnboardingDemoFolder =
+      folder.group.folderId === readOnboardingSidebarDemoFolderId()
     const hasMetaLine =
       showMetaLine &&
       (!folder.memberSpaces.isEmpty || !!folder.browserSiteHost || !!folder.projectName)
     return (
-      <article key={folder.group.folderId} className={styles.sessionRow}>
+      <article
+        key={folder.group.folderId}
+        className={styles.sessionRow}
+        data-tour-id={isOnboardingDemoFolder ? 'archive-demo-session' : undefined}
+      >
         <span
           className={
             folder.source === 'workbench'
@@ -271,6 +293,7 @@ export default function ArchivePage(): ReactElement {
             variant="secondary"
             size="sm"
             className={styles.restoreButton}
+            data-tour-id={isOnboardingDemoFolder ? 'archive-demo-restore' : undefined}
             disabled={isPresent(deletingSessionId)}
             onClick={() => void restoreFolder(folder)}
           >

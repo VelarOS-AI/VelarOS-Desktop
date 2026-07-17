@@ -13,9 +13,22 @@ export const TourAnchorSelectors = {
   'sidebar-nav-workbench': '[data-tour-id="sidebar-nav-workbench"]',
   'sidebar-nav-tasks': '[data-tour-id="sidebar-nav-tasks"]',
   'sidebar-nav-settings': '[data-tour-id="sidebar-nav-settings"]',
+  /** 侧边栏下半区：会话工具、工作区成员列表与文件夹新增菜单。 */
+  'sidebar-session-search': '[data-tour-id="sidebar-session-search"]',
+  'sidebar-session-new-folder': '[data-tour-id="sidebar-session-new-folder"]',
+  'sidebar-workspace-list': '[data-tour-id="sidebar-workspace-list"]',
+  'sidebar-folder-add': '[data-tour-id="sidebar-folder-add"]',
+  'sidebar-demo-folder-add': '[data-tour-id="sidebar-demo-folder-add"]',
+  'sidebar-folder-add-menu': '[data-tour-id="sidebar-folder-add-menu"]',
+  'sidebar-folder-archive': '[data-tour-id="sidebar-folder-archive"]',
+  'sidebar-folder-archive-confirm': '[data-tour-id="sidebar-folder-archive-confirm"]',
   /** 侧边栏底部账号入口（重开新手引导的入口）。 */
   'sidebar-account': '[data-tour-id="sidebar-account"]',
+  'sidebar-account-archive': '[data-tour-id="sidebar-account-archive"]',
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
+  /** 归档页中本次引导演示的会话组及恢复动作。 */
+  'archive-demo-session': '[data-tour-id="archive-demo-session"]',
+  'archive-demo-restore': '[data-tour-id="archive-demo-restore"]',
   /** 设置页顶部 tab 触发器（value 与 SettingsTab 一致）。 */
   'settings-tab-plugins': '[data-tour-id="settings-tab-plugins"]',
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
@@ -43,9 +56,10 @@ export const TourAnchorSelectors = {
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
   'chat-add-menu-plugins': '[data-tour-id="chat-add-menu-plugins"]',
+  'chat-add-menu-rendering': '[data-tour-id="chat-add-menu-rendering"]',
   'chat-plugin-office': '[data-tour-id="chat-plugin-office"]',
-  'chat-plugin-widget': '[data-tour-id="chat-plugin-widget"]',
-  'chat-html-artifact-toggle': '[data-tour-id="chat-html-artifact-toggle"]',
+  'chat-rendering-widget': '[data-tour-id="chat-rendering-widget"]',
+  'chat-rendering-html-artifact': '[data-tour-id="chat-rendering-html-artifact"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
   /** 顶部工作区切换 dock（复用既有属性；无会话时不存在）。 */
   'workspace-dock': '[data-chat-space-dock]',
@@ -54,7 +68,7 @@ export const TourAnchorSelectors = {
   'workspace-dock-browser': '[data-tour-id="workspace-dock-browser"]',
   /** 右侧无会话占位页的三种工作区启动入口。 */
   'workspace-launcher-options': '[data-tour-id="workspace-launcher-options"]',
-  'project-setup-open-folder': '[data-tour-id="project-setup-open-folder"]',
+  'project-setup-folder-actions': '[data-tour-id="project-setup-folder-actions"]',
   'browser-main-pane': '[data-tour-id="browser-main-pane"]',
   'browser-automation-stage': '[data-tour-id="browser-automation-stage"]',
   'browser-start-search': '[data-tour-id="browser-start-search"]',
@@ -69,6 +83,7 @@ export const TourAnchorSelectors = {
   'workbench-bottom-tools': '[data-tour-id="workbench-bottom-tools"]',
   'workbench-command-panel': '[data-tour-id="workbench-command-panel"]',
   'workbench-ai-controls': '[data-tour-id="workbench-ai-controls"]',
+  'workbench-codegraph-choice': '[data-tour-id="workbench-codegraph-choice"]',
 } as const satisfies Record<string, string>
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors

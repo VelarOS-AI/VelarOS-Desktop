@@ -43,7 +43,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs send --session ID [--workspace-context ID] [--workspace-root PATH] [发送配置] <message>   # 每次都把会话窗口带到前台聚焦（操作可见）
   node scripts/tools/velar-hooks.mjs guide --session ID [--workspace-context ID] <message>
   node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
-  node scripts/tools/velar-hooks.mjs focus --session ID                                       # 把会话所在窗口带到前台并聚焦（纯界面导航，不发消息）
+  node scripts/tools/velar-hooks.mjs focus --session ID                                       # 窗口前置+把目标会话切成界面当前选中（纯界面导航，不发消息；归档对话不切）
   node scripts/tools/velar-hooks.mjs screenshot --session ID [--out-dir DIR]                  # 截会话窗口存 PNG，返回文件路径（自证界面反馈）
   node scripts/tools/velar-hooks.mjs preview --session ID --instance ID [--title TITLE]        # 显示 browser 子 Agent 的独立系统画中画窗口
   node scripts/tools/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]

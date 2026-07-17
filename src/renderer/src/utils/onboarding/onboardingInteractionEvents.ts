@@ -2,8 +2,12 @@ import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces
 
 export const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
 export const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'
+export const OnboardingWorkbenchCodeGraphDecisionEventName =
+  'velaros:onboarding-workbench-codegraph-decision'
 export const OnboardingBrowserPageChoiceSelectedEventName =
   'velaros:onboarding-browser-page-choice-selected'
+export const OnboardingBrowserStartPageSubmittedEventName =
+  'velaros:onboarding-browser-start-page-submitted'
 export const OnboardingShowBrowserSideChatEventName = 'velaros:onboarding-show-browser-side-chat'
 export const OnboardingBrowserElementPickerFinishedEventName =
   'velaros:onboarding-browser-element-picker-finished'
@@ -16,13 +20,22 @@ export const OnboardingComposerModelMenuOpenedEventName =
 export const OnboardingCloseComposerMenusEventName = 'velaros:onboarding-close-composer-menus'
 export const OnboardingCloseWorkspaceDockMenusEventName =
   'velaros:onboarding-close-workspace-dock-menus'
+export const OnboardingSidebarDemoFolderCreatedEventName =
+  'velaros:onboarding-sidebar-demo-folder-created'
+export const OnboardingSidebarDemoFolderArchivedEventName =
+  'velaros:onboarding-sidebar-demo-folder-archived'
+export const OnboardingSidebarDemoFolderRestoredEventName =
+  'velaros:onboarding-sidebar-demo-folder-restored'
 
 interface WorkspaceDemoSelectedDetail {
   space: WorkspaceSpaceKind
 }
 
-interface ProjectBoundDetail {
+export type OnboardingProjectSource = 'existing' | 'new'
+
+export interface OnboardingProjectSelection {
   projectRoot: string
+  source: OnboardingProjectSource
 }
 
 export interface OnboardingBrowserPageChoice {
@@ -35,15 +48,47 @@ interface BrowserPageChoiceSelectedDetail {
 }
 
 let selectedWorkspaceDemo: Nullable<WorkspaceSpaceKind> = null
-let selectedProjectRoot: Nullable<string> = null
+let selectedProject: Nullable<OnboardingProjectSelection> = null
 let selectedBrowserPageChoice: Nullable<OnboardingBrowserPageChoice> = null
 let pendingBrowserStartPageDraft: Nullable<{ address: string }> = null
+let sidebarDemoFolderId: Nullable<string> = null
 
 export function resetOnboardingInteractionState(): void {
   selectedWorkspaceDemo = null
-  selectedProjectRoot = null
+  selectedProject = null
   selectedBrowserPageChoice = null
   pendingBrowserStartPageDraft = null
+  sidebarDemoFolderId = null
+}
+
+export function dispatchOnboardingSidebarDemoFolderCreated(folderId: string): void {
+  const normalizedFolderId = folderId.trim()
+  if (!normalizedFolderId) return
+
+  sidebarDemoFolderId = normalizedFolderId
+  window.dispatchEvent(
+    new CustomEvent(OnboardingSidebarDemoFolderCreatedEventName, {
+      detail: { folderId: normalizedFolderId },
+    })
+  )
+}
+
+export function readOnboardingSidebarDemoFolderId(): Nullable<string> {
+  return sidebarDemoFolderId
+}
+
+export function dispatchOnboardingSidebarDemoFolderArchived(folderId: string): void {
+  if (folderId.trim() !== sidebarDemoFolderId) return
+  window.dispatchEvent(
+    new CustomEvent(OnboardingSidebarDemoFolderArchivedEventName, { detail: { folderId } })
+  )
+}
+
+export function dispatchOnboardingSidebarDemoFolderRestored(folderId: string): void {
+  if (folderId.trim() !== sidebarDemoFolderId) return
+  window.dispatchEvent(
+    new CustomEvent(OnboardingSidebarDemoFolderRestoredEventName, { detail: { folderId } })
+  )
 }
 
 export function dispatchOnboardingWorkspaceDemoSelected(space: WorkspaceSpaceKind): void {
@@ -59,20 +104,29 @@ export function readOnboardingWorkspaceDemoSelection(): Nullable<WorkspaceSpaceK
   return selectedWorkspaceDemo
 }
 
-export function dispatchOnboardingProjectBound(projectRoot: string): void {
+export function dispatchOnboardingProjectBound(
+  projectRoot: string,
+  source: OnboardingProjectSource
+): void {
   const normalizedRoot = projectRoot.trim()
   if (!normalizedRoot) return
 
-  selectedProjectRoot = normalizedRoot
+  selectedProject = { projectRoot: normalizedRoot, source }
   window.dispatchEvent(
-    new CustomEvent<ProjectBoundDetail>(OnboardingProjectBoundEventName, {
-      detail: { projectRoot: normalizedRoot },
+    new CustomEvent<OnboardingProjectSelection>(OnboardingProjectBoundEventName, {
+      detail: selectedProject,
     })
   )
 }
 
-export function readOnboardingProjectRoot(): Nullable<string> {
-  return selectedProjectRoot
+export function readOnboardingProjectSelection(): Nullable<OnboardingProjectSelection> {
+  return selectedProject
+}
+
+export function dispatchOnboardingWorkbenchCodeGraphDecision(decision: 'build' | 'skip'): void {
+  window.dispatchEvent(
+    new CustomEvent(OnboardingWorkbenchCodeGraphDecisionEventName, { detail: { decision } })
+  )
 }
 
 export function dispatchOnboardingBrowserPageChoiceSelected(
@@ -96,6 +150,10 @@ export function consumeOnboardingBrowserStartPageDraft(): Nullable<string> {
   const request = pendingBrowserStartPageDraft
   pendingBrowserStartPageDraft = null
   return toNullable(request?.address)
+}
+
+export function dispatchOnboardingBrowserStartPageSubmitted(): void {
+  window.dispatchEvent(new CustomEvent(OnboardingBrowserStartPageSubmittedEventName))
 }
 
 export function dispatchOnboardingShowBrowserSideChat(): void {

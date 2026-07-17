@@ -45,12 +45,16 @@ import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlacehol
 import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
 import { ProjectWorkspaceSetupPlaceholder } from './features/chat/surfaces/ProjectWorkspaceSetupPlaceholder'
 import { DynamicGuideHost, TourHost } from './features/onboarding'
+import { suppressWorkbenchProjectAiIndexPromptForRootPath } from './features/workbench/models/project/workbenchProjectAiIndexDecision'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import { useCloudFeatureAccess } from './runtime/account/CloudAccountContext'
-import { dispatchOnboardingProjectBound } from './utils/onboarding/onboardingInteractionEvents'
+import {
+  dispatchOnboardingProjectBound,
+  type OnboardingProjectSource,
+} from './utils/onboarding/onboardingInteractionEvents'
 import { rendererIpc } from './ipc'
 
 import styles from '@/styles/app/App.module.css'
@@ -293,7 +297,7 @@ function MainApp(): ReactElement {
     ]
   )
   const bindActiveProjectWorkspaceFolder = useCallback(
-    async (projectRef: string): Promise<void> => {
+    async (projectRef: string, source: OnboardingProjectSource): Promise<void> => {
       const folderId = chatShellSession.currentSessionFolderId
       const added = await chatShellActions.addWorkspaceToFolder(
         folderId,
@@ -303,7 +307,12 @@ function MainApp(): ReactElement {
         }
       )
       if (!added) throw new AppError('CONFLICT', '项目工作区已不可用。')
-      dispatchOnboardingProjectBound(projectRef)
+      // 空项目没有可分析的代码；记录“稍后构建”决策，避免 Workbench 自动弹出 CodeGraph。
+      // 用户后续仍可从工作台右上角主动开始构建。
+      if (source === 'new') {
+        suppressWorkbenchProjectAiIndexPromptForRootPath(projectRef)
+      }
+      dispatchOnboardingProjectBound(projectRef, source)
     },
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
@@ -311,12 +320,12 @@ function MainApp(): ReactElement {
     const projectRef = toNullable(
       toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
     )
-    if (projectRef) await bindActiveProjectWorkspaceFolder(projectRef)
+    if (projectRef) await bindActiveProjectWorkspaceFolder(projectRef, 'existing')
   }, [bindActiveProjectWorkspaceFolder])
   const createPendingProjectWorkspaceFolder = useCallback(
     async (name: string): Promise<void> => {
       const projectRef = Result.unwrap(await rendererIpc.workspace.createProjectDirectory(name))
-      await bindActiveProjectWorkspaceFolder(projectRef)
+      await bindActiveProjectWorkspaceFolder(projectRef, 'new')
     },
     [bindActiveProjectWorkspaceFolder]
   )

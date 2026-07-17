@@ -1,5 +1,8 @@
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
+import { resolveWorkbenchProjectForRootPath } from './workbenchProjectResolution'
+import { readWorkbenchProjects } from './workbenchProjects'
+
 export type WorkbenchProjectAiIndexDecision = 'skipped'
 
 const STORAGE_KEY = 'velaros.workbench.project-ai-index-decisions.v1'
@@ -64,4 +67,14 @@ export function clearWorkbenchProjectAiIndexDecision(projectId: string, storage?
   const decisions = readDecisionMap(storage)
   delete decisions[projectId]
   writeDecisionMap(decisions, storage)
+}
+
+/** 新建空项目没有可立即分析的代码；按根目录对应的项目 ID 抑制首次自动提示。 */
+export function suppressWorkbenchProjectAiIndexPromptForRootPath(
+  projectRoot: string,
+  storage?: Storage
+): string {
+  const resolution = resolveWorkbenchProjectForRootPath(projectRoot, readWorkbenchProjects(storage))
+  setWorkbenchProjectAiIndexDecision(resolution.project.id, 'skipped', storage)
+  return resolution.project.id
 }

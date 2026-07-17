@@ -68,6 +68,7 @@ export const rendererIpc = {
   app: {
     getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
     getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
+    setUpdateChannel: (channel) => invokeIpc(IpcChannel.App_SetUpdateChannel, channel),
     downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
     restartToUpdate: () => invokeIpc(IpcChannel.App_RestartToUpdate),
     reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
@@ -262,6 +263,7 @@ export const rendererIpc = {
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
+    onHookFocusSession: (listener) => onIpc(IpcChannel.Chat_HookFocusSession, listener),
     hookBridgeReady: () => invokeIpc(IpcChannel.Chat_HookBridgeReady),
     onHookBridgePing: (listener) => onIpc(IpcChannel.Chat_HookBridgePing, listener),
     hookBridgePong: (payload) => invokeIpc(IpcChannel.Chat_HookBridgePong, payload),

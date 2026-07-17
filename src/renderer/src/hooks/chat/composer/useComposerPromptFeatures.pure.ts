@@ -33,6 +33,19 @@ function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPrompt
   return ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
 }
 
+export function getConflictingVisualPresentationFeature(
+  feature: ChatPromptFeatureId
+): Nullable<ChatPromptFeatureId> {
+  switch (feature) {
+    case 'widget':
+      return 'html-artifact'
+    case 'html-artifact':
+      return 'widget'
+    default:
+      return null
+  }
+}
+
 export function applyPromptFeatureGroupSelection(input: {
   promptFeatures: readonly ChatPromptFeatureId[]
   lockedPromptFeatures?: readonly ChatPromptFeatureId[]
@@ -43,6 +56,16 @@ export function applyPromptFeatureGroupSelection(input: {
   const lockedPromptFeatureSet = new Set<ChatPromptFeatureId>(lockedPromptFeatures)
   const nextFeatures = new Set<ChatPromptFeatureId>(input.promptFeatures)
   const togglesFullOffice = input.option.featureIds.includes('office')
+  const selectedVisualFeature = input.option.featureIds.find(
+    (feature) => feature === 'widget' || feature === 'html-artifact'
+  )
+
+  if (input.enabled && selectedVisualFeature) {
+    const conflictingFeature = getConflictingVisualPresentationFeature(selectedVisualFeature)
+    if (conflictingFeature && lockedPromptFeatureSet.has(conflictingFeature))
+      return emitOrderedFeatures(nextFeatures)
+    if (conflictingFeature) nextFeatures.delete(conflictingFeature)
+  }
 
   if (togglesFullOffice) {
     nextFeatures.delete('office')

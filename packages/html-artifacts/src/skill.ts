@@ -18,15 +18,22 @@ HTML Artifact 用于在回复流里直接生成可预览的隔离 HTML/SVG 产�
 - 使用稳定 id：<artifact version="1" id="stable-kebab-id" title="短标题">。
 - 每个内容更新放在 patch 内：<patch type="replace">...</patch>、<patch type="append" target="#id">...</patch>、<patch type="style" id="base">...</patch>、<patch type="script" id="boot">...</patch>。
 - 不要用 Markdown 代码块触发预览；代码块只用于展示源码。
+- 内容直接是原始 HTML/CSS/JS，不要用 <![CDATA[ ]]> 或代码围栏包裹；需要转义时用 encoding="base64"。
 - 不输出 doctype、html、head、body；HTML/CSS/JS 必须自包含在该 iframe 内。
 
 ## 生成方式
 
-1. 先输出小而完整的骨架，让首屏尽快出现，例如 <main id="app"></main>。
-2. 后续用 target patch 追加或替换完整闭合元素，不依赖半截标签产生视觉效果。
+**铁律：整个 Artifact 的全部内容必须在本条回复内一次性连续输出完毕。**骨架、样式、内容、脚本
+是同一条回复里紧连的输出顺序，全部 patch 写完之后才写 </artifact>。绝不允许只输出骨架就闭合、
+指望"之后再补样式脚本"——本条回复结束后不会有续写机会，闭合即定稿；只发骨架的 Artifact 会以
+无样式裸文本示人。
+
+1. 先输出小而完整的骨架 patch，让首屏尽快出现，例如 <main id="app"></main>。
+2. 紧接着（同一条回复内）用 target patch 追加或替换完整闭合元素，不依赖半截标签产生视觉效果。
 3. 样式用独立 style patch，每次输出完整 CSS rule。
 4. 脚本用独立 script patch；脚本只在 patch 闭合后执行，必须幂等，重复运行不能叠加事件监听。
 5. 如果 patch 内容必须包含 </patch>、</artifact> 或其他会破坏协议解析的文本，使用 encoding="base64" 并写入 UTF-8 base64。
+6. 确认样式与脚本 patch 都已写出后，才输出 </artifact> 收尾。
 
 ## 嵌入与外观（重要）
 

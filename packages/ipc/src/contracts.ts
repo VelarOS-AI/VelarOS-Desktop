@@ -42,6 +42,7 @@ import type {
   ChatHookArmHandoffEvent,
   ChatHookBridgePingEvent,
   ChatHookCompactSessionEvent,
+  ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
@@ -395,6 +396,7 @@ export type DesktopUpdatePhase =
 export interface DesktopUpdateState {
   revision: number
   phase: DesktopUpdatePhase
+  channel: import('@velaros/core/types').DesktopUpdateChannel
   currentVersion: string
   targetVersion?: string
   percent?: number
@@ -427,6 +429,10 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 export type IpcRequestContracts = {
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
+  [IpcChannel.App_SetUpdateChannel]: IpcRequestContract<
+    import('@velaros/core/types').DesktopUpdateChannel,
+    Result<DesktopUpdateState>
+  >
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
@@ -1213,6 +1219,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
+  [IpcChannel.Chat_HookFocusSession]: IpcEventContract<ChatHookFocusSessionEvent>
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_HookCompactSession]: IpcEventContract<ChatHookCompactSessionEvent>

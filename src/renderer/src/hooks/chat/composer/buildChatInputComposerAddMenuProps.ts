@@ -1,5 +1,22 @@
+import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
 import { type ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
 import type { MessageKey } from '@/i18n'
+
+export function partitionComposerCapabilityOptions(
+  options: readonly ChatInputPromptFeatureGroupOption[]
+): {
+  renderingOptions: ChatInputPromptFeatureGroupOption[]
+  pluginOptions: ChatInputPromptFeatureGroupOption[]
+} {
+  return {
+    renderingOptions: options.filter(
+      (option) => option.id === 'widget' || option.id === 'html-artifact'
+    ),
+    pluginOptions: options.filter(
+      (option) => option.id !== 'widget' && option.id !== 'html-artifact'
+    ),
+  }
+}
 
 export interface ChatInputComposerAddMenuBridgeInput {
   chrome: {
@@ -13,7 +30,11 @@ export interface ChatInputComposerAddMenuBridgeInput {
   }
   features: Omit<
     ComposerAddMenuProps['features'],
-    'showSkillsSubmenu' | 'showQuickPromptsSubmenu' | 'showPluginsSubmenu'
+    | 'showSkillsSubmenu'
+    | 'showQuickPromptsSubmenu'
+    | 'showRenderingSubmenu'
+    | 'showPluginsSubmenu'
+    | 'renderingOptions'
   > & {
     canTogglePlugins: boolean
     canToggleSkills: boolean
@@ -28,6 +49,8 @@ export function buildChatInputComposerAddMenuProps(
   const { chrome, menu, attachments, features } = input
   const { canTogglePlugins, canToggleSkills, pluginOptions, quickPrompts, ...featureControls } =
     features
+  const { renderingOptions, pluginOptions: regularPluginOptions } =
+    partitionComposerCapabilityOptions(pluginOptions)
 
   return {
     chrome: {
@@ -43,9 +66,11 @@ export function buildChatInputComposerAddMenuProps(
       ...featureControls,
       showSkillsSubmenu: canToggleSkills,
       showQuickPromptsSubmenu: !quickPrompts.isEmpty,
-      showPluginsSubmenu: canTogglePlugins && !pluginOptions.isEmpty,
+      showRenderingSubmenu: canTogglePlugins && !renderingOptions.isEmpty,
+      showPluginsSubmenu: canTogglePlugins && !regularPluginOptions.isEmpty,
       quickPrompts,
-      pluginOptions,
+      renderingOptions,
+      pluginOptions: regularPluginOptions,
     },
   }
 }

@@ -43,6 +43,10 @@ import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpac
 import type { ChatSessionListItem } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
+import {
+  dispatchOnboardingSidebarDemoFolderArchived,
+  readOnboardingSidebarDemoFolderId,
+} from '@utils/onboarding/onboardingInteractionEvents'
 import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
 import { useI18n } from '@/i18n'
 
@@ -135,6 +139,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     useState<Nullable<string>>(null)
   const addMenuCloseTimerRef = useRef<Nullable<TimerLease>>(null)
   const addMenuPinnedByTourRef = useRef(false)
+  const archiveDialogOpenedByTourRef = useRef(false)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
@@ -188,6 +193,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const scheduleAddMenuClose = useCallback((): void => {
     cancelAddMenuClose()
+    if (document.documentElement.dataset.tourStep === 'workspace-pick') return
     addMenuCloseTimerRef.current = timers.after(140, () => {
       setAddMenu(null)
       addMenuCloseTimerRef.current = null
@@ -463,6 +469,21 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     return () => observer.disconnect()
   }, [cancelAddMenuClose])
 
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      if (!archiveDialogOpenedByTourRef.current) return
+      if (document.documentElement.dataset.tourStep === 'sidebar-folder-archive-confirm') return
+
+      archiveDialogOpenedByTourRef.current = false
+      setPendingArchiveFolder(null)
+    })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-tour-step'],
+    })
+    return () => observer.disconnect()
+  }, [])
+
   const sessionKeyboardItemIds = useMemo(() => {
     const ids: string[] = []
     for (const group of folderGroups) {
@@ -704,6 +725,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     const folderCollapsed = collapsedFolderIds.has(group.folderId)
     const folderTitle = group.title.trim() || t('sidebar.newConversationTitle')
     const folderHasActiveMember = group.folderId === activeSessionId
+    const isOnboardingDemoFolder = readOnboardingSidebarDemoFolderId() === group.folderId
 
     return (
       <li
@@ -743,6 +765,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           className={styles.sessionFolderHeader}
           data-pinned={group.isPinned}
           data-active={folderHasActiveMember}
+          data-onboarding-demo-folder={isOnboardingDemoFolder ? 'true' : undefined}
           draggable
           title={t('sidebar.reorderFolder')}
           onDragStart={(event) => beginFolderDrag(event, group.folderId)}
@@ -807,6 +830,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
             <IconButton
               label={t('sidebar.archiveFolder')}
+              data-tour-id={isOnboardingDemoFolder ? 'sidebar-folder-archive' : undefined}
               size="icon-sm"
               variant="ghost"
               className={`${styles.sessionAction} ${styles.sessionFolderArchiveButton}`}
@@ -814,6 +838,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation()
+                archiveDialogOpenedByTourRef.current =
+                  isOnboardingDemoFolder &&
+                  document.documentElement.dataset.tourStep === 'sidebar-folder-archive'
                 setPendingArchiveFolder({ folderId: group.folderId, title: folderTitle })
               }}
             >
@@ -825,6 +852,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
           <div
             className={styles.folderAddControl}
+            data-tour-id={
+              isOnboardingDemoFolder ? 'sidebar-demo-folder-add' : 'sidebar-folder-add'
+            }
             data-folder-drag-exempt="true"
             draggable={false}
             onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}
@@ -916,6 +946,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               className={`${styles.sessionList} ${
                 visualKeyboardNavigationActive ? styles.sessionListKeyboardActive : ''
               }`}
+              data-tour-id="sidebar-workspace-list"
               aria-labelledby={sessionsLabelId}
             >
               {folderGroups.map((group) => renderFolderGroup(group))}
@@ -928,6 +959,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         ? createPortal(
             <div
               className={styles.folderAddPopover}
+              data-tour-id="sidebar-folder-add-menu"
               style={{ top: addMenu.top, left: addMenu.left }}
               role="menu"
               onMouseEnter={cancelAddMenuClose}
@@ -961,7 +993,10 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       <Dialog
         open={!!pendingArchiveFolder}
         onOpenChange={(open) => {
-          if (!open) setPendingArchiveFolder(null)
+          if (!open) {
+            archiveDialogOpenedByTourRef.current = false
+            setPendingArchiveFolder(null)
+          }
         }}
       >
         <DialogContent className="velar-confirm-dialog">
@@ -978,10 +1013,15 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             <Button
               variant="outline"
               size="sm"
+              data-tour-id="sidebar-folder-archive-confirm"
               onClick={() => {
                 const folderId = pendingArchiveFolder?.folderId
+                archiveDialogOpenedByTourRef.current = false
                 setPendingArchiveFolder(null)
-                if (folderId) void actions.onArchiveFolder(folderId)
+                if (folderId)
+                  void actions.onArchiveFolder(folderId).then(() => {
+                    dispatchOnboardingSidebarDemoFolderArchived(folderId)
+                  })
               }}
             >
               {t('sidebar.archiveConfirmAction')}

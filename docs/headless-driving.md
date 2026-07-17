@@ -21,6 +21,7 @@
 ## 产品行为契约(依赖这些行为的测试/脚本注意)
 
 - **窗口先行**:`send` 每次把会话窗口带到前台聚焦(操作可见是硬要求);workbench 任务先注册项目工作区+开窗+ready 握手后才投递,不允许后台隐形执行。
+- **会话选中跟随**(2026-07-17 补齐):所有 hook 可见性操作(`focus`/`send`/`screenshot`/`approve` 等,凡走 `resolveAndFocusHookWindow` 的)在窗口前置后会发 `Chat_HookFocusSession` 通知 renderer 把目标会话切成界面当前选中(等价侧边栏点击:选中+版本 bump+积压回放+工作区同步),主窗口若停在设置/归档等页面会被拉回聊天页。此前 `focus` 只做 OS 级窗口聚焦、`send` 只在**新建**会话分支激活 folder——对已存在会话界面永远不切换(所有历史自驱测试都新建会话,掩盖了这个缺口)。**例外**:目标 folder 已归档时静默不切(与 UI 点击同策略),命令仍返回 focused:true,以 `sessionFound` 与截图为准。
 - **确认链路**:hook 的 `approve` 走专用 IPC(`Chat_HookResolveConfirmation`)让 renderer 正确 re-prime 流——早期版本 hook 批准后会话尾段不落盘,已修;如果观察到"批准后 transcript 冻结在确认点",先怀疑这条链路回归。
 - **发送即冻结 turn-context**:hook 发送与 UI 发送同样携带环境上下文冻结(项目根 anchors 等);纯文本 hook 消息也会构造 serialized。
 - **模型解析链**:每次发送实际使用的 provider/model = `send --provider/--model`(显式发送配置) > 会话粘性(该会话 composer 上次手选) > **全局 chat 配置**(设置页默认)。hook 无中生有创建的会话没有粘性值,一律落到全局默认——如果你平时只在自己会话里手选过模型(如 AirJelly/Auto),全局默认可能还是出厂 velar,hook 会话就会跑在 Velar 上。要 headless 会话稳定用某模型:发送时带 `--provider airjelly --model auto`,或 `config patch --key chat --json '{"provider":"airjelly","model":"auto"}'` 改全局默认。

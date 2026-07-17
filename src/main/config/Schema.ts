@@ -133,7 +133,7 @@ export const PersistedAppResourcePluginConfigSchema = z
   })
   .partial()
 
-/** 哈吉米实时语音的非敏感配置；API Key 单独进入系统安全存储。 */
+/** 哈基米实时语音的非敏感配置；API Key 单独进入系统安全存储。 */
 const PersistedRealtimeAudioProviderConfigSchema = z
   .object({
     baseURL: z.string().optional(),
@@ -232,6 +232,12 @@ export const PersistedSystemConfigSchema = z.looseObject({
   browser: PersistedBrowserConfigSchema.optional(),
   appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
   realtimeAudio: PersistedRealtimeAudioConfigSchema.optional(),
+  softwareUpdates: z
+    .object({
+      channel: z.enum(['stable', 'beta', 'canary']).optional(),
+    })
+    .partial()
+    .optional(),
   memory: PersistedMemoryConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })

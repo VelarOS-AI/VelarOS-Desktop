@@ -1,14 +1,11 @@
-import { type ReactElement, useCallback, useEffect } from 'react'
+import { type ReactElement, useCallback } from 'react'
 import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { cn } from '@velaros/ui/lib/cn'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { BusinessCascadingMenu } from '@components/business/menu'
-import {
-  dispatchOnboardingComposerAddMenuOpened,
-  OnboardingCloseComposerMenusEventName,
-} from '@utils/onboarding/onboardingInteractionEvents'
+import { dispatchOnboardingComposerAddMenuOpened } from '@utils/onboarding/onboardingInteractionEvents'
 
 import type { ComposerAddMenuProps } from './addMenu/composerAddMenu.types'
 import { ComposerAddMenuPrimaryPanel } from './addMenu/ComposerAddMenuPrimaryPanel'
@@ -46,12 +43,6 @@ export function ComposerAddMenu({
     },
     [onMenuOpenChange]
   )
-
-  useEffect(() => {
-    const closeMenu = (): void => handleMenuOpenChange(false)
-    window.addEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
-    return () => window.removeEventListener(OnboardingCloseComposerMenusEventName, closeMenu)
-  }, [handleMenuOpenChange])
 
   return (
     <BusinessCascadingMenu

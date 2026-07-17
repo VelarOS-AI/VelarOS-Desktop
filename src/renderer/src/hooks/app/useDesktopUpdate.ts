@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
+import type { DesktopUpdateChannel } from '@velaros/core/types'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -9,16 +10,12 @@ import { rendererIpc } from '@/ipc'
 const InitialUpdateState: DesktopUpdateState = {
   revision: 0,
   phase: 'idle',
+  channel: 'stable',
   currentVersion: '',
 }
 
-export function useDesktopUpdate(): {
-  readonly state: DesktopUpdateState
-  readonly download: () => void
-} {
+export function useDesktopUpdateState(): DesktopUpdateState {
   const [state, setState] = useState<DesktopUpdateState>(InitialUpdateState)
-  const notifiedVersion = useRef<Nullable<string>>(null)
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
   useEffect(() => {
     let active = true
@@ -40,6 +37,23 @@ export function useDesktopUpdate(): {
       unsubscribe()
     }
   }, [])
+
+  return state
+}
+
+export async function setDesktopUpdateChannel(
+  channel: DesktopUpdateChannel
+): Promise<DesktopUpdateState> {
+  return Result.unwrap(await rendererIpc.app.setUpdateChannel(channel))
+}
+
+export function useDesktopUpdate(): {
+  readonly state: DesktopUpdateState
+  readonly download: () => void
+} {
+  const state = useDesktopUpdateState()
+  const notifiedVersion = useRef<Nullable<string>>(null)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
   useEffect(() => {
     if (
@@ -74,11 +88,6 @@ export function useDesktopUpdate(): {
     void rendererIpc.app
       .downloadUpdate()
       .then(Result.unwrap)
-      .then((nextState) =>
-        setState((currentState) =>
-          nextState.revision >= currentState.revision ? nextState : currentState
-        )
-      )
       .catch(() => {
         messageLatest.current.error({
           title: tLatest.current('sidebar.updateDownloadFailedTitle'),

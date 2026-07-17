@@ -3,6 +3,7 @@ import type {
   ChatSessionWidgetArtifactVersion,
   ToolCallBlock,
 } from '@velaros/core/types'
+import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
 
 import { buildWidgetHtml } from '@components/debug/toolRenders/widget/widgetHtmlDocument'
 
@@ -49,7 +50,7 @@ export function createWidgetArtifactVersion(input: {
   const { block } = input
   if (block.toolName !== 'show_widget' || block.error || block.isRunning) return null
 
-  const htmlSource = readString(block.args.widget_code)
+  const htmlSource = normalizeHtmlArtifactSource(readString(block.args.widget_code))
   if (!htmlSource.trim()) return null
 
   const ref = block.widgetArtifact ?? buildWidgetArtifactRef(block.toolCallId)

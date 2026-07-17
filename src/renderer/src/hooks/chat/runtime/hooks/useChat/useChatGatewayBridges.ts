@@ -14,6 +14,7 @@ import type {
   ChatContextCompactionTrigger,
   ChatHookArmHandoffEvent,
   ChatHookCompactSessionEvent,
+  ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
@@ -33,7 +34,12 @@ import {
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
-import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import {
+  prepareWorkspaceForOutboundMessage,
+  syncBrowserWorkspaceForSelectedWorkspaceContext,
+  syncSystemWorkspaceForSelectedWorkspaceContext,
+  syncWorkspaceRootForSelectedWorkspaceContext,
+} from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import {
   applyTurnContextFreezeToMessage,
@@ -53,6 +59,7 @@ import {
   createSession,
   genRunId,
   makeTextBlock,
+  selectFolderMemberSession,
   serializeMessages,
   sortSessions,
 } from '../../../state/session/chatSessionState'
@@ -92,6 +99,8 @@ interface UseChatGatewayBridgesOptions {
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   setPendingClientRequest: (streamScopeId: string, request: Nullable<SerializedMessage[]>) => void
   discardSessionStreamState: (streamScopeId: string) => void
+  /** 切换选中成员时回放其后台流积压日志（与 UI 侧边栏点击同款,防看到陈旧消息）。 */
+  flushSessionCache: (sessionId: string) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   /** hook compact_session 驱动的真实手动压缩入口（useChatContextCompaction 提供）。 */
   compactSessionContext: (sessionId: string, trigger: ChatContextCompactionTrigger) => Promise<void>
@@ -103,10 +112,52 @@ export function useChatGatewayBridges({
   markSessionStreaming,
   setPendingClientRequest,
   discardSessionStreamState,
+  flushSessionCache,
   ensureSessionWorkspacePayloadsHydrated,
   compactSessionContext,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
+
+  /**
+   * hook 可见性操作(focus/send/screenshot/approve…)的会话选中:主进程窗口前置后发来
+   * Chat_HookFocusSession,这里把目标会话切成 UI 当前选中——等价侧边栏点击(选中+版本 bump+
+   * 积压回放+工作区同步四件套同款)。缺这一步时 focus/send 对已存在会话只有 OS 级窗口聚焦,
+   * 界面永远停在原成员(真机踩坑;send 只在新建分支里激活过 folder)。
+   */
+  const handleHookFocusSession = useMemoizedFn((event: ChatHookFocusSessionEvent): void => {
+    // 选中只有在聊天页才可见:主窗口停在设置/归档等页面时,先拉回聊天页(hash 路由)。
+    if (!window.location.hash.startsWith('#/chat')) {
+      window.location.hash = '#/chat'
+    }
+    const target = resolveHookTargetMemberSession(getChatState(), event)
+    // 目标不存在:send 新建路径会自己激活;纯 focus 的 sessionFound 已在命令层回给调用方。
+    if (!target) return
+    const state = getChatState()
+    const folder = state.folders.find((entry) => entry.id === target.folderId)
+    if (!folder || isPresent(folder.archivedAt)) return
+    if (state.activeFolderId === target.folderId && folder.activeMemberSessionId === target.id)
+      return
+
+    setChatState((prev) => selectFolderMemberSession(prev, target.id))
+    bumpChatConversationVersion()
+    flushSessionCache(target.id)
+    // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂。
+    if (target.space === WorkspaceSpaceKind.System) {
+      void syncSystemWorkspaceForSelectedWorkspaceContext(target.id, rendererIpc.workspace)
+    } else if (target.space === WorkspaceSpaceKind.Browser) {
+      void syncBrowserWorkspaceForSelectedWorkspaceContext(
+        target.id,
+        target.browserSiteUrl,
+        rendererIpc.workspace
+      )
+    } else {
+      void syncWorkspaceRootForSelectedWorkspaceContext(
+        target.id,
+        target.rootPath,
+        rendererIpc.workspace
+      )
+    }
+  })
 
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
@@ -438,6 +489,8 @@ export function useChatGatewayBridges({
     if (!isDiskSessionHydrated) return
 
     const unsubscribe = rendererIpc.chat.onHookSendTask(handleHookSendTask)
+    // 会话选中通知与 send_task 同 effect:主进程在窗口前置后先发选中、再发任务,顺序投递。
+    const unsubscribeFocus = rendererIpc.chat.onHookFocusSession(handleHookFocusSession)
     // 桥活性 ping/pong 与 send_task 订阅同一 effect 同生共死:pong 能回=本代订阅真挂着,
     // 供 hook bridge_ping 做无副作用探活(不建会话/不发消息,取代旧的「回一个字:好」探针)。
     const unsubscribePing = rendererIpc.chat.onHookBridgePing((event) => {
@@ -448,9 +501,10 @@ export function useChatGatewayBridges({
     void rendererIpc.chat.hookBridgeReady().catch(() => undefined)
     return () => {
       unsubscribe()
+      unsubscribeFocus()
       unsubscribePing()
     }
-  }, [handleHookSendTask, isDiskSessionHydrated])
+  }, [handleHookFocusSession, handleHookSendTask, isDiskSessionHydrated])
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return

@@ -190,6 +190,7 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
     messageRunMarkers: [],
     isStreaming: false,
     runtime: createRuntimeState(),
+    nextStepSuggestionCache: null,
     contextView: null,
     contextViewStore: createEmptyContextViewStore(),
     trace: [],

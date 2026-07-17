@@ -1,17 +1,5 @@
 export const DEFAULT_PRIMARY_COLOR = '#333366'
 
-/** 系统主题只提供低饱和、深色的稳定色板；已有自定义值仍按原值保留。 */
-export const PrimaryColorPresets = [
-  { id: 'ink', color: '#1f2024' },
-  { id: 'indigo', color: DEFAULT_PRIMARY_COLOR },
-  { id: 'midnight', color: '#2f3a4f' },
-  { id: 'ocean', color: '#315d68' },
-  { id: 'pine', color: '#3f6255' },
-  { id: 'slate', color: '#59616d' },
-] as const
-
-export type PrimaryColorPresetId = (typeof PrimaryColorPresets)[number]['id']
-
 export type PrimaryColorThemeVariables = Record<`--${string}`, string>
 
 interface RgbColor {

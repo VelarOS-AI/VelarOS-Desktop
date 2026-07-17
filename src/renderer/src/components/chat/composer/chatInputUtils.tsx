@@ -251,6 +251,7 @@ export function normalizeIncomingFile(file: File, index: number): File {
 
 export const ComposerSubmenuIds: ComposerSubmenuId[] = [
   'quick-prompts',
+  'rendering',
   'plugins',
   'skills',
 ]

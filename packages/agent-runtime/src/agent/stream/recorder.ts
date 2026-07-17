@@ -22,6 +22,9 @@ const ProviderFinishReasonAliases: Record<string, string> = {
   max_tokens: 'length',
   token_limit: 'length',
 }
+// 不在 Silent/Abnormal 两表内的未知 finish 原因不再静默丢弃(曾致截断事故完全无痕、事后不可诊断)。
+const UnknownProviderFinishReasonMessage =
+  'Provider reported an unrecognized finish reason; the response may have ended abnormally.'
 
 type StreamActivityDiagnostics = Pick<
   StreamDiagnostics,
@@ -165,7 +168,9 @@ class StreamDiagnosticRecorder {
     const normalizedFinishReason = normalizeFinishReason(finishReason)
     return {
       code: 'provider-finish-reason',
-      message: AbnormalProviderFinishReasonMessages[normalizedFinishReason]!,
+      message:
+        AbnormalProviderFinishReasonMessages[normalizedFinishReason] ??
+        UnknownProviderFinishReasonMessage,
       details: {
         finishReason,
         normalizedFinishReason,
@@ -254,10 +259,11 @@ class StreamDiagnosticRecorder {
   }
 
   private findAbnormalFinishReason(diagnostics: StreamDiagnostics): Nullable<string> {
+    // 非 Silent 一律上报(已知异常给专属文案,未知原因给通用文案)——未知原因静默丢弃过一次
+    // 截断事故的全部痕迹。恢复判据另有白名单(OutputTruncationRecovery),不会因此误触发续写。
     for (const reason of [...diagnostics.finishReasons, ...diagnostics.rawFinishReasons]) {
-      const normalized = normalizeFinishReason(reason)
-      if (SilentProviderFinishReasons.has(normalized)) continue
-      if (isPresent(AbnormalProviderFinishReasonMessages[normalized])) return reason
+      if (SilentProviderFinishReasons.has(normalizeFinishReason(reason))) continue
+      return reason
     }
 
     return null

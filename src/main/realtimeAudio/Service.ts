@@ -21,7 +21,7 @@ const GoogleTokenTtlMs = 30 * 60_000
 const GoogleNewSessionTtlMs = 60_000
 
 const HajimiRealtimeInstructions = [
-  '你是哈吉米（Hajimi），VelarOS 的实时语音桌面管家猫。',
+  '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
   '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
   '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
   'open_velaros_page 用于打开 VelarOS 页面或设置；show_velaros_guide 用于聚焦并讲解界面；',
@@ -107,7 +107,7 @@ export interface RealtimeAudioServiceOptions {
   velarClient?: VelarRealtimeAudioClient
 }
 
-/** 哈吉米实时语音设置、直连厂商短期凭据和 Velar 云端路由的统一门面。 */
+/** 哈基米实时语音设置、直连厂商短期凭据和 Velar 云端路由的统一门面。 */
 export class RealtimeAudioService {
   readonly #fetch: typeof fetch
   readonly #velarClient: LooseOptional<VelarRealtimeAudioClient>
@@ -165,7 +165,7 @@ export class RealtimeAudioService {
     request: RealtimeAudioClientSecretRequest = {}
   ): Promise<RealtimeAudioClientSecret> {
     const config = this.normalizeConfig(this.configService.systemConfig.realtimeAudio)
-    if (!config.enabled) throw new AppError('VALIDATION', '请先在模型设置中启用哈吉米实时语音。')
+    if (!config.enabled) throw new AppError('VALIDATION', '请先在模型设置中启用哈基米实时语音。')
 
     if (config.provider === 'velar') {
       if (!this.#velarClient) throw new AppError('NOT_CONFIGURED', 'Velar 实时语音服务暂时不可用。')

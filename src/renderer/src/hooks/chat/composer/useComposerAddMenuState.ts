@@ -1,7 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { ComposerSubmenuId } from '@components/chat/composer/chatInputTypes'
 import { useMemoizedFn } from '@hooks/generic'
+import { OnboardingCloseComposerMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+
+type ComposerMenuTourLock = 'primary' | 'rendering' | 'plugins'
+
+function getComposerMenuTourLock(): Nullable<ComposerMenuTourLock> {
+  const lock = document.documentElement.dataset.tourComposerMenuLock
+  return lock === 'primary' || lock === 'rendering' || lock === 'plugins' ? lock : null
+}
 
 export interface UseComposerAddMenuStateResult {
   composerMenuOpen: boolean
@@ -16,10 +24,16 @@ export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
   const [composerSubmenuId, setComposerSubmenuId] = useState<Nullable<ComposerSubmenuId>>(null)
 
   const closeComposerSubmenus = useMemoizedFn((): void => {
+    const tourLock = getComposerMenuTourLock()
+    if (tourLock === 'rendering' || tourLock === 'plugins') {
+      setComposerSubmenuId(tourLock)
+      return
+    }
     setComposerSubmenuId(null)
   })
 
   const setComposerMenuOpenState = useMemoizedFn((open: boolean): void => {
+    if (!open && getComposerMenuTourLock()) return
     if (!open) {
       closeComposerSubmenus()
     }
@@ -27,8 +41,14 @@ export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
   })
 
   const handleComposerActiveSubmenuChange = useMemoizedFn((submenuId: Nullable<string>): void => {
+    const tourLock = getComposerMenuTourLock()
+    if (tourLock === 'rendering' || tourLock === 'plugins') {
+      setComposerSubmenuId(tourLock)
+      return
+    }
     const nextSubmenuId: Nullable<ComposerSubmenuId> =
       submenuId === 'quick-prompts' ||
+      submenuId === 'rendering' ||
       submenuId === 'plugins' ||
       submenuId === 'skills'
         ? submenuId
@@ -36,6 +56,16 @@ export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
 
     setComposerSubmenuId(nextSubmenuId)
   })
+
+  useEffect(() => {
+    const forceCloseComposerMenus = (): void => {
+      setComposerSubmenuId(null)
+      setComposerMenuOpen(false)
+    }
+    window.addEventListener(OnboardingCloseComposerMenusEventName, forceCloseComposerMenus)
+    return () =>
+      window.removeEventListener(OnboardingCloseComposerMenusEventName, forceCloseComposerMenus)
+  }, [])
 
   return {
     composerMenuOpen,

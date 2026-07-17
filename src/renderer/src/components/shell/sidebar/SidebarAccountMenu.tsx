@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement, useState } from 'react'
+import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
@@ -48,6 +48,7 @@ export function SidebarAccountMenu({
   const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
   const [signInOpen, setSignInOpen] = useState(false)
   const [openSupportAfterSignIn, setOpenSupportAfterSignIn] = useState(false)
+  const archiveTourMenuOpenRef = useRef(false)
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
   const updatePercent = Math.round(desktopUpdate.state.percent ?? 0)
@@ -66,6 +67,26 @@ export function SidebarAccountMenu({
     setOpen(false)
     onNavigate(page)
   }
+
+  useEffect(() => {
+    const syncTourMenu = (): void => {
+      const tourStep = document.documentElement.dataset.tourStep
+      if (tourStep === 'sidebar-archive-entry') {
+        archiveTourMenuOpenRef.current = true
+        return
+      }
+      if (!archiveTourMenuOpenRef.current) return
+
+      archiveTourMenuOpenRef.current = false
+      setOpen(false)
+    }
+    const observer = new MutationObserver(syncTourMenu)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-tour-step'],
+    })
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <div className={styles.footer} data-collapsed={collapsed}>
@@ -169,6 +190,7 @@ export function SidebarAccountMenu({
           </button>
           <button
             type="button"
+            data-tour-id="sidebar-account-archive"
             data-active={activePageId === 'archive'}
             onClick={() => navigate('archive')}
           >

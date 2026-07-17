@@ -5,6 +5,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
+import { dispatchOnboardingSidebarDemoFolderCreated } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 
 import {
@@ -17,7 +18,7 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 interface SidebarSessionHeaderProps {
   keyboardNavigationActive: boolean
   keyboardNavigationVisualActive?: boolean
-  onStartNewFolder: () => void
+  onStartNewFolder: () => string
   onOpenSearch: () => void
   onToggleKeyboardNavigation: () => void
   sessionsLabelId?: string
@@ -34,7 +35,9 @@ export function SidebarSessionHeader({
   const { t } = useI18n()
 
   const startNewFolder = (): void => {
-    onStartNewFolder()
+    const folderId = onStartNewFolder()
+    if (document.documentElement.dataset.tourStep === 'sidebar-session-new-folder')
+      dispatchOnboardingSidebarDemoFolderCreated(folderId)
   }
 
   return (
@@ -66,9 +69,10 @@ export function SidebarSessionHeader({
         >
           <KeyboardIcon
             size={13}
-            className={
-              optionalWhen(keyboardNavigationVisualActive, styles.sessionNewButtonActiveIcon)
-            }
+            className={optionalWhen(
+              keyboardNavigationVisualActive,
+              styles.sessionNewButtonActiveIcon
+            )}
           />
         </IconButton>
         <IconButton
@@ -79,6 +83,7 @@ export function SidebarSessionHeader({
             ),
           }}
           label={t('sidebar.sessionSearchAriaLabel')}
+          data-tour-id="sidebar-session-search"
           size="icon-sm"
           className={styles.sessionNewButton}
           onClick={onOpenSearch}
@@ -93,6 +98,7 @@ export function SidebarSessionHeader({
             ),
           }}
           label={t('sidebar.newFolder')}
+          data-tour-id="sidebar-session-new-folder"
           size="icon-sm"
           className={styles.sessionNewButton}
           onClick={() => startNewFolder()}

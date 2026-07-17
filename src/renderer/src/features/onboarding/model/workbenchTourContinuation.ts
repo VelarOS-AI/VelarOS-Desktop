@@ -1,10 +1,13 @@
-const WorkbenchTourContinuationStorageKey = 'velaros.onboarding.workbench-continuation.v1'
+import type { OnboardingProjectSource } from '@utils/onboarding/onboardingInteractionEvents'
+
+const WorkbenchTourContinuationStorageKey = 'velaros.onboarding.workbench-continuation.v2'
 const MainTourContinuationStorageKey = 'velaros.onboarding.main-continuation.v1'
 const WorkbenchTourContinuationLifetimeMs = 5 * 60 * 1000
 const MainTourContinuationLifetimeMs = 24 * 60 * 60 * 1000
 
-interface WorkbenchTourContinuationRequest {
+export interface WorkbenchTourContinuationRequest {
   projectRoot: string
+  projectSource: OnboardingProjectSource
   requestedAt: number
 }
 
@@ -17,12 +20,15 @@ function normalizeRootPath(path: string): string {
   return path.trim().replace(/[\\/]+$/u, '')
 }
 
-export function requestWorkbenchTourContinuation(projectRoot: string): void {
-  const normalizedRoot = normalizeRootPath(projectRoot)
+export function requestWorkbenchTourContinuation(
+  input: Pick<WorkbenchTourContinuationRequest, 'projectRoot' | 'projectSource'>
+): void {
+  const normalizedRoot = normalizeRootPath(input.projectRoot)
   if (!normalizedRoot) return
 
   const request: WorkbenchTourContinuationRequest = {
     projectRoot: normalizedRoot,
+    projectSource: input.projectSource,
     requestedAt: Date.now(),
   }
   localStorage.setItem(WorkbenchTourContinuationStorageKey, JSON.stringify(request))
@@ -32,16 +38,23 @@ export function clearWorkbenchTourContinuation(): void {
   localStorage.removeItem(WorkbenchTourContinuationStorageKey)
 }
 
-export function consumeWorkbenchTourContinuation(projectRoot: string): boolean {
+export function consumeWorkbenchTourContinuation(
+  projectRoot: string
+): Nullable<WorkbenchTourContinuationRequest> {
   const raw = localStorage.getItem(WorkbenchTourContinuationStorageKey)
-  if (!raw) return false
+  if (!raw) return null
 
   let request: Nullable<WorkbenchTourContinuationRequest> = null
   try {
     const candidate = JSON.parse(raw) as Partial<WorkbenchTourContinuationRequest>
-    if (isString(candidate.projectRoot) && isNumber(candidate.requestedAt)) {
+    if (
+      isString(candidate.projectRoot) &&
+      (candidate.projectSource === 'existing' || candidate.projectSource === 'new') &&
+      isNumber(candidate.requestedAt)
+    ) {
       request = {
         projectRoot: normalizeRootPath(candidate.projectRoot),
+        projectSource: candidate.projectSource,
         requestedAt: candidate.requestedAt,
       }
     }
@@ -51,12 +64,12 @@ export function consumeWorkbenchTourContinuation(projectRoot: string): boolean {
 
   if (!request || Date.now() - request.requestedAt > WorkbenchTourContinuationLifetimeMs) {
     clearWorkbenchTourContinuation()
-    return false
+    return null
   }
-  if (request.projectRoot !== normalizeRootPath(projectRoot)) return false
+  if (request.projectRoot !== normalizeRootPath(projectRoot)) return null
 
   clearWorkbenchTourContinuation()
-  return true
+  return request
 }
 
 /** Workbench 演示完成后，让仍在主窗口的 TourHost 从公共尾段继续。 */

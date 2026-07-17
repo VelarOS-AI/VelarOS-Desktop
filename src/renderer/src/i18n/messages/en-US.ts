@@ -82,6 +82,16 @@ export const enUSMessages = {
     profileEnabled: 'Enabled',
     profileUnavailable: 'Not included',
     profileAccountSettings: 'Account settings',
+    profileDesktopVersion: 'VelarOS Desktop',
+    profileCurrentVersion: 'Current version',
+    profileVersionNumber: 'Version number',
+    profileUpdateChannel: 'Update channel',
+    profileUpdateChannelStable: 'Stable',
+    profileUpdateChannelBeta: 'Beta',
+    profileUpdateChannelCanary: 'Preview',
+    profileUpdateChannelHint:
+      'The channel only chooses which backend version pointer to follow; the same version number always uses the same artifact.',
+    profileUpdateChannelFailed: 'Could not switch the update channel. Try again later.',
     usageTitle: 'Software access',
     usageSubtitle: 'View your VelarOS software entitlement and subscription status.',
     menuUsage: 'Access & subscription',
@@ -185,6 +195,10 @@ export const enUSMessages = {
     lifetimeAccess: 'Lifetime access',
     noAccess: 'No software access yet',
     trialUntil: 'Free trial until {date}',
+    campaignFreeAccess:
+      "Lunar New Year free access runs until {freeAccessEndsAt}; your market's current promotional pricing then continues until {promotionalPricingEndsAt}.",
+    campaignPromotionalPricing:
+      "Your market's promotional pricing is available until {promotionalPricingEndsAt}.",
     activeAccess: 'Access is active',
     redeemCodeUntil: 'Redeemed access valid until {date}',
     featureRequiresFullPlanTitle: 'Released feature access',
@@ -737,8 +751,8 @@ export const enUSMessages = {
     browserSite: 'Web work',
     browserSiteHint: 'Automated web tasks in the managed browser',
     browserStartTitle: 'Start a browser task',
-    openFolder: 'Open folder',
-    createFolder: 'New folder',
+    openProject: 'Open existing project',
+    createProject: 'New project',
     projectNameDialogTitle: 'Project name',
     newProjectPlaceholder: 'New project',
     projectCreateLocationHint: 'Will be created in ~/VelarOSProjects',
@@ -1058,6 +1072,7 @@ export const enUSMessages = {
     workerThreadDagEmptyValue: 'None',
     placeholder: 'Ask VelarOS Desktop…',
     suggestionTabHint: 'Tab',
+    suggestionOpenHint: 'Open',
     memorySuggestionsTitle: 'Inspired by your memory',
     nextStepSuggestionsTitle: 'Suggested next steps',
     running: 'Running…',
@@ -1290,8 +1305,10 @@ export const enUSMessages = {
       'For 1M+ context or explicit experimental use: no tool or prompt caps and higher uncertainty allowed.',
     composerPlugins: 'Plugins',
     composerPluginsHint:
-      'Enables plugin capabilities such as Office, Browser Use, and Widget so their tool entrances can appear to the model.',
+      'Enables plugin capabilities such as Office and Browser Use so their tool entrances can appear to the model.',
     composerPluginCount: '{count} available plugins',
+    composerRendering: 'Rendering',
+    composerRenderingCount: '{count} rendering options',
     composerRunModeDefault: 'Default',
     composerSkills: 'Skills',
     composerSkillCount: '{count} available skills',
@@ -2898,14 +2915,7 @@ export const enUSMessages = {
     browserAutomationModeWebviewLabel: 'Embedded webview',
     browserAutomationModeExternalLabel: 'External browser (CDP)',
     primaryColorLabel: 'Primary color',
-    primaryColorHint:
-      'Choose a system UI accent from a muted palette. The editor keeps its own color system.',
-    primaryColorPresetInk: 'Ink',
-    primaryColorPresetIndigo: 'Classic indigo',
-    primaryColorPresetMidnight: 'Midnight',
-    primaryColorPresetOcean: 'Deep ocean',
-    primaryColorPresetPine: 'Pine',
-    primaryColorPresetSlate: 'Slate',
+    primaryColorHint: 'Choose any system UI accent color. The editor keeps its own color system.',
     advancedRuntimeLabel: 'Advanced runtime',
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
@@ -3113,14 +3123,12 @@ export const enUSMessages = {
     realtimeAudioTitle: 'Hajimi realtime voice',
     realtimeAudioDescription:
       'Use Velar routing with one switch, or connect OpenAI or Gemini directly. Hajimi can talk live and operate VelarOS through its control plane.',
-    realtimeAudioProvider: 'Voice provider',
-    realtimeAudioProviderVelar: 'Velar (recommended)',
+    realtimeAudioProviderVelar: 'Velar',
     realtimeAudioVelarHint:
       'One-click mode: Velar chooses the upstream, model, voice, and fallback route internally.',
     realtimeAudioDirectProviderHint:
       'Direct mode uses that provider’s own key and exposes its model and voice settings.',
     realtimeAudioEnabled: 'Enable realtime voice',
-    realtimeAudioEnabledHint: 'Start a live voice session from Hajimi’s speech bubble.',
     realtimeAudioApiKey: 'Provider API Key',
     realtimeAudioApiKeyHint: 'The long-lived key stays in encrypted main-process storage.',
     realtimeAudioApiKeyConfiguredHint: 'Securely saved. Leave blank to keep the current key.',
@@ -3137,12 +3145,7 @@ export const enUSMessages = {
     realtimeAudioReasoningLow: 'Low (recommended)',
     realtimeAudioReasoningMedium: 'Medium',
     realtimeAudioReasoningHigh: 'High',
-    realtimeAudioSave: 'Save realtime voice',
-    realtimeAudioSaving: 'Saving…',
     realtimeAudioClearKey: 'Clear key',
-    realtimeAudioSaved: 'Realtime voice settings saved',
-    realtimeAudioKeyCleared: 'API Key cleared for the current provider',
-    realtimeAudioNotSaved: 'Save after making changes',
     adapterProviderIdLabel: 'Adapter Provider ID',
     adapterProviderIdHint: 'Real provider identifier passed to the JS adapter, such as acme-ai.',
     adapterFileLabel: 'JS Adapter',
@@ -3236,10 +3239,22 @@ export const enUSMessages = {
     interactionHint: 'Click the highlighted area to continue',
     waitingHint: 'Continues automatically once done',
     anchorUnavailableHint: 'This location is not available right now; continue to the next step',
-    welcomeTitle: 'Welcome to VelarOS',
+    welcomeTitle: 'Hi, welcome to VelarOS',
+    welcomeTitleNamed: 'Hi, {name}',
     welcomeBody:
-      'VelarOS is your personal AI operating system. VelarOS Kernel unifies execution, memory, capabilities, and safety boundaries, and Desktop is the first product built on it.\nNext, explore the workspaces and core capabilities available in Desktop today.',
+      'First, we will tune a few basics to your preferences, then walk through the workspace, conversation management, and core capabilities that fit you best.\nVelarOS is your personal AI operating system, and Desktop is the first product built on VelarOS Kernel.',
     welcomeCta: 'Start tour',
+    themeChoiceTitle: 'Choose a theme color',
+    themeChoiceBody:
+      'Pick one of these familiar colors for a quick start, or choose any color you like.',
+    themeChoiceCta: 'Continue',
+    themeIndigo: 'Indigo',
+    themeBlue: 'Blue',
+    themeTeal: 'Teal',
+    themeGreen: 'Green',
+    themeOrange: 'Orange',
+    themeRose: 'Rose',
+    themeCustom: 'Any color',
     profileTitle: 'Tell me how you prefer to work',
     profileBody:
       'Choose your role, the Desktop workspace you want to try first, and your experience. Ecosystem capabilities such as Skills and plugins are optional; the tour only includes what you select.',
@@ -3265,6 +3280,9 @@ export const enUSMessages = {
     profileFeatureOffice: 'Office documents',
     profileFeatureWidget: 'Widget visuals',
     profileFeatureHtmlArtifact: 'Streaming HTML preview',
+    profileVisualModeLabel: 'Daily result presentation (choose one)',
+    profileVisualModeHint:
+      'Widget and streaming HTML preview cannot run together. Choose one, or leave both off.',
     profileContinue: 'Start with my preferences',
     profileRecommended: 'Recommended for you',
     pluginOfferTitle: 'For official members: AirJelly',
@@ -3289,9 +3307,9 @@ export const enUSMessages = {
     workspaceLauncherBody:
       'The page on the right is the new-user workspace launcher. Choose Daily tasks, Project coding, or Web work to create a real conversation and open the matching page.',
     workspaceLauncherHint: 'Choose any workspace on the right',
-    workspaceSpacesTitle: 'Try the workspace switcher',
+    workspaceSpacesTitle: 'Top Dock: a shortcut into the same workspace group',
     workspaceSpacesBody:
-      'You have finished one workspace demo. Open Daily tasks, Project coding, or Web work here: select an existing member to switch immediately, or use the item at the bottom to create another workspace.',
+      'The top Dock and the sidebar operate on the same conversation group. Select an existing member to switch immediately, or use the item at the bottom of a menu to add Daily tasks, Project coding, or Web work. The sidebar is best for organizing groups; the Dock is faster inside the current group.',
     workspaceSpacesCta: 'Done exploring',
     topicChoiceBody:
       'Choose something that interests you. I’ll put it in the real composer, where you can still edit it before sending.',
@@ -3304,11 +3322,15 @@ export const enUSMessages = {
       'Explain how you can help with documents on this computer and give three concrete examples.',
     systemTopicPlan: 'Plan today’s work',
     systemTopicPlanPrompt:
-      'Create a simple work plan for today and tell me which steps I could delegate to you.',
+      'Design a simple work checklist for today: 4 items you could handle for me and 3 items I should do myself, each with a one-line note.',
     systemTopicEmail: 'Draft a work email',
     systemTopicEmailPrompt:
       'Draft a concise work email template that updates the team on today’s progress, risks, and next steps. Do not send it.',
-    projectTopicTitle: 'What interests you in this project?',
+    systemTopicWidgetPromptEnhancement:
+      'Use the Widget capability to turn the final result into a clear, interactive visual: read the Widget skill page first and follow its rules; use a card layout with system theme variables, restrained colors, and clear hierarchy, plus light interactions such as click-to-check or progress updates; output the complete widget in one go — never source code alone or a half-finished shell.',
+    systemTopicHtmlArtifactPromptEnhancement:
+      'Use HTML Artifact to turn the final result into a polished, directly previewable page: read the HTML Artifact skill page first and follow its rules; default to brand variables for colors, keep the background transparent so it blends into the app, size by content, and add tasteful motion and light interaction; the skeleton, styles, content, and scripts must all be completed within this single reply — never ship only a skeleton or raw source.',
+    projectTopicTitle: 'What would you like to do in this project first?',
     projectTopicStructure: 'Understand the structure',
     projectTopicStructurePrompt:
       'Read this project and briefly explain its folder structure and main modules. Do not modify files.',
@@ -3321,6 +3343,18 @@ export const enUSMessages = {
     projectTopicRisk: 'Check potential risks',
     projectTopicRiskPrompt:
       'Inspect this project read-only, identify the three most important risks or maintenance concerns, and cite the evidence. Do not modify files.',
+    projectNewTopicGoal: 'Clarify the project goal',
+    projectNewTopicGoalPrompt:
+      'This is a newly created project with no content yet. Ask me the three most important requirement questions first, and do not create files yet.',
+    projectNewTopicScaffold: 'Build a minimal runnable scaffold',
+    projectNewTopicScaffoldPrompt:
+      'This is an empty project. Infer its purpose from the project name; if that is not enough, ask one key question, then create a simple minimal runnable scaffold.',
+    projectNewTopicReadme: 'Create the README and conventions',
+    projectNewTopicReadmePrompt:
+      'This is an empty project. Ask about its goal and technology stack first, then create a concise README, directory conventions, and a short next-task list.',
+    projectNewTopicTooling: 'Set up development and verification',
+    projectNewTopicToolingPrompt:
+      'This is an empty project. Ask which technology stack I want, then configure the smallest useful run, formatting, and test workflow.',
     browserPageChoiceTitle: 'Open a webpage that interests you first',
     browserPageChoiceBody:
       'Choose a demo page or use your own URL. The URL and task stay separate: you open and explore the page on the left first, then move to the right when you are ready for AI to work.',
@@ -3336,10 +3370,10 @@ export const enUSMessages = {
     browserPageTutorial: 'Open a web beginner tutorial',
     browserPageTutorialPrompt:
       'Browse the current MDN page, find a suitable starting point for a beginner, consult related content as needed, and finish with a concise learning path and first exercise. Choose the most appropriate browsing approach for the current page.',
-    browserBrowseLeftTitle: 'Explore freely on the left first',
+    browserBrowseLeftTitle: 'Open the webpage on the left',
     browserBrowseLeftBody:
-      'The demo URL is in the start-page field on the left; enter one first if you chose a custom URL. Press Enter to open it, then keep scrolling, clicking, and exploring. When you have seen enough, click Next to move to the right.',
-    browserBrowseLeftCta: 'Done browsing — go right',
+      'The demo URL is in the start-page field on the left; enter one first if you chose a custom URL. Press Enter in the field to open it. The tour will continue automatically to the top toolbar, so there is no second button to click.',
+    browserBrowseLeftHint: 'Press Enter in the left input to continue automatically',
     browserAiTaskTitle: 'Then let AI work on the right',
     browserAiTaskBody:
       'The separate demo task is now in the composer on the right. It describes only the goal and safety boundaries; AI decides how to browse based on the current page. Edit it if you like, then continue configuring the run before you send it yourself.',
@@ -3384,10 +3418,10 @@ export const enUSMessages = {
     chatFreeConversationTitle: 'Keep talking with the agent',
     chatFreeConversationBody:
       'The full chat area stays highlighted and interactive. Keep typing, sending, and asking follow-ups for as long as you like; choose “Continue the tour” when you are ready.',
-    projectOpenExistingTitle: 'Choose an existing project',
-    projectOpenExistingBody:
-      'Click Open folder and choose an existing project directory. Once it is bound, decide whether to stay here or continue in Workbench.',
-    projectOpenExistingHint: 'Open a folder and choose the project',
+    projectChooseFolderTitle: 'Create or open a project',
+    projectChooseFolderBody:
+      'Start a new project or open an existing project from your computer. Once the folder is bound, decide whether to stay here or continue in Workbench.',
+    projectChooseFolderHint: 'Choose New project or Open existing project',
     projectSurfaceChoiceTitle: 'Where should this project continue?',
     projectSurfaceChoiceBody:
       'Choose the interface that fits this task. This only controls the demo; you can switch later.',
@@ -3418,6 +3452,10 @@ export const enUSMessages = {
     browserLayoutControlsBody:
       'The three upper-right buttons toggle the web area, auxiliary panel, and current chat. Pick one and see the layout respond.',
     browserLayoutControlsHint: 'Try any one of the buttons',
+    workbenchCodeGraphChoiceTitle: 'Build CodeGraph for this existing project?',
+    workbenchCodeGraphChoiceBody:
+      'CodeGraph analyzes the existing code into a local relationship graph for faster call-chain search and module exploration. Choose whether to build it now or skip it for later.',
+    workbenchCodeGraphChoiceHint: 'Choose Start building or Skip for now',
     workbenchOverviewTitle: 'Continuing in Workbench',
     workbenchOverviewBody:
       'This standalone IDE is bound to the current project: files on the left, editing in the middle, AI on the right, and commands below.',
@@ -3440,10 +3478,51 @@ export const enUSMessages = {
     workbenchAiHint: 'Chat stays open during the demo',
     workbenchFinishTitle: 'Workbench is ready',
     workbenchFinishBody:
-      'The project, editor, tool windows, and AI now point at the same directory. Finish here, then return to the main VelarOS window for the workspace switcher and the optional topics you selected.',
+      'The project, editor, tool windows, and AI now point at the same directory. Finish here, then return to the main VelarOS window to learn conversation groups in the sidebar and the equivalent workspace Dock at the top.',
     sidebarPagesTitle: 'Sidebar: page navigation',
     sidebarPagesBody:
       'Besides Chat, the sidebar opens Workbench, Tasks, and Settings. Advanced topics such as scheduling, memory, and Skills only appear next if you selected them earlier.',
+    sidebarSessionNewFolderTitle: 'The folder button creates a conversation group',
+    sidebarSessionNewFolderBody:
+      'Select the folder button beside the Conversations heading to create a conversation group immediately. One group can hold Daily tasks, Project coding, and Web workspaces for the same piece of work.',
+    sidebarSessionNewFolderHint: 'Select the folder to create a conversation group',
+    sidebarWorkspacesTitle: 'Switch workspaces inside a conversation group',
+    sidebarWorkspacesBody:
+      'Each folder below is a conversation group. Member icons identify Daily tasks, Project coding, and Web workspaces. Select a member to switch the right side immediately; groups can also be collapsed, dragged, pinned, or archived.',
+    workspaceFolderAddTitle: 'Add a workspace to the conversation group',
+    workspaceFolderAddBody:
+      'Move the pointer over any conversation group, then select the “+” that appears on its right to add another workspace to that group.',
+    workspaceFolderAddHint: 'Select the + beside a conversation group',
+    workspacePickTitle: 'Choose the workspace to add',
+    workspacePickBody:
+      'Daily tasks, Project coding, and Web work here are the same three workspaces you explored earlier. Selecting one really creates and opens it; after that, select any member in this group to switch quickly. You can skip this step if you do not want to create one now.',
+    workspacePickHint: 'Choose a workspace to create, or skip this step',
+    sidebarFolderArchiveTitle: 'Archive the conversation group you just created',
+    sidebarFolderArchiveBody:
+      'Now put away the demo conversation group. Archiving only hides it from the sidebar; its workspaces, messages, and state remain intact.',
+    sidebarFolderArchiveHint: 'Select Archive beside the demo conversation group',
+    sidebarFolderArchiveConfirmTitle: 'Confirm the archive action',
+    sidebarFolderArchiveConfirmBody:
+      'After confirmation, the demo group disappears from the sidebar. The tour continues automatically when archiving has actually completed.',
+    sidebarFolderArchiveConfirmHint: 'Select Archive and wait for completion',
+    sidebarArchiveAccountTitle: 'Manage archived conversations from the lower-left menu',
+    sidebarArchiveAccountBody:
+      'Archived conversations are not lost. Open the account menu in the lower left to find the shared Archive management page.',
+    sidebarArchiveAccountHint: 'Open the lower-left account menu',
+    sidebarArchiveEntryTitle: 'Open Archive management',
+    sidebarArchiveEntryBody:
+      'Select Archive to see the demo conversation you just put away and manage other Chat and Workbench archives.',
+    sidebarArchiveEntryHint: 'Select Archive',
+    archiveDemoSessionTitle: 'Archive keeps the whole conversation group',
+    archiveDemoSessionBody:
+      'The demo group is here. Archive separates Chat and Workbench items, supports search, and lets you restore or permanently delete each entry.',
+    archiveDemoRestoreTitle: 'Restore it to complete the archive loop',
+    archiveDemoRestoreBody:
+      'Select Unarchive to return the demo group to the sidebar with its original workspaces and messages. The tour returns to Chat automatically afterward.',
+    archiveDemoRestoreHint: 'Select Unarchive to continue automatically',
+    sidebarSessionSearchTitle: 'After the archive loop, find conversation search',
+    sidebarSessionSearchBody:
+      'Select the magnifying glass beside the Conversations heading to search every conversation by title or chat content and return to earlier work quickly.',
     optionalScheduledTasksTitle: 'Scheduled tasks: run work on time',
     optionalScheduledTasksBody:
       'Create a scheduled task here and choose its timing, workspace, model, and reasoning depth. You can pause, run now, edit, and inspect every run.',
@@ -3464,15 +3543,19 @@ export const enUSMessages = {
     optionalPluginMenuBody:
       'Select Plugins to expand the capability list. The next step will spotlight the exact control.',
     optionalPluginMenuHint: 'Select Plugins to continue',
+    optionalRenderingMenuTitle: 'Open Rendering to choose the result format',
+    optionalRenderingMenuBody:
+      'Select Rendering to open the presentation choices. The next step spotlights the capability you chose.',
+    optionalRenderingMenuHint: 'Select Rendering to continue',
     optionalOfficeTitle: 'Office: deliver editable documents',
     optionalOfficeBody:
       'Open “+ → Plugins → Office” in the composer. Enable the full suite or only Word, Excel, PowerPoint, PDF, or LaTeX. Give the AI the content, data, and destination, and it will create a real file you can keep editing.',
     optionalWidgetTitle: 'Widget: visualize inside the conversation',
     optionalWidgetBody:
-      'Enable Widget from “+ → Plugins” when needed. The AI can render charts, SVGs, diagrams, and interactive components directly in its answer—useful for data relationships, comparisons, and small interactive tools.',
+      'Enable Widget from “+ → Rendering” when needed. The AI can render charts, SVGs, diagrams, and interactive components directly in its answer—useful for data relationships, comparisons, and small interactive tools.',
     optionalHtmlArtifactTitle: 'HTML Artifact: preview the page as it streams',
     optionalHtmlArtifactBody:
-      'Enable HTML Artifact from the composer’s “+” menu. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
+      'Enable HTML Artifact from “+ → Rendering”. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
     modelDeepTitle: 'Model settings that matter',
     modelDeepBody:
       '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and the workbench. “Auxiliary models” below let you assign faster models to small jobs like translation and completion.',
@@ -3486,9 +3569,9 @@ export const enUSMessages = {
     petTourGreeting:
       'Hi, I’m Hajimi. Ask me whenever something is unclear, and I’ll build a walkthrough around what you want to learn.',
     finishCta: 'Done',
-    skipRestartTitle: 'Reopen the onboarding tour here',
+    skipRestartTitle: 'Click here to restart now',
     skipRestartBody:
-      'The lower-left account panel is open, and “Onboarding tour” is highlighted. Each version appears automatically only once; reopen it manually here whenever you need it.',
+      'The lower-left account panel is open. Select the highlighted “Onboarding tour” item to restart from the first step now. Each version appears automatically only once, and you can replay it here anytime. Choose Done if you do not want to restart.',
     guideBadge: 'AI guide',
     guideInputPlaceholder: 'Where to? Tell me…',
     guideInputSend: 'Send',

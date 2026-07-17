@@ -68,6 +68,7 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
           notes: [
             'SVG 以 <svg> 开头；HTML 不包含 DOCTYPE/html/head/body。',
             'HTML widget 按 <style>、可见内容、<script> 的顺序组织，方便流式展示和后续修改。',
+            '直接传原始片段：不要用 <![CDATA[ ]]>、markdown 代码围栏或额外转义包裹。',
           ],
         })
       ),

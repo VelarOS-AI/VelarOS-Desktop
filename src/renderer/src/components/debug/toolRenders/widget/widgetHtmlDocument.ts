@@ -7,6 +7,7 @@ import {
   buildHtmlArtifactDocument,
   buildHtmlArtifactShellDocument,
   inferHtmlArtifactContentKind,
+  normalizeHtmlArtifactSource,
 } from '@velaros/html-artifacts'
 
 import { WIDGET_DESIGN_CSS, WIDGET_SVG_FIT_CSS } from './widgetDesignCss'
@@ -106,4 +107,75 @@ export function buildWidgetFrameShellHtml(widgetCode: string): string {
     ...buildWidgetDocumentOptions(widgetCode),
     rootId: WIDGET_ROOT_ID,
   })
+}
+
+// —— 纯净导出文档(查看源码/复制/下载共用) ——
+// 只含页面自身需要的东西:meta、基础视觉 CSS(设计 CSS+品牌 token 快照)、模型内容与已应用
+// 的补丁;不带桥接/测量/补丁运行时等宿主内部逻辑,双击即可独立运行(用户裁定:三个导出面
+// 一致且纯净)。渲染 iframe 仍走内部壳(buildWidgetFrameShellHtml),两者职责分离。
+
+function applyExportPatch(doc: Document, patch: HtmlArtifactRenderPatch): void {
+  if (patch.type === 'style') {
+    const styleId = patch.styleId || 'default'
+    const existing = doc.head.querySelector(`style[data-artifact-style="${CSS.escape(styleId)}"]`)
+    const style = existing ?? doc.createElement('style')
+    style.setAttribute('data-artifact-style', styleId)
+    style.textContent = patch.css
+    if (!existing) doc.head.appendChild(style)
+    return
+  }
+  if (patch.type === 'script') {
+    const scriptId = patch.scriptId || 'default'
+    doc.body
+      .querySelectorAll(`script[data-artifact-script="${CSS.escape(scriptId)}"]`)
+      .forEach((node) => node.remove())
+    const script = doc.createElement('script')
+    script.setAttribute('data-artifact-script', scriptId)
+    script.textContent = patch.code
+    doc.body.appendChild(script)
+    return
+  }
+
+  // replace/append:与运行时 findPatchTarget 同语义(无 target 即根容器)。离线文档惰性
+  // (脚本不执行),这里直接落最终 DOM 状态——运行时的 dom-diff 只是为了平滑更新,终态等价。
+  let target: Nullable<Element> = doc.body
+  if (patch.target) {
+    try {
+      target = doc.body.querySelector(patch.target)
+    } catch {
+      target = null
+    }
+  }
+  if (!target) return
+  if (patch.type === 'append') {
+    target.insertAdjacentHTML('beforeend', patch.html)
+    return
+  }
+  target.innerHTML = patch.html
+}
+
+export function buildWidgetExportHtml(
+  widgetCode: string,
+  patches: readonly HtmlArtifactRenderPatch[] = []
+): string {
+  const source = normalizeHtmlArtifactSource(widgetCode)
+  const contentKind = inferHtmlArtifactContentKind(source)
+  const svgCss = contentKind === 'svg' ? WIDGET_SVG_FIT_CSS : ''
+
+  const doc = document.implementation.createHTMLDocument('')
+  const charset = doc.createElement('meta')
+  charset.setAttribute('charset', 'utf-8')
+  const viewport = doc.createElement('meta')
+  viewport.setAttribute('name', 'viewport')
+  viewport.setAttribute('content', 'width=device-width,initial-scale=1')
+  const baseStyle = doc.createElement('style')
+  baseStyle.textContent = `${WIDGET_DESIGN_CSS}${buildBrandTokenRootCss()}${svgCss}body{${resolveWidgetBodyStyle(contentKind)}}`
+  doc.head.append(charset, viewport, baseStyle)
+
+  doc.body.innerHTML = source
+  for (const patch of patches) {
+    applyExportPatch(doc, patch)
+  }
+
+  return `<!doctype html>${doc.documentElement.outerHTML}`
 }

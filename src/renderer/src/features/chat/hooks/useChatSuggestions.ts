@@ -4,7 +4,13 @@ import { Result } from '@velaros/core/result'
 import type { AppLocale, ChatSuggestionItem } from '@velaros/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { updateChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatRuntimeState, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import {
+  buildNextStepSuggestionCacheKey,
+  createNextStepSuggestionCache,
+  resolveNextStepSuggestionCache,
+} from '@hooks/chat/state/session/chatSessionSuggestionCache.pure'
 import { rendererIpc } from '@/ipc'
 
 import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
@@ -39,6 +45,7 @@ export function useChatSuggestions({
   isStreaming,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const chatSuggestionConfig = useSystemConfig().modelProvider.auxiliaryModels.chatSuggestions
+  const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const enabled = chatSuggestionConfig.enabled !== false
   const modelConfigKey = `${chatSuggestionConfig.provider}:${chatSuggestionConfig.model}`
   const [landing, setLanding] = useState<ChatSuggestionItem[]>([])
@@ -125,15 +132,14 @@ export function useChatSuggestions({
     const transcript = buildChatSuggestionTranscript(messages)
     if (!transcript.trim()) return
 
-    const cacheKey = [
-      'next-turn',
-      currentSession.id,
+    const cacheKey = buildNextStepSuggestionCacheKey({
+      sessionId: currentSession.id,
       finishedAt,
       locale,
-      currentSession.selectedProvider ?? '',
-      currentSession.selectedModel,
+      selectedProvider: currentSession.selectedProvider,
+      selectedModel: currentSession.selectedModel,
       modelConfigKey,
-    ].join(':')
+    })
     setFollowUp([])
     setSelectedFollowUpId(null)
     const applySuggestions = (suggestions: ChatSuggestionItem[]): void => {
@@ -141,11 +147,23 @@ export function useChatSuggestions({
       // 每一轮新建议默认都不选中；只有用户按 Tab 或点击完成提示词后才进入选中态。
       setSelectedFollowUpId(null)
     }
+    const persisted = resolveNextStepSuggestionCache(
+      currentSession.nextStepSuggestionCache,
+      cacheKey
+    )
+    if (persisted) {
+      responseCache.set(cacheKey, persisted)
+      applySuggestions(persisted)
+      return
+    }
+
     const cached = responseCache.get(cacheKey)
     if (cached) {
       applySuggestions(cached)
       return
     }
+    // 启动时先让完整磁盘会话水合；否则旧会话首屏请求的结果可能被随后的全量恢复覆盖。
+    if (!diskSessionHydrated) return
 
     let active = true
     void rendererIpc.chat
@@ -162,9 +180,15 @@ export function useChatSuggestions({
         model: currentSession.selectedModel || undefined,
       })
       .then((result) => {
-        if (!active) return
         const suggestions = Result.unwrap(result).suggestions
         responseCache.set(cacheKey, suggestions)
+        const suggestionCache = createNextStepSuggestionCache(cacheKey, suggestions, Date.now())
+        updateChatSession(currentSession.id, (session) => {
+          // 请求返回时会话可能已经开始了下一轮；旧轮次的建议不能覆盖新轮次缓存。
+          if (session.runtime.lastRunFinishedAt !== finishedAt) return session
+          return { ...session, nextStepSuggestionCache: suggestionCache }
+        })
+        if (!active) return
         applySuggestions(suggestions)
       })
       .catch((error) => {
@@ -181,6 +205,8 @@ export function useChatSuggestions({
     currentSession.selectedModel,
     currentSession.selectedProvider,
     currentSession.space,
+    currentSession.nextStepSuggestionCache,
+    diskSessionHydrated,
     enabled,
     isStreaming,
     locale,

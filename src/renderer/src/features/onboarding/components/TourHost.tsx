@@ -16,7 +16,7 @@ import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import {
   dispatchOnboardingShowBrowserSideChat,
   readOnboardingBrowserPageChoice,
-  readOnboardingProjectRoot,
+  readOnboardingProjectSelection,
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
@@ -33,7 +33,9 @@ import {
   handoffTour,
   retreatTour,
   shouldAutoStartTour,
+  shouldIncludeTourStepForOptionalFeatures,
   skipTour,
+  skipTourStep,
   startTour,
   tourStore,
   useTourStore,
@@ -70,6 +72,10 @@ export function TourHost(): Nullable<ReactElement> {
   const stepIndex = useTourStore((state) => state.stepIndex)
   const requestedTourId = useTourStore((state) => state.requestedTourId)
   const currentStep = useTourStore(getTourCurrentStep)
+  const accountDisplayName =
+    cloudAccountState.status === 'ready'
+      ? cloudAccountState.snapshot.account.displayName
+      : undefined
 
   /** 拉取资格上下文并按 when 过滤步骤后开播。 */
   const launchTour = useMemoizedFn(
@@ -93,9 +99,9 @@ export function TourHost(): Nullable<ReactElement> {
       }
       let eligibleSteps = definition.steps.filter((step) => !step.when || step.when(context))
       if (startStepId) {
-        const selectedFeatures = new Set(readOnboardingProfile()?.featureInterests ?? [])
-        eligibleSteps = eligibleSteps.filter(
-          (step) => !step.optionalFeature || selectedFeatures.has(step.optionalFeature)
+        const selectedFeatures = readOnboardingProfile()?.featureInterests ?? []
+        eligibleSteps = eligibleSteps.filter((step) =>
+          shouldIncludeTourStepForOptionalFeatures(step, selectedFeatures)
         )
         const startIndex = eligibleSteps.findIndex((step) => step.id === startStepId)
         if (startIndex >= 0) eligibleSteps = eligibleSteps.slice(startIndex)
@@ -155,7 +161,7 @@ export function TourHost(): Nullable<ReactElement> {
     return () => lease.dispose()
   }, [featureAccess.resolved, timers, launchTour])
 
-  // 「重新观看」请求：无视完成记录直接开播。
+  // 「重新观看」请求：状态机已先卸载当前引导，无视完成记录从第一步重开。
   useEffect(() => {
     if (requestedTourId !== NewUserTour.id) return
 
@@ -247,13 +253,14 @@ export function TourHost(): Nullable<ReactElement> {
         return
       }
 
-      const projectRoot = readOnboardingProjectRoot()
-      if (!projectRoot) {
+      const projectSelection = readOnboardingProjectSelection()
+      if (!projectSelection) {
         advanceTour()
         return
       }
+      const { projectRoot, source: projectSource } = projectSelection
 
-      requestWorkbenchTourContinuation(projectRoot)
+      requestWorkbenchTourContinuation({ projectRoot, projectSource })
       try {
         const resolution = resolveWorkbenchProjectForRootPath(projectRoot, readWorkbenchProjects())
         await rendererIpc.app.openWorkbenchWindow({
@@ -298,11 +305,7 @@ export function TourHost(): Nullable<ReactElement> {
   })
 
   const handleSkipStep = useMemoizedFn((targetStepId?: string): void => {
-    if (targetStepId) {
-      goToTourStep(targetStepId)
-      return
-    }
-    advanceTour()
+    skipTourStep(targetStepId)
   })
 
   if (status !== 'running' || !currentStep) return null
@@ -313,6 +316,7 @@ export function TourHost(): Nullable<ReactElement> {
       step={currentStep}
       stepNumber={stepIndex + 1}
       totalSteps={steps.length}
+      accountDisplayName={accountDisplayName}
       onAdvance={handleAdvance}
       onSkipStep={handleSkipStep}
       onRetreat={handleRetreat}

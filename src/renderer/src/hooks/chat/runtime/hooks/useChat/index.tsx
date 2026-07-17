@@ -183,6 +183,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     markSessionStreaming,
     setPendingClientRequest,
     discardSessionStreamState,
+    flushSessionCache,
     ensureSessionWorkspacePayloadsHydrated,
     compactSessionContext,
   })

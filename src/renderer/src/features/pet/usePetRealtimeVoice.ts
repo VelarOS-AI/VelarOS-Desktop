@@ -33,7 +33,7 @@ export interface PetRealtimeVoiceModel {
   stop: () => void
 }
 
-/** 哈吉米语音控制器：厂商传输可替换，VelarOS hooks 工具执行保持同一条控制面。 */
+/** 哈基米语音控制器：厂商传输可替换，VelarOS hooks 工具执行保持同一条控制面。 */
 export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const [state, setState] = useState<PetRealtimeVoiceState>('idle')
   const [transcript, setTranscript] = useState('')
@@ -83,7 +83,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             op: 'show',
             bubble: {
               anchorId: optionalWhen(isString, args.anchorId),
-              title: isString(args.title) ? args.title : '哈吉米带你看',
+              title: isString(args.title) ? args.title : '哈基米带你看',
               body: isString(args.body) ? args.body : '请看这里。',
               showNext: true,
               placement: 'auto',
@@ -195,7 +195,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
       sessionRef.current = session
     } catch (error) {
       if (generation !== startGenerationRef.current) return
-      log.warn('哈吉米实时语音连接失败', error)
+      log.warn('哈基米实时语音连接失败', error)
       disposeSession()
       setErrorMessage(AppError.getMessage(error))
       setState('error')

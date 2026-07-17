@@ -17,6 +17,7 @@ class FakeUpdater extends EventEmitter {
   public autoInstallOnAppQuit = false
   public autoRunAppAfterInstall = false
   public disableDifferentialDownload = false
+  public allowPrerelease = false
   public logger: unknown = null
   public feedUrl = ''
   public metadata = ''
@@ -78,14 +79,15 @@ class FakeUpdater extends EventEmitter {
 
 function artifact(
   input: Pick<CurrentSoftwareReleaseArtifact, 'artifactRole' | 'fileName' | 'format'>,
-  body: Uint8Array
+  body: Uint8Array,
+  channel = 'stable'
 ): CurrentSoftwareReleaseArtifact {
   return {
     id: input.fileName,
     artifactRole: input.artifactRole,
     format: input.format,
     version: '0.2.0',
-    channel: 'stable',
+    channel,
     platform: 'darwin',
     arch: 'arm64',
     fileName: input.fileName,
@@ -98,10 +100,14 @@ function artifact(
   }
 }
 
-function createReleaseSource(options: { unsignedMetadata?: boolean } = {}): {
+function createReleaseSource(
+  options: { unsignedMetadata?: boolean; channel?: 'stable' | 'beta' | 'canary' } = {}
+): {
   readonly source: SoftwareReleaseSource
   readonly catalog: ResolvedSoftwareReleaseCatalog
+  readonly requestedChannels: string[]
 } {
+  const channel = options.channel ?? 'stable'
   const metadata = Buffer.from(
     [
       'version: 0.2.0',
@@ -117,7 +123,8 @@ function createReleaseSource(options: { unsignedMetadata?: boolean } = {}): {
   const updatePackage = Buffer.from('package')
   const metadataArtifact = artifact(
     { artifactRole: 'update-metadata', fileName: 'latest-mac.yml', format: 'yml' },
-    metadata
+    metadata,
+    channel
   )
   const packageArtifact = artifact(
     {
@@ -125,7 +132,8 @@ function createReleaseSource(options: { unsignedMetadata?: boolean } = {}): {
       fileName: 'VelarOS-0.2.0-arm64-mac.zip',
       format: 'zip',
     },
-    updatePackage
+    updatePackage,
+    channel
   )
   const artifacts = [
     options.unsignedMetadata
@@ -135,21 +143,25 @@ function createReleaseSource(options: { unsignedMetadata?: boolean } = {}): {
   ]
   const catalog = {
     baseUrl: 'https://updates.example.com/api',
-    catalog: { channel: 'stable', artifacts },
+    catalog: { channel, artifacts },
   } satisfies ResolvedSoftwareReleaseCatalog
   const bodies = new Map([
     [metadataArtifact.downloadPath, metadata],
     [packageArtifact.downloadPath, updatePackage],
   ])
+  const requestedChannels: string[] = []
   const source: SoftwareReleaseSource = {
-    getCurrentSoftwareReleases: async () => catalog,
+    getCurrentSoftwareReleases: async (request) => {
+      requestedChannels.push(request.channel)
+      return catalog
+    },
     fetchSoftwareReleaseArtifact: async ({ downloadPath }) => {
       const body = bodies.get(downloadPath)
       assert.ok(body)
       return new Response(body)
     },
   }
-  return { source, catalog }
+  return { source, catalog, requestedChannels }
 }
 
 void describe('DesktopUpdateService', () => {
@@ -184,6 +196,29 @@ void describe('DesktopUpdateService', () => {
     await assert.rejects(service.checkForUpdates(), /完整性校验/u)
     assert.equal(service.getState().phase, 'error')
     assert.equal(updater.feedUrl, '')
+    await service.dispose()
+  })
+
+  void test('persists a channel switch and only requests the selected channel', async () => {
+    const { source, requestedChannels } = createReleaseSource({ channel: 'beta' })
+    const updater = new FakeUpdater()
+    const persistedChannels: string[] = []
+    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+      onChannelChange: (channel) => {
+        persistedChannels.push(channel)
+      },
+    })
+
+    const state = await service.setChannel('beta')
+    assert.equal(state.channel, 'beta')
+    assert.equal(state.phase, 'available')
+    assert.deepEqual(requestedChannels, ['beta'])
+    assert.deepEqual(persistedChannels, ['beta'])
+    assert.equal(updater.allowPrerelease, true)
     await service.dispose()
   })
 })

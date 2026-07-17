@@ -2,17 +2,12 @@ import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces
 
 import { createLocalStorageJsonStore } from '@utils/storage'
 
+import type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'
+
+export type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'
+
 export type OnboardingRole = 'developer' | 'product' | 'operations' | 'student' | 'other'
 export type OnboardingExperience = 'new' | 'familiar' | 'advanced'
-export type OnboardingOptionalFeature =
-  | 'scheduled-tasks'
-  | 'memory'
-  | 'skills'
-  | 'velaros-control'
-  | 'office'
-  | 'widget'
-  | 'html-artifact'
-
 export interface OnboardingProfile {
   role: OnboardingRole
   experience: OnboardingExperience
@@ -44,7 +39,6 @@ const OptionalFeatureValues = new Set<OnboardingOptionalFeature>([
   'widget',
   'html-artifact',
 ])
-
 function normalizeOnboardingProfileState(value: unknown): OnboardingProfileState {
   if (!isObject(value)) return { profile: null }
   const rawProfile = (value as { profile?: unknown }).profile
@@ -65,10 +59,11 @@ function normalizeOnboardingProfileState(value: unknown): OnboardingProfileState
       role: profile.role as OnboardingRole,
       experience: profile.experience as OnboardingExperience,
       primaryInterest: profile.primaryInterest as WorkspaceSpaceKind,
-      featureInterests: Array.isArray(profile.featureInterests)
+      featureInterests: isArray(profile.featureInterests)
         ? profile.featureInterests.filter(
             (feature): feature is OnboardingOptionalFeature =>
-              isString(feature) && OptionalFeatureValues.has(feature as OnboardingOptionalFeature)
+              isString(feature) &&
+              OptionalFeatureValues.has(feature as OnboardingOptionalFeature)
           )
         : [],
       updatedAt: isNumber(profile.updatedAt) ? profile.updatedAt : 0,
@@ -77,7 +72,7 @@ function normalizeOnboardingProfileState(value: unknown): OnboardingProfileState
 }
 
 const onboardingProfileStore = createLocalStorageJsonStore<OnboardingProfileState>({
-  key: 'velaros.onboarding.profile.v1',
+  key: 'velaros.onboarding.profile.v2',
   fallback: () => ({ profile: null }),
   normalize: normalizeOnboardingProfileState,
 })
@@ -89,7 +84,10 @@ export function readOnboardingProfile(): Nullable<OnboardingProfile> {
 export function saveOnboardingProfile(
   profile: Omit<OnboardingProfile, 'updatedAt'>
 ): OnboardingProfile {
-  const next = { ...profile, updatedAt: Date.now() }
+  const next = {
+    ...profile,
+    updatedAt: Date.now(),
+  }
   onboardingProfileStore.write({ profile: next })
   return next
 }

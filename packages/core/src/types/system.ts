@@ -386,7 +386,7 @@ export type SystemRealtimeAudioProviderConfigs = Record<
 >
 
 /**
- * 哈吉米实时语音使用的独立运行配置。
+ * 哈基米实时语音使用的独立运行配置。
  *
  * 每个厂商的 API Key 都不属于此对象：它们由主进程分别持有，renderer 只会收到
  * 是否已配置和厂商签发的短期凭据，避免把长期凭据带进页面环境。
@@ -402,7 +402,7 @@ export interface RealtimeAudioSettingsSnapshot extends SystemRealtimeAudioConfig
   apiKeyConfigured: Record<SystemDirectRealtimeAudioProviderId, boolean>
 }
 
-/** 设置页保存请求；apiKey 省略表示保留现有密钥。 */
+/** 设置页更新请求；apiKey 省略表示保留现有密钥。 */
 export interface RealtimeAudioSettingsUpdateRequest {
   config: SystemRealtimeAudioConfig
   apiKey?: string
@@ -410,7 +410,7 @@ export interface RealtimeAudioSettingsUpdateRequest {
   clearApiKey?: boolean
 }
 
-/** renderer 建立哈吉米 WebRTC 会话前向主进程申请的短期凭据。 */
+/** renderer 建立哈基米 WebRTC 会话前向主进程申请的短期凭据。 */
 export interface RealtimeAudioClientSecretRequest {
   safetyIdentifier?: string
 }
@@ -452,6 +452,13 @@ export interface MemoryTreeDreamRunSummary {
   treeVersionAfter: number
 }
 
+/** Desktop 订阅的后端 Release 指针；通道不参与产物身份。 */
+export type DesktopUpdateChannel = 'stable' | 'beta' | 'canary'
+
+export interface SystemSoftwareUpdatesConfig {
+  channel: DesktopUpdateChannel
+}
+
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
   reasoningLanguage: ReasoningLanguagePreference
@@ -470,6 +477,7 @@ export interface SystemConfig {
   browser: SystemBrowserConfig
   appResourcePlugins: SystemAppResourcePluginConfig
   realtimeAudio: SystemRealtimeAudioConfig
+  softwareUpdates: SystemSoftwareUpdatesConfig
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }

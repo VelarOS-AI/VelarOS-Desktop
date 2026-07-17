@@ -27,6 +27,7 @@ export interface CloudAccountIdentity {
   readonly displayName: string
   readonly email: string
   readonly initials: string
+  readonly market?: 'cn' | 'en'
   readonly registeredAt?: string
   readonly official?: boolean
   readonly administrator?: boolean
@@ -76,6 +77,13 @@ export interface CloudAccountLinks {
 export interface CloudAccountSnapshot {
   readonly account: CloudAccountIdentity
   readonly software: SoftwareEntitlementSnapshot
+  readonly campaign?: {
+    readonly market: 'cn' | 'en'
+    readonly phase: 'free-access' | 'promotional-pricing' | 'standard-pricing'
+    readonly freeAccessEndsAt?: string
+    readonly promotionalPricingStartsAt?: string
+    readonly promotionalPricingEndsAt?: string
+  }
   readonly features: CloudFeatureAccessSnapshot
   readonly api: ApiBalanceSnapshot
   readonly links: CloudAccountLinks

@@ -68,7 +68,7 @@ background: rgba(255, 255, 255, 0.18);
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 20px 72px 80px;
+  padding: 12px 56px 68px;
 }
 
 .velar-image-preview-dialog-image-frame {
@@ -98,8 +98,10 @@ background: rgba(255, 255, 255, 0.18);
 .velar-image-preview-dialog-image {
   display: block;
   object-fit: contain;
-  max-width: min(82vw, 1120px);
-  max-height: min(72vh, 760px);
+
+  /* 全屏预览:吃满视口(留出顶栏/工具条/翻页按钮的呼吸空间),不再压成小图。 */
+  max-width: 94vw;
+  max-height: 84vh;
   user-select: none;
   -webkit-user-drag: none;
   transform-origin: center;
@@ -192,12 +194,12 @@ background: transparent;
   }
 
 .velar-image-preview-dialog-viewport {
-    padding: 16px 48px 76px;
+    padding: 12px 48px 68px;
   }
 
 .velar-image-preview-dialog-image {
-    max-width: 86vw;
-    max-height: 70vh;
+    max-width: 94vw;
+    max-height: 84vh;
   }
 
 .velar-image-preview-dialog-nav-button-left {

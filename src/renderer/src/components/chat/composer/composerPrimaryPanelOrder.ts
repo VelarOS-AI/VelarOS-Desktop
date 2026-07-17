@@ -11,9 +11,9 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'attachments',
   'plan',
   'proposal',
-  'html-artifact',
   'workbench-editor',
   'goal',
+  'rendering',
   'plugins',
   'skills',
 ] as const
@@ -24,7 +24,6 @@ export type ComposerPrimaryPanelSlotId = (typeof COMPOSER_PRIMARY_PANEL_SLOT_ORD
 export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
   'plan',
   'proposal',
-  'html-artifact',
   'goal',
   'browser-elements',
   'turn-context',
@@ -44,10 +43,6 @@ export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
     placement: 'persistent',
   },
   proposal: {
-    chipStyle: 'execution',
-    placement: 'persistent',
-  },
-  'html-artifact': {
     chipStyle: 'execution',
     placement: 'persistent',
   },

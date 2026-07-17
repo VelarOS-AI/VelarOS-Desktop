@@ -73,11 +73,10 @@ export function ProjectWorkspaceSetupPlaceholder({
             <p className={styles.description}>{t(projectDescriptor.hintKey)}</p>
           </header>
 
-          <div className={styles.workspaceList}>
+          <div className={styles.workspaceList} data-tour-id="project-setup-folder-actions">
             <button
               type="button"
               className={styles.workspaceButton}
-              data-tour-id="project-setup-open-folder"
               data-launching={openingAction === 'open'}
               aria-busy={openingAction === 'open'}
               disabled={!!openingAction}
@@ -89,7 +88,7 @@ export function ProjectWorkspaceSetupPlaceholder({
                 <FolderOpenIcon size={17} />
               </span>
               <span className={styles.workspaceCopy}>
-                <span className={styles.workspaceTitle}>{t('workspace.openFolder')}</span>
+                <span className={styles.workspaceTitle}>{t('workspace.openProject')}</span>
               </span>
               <span className={styles.workspaceArrow} aria-hidden="true">
                 {openingAction === 'open' && (
@@ -101,7 +100,6 @@ export function ProjectWorkspaceSetupPlaceholder({
             <button
               type="button"
               className={`${styles.workspaceButton} ${styles.workspaceButtonSecondary}`}
-              data-tour-id="project-setup-create-folder"
               disabled={!!openingAction}
               onClick={() => {
                 setActionError(null)
@@ -113,7 +111,7 @@ export function ProjectWorkspaceSetupPlaceholder({
                 <PlusIcon size={17} />
               </span>
               <span className={styles.workspaceCopy}>
-                <span className={styles.workspaceTitle}>{t('workspace.createFolder')}</span>
+                <span className={styles.workspaceTitle}>{t('workspace.createProject')}</span>
               </span>
             </button>
           </div>

@@ -24,6 +24,7 @@ import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
+import { dispatchOnboardingWorkbenchCodeGraphDecision } from '@utils/onboarding/onboardingInteractionEvents'
 import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
 import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
 import { useCodeGraphResourceAvailability } from '@/features/workbench/hooks/useCodeGraphResourceAvailability'
@@ -1056,6 +1057,7 @@ export function useStandaloneWorkbenchPageModel(
       setAiIndexDecisionVersion((version) => version + 1)
     }
     setAiIndexPromptOpen(false)
+    dispatchOnboardingWorkbenchCodeGraphDecision('skip')
   }
 
   function startProjectAiIndex(): void {
@@ -1064,6 +1066,7 @@ export function useStandaloneWorkbenchPageModel(
       setAiIndexDecisionVersion((version) => version + 1)
     }
     setAiIndexPromptOpen(false)
+    dispatchOnboardingWorkbenchCodeGraphDecision('build')
     void workbench.startProjectAiIndex(true, true)
   }
 

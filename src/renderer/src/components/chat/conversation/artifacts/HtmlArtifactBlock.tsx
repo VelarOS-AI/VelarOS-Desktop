@@ -1,11 +1,21 @@
-import React, { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
+import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { WidgetFrame } from '@components/debug/toolRenders/widget/WidgetFrame'
-import { buildWidgetHtml } from '@components/debug/toolRenders/widget/widgetHtmlDocument'
+import { WidgetFullscreenLayer } from '@components/debug/toolRenders/widget/WidgetFullscreenLayer'
+import { buildWidgetExportHtml } from '@components/debug/toolRenders/widget/widgetHtmlDocument'
 import { WidgetToolbarSection } from '@components/debug/toolRenders/widget/WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from '@components/debug/toolRenders/widget/widgetToolConstants'
 import { useEventListener, useTimerScope } from '@hooks/generic'
@@ -13,6 +23,7 @@ import { downloadTextFile } from '@utils/dom/download.utils'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
+import { resolveHtmlArtifactPresentation } from './htmlArtifactPresentation'
 import { HtmlArtifactSourceCode } from './HtmlArtifactSourceCode'
 
 import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
@@ -86,16 +97,34 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   const [showCode, setShowCode] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [renderBroken, setRenderBroken] = useState(false)
+  const [layerOpen, setLayerOpen] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
   const pendingScrollAnchorRef = useRef<Nullable<HtmlArtifactScrollAnchor>>(null)
   const title = block.title.trim() || t('chat.htmlArtifactDefaultTitle')
-  const artifactHtml = block.html
+  // 与 widget 同一套剥壳:artifact 协议内容也可能被模型用 CDATA/代码围栏整体包裹。
+  const artifactHtml = normalizeHtmlArtifactSource(block.html)
   const artifactPatches = block.patches ?? []
-  const htmlDocument = useMemo(
-    () => buildWidgetHtml(artifactHtml, artifactPatches),
-    [artifactHtml, artifactPatches]
-  )
   const hasRenderableArtifact = !!artifactHtml
+  const presentation = resolveHtmlArtifactPresentation({
+    hasRenderableArtifact,
+    isStreaming: !!block.isStreaming,
+  })
+  // 导出面(查看源码/复制/下载)用纯净文档:页面自身内容+已应用补丁,无宿主内部逻辑。
+  const htmlDocument = useMemo(
+    () =>
+      presentation.inline === 'artifact' ? buildWidgetExportHtml(artifactHtml, artifactPatches) : '',
+    [artifactHtml, artifactPatches, presentation.inline]
+  )
+
+  useEffect(() => {
+    setLayerOpen(false)
+  }, [block.artifactId])
+
+  // 开流自动全屏预览;流中被用户关掉不复开(依赖不变不重触发);生成结束**不自动关**,
+  // 由用户关闭或经工具组全屏按钮随时重开(用户裁定)。
+  useEffect(() => {
+    if (block.isStreaming) setLayerOpen(true)
+  }, [block.isStreaming])
   const captureScrollAnchor = useCallback((): void => {
     const shell = shellRef.current
     if (!shell) return
@@ -148,66 +177,98 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
     }
   }, [reloadKey, showCode, timers])
 
+  // 全屏层(与 widget 卡共用一套):流式半成品在层内增量更新、不参与聊天流布局;用户关闭
+  // 只收起预览、不影响协议继续生成;生成结束不自动关,亦可随时经工具组全屏按钮重开。
+  const fullscreenLayer = (
+    <WidgetFullscreenLayer
+      open={layerOpen}
+      onOpenChange={setLayerOpen}
+      title={title}
+      statusText={block.isStreaming ? t('chat.htmlArtifactLoading') : undefined}
+    >
+      {hasRenderableArtifact && (
+        <WidgetFrame
+          html={artifactHtml}
+          artifactId={block.artifactId}
+          fillHost
+          fitViewportWidth
+          patches={artifactPatches}
+          patchRevision={block.patchRevision ?? artifactPatches.length}
+          initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
+          protocolText={block.protocolText ?? artifactHtml}
+          reloadKey={reloadKey}
+          sizeLockReady={false}
+          title={title}
+        />
+      )}
+    </WidgetFullscreenLayer>
+  )
+
   // 无壳渲染：制品直接融进聊天页,不加卡片外框/标题栏;工具按钮悬浮右上角,hover 才显。
   return (
-    <div ref={shellRef} className={styles.chromelessRoot}>
-      {hasRenderableArtifact && (
-        <div className={styles.floatingActions}>
-          <WidgetToolbarSection
-            copyLabel={t('chat.htmlArtifactCopyCode')}
-            copiedLabel={t('chat.codeBlockCopied')}
-            copyValue={artifactHtml}
-            downloadLabel={t('chat.htmlArtifactDownloadHtml')}
-            reloadLabel={t('chat.htmlArtifactReload')}
-            showCode={showCode}
-            showCodeLabel={t('chat.htmlArtifactShowCode')}
-            hideCodeLabel={t('chat.htmlArtifactHideCode')}
-            actionButtonClassName={styles.actionButton}
-            onDownload={handleDownload}
-            onReload={() => {
-              captureScrollAnchor()
-              setShowCode(false)
-              setReloadKey((value) => value + 1)
-            }}
-            onToggleCode={() => {
-              captureScrollAnchor()
-              setShowCode((value) => !value)
-            }}
-          />
-        </div>
-      )}
-      {!hasRenderableArtifact ? (
-        <div className={styles.stateRoot}>
-          <span className={styles.runningDot} aria-hidden="true" />
-          <Text>{t('chat.htmlArtifactLoading')}</Text>
-        </div>
-      ) : showCode ? (
-        <HtmlArtifactSourceCode source={artifactHtml} />
-      ) : (
-        <div className={styles.chromelessFrameShell}>
-          {renderBroken && (
-            <div className={styles.renderErrorNotice} role="status">
-              <Text className={styles.renderErrorText}>{t('chat.htmlArtifactRenderError')}</Text>
-              <Button variant="link" onClick={handleRetry}>
-                {t('chat.htmlArtifactRetry')}
-              </Button>
-            </div>
-          )}
-          <WidgetFrame
-            html={artifactHtml}
-            artifactId={block.artifactId}
-            fitViewportWidth
-            patches={artifactPatches}
-            patchRevision={block.patchRevision ?? artifactPatches.length}
-            initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
-            protocolText={block.protocolText ?? artifactHtml}
-            reloadKey={reloadKey}
-            sizeLockReady={!block.isStreaming}
-            title={title}
-          />
-        </div>
-      )}
-    </div>
+    <>
+      <div ref={shellRef} className={styles.chromelessRoot}>
+        {presentation.inline === 'artifact' && (
+          <div className={styles.floatingActions}>
+            <WidgetToolbarSection
+              copyLabel={t('chat.htmlArtifactCopyCode')}
+              copiedLabel={t('chat.codeBlockCopied')}
+              copyValue={htmlDocument}
+              downloadLabel={t('chat.htmlArtifactDownloadHtml')}
+              previewLabel={t('chat.widgetOpenPreview')}
+              reloadLabel={t('chat.htmlArtifactReload')}
+              showCode={showCode}
+              showCodeLabel={t('chat.htmlArtifactShowCode')}
+              hideCodeLabel={t('chat.htmlArtifactHideCode')}
+              actionButtonClassName={styles.actionButton}
+              onDownload={handleDownload}
+              onOpenPreview={() => setLayerOpen(true)}
+              onReload={() => {
+                captureScrollAnchor()
+                setShowCode(false)
+                setReloadKey((value) => value + 1)
+              }}
+              onToggleCode={() => {
+                captureScrollAnchor()
+                setShowCode((value) => !value)
+              }}
+            />
+          </div>
+        )}
+        {presentation.inline === 'loading' ? (
+          <div className={styles.stateRoot}>
+            <span className={styles.runningDot} aria-hidden="true" />
+            <Text>{t('chat.htmlArtifactLoading')}</Text>
+          </div>
+        ) : showCode ? (
+          // 与 widget 卡同规:查看源码=复制=下载,同一份完整可运行文档。
+          <HtmlArtifactSourceCode source={htmlDocument} />
+        ) : (
+          <div className={styles.chromelessFrameShell}>
+            {renderBroken && (
+              <div className={styles.renderErrorNotice} role="status">
+                <Text className={styles.renderErrorText}>{t('chat.htmlArtifactRenderError')}</Text>
+                <Button variant="link" onClick={handleRetry}>
+                  {t('chat.htmlArtifactRetry')}
+                </Button>
+              </div>
+            )}
+            <WidgetFrame
+              html={artifactHtml}
+              artifactId={block.artifactId}
+              fitViewportWidth
+              patches={artifactPatches}
+              patchRevision={block.patchRevision ?? artifactPatches.length}
+              initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
+              protocolText={block.protocolText ?? artifactHtml}
+              reloadKey={reloadKey}
+              title={title}
+            />
+          </div>
+        )}
+      </div>
+      {fullscreenLayer}
+    </>
   )
 })
 

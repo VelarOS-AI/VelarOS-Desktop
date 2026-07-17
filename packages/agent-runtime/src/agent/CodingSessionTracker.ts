@@ -1,4 +1,7 @@
-import { DefaultEnabledPromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  DefaultEnabledPromptFeatures,
+  filterPromptFeaturesForWorkspace,
+} from '@velaros/core/constants/promptFeatures'
 import {
   DefaultRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
@@ -283,7 +286,10 @@ class CodingSessionTracker {
       )
     )
     this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
-      this.promptFeaturePolicy.normalize(initialPromptFeatures)
+      filterPromptFeaturesForWorkspace(
+        this.promptFeaturePolicy.normalize(initialPromptFeatures),
+        this.activeWorkspaceSpace
+      )
     )
     this.promptFeaturePolicy
       .getCategoriesForFeatures(this.getEnabledPromptFeatures())
@@ -920,6 +926,12 @@ class CodingSessionTracker {
     disabledCategories: ToolCategoryId[]
   } {
     this.activeWorkspaceSpace = activeSpace
+    const workspacePromptFeatures = filterPromptFeaturesForWorkspace(
+      this.getEnabledPromptFeatures(),
+      activeSpace
+    )
+    this.enabledPromptFeatures.clear()
+    workspacePromptFeatures.forEach((feature) => this.enabledPromptFeatures.add(feature))
     const categoriesToRestore = [
       ...getDefaultToolCategoriesForSpace(activeSpace, { includeShared: false }),
       ...filterToolCategoriesForSpace(suspendedCategories, {
@@ -1381,7 +1393,10 @@ class CodingSessionTracker {
     features: ChatPromptFeatureId[],
     _reason?: string
   ): ChatPromptFeatureId[] {
-    const normalizedFeatures = this.promptFeaturePolicy.normalize(features)
+    const normalizedFeatures = filterPromptFeaturesForWorkspace(
+      this.promptFeaturePolicy.normalize(features),
+      this.activeWorkspaceSpace
+    )
     normalizedFeatures.forEach((feature) => {
       this.enabledPromptFeatures.add(feature)
     })

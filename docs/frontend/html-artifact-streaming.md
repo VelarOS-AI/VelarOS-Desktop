@@ -55,16 +55,103 @@
   被误报为"回复没渲染完就没了"。外加 `HIDE_IFRAME_SCROLLBAR_CSS` 隐藏滚动条作视觉兜底。
   验证金标:让制品脚本自报 `scrollHeight-clientHeight` 必须 0px + 卡片高度贴合内容无空白 +
   制品后的尾部文字完整可见。
+- **两源分歧振荡(contentFloor,真机踩坑)**:上面的公式里**增长分支信 scrollHeight、收缩
+  分支信子元素测量**——两个来源一旦分歧(如 live 测量脚本漏算 body 上下 padding,系统性偏矮
+  48px),iframe 高度就在两值间**永久振荡**(真机 833↔785 每秒多次),制品下方正文疯狂上下跳。
+  根治双管齐下:①live `measureContentSize` 补齐竖向补偿(root 之上空间 `rootRect.top` + body
+  底部 padding/margin/border,与静态脚本对齐),消除分歧源头;②`contentFloor` 地板——真溢出
+  时刻的 scrollHeight 是内容高**真值**(此刻不被视口托底),记入地板,收缩分支 `max(base,
+  contentFloor)` 不得低于它;DOM 变更(MutationObserver)/重渲染时地板归零,内容真变矮时先缩、
+  过头由溢出分支纠正并重建地板,一轮收敛。**铁律:凡"增长与收缩使用不同测量来源"的自适应
+  回路,必须有跨来源的单调地板,否则分歧=振荡**。
+  验证:headless Chrome(`--headless=new --virtual-time-budget --dump-dom`)跑 harness,宿主
+  复刻 WidgetFrame「收到 resize 即设高」回路,记录高度序列——修复前 `833 785 833 785…`,
+  修复后 `833 833…` 首报即真值;换矮内容重渲染 `132 132…` 稳定收缩(100px+上下 padding 32,
+  补偿分毫不差)。headless 坑:sandbox iframe 脚本不执行(去 sandbox 测)、rAF 不走帧(patch
+  队列 flush 不了,用第二次 render 消息测收缩)。
+- **生成期不参与聊天流布局**:artifact `isStreaming` 时复用图片预览的全屏 Layer（顶栏与
+  关闭按钮）做增量预览，聊天流内只保留稳定的生成占位；关闭 Layer 只隐藏预览、不中断生成。
+  协议 close 后 Layer 自动卸载，最终 HTML 才首次挂载到聊天页平铺。禁止把半成品 iframe 的
+  每次高度测量直接写回聊天流，否则浏览器补全未闭合标签造成的高度往返会和聊天自动跟随形成
+  页面抖动。**生成层形态(2026-07-17 用户裁定)**:全屏融入——遮罩改**不透明应用背景**
+  (`generationOverlay` 覆写共享暗色遮罩)、零面板框(无边框/圆角/阴影/白底,`generationFrame`
+  透明),制品像直接画在应用背景上;顶栏标题/副标题/关闭按钮逐项覆写成应用前景配色(共享
+  `velar-image-preview-*` 类是给暗底图片预览设计的白字,直接用会隐形)。图片预览本体也已
+  全屏化(image 上限 82vw/72vh→94vw/84vh;注意该 css 文件 190 行起有一段**丢失媒体查询包裹
+  的后置覆写块**,同名规则后者压前者,改尺寸必须两处同改)。
+  **全屏层统一(用户裁定)**:artifact 生成预览与 widget 卡的全屏预览合并为
+  `WidgetFullscreenLayer`(Radix Dialog,应用背景全屏,标题+可选状态行+关闭);widget 卡旧
+  createPortal 暗色 previewOverlay 已删。开合语义:开流自动打开(isStreaming 变 true 触发,
+  流中被关不复开);**生成结束不自动关**(真机验证:run 结束后层仍在,状态行消失,倒计时
+  组件继续运行);工具组的 CornersOut 全屏按钮(WidgetToolbarSection previewLabel/
+  onOpenPreview 插槽,widget 与 artifact 都接)随时重开。
 - **滚轮透传**:平铺后 iframe 内部无可滚,wheel 事件被 iframe 文档吞掉(跨文档不冒泡),
   鼠标悬停制品上时聊天页滚不动——shell 在内部无溢出时把 wheel `postMessage`
   (`WIDGET_WHEEL_MESSAGE_TYPE`,shell.ts 单源)给宿主,WidgetFrame 收到后向上找可滚
-  容器 `scrollBy` 代滚;同时删除了 frameHost 上吞 wheel 的 stopPropagation。
+  容器 `scrollBy` 代滚。透传监听使用非 passive capture，并在转发时 `preventDefault`,保证
+  同一次滚轮只推动宿主聊天页、不同时推动制品里的 `overflow` 滚动窗；独立打开下载 HTML
+  (`window.parent === window`)时不拦截。frameHost 上也不再吞 wheel 的 stopPropagation。
 - **品牌一致**:`widgetHtmlDocument.buildBrandTokenRootCss()` 渲染时从宿主根读取 app 主题+
   品牌 token(--foreground/--primary/--accent/--radius 等)注入制品 `:root`(映射成
   `--brand-*` 变量,自动随明暗主题);skill:html-artifact-output 指导模型默认用这些变量、
   按内容高度、背景透明、克制视觉。
 - **不被折叠**:html-artifact 块在 `shouldRenderSegmentOutsideProcessedActivityDisclosure`
   中始终渲染在「已处理」折叠之外。
+- **导出面三同源且纯净(用户裁定)**:查看源码=复制=下载,都是 `buildWidgetExportHtml`
+  (widgetHtmlDocument.ts)产出的**纯净可独立运行文档**——doctype+meta+视觉 CSS(设计 CSS+
+  品牌 token 快照)+模型内容(artifact 补丁离线应用为终态 DOM/style/script 标签);**不含**
+  桥接、测量、补丁运行时、隐藏滚动条等宿主内部逻辑。渲染 iframe 仍走内部壳
+  (buildWidgetFrameShellHtml),运行与导出职责分离;快照 compiledHtml(内部壳产物)不再用于
+  导出。源码视图 pre-wrap 软换行防长行右缘截断误报"不完整"。验证:纯净断言(无
+  postMessage/ResizeObserver/applyPatches)+导出文件 file:// 独立打开脚本正常执行。
+
+## 模型外包裹宽容剥壳（widget 与 artifact 同一管线,2026-07-17）
+
+真机踩坑:新手引导演示步里模型给 `show_widget` 的 widget_code 用 `<![CDATA[ ... ]]>` 整体
+包裹。HTML 解析器把 `<![CDATA[` 当 **bogus comment** 处理——一路吞到下一个 `>`,恰好是
+`<style>` 开标签的 `>`,于是 `<style>` 被吃进注释,整段 CSS 以正文文本渲染(用户看到满屏
+CSS 文字)。CDATA 只在 XML 里透明,HTML 里从来不是。
+
+根治(运行时宽容+引导明确双保险):
+
+- **单源剥壳原语** `normalizeHtmlArtifactSource`(packages/html-artifacts/shell.ts):只剥
+  「包住整块内容」的外层包裹(CDATA、markdown 代码围栏,最多 3 层嵌套),流式半成品允许尾
+  标记未到达;无包裹时原样返回。widget 与 artifact 协议**两条链路共用这一个入口**:
+  `WidgetToolRender`(含历史快照回读——旧坏数据自愈)、`createWidgetArtifactVersion`、
+  `HtmlArtifactBlock`、`buildHtmlArtifactDocument`(静态文档兜底)、
+  `inferHtmlArtifactContentKind`(CDATA 包裹的 `<svg>` 也能正确判 svg)。
+- **引导**:show_widget 参数 note、skill:widget-visual-output、skill:html-artifact-output 均
+  明示「直接传原始片段,不要 CDATA/代码围栏/额外转义」。真机验证:提示词更新后同任务模型
+  首发即输出裸 `<style>` 开头片段。
+- 验证金标:同一份坏 payload 喂真实 shell 管线(buildHtmlArtifactShellDocument+render 桥),
+  剥壳前=CSS 全文变文本(1:1 复现),剥壳后=组件完整渲染。
+
+顺手抓到的真 bug:`liveRenderTailScript` 里 `resizeObserver.observe(body)` 引用不存在的裸
+`body`(那只是 measureContentSize 的局部变量),顶层 ReferenceError 报成 phase:'window' 良性
+错误并**打断后续 MutationObserver/resize/load 监听挂载**——制品交互后高度不再重报。已改
+`document.body` 并加存在性守卫(静态路径本来就用 document.body)。教训:shell 内联 JS 没有
+typecheck 覆盖,新增引用必须走真实 iframe 渲染验证(错误日志面板抓 phase:'window' 上报)。
+
+## 模型「骨架即收笔」失效模式(2026-07-17 真机双复现)
+
+现象:制品只剩无样式骨架(裸文本观感),用户以为是前端截断。取证结论:**前端没丢任何字节**
+——弱模型(airjelly/deepseek-v4-pro)思考里明确计划「骨架→样式→内容→脚本」,正文却只写一个
+骨架 patch 就 `</artifact>` 收笔,finish=**stop**(模型自己 EOS,两次复现均精确终止在
+`</artifact>`)。根因=模型把 skill 里「先骨架、后续 patch」的**流式编排**误读成**多轮计划**,
+而 ReAct 循环对纯文本回复不再启轮,"后续"永远不来。
+
+- **根治(skill 铁律)**:生成方式加铁律——全部 patch 必须在**本条回复内**连续写完才允许
+  `</artifact>`;只发骨架就闭合=定稿成裸骨架。真机验证:同类请求从 664/1119 字符骨架即停
+  → 4037 字符含脚本 patch 完整闭合,时钟制品实时走秒。
+- **可观测性(曾经全盲)**:finishReason 此前只活在内存 diagnostics,截断/异常关流零痕迹。
+  已补三点:①Consumer 流末**无条件** log(finishReasons/hasToolUse/token 数,永久探针);
+  ②recorder 未知 finish 原因不再静默丢弃(非 stop/tool_calls 一律产 diagnostic,恢复判据
+  另有白名单不会误触发续写);③usageTelemetry 持久化通道带上 finishReasons/rawFinishReasons。
+- **诊断坑**:hooks debug 投影对 rawResponse 数组有 200 项上限(尾部有 `…(+N items)` 标记,
+  别漏看);全量用 `debug --full`。transcript 剥 html-artifact payload,htmlLen=0 ≠ 空制品。
+- **已知未补的韧性缺口**(蓝图见 workflow 判定,未实施):①Consumer hasToolUse 轮的
+  finish=length 截断被静默放行(自动续写被跳过);②同轮 2 次续写耗尽后 run 以 error 终止,
+  SoloLoop 无 MODEL_OUTPUT_TRUNCATED 反应式自纠分支。真实 length 截断接报后按蓝图补。
 
 ## promptFeatures 会话粘性不跨重启(已修)
 

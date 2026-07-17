@@ -13,6 +13,7 @@ import {
   applyPromptFeatureGroupSelection,
   buildActivePluginOptions,
   buildAvailablePluginOptions,
+  getConflictingVisualPresentationFeature,
 } from './useComposerPromptFeatures.pure'
 
 interface UseComposerPromptFeaturesArgs {
@@ -50,8 +51,16 @@ function buildPromptFeatureSet(
   unavailablePromptFeatures: ReadonlySet<ChatPromptFeatureId>
 ): Set<ChatPromptFeatureId> {
   const nextFeatures = new Set<ChatPromptFeatureId>()
-  promptFeatures.forEach((feature) => nextFeatures.add(feature))
-  lockedPromptFeatures.forEach((feature) => nextFeatures.add(feature))
+  promptFeatures.forEach((feature) => {
+    const conflictingFeature = getConflictingVisualPresentationFeature(feature)
+    if (conflictingFeature) nextFeatures.delete(conflictingFeature)
+    nextFeatures.add(feature)
+  })
+  lockedPromptFeatures.forEach((feature) => {
+    const conflictingFeature = getConflictingVisualPresentationFeature(feature)
+    if (conflictingFeature) nextFeatures.delete(conflictingFeature)
+    nextFeatures.add(feature)
+  })
   unavailablePromptFeatures.forEach((feature) => nextFeatures.delete(feature))
   return nextFeatures
 }
@@ -83,8 +92,11 @@ export function useComposerPromptFeatures({
 
   useEffect(() => {
     if (!resourceAvailabilityResolved || !onPromptFeaturesChange) return
-    const nextFeatureSet = new Set(promptFeatures)
-    unavailablePromptFeatures.forEach((feature) => nextFeatureSet.delete(feature))
+    const nextFeatureSet = buildPromptFeatureSet(
+      promptFeatures,
+      EmptyLockedPromptFeatures,
+      unavailablePromptFeatures
+    )
     const nextFeatures = emitOrderedFeatures(nextFeatureSet)
     if (
       nextFeatures.length === promptFeatures.length &&
@@ -118,6 +130,14 @@ export function useComposerPromptFeatures({
         lockedPromptFeatures,
         unavailablePromptFeatures
       )
+
+      if (enabled) {
+        const conflictingFeature = getConflictingVisualPresentationFeature(feature)
+        if (conflictingFeature) {
+          if (lockedPromptFeatureSet.has(conflictingFeature)) return
+          nextFeatures.delete(conflictingFeature)
+        }
+      }
 
       if (feature === 'office') {
         if (enabled) {

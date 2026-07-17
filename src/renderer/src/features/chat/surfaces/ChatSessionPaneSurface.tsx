@@ -123,7 +123,19 @@ export function ChatSessionPaneSurface({
   // PERF GUARD: composer 是每个可交互会话的必需 UI，必须与 transcript 同批解析和提交。
   // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
-  const composer = <ChatComposer control={composerControl} density={composerDensity} />
+  const workspaceScopedComposerControl: ChatComposerControl = {
+    ...composerControl,
+    input: {
+      ...composerControl.input,
+      features: {
+        ...composerControl.input.features,
+        workspaceSpace,
+      },
+    },
+  }
+  const composer = (
+    <ChatComposer control={workspaceScopedComposerControl} density={composerDensity} />
+  )
   const showThinkingProcess = composerControl.input.thinkingVisibility?.value ?? true
 
   return (

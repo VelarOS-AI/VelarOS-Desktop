@@ -250,6 +250,8 @@
 
 .imageThumbButton {
   @apply block border-0 bg-transparent p-0;
+  width: 44px;
+  height: 44px;
   cursor: zoom-in;
 }
 
@@ -258,17 +260,17 @@
 }
 
 .imageThumbImg {
-  @apply h-11 w-11 object-cover;
+  @apply block h-11 w-11 object-contain;
 }
 
 .fileRemoveBtn {
   @apply absolute border-transparent p-0 text-primary-foreground shadow-none transition-all;
-  top: 4px;
-  right: 4px;
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
-  min-height: 18px;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--foreground) 72%, transparent);
   backdrop-filter: blur(4px);
@@ -276,13 +278,13 @@
 }
 
 .fileRemoveBtn:hover {
-  background: var(--status-red);
+  background: color-mix(in srgb, var(--foreground) 82%, transparent);
   transform: none;
 }
 
 .fileRemoveBtn svg {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 .fileChip {
@@ -689,6 +691,9 @@
 }
 
 .inlineCompletionHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   position: absolute;
   top: 10px;
   right: var(--chat-input-content-pad-x);

@@ -1354,6 +1354,15 @@ export interface ChatHookSendTaskEvent {
   imageAttachments?: SerializedImageAttachment[]
 }
 
+/**
+ * hook 可见性操作的会话选中通知：主进程窗口前置后,让 renderer 把目标会话切成 UI 当前选中
+ * （等价侧边栏点击）。sessionId 可为成员 id 或 folder id,renderer 用与 send_task 同一套解析。
+ * 没有这一步时 focus/send 只有 OS 级窗口聚焦——已存在会话的界面永远不切换（真机踩坑）。
+ */
+export interface ChatHookFocusSessionEvent {
+  sessionId: string
+}
+
 /** hook provide_guidance：向运行中的会话追加用户引导（renderer 负责入会话+持久化）。 */
 export interface ChatHookProvideGuidanceEvent {
   sessionId: string

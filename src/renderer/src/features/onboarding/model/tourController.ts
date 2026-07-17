@@ -7,7 +7,7 @@
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
-import type { OnboardingOptionalFeature } from './onboardingProfileStore'
+import type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'
 import { hasTourBeenShown, markTourFinished, type TourFinishStatus } from './tourProgressStore'
 import type { TourDefinition, TourStepDefinition } from './tourTypes'
 
@@ -63,7 +63,7 @@ export function getTourCurrentStep(state: TourRuntimeState): Nullable<TourStepDe
 
 /** 任意组件可调用的启动请求（例如设置页「重新观看」按钮）。 */
 export function requestTourStart(tourId: string): void {
-  tourStore.setState({ requestedTourId: tourId })
+  tourStore.setState({ ...createInitialTourState(), requestedTourId: tourId })
 }
 
 export function clearTourStartRequest(): void {
@@ -88,22 +88,33 @@ export function startTour(tour: TourDefinition, steps: readonly TourStepDefiniti
   })
 }
 
+export function shouldIncludeTourStepForOptionalFeatures(
+  step: TourStepDefinition,
+  optionalFeatures: Nullable<readonly OnboardingOptionalFeature[]>
+): boolean {
+  if (!optionalFeatures) return true
+
+  const selectedOptionalFeatures = new Set(optionalFeatures)
+  if (step.optionalFeature && !selectedOptionalFeatures.has(step.optionalFeature)) return false
+  if (
+    step.optionalFeaturesAny &&
+    !step.optionalFeaturesAny.some((feature) => selectedOptionalFeatures.has(feature))
+  )
+    return false
+  return true
+}
+
 function applyRuntimeSelections(
   sourceSteps: readonly TourStepDefinition[],
   branchSelections: Readonly<Record<string, string>>,
   optionalFeatures: Nullable<readonly OnboardingOptionalFeature[]>
 ): readonly TourStepDefinition[] {
-  const selectedOptionalFeatures = optionalFeatures ? new Set(optionalFeatures) : null
   return sourceSteps.filter((step) => {
     if (step.runtimeBranch) {
       const branch = branchSelections[step.runtimeBranch.group]
       if (branch && branch !== step.runtimeBranch.value) return false
     }
-    return (
-      !step.optionalFeature ||
-      !selectedOptionalFeatures ||
-      selectedOptionalFeatures.has(step.optionalFeature)
-    )
+    return shouldIncludeTourStepForOptionalFeatures(step, optionalFeatures)
   })
 }
 
@@ -152,6 +163,39 @@ export function goToTourStep(stepId: string): void {
   const stepIndex = state.steps.findIndex((step) => step.id === stepId)
   if (stepIndex < 0) return
   tourStore.setState({ stepIndex })
+}
+
+/** 跳过当前交互阶段；目标被运行时过滤时，落到定义序列中其后的首个有效步骤。 */
+export function skipTourStep(targetStepId?: string): void {
+  const state = tourStore.getState()
+  if (state.status !== 'running' || !targetStepId) {
+    advanceTour()
+    return
+  }
+
+  const directTargetIndex = state.steps.findIndex((step) => step.id === targetStepId)
+  if (directTargetIndex > state.stepIndex) {
+    tourStore.setState({ stepIndex: directTargetIndex })
+    return
+  }
+
+  const definitionSteps = state.tour?.steps ?? state.sourceSteps
+  const targetDefinitionIndex = definitionSteps.findIndex((step) => step.id === targetStepId)
+  if (targetDefinitionIndex >= 0) {
+    const selectedStepIds = new Set(state.steps.map((step) => step.id))
+    const fallbackTargetId = definitionSteps
+      .slice(targetDefinitionIndex)
+      .find((step) => selectedStepIds.has(step.id))?.id
+    const fallbackTargetIndex = fallbackTargetId
+      ? state.steps.findIndex((step) => step.id === fallbackTargetId)
+      : -1
+    if (fallbackTargetIndex > state.stepIndex) {
+      tourStore.setState({ stepIndex: fallbackTargetIndex })
+      return
+    }
+  }
+
+  advanceTour()
 }
 
 function finishTour(status: TourFinishStatus): void {

@@ -89,6 +89,10 @@
   @apply ml-2;
 }
 
+.campaignNotice {
+  @apply mb-0 mt-3 text-sm text-muted-foreground;
+}
+
 .planProgress {
   @apply mt-4 h-1 w-full overflow-hidden rounded-full bg-muted;
 }

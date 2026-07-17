@@ -228,7 +228,7 @@ void describe('RealtimeAudioService', () => {
     const { service, credentialStore } = createFixture({ enabled: false, provider: 'openai' })
     credentialStore.apiKeys.openai = 'sk-long-lived-secret'
 
-    await assert.rejects(service.createClientSecret(), /启用哈吉米实时语音/u)
+    await assert.rejects(service.createClientSecret(), /启用哈基米实时语音/u)
   })
 })
 

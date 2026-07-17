@@ -2,6 +2,7 @@ export enum IpcChannel {
   // App
   App_GetVersion = 'app:get-version',
   App_GetUpdateState = 'app:get-update-state',
+  App_SetUpdateChannel = 'app:set-update-channel',
   App_DownloadUpdate = 'app:download-update',
   App_RestartToUpdate = 'app:restart-to-update',
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
@@ -41,6 +42,7 @@ export enum IpcChannel {
   Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
   Chat_HookSendTask = 'chat:hook-send-task',
+  Chat_HookFocusSession = 'chat:hook-focus-session',
   Chat_HookBridgeReady = 'chat:hook-bridge-ready',
   Chat_HookBridgePing = 'chat:hook-bridge-ping',
   Chat_HookBridgePong = 'chat:hook-bridge-pong',

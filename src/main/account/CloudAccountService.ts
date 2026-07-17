@@ -46,6 +46,25 @@ const GoogleSignInWaitMaxMs = 3 * 60_000
 const ModelPricingClientCacheMs = 15 * 60_000
 const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
 
+function isTrustedReleaseRedirect(value: string): boolean {
+  try {
+    const url = new URL(value)
+    const host = url.hostname.toLowerCase()
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      (!url.port || url.port === '443') &&
+      (host === 'github.com' ||
+        host.endsWith('.github.com') ||
+        host === 'githubusercontent.com' ||
+        host.endsWith('.githubusercontent.com'))
+    )
+  } catch {
+    return false
+  }
+}
+
 export interface CloudSignInOptions {
   readonly takeover?: boolean
 }
@@ -411,19 +430,23 @@ export class CloudAccountService {
       platform: input.platform,
       arch: input.arch,
     })
-    const result = await this.#requestJsonAcrossEndpoints<CurrentSoftwareReleaseCatalog>(
-      `/v1/releases/current?${search.toString()}`,
-      { method: 'GET', errorContext: 'VelarOS 更新目录' }
-    )
+    const path = `/v1/releases/current?${search.toString()}`
+    const result =
+      input.channel === 'canary'
+        ? await this.#authorizedJsonWithEndpoint<CurrentSoftwareReleaseCatalog>(path)
+        : await this.#requestJsonAcrossEndpoints<CurrentSoftwareReleaseCatalog>(path, {
+            method: 'GET',
+            errorContext: 'VelarOS 更新目录',
+          })
     return { baseUrl: result.baseUrl, catalog: result.value }
   }
 
   /**
    * 更新下载只接受刚由可信路由解析器返回的 Cloud base 与封闭 downloadPath。
-   * stable/beta 是 Cloud 公开通道，不把账户 Authorization 头带到可能发生的 GitHub 重定向。
+   * stable/beta 是公开通道；canary 只把 Authorization 发给可信 Cloud，随后显式剥离凭据再跟随 GitHub 重定向。
    */
   public async fetchSoftwareReleaseArtifact(
-    input: { readonly baseUrl: string; readonly downloadPath: string },
+    input: { readonly baseUrl: string; readonly downloadPath: string; readonly channel: string },
     init?: RequestInit
   ): Promise<Response> {
     const candidates = await this.#endpoints.candidates()
@@ -433,11 +456,37 @@ export class CloudAccountService {
     if (!/^\/v1\/releases\/download\/[A-Za-z0-9._~%-]+$/u.test(input.downloadPath)) {
       throw new AppError('SECURITY', '更新下载路径不受信任。')
     }
-    const response = await this.#fetch(`${input.baseUrl}${input.downloadPath}`, {
-      ...init,
-      method: 'GET',
-      redirect: 'follow',
-    })
+    const target = `${input.baseUrl}${input.downloadPath}`
+    let response: Response
+    if (input.channel === 'canary') {
+      const lease = await this.#requireSession()
+      const headers = new Headers(init?.headers)
+      headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
+      response = await this.#fetch(target, {
+        ...init,
+        method: 'GET',
+        redirect: 'manual',
+        headers,
+      })
+      if (response.status === 401) await this.#signOutIfCurrent(lease)
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location') ?? ''
+        if (!isTrustedReleaseRedirect(location)) {
+          throw new AppError('SECURITY', '更新产物重定向地址不受信任。')
+        }
+        response = await this.#fetch(location, {
+          ...init,
+          method: 'GET',
+          redirect: 'follow',
+        })
+      }
+    } else {
+      response = await this.#fetch(target, {
+        ...init,
+        method: 'GET',
+        redirect: 'follow',
+      })
+    }
     if (!response.ok) {
       throw new AppError('NETWORK', `更新产物下载失败：${response.status}`)
     }

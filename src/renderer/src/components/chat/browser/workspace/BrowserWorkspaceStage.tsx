@@ -33,6 +33,7 @@ import {
 } from '@utils/browser/browserAddress.utils'
 import {
   consumeOnboardingBrowserStartPageDraft,
+  dispatchOnboardingBrowserStartPageSubmitted,
   OnboardingBrowserPageChoiceSelectedEventName,
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
@@ -133,6 +134,7 @@ export function BrowserWorkspaceStage({
     if (!nextUrl || !onNavigateAddress) return
 
     onNavigateAddress(nextUrl)
+    dispatchOnboardingBrowserStartPageSubmitted()
   }
 
   useEffect(() => {
@@ -321,7 +323,6 @@ export function BrowserWorkspaceStage({
             <div className={styles.startPage} role="region" aria-label={t('browser.startPage')}>
               <form
                 className={styles.startPageForm}
-                data-tour-id="browser-start-search"
                 aria-label={t('browser.startSearchInput')}
                 onSubmit={(event) => {
                   event.preventDefault()
@@ -329,7 +330,7 @@ export function BrowserWorkspaceStage({
                 }}
               >
                 <div className={styles.startPageBrand}>VelarOS</div>
-                <label className={styles.startSearchBox}>
+                <label className={styles.startSearchBox} data-tour-id="browser-start-search">
                   <MagnifyingGlassIcon className={styles.startSearchIcon} aria-hidden="true" />
                   <Input
                     ref={startPageInputRef}

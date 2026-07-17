@@ -164,6 +164,8 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
       handoffArmedCardId: session.runtime.handoffSuggestion.armedCardId,
       handoffRunwaySampleCount: session.runtime.handoffSuggestion.runwaySamples.length,
     },
+    // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。
+    nextStepSuggestionCache: session.nextStepSuggestionCache,
   })
 }
 

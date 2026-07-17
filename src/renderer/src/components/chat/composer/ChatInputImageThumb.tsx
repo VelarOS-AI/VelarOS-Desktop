@@ -27,7 +27,8 @@ function ChatInputImageThumb({
 }): React.ReactElement {
   const previewUrl = useObjectUrl(file)
 
-  if (!previewUrl) return (
+  if (!previewUrl)
+    return (
       <div className={styles.imageThumbPlaceholder}>
         <ImageIcon size={16} className={styles.fileChipName} />
         <IconButton
@@ -37,18 +38,18 @@ function ChatInputImageThumb({
           disabled={disabled}
           className={styles.fileRemoveBtn}
         >
-          <XIcon size={10} />
+          <XIcon size={8} />
         </IconButton>
       </div>
     )
 
   return (
     <div className={styles.imageThumb}>
-      
-        <Button
+      <Button
         variant="ghost"
         size="block"
-        className={styles.imageThumbPreview}
+        hoverBackground={false}
+        className={styles.imageThumbButton}
         onClick={onPreview}
         aria-label={previewLabel}
       >
@@ -61,7 +62,7 @@ function ChatInputImageThumb({
         disabled={disabled}
         className={styles.fileRemoveBtn}
       >
-        <XIcon size={10} />
+        <XIcon size={8} />
       </IconButton>
     </div>
   )

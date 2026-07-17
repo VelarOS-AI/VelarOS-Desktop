@@ -4,7 +4,10 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import {
+  filterPromptFeaturesForWorkspace,
+  normalizePromptFeatures,
+} from '@velaros/core/constants/promptFeatures'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -169,10 +172,25 @@ export function useChatPageComposerDraftQueueSubmission({
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
-  const resolveLockedPromptFeatures = useMemoizedFn(
+  const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
+  const resolveScopedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
-      mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
+      filterPromptFeaturesForWorkspace(
+        mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures),
+        activeWorkspaceSpace
+      )
   )
+
+  useEffect(() => {
+    const currentFeatures = composerDraftLatest.current.draft.promptFeatures
+    const scopedFeatures = filterPromptFeaturesForWorkspace(currentFeatures, activeWorkspaceSpace)
+    if (
+      scopedFeatures.length === currentFeatures.length &&
+      scopedFeatures.every((feature, index) => feature === currentFeatures[index])
+    )
+      return
+    composerDraftLatest.current.setPromptFeatures(scopedFeatures)
+  }, [activeWorkspaceSpace, composerDraftLatest])
 
   const setComposerGoalMode = useMemoizedFn((enabled: typeof draft.goalMode) => {
     setSessionGoalMode(enabled)
@@ -334,7 +352,7 @@ export function useChatPageComposerDraftQueueSubmission({
         virtualPasteReferences: [],
         runProfile: draft.runProfile,
         thinkingDepth: draft.thinkingDepth,
-        promptFeatures: resolveLockedPromptFeatures(draft.promptFeatures),
+        promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: true,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: null,
@@ -348,16 +366,16 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const handlePromptFeaturesEnabled = useMemoizedFn(
     async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
-      composerDraft.enablePromptFeatures(promptFeatures)
+      composerDraft.enablePromptFeatures(
+        filterPromptFeaturesForWorkspace(promptFeatures, activeWorkspaceSpace)
+      )
     }
   )
   const handlePromptFeaturesDisabled = useMemoizedFn(
     async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
       const disabled = new Set(promptFeatures)
       composerDraft.setPromptFeatures(
-        composerDraftLatest.current.draft.promptFeatures.filter(
-          (feature) => !disabled.has(feature)
-        )
+        composerDraftLatest.current.draft.promptFeatures.filter((feature) => !disabled.has(feature))
       )
       // 活跃会话即时清完顺手核销待办账本,避免用户手动重开后被切换时的消费再次剥除。
       consumePendingDisabledPromptFeatures(currentSession.id)
@@ -391,7 +409,7 @@ export function useChatPageComposerDraftQueueSubmission({
         isGuidance: true,
         runProfile: item.runProfile,
         thinkingDepth: item.thinkingDepth,
-        promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
+        promptFeatures: resolveScopedPromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
         selectedSkillIds: item.selectedSkillIds,
         virtualPasteReferences: item.virtualPasteReferences,
@@ -417,7 +435,7 @@ export function useChatPageComposerDraftQueueSubmission({
         isGuidance: false,
         runProfile: draft.runProfile,
         thinkingDepth: draft.thinkingDepth,
-        promptFeatures: resolveLockedPromptFeatures(draft.promptFeatures),
+        promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         selectedSkillIds: draft.selectedSkillIds,
         virtualPasteReferences: [],
@@ -442,7 +460,7 @@ export function useChatPageComposerDraftQueueSubmission({
       developerContext,
       agentSurfaceId,
       queuedComposerDrafts,
-      resolvePromptFeatures: resolveLockedPromptFeatures,
+      resolvePromptFeatures: resolveScopedPromptFeatures,
       submitComposerDraft,
       workbenchActionBridge,
       onPendingPreflightDecision: showPendingPreflightDecision,

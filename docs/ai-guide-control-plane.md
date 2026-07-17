@@ -65,11 +65,11 @@
 
 ## 新 op 契约（已实现）
 
-| kind | op/参数 | 返回 | 说明 |
-|---|---|---|---|
-| `navigate_page` | `page`（8 个页面 id）+ `settingsTab?`/`settingsFocus?` | `{navigated, route}` | 主窗口 hash 导航（`WindowManager.focusMainWindowAtPagePath`，settings 走 `buildMainSettingsWindowRoute` 深链） |
-| `config_op` | `op: get\|patch`，`key: chat\|system`，`patch?` | `{key, patched, config}` | 顶层浅合并 read-merge-write；写入走 ConfigService normalizer 兜底。**已知边界**：已开窗口不会自动感知 chat 配置变化（无推送通道） |
-| `guide_op` | `op: show`（bubble：anchorId/title/body/options≤6/allowInput/showNext/placement）；`wait_result`（bubbleId?/timeoutMs clamp 1s-300s）；`hide` | show→`{bubbleId}`；wait→`{resolved, result:{kind: option\|input\|next\|dismiss, optionId?, text?}}` | 单活跃气泡语义（新 show 顶掉旧的）；应答即收起；未知锚点降级居中 |
+| kind            | op/参数                                                                                                                                       | 返回                                                                                                | 说明                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `navigate_page` | `page`（8 个页面 id）+ `settingsTab?`/`settingsFocus?`                                                                                        | `{navigated, route}`                                                                                | 主窗口 hash 导航（`WindowManager.focusMainWindowAtPagePath`，settings 走 `buildMainSettingsWindowRoute` 深链）                    |
+| `config_op`     | `op: get\|patch`，`key: chat\|system`，`patch?`                                                                                               | `{key, patched, config}`                                                                            | 顶层浅合并 read-merge-write；写入走 ConfigService normalizer 兜底。**已知边界**：已开窗口不会自动感知 chat 配置变化（无推送通道） |
+| `guide_op`      | `op: show`（bubble：anchorId/title/body/options≤6/allowInput/showNext/placement）；`wait_result`（bubbleId?/timeoutMs clamp 1s-300s）；`hide` | show→`{bubbleId}`；wait→`{resolved, result:{kind: option\|input\|next\|dismiss, optionId?, text?}}` | 单活跃气泡语义（新 show 顶掉旧的）；应答即收起；未知锚点降级居中                                                                  |
 
 链路：gateway 校验（`VelarHookCommandGateway.validateCommand`）→ Composition 适配器（门控
 `controlPlaneAccess` = official/administrator）→ `Onboarding_GuideCommand` 推送 /
@@ -99,11 +99,11 @@ CLI 动词：`navigate` / `config get|patch` / `bubble show|wait|hide` / `schedu
 4. 触发：静态 tour 收尾步（官方账号）出「让 AI 带你逛？」选项 → TourHost 经
    `rendererIpc.hooks.invokeVelarHookCommand` 或专用 IPC 启动编排器运行。
 
-## 哈吉米实时语音
+## 哈基米实时语音
 
-哈吉米是动态引导和日常控制的语音角色。设置页中的 Realtime 配置独立于普通聊天服务商：
+哈基米是动态引导和日常控制的语音角色。设置页中的 Realtime 配置独立于普通聊天服务商：
 长期 OpenAI API Key 只进入主进程安全存储，主进程向 OpenAI 签发短期 client secret，宠物
 renderer 再用短期凭据建立 WebRTC 会话。远端语音由 `gpt-realtime-2.1` 生成，字幕事件同步写入
-哈吉米气泡；需要操作时通过 `open_velaros_page`、`show_velaros_guide`、`start_velaros_task`
+哈基米气泡；需要操作时通过 `open_velaros_page`、`show_velaros_guide`、`start_velaros_task`
 三个函数进入既有 hooks 控制面。正式任务继续由用户当前配置的服务商执行，不由 Realtime 模型
 替换聊天 provider。

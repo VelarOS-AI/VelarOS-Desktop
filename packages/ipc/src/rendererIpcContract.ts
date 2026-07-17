@@ -38,6 +38,7 @@ import type {
   ChatHookArmHandoffEvent,
   ChatHookBridgePingEvent,
   ChatHookCompactSessionEvent,
+  ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
@@ -297,6 +298,9 @@ import type {
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
+  setUpdateChannel: (
+    channel: import('@velaros/core/types').DesktopUpdateChannel
+  ) => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
   restartToUpdate: () => Promise<Result<void>>
   /** 硬刷新当前窗口（绕过 HTTP 缓存）：用于陈旧模块 chunk 自愈，普通 reload 命中 immutable 缓存无效。 */
@@ -576,6 +580,8 @@ export interface RendererIpcMethodTable {
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
+  /** hook 可见性操作的会话选中通知：renderer 把目标会话切成 UI 当前选中（等价侧边栏点击）。 */
+  onHookFocusSession: (cb: (event: ChatHookFocusSessionEvent) => void) => () => void
   /** hook 桥订阅就绪上报：主进程等到该信号后才向本窗口投递 hook 任务事件。 */
   hookBridgeReady: () => Promise<void>
   /** hook 桥活性 ping：主进程 bridge_ping 命令的 renderer 侧探测事件（收到即回 pong）。 */
@@ -889,6 +895,7 @@ export interface RendererIpcApi {
   app: RendererIpcMethodPick<
     | 'getVersion'
     | 'getUpdateState'
+    | 'setUpdateChannel'
     | 'downloadUpdate'
     | 'restartToUpdate'
     | 'reloadWindowIgnoringCache'
@@ -990,6 +997,7 @@ export interface RendererIpcApi {
     | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onHookSendTask'
+    | 'onHookFocusSession'
     | 'hookBridgeReady'
     | 'onHookBridgePing'
     | 'hookBridgePong'

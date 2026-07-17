@@ -1,7 +1,7 @@
 import { type ComponentType, Fragment, type ReactElement, type ReactNode } from 'react'
 import {
+  ChartBarIcon,
   ChatsCircleIcon,
-  CodeIcon,
   FileCodeIcon,
   ListChecksIcon,
   NotePencilIcon,
@@ -49,6 +49,7 @@ export function ComposerAddMenuPrimaryPanel({
   features: {
     showSkillsSubmenu,
     showQuickPromptsSubmenu,
+    showRenderingSubmenu,
     showPluginsSubmenu,
     canTogglePlanFeature,
     planModeActive,
@@ -56,9 +57,6 @@ export function ComposerAddMenuPrimaryPanel({
     canToggleProposalFeature,
     proposalModeActive,
     updateProposalMode,
-    canToggleHtmlArtifacts,
-    htmlArtifactsActive,
-    updateHtmlArtifacts,
     canToggleWorkbenchEditorControl = false,
     workbenchEditorControlActive = false,
     updateWorkbenchEditorControl,
@@ -92,7 +90,6 @@ export function ComposerAddMenuPrimaryPanel({
             <Button
               variant="ghost"
               size="block"
-              data-tour-id="chat-html-artifact-toggle"
               {...menu.getLeafItemProps<HTMLButtonElement>({
                 className: menu.classes.item,
               })}
@@ -147,29 +144,6 @@ export function ComposerAddMenuPrimaryPanel({
                 help={t('chat.composerProposalModeHint')}
               />
               <ComposerMenuSwitchIndicator checked={proposalModeActive} />
-            </Button>
-          )
-        )
-      case 'html-artifact':
-        return (
-          canToggleHtmlArtifacts && (
-            <Button
-              variant="ghost"
-              size="block"
-              {...menu.getLeafItemProps<HTMLButtonElement>({
-                className: menu.classes.item,
-              })}
-              aria-pressed={htmlArtifactsActive}
-              data-active={htmlArtifactsActive}
-              onClick={() => updateHtmlArtifacts(!htmlArtifactsActive)}
-              disabled={disabled}
-            >
-              <CodeIcon size={14} />
-              <ComposerMenuItemBody
-                label={t('chat.composerHtmlArtifacts')}
-                help={t('chat.composerHtmlArtifactsHint')}
-              />
-              <ComposerMenuSwitchIndicator checked={htmlArtifactsActive} />
             </Button>
           )
         )
@@ -233,6 +207,24 @@ export function ComposerAddMenuPrimaryPanel({
             >
               <PuzzlePieceIcon size={14} />
               <Text className={menu.classes.itemLabel}>{t('chat.composerPlugins')}</Text>
+              <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
+            </Button>
+          )
+        )
+      case 'rendering':
+        return (
+          showRenderingSubmenu && (
+            <Button
+              variant="ghost"
+              size="block"
+              data-tour-id="chat-add-menu-rendering"
+              {...menu.getSubmenuTriggerProps<HTMLButtonElement>('rendering', {
+                className: menu.classes.item,
+              })}
+              disabled={disabled}
+            >
+              <ChartBarIcon size={14} />
+              <Text className={menu.classes.itemLabel}>{t('chat.composerRendering')}</Text>
               <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
             </Button>
           )

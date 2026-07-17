@@ -17,7 +17,7 @@ Widget 是对话内的 sandboxed 可视化输出。它适合需要直接观看�
 ## 生成规则
 
 1. 先把解释文字放在普通回复里，widget_code 只放可渲染片段。
-2. SVG 从 <svg> 开始；HTML 不包含 DOCTYPE、html、head、body。
+2. SVG 从 <svg> 开始；HTML 不包含 DOCTYPE、html、head、body；直接传原始片段，不要用 <![CDATA[ ]]>、markdown 代码围栏或额外转义包裹。
 3. HTML 按 <style>、可见内容、<script> 的顺序组织，方便流式展示和后续修改。
 4. 使用稳定 class、id 和 data-* 属性；修改旧 widget 时保留结构和命名，除非用户要求重做。
 5. 避免嵌套滚动、厚重阴影、装饰性渐变、大号营销布局和无意义动画。

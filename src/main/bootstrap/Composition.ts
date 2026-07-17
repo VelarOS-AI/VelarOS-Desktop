@@ -199,8 +199,15 @@ class MainComposition {
       }
     )
     const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {
+      channel: configService.systemConfig.softwareUpdates.channel,
       currentVersion: app.getVersion(),
       isPackaged: app.isPackaged,
+      onChannelChange: (channel) => {
+        configService.systemConfig = {
+          ...configService.systemConfig,
+          softwareUpdates: { channel },
+        }
+      },
     })
     velarCloudModelRuntime.register({
       baseURL: cloudAccountService.getManagedModelBaseUrl(),
@@ -610,6 +617,13 @@ function createVelarHookCommandGateway(
     if (window.isMinimized()) window.restore()
     if (!window.isVisible()) window.show()
     window.focus()
+    // 界面反馈硬要求的另一半:窗口前置只是 OS 级,聊天界面还要真的切到目标会话。
+    // chat 面通知 renderer 把目标会话选中(等价侧边栏点击;成员/folder id 由 renderer 解析,
+    // 不存在的目标由 renderer 静默忽略——send 新建路径会自己激活)。缺这一步时 focus/send
+    // 对已存在会话只聚焦窗口、界面永远停在原成员(真机踩坑)。workbench 面窗口本身即目标。
+    if (surface === 'chat') {
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookFocusSession, { sessionId })
+    }
     return { window, surface, projectRoot }
   }
 
@@ -767,7 +781,9 @@ function createVelarHookCommandGateway(
     },
     focusSession: async (command, authorization) => {
       // 纯界面导航：把会话所在窗口带到前台并聚焦，不发消息、不改运行态。
+      // 等 hook 桥就绪再发选中事件,否则冷启动窗口会静默丢事件(focus 报成功但界面没切)。
       const { surface, projectRoot } = await resolveAndFocusHookWindow(command.sessionId.trim(), {
+        waitBridgeReady: true,
         assertCurrent: () => authorization.assertCurrent(),
       })
       return { focused: true, surface, projectRoot: toOptional(projectRoot) }

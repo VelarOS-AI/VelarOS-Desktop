@@ -106,6 +106,7 @@ export class ReleaseFeedServer {
         {
           baseUrl: this.releases.baseUrl,
           downloadPath: artifact.downloadPath,
+          channel: this.releases.catalog.channel,
         },
         { signal: abort.signal }
       )

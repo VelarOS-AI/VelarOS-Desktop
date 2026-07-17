@@ -36,6 +36,7 @@ import {
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
+import { requestActivateChatPromptFeature } from '@utils/chat/chatPromptFeatureActivation.utils'
 import {
   dispatchOnboardingBrowserPageChoiceSelected,
   dispatchOnboardingCloseComposerMenus,
@@ -57,14 +58,19 @@ import {
 } from '../model/bubbleGeometry'
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement } from '../model/tourAnchors'
-import { selectTourBranch, selectTourOptionalFeatures } from '../model/tourController'
+import { selectTourBranch, selectTourOptionalFeatures, tourStore } from '../model/tourController'
+import {
+  resolveTourTopicChoices,
+  resolveTourTopicPromptEnhancement,
+} from '../model/tourTopicPrompt'
 import type {
   TourStepDefinition,
   TourTopicChoiceDefinition,
   TourTopicChoiceIcon,
 } from '../model/tourTypes'
+import { resolveTourWelcomeTitle } from '../model/tourWelcome'
 
-import { TourOnboardingProfile } from './TourOnboardingSetup'
+import { TourOnboardingProfile, TourThemeChoice } from './TourOnboardingSetup'
 import { TourPluginOffer } from './TourPluginOffer'
 
 import styles from '@/styles/features/onboarding/TourOverlay.module.css'
@@ -179,6 +185,7 @@ interface TourOverlayProps {
   step: TourStepDefinition
   stepNumber: number
   totalSteps: number
+  accountDisplayName?: string
   onAdvance: () => void
   onSkipStep?: (targetStepId?: string) => void
   onRetreat: () => void
@@ -192,6 +199,7 @@ export function TourOverlay({
   step,
   stepNumber,
   totalSteps,
+  accountDisplayName,
   onAdvance,
   onSkipStep,
   onRetreat,
@@ -214,20 +222,27 @@ export function TourOverlay({
   const advancedRef = useRef(false)
   const skippedRef = useRef(false)
   const topicInsertGenerationRef = useRef(0)
+  const stepTitle =
+    step.id === 'welcome' ? resolveTourWelcomeTitle(t, accountDisplayName) : t(step.titleKey)
 
   // 步骤标记必须在浏览器重算悬浮命中前同步切换。否则从「+」进入弹出菜单时，
   // 旧步骤的 mouseleave 会先关掉菜单，新步骤锚点随即脱挂，造成遮罩退出和闪烁循环。
   useLayoutEffect(() => {
+    if (step.closeComposerMenusOnEnter) dispatchOnboardingCloseComposerMenus()
     document.documentElement.dataset.tourStep = step.id
     if (step.lockComposerSend) document.documentElement.dataset.tourComposerSendLocked = 'true'
     else delete document.documentElement.dataset.tourComposerSendLocked
+    if (step.composerMenuLock)
+      document.documentElement.dataset.tourComposerMenuLock = step.composerMenuLock
+    else delete document.documentElement.dataset.tourComposerMenuLock
     return () => {
       if (document.documentElement.dataset.tourStep === step.id) {
         delete document.documentElement.dataset.tourStep
         delete document.documentElement.dataset.tourComposerSendLocked
+        delete document.documentElement.dataset.tourComposerMenuLock
       }
     }
-  }, [step.id, step.lockComposerSend])
+  }, [step.closeComposerMenusOnEnter, step.composerMenuLock, step.id, step.lockComposerSend])
 
   const isCentered = !step.anchorId || centerFallbackActive
   const isInteractive = !isCentered
@@ -236,6 +251,8 @@ export function TourOverlay({
   const advanceOnce = useMemoizedFn((): void => {
     if (advancedRef.current) return
     advancedRef.current = true
+    if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
+    if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
     if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
     onAdvance()
   })
@@ -460,6 +477,7 @@ export function TourOverlay({
         : null
 
   const ctaLabel = t(step.ctaKey ?? (stepNumber >= totalSteps ? 'tour.finishCta' : 'tour.next'))
+  const topicChoices = resolveTourTopicChoices(step, tourStore.getState().branchSelections)
   const canAdvanceWithButton = step.advance.kind === 'next' || centerFallbackActive
   const useContinuousProgress = totalSteps > SegmentedProgressLimit
   const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
@@ -467,8 +485,6 @@ export function TourOverlay({
   const handleNext = (): void => {
     if (centerFallbackActive)
       for (const branch of step.fallbackBranches ?? []) selectTourBranch(branch.group, branch.value)
-    if (step.closeComposerMenusOnAdvance) dispatchOnboardingCloseComposerMenus()
-    if (step.closeWorkspaceMenusOnAdvance) dispatchOnboardingCloseWorkspaceDockMenus()
     if (centerFallbackActive && step.skipTargetStepId) {
       skipStepOnce(step.skipTargetStepId)
       return
@@ -484,10 +500,19 @@ export function TourOverlay({
   }
 
   const chooseTopic = (choice: TourTopicChoiceDefinition): void => {
+    const promptEnhancement = resolveTourTopicPromptEnhancement(
+      choice,
+      tourStore.getState().optionalFeatures
+    )
+    const basePrompt = t(choice.promptKey)
+    const prompt = promptEnhancement
+      ? `${basePrompt}\n\n${t(promptEnhancement.instructionKey)}`
+      : basePrompt
+
     if (isPresent(choice.browserAddress)) {
       dispatchOnboardingBrowserPageChoiceSelected({
         address: choice.browserAddress,
-        prompt: t(choice.promptKey),
+        prompt,
       })
       advanceOnce()
       return
@@ -495,9 +520,15 @@ export function TourOverlay({
 
     const generation = topicInsertGenerationRef.current + 1
     topicInsertGenerationRef.current = generation
+    let featureActivated = !promptEnhancement
+    let draftInserted = false
     const insert = (): void => {
       if (topicInsertGenerationRef.current !== generation) return
-      if (requestInsertChatDraft(t(choice.promptKey), { replace: true })) {
+      if (!featureActivated && promptEnhancement) {
+        featureActivated = requestActivateChatPromptFeature(promptEnhancement.feature)
+      }
+      if (!draftInserted) draftInserted = requestInsertChatDraft(prompt, { replace: true })
+      if (featureActivated && draftInserted) {
         advanceOnce()
         return
       }
@@ -547,7 +578,7 @@ export function TourOverlay({
         className={cx('caption', isCentered && 'captionCentered')}
         style={bubbleStyle}
         role="dialog"
-        aria-label={t(step.titleKey)}
+        aria-label={stepTitle}
       >
         {!!bubblePosition && (
           <span
@@ -564,9 +595,11 @@ export function TourOverlay({
           {t('tour.stepCounter', { current: stepNumber, total: totalSteps })}
         </div>
 
-        <h3 className={styles.title}>{t(step.titleKey)}</h3>
+        <h3 className={styles.title}>{stepTitle}</h3>
 
         <p className={styles.body}>{t(step.bodyKey)}</p>
+
+        {step.content === 'theme-choice' && <TourThemeChoice />}
 
         {step.content === 'onboarding-profile' && (
           <TourOnboardingProfile
@@ -600,12 +633,12 @@ export function TourOverlay({
           </div>
         )}
 
-        {step.content === 'topic-choice' && !!step.topicChoices?.length && (
+        {step.content === 'topic-choice' && !!topicChoices.length && (
           <div
             className={cx('choiceGrid', 'topicChoiceGrid')}
             data-workspace={step.topicChoiceWorkspace}
           >
-            {step.topicChoices.map((choice, index) => (
+            {topicChoices.map((choice, index) => (
               <button
                 key={choice.promptKey}
                 type="button"

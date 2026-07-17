@@ -1,9 +1,8 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { WarningCircleIcon, XIcon } from '@phosphor-icons/react'
+import React, { memo, useCallback, useMemo, useState } from 'react'
+import { WarningCircleIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { HtmlArtifactSourceCode } from '@components/chat/conversation/artifacts/HtmlArtifactSourceCode'
@@ -12,7 +11,8 @@ import { useI18n } from '@/i18n'
 
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
 import { WidgetFrame } from './WidgetFrame'
-import { buildWidgetHtml } from './widgetHtmlDocument'
+import { WidgetFullscreenLayer } from './WidgetFullscreenLayer'
+import { buildWidgetExportHtml } from './widgetHtmlDocument'
 import { WidgetToolbarSection } from './WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
 import { WidgetToolShell } from './WidgetToolShell'
@@ -42,11 +42,16 @@ const WidgetToolRender = memo(function WidgetToolRender({
   const [reloadKey, setReloadKey] = useState(0)
   const title = resolveWidgetTitle(block.args, locale, t('chat.widgetDefaultTitle'))
   const widgetArtifactSnapshot = block.widgetArtifactSnapshot
-  const widgetCode = readString(widgetArtifactSnapshot?.htmlSource) || readString(block.args.widget_code)
+  // 快照可能来自剥壳修复前的历史会话,读取时也过一遍宽容剥壳(幂等)。
+  const rawWidgetCode =
+    readString(widgetArtifactSnapshot?.htmlSource) || readString(block.args.widget_code)
+  const widgetCode = rawWidgetCode ? normalizeHtmlArtifactSource(rawWidgetCode) : rawWidgetCode
   const initialHeight = clampHeight(readNumber(block.args.height) ?? DEFAULT_WIDGET_HEIGHT)
+  // 导出面(查看源码/复制/下载)用**纯净文档**:只含页面自身需要的 meta/视觉 CSS/模型内容,
+  // 不带桥接与测量等宿主内部逻辑;快照 compiledHtml 是内部壳编译产物,不再用于导出。
   const htmlDocument = useMemo(
-    () => readString(widgetArtifactSnapshot?.compiledHtml) || (widgetCode ? buildWidgetHtml(widgetCode) : null),
-    [widgetArtifactSnapshot?.compiledHtml, widgetCode]
+    () => (widgetCode ? buildWidgetExportHtml(widgetCode) : null),
+    [widgetCode]
   )
   const hasRenderableWidget = !!htmlDocument && !!widgetCode && !block.error
   const handleDownload = useCallback((): void => {
@@ -57,24 +62,11 @@ const WidgetToolRender = memo(function WidgetToolRender({
     })
   }, [htmlDocument, title])
 
-  useEffect(() => {
-    if (!previewOpen) return undefined
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        setPreviewOpen(false)
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [previewOpen])
-
   const actions = hasRenderableWidget && (
     <WidgetToolbarSection
       copyLabel={t('chat.widgetCopyCode')}
       copiedLabel={t('chat.codeBlockCopied')}
-      copyValue={widgetCode}
+      copyValue={htmlDocument ?? ''}
       downloadLabel={t('chat.widgetDownloadHtml')}
       previewLabel={t('chat.widgetOpenPreview')}
       reloadLabel={t('chat.widgetReload')}
@@ -95,36 +87,22 @@ const WidgetToolRender = memo(function WidgetToolRender({
       }}
     />
   )
-  const previewPortal =
-    previewOpen && hasRenderableWidget
-      ? createPortal(
-          <div className={styles.previewOverlay} role="dialog" aria-modal="true" aria-label={title}>
-            <IconButton
-              label={t('chat.widgetClosePreview')}
-              size="icon-md"
-              variant="ghost"
-              className={styles.previewCloseButton}
-              onClick={() => {
-                setPreviewOpen(false)
-              }}
-            >
-              <XIcon size={18} />
-            </IconButton>
-            <div className={styles.previewBody}>
-              <WidgetFrame
-                artifactId={block.widgetArtifact?.artifactId}
-                fillHost
-                fitViewportWidth
-                html={widgetCode}
-                initialHeight={initialHeight}
-                reloadKey={reloadKey}
-                title={title}
-              />
-            </div>
-          </div>,
-          document.body
-        )
-      : null
+  // 全屏预览与 HTML artifact 共用同一套全屏层(不透明应用背景融入,Radix Dialog 管 Esc/焦点)。
+  const previewLayer = (
+    <WidgetFullscreenLayer open={previewOpen} onOpenChange={setPreviewOpen} title={title}>
+      {hasRenderableWidget && (
+        <WidgetFrame
+          artifactId={block.widgetArtifact?.artifactId}
+          fillHost
+          fitViewportWidth
+          html={widgetCode}
+          initialHeight={initialHeight}
+          reloadKey={reloadKey}
+          title={title}
+        />
+      )}
+    </WidgetFullscreenLayer>
+  )
 
   return (
     <>
@@ -140,7 +118,9 @@ const WidgetToolRender = memo(function WidgetToolRender({
             <Text>{t('chat.widgetLoading')}</Text>
           </div>
         ) : showCode ? (
-          <HtmlArtifactSourceCode source={widgetCode} />
+          // 查看源码/复制/下载三者同源:都是当前 shell 编译出的**完整可运行文档**,
+          // 不再只显示模型片段(用户裁定:源码视图必须与下载一致)。
+          <HtmlArtifactSourceCode source={htmlDocument ?? ''} />
         ) : (
           <div className={styles.frameShell}>
             <WidgetFrame
@@ -154,7 +134,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
           </div>
         )}
       </WidgetToolShell>
-      {previewPortal}
+      {previewLayer}
     </>
   )
 })

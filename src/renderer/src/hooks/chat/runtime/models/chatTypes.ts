@@ -11,6 +11,7 @@ import type {
   ChatProviderId,
   ChatSessionContextView,
   ChatSessionContextViewStore,
+  ChatSuggestionItem,
   RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
@@ -136,6 +137,16 @@ export interface ChatSessionHandoffSuggestionState {
   armedCardId: Nullable<string>
   handedOffToFolderId: Nullable<string>
   updatedAt: number
+}
+
+/**
+ * 当前会话最后一轮“下一步建议”的持久化缓存。
+ * cacheKey 同时绑定完成轮次、语言和模型配置；任一上下文变化都会触发重新生成。
+ */
+export interface ChatSessionNextStepSuggestionCache {
+  cacheKey: string
+  suggestions: ChatSuggestionItem[]
+  generatedAt: number
 }
 
 export interface StickyDockWorkspaceAutoApprovalItem {
@@ -444,6 +455,8 @@ export interface ChatSession {
   messageRunMarkers: ChatMessageRunMarker[]
   isStreaming: boolean
   runtime: ChatRuntimeState
+  /** 最后一轮下一步建议；随 session manifest 落盘，重新打开会话时直接恢复。 */
+  nextStepSuggestionCache: Nullable<ChatSessionNextStepSuggestionCache>
   contextView: Nullable<ChatSessionContextView>
   contextViewStore: ChatSessionContextViewStore
   trace: ChatTraceEvent[]

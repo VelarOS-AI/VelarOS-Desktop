@@ -13,12 +13,6 @@ export function RealtimeAudioSettingsCard(): ReactElement {
   const { t } = useI18n()
   const model = useRealtimeAudioSettings()
   const profile = model.activeProfile
-  const stateMessage =
-    model.message === 'saved'
-      ? t('settings.realtimeAudioSaved')
-      : model.message === 'cleared'
-        ? t('settings.realtimeAudioKeyCleared')
-        : model.message
 
   return (
     <SettingsSection
@@ -27,36 +21,34 @@ export function RealtimeAudioSettingsCard(): ReactElement {
     >
       <SettingsCard>
         <SettingsRow
-          title={t('settings.realtimeAudioProvider')}
+          title={t('settings.realtimeAudioEnabled')}
           description={
             model.config.provider === 'velar'
               ? t('settings.realtimeAudioVelarHint')
               : t('settings.realtimeAudioDirectProviderHint')
           }
         >
-          <Select
-            size="sm"
-            value={model.config.provider}
-            disabled={model.loading}
-            options={[
-              { label: t('settings.realtimeAudioProviderVelar'), value: 'velar' },
-              { label: 'OpenAI', value: 'openai' },
-              { label: 'Google Gemini', value: 'google' },
-            ]}
-            onChange={model.setProvider}
-          />
-        </SettingsRow>
-
-        <SettingsRow
-          title={t('settings.realtimeAudioEnabled')}
-          description={t('settings.realtimeAudioEnabledHint')}
-        >
-          <Switch
-            size="sm"
-            checked={model.config.enabled}
-            disabled={model.loading}
-            onCheckedChange={model.setEnabled}
-          />
+          <div className="flex items-center gap-3">
+            <Switch
+              size="sm"
+              aria-label={t('settings.realtimeAudioEnabled')}
+              checked={model.config.enabled}
+              disabled={model.loading}
+              onCheckedChange={model.setEnabled}
+            />
+            <Select
+              size="sm"
+              className="min-w-40"
+              value={model.config.provider}
+              disabled={model.loading}
+              options={[
+                { label: t('settings.realtimeAudioProviderVelar'), value: 'velar' },
+                { label: 'OpenAI', value: 'openai' },
+                { label: 'Google Gemini', value: 'google' },
+              ]}
+              onChange={model.setProvider}
+            />
+          </div>
         </SettingsRow>
 
         {profile && (
@@ -69,20 +61,36 @@ export function RealtimeAudioSettingsCard(): ReactElement {
                   : 'settings.realtimeAudioApiKeyHint'
               )}
             >
-              <Input
-                size="sm"
-                type="password"
-                value={model.apiKey}
-                disabled={model.loading}
-                placeholder={
-                  model.apiKeyConfigured
-                    ? t('settings.realtimeAudioApiKeyConfiguredPlaceholder')
-                    : model.config.provider === 'openai'
-                      ? 'sk-proj-…'
-                      : 'AIza…'
-                }
-                onChange={(event) => model.setAPIKey(event.target.value)}
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  size="sm"
+                  type="password"
+                  value={model.apiKey}
+                  disabled={model.loading}
+                  placeholder={
+                    model.apiKeyConfigured
+                      ? t('settings.realtimeAudioApiKeyConfiguredPlaceholder')
+                      : model.config.provider === 'openai'
+                        ? 'sk-proj-…'
+                        : 'AIza…'
+                  }
+                  onBlur={model.commitAPIKey}
+                  onChange={(event) => model.setAPIKey(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur()
+                  }}
+                />
+                {model.apiKeyConfigured && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={model.loading}
+                    onClick={model.clearAPIKey}
+                  >
+                    {t('settings.realtimeAudioClearKey')}
+                  </Button>
+                )}
+              </div>
             </SettingsRow>
 
             <SettingsRow
@@ -93,6 +101,7 @@ export function RealtimeAudioSettingsCard(): ReactElement {
                 size="sm"
                 value={profile.baseURL}
                 disabled={model.loading}
+                onBlur={() => model.commitProviderConfig()}
                 onChange={(event) => model.setProviderConfig({ baseURL: event.target.value })}
               />
             </SettingsRow>
@@ -105,6 +114,7 @@ export function RealtimeAudioSettingsCard(): ReactElement {
                 size="sm"
                 value={profile.model}
                 disabled={model.loading}
+                onBlur={() => model.commitProviderConfig()}
                 onChange={(event) => model.setProviderConfig({ model: event.target.value })}
               />
             </SettingsRow>
@@ -117,6 +127,7 @@ export function RealtimeAudioSettingsCard(): ReactElement {
                 size="sm"
                 value={profile.voice}
                 disabled={model.loading}
+                onBlur={() => model.commitProviderConfig()}
                 onChange={(event) => model.setProviderConfig({ voice: event.target.value })}
               />
             </SettingsRow>
@@ -134,33 +145,11 @@ export function RealtimeAudioSettingsCard(): ReactElement {
                   { label: t('settings.realtimeAudioReasoningMedium'), value: 'medium' },
                   { label: t('settings.realtimeAudioReasoningHigh'), value: 'high' },
                 ]}
-                onChange={(reasoningEffort) => model.setProviderConfig({ reasoningEffort })}
+                onChange={(reasoningEffort) => model.commitProviderConfig({ reasoningEffort })}
               />
             </SettingsRow>
           </>
         )}
-
-        <SettingsRow title={stateMessage || t('settings.realtimeAudioNotSaved')}>
-          <div className="flex items-center gap-2">
-            {profile && model.apiKeyConfigured && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={model.saving}
-                onClick={() => void model.clearAPIKey()}
-              >
-                {t('settings.realtimeAudioClearKey')}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              disabled={model.loading || model.saving}
-              onClick={() => void model.save()}
-            >
-              {model.saving ? t('settings.realtimeAudioSaving') : t('settings.realtimeAudioSave')}
-            </Button>
-          </div>
-        </SettingsRow>
       </SettingsCard>
     </SettingsSection>
   )

@@ -91,6 +91,9 @@ export const DefaultSystemConfig: SystemConfig = {
       },
     },
   },
+  softwareUpdates: {
+    channel: 'stable',
+  },
   memory: {
     enabled: true,
     backgroundGrowthEnabled: true,

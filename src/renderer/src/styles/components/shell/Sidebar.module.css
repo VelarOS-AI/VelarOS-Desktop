@@ -340,6 +340,15 @@ button.navItem.collapsed {
   pointer-events: auto;
 }
 
+/* 归档演示必须露出真实操作入口，避免用户需要先猜测悬浮位置。 */
+:global(html[data-tour-step='sidebar-folder-archive'])
+  .sessionFolderHeader[data-onboarding-demo-folder='true']
+  .sessionFolderControls {
+  width: calc(var(--shell-sidebar-action-size) * 2 + 2px);
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .sessionFolderMain {
   @apply flex min-w-0 flex-1 items-center justify-start rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
   width: 100%;

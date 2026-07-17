@@ -200,9 +200,8 @@ export const outputPathSchema = z
 
 /**
  * Office 工具必须有可解析的执行根，因为产物只能写入根内。
- * 判据是执行根而非 Project 空间：系统空间回落会话 scratch 根、浏览器空间用浏览器工作区根,
- * 三空间皆可产出文档。曾用 ctx.hasWorkspaceRoot()（Project-only）,与分类的 system 作用域
- * 互斥,整族工具从未可达过（2026-07 真机实锤）。
+ * 能力范围由 toolSpacePolicy 限制在日常工作区；这里继续按执行根判断，允许日常会话
+ * 使用自己的 scratch 根，同时防止没有任何可用根时进入具体工具实现。
  */
 export function toolRequiresWorkspace(ctx: ToolContext): boolean {
   try {

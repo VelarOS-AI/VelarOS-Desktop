@@ -531,6 +531,17 @@ class StreamConsumer {
       diagnostics,
       args.providerTurnReducer
     )
+    // 无条件留痕:finishReason 曾只活在内存 diagnostics 里,截断/异常关流事故事后零痕迹、
+    // 无法区分「模型自己 stop」「上游 length 截断」「流缺 finish part」。这行是永久探针。
+    this.log.info('assistant stream finished', {
+      turn: turnState.turn,
+      model: args.model,
+      finishReasons: diagnostics.finishReasons,
+      rawFinishReasons: diagnostics.rawFinishReasons,
+      hasToolUse: turnState.hasToolUse,
+      outputTokens: diagnostics.outputTokens,
+      reasoningTokens: diagnostics.reasoningTokens,
+    })
     this.emitUsageTelemetry(diagnostics, turnState, args)
     if (
       !turnState.hasToolUse &&
@@ -609,6 +620,10 @@ class StreamConsumer {
         cacheReadInputTokens: diagnostics.cacheReadInputTokens,
         cacheWriteInputTokens: diagnostics.cacheWriteInputTokens,
         costUsd: diagnostics.costUsd,
+        finishReasons: diagnostics.finishReasons.isEmpty ? undefined : [...diagnostics.finishReasons],
+        rawFinishReasons: diagnostics.rawFinishReasons.isEmpty
+          ? undefined
+          : [...diagnostics.rawFinishReasons],
         source: isNull(diagnostics.costUsd) ? 'provider' : 'gateway-cost',
         confidence: 'high',
       })

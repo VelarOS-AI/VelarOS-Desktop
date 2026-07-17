@@ -2,13 +2,19 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import {
+  filterPromptFeaturesForWorkspace,
+  getUnavailablePromptFeaturesForWorkspace,
+} from '@velaros/core/constants/promptFeatures'
+import {
   BrowserSpaceExcludedResidentToolNames,
   BrowserSpaceResidentToolNames,
   ProjectSpaceResidentToolNames,
 } from '@velaros/core/constants/residentTools'
+import { canUseToolCategoryInSpace } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
+import { CodingSessionTracker } from '../../../../packages/agent-runtime/src/agent/CodingSessionTracker'
 import { CapabilityRunPlanner } from '../../../../packages/agent-runtime/src/agent/control-plane/CapabilityRunPlanner'
 import {
   isKernelWriteLikeTool,
@@ -58,6 +64,75 @@ function planWorkspace(input: {
 }
 
 void describe('workspace tool-space safety', () => {
+  void test('keeps Office and Computer Use exclusive to the daily workspace', () => {
+    const selectedFeatures = ['office', 'office-document', 'computer-use', 'widget'] as const
+
+    assert.deepEqual(
+      filterPromptFeaturesForWorkspace(selectedFeatures, WorkspaceSpaceKind.System),
+      selectedFeatures
+    )
+    assert.deepEqual(
+      filterPromptFeaturesForWorkspace(selectedFeatures, WorkspaceSpaceKind.Project),
+      ['widget']
+    )
+    assert.deepEqual(
+      filterPromptFeaturesForWorkspace(selectedFeatures, WorkspaceSpaceKind.Browser),
+      ['widget']
+    )
+    assert.deepEqual(
+      getUnavailablePromptFeaturesForWorkspace(WorkspaceSpaceKind.Project).filter((feature) =>
+        selectedFeatures.includes(feature as (typeof selectedFeatures)[number])
+      ),
+      ['office', 'office-document', 'computer-use']
+    )
+
+    const systemState = {
+      activeSpace: WorkspaceSpaceKind.System,
+      hasProjectWorkspace: false,
+    }
+    assert.deepEqual(canUseToolCategoryInSpace('office', systemState), {
+      allowed: true,
+      reason: null,
+    })
+    assert.equal(
+      canUseToolCategoryInSpace('office', {
+        activeSpace: WorkspaceSpaceKind.Project,
+        hasProjectWorkspace: true,
+      }).allowed,
+      false
+    )
+    assert.equal(
+      canUseToolCategoryInSpace('computer-control', {
+        activeSpace: WorkspaceSpaceKind.Browser,
+        hasProjectWorkspace: false,
+      }).allowed,
+      false
+    )
+  })
+
+  void test('rejects stale daily-only prompt features inside the Agent runtime', () => {
+    const projectTracker = new CodingSessionTracker(
+      [],
+      ['office', 'computer-use', 'widget'],
+      [],
+      [],
+      { activeWorkspaceSpace: WorkspaceSpaceKind.Project }
+    )
+    assert.deepEqual(projectTracker.getEnabledPromptFeatures(), ['widget'])
+    assert.deepEqual(projectTracker.enablePromptFeatures(['office', 'computer-use']), ['widget'])
+
+    const systemTracker = new CodingSessionTracker(
+      [],
+      ['office', 'computer-use', 'widget'],
+      [],
+      [],
+      { activeWorkspaceSpace: WorkspaceSpaceKind.System }
+    )
+    assert.deepEqual(systemTracker.getEnabledPromptFeatures(), ['office', 'computer-use', 'widget'])
+    systemTracker.enterProjectWorkspaceToolMode()
+    assert.deepEqual(systemTracker.getEnabledPromptFeatures(), ['widget'])
+  })
+
   void test('keeps browser bootstrap tools resident and removes project setup leakage', () => {
     const categories = [
       category('general', ['tool_map', ...BrowserSpaceExcludedResidentToolNames]),

@@ -1,6 +1,7 @@
 import type { ChatPromptFeatureId, ToolCategoryId } from '../types'
 
 import { getToolPromptFeatureGate as getRequiredPromptFeatureForTool } from './toolMetadataCatalog'
+import { WorkspaceSpaceKind } from './workspaceSpaces'
 
 export type PromptFeatureIconId =
   | 'office'
@@ -22,6 +23,8 @@ export interface PromptFeatureManifest {
   pluginFeature?: boolean
   categoryDefault?: boolean
   runtimeClosable?: boolean
+  /** 不填表示跨工作区可用；有值时只允许出现在列出的工作区。 */
+  allowedWorkspaceSpaces?: readonly WorkspaceSpaceKind[]
 }
 
 export interface PromptFeatureGroupManifest {
@@ -31,6 +34,8 @@ export interface PromptFeatureGroupManifest {
   iconId: PromptFeatureIconId
   parentId?: ChatPromptFeatureId
 }
+
+const DailyWorkspaceOnly = [WorkspaceSpaceKind.System] as const
 
 const PromptFeatureManifestDefinitions = [
   {
@@ -56,6 +61,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     pluginFeature: true,
     categoryDefault: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'office-document',
@@ -65,6 +71,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'office-spreadsheet',
@@ -74,6 +81,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'office-presentation',
@@ -83,6 +91,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'office-pdf-convert',
@@ -92,6 +101,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'office-pdf-edit',
@@ -101,6 +111,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'office-latex-pdf',
@@ -110,6 +121,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['office'],
     parentId: 'office',
     pluginFeature: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'computer-use',
@@ -119,6 +131,7 @@ const PromptFeatureManifestDefinitions = [
     toolCategoryIds: ['computer-control'],
     pluginFeature: true,
     categoryDefault: true,
+    allowedWorkspaceSpaces: DailyWorkspaceOnly,
   },
   {
     id: 'html-artifact',
@@ -126,6 +139,7 @@ const PromptFeatureManifestDefinitions = [
     labelKey: 'chat.composerHtmlArtifacts',
     iconId: 'widget',
     toolCategoryIds: [],
+    pluginFeature: true,
   },
   {
     id: 'workbench-editor',
@@ -140,6 +154,7 @@ const PromptFeatureManifestDefinitions = [
     labelKey: 'chat.composerPluginWidget',
     iconId: 'widget',
     toolCategoryIds: ['general'],
+    pluginFeature: true,
   },
 ] as const satisfies readonly PromptFeatureManifest[]
 
@@ -224,7 +239,9 @@ export const PluginPromptFeatures = PromptFeatureManifests.filter(
 export const RuntimeClosablePromptFeatures = PromptFeatureManifests.filter(
   (feature) => !!feature.runtimeClosable
 ).map((feature) => feature.id)
-export const DefaultEnabledPromptFeatures = ['widget'] as const satisfies readonly ChatPromptFeatureId[]
+export const DefaultEnabledPromptFeatures = [
+  'widget',
+] as const satisfies readonly ChatPromptFeatureId[]
 
 const PromptFeatureManifestMap = new Map(
   PromptFeatureManifests.map((feature) => [feature.id, feature])
@@ -253,8 +270,33 @@ export function normalizePromptFeatures(
   features: readonly ChatPromptFeatureId[] = []
 ): ChatPromptFeatureId[] {
   const selected = new Set(features)
+  return PromptFeatureOrder.filter((feature): feature is ChatPromptFeatureId =>
+    selected.has(feature)
+  )
+}
+
+export function isPromptFeatureAvailableInWorkspace(
+  featureId: ChatPromptFeatureId,
+  workspaceSpace: WorkspaceSpaceKind
+): boolean {
+  const allowedWorkspaceSpaces = getPromptFeatureManifest(featureId)?.allowedWorkspaceSpaces
+  return !allowedWorkspaceSpaces || allowedWorkspaceSpaces.includes(workspaceSpace)
+}
+
+export function filterPromptFeaturesForWorkspace(
+  features: readonly ChatPromptFeatureId[] = [],
+  workspaceSpace: WorkspaceSpaceKind
+): ChatPromptFeatureId[] {
+  return normalizePromptFeatures(features).filter((feature) =>
+    isPromptFeatureAvailableInWorkspace(feature, workspaceSpace)
+  )
+}
+
+export function getUnavailablePromptFeaturesForWorkspace(
+  workspaceSpace: WorkspaceSpaceKind
+): ChatPromptFeatureId[] {
   return PromptFeatureOrder.filter(
-    (feature): feature is ChatPromptFeatureId => selected.has(feature)
+    (feature) => !isPromptFeatureAvailableInWorkspace(feature, workspaceSpace)
   )
 }
 

@@ -4,7 +4,7 @@ import { IpcEndpoint } from '../ipc/Base'
 
 import type { RealtimeAudioService } from './Service'
 
-/** 哈基米实时语音 IPC：设置快照、保存和短期凭据签发。 */
+/** 哈基米实时语音 IPC：设置快照、更新和短期凭据签发。 */
 export class RealtimeAudioIpc extends IpcEndpoint {
   constructor(private readonly service: RealtimeAudioService) {
     super()

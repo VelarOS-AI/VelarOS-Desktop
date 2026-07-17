@@ -88,12 +88,11 @@ const ToolSpaceCategoryRules = {
   },
   office: {
     categoryId: 'office',
-    // 曾为 scope:'system'+工具级 Project-only 可用性判据,两个门互斥导致整族工具在任何空间
-    // 都不可达(2026-07 真机实锤:分类可开启但 9 个工具全部 runtime.unavailable)。
-    // 对齐 memory/knowledge 先例:shared+on-demand——三空间可用,经 promptFeatures 按需开启;
-    // 输出根=执行根(项目 root / 系统空间会话 scratch / 浏览器工作区)。
-    scope: 'shared',
-    tier: 'on-demand',
+    // Office 是日常工作区的显式扩展能力：项目和浏览器空间既不展示入口，
+    // 运行时也不能通过旧草稿、恢复状态或 tool-space 切换重新启用。
+    scope: 'system',
+    tier: 'space-extension',
+    parentCategoryId: 'system-control',
   },
   'system-control': {
     categoryId: 'system-control',

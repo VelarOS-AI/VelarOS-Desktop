@@ -303,6 +303,25 @@ export default function AccountUsagePage(): ReactElement {
   const usage = billing?.usage ?? []
   const topUps = billing?.topUps ?? []
   const visibleTopUps = topUpsExpanded ? topUps : topUps.slice(0, 2)
+  const campaignNotice =
+    snapshot.campaign?.promotionalPricingEndsAt
+      ? snapshot.campaign.phase === 'free-access' && snapshot.campaign.freeAccessEndsAt
+        ? t('account.campaignFreeAccess', {
+            freeAccessEndsAt: formatAccountDate(locale, snapshot.campaign.freeAccessEndsAt),
+            promotionalPricingEndsAt: formatAccountDate(
+              locale,
+              snapshot.campaign.promotionalPricingEndsAt
+            ),
+          })
+        : snapshot.campaign.phase === 'promotional-pricing'
+          ? t('account.campaignPromotionalPricing', {
+              promotionalPricingEndsAt: formatAccountDate(
+                locale,
+                snapshot.campaign.promotionalPricingEndsAt
+              ),
+            })
+          : null
+      : null
 
   return (
     <main className={styles.root}>
@@ -361,6 +380,8 @@ export default function AccountUsagePage(): ReactElement {
               </span>
             )}
           </div>
+
+          {campaignNotice && <p className={styles.campaignNotice}>{campaignNotice}</p>}
 
           {entitlementPeriod && (
             <>

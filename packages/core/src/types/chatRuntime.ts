@@ -82,6 +82,9 @@ export interface StreamUsageTelemetryPayload {
   cacheReadInputTokens?: LooseOptional<number>
   cacheWriteInputTokens?: LooseOptional<number>
   costUsd?: LooseOptional<number>
+  /** provider finish/finish-step 上报的结束原因(截断/异常关流诊断的唯一持久化出口)。 */
+  finishReasons?: LooseOptional<string[]>
+  rawFinishReasons?: LooseOptional<string[]>
   source: ChatContextUsageAccountingSource
   confidence: ChatContextUsageAccountingConfidence
   timestamp: number

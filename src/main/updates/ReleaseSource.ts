@@ -39,6 +39,7 @@ export interface SoftwareReleaseSource {
   fetchSoftwareReleaseArtifact(
     input: Pick<ResolvedSoftwareReleaseCatalog, 'baseUrl'> & {
       readonly downloadPath: string
+      readonly channel: string
     },
     init?: RequestInit
   ): Promise<Response>

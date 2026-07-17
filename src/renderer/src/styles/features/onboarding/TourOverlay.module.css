@@ -23,16 +23,19 @@
 }
 
 .root {
-  /* 引导是独立视觉系统，固定使用中性黑，不跟随应用主题偏好漂移。 */
+  /* 舞台与文字保持中性黑；可交互按钮单独跟随应用主题色。 */
   --tour-accent-rgb: 18, 20, 24;
+  --tour-control-accent-rgb: var(--primary-rgb);
   --tour-ink: rgb(18 20 30 / 94%);
   --tour-ink-soft: rgb(18 20 30 / 72%);
   --tour-ink-faint: rgb(18 20 30 / 46%);
   --tour-accent: rgb(var(--tour-accent-rgb));
+  --tour-control-accent: rgb(var(--tour-control-accent-rgb));
   --tour-glass: rgb(255 255 255 / 55%);
   --tour-glass-strong: rgb(255 255 255 / 78%);
   --tour-hairline: rgb(18 20 30 / 14%);
   --tour-glow: rgba(var(--tour-accent-rgb), 0.45);
+  --tour-control-glow: rgba(var(--tour-control-accent-rgb), 0.45);
   position: fixed;
   inset: 0;
   z-index: 9500;
@@ -86,7 +89,7 @@
 
 /* —— 全屏边缘流光：AI 在场的窗口级信号（引导激活时整个软件在「呼吸」） —— */
 
-/* 边缘光使用引导固定色；只做呼吸，不使用会产生渲染瑕疵的彗星。 */
+/* 黑色底环稳定界定舞台；主题色短光带沿窗口四边巡回。 */
 .stageGlow {
   position: fixed;
   inset: 0;
@@ -99,6 +102,31 @@
   animation:
     fade-in 700ms ease both,
     tour-halo-breath 5s ease-in-out 700ms infinite;
+}
+
+.stageGlow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 0.125rem;
+  border-radius: calc(var(--ui-radius-panel) + 0.5rem);
+  background: conic-gradient(
+    from var(--tour-ring-angle),
+    transparent 0deg,
+    transparent 330deg,
+    rgba(var(--tour-control-accent-rgb), 0.08) 336deg,
+    rgba(var(--tour-control-accent-rgb), 0.48) 344deg,
+    rgb(255 255 255 / 96%) 350deg,
+    rgba(var(--tour-control-accent-rgb), 0.92) 355deg,
+    transparent 360deg
+  );
+  filter: drop-shadow(0 0 0.35rem rgba(var(--tour-control-accent-rgb), 0.95))
+    drop-shadow(0 0 1.1rem rgba(var(--tour-control-accent-rgb), 0.5));
+  mask:
+    linear-gradient(rgb(0 0 0) 0 0) content-box,
+    linear-gradient(rgb(0 0 0) 0 0);
+  mask-composite: exclude;
+  animation: tour-stage-border-orbit 6.4s linear infinite;
 }
 
 .staticStageGlow {
@@ -132,14 +160,14 @@
 .closeButton:hover,
 .closeButton:focus-visible {
   background: transparent;
-  color: var(--tour-accent);
+  color: var(--tour-control-accent);
   box-shadow: none;
   opacity: 1;
   transform: scale(1.08);
 }
 
 .closeButton:focus-visible {
-  outline: 1px solid rgba(var(--tour-accent-rgb), 0.65);
+  outline: 1px solid rgba(var(--tour-control-accent-rgb), 0.65);
   outline-offset: 0.25rem;
 }
 
@@ -150,6 +178,12 @@
   }
   50% {
     opacity: 0.8;
+  }
+}
+
+@keyframes tour-stage-border-orbit {
+  to {
+    --tour-ring-angle: 360deg;
   }
 }
 
@@ -314,7 +348,7 @@
 
 .choiceButton:hover,
 .choiceButton:focus-visible {
-  border-color: rgba(var(--tour-accent-rgb), 0.55);
+  border-color: rgba(var(--tour-control-accent-rgb), 0.55);
   background: rgb(255 255 255 / 92%);
 }
 
@@ -325,6 +359,115 @@
 .choiceButton span {
   @apply text-xs leading-5;
   color: var(--tour-ink-soft);
+}
+
+.themeChoiceGrid {
+  @apply grid w-full grid-cols-3 gap-2;
+  min-width: min(28rem, calc(100vw - var(--ui-space-6) * 2));
+}
+
+.themeChoice {
+  @apply flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left;
+  border-color: var(--tour-hairline);
+  background: var(--tour-glass-strong);
+  color: var(--tour-ink);
+  font-size: var(--ui-font-body-sm);
+  transition:
+    border-color var(--ui-transition-fast),
+    background var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
+}
+
+.themeChoice[data-selected='true'],
+.themeChoice:hover,
+.themeChoice:focus-visible {
+  border-color: rgba(var(--tour-control-accent-rgb), 0.7);
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 0 1.2rem rgba(var(--tour-control-accent-rgb), 0.2);
+}
+
+.themeSwatch {
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full text-white;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
+}
+
+.themeCustomChoice {
+  grid-column: 1 / -1;
+}
+
+.themeCustomSwatch {
+  background: conic-gradient(
+    from 45deg,
+    #ef4444,
+    #f59e0b,
+    #22c55e,
+    #06b6d4,
+    #3b82f6,
+    #8b5cf6,
+    #ec4899,
+    #ef4444
+  );
+}
+
+.themeCustomValue {
+  margin-left: auto;
+  color: var(--tour-ink-faint);
+  font-family: var(--font-mono);
+  font-size: var(--ui-font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.themeCustomPanel {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--tour-hairline);
+  border-radius: var(--ui-radius-panel);
+  background: var(--tour-glass-strong);
+}
+
+.themeCustomPanel :global(.react-colorful) {
+  width: 100%;
+  height: 10rem;
+}
+
+.themeCustomPanel :global(.react-colorful__saturation) {
+  border-bottom-width: 0.6rem;
+  border-radius: 0.65rem 0.65rem 0.25rem 0.25rem;
+}
+
+.themeCustomPanel :global(.react-colorful__hue),
+.themeCustomPanel :global(.react-colorful__last-control) {
+  height: 1rem;
+  border-radius: var(--ui-radius-round);
+}
+
+.themeCustomPanel :global(.react-colorful__pointer) {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-width: 0.125rem;
+  box-shadow: 0 0.125rem 0.5rem rgb(15 15 15 / 20%);
+}
+
+.themeHexInputRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.themeHexInputLabel {
+  color: var(--tour-ink-faint);
+  font-size: var(--ui-font-caption);
+  font-weight: 650;
+}
+
+.themeHexInput {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
 }
 
 /* 话题选择卡按工作区使用三套不同的单色语言，避免只换文案不换语境。 */
@@ -351,7 +494,7 @@
 
 .topicChoiceButton:hover,
 .topicChoiceButton:focus-visible {
-  border-color: rgba(var(--tour-accent-rgb), 0.42);
+  border-color: rgba(var(--tour-control-accent-rgb), 0.42);
 }
 
 .topicChoiceMeta {
@@ -367,7 +510,7 @@
   height: 2.25rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(var(--tour-accent-rgb), 0.12);
+  border: 1px solid rgba(var(--tour-control-accent-rgb), 0.12);
   color: var(--tour-ink);
 }
 
@@ -398,14 +541,14 @@
   bottom: -3rem;
   width: 8rem;
   height: 8rem;
-  border: 1px solid rgba(var(--tour-accent-rgb), 0.06);
+  border: 1px solid rgba(var(--tour-control-accent-rgb), 0.06);
   border-radius: 50%;
-  background: rgba(var(--tour-accent-rgb), 0.025);
+  background: rgba(var(--tour-control-accent-rgb), 0.025);
 }
 
 .topicChoiceGrid[data-workspace='system'] .topicChoiceIcon {
   border-radius: 50%;
-  background: rgba(var(--tour-accent-rgb), 0.06);
+  background: rgba(var(--tour-control-accent-rgb), 0.06);
 }
 
 .topicChoiceGrid[data-workspace='system'] .topicChoiceIndex {
@@ -424,7 +567,7 @@
 .topicChoiceGrid[data-workspace='project'] .topicChoiceButton {
   border-radius: 0.45rem;
   background: linear-gradient(135deg, rgb(255 255 255 / 82%), rgb(245 245 247 / 72%));
-  box-shadow: inset 0.2rem 0 0 rgba(var(--tour-accent-rgb), 0.78);
+  box-shadow: inset 0.2rem 0 0 rgba(var(--tour-control-accent-rgb), 0.78);
 }
 
 .topicChoiceGrid[data-workspace='project'] .topicChoiceButton::after {
@@ -436,12 +579,12 @@
   font-size: 2.6rem;
   font-weight: 700;
   letter-spacing: -0.12em;
-  color: rgba(var(--tour-accent-rgb), 0.05);
+  color: rgba(var(--tour-control-accent-rgb), 0.05);
 }
 
 .topicChoiceGrid[data-workspace='project'] .topicChoiceIcon {
   border-radius: 0.3rem;
-  background: rgb(var(--tour-accent-rgb));
+  background: rgb(var(--tour-control-accent-rgb));
   color: white;
 }
 
@@ -449,7 +592,7 @@
 .topicChoiceGrid[data-workspace='project'] .topicChoiceButton:focus-visible {
   transform: translateX(2px);
   box-shadow:
-    inset 0.2rem 0 0 rgb(var(--tour-accent-rgb)),
+    inset 0.2rem 0 0 rgb(var(--tour-control-accent-rgb)),
     0 0.7rem 1.8rem rgb(18 20 24 / 8%);
 }
 
@@ -468,7 +611,7 @@
   right: 0;
   left: 0;
   height: 1.75rem;
-  border-bottom: 1px solid rgba(var(--tour-accent-rgb), 0.1);
+  border-bottom: 1px solid rgba(var(--tour-control-accent-rgb), 0.1);
   background:
     radial-gradient(circle at 0.75rem 0.85rem, rgb(18 20 24 / 42%) 0 0.12rem, transparent 0.14rem),
     radial-gradient(circle at 1.25rem 0.85rem, rgb(18 20 24 / 24%) 0 0.12rem, transparent 0.14rem),
@@ -484,12 +627,12 @@
   width: 42%;
   height: 0.55rem;
   border-radius: var(--ui-radius-round);
-  background: rgba(var(--tour-accent-rgb), 0.06);
+  background: rgba(var(--tour-control-accent-rgb), 0.06);
 }
 
 .topicChoiceGrid[data-workspace='browser'] .topicChoiceIcon {
   border-radius: 0.55rem;
-  background: rgba(var(--tour-accent-rgb), 0.05);
+  background: rgba(var(--tour-control-accent-rgb), 0.05);
 }
 
 .topicChoiceGrid[data-workspace='browser'] .topicChoiceButton:hover,
@@ -540,17 +683,17 @@
 
 .preferenceOption[data-selected='true'],
 .interestOption[data-selected='true'] {
-  border-color: rgba(var(--tour-accent-rgb), 0.65);
-  background: rgba(var(--tour-accent-rgb), 0.14);
+  border-color: rgba(var(--tour-control-accent-rgb), 0.65);
+  background: rgba(var(--tour-control-accent-rgb), 0.14);
   color: var(--tour-ink);
-  box-shadow: 0 0 1rem rgba(var(--tour-accent-rgb), 0.18);
+  box-shadow: 0 0 1rem rgba(var(--tour-control-accent-rgb), 0.18);
 }
 
 .preferenceOption:hover,
 .preferenceOption:focus-visible,
 .interestOption:hover,
 .interestOption:focus-visible {
-  border-color: rgba(var(--tour-accent-rgb), 0.5);
+  border-color: rgba(var(--tour-control-accent-rgb), 0.5);
 }
 
 .preferenceForm > .ctaButton {
@@ -678,7 +821,7 @@
   animation: pulse-breathing 2.2s ease-in-out infinite;
 }
 
-/* —— 动作层：白胶囊 CTA（hover 流光扫过）+ 幽灵文字按钮 —— */
+/* —— 动作层：主题色胶囊 CTA（hover 流光扫过）+ 幽灵文字按钮 —— */
 
 .footer {
   @apply flex items-center;
@@ -702,13 +845,13 @@
   @apply relative cursor-pointer overflow-hidden border-none;
   padding: 0.55rem 1.5rem;
   border-radius: var(--ui-radius-round);
-  background: rgb(var(--tour-accent-rgb));
+  background: rgb(var(--tour-control-accent-rgb));
   color: white;
   font-size: var(--ui-font-body-sm);
   font-weight: 600;
   box-shadow:
     0 0.25rem 1.75rem rgb(0 0 0 / 20%),
-    0 0 2.5rem rgba(var(--tour-accent-rgb), 0.25);
+    0 0 2.5rem rgba(var(--tour-control-accent-rgb), 0.25);
   transition:
     transform var(--ui-transition-fast),
     box-shadow var(--ui-transition-fast);
@@ -727,7 +870,7 @@
   transform: translateY(-1px);
   box-shadow:
     0 0.375rem 2.25rem rgb(0 0 0 / 26%),
-    0 0 3rem rgba(var(--tour-accent-rgb), 0.4);
+    0 0 3rem rgba(var(--tour-control-accent-rgb), 0.4);
 }
 
 .ctaButton:hover::after {
@@ -794,8 +937,8 @@
 
 .optionPill:hover {
   background: var(--tour-glass-strong);
-  border-color: var(--tour-glow);
-  box-shadow: 0 0 1.25rem rgba(var(--tour-accent-rgb), 0.35);
+  border-color: var(--tour-control-glow);
+  box-shadow: 0 0 1.25rem rgba(var(--tour-control-accent-rgb), 0.35);
   transform: translateY(-1px);
 }
 
@@ -865,7 +1008,7 @@
   @apply cursor-pointer border-none;
   padding: 0.4rem 1rem;
   border-radius: var(--ui-radius-round);
-  background: rgb(var(--tour-accent-rgb));
+  background: rgb(var(--tour-control-accent-rgb));
   color: white;
   font-size: var(--ui-font-caption);
   font-weight: 650;
@@ -953,12 +1096,17 @@
   .scrim,
   .ring,
   .ringInteractive::before,
+  .stageGlow::before,
   .caption > *,
   .connector,
   .ctaButton::after,
   .stageGlow {
     animation: none;
     transition: none;
+  }
+
+  .stageGlow::before {
+    opacity: 0;
   }
 
   .hintDot {
