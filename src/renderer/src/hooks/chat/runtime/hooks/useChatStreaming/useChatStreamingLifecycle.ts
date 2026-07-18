@@ -81,6 +81,9 @@ export function useChatStreamingLifecycle({
 
     pacer.flushImmediate(streamScopeId)
     flushPendingTextDelta(streamScopeId, true)
+    // 中止时把仍在流式态的 html-artifact 协议就地封口:漏封会让制品块永久卡 isStreaming
+    // (内联占位不落、全屏层反复自动拉起),截断的半成品定格为最终内容与正常收流同轨。
+    typing.sealHtmlArtifactProtocol(streamScopeId)
     setPendingClientRequest(streamScopeId, null)
 
     const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)

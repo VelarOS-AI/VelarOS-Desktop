@@ -165,11 +165,11 @@ interface PetDragState {
 type PetMood = 'idle' | 'active'
 
 interface PetWindowPageProps {
-  initialGreeting: Nullable<{ text: string; autoDismissMs?: number }>
+  initialGreeting: Nullable<{ text: string; autoDismissMs?: number; speak?: boolean }>
 }
 
 export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactElement {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const timers = useTimerScope('PetWindowPage')
   const realtimeVoice = usePetRealtimeVoice()
   const [mood, setMood] = useState<PetMood>(initialGreeting ? 'active' : 'idle')
@@ -203,9 +203,24 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
   const thinkingGuardLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const dragHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
 
+  const speakPetText = useMemoizedFn((text: string): void => {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = locale === 'zh-CN' ? 'zh-CN' : 'en-US'
+    utterance.rate = 1.04
+    utterance.pitch = 1.08
+    const matchingVoice = window.speechSynthesis
+      .getVoices()
+      .find((voice) => voice.lang.toLowerCase().startsWith(locale === 'zh-CN' ? 'zh' : 'en'))
+    if (matchingVoice) utterance.voice = matchingVoice
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+  })
+
   // 新建宠物窗时把问候作为首帧状态传入，不再依赖窗口加载后的易丢 IPC 时序。
   useEffect(() => {
     if (!initialGreeting) return
+    if (initialGreeting.speak) speakPetText(initialGreeting.text)
     const lease = timers.after(
       initialGreeting.autoDismissMs ?? ReplyHoldMs,
       () => setReplyText(null),
@@ -216,7 +231,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
       if (replyHoldLeaseRef.current === lease) replyHoldLeaseRef.current = null
       lease.dispose()
     }
-  }, [initialGreeting?.autoDismissMs, initialGreeting?.text, timers])
+  }, [initialGreeting?.autoDismissMs, initialGreeting?.speak, initialGreeting?.text, speakPetText, timers])
 
   // 独立宠物窗不经过主窗口的登录门控；设备被官网下线时也必须立即断开语音和麦克风。
   useEffect(
@@ -566,6 +581,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
         setThinking(false)
         if (event.kind === 'reply') {
           showReply(event.text, event.autoDismissMs)
+          if (event.speak) speakPetText(event.text)
           celebrate()
           return
         }
@@ -573,7 +589,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
           t(event.code === 'model-missing' ? 'tour.petStatusModelMissing' : 'tour.petStatusFailed')
         )
       }),
-    [celebrate, markInteraction, showReply, t]
+    [celebrate, markInteraction, showReply, speakPetText, t]
   )
 
   const toggleMenu = useMemoizedFn((): void => {
@@ -601,7 +617,10 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
     setThinking(false)
     dismissReply()
     markInteraction()
-    await realtimeVoice.start(t('tour.petRealtimeGreetingPrompt'))
+    await realtimeVoice.start({
+      openingLine: t('tour.petRealtimeOpeningLine'),
+      continuationPrompt: t('tour.petRealtimeContinuationPrompt'),
+    })
   })
 
   const realtimeStatusText =

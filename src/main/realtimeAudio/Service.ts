@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
+import {
+  HajimiTaskPromptFeatureGuidance,
+  HajimiTaskPromptFeatureIds,
+} from '@velaros/core/constants/hajimi'
+import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
+import { ReasoningLevelValues } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type {
   RealtimeAudioClientSecret,
@@ -23,12 +29,21 @@ const GoogleTokenTtlMs = 30 * 60_000
 const GoogleNewSessionTtlMs = 60_000
 const log = Log.tag('realtime-audio')
 
+function ensureSdpTerminator(sdp: string): string {
+  if (sdp.endsWith('\r\n')) return sdp
+  if (sdp.endsWith('\n')) return `${sdp.slice(0, -1)}\r\n`
+  if (sdp.endsWith('\r')) return `${sdp}\n`
+  return `${sdp}\r\n`
+}
+
 const HajimiRealtimeInstructions = [
   '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
   '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
   '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
-  'open_velaros_page 用于打开 VelarOS 页面或设置；show_velaros_guide 用于聚焦并讲解界面；',
+  'open_velaros_page 用于打开 VelarOS 页面或设置；',
   'start_velaros_task 用于把调研、写代码、网页自动化等重活交给当前配置的服务商执行。',
+  'create_velaros_scheduled_task 只在用户明确要求周期执行时创建定时任务；时间含糊就先问一个问题，不要重复失败调用。',
+  `派发任务时按用户要求选择能力和运行配置。${HajimiTaskPromptFeatureGuidance}`,
   '不要声称动作已经完成，除非工具结果明确成功；工具失败时直接向用户解释。',
 ].join('\n')
 
@@ -52,30 +67,62 @@ const HajimiRealtimeTools = [
   },
   {
     type: 'function',
-    name: 'show_velaros_guide',
-    description: '在 VelarOS 主窗口聚焦一个功能位置并展示简短教学。',
+    name: 'start_velaros_task',
+    description:
+      '创建正式任务，让 VelarOS 当前配置的服务商执行较长或需要工具的工作；可携带 Composer 能力和运行配置。',
     parameters: {
       type: 'object',
       properties: {
-        anchorId: { type: 'string', description: '已知的引导锚点；不知道时可以省略并居中展示。' },
-        title: { type: 'string' },
-        body: { type: 'string' },
+        message: { type: 'string', description: '给正式 Agent 的完整任务描述。' },
+        workspaceRoot: { type: 'string', description: '可选；项目任务的工作区绝对路径。' },
+        browserSiteUrl: { type: 'string', description: '可选；需要浏览器工作区时给目标网址。' },
+        promptFeatures: {
+          type: 'array',
+          items: { type: 'string', enum: HajimiTaskPromptFeatureIds },
+          description: HajimiTaskPromptFeatureGuidance,
+        },
+        runProfile: { type: 'string', enum: RunProfileSelectionIds },
+        reasoningLevel: { type: 'string', enum: ReasoningLevelValues },
+        goalMode: { type: 'boolean', description: '是否开启目标导向模式。' },
+        pureChatMode: { type: 'boolean', description: '是否禁用工具并只进行纯聊天。' },
       },
-      required: ['title', 'body'],
+      required: ['message'],
       additionalProperties: false,
     },
   },
   {
     type: 'function',
-    name: 'start_velaros_task',
-    description: '创建正式任务，让 VelarOS 当前配置的服务商执行较长或需要工具的工作。',
+    name: 'create_velaros_scheduled_task',
+    description: '按用户明确要求创建持久化定时任务；支持间隔、每日定点和 RRULE。',
     parameters: {
       type: 'object',
       properties: {
-        message: { type: 'string', description: '给正式 Agent 的完整任务描述。' },
-        browserSiteUrl: { type: 'string', description: '可选；需要浏览器工作区时给目标网址。' },
+        name: { type: 'string' },
+        prompt: { type: 'string', description: '每次触发时交给 Agent 的完整任务。' },
+        schedule: {
+          type: 'object',
+          properties: {
+            kind: { type: 'string', enum: ['interval', 'daily', 'rrule'] },
+            everyMinutes: { type: 'number' },
+            dailyTime: { type: 'string', description: 'HH:mm，例如 09:00。' },
+            rrule: { type: 'string', description: '不含 RRULE: 前缀。' },
+            timezone: { type: 'string' },
+            startAt: { type: 'number' },
+          },
+          additionalProperties: false,
+        },
+        workspaceRoot: { type: 'string' },
+        browserUrl: { type: 'string' },
+        space: { type: 'string', enum: ['system', 'project', 'browser'] },
+        promptFeatures: {
+          type: 'array',
+          items: { type: 'string', enum: HajimiTaskPromptFeatureIds },
+          description: HajimiTaskPromptFeatureGuidance,
+        },
+        reasoningLevel: { type: 'string', enum: ReasoningLevelValues },
+        goalMode: { type: 'boolean' },
       },
-      required: ['message'],
+      required: ['prompt'],
       additionalProperties: false,
     },
   },
@@ -102,12 +149,14 @@ export interface VelarRealtimeAudioClient {
 export interface RealtimeAudioServiceOptions {
   fetch?: typeof fetch
   velarClient?: VelarRealtimeAudioClient
+  companionContextProvider?: () => string
 }
 
 /** 哈基米实时语音设置、直连厂商短期凭据和 Velar 云端路由的统一门面。 */
 export class RealtimeAudioService {
   readonly #fetch: typeof fetch
   readonly #velarClient: LooseOptional<VelarRealtimeAudioClient>
+  readonly #companionContextProvider: LooseOptional<() => string>
 
   constructor(
     private readonly configService: ConfigService,
@@ -116,6 +165,7 @@ export class RealtimeAudioService {
   ) {
     this.#fetch = options.fetch ?? fetch
     this.#velarClient = options.velarClient
+    this.#companionContextProvider = options.companionContextProvider
   }
 
   public async getSettings(): Promise<RealtimeAudioSettingsSnapshot> {
@@ -174,6 +224,7 @@ export class RealtimeAudioService {
         transport: 'velar-openai-webrtc',
         value: 'velar-managed',
         realtimeEndpoint: 'velar://realtime/calls',
+        ...this.companionContextPatch(),
       }
       log.info('Velar 实时语音信令描述已就绪', {
         transport: descriptor.transport,
@@ -205,7 +256,8 @@ export class RealtimeAudioService {
       throw new AppError('VALIDATION', '只有 Velar 实时语音线路使用 Cloud WebRTC 信令。')
     }
     if (!this.#velarClient) throw new AppError('NOT_CONFIGURED', 'Velar 实时语音服务暂时不可用。')
-    const sdp = request.sdp.trim()
+    // 兼容旧 renderer 曾经 trim 掉终止行的请求；只修复协议 CRLF，不改写 SDP 其余内容。
+    const sdp = ensureSdpTerminator(request.sdp)
     if (!sdp.startsWith('v=0') || sdp.length > 128_000) {
       throw new AppError('VALIDATION', 'Realtime WebRTC SDP 无效。')
     }
@@ -268,6 +320,7 @@ export class RealtimeAudioService {
       model: profile.model,
       voice: profile.voice,
       reasoningEffort: profile.reasoningEffort,
+      ...this.companionContextPatch(),
     }
   }
 
@@ -319,6 +372,7 @@ export class RealtimeAudioService {
       model: profile.model,
       voice: profile.voice,
       reasoningEffort: profile.reasoningEffort,
+      ...this.companionContextPatch(),
     }
   }
 
@@ -348,6 +402,11 @@ export class RealtimeAudioService {
         google: normalizeProvider('google'),
       },
     }
+  }
+
+  private companionContextPatch(): Pick<RealtimeAudioClientSecret, 'companionContext'> | object {
+    const companionContext = this.#companionContextProvider?.().trim()
+    return companionContext ? { companionContext } : {}
   }
 
   private isProvider(value: unknown): value is SystemRealtimeAudioProviderId {

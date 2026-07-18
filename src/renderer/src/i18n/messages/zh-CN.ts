@@ -609,6 +609,8 @@ export const zhCNMessages = {
     contextUsageEstimate: '当前请求上下文占用（估算）',
     contextUsagePressure: '压缩压力',
     contextTokenEstimate: 'Token',
+    contextGovernedLevel: '压缩水位',
+    contextGovernedWindow: '按治理窗口',
     contextPayloadEstimate: 'Payload',
     sessionCostEstimate: '当前会话费用（估算）',
     sessionCostProviderUsageEstimate: '当前会话费用（真实 Token 估算）',
@@ -2745,6 +2747,23 @@ export const zhCNMessages = {
     petLabel: '桌面宠物',
     petHint:
       '让哈基米常驻桌面：点它探索功能、跟它说想做的事，它会指挥 VelarOS 去干；开关随启动记忆。',
+    petProactiveLabel: '主动陪伴',
+    petProactiveHint:
+      '让哈基米在本机观察定时任务和记忆里的未完成事项，在合适时机提醒；带安静时段、去重和每日打扰预算。',
+    petProactiveVoiceLabel: '主动开口',
+    petProactiveVoiceHint: '触发高价值提醒时使用本地语音直接说出来，同时显示气泡。',
+    petProactiveMemoryLabel: '观察记忆中的待办',
+    petProactiveMemoryHint: '只读取本机 Memory Tree 的任务、目标和项目摘要，不上传原始证据。',
+    petProactiveQuietHoursLabel: '安静时段',
+    petProactiveQuietHoursHint: '开始小时 – 结束小时；跨过午夜时自动按夜间时段解释。',
+    petProactiveQuietHoursStart: '安静时段开始小时',
+    petProactiveQuietHoursEnd: '安静时段结束小时',
+    petProactiveDailyBudgetLabel: '每日主动提醒上限',
+    petProactiveDailyBudgetHint: '每天最多主动打断次数；设为 0 可暂时静默而不关闭观察器。',
+    petProactiveCooldownLabel: '冷却时间（分钟）',
+    petProactiveCooldownHint: '左侧是任意两次提醒的间隔，右侧是同一主题再次提醒的间隔。',
+    petProactiveGlobalCooldown: '全局冷却分钟数',
+    petProactiveTopicCooldown: '同主题冷却分钟数',
     petSummonAction: '召唤哈基米',
     cliConnectorTitle: '外部 CLI 连接器',
     cliConnectorDescription:
@@ -3165,7 +3184,7 @@ export const zhCNMessages = {
     profileRecommended: '为你推荐',
     pluginOfferTitle: '官方成员专属：AirJelly',
     pluginOfferBody:
-      'AirJelly 会把本机已登录的 AirJelly 官方账号接入 VelarOS。可以直接在这里安装，完成后我会自动配置 AirJelly Lite。',
+      'AirJelly 会把本机已登录的 AirJelly 官方账号接入 VelarOS。可以直接在这里安装，完成后设置页与聊天框都会默认使用最强的 AirJelly Ultra。',
     pluginAirJellyBlurb:
       '使用你已登录的 AirJelly 账号访问官方模型，权限、额度和计费仍以 AirJelly 账号为准。',
     pluginMarketplaceOfficialTitle: '其他插件去插件市场',
@@ -3176,7 +3195,7 @@ export const zhCNMessages = {
       '这里展示当前可用的插件选项。卡片中有用途、来源和版本；右侧可以直接下载、启用或停用，对公开插件也可以让 AI 帮你安装。',
     pluginInstallAction: '下载安装',
     pluginInstalled: '已安装',
-    pluginConfigured: '已自动配置为 AirJelly Lite，AI 能力就绪 ✓',
+    pluginConfigured: '已自动配置为 AirJelly Ultra，设置与聊天默认档位已同步 ✓',
     chatHomeTitle: '对话：一切从这里开始',
     chatHomeBody:
       '点击左侧「对话」会进入右侧工作区启动页，再选择日常任务、项目开发或网页办公。已有会话仍可从下方会话列表直接打开。',
@@ -3515,8 +3534,9 @@ export const zhCNMessages = {
     petStatusFailed: '呜喵，这次没想明白，再说一遍？',
     petStatusModelMissing: '还没配置模型喵，先去设置里选一个吧',
     petRealtimeStart: '和哈基米实时说话',
-    petRealtimeGreetingPrompt:
-      '你刚接通与用户的实时语音。请以哈基米的身份先用一句简短、自然的中文问候用户，再邀请用户直接和你说话。',
+    petRealtimeOpeningLine: '你好，我是哈基米喵。',
+    petRealtimeContinuationPrompt:
+      '界面已经立即向用户显示固定开场“你好，我是哈基米喵。”，不要复述或改写这句话。请只接一句非常简短、自然的中文，邀请用户直接说出想做的事。',
     petRealtimeStop: '结束',
     petRealtimeConnecting: '正在接通哈基米…',
     petRealtimeListening: '我在听，直接说就好喵。',

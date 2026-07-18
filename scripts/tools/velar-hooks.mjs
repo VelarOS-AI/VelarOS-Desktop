@@ -65,7 +65,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs bubble hide
   node scripts/tools/velar-hooks.mjs pet open [--locale en-US] | pet close             # 召唤/收回桌面宠物（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs schedule-create --name N --prompt P --schedule-json '<JSON>'  # 直通创建定时任务
-  node scripts/tools/velar-hooks.mjs compact --session ID                                      # 驱动一次真实手动上下文压缩（headless 验证压缩链路）
+  node scripts/tools/velar-hooks.mjs compact --session ID                                      # 测试驱动:跑一次内部上下文压缩循环（手动压缩功能已移除,headless 验证压缩链路）
   node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
   node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
 

@@ -357,7 +357,9 @@ export interface ChatGenerateSuggestionsResponse {
   memoryCount: number
 }
 
-export type ChatContextCompactionTrigger = 'manual' | 'auto'
+// 手动压缩功能已移除(2026-07-18 用户裁决:压缩由内部看门自治);旧落盘数据里的 'manual'
+// 在恢复时归一为 'auto'。
+export type ChatContextCompactionTrigger = 'auto'
 
 export interface ChatSendContextView {
   viewId: string
@@ -394,7 +396,6 @@ export interface ChatContextOSSourceGraphSnapshot {
 export type ChatContextPipelineProfileId =
   | 'pre-send-discovery'
   | 'post-run-cleanup'
-  | 'manual-aggressive'
   | 'auto-conservative'
   | 'team-worker-minimal'
   | 'recovery-safe'
@@ -822,7 +823,6 @@ export interface ChatCompactContextRequest {
   model?: string
   contextWindow?: LooseOptional<number>
   systemPromptAppend?: LooseOptional<string>
-  minPercent?: LooseOptional<number>
   evidenceLedger?: ChatContextEvidenceRecord[]
   /**
    * 由 ChatService 在 IPC 接到 compaction 请求时从 WorkspaceTruthRegistry 拉取并附上的

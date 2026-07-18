@@ -60,6 +60,8 @@ type PersistedAppResourcePluginConfigInput =
   NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
 type PersistedRealtimeAudioConfigInput = NonNullable<PersistedSystemConfigInput>['realtimeAudio']
 type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
+type PersistedProactiveCompanionConfigInput =
+  NonNullable<PersistedSystemConfigInput>['proactiveCompanion']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -242,7 +244,50 @@ class ConfigNormalizer {
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
       realtimeAudio: this.normalizeRealtimeAudioConfig(input?.realtimeAudio),
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
+      proactiveCompanion: this.normalizeProactiveCompanionConfig(input?.proactiveCompanion),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
+    }
+  }
+
+  private normalizeProactiveCompanionConfig(
+    input?: PersistedProactiveCompanionConfigInput
+  ): SystemConfig['proactiveCompanion'] {
+    const defaults = DefaultSystemConfig.proactiveCompanion
+    const boundedInteger = (value: unknown, fallback: number, minimum: number, maximum: number): number =>
+      isFiniteNumber(value) ? Math.min(maximum, Math.max(minimum, Math.round(value))) : fallback
+    return {
+      enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
+      voiceEnabled: isBoolean(input?.voiceEnabled) ? input.voiceEnabled : defaults.voiceEnabled,
+      observeMemory: isBoolean(input?.observeMemory) ? input.observeMemory : defaults.observeMemory,
+      quietHoursEnabled: isBoolean(input?.quietHoursEnabled)
+        ? input.quietHoursEnabled
+        : defaults.quietHoursEnabled,
+      quietHoursStart: boundedInteger(input?.quietHoursStart, defaults.quietHoursStart, 0, 23),
+      quietHoursEnd: boundedInteger(input?.quietHoursEnd, defaults.quietHoursEnd, 0, 23),
+      dailyInterruptionLimit: boundedInteger(
+        input?.dailyInterruptionLimit,
+        defaults.dailyInterruptionLimit,
+        0,
+        24
+      ),
+      globalCooldownMinutes: boundedInteger(
+        input?.globalCooldownMinutes,
+        defaults.globalCooldownMinutes,
+        1,
+        1440
+      ),
+      topicCooldownMinutes: boundedInteger(
+        input?.topicCooldownMinutes,
+        defaults.topicCooldownMinutes,
+        1,
+        10080
+      ),
+      upcomingTaskLeadMinutes: boundedInteger(
+        input?.upcomingTaskLeadMinutes,
+        defaults.upcomingTaskLeadMinutes,
+        1,
+        1440
+      ),
     }
   }
 

@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 
+import {
+  normalizeHajimiReasoningLevel,
+  normalizeHajimiRunProfile,
+  normalizeHajimiTaskPromptFeatures,
+} from '@velaros/core/constants/hajimi'
 import { AppError } from '@velaros/core/error'
-import type { VelarHookNavigatePageId } from '@velaros/core/types'
+import type {
+  ScheduledTaskSchedule,
+  VelarHookNavigatePageId,
+  VelarHookSendTaskConfig,
+} from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { useMemoizedFn } from '@hooks/generic'
@@ -13,7 +22,9 @@ import {
   type PetRealtimeFunctionCall,
   type PetRealtimeFunctionOutput,
   type PetRealtimeTransport,
+  type PetRealtimeUsage,
 } from './petRealtimeTransport'
+import { recordPetRealtimeUsage } from './petRealtimeUsage'
 
 const log = Log.tag('pet-realtime-voice')
 const RealtimeVoiceStartTimeoutMs = 35_000
@@ -26,12 +37,17 @@ export type PetRealtimeVoiceState =
   | 'acting'
   | 'error'
 
+export interface PetRealtimeVoiceStartOptions {
+  openingLine: string
+  continuationPrompt: string
+}
+
 export interface PetRealtimeVoiceModel {
   state: PetRealtimeVoiceState
   transcript: string
   errorMessage: Nullable<string>
   active: boolean
-  start: (openingPrompt: string) => Promise<void>
+  start: (options: PetRealtimeVoiceStartOptions) => Promise<void>
   stop: () => void
 }
 
@@ -72,6 +88,90 @@ async function requestMicrophone(signal: AbortSignal): Promise<MediaStream> {
   }
 }
 
+function firstArgument(args: Record<string, unknown>, ...names: string[]): unknown {
+  for (const name of names) if (isPresent(args[name])) return args[name]
+  return undefined
+}
+
+function firstNonBlankString(args: Record<string, unknown>, ...names: string[]): string {
+  for (const name of names) {
+    const value = args[name]
+    if (isString(value) && !value.trim().isBlank) return value.trim()
+  }
+  return ''
+}
+
+function optionalBoolean(value: unknown): boolean | undefined {
+  return isBoolean(value) ? value : undefined
+}
+
+function buildTaskConfig(args: Record<string, unknown>): VelarHookSendTaskConfig | undefined {
+  const rawPromptFeatures = firstArgument(args, 'promptFeatures', 'prompt_features', 'plugins')
+  const runProfile = normalizeHajimiRunProfile(firstArgument(args, 'runProfile', 'run_profile'))
+  const reasoningLevel = normalizeHajimiReasoningLevel(
+    firstArgument(args, 'reasoningLevel', 'reasoning_level', 'thinking')
+  )
+  const goalMode = optionalBoolean(firstArgument(args, 'goalMode', 'goal_mode'))
+  const pureChatMode = optionalBoolean(firstArgument(args, 'pureChatMode', 'pure_chat_mode'))
+  const config: VelarHookSendTaskConfig = {
+    ...(Array.isArray(rawPromptFeatures) || isString(rawPromptFeatures)
+      ? { promptFeatures: normalizeHajimiTaskPromptFeatures(rawPromptFeatures) }
+      : {}),
+    ...(runProfile ? { runProfile } : {}),
+    ...(reasoningLevel ? { reasoningLevel } : {}),
+    ...(isBoolean(goalMode) ? { goalMode } : {}),
+    ...(isBoolean(pureChatMode) ? { pureChatMode } : {}),
+  }
+  return Object.keys(config).length ? config : undefined
+}
+
+function buildScheduledTaskSchedule(args: Record<string, unknown>): Nullable<ScheduledTaskSchedule> {
+  const scheduleValue = firstArgument(args, 'schedule')
+  const schedule = isObject(scheduleValue)
+    ? (scheduleValue as Record<string, unknown>)
+    : args
+  const rrule = firstNonBlankString(schedule, 'rrule', 'rule').replace(/^RRULE:/iu, '')
+  const everyMinutes = firstArgument(schedule, 'everyMinutes', 'every_minutes', 'intervalMinutes')
+  const everyMs = firstArgument(schedule, 'everyMs', 'every_ms')
+  const dailyTime = firstNonBlankString(schedule, 'dailyTime', 'daily_time', 'time')
+  const minuteOfDay = firstArgument(schedule, 'minuteOfDay', 'minute_of_day')
+  const requestedKind = firstNonBlankString(schedule, 'kind').toLowerCase()
+  const kind = requestedKind || (rrule ? 'rrule' : isFiniteNumber(everyMinutes) || isFiniteNumber(everyMs) ? 'interval' : 'daily')
+
+  if (kind === 'rrule') {
+    if (rrule.isBlank) return null
+    const timezone =
+      firstNonBlankString(schedule, 'timezone', 'timeZone') ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone ||
+      'UTC'
+    const startAtValue = firstArgument(schedule, 'startAt', 'start_at')
+    return {
+      kind: 'rrule',
+      rrule,
+      timezone,
+      startAt: isFiniteNumber(startAtValue) ? Math.round(startAtValue) : Date.now(),
+      description: firstNonBlankString(schedule, 'description') || undefined,
+    }
+  }
+  if (kind === 'interval') {
+    const intervalMs = isFiniteNumber(everyMs)
+      ? everyMs
+      : isFiniteNumber(everyMinutes)
+        ? everyMinutes * 60_000
+        : Number.NaN
+    return Number.isFinite(intervalMs)
+      ? { kind: 'interval', everyMs: Math.max(60_000, Math.round(intervalMs)) }
+      : null
+  }
+
+  let resolvedMinute = isFiniteNumber(minuteOfDay) ? Math.round(minuteOfDay) : Number.NaN
+  const timeMatch = dailyTime.match(/^(\d{1,2}):(\d{2})$/u)
+  if (timeMatch) resolvedMinute = +timeMatch[1] * 60 + +timeMatch[2]
+  return Number.isInteger(resolvedMinute) && resolvedMinute >= 0 && resolvedMinute < 1440
+    ? { kind: 'daily', minuteOfDay: resolvedMinute }
+    : null
+}
+
 /** 哈基米语音控制器：厂商传输可替换，VelarOS hooks 工具执行保持同一条控制面。 */
 export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const [state, setState] = useState<PetRealtimeVoiceState>('idle')
@@ -79,6 +179,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const [errorMessage, setErrorMessage] = useState<Nullable<string>>(null)
   const sessionRef = useRef<Nullable<PetRealtimeTransport>>(null)
   const transcriptRef = useRef('')
+  const fixedOpeningVisibleRef = useRef(false)
   const startGenerationRef = useRef(0)
   const startAbortRef = useRef<Nullable<AbortController>>(null)
 
@@ -99,6 +200,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     disposePendingStart()
     disposeSession()
     transcriptRef.current = ''
+    fixedOpeningVisibleRef.current = false
     setTranscript('')
     setErrorMessage(null)
     setState('idle')
@@ -129,38 +231,55 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             ? { ok: true, result: result.data.data ?? {} }
             : { ok: false, error: result.data.error?.message ?? 'navigation failed' }
         }
-        case 'show_velaros_guide': {
-          const result = await rendererIpc.hooks.invokeVelarHookCommand({
-            kind: 'guide_op',
-            source: 'pet-realtime',
-            op: 'show',
-            bubble: {
-              anchorId: optionalWhen(isString, args.anchorId),
-              title: isString(args.title) ? args.title : '哈基米带你看',
-              body: isString(args.body) ? args.body : '请看这里。',
-              showNext: true,
-              placement: 'auto',
-            },
-          })
-          if (!result.ok) return { ok: false, error: result.error.message }
-          return result.data.ok
-            ? { ok: true, result: result.data.data ?? {} }
-            : { ok: false, error: result.data.error?.message ?? 'guide failed' }
-        }
         case 'start_velaros_task': {
-          const message = trimmedStringOrEmpty(args.message)
+          const message = firstNonBlankString(args, 'message', 'task', 'description', 'request')
           if (message.isBlank) return { ok: false, error: 'message is required' }
           const result = await rendererIpc.hooks.invokeVelarHookCommand({
             kind: 'send_task',
             source: 'pet-realtime',
             sessionId: crypto.randomUUID(),
             message,
-            browserSiteUrl: optionalWhen(isString, args.browserSiteUrl),
+            workspaceRoot: firstNonBlankString(args, 'workspaceRoot', 'workspace_root') || undefined,
+            browserSiteUrl:
+              firstNonBlankString(args, 'browserSiteUrl', 'browser_site_url', 'browserUrl') ||
+              undefined,
+            config: buildTaskConfig(args),
           })
           if (!result.ok) return { ok: false, error: result.error.message }
           return result.data.ok
             ? { ok: true, result: result.data.data ?? {} }
             : { ok: false, error: result.data.error?.message ?? 'task dispatch failed' }
+        }
+        case 'create_velaros_scheduled_task': {
+          const prompt = firstNonBlankString(args, 'prompt', 'message', 'task', 'description')
+          const schedule = buildScheduledTaskSchedule(args)
+          if (prompt.isBlank || !schedule)
+            return {
+              ok: false,
+              retryable: false,
+              error: prompt.isBlank
+                ? '请向用户确认定时任务要执行什么；不要重复调用。'
+                : '请向用户确认频率或具体时间；不要重复调用。',
+            }
+          const name = firstNonBlankString(args, 'name', 'title') || prompt.slice(0, 40)
+          const spaceValue = firstNonBlankString(args, 'space').toLowerCase()
+          const space =
+            spaceValue === 'project' || spaceValue === 'browser' ? spaceValue : 'system'
+          const result = await rendererIpc.hooks.invokeVelarHookCommand({
+            kind: 'create_scheduled_task',
+            source: 'pet-realtime',
+            name,
+            prompt,
+            schedule,
+            space,
+            workspaceRoot: firstNonBlankString(args, 'workspaceRoot', 'workspace_root') || undefined,
+            browserUrl: firstNonBlankString(args, 'browserUrl', 'browser_url') || undefined,
+            config: buildTaskConfig(args),
+          })
+          if (!result.ok) return { ok: false, retryable: false, error: result.error.message }
+          return result.data.ok
+            ? { ok: true, result: result.data.data ?? {} }
+            : { ok: false, retryable: false, error: result.data.error?.message ?? 'schedule failed' }
         }
         default:
           return { ok: false, error: `unsupported function: ${call.name}` }
@@ -184,7 +303,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     sessionRef.current?.sendFunctionOutputs(outputs)
   })
 
-  const start = useMemoizedFn(async (openingPrompt: string): Promise<void> => {
+  const start = useMemoizedFn(async (options: PetRealtimeVoiceStartOptions): Promise<void> => {
     if (state !== 'idle' && state !== 'error') return
     const generation = ++startGenerationRef.current
     disposePendingStart()
@@ -192,8 +311,11 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     const startController = new AbortController()
     startAbortRef.current = startController
     const timers = new TimerScope({ name: 'PetRealtimeVoice.start' })
-    transcriptRef.current = ''
-    setTranscript('')
+    // 固定首句先于鉴权、麦克风和 WebRTC 建连显示；模型从用户的第一句话后才接管。
+    const immediateOpeningLine = options.openingLine.trim()
+    transcriptRef.current = immediateOpeningLine
+    fixedOpeningVisibleRef.current = !!immediateOpeningLine
+    setTranscript(immediateOpeningLine)
     setErrorMessage(null)
     setState('connecting')
 
@@ -220,6 +342,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             onSpeechStarted: (): void => {
               if (!isCurrent()) return
               transcriptRef.current = ''
+              fixedOpeningVisibleRef.current = false
               setTranscript('')
               setState('listening')
             },
@@ -228,17 +351,30 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             },
             onTranscriptDelta: (delta: string): void => {
               if (!isCurrent()) return
-              transcriptRef.current += delta
+              transcriptRef.current = fixedOpeningVisibleRef.current
+                ? delta
+                : transcriptRef.current + delta
+              fixedOpeningVisibleRef.current = false
               setTranscript(transcriptRef.current)
               setState('speaking')
             },
             onTranscriptDone: (nextTranscript: string): void => {
               if (!isCurrent()) return
               transcriptRef.current = nextTranscript
+              fixedOpeningVisibleRef.current = false
               setTranscript(nextTranscript)
             },
             onFunctionCalls: (calls: PetRealtimeFunctionCall[]): void => {
               if (isCurrent()) void handleFunctionCalls(calls)
+            },
+            onUsage: (usage: PetRealtimeUsage): void => {
+              if (!isCurrent()) return
+              recordPetRealtimeUsage({
+                accountId: secretResult.data.accountId,
+                provider: secretResult.data.provider,
+                model: secretResult.data.model,
+                usage,
+              })
             },
             onError: (message: string): void => {
               if (!isCurrent()) return
@@ -252,14 +388,14 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
               ? await connectGeminiRealtime(
                   secretResult.data,
                   microphone,
-                  openingPrompt,
+                  options.continuationPrompt,
                   callbacks,
                   signal
                 )
               : await connectOpenAIRealtime(
                   secretResult.data,
                   microphone,
-                  openingPrompt,
+                  options.continuationPrompt,
                   callbacks,
                   signal,
                   secretResult.data.transport === 'velar-openai-webrtc'

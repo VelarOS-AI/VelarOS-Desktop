@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // 上下文治理旅程:同一 system 会话把一个"日志考古"任务从头推到上下文治理边界(6 轮),
 // 一条任务线贯穿:海量目录统计(工具级截断诚实)→大载荷完整读取+句柄召回分页→
-// 继续堆料推进→手动压缩→压缩后凭记忆回答关键数字(needle 连续性)→转交布防与应答。
+// 继续堆料推进→测试驱动内部压缩→压缩后凭记忆回答关键数字(needle 连续性)→转交布防与应答。
 // 吸收旧 truncation A/B、compaction、handoff 电池的断言价值;fixtures 自生成零机器依赖。
 //
 // 用法:bun tools/agent-lab/batteries/journey-context.mjs
@@ -105,7 +105,7 @@ const Rounds = [
       '继续堆料:把 big-log.log 里 latency 超过 90ms 的行挑出来做一个分布小结(每 10ms 一档),',
       '再把 grep-corpus 五个文件各自的首条 ERROR 原样引用一遍。都做完后回复"本轮完成"。',
     ].join('\n'),
-    // 本轮结束后由电池驱动一次真实手动压缩(hook compact_session)。
+    // 本轮结束后由电池测试驱动一次内部压缩循环(hook compact_session;手动压缩功能已移除)。
     afterRound: async () => {
       const before = await debugSnapshot(1)
       const res = await command({ kind: 'compact_session', sessionId: SESSION }).catch(() => null)

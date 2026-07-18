@@ -1,22 +1,20 @@
 import type { ChatContextPipelineProfileId } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
-  ContextUsageManualCompactionPercent,
+  ContextUsageHighWatermarkPercent,
   ContextUsageSemanticPreSummaryPercent,
 } from '@velaros/core/utils/contextUsage'
 
 export interface ContextPipelineThresholdProfile {
-  manualCompactionPercent: number
   autoCompactionPercent: number
   semanticPreSummaryPercent: number
   highWatermarkPercent: number
 }
 
 const DefaultThresholdProfile: ContextPipelineThresholdProfile = {
-  manualCompactionPercent: ContextUsageManualCompactionPercent,
   autoCompactionPercent: ContextUsageCompactionPercent,
   semanticPreSummaryPercent: ContextUsageSemanticPreSummaryPercent,
-  highWatermarkPercent: ContextUsageManualCompactionPercent,
+  highWatermarkPercent: ContextUsageHighWatermarkPercent,
 }
 
 const ThresholdProfiles: Record<ChatContextPipelineProfileId, ContextPipelineThresholdProfile> = {
@@ -25,12 +23,6 @@ const ThresholdProfiles: Record<ChatContextPipelineProfileId, ContextPipelineThr
     autoCompactionPercent: 78,
   },
   'post-run-cleanup': DefaultThresholdProfile,
-  'manual-aggressive': {
-    ...DefaultThresholdProfile,
-    manualCompactionPercent: 40,
-    autoCompactionPercent: 72,
-    semanticPreSummaryPercent: 65,
-  },
   'auto-conservative': DefaultThresholdProfile,
   'team-worker-minimal': {
     ...DefaultThresholdProfile,

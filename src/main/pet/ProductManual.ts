@@ -1,8 +1,8 @@
 /**
  * 桌宠管家的产品手册（单源）—— 管家回答「功能怎么用/配置在哪」的资料库。
  *
- * 条目素材与新手引导文案（i18n tour 段）同宗；location/anchorId 直接可喂给
- * pet_navigate / pet_spotlight，让管家「答得出、带得动、教得会」。
+ * 条目素材与静态新手引导文案（i18n tour 段）同宗；location 可直接喂给
+ * pet_navigate，让管家「答得出、带得到」。
  * 内容是中文素材：用户用其他语言提问时由管家自行翻译后作答/出气泡。
  *
  * 维护约定：新功能上线或入口搬家时同步更新本表；anchorId 必须存在于
@@ -23,7 +23,7 @@ export interface ProductManualEntry {
     settingsTab?: string
     settingsFocus?: string
   }
-  /** 聚光讲解锚点（pet_spotlight 参数）。 */
+  /** 与静态新手引导对齐的锚点元数据；不暴露给哈基米生成引导。 */
   anchorId?: string
 }
 

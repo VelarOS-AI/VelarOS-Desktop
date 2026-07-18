@@ -289,10 +289,13 @@ export interface VelarHookCreateScheduledTaskCommand {
   prompt: string
   schedule: ScheduledTaskSchedule
   workspaceRoot?: string
+  browserUrl?: string
   /** 省略默认 system。 */
   space?: 'system' | 'project' | 'browser'
   /** 省略默认 true。 */
   enabled?: boolean
+  /** 与立即派发任务相同的能力/模型运行覆盖，持久化到每次定时执行。 */
+  config?: VelarHookSendTaskConfig
 }
 
 export interface VelarHookSessionMemberSummary {
@@ -320,9 +323,9 @@ export interface VelarHookListSessionsData extends Record<string, unknown> {
 }
 
 /**
- * 驱动一次真实的手动上下文压缩（等价 UI 触发 compactSessionContext(sessionId,'manual')）：
- * 走 renderer→main 全量视图压缩→renderer 落 contextViewStore→转交 runway/代数记账的完整链路。
- * 压缩看门在超大窗口（如 1M tokens）下水位实际不可达，headless 验证压缩/转交链路必须有此驱动。
+ * 测试驱动:对目标会话跑一次内部上下文压缩循环（compactSessionContext(sessionId)）。
+ * 手动压缩功能已移除(2026-07-18 用户裁决:压缩由内部看门自治),本命令仅供 headless
+ * 验证——走 renderer→main 全量视图压缩→renderer 落 contextViewStore→转交记账完整链路。
  */
 export interface VelarHookCompactSessionCommand extends VelarHookBaseCommand {
   kind: 'compact_session'

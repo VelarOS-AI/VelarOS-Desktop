@@ -24,8 +24,8 @@ PetWindowPage (renderer)
 
 ## 管家工具族（`src/main/tools/collections/builtin/PetButler.tool.ts`）
 
-`pet_manual`（查产品手册）/ `pet_navigate` / `pet_spotlight`（guide_op show）/
-`pet_app_config`（op 按 patch 有无推断）/ `pet_dispatch_task`（send_task 包装，返回派发的 sessionId）。
+`pet_manual`（查产品手册）/ `pet_navigate` / `pet_app_config`（op 按 patch 有无推断）/
+`pet_dispatch_task`（send_task 包装，返回派发的 sessionId）/ `pet_create_scheduled_task`。
 
 - 全部是 `VelarHookCommandGateway.execute` 的薄包装（模块级绑定，先例 flag_task），
   与外部 agent 同一条控制面；navigate/guide/config 的 official/administrator 门控原样生效。
@@ -35,12 +35,11 @@ PetWindowPage (renderer)
 
 管家回答「功能怎么用/配置在哪」的资料单源：16 个条目（聊天/空间/工作台/任务/模型/记忆/
 技能/插件/权限/agent/连接器/归档/用量/引导重看/桌宠/语音），素材与新手引导 tour 文案同宗。
-每条带 `location`（直接喂 `pet_navigate`）与 `anchorId`（直接喂 `pet_spotlight`），所以管家能
-「答得出 → 带得动 → 教得会」三连。检索是加权关键词匹配（名称>别名>正文），空查询返回全目录；
+每条带 `location`（直接喂 `pet_navigate`），所以管家能「答得出 → 带得到」。静态 onboarding
+仍可独立维护 `anchorId`，但哈基米不再生成聚光引导。检索是加权关键词匹配（名称>别名>正文），空查询返回全目录；
 人设铁律要求「先查手册再回答，没覆盖就承认不知道」。
 
-**维护约定**：新功能上线或入口搬家时同步更新该表；anchorId 必须存在于 renderer
-tourAnchors 注册表（未知锚点气泡降级居中）。内容为中文素材，其他语言由管家翻译。
+**维护约定**：新功能上线或入口搬家时同步更新该表。内容为中文素材，其他语言由管家翻译。
 
 ## 临时对话窗口（内存管理铁律）
 

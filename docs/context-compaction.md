@@ -39,12 +39,12 @@
 - `packages/agent-runtime/src/agent/ContextPipelineFactory.ts`
 - `src/shared/utils/contextUsage.ts`
 
-聊天框图标触发的是 Context OS 的 session-level view 构建流程，当前 IPC 入口仍是 `Chat_CompactContext`：
+**手动压缩功能已移除（2026-07-18 用户裁决：压缩由内部看门自治，不暴露用户触发入口）。**
+session-level view 压缩的 IPC 入口仍是 `Chat_CompactContext`，但只有两个内部触发方：
 
-- 只有上下文压力高于 `50%` 才允许点击
-- 若模型正在执行，本次压缩会进入 `pending-after-run`
-- 只有当前任务真正完成后才执行压缩
-- 压缩中按钮禁用，但 tooltip 仍可查看状态、预算和费用信息
+- 用量看门：超过自动压缩水位（80%）时，空闲会话立即压缩，运行中会话布防 `auto-armed` 等运行结束
+- 测试驱动：hooks `compact_session`（headless 验证压缩/转交链路专用，不是产品功能）
+- 压缩进行中 tooltip 仍可查看状态、预算和费用信息
 - 完整 Context OS 视图、source graph、pipeline、证据账本、动态检索句柄、检索索引状态、视图版本差异和 `debugTrace` 在 debug 面板中查看
 - 生成的 `ChatSessionContextView` 会记录 pipeline profile、stage 状态和 budget lanes
 - 生成的 `ChatSessionContextView` 会记录 `debugTrace`，解释估算、摘要、证据固定、handle 暴露和持久化决策
@@ -95,15 +95,14 @@ flowchart TD
 
 ### 阈值
 
-- 手动压缩门槛：高于 `50%`
-- 高水位：`50%`
+- 高水位：`50%`（指示器进入 warning 色调）
 - 自动压缩：`80%`
 - 压缩目标：`min(高水位, 开始压缩阈值 - 5)`，当前是 `50%`
 
 也就是说：
 
-- `50% ~ 80%` 之间只提醒或允许用户手动触发
-- `>= 80%` 才自动进入压缩流程
+- `50% ~ 80%` 之间只是提示（无用户触发入口，手动压缩功能已移除）
+- `>= 80%` 自动进入压缩流程
 - 一旦开始压缩，会尽量把占用压回 `50%` 左右
 
 ### 估算输入
@@ -434,3 +433,24 @@ Active context 是长期计划、需求和决策的保留层，不随聊天历�
 
 铁律:给长任务加任何"收尾汇总"类能力时,统计断言必须可追溯到落盘产物;新的合成消息说明文
 （instruction）一律引用 contextOSMessage.ts 的单源常量,不要复制字面量。
+
+## 水位按模型真实窗口计(2026-07-18 用户裁决,200K 治理钳制已废除)
+
+**演进史(两次反转,勿再回退)**:
+1. 2026-07-11 Phase4 发现 1M 窗口下 80% 水位≈78 万 tokens 实际难以到达,百分比治理休眠,
+   于是引入治理窗口 `min(模型窗口, 200K)`,整套水位按治理口径计("水位产品化")。
+2. 2026-07-18 用户实锤其代价:composer 悬浮框把 1M claude 显示成 "39k/160k",且会话实际
+   永远用不到 200K 以上(长文档被提前折叠/回收阶梯裁剪)——**1M 容量对会话不可用**。
+   用户裁决:**水位回归按模型真实窗口百分比计**,`ContextUsageGovernedWindowTokens` 已删除,
+   `contextWindow === modelContextWindow`。
+
+理由与代价(裁决时已明示):每请求体积另有注意力路由器/microCompaction/回收阶梯三层独立
+约束,水位晚触发不等于失控;业界(Claude Code/Cursor)也按真实窗口计。代价=原生 Anthropic
+超 200K 的请求单价翻倍(用户走自有网关不受影响);按压后百分比校准的转交自动触发(阈值 35)
+在 1M 下重新休眠(其自然触发概率本就≈0,手动入口不受影响)。
+
+展示层配套:`ContextUsageEstimate.modelContextWindow`(真实窗口)与 `contextWindow` 现恒等;
+**旧落盘估算**二者不等(200K 时代),`buildChatContextUsageDisplayMetrics` 检测到不等时按
+"Token 行真实窗口 + 压缩水位附加行"渲染,避免历史数据显示成 160K。
+铁律:**任何面向用户的"容量/占用"展示必须用模型真实窗口**;若未来重新引入任何形式的
+窗口钳制,水位口径与展示口径必须保持分离(展示层的治理拆分逻辑仍在,直接可用)。

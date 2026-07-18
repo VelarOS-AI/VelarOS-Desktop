@@ -36,6 +36,11 @@ export interface ChatStreamingTypingFlushApi {
   flushPendingTextDelta: (streamScopeId: string, immediate?: boolean) => void
   /** 把一段正文增量应用到 session（htmlArtifact 感知）。供起搏器逐块吐字。 */
   applyTextChunk: (streamScopeId: string, text: string) => void
+  /**
+   * 中断收尾:把仍处流式态的 html-artifact 协议就地封口(截断内容定格,块退出 streaming)。
+   * 中止路径不走 finalizePendingStop,漏封会让制品块永久卡「生成中」占位。
+   */
+  sealHtmlArtifactProtocol: (streamScopeId: string) => void
   /** 直写正文：追加进 pending 缓冲并立即释放（awaiting 态用；供起搏器按序直写）。 */
   appendPendingText: (streamScopeId: string, text: string) => void
 }
@@ -151,6 +156,12 @@ export function useChatStreamingTypingFlush({
     applyTextDeltaToSession(streamScopeId, pending, text)
   })
 
+  const sealHtmlArtifactProtocol = useMemoizedFn((streamScopeId: string): void => {
+    const pending = s.streamSessions.get(streamScopeId)
+    if (!pending?.htmlArtifactProtocolEnabled) return
+    finalizeHtmlArtifactProtocol(streamScopeId, pending)
+  })
+
   const appendPendingText = useMemoizedFn((streamScopeId: string, text: string): void => {
     if (!text) return
     getPendingStreamState(streamScopeId).pendingTextDelta += text
@@ -163,5 +174,6 @@ export function useChatStreamingTypingFlush({
     flushPendingTextDelta,
     applyTextChunk,
     appendPendingText,
+    sealHtmlArtifactProtocol,
   }
 }

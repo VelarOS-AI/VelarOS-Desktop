@@ -633,6 +633,8 @@ export const enUSMessages = {
     contextUsageEstimate: 'Current request context usage (estimate)',
     contextUsagePressure: 'Compaction pressure',
     contextTokenEstimate: 'Tokens',
+    contextGovernedLevel: 'Compaction level',
+    contextGovernedWindow: 'of governed window',
     contextPayloadEstimate: 'Payload',
     sessionCostEstimate: 'Session cost (estimate)',
     sessionCostProviderUsageEstimate: 'Session cost (actual token estimate)',
@@ -2854,6 +2856,28 @@ export const enUSMessages = {
     petLabel: 'Desktop pet',
     petHint:
       'Keep Hajimi on your desktop: click to explore features or tell it what to do — it drives VelarOS for you. The switch persists across launches.',
+    petProactiveLabel: 'Proactive companionship',
+    petProactiveHint:
+      'Let Hajimi locally observe scheduled tasks and remembered open loops, with quiet hours, deduplication, and a daily interruption budget.',
+    petProactiveVoiceLabel: 'Speak proactively',
+    petProactiveVoiceHint:
+      'Speak high-value reminders with local text-to-speech while showing the same message in a bubble.',
+    petProactiveMemoryLabel: 'Observe remembered open loops',
+    petProactiveMemoryHint:
+      'Reads only local Memory Tree task, goal, and project summaries; raw evidence is not uploaded.',
+    petProactiveQuietHoursLabel: 'Quiet hours',
+    petProactiveQuietHoursHint:
+      'Start hour – end hour; a range crossing midnight is interpreted as an overnight window.',
+    petProactiveQuietHoursStart: 'Quiet hours start',
+    petProactiveQuietHoursEnd: 'Quiet hours end',
+    petProactiveDailyBudgetLabel: 'Daily proactive limit',
+    petProactiveDailyBudgetHint:
+      'Maximum proactive interruptions per day; set to 0 to stay silent without disabling observation.',
+    petProactiveCooldownLabel: 'Cooldowns (minutes)',
+    petProactiveCooldownHint:
+      'The left value separates any two reminders; the right value delays the same topic.',
+    petProactiveGlobalCooldown: 'Global cooldown in minutes',
+    petProactiveTopicCooldown: 'Same-topic cooldown in minutes',
     petSummonAction: 'Summon Hajimi',
     cliConnectorTitle: 'External CLI connectors',
     cliConnectorDescription:
@@ -3316,7 +3340,7 @@ export const enUSMessages = {
     profileRecommended: 'Recommended for you',
     pluginOfferTitle: 'For official members: AirJelly',
     pluginOfferBody:
-      'AirJelly connects the AirJelly account already signed in on this device to VelarOS. Install it here and I’ll configure AirJelly Lite automatically.',
+      'AirJelly connects the AirJelly account already signed in on this device to VelarOS. After installation, both Settings and the chat composer will default to the strongest AirJelly Ultra tier.',
     pluginAirJellyBlurb:
       'Use your signed-in AirJelly account for official model access; permissions, quota, and billing remain tied to that account.',
     pluginMarketplaceOfficialTitle: 'Find other plugins in the marketplace',
@@ -3327,7 +3351,7 @@ export const enUSMessages = {
       'These are the available plugin options. Each card shows its purpose, source, and version; use the controls on the right to download, enable, or disable it, or ask the AI to install a public plugin.',
     pluginInstallAction: 'Install',
     pluginInstalled: 'Installed',
-    pluginConfigured: 'Auto-configured as AirJelly Lite — AI is ready ✓',
+    pluginConfigured: 'AirJelly Ultra is now the shared Settings and chat default ✓',
     chatHomeTitle: 'Conversations: where everything starts',
     chatHomeBody:
       'Click Conversations on the left to open the workspace launcher on the right, then choose Daily tasks, Project coding, or Web work. Existing conversations still open directly from the list below.',
@@ -3684,8 +3708,9 @@ export const enUSMessages = {
     petStatusFailed: 'Mrrp, lost my train of thought. Say it again?',
     petStatusModelMissing: 'No model configured yet, meow — pick one in Settings',
     petRealtimeStart: 'Talk live with Hajimi',
-    petRealtimeGreetingPrompt:
-      "You've just joined a live voice conversation. As Hajimi, greet the user first in one short, warm English sentence, then invite them to talk.",
+    petRealtimeOpeningLine: "Hi, I'm Hajimi.",
+    petRealtimeContinuationPrompt:
+      'The UI has already shown the fixed opening line “Hi, I’m Hajimi.” Do not repeat or rephrase it. Add only one very short, natural English sentence inviting the user to say what they want to do.',
     petRealtimeStop: 'End',
     petRealtimeConnecting: 'Connecting Hajimi…',
     petRealtimeListening: "I'm listening — just speak, meow.",

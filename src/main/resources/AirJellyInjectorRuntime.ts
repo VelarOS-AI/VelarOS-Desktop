@@ -29,6 +29,9 @@ interface AirJellyInjectorRuntimeOptions {
 
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 
+/** AirJelly 在设置页和聊天框共用的系统默认模型档位。 */
+export const AirJellyDefaultChatModel = 'ultra'
+
 /**
  * 官方 AirJelly Injector 的 fail-closed 运行时：磁盘只保存 AES-GCM 密文；
  * Cloud 实时确认官方身份并返回对应 release key 后，源码才在主进程内存中短暂解密执行。

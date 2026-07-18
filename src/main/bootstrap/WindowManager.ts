@@ -635,6 +635,7 @@ class MainWindowManager {
           kind: 'reply',
           text: greeting,
           autoDismissMs: request?.greetingAutoDismissMs,
+          speak: request?.speakGreeting,
         })
       }
 
@@ -662,6 +663,7 @@ class MainWindowManager {
       petRouteParams.set('greeting', request.greeting)
       if (request.greetingAutoDismissMs)
         petRouteParams.set('greetingAutoDismissMs', String(request.greetingAutoDismissMs))
+      if (request.speakGreeting) petRouteParams.set('speakGreeting', 'true')
     }
     const petRouteQuery = petRouteParams.toString()
     const display = screen.getPrimaryDisplay()
@@ -894,6 +896,8 @@ class MainWindowManager {
     if (!window) return
     typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, event)
   }
+
+  public readonly isPetWindowEnabled = (): boolean => this.petWindowStateStore.read().enabled
 
   /** 登录就绪后按持久化开关恢复宠物；读取本身不会改写用户的常驻选择。 */
   public readonly restorePetWindowIfEnabled = async (): Promise<void> => {

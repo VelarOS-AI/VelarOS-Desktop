@@ -155,16 +155,6 @@ const DefaultProfileDefinitions: ContextPipelineProfileDefinition[] = [
     notes: ['执行后清理可以持久化新视图，因为模型任务已经结束。'],
   },
   {
-    id: 'manual-aggressive',
-    label: '手动激进',
-    description: '用户主动触发的压缩：保留近期意图，对较早轮次做激进修剪。',
-    budgetLaneOverrides: {
-      'recent-turns': { minPercent: 24, maxPercent: 42 },
-      summary: { minPercent: 3, maxPercent: 8 },
-    },
-    notes: ['手动压缩允许在 50% 以上触发，并等到当前执行边界后再生效。'],
-  },
-  {
     id: 'auto-conservative',
     label: '自动保守',
     description: '80% 自动护栏：先保护当前执行的证据，再裁剪历史。',

@@ -131,6 +131,10 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       config: runtimeConfig.memory,
       setConfig: systemConfigActions.setMemoryConfig,
     },
+    proactiveCompanion: {
+      config: runtimeConfig.proactiveCompanion,
+      setConfig: systemConfigActions.setProactiveCompanionConfig,
+    },
     advancedRuntime: {
       config: runtimeConfig.advancedRuntime,
       setConfig: systemConfigActions.setAdvancedRuntimeConfig,

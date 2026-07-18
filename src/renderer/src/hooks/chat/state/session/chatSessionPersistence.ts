@@ -440,6 +440,7 @@ function normalizeRuntimeContextUsageEstimate(
     estimatedTokens,
     estimatedChars,
     contextWindow,
+    modelContextWindow: optionalWhen(isFiniteNumber, record.modelContextWindow),
     usableContextWindow,
     reservedOutputTokens,
     tokenPercent,
@@ -570,6 +571,8 @@ function normalizeRestoredRuntime(
     contextCompaction: {
       ...defaultRuntime.contextCompaction,
       ...rawRuntime.contextCompaction,
+      // 手动压缩已移除:旧落盘可能带 trigger:'manual',一律归一为 'auto'。
+      trigger: rawRuntime.contextCompaction?.trigger ? 'auto' : null,
       status:
         rawRuntime.contextCompaction?.status === 'pending-after-run' ||
         rawRuntime.contextCompaction?.status === 'compacting' ||
@@ -615,12 +618,21 @@ function normalizeRestoredContextView(
 ): ChatSession['contextView'] {
   if (!contextView) return null
 
-  const pipeline = contextView.pipeline ?? {
-    profile: contextView.trigger === 'manual' ? 'manual-aggressive' : 'auto-conservative',
-    stages: [],
-    budgetLanes: [],
-    notes: ['Restored legacy compacted view without pipeline metadata.'],
-  }
+  // 手动压缩已移除:旧落盘视图可能带 trigger:'manual' / profile:'manual-aggressive',
+  // 恢复时一律归一为 auto 口径(两个枚举值已从类型里删除)。
+  const storedPipeline = contextView.pipeline
+  const storedProfile = storedPipeline ? (storedPipeline.profile as string) : null
+  const pipeline =
+    storedPipeline && storedProfile !== 'manual-aggressive'
+      ? storedPipeline
+      : {
+          ...(storedPipeline ?? {
+            stages: [],
+            budgetLanes: [],
+            notes: ['Restored legacy compacted view without pipeline metadata.'],
+          }),
+          profile: 'auto-conservative' as const,
+        }
   const sourceGraph = contextView.sourceGraph ?? {
     sessionId: contextView.sessionId,
     capturedAt: contextView.createdAt,
@@ -635,6 +647,7 @@ function normalizeRestoredContextView(
   const usageSource = contextView.usageSource ?? 'local-estimate'
   return {
     ...contextView,
+    trigger: 'auto',
     parentViewId: toNullable(contextView.parentViewId),
     sourceGraph,
     evidenceLedger: contextView.evidenceLedger ?? [],
@@ -1094,9 +1107,29 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
 
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
+// 中止/崩溃可能把 html-artifact 块以 isStreaming:true 落盘;恢复时一律封口——流已不存在,
+// 不封会让块永久卡「生成中」占位并在每次进入会话时自动拉起全屏预览层。
+function sealStreamingHtmlArtifactBlocks(
+  messages: ChatSession['messages']
+): ChatSession['messages'] {
+  return messages.map((message) => {
+    if (!message.blocks.some((block) => block.type === 'html-artifact' && block.isStreaming))
+      return message
+
+    return {
+      ...message,
+      blocks: message.blocks.map((block) =>
+        block.type === 'html-artifact' && block.isStreaming
+          ? { ...block, isStreaming: false }
+          : block
+      ),
+    }
+  })
+}
+
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
-  const allMessages = stored.messages ?? []
+  const allMessages = sealStreamingHtmlArtifactBlocks(stored.messages ?? [])
   const totalCount = allMessages.length
   const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
   const needsPaging = totalCount > getMessageFullLoadThreshold()

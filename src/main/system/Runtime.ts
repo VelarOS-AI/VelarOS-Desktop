@@ -1,6 +1,10 @@
 import type { BrowserWindow } from 'electron'
 
-import type { AppCrewBrowserPreviewWindowRequest, PetChatReplyEvent } from '@velaros/ipc'
+import type {
+  AppCrewBrowserPreviewWindowRequest,
+  AppOpenPetWindowRequest,
+  PetChatReplyEvent,
+} from '@velaros/ipc'
 
 import type { SystemRuntime, WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import type { ConfigStore } from '../config/Store'
@@ -29,8 +33,9 @@ interface SystemRuntimeDesktopActions {
   /** hook 控制面 navigate_page：把主窗口导航到指定 hash 路由并聚焦。 */
   focusMainWindowAtPagePath?: (pagePath: string) => Promise<void>
   /** hook 控制面 pet_op：召唤/收回桌面宠物窗。 */
-  openPetWindow?: (request?: { locale?: string }) => Promise<void>
+  openPetWindow?: (request?: AppOpenPetWindowRequest) => Promise<void>
   closePetWindow?: () => void
+  isPetWindowEnabled?: () => boolean
   /** 桌宠管家：把管家回复推送到宠物窗（窗口已关则静默丢弃）。 */
   sendPetChatReply?: (event: PetChatReplyEvent) => void
   desktopPointerDriver?: DesktopPointerDriver

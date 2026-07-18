@@ -122,6 +122,7 @@ class MainServices {
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
   public async disposeAsync(): Promise<void> {
     this.cloudSessionHeartbeatTimers.dispose()
+    this.services.petProactiveCompanionService.dispose()
     await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
     await this.services.chatService.flushPendingWrites()

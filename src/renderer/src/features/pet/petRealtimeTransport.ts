@@ -1,3 +1,9 @@
+import {
+  HajimiTaskPromptFeatureGuidance,
+  HajimiTaskPromptFeatureIds,
+} from '@velaros/core/constants/hajimi'
+import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
+import { ReasoningLevelValues } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type { RealtimeAudioClientSecret } from '@velaros/core/types'
 
@@ -13,6 +19,14 @@ export interface PetRealtimeFunctionOutput {
   output: Record<string, unknown>
 }
 
+export interface PetRealtimeUsage {
+  responseId?: string
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  cachedInputTokens: number
+}
+
 export interface PetRealtimeTransportCallbacks {
   onListening: () => void
   onSpeechStarted: () => void
@@ -20,6 +34,7 @@ export interface PetRealtimeTransportCallbacks {
   onTranscriptDelta: (delta: string) => void
   onTranscriptDone: (transcript: string) => void
   onFunctionCalls: (calls: PetRealtimeFunctionCall[]) => void
+  onUsage: (usage: PetRealtimeUsage) => void
   onError: (message: string) => void
 }
 
@@ -49,7 +64,16 @@ interface OpenAIRealtimeServerEvent {
   delta?: unknown
   transcript?: unknown
   error?: { message?: unknown }
-  response?: { output?: unknown[] }
+  response?: {
+    id?: unknown
+    output?: unknown[]
+    usage?: {
+      input_tokens?: unknown
+      output_tokens?: unknown
+      total_tokens?: unknown
+      input_token_details?: { cached_tokens?: unknown }
+    }
+  }
 }
 
 interface GeminiFunctionCall {
@@ -75,10 +99,17 @@ const HajimiInstructions = [
   '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
   '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
   '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
-  'open_velaros_page 用于打开页面；show_velaros_guide 用于聚焦并讲解界面；',
+  'open_velaros_page 用于打开页面；',
   'start_velaros_task 用于把调研、写代码、网页自动化等重活交给当前配置的服务商执行。',
+  'create_velaros_scheduled_task 只在用户明确要求周期执行时创建定时任务；时间含糊就先问一个问题，不要重复失败调用。',
+  `派发任务时按用户要求选择能力和运行配置。${HajimiTaskPromptFeatureGuidance}`,
   '不要声称动作已经完成，除非工具结果明确成功；工具失败时直接向用户解释。',
 ].join('\n')
+
+function buildHajimiInstructions(secret: RealtimeAudioClientSecret): string {
+  const companionContext = secret.companionContext?.trim()
+  return companionContext ? `${HajimiInstructions}\n${companionContext}` : HajimiInstructions
+}
 
 const GeminiTools = [
   {
@@ -99,31 +130,141 @@ const GeminiTools = [
         },
       },
       {
-        name: 'show_velaros_guide',
-        description: '在 VelarOS 主窗口聚焦一个功能位置并展示简短教学。',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            anchorId: { type: 'STRING' },
-            title: { type: 'STRING' },
-            body: { type: 'STRING' },
-          },
-          required: ['title', 'body'],
-        },
-      },
-      {
         name: 'start_velaros_task',
-        description: '创建正式任务，让 VelarOS 当前配置的服务商执行较长或需要工具的工作。',
+        description: '创建正式任务，并按用户要求携带 Composer 能力和运行配置。',
         parameters: {
           type: 'OBJECT',
           properties: {
             message: { type: 'STRING' },
+            workspaceRoot: { type: 'STRING' },
             browserSiteUrl: { type: 'STRING' },
+            promptFeatures: {
+              type: 'ARRAY',
+              items: { type: 'STRING', enum: HajimiTaskPromptFeatureIds },
+              description: HajimiTaskPromptFeatureGuidance,
+            },
+            runProfile: { type: 'STRING', enum: RunProfileSelectionIds },
+            reasoningLevel: { type: 'STRING', enum: ReasoningLevelValues },
+            goalMode: { type: 'BOOLEAN' },
+            pureChatMode: { type: 'BOOLEAN' },
           },
           required: ['message'],
         },
       },
+      {
+        name: 'create_velaros_scheduled_task',
+        description: '按用户明确要求创建持久化定时任务；支持间隔、每日定点和 RRULE。',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            name: { type: 'STRING' },
+            prompt: { type: 'STRING' },
+            schedule: {
+              type: 'OBJECT',
+              properties: {
+                kind: { type: 'STRING', enum: ['interval', 'daily', 'rrule'] },
+                everyMinutes: { type: 'NUMBER' },
+                dailyTime: { type: 'STRING' },
+                rrule: { type: 'STRING' },
+                timezone: { type: 'STRING' },
+                startAt: { type: 'NUMBER' },
+              },
+            },
+            workspaceRoot: { type: 'STRING' },
+            browserUrl: { type: 'STRING' },
+            space: { type: 'STRING', enum: ['system', 'project', 'browser'] },
+            promptFeatures: {
+              type: 'ARRAY',
+              items: { type: 'STRING', enum: HajimiTaskPromptFeatureIds },
+              description: HajimiTaskPromptFeatureGuidance,
+            },
+            reasoningLevel: { type: 'STRING', enum: ReasoningLevelValues },
+            goalMode: { type: 'BOOLEAN' },
+          },
+          required: ['prompt'],
+        },
+      },
     ],
+  },
+] as const
+
+const OpenAIRealtimeTools = [
+  {
+    type: 'function',
+    name: 'open_velaros_page',
+    description: '在 VelarOS 主窗口打开指定页面；打开设置时可带设置页签。',
+    parameters: {
+      type: 'object',
+      properties: {
+        page: {
+          type: 'string',
+          enum: ['chat', 'workbench', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
+        },
+        settingsTab: { type: 'string' },
+      },
+      required: ['page'],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'start_velaros_task',
+    description: '创建正式任务，并按用户要求携带 Composer 能力和运行配置。',
+    parameters: {
+      type: 'object',
+      properties: {
+        message: { type: 'string' },
+        workspaceRoot: { type: 'string' },
+        browserSiteUrl: { type: 'string' },
+        promptFeatures: {
+          type: 'array',
+          items: { type: 'string', enum: HajimiTaskPromptFeatureIds },
+          description: HajimiTaskPromptFeatureGuidance,
+        },
+        runProfile: { type: 'string', enum: RunProfileSelectionIds },
+        reasoningLevel: { type: 'string', enum: ReasoningLevelValues },
+        goalMode: { type: 'boolean' },
+        pureChatMode: { type: 'boolean' },
+      },
+      required: ['message'],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'create_velaros_scheduled_task',
+    description: '按用户明确要求创建持久化定时任务；支持间隔、每日定点和 RRULE。',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        prompt: { type: 'string' },
+        schedule: {
+          type: 'object',
+          properties: {
+            kind: { type: 'string', enum: ['interval', 'daily', 'rrule'] },
+            everyMinutes: { type: 'number' },
+            dailyTime: { type: 'string' },
+            rrule: { type: 'string' },
+            timezone: { type: 'string' },
+            startAt: { type: 'number' },
+          },
+          additionalProperties: false,
+        },
+        workspaceRoot: { type: 'string' },
+        browserUrl: { type: 'string' },
+        space: { type: 'string', enum: ['system', 'project', 'browser'] },
+        promptFeatures: {
+          type: 'array',
+          items: { type: 'string', enum: HajimiTaskPromptFeatureIds },
+          description: HajimiTaskPromptFeatureGuidance,
+        },
+        reasoningLevel: { type: 'string', enum: ReasoningLevelValues },
+        goalMode: { type: 'boolean' },
+      },
+      required: ['prompt'],
+      additionalProperties: false,
+    },
   },
 ] as const
 
@@ -148,6 +289,27 @@ function parseOpenAIFunctionCall(value: unknown): Nullable<PetRealtimeFunctionCa
     name: record.name,
     callId: record.call_id,
     arguments: parseArguments(record.arguments),
+  }
+}
+
+function readTokenCount(value: unknown): number {
+  return isFiniteNumber(value) && value >= 0 ? Math.round(value) : 0
+}
+
+function parseOpenAIUsage(
+  response: OpenAIRealtimeServerEvent['response']
+): Nullable<PetRealtimeUsage> {
+  if (!response?.usage) return null
+  const inputTokens = readTokenCount(response.usage.input_tokens)
+  const outputTokens = readTokenCount(response.usage.output_tokens)
+  const totalTokens = readTokenCount(response.usage.total_tokens) || inputTokens + outputTokens
+  if (totalTokens <= 0) return null
+  return {
+    responseId: isString(response.id) ? response.id : undefined,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    cachedInputTokens: readTokenCount(response.usage.input_token_details?.cached_tokens),
   }
 }
 
@@ -233,15 +395,29 @@ export async function connectOpenAIRealtime(
     try {
       channel.send(
         JSON.stringify({
-          type: 'conversation.item.create',
-          item: {
-            type: 'message',
-            role: 'user',
-            content: [{ type: 'input_text', text: openingPrompt }],
+          type: 'session.update',
+          session: {
+            type: 'realtime',
+            instructions: buildHajimiInstructions(secret),
+            tools: OpenAIRealtimeTools,
+            tool_choice: 'auto',
           },
         })
       )
-      channel.send(JSON.stringify({ type: 'response.create' }))
+      const trimmedOpeningPrompt = openingPrompt.trim()
+      if (trimmedOpeningPrompt) {
+        channel.send(
+          JSON.stringify({
+            type: 'conversation.item.create',
+            item: {
+              type: 'message',
+              role: 'user',
+              content: [{ type: 'input_text', text: trimmedOpeningPrompt }],
+            },
+          })
+        )
+        channel.send(JSON.stringify({ type: 'response.create' }))
+      }
       ready = true
       callbacks.onListening()
       resolveReady()
@@ -285,6 +461,8 @@ export async function connectOpenAIRealtime(
       return
     }
     if (event.type === 'response.done') {
+      const usage = parseOpenAIUsage(event.response)
+      if (usage) callbacks.onUsage(usage)
       const calls = (event.response?.output ?? []).map(parseOpenAIFunctionCall).filter(isPresent)
       if (!calls.isEmpty) callbacks.onFunctionCalls(calls)
       else callbacks.onListening()
@@ -299,11 +477,11 @@ export async function connectOpenAIRealtime(
   try {
     const offer = await peer.createOffer()
     await peer.setLocalDescription(offer)
-    const offerSdp = offer.sdp?.trim()
+    const offerSdp = offer.sdp
     if (!offerSdp) throw new AppError('PLATFORM', '浏览器未生成有效的 WebRTC SDP。')
     let answerSdp: string
     if (answerFactory) {
-      answerSdp = (await answerFactory(offerSdp)).trim()
+      answerSdp = await answerFactory(offerSdp)
     } else {
       const response = await fetch(secret.realtimeEndpoint, {
         method: 'POST',
@@ -317,7 +495,7 @@ export async function connectOpenAIRealtime(
       if (!response.ok) {
         throw new AppError('NETWORK', `Realtime WebRTC 连接失败（HTTP ${response.status}）。`)
       }
-      answerSdp = (await response.text()).trim()
+      answerSdp = await response.text()
     }
     if (!answerSdp.startsWith('v=0')) {
       throw new AppError('NETWORK', 'Realtime WebRTC 返回了无效 SDP。')
@@ -517,7 +695,7 @@ export async function connectGeminiRealtime(
               },
               thinkingConfig: { thinkingLevel: mapGeminiThinkingLevel(secret.reasoningEffort) },
             },
-            systemInstruction: { parts: [{ text: HajimiInstructions }] },
+            systemInstruction: { parts: [{ text: buildHajimiInstructions(secret) }] },
             tools: GeminiTools,
             inputAudioTranscription: {},
             outputAudioTranscription: {},
@@ -541,14 +719,17 @@ export async function connectGeminiRealtime(
     if (message.setupComplete) {
       if (ready || disposed) return
       try {
-        socket.send(
-          JSON.stringify({
-            clientContent: {
-              turns: [{ role: 'user', parts: [{ text: openingPrompt }] }],
-              turnComplete: true,
-            },
-          })
-        )
+        const trimmedOpeningPrompt = openingPrompt.trim()
+        if (trimmedOpeningPrompt) {
+          socket.send(
+            JSON.stringify({
+              clientContent: {
+                turns: [{ role: 'user', parts: [{ text: trimmedOpeningPrompt }] }],
+                turnComplete: true,
+              },
+            })
+          )
+        }
         readyForAudio = true
         ready = true
         callbacks.onListening()

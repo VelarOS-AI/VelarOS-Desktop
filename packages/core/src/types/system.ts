@@ -355,6 +355,20 @@ export interface SystemMemoryConfig {
   capture: SystemMemoryCaptureConfig
 }
 
+/** 哈吉米主动陪伴的观察、注意力预算与发声策略；所有观察仅消费 VelarOS 本地状态。 */
+export interface SystemProactiveCompanionConfig {
+  enabled: boolean
+  voiceEnabled: boolean
+  observeMemory: boolean
+  quietHoursEnabled: boolean
+  quietHoursStart: number
+  quietHoursEnd: number
+  dailyInterruptionLimit: number
+  globalCooldownMinutes: number
+  topicCooldownMinutes: number
+  upcomingTaskLeadMinutes: number
+}
+
 /** OpenAI Realtime 当前内置音色；其他厂商仍允许填写自己的音色名称。 */
 export type SystemOpenAIRealtimeAudioVoice =
   | 'alloy'
@@ -427,6 +441,10 @@ export interface RealtimeAudioClientSecret {
   model: string
   voice: string
   reasoningEffort: SystemRealtimeAudioReasoningEffort
+  /** Velar 托管线路的当前账号作用域，用于本机用量隔离。 */
+  accountId?: string
+  /** 本机 Memory Tree 生成的有界灵魂上下文；只在建立会话时发给当前模型。 */
+  companionContext?: string
 }
 
 /** Velar 托管 WebRTC 信令请求；账号令牌由主进程附加，renderer 只提交 SDP。 */
@@ -487,6 +505,7 @@ export interface SystemConfig {
   appResourcePlugins: SystemAppResourcePluginConfig
   realtimeAudio: SystemRealtimeAudioConfig
   memory: SystemMemoryConfig
+  proactiveCompanion: SystemProactiveCompanionConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }
 

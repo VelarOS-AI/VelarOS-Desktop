@@ -17,6 +17,7 @@ import type {
   SystemGitConfig,
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
+  SystemProactiveCompanionConfig,
   SystemProjectDiscoveryConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
@@ -57,6 +58,9 @@ export interface UseSystemConfigActionsReturn {
   ) => Promise<Result<void>>
   setBrowserConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
+  setProactiveCompanionConfig: (
+    patch: Partial<SystemProactiveCompanionConfig>
+  ) => Promise<Result<void>>
   setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
   isToolEnabled: (toolName: string) => boolean
   setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
@@ -292,6 +296,18 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
+  const setProactiveCompanionConfig = useCallback(
+    async (patch: Partial<SystemProactiveCompanionConfig>): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        proactiveCompanion: {
+          ...current.proactiveCompanion,
+          ...patch,
+        },
+      })),
+    [persistConfig]
+  )
+
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
       persistConfig((current) => {
@@ -365,6 +381,7 @@ export function useSystemConfigActions({
     setProviderRuntimeConfig,
     setBrowserConfig,
     setMemoryConfig,
+    setProactiveCompanionConfig,
     setAdvancedRuntimeConfig,
     isToolEnabled,
     setToolEnabled,

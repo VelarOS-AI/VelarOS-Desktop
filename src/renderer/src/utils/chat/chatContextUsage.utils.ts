@@ -28,6 +28,13 @@ export interface ChatContextUsageDisplayMetrics {
   tokenPercentLabel: string
   usedTokenLabel: string
   totalTokenLabel: string
+  /**
+   * 仅旧落盘估算(200K 治理钳制时代,contextWindow≠modelContextWindow)才有值:
+   * Token 行按真实窗口展示容量,压缩水位另起一行用这两个标签说明。
+   * 2026-07-18 起水位按真实窗口计,新估算恒为 null。
+   */
+  governedPercentLabel: Nullable<string>
+  governedWindowLabel: Nullable<string>
   zoneBreakdownLabel: Nullable<string>
   zoneRows: ChatContextUsageZoneRow[]
 }
@@ -158,6 +165,7 @@ function mapRuntimeContextUsageEstimate(
     estimatedTokens: estimate.estimatedTokens,
     estimatedChars: estimate.estimatedChars,
     contextWindow: estimate.contextWindow,
+    modelContextWindow: estimate.modelContextWindow ?? estimate.contextWindow,
     usableContextWindow: estimate.usableContextWindow,
     reservedOutputTokens: estimate.reservedOutputTokens,
     tokenPercent,
@@ -198,18 +206,33 @@ export function buildChatContextUsageDisplayMetrics(
   usage: Pick<
     ContextUsageEstimate,
     'contextWindow' | 'usableContextWindow' | 'estimatedTokens' | 'percent' | 'tokenPercent'
-  >,
+  > & { modelContextWindow?: number },
   locale: string,
   runtimeEstimate?: LooseOptional<
     Pick<ChatRuntimeContextUsageEstimate, 'zoneDiagnostics' | 'pressureKind'>
   >
 ): ChatContextUsageDisplayMetrics {
   const zoneRows = buildZoneDisplayRows(runtimeEstimate?.zoneDiagnostics, locale)
+  // 展示容量必须是模型真实窗口。2026-07-18 起水位也按真实窗口计,新估算二字段恒等、
+  // 不再走治理拆分;旧落盘估算(200K 治理钳制时代)二者不等,仍按"Token 行真实窗口+
+  // 压缩水位附加行"渲染,避免历史数据把 1M 模型显示成 160K。
+  const modelContextWindow = usage.modelContextWindow ?? usage.contextWindow
+  const isGoverned = modelContextWindow > usage.contextWindow
+  const displayTokenPercent = isGoverned
+    ? Number(((usage.estimatedTokens / modelContextWindow) * 100).toFixed(2))
+    : usage.tokenPercent
   return {
     pressurePercentLabel: formatChatContextUsagePercent(usage.percent),
-    tokenPercentLabel: formatChatContextUsagePercent(usage.tokenPercent),
+    tokenPercentLabel: formatChatContextUsagePercent(displayTokenPercent),
     usedTokenLabel: formatRoundedKNumber(locale, usage.estimatedTokens),
-    totalTokenLabel: formatRoundedKNumber(locale, usage.usableContextWindow),
+    totalTokenLabel: formatRoundedKNumber(
+      locale,
+      isGoverned ? modelContextWindow : usage.usableContextWindow
+    ),
+    governedPercentLabel: isGoverned ? formatChatContextUsagePercent(usage.percent) : null,
+    governedWindowLabel: isGoverned
+      ? formatRoundedKNumber(locale, usage.usableContextWindow)
+      : null,
     zoneBreakdownLabel: buildZoneBreakdownLabel(runtimeEstimate?.zoneDiagnostics, locale),
     zoneRows,
   }

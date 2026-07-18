@@ -109,6 +109,11 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'realtime-audio-credential.bin')
   }
 
+  /** 哈吉米主动陪伴的本机决策/冷却账本。 */
+  public getPetProactiveStatePath(): string {
+    return join(this.getRootDir(), 'pet-proactive-state.json')
+  }
+
   /** 已验签 Desktop 路由清单的本机缓存。 */
   public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
     return join(this.getRootDir(), `desktop-routing-${market}.json`)

@@ -12,7 +12,11 @@ import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
 import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
-import type { ChatProviderId, UserActionCardResult } from '@velaros/core/types'
+import type {
+  ChatProviderId,
+  CloudAccountSnapshot,
+  UserActionCardResult,
+} from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
@@ -56,8 +60,13 @@ import { MemoryService } from '../memory/Service'
 import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { ModelService } from '../model/Service'
 import { PetButlerService } from '../pet/PetButlerService'
+import { PetProactiveCompanionService } from '../pet/PetProactiveCompanionService'
+import { buildPetSoulContext } from '../pet/PetSoulContext'
 import { RealtimeAudioService } from '../realtimeAudio/Service'
-import { AirJellyInjectorRuntime } from '../resources/AirJellyInjectorRuntime'
+import {
+  AirJellyDefaultChatModel,
+  AirJellyInjectorRuntime,
+} from '../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
@@ -74,6 +83,7 @@ import { httpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
+import { PetProactiveStateStore } from '../storage/pet/PetProactiveStateStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
@@ -176,6 +186,7 @@ class MainComposition {
       },
     })
     let officialPluginAccess = false
+    let currentCloudAccountSnapshot: Nullable<CloudAccountSnapshot> = null
     let synchronizeOfficialPluginAccess = async (_allowed: boolean): Promise<void> => undefined
     let announcePluginCatalogChange = (): void => undefined
     const cloudAccountService = new CloudAccountService(
@@ -190,8 +201,9 @@ class MainComposition {
       () =>
         BrowserWindow.getAllWindows().some(
           (window) => !window.isDestroyed() && window.isFocused()
-        ) && powerMonitor.getSystemIdleTime() < 5 * 60,
+      ) && powerMonitor.getSystemIdleTime() < 5 * 60,
       (snapshot) => {
+        currentCloudAccountSnapshot = snapshot
         officialPluginAccess = !!snapshot?.account.official || !!snapshot?.account.administrator
         void synchronizeOfficialPluginAccess(officialPluginAccess).catch((error) => {
           Log.tag('airjelly-injector').warn('官方插件身份同步失败', error)
@@ -233,7 +245,7 @@ class MainComposition {
       await airJellyInjectorRuntime.synchronize()
       const airJellyProvider = 'airjelly' as ChatProviderId
       if (providerScriptRegistry.supportsProvider(airJellyProvider)) {
-        configService.selectChatProviderDefault(airJellyProvider, 'lite')
+        configService.selectChatProviderDefault(airJellyProvider, AirJellyDefaultChatModel)
       } else {
         configService.selectChatProviderDefault('velar')
       }
@@ -463,9 +475,28 @@ class MainComposition {
       {
         sendReply: (event) => this.desktopActions.sendPetChatReply?.(event),
         isMemoryEnabled: () => configService.systemConfig.memory.enabled,
+        ownerDisplayName: () => currentCloudAccountSnapshot?.account.displayName ?? '',
       }
     )
     petButlerService.registerIpcHandlers()
+    const petProactiveCompanionService = new PetProactiveCompanionService({
+      memoryDomain: memoryRuntime.memoryDomainService,
+      scheduledTasks: scheduledTaskService,
+      stateStore: new PetProactiveStateStore(storagePathService.getPetProactiveStatePath()),
+      getConfig: () => configService.systemConfig.proactiveCompanion,
+      isMemoryEnabled: () => configService.systemConfig.memory.enabled,
+      isPetEnabled: () => this.desktopActions.isPetWindowEnabled?.() === true,
+      isBusy: () => petButlerService.isBusy,
+      deliver: async (message, speak) => {
+        await this.desktopActions.openPetWindow?.({
+          greeting: message,
+          greetingAutoDismissMs: 12_000,
+          wakeBeforeGreeting: true,
+          speakGreeting: speak,
+        })
+      },
+    })
+    petProactiveCompanionService.start()
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
@@ -503,8 +534,17 @@ class MainComposition {
       realtimeAudioService: new RealtimeAudioService(
         configService,
         new RealtimeAudioCredentialStore(),
-        { velarClient: cloudAccountService }
+        {
+          velarClient: cloudAccountService,
+          companionContextProvider: () =>
+            buildPetSoulContext({
+              memoryDomain: memoryRuntime.memoryDomainService,
+              memoryEnabled: configService.systemConfig.memory.enabled,
+              ownerDisplayName: currentCloudAccountSnapshot?.account.displayName,
+            }),
+        }
       ),
+      petProactiveCompanionService,
       scheduledTaskService,
       flaggedTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
@@ -932,13 +972,19 @@ function createVelarHookCommandGateway(
           'hook.create_scheduled_task.space'
         ),
         workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
+        browserUrl: toNullable(normalizeHookText(command.browserUrl)),
+        provider: toNullable(command.config?.provider),
+        model: toNullable(normalizeHookText(command.config?.model)),
+        reasoningLevel: toNullable(command.config?.reasoningLevel),
+        promptFeatures: command.config?.promptFeatures,
+        goalMode: command.config?.goalMode,
         enabled: command.enabled ?? true,
       })
       return { created: true, taskId: task.id, name: task.name }
     },
     compactSession: async (command, authorization) => {
       // 压缩看门/contextViewStore 记账都在 renderer——把驱动事件发给目标窗口，
-      // 由 renderer 走 compactSessionContext(sessionId,'manual') 完整链路（等价 UI 触发）。
+      // 测试驱动:由 renderer 走 compactSessionContext(sessionId) 内部压缩循环(手动压缩功能已移除)。
       const sessionId = command.sessionId.trim()
       const { window } = await resolveAndFocusHookWindow(sessionId, {
         waitBridgeReady: true,

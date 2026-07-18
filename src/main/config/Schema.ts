@@ -118,6 +118,21 @@ export const PersistedMemoryConfigSchema = z
   })
   .partial()
 
+export const PersistedProactiveCompanionConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    voiceEnabled: z.boolean().optional(),
+    observeMemory: z.boolean().optional(),
+    quietHoursEnabled: z.boolean().optional(),
+    quietHoursStart: z.number().int().min(0).max(23).optional(),
+    quietHoursEnd: z.number().int().min(0).max(23).optional(),
+    dailyInterruptionLimit: z.number().int().min(0).max(24).optional(),
+    globalCooldownMinutes: z.number().int().min(1).max(1440).optional(),
+    topicCooldownMinutes: z.number().int().min(1).max(10080).optional(),
+    upcomingTaskLeadMinutes: z.number().int().min(1).max(1440).optional(),
+  })
+  .partial()
+
 /** 浏览器默认行为配置。 */
 export const PersistedBrowserConfigSchema = z
   .object({
@@ -240,6 +255,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
     .partial()
     .optional(),
   memory: PersistedMemoryConfigSchema.optional(),
+  proactiveCompanion: PersistedProactiveCompanionConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })
 

@@ -8,6 +8,12 @@ export interface ContextUsageEstimate {
   estimatedTokens: number
   estimatedChars: number
   contextWindow: number
+  /**
+   * 模型真实上下文窗口。现与 contextWindow 恒等(2026-07-18 起水位按真实窗口计);
+   * 保留双字段是因为旧落盘估算里 contextWindow 是 200K 治理钳制口径、二者不等,
+   * 展示层靠对比二字段决定是否渲染"压缩水位/治理窗口"附加行。
+   */
+  modelContextWindow: number
   /** 扣除输出预留与安全余量后的可用窗口；未启用预算调优时等于 contextWindow。 */
   usableContextWindow: number
   /** 本次计量采用的输出预留 token 数（未启用时为 0）。 */
@@ -36,19 +42,12 @@ export interface EstimateContextUsageOptions {
   calibrationFactor?: LooseOptional<number>
 }
 
-export const ContextUsageManualCompactionPercent = 50
-export const ContextUsageHighWatermarkPercent = ContextUsageManualCompactionPercent
+// 高水位:指示器 warning 色调与 pipeline 高水位阶段的阈值。手动压缩功能已移除
+// (2026-07-18 用户裁决:压缩由内部看门自治),不存在"手动压缩门槛"这一概念。
+export const ContextUsageHighWatermarkPercent = 50
 export const ContextUsageSemanticPreSummaryPercent = 75
 export const ContextUsageCompactionPercent = 80
 export const ContextUsagePayloadCompactionChars = 400_000
-/**
- * 治理窗口上限（tokens）：百分比水位一律按 min(模型窗口, 本上限) 计。
- * 超大窗口（如 1M）下，80% 水位≈78 万 tokens 实际不可达——压缩、语义预摘要、
- * 转交降级判定整套百分比治理会休眠，历史无界增长只剩注意力路由器兜底，
- * 成本与时延失去约束。按治理窗口计百分比后，大窗口模型的治理行为与 200K 窗口一致；
- * 小于上限的窗口不受影响（min 取模型窗口本身）。
- */
-export const ContextUsageGovernedWindowTokens = 200_000
 
 const ContextUsagePayloadWindowChars = Math.ceil(
   ContextUsagePayloadCompactionChars / (ContextUsageCompactionPercent / 100),
@@ -423,9 +422,11 @@ export function estimateContextUsage(
   const modelContextWindow = isFiniteNumber(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
-  // 治理窗口：百分比/可用预算按 min(模型窗口, 治理上限) 计（见常量注释）；
-  // 返回值里的 contextWindow 保持治理后的口径，让所有百分比消费方一致。
-  const contextWindow = Math.min(modelContextWindow, ContextUsageGovernedWindowTokens)
+  // 水位一律按模型真实窗口百分比计(2026-07-18 用户裁决,推翻旧 min(模型窗口,200K) 治理
+  // 钳制):每请求体积另有注意力路由器/microCompaction/回收阶梯独立约束,硬钳制会让 1M
+  // 容量对会话不可用(长内容被提前折叠/裁剪)。contextWindow 与 modelContextWindow 因此
+  // 恒等;两字段都保留——旧落盘估算里二者不等,展示层的治理拆分要靠对比才能正确渲染。
+  const contextWindow = modelContextWindow
   // 预算调优为可选项：仅当调用方提供输出预留/安全余量时，才把百分比改对“可用窗口”计量；
   // 否则退化为旧行为（usable == contextWindow），保证既有调用与测试不变。
   const hasBudgetTuning =
@@ -449,6 +450,7 @@ export function estimateContextUsage(
     estimatedTokens,
     estimatedChars,
     contextWindow,
+    modelContextWindow,
     usableContextWindow,
     reservedOutputTokens,
     tokenPercent,

@@ -11,7 +11,6 @@ import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeat
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AppLocale,
-  ChatContextCompactionTrigger,
   ChatHookArmHandoffEvent,
   ChatHookCompactSessionEvent,
   ChatHookFocusSessionEvent,
@@ -103,7 +102,7 @@ interface UseChatGatewayBridgesOptions {
   flushSessionCache: (sessionId: string) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   /** hook compact_session 驱动的真实手动压缩入口（useChatContextCompaction 提供）。 */
-  compactSessionContext: (sessionId: string, trigger: ChatContextCompactionTrigger) => Promise<void>
+  compactSessionContext: (sessionId: string) => Promise<void>
 }
 
 export function useChatGatewayBridges({
@@ -430,11 +429,11 @@ export function useChatGatewayBridges({
     bumpChatConversationVersion()
   })
 
-  /** hook compact_session：对目标会话执行真实手动压缩（等价 UI 触发，含 contextViewStore/转交记账）。 */
+  /** hook compact_session：测试驱动——对目标会话跑一次内部压缩循环(手动压缩功能已移除)。 */
   const handleHookCompactSession = useMemoizedFn((event: ChatHookCompactSessionEvent): void => {
     const sessionId = event.sessionId.trim()
     if (!sessionId) return
-    void compactSessionContext(sessionId, 'manual').catch((error) => {
+    void compactSessionContext(sessionId).catch((error) => {
       log.error('hook compact session failed', { error, sessionId })
     })
   })

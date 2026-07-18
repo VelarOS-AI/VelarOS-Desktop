@@ -80,7 +80,7 @@ export const DefaultSystemConfig: SystemConfig = {
       openai: {
         baseURL: 'https://api.openai.com/v1',
         model: 'gpt-realtime-2.1',
-        voice: 'marin',
+        voice: 'coral',
         reasoningEffort: 'low',
       },
       google: {
@@ -102,6 +102,18 @@ export const DefaultSystemConfig: SystemConfig = {
       computerUse: true,
       execution: true,
     },
+  },
+  proactiveCompanion: {
+    enabled: true,
+    voiceEnabled: true,
+    observeMemory: true,
+    quietHoursEnabled: true,
+    quietHoursStart: 23,
+    quietHoursEnd: 8,
+    dailyInterruptionLimit: 6,
+    globalCooldownMinutes: 30,
+    topicCooldownMinutes: 360,
+    upcomingTaskLeadMinutes: 30,
   },
   advancedRuntime: {
     runProfileOverride: 'auto',

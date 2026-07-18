@@ -30,7 +30,7 @@ function resolveBrowserPreviewWindowLocale(): Nullable<AppLocale> {
 /** 桌面宠物窗：独立透明小窗，只挂静态 i18n，不进主应用运行时。 */
 interface PetWindowRuntimeConfig {
   locale: AppLocale
-  greeting: Nullable<{ text: string; autoDismissMs?: number }>
+  greeting: Nullable<{ text: string; autoDismissMs?: number; speak?: boolean }>
 }
 
 function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
@@ -48,6 +48,7 @@ function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
           ...(Number.isFinite(parsedAutoDismissMs) && parsedAutoDismissMs > 0
             ? { autoDismissMs: parsedAutoDismissMs }
             : {}),
+          ...(route.searchParams.get('speakGreeting') === 'true' ? { speak: true } : {}),
         }
       : null,
   }

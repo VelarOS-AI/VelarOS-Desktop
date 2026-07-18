@@ -354,6 +354,8 @@ export interface AppOpenPetWindowRequest {
   wakeBeforeGreeting?: boolean
   /** 问候气泡自动收起时间；普通管家回复仍使用自己的默认时长。 */
   greetingAutoDismissMs?: number
+  /** 使用 Chromium 本地 TTS 播放问候；不会建立云端语音会话或打开麦克风。 */
+  speakGreeting?: boolean
 }
 
 /** 宠物窗请求主进程弹出原生右键菜单；文案由当前 renderer locale 统一提供。 */
@@ -387,7 +389,7 @@ export interface PetChatSendResult {
 /** 主进程 → 宠物窗的管家回复推送；error 走错误码由渲染层 i18n 成状态提示。 */
 export type PetChatReplyEvent =
   | { kind: 'wake' }
-  | { kind: 'reply'; text: string; autoDismissMs?: number }
+  | { kind: 'reply'; text: string; autoDismissMs?: number; speak?: boolean }
   | { kind: 'error'; code: 'model-missing' | 'failed' }
 
 export type DesktopUpdatePhase =

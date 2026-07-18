@@ -153,7 +153,7 @@ export function useChatConfigState({
 
   // 插件事件先由 SystemConfigProvider 注册 renderer 侧 provider manifest，再更新这里的
   // runtime config。每一次运行时配置同步后都重读 chat：安装完成会连续产生「脚本就绪」
-  // 和「激活事务完成」两次同步，后一次才保证主进程已经持久化 airjelly/lite。
+  // 和「激活事务完成」两次同步，后一次才保证主进程已经持久化 AirJelly 默认档位。
   useEffect(() => {
     if (!isReady || !providerRuntimeConfigs.some(({ provider }) => provider === 'airjelly')) return
     void refresh()

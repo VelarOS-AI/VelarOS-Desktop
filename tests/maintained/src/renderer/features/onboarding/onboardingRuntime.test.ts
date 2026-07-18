@@ -750,6 +750,13 @@ void describe('onboarding runtime', () => {
       new URL('../../../../../../src/renderer/src/features/pet/PetWindowPage.tsx', import.meta.url),
       'utf8'
     )
+    const petRealtimeVoiceSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/pet/usePetRealtimeVoice.ts',
+        import.meta.url
+      ),
+      'utf8'
+    )
 
     assert.match(hostSource, /definition\.id === NewUserTour\.id[\s\S]*?petDismiss\(\)/)
     assert.match(hostSource, /currentStep\?\.id === 'finish'[\s\S]*?openPetWindow\(/)
@@ -764,6 +771,17 @@ void describe('onboarding runtime', () => {
       petWindowSource,
       /useState<Nullable<string>>\([\s\S]*?toNullable\(initialGreeting\?\.text\)/
     )
+    assert.match(
+      petWindowSource,
+      /openingLine: t\('tour\.petRealtimeOpeningLine'\)[\s\S]*?continuationPrompt: t\('tour\.petRealtimeContinuationPrompt'\)/
+    )
+    const openingLineCommit = petRealtimeVoiceSource.indexOf(
+      'setTranscript(immediateOpeningLine)'
+    )
+    const credentialRequest = petRealtimeVoiceSource.indexOf('createRealtimeAudioClientSecret')
+    assert.notEqual(openingLineCommit, -1)
+    assert.notEqual(credentialRequest, -1)
+    assert.ok(openingLineCommit < credentialRequest)
   })
 
   void test('queues the once-per-version update guide behind onboarding and anchors it to visible progress', () => {

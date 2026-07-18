@@ -170,10 +170,10 @@ void describe('RealtimeAudioService', () => {
     }
     assert.equal(bodyText.includes('sk-long-lived-secret'), false)
     assert.equal(body.session.model, 'gpt-realtime-2.1')
-    assert.equal(body.session.audio.output.voice, 'marin')
+    assert.equal(body.session.audio.output.voice, 'coral')
     assert.deepEqual(
       body.session.tools.map(({ name }) => name),
-      ['open_velaros_page', 'show_velaros_guide', 'start_velaros_task']
+      ['open_velaros_page', 'start_velaros_task', 'create_velaros_scheduled_task']
     )
     assert.equal(secret.value, 'ek_test_ephemeral')
     assert.equal(secret.transport, 'openai-webrtc')
@@ -231,7 +231,7 @@ void describe('RealtimeAudioService', () => {
         },
         createRealtimeAudioWebRtcCall: async (request) => {
           forwardedSdp = request.sdp
-          return { sdp: 'v=0\r\no=cloud-answer' }
+          return { sdp: 'v=0\r\no=cloud-answer\r\n' }
         },
       },
     })
@@ -244,10 +244,10 @@ void describe('RealtimeAudioService', () => {
       realtimeEndpoint: 'velar://realtime/calls',
     })
     assert.equal(requestCount, 1)
-    assert.deepEqual(await service.createWebRtcCall({ sdp: '  v=0\r\no=desktop-offer  ' }), {
-      sdp: 'v=0\r\no=cloud-answer',
+    assert.deepEqual(await service.createWebRtcCall({ sdp: 'v=0\r\no=desktop-offer' }), {
+      sdp: 'v=0\r\no=cloud-answer\r\n',
     })
-    assert.equal(forwardedSdp, 'v=0\r\no=desktop-offer')
+    assert.equal(forwardedSdp, 'v=0\r\no=desktop-offer\r\n')
   })
 
   void test('refuses to mint a client secret while realtime voice is disabled', async () => {

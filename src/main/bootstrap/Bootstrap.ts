@@ -71,6 +71,7 @@ class MainBootstrap {
         focusMainWindowAtPagePath: this.windowManager.focusMainWindowAtPagePath,
         openPetWindow: this.windowManager.openPetWindow,
         closePetWindow: this.windowManager.closePetWindow,
+        isPetWindowEnabled: this.windowManager.isPetWindowEnabled,
         sendPetChatReply: this.windowManager.sendPetChatReply,
         findWorkbenchWindowByRootPath: this.windowManager.findWorkbenchWindowByRootPath,
         openWorkbenchWindowForRoot: this.windowManager.openWorkbenchWindowForRoot,

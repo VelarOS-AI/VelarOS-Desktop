@@ -79,6 +79,8 @@ export interface ChatRuntimeContextUsageEstimate {
   estimatedTokens: number
   estimatedChars: number
   contextWindow: number
+  /** 模型真实窗口(未经治理钳制);旧落盘估算可能缺失,消费方回落 contextWindow。 */
+  modelContextWindow?: number
   usableContextWindow: number
   reservedOutputTokens: number
   tokenPercent: number

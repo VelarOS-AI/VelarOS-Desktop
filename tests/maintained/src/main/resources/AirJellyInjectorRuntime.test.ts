@@ -7,15 +7,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
+import { getResolvedProviderModel } from '@velaros/core/constants/chat'
 import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros/core/types'
 import { ProviderScriptRegistry } from '@velaros/model-runtime'
 
-import { AirJellyInjectorRuntime } from '../../../../../src/main/resources/AirJellyInjectorRuntime'
+import {
+  AirJellyDefaultChatModel,
+  AirJellyInjectorRuntime,
+} from '../../../../../src/main/resources/AirJellyInjectorRuntime'
 import type { AirJellyInjectorRuntimeSpec } from '../../../../../src/main/storage/resources/AirJellyInjectorArtifactStore'
 
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 
 void describe('AirJellyInjectorRuntime', () => {
+  void test('uses Ultra as the shared settings and chat default', () => {
+    assert.equal(AirJellyDefaultChatModel, 'ultra')
+  })
+
   void test('keeps ciphertext on disk, registers from memory, and revokes on access loss', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-airjelly-injector-'))
     try {
@@ -28,8 +36,13 @@ void describe('AirJellyInjectorRuntime', () => {
             id: 'airjelly',
             label: 'AirJelly',
             description: 'Test connector',
-            defaultModel: 'auto',
-            models: [{ id: 'auto', label: 'Auto' }]
+            defaultModel: 'ultra',
+            models: [
+              { id: 'auto', label: 'Auto' },
+              { id: 'lite', label: 'Lite' },
+              { id: 'pro', label: 'Pro' },
+              { id: 'ultra', label: 'Ultra' }
+            ]
           }
         }
       `)
@@ -90,6 +103,10 @@ void describe('AirJellyInjectorRuntime', () => {
 
       await runtime.setOfficialAccess(true)
       assert.equal(registry.supportsProvider(AirJellyProviderId), true)
+      assert.equal(
+        getResolvedProviderModel(AirJellyProviderId, AirJellyDefaultChatModel),
+        'ultra'
+      )
       assert.equal(refreshes, 1)
       assert.equal(changes, 1)
 

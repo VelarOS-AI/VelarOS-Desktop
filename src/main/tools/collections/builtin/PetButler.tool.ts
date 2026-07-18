@@ -8,11 +8,19 @@
  */
 import { z } from 'zod'
 
+import {
+  HajimiTaskPromptFeatureGuidance,
+  normalizeHajimiReasoningLevel,
+  normalizeHajimiRunProfile,
+  normalizeHajimiTaskPromptFeatures,
+} from '@velaros/core/constants/hajimi'
 import { AppError } from '@velaros/core/error'
 import type {
+  ScheduledTaskSchedule,
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookNavigatePageId,
+  VelarHookSendTaskConfig,
 } from '@velaros/core/types'
 
 import { searchProductManual } from '../../../pet/ProductManual'
@@ -104,53 +112,6 @@ const petNavigate = defineVelaTool<{
     ),
 })
 
-const petSpotlight = defineVelaTool<{
-  title: string
-  body: string
-  anchor_id?: string
-}>({
-  name: 'pet_spotlight',
-  role: 'execute',
-  category: 'general',
-  summary: '在主窗口弹一个聚光讲解气泡（引导系统），给用户指出并解释某个功能。',
-  suitable: ['用户问「某功能在哪/怎么用」，需要在主窗口现场指给用户看。'],
-  forbidden: ['不要用它输出长篇内容——气泡是短讲解，正文控制在两三句。'],
-  protocol: ['通常先 pet_navigate 到对应页面，再 spotlight 讲解；讲解完在回复里用一句话收尾。'],
-  usage: ['title/body 传最终文案；anchor_id 传引导锚点 id（不知道就省略，气泡居中显示）。'],
-  examples: [
-    { title: '插件市场', body: '第三方能力都从这里装，装完即刻生效。', anchor_id: 'nav-plugins' },
-  ],
-  notes: ['气泡是一次性的：新 show 会顶掉旧气泡；用户关掉即结束，无需等待应答。'],
-  schema: z.object({
-    title: z.string().describe(parameterDescription({ description: '气泡标题（最终文案）。' })),
-    body: z.string().describe(parameterDescription({ description: '气泡正文，两三句以内。' })),
-    anchor_id: z
-      .string()
-      .optional()
-      .describe(
-        parameterDescription({ description: '锚点 id（tourAnchors 注册表）；未知锚点自动居中。' })
-      ),
-  }),
-  permissions: [],
-  isConcurrencySafe: () => false,
-  hideWhenUnavailable: true,
-  isAvailable: isPetButlerSession,
-  execute: async (input) =>
-    JSON.stringify(
-      await runControl({
-        kind: 'guide_op',
-        source: 'pet-butler',
-        op: 'show',
-        bubble: {
-          anchorId: input.anchor_id,
-          title: input.title,
-          body: input.body,
-          showNext: true,
-        },
-      })
-    ),
-})
-
 const petAppConfig = defineVelaTool<{
   key: 'chat' | 'system'
   patch?: Record<string, unknown>
@@ -198,6 +159,12 @@ const petAppConfig = defineVelaTool<{
 const petDispatchTask = defineVelaTool<{
   message: string
   workspace_root?: string
+  browser_site_url?: string
+  prompt_features?: string[]
+  run_profile?: string
+  reasoning_level?: string
+  goal_mode?: boolean
+  pure_chat_mode?: boolean
 }>({
   name: 'pet_dispatch_task',
   role: 'execute',
@@ -209,8 +176,17 @@ const petDispatchTask = defineVelaTool<{
     '不要重复派发同一件事——派完就在回复里告诉用户已开工。',
   ],
   protocol: ['message 必须自包含（目标、上下文、完成判据），新会话没有你们的对话历史。'],
-  usage: ['message 传完整任务描述；操作某个项目时带 workspace_root（绝对路径）。'],
-  examples: [{ message: '调研 Electron 窗口透明穿透方案，输出可行清单与推荐。' }],
+  usage: [
+    'message 传完整任务描述；操作项目时带 workspace_root；需要特定呈现/插件时带 prompt_features。',
+    HajimiTaskPromptFeatureGuidance,
+  ],
+  examples: [
+    {
+      message: '用 HTML 页面展示本周数据。',
+      prompt_features: ['html-artifact'],
+      run_profile: 'balanced',
+    },
+  ],
   notes: ['派发后主窗口会打开并聚焦到新会话；你不需要跟踪它的进度。'],
   schema: z.object({
     message: z
@@ -222,6 +198,12 @@ const petDispatchTask = defineVelaTool<{
       .string()
       .optional()
       .describe(parameterDescription({ description: '目标项目根目录绝对路径（项目类任务）。' })),
+    browser_site_url: z.string().optional(),
+    prompt_features: z.array(z.string()).optional().catch([]).describe(HajimiTaskPromptFeatureGuidance),
+    run_profile: z.string().optional(),
+    reasoning_level: z.string().optional(),
+    goal_mode: z.boolean().optional(),
+    pure_chat_mode: z.boolean().optional(),
   }),
   permissions: [],
   isConcurrencySafe: () => false,
@@ -229,15 +211,140 @@ const petDispatchTask = defineVelaTool<{
   isAvailable: isPetButlerSession,
   execute: async (input) => {
     const sessionId = `session-pet-${Math.random().toString(36).slice(2, 10)}`
+    const config: VelarHookSendTaskConfig = {
+      ...(input.prompt_features
+        ? { promptFeatures: normalizeHajimiTaskPromptFeatures(input.prompt_features) }
+        : {}),
+      ...(normalizeHajimiRunProfile(input.run_profile)
+        ? { runProfile: normalizeHajimiRunProfile(input.run_profile) }
+        : {}),
+      ...(normalizeHajimiReasoningLevel(input.reasoning_level)
+        ? { reasoningLevel: normalizeHajimiReasoningLevel(input.reasoning_level) }
+        : {}),
+      ...(isBoolean(input.goal_mode) ? { goalMode: input.goal_mode } : {}),
+      ...(isBoolean(input.pure_chat_mode) ? { pureChatMode: input.pure_chat_mode } : {}),
+    }
     const result = await runControl({
       kind: 'send_task',
       source: 'pet-butler',
       sessionId,
       message: input.message,
       workspaceRoot: input.workspace_root,
+      browserSiteUrl: input.browser_site_url,
+      config: Object.keys(config).length ? config : undefined,
     })
     // 把派发出去的会话 id 一并给模型，便于口头汇报（不需要它跟踪进度）。
     return JSON.stringify({ ...result, dispatched_session_id: sessionId })
+  },
+})
+
+function parsePetSchedule(input: {
+  schedule_kind?: string
+  every_minutes?: number
+  daily_time?: string
+  rrule?: string
+  timezone?: string
+}): Nullable<ScheduledTaskSchedule> {
+  const kind = input.schedule_kind?.trim().toLowerCase()
+  if (kind === 'interval' || isFiniteNumber(input.every_minutes))
+    return isFiniteNumber(input.every_minutes)
+      ? { kind: 'interval', everyMs: Math.max(60_000, Math.round(input.every_minutes * 60_000)) }
+      : null
+  if (kind === 'rrule' || isNonBlankString(input.rrule)) {
+    const rrule = input.rrule?.trim().replace(/^RRULE:/iu, '')
+    if (!rrule) return null
+    return {
+      kind: 'rrule',
+      rrule,
+      timezone: input.timezone?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      startAt: Date.now(),
+    }
+  }
+  const match = input.daily_time?.trim().match(/^(\d{1,2}):(\d{2})$/u)
+  if (!match) return null
+  const minuteOfDay = +match[1] * 60 + +match[2]
+  return minuteOfDay >= 0 && minuteOfDay < 1440 ? { kind: 'daily', minuteOfDay } : null
+}
+
+const petCreateScheduledTask = defineVelaTool<{
+  name: string
+  prompt: string
+  schedule_kind?: string
+  every_minutes?: number
+  daily_time?: string
+  rrule?: string
+  timezone?: string
+  workspace_root?: string
+  space?: 'system' | 'project' | 'browser'
+  browser_url?: string
+  prompt_features?: string[]
+  reasoning_level?: string
+  goal_mode?: boolean
+}>({
+  name: 'pet_create_scheduled_task',
+  role: 'execute',
+  category: 'general',
+  summary: '按用户明确要求创建定时任务；支持间隔、每日定点和 RRULE。',
+  suitable: ['用户明确要求以后按固定时间或周期自动执行、检查、提醒或汇报。'],
+  forbidden: ['时间含糊时先问一个简短问题；一次失败后不要原样重复调用。'],
+  protocol: [
+    'interval 传 every_minutes；daily 传 daily_time=HH:mm；复杂周期传 rrule 和 timezone。',
+    '创建是持久化动作，只有用户明确要求时调用。',
+  ],
+  usage: [HajimiTaskPromptFeatureGuidance],
+  examples: [
+    {
+      name: '每日项目进度',
+      prompt: '汇总今天未完成的开发任务并给出明日优先级。',
+      schedule_kind: 'daily',
+      daily_time: '18:00',
+    },
+  ],
+  notes: ['配置项写错时忽略单项并采用系统默认；任务正文与时间有效就继续创建。'],
+  schema: z.object({
+    name: z.string().catch('哈吉米定时任务'),
+    prompt: z.string(),
+    schedule_kind: z.string().optional(),
+    every_minutes: z.number().optional(),
+    daily_time: z.string().optional(),
+    rrule: z.string().optional(),
+    timezone: z.string().optional(),
+    workspace_root: z.string().optional(),
+    space: z.enum(['system', 'project', 'browser']).optional().catch('system'),
+    browser_url: z.string().optional(),
+    prompt_features: z.array(z.string()).optional().catch([]),
+    reasoning_level: z.string().optional(),
+    goal_mode: z.boolean().optional(),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  hideWhenUnavailable: true,
+  isAvailable: isPetButlerSession,
+  execute: async (input) => {
+    const schedule = parsePetSchedule(input)
+    if (!schedule)
+      return JSON.stringify({
+        success: false,
+        retryable: false,
+        error: '时间或周期不完整，请向用户确认一次，不要重复调用。',
+      })
+    return JSON.stringify(
+      await runControl({
+        kind: 'create_scheduled_task',
+        source: 'pet-butler',
+        name: input.name.trim() || '哈吉米定时任务',
+        prompt: input.prompt.trim(),
+        schedule,
+        workspaceRoot: input.workspace_root,
+        space: input.space ?? 'system',
+        browserUrl: input.browser_url,
+        config: {
+          promptFeatures: normalizeHajimiTaskPromptFeatures(input.prompt_features),
+          reasoningLevel: normalizeHajimiReasoningLevel(input.reasoning_level),
+          goalMode: input.goal_mode,
+        },
+      })
+    )
   },
 })
 
@@ -245,10 +352,10 @@ const petManual = defineVelaTool<{ query?: string }>({
   name: 'pet_manual',
   role: 'inspect',
   category: 'general',
-  summary: '查 VelarOS 产品手册：功能是什么、怎么用、入口在哪、可用的导航/聚光参数。',
+  summary: '查 VelarOS 产品手册：功能是什么、怎么用以及入口在哪。',
   suitable: [
     '用户问某功能怎么用、某配置在哪改、软件能不能做某事——先查手册再回答。',
-    '准备现场教学前查入口：返回的 location 直接喂 pet_navigate，anchor_id 直接喂 pet_spotlight。',
+    '需要带用户到功能入口时，返回的 location 可直接喂给 pet_navigate。',
   ],
   forbidden: ['手册没覆盖的问题不要编造——直接承认不确定，或派 pet_dispatch_task 深查。'],
   usage: ['query 传关键词（功能名/俗称均可）；不传或传空返回全目录索引。'],
@@ -277,10 +384,9 @@ const petManual = defineVelaTool<{ query?: string }>({
         name: entry.name,
         content: entry.content,
         navigate: entry.location ?? null,
-        anchor_id: entry.anchorId ?? null,
       })),
       hint: entries.length
-        ? 'navigate 字段可直接作为 pet_navigate 参数（page/settingsTab/settingsFocus），anchor_id 直接给 pet_spotlight。'
+        ? 'navigate 字段可直接作为 pet_navigate 参数（page/settingsTab/settingsFocus）。'
         : '没有命中条目：换个关键词，或空 query 拿全目录。',
     })
   },
@@ -290,7 +396,7 @@ const petManual = defineVelaTool<{ query?: string }>({
 export const petButlerTools = {
   pet_manual: petManual,
   pet_navigate: petNavigate,
-  pet_spotlight: petSpotlight,
   pet_app_config: petAppConfig,
   pet_dispatch_task: petDispatchTask,
+  pet_create_scheduled_task: petCreateScheduledTask,
 }

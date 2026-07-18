@@ -49,6 +49,13 @@ export function ChatContextUsageIndicator({
             {t('topBar.contextTokenEstimate')}: {vm.tooltip.tokenPercentLabel} ·{' '}
             {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} {t('common.tokenUnit')}
           </Text>
+          {vm.tooltip.governedPercentLabel && (
+            <Text className={styles.tooltipMeta}>
+              {t('topBar.contextGovernedLevel')}: {vm.tooltip.governedPercentLabel} ·{' '}
+              {t('topBar.contextGovernedWindow')} {vm.tooltip.governedWindowLabel}{' '}
+              {t('common.tokenUnit')}
+            </Text>
+          )}
         </div>
       }
     >

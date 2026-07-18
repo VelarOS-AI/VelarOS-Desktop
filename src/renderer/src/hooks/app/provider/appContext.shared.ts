@@ -14,6 +14,7 @@ import type {
   SystemGitConfig,
   SystemMemoryCaptureConfig,
   SystemMemoryConfig,
+  SystemProactiveCompanionConfig,
   SystemProjectDiscoveryConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
@@ -104,6 +105,11 @@ export interface SystemConfigMemoryContextValue {
   setConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
 }
 
+export interface SystemConfigProactiveCompanionContextValue {
+  config: SystemProactiveCompanionConfig
+  setConfig: (patch: Partial<SystemProactiveCompanionConfig>) => Promise<Result<void>>
+}
+
 export interface SystemConfigBrowserContextValue {
   config: SystemBrowserConfig
   setConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
@@ -118,5 +124,6 @@ export interface SystemConfigContextValue {
   tools: SystemConfigToolsContextValue
   browser: SystemConfigBrowserContextValue
   memory: SystemConfigMemoryContextValue
+  proactiveCompanion: SystemConfigProactiveCompanionContextValue
   advancedRuntime: SystemConfigAdvancedRuntimeContextValue
 }

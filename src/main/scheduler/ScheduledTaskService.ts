@@ -104,6 +104,9 @@ export class ScheduledTaskService {
   private readonly sessionAccess: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
+  private readonly taskFinishedListeners = new Set<
+    (task: ScheduledTask, run: ScheduledTaskRun) => void
+  >()
 
   constructor(
     private readonly repository: ScheduledTaskStore,
@@ -126,6 +129,13 @@ export class ScheduledTaskService {
     this.tickLease = this.timers.every(this.tickIntervalMs, () => {
       void this.tick()
     })
+  }
+
+  public subscribeTaskFinished(
+    listener: (task: ScheduledTask, run: ScheduledTaskRun) => void
+  ): () => void {
+    this.taskFinishedListeners.add(listener)
+    return () => this.taskFinishedListeners.delete(listener)
   }
 
   /** 暂停 tick 并中止在跑任务；保留计时器作用域，后续登录可恢复。 */
@@ -360,6 +370,16 @@ export class ScheduledTaskService {
       })
     }
     this.notifyTaskFinished(task, status, detail)
+    this.taskFinishedListeners.forEach((listener) => {
+      try {
+        listener(task, finishedRun)
+      } catch (error) {
+        log.warn('scheduled task finished listener failed', {
+          taskId: task.id,
+          error: AppError.getMessage(error),
+        })
+      }
+    })
     // transcript 与运行历史保留集合对齐：清理已被滚出历史窗口的孤儿 transcript。
     this.pruneTranscripts()
     return finishedRun

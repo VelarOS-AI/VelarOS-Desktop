@@ -23,10 +23,7 @@ import type {
   ChatSessionContextView,
   DebugModelMessage,
 } from '@velaros/core/types'
-import {
-  ContextUsageManualCompactionPercent,
-  type EstimateContextUsageOptions,
-} from '@velaros/core/utils/contextUsage'
+import { type EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
@@ -179,7 +176,6 @@ class ContextViewCompactionService {
       history,
       contextUsageOptions
     )
-    const minPercent = request.minPercent ?? ContextUsageManualCompactionPercent
     if (history.isEmpty) return {
         compacted: false,
         view: null,
@@ -187,19 +183,14 @@ class ContextViewCompactionService {
         skippedReason: 'empty-history',
       }
 
-    if (request.trigger === 'manual' && estimatedBefore.percent <= minPercent) return {
-        compacted: false,
-        view: null,
-        estimatedBefore,
-        skippedReason: 'below-threshold',
-      }
-
+    // 手动压缩功能已移除:压缩只由内部看门(用量水位/运行结束)驱动,水位判定发生在
+    // 调用方,这里不再设 percent 门;triggerPercent 传 0 表示无条件执行本次折叠。
     const compaction = await this.compactHistory({
       model,
       systemPrompt,
       history,
       contextUsageOptions,
-      triggerPercent: minPercent,
+      triggerPercent: 0,
     })
     if (!compaction.compacted) return {
         compacted: false,
@@ -226,8 +217,7 @@ class ContextViewCompactionService {
     }
   ): Promise<ChatCompactContextResponse> {
     const createdAt = Date.now()
-    const profile: ContextPipelineProfileId =
-      request.trigger === 'manual' ? 'manual-aggressive' : 'auto-conservative'
+    const profile: ContextPipelineProfileId = 'auto-conservative'
     const reconciledEvidenceLedger = contextEvidenceLedger.reconcileEvidenceFreshness(
       request.evidenceLedger ?? [],
       request.workspaceTruth

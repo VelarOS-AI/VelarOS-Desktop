@@ -31,6 +31,10 @@ class FakeDataChannel extends EventTarget {
     this.dispatchEvent(new Event('open'))
   }
 
+  public receive(value: unknown): void {
+    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(value) }))
+  }
+
   public send(value: string): void {
     if (this.readyState !== 'open') throw new Error('channel is not open')
     this.sent.push(value)
@@ -43,6 +47,7 @@ class FakePeerConnection extends EventTarget {
   public readonly channel = new FakeDataChannel()
   public connectionState: RTCPeerConnectionState = 'new'
   public closed = false
+  public remoteSdp = ''
 
   constructor() {
     super()
@@ -61,12 +66,14 @@ class FakePeerConnection extends EventTarget {
   }
 
   public async createOffer(): Promise<RTCSessionDescriptionInit> {
-    return { type: 'offer', sdp: 'test-offer' }
+    return { type: 'offer', sdp: 'v=0\r\no=test-offer\r\n' }
   }
 
   public async setLocalDescription(): Promise<void> {}
 
-  public async setRemoteDescription(): Promise<void> {}
+  public async setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
+    this.remoteSdp = description.sdp ?? ''
+  }
 }
 
 class FakeAudio {
@@ -98,6 +105,7 @@ const callbacks: PetRealtimeTransportCallbacks = {
   onTranscriptDelta: () => undefined,
   onTranscriptDone: () => undefined,
   onFunctionCalls: () => undefined,
+  onUsage: () => undefined,
   onError: () => undefined,
 }
 
@@ -125,7 +133,7 @@ function installBrowserFakes(): void {
     value: FakePeerConnection,
   })
   Object.defineProperty(globalThis, 'Audio', { configurable: true, value: FakeAudio })
-  globalThis.fetch = (async () => new Response('v=0\r\no=test-answer')) as typeof fetch
+  globalThis.fetch = (async () => new Response('v=0\r\no=test-answer\r\n')) as typeof fetch
 }
 
 afterEach(() => {
@@ -164,7 +172,76 @@ void describe('pet realtime WebRTC transport', () => {
     const session = await pending
 
     assert.equal(listeningCount, 1)
-    assert.equal(peer.channel.sent.length, 2)
+    assert.equal(peer.channel.sent.length, 3)
+    const sessionUpdate = JSON.parse(peer.channel.sent[0]!) as {
+      session: { tools: Array<{ name: string }> }
+    }
+    assert.deepEqual(
+      sessionUpdate.session.tools.map(({ name }) => name),
+      ['open_velaros_page', 'start_velaros_task', 'create_velaros_scheduled_task']
+    )
+    assert.equal(peer.remoteSdp, 'v=0\r\no=test-answer\r\n')
+    session.dispose()
+  })
+
+  void test('connects without asking the model to generate an opening greeting', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+
+    const pending = connectOpenAIRealtime(secret, stream, '   ', callbacks)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+
+    assert.equal(peer.channel.sent.length, 1)
+    assert.equal(JSON.parse(peer.channel.sent[0]!).type, 'session.update')
+    session.dispose()
+  })
+
+  void test('reports response token usage for the local usage ledger', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+    const usages: Array<{
+      responseId?: string
+      inputTokens: number
+      outputTokens: number
+      totalTokens: number
+      cachedInputTokens: number
+    }> = []
+
+    const pending = connectOpenAIRealtime(secret, stream, '', {
+      ...callbacks,
+      onUsage: (usage) => usages.push(usage),
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+    peer.channel.receive({
+      type: 'response.done',
+      response: {
+        id: 'resp_1',
+        usage: {
+          input_tokens: 120,
+          output_tokens: 30,
+          total_tokens: 150,
+          input_token_details: { cached_tokens: 20 },
+        },
+      },
+    })
+
+    assert.deepEqual(usages, [
+      {
+        responseId: 'resp_1',
+        inputTokens: 120,
+        outputTokens: 30,
+        totalTokens: 150,
+        cachedInputTokens: 20,
+      },
+    ])
     session.dispose()
   })
 
@@ -200,7 +277,7 @@ void describe('pet realtime WebRTC transport', () => {
       undefined,
       async (offerSdp) => {
         relayedOffer = offerSdp
-        return 'v=0\r\no=velar-answer'
+        return 'v=0\r\no=velar-answer\r\n'
       }
     )
 
@@ -208,7 +285,8 @@ void describe('pet realtime WebRTC transport', () => {
     FakePeerConnection.latest?.channel.open()
     const session = await pending
 
-    assert.equal(relayedOffer, 'test-offer')
+    assert.equal(relayedOffer, 'v=0\r\no=test-offer\r\n')
+    assert.equal(FakePeerConnection.latest?.remoteSdp, 'v=0\r\no=velar-answer\r\n')
     assert.equal(upstreamFetchCount, 0)
     session.dispose()
   })

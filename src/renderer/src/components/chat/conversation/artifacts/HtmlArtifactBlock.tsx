@@ -120,10 +120,15 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
     setLayerOpen(false)
   }, [block.artifactId])
 
-  // 开流自动全屏预览;流中被用户关掉不复开(依赖不变不重触发);生成结束**不自动关**,
-  // 由用户关闭或经工具组全屏按钮随时重开(用户裁定)。
+  // 开流自动全屏预览;流中被用户关掉不复开(依赖不变不重触发);生成完毕自动落回页面——
+  // 只在 streaming→完成的边沿收起全屏层,制品平铺回聊天流(用户裁定,2026-07-18 反转旧
+  // 「生成结束不自动关」决议);挂载时已完成的历史制品不受影响,用户仍可经全屏按钮随时重开。
+  const wasStreamingRef = useRef(!!block.isStreaming)
   useEffect(() => {
-    if (block.isStreaming) setLayerOpen(true)
+    const streaming = !!block.isStreaming
+    if (streaming) setLayerOpen(true)
+    else if (wasStreamingRef.current) setLayerOpen(false)
+    wasStreamingRef.current = streaming
   }, [block.isStreaming])
   const captureScrollAnchor = useCallback((): void => {
     const shell = shellRef.current
@@ -178,7 +183,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   }, [reloadKey, showCode, timers])
 
   // 全屏层(与 widget 卡共用一套):流式半成品在层内增量更新、不参与聊天流布局;用户关闭
-  // 只收起预览、不影响协议继续生成;生成结束不自动关,亦可随时经工具组全屏按钮重开。
+  // 只收起预览、不影响协议继续生成;生成完毕自动落回页面,亦可随时经工具组全屏按钮重开。
   const fullscreenLayer = (
     <WidgetFullscreenLayer
       open={layerOpen}

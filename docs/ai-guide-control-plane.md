@@ -104,6 +104,7 @@ CLI 动词：`navigate` / `config get|patch` / `bubble show|wait|hide` / `schedu
 哈基米是动态引导和日常控制的语音角色。设置页中的 Realtime 配置独立于普通聊天服务商：
 长期 OpenAI API Key 只进入主进程安全存储，主进程向 OpenAI 签发短期 client secret，宠物
 renderer 再用短期凭据建立 WebRTC 会话。远端语音由 `gpt-realtime-2.1` 生成，字幕事件同步写入
-哈基米气泡；需要操作时通过 `open_velaros_page`、`show_velaros_guide`、`start_velaros_task`
-三个函数进入既有 hooks 控制面。正式任务继续由用户当前配置的服务商执行，不由 Realtime 模型
+哈基米气泡；需要操作时通过 `open_velaros_page`、`start_velaros_task`、
+`create_velaros_scheduled_task` 进入既有 hooks 控制面。动态聚光引导已移除，静态 onboarding
+保留。正式任务继续由用户当前配置的服务商执行，不由 Realtime 模型
 替换聊天 provider。

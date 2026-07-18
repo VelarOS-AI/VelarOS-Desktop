@@ -47,9 +47,10 @@
 
 - **无壳**:`HtmlArtifactBlock` 不再用 WidgetToolShell 卡片外框/标题栏,直接融进聊天页;
   四个工具按钮(复制/下载/重跑/源码)悬浮右上角,hover 才显(`chromelessRoot`/`floatingActions`)。
-- **平铺(零内部滚动)**:shell 测量脚本的高度上报用**滞回收敛公式**(两处测量脚本同款):
-  真溢出(`doc.scrollHeight > clientHeight`)时报 `client + min(溢出量, 400)`(400 封顶防
-  vh 反馈);无溢出且子元素测量显著矮于当前框(>24px)才收缩;微差(≤24px)保持现高防振荡。
+- **平铺(零内部滚动)**:shell 测量脚本的高度上报用**滞回收敛公式**(两处测量脚本共用
+  `heightGuardScript` 单源):真溢出(`doc.scrollHeight > clientHeight`)时报
+  `client + min(溢出量, 400)`;无溢出且子元素测量显著矮于当前框(>24px)才收缩;微差
+  (≤24px)保持现高防振荡。
   **铁坑**:`doc.scrollHeight` 的下限就是视口高度,绝不能直接当"内容高度"上报——曾把
   400px 初始框当真实高度回报,iframe 永远缩不回去,巨大空白把制品后的尾部文字挤出视野,
   被误报为"回复没渲染完就没了"。外加 `HIDE_IFRAME_SCROLLBAR_CSS` 隐藏滚动条作视觉兜底。
@@ -69,6 +70,16 @@
   修复后 `833 833…` 首报即真值;换矮内容重渲染 `132 132…` 稳定收缩(100px+上下 padding 32,
   补偿分毫不差)。headless 坑:sandbox iframe 脚本不执行(去 sandbox 测)、rAF 不走帧(patch
   队列 flush 不了,用第二次 render 消息测收缩)。
+- **vh 反馈回路冻结(viewportCoupled,2026-07-18 真机 bug)**:内容高是视口高的函数
+  (`100vh`/百分比链——**流中被中止的截断半成品**尤其常见,如未闭合的 `min-height:100vh`
+  容器+尾随内容)时,「按溢出增高→内容跟着增高→再增高」无限膨胀,聊天页高度失控。旧的
+  400px 封顶只是**限速不是断环**,且子元素测量的 `rect.bottom` 本身就含全量溢出,实际把
+  封顶也绕过了。根治在 `heightGuardScript`:每次溢出增长记录 (client, full),下一轮若
+  `fullΔ≥clientΔ-24`(内容与视口同步增高)记一击,**连续两击判定视口耦合,冻结返回
+  client**(不得回退到子元素测量——它含随视口增长的溢出,取它等于绕过冻结);真实 DOM
+  变更(MutationObserver/重渲染)`resetHeightGuards` 后重新放行。验证 harness(宿主复刻
+  「收到 resize 即设高」最坏回路):`min-height:100vh`+300px 尾内容,修复前 780→1080→1380
+  持续攀升,修复后 780→1080 冻结稳定;2000px 真长内容一步到位不误伤;矮内容不受影响。
 - **生成期不参与聊天流布局**:artifact `isStreaming` 时复用图片预览的全屏 Layer（顶栏与
   关闭按钮）做增量预览，聊天流内只保留稳定的生成占位；关闭 Layer 只隐藏预览、不中断生成。
   协议 close 后 Layer 自动卸载，最终 HTML 才首次挂载到聊天页平铺。禁止把半成品 iframe 的
@@ -81,10 +92,11 @@
   的后置覆写块**,同名规则后者压前者,改尺寸必须两处同改)。
   **全屏层统一(用户裁定)**:artifact 生成预览与 widget 卡的全屏预览合并为
   `WidgetFullscreenLayer`(Radix Dialog,应用背景全屏,标题+可选状态行+关闭);widget 卡旧
-  createPortal 暗色 previewOverlay 已删。开合语义:开流自动打开(isStreaming 变 true 触发,
-  流中被关不复开);**生成结束不自动关**(真机验证:run 结束后层仍在,状态行消失,倒计时
-  组件继续运行);工具组的 CornersOut 全屏按钮(WidgetToolbarSection previewLabel/
-  onOpenPreview 插槽,widget 与 artifact 都接)随时重开。
+  createPortal 暗色 previewOverlay 已删。开合语义(2026-07-18 用户反转旧「生成结束不自动
+  关」决议):开流自动打开(isStreaming 变 true 触发,流中被关不复开);**生成完毕自动落回
+  页面**——只在 streaming→完成的**边沿**收起全屏层(HtmlArtifactBlock `wasStreamingRef`),
+  制品平铺回聊天流;挂载时已完成的历史制品不触发;工具组的 CornersOut 全屏按钮
+  (WidgetToolbarSection previewLabel/onOpenPreview 插槽,widget 与 artifact 都接)随时重开。
 - **滚轮透传**:平铺后 iframe 内部无可滚,wheel 事件被 iframe 文档吞掉(跨文档不冒泡),
   鼠标悬停制品上时聊天页滚不动——shell 在内部无溢出时把 wheel `postMessage`
   (`WIDGET_WHEEL_MESSAGE_TYPE`,shell.ts 单源)给宿主,WidgetFrame 收到后向上找可滚
@@ -152,6 +164,32 @@ typecheck 覆盖,新增引用必须走真实 iframe 渲染验证(错误日志面
 - **已知未补的韧性缺口**(蓝图见 workflow 判定,未实施):①Consumer hasToolUse 轮的
   finish=length 截断被静默放行(自动续写被跳过);②同轮 2 次续写耗尽后 run 以 error 终止,
   SoloLoop 无 MODEL_OUTPUT_TRUNCATED 反应式自纠分支。真实 length 截断接报后按蓝图补。
+
+## 流式呈现「样式先行」策略已否决(2026-07-18 真机试过,勿再试)
+
+曾把 skill:html-artifact-output「生成方式」重排为**骨架→基础样式→内容逐块 append**(意图:
+组件出现即带最终样式,消除先裸后补闪变)。真机(hooks 驱动)实测**效果更差被用户当场否决
+回退**:基础样式 patch 体量大,输出期间预览长时间整片空白(只有"正在生成 HTML…"),随后
+内容成块砸出——观感不如原版「骨架→内容→样式」的逐字逐块渐进流式("一点一点流式出现"
+的生长感比"最终样式一步到位"更重要)。skill 保持原版顺序(v1.0.0);若再想优化首帧样式,
+方向应是**极小的种子样式**(几行关键排版规则)而非全量样式前置。
+
+## 中止流必须封口 artifact 协议(2026-07-18)
+
+用户中止(stop 按钮)走 `interruptActiveStream`,**不经过** `finalizePendingStop`——此前
+html-artifact 协议在这条路上从不 finalize,制品块永久卡 `isStreaming:true`:内联占位一直
+转、全屏层每次进会话被 `isStreaming` 效应重新拉起,且该状态会**落盘**。三层修复:
+
+1. **中止即封口**:`useChatStreamingTypingFlush` 新增 `sealHtmlArtifactProtocol`,
+   `interruptActiveStream` 在 flush 文本后调用——截断内容定格为最终制品,与正常收流同轨
+   (finalize 对 mode:'artifact' 发 artifact-close)。
+2. **恢复自愈**:`restoreSessionFromDisk` 里 `sealStreamingHtmlArtifactBlocks` 把落盘的
+   `isStreaming:true` html-artifact 块一律封口(流已不存在,存量坏数据自此自愈)。
+3. 截断半成品挂载后的高度安全由上文 viewportCoupled 冻结兜底(截断文档是 vh 反馈回路的
+   高发形态)。
+
+铁律:**每条流终止路径(正常收流/中止/崩溃恢复)都必须让流式协议块走到封口**;新增终止
+路径时检查 html-artifact(以及未来任何流式协议块)不会卡在 streaming 态。
 
 ## promptFeatures 会话粘性不跨重启(已修)
 

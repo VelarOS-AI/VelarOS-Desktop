@@ -16,6 +16,7 @@ module.exports = ({ helpers }) => {
   const DEFAULT_REQUEST_TIMEOUT_MS = 30000
   const MAX_OUTPUT_TOKENS_HARD_LIMIT = 32000
   const AUTO_MODEL_ID = 'auto'
+  const DEFAULT_CHAT_MODEL_ID = 'ultra'
   const AUTO_FALLBACK_CONTEXT_WINDOW = 200000
   const DEFAULT_EMBEDDING_MODEL_ID = 'airjelly/default-embedding'
   const TIER_IDS = new Set(['lite', 'pro', 'ultra'])
@@ -1145,7 +1146,7 @@ module.exports = ({ helpers }) => {
       apiKeyOptional: true,
       baseURLConfigurable: true,
       enabledByDefault: true,
-      defaultModel: AUTO_MODEL_ID,
+      defaultModel: DEFAULT_CHAT_MODEL_ID,
       models: [AUTO_MODEL_ID, ...TIER_IDS].map((id) => ({
         id,
         label: getAirJellyModelLabel(id),

@@ -27,6 +27,8 @@ import type { SoloExecutionService } from '../execution/Solo'
 import { typedIpc } from '../ipc/TypedIpc'
 import { PetButlerSessionPrefix, petButlerTools } from '../tools/collections/builtin/PetButler.tool'
 
+import { buildPetSoulContext } from './PetSoulContext'
+
 /** 管家 headless 会话 id：固定单例，ExecutionService 的会话互斥顺带兜底串行。 */
 const ButlerSessionId = `${PetButlerSessionPrefix}butler`
 /** 空闲窗口期：超时后整段对话过期（沉淀后清空）。 */
@@ -49,10 +51,10 @@ const ButlerPersona = [
   '- 回复是纯文本短句：不用 Markdown、代码块、列表符号；正常控制在 100 字以内；跟随用户的语言。',
   '- 说话带猫味：句尾自然缀一声「喵」（英文用户则用 meow），偶尔猫系口癖（打盹、伸懒腰、蹭一下）。',
   '  但卖萌不挡正事：信息必须说清楚，重要内容（路径、配置名、结果）一个字不含糊。',
-  '- 你可以直接驱动 VelarOS：pet_navigate 打开页面/设置；pet_spotlight 在主窗口聚光讲解功能；',
-  '  pet_app_config 读/改配置；pet_dispatch_task 把重活派成正式会话（写代码、调研、长任务）。',
+  '- 你可以直接驱动 VelarOS：pet_navigate 打开页面/设置；pet_app_config 读/改配置；',
+  '  pet_dispatch_task 把重活派成正式会话；pet_create_scheduled_task 创建用户明确要求的定时任务。',
   '- 被问「某功能怎么用/某配置在哪/软件能不能做某事」：先 pet_manual 查手册再回答，不要凭空猜。',
-  '  想现场教学就照手册返回的字段带逛：pet_navigate 带到入口 → pet_spotlight 指着讲。',
+  '  需要带用户看入口时用 pet_navigate；不要生成聚光引导气泡。',
   '  手册没覆盖的就承认不知道，或问用户要不要派会话深查。',
   '- 轻问题直接回答；要动软件就用工具，做完用一句话汇报；重活派出去后告诉用户「已开工，完事来报」。',
   '- 不确定就说不确定，不要编造；同一个工具失败一次就换说法向用户解释，不要空转重试。',
@@ -71,6 +73,8 @@ interface PetButlerServiceDeps {
   sendReply: (event: PetChatReplyEvent) => void
   /** 记忆开关（尊重用户全局记忆设置）。 */
   isMemoryEnabled: () => boolean
+  /** 当前登录账户的称呼；只作为人格上下文，不落管家临时对话。 */
+  ownerDisplayName: () => string
 }
 
 export class PetButlerService {
@@ -106,6 +110,10 @@ export class PetButlerService {
         return { accepted: true }
       }
     )
+  }
+
+  public get isBusy(): boolean {
+    return this.busy
   }
 
   private async runChatTurn(message: string): Promise<void> {
@@ -166,8 +174,13 @@ export class PetButlerService {
 
   /** persona primer 对 + 对话窗口 → 模型消息序列（primer 恒定，前缀缓存友好）。 */
   private buildModelMessages(): ModelMessage[] {
+    const soulContext = buildPetSoulContext({
+      memoryDomain: this.memoryDomain,
+      memoryEnabled: this.configService.systemConfig.memory.enabled,
+      ownerDisplayName: this.deps.ownerDisplayName(),
+    })
     return [
-      { role: 'user', content: ButlerPersona },
+      { role: 'user', content: [ButlerPersona, soulContext].filter(Boolean).join('\n') },
       { role: 'assistant', content: PersonaAck },
       ...this.window.map((turn): ModelMessage =>
         turn.role === 'user'

@@ -2,7 +2,7 @@
 
 ## Summary
 
-VelarOS should reuse the existing provider/model menu to select AirJelly model tiers. The AirJelly provider will show `Auto`, `Lite`, `Pro`, and `Ultra` as model choices. `Auto` keeps the current server-selected behavior, while `Lite`, `Pro`, and `Ultra` map to the AirJelly Gateway tier API.
+VelarOS should reuse the existing provider/model menu to select AirJelly model tiers. The AirJelly provider shows `Auto`, `Lite`, `Pro`, and `Ultra` as model choices. `Ultra` is the shared Settings/chat default, while `Auto` remains available for server-selected routing and the concrete tiers map to the AirJelly Gateway tier API.
 
 ## Existing Behavior
 
@@ -31,10 +31,12 @@ VelarOS should reuse the existing provider/model menu to select AirJelly model t
 
 VelarOS will treat AirJelly tiers as AirJelly model ids:
 
-- `auto`: current default, calls `/api/ai/agent-model`
+- `auto`: optional server-selected routing, calls `/api/ai/agent-model`
 - `lite`: calls `/api/ai/agent-model?tier=lite`
 - `pro`: calls `/api/ai/agent-model?tier=pro`
 - `ultra`: calls `/api/ai/agent-model?tier=ultra`
+
+The provider manifest declares `ultra` as `defaultModel`, so choosing AirJelly in Settings and newly created chat sessions resolve to the same strongest tier unless the user explicitly selects another option.
 
 The Gateway tier list response is represented as:
 

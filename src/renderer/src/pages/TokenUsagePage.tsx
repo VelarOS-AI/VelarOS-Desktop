@@ -35,6 +35,7 @@ import {
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
@@ -339,6 +340,7 @@ export default function TokenUsagePage(): ReactElement {
     anchorDate: formatLocalDateInput(now),
   }))
   const accountId = accountState.status === 'ready' ? accountState.snapshot.account.id : undefined
+  const realtimeUsageSessions = usePetRealtimeUsageSessions(accountId)
 
   const loadBilling = useCallback(async (): Promise<void> => {
     if (!accountId) return
@@ -366,14 +368,14 @@ export default function TokenUsagePage(): ReactElement {
   const overview = useMemo(
     () =>
       buildTokenUsageOverview({
-        sessions,
+        sessions: [...sessions, ...realtimeUsageSessions],
         selection: rangeSelection,
         locale,
         minimumDate,
         now,
         pricingCatalog,
       }),
-    [locale, minimumDate, now, pricingCatalog, rangeSelection, sessions]
+    [locale, minimumDate, now, pricingCatalog, rangeSelection, realtimeUsageSessions, sessions]
   )
   const rangeOptions: Array<{ value: TokenUsageRangeMode; label: string }> = [
     { value: 'day', label: t('account.tokenUsageDay') },

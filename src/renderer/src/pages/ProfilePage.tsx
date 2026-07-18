@@ -20,6 +20,7 @@ import { SupportDialog } from '@components/account/SupportDialog'
 import { checkDesktopUpdates, useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { getPagePath } from '@utils/app/layout.utils'
+import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { formatAccountDate } from '@/runtime/account/cloudAccountModel'
@@ -75,6 +76,7 @@ export default function ProfilePage(): ReactElement {
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
   const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
+  const realtimeUsageSessions = usePetRealtimeUsageSessions(accountId)
 
   useEffect(() => {
     if (!accountId) return
@@ -153,14 +155,14 @@ export default function ProfilePage(): ReactElement {
   const overview = useMemo(
     () =>
       buildTokenUsageOverview({
-        sessions,
+        sessions: [...sessions, ...realtimeUsageSessions],
         selection: { mode: 'month', anchorDate: formatLocalDateInput(now) },
         locale,
         minimumDate,
         now,
         pricingCatalog,
       }),
-    [locale, minimumDate, now, pricingCatalog, sessions]
+    [locale, minimumDate, now, pricingCatalog, realtimeUsageSessions, sessions]
   )
 
   if (state.status === 'loading')

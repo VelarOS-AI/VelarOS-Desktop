@@ -9,7 +9,6 @@
 import { useEffect, useRef } from 'react'
 
 import type {
-  ChatContextCompactionTrigger,
   ChatSessionContextView,
   StreamContextUsagePressureKind,
 } from '@velaros/core/types'
@@ -75,10 +74,8 @@ interface UseChatContextCompactionOptions {
 }
 
 export interface ChatContextCompactionController {
-  compactSessionContext: (
-    sessionId: string,
-    trigger: ChatContextCompactionTrigger
-  ) => Promise<void>
+  /** 跑一次内部压缩循环(手动压缩功能已移除,唯一触发方=内部看门与测试驱动 hook)。 */
+  compactSessionContext: (sessionId: string) => Promise<void>
   restoreContextView: (viewId: string) => void
 }
 
@@ -91,7 +88,8 @@ export function useChatContextCompaction({
   const sessions = useChatStore((state) => state.chat.sessions)
 
   const compactSessionContext = useMemoizedFn(
-    async (sessionId: string, trigger: ChatContextCompactionTrigger): Promise<void> => {
+    async (sessionId: string): Promise<void> => {
+      const trigger = 'auto' as const
       const scopeId = getChatStreamScopeId(sessionId)
       if (compactingScopeIdsRef.current.has(scopeId)) return
 
@@ -145,7 +143,6 @@ export function useChatContextCompaction({
           model: usage?.model ?? session.selectedModel ?? chatConfigRef.current.model,
           contextWindow: usage?.contextWindow,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
-          minPercent: 0,
           evidenceLedger: session.runtime.evidenceLedger,
         })
 
@@ -303,10 +300,7 @@ export function useChatContextCompaction({
       }
 
       if (session.runtime.status === 'completed') {
-        void compactSessionContext(
-          session.id,
-          session.runtime.contextCompaction.trigger ?? 'auto'
-        )
+        void compactSessionContext(session.id)
         continue
       }
 
@@ -382,7 +376,7 @@ export function useChatContextCompaction({
         continue
       }
 
-      void compactSessionContext(session.id, 'auto')
+      void compactSessionContext(session.id)
     }
   }, [chatConfig.model, chatConfig.systemPromptAppend, compactSessionContext, sessions])
 
