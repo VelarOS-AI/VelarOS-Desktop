@@ -237,7 +237,12 @@ function inferInstallerPlatform(filePath, installersDirectory) {
   let platform = rule.platform
   if (!platform) {
     const fileName = basename(filePath).toLowerCase()
-    if (fileName.includes('mac') || fileName.includes('.zip')) platform = 'darwin'
+    if (
+      fileName.endsWith('.dmg.blockmap') ||
+      fileName.includes('mac') ||
+      fileName.includes('.zip')
+    )
+      platform = 'darwin'
     else if (fileName.includes('linux')) platform = 'linux'
     else platform = 'win32'
   }

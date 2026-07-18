@@ -176,6 +176,28 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('classifies a macOS dmg blockmap from a flat upload directory', async () => {
+    const root = await temporaryRoot()
+    const installers = join(root, 'installers')
+    await writeFileWithParents(join(installers, 'VelarOS-0.1.9-arm64.dmg'), 'dmg')
+    await writeFileWithParents(
+      join(installers, 'VelarOS-0.1.9-arm64.dmg.blockmap'),
+      'dmg-blockmap'
+    )
+
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '0.1.9',
+      channel: 'canary',
+    })
+
+    const dmgBlockmap = plan.artifacts.find((artifact) =>
+      artifact.fileName.endsWith('.dmg.blockmap')
+    )
+    assert.equal(dmgBlockmap?.platform, 'darwin')
+    assert.equal(dmgBlockmap?.arch, 'arm64')
+  })
+
   test('keeps every plugin version independent and verifies its manifest hash', async () => {
     const root = await temporaryRoot()
     await writePluginCatalog(root)
