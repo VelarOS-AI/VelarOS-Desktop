@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import type { PageId } from '@/config/pages.config'
 import { NewUserTour, requestTourStart } from '@/features/onboarding'
@@ -49,10 +50,22 @@ export function SidebarAccountMenu({
     (desktopUpdate.state.phase === 'error' && !!desktopUpdate.state.targetVersion)
   const updateLabel =
     desktopUpdate.state.phase === 'downloading'
-      ? t('sidebar.updateDownloadingLabel', { percent: updatePercent })
+      ? t(
+          desktopUpdate.state.updatePolicy === 'required'
+            ? 'sidebar.updateRequiredDownloadingLabel'
+            : 'sidebar.updateDownloadingLabel',
+          { percent: updatePercent }
+        )
       : desktopUpdate.state.phase === 'error'
         ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
-        : t('sidebar.updateAvailableLabel', { version: desktopUpdate.state.targetVersion ?? '' })
+        : t(
+            desktopUpdate.state.updatePolicy === 'required'
+              ? 'sidebar.updateRequiredAvailableLabel'
+              : 'sidebar.updateAvailableLabel',
+            { version: desktopUpdate.state.targetVersion ?? '' }
+          )
+  const updateCanDownload =
+    desktopUpdate.state.phase === 'available' || desktopUpdate.state.phase === 'error'
 
   const navigate = (page: PageId): void => {
     setOpen(false)
@@ -186,32 +199,28 @@ export function SidebarAccountMenu({
         </nav>
       </AnchoredPopover>
       {updateVisible && (
-        <button
-          type="button"
-          className={styles.updateButton}
-          data-collapsed={collapsed}
-          data-phase={desktopUpdate.state.phase}
-          data-tour-id="sidebar-desktop-update"
-          aria-label={updateLabel}
-          title={updateLabel}
-          disabled={desktopUpdate.state.phase === 'downloading'}
-          style={
-            {
-              '--desktop-update-progress': `${updatePercent}%`,
-            } as CSSProperties
-          }
-          onClick={desktopUpdate.download}
-        >
-          {desktopUpdate.state.phase === 'error' ? (
-            <ArrowClockwiseIcon size={16} weight="bold" />
-          ) : (
-            <DownloadSimpleIcon size={17} weight="bold" />
-          )}
-          {!collapsed && <span className={styles.updateText}>{t('sidebar.updateAction')}</span>}
-          {!collapsed && desktopUpdate.state.phase === 'downloading' && (
-            <span className={styles.updateProgress}>{updatePercent}%</span>
-          )}
-        </button>
+        <BubbleTooltip content={updateLabel} ariaLabel={updateLabel} side="top" sideOffset={7}>
+          <button
+            type="button"
+            className={styles.updateButton}
+            data-phase={desktopUpdate.state.phase}
+            data-tour-id="sidebar-desktop-update"
+            aria-label={updateLabel}
+            aria-disabled={!updateCanDownload}
+            style={
+              {
+                '--desktop-update-progress': `${updatePercent}%`,
+              } as CSSProperties
+            }
+            onClick={updateCanDownload ? desktopUpdate.download : undefined}
+          >
+            {desktopUpdate.state.phase === 'error' ? (
+              <ArrowClockwiseIcon size={16} weight="bold" />
+            ) : (
+              <DownloadSimpleIcon size={17} weight="bold" />
+            )}
+          </button>
+        </BubbleTooltip>
       )}
       <CloudSignInDialog open={signInOpen} onOpenChange={setSignInOpen} />
     </div>

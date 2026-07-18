@@ -13,11 +13,7 @@
 }
 
 .updateButton {
-  @apply relative flex h-8 shrink-0 items-center justify-center gap-1 overflow-hidden rounded-[var(--shell-sidebar-item-radius)] border-0 bg-transparent px-2 text-primary outline-none transition-colors;
-}
-
-.updateButton[data-collapsed='true'] {
-  @apply size-8 px-0;
+  @apply relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--shell-sidebar-item-radius)] border-0 bg-transparent p-0 text-primary outline-none transition-colors;
 }
 
 .updateButton:hover,
@@ -50,14 +46,6 @@
   content: '';
   border-radius: 9999px;
   background: var(--primary);
-}
-
-.updateProgress {
-  @apply relative z-[1] text-[10px] font-semibold tabular-nums text-primary;
-}
-
-.updateText {
-  @apply relative z-[1] whitespace-nowrap text-xs font-medium;
 }
 
 .trigger {

@@ -1,7 +1,7 @@
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 
 import { AppError } from '@velaros/core/error'
-import type { DesktopUpdateChannel } from '@velaros/core/types'
+import type { DesktopUpdateChannel, DesktopUpdatePolicy } from '@velaros/core/types'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'
@@ -46,6 +46,7 @@ export class DesktopUpdateService {
   #feed: Nullable<ReleaseFeedServer> = null
   #checkPromise: Nullable<Promise<DesktopUpdateState>> = null
   #downloadPromise: Nullable<Promise<DesktopUpdateState>> = null
+  #availableUpdatePolicy: DesktopUpdatePolicy = 'optional'
 
   public constructor(
     private readonly releases: SoftwareReleaseSource,
@@ -129,6 +130,7 @@ export class DesktopUpdateService {
       phase: 'downloading',
       currentVersion: this.#currentVersion,
       targetVersion,
+      updatePolicy: this.#state.updatePolicy,
       percent: 0,
       transferredBytes: 0,
     })
@@ -179,6 +181,7 @@ export class DesktopUpdateService {
         return this.getState()
       }
       this.#validateReleaseCatalog(releases)
+      this.#availableUpdatePolicy = releases.catalog.updatePolicy
 
       const feed = new ReleaseFeedServer(this.releases, releases)
       const feedUrl = await feed.listen()
@@ -190,7 +193,10 @@ export class DesktopUpdateService {
         useMultipleRangeRequest: false,
       })
       const result = await this.updater.checkForUpdates()
-      if (!result?.isUpdateAvailable) await this.#replaceFeed(null)
+      if (!result?.isUpdateAvailable) {
+        this.#availableUpdatePolicy = 'optional'
+        await this.#replaceFeed(null)
+      }
       return this.getState()
     } catch (error) {
       await this.#replaceFeed(null)
@@ -201,7 +207,11 @@ export class DesktopUpdateService {
 
   #validateReleaseCatalog(releases: ResolvedSoftwareReleaseCatalog): void {
     const expected = expectedUpdateFiles(this.#platform)
-    if (!expected || releases.catalog.channel !== this.#channel) {
+    if (
+      !expected ||
+      releases.catalog.channel !== this.#channel ||
+      (releases.catalog.updatePolicy !== 'optional' && releases.catalog.updatePolicy !== 'required')
+    ) {
       throw new AppError('SECURITY', 'Desktop 更新目录与请求通道不一致。')
     }
     const fileNames = new Set<string>()
@@ -250,10 +260,17 @@ export class DesktopUpdateService {
       phase: 'available',
       currentVersion: this.#currentVersion,
       targetVersion: info.version,
+      updatePolicy: this.#availableUpdatePolicy,
     })
+    if (this.#availableUpdatePolicy === 'required') {
+      void this.downloadUpdate().catch((error) => {
+        this.#log.caught('required update download failed', error)
+      })
+    }
   }
 
   readonly #handleUpdateNotAvailable = (): void => {
+    this.#availableUpdatePolicy = 'optional'
     this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
   }
 
@@ -262,6 +279,7 @@ export class DesktopUpdateService {
       phase: 'downloading',
       currentVersion: this.#currentVersion,
       targetVersion: this.#state.targetVersion,
+      updatePolicy: this.#state.updatePolicy,
       percent: Math.max(0, Math.min(100, progress.percent)),
       transferredBytes: progress.transferred,
       totalBytes: progress.total,
@@ -274,6 +292,7 @@ export class DesktopUpdateService {
       phase: 'downloaded',
       currentVersion: this.#currentVersion,
       targetVersion: event.version,
+      updatePolicy: this.#state.updatePolicy,
       percent: 100,
     })
   }
@@ -288,6 +307,7 @@ export class DesktopUpdateService {
       phase: 'error',
       currentVersion: this.#currentVersion,
       targetVersion,
+      ...(targetVersion ? { updatePolicy: this.#state.updatePolicy } : {}),
       error: AppError.getMessage(error),
     })
   }

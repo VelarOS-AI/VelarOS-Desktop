@@ -21,6 +21,7 @@ export interface CurrentSoftwareReleaseArtifact {
 
 export interface CurrentSoftwareReleaseCatalog {
   readonly channel: string
+  readonly updatePolicy: DesktopUpdatePolicy
   readonly artifacts: readonly CurrentSoftwareReleaseArtifact[]
 }
 
@@ -44,3 +45,4 @@ export interface SoftwareReleaseSource {
     init?: RequestInit
   ): Promise<Response>
 }
+import type { DesktopUpdatePolicy } from '@velaros/core/types'

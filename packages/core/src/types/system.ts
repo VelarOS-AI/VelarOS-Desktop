@@ -485,6 +485,7 @@ export interface MemoryTreeDreamRunSummary {
 
 /** Desktop 安装包在构建时固定的更新通道；客户端运行时只读。 */
 export type DesktopUpdateChannel = 'stable' | 'canary'
+export type DesktopUpdatePolicy = 'optional' | 'required'
 
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth

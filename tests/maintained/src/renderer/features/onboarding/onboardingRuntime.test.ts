@@ -824,8 +824,9 @@ void describe('onboarding runtime', () => {
     assert.match(hostSource, /shouldAutoStartTour\(NewUserTour\)/)
     assert.match(hostSource, /launchTour\(definition, undefined, \{ recordShown: true \}\)/)
     assert.match(updateButtonSource, /data-tour-id="sidebar-desktop-update"/)
-    assert.match(updateButtonSource, /t\('sidebar\.updateAction'\)/)
-    assert.match(updateButtonSource, /\{updatePercent\}%/)
+    assert.match(updateButtonSource, /<BubbleTooltip/)
+    assert.doesNotMatch(updateButtonSource, /styles\.updateText/)
+    assert.match(updateButtonSource, /updateRequiredDownloadingLabel/)
     assert.match(updateButtonStyles, /--desktop-update-progress/)
   })
 

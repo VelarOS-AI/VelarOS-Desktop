@@ -886,7 +886,9 @@ export const zhCNMessages = {
   sidebar: {
     updateAction: '更新',
     updateAvailableLabel: '下载 VelarOS {version}',
+    updateRequiredAvailableLabel: 'VelarOS {version} 是强制更新，正在准备自动下载',
     updateDownloadingLabel: '正在下载更新：{percent}%',
+    updateRequiredDownloadingLabel: '正在自动下载强制更新：{percent}%',
     updateRetryLabel: '重试下载 VelarOS {version}',
     updateDownloadedTitle: '更新已下载',
     updateDownloadedDescription: 'VelarOS {version} 将在下次启动时应用。',
@@ -3128,7 +3130,7 @@ export const zhCNMessages = {
   tour: {
     desktopUpdateTitle: '发现新的 VelarOS 版本',
     desktopUpdateBody:
-      '左下角的「更新」入口会在后台下载新版本，并显示实时进度与百分比。下载完成后可以立即重启，也可以在下次启动时自动应用。',
+      '左下角的更新图标会通过悬浮气泡说明状态。可选更新需要点击图标后下载；强制更新会自动下载。下载完成后可以立即重启，也可以在下次启动时自动应用。',
     desktopUpdateCta: '知道了',
     stepCounter: '{current} / {total}',
     previous: '上一步',

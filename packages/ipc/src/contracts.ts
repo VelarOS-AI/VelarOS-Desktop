@@ -101,6 +101,7 @@ import type {
   CustomAgentMarketCatalog,
   CustomSubAgentDescriptor,
   DesktopUpdateChannel,
+  DesktopUpdatePolicy,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -405,6 +406,7 @@ export interface DesktopUpdateState {
   phase: DesktopUpdatePhase
   channel: DesktopUpdateChannel
   currentVersion: string
+  updatePolicy?: DesktopUpdatePolicy
   targetVersion?: string
   percent?: number
   transferredBytes?: number

@@ -24,6 +24,7 @@ class FakeUpdater extends EventEmitter {
   public feedUrl = ''
   public metadata = ''
   public restartArguments: readonly boolean[] | null = null
+  public downloadCalls = 0
 
   public setFeedURL(options: { url: string }): void {
     this.feedUrl = options.url
@@ -44,6 +45,7 @@ class FakeUpdater extends EventEmitter {
   }
 
   public async downloadUpdate(): Promise<string[]> {
+    this.downloadCalls += 1
     const response = await fetch(`${this.feedUrl}VelarOS-0.1.9-arm64-mac.zip`)
     assert.equal(response.status, 200)
     const body = Buffer.from(await response.arrayBuffer())
@@ -107,6 +109,7 @@ function createReleaseSource(
     unsignedMetadata?: boolean
     unattested?: boolean
     channel?: 'stable' | 'canary'
+    updatePolicy?: 'optional' | 'required'
   } = {}
 ): {
   readonly source: SoftwareReleaseSource
@@ -149,7 +152,7 @@ function createReleaseSource(
   ].map((entry) => (options.unattested ? { ...entry, attestationVerified: false } : entry))
   const catalog = {
     baseUrl: 'https://updates.example.com/api',
-    catalog: { channel, artifacts },
+    catalog: { channel, updatePolicy: options.updatePolicy ?? 'optional', artifacts },
   } satisfies ResolvedSoftwareReleaseCatalog
   const bodies = new Map([
     [metadataArtifact.downloadPath, metadata],
@@ -183,10 +186,37 @@ void describe('DesktopUpdateService', () => {
     })
 
     assert.equal((await service.checkForUpdates()).phase, 'available')
+    assert.equal(updater.downloadCalls, 0)
     assert.match(updater.metadata, /version: 0\.1\.9/u)
     assert.equal((await service.downloadUpdate()).phase, 'downloaded')
     service.restartToUpdate()
     assert.deepEqual(updater.restartArguments, [true, true])
+    await service.dispose()
+  })
+
+  void test('automatically downloads an update marked as required by the release catalog', async () => {
+    const { source } = createReleaseSource({ updatePolicy: 'required' })
+    const updater = new FakeUpdater()
+    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    const downloaded = new Promise<void>((resolve) => {
+      const unsubscribe = service.subscribe((state) => {
+        if (state.phase !== 'downloaded') return
+        unsubscribe()
+        resolve()
+      })
+    })
+
+    const checked = await service.checkForUpdates()
+    assert.equal(checked.updatePolicy, 'required')
+    assert.equal(updater.downloadCalls, 1)
+    await downloaded
+    assert.equal(service.getState().phase, 'downloaded')
     await service.dispose()
   })
 

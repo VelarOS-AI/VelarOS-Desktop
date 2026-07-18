@@ -921,7 +921,9 @@ export const enUSMessages = {
   sidebar: {
     updateAction: 'Update',
     updateAvailableLabel: 'Download VelarOS {version}',
+    updateRequiredAvailableLabel: 'VelarOS {version} is required; preparing automatic download',
     updateDownloadingLabel: 'Downloading update: {percent}%',
+    updateRequiredDownloadingLabel: 'Automatically downloading required update: {percent}%',
     updateRetryLabel: 'Retry VelarOS {version} download',
     updateDownloadedTitle: 'Update downloaded',
     updateDownloadedDescription: 'VelarOS {version} will be applied the next time it starts.',
@@ -3281,7 +3283,7 @@ export const enUSMessages = {
   tour: {
     desktopUpdateTitle: 'A new VelarOS version is available',
     desktopUpdateBody:
-      'Use the “Update” control in the lower left to download it in the background with live progress and a percentage. Restart when it finishes, or let VelarOS apply it on the next launch.',
+      'Hover over the update icon at the bottom left to see its status. Optional updates download after you click; required updates download automatically. Restart when it finishes, or let VelarOS apply it on the next launch.',
     desktopUpdateCta: 'Got it',
     stepCounter: '{current} / {total}',
     previous: 'Back',

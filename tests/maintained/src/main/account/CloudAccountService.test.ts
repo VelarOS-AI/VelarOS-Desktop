@@ -333,7 +333,7 @@ void describe('CloudAccountService startup request sharing', () => {
       async () => Session,
       async (options) => {
         jsonRequests.push(options)
-        return { channel: 'canary', artifacts: [] }
+        return { channel: 'canary', updatePolicy: 'optional', artifacts: [] }
       },
       fetchImpl
     )
