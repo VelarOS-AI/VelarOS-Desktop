@@ -2,13 +2,19 @@ import { type MutableRefObject, type RefObject, useCallback, useRef } from 'reac
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { BrowserAutomationMode, BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import type {
+  BrowserAutomationMode,
+  BrowserNavigationHistoryRestore,
+  BrowserPageWindowState,
+  BrowserViewportOptions,
+} from '@velaros/core/types'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import type {
   BrowserPageDisplayState,
   BrowserWebviewElement,
 } from '@hooks/chat/browser/browserPageStage.shared'
+import { resolveBrowserViewportIntentRestore } from '@hooks/chat/browser/browserViewportIntent'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { resolveBrowserNavigationInput } from '@utils/browser/browserAddress.utils'
 import { rendererIpc } from '@/ipc'
@@ -29,6 +35,7 @@ export interface UseBrowserPageStageAttachmentOptions {
   browserAutomationMode: BrowserAutomationMode
   browserUrl: Nullable<string>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
+  viewportIntentRef: MutableRefObject<Nullable<BrowserViewportOptions>>
   navigationHistory?: BrowserNavigationHistoryRestore
   setPageState: (state: BrowserPageDisplayState) => void
   setPresentationError: (message: Nullable<string>) => void
@@ -52,6 +59,7 @@ export function useBrowserPageStageAttachment({
   browserAutomationMode,
   browserUrl,
   webviewRef,
+  viewportIntentRef,
   navigationHistory,
   setPageState,
   setPresentationError,
@@ -70,6 +78,28 @@ export function useBrowserPageStageAttachment({
   const lastAttachKeyRef = useRef<string>(null)
   const browserUrlRef = useRef<string>(null)
 
+  const restoreViewportIntent = useCallback(
+    async (state: BrowserPageWindowState): Promise<BrowserPageWindowState> => {
+      const viewport = resolveBrowserViewportIntentRestore(
+        state.viewport,
+        viewportIntentRef.current
+      )
+      if (!viewport) return state
+
+      const restoredViewport = Result.unwrap(
+        await rendererIpc.browser.setBrowserViewport(sessionId, scopeId, viewport)
+      )
+      return {
+        ...state,
+        viewport: {
+          width: restoredViewport.width,
+          height: restoredViewport.height,
+        },
+      }
+    },
+    [scopeId, sessionId, viewportIntentRef]
+  )
+
   const clearAttachRetry = useCallback((): void => {
     if (!isPresent(attachRetryTimerRef.current)) return
 
@@ -86,12 +116,18 @@ export function useBrowserPageStageAttachment({
 
     if (browserAutomationMode === 'external') {
       const launchUrl = browserUrlLatest.current?.trim() || undefined
-      const state = Result.unwrap(
+      const attachedState = Result.unwrap(
         await rendererIpc.browser.launchExternalBrowserPage(targetSessionId, targetScopeId, {
           url: launchUrl,
         })
       )
 
+      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
+      if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
+        return true
+
+      const state = await restoreViewportIntent(attachedState)
       if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
         return true
       if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
@@ -128,7 +164,7 @@ export function useBrowserPageStageAttachment({
 
     try {
       pendingAttachKeyRef.current = attachKey
-      const state = Result.unwrap(
+      const attachedState = Result.unwrap(
         await rendererIpc.browser.attachBrowserPage(
           targetSessionId,
           targetScopeId,
@@ -137,6 +173,12 @@ export function useBrowserPageStageAttachment({
         )
       )
 
+      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
+      if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
+        return true
+
+      const state = await restoreViewportIntent(attachedState)
       if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
         return true
       if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
@@ -169,6 +211,7 @@ export function useBrowserPageStageAttachment({
     browserUrlLatest,
     hasBrowserContext,
     navigationHistoryLatest,
+    restoreViewportIntent,
     sessionId,
     sessionIdRef,
     scopeId,

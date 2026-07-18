@@ -101,6 +101,7 @@ export function useBrowserPageStage({
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
   const [browserViewMode, setBrowserViewModeState] = useState<Nullable<BrowserViewMode>>(null)
   const browserViewModeViewportRef = useRef<Nullable<BrowserViewportOptions>>(null)
+  const browserViewportIntentRef = useRef<Nullable<BrowserViewportOptions>>(null)
   const [visibleReadyNavigationUrl, setVisibleReadyNavigationUrl] = useState<Nullable<string>>(null)
 
   const {
@@ -152,6 +153,7 @@ export function useBrowserPageStage({
     browserAutomationMode,
     browserUrl,
     webviewRef,
+    viewportIntentRef: browserViewportIntentRef,
     navigationHistory,
     setPageState,
     setPresentationError,
@@ -241,6 +243,7 @@ export function useBrowserPageStage({
     const didSetViewport = await pageActions.setViewport(viewport)
     if (!didSetViewport) return false
 
+    browserViewportIntentRef.current = viewport
     browserViewModeViewportRef.current = null
     setBrowserViewModeState(null)
     return true
@@ -250,6 +253,7 @@ export function useBrowserPageStage({
       const didSetViewport = await pageActions.setViewport(viewport)
       if (!didSetViewport) return false
 
+      browserViewportIntentRef.current = viewport
       browserViewModeViewportRef.current = viewport
       setBrowserViewModeState(mode)
       return true
@@ -348,12 +352,14 @@ export function useBrowserPageStage({
           browserViewModeViewportRef.current = null
           setBrowserViewModeState(null)
         }
+        browserViewportIntentRef.current = event.viewport
         setPageState((previous) => ({ ...previous, viewport: event.viewport }))
       }),
     [scopeId]
   )
 
   useLayoutEffect(() => {
+    browserViewportIntentRef.current = null
     browserViewModeViewportRef.current = null
     setBrowserViewModeState(null)
   }, [scopeId])

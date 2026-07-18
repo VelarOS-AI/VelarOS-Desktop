@@ -19,6 +19,7 @@ import {
   resolveDraggedBrowserViewport,
   resolveKeyboardResizedBrowserViewport,
 } from '../../../../../../src/renderer/src/components/chat/browser/workspace/browserViewportResize'
+import { resolveBrowserViewportIntentRestore } from '../../../../../../src/renderer/src/hooks/chat/browser/browserViewportIntent'
 
 void describe('browser viewport modes', () => {
   void test('chooses a useful initial mode from the visible browser width', () => {
@@ -117,5 +118,16 @@ void describe('browser viewport modes', () => {
       resolveKeyboardResizedBrowserViewport({ width: 390, height: 844 }, 'ArrowRight', 10),
       { width: 400, height: 844 }
     )
+  })
+
+  void test('replays the current viewport intent when a recreated WebView loses it', () => {
+    const desktopViewport = { width: 1440, height: 1996 }
+
+    assert.deepEqual(resolveBrowserViewportIntentRestore(null, desktopViewport), desktopViewport)
+    assert.equal(
+      resolveBrowserViewportIntentRestore({ width: 1440, height: 1996 }, desktopViewport),
+      null
+    )
+    assert.equal(resolveBrowserViewportIntentRestore(null, null), null)
   })
 })
