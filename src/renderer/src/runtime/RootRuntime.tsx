@@ -28,26 +28,45 @@ function resolveBrowserPreviewWindowLocale(): Nullable<AppLocale> {
 }
 
 /** 桌面宠物窗：独立透明小窗，只挂静态 i18n，不进主应用运行时。 */
-function resolvePetWindowLocale(): Nullable<AppLocale> {
+interface PetWindowRuntimeConfig {
+  locale: AppLocale
+  greeting: Nullable<{ text: string; autoDismissMs?: number }>
+}
+
+function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
   const route = new URL(globalThis.location.hash.slice(1) || '/', 'http://velaros.local')
   if (route.pathname !== '/pet') return null
-  return route.searchParams.get('locale') === 'en-US' ? 'en-US' : 'zh-CN'
+
+  const greetingText = route.searchParams.get('greeting')?.trim()
+  const rawAutoDismissMs = route.searchParams.get('greetingAutoDismissMs')
+  const parsedAutoDismissMs = rawAutoDismissMs ? +rawAutoDismissMs : Number.NaN
+  return {
+    locale: route.searchParams.get('locale') === 'en-US' ? 'en-US' : 'zh-CN',
+    greeting: greetingText
+      ? {
+          text: greetingText,
+          ...(Number.isFinite(parsedAutoDismissMs) && parsedAutoDismissMs > 0
+            ? { autoDismissMs: parsedAutoDismissMs }
+            : {}),
+        }
+      : null,
+  }
 }
 
 function RootRuntime(): ReactElement {
   const browserPreviewLocale = resolveBrowserPreviewWindowLocale()
-  const petWindowLocale = resolvePetWindowLocale()
+  const petWindowConfig = resolvePetWindowConfig()
 
-  if (petWindowLocale)
+  if (petWindowConfig)
     return (
       <HashRouter>
-        <StaticI18nProvider locale={petWindowLocale}>
+        <StaticI18nProvider locale={petWindowConfig.locale}>
           {/* 透明小窗渲染崩溃时至少露出错误文本，不许静默隐身。 */}
           <RenderErrorBoundary
             scope="pet-window"
             fallback={(error) => <AppShellRenderFailureResult error={error} />}
           >
-            <PetWindowPage />
+            <PetWindowPage initialGreeting={petWindowConfig.greeting} />
           </RenderErrorBoundary>
         </StaticI18nProvider>
       </HashRouter>

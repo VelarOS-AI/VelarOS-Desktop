@@ -656,7 +656,14 @@ class MainWindowManager {
 
     const persisted = this.petWindowStateStore.read()
     const locale = request?.locale ?? persisted.locale
-    const localeQuery = locale === 'en-US' ? '?locale=en-US' : ''
+    const petRouteParams = new URLSearchParams()
+    if (locale === 'en-US') petRouteParams.set('locale', 'en-US')
+    if (request?.greeting) {
+      petRouteParams.set('greeting', request.greeting)
+      if (request.greetingAutoDismissMs)
+        petRouteParams.set('greetingAutoDismissMs', String(request.greetingAutoDismissMs))
+    }
+    const petRouteQuery = petRouteParams.toString()
     const display = screen.getPrimaryDisplay()
     const fallbackX = display.workArea.x + 48
     const fallbackY =
@@ -692,12 +699,16 @@ class MainWindowManager {
         skipTaskbar: true,
         hasShadow: false,
         titleBarStyle: 'default',
-        rendererRoute: `/pet${localeQuery}`,
+        rendererRoute: `/pet${petRouteQuery ? `?${petRouteQuery}` : ''}`,
         onClosed: () => {
           this.petWindow = null
           this.petWindowExpanded = false
         },
         onCreated: (created) => {
+          // renderer 首帧会根据路由中的问候立即请求展开语泡；必须在页面加载前
+          // 就登记窗口，否则首次 resize IPC 会因为 this.petWindow 仍为空而被丢弃。
+          this.petWindow = created
+          this.petWindowExpanded = false
           // 持久化猫本体的规范位置；展开语泡时窗口左上角会临时向左上偏移。
           created.on('close', () => {
             if (created.isDestroyed()) return
@@ -729,14 +740,6 @@ class MainWindowManager {
     })
     // 透明无边框窗的 ready-to-show 不可靠：加载完成后兜底强制显示。
     if (!window.isDestroyed() && !window.isVisible()) window.showInactive()
-    if (request?.greeting) {
-      const scheduleGreeting = (): void => {
-        setTimeout(() => sendGreeting(window), 300)
-      }
-      if (window.webContents.isLoading())
-        window.webContents.once('did-finish-load', scheduleGreeting)
-      else scheduleGreeting()
-    }
     this.log.info('pet window opened', { bounds: window.getBounds() })
   }
 

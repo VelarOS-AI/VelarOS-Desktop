@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
 const LintableExtensions = new Set(['.cjs', '.js', '.mjs', '.ts', '.tsx'])
-const IgnoredPrefixes = ['scripts/']
+const IgnoredPrefixes = ['scripts/', 'tests/']
 const IgnoredSegments = [
   '/.git/',
   '/.husky/',

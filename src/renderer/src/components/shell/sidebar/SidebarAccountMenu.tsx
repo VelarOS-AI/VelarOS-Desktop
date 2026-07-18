@@ -189,23 +189,27 @@ export function SidebarAccountMenu({
         <button
           type="button"
           className={styles.updateButton}
+          data-collapsed={collapsed}
           data-phase={desktopUpdate.state.phase}
+          data-tour-id="sidebar-desktop-update"
           aria-label={updateLabel}
           title={updateLabel}
           disabled={desktopUpdate.state.phase === 'downloading'}
           style={
             {
-              '--desktop-update-progress': `${updatePercent * 3.6}deg`,
+              '--desktop-update-progress': `${updatePercent}%`,
             } as CSSProperties
           }
           onClick={desktopUpdate.download}
         >
-          {desktopUpdate.state.phase === 'downloading' ? (
-            <span className={styles.updateProgress}>{updatePercent}</span>
-          ) : desktopUpdate.state.phase === 'error' ? (
+          {desktopUpdate.state.phase === 'error' ? (
             <ArrowClockwiseIcon size={16} weight="bold" />
           ) : (
             <DownloadSimpleIcon size={17} weight="bold" />
+          )}
+          {!collapsed && <span className={styles.updateText}>{t('sidebar.updateAction')}</span>}
+          {!collapsed && desktopUpdate.state.phase === 'downloading' && (
+            <span className={styles.updateProgress}>{updatePercent}%</span>
           )}
         </button>
       )}

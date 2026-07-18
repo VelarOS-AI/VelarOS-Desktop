@@ -21,6 +21,7 @@ import {
   tourStore,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourController'
 import {
+  hasTourBeenShown,
   markTourShown,
   resetTourProgress,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourProgressStore'
@@ -37,6 +38,7 @@ import {
   resolveTourWelcomeTitle,
 } from '../../../../../../src/renderer/src/features/onboarding/model/tourWelcome'
 import { buildWorkbenchTourSteps } from '../../../../../../src/renderer/src/features/onboarding/model/workbenchTourSteps'
+import { createDesktopUpdateTour } from '../../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
 import { NewUserTour } from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 import {
   getWorkbenchProjectAiIndexDecision,
@@ -712,7 +714,6 @@ void describe('onboarding runtime', () => {
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
     const openAccount = NewUserTour.steps.find((step) => step.id === 'finish-open-account')
     const finish = NewUserTour.steps.find((step) => step.id === 'finish')
-    const petDismissHelp = NewUserTour.steps.find((step) => step.id === 'pet-dismiss-help')
     const control = NewUserTour.steps.find((step) => step.id === 'optional-velaros-control')
 
     assert.equal(openAccount?.anchorId, 'sidebar-account')
@@ -720,13 +721,94 @@ void describe('onboarding runtime', () => {
     assert.equal(finish?.anchorId, 'sidebar-account-tour')
     assert.equal(finish?.retreatTargetStepId, 'finish-open-account')
     assert.equal(finish?.ctaKey, 'tour.meetPetCta')
-    assert.equal(petDismissHelp?.anchorId, undefined)
-    assert.equal(petDismissHelp?.retreatTargetStepId, 'finish')
-    assert.equal(petDismissHelp?.ctaKey, 'tour.finishCta')
-    assert.equal(NewUserTour.steps.at(-2)?.id, 'finish')
-    assert.equal(NewUserTour.steps.at(-1)?.id, 'pet-dismiss-help')
+    assert.equal(
+      NewUserTour.steps.some((step) => step.id === 'pet-dismiss-help'),
+      false
+    )
+    assert.equal(NewUserTour.steps.at(-1)?.id, 'finish')
     assert.equal(control?.anchorId, 'skill-card-velaros-control')
     assert.equal(control?.missingAnchor, 'skip')
+  })
+
+  void test('summons Hajimi only from the explicit final action and carries its greeting into the first frame', () => {
+    const hostSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const windowManagerSource = readFileSync(
+      new URL('../../../../../../src/main/bootstrap/WindowManager.ts', import.meta.url),
+      'utf8'
+    )
+    const rootRuntimeSource = readFileSync(
+      new URL('../../../../../../src/renderer/src/runtime/RootRuntime.tsx', import.meta.url),
+      'utf8'
+    )
+    const petWindowSource = readFileSync(
+      new URL('../../../../../../src/renderer/src/features/pet/PetWindowPage.tsx', import.meta.url),
+      'utf8'
+    )
+
+    assert.match(hostSource, /definition\.id === NewUserTour\.id[\s\S]*?petDismiss\(\)/)
+    assert.match(hostSource, /currentStep\?\.id === 'finish'[\s\S]*?openPetWindow\(/)
+    assert.equal((hostSource.match(/openPetWindow\(/g) ?? []).length, 1)
+    assert.match(windowManagerSource, /petRouteParams\.set\('greeting', request\.greeting\)/)
+    assert.match(
+      windowManagerSource,
+      /onCreated: \(created\) => \{[\s\S]*?this\.petWindow = created/
+    )
+    assert.match(rootRuntimeSource, /<PetWindowPage initialGreeting=\{petWindowConfig\.greeting\}/)
+    assert.match(
+      petWindowSource,
+      /useState<Nullable<string>>\([\s\S]*?toNullable\(initialGreeting\?\.text\)/
+    )
+  })
+
+  void test('queues the once-per-version update guide behind onboarding and anchors it to visible progress', () => {
+    const first = createDesktopUpdateTour('1.2.3')
+    const second = createDesktopUpdateTour('1.2.4')
+    const hostSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const updateButtonSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarAccountMenu.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const updateButtonStyles = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/styles/components/shell/SidebarAccountMenu.module.css',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.notEqual(first.id, second.id)
+    assert.equal(first.version, 1)
+    assert.equal(first.steps[0]?.anchorId, 'sidebar-desktop-update')
+    withTestWindow(() => {
+      resetTourProgress(first.id)
+      resetTourProgress(second.id)
+      markTourShown(first)
+      assert.equal(hasTourBeenShown(first), true)
+      assert.equal(hasTourBeenShown(second), false)
+    })
+    assert.match(hostSource, /pendingUpdateVersionRef/)
+    assert.match(hostSource, /requestedTourId === NewUserTour\.id/)
+    assert.match(hostSource, /shouldAutoStartTour\(NewUserTour\)/)
+    assert.match(hostSource, /launchTour\(definition, undefined, \{ recordShown: true \}\)/)
+    assert.match(updateButtonSource, /data-tour-id="sidebar-desktop-update"/)
+    assert.match(updateButtonSource, /t\('sidebar\.updateAction'\)/)
+    assert.match(updateButtonSource, /\{updatePercent\}%/)
+    assert.match(updateButtonStyles, /--desktop-update-progress/)
   })
 
   void test('turns the final replay click into a clean restart from the first step', () => {
@@ -1226,7 +1308,7 @@ void describe('onboarding runtime', () => {
   })
 
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 39)
+    assert.equal(NewUserTour.version, 40)
   })
 
   void test('greets the signed-in user before explaining the tour', () => {

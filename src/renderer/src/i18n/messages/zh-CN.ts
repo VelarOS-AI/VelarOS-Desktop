@@ -882,6 +882,7 @@ export const zhCNMessages = {
     userScriptsFieldEnabledHint: 'Agent 创建的脚本默认关闭，需由你明确启用。',
   },
   sidebar: {
+    updateAction: '更新',
     updateAvailableLabel: '下载 VelarOS {version}',
     updateDownloadingLabel: '正在下载更新：{percent}%',
     updateRetryLabel: '重试下载 VelarOS {version}',
@@ -3106,6 +3107,10 @@ export const zhCNMessages = {
     permissionSystemRequestAction: '发起授权',
   },
   tour: {
+    desktopUpdateTitle: '发现新的 VelarOS 版本',
+    desktopUpdateBody:
+      '左下角的「更新」入口会在后台下载新版本，并显示实时进度与百分比。下载完成后可以立即重启，也可以在下次启动时自动应用。',
+    desktopUpdateCta: '知道了',
     stepCounter: '{current} / {total}',
     previous: '上一步',
     next: '下一步',
@@ -3456,17 +3461,15 @@ export const zhCNMessages = {
       '这里决定 AI 执行敏感操作（改文件、跑命令）前要不要先征求确认。默认稳妥模式会弹卡片等你批准；熟悉之后可以放宽，让它更自主。旁边还有沙箱和系统通知开关。',
     finishTitle: '就绪，开始使用吧',
     finishBody:
-      '最后点击左下角账户入口，确认以后从哪里重新观看。完成后哈基米会出来打招呼；以后哪里不懂，也可以直接问它。',
+      '最后点击左下角账户入口，确认以后从哪里重新观看。随后由你决定是否认识哈基米；只有点击「认识哈基米」才会召唤它。',
     finishOpenAccountHint: '点击左下角账户入口',
-    petTourGreeting: '你好，我是哈基米喵。有不懂的地方就问我，我会按你想学的内容定制引导。',
+    petTourGreeting:
+      '你好，我是哈基米喵。有不懂的地方就问我；右键可以让我退出，以后也能从「设置 → 系统」再次召唤我。',
     finishCta: '完成',
     meetPetCta: '认识哈基米',
-    petDismissHelpTitle: '随时可以让哈基米离开',
-    petDismissHelpBody:
-      '右键点击桌面上的哈基米，选择「退出哈基米」即可关闭。以后想再见到它，可以前往「设置 → 系统」重新召唤。',
     skipRestartTitle: '点这里可以立即重新开始',
     skipRestartBody:
-      '左下角账户面板已经打开。点击聚焦的「新手引导」会立即从第一步重新开始；每个版本只会自动展示一次，以后也可以随时从这里手动重看。不想重看就点击「完成」。',
+      '左下角账户面板已经打开。点击聚焦的「新手引导」会立即从第一步重新开始；每个版本只会自动展示一次，以后也可以随时从这里手动重看。准备结束时，点击「认识哈基米」才会召唤它并显示问候。',
     guideBadge: 'AI 引导',
     guideInputPlaceholder: '想看哪里？告诉我…',
     guideInputSend: '发送',

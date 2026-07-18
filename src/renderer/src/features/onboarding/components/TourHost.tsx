@@ -7,9 +7,10 @@
  *
  * 引导只在主窗口出现：/light、/file-history、独立工作台不挂 MainApp。
  */
-import { type ReactElement, useEffect } from 'react'
+import { type ReactElement, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
@@ -40,13 +41,14 @@ import {
   tourStore,
   useTourStore,
 } from '../model/tourController'
-import { markTourShown } from '../model/tourProgressStore'
+import { hasTourBeenShown, markTourShown } from '../model/tourProgressStore'
 import type { TourDefinition, TourEligibilityContext } from '../model/tourTypes'
 import {
   clearWorkbenchTourContinuation,
   consumeMainTourContinuation,
   requestWorkbenchTourContinuation,
 } from '../model/workbenchTourContinuation'
+import { createDesktopUpdateTour } from '../tours/desktopUpdateTour'
 import { NewUserTour } from '../tours/newUserTour'
 
 import { TourOverlay } from './TourOverlay'
@@ -63,6 +65,7 @@ export function TourHost(): Nullable<ReactElement> {
   const location = useLocation()
   const { state: cloudAccountState } = useCloudAccount()
   const featureAccess = useCloudFeatureAccess()
+  const desktopUpdate = useDesktopUpdateState()
   const timers = useTimerScope('TourHost')
   const { t, locale } = useI18n()
 
@@ -76,6 +79,7 @@ export function TourHost(): Nullable<ReactElement> {
     cloudAccountState.status === 'ready'
       ? cloudAccountState.snapshot.account.displayName
       : undefined
+  const pendingUpdateVersionRef = useRef<Nullable<string>>(null)
 
   /** 拉取资格上下文并按 when 过滤步骤后开播。 */
   const launchTour = useMemoizedFn(
@@ -85,6 +89,16 @@ export function TourHost(): Nullable<ReactElement> {
       options: { recordShown?: boolean } = {}
     ): Promise<void> => {
       if (tourStore.getState().status === 'running') return
+
+      if (definition.id === NewUserTour.id) {
+        // 新手引导里的哈基米必须由最后的「认识哈基米」显式召唤。
+        // 先收起此前持久化的宠物状态，跳过/关闭引导时也不会自行出现。
+        try {
+          await rendererIpc.app.petDismiss()
+        } catch (error) {
+          log.warn('failed to keep Hajimi closed before onboarding', error)
+        }
+      }
 
       const [catalogResult, chatConfigResult] = await Promise.all([
         rendererIpc.settings.listAppResourcePlugins(),
@@ -160,6 +174,34 @@ export function TourHost(): Nullable<ReactElement> {
 
     return () => lease.dispose()
   }, [featureAccess.resolved, timers, launchTour])
+
+  // 更新引导与新手引导共用唯一运行槽：先记住发现的目标版本，空闲后再启动。
+  // 新手引导未展示时始终优先；更新引导以目标版本为 id，每个版本只出现一次。
+  useEffect(() => {
+    const targetVersion = desktopUpdate.targetVersion?.trim()
+    if (desktopUpdate.phase === 'available' && targetVersion) {
+      const definition = createDesktopUpdateTour(targetVersion)
+      if (!hasTourBeenShown(definition)) pendingUpdateVersionRef.current = targetVersion
+    }
+
+    const pendingVersion = pendingUpdateVersionRef.current
+    if (
+      !pendingVersion ||
+      status !== 'idle' ||
+      requestedTourId === NewUserTour.id ||
+      shouldAutoStartTour(NewUserTour)
+    )
+      return
+
+    const definition = createDesktopUpdateTour(pendingVersion)
+    if (hasTourBeenShown(definition)) {
+      pendingUpdateVersionRef.current = null
+      return
+    }
+
+    pendingUpdateVersionRef.current = null
+    void launchTour(definition, undefined, { recordShown: true })
+  }, [desktopUpdate.phase, desktopUpdate.targetVersion, launchTour, requestedTourId, status])
 
   // 「重新观看」请求：状态机已先卸载当前引导，无视完成记录从第一步重开。
   useEffect(() => {
@@ -288,13 +330,18 @@ export function TourHost(): Nullable<ReactElement> {
 
   const handleAdvance = useMemoizedFn((): void => {
     if (currentStep?.id === 'finish') {
-      void rendererIpc.app.openPetWindow({
-        locale,
-        greeting: t('tour.petTourGreeting'),
-        wakeBeforeGreeting: true,
-        greetingAutoDismissMs: 6000,
-      })
-      advanceTour()
+      void rendererIpc.app
+        .openPetWindow({
+          locale,
+          greeting: t('tour.petTourGreeting'),
+          wakeBeforeGreeting: true,
+          greetingAutoDismissMs: 9000,
+        })
+        .then(() => advanceTour())
+        .catch((error) => {
+          log.warn('failed to introduce Hajimi at the end of onboarding', error)
+          advanceTour()
+        })
       return
     }
     advanceTour()

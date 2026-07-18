@@ -917,6 +917,7 @@ export const enUSMessages = {
       'Agent-created scripts remain off until you explicitly enable them.',
   },
   sidebar: {
+    updateAction: 'Update',
     updateAvailableLabel: 'Download VelarOS {version}',
     updateDownloadingLabel: 'Downloading update: {percent}%',
     updateRetryLabel: 'Retry VelarOS {version} download',
@@ -3254,6 +3255,10 @@ export const enUSMessages = {
     permissionSystemRequestAction: 'Request access',
   },
   tour: {
+    desktopUpdateTitle: 'A new VelarOS version is available',
+    desktopUpdateBody:
+      'Use the “Update” control in the lower left to download it in the background with live progress and a percentage. Restart when it finishes, or let VelarOS apply it on the next launch.',
+    desktopUpdateCta: 'Got it',
     stepCounter: '{current} / {total}',
     previous: 'Back',
     next: 'Next',
@@ -3623,18 +3628,15 @@ export const enUSMessages = {
       'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
     finishTitle: 'You’re all set',
     finishBody:
-      'Finally, select the account entry at the bottom left to see exactly where this tour can be replayed. Hajimi will say hello when you finish, and you can ask it whenever something is unclear.',
+      'Finally, select the account entry at the bottom left to see exactly where this tour can be replayed. You can then decide whether to meet Hajimi; it appears only after you choose “Meet Hajimi”.',
     finishOpenAccountHint: 'Select the account entry at the bottom left',
     petTourGreeting:
-      'Hi, I’m Hajimi. Ask me whenever something is unclear, and I’ll build a walkthrough around what you want to learn.',
+      'Hi, I’m Hajimi. Ask me whenever something is unclear. Right-click to dismiss me, and summon me again later from Settings → System.',
     finishCta: 'Done',
     meetPetCta: 'Meet Hajimi',
-    petDismissHelpTitle: 'Hajimi can leave whenever you like',
-    petDismissHelpBody:
-      'Right-click Hajimi on your desktop and choose “Quit Hajimi” to close it. To bring it back later, open Settings → System.',
     skipRestartTitle: 'Click here to restart now',
     skipRestartBody:
-      'The lower-left account panel is open. Select the highlighted “Onboarding tour” item to restart from the first step now. Each version appears automatically only once, and you can replay it here anytime. Choose Done if you do not want to restart.',
+      'The lower-left account panel is open. Select the highlighted “Onboarding tour” item to restart from the first step now. Each version appears automatically only once, and you can replay it here anytime. Choose “Meet Hajimi” when you are ready to summon it and see its greeting.',
     guideBadge: 'AI guide',
     guideInputPlaceholder: 'Where to? Tell me…',
     guideInputSend: 'Send',

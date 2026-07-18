@@ -32,6 +32,7 @@ export const TourAnchorSelectors = {
   'sidebar-account': '[data-tour-id="sidebar-account"]',
   'sidebar-account-archive': '[data-tour-id="sidebar-account-archive"]',
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
+  'sidebar-desktop-update': '[data-tour-id="sidebar-desktop-update"]',
   /** 归档页中本次引导演示的会话组及恢复动作。 */
   'archive-demo-session': '[data-tour-id="archive-demo-session"]',
   'archive-demo-restore': '[data-tour-id="archive-demo-restore"]',

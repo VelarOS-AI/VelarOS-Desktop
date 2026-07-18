@@ -13,7 +13,11 @@
 }
 
 .updateButton {
-  @apply relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--shell-sidebar-item-radius)] border-0 bg-transparent text-primary outline-none transition-colors;
+  @apply relative flex h-8 shrink-0 items-center justify-center gap-1 overflow-hidden rounded-[var(--shell-sidebar-item-radius)] border-0 bg-transparent px-2 text-primary outline-none transition-colors;
+}
+
+.updateButton[data-collapsed='true'] {
+  @apply size-8 px-0;
 }
 
 .updateButton:hover,
@@ -27,26 +31,33 @@
 
 .updateButton[data-phase='downloading']::before {
   position: absolute;
-  inset: 2px;
+  right: 4px;
+  bottom: 2px;
+  left: 4px;
+  height: 2px;
   content: '';
   border-radius: 9999px;
-  background: conic-gradient(
-    var(--primary) var(--desktop-update-progress),
-    color-mix(in srgb, var(--primary) 18%, transparent) 0
-  );
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
 .updateButton[data-phase='downloading']::after {
   position: absolute;
-  inset: 4px;
+  bottom: 2px;
+  left: 4px;
+  width: var(--desktop-update-progress);
+  max-width: calc(100% - 8px);
+  height: 2px;
   content: '';
   border-radius: 9999px;
-  background: var(--shell-sidebar-bg);
-  backdrop-filter: var(--shell-sidebar-backdrop-filter);
+  background: var(--primary);
 }
 
 .updateProgress {
-  @apply relative z-[1] text-[9px] font-semibold tabular-nums text-foreground;
+  @apply relative z-[1] text-[10px] font-semibold tabular-nums text-primary;
+}
+
+.updateText {
+  @apply relative z-[1] whitespace-nowrap text-xs font-medium;
 }
 
 .trigger {

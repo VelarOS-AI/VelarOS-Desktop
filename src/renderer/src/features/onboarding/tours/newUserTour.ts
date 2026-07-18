@@ -365,7 +365,7 @@ function isPluginOfferEligible(context: TourEligibilityContext): boolean {
 
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 39,
+  version: 40,
   onStart: resetNewUserTourRuntime,
   eventSources: {
     'composer-add-menu-opened': (emit) => {
@@ -1374,14 +1374,6 @@ export const NewUserTour: TourDefinition = {
       placement: 'right',
       missingAnchor: 'center',
       retreatTargetStepId: 'finish-open-account',
-      advance: { kind: 'next' },
-    },
-    {
-      id: 'pet-dismiss-help',
-      titleKey: 'tour.petDismissHelpTitle',
-      bodyKey: 'tour.petDismissHelpBody',
-      ctaKey: 'tour.finishCta',
-      retreatTargetStepId: 'finish',
       advance: { kind: 'next' },
     },
   ],

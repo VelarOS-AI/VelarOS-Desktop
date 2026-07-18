@@ -164,11 +164,15 @@ interface PetDragState {
 
 type PetMood = 'idle' | 'active'
 
-export function PetWindowPage(): ReactElement {
+interface PetWindowPageProps {
+  initialGreeting: Nullable<{ text: string; autoDismissMs?: number }>
+}
+
+export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactElement {
   const { t } = useI18n()
   const timers = useTimerScope('PetWindowPage')
   const realtimeVoice = usePetRealtimeVoice()
-  const [mood, setMood] = useState<PetMood>('idle')
+  const [mood, setMood] = useState<PetMood>(initialGreeting ? 'active' : 'idle')
   const [sleeping, setSleeping] = useState(false)
   const [menuEntries, setMenuEntries] = useState<Nullable<ExplorationEntry[]>>(null)
   const [greetingKey, setGreetingKey] = useState<(typeof GreetingKeys)[number]>(GreetingKeys[0])
@@ -177,7 +181,7 @@ export function PetWindowPage(): ReactElement {
   /** 管家在想：等待 Pet_ChatReply 期间的思考态（动画 + 「…」泡）。 */
   const [thinking, setThinking] = useState(false)
   /** 管家最近一条回复或可见错误；统一显示在猫头顶气泡里，点猫或超时收起。 */
-  const [replyText, setReplyText] = useState<Nullable<string>>(null)
+  const [replyText, setReplyText] = useState<Nullable<string>>(toNullable(initialGreeting?.text))
   const expanded = !!(menuEntries || thinking || replyText || statusText || realtimeVoice.active)
   const [panelReady, setPanelReady] = useState(false)
   const [grabbed, setGrabbed] = useState(false)
@@ -198,6 +202,21 @@ export function PetWindowPage(): ReactElement {
   const replyHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const thinkingGuardLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const dragHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
+
+  // 新建宠物窗时把问候作为首帧状态传入，不再依赖窗口加载后的易丢 IPC 时序。
+  useEffect(() => {
+    if (!initialGreeting) return
+    const lease = timers.after(
+      initialGreeting.autoDismissMs ?? ReplyHoldMs,
+      () => setReplyText(null),
+      { label: 'pet.initialGreetingHold' }
+    )
+    replyHoldLeaseRef.current = lease
+    return () => {
+      if (replyHoldLeaseRef.current === lease) replyHoldLeaseRef.current = null
+      lease.dispose()
+    }
+  }, [initialGreeting?.autoDismissMs, initialGreeting?.text, timers])
 
   // 独立宠物窗不经过主窗口的登录门控；设备被官网下线时也必须立即断开语音和麦克风。
   useEffect(
