@@ -827,6 +827,8 @@ void describe('onboarding runtime', () => {
     assert.match(updateButtonSource, /<BubbleTooltip/)
     assert.doesNotMatch(updateButtonSource, /styles\.updateText/)
     assert.match(updateButtonSource, /updateRequiredDownloadingLabel/)
+    assert.match(updateButtonSource, /styles\.updateProgressRing/)
+    assert.match(updateButtonSource, /phase === 'downloading'/)
     assert.match(updateButtonStyles, /--desktop-update-progress/)
   })
 

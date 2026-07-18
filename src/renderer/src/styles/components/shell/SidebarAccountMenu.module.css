@@ -25,27 +25,32 @@
   @apply text-destructive;
 }
 
-.updateButton[data-phase='downloading']::before {
+.updateProgress {
   position: absolute;
-  right: 4px;
-  bottom: 2px;
-  left: 4px;
-  height: 2px;
-  content: '';
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
 }
 
-.updateButton[data-phase='downloading']::after {
+.updateProgressRing {
   position: absolute;
-  bottom: 2px;
-  left: 4px;
-  width: var(--desktop-update-progress);
-  max-width: calc(100% - 8px);
-  height: 2px;
-  content: '';
-  border-radius: 9999px;
-  background: var(--primary);
+  inset: 0;
+  border-radius: 999px;
+  background: conic-gradient(
+    currentColor 0 var(--desktop-update-progress),
+    color-mix(in srgb, currentColor 14%, transparent) var(--desktop-update-progress) 100%
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 0);
+}
+
+.updateProgressValue {
+  position: relative;
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
 }
 
 .trigger {

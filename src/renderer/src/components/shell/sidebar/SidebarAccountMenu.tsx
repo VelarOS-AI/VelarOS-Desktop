@@ -53,8 +53,7 @@ export function SidebarAccountMenu({
       ? t(
           desktopUpdate.state.updatePolicy === 'required'
             ? 'sidebar.updateRequiredDownloadingLabel'
-            : 'sidebar.updateDownloadingLabel',
-          { percent: updatePercent }
+            : 'sidebar.updateDownloadingLabel'
         )
       : desktopUpdate.state.phase === 'error'
         ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
@@ -214,7 +213,12 @@ export function SidebarAccountMenu({
             }
             onClick={updateCanDownload ? desktopUpdate.download : undefined}
           >
-            {desktopUpdate.state.phase === 'error' ? (
+            {desktopUpdate.state.phase === 'downloading' ? (
+              <span className={styles.updateProgress} aria-hidden="true">
+                <span className={styles.updateProgressRing} />
+                <span className={styles.updateProgressValue}>{updatePercent}%</span>
+              </span>
+            ) : desktopUpdate.state.phase === 'error' ? (
               <ArrowClockwiseIcon size={16} weight="bold" />
             ) : (
               <DownloadSimpleIcon size={17} weight="bold" />
