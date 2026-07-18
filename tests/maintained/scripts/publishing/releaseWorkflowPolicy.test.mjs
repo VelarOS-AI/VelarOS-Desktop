@@ -5,7 +5,6 @@ import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { updateDmgMetadata } from '../../../../scripts/build/finalizeMacReleaseArtifacts.mjs'
 import { getFullRootScriptCommand } from '../../../../scripts/package-scripts/full-root-scripts.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -123,7 +122,7 @@ test('native package commands keep implicit publisher disabled', async () => {
   assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
   assert.match(
     getFullRootScriptCommand('package:mac') ?? '',
-    /electron-builder --mac --publish never && node scripts\/build\/finalizeMacReleaseArtifacts\.mjs/u
+    /electron-builder --mac --publish never$/u
   )
   for (const commandName of ['package:mac', 'package:win', 'package:linux', 'package:dir']) {
     assert.match(
@@ -132,25 +131,4 @@ test('native package commands keep implicit publisher disabled', async () => {
       `${commandName} must never let electron-builder publish implicitly`
     )
   }
-})
-
-test('mac package finalizer updates only the notarized DMG metadata entry', () => {
-  const metadata = `version: 1.2.3
-files:
-  - url: VelarOS-1.2.3-arm64-mac.zip
-    sha512: zip-hash
-    size: 100
-  - url: VelarOS-1.2.3-arm64.dmg
-    sha512: old-dmg-hash
-    size: 200
-path: VelarOS-1.2.3-arm64-mac.zip
-sha512: zip-hash
-`
-  const updated = updateDmgMetadata(metadata, 'VelarOS-1.2.3-arm64.dmg', 'notarized-dmg-hash', 300)
-  assert.match(updated, /sha512: notarized-dmg-hash\n {4}size: 300/u)
-  assert.match(updated, /sha512: zip-hash\n {4}size: 100/u)
-  assert.throws(
-    () => updateDmgMetadata(metadata, 'VelarOS-9.9.9-arm64.dmg', 'missing', 1),
-    /latest-mac\.yml 缺少/u
-  )
 })
