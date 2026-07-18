@@ -28,7 +28,7 @@
 - Account trigger height: 36px; profile entry height: 36px; popover: 272px × 297px.
 - “使用兑换码” opens the existing redemption dialog.
 - “查看详细用量” navigates to `#/account/token-usage`.
-- Existing “授权与订阅” remains available in the account menu.
+- Velar Credits balance, usage totals, estimated cost, and top-up history are consolidated under `#/account/token-usage`; the standalone software-access page and menu entry are removed.
 - No document or main-content horizontal overflow at 1440×1024, 980×760, or 760×700.
 - Electron render check reported no console errors or page errors.
 

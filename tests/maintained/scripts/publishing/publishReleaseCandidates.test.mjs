@@ -180,10 +180,7 @@ describe('release candidate publisher', () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
     await writeFileWithParents(join(installers, 'VelarOS-0.1.9-arm64.dmg'), 'dmg')
-    await writeFileWithParents(
-      join(installers, 'VelarOS-0.1.9-arm64.dmg.blockmap'),
-      'dmg-blockmap'
-    )
+    await writeFileWithParents(join(installers, 'VelarOS-0.1.9-arm64.dmg.blockmap'), 'dmg-blockmap')
 
     const plan = await buildSoftwarePlan({
       installersDirectory: installers,
@@ -404,7 +401,7 @@ describe('release candidate publisher', () => {
     )
   })
 
-  test('reuses unchanged binaries across canary and stable without allowing arbitrary extras', async () => {
+  test('keeps a Desktop version on the channel embedded by its installer build', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
     const manifests = join(root, 'manifests')
@@ -426,42 +423,25 @@ describe('release candidate publisher', () => {
       sourceRepository: '',
       sourceCommit: 'abc1234',
     })
-    const afterCanary = client.uploads.length
-
     const stablePlan = await buildSoftwarePlan({
       installersDirectory: installers,
       version: '2.1.0',
       channel: 'stable',
     })
-    await publishPlan({
-      plan: stablePlan,
-      client,
-      manifestDirectory: manifests,
-      dryRun: false,
-      sourceRepository: '',
-      sourceCommit: 'def5678',
-    })
-
-    assert.equal(client.uploads.length, afterCanary + 1)
-    assert.equal(client.uploads.at(-1), 'candidate-desktop-v2.1.0-stable.json')
-    assert.ok(client.assets.some((asset) => asset.name === 'candidate-desktop-v2.1.0-canary.json'))
-
-    client.assets.push({ id: 999, name: 'unmanaged-extra.txt', size: 1, sha256: '0'.repeat(64) })
-    const betaPlan = await buildSoftwarePlan({
-      installersDirectory: installers,
-      version: '2.1.0',
-      channel: 'beta',
-    })
     await assert.rejects(
       publishPlan({
-        plan: betaPlan,
+        plan: stablePlan,
         client,
         manifestDirectory: manifests,
         dryRun: false,
         sourceRepository: '',
         sourceCommit: 'def5678',
       }),
-      /当前版本计划之外的资产/u
+      /已固定为其他 Desktop 更新通道/u
+    )
+    await assert.rejects(
+      buildSoftwarePlan({ installersDirectory: installers, version: '2.1.1', channel: 'beta' }),
+      /只支持 stable \/ canary/u
     )
   })
 

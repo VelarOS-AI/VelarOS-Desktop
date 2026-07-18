@@ -290,7 +290,7 @@ export interface VelarHookPluginOpCommand {
     enabled?: boolean;
 }
 /** 主窗口可导航页面 id（与 renderer 页面注册表一致；主进程侧映射到 hash 路径）。 */
-export type VelarHookNavigatePageId = 'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'usage' | 'token-usage' | 'settings';
+export type VelarHookNavigatePageId = 'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings';
 /**
  * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带
  * settingsTab/settingsFocus 深链（值由 renderer 设置路由契约校验，非法值按默认 tab 落地）。

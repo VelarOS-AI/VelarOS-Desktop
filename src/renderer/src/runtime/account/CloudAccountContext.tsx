@@ -37,6 +37,7 @@ import {
   type RedeemCodeResult,
   StandardCloudFeatureAccess,
 } from './cloudAccountModel'
+import { isCloudAccountAuthenticated } from './cloudAuthenticationGate.pure'
 
 export interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
   readonly resolved: boolean
@@ -346,6 +347,11 @@ export function CloudAccountProvider({
   useEffect((): void => {
     void refresh()
   }, [refresh])
+
+  // 独立宠物窗不能越过账号门禁：启动/退出登录时先收起，账号就绪后再按用户原有开关恢复。
+  useEffect((): void => {
+    void rendererIpc.app.petSetAuthenticationReady(isCloudAccountAuthenticated(state.status))
+  }, [state.status])
 
   useEffect(() => {
     if (previewEnabled) return

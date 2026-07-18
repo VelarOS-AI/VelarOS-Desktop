@@ -143,7 +143,7 @@ async function stageMacReleaseCandidates({
   const probe = dryRun
     ? null
     : new GitHubReleaseProbe({ repository: targetRepository, token: releaseToken })
-  const buildPlan = await createBuildPlan({ dryRun, probe, replaceExisting })
+  const buildPlan = await createBuildPlan({ channel, dryRun, probe, replaceExisting })
   const client = dryRun
     ? null
     : new GitHubReleaseClient({ repository: targetRepository, token: releaseToken })
@@ -179,7 +179,9 @@ async function stageMacReleaseCandidates({
       channel,
     })
     console.log('macOS candidate layout preflight ok; starting signed/notarized package build')
-    await runCommand('bun', ['run', 'scripts:run', 'package:mac'])
+    await runCommand('bun', ['run', 'scripts:run', 'package:mac'], {
+      env: { VELAROS_DESKTOP_UPDATE_CHANNEL: channel },
+    })
     const installersDirectory = await collectMacInstallers()
     const softwarePlan = await buildSoftwarePlan({
       installersDirectory,

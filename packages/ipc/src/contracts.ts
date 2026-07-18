@@ -434,10 +434,7 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 export type IpcRequestContracts = {
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
-  [IpcChannel.App_SetUpdateChannel]: IpcRequestContract<
-    DesktopUpdateChannel,
-    Result<DesktopUpdateState>
-  >
+  [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
@@ -690,6 +687,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<VelarHookGuideBubbleResult, Result<void>>
   [IpcChannel.App_OpenPetWindow]: IpcRequestContract<AppOpenPetWindowRequest | undefined, void>
+  [IpcChannel.Pet_SetAuthenticationReady]: IpcRequestContract<boolean, void>
   [IpcChannel.Pet_Dismiss]: IpcRequestContract<undefined, void>
   [IpcChannel.Pet_OpenContextMenu]: IpcRequestContract<PetOpenContextMenuRequest, void>
   [IpcChannel.Pet_GetState]: IpcRequestContract<undefined, { enabled: boolean }>

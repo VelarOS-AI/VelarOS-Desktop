@@ -13,6 +13,19 @@ import type {
 
 const LoopbackHost = '127.0.0.1'
 
+function canonicalUpdateMetadataName(platform: string): Nullable<string> {
+  switch (platform) {
+    case 'darwin':
+      return 'latest-mac.yml'
+    case 'win32':
+      return 'latest.yml'
+    case 'linux':
+      return 'latest-linux.yml'
+    default:
+      return null
+  }
+}
+
 /**
  * electron-updater 的通用更新源要求元数据与更新包位于同一目录。
  * Cloud 正式协议按产物编号下载，因此在主进程内用不可猜测的令牌临时映射成本机回环更新源；
@@ -28,9 +41,15 @@ export class ReleaseFeedServer {
     private readonly source: SoftwareReleaseSource,
     private readonly releases: ResolvedSoftwareReleaseCatalog
   ) {
-    this.#artifactsByName = new Map(
+    const artifactsByName = new Map(
       releases.catalog.artifacts.map((artifact) => [artifact.fileName, artifact])
     )
+    const metadata = releases.catalog.artifacts.find(
+      (artifact) => artifact.artifactRole === 'update-metadata' && artifact.format === 'yml'
+    )
+    const canonicalName = metadata ? canonicalUpdateMetadataName(metadata.platform) : null
+    if (metadata && canonicalName) artifactsByName.set(canonicalName, metadata)
+    this.#artifactsByName = artifactsByName
   }
 
   public async listen(): Promise<string> {

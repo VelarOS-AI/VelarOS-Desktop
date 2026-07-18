@@ -43,6 +43,7 @@ class MainServices {
   private readonly cloudSessionHeartbeatTimers = new TimerScope({
     name: 'MainServices.cloudSessionHeartbeat',
   })
+  private cloudUpdateUnsubscribe: Nullable<() => void> = null
   private cloudSessionHeartbeatRunning = false
 
   constructor(private readonly composition: MainComposition) {
@@ -94,8 +95,11 @@ class MainServices {
     this.cloudSessionHeartbeatTimers.every(CloudSessionHeartbeatMs, () => {
       void this.refreshCloudSession()
     })
-    void this.refreshCloudSession()
-    this.services.desktopUpdateService.start()
+    const initialCloudSessionRefresh = this.refreshCloudSession()
+    this.cloudUpdateUnsubscribe = cloudSessionAccess.subscribe((authenticated) => {
+      if (authenticated) this.services.desktopUpdateService.start()
+    })
+    void initialCloudSessionRefresh.finally(() => this.services.desktopUpdateService.start())
     await Promise.all([
       this.services.knowledgeService.warmup(),
       this.services.memoryService.warmup(),
@@ -129,6 +133,8 @@ class MainServices {
 
   /** 应用退出时释放所有长期资源。 */
   public dispose(): void {
+    this.cloudUpdateUnsubscribe?.()
+    this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()
     this.cloudAuthenticatedRuntime.dispose()
     this.disposeBrowserSessions()

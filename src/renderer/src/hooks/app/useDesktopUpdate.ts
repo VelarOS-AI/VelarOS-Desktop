@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
-import type { DesktopUpdateChannel } from '@velaros/core/types'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -41,10 +40,8 @@ export function useDesktopUpdateState(): DesktopUpdateState {
   return state
 }
 
-export async function setDesktopUpdateChannel(
-  channel: DesktopUpdateChannel
-): Promise<DesktopUpdateState> {
-  return Result.unwrap(await rendererIpc.app.setUpdateChannel(channel))
+export async function checkDesktopUpdates(): Promise<DesktopUpdateState> {
+  return Result.unwrap(await rendererIpc.app.checkForUpdates())
 }
 
 export function useDesktopUpdate(): {

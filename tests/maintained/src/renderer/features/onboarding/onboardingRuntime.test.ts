@@ -703,12 +703,19 @@ void describe('onboarding runtime', () => {
   void test('keeps replay guidance inside the final tour instead of spawning a second guide', () => {
     const openAccount = NewUserTour.steps.find((step) => step.id === 'finish-open-account')
     const finish = NewUserTour.steps.find((step) => step.id === 'finish')
+    const petDismissHelp = NewUserTour.steps.find((step) => step.id === 'pet-dismiss-help')
     const control = NewUserTour.steps.find((step) => step.id === 'optional-velaros-control')
 
     assert.equal(openAccount?.anchorId, 'sidebar-account')
     assert.deepEqual(openAccount?.advance, { kind: 'anchor-click' })
     assert.equal(finish?.anchorId, 'sidebar-account-tour')
     assert.equal(finish?.retreatTargetStepId, 'finish-open-account')
+    assert.equal(finish?.ctaKey, 'tour.meetPetCta')
+    assert.equal(petDismissHelp?.anchorId, undefined)
+    assert.equal(petDismissHelp?.retreatTargetStepId, 'finish')
+    assert.equal(petDismissHelp?.ctaKey, 'tour.finishCta')
+    assert.equal(NewUserTour.steps.at(-2)?.id, 'finish')
+    assert.equal(NewUserTour.steps.at(-1)?.id, 'pet-dismiss-help')
     assert.equal(control?.anchorId, 'skill-card-velaros-control')
     assert.equal(control?.missingAnchor, 'skip')
   })
@@ -1185,7 +1192,7 @@ void describe('onboarding runtime', () => {
   })
 
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 37)
+    assert.equal(NewUserTour.version, 38)
   })
 
   void test('greets the signed-in user before explaining the tour', () => {

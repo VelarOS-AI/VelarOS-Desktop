@@ -51,10 +51,7 @@ class VelarHookCommandGateway {
   constructor(
     private readonly runtime: VelarHookRuntime,
     private readonly adapters: VelarHookCommandAdapters,
-    private readonly sessionAccess: Pick<
-      CloudSessionAccess,
-      'createLease'
-    > = cloudSessionAccess
+    private readonly sessionAccess: Pick<CloudSessionAccess, 'createLease'> = cloudSessionAccess
   ) {}
 
   public async execute(
@@ -84,7 +81,10 @@ class VelarHookCommandGateway {
     // 让命令生命周期事件与 agent 执行事件落在同一成员 id 下（修复事件流被拆成两半）。
     const resolved = await this.resolveCommandSession(materializedCommand)
     authorization.assertCurrent()
-    const resolvedCommand = { ...materializedCommand, sessionId: resolved.sessionId } as VelarHookCommand
+    const resolvedCommand = {
+      ...materializedCommand,
+      sessionId: resolved.sessionId,
+    } as VelarHookCommand
 
     this.recordCommandEvent('command.received', resolvedCommand, commandId)
     this.recordCommandEvent('command.accepted', resolvedCommand, commandId)
@@ -205,7 +205,10 @@ class VelarHookCommandGateway {
       if (command.op !== 'list' && command.op !== 'install' && command.op !== 'set_enabled')
         return { code: 'INVALID_OP', message: 'op must be list, install or set_enabled.' }
       if (command.op !== 'list' && !this.isNonBlank(command.pluginId))
-        return { code: 'INVALID_PLUGIN_ID', message: 'pluginId is required for install/set_enabled.' }
+        return {
+          code: 'INVALID_PLUGIN_ID',
+          message: 'pluginId is required for install/set_enabled.',
+        }
       return null
     }
 
@@ -217,7 +220,6 @@ class VelarHookCommandGateway {
         'tasks',
         'archive',
         'profile',
-        'usage',
         'token-usage',
         'settings',
       ]
@@ -255,8 +257,13 @@ class VelarHookCommandGateway {
         if (!this.isNonBlank(command.bubble.title) || !this.isNonBlank(command.bubble.body))
           return { code: 'INVALID_BUBBLE', message: 'bubble.title and bubble.body are required.' }
         const options = command.bubble.options ?? []
-        if (options.some((option) => !this.isNonBlank(option?.id) || !this.isNonBlank(option?.label)))
-          return { code: 'INVALID_OPTIONS', message: 'each option requires non-blank id and label.' }
+        if (
+          options.some((option) => !this.isNonBlank(option?.id) || !this.isNonBlank(option?.label))
+        )
+          return {
+            code: 'INVALID_OPTIONS',
+            message: 'each option requires non-blank id and label.',
+          }
         if (options.length > 6)
           return { code: 'INVALID_OPTIONS', message: 'at most 6 options per bubble.' }
       }
@@ -280,9 +287,12 @@ class VelarHookCommandGateway {
     }
 
     if (command.kind === 'create_scheduled_task') {
-      if (!this.isNonBlank(command.name)) return { code: 'INVALID_NAME', message: 'name is required.' }
-      if (!this.isNonBlank(command.prompt)) return { code: 'INVALID_PROMPT', message: 'prompt is required.' }
-      if (!isPlainObject(command.schedule)) return { code: 'INVALID_SCHEDULE', message: 'schedule is required.' }
+      if (!this.isNonBlank(command.name))
+        return { code: 'INVALID_NAME', message: 'name is required.' }
+      if (!this.isNonBlank(command.prompt))
+        return { code: 'INVALID_PROMPT', message: 'prompt is required.' }
+      if (!isPlainObject(command.schedule))
+        return { code: 'INVALID_SCHEDULE', message: 'schedule is required.' }
       return null
     }
 
@@ -294,26 +304,25 @@ class VelarHookCommandGateway {
       return null
     }
 
-    if (!this.isNonBlank(command.sessionId)) return { code: 'INVALID_SESSION', message: 'sessionId is required.' }
+    if (!this.isNonBlank(command.sessionId))
+      return { code: 'INVALID_SESSION', message: 'sessionId is required.' }
 
     switch (command.kind) {
       case 'send_task':
       case 'provide_guidance':
-        if (!this.isNonBlank(command.message)) return { code: 'INVALID_MESSAGE', message: 'message is required.' }
+        if (!this.isNonBlank(command.message))
+          return { code: 'INVALID_MESSAGE', message: 'message is required.' }
         return null
       case 'provide_input':
-        if (!this.isNonBlank(command.answer)) return { code: 'INVALID_ANSWER', message: 'answer is required.' }
+        if (!this.isNonBlank(command.answer))
+          return { code: 'INVALID_ANSWER', message: 'answer is required.' }
         return null
       case 'show_browser_preview':
         if (!this.isNonBlank(command.instanceId))
           return { code: 'INVALID_INSTANCE', message: 'instanceId is required.' }
         if (isPresent(command.title) && !this.isNonBlank(command.title))
           return { code: 'INVALID_TITLE', message: 'title must not be blank.' }
-        if (
-          isPresent(command.locale) &&
-          command.locale !== 'zh-CN' &&
-          command.locale !== 'en-US'
-        )
+        if (isPresent(command.locale) && command.locale !== 'zh-CN' && command.locale !== 'en-US')
           return { code: 'INVALID_LOCALE', message: 'locale must be zh-CN or en-US.' }
         return null
       case 'resolve_handoff':

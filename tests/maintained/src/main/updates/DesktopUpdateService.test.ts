@@ -5,6 +5,8 @@ import { describe, test } from 'node:test'
 
 import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 
+import '@velaros/core/extensions'
+
 import { DesktopUpdateService } from '../../../../../src/main/updates/DesktopUpdateService'
 import type {
   CurrentSoftwareReleaseArtifact,
@@ -42,7 +44,7 @@ class FakeUpdater extends EventEmitter {
   }
 
   public async downloadUpdate(): Promise<string[]> {
-    const response = await fetch(`${this.feedUrl}VelarOS-0.2.0-arm64-mac.zip`)
+    const response = await fetch(`${this.feedUrl}VelarOS-0.1.9-arm64-mac.zip`)
     assert.equal(response.status, 200)
     const body = Buffer.from(await response.arrayBuffer())
     this.emit('download-progress', {
@@ -62,15 +64,15 @@ class FakeUpdater extends EventEmitter {
 
   private updateInfo(): UpdateInfo {
     return {
-      version: '0.2.0',
+      version: '0.1.9',
       files: [
         {
-          url: 'VelarOS-0.2.0-arm64-mac.zip',
+          url: 'VelarOS-0.1.9-arm64-mac.zip',
           sha512: 'test',
           size: 7,
         },
       ],
-      path: 'VelarOS-0.2.0-arm64-mac.zip',
+      path: 'VelarOS-0.1.9-arm64-mac.zip',
       sha512: 'test',
       releaseDate: '2026-07-15T00:00:00.000Z',
     }
@@ -86,7 +88,7 @@ function artifact(
     id: input.fileName,
     artifactRole: input.artifactRole,
     format: input.format,
-    version: '0.2.0',
+    version: '0.1.9',
     channel,
     platform: 'darwin',
     arch: 'arm64',
@@ -101,7 +103,11 @@ function artifact(
 }
 
 function createReleaseSource(
-  options: { unsignedMetadata?: boolean; channel?: 'stable' | 'beta' | 'canary' } = {}
+  options: {
+    unsignedMetadata?: boolean
+    unattested?: boolean
+    channel?: 'stable' | 'canary'
+  } = {}
 ): {
   readonly source: SoftwareReleaseSource
   readonly catalog: ResolvedSoftwareReleaseCatalog
@@ -110,26 +116,26 @@ function createReleaseSource(
   const channel = options.channel ?? 'stable'
   const metadata = Buffer.from(
     [
-      'version: 0.2.0',
+      'version: 0.1.9',
       'files:',
-      '  - url: VelarOS-0.2.0-arm64-mac.zip',
+      '  - url: VelarOS-0.1.9-arm64-mac.zip',
       '    sha512: test',
       '    size: 7',
-      'path: VelarOS-0.2.0-arm64-mac.zip',
+      'path: VelarOS-0.1.9-arm64-mac.zip',
       'sha512: test',
       '',
     ].join('\n')
   )
   const updatePackage = Buffer.from('package')
   const metadataArtifact = artifact(
-    { artifactRole: 'update-metadata', fileName: 'latest-mac.yml', format: 'yml' },
+    { artifactRole: 'update-metadata', fileName: 'latest-mac-0.1.9.yml', format: 'yml' },
     metadata,
     channel
   )
   const packageArtifact = artifact(
     {
       artifactRole: 'update-package',
-      fileName: 'VelarOS-0.2.0-arm64-mac.zip',
+      fileName: 'VelarOS-0.1.9-arm64-mac.zip',
       format: 'zip',
     },
     updatePackage,
@@ -140,7 +146,7 @@ function createReleaseSource(
       ? { ...metadataArtifact, signatureStatus: 'unsigned' as const }
       : metadataArtifact,
     packageArtifact,
-  ]
+  ].map((entry) => (options.unattested ? { ...entry, attestationVerified: false } : entry))
   const catalog = {
     baseUrl: 'https://updates.example.com/api',
     catalog: { channel, artifacts },
@@ -169,14 +175,15 @@ void describe('DesktopUpdateService', () => {
     const { source } = createReleaseSource()
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
-      currentVersion: '0.1.0',
+      channel: 'stable',
+      currentVersion: '0.1.7',
       isPackaged: true,
       platform: 'darwin',
       arch: 'arm64',
     })
 
     assert.equal((await service.checkForUpdates()).phase, 'available')
-    assert.match(updater.metadata, /version: 0\.2\.0/u)
+    assert.match(updater.metadata, /version: 0\.1\.9/u)
     assert.equal((await service.downloadUpdate()).phase, 'downloaded')
     service.restartToUpdate()
     assert.deepEqual(updater.restartArguments, [true, true])
@@ -187,7 +194,8 @@ void describe('DesktopUpdateService', () => {
     const { source } = createReleaseSource({ unsignedMetadata: true })
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
-      currentVersion: '0.1.0',
+      channel: 'stable',
+      currentVersion: '0.1.7',
       isPackaged: true,
       platform: 'darwin',
       arch: 'arm64',
@@ -199,25 +207,25 @@ void describe('DesktopUpdateService', () => {
     await service.dispose()
   })
 
-  void test('persists a channel switch and only requests the selected channel', async () => {
-    const { source, requestedChannels } = createReleaseSource({ channel: 'beta' })
+  void test('keeps a preview installation on its embedded channel', async () => {
+    const { source, requestedChannels } = createReleaseSource({
+      channel: 'canary',
+      unsignedMetadata: true,
+      unattested: true,
+    })
     const updater = new FakeUpdater()
-    const persistedChannels: string[] = []
     const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
-      currentVersion: '0.1.0',
+      channel: 'canary',
+      currentVersion: '0.1.7',
       isPackaged: true,
       platform: 'darwin',
       arch: 'arm64',
-      onChannelChange: (channel) => {
-        persistedChannels.push(channel)
-      },
     })
 
-    const state = await service.setChannel('beta')
-    assert.equal(state.channel, 'beta')
+    const state = await service.checkForUpdates()
+    assert.equal(state.channel, 'canary')
     assert.equal(state.phase, 'available')
-    assert.deepEqual(requestedChannels, ['beta'])
-    assert.deepEqual(persistedChannels, ['beta'])
+    assert.deepEqual(requestedChannels, ['canary'])
     assert.equal(updater.allowPrerelease, true)
     await service.dispose()
   })

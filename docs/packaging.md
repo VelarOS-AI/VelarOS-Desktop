@@ -59,6 +59,8 @@ APPLE_KEYCHAIN_PROFILE=velaros-notary bun run scripts:run release:mac
 bun run release --channel canary
 ```
 
+Desktop 只允许 `stable` 与 `canary` 两种安装通道。发布脚本会把通道编译进主进程：官网稳定版安装包只跟随 stable，预览版安装包只跟随 canary；客户端配置不能改写。直接运行单平台打包命令时默认生成 stable，预览版必须从带 `--channel canary` 的一键发布入口构建。
+
 修复已发布的同版本 Desktop 坏包时必须额外显式传入 `--replace-existing`；普通发布不要使用：
 
 ```bash

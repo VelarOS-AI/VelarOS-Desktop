@@ -38,6 +38,11 @@ test('Desktop release keeps three platform channels independent and excludes plu
   assert.match(workflow, /--stage-platform win32-x64/u)
   assert.match(workflow, /--stage-platform linux-x64/u)
   assert.equal(
+    (workflow.match(/VELAROS_DESKTOP_UPDATE_CHANNEL: \$\{\{ inputs\.channel \}\}/gu) ?? []).length,
+    2
+  )
+  assert.match(workflow, /--plan dist-release\/release-build-plan\.json --channel/u)
+  assert.equal(
     (workflow.match(/--require-staged-platform (?:darwin-arm64|win32-x64|linux-x64)/gu) ?? [])
       .length,
     3

@@ -102,6 +102,8 @@ class MainWindowManager {
   private lightWindow: Nullable<BrowserWindow> = null
   private petWindow: Nullable<BrowserWindow> = null
   private petWindowExpanded = false
+  /** 登录门禁默认关闭；只有主窗口确认账号就绪后才允许创建独立宠物窗。 */
+  private petWindowAuthenticationReady = false
 
   private readonly petWindowStateStore = new PetWindowStateStore(
     join(app.getPath('userData'), 'pet-window.json')
@@ -122,6 +124,10 @@ class MainWindowManager {
     typedIpc.main.handle(IpcChannel.App_OpenFileHistoryWindow, this.handleOpenFileHistoryWindow)
     typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
     typedIpc.main.handle(IpcChannel.App_OpenPetWindow, this.handleOpenPetWindow)
+    typedIpc.main.handle(
+      IpcChannel.Pet_SetAuthenticationReady,
+      this.handlePetSetAuthenticationReady
+    )
     typedIpc.main.handle(IpcChannel.Pet_Dismiss, this.handlePetDismiss)
     typedIpc.main.handle(IpcChannel.Pet_OpenContextMenu, this.handlePetOpenContextMenu)
     typedIpc.main.handle(IpcChannel.Pet_GetState, this.handlePetGetState)
@@ -608,6 +614,11 @@ class MainWindowManager {
    * 单实例；重复打开即前置。窗口位置固定，不跟随光标也不自动漫游。
    */
   public readonly openPetWindow = async (request?: AppOpenPetWindowRequest): Promise<void> => {
+    if (!this.petWindowAuthenticationReady) {
+      this.log.debug('pet window open ignored before authentication is ready')
+      return
+    }
+
     const sendGreeting = (window: BrowserWindow): void => {
       const greeting = request?.greeting
       if (!greeting || window.isDestroyed()) return
@@ -732,6 +743,22 @@ class MainWindowManager {
     _event: unknown,
     request?: AppOpenPetWindowRequest
   ): Promise<void> => this.openPetWindow(request)
+
+  /** 主窗口同步登录门禁：退出登录立即收起，登录成功后才恢复用户原有常驻选择。 */
+  private readonly handlePetSetAuthenticationReady = async (
+    event: Electron.IpcMainInvokeEvent,
+    ready: boolean
+  ): Promise<void> => {
+    const mainWindow = this.getAliveWindow(this.mainWindow)
+    if (!mainWindow || event.sender !== mainWindow.webContents) return
+
+    this.petWindowAuthenticationReady = ready
+    if (!ready) {
+      this.closePetWindow()
+      return
+    }
+    await this.restorePetWindowIfEnabled()
+  }
 
   /** 收回宠物（用户主动）：关窗并关掉跨启动常驻。 */
   private readonly handlePetDismiss = async (): Promise<void> => {
@@ -859,7 +886,7 @@ class MainWindowManager {
     typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, event)
   }
 
-  /** app 启动时按持久化开关自动召唤宠物。 */
+  /** 登录就绪后按持久化开关恢复宠物；读取本身不会改写用户的常驻选择。 */
   public readonly restorePetWindowIfEnabled = async (): Promise<void> => {
     const persisted = this.petWindowStateStore.read()
     if (!persisted.enabled) return

@@ -2,22 +2,17 @@ import { type CSSProperties, type ReactElement, useEffect, useRef, useState } fr
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
-  ChartDonutIcon,
-  ChartLineUpIcon,
-  ChatCircleTextIcon,
   DownloadSimpleIcon,
   MapTrifoldIcon,
   SealCheckIcon,
   ShieldCheckIcon,
   SignInIcon,
   SignOutIcon,
-  TicketIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
 
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
-import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
 import type { PageId } from '@/config/pages.config'
 import { NewUserTour, requestTourStart } from '@/features/onboarding'
 import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
@@ -25,7 +20,6 @@ import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { CloudSignInDialog } from './CloudSignInDialog'
-import { FeedbackDialog } from './FeedbackDialog'
 
 import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
@@ -44,10 +38,7 @@ export function SidebarAccountMenu({
   const { state, signOut } = useCloudAccount()
   const desktopUpdate = useDesktopUpdate()
   const [open, setOpen] = useState(false)
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
   const [signInOpen, setSignInOpen] = useState(false)
-  const [openSupportAfterSignIn, setOpenSupportAfterSignIn] = useState(false)
   const archiveTourMenuOpenRef = useRef(false)
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
@@ -152,7 +143,6 @@ export function SidebarAccountMenu({
               type="button"
               onClick={() => {
                 setOpen(false)
-                setOpenSupportAfterSignIn(false)
                 setSignInOpen(true)
               }}
             >
@@ -160,34 +150,6 @@ export function SidebarAccountMenu({
               <span>{t('account.menuSignIn')}</span>
             </button>
           )}
-          {!!snapshot && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                setRedeemCodeOpen(true)
-              }}
-            >
-              <TicketIcon size={17} />
-              <span>{t('account.menuRedeemCode')}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            data-active={activePageId === 'usage'}
-            onClick={() => navigate('usage')}
-          >
-            <ChartDonutIcon size={17} />
-            <span>{t('account.menuUsage')}</span>
-          </button>
-          <button
-            type="button"
-            data-active={activePageId === 'token-usage'}
-            onClick={() => navigate('token-usage')}
-          >
-            <ChartLineUpIcon size={17} />
-            <span>{t('account.menuTokenUsage')}</span>
-          </button>
           <button
             type="button"
             data-tour-id="sidebar-account-archive"
@@ -207,21 +169,6 @@ export function SidebarAccountMenu({
           >
             <MapTrifoldIcon size={17} />
             <span>{t('account.menuTour')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              if (snapshot) {
-                setFeedbackOpen(true)
-                return
-              }
-              setOpenSupportAfterSignIn(true)
-              setSignInOpen(true)
-            }}
-          >
-            <ChatCircleTextIcon size={17} />
-            <span>{t('account.menuFeedback')}</span>
           </button>
           {!!snapshot && (
             <button
@@ -262,19 +209,7 @@ export function SidebarAccountMenu({
           )}
         </button>
       )}
-      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-      <RedeemCodeDialog open={redeemCodeOpen} onOpenChange={setRedeemCodeOpen} />
-      <CloudSignInDialog
-        open={signInOpen}
-        onOpenChange={(nextOpen) => {
-          setSignInOpen(nextOpen)
-          if (!nextOpen) setOpenSupportAfterSignIn(false)
-        }}
-        onSignedIn={() => {
-          if (!openSupportAfterSignIn) return
-          setFeedbackOpen(true)
-        }}
-      />
+      <CloudSignInDialog open={signInOpen} onOpenChange={setSignInOpen} />
     </div>
   )
 }

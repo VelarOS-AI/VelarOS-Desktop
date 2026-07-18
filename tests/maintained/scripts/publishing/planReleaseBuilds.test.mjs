@@ -23,7 +23,7 @@ test('complete marker manifest is the immutable version completion boundary', as
     if (url.includes('/releases/7/assets'))
       return response(200, [
         { name: 'VelarOS-1.2.3.dmg' },
-        { name: 'candidate-desktop-v1.2.3-beta.json' },
+        { name: 'candidate-desktop-v1.2.3-canary.json' },
       ])
     throw new Error(`unexpected ${url}`)
   }
@@ -34,6 +34,19 @@ test('complete marker manifest is the immutable version completion boundary', as
       /^candidate-desktop-v1\.2\.3-(?:stable|beta|canary)\.json$/u
     ),
     true
+  )
+})
+
+test('rejects a Desktop channel mismatch before any native rebuild', async () => {
+  const probe = {
+    assertPrivateRepository: async () => {},
+    hasCompleteCandidate: async (_tag, pattern) =>
+      pattern.test('candidate-desktop-v0.1.9-canary.json'),
+  }
+
+  await assert.rejects(
+    createBuildPlan({ channel: 'stable', dryRun: false, probe }),
+    /已固定为其他 Desktop 更新通道/u
   )
 })
 
@@ -92,6 +105,7 @@ test('checks remote plugin versions independently and skips only unchanged ids',
     'markitdown',
     'cloakbrowser',
     'computeruse',
+    'airjelly-injector',
   ])
 })
 

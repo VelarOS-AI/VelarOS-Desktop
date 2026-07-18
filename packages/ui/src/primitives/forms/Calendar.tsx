@@ -314,6 +314,7 @@ export interface CalendarDateRangePickerProps {
   minValue?: string
   onChange: (value: Nullable<Required<CalendarDateRangeValue>>) => void
   placeholder?: string
+  showClearAction?: boolean
   todayLabel?: string
   value?: LooseOptional<Required<CalendarDateRangeValue>>
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
@@ -332,6 +333,7 @@ export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
   minValue,
   onChange,
   placeholder,
+  showClearAction = true,
   todayLabel,
   value,
   weekStartsOn = 0,
@@ -410,16 +412,23 @@ export const CalendarDateRangePicker = memo(function CalendarDateRangePicker({
           weekStartsOn={weekStartsOn}
           onChange={handleRangeChange}
         />
-        <div className="velar-calendar-date-picker-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="velar-calendar-date-picker-action"
-            onClick={handleClear}
-          >
-            <XIcon size={14} />
-            {clearLabel ?? localization.clear}
-          </Button>
+        <div
+          className={cn(
+            'velar-calendar-date-picker-actions',
+            !showClearAction && 'velar-calendar-date-picker-actions-single'
+          )}
+        >
+          {showClearAction && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="velar-calendar-date-picker-action"
+              onClick={handleClear}
+            >
+              <XIcon size={14} />
+              {clearLabel ?? localization.clear}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

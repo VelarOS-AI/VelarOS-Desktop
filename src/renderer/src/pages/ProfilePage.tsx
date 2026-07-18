@@ -1,22 +1,23 @@
-import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
   ArrowsClockwiseIcon,
   ArrowSquareOutIcon,
   ChartLineUpIcon,
+  ChatCircleTextIcon,
   CheckCircleIcon,
-  GearSixIcon,
   TicketIcon,
   UserCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
-import type { DesktopUpdateChannel } from '@velaros/core/types'
+import type { CloudModelBillingSummary } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 
 import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
-import { setDesktopUpdateChannel, useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
+import { SupportDialog } from '@components/account/SupportDialog'
+import { checkDesktopUpdates, useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { getPagePath } from '@utils/app/layout.utils'
 import { useI18n } from '@/i18n'
@@ -61,15 +62,85 @@ function formatEstimatedUsd(value: number): string {
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const { locale, t } = useI18n()
-  const { state, refresh, openAccountPage } = useCloudAccount()
+  const { state, refresh, getModelBilling, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const [now] = useState(Date.now)
   const [redeemCodeOpen, setRedeemCodeOpen] = useState(false)
-  const [updateChannelChanging, setUpdateChannelChanging] = useState(false)
-  const [updateChannelError, setUpdateChannelError] = useState(false)
+  const [supportOpen, setSupportOpen] = useState(false)
+  const [billingState, setBillingState] =
+    useState<Nullable<{ accountId: string; summary: CloudModelBillingSummary }>>(null)
+  const [billingLoading, setBillingLoading] = useState(false)
+  const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
+  const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
+
+  useEffect(() => {
+    if (!accountId) return
+    let active = true
+    setBillingLoading(true)
+    void getModelBilling({ limit: 100 })
+      .then((summary) => {
+        if (active) setBillingState({ accountId, summary })
+      })
+      .catch((error) => {
+        Log.tag('ProfilePage').caught('load model billing failed', error)
+      })
+      .finally(() => {
+        if (active) setBillingLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [accountId, getModelBilling])
+
+  const updateChannelLabel = import.meta.env.DEV
+    ? t('account.profileUpdateChannelDevelopment')
+    : desktopUpdate.channel === 'canary'
+      ? t('account.profileUpdateChannelCanary')
+      : t('account.profileUpdateChannelStable')
+  const desktopVersionLabel = desktopUpdate.currentVersion
+    ? `v${desktopUpdate.currentVersion} ${updateChannelLabel}`
+    : updateChannelLabel
+  const updateCheckDisabled =
+    desktopUpdate.phase === 'checking' ||
+    desktopUpdate.phase === 'downloading' ||
+    desktopUpdate.phase === 'downloaded'
+  const updateStatus = (() => {
+    switch (desktopUpdate.phase) {
+      case 'checking':
+        return t('account.profileUpdateChecking')
+      case 'available':
+        return t('account.profileUpdateAvailable', { version: desktopUpdate.targetVersion ?? '' })
+      case 'downloading':
+        return t('account.profileUpdateDownloading', {
+          percent: Math.round(desktopUpdate.percent ?? 0),
+        })
+      case 'downloaded':
+        return t('account.profileUpdateDownloaded', { version: desktopUpdate.targetVersion ?? '' })
+      case 'error':
+        return t('account.profileUpdateCheckFailed')
+      default:
+        return manualUpdateCheck === 'current'
+          ? t('account.profileUpdateCurrent')
+          : manualUpdateCheck === 'error'
+            ? t('account.profileUpdateCheckFailed')
+            : t('account.profileUpdateChannelHint')
+    }
+  })()
+
+  const checkForUpdates = (): void => {
+    setManualUpdateCheck('idle')
+    void checkDesktopUpdates()
+      .then((nextState) => {
+        setManualUpdateCheck(nextState.phase === 'idle' ? 'current' : 'idle')
+      })
+      .catch((error) => {
+        Log.tag('ProfilePage').caught('manual Desktop update check failed', error)
+        setManualUpdateCheck('error')
+      })
+  }
 
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const isPreview = state.status === 'ready' && state.isPreview
@@ -113,20 +184,58 @@ export default function ProfilePage(): ReactElement {
             : t('account.unavailableDescription')}
         </p>
         <div className={styles.stateVersionMeta}>
-          <span>{t('account.profileCurrentVersion')}</span>
-          <strong>{desktopUpdate.currentVersion ? `v${desktopUpdate.currentVersion}` : '—'}</strong>
-          <small>{t('account.profileVersionNumber')}</small>
+          <span>{t('account.profileDesktopVersion')}</span>
+          <strong>{desktopVersionLabel}</strong>
+          <small>{updateStatus}</small>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>
-          <ArrowsClockwiseIcon size={15} />
-          {t('account.refresh')}
-        </Button>
+        <div className={styles.stateActions}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={updateCheckDisabled}
+            onClick={checkForUpdates}
+          >
+            <ArrowsClockwiseIcon
+              className={styles.updateCheckIcon}
+              data-spinning={desktopUpdate.phase === 'checking'}
+              size={15}
+            />
+            {desktopUpdate.phase === 'checking'
+              ? t('account.profileUpdateCheckingAction')
+              : t('account.profileCheckForUpdates')}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void refresh()}>
+            <ArrowsClockwiseIcon size={15} />
+            {t('account.refresh')}
+          </Button>
+        </div>
       </main>
     )
 
   const entitlementDate =
     snapshot.software.updatesUntil ?? snapshot.software.validUntil ?? snapshot.software.renewsAt
+  const entitlementSummary = entitlementDate
+    ? `${t('account.profileEntitlementDate')} ${formatAccountDate(locale, entitlementDate)}`
+    : snapshot.software.accessKind === 'lifetime'
+      ? t('account.lifetimeAccess')
+      : t('account.profileSoftwareAccess')
   const registeredAt = snapshot.account.registeredAt
+  const billing = billingState?.accountId === snapshot.account.id ? billingState.summary : null
+  const formatCredits = (value: number | undefined): string => {
+    if (billingLoading && !billing) return '…'
+    return t('account.profileCreditsValue', {
+      value: typeof value === 'number' ? value.toLocaleString(locale) : '—',
+    })
+  }
+  const monthCreditsUsed = billing?.usage.reduce((total, item) => {
+    const createdAt = Date.parse(item.createdAt)
+    return item.status === 'settled' &&
+      Number.isFinite(createdAt) &&
+      createdAt >= overview.startAt &&
+      createdAt <= overview.endAt
+      ? total + item.creditsUsed
+      : total
+  }, 0)
   const maximumBucketTokens = Math.max(0, ...overview.buckets.map((bucket) => bucket.totalTokens))
   const activityBuckets = overview.buckets.isEmpty
     ? []
@@ -140,37 +249,18 @@ export default function ProfilePage(): ReactElement {
       key: 'workbench',
       enabled: true,
       label: t('account.profileWorkbench'),
-      description: t('account.profileWorkbenchDescription'),
     },
     {
       key: 'plugins',
       enabled: true,
       label: t('account.profilePluginMarketplace'),
-      description: t('account.profilePluginMarketplaceDescription'),
     },
     {
       key: 'experimental',
       enabled: !!snapshot.account.official || !!snapshot.account.administrator,
       label: t('account.profileExperimental'),
-      description: t('account.profileExperimentalDescription'),
     },
   ]
-  const canUsePreviewChannel =
-    !!snapshot.account.official ||
-    !!snapshot.account.administrator ||
-    desktopUpdate.channel === 'canary'
-
-  const changeUpdateChannel = (channel: DesktopUpdateChannel): void => {
-    setUpdateChannelChanging(true)
-    setUpdateChannelError(false)
-    void setDesktopUpdateChannel(channel)
-      .catch((error) => {
-        Log.tag('ProfilePage').caught('change Desktop update channel failed', error)
-        setUpdateChannelError(true)
-      })
-      .finally(() => setUpdateChannelChanging(false))
-  }
-
   return (
     <main className={styles.root}>
       <div className={styles.inner}>
@@ -180,9 +270,21 @@ export default function ProfilePage(): ReactElement {
             {isPreview && <Badge variant="outline">{t('account.previewData')}</Badge>}
           </div>
           <div className={styles.headerActions}>
-            <Button variant="outline" size="sm" onClick={() => void refresh()}>
-              <ArrowsClockwiseIcon size={15} />
-              {t('account.refresh')}
+            <Button
+              variant="outline"
+              size="sm"
+              title={updateStatus}
+              disabled={updateCheckDisabled}
+              onClick={checkForUpdates}
+            >
+              <ArrowsClockwiseIcon
+                className={styles.updateCheckIcon}
+                data-spinning={desktopUpdate.phase === 'checking'}
+                size={15}
+              />
+              {desktopUpdate.phase === 'checking'
+                ? t('account.profileUpdateCheckingAction')
+                : t('account.profileCheckForUpdates')}
             </Button>
             <Button size="sm" onClick={() => void openAccountPage('manageSubscription')}>
               {t('account.profileManageSubscription')}
@@ -204,17 +306,7 @@ export default function ProfilePage(): ReactElement {
         <section className={styles.summary} aria-label={t('account.profileSummary')}>
           <div>
             <strong>{t(`account.status.${snapshot.software.status}`)}</strong>
-            <span>{t('account.profileSoftwareAccess')}</span>
-          </div>
-          <div>
-            <strong>
-              {entitlementDate
-                ? formatAccountDate(locale, entitlementDate)
-                : snapshot.software.accessKind === 'lifetime'
-                  ? t('account.lifetimeAccess')
-                  : '—'}
-            </strong>
-            <span>{t('account.profileEntitlementDate')}</span>
+            <span>{entitlementSummary}</span>
           </div>
           <div>
             <strong>
@@ -222,7 +314,8 @@ export default function ProfilePage(): ReactElement {
                 locale,
                 snapshot.api.currency,
                 snapshot.api.totalRemainingMicros
-              )}
+              )}{' '}
+              / {formatCredits(billing?.balanceCredits)}
             </strong>
             <span>{t('account.profileModelBalance')}</span>
           </div>
@@ -230,38 +323,10 @@ export default function ProfilePage(): ReactElement {
             <strong>{registeredAt ? formatAccountDate(locale, registeredAt) : '—'}</strong>
             <span>{t('account.profileJoinedAt')}</span>
           </div>
-        </section>
-
-        <section className={styles.desktopVersionPanel}>
-          <div className={styles.desktopVersionIdentity}>
+          <div>
+            <strong>{desktopVersionLabel}</strong>
             <span>{t('account.profileDesktopVersion')}</span>
-            <strong>{t('account.profileCurrentVersion')}</strong>
           </div>
-          <div className={styles.desktopVersionNumber}>
-            <strong>
-              {desktopUpdate.currentVersion ? `v${desktopUpdate.currentVersion}` : '—'}
-            </strong>
-            <span>{t('account.profileVersionNumber')}</span>
-          </div>
-          <label className={styles.updateChannelField}>
-            <span>{t('account.profileUpdateChannel')}</span>
-            <select
-              value={desktopUpdate.channel}
-              disabled={updateChannelChanging}
-              onChange={(event) => changeUpdateChannel(event.target.value as DesktopUpdateChannel)}
-            >
-              <option value="stable">{t('account.profileUpdateChannelStable')}</option>
-              <option value="beta">{t('account.profileUpdateChannelBeta')}</option>
-              {canUsePreviewChannel && (
-                <option value="canary">{t('account.profileUpdateChannelCanary')}</option>
-              )}
-            </select>
-          </label>
-          <p data-error={updateChannelError}>
-            {updateChannelError
-              ? t('account.profileUpdateChannelFailed')
-              : t('account.profileUpdateChannelHint')}
-          </p>
         </section>
 
         <div className={styles.contentGrid}>
@@ -314,9 +379,10 @@ export default function ProfilePage(): ReactElement {
                   </strong>
                 </span>
                 <span>
-                  {t('account.tokenUsageEstimatedCost')}
+                  {t('account.profileMonthCostCredits')}
                   <strong>
-                    {overview.hasUnpricedUsage ? '—' : formatEstimatedUsd(overview.costUsd)}
+                    {overview.hasUnpricedUsage ? '—' : formatEstimatedUsd(overview.costUsd)} /{' '}
+                    {formatCredits(monthCreditsUsed)}
                   </strong>
                 </span>
               </div>
@@ -327,15 +393,11 @@ export default function ProfilePage(): ReactElement {
           <section className={styles.entitlementSection}>
             <div className={styles.sectionHeader}>
               <h3>{t('account.profileEntitlements')}</h3>
-              <span>{t('account.currentPlan')}</span>
             </div>
             <div className={styles.featureList}>
               {featureRows.map((feature) => (
                 <div key={feature.key} className={styles.featureRow}>
-                  <div>
-                    <strong>{feature.label}</strong>
-                    <span>{feature.description}</span>
-                  </div>
+                  <strong>{feature.label}</strong>
                   <span className={styles.featureStatus} data-enabled={feature.enabled}>
                     {feature.enabled ? <CheckCircleIcon size={14} /> : <XCircleIcon size={14} />}
                     {feature.enabled
@@ -350,9 +412,9 @@ export default function ProfilePage(): ReactElement {
                 <TicketIcon size={15} />
                 {t('account.menuRedeemCode')}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => navigate(getPagePath('settings'))}>
-                <GearSixIcon size={15} />
-                {t('account.profileAccountSettings')}
+              <Button variant="outline" size="sm" onClick={() => setSupportOpen(true)}>
+                <ChatCircleTextIcon size={15} />
+                {t('account.menuFeedback')}
               </Button>
             </div>
           </section>
@@ -360,6 +422,7 @@ export default function ProfilePage(): ReactElement {
       </div>
 
       <RedeemCodeDialog open={redeemCodeOpen} onOpenChange={setRedeemCodeOpen} />
+      <SupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
     </main>
   )
 }

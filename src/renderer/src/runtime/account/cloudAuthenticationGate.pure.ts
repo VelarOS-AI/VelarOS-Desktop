@@ -2,6 +2,10 @@ import type { CloudAccountState } from './cloudAccountModel'
 
 export type CloudAuthenticationGateMode = 'content' | 'loading' | 'sign-in' | 'unavailable'
 
+export function isCloudAccountAuthenticated(status: CloudAccountState['status']): boolean {
+  return status === 'ready'
+}
+
 export function resolveCloudAuthenticationGateMode(
   status: CloudAccountState['status']
 ): CloudAuthenticationGateMode {

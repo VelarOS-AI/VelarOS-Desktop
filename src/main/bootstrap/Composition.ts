@@ -88,6 +88,7 @@ import { ToolService } from '../tools/Service'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
 import { ToolRegistry } from '../tools/ToolRegistry'
 import { DesktopUpdateService } from '../updates/DesktopUpdateService'
+import { InstalledDesktopUpdateChannel } from '../updates/InstalledUpdateChannel'
 import { createWorkspaceRuntime } from '../workspace/Runtime'
 import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLifecycle'
 import { WorkbenchService } from '../workspace/workbench/Service'
@@ -199,15 +200,9 @@ class MainComposition {
       }
     )
     const desktopUpdateService = new DesktopUpdateService(cloudAccountService, autoUpdater, {
-      channel: configService.systemConfig.softwareUpdates.channel,
+      channel: InstalledDesktopUpdateChannel,
       currentVersion: app.getVersion(),
       isPackaged: app.isPackaged,
-      onChannelChange: (channel) => {
-        configService.systemConfig = {
-          ...configService.systemConfig,
-          softwareUpdates: { channel },
-        }
-      },
     })
     velarCloudModelRuntime.register({
       baseURL: cloudAccountService.getManagedModelBaseUrl(),
@@ -574,7 +569,6 @@ function createVelarHookCommandGateway(
     tasks: '/tasks',
     archive: '/archive',
     profile: '/account/profile',
-    usage: '/account/usage',
     'token-usage': '/account/token-usage',
     settings: '/settings',
   }

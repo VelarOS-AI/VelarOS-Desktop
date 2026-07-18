@@ -574,6 +574,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "string"
     },
     {
+      "name": "CalendarDateRangePicker.showClearAction",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "true"
+    },
+    {
       "name": "CalendarDateRangePicker.todayLabel",
       "description": "Auto-generated from TypeScript props.",
       "type": "string"

@@ -12,6 +12,7 @@ const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 
 function parseArguments(argv) {
   const options = {
+    channel: 'stable',
     repository: process.env.VELAROS_RELEASE_REPOSITORY ?? '',
     token: process.env.VELAROS_RELEASE_REPO_TOKEN ?? '',
     dryRun: false,
@@ -32,13 +33,17 @@ function parseArguments(argv) {
     const value = argv[index + 1]
     if (!value || value.startsWith('--')) throw new Error(`${argument} 缺少参数值`)
     index += 1
-    if (argument === '--repository') options.repository = value
+    if (argument === '--channel') options.channel = value
+    else if (argument === '--repository') options.repository = value
     else if (argument === '--github-output') options.githubOutput = resolve(value)
     else if (argument === '--plan') options.planPath = resolve(value)
     else throw new Error(`未知参数：${argument}`)
   }
   if (!options.dryRun && !repositoryPattern.test(options.repository)) {
     throw new Error('目标仓库必须使用 owner/repository 格式')
+  }
+  if (!new Set(['stable', 'canary']).has(options.channel)) {
+    throw new Error('--channel 只支持 stable / canary')
   }
   if (!options.dryRun && !options.token) throw new Error('缺少 VELAROS_RELEASE_REPO_TOKEN')
   return options
@@ -104,7 +109,7 @@ class GitHubReleaseProbe {
   }
 }
 
-async function createBuildPlan({ dryRun, probe, replaceExisting = false }) {
+async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExisting = false }) {
   const packageJson = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
   const desktopVersion = packageJson.version
   if (typeof desktopVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(desktopVersion)) {
@@ -114,17 +119,28 @@ async function createBuildPlan({ dryRun, probe, replaceExisting = false }) {
   if (!dryRun) await probe.assertPrivateRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
-  const softwareComplete = replaceExisting
+  const softwareCompleteForChannel = dryRun
     ? false
-    : dryRun
-      ? false
-      : await probe.hasCompleteCandidate(
-          softwareTag,
-          new RegExp(
-            `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:stable|beta|canary)\\.json$`,
-            'u'
-          )
-        )
+    : await probe.hasCompleteCandidate(
+        softwareTag,
+        new RegExp(`^candidate-desktop-v${escapeRegExp(desktopVersion)}-${channel}\\.json$`, 'u')
+      )
+  if (
+    !dryRun &&
+    !softwareCompleteForChannel &&
+    (await probe.hasCompleteCandidate(
+      softwareTag,
+      new RegExp(
+        `^candidate-desktop-v${escapeRegExp(desktopVersion)}-(?:stable|beta|canary)\\.json$`,
+        'u'
+      )
+    ))
+  ) {
+    throw new Error(
+      `${softwareTag} 已固定为其他 Desktop 更新通道；请提升版本后按 ${channel} 重新构建`
+    )
+  }
+  const softwareComplete = !replaceExisting && softwareCompleteForChannel
 
   const pluginPlans = []
   for (const plugin of plugins) {
@@ -150,6 +166,7 @@ async function createBuildPlan({ dryRun, probe, replaceExisting = false }) {
         : 'remote-version-check',
     software: {
       version: desktopVersion,
+      channel,
       tag: softwareTag,
       needed: !softwareComplete,
       replaceExisting,
@@ -177,6 +194,7 @@ async function run(options) {
     ? null
     : new GitHubReleaseProbe({ repository: options.repository, token: options.token })
   const plan = await createBuildPlan({
+    channel: options.channel,
     dryRun: options.dryRun,
     probe,
     replaceExisting: options.replaceExisting,

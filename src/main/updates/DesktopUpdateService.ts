@@ -8,12 +8,11 @@ import { ReleaseFeedServer } from './ReleaseFeedServer'
 import type { ResolvedSoftwareReleaseCatalog, SoftwareReleaseSource } from './ReleaseSource'
 
 interface DesktopUpdateServiceOptions {
-  readonly channel?: DesktopUpdateChannel
+  readonly channel: DesktopUpdateChannel
   readonly currentVersion: string
   readonly isPackaged: boolean
   readonly platform?: NodeJS.Platform
   readonly arch?: string
-  readonly onChannelChange?: (channel: DesktopUpdateChannel) => void | Promise<void>
 }
 
 type DesktopUpdateListener = (state: DesktopUpdateState) => void
@@ -38,7 +37,7 @@ function expectedUpdateFiles(platform: NodeJS.Platform): Nullable<{
 export class DesktopUpdateService {
   readonly #log = Log.tag('DesktopUpdateService')
   readonly #listeners = new Set<DesktopUpdateListener>()
-  #channel: DesktopUpdateChannel
+  readonly #channel: DesktopUpdateChannel
   readonly #currentVersion: string
   readonly #isPackaged: boolean
   readonly #platform: NodeJS.Platform
@@ -51,9 +50,9 @@ export class DesktopUpdateService {
   public constructor(
     private readonly releases: SoftwareReleaseSource,
     private readonly updater: AppUpdater,
-    private readonly options: DesktopUpdateServiceOptions
+    options: DesktopUpdateServiceOptions
   ) {
-    this.#channel = options.channel ?? 'stable'
+    this.#channel = options.channel
     this.#currentVersion = options.currentVersion
     this.#isPackaged = options.isPackaged
     this.#platform = options.platform ?? process.platform
@@ -101,36 +100,19 @@ export class DesktopUpdateService {
   }
 
   public checkForUpdates(): Promise<DesktopUpdateState> {
+    if (
+      this.#downloadPromise ||
+      this.#state.phase === 'downloading' ||
+      this.#state.phase === 'downloaded'
+    ) {
+      throw new AppError('CONFLICT', 'Desktop 更新正在下载或等待安装，不能重复检查。')
+    }
     if (this.#checkPromise) return this.#checkPromise
     const operation = this.#performUpdateCheck().finally(() => {
       if (this.#checkPromise === operation) this.#checkPromise = null
     })
     this.#checkPromise = operation
     return operation
-  }
-
-  public async setChannel(channel: DesktopUpdateChannel): Promise<DesktopUpdateState> {
-    if (channel === this.#channel) return this.getState()
-    if (
-      this.#checkPromise ||
-      this.#downloadPromise ||
-      this.#state.phase === 'checking' ||
-      this.#state.phase === 'downloading' ||
-      this.#state.phase === 'downloaded'
-    ) {
-      throw new AppError('CONFLICT', '更新检查或安装期间不能切换 Desktop 更新通道。')
-    }
-    await this.options.onChannelChange?.(channel)
-    await this.#replaceFeed(null)
-    this.#channel = channel
-    this.updater.allowPrerelease = channel !== 'stable'
-    this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
-    try {
-      return await this.checkForUpdates()
-    } catch (error) {
-      this.#log.caught('update check after channel change failed', error)
-      return this.getState()
-    }
   }
 
   public downloadUpdate(): Promise<DesktopUpdateState> {
@@ -230,8 +212,8 @@ export class DesktopUpdateService {
         artifact.platform !== this.#platform ||
         artifact.arch !== this.#arch ||
         !artifact.isCurrent ||
-        !artifact.attestationVerified ||
-        artifact.signatureStatus === 'unsigned' ||
+        (this.#channel === 'stable' &&
+          (!artifact.attestationVerified || artifact.signatureStatus === 'unsigned')) ||
         !/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u.test(artifact.fileName) ||
         !/^[a-f0-9]{64}$/u.test(artifact.sha256) ||
         !Number.isSafeInteger(artifact.sizeBytes) ||
@@ -246,16 +228,13 @@ export class DesktopUpdateService {
     if (versions.size !== 1) {
       throw new AppError('SECURITY', 'Desktop 更新目录包含不一致的版本。')
     }
-    const hasMetadata = releases.catalog.artifacts.some(
-      (artifact) =>
-        artifact.fileName === expected.metadata &&
-        artifact.artifactRole === 'update-metadata' &&
-        artifact.format === 'yml'
+    const metadata = releases.catalog.artifacts.filter(
+      (artifact) => artifact.artifactRole === 'update-metadata' && artifact.format === 'yml'
     )
     const hasPackage = releases.catalog.artifacts.some(
       (artifact) => artifact.format.toLowerCase() === expected.packageFormat
     )
-    if (!hasMetadata || !hasPackage) {
+    if (metadata.length !== 1 || !hasPackage) {
       throw new AppError('SECURITY', 'Desktop 更新目录缺少当前平台的更新元数据或安装包。')
     }
   }

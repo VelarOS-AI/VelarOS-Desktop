@@ -10,7 +10,6 @@ on:
         type: choice
         options:
           - stable
-          - beta
           - canary
         default: stable
       dry_run:
@@ -86,7 +85,7 @@ jobs:
           VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: |
-          args=(--plan dist-release/release-build-plan.json)
+          args=(--plan dist-release/release-build-plan.json --channel "${{ inputs.channel }}")
           if [[ "$RELEASE_DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
           fi
@@ -126,6 +125,8 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build Windows installer
+        env:
+          VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}
         run: bun run scripts:run package:win
 
       - name: Stage Windows installer directly
@@ -169,6 +170,8 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build Linux installer
+        env:
+          VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}
         run: bun run scripts:run package:linux
 
       - name: Stage Linux installer directly

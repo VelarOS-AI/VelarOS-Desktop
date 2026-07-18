@@ -237,11 +237,7 @@ function inferInstallerPlatform(filePath, installersDirectory) {
   let platform = rule.platform
   if (!platform) {
     const fileName = basename(filePath).toLowerCase()
-    if (
-      fileName.endsWith('.dmg.blockmap') ||
-      fileName.includes('mac') ||
-      fileName.includes('.zip')
-    )
+    if (fileName.endsWith('.dmg.blockmap') || fileName.includes('mac') || fileName.includes('.zip'))
       platform = 'darwin'
     else if (fileName.includes('linux')) platform = 'linux'
     else platform = 'win32'
@@ -315,6 +311,9 @@ async function createArtifact({
 }
 
 async function buildSoftwarePlan({ installersDirectory, version, channel }) {
+  if (channel !== 'stable' && channel !== 'canary') {
+    throw new Error('Desktop 发布通道只支持 stable / canary')
+  }
   if (!(await pathExists(installersDirectory))) {
     throw new Error(`软件安装包目录不存在：${installersDirectory}`)
   }
@@ -674,9 +673,24 @@ function candidateManifestFileName(plan) {
 }
 
 function allowedCandidateManifestFileNames(plan) {
+  if (plan.kind === 'software') return new Set([candidateManifestFileName(plan)])
   return new Set(
     [...ALLOWED_CHANNELS].map((channel) => candidateManifestFileName({ ...plan, channel }))
   )
+}
+
+function assertSoftwareChannelCompatible(plan, remoteAssets) {
+  if (plan.kind !== 'software') return
+  const expectedManifest = candidateManifestFileName(plan)
+  const conflictingManifest = remoteAssets.find(
+    (asset) =>
+      asset.name !== expectedManifest && isCandidateManifestFileNameForPlan(plan, asset.name)
+  )
+  if (conflictingManifest) {
+    throw new Error(
+      `${plan.tag} 已固定为其他 Desktop 更新通道（${conflictingManifest.name}）；请提升版本后按目标通道重新构建`
+    )
+  }
 }
 
 async function writeCandidateManifest(plan, directory) {
@@ -931,6 +945,7 @@ async function stagePlan({
   }
 
   const remoteAssets = await client.listReleaseAssets(release.id)
+  assertSoftwareChannelCompatible(plan, remoteAssets)
   const remoteByName = new Map(remoteAssets.map((asset) => [asset.name, asset]))
   if (replaceExisting) {
     await deleteCandidateManifestsForReplacement({ client, plan, remoteByName })
@@ -990,6 +1005,7 @@ async function loadStagedArtifacts({ plan, platformKey, client, sourceCommit, re
     throw new Error(`${plan.tag} 不是 published prerelease candidate，拒绝读取 staged 资产`)
   }
   const remoteAssets = await client.listReleaseAssets(release.id)
+  assertSoftwareChannelCompatible(plan, remoteAssets)
   const remoteByName = new Map(remoteAssets.map((asset) => [asset.name, asset]))
   const manifestName = stagedManifestFileName(plan, platformKey)
   const remoteManifest = remoteByName.get(manifestName)
@@ -1076,6 +1092,7 @@ async function publishPlan({
   }
 
   const remoteAssets = await client.listReleaseAssets(release.id)
+  assertSoftwareChannelCompatible(plan, remoteAssets)
   const remoteByName = new Map(remoteAssets.map((asset) => [asset.name, asset]))
   const expectedNames = new Set(expectedArtifacts.map((artifact) => artifact.fileName))
   const allowedChannelManifests = allowedCandidateManifestFileNames(plan)

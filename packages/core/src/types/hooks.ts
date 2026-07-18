@@ -368,7 +368,6 @@ export type VelarHookNavigatePageId =
   | 'tasks'
   | 'archive'
   | 'profile'
-  | 'usage'
   | 'token-usage'
   | 'settings'
 

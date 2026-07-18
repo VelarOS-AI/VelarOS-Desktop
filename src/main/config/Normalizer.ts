@@ -15,7 +15,6 @@ import {
   resolveOllamaBaseURL,
   resolveOllamaChatModel,
 } from '@velaros/core/constants/localModelEnv'
-import { isDesktopUpdateChannel } from '@velaros/core/constants/softwareRelease'
 import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
@@ -60,8 +59,6 @@ type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['brow
 type PersistedAppResourcePluginConfigInput =
   NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
 type PersistedRealtimeAudioConfigInput = NonNullable<PersistedSystemConfigInput>['realtimeAudio']
-type PersistedSoftwareUpdatesConfigInput =
-  NonNullable<PersistedSystemConfigInput>['softwareUpdates']
 type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
@@ -244,19 +241,8 @@ class ConfigNormalizer {
       browser: this.normalizeBrowserConfig(input?.browser),
       appResourcePlugins: this.normalizeAppResourcePluginConfig(input?.appResourcePlugins),
       realtimeAudio: this.normalizeRealtimeAudioConfig(input?.realtimeAudio),
-      softwareUpdates: this.normalizeSoftwareUpdatesConfig(input?.softwareUpdates),
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
-    }
-  }
-
-  private normalizeSoftwareUpdatesConfig(
-    input?: PersistedSoftwareUpdatesConfigInput
-  ): SystemConfig['softwareUpdates'] {
-    return {
-      channel: isDesktopUpdateChannel(input?.channel)
-        ? input.channel
-        : DefaultSystemConfig.softwareUpdates.channel,
     }
   }
 
@@ -389,7 +375,8 @@ class ConfigNormalizer {
       apiKey: input.apiKey,
       baseURL: input.baseURL,
       defaultModel: input.defaultModel,
-      providerScript: (input.providerScript ?? null) as AgentProviderRuntimeConfig['providerScript'],
+      providerScript: (input.providerScript ??
+        null) as AgentProviderRuntimeConfig['providerScript'],
       adapter: this.normalizeProviderAdapterConfig(input.adapter),
     }
   }

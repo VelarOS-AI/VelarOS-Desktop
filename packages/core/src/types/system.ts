@@ -465,12 +465,8 @@ export interface MemoryTreeDreamRunSummary {
   treeVersionAfter: number
 }
 
-/** Desktop 订阅的后端 Release 指针；通道不参与产物身份。 */
-export type DesktopUpdateChannel = 'stable' | 'beta' | 'canary'
-
-export interface SystemSoftwareUpdatesConfig {
-  channel: DesktopUpdateChannel
-}
+/** Desktop 安装包在构建时固定的更新通道；客户端运行时只读。 */
+export type DesktopUpdateChannel = 'stable' | 'canary'
 
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
@@ -490,7 +486,6 @@ export interface SystemConfig {
   browser: SystemBrowserConfig
   appResourcePlugins: SystemAppResourcePluginConfig
   realtimeAudio: SystemRealtimeAudioConfig
-  softwareUpdates: SystemSoftwareUpdatesConfig
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }

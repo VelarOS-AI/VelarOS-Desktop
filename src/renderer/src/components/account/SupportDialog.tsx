@@ -18,7 +18,7 @@ import {
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
-import styles from '@/styles/components/shell/FeedbackDialog.module.css'
+import styles from '@/styles/components/account/SupportDialog.module.css'
 
 interface SupportMessage {
   readonly id: string
@@ -63,7 +63,7 @@ function summarizeInteractionResolution(
     : `我已补充「${card.title}」：\n${lines.join('\n')}`
 }
 
-export function FeedbackDialog({
+export function SupportDialog({
   open,
   onOpenChange,
 }: {

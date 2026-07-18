@@ -10,7 +10,7 @@ import { assertMacPackagingHost, stageMacReleaseCandidates } from './stageMacRel
 
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
+const ALLOWED_CHANNELS = new Set(['stable', 'canary'])
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const RELEASE_ENVIRONMENT = 'release-candidates'
 const REQUIRED_PUBLISH_SECRETS = [
@@ -96,9 +96,13 @@ async function command(executable, args) {
   }
 }
 
-async function inheritedCommand(executable, args) {
+async function inheritedCommand(executable, args, options = {}) {
   await new Promise((resolveCommand, rejectCommand) => {
-    const child = spawn(executable, args, { cwd: repoRoot, env: process.env, stdio: 'inherit' })
+    const child = spawn(executable, args, {
+      cwd: repoRoot,
+      env: { ...process.env, ...options.env },
+      stdio: 'inherit',
+    })
     child.on('error', rejectCommand)
     child.on('exit', (code, signal) => {
       if (code === 0) resolveCommand()

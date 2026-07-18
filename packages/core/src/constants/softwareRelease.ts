@@ -2,7 +2,6 @@ import type { DesktopUpdateChannel } from '@velaros/core/types'
 
 export const DesktopUpdateChannels = [
   'stable',
-  'beta',
   'canary',
 ] as const satisfies readonly DesktopUpdateChannel[]
 

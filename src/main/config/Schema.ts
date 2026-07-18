@@ -232,6 +232,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
   browser: PersistedBrowserConfigSchema.optional(),
   appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
   realtimeAudio: PersistedRealtimeAudioConfigSchema.optional(),
+  // 仅兼容读取旧客户端写入的字段；当前安装包通道由构建产物固定，不再进入 SystemConfig。
   softwareUpdates: z
     .object({
       channel: z.enum(['stable', 'beta', 'canary']).optional(),

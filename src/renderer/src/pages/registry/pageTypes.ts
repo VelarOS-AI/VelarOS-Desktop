@@ -11,7 +11,6 @@ export const PageIds = [
   'tasks',
   'archive',
   'profile',
-  'usage',
   'token-usage',
   'settings',
 ] as const

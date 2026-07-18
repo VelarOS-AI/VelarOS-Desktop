@@ -72,7 +72,7 @@ const petNavigate = defineVelaTool<{
   notes: ['普通账号会被门控拒绝（FEATURE_GATED）——把原因告诉用户即可，不要重试。'],
   schema: z.object({
     page: z
-      .enum(['chat', 'workbench', 'tasks', 'archive', 'profile', 'usage', 'token-usage', 'settings'])
+      .enum(['chat', 'workbench', 'tasks', 'archive', 'profile', 'token-usage', 'settings'])
       .catch('chat')
       .describe(
         parameterDescription({
@@ -117,7 +117,9 @@ const petSpotlight = defineVelaTool<{
   forbidden: ['不要用它输出长篇内容——气泡是短讲解，正文控制在两三句。'],
   protocol: ['通常先 pet_navigate 到对应页面，再 spotlight 讲解；讲解完在回复里用一句话收尾。'],
   usage: ['title/body 传最终文案；anchor_id 传引导锚点 id（不知道就省略，气泡居中显示）。'],
-  examples: [{ title: '插件市场', body: '第三方能力都从这里装，装完即刻生效。', anchor_id: 'nav-plugins' }],
+  examples: [
+    { title: '插件市场', body: '第三方能力都从这里装，装完即刻生效。', anchor_id: 'nav-plugins' },
+  ],
   notes: ['气泡是一次性的：新 show 会顶掉旧气泡；用户关掉即结束，无需等待应答。'],
   schema: z.object({
     title: z.string().describe(parameterDescription({ description: '气泡标题（最终文案）。' })),

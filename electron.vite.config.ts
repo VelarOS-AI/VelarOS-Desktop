@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
+import type { Plugin } from 'vite'
 
 import { createRendererBuildCspPlugin, rendererDevCsp } from './dev/electron-vite/rendererCsp'
 import {
@@ -15,8 +16,32 @@ function isEnabledEnv(value: string | undefined): boolean {
   return value === '1' || value?.toLowerCase() === 'true'
 }
 
+function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'canary' {
+  const channel = value?.trim() || 'stable'
+  if (channel === 'stable' || channel === 'canary') return channel
+  throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
+}
+
+const DesktopUpdateChannelModulePath = resolve(
+  'src/main/updates/EmbeddedUpdateChannel.ts'
+)
+
+function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
+  return {
+    name: 'velaros-desktop-update-channel',
+    load(id) {
+      return id === DesktopUpdateChannelModulePath
+        ? `export default ${JSON.stringify(channel)}`
+        : null
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production'
+  const desktopUpdateChannel = resolveDesktopUpdateChannel(
+    process.env.VELAROS_DESKTOP_UPDATE_CHANNEL
+  )
   const enableDevSourceMaps = isEnabledEnv(process.env.VELAROS_DEV_SOURCEMAP)
   const enableSourceMaps = mode !== 'production' && (mode !== 'development' || enableDevSourceMaps)
   const enableDevBindDataComponent =
@@ -24,6 +49,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     main: {
+      plugins: [createDesktopUpdateChannelPlugin(desktopUpdateChannel)],
       build: {
         // Exclude internal ESM workspaces from externalization so Vite bundles
         // them as CJS-compatible code for Electron's main-process require.

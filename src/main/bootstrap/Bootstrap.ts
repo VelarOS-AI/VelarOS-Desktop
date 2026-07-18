@@ -57,8 +57,6 @@ class MainBootstrap {
       // TODO[主链路-02]: Electron ready 后进入后端正式入口；这里会创建 ExecutionRuntime/AgentRunner，并注册 chat:send 等 IPC handler。
       await this.initializeMainServices()
       await this.windowManager.createMainWindow()
-      // 桌面宠物常驻：上次没收回就自动跟着 app 回来。
-      void this.windowManager.restorePetWindowIfEnabled()
     } catch (error) {
       this.log.caught('main bootstrap failed', error)
       await this.lifecycle.shutdown(1)

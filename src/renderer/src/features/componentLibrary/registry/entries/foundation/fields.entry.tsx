@@ -17,7 +17,7 @@ export default defineComponentLibraryEntry({
     domain: 'Main window',
     source: '@velaros/ui',
     usage:
-      'Dense settings forms use Select + Textarea with size="sm" and Input inside AnchoredPopover search surfaces. Scheduled tasks compose CalendarDatePicker + TimePicker instead of native datetime popovers. Model and system rows reuse the same primitives—see Recommended usage for source index.',
+      'Dense settings forms use Select + Textarea with size="sm" and Input inside AnchoredPopover search surfaces. Scheduled tasks compose CalendarDatePicker + TimePicker instead of native datetime popovers. Date ranges that must always have a value set showClearAction={false} instead of remapping Clear to Today. Model and system rows reuse the same primitives—see Recommended usage for source index.',
     avoid:
       'Keep IPC DTOs out of raw inputs; map to view models in hooks/settings before rendering.',
     recommendations: fieldRecommendations,

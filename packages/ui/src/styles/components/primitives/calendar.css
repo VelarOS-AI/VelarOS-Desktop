@@ -294,6 +294,10 @@
   padding-top: var(--ui-space-2);
 }
 
+.velar-calendar-date-picker-actions-single {
+  justify-content: flex-end;
+}
+
 .velar-calendar-date-picker-action {
   height: var(--ui-control-height-xs);
   box-shadow: none;

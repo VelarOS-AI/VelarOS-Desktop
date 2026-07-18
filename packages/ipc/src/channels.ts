@@ -2,7 +2,7 @@ export enum IpcChannel {
   // App
   App_GetVersion = 'app:get-version',
   App_GetUpdateState = 'app:get-update-state',
-  App_SetUpdateChannel = 'app:set-update-channel',
+  App_CheckForUpdates = 'app:check-for-updates',
   App_DownloadUpdate = 'app:download-update',
   App_RestartToUpdate = 'app:restart-to-update',
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
@@ -53,6 +53,7 @@ export enum IpcChannel {
   Chat_HookArmHandoff = 'chat:hook-arm-handoff',
   Chat_HookResolveHandoff = 'chat:hook-resolve-handoff',
   App_OpenPetWindow = 'app:open-pet-window',
+  Pet_SetAuthenticationReady = 'pet:set-authentication-ready',
   Pet_Dismiss = 'pet:dismiss',
   Pet_OpenContextMenu = 'pet:open-context-menu',
   Pet_GetState = 'pet:get-state',

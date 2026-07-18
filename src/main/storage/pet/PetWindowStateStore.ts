@@ -1,6 +1,6 @@
 /**
  * 桌面宠物窗口状态持久化：常驻开关 + 位置 + 界面语言（userData 下小 JSON）。
- * enabled=true 时 app 启动自动召唤；位置在拖拽结束与窗口关闭时落盘。
+ * enabled=true 时在账号登录就绪后恢复；位置在拖拽结束与窗口关闭时落盘。
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'

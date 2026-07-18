@@ -91,16 +91,7 @@ const GeminiTools = [
           properties: {
             page: {
               type: 'STRING',
-              enum: [
-                'chat',
-                'workbench',
-                'tasks',
-                'archive',
-                'profile',
-                'usage',
-                'token-usage',
-                'settings',
-              ],
+              enum: ['chat', 'workbench', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
             },
             settingsTab: { type: 'STRING' },
           },

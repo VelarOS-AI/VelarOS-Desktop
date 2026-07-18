@@ -435,7 +435,7 @@ const CloudSupportChatRequestSchema = z.looseObject({
 })
 
 const IpcRequestArgSchemas = {
-  [IpcChannel.App_SetUpdateChannel]: single(z.enum(['stable', 'beta', 'canary'])),
+  [IpcChannel.App_CheckForUpdates]: EmptyArgsSchema,
   [IpcChannel.App_DownloadUpdate]: EmptyArgsSchema,
   [IpcChannel.App_RestartToUpdate]: EmptyArgsSchema,
   [IpcChannel.Account_SignIn]: single(CloudAccountSignInRequestSchema),

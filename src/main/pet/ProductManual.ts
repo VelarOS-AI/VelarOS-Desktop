@@ -19,7 +19,7 @@ export interface ProductManualEntry {
   content: string
   /** 主窗口入口（pet_navigate 参数）。 */
   location?: {
-    page: 'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'usage' | 'token-usage' | 'settings'
+    page: 'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
     settingsTab?: string
     settingsFocus?: string
   }
@@ -132,11 +132,11 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     location: { page: 'archive' },
   },
   {
-    id: 'usage',
-    name: '用量统计',
+    id: 'token-usage',
+    name: '用量与费用',
     aliases: ['usage', '用量', 'token', '消耗', '账单', '花费'],
-    content: '用量页查看模型调用统计；Token 用量页可看逐日 token 消耗明细。',
-    location: { page: 'usage' },
+    content: '用量与费用页统一查看 Token 趋势、费用估算、Velar Credits 余额和充值记录。',
+    location: { page: 'token-usage' },
   },
   {
     id: 'onboarding-replay',

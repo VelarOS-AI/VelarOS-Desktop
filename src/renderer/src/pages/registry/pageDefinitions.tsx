@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import {
   ArchiveIcon,
-  ChartDonutIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CodeIcon,
@@ -18,7 +17,6 @@ import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
-const LazyAccountUsagePage = lazy(() => import('../AccountUsagePage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
@@ -97,24 +95,11 @@ export const PageDefinitionList = [
     ),
   }),
   definePage({
-    id: 'usage',
-    path: '/account/usage',
-    labelKey: 'account.usageTitle',
-    icon: ChartDonutIcon,
-    order: 45,
-    showInSidebar: false,
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyAccountUsagePage />
-      </Suspense>
-    ),
-  }),
-  definePage({
     id: 'token-usage',
     path: '/account/token-usage',
     labelKey: 'account.tokenUsageTitle',
     icon: ChartLineUpIcon,
-    order: 46,
+    order: 45,
     showInSidebar: false,
     render: () => (
       <Suspense fallback={null}>

@@ -54,7 +54,7 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 通常只运行本机 `bun run release`。需要单独恢复某条通道时，GitHub Actions 提供 **Release Desktop** 与 **Release Plugins** 两个手动工作流：
 
-- `channel` 选择候选将来的目标通道：`stable`、`beta` 或 `canary`。
+- Desktop 的 `channel` 只支持 `stable` 或 `canary`，并在三平台构建时写入安装包。相同版本不能跨通道复用或提升；要改变通道必须提升版本并重新构建。插件仍保留独立的通道策略。
 - `dry_run=true` 只负责远端 Windows/Linux 构建验证；完整的一键 dry-run 仍应从本机执行上面的命令，以同时验证本机 macOS。
 - `confirm_upload` 默认是 `false`。只有 `dry_run=false` 且显式设置 `confirm_upload=true`，才会创建私有仓库中的 published prerelease 候选并上传资产；两者都为 `false` 时工作流会在构建前失败。
 

@@ -68,7 +68,7 @@ export const rendererIpc = {
   app: {
     getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
     getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
-    setUpdateChannel: (channel) => invokeIpc(IpcChannel.App_SetUpdateChannel, channel),
+    checkForUpdates: () => invokeIpc(IpcChannel.App_CheckForUpdates),
     downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
     restartToUpdate: () => invokeIpc(IpcChannel.App_RestartToUpdate),
     reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
@@ -78,6 +78,7 @@ export const rendererIpc = {
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
     openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
     openPetWindow: (request?) => invokeIpc(IpcChannel.App_OpenPetWindow, request),
+    petSetAuthenticationReady: (ready) => invokeIpc(IpcChannel.Pet_SetAuthenticationReady, ready),
     petDismiss: () => invokeIpc(IpcChannel.Pet_Dismiss),
     petOpenContextMenu: (request) => invokeIpc(IpcChannel.Pet_OpenContextMenu, request),
     getPetState: () => invokeIpc(IpcChannel.Pet_GetState),

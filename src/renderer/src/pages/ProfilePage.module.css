@@ -95,58 +95,8 @@
   @apply mt-1 text-xs text-muted-foreground;
 }
 
-.desktopVersionPanel {
-  @apply mt-4 grid items-center gap-x-6 gap-y-1 rounded-[15px] border border-border bg-card px-5 py-4;
-  grid-template-columns: minmax(150px, 1fr) auto minmax(180px, auto);
-}
-
-.desktopVersionIdentity span,
-.desktopVersionIdentity strong,
-.desktopVersionNumber strong,
-.desktopVersionNumber span,
-.updateChannelField > span {
-  @apply block;
-}
-
-.desktopVersionIdentity span {
-  @apply text-xs text-muted-foreground;
-}
-
-.desktopVersionIdentity strong {
-  @apply mt-1 text-sm font-semibold text-foreground;
-}
-
-.desktopVersionNumber {
-  @apply text-center;
-}
-
-.desktopVersionNumber strong {
-  @apply text-base font-semibold tracking-tight text-foreground;
-}
-
-.desktopVersionNumber span,
-.updateChannelField > span {
-  @apply mt-1 text-[11px] text-muted-foreground;
-}
-
-.updateChannelField {
-  @apply justify-self-end;
-}
-
-.updateChannelField select {
-  @apply mt-1.5 min-w-36 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none;
-}
-
-.updateChannelField select:focus-visible {
-  @apply border-primary ring-2 ring-primary/20;
-}
-
-.desktopVersionPanel > p {
-  @apply col-span-3 mb-0 mt-2 text-[11px] text-muted-foreground;
-}
-
-.desktopVersionPanel > p[data-error='true'] {
-  @apply text-destructive;
+.updateCheckIcon[data-spinning='true'] {
+  animation: profile-spin 1s linear infinite;
 }
 
 .contentGrid {
@@ -223,24 +173,11 @@
 }
 
 .featureRow {
-  @apply flex min-h-14 items-center justify-between gap-4 border-b border-border py-2.5;
-}
-
-.featureRow > div {
-  @apply min-w-0;
-}
-
-.featureRow strong,
-.featureRow > div > span {
-  @apply block truncate;
+  @apply flex min-h-12 items-center justify-between gap-4 border-b border-border py-2.5;
 }
 
 .featureRow strong {
-  @apply text-[13px] font-medium text-foreground;
-}
-
-.featureRow > div > span {
-  @apply mt-0.5 text-[11px] text-muted-foreground;
+  @apply min-w-0 truncate text-[13px] font-medium text-foreground;
 }
 
 .featureStatus {
@@ -252,7 +189,7 @@
 }
 
 .accountActions {
-  @apply mt-4 gap-2;
+  @apply mt-4 grid grid-cols-2 gap-2;
 }
 
 .accountActions button {
@@ -282,6 +219,10 @@
 
 .stateVersionMeta strong {
   @apply text-base font-semibold text-foreground;
+}
+
+.stateActions {
+  @apply flex items-center gap-2;
 }
 
 .spinningIcon {
@@ -324,22 +265,6 @@
 
   .summary > div:nth-child(3)::before {
     display: none;
-  }
-
-  .desktopVersionPanel {
-    grid-template-columns: 1fr auto;
-  }
-
-  .updateChannelField {
-    @apply col-span-2 mt-3 justify-self-stretch;
-  }
-
-  .updateChannelField select {
-    @apply w-full;
-  }
-
-  .desktopVersionPanel > p {
-    @apply col-span-2;
   }
 
   .summary > div:nth-child(n + 3) {
