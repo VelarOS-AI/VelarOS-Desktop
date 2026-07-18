@@ -1,6 +1,6 @@
 import { AppError } from '@velaros/core/error'
 
-type CloudSessionAccessListener = (authenticated: boolean) => void
+type CloudSessionAccessListener = (authenticated: boolean) => void | Promise<void>
 
 export interface CloudSessionLease {
   /**
@@ -20,6 +20,7 @@ export class CloudSessionAccess {
   readonly #listeners = new Set<CloudSessionAccessListener>()
   #authenticated = false
   #revision = 0
+  #listenerTransition: Promise<void> = Promise.resolve()
 
   public get authenticated(): boolean {
     return this.#authenticated
@@ -48,12 +49,31 @@ export class CloudSessionAccess {
     if (authenticated === this.#authenticated) return
     this.#authenticated = authenticated
     this.#revision += 1
-    for (const listener of this.#listeners) listener(authenticated)
+    const transitions: Array<Promise<void>> = []
+    for (const listener of this.#listeners) {
+      try {
+        transitions.push(Promise.resolve(listener(authenticated)))
+      } catch (error) {
+        transitions.push(Promise.reject(error))
+      }
+    }
+    this.#listenerTransition = Promise.allSettled(transitions).then(() => undefined)
+  }
+
+  /** 等待当前认证变更触发的安全锁定与资源回收完成。 */
+  public waitForTransition(): Promise<void> {
+    return this.#listenerTransition
   }
 
   public subscribe(listener: CloudSessionAccessListener): () => void {
     this.#listeners.add(listener)
-    listener(this.#authenticated)
+    let transition: Promise<void>
+    try {
+      transition = Promise.resolve(listener(this.#authenticated))
+    } catch (error) {
+      transition = Promise.reject(error)
+    }
+    this.#listenerTransition = Promise.allSettled([transition]).then(() => undefined)
     return () => this.#listeners.delete(listener)
   }
 }

@@ -20,6 +20,8 @@ import type {
   BrowserScreenshotArtifact,
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
+  BrowserViewportOptions,
+  BrowserViewportResult,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
   ChatApplyActiveContextGovernanceRequest,
@@ -354,6 +356,9 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<CloudSupportChatResponse>>
   openCloudWebsitePage: (target: CloudWebsitePageTarget) => Promise<Result<void>>
   openCloudAccountPage: (target: CloudAccountPageTarget) => Promise<Result<void>>
+  onCloudAccountSessionInvalidated: (
+    listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
+  ) => () => void
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
@@ -738,6 +743,11 @@ export interface RendererIpcMethodTable {
     browserScopeId: LooseOptional<string>,
     options: BrowserPageNavigationOptions
   ) => Promise<Result<BrowserPageNavigationResult>>
+  setBrowserViewport: (
+    sessionId: string,
+    browserScopeId: LooseOptional<string>,
+    viewport: BrowserViewportOptions
+  ) => Promise<Result<BrowserViewportResult>>
   enterBrowserSite: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
   captureBrowserPageScreenshot: (
     sessionId: string,
@@ -942,6 +952,7 @@ export interface RendererIpcApi {
       | 'askCloudAccountSupport'
       | 'openCloudWebsitePage'
       | 'openCloudAccountPage'
+      | 'onCloudAccountSessionInvalidated'
     >
   }
   chat: RendererIpcMethodPick<
@@ -1126,6 +1137,7 @@ export interface RendererIpcApi {
     | 'launchExternalBrowserPage'
     | 'detachBrowserPage'
     | 'navigateBrowserPage'
+    | 'setBrowserViewport'
     | 'captureBrowserPageScreenshot'
     | 'getBrowserWorkspaceArtifacts'
     | 'manageBrowserUserScripts'

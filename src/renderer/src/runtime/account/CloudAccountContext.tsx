@@ -31,7 +31,6 @@ import {
   CloudAccountPreviewSnapshot,
   type CloudAccountState,
   type CloudFeatureAccessSnapshot,
-  type CloudSignInOptions,
   type FeedbackSubmission,
   type ManagedModelConfig,
   type ManagedModelTier,
@@ -47,12 +46,8 @@ export interface CloudFeatureAccess extends CloudFeatureAccessSnapshot {
 interface CloudAccountContextValue {
   readonly state: CloudAccountState
   readonly refresh: () => Promise<void>
-  readonly signIn: (
-    email: string,
-    password: string,
-    options?: CloudSignInOptions
-  ) => Promise<void>
-  readonly signInWithGoogle: (options?: CloudSignInOptions) => Promise<void>
+  readonly signIn: (email: string, password: string) => Promise<void>
+  readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
   readonly askSupport: (input: CloudSupportChatRequest) => Promise<CloudSupportChatResponse>
@@ -84,20 +79,14 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
     throw AppError.from(resolved.error)
   }
   return {
-    signIn: (email, password, options) =>
+    signIn: (email, password) =>
       unwrap(
         rendererIpc.app.account.signInCloudAccount({
           email,
           password,
-          takeover: options?.takeover,
         })
       ),
-    signInWithGoogle: (options) =>
-      unwrap(
-        rendererIpc.app.account.signInCloudAccountWithGoogle(
-          options?.takeover ? { takeover: true } : undefined
-        )
-      ),
+    signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle({})),
     getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
     getBenefits: () => unwrap(rendererIpc.app.account.getCloudAccountBenefits()),
     getModelBilling: (query) => unwrap(rendererIpc.app.account.getCloudModelBilling(query)),
@@ -116,6 +105,8 @@ export function readCloudAccountBridge(): CloudAccountBridge | undefined {
     askSupport: (input) => unwrap(rendererIpc.app.account.askCloudAccountSupport(input)),
     openWebsitePage: (target) => unwrap(rendererIpc.app.account.openCloudWebsitePage(target)),
     openAccountPage: (target) => unwrap(rendererIpc.app.account.openCloudAccountPage(target)),
+    onSessionInvalidated: (listener) =>
+      rendererIpc.app.account.onCloudAccountSessionInvalidated(listener),
   }
 }
 
@@ -151,33 +142,34 @@ export function CloudAccountProvider({
     } catch (error) {
       Log.tag('cloud-account').warn('Failed to load the cloud account snapshot', error)
       setState(
-        error instanceof AppError && error.code === 'AUTH'
-          ? { status: 'signed-out' }
-          : { status: 'local-only' }
+        error instanceof AppError && error.code === 'DEVICE_REVOKED'
+          ? { status: 'signed-out', reason: 'device-revoked' }
+          : error instanceof AppError && error.code === 'SESSION_REPLACED'
+            ? { status: 'signed-out', reason: 'session-replaced' }
+            : error instanceof AppError && error.code === 'AUTH'
+              ? { status: 'signed-out' }
+              : { status: 'local-only' }
       )
     }
   }, [previewEnabled])
 
-  const signIn = useCallback(
-    async (email: string, password: string, options?: CloudSignInOptions): Promise<void> => {
-      const bridge = readCloudAccountBridge()
-      if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-      try {
-        const snapshot = await bridge.signIn(email, password, options)
-        setState({ status: 'ready', snapshot, isPreview: false })
-      } catch (error) {
-        setState({ status: 'signed-out' })
-        throw error
-      }
-    },
-    []
-  )
-
-  const signInWithGoogle = useCallback(async (options?: CloudSignInOptions): Promise<void> => {
+  const signIn = useCallback(async (email: string, password: string): Promise<void> => {
     const bridge = readCloudAccountBridge()
     if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
     try {
-      const snapshot = await bridge.signInWithGoogle(options)
+      const snapshot = await bridge.signIn(email, password)
+      setState({ status: 'ready', snapshot, isPreview: false })
+    } catch (error) {
+      setState({ status: 'signed-out' })
+      throw error
+    }
+  }, [])
+
+  const signInWithGoogle = useCallback(async (): Promise<void> => {
+    const bridge = readCloudAccountBridge()
+    if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
+    try {
+      const snapshot = await bridge.signInWithGoogle()
       setState({ status: 'ready', snapshot, isPreview: false })
     } catch (error) {
       setState({ status: 'signed-out' })
@@ -203,7 +195,11 @@ export function CloudAccountProvider({
     try {
       return await operation()
     } catch (error) {
-      if (error instanceof AppError && error.code === 'AUTH') {
+      if (error instanceof AppError && error.code === 'DEVICE_REVOKED') {
+        setState({ status: 'signed-out', reason: 'device-revoked' })
+      } else if (error instanceof AppError && error.code === 'SESSION_REPLACED') {
+        setState({ status: 'signed-out', reason: 'session-replaced' })
+      } else if (error instanceof AppError && error.code === 'AUTH') {
         setState({ status: 'signed-out' })
       }
       throw error
@@ -327,11 +323,21 @@ export function CloudAccountProvider({
     async (target: CloudAccountPageTarget): Promise<void> => {
       if (previewEnabled) return
       const bridge = readCloudAccountBridge()
-      if (!bridge) return
+      if (!bridge) {
+        if (target === 'manageDevices') {
+          throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
+        }
+        return
+      }
       try {
-        await invokeAuthenticated(() => bridge.openAccountPage(target))
+        if (target === 'manageDevices') {
+          await bridge.openAccountPage(target)
+        } else {
+          await invokeAuthenticated(() => bridge.openAccountPage(target))
+        }
       } catch (error) {
         Log.tag('cloud-account').warn('Failed to open a VelarOS account page', error)
+        if (target === 'manageDevices') throw error
       }
     },
     [invokeAuthenticated, previewEnabled]
@@ -340,6 +346,15 @@ export function CloudAccountProvider({
   useEffect((): void => {
     void refresh()
   }, [refresh])
+
+  useEffect(() => {
+    if (previewEnabled) return
+    const bridge = readCloudAccountBridge()
+    if (!bridge) return
+    return bridge.onSessionInvalidated((event) => {
+      setState({ status: 'signed-out', reason: event.reason })
+    })
+  }, [previewEnabled])
 
   useEffect(() => {
     if (previewEnabled || state.status !== 'ready') return
@@ -361,6 +376,14 @@ export function CloudAccountProvider({
         if (!cancelled) setState({ status: 'ready', snapshot, isPreview: false })
       } catch (error) {
         if (cancelled) return
+        if (error instanceof AppError && error.code === 'DEVICE_REVOKED') {
+          setState({ status: 'signed-out', reason: 'device-revoked' })
+          return
+        }
+        if (error instanceof AppError && error.code === 'SESSION_REPLACED') {
+          setState({ status: 'signed-out', reason: 'session-replaced' })
+          return
+        }
         if (error instanceof AppError && error.code === 'AUTH') {
           setState({ status: 'signed-out' })
           return

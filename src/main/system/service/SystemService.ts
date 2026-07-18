@@ -11,6 +11,7 @@ import {
   type BrowserScreenshotArtifact,
   type BrowserUserScriptManageRequest,
   type BrowserUserScriptMutationResult,
+  type BrowserViewportResult,
   type BrowserWorkspaceArtifactKind,
   type BrowserWorkspaceArtifactsOverview,
   type SystemBackgroundTaskQueryOptions,
@@ -25,6 +26,7 @@ import {
   type SystemBrowserSaveRecipeStepResult,
   type SystemBrowserScreenshotRequest,
   type SystemBrowserSiteRequest,
+  type SystemBrowserViewportRequest,
   type SystemCaptureWorkspaceCheckpointRequest,
   type SystemCaptureWorkspaceCheckpointResult,
   type SystemDefaultEditorOption,
@@ -158,6 +160,10 @@ class SystemService {
     request: SystemBrowserPageNavigationRequest
   ): Promise<BrowserPageNavigationResult> {
     return this.browserService.navigateBrowserPage(request)
+  }
+
+  public setBrowserViewport(request: SystemBrowserViewportRequest): Promise<BrowserViewportResult> {
+    return this.browserService.setBrowserViewport(request)
   }
 
   public enterBrowserSite(request: SystemBrowserSiteRequest): SystemOverview {
@@ -411,6 +417,38 @@ class SystemService {
     request: SystemBackgroundTaskTerminateRequest
   ): SystemBackgroundTaskTerminateResult {
     return this.systemDomainService.terminateBackgroundTask(request)
+  }
+
+  /** Authentication lock: terminate every managed process before returning to sign-in. */
+  public async terminateAllBackgroundTasks(): Promise<number> {
+    let terminated = 0
+    for (let pass = 0; pass < 100; pass += 1) {
+      const tasks = await this.systemDomainService.listBackgroundTasks({
+        onlyRunning: true,
+        limit: 100,
+      })
+      if (tasks.length === 0) break
+      let progressed = false
+      for (const task of tasks) {
+        try {
+          const result = this.systemDomainService.terminateBackgroundTask({
+            taskId: task.id,
+            force: true,
+          })
+          if (result.terminated) {
+            terminated += 1
+            progressed = true
+          }
+        } catch (error) {
+          Log.tag('SystemService').warn('Failed to terminate task after account lock', {
+            taskId: task.id,
+            error: AppError.from(error),
+          })
+        }
+      }
+      if (!progressed) break
+    }
+    return terminated
   }
 
   public terminateSessionBackgroundTasks(

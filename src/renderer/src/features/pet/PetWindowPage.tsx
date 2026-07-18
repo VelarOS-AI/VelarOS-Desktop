@@ -176,7 +176,7 @@ export function PetWindowPage(): ReactElement {
   const [inputText, setInputText] = useState('')
   /** 管家在想：等待 Pet_ChatReply 期间的思考态（动画 + 「…」泡）。 */
   const [thinking, setThinking] = useState(false)
-  /** 管家最近一条回复；显示在猫头顶气泡里，点猫或超时收起。 */
+  /** 管家最近一条回复或可见错误；统一显示在猫头顶气泡里，点猫或超时收起。 */
   const [replyText, setReplyText] = useState<Nullable<string>>(null)
   const expanded = !!(menuEntries || thinking || replyText || statusText || realtimeVoice.active)
   const [panelReady, setPanelReady] = useState(false)
@@ -198,6 +198,18 @@ export function PetWindowPage(): ReactElement {
   const replyHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const thinkingGuardLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const dragHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
+
+  // 独立宠物窗不经过主窗口的登录门控；设备被官网下线时也必须立即断开语音和麦克风。
+  useEffect(
+    () =>
+      rendererIpc.app.account.onCloudAccountSessionInvalidated(() => {
+        realtimeVoice.stop()
+        setThinking(false)
+        setReplyText(null)
+        setStatusText(null)
+      }),
+    [realtimeVoice.stop]
+  )
 
   // 独立透明窗：整页背景必须透出桌面。
   useEffect(() => {
@@ -406,12 +418,13 @@ export function PetWindowPage(): ReactElement {
     setReplyText(null)
   })
 
-  /** 管家回复弹在头顶；停留超时自动收起。 */
+  /** 管家回复和错误都弹在头顶；停留超时自动收起，避免短状态条裁断长文案。 */
   const showReply = useMemoizedFn((text: string, autoDismissMs = ReplyHoldMs): void => {
     replyHoldLeaseRef.current?.dispose()
     replyHoldLeaseRef.current = timers.after(autoDismissMs, dismissReply, {
       label: 'pet.replyHold',
     })
+    setStatusText(null)
     setReplyText(text)
   })
 
@@ -512,15 +525,15 @@ export function PetWindowPage(): ReactElement {
   // 连接或麦克风失败时，语音面板收起并在猫上方给出可见反馈。
   useEffect(() => {
     if (realtimeVoice.state !== 'error') return
-    showStatus(realtimeVoice.errorMessage ?? t('tour.petRealtimeFailed'))
-  }, [realtimeVoice.errorMessage, realtimeVoice.state, showStatus, t])
+    showReply(realtimeVoice.errorMessage ?? t('tour.petRealtimeFailed'))
+  }, [realtimeVoice.errorMessage, realtimeVoice.state, showReply, t])
 
   /** 庆祝一下：挠痒两秒。 */
   const celebrate = useMemoizedFn((): void => {
     quirkUntilRef.current = Date.now() + QuirkDurationMs
   })
 
-  // 管家回复推送：收到即退出思考态；回复进头顶气泡（挠痒庆祝），错误走状态提示。
+  // 管家回复推送：收到即退出思考态；回复和错误都进头顶气泡，避免长错误被窗口裁断。
   useEffect(
     () =>
       rendererIpc.app.onPetChatReply((event) => {
@@ -537,11 +550,11 @@ export function PetWindowPage(): ReactElement {
           celebrate()
           return
         }
-        showStatus(
+        showReply(
           t(event.code === 'model-missing' ? 'tour.petStatusModelMissing' : 'tour.petStatusFailed')
         )
       }),
-    [celebrate, markInteraction, showReply, showStatus, t]
+    [celebrate, markInteraction, showReply, t]
   )
 
   const toggleMenu = useMemoizedFn((): void => {
@@ -606,9 +619,8 @@ export function PetWindowPage(): ReactElement {
         placement: entry.step.placement,
       },
     })
-    showStatus(
-      shown.ok && shown.data.ok !== false ? t('tour.petStatusGuided') : t('tour.petStatusBlocked')
-    )
+    if (shown.ok && shown.data.ok !== false) showStatus(t('tour.petStatusGuided'))
+    else showReply(t('tour.petStatusBlocked'))
   })
 
   /**
@@ -632,7 +644,7 @@ export function PetWindowPage(): ReactElement {
       ThinkingGuardMs,
       () => {
         setThinking(false)
-        showStatus(t('tour.petStatusFailed'))
+        showReply(t('tour.petStatusFailed'))
       },
       { label: 'pet.thinkingGuard' }
     )
@@ -641,7 +653,7 @@ export function PetWindowPage(): ReactElement {
       thinkingGuardLeaseRef.current?.dispose()
       thinkingGuardLeaseRef.current = null
       setThinking(false)
-      showStatus(t(reason === 'busy' ? 'tour.petStatusBusy' : 'tour.petStatusFailed'))
+      showReply(t(reason === 'busy' ? 'tour.petStatusBusy' : 'tour.petStatusFailed'))
     }
     try {
       const sent = await rendererIpc.app.petChat({ message })

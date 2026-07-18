@@ -35,11 +35,9 @@ export function WorkbenchAgentBrowserPanel({
     onPicked(selection)
   }
 
-  const trailingActions = (
-    <>
-      <BrowserElementPickerButton stage={stage} onPicked={handlePicked} />
-      <BrowserSaveRecipeStepButton sessionId={sessionId} selection={lastSelection} />
-    </>
+  const persistentAction = <BrowserElementPickerButton stage={stage} onPicked={handlePicked} />
+  const collapsibleActions = (
+    <BrowserSaveRecipeStepButton sessionId={sessionId} selection={lastSelection} />
   )
   // Workbench 的关闭只隐藏并保留受控页面；真正的空间退出由 Agent 切换工具完成，
   // 避免用户点 X 后把正在执行的 Browser 身份变成“身份仍在、context 已清空”。
@@ -50,7 +48,8 @@ export function WorkbenchAgentBrowserPanel({
       onSelectBrowserSite={browserSurface.selectBrowserSite}
       onOpenBrowserHome={onClose}
       onExitBrowserWorkspace={onClose}
-      trailingActions={trailingActions}
+      persistentAction={persistentAction}
+      collapsibleActions={collapsibleActions}
     />
   )
 

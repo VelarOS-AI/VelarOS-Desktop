@@ -9,6 +9,8 @@ import {
   WorkspaceSpaceIcon,
 } from '@components/business/workspace'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
+import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
+import { useTourStore } from '@/features/onboarding/model/tourController'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
@@ -29,6 +31,9 @@ export function ChatEmptyPlaceholder({
   const { t } = useI18n()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
+  const recommendedWorkspaceSpace = useTourStore((state) =>
+    state.status === 'running' ? readOnboardingProfile()?.primaryInterest : null
+  )
 
   const launchWorkspace = async (space: WorkspaceSpaceKind): Promise<void> => {
     if (launchingSpace) return
@@ -64,6 +69,7 @@ export function ChatEmptyPlaceholder({
           {WORKSPACE_SPACE_ORDER.map((space) => {
             const descriptor = getWorkspaceSpaceDescriptor(space)
             const isLaunching = launchingSpace === space
+            const recommended = recommendedWorkspaceSpace === space
             return (
               <button
                 key={space}
@@ -71,6 +77,7 @@ export function ChatEmptyPlaceholder({
                 className={styles.workspaceButton}
                 data-space={space}
                 data-launching={isLaunching}
+                data-recommended={recommended}
                 aria-busy={isLaunching}
                 disabled={!!launchingSpace}
                 onClick={() => {
@@ -85,7 +92,13 @@ export function ChatEmptyPlaceholder({
                   <span className={styles.workspaceHint}>{t(descriptor.hintKey)}</span>
                 </span>
                 <span className={styles.workspaceArrow} aria-hidden="true">
-                  {isLaunching && <SpinnerGapIcon size={15} className={styles.spinner} />}
+                  {isLaunching ? (
+                    <SpinnerGapIcon size={15} className={styles.spinner} />
+                  ) : recommended ? (
+                    <span className={styles.workspaceRecommendation}>
+                      {t('tour.profileRecommended')}
+                    </span>
+                  ) : null}
                 </span>
               </button>
             )

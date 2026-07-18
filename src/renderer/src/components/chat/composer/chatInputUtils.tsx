@@ -4,6 +4,7 @@ import {
   CursorClickIcon,
   FileCodeIcon,
   FileDocIcon,
+  FileHtmlIcon,
   FilePdfIcon,
   FilePptIcon,
   FileTextIcon,
@@ -115,6 +116,7 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
 const PromptFeatureIconMap: Record<PromptFeatureIconId, ChatInputIconComponent> = {
   office: OfficeSuiteIcon,
   computer: CursorClickIcon,
+  html: FileHtmlIcon,
   widget: ChartBarIcon,
   word: FileDocIcon,
   spreadsheet: FileXlsIcon,

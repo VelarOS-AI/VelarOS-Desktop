@@ -430,6 +430,11 @@ class WorkbenchService {
       this.parts.languageServices.dispose(),
     ])
   }
+
+  /** 账号被锁定时仅停止终端；语言服务保留，重新登录后仍可继续使用 Workbench。 */
+  public async stopAllTerminalSessions(): Promise<void> {
+    await this.parts.terminal.closeAllSessions()
+  }
 }
 
 export { WorkbenchService }

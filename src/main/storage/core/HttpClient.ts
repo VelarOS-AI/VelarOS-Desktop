@@ -68,6 +68,12 @@ class HttpClient extends Singleton {
       if (!response.ok) {
         const detail = await this.readErrorDetail(response)
         if (response.status === 401) {
+          if (detail.details?.reason === 'desktop_session_replaced') {
+            throw new AppError('SESSION_REPLACED', detail.message, undefined, detail.details)
+          }
+          if (detail.details?.reason === 'desktop_device_revoked') {
+            throw new AppError('DEVICE_REVOKED', detail.message, undefined, detail.details)
+          }
           throw new AppError(
             'AUTH',
             `${this.getErrorPrefix(options.errorContext)}登录状态已失效，请重新登录。`
@@ -126,9 +132,7 @@ class HttpClient extends Singleton {
             return {
               code: optionalWhen(isString, error.code),
               message: error.message.slice(0, 200),
-              details: optionalWhen(isObject, error.details) as
-                | Record<string, unknown>
-                | undefined,
+              details: optionalWhen(isObject, error.details) as Record<string, unknown> | undefined,
             }
         }
       } catch (error) {

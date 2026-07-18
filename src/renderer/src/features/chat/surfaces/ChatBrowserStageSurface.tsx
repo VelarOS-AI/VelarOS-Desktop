@@ -106,6 +106,7 @@ export interface ChatBrowserStageSurfaceProps {
   overlay?: ReactNode
   sessionId: string
   stageToolbarSlot?: ReactNode
+  stageCollapsibleActions?: ReactNode
   onDryRunRecipe?: (relativePath: string) => void
   onDebugOpenChange?: (open: boolean) => void
   onCurrentBrowserUrlChange?: (url: Nullable<string>) => void
@@ -130,6 +131,7 @@ export function ChatBrowserStageSurface({
   overlay,
   sessionId,
   stageToolbarSlot,
+  stageCollapsibleActions,
   onDryRunRecipe,
   onDebugOpenChange,
   onCurrentBrowserUrlChange,
@@ -340,9 +342,13 @@ export function ChatBrowserStageSurface({
       )}
     </div>
   ))
-  const browserHeaderTrailingActions = optionalWhenLazy(
+  const browserHeaderPersistentAction = optionalWhenLazy(
     isBrowserLayoutActive && browserMainPaneOpen,
     () => <>{stageToolbarSlot}</>
+  )
+  const browserHeaderCollapsibleActions = optionalWhenLazy(
+    isBrowserLayoutActive && browserMainPaneOpen,
+    () => <>{stageCollapsibleActions}</>
   )
   const browserHeaderControls = optionalWhenLazy(
     isBrowserLayoutActive && browserMainPaneOpen,
@@ -365,7 +371,8 @@ export function ChatBrowserStageSurface({
               previous === 'user-scripts' ? null : 'user-scripts'
             )
           }
-          trailingActions={browserHeaderTrailingActions}
+          persistentAction={browserHeaderPersistentAction}
+          collapsibleActions={browserHeaderCollapsibleActions}
         />
       </Suspense>
     )

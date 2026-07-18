@@ -15,6 +15,7 @@ import type {
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
+  BrowserViewportOptions,
 } from '@velaros/core/types'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 
@@ -829,6 +830,7 @@ export interface BrowserPageStageActions {
   isExiting: boolean
   isNavigating: boolean
   isPickingElement: boolean
+  isSettingViewport: boolean
   isZooming: boolean
   isZoomOverlayVisible: boolean
   navigationAction: Nullable<BrowserPageNavigationAction>
@@ -837,6 +839,7 @@ export interface BrowserPageStageActions {
   captureScreenshot: () => Promise<void>
   pickElement: (options?: BrowserElementPickOptions) => Promise<Nullable<BrowserElementSelection>>
   stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
+  setViewport: (viewport: BrowserViewportOptions) => Promise<void>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
   dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
@@ -868,6 +871,8 @@ export function useBrowserPageStageActions({
   const isExitingRef = useLatest(isExiting)
   const [isZooming, setIsZooming] = useState(false)
   const isZoomingRef = useLatest(isZooming)
+  const [isSettingViewport, setIsSettingViewport] = useState(false)
+  const isSettingViewportRef = useLatest(isSettingViewport)
   const [isZoomOverlayVisible, setIsZoomOverlayVisible] = useState(false)
   const zoomOverlayTimerRef = useRef<Nullable<{ cancel: () => void }>>(null)
   const lastPageZoomInputAtRef = useRef(0)
@@ -887,6 +892,7 @@ export function useBrowserPageStageActions({
     setIsCapturing(false)
     setIsPickingElement(false)
     setIsExiting(false)
+    setIsSettingViewport(false)
     setIsZooming(false)
     setIsZoomOverlayVisible(false)
     setPageZoomFactor(BrowserPageZoomDefaultFactor)
@@ -1097,6 +1103,39 @@ export function useBrowserPageStageActions({
     zoomOverlayTimerRef.current?.cancel()
     zoomOverlayTimerRef.current = null
     setIsZoomOverlayVisible(false)
+  })
+
+  const setViewport = useMemoizedFn(async (viewport: BrowserViewportOptions): Promise<void> => {
+    if (!browserContext || isSettingViewportRef.current) return
+
+    const targetSessionId = sessionId
+    const targetScopeId = scopeId
+
+    try {
+      setIsSettingViewport(true)
+      const result = Result.unwrap(
+        await rendererIpc.browser.setBrowserViewport(targetSessionId, targetScopeId, viewport)
+      )
+
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
+
+      setPageState((previous) => ({
+        ...previous,
+        viewport: { width: result.width, height: result.height },
+      }))
+    } catch (err) {
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
+
+      messageLatest.current.error({
+        title: tLatest.current('browser.viewportFailed'),
+        description: AppError.from(err).message,
+        showClose: true,
+      })
+    } finally {
+      if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
+        setIsSettingViewport(false)
+      }
+    }
   })
 
   const showZoomOverlay = useMemoizedFn((): void => {
@@ -1339,6 +1378,7 @@ export function useBrowserPageStageActions({
     isExiting,
     isNavigating: isPresent(navigationAction),
     isPickingElement,
+    isSettingViewport,
     isZooming,
     isZoomOverlayVisible,
     navigationAction,
@@ -1347,6 +1387,7 @@ export function useBrowserPageStageActions({
     captureScreenshot,
     pickElement,
     stopPickingElement,
+    setViewport,
     setPageZoom,
     dismissZoomOverlay,
     exitBrowser,

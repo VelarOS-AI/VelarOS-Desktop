@@ -36,6 +36,7 @@ export enum IpcChannel {
   Account_AskSupport = 'account:ask-support',
   Account_OpenWebsitePage = 'account:open-website-page',
   Account_OpenAccountPage = 'account:open-account-page',
+  Account_SessionInvalidated = 'account:session-invalidated',
 
   // Chat
   Chat_Send = 'chat:send',
@@ -267,6 +268,7 @@ export enum IpcChannel {
   System_LaunchExternalBrowserPage = 'system:launch-external-browser-page',
   System_DetachBrowserPage = 'system:detach-browser-page',
   System_NavigateBrowserPage = 'system:navigate-browser-page',
+  System_SetBrowserViewport = 'system:set-browser-viewport',
   System_EnterBrowserSite = 'system:enter-browser-site',
   System_BrowserSiteChanged = 'system:browser-site-changed',
   System_BrowserViewportChanged = 'system:browser-viewport-changed',

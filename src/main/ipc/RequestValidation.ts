@@ -395,12 +395,9 @@ const SystemLocalSpeechTranscriptionRequestSchema = z.looseObject({
 const CloudAccountSignInRequestSchema = z.looseObject({
   email: z.string().trim().email().max(320),
   password: z.string().min(1).max(1_024),
-  takeover: z.boolean().optional(),
 })
 
-const CloudAccountGoogleSignInRequestSchema = z.looseObject({
-  takeover: z.boolean().optional(),
-})
+const CloudAccountGoogleSignInRequestSchema = z.looseObject({})
 
 const CloudAccountRedeemRequestSchema = z.looseObject({
   code: z.string().trim().min(6).max(64),

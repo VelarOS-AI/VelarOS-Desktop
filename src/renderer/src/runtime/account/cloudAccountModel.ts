@@ -158,7 +158,10 @@ export interface RedeemCodeResult {
 
 export type CloudAccountState =
   | { readonly status: 'loading' }
-  | { readonly status: 'signed-out' }
+  | {
+      readonly status: 'signed-out'
+      readonly reason?: 'session-replaced' | 'device-revoked'
+    }
   | { readonly status: 'local-only' }
   | {
       readonly status: 'ready'
@@ -181,17 +184,9 @@ export interface FeedbackSubmission {
   readonly platform?: string
 }
 
-export interface CloudSignInOptions {
-  readonly takeover?: boolean
-}
-
 export interface CloudAccountBridge {
-  signIn(
-    email: string,
-    password: string,
-    options?: CloudSignInOptions
-  ): Promise<CloudAccountSnapshot>
-  signInWithGoogle(options?: CloudSignInOptions): Promise<CloudAccountSnapshot>
+  signIn(email: string, password: string): Promise<CloudAccountSnapshot>
+  signInWithGoogle(): Promise<CloudAccountSnapshot>
   getSnapshot(): Promise<CloudAccountSnapshot>
   getBenefits(): Promise<AccountBenefitsSnapshot>
   getModelPricing(): Promise<ModelPricingCatalog>
@@ -203,6 +198,9 @@ export interface CloudAccountBridge {
   askSupport(input: CloudSupportChatRequest): Promise<CloudSupportChatResponse>
   openWebsitePage(target: CloudWebsitePageTarget): Promise<void>
   openAccountPage(target: CloudAccountPageTarget): Promise<void>
+  onSessionInvalidated(
+    listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
+  ): () => void
 }
 
 export const CloudAccountPreviewQueryKey = 'accountPreview'

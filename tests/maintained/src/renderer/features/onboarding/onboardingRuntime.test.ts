@@ -263,6 +263,27 @@ void describe('onboarding runtime', () => {
     )
   })
 
+  void test('shows the temporary workspace recommendation on the right launcher only', () => {
+    const sidebarSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionList.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const launcherSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/chat/surfaces/ChatEmptyPlaceholder.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
+
+    assert.doesNotMatch(sidebarSource, /profileRecommended|recommendedWorkspaceSpace/)
+    assert.match(launcherSource, /state\.status === 'running'[\s\S]*?readOnboardingProfile/)
+    assert.match(launcherSource, /data-recommended=\{recommended\}/)
+  })
+
   void test('retreats to an explicit recoverable step instead of a closed transient menu', () => {
     resetTourStore()
     startTour(tour, steps)

@@ -6,6 +6,7 @@ import { WorkspaceSpaceKind } from './workspaceSpaces'
 export type PromptFeatureIconId =
   | 'office'
   | 'computer'
+  | 'html'
   | 'widget'
   | 'word'
   | 'spreadsheet'
@@ -137,7 +138,7 @@ const PromptFeatureManifestDefinitions = [
     id: 'html-artifact',
     label: 'HTML Artifact',
     labelKey: 'chat.composerHtmlArtifacts',
-    iconId: 'widget',
+    iconId: 'html',
     toolCategoryIds: [],
     pluginFeature: true,
   },

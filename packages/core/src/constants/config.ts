@@ -74,7 +74,7 @@ export const DefaultSystemConfig: SystemConfig = {
     disabled: [],
   },
   realtimeAudio: {
-    enabled: false,
+    enabled: true,
     provider: 'velar',
     providers: {
       openai: {

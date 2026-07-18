@@ -24,6 +24,7 @@ import type {
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserUserScriptMutationResult,
+  BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
   ChatAbortRequest,
   ChatActiveContextRequest,
@@ -159,6 +160,7 @@ import type {
   SystemBrowserSiteRequest,
   SystemBrowserUserScriptsRequest,
   SystemBrowserViewportChangedEvent,
+  SystemBrowserViewportRequest,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
@@ -1019,6 +1021,10 @@ export type IpcRequestContracts = {
     SystemBrowserPageNavigationRequest,
     Result<BrowserPageNavigationResult>
   >
+  [IpcChannel.System_SetBrowserViewport]: IpcRequestContract<
+    SystemBrowserViewportRequest,
+    Result<BrowserViewportResult>
+  >
   [IpcChannel.System_EnterBrowserSite]: IpcRequestContract<
     SystemBrowserSiteRequest,
     Result<SystemOverview>
@@ -1223,6 +1229,9 @@ export type IpcEventContracts = {
     AppCrewBrowserPreviewWindowIdentity[]
   >
   [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
+  [IpcChannel.Account_SessionInvalidated]: IpcEventContract<{
+    readonly reason: 'session-replaced' | 'device-revoked'
+  }>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>

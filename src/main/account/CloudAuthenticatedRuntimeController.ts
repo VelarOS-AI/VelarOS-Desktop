@@ -26,7 +26,7 @@ interface CloudAuthenticatedRuntimeControllerOptions {
   readonly hookServer: AuthenticatedRuntimeHookServer
   readonly execution: AuthenticatedRuntimeExecution
   readonly onHookEndpointChanged?: (endpoint: VelarHookHttpEndpoint | null) => void
-  readonly onSessionLocked?: () => void
+  readonly onSessionLocked?: () => void | Promise<void>
   readonly onError?: (error: unknown) => void
 }
 
@@ -46,9 +46,9 @@ export class CloudAuthenticatedRuntimeController {
   public async start(): Promise<void> {
     if (!this.#started) {
       this.#started = true
-      this.#unsubscribe = this.#options.access.subscribe((authenticated) => {
+      this.#unsubscribe = this.#options.access.subscribe((authenticated) =>
         this.#scheduleTransition(authenticated)
-      })
+      )
     }
     await this.waitForIdle()
   }
@@ -66,9 +66,10 @@ export class CloudAuthenticatedRuntimeController {
     this.#beginDispose()
   }
 
-  #scheduleTransition(authenticated: boolean): void {
-    if (!authenticated) this.#disableExecutionImmediately()
+  #scheduleTransition(authenticated: boolean): Promise<void> {
+    const sessionLock = authenticated ? Promise.resolve() : this.#disableExecutionImmediately()
     const transition = this.#transitionTail.then(async () => {
+      await sessionLock
       const endpoint = await this.#ensureHookIngress()
       if (!endpoint) return
       if (authenticated) {
@@ -82,13 +83,21 @@ export class CloudAuthenticatedRuntimeController {
     this.#transitionTail = transition.catch((error) => {
       this.#options.onError?.(error)
     })
+    return this.#transitionTail
   }
 
-  #disableExecutionImmediately(): void {
+  #disableExecutionImmediately(): Promise<void> {
     this.#options.hookServer.revokeAuthenticatedConnections()
-    this.#options.onSessionLocked?.()
     this.#options.scheduler.pause(CloudSessionEndedReason)
     this.#options.execution.abortAllActive(CloudSessionEndedReason)
+    try {
+      return Promise.resolve(this.#options.onSessionLocked?.()).catch((error) => {
+        this.#options.onError?.(error)
+      })
+    } catch (error) {
+      this.#options.onError?.(error)
+      return Promise.resolve()
+    }
   }
 
   async #ensureHookIngress(): Promise<VelarHookHttpEndpoint | null> {
@@ -110,11 +119,14 @@ export class CloudAuthenticatedRuntimeController {
     this.#disposed = true
     this.#unsubscribe?.()
     this.#unsubscribe = null
-    this.#disableExecutionImmediately()
+    const sessionLock = this.#disableExecutionImmediately()
     this.#options.scheduler.stop()
     this.#hookEndpoint = null
     this.#options.onHookEndpointChanged?.(null)
-    const transition = this.#transitionTail.then(() => this.#options.hookServer.stop())
+    const transition = this.#transitionTail.then(async () => {
+      await sessionLock
+      await this.#options.hookServer.stop()
+    })
     this.#transitionTail = transition.catch((error) => {
       this.#options.onError?.(error)
     })

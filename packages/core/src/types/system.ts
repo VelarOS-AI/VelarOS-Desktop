@@ -2211,6 +2211,9 @@ export interface SystemExternalBrowserPageLaunchRequest extends SystemBrowserPag
 export interface SystemBrowserPageNavigationRequest
   extends SystemBrowserPageRuntimeRequest, BrowserPageNavigationOptions {}
 
+export interface SystemBrowserViewportRequest
+  extends SystemBrowserPageRuntimeRequest, BrowserViewportOptions {}
+
 export interface SystemBrowserSiteRequest extends SystemSessionRequest {
   url: string
 }

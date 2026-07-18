@@ -19,6 +19,7 @@ import type {
   BrowserScreenshotArtifact,
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
+  BrowserViewportResult,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
   BrowserWorkspaceArtifactsOverview,
@@ -29,6 +30,7 @@ import type {
   SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
+  SystemBrowserViewportRequest,
   SystemExternalBrowserPageLaunchRequest,
   SystemOverview,
   WorkspaceReadFileResult,
@@ -154,6 +156,18 @@ class SystemBrowserService {
     return this.browserRuntime.navigatePage(runtimeSessionId, browserContext, {
       action: request.action,
       url: request.url,
+    })
+  }
+
+  /** 切换当前受控页面的真实 CSS viewport。 */
+  public setBrowserViewport(
+    request: SystemBrowserViewportRequest
+  ): Promise<BrowserViewportResult> {
+    const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
+    const browserContext = this.getBrowserContext(request.sessionId)
+    return this.browserRuntime.setViewport(runtimeSessionId, browserContext, {
+      width: request.width,
+      height: request.height,
     })
   }
 

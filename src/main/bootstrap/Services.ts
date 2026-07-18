@@ -56,9 +56,25 @@ class MainServices {
       onHookEndpointChanged: (endpoint) => {
         configureAppRuntimeFacts({ velarHookHttpUrl: toNullable(endpoint?.url) })
       },
-      onSessionLocked: () => velarHookBridgeReady.reset(),
+      onSessionLocked: () => {
+        velarHookBridgeReady.reset()
+        return this.stopAccountBoundInteractiveResources()
+      },
       onError: (error) => this.log.warn('Cloud authenticated runtime transition failed', error),
     })
+  }
+
+  /** 登录失效后补充回收不属于 agent ExecutionService 的终端和受管后台进程。 */
+  private async stopAccountBoundInteractiveResources(): Promise<void> {
+    const results = await Promise.allSettled([
+      this.services.workbenchService.stopAllTerminalSessions(),
+      this.services.systemService.terminateAllBackgroundTasks(),
+    ])
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.log.warn('Failed to fully stop account-bound resources', result.reason)
+      }
+    }
   }
 
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
@@ -127,7 +143,14 @@ class MainServices {
     try {
       await this.services.cloudAccountService.getSnapshot()
     } catch (error) {
-      if (!(error instanceof AppError && error.code === 'AUTH')) {
+      if (
+        !(
+          error instanceof AppError &&
+          (error.code === 'AUTH' ||
+            error.code === 'DEVICE_REVOKED' ||
+            error.code === 'SESSION_REPLACED')
+        )
+      ) {
         this.log.warn('Cloud session heartbeat failed', error)
       }
     } finally {

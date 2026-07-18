@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import os from 'node:os'
 import { describe, test } from 'node:test'
 
 import type {
@@ -6,6 +7,7 @@ import type {
   CloudAccountSnapshot,
   CloudPasswordSession,
 } from '@velaros/core/types'
+import { AppError } from '@velaros/core/error'
 
 import { CloudAccountService } from '../../../../../src/main/account/CloudAccountService'
 import { CloudSessionAccess } from '../../../../../src/main/account/CloudSessionAccess'
@@ -188,7 +190,7 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.deepEqual(requestedPaths.toSorted(), ['/v1/account/benefits', '/v1/account/usage'])
   })
 
-  void test('binds Desktop sign-in and explicit Cloud logout to the installation identity', async () => {
+  void test('binds Desktop login and logout to the installation identity', async () => {
     const requests: JsonRequestOptions[] = []
     const service = createService(
       async () => null,
@@ -208,9 +210,103 @@ void describe('CloudAccountService startup request sharing', () => {
     const signIn = requests.find((request) => request.url.endsWith('/v1/auth/password/session'))
     const signOut = requests.find((request) => request.url.endsWith('/v1/auth/session/logout'))
     assert.equal(signIn?.headers?.['X-VelarOS-Device-Id'], '11111111-1111-4111-8111-111111111111')
+    assert.deepEqual(signIn?.body, {
+      email: 'user@velaros.cn',
+      password: 'password',
+      deviceName: os
+        .hostname()
+        .replace(/\.(local|lan|home)$/iu, '')
+        .trim()
+        .slice(0, 120),
+      devicePlatform:
+        ({ darwin: 'macOS', win32: 'Windows', linux: 'Linux' } as Record<string, string>)[
+          process.platform
+        ] ?? process.platform,
+    })
     assert.equal(signOut?.headers?.['X-VelarOS-Device-Id'], '11111111-1111-4111-8111-111111111111')
     assert.equal(signOut?.headers?.Authorization, `Bearer ${Session.accessToken}`)
     assert.deepEqual(signOut?.body, { refreshToken: Session.refreshToken })
+  })
+
+  void test('opens website device management without requiring a local session', async () => {
+    const opened: string[] = []
+    const service = new CloudAccountService(
+      'https://cloud.example.com/api',
+      'https://velaros.example.com',
+      createHttp(async () => {
+        throw new Error('device management must not load an account snapshot')
+      }),
+      createTokenStore(async () => null),
+      async (url) => {
+        opened.push(url)
+      },
+      fetch,
+      () => undefined,
+      new CloudSessionAccess()
+    )
+
+    await service.openAccountPage('manageDevices')
+    assert.deepEqual(opened, ['https://velaros.example.com/account/devices'])
+  })
+
+  void test('clears a same-device replaced session and preserves its reason for the next account check', async () => {
+    let clearCount = 0
+    const service = new CloudAccountService(
+      'https://cloud.example.com/api',
+      'https://velaros.example.com',
+      createHttp(async (options) => {
+        if (options.url.endsWith('/v1/auth/session/logout')) return { signedOut: true }
+        throw new AppError('SESSION_REPLACED', '此账号已在另一台设备登录。')
+      }),
+      {
+        ...createTokenStore(async () => Session),
+        clear: async (): Promise<void> => {
+          clearCount += 1
+        },
+      },
+      async () => undefined,
+      fetch,
+      () => undefined,
+      new CloudSessionAccess()
+    )
+    const invalidated: string[] = []
+    service.subscribeSessionInvalidated((event) => invalidated.push(event.reason))
+
+    await assert.rejects(service.getSnapshot(), { code: 'SESSION_REPLACED' })
+    assert.equal(clearCount, 1)
+    assert.deepEqual(invalidated, ['session-replaced'])
+    await assert.rejects(service.getBenefits(), { code: 'SESSION_REPLACED' })
+    await assert.rejects(service.getBenefits(), { code: 'AUTH' })
+  })
+
+  void test('publishes a manual device revocation before returning to sign-in', async () => {
+    let clearCount = 0
+    const service = new CloudAccountService(
+      'https://cloud.example.com/api',
+      'https://velaros.example.com',
+      createHttp(async (options) => {
+        if (options.url.endsWith('/v1/auth/session/logout')) return { signedOut: true }
+        throw new AppError('DEVICE_REVOKED', '此设备已从账号中下线。')
+      }),
+      {
+        ...createTokenStore(async () => Session),
+        clear: async (): Promise<void> => {
+          clearCount += 1
+        },
+      },
+      async () => undefined,
+      fetch,
+      () => undefined,
+      new CloudSessionAccess()
+    )
+    const invalidated: string[] = []
+    service.subscribeSessionInvalidated((event) => invalidated.push(event.reason))
+
+    await assert.rejects(service.getSnapshot(), { code: 'DEVICE_REVOKED' })
+    assert.equal(clearCount, 1)
+    assert.deepEqual(invalidated, ['device-revoked'])
+    await assert.rejects(service.getBenefits(), { code: 'DEVICE_REVOKED' })
+    await assert.rejects(service.getBenefits(), { code: 'AUTH' })
   })
 
   void test('authenticates canary update catalog and strips credentials before GitHub download', async () => {

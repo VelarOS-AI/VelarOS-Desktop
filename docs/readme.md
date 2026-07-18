@@ -71,16 +71,16 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 
 ## 4. 问题、排障与踩坑
 
-| 文档                                                                       | 用途                                                                               |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [gotchas.md](./gotchas.md)                                                 | 已复现、已解释、可防回归的工程坑                                                   |
-| [logging.md](./logging.md)                                                 | 日志位置、级别和排查入口                                                           |
-| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴专项                                                              |
-| [dev-startup-performance.md](./dev-startup-performance.md)                 | 开发启动性能与测量                                                                 |
-| [packaging.md](./packaging.md)                                             | 打包、签名、资源和分发                                                             |
-| [account-device-seats.md](./account-device-seats.md)                       | 账号设备座位模型：登录抢占、官网设备管理、离线租约参数（跨 Cloud/Desktop/Website） |
-| [release-candidates.md](./release-candidates.md)                           | 当前私有 Release 候选链路                                                          |
-| [headless-driving.md](./headless-driving.md)                               | Velar Hooks 无头驱动与常见失败                                                     |
+| 文档                                                                       | 用途                                                                       |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [gotchas.md](./gotchas.md)                                                 | 已复现、已解释、可防回归的工程坑                                           |
+| [logging.md](./logging.md)                                                 | 日志位置、级别和排查入口                                                   |
+| [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md) | WebStorm 进程风暴专项                                                      |
+| [dev-startup-performance.md](./dev-startup-performance.md)                 | 开发启动性能与测量                                                         |
+| [packaging.md](./packaging.md)                                             | 打包、签名、资源和分发                                                     |
+| [account-device-seats.md](./account-device-seats.md)                       | 账号设备席位：登录上限、官网手动下线与安全中断（跨 Cloud/Desktop/Website） |
+| [release-candidates.md](./release-candidates.md)                           | 当前私有 Release 候选链路                                                  |
+| [headless-driving.md](./headless-driving.md)                               | Velar Hooks 无头驱动与常见失败                                             |
 
 当前缺陷必须由可复现证据和 owner 文档承载；不要把一次性聊天结论直接写成“已知问题”。已经完成的审计、评审和实施计划进入历史档案。
 

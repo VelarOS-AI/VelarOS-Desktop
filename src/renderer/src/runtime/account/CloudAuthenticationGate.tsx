@@ -1,9 +1,9 @@
-import { type ReactElement, type ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useEffect } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 
 import { VelarSailMark } from '@components/brand'
-import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
+import { GlobalMessageProvider, useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { StartupIntro } from '@/runtime/StartupIntro'
 
@@ -12,6 +12,28 @@ import { resolveCloudAuthenticationGateMode } from './cloudAuthenticationGate.pu
 import { CloudSignInForm } from './CloudSignInForm'
 
 import styles from '@/styles/components/shell/CloudAuthenticationGate.module.css'
+
+function SessionInvalidationNotice({ reason }: { readonly reason?: string }): null {
+  const { t } = useI18n()
+  const message = useGlobalMessage()
+
+  useEffect(() => {
+    if (!reason) return
+    message.warning({
+      title: t(
+        reason === 'device-revoked' ? 'account.deviceRevokedTitle' : 'account.sessionReplacedTitle'
+      ),
+      description: t(
+        reason === 'device-revoked'
+          ? 'account.deviceRevokedDescription'
+          : 'account.sessionReplacedDescription'
+      ),
+      duration: 12_000,
+    })
+  }, [message, reason, t])
+
+  return null
+}
 
 export function CloudAuthenticationGate({
   children,
@@ -37,6 +59,9 @@ export function CloudAuthenticationGate({
 
   return (
     <GlobalMessageProvider>
+      <SessionInvalidationNotice
+        reason={state.status === 'signed-out' ? state.reason : undefined}
+      />
       <main className={styles.root} aria-label={t('account.signInTitle')}>
         <section className={styles.card}>
           <div className={styles.brand}>

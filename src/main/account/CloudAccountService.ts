@@ -67,17 +67,13 @@ function isTrustedReleaseRedirect(value: string): boolean {
   }
 }
 
-export interface CloudSignInOptions {
-  readonly takeover?: boolean
-}
-
 const DevicePlatformLabels: Readonly<Record<string, string>> = {
   darwin: 'macOS',
   win32: 'Windows',
   linux: 'Linux',
 }
 
-/** 登录时上报的设备元数据，用于官网设备管理页与抢占提示。 */
+/** 登录时上报的设备元数据，用于官网设备管理页与设备上限提示。 */
 function describeThisDevice(): { deviceName?: string; devicePlatform: string } {
   const platform = DevicePlatformLabels[process.platform] ?? process.platform
   try {
@@ -121,7 +117,19 @@ interface AuthorizedJsonOptions<T> {
   readonly onSuccess?: (value: T) => void
 }
 
+function isSessionAuthenticationError(error: unknown): error is AppError {
+  return (
+    error instanceof AppError &&
+    (error.code === 'AUTH' || error.code === 'SESSION_REPLACED' || error.code === 'DEVICE_REVOKED')
+  )
+}
+
 type CloudAccountHttpClient = Pick<HttpClient, 'postJson' | 'requestJson'>
+type CloudAccountSessionInvalidatedReason = 'session-replaced' | 'device-revoked'
+type CloudAccountSessionInvalidatedEvent = {
+  readonly reason: CloudAccountSessionInvalidatedReason
+}
+type CloudAccountSessionInvalidatedListener = (event: CloudAccountSessionInvalidatedEvent) => void
 
 const WebsitePagePaths: Readonly<Record<CloudWebsitePageTarget, string>> = {
   register: '/register',
@@ -152,6 +160,8 @@ export class CloudAccountService {
     catalog: ModelPricingCatalog
     expiresAt: number
   }> = null
+  #pendingSessionInvalidation: Nullable<CloudAccountSessionInvalidatedReason> = null
+  readonly #sessionInvalidatedListeners = new Set<CloudAccountSessionInvalidatedListener>()
   #lastActiveSampleAt = Date.now()
 
   constructor(
@@ -179,11 +189,7 @@ export class CloudAccountService {
     this.#onAccountSnapshot = onAccountSnapshot
   }
 
-  public async signIn(
-    email: string,
-    password: string,
-    options: CloudSignInOptions = {}
-  ): Promise<CloudAccountSnapshot> {
+  public async signIn(email: string, password: string): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
     const deviceId = await this.#tokens.getDeviceId()
     const session = await this.#postJsonAcrossEndpoints<CloudPasswordSession>(
@@ -194,7 +200,6 @@ export class CloudAccountService {
           email,
           password,
           ...describeThisDevice(),
-          ...(options.takeover ? { takeover: true } : {}),
         },
         errorContext: 'VelarOS 登录',
       }
@@ -219,9 +224,11 @@ export class CloudAccountService {
       }
     }
     this.#sessionRevision += 1
+    this.#pendingSessionInvalidation = null
     this.#session = null
     this.#storedSessionLoadAllowed = false
     this.#sessionAccess.setAuthenticated(false)
+    await this.#sessionAccess.waitForTransition()
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
     this.#accountLinks = null
@@ -229,13 +236,18 @@ export class CloudAccountService {
     if (session && deviceId) await this.#releaseOfflineSeat(session, deviceId)
   }
 
-  public signInWithGoogle(options: CloudSignInOptions = {}): Promise<CloudAccountSnapshot> {
+  public signInWithGoogle(): Promise<CloudAccountSnapshot> {
     if (this.#googleSignIn) return this.#googleSignIn
-    const operation = this.#performGoogleSignIn(options).finally(() => {
+    const operation = this.#performGoogleSignIn().finally(() => {
       this.#googleSignIn = null
     })
     this.#googleSignIn = operation
     return operation
+  }
+
+  public subscribeSessionInvalidated(listener: CloudAccountSessionInvalidatedListener): () => void {
+    this.#sessionInvalidatedListeners.add(listener)
+    return () => this.#sessionInvalidatedListeners.delete(listener)
   }
 
   public getSnapshot(): Promise<CloudAccountSnapshot> {
@@ -375,10 +387,7 @@ export class CloudAccountService {
     })
     if (!response.ok) {
       if (response.status === 401) {
-        if (!(await this.#signOutIfCurrent(lease))) {
-          throw new AppError('STALE_SESSION', '账户请求使用的登录状态已被替换。')
-        }
-        throw new AppError('AUTH', '当前账号已在另一台设备登录，请重新登录。')
+        await this.#throwAuthenticationError(response, lease, '反馈提交')
       }
       throw new AppError('NETWORK', `反馈提交失败：${response.status}`)
     }
@@ -404,6 +413,14 @@ export class CloudAccountService {
    * renderer 不传 URL；main 使用前按当前官网配置精确校验 origin。
    */
   public async openAccountPage(target: CloudAccountPageTarget): Promise<void> {
+    if (target === 'manageDevices') {
+      const websiteOrigin = this.#endpoints.currentWebsiteOrigin(this.#websiteOrigin)
+      const url = this.#requireTrustedWebsiteUrl(
+        new URL('/account/devices', `${websiteOrigin}/`).toString()
+      )
+      await this.#openExternal(url.toString())
+      return
+    }
     if (!this.#accountLinks) await this.getSnapshot()
     const value = this.#accountLinks?.[target]
     if (!value) throw new AppError('INVARIANT', 'VelarOS 账户链接暂不可用。')
@@ -470,7 +487,9 @@ export class CloudAccountService {
         redirect: 'manual',
         headers,
       })
-      if (response.status === 401) await this.#signOutIfCurrent(lease)
+      if (response.status === 401) {
+        await this.#throwAuthenticationError(response, lease, '更新下载')
+      }
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get('location') ?? ''
         if (!isTrustedReleaseRedirect(location)) {
@@ -524,7 +543,9 @@ export class CloudAccountService {
     if (!headers.has('Idempotency-Key')) headers.set('Idempotency-Key', crypto.randomUUID())
     const requestInput = input instanceof Request ? new Request(activeTarget, input) : activeTarget
     const response = await this.#fetch(requestInput, { ...init, headers })
-    if (response.status === 401) await this.#signOutIfCurrent(lease)
+    if (response.status === 401) {
+      await this.#throwAuthenticationError(response, lease, 'Velar 模型请求')
+    }
     return response
   }
 
@@ -573,7 +594,9 @@ export class CloudAccountService {
     const headers = new Headers(init?.headers)
     headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
     const response = await this.#fetch(activeTarget, { ...init, headers })
-    if (response.status === 401) await this.#signOutIfCurrent(lease)
+    if (response.status === 401) {
+      await this.#throwAuthenticationError(response, lease, '插件下载')
+    }
     return response
   }
 
@@ -613,16 +636,17 @@ export class CloudAccountService {
       options.onSuccess?.(result.value)
       return result
     } catch (error) {
-      if (error instanceof AppError && error.code === 'AUTH') {
+      if (isSessionAuthenticationError(error)) {
         if (!(await this.#signOutIfCurrent(lease))) {
           throw new AppError('STALE_SESSION', '账户请求使用的登录状态已被替换。', error)
         }
+        this.#publishSessionInvalidationFromError(error)
       }
       throw error
     }
   }
 
-  async #performGoogleSignIn(options: CloudSignInOptions = {}): Promise<CloudAccountSnapshot> {
+  async #performGoogleSignIn(): Promise<CloudAccountSnapshot> {
     this.#requireConfigured()
     const deviceId = await this.#tokens.getDeviceId()
     const started = await this.#postJsonAcrossEndpoints<CloudGoogleDesktopStart>(
@@ -650,7 +674,6 @@ export class CloudAccountService {
             attemptId: started.attemptId,
             exchangeToken: started.exchangeToken,
             ...describeThisDevice(),
-            ...(options.takeover ? { takeover: true } : {}),
           },
           errorContext: 'Google 登录',
         }
@@ -719,7 +742,16 @@ export class CloudAccountService {
     const revision = this.#sessionRevision
     const session = this.#session ?? (await this.#loadStoredSession(revision))
     if (revision !== this.#sessionRevision) return this.#requireSession()
-    if (!session) throw new AppError('AUTH', '请先登录 VelarOS。')
+    if (!session) {
+      if (this.#pendingSessionInvalidation) {
+        const reason = this.#pendingSessionInvalidation
+        this.#pendingSessionInvalidation = null
+        throw reason === 'device-revoked'
+          ? new AppError('DEVICE_REVOKED', '此设备已从账号中下线。')
+          : new AppError('SESSION_REPLACED', '此设备的登录会话已被替换。')
+      }
+      throw new AppError('AUTH', '请先登录 VelarOS。')
+    }
     this.#session = session
     if (Date.parse(session.refreshExpiresAt) <= Date.now()) {
       await this.signOut()
@@ -774,12 +806,13 @@ export class CloudAccountService {
         }
       )
     } catch (error) {
-      if (error instanceof AppError && error.code === 'AUTH') {
+      if (isSessionAuthenticationError(error)) {
         const currentSession = this.#session
         if (revision !== this.#sessionRevision || currentSession?.refreshToken !== refreshToken) {
           throw new AppError('STALE_SESSION', '会话续期请求使用的登录状态已被替换。', error)
         }
         await this.signOut()
+        this.#publishSessionInvalidationFromError(error)
       }
       throw error
     }
@@ -791,6 +824,7 @@ export class CloudAccountService {
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
     this.#sessionAccess.setAuthenticated(false)
     this.#onAccountSnapshot(null)
+    this.#pendingSessionInvalidation = null
     const revision = ++this.#sessionRevision
     await this.#mutateStoredSession(async () => {
       this.#assertCurrentSessionRevision(revision)
@@ -854,6 +888,34 @@ export class CloudAccountService {
     }
     await this.signOut()
     return true
+  }
+
+  async #throwAuthenticationError(
+    response: Response,
+    lease: CloudAccountSessionLease,
+    context: string
+  ): Promise<never> {
+    let invalidationReason: Nullable<CloudAccountSessionInvalidatedReason> = null
+    try {
+      const payload = (await response.clone().json()) as {
+        readonly error?: { readonly details?: { readonly reason?: unknown } }
+      }
+      const reason = payload.error?.details?.reason
+      if (reason === 'desktop_session_replaced') invalidationReason = 'session-replaced'
+      if (reason === 'desktop_device_revoked') invalidationReason = 'device-revoked'
+    } catch {
+      // arch-guard:silent-catch-ok 错误正文不是协议必需项，401 仍按普通失效处理。
+    }
+    if (!(await this.#signOutIfCurrent(lease))) {
+      throw new AppError('STALE_SESSION', '账户请求使用的登录状态已被替换。')
+    }
+    if (invalidationReason) {
+      this.#markSessionInvalidated(invalidationReason)
+      throw invalidationReason === 'device-revoked'
+        ? new AppError('DEVICE_REVOKED', '此设备已从账号中下线。')
+        : new AppError('SESSION_REPLACED', '此设备的登录会话已被替换。')
+    }
+    throw new AppError('AUTH', `${context}时登录状态已失效，请重新登录。`)
   }
 
   async #releaseOfflineSeat(session: CloudPasswordSession, deviceId: string): Promise<void> {
@@ -929,6 +991,22 @@ export class CloudAccountService {
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
     this.#accountLinks = null
+  }
+
+  #publishSessionInvalidationFromError(error: AppError): void {
+    if (error.code === 'DEVICE_REVOKED') this.#markSessionInvalidated('device-revoked')
+    if (error.code === 'SESSION_REPLACED') this.#markSessionInvalidated('session-replaced')
+  }
+
+  #markSessionInvalidated(reason: CloudAccountSessionInvalidatedReason): void {
+    this.#pendingSessionInvalidation = reason
+    for (const listener of this.#sessionInvalidatedListeners) {
+      try {
+        listener({ reason })
+      } catch (error) {
+        Log.tag('cloud-account').warn('广播账号会话失效事件失败', error)
+      }
+    }
   }
 
   async #recordActiveUse(): Promise<void> {

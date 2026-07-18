@@ -47,7 +47,6 @@ import {
   dispatchOnboardingSidebarDemoFolderArchived,
   readOnboardingSidebarDemoFolderId,
 } from '@utils/onboarding/onboardingInteractionEvents'
-import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
 import { useI18n } from '@/i18n'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
@@ -496,7 +495,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     return ids
   }, [collapsedFolderIds, folderGroups])
   const visualKeyboardNavigationActive = keyboardNavigationActive
-  const recommendedWorkspaceSpace = readOnboardingProfile()?.primaryInterest
 
   const revealScrollBar = useCallback((): void => {
     setScrollBarVisible(true)
@@ -967,21 +965,16 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             >
               {WORKSPACE_SPACE_ORDER.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
-                const recommended = recommendedWorkspaceSpace === space
                 return (
                   <button
                     key={space}
                     type="button"
                     className={styles.folderAddItem}
-                    data-recommended={recommended}
-                    title={`${t(descriptor.hintKey)}${recommended ? ` · ${t('tour.profileRecommended')}` : ''}`}
+                    title={t(descriptor.hintKey)}
                     onClick={() => addWorkspaceToFolder(addMenu.folderId, space)}
                   >
                     <WorkspaceSpaceIcon space={space} size={15} />
-                    <span className={styles.folderAddItemTip}>
-                      {t(descriptor.labelKey)}
-                      {recommended ? ` · ${t('tour.profileRecommended')}` : ''}
-                    </span>
+                    <span className={styles.folderAddItemTip}>{t(descriptor.labelKey)}</span>
                   </button>
                 )
               })}

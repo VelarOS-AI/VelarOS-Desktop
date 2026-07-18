@@ -7,6 +7,7 @@ import type {
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
+  BrowserViewportOptions,
 } from '@velaros/core/types'
 
 import {
@@ -42,6 +43,7 @@ interface BrowserPageStageOptions {
 }
 
 export interface BrowserPageStageController {
+  scopeId: string
   viewportRef: RefObject<Nullable<HTMLDivElement>>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
   browserContext: Nullable<BrowserSiteContext>
@@ -53,6 +55,7 @@ export interface BrowserPageStageController {
   isNavigating: boolean
   isPagePending: boolean
   isPickingElement: boolean
+  isSettingViewport: boolean
   isZooming: boolean
   isZoomOverlayVisible: boolean
   pageZoomFactor: number
@@ -63,6 +66,7 @@ export interface BrowserPageStageController {
     onSelection?: (selection: BrowserElementSelection) => void
   }) => Promise<Nullable<BrowserElementSelection>>
   stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
+  setViewport: (viewport: BrowserViewportOptions) => Promise<void>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
   dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
@@ -311,6 +315,7 @@ export function useBrowserPageStage({
   )
 
   return {
+    scopeId,
     viewportRef,
     webviewRef,
     browserContext,
@@ -322,6 +327,7 @@ export function useBrowserPageStage({
     isNavigating: pageActions.isNavigating,
     isPagePending,
     isPickingElement: pageActions.isPickingElement,
+    isSettingViewport: pageActions.isSettingViewport,
     isZooming: pageActions.isZooming,
     isZoomOverlayVisible: pageActions.isZoomOverlayVisible,
     pageZoomFactor: pageActions.pageZoomFactor,
@@ -330,6 +336,7 @@ export function useBrowserPageStage({
     captureScreenshot: pageActions.captureScreenshot,
     pickElement: pageActions.pickElement,
     stopPickingElement: pageActions.stopPickingElement,
+    setViewport: pageActions.setViewport,
     setPageZoom: pageActions.setPageZoom,
     dismissZoomOverlay: pageActions.dismissZoomOverlay,
     exitBrowser: pageActions.exitBrowser,

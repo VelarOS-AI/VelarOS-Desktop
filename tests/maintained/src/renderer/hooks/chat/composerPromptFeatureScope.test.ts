@@ -42,6 +42,7 @@ void describe('composer prompt feature workspace scope', () => {
     const htmlArtifact = options.find((option) => option.id === 'html-artifact')
     assert.ok(widget)
     assert.ok(htmlArtifact)
+    assert.notEqual(htmlArtifact.icon, widget.icon)
 
     assert.deepEqual(
       applyPromptFeatureGroupSelection({

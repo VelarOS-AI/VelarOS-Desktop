@@ -118,6 +118,8 @@ export const rendererIpc = {
       askCloudAccountSupport: (input) => invokeIpc(IpcChannel.Account_AskSupport, input),
       openCloudWebsitePage: (target) => invokeIpc(IpcChannel.Account_OpenWebsitePage, target),
       openCloudAccountPage: (target) => invokeIpc(IpcChannel.Account_OpenAccountPage, target),
+      onCloudAccountSessionInvalidated: (listener) =>
+        onIpc(IpcChannel.Account_SessionInvalidated, listener),
     },
   },
   browser: {
@@ -141,6 +143,12 @@ export const rendererIpc = {
         sessionId,
         browserScopeId,
         ...options,
+      }),
+    setBrowserViewport: (sessionId, browserScopeId, viewport) =>
+      invokeIpc(IpcChannel.System_SetBrowserViewport, {
+        sessionId,
+        browserScopeId,
+        ...viewport,
       }),
     captureBrowserPageScreenshot: (sessionId, browserScopeId, options?) =>
       invokeIpc(IpcChannel.System_CaptureBrowserPageScreenshot, {

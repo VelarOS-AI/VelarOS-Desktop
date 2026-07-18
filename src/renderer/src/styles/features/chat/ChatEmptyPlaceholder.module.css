@@ -58,7 +58,7 @@
   display: grid;
   width: 100%;
   min-height: 58px;
-  grid-template-columns: 24px minmax(0, 1fr) 18px;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   border: 1px solid var(--border-strong);
@@ -70,6 +70,11 @@
   transition:
     border-color var(--ui-transition-fast),
     background-color var(--ui-transition-fast);
+}
+
+.workspaceButton[data-recommended='true'] {
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--border));
+  background: color-mix(in srgb, var(--primary) 5%, var(--card));
 }
 
 .workspaceButton:hover:not(:disabled) {
@@ -132,6 +137,17 @@
   align-items: center;
   justify-content: center;
   color: var(--foreground-tertiary);
+}
+
+.workspaceRecommendation {
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .spinner {

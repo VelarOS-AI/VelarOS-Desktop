@@ -25,7 +25,10 @@ const LazyBrowserSaveRecipeStepButton = lazy(async () =>
 
 export interface ChatBrowserStageEntryPointProps
   extends
-    Omit<ChatBrowserStageSurfaceProps, 'browserSurface' | 'stageToolbarSlot'>,
+    Omit<
+      ChatBrowserStageSurfaceProps,
+      'browserSurface' | 'stageToolbarSlot' | 'stageCollapsibleActions'
+    >,
     UseChatBrowserWorkspaceSurfaceOptions {
   forceBrowserLayoutActive?: boolean
   browserElementSelection?: LooseOptional<BrowserElementSelection>
@@ -69,6 +72,10 @@ export function ChatBrowserStageEntryPoint({
         disabled={isWorkspaceMutating}
         onPicked={onBrowserElementPicked}
       />
+    </Suspense>
+  )
+  const stageCollapsibleActions = (
+    <Suspense fallback={null}>
       <LazyBrowserSaveRecipeStepButton
         sessionId={sessionId}
         selection={toNullable(browserElementSelection)}
@@ -84,6 +91,7 @@ export function ChatBrowserStageEntryPoint({
       isWorkspaceMutating={isWorkspaceMutating}
       sessionId={sessionId}
       stageToolbarSlot={stageToolbarSlot}
+      stageCollapsibleActions={stageCollapsibleActions}
     />
   )
 }

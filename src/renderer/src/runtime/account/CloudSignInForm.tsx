@@ -1,23 +1,27 @@
 import { type FormEvent, type ReactElement, useState } from 'react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { GoogleBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'
 
 import { useCloudAccount } from './CloudAccountContext'
-import { type CloudSeatConflictInfo, resolveCloudSeatConflict } from './cloudSignInRejection.pure'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 
 type CloudSignInMethod = 'google' | 'password'
-
-interface CloudSeatConflictState {
-  readonly method: CloudSignInMethod
-  readonly info: CloudSeatConflictInfo
-}
 
 export function CloudSignInForm({
   onSignedIn,
@@ -26,13 +30,14 @@ export function CloudSignInForm({
   readonly onSignedIn?: () => void
   readonly onSubmittingChange?: (submitting: boolean) => void
 }): ReactElement {
-  const { locale, t } = useI18n()
-  const { signIn, signInWithGoogle, openWebsitePage } = useCloudAccount()
+  const { t } = useI18n()
+  const { signIn, signInWithGoogle, openWebsitePage, openAccountPage } = useCloudAccount()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState<Nullable<CloudSignInMethod>>(null)
   const [error, setError] = useState<Nullable<string>>(null)
-  const [seatConflict, setSeatConflict] = useState<Nullable<CloudSeatConflictState>>(null)
+  const [seatConflictOpen, setSeatConflictOpen] = useState(false)
+  const [seatConflictError, setSeatConflictError] = useState<Nullable<string>>(null)
 
   const setSubmittingMethod = (method: Nullable<CloudSignInMethod>): void => {
     setSubmitting(method)
@@ -40,25 +45,21 @@ export function CloudSignInForm({
   }
 
   const handleSignInFailure = (reason: unknown, method: CloudSignInMethod): void => {
-    const conflict = resolveCloudSeatConflict(AppError.from(reason))
-    if (conflict) {
-      setSeatConflict({ method, info: conflict })
-      setError(null)
+    if (reason instanceof AppError && reason.code === 'DESKTOP_OFFLINE_SEAT_OCCUPIED') {
+      setSeatConflictError(null)
+      setSeatConflictOpen(true)
       return
     }
-    setError(
-      method === 'password' ? t('account.signInFailed') : t('account.googleSignInFailed')
-    )
+    setError(method === 'password' ? t('account.signInFailed') : t('account.googleSignInFailed'))
   }
 
-  const performSignIn = async (method: CloudSignInMethod, takeover: boolean): Promise<void> => {
+  const performSignIn = async (method: CloudSignInMethod): Promise<void> => {
     setSubmittingMethod(method)
     setError(null)
     try {
-      if (method === 'password') await signIn(email.trim(), password, { takeover })
-      else await signInWithGoogle({ takeover })
+      if (method === 'password') await signIn(email.trim(), password)
+      else await signInWithGoogle()
       setPassword('')
-      setSeatConflict(null)
       onSignedIn?.()
     } catch (reason) {
       Log.tag('cloud-account').warn('VelarOS account sign in failed', reason)
@@ -70,114 +71,94 @@ export function CloudSignInForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
-    await performSignIn('password', false)
+    await performSignIn('password')
   }
-
-  const describeConflictDevice = (info: CloudSeatConflictInfo): string => {
-    const name = info.deviceName ?? t('account.seatConflictUnknownDevice')
-    return info.platform ? `${name} · ${info.platform}` : name
-  }
-
-  const formatConflictLastSeen = (info: CloudSeatConflictInfo): Nullable<string> => {
-    if (!info.lastSeenAt) return null
-    const timestamp = Date.parse(info.lastSeenAt)
-    if (!Number.isFinite(timestamp)) return null
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(timestamp)
-  }
-
-  const conflictLastSeen = seatConflict ? formatConflictLastSeen(seatConflict.info) : null
 
   return (
-    <form className={styles.form} onSubmit={(event) => void submit(event)}>
-      <Button
-        type="button"
-        variant="outline"
-        className={styles.googleButton}
-        disabled={!!submitting}
-        onClick={() => void performSignIn('google', false)}
-      >
-        <GoogleBrandIcon size={19} />
-        {submitting === 'google'
-          ? t('account.googleSignInWaiting')
-          : t('account.googleSignInSubmit')}
-      </Button>
-      <div className={styles.divider}>
-        <span>{t('account.signInWithEmail')}</span>
-      </div>
-      <label>
-        <span>{t('account.signInEmail')}</span>
-        <Input
-          type="email"
-          autoComplete="email"
-          placeholder={t('account.signInEmailPlaceholder')}
-          value={email}
-          disabled={!!submitting}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </label>
-      <label>
-        <span>{t('account.signInPassword')}</span>
-        <Input
-          type="password"
-          autoComplete="current-password"
-          placeholder={t('account.signInPasswordPlaceholder')}
-          value={password}
-          disabled={!!submitting}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
-      {!!error && <p role="alert">{error}</p>}
-      {!!seatConflict && (
-        <section className={styles.seatConflict} role="alertdialog" aria-live="polite">
-          <strong>{t('account.seatConflictTitle')}</strong>
-          <span>
-            {t('account.seatConflictDevice', {
-              device: describeConflictDevice(seatConflict.info),
-            })}
-          </span>
-          {!!conflictLastSeen && (
-            <span>{t('account.seatConflictLastSeen', { time: conflictLastSeen })}</span>
-          )}
-          <small>{t('account.seatConflictHint')}</small>
-          <div className={styles.seatConflictActions}>
-            <Button
-              type="button"
-              disabled={!!submitting}
-              onClick={() => void performSignIn(seatConflict.method, true)}
-            >
-              {submitting === seatConflict.method
-                ? t('account.seatConflictTakeoverWaiting')
-                : t('account.seatConflictTakeover')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!submitting}
-              onClick={() => setSeatConflict(null)}
-            >
-              {t('account.seatConflictCancel')}
-            </Button>
-          </div>
-        </section>
-      )}
-      <Button type="submit" disabled={!!submitting || !email.trim() || !password}>
-        {submitting === 'password' ? t('account.signInSubmitting') : t('account.signInSubmit')}
-      </Button>
-      <div className={styles.registerPrompt}>
-        <span>{t('account.registerPrompt')}</span>
+    <>
+      <form className={styles.form} onSubmit={(event) => void submit(event)}>
         <Button
           type="button"
-          variant="link"
-          className={styles.registerLink}
+          variant="outline"
+          className={styles.googleButton}
           disabled={!!submitting}
-          onClick={() => void openWebsitePage('register')}
+          onClick={() => void performSignIn('google')}
         >
-          {t('account.registerLink')}
+          <GoogleBrandIcon size={19} />
+          {submitting === 'google'
+            ? t('account.googleSignInWaiting')
+            : t('account.googleSignInSubmit')}
         </Button>
-      </div>
-    </form>
+        <div className={styles.divider}>
+          <span>{t('account.signInWithEmail')}</span>
+        </div>
+        <label>
+          <span>{t('account.signInEmail')}</span>
+          <Input
+            type="email"
+            autoComplete="email"
+            placeholder={t('account.signInEmailPlaceholder')}
+            value={email}
+            disabled={!!submitting}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>{t('account.signInPassword')}</span>
+          <Input
+            type="password"
+            autoComplete="current-password"
+            placeholder={t('account.signInPasswordPlaceholder')}
+            value={password}
+            disabled={!!submitting}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        {!!error && <p role="alert">{error}</p>}
+        <Button type="submit" disabled={!!submitting || !email.trim() || !password}>
+          {submitting === 'password' ? t('account.signInSubmitting') : t('account.signInSubmit')}
+        </Button>
+        <div className={styles.registerPrompt}>
+          <span>{t('account.registerPrompt')}</span>
+          <Button
+            type="button"
+            variant="link"
+            className={styles.registerLink}
+            disabled={!!submitting}
+            onClick={() => void openWebsitePage('register')}
+          >
+            {t('account.registerLink')}
+          </Button>
+        </div>
+      </form>
+      <Dialog open={seatConflictOpen} onOpenChange={setSeatConflictOpen}>
+        <DialogContent className={styles.seatConflictDialog}>
+          <DialogHeader>
+            <DialogTitle>{t('account.seatConflictTitle')}</DialogTitle>
+            <DialogDescription>{t('account.seatConflictDescription')}</DialogDescription>
+            {!!seatConflictError && (
+              <p className={styles.seatConflictError} role="alert">
+                {seatConflictError}
+              </p>
+            )}
+          </DialogHeader>
+          <DialogFooter className={styles.seatConflictFooter}>
+            <span>{t('account.seatConflictManage')}</span>
+            <IconButton
+              label={t('account.seatConflictManage')}
+              variant="default"
+              onClick={() => {
+                setSeatConflictError(null)
+                void openAccountPage('manageDevices')
+                  .then(() => setSeatConflictOpen(false))
+                  .catch(() => setSeatConflictError(t('account.seatConflictManageFailed')))
+              }}
+            >
+              <ArrowSquareOutIcon size={18} weight="bold" />
+            </IconButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

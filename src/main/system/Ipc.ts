@@ -10,6 +10,7 @@ import type {
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserUserScriptMutationResult,
+  BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
   CliConnectorCatalog,
   MicrophonePermissionStatus,
@@ -27,6 +28,7 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemBrowserUserScriptsRequest,
+  SystemBrowserViewportRequest,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserWorkspaceFileRequest,
   SystemCaptureWorkspaceCheckpointRequest,
@@ -413,6 +415,12 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_NavigateBrowserPage,
       (event, request: SystemBrowserPageNavigationRequest): Promise<BrowserPageNavigationResult> =>
         this.systemService.navigateBrowserPage(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_SetBrowserViewport,
+      (event, request: SystemBrowserViewportRequest): Promise<BrowserViewportResult> =>
+        this.systemService.setBrowserViewport(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

@@ -38,34 +38,26 @@
   @apply mt-2 w-full;
 }
 
-.seatConflict {
-  @apply grid gap-1.5 rounded-lg border border-border bg-muted/60 px-3 py-3 text-sm;
-}
-
-.seatConflict strong {
-  @apply text-sm font-semibold text-foreground;
-}
-
-.seatConflict span {
-  @apply text-xs text-muted-foreground;
-}
-
-.seatConflict small {
-  @apply text-xs leading-relaxed text-muted-foreground;
-}
-
-.seatConflictActions {
-  @apply mt-1 grid grid-cols-2 gap-2;
-}
-
-.form .seatConflictActions button {
-  @apply m-0 mt-0 w-full;
-}
-
 .registerPrompt {
   @apply flex items-center justify-center gap-1 text-xs text-muted-foreground;
 }
 
 .form button.registerLink {
   @apply m-0 h-auto w-auto p-0 text-xs;
+}
+
+.seatConflictDialog {
+  @apply max-w-md;
+}
+
+.seatConflictFooter {
+  @apply flex-row items-center justify-between gap-4;
+}
+
+.seatConflictFooter span {
+  @apply text-sm font-medium text-foreground;
+}
+
+.seatConflictError {
+  @apply m-0 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive;
 }

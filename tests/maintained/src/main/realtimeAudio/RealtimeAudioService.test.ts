@@ -85,6 +85,17 @@ function createFixture(
   return { service, credentialStore, configStore }
 }
 
+void test('enables realtime voice by default without overriding an explicit opt-out', () => {
+  const normalizer = new ConfigNormalizer()
+  const defaults = normalizer.defaultStore
+  assert.equal(defaults.system.realtimeAudio.enabled, true)
+
+  const persisted = normalizer.toPersistedStore(defaults)
+  persisted.system!.realtimeAudio!.enabled = false
+  const normalized = normalizer.normalizeStore(persisted)
+  assert.equal(normalized.system.realtimeAudio.enabled, false)
+})
+
 void describe('RealtimeAudioService', () => {
   void test('stores per-provider settings and never returns long-lived API keys', async () => {
     const { service, credentialStore, configStore } = createFixture({ provider: 'google' })

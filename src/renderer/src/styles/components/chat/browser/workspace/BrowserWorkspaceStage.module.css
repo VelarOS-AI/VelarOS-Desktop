@@ -221,6 +221,20 @@
   gap: var(--ui-space-control-x-sm);
 }
 
+.browserActionsOverflowMenu {
+  min-width: 0;
+  padding: 6px;
+}
+
+.browserActionsOverflowPalette {
+  @apply flex items-center;
+  gap: var(--ui-space-control-x-sm);
+}
+
+.browserActionsOverflowPalette > * {
+  flex: 0 0 auto;
+}
+
 .chromeActionButton {
   @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
   width: var(--ui-icon-button-sm);
