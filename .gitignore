@@ -44,6 +44,9 @@ release/
 # 从 velaros-icon.svg 自动生成的打包图标
 build/icon.png
 tools/agent-lab/runs/
+tools/agent-lab/batteries/runs/
+# 评分卡本机历史账本(基线 baseline.json 可提交,历史不提交)
+tools/agent-lab/scoreboard/history.jsonl
 
 S
 

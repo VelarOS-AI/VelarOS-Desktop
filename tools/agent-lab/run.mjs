@@ -13,13 +13,95 @@
 // 前置:VelarOS app 正在运行(bun run dev),hook 桥可达。
 // 产物:每个电池自带 runs/ 归档与报告。
 import { spawn } from 'node:child_process'
-import { dirname, join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { ensureBridgeAlive } from './client.mjs'
+import { inspectSession, printInspection } from './inspect.mjs'
+import { diffRuns, loadBaseline, loadHistory, recordRun } from './scoreboard.mjs'
 import { FullSet, QuickSet, Suites } from './suites.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
+
+/** 找电池刚写出的归档目录(batteries/runs 与 runs 两处,取 startedAt 之后最新的一个)。 */
+function findFreshRunDir(startedAt) {
+  const candidates = []
+  for (const root of [join(HERE, 'batteries', 'runs'), join(HERE, 'runs')]) {
+    if (!existsSync(root)) continue
+    for (const dir of readdirSync(root)) {
+      const full = join(root, dir)
+      try {
+        const stat = statSync(full)
+        if (stat.isDirectory() && stat.mtimeMs >= startedAt - 2_000) candidates.push({ full, mtime: stat.mtimeMs })
+      } catch {
+        /* 忽略读不到的目录 */
+      }
+    }
+  }
+  candidates.sort((a, b) => b.mtime - a.mtime)
+  return candidates[0]?.full ?? null
+}
+
+function readRunReport(runDir) {
+  for (const name of ['report.json', 'progress.json']) {
+    const path = join(runDir, name)
+    if (!existsSync(path)) continue
+    try {
+      return JSON.parse(readFileSync(path, 'utf8'))
+    } catch {
+      /* 半截写入,忽略 */
+    }
+  }
+  return null
+}
+
+/**
+ * 电池收尾体检:电池自身断言只覆盖"想到的问题";这里对同一会话补跑全量异常扫描
+ * (卡死块/孤儿工具/截断/协议泄漏/治理异常…),把"没想到的问题"也纳入门判据,
+ * 并把归一化成绩落进评分卡(与上次/基线自动对比)。
+ */
+async function inspectAndScore(batteryFile, startedAt, batteryOk) {
+  const battery = basename(batteryFile, '.mjs')
+  const runDir = findFreshRunDir(startedAt)
+  const report = runDir ? readRunReport(runDir) : null
+  const sessionId = report?.sessionId
+  if (!sessionId) {
+    console.info(`  (未找到本次运行的 sessionId,跳过体检:${runDir ?? '无归档目录'})`)
+    return { battery, ok: batteryOk, inspection: null }
+  }
+
+  const inspection = await inspectSession(sessionId, { live: true }).catch((error) => {
+    console.info(`  (体检失败:${error.message})`)
+    return null
+  })
+  if (inspection) printInspection(inspection, { maxLines: 12 })
+
+  const records = report?.records ?? []
+  const entry = recordRun({
+    battery,
+    sessionId,
+    passedRounds: report?.passed ?? records.filter((r) => r?.groundTruth?.ok).length,
+    totalRounds: report?.total ?? (records.length || null),
+    durationMs: records.reduce((sum, r) => sum + (r?.durationMs ?? 0), 0) || Date.now() - startedAt,
+    toolCalls: inspection?.metrics?.toolCalls ?? null,
+    toolFailures: inspection?.metrics?.toolFailures ?? report?.failures?.length ?? null,
+    problemFails: inspection?.summary?.bySeverity?.fail ?? 0,
+    problemWarns: inspection?.summary?.bySeverity?.warn ?? 0,
+    problemsByDetector: inspection?.summary?.byDetector ?? {},
+    totalTokens: inspection?.metrics?.totalTokens ?? null,
+    costUsd: inspection?.metrics?.costUsd ?? null,
+    ctxPercent: inspection?.metrics?.ctxPercent ?? null,
+  })
+
+  const history = loadHistory(battery)
+  const previous = history.length >= 2 ? history[history.length - 2] : null
+  for (const d of diffRuns(entry, previous)) console.info(`  ↳ vs 上次: ${d.text}`)
+  for (const d of diffRuns(entry, loadBaseline()[battery])) console.info(`  ↳ vs 基线: ${d.text}`)
+
+  const inspectionOk = (inspection?.summary?.bySeverity?.fail ?? 0) === 0
+  return { battery, ok: batteryOk && inspectionOk, inspection }
+}
 
 function printUsage() {
   console.info('agent-lab benchmark 练习场\n')
@@ -29,7 +111,11 @@ function printUsage() {
   }
   console.info('\n组合:')
   console.info(`  quick        PR 级快速信心集(${QuickSet.join('+')})`)
-  console.info('  full         全量跑分(全部套件,约 3.5 小时)')
+  console.info('  full         全量跑分(全部套件,约 3.5-4 小时)')
+  console.info('\n配套(每块电池跑完自动执行,也可单独用):')
+  console.info('  bun tools/agent-lab/inspect.mjs --all-sessions     离线横扫全部会话落盘态(不需要 app,真实使用过的会话也扫)')
+  console.info('  bun tools/agent-lab/inspect.mjs --session <id>     单会话全量体检(内核轮次+落盘态)')
+  console.info('  bun tools/agent-lab/scoreboard.mjs                 各电池成绩趋势与回归对比;--snapshot-baseline 定格基线')
   console.info('\n单电池直跑:bun tools/agent-lab/batteries/<名字>.mjs(部分支持 --only 分阶段)。')
   console.info('前置:app 正在运行(bun run dev)。会话垃圾清理:bun tools/agent-lab/clean.mjs(需 app 停机)。')
 }
@@ -42,12 +128,16 @@ function runBattery(file) {
   })
 }
 
-async function runSuite(name) {
+async function runSuite(name, batteryOutcomes) {
   const suite = Suites[name]
   console.info(`\n════ 套件 ${name}(${suite.label},预计 ~${suite.minutes}min)════`)
   let ok = true
   for (const entry of suite.entries ?? []) {
-    ok = (await runBattery(entry)) && ok
+    const startedAt = Date.now()
+    const batteryOk = await runBattery(entry)
+    const outcome = await inspectAndScore(entry, startedAt, batteryOk)
+    batteryOutcomes.push(outcome)
+    ok = outcome.ok && ok
   }
   return ok
 }
@@ -72,12 +162,18 @@ async function main() {
 
   await ensureBridgeAlive({ autoHeal: true })
   const outcome = {}
-  for (const name of names) outcome[name] = await runSuite(name)
+  const batteryOutcomes = []
+  for (const name of names) outcome[name] = await runSuite(name, batteryOutcomes)
 
   console.info('\n════ 跑分总结 ════')
   for (const [name, ok] of Object.entries(outcome)) {
     console.info(`  ${ok ? '✅' : '❌'} ${name}(${Suites[name].label})`)
   }
+  const problemTotal = batteryOutcomes.reduce(
+    (sum, b) => sum + (b.inspection?.summary?.bySeverity?.fail ?? 0) + (b.inspection?.summary?.bySeverity?.warn ?? 0),
+    0
+  )
+  console.info(`  体检问题合计 ${problemTotal} 项(明细见上;趋势:bun tools/agent-lab/scoreboard.mjs)`)
   process.exit(Object.values(outcome).every(Boolean) ? 0 : 1)
 }
 

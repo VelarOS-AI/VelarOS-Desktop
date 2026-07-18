@@ -16,9 +16,16 @@ export const Suites = {
     entries: ['batteries/journey-project.mjs', 'batteries/journey-system.mjs', 'batteries/journey-browser.mjs'],
     minutes: 45,
   },
+  chaos: {
+    label: '混沌韧性旅程',
+    desc: '同一会话被恶劣用户连续折腾:流中中止(含 artifact 半途)/工具中中止/连发抢话/并发后台会话;结尾全量异常扫描,落盘态零卡死',
+    kind: 'batteries',
+    entries: ['batteries/journey-chaos.mjs'],
+    minutes: 15,
+  },
   context: {
     label: '上下文治理旅程',
-    desc: '单会话把任务推到治理边界:截断诚实/句柄召回分页/手动压缩/压缩后 needle/转交布防应答',
+    desc: '单会话把任务推到治理边界:截断诚实/句柄召回分页/测试驱动内部压缩/压缩后 needle/转交布防应答',
     kind: 'batteries',
     entries: ['batteries/journey-context.mjs'],
     minutes: 20,
@@ -59,8 +66,8 @@ export const Suites = {
   },
 }
 
-/** PR 级快速信心集(约 45 分钟):摩擦门三旅程(内含韧性/模式/派发轮)。 */
-export const QuickSet = ['friction']
+/** PR 级快速信心集(约 60 分钟):摩擦门三旅程 + 混沌韧性(用户实际会踩的 bug 类都在这两套里)。 */
+export const QuickSet = ['friction', 'chaos']
 
 /** 全量跑分(约 3.5 小时):产品大版本前或按需。 */
 export const FullSet = Object.keys(Suites)
