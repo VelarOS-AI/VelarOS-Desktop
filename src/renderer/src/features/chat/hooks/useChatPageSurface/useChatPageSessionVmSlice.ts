@@ -22,6 +22,7 @@ import {
   FullChatComposerCapabilities,
   useChatPageComposerSurface,
 } from '@/features/chat/hooks/useChatPageComposerSurface'
+import { shouldPresentBrowserWorkspaceStage } from '@/features/chat/models/browserWorkspacePresentation'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
@@ -33,7 +34,6 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
-  browserStartPageActive?: boolean
   onOpenSkillDetail?: ChatInputSkillDetailHandler
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -50,14 +50,15 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
-  browserStartPageActive = false,
   onOpenSkillDetail,
   agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { workspaceOverview } = workspaceBrowser
-  const isBrowserLayoutActive = !!workspaceOverview?.browserSiteContext || browserStartPageActive
+  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(
+    chat.chatRuntime.currentSession.space
+  )
   // 浏览器是独立工作区，不再作为 prompt feature 锁定；这里恒为空锁定集。
   const lockedPromptFeatures: ChatPromptFeatureId[] = EmptyLockedPromptFeatures
 

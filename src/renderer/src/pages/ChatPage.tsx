@@ -18,6 +18,7 @@ import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
 } from '@/features/chat/models/browserLinkWorkspaceRouting'
+import { shouldPresentBrowserWorkspaceStage } from '@/features/chat/models/browserWorkspacePresentation'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
@@ -106,7 +107,6 @@ function ChatPage({
     useChatPageSurface({
       onOpenSettingsLocation,
       onBrowserLayoutActiveChange,
-      browserStartPageActive,
       debugOpen,
       onDebugOpenChange,
       agentSurfaceId,
@@ -121,7 +121,7 @@ function ChatPage({
     leaveBrowserSite,
     persistedWorkspace,
   } = browser
-  const isBrowserLayoutActive = !!browserContext || browserStartPageActive
+  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
@@ -396,7 +396,7 @@ function ChatPage({
               persistedWorkspace.browserNavigationHistoryIndex
             }
             persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
-            forceBrowserLayoutActive={browserStartPageActive}
+            forceBrowserLayoutActive={isBrowserLayoutActive}
             browserElementSelection={lastBrowserElementSelection}
             chatPane={workspaceChromeChatPane}
             fullChatPane={fullChatPane}

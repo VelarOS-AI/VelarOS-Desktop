@@ -50,6 +50,13 @@ import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('browser-page-stage-actions')
 
+const BrowserViewportAttachRetryLimit = 25
+const BrowserViewportAttachRetryDelayMs = 80
+
+function isBrowserPageNotReadyError(error: unknown): boolean {
+  return AppError.from(error).message.includes('内嵌浏览器页面还没有准备好')
+}
+
 interface BrowserElementPickOptions {
   onSelection?: (selection: BrowserElementSelection) => void
 }
@@ -809,6 +816,7 @@ interface BrowserPageStageAttachmentControls {
   pendingAttachKeyRef: MutableRefObject<Nullable<string>>
   lastAttachKeyRef: MutableRefObject<Nullable<string>>
   clearAttachRetry: () => void
+  attachBrowserPage: () => Promise<boolean>
   requestAttachBrowserPage: (options?: { showLoading?: boolean }) => void
 }
 
@@ -839,7 +847,7 @@ export interface BrowserPageStageActions {
   captureScreenshot: () => Promise<void>
   pickElement: (options?: BrowserElementPickOptions) => Promise<Nullable<BrowserElementSelection>>
   stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
-  setViewport: (viewport: BrowserViewportOptions) => Promise<void>
+  setViewport: (viewport: BrowserViewportOptions) => Promise<boolean>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
   dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
@@ -872,7 +880,7 @@ export function useBrowserPageStageActions({
   const [isZooming, setIsZooming] = useState(false)
   const isZoomingRef = useLatest(isZooming)
   const [isSettingViewport, setIsSettingViewport] = useState(false)
-  const isSettingViewportRef = useLatest(isSettingViewport)
+  const isSettingViewportOperationRef = useRef(false)
   const [isZoomOverlayVisible, setIsZoomOverlayVisible] = useState(false)
   const zoomOverlayTimerRef = useRef<Nullable<{ cancel: () => void }>>(null)
   const lastPageZoomInputAtRef = useRef(0)
@@ -1105,33 +1113,79 @@ export function useBrowserPageStageActions({
     setIsZoomOverlayVisible(false)
   })
 
-  const setViewport = useMemoizedFn(async (viewport: BrowserViewportOptions): Promise<void> => {
-    if (!browserContext || isSettingViewportRef.current) return
+  const waitForBrowserPageAttachment = useMemoizedFn(async (): Promise<boolean> => {
+    for (let attempt = 0; attempt <= BrowserViewportAttachRetryLimit; attempt += 1) {
+      if (!isCurrentBrowserStageScope(sessionId, scopeId)) return false
+
+      const didAttach = await attachment.attachBrowserPage()
+      if (didAttach) return true
+      if (attempt === BrowserViewportAttachRetryLimit) return false
+
+      try {
+        await timers.sleep(BrowserViewportAttachRetryDelayMs, {
+          label: 'browser.viewport.wait-for-attachment',
+        })
+      } catch (error) {
+        log.debug('等待内嵌浏览器页面附加时生命周期已结束', { error: String(error) })
+        return false
+      }
+    }
+
+    return false
+  })
+
+  const setViewport = useMemoizedFn(async (viewport: BrowserViewportOptions): Promise<boolean> => {
+    if (!browserContext || isSettingViewportOperationRef.current) return false
 
     const targetSessionId = sessionId
     const targetScopeId = scopeId
+    isSettingViewportOperationRef.current = true
 
     try {
       setIsSettingViewport(true)
-      const result = Result.unwrap(
-        await rendererIpc.browser.setBrowserViewport(targetSessionId, targetScopeId, viewport)
-      )
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const didAttach = await waitForBrowserPageAttachment()
+        if (!didAttach) {
+          attachment.requestAttachBrowserPage({ showLoading: true })
+          return false
+        }
 
-      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
+        try {
+          const result = Result.unwrap(
+            await rendererIpc.browser.setBrowserViewport(targetSessionId, targetScopeId, viewport)
+          )
 
-      setPageState((previous) => ({
-        ...previous,
-        viewport: { width: result.width, height: result.height },
-      }))
-    } catch (err) {
-      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
+          if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return false
 
-      messageLatest.current.error({
-        title: tLatest.current('browser.viewportFailed'),
-        description: AppError.from(err).message,
-        showClose: true,
-      })
+          setPageState((previous) => ({
+            ...previous,
+            viewport: { width: result.width, height: result.height },
+          }))
+          return true
+        } catch (err) {
+          if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return false
+
+          if (attempt === 0 && isBrowserPageNotReadyError(err)) {
+            attachment.lastAttachKeyRef.current = null
+            continue
+          }
+          if (isBrowserPageNotReadyError(err)) {
+            attachment.requestAttachBrowserPage({ showLoading: true })
+            return false
+          }
+
+          messageLatest.current.error({
+            title: tLatest.current('browser.viewportFailed'),
+            description: AppError.from(err).message,
+            showClose: true,
+          })
+          return false
+        }
+      }
+
+      return false
     } finally {
+      isSettingViewportOperationRef.current = false
       if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
         setIsSettingViewport(false)
       }

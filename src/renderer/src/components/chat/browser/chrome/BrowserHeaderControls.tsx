@@ -21,7 +21,6 @@ import {
   DotsThreeIcon,
   FolderOpenIcon,
   HouseIcon,
-  SignOutIcon,
 } from '@phosphor-icons/react'
 
 import type { BrowserPageNavigationAction } from '@velaros/core/types'
@@ -44,8 +43,9 @@ import {
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
+import { resolveBrowserHeaderControlAvailability } from './browserHeaderControls.pure'
 import { BrowserViewportModeButton } from './BrowserViewportModeButton'
-import { shouldCollapseBrowserHeaderActions } from './browserViewportModes'
+import { BrowserViewportResolutionButton } from './BrowserViewportResolutionButton'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
@@ -58,7 +58,7 @@ interface BrowserHeaderControlsProps {
   isSwitchingBrowserSite?: boolean
   onSelectBrowserSite?: (url: string) => void
   onOpenBrowserHome?: () => Promise<void> | void
-  onExitBrowserWorkspace?: () => Promise<void> | void
+  onNavigateAddress: (url: string) => Promise<void> | void
   artifactsPanelOpen?: boolean
   onToggleArtifactsPanel?: () => void
   userScriptsPanelOpen?: boolean
@@ -73,7 +73,7 @@ function BrowserHeaderControlsInner({
   isSwitchingBrowserSite = false,
   onSelectBrowserSite,
   onOpenBrowserHome,
-  onExitBrowserWorkspace,
+  onNavigateAddress,
   artifactsPanelOpen = false,
   onToggleArtifactsPanel,
   userScriptsPanelOpen = false,
@@ -96,20 +96,22 @@ function BrowserHeaderControlsInner({
     pageState,
     navigate,
     captureScreenshot,
-    exitBrowser,
   } = controller
   const addressInputRef = useRef<HTMLInputElement>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const [isAddressEditing, setIsAddressEditing] = useState(false)
-  const [addressDraft, setAddressDraft] = useState(addressUrl ?? addressLabel)
+  const [addressDraft, setAddressDraft] = useState(addressUrl ?? '')
   const [siteMenuOpen, setSiteMenuOpen] = useState(false)
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false)
   const [toolbarWidth, setToolbarWidth] = useState(0)
-  const collapseActions = shouldCollapseBrowserHeaderActions(toolbarWidth)
-  const controlsDisabled =
-    !browserContext || isCapturing || isExiting || isNavigating || isSwitchingBrowserSite
-  const fullAddress = addressUrl ?? addressLabel
-  const displayAddress = addressLabel
+  const browserControlsBusy =
+    isCapturing || isExiting || isNavigating || isSwitchingBrowserSite
+  const { addressDisabled, pageActionsDisabled } = resolveBrowserHeaderControlAvailability(
+    !!browserContext,
+    browserControlsBusy
+  )
+  const fullAddress = addressUrl ?? ''
+  const displayAddress = addressUrl ? addressLabel : ''
   const addressInputValue = isAddressEditing ? addressDraft : displayAddress
   const externalUrl = resolveBrowserNavigationInput(addressUrl)
   const savedBrowserSiteUrls = useMemo(
@@ -125,9 +127,7 @@ function BrowserHeaderControlsInner({
   const canOpenSiteMenu =
     !!onSelectBrowserSite &&
     !!switchableBrowserSiteUrls.length &&
-    !controlsDisabled &&
-    !isSwitchingBrowserSite
-  const canExitBrowserWorkspace = !!onExitBrowserWorkspace || !!browserContext
+    !addressDisabled
 
   useEffect(() => {
     if (!isAddressEditing) {
@@ -154,10 +154,6 @@ function BrowserHeaderControlsInner({
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    if (!collapseActions) setOverflowMenuOpen(false)
-  }, [collapseActions])
-
   const handleNavigate = useCallback(
     (action: BrowserPageNavigationAction): void => {
       void navigate(action)
@@ -174,7 +170,7 @@ function BrowserHeaderControlsInner({
     (event: FormEvent<HTMLFormElement>): void => {
       event.preventDefault()
 
-      if (controlsDisabled) {
+      if (addressDisabled) {
         resetAddressDraft()
         return
       }
@@ -193,28 +189,34 @@ function BrowserHeaderControlsInner({
       setSiteMenuOpen(false)
 
       if (nextUrl !== currentUrl) {
-        void navigate('goto', nextUrl)
+        if (browserContext) {
+          void navigate('goto', nextUrl)
+        } else {
+          void onNavigateAddress(nextUrl)
+        }
       }
     },
     [
       addressDraft,
       addressUrl,
+      addressDisabled,
+      browserContext,
       browserConfig.searchEngine,
-      controlsDisabled,
       navigate,
+      onNavigateAddress,
       resetAddressDraft,
     ]
   )
 
   const handleAddressFocus = useCallback((): void => {
-    if (controlsDisabled) return
+    if (addressDisabled) return
 
     setAddressDraft(fullAddress)
     setIsAddressEditing(true)
     timers.nextFrame(() => addressInputRef.current?.select(), {
       label: 'browser.address.select',
     })
-  }, [controlsDisabled, fullAddress, timers])
+  }, [addressDisabled, fullAddress, timers])
 
   const handleOpenExternal = useCallback(
     (event: MouseEvent<HTMLButtonElement>): void => {
@@ -236,25 +238,15 @@ function BrowserHeaderControlsInner({
   )
 
   const handleOpenHome = useCallback((): void => {
-    if (controlsDisabled || !onOpenBrowserHome) return
+    if (pageActionsDisabled || !onOpenBrowserHome) return
 
     setSiteMenuOpen(false)
     void onOpenBrowserHome()
-  }, [controlsDisabled, onOpenBrowserHome])
+  }, [onOpenBrowserHome, pageActionsDisabled])
 
   const handleCaptureScreenshot = useCallback((): void => {
     void captureScreenshot()
   }, [captureScreenshot])
-
-  const handleExitBrowserWorkspace = useCallback((): void => {
-    setSiteMenuOpen(false)
-    if (onExitBrowserWorkspace) {
-      void onExitBrowserWorkspace()
-      return
-    }
-
-    void exitBrowser()
-  }, [exitBrowser, onExitBrowserWorkspace])
 
   return (
     <div
@@ -270,7 +262,7 @@ function BrowserHeaderControlsInner({
           className={styles.navButton}
           title={t('browser.home')}
           label={t('browser.home')}
-          disabled={controlsDisabled || !onOpenBrowserHome}
+          disabled={pageActionsDisabled || !onOpenBrowserHome}
           onClick={handleOpenHome}
         >
           <HouseIcon className={styles.chromeIcon} />
@@ -281,7 +273,7 @@ function BrowserHeaderControlsInner({
           className={styles.navButton}
           title={t('browser.goBack')}
           label={t('browser.goBack')}
-          disabled={controlsDisabled || !pageState.canGoBack}
+          disabled={pageActionsDisabled || !pageState.canGoBack}
           onClick={() => handleNavigate('back')}
         >
           <ArrowLeftIcon className={styles.chromeIcon} />
@@ -292,7 +284,7 @@ function BrowserHeaderControlsInner({
           className={styles.navButton}
           title={t('browser.goForward')}
           label={t('browser.goForward')}
-          disabled={controlsDisabled || !pageState.canGoForward}
+          disabled={pageActionsDisabled || !pageState.canGoForward}
           onClick={() => handleNavigate('forward')}
         >
           <ArrowRightIcon className={styles.chromeIcon} />
@@ -303,7 +295,7 @@ function BrowserHeaderControlsInner({
           className={styles.navButton}
           title={t('browser.reload')}
           label={t('browser.reload')}
-          disabled={controlsDisabled}
+          disabled={pageActionsDisabled}
           onClick={() => handleNavigate('reload')}
         >
           <ArrowsClockwiseIcon className={styles.chromeIcon} />
@@ -332,7 +324,8 @@ function BrowserHeaderControlsInner({
               value={addressInputValue}
               title={addressUrl ?? addressLabel}
               aria-label={t('browser.addressInput')}
-              disabled={controlsDisabled}
+              placeholder={t('browser.startSearchPlaceholder')}
+              disabled={addressDisabled}
               spellCheck={false}
               onFocus={handleAddressFocus}
               onChange={(event) => setAddressDraft(event.target.value)}
@@ -350,7 +343,7 @@ function BrowserHeaderControlsInner({
               className={styles.addressExternalButton}
               title={t('browser.openExternal')}
               aria-label={t('browser.openExternal')}
-              disabled={!externalUrl || controlsDisabled}
+              disabled={!externalUrl || addressDisabled}
               onPointerDown={(event) => {
                 event.stopPropagation()
               }}
@@ -428,143 +421,85 @@ function BrowserHeaderControlsInner({
 
       <div className={styles.chromeActions}>
         <BrowserViewportModeButton availableWidth={toolbarWidth} controller={controller} />
-        {!collapseActions && (
-          <>
-            {!!onToggleArtifactsPanel && (
-              <IconButton
-                variant="ghost"
-                size="icon-sm"
-                label={t('browser.workspaceArtifacts')}
-                className={cx('chromeActionButton', artifactsPanelOpen && 'pending')}
-                title={t('browser.workspaceArtifacts')}
-                aria-pressed={artifactsPanelOpen}
-                disabled={!browserContext || isExiting}
-                onClick={onToggleArtifactsPanel}
-              >
-                <FolderOpenIcon className={styles.chromeIcon} />
-              </IconButton>
-            )}
-            {!!onToggleUserScriptsPanel && (
-              <IconButton
-                variant="ghost"
-                size="icon-sm"
-                label={t('browser.userScripts')}
-                className={cx('chromeActionButton', userScriptsPanelOpen && 'pending')}
-                title={t('browser.userScripts')}
-                aria-pressed={userScriptsPanelOpen}
-                disabled={!browserContext || isExiting}
-                onClick={onToggleUserScriptsPanel}
-              >
-                <BracketsCurlyIcon className={styles.chromeIcon} />
-              </IconButton>
-            )}
+        {persistentAction}
+        <Popover open={overflowMenuOpen} onOpenChange={setOverflowMenuOpen}>
+          <PopoverAnchor asChild>
             <IconButton
               variant="ghost"
               size="icon-sm"
-              label={t('browser.captureScreenshot')}
-              className={cx('chromeActionButton', isCapturing && 'pending')}
-              title={t('browser.captureScreenshot')}
-              disabled={!browserContext || isCapturing || isExiting || isNavigating}
-              onClick={handleCaptureScreenshot}
+              label={t('browser.moreActions')}
+              className={styles.chromeActionButton}
+              title={t('browser.moreActions')}
+              aria-expanded={overflowMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setOverflowMenuOpen((current) => !current)}
             >
-              <CameraIcon className={styles.chromeIcon} />
+              <DotsThreeIcon className={styles.chromeIcon} weight="bold" />
             </IconButton>
-            {persistentAction}
-            {additionalCollapsibleActions}
-          </>
-        )}
-        {collapseActions && (
-          <>
-            <Popover open={overflowMenuOpen} onOpenChange={setOverflowMenuOpen}>
-              <PopoverAnchor asChild>
+          </PopoverAnchor>
+          <PopoverContent
+            className={styles.browserActionsOverflowMenu}
+            side="bottom"
+            align="end"
+            sideOffset={8}
+            widthStrategy="adaptive"
+          >
+            <div
+              className={styles.browserActionsOverflowPalette}
+              role="menu"
+              aria-label={t('browser.moreActions')}
+              onClickCapture={(event) => {
+                const button = (event.target as HTMLElement).closest('button')
+                if (button && !button.getAttribute('aria-haspopup')) setOverflowMenuOpen(false)
+              }}
+            >
+              <BrowserViewportResolutionButton controller={controller} menuItem />
+              {!!onToggleArtifactsPanel && (
                 <IconButton
                   variant="ghost"
                   size="icon-sm"
-                  label={t('browser.moreActions')}
-                  className={styles.chromeActionButton}
-                  title={t('browser.moreActions')}
-                  aria-expanded={overflowMenuOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setOverflowMenuOpen((current) => !current)}
+                  label={t('browser.workspaceArtifacts')}
+                  className={cx('chromeActionButton', artifactsPanelOpen && 'pending')}
+                  title={t('browser.workspaceArtifacts')}
+                  aria-pressed={artifactsPanelOpen}
+                  disabled={!browserContext || isExiting}
+                  role="menuitem"
+                  onClick={onToggleArtifactsPanel}
                 >
-                  <DotsThreeIcon className={styles.chromeIcon} weight="bold" />
+                  <FolderOpenIcon className={styles.chromeIcon} />
                 </IconButton>
-              </PopoverAnchor>
-              <PopoverContent
-                className={styles.browserActionsOverflowMenu}
-                side="bottom"
-                align="end"
-                sideOffset={8}
-                widthStrategy="adaptive"
-              >
-                <div
-                  className={styles.browserActionsOverflowPalette}
-                  role="menu"
-                  aria-label={t('browser.moreActions')}
-                  onClickCapture={(event) => {
-                    if ((event.target as HTMLElement).closest('button')) setOverflowMenuOpen(false)
-                  }}
+              )}
+              {!!onToggleUserScriptsPanel && (
+                <IconButton
+                  variant="ghost"
+                  size="icon-sm"
+                  label={t('browser.userScripts')}
+                  className={cx('chromeActionButton', userScriptsPanelOpen && 'pending')}
+                  title={t('browser.userScripts')}
+                  aria-pressed={userScriptsPanelOpen}
+                  disabled={!browserContext || isExiting}
+                  role="menuitem"
+                  onClick={onToggleUserScriptsPanel}
                 >
-                  {!!onToggleArtifactsPanel && (
-                    <IconButton
-                      variant="ghost"
-                      size="icon-sm"
-                      label={t('browser.workspaceArtifacts')}
-                      className={cx('chromeActionButton', artifactsPanelOpen && 'pending')}
-                      title={t('browser.workspaceArtifacts')}
-                      aria-pressed={artifactsPanelOpen}
-                      disabled={!browserContext || isExiting}
-                      role="menuitem"
-                      onClick={onToggleArtifactsPanel}
-                    >
-                      <FolderOpenIcon className={styles.chromeIcon} />
-                    </IconButton>
-                  )}
-                  {!!onToggleUserScriptsPanel && (
-                    <IconButton
-                      variant="ghost"
-                      size="icon-sm"
-                      label={t('browser.userScripts')}
-                      className={cx('chromeActionButton', userScriptsPanelOpen && 'pending')}
-                      title={t('browser.userScripts')}
-                      aria-pressed={userScriptsPanelOpen}
-                      disabled={!browserContext || isExiting}
-                      role="menuitem"
-                      onClick={onToggleUserScriptsPanel}
-                    >
-                      <BracketsCurlyIcon className={styles.chromeIcon} />
-                    </IconButton>
-                  )}
-                  <IconButton
-                    variant="ghost"
-                    size="icon-sm"
-                    label={t('browser.captureScreenshot')}
-                    className={cx('chromeActionButton', isCapturing && 'pending')}
-                    title={t('browser.captureScreenshot')}
-                    disabled={!browserContext || isCapturing || isExiting || isNavigating}
-                    role="menuitem"
-                    onClick={handleCaptureScreenshot}
-                  >
-                    <CameraIcon className={styles.chromeIcon} />
-                  </IconButton>
-                  {additionalCollapsibleActions}
-                </div>
-              </PopoverContent>
-            </Popover>
-            {persistentAction}
-          </>
-        )}
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          label={t('browser.exit')}
-          className={cx('chromeActionButton', isExiting && 'pending')}
-          title={t('browser.exit')}
-          disabled={isExiting || !canExitBrowserWorkspace}
-          onClick={handleExitBrowserWorkspace}
-        >
-          <SignOutIcon className={styles.chromeIcon} />
-        </IconButton>
+                  <BracketsCurlyIcon className={styles.chromeIcon} />
+                </IconButton>
+              )}
+              <IconButton
+                variant="ghost"
+                size="icon-sm"
+                label={t('browser.captureScreenshot')}
+                className={cx('chromeActionButton', isCapturing && 'pending')}
+                title={t('browser.captureScreenshot')}
+                disabled={!browserContext || isCapturing || isExiting || isNavigating}
+                role="menuitem"
+                onClick={handleCaptureScreenshot}
+              >
+                <CameraIcon className={styles.chromeIcon} />
+              </IconButton>
+              {additionalCollapsibleActions}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   )

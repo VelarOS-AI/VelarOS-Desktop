@@ -123,8 +123,8 @@ export function useBrowserPageStageAttachment({
 
     const attachKey = [targetScopeId, webContentsId, browserUrlRef.current ?? ''].join(':')
 
-    if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey)
-      return true
+    if (pendingAttachKeyRef.current === attachKey) return false
+    if (lastAttachKeyRef.current === attachKey) return true
 
     try {
       pendingAttachKeyRef.current = attachKey
@@ -156,6 +156,7 @@ export function useBrowserPageStageAttachment({
       if (sessionIdRef.current === targetSessionId && scopeIdRef.current === targetScopeId) {
         setPresentationError(AppError.from(err).message)
       }
+      return false
     } finally {
       if (pendingAttachKeyRef.current === attachKey) {
         pendingAttachKeyRef.current = null

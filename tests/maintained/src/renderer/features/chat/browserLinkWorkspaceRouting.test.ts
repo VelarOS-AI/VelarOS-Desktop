@@ -12,8 +12,15 @@ import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
 } from '../../../../../../src/renderer/src/features/chat/models/browserLinkWorkspaceRouting'
+import { shouldPresentBrowserWorkspaceStage } from '../../../../../../src/renderer/src/features/chat/models/browserWorkspacePresentation'
 
 void describe('browser link workspace routing', () => {
+  void test('restores the browser stage from the persisted member space alone', () => {
+    assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.Browser), true)
+    assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.System), false)
+    assert.equal(shouldPresentBrowserWorkspaceStage(WorkspaceSpaceKind.Project), false)
+  })
+
   void test('creates a browser workspace from system and project workspaces', () => {
     for (const currentSpace of [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project]) {
       assert.deepEqual(

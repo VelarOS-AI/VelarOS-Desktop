@@ -25,10 +25,12 @@ import {
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 
-import appIconPath from '../../renderer/public/velaros-icon.png?asset'
+import productionAppIconPath from '../../renderer/public/velaros-icon.png?asset'
+import developmentAppIconPath from '../../renderer/public/velaros-icon-dev.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
 import { PetWindowStateStore } from '../storage/pet/PetWindowStateStore'
 
+import { resolveApplicationIconVariant } from './ApplicationIdentity'
 import {
   BrowserPreviewWindowChromeHeight,
   BrowserPreviewWindowMinimumSize,
@@ -82,6 +84,10 @@ const PetExpandedWindowLayout = {
 const PetWindowLayoutVersion = 2
 /** Electron 只有 macOS/Windows 能在鼠标穿透时继续把 move 事件转发给 renderer。 */
 const SupportsForwardedPetMouseMoves = process.platform === 'darwin' || process.platform === 'win32'
+const ApplicationIconPath =
+  resolveApplicationIconVariant(app.isPackaged) === 'production'
+    ? productionAppIconPath
+    : developmentAppIconPath
 
 class MainWindowManager {
   private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
@@ -988,7 +994,7 @@ class MainWindowManager {
 
   /** 使用 electron-vite 托管后的 PNG 作为系统窗口图标。 */
   private getApplicationIcon(): Electron.NativeImage {
-    this.applicationIcon ||= nativeImage.createFromPath(appIconPath)
+    this.applicationIcon ||= nativeImage.createFromPath(ApplicationIconPath)
     return this.applicationIcon
   }
 

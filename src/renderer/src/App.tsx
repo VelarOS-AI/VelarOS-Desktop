@@ -41,6 +41,7 @@ import {
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
+import { shouldPresentBrowserWorkspaceStage } from './features/chat/models/browserWorkspacePresentation'
 import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlaceholder'
 import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
 import { ProjectWorkspaceSetupPlaceholder } from './features/chat/surfaces/ProjectWorkspaceSetupPlaceholder'
@@ -202,18 +203,18 @@ function MainApp(): ReactElement {
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
   // 浏览器起始页只属于当前浏览器成员。切到/新建 system 或 project 成员时，即使全局开关
   // 还保留着上一个浏览器成员的恢复意图，也不能继续把浏览器舞台投影到新成员上。
-  const isCurrentBrowserWorkspace =
-    chatShellSession.currentSessionSpace === WorkspaceSpaceKind.Browser
+  const isCurrentBrowserWorkspace = shouldPresentBrowserWorkspaceStage(
+    chatShellSession.currentSessionSpace
+  )
   const effectiveBrowserStartPageActive =
-    isBrowserLayoutCapablePage && isCurrentBrowserWorkspace && browserStartPageActive
+    isBrowserLayoutCapablePage &&
+    isCurrentBrowserWorkspace &&
+    (browserStartPageActive || !browserLayoutActive)
   const isUnboundProjectWorkspaceActive =
     chatShellSession.hasConversation &&
     chatShellSession.currentSessionSpace === WorkspaceSpaceKind.Project &&
     !chatShellSession.currentSessionRootPath
-  const isChatBrowserLayoutActive =
-    isBrowserLayoutCapablePage &&
-    isCurrentBrowserWorkspace &&
-    (browserLayoutActive || effectiveBrowserStartPageActive)
+  const isChatBrowserLayoutActive = isBrowserLayoutCapablePage && isCurrentBrowserWorkspace
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,

@@ -6,9 +6,11 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { VelarSailMark } from '@components/brand'
+import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
+import { resolveSidebarEditionLabel, type SidebarEditionLabel } from './sidebarEditionLabel.pure'
 import {
   getSidebarSessionKeyboardItemId,
   type SidebarHeaderControl,
@@ -23,18 +25,26 @@ interface SidebarHeaderProps {
   control: SidebarHeaderControl
 }
 
+export function SidebarBrandTitle({ edition }: { edition: SidebarEditionLabel }): ReactElement {
+  return (
+    <span className={styles.brandLockup}>
+      <span className={styles.brandTitle}>VelarOS</span>
+      <span className={styles.brandEdition}>{edition}</span>
+    </span>
+  )
+}
+
 export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
   const { t } = useI18n()
   const { collapsed, onToggleSidebar, onNavigateChat } = control
+  const desktopUpdate = useDesktopUpdateState()
+  const edition = resolveSidebarEditionLabel(import.meta.env.DEV, desktopUpdate.channel)
 
   return (
     <Inline className={styles.header} justify="between">
       <Button
         {...{
-          [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
-            'header',
-            'brand'
-          ),
+          [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId('header', 'brand'),
         }}
         variant="ghost"
         size={collapsed ? 'icon-sm' : 'sm'}
@@ -50,7 +60,7 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
             size="tiny"
           />
         ) : (
-          <p className={styles.brandTitle}>VelarOS</p>
+          <SidebarBrandTitle edition={edition} />
         )}
       </Button>
 

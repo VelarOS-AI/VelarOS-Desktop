@@ -38,7 +38,7 @@ import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
-import { SidebarHeader } from './sidebar/SidebarHeader'
+import { SidebarBrandTitle, SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
 import {
@@ -73,7 +73,7 @@ export function SidebarPreview(): ReactElement {
       <Stack className={`${styles.inner} ${styles.expanded}`} gap="none">
         <div className={styles.header}>
           <Button variant="ghost" className={styles.brandButton}>
-            <Text className={styles.brandTitle}>VelarOS</Text>
+            <SidebarBrandTitle edition="DEV" />
           </Button>
         </div>
 

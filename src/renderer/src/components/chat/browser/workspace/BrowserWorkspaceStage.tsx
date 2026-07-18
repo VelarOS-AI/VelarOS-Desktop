@@ -1,5 +1,7 @@
 import {
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -18,6 +20,7 @@ import {
 } from '@phosphor-icons/react'
 
 import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros/core/types'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -25,7 +28,10 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'
+import type {
+  BrowserViewMode,
+  BrowserWebviewElement,
+} from '@hooks/chat/browser/useBrowserPageStage'
 import { useTimerScope } from '@hooks/generic'
 import {
   formatBrowserAddressLabel,
@@ -38,9 +44,21 @@ import {
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 
-import { computeBrowserViewportPresentation } from './browserViewportPresentation'
+import {
+  computeBrowserViewportPresentation,
+  resolveBrowserScrollbarLayoutThickness,
+} from './browserViewportPresentation'
+import {
+  type BrowserViewportResizeDirection,
+  BrowserViewportResizeDirections,
+  type BrowserViewportResizeDrag,
+  resolveDraggedBrowserViewport,
+  resolveKeyboardResizedBrowserViewport,
+} from './browserViewportResize'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
+
+const log = Log.tag('browser-workspace-stage')
 
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<Nullable<HTMLDivElement>>
@@ -52,13 +70,16 @@ interface BrowserWorkspaceStageProps {
   hasPresentedPage?: boolean
   isNavigating?: boolean
   isPagePending?: boolean
+  isSettingViewport?: boolean
   isZooming?: boolean
   isZoomOverlayVisible?: boolean
   pageZoomFactor?: number
   viewport?: LooseOptional<BrowserViewportOptions>
+  browserViewMode?: LooseOptional<BrowserViewMode>
   onReload?: () => void
   onNavigateAddress?: (url: string) => void
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
+  onViewportResize?: (viewport: BrowserViewportOptions) => Promise<unknown> | unknown
   presentationError?: LooseOptional<string>
   renderWebview?: boolean
   toolbarSlot?: ReactNode
@@ -74,13 +95,16 @@ export function BrowserWorkspaceStage({
   hasPresentedPage = false,
   isNavigating = false,
   isPagePending = false,
+  isSettingViewport = false,
   isZooming = false,
   isZoomOverlayVisible = false,
   pageZoomFactor = 1,
   viewport = null,
+  browserViewMode = null,
   onReload,
   onNavigateAddress,
   onPageZoom,
+  onViewportResize,
   presentationError,
   renderWebview = true,
   toolbarSlot,
@@ -91,6 +115,15 @@ export function BrowserWorkspaceStage({
   } = useSystemConfig()
   const timers = useTimerScope('BrowserWorkspaceStage')
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
+  const [draftViewport, setDraftViewport] = useState<Nullable<BrowserViewportOptions>>(null)
+  const viewportResizeDragRef = useRef<Nullable<BrowserViewportResizeDrag>>(null)
+  const viewportResizeFrameRef = useRef<Nullable<TimerLease>>(null)
+  const pendingViewportResizeRef = useRef<Nullable<BrowserViewportOptions>>(null)
+  const isFlushingViewportResizeRef = useRef(false)
+  const clearViewportDraftAfterFlushRef = useRef(false)
+  const isViewportResizeDisposedRef = useRef(false)
+  const onViewportResizeRef = useRef(onViewportResize)
+  onViewportResizeRef.current = onViewportResize
   const [startPageDraft, setStartPageDraft] = useState('')
   const startPageInputRef = useRef<HTMLInputElement>(null)
   const errorSiteLabel = currentUrl
@@ -102,10 +135,12 @@ export function BrowserWorkspaceStage({
   const showStartPage = !currentUrl && !isPagePending && !presentationError
   const normalizedZoomPercent = Math.round(pageZoomFactor * 100)
   const showZoomOverlay = !!onPageZoom && (isZoomOverlayVisible || isZooming)
+  const presentedViewport = draftViewport ?? viewport
   const viewportPresentation = computeBrowserViewportPresentation(
     viewportSize,
-    viewport,
-    fitViewportWidth
+    presentedViewport,
+    fitViewportWidth,
+    !!browserViewMode
   )
   const {
     displayScale,
@@ -117,11 +152,135 @@ export function BrowserWorkspaceStage({
     () =>
       ({
         '--browser-stage-display-scale': String(displayScale),
+        '--browser-stage-display-width': `${Math.max(0, frameWidth * displayScale)}px`,
+        '--browser-stage-display-height': `${Math.max(0, frameHeight * displayScale)}px`,
         '--browser-stage-layout-width': frameWidth > 0 ? `${frameWidth}px` : '100%',
         '--browser-stage-layout-height': frameHeight > 0 ? `${frameHeight}px` : '100%',
       }) as CSSProperties,
     [displayScale, frameHeight, frameWidth]
   )
+  const flushViewportResizeQueue = (): void => {
+    if (isFlushingViewportResizeRef.current || isViewportResizeDisposedRef.current) return
+
+    if (!onViewportResizeRef.current) {
+      pendingViewportResizeRef.current = null
+      clearViewportDraftAfterFlushRef.current = false
+      setDraftViewport(null)
+      return
+    }
+
+    isFlushingViewportResizeRef.current = true
+    const run = async (): Promise<void> => {
+      while (pendingViewportResizeRef.current && !isViewportResizeDisposedRef.current) {
+        const nextViewport = pendingViewportResizeRef.current
+        pendingViewportResizeRef.current = null
+
+        try {
+          await onViewportResizeRef.current?.(nextViewport)
+        } catch (error) {
+          log.warn('实时调整浏览器 viewport 失败', { error: String(error), nextViewport })
+        }
+      }
+    }
+
+    void run()
+      .finally(() => {
+        isFlushingViewportResizeRef.current = false
+        if (isViewportResizeDisposedRef.current) return
+        if (pendingViewportResizeRef.current) {
+          flushViewportResizeQueue()
+          return
+        }
+        if (!clearViewportDraftAfterFlushRef.current) return
+
+        clearViewportDraftAfterFlushRef.current = false
+        setDraftViewport(null)
+      })
+  }
+  const scheduleLiveViewportResize = (nextViewport: BrowserViewportOptions): void => {
+    pendingViewportResizeRef.current = nextViewport
+    if (viewportResizeFrameRef.current) return
+
+    viewportResizeFrameRef.current = timers.nextFrame(
+      () => {
+        viewportResizeFrameRef.current = null
+        flushViewportResizeQueue()
+      },
+      { label: 'browser.viewport.resize.live' }
+    )
+  }
+  const commitViewportResize = (nextViewport: BrowserViewportOptions): void => {
+    viewportResizeFrameRef.current?.cancel()
+    viewportResizeFrameRef.current = null
+    pendingViewportResizeRef.current = nextViewport
+    clearViewportDraftAfterFlushRef.current = true
+    setDraftViewport(nextViewport)
+    flushViewportResizeQueue()
+  }
+  const handleViewportResizePointerDown = (
+    direction: BrowserViewportResizeDirection,
+    event: ReactPointerEvent<HTMLButtonElement>
+  ): void => {
+    if (!presentedViewport || !onViewportResize) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    viewportResizeDragRef.current = {
+      direction,
+      displayScale,
+      pointerId: event.pointerId,
+      startViewport: presentedViewport,
+      startX: event.clientX,
+      startY: event.clientY,
+      viewport: presentedViewport,
+    }
+    setDraftViewport(presentedViewport)
+  }
+  const handleViewportResizePointerMove = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = viewportResizeDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    const nextViewport = resolveDraggedBrowserViewport(drag, event.clientX, event.clientY)
+    drag.viewport = nextViewport
+    setDraftViewport(nextViewport)
+    scheduleLiveViewportResize(nextViewport)
+  }
+  const handleViewportResizePointerUp = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = viewportResizeDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    viewportResizeDragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    commitViewportResize(drag.viewport)
+  }
+  const handleViewportResizePointerCancel = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    const drag = viewportResizeDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+
+    viewportResizeDragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    commitViewportResize(drag.startViewport)
+  }
+  const handleViewportResizeKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
+    if (!presentedViewport || !onViewportResize) return
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'ArrowDown'
+    )
+      return
+
+    event.preventDefault()
+    commitViewportResize(
+      resolveKeyboardResizedBrowserViewport(presentedViewport, event.key, event.shiftKey ? 50 : 10)
+    )
+  }
   const attachWebviewRef = (element: Nullable<HTMLWebViewElement>): void => {
     const webview = element as Nullable<BrowserWebviewElement>
     webviewRef.current = webview
@@ -197,6 +356,101 @@ export function BrowserWorkspaceStage({
   }, [viewportRef])
 
   useEffect(() => {
+    if (!viewportResizeDragRef.current) setDraftViewport(null)
+  }, [viewport?.height, viewport?.width])
+
+  useEffect(() => {
+    isViewportResizeDisposedRef.current = false
+    return () => {
+      isViewportResizeDisposedRef.current = true
+      viewportResizeFrameRef.current?.cancel()
+      viewportResizeFrameRef.current = null
+      pendingViewportResizeRef.current = null
+      viewportResizeDragRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const webview = webviewRef.current
+    if (browserViewMode !== 'mobile' || !renderWebview || !webview?.insertCSS) return
+
+    let disposed = false
+    const insertedCssKeys = new Set<string>()
+    const scrollbarThickness = resolveBrowserScrollbarLayoutThickness(displayScale)
+    const scrollbarCss = `
+      html {
+        scrollbar-color: rgba(127, 127, 127, 0.48) transparent !important;
+      }
+      html::-webkit-scrollbar,
+      body::-webkit-scrollbar {
+        width: ${scrollbarThickness.toFixed(2)}px !important;
+        height: ${scrollbarThickness.toFixed(2)}px !important;
+        background: transparent !important;
+      }
+      html::-webkit-scrollbar-track,
+      body::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+      html::-webkit-scrollbar-thumb,
+      body::-webkit-scrollbar-thumb {
+        border-radius: 999px !important;
+        background: rgba(127, 127, 127, 0.48) !important;
+      }
+    `
+    const removeScrollbarStyle = (key: string): void => {
+      try {
+        void webview.removeInsertedCSS?.(key).catch((error) => {
+          log.debug('移除浏览器滚动条样式失败', { error: String(error) })
+        })
+      } catch (error) {
+        log.debug('浏览器尚未就绪，跳过移除滚动条样式', { error: String(error) })
+      }
+    }
+    const applyScrollbarStyle = (): void => {
+      try {
+        const insertCssPromise = webview.insertCSS?.(scrollbarCss)
+        if (!insertCssPromise) return
+
+        void insertCssPromise
+          .then((key) => {
+            if (disposed) {
+              removeScrollbarStyle(key)
+              return
+            }
+            insertedCssKeys.add(key)
+          })
+          .catch((error) => {
+            log.debug('浏览器页面尚未就绪，等待 dom-ready 后注入滚动条样式', {
+              error: String(error),
+            })
+          })
+      } catch (error) {
+        log.debug('浏览器页面尚未就绪，暂缓注入滚动条样式', { error: String(error) })
+      }
+    }
+
+    if (hasPresentedPage) {
+      applyScrollbarStyle()
+    }
+    webview.addEventListener('dom-ready', applyScrollbarStyle)
+    return () => {
+      disposed = true
+      webview.removeEventListener('dom-ready', applyScrollbarStyle)
+      for (const key of insertedCssKeys) {
+        removeScrollbarStyle(key)
+      }
+      insertedCssKeys.clear()
+    }
+  }, [
+    browserViewMode,
+    displayScale,
+    hasPresentedPage,
+    renderWebview,
+    webviewPartition,
+    webviewRef,
+  ])
+
+  useEffect(() => {
     if (!onPageZoom) return
 
     const shouldUseZoomModifier = (event: KeyboardEvent): boolean => event.metaKey || event.ctrlKey
@@ -242,6 +496,7 @@ export function BrowserWorkspaceStage({
           style={viewportStyle}
           data-fit-viewport={fitViewportWidth}
           data-emulated-viewport={emulated}
+          data-browser-view-mode={!!browserViewMode}
         >
           {renderWebview && (
             <div className={styles.webviewFrame}>
@@ -348,10 +603,40 @@ export function BrowserWorkspaceStage({
             </div>
           )}
           <div className={styles.fallback} aria-hidden="true" />
+          {!!(
+            renderWebview &&
+            hasPresentedPage &&
+            !presentationError &&
+            presentedViewport &&
+            !browserViewMode &&
+            onViewportResize
+          ) && (
+            <div
+              className={styles.viewportResizeFrame}
+              role="group"
+              aria-label={t('browser.resizeViewport')}
+            >
+              {BrowserViewportResizeDirections.map((direction) => (
+                <button
+                  key={direction}
+                  type="button"
+                  className={styles.viewportResizeHandle}
+                  data-direction={direction}
+                  aria-label={t('browser.resizeViewport')}
+                  disabled={isSettingViewport && !viewportResizeDragRef.current}
+                  onPointerDown={(event) => handleViewportResizePointerDown(direction, event)}
+                  onPointerMove={handleViewportResizePointerMove}
+                  onPointerUp={handleViewportResizePointerUp}
+                  onPointerCancel={handleViewportResizePointerCancel}
+                  onKeyDown={handleViewportResizeKeyDown}
+                />
+              ))}
+            </div>
+          )}
         </div>
-        {viewport && (
+        {presentedViewport && !browserViewMode && (
           <Text className={styles.viewportBadge} aria-label={t('browser.emulatedViewport')}>
-            {viewport.width} × {viewport.height}
+            {presentedViewport.width} × {presentedViewport.height}
           </Text>
         )}
         {showZoomOverlay && (

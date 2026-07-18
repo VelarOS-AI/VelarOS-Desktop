@@ -678,10 +678,6 @@
   background: rgba(15, 23, 42, 0.04);
 }
 
-.velar-compact-tool-row:has(.velar-compact-tool-row-action-slot-overlay) {
-  padding-right: calc(var(--ui-space-3) + 28px);
-}
-
 /* 行内 detail 溢出时的全文气泡（BubbleTooltip portal 到 body，免疫祖先 overflow 剪裁）。 */
 .velar-compact-tool-row-detail-tooltip {
   max-width: min(560px, 92vw);
@@ -799,6 +795,11 @@
 
 .velar-compact-tool-row:hover .velar-compact-tool-row-action-slot-overlay, .velar-compact-tool-row:focus-within .velar-compact-tool-row-action-slot-overlay {
   transform: translate(0, -50%);
+}
+
+.velar-compact-tool-row:has(.velar-compact-tool-row-action-slot-overlay):hover .velar-compact-tool-row-count,
+.velar-compact-tool-row:has(.velar-compact-tool-row-action-slot-overlay):focus-within .velar-compact-tool-row-count {
+  opacity: 0;
 }
 
 .velar-settings-section {

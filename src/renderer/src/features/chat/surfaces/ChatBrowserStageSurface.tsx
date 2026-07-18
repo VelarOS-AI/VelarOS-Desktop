@@ -360,7 +360,7 @@ export function ChatBrowserStageSurface({
           isSwitchingBrowserSite={browserSurface.stage.isNavigating || isWorkspaceMutating}
           onSelectBrowserSite={browserSurface.selectBrowserSite}
           onOpenBrowserHome={handleOpenBrowserHome}
-          onExitBrowserWorkspace={() => setBrowserMainPaneOpen(false)}
+          onNavigateAddress={browserSurface.openBrowserLink}
           artifactsPanelOpen={artifactsPanelOpen}
           onToggleArtifactsPanel={() =>
             setActiveBrowserPanel((previous) => (previous === 'artifacts' ? null : 'artifacts'))
@@ -542,10 +542,12 @@ function ChatBrowserMainPane({
         hasPresentedPage={!!stage.pageState.url}
         isNavigating={stage.isNavigating}
         isPagePending={stage.isPagePending}
+        isSettingViewport={stage.isSettingViewport}
         isZooming={stage.isZooming}
         isZoomOverlayVisible={stage.isZoomOverlayVisible}
         pageZoomFactor={stage.pageZoomFactor}
         viewport={stage.pageState.viewport}
+        browserViewMode={stage.browserViewMode}
         presentationError={stage.presentationError}
         renderWebview={browserSurface.browserAutomationMode === 'webview'}
         toolbarSlot={stageToolbarSlot}
@@ -553,6 +555,7 @@ function ChatBrowserMainPane({
         onNavigateAddress={browserSurface.openBrowserLink}
         onReload={onReload}
         onPageZoom={stage.setPageZoom}
+        onViewportResize={stage.setViewport}
       />
     </Suspense>
   )

@@ -47,7 +47,7 @@ export function WorkbenchAgentBrowserPanel({
       browserSiteUrls={browserSurface.browserSiteUrls}
       onSelectBrowserSite={browserSurface.selectBrowserSite}
       onOpenBrowserHome={onClose}
-      onExitBrowserWorkspace={onClose}
+      onNavigateAddress={browserSurface.openBrowserLink}
       persistentAction={persistentAction}
       collapsibleActions={collapsibleActions}
     />

@@ -1,5 +1,7 @@
 import type { BrowserPageWindowState } from '@velaros/core/types'
 
+export type BrowserViewMode = 'desktop' | 'mobile'
+
 export type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,
   'canGoBack' | 'canGoForward' | 'url' | 'title' | 'viewport'
@@ -18,6 +20,8 @@ export type BrowserWebviewElement = HTMLElement & {
   getURL?: () => string
   executeJavaScript?: (code: string, userGesture?: boolean) => any | Promise<any>
   getZoomFactor?: () => number | Promise<number>
+  insertCSS?: (css: string) => Promise<string>
   isLoading?: () => boolean
+  removeInsertedCSS?: (key: string) => Promise<void>
   setZoomFactor?: (factor: number) => void | Promise<void>
 }

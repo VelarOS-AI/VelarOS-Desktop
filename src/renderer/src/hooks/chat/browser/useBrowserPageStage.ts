@@ -12,6 +12,7 @@ import type {
 
 import {
   type BrowserPageDisplayState,
+  type BrowserViewMode,
   type BrowserWebviewElement,
   EmptyBrowserPageState,
 } from '@hooks/chat/browser/browserPageStage.shared'
@@ -29,9 +30,19 @@ import {
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-export type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
+export type {
+  BrowserViewMode,
+  BrowserWebviewElement,
+} from '@hooks/chat/browser/browserPageStage.shared'
 
 const log = Log.tag('browser-page-stage')
+
+function areBrowserViewportsEqual(
+  left: Nullable<BrowserViewportOptions>,
+  right: Nullable<BrowserViewportOptions>
+): boolean {
+  return !!left && !!right && left.width === right.width && left.height === right.height
+}
 
 interface BrowserPageStageOptions {
   sessionId: string
@@ -60,13 +71,15 @@ export interface BrowserPageStageController {
   isZoomOverlayVisible: boolean
   pageZoomFactor: number
   pageState: BrowserPageDisplayState
+  browserViewMode: Nullable<BrowserViewMode>
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
   pickElement: (options?: {
     onSelection?: (selection: BrowserElementSelection) => void
   }) => Promise<Nullable<BrowserElementSelection>>
   stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
-  setViewport: (viewport: BrowserViewportOptions) => Promise<void>
+  setViewport: (viewport: BrowserViewportOptions) => Promise<boolean>
+  setBrowserViewMode: (mode: BrowserViewMode, viewport: BrowserViewportOptions) => Promise<boolean>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
   dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
@@ -86,6 +99,8 @@ export function useBrowserPageStage({
 
   const [presentationError, setPresentationError] = useState<Nullable<string>>(null)
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
+  const [browserViewMode, setBrowserViewModeState] = useState<Nullable<BrowserViewMode>>(null)
+  const browserViewModeViewportRef = useRef<Nullable<BrowserViewportOptions>>(null)
   const [visibleReadyNavigationUrl, setVisibleReadyNavigationUrl] = useState<Nullable<string>>(null)
 
   const {
@@ -128,6 +143,7 @@ export function useBrowserPageStage({
     pendingAttachKeyRef,
     lastAttachKeyRef,
     clearAttachRetry,
+    attachBrowserPage,
     requestAttachBrowserPage,
   } = useBrowserPageStageAttachment({
     sessionId,
@@ -217,9 +233,28 @@ export function useBrowserPageStage({
       pendingAttachKeyRef,
       lastAttachKeyRef,
       clearAttachRetry,
+      attachBrowserPage,
       requestAttachBrowserPage,
     },
   })
+  const setViewport = useMemoizedFn(async (viewport: BrowserViewportOptions): Promise<boolean> => {
+    const didSetViewport = await pageActions.setViewport(viewport)
+    if (!didSetViewport) return false
+
+    browserViewModeViewportRef.current = null
+    setBrowserViewModeState(null)
+    return true
+  })
+  const setBrowserViewMode = useMemoizedFn(
+    async (mode: BrowserViewMode, viewport: BrowserViewportOptions): Promise<boolean> => {
+      const didSetViewport = await pageActions.setViewport(viewport)
+      if (!didSetViewport) return false
+
+      browserViewModeViewportRef.current = viewport
+      setBrowserViewModeState(mode)
+      return true
+    }
+  )
   const isPagePending =
     isPagePresenting || isWebviewLoading || pageActions.isNavigating || shouldMaskTargetPending
 
@@ -309,10 +344,19 @@ export function useBrowserPageStage({
     () =>
       rendererIpc.browser.onBrowserViewportChanged((event) => {
         if (event.sessionId !== scopeId) return
+        if (!areBrowserViewportsEqual(event.viewport, browserViewModeViewportRef.current)) {
+          browserViewModeViewportRef.current = null
+          setBrowserViewModeState(null)
+        }
         setPageState((previous) => ({ ...previous, viewport: event.viewport }))
       }),
     [scopeId]
   )
+
+  useLayoutEffect(() => {
+    browserViewModeViewportRef.current = null
+    setBrowserViewModeState(null)
+  }, [scopeId])
 
   return {
     scopeId,
@@ -332,11 +376,13 @@ export function useBrowserPageStage({
     isZoomOverlayVisible: pageActions.isZoomOverlayVisible,
     pageZoomFactor: pageActions.pageZoomFactor,
     pageState,
+    browserViewMode,
     navigate: pageActions.navigate,
     captureScreenshot: pageActions.captureScreenshot,
     pickElement: pageActions.pickElement,
     stopPickingElement: pageActions.stopPickingElement,
-    setViewport: pageActions.setViewport,
+    setViewport,
+    setBrowserViewMode,
     setPageZoom: pageActions.setPageZoom,
     dismissZoomOverlay: pageActions.dismissZoomOverlay,
     exitBrowser: pageActions.exitBrowser,
