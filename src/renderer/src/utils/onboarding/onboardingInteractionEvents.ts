@@ -20,6 +20,8 @@ export const OnboardingComposerModelMenuOpenedEventName =
 export const OnboardingCloseComposerMenusEventName = 'velaros:onboarding-close-composer-menus'
 export const OnboardingCloseWorkspaceDockMenusEventName =
   'velaros:onboarding-close-workspace-dock-menus'
+export const OnboardingCloseSidebarSessionSearchEventName =
+  'velaros:onboarding-close-sidebar-session-search'
 export const OnboardingSidebarDemoFolderCreatedEventName =
   'velaros:onboarding-sidebar-demo-folder-created'
 export const OnboardingSidebarDemoFolderArchivedEventName =
@@ -199,4 +201,8 @@ export function dispatchOnboardingCloseComposerMenus(): void {
 
 export function dispatchOnboardingCloseWorkspaceDockMenus(): void {
   window.dispatchEvent(new CustomEvent(OnboardingCloseWorkspaceDockMenusEventName))
+}
+
+export function dispatchOnboardingCloseSidebarSessionSearch(): void {
+  window.dispatchEvent(new CustomEvent(OnboardingCloseSidebarSessionSearchEventName))
 }

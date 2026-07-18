@@ -41,6 +41,7 @@ import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import {
   dispatchOnboardingBrowserPageChoiceSelected,
   dispatchOnboardingCloseComposerMenus,
+  dispatchOnboardingCloseSidebarSessionSearch,
   dispatchOnboardingCloseWorkspaceDockMenus,
   dispatchOnboardingStopBrowserElementPicker,
 } from '@utils/onboarding/onboardingInteractionEvents'
@@ -249,6 +250,11 @@ export function TourOverlay({
       }
     }
   }, [step.closeComposerMenusOnEnter, step.composerMenuLock, step.id, step.lockComposerSend])
+
+  useEffect(() => {
+    if (!step.closeSidebarSessionSearchOnExit) return
+    return () => dispatchOnboardingCloseSidebarSessionSearch()
+  }, [step.closeSidebarSessionSearchOnExit])
 
   const isCentered = !step.anchorId || centerFallbackActive
   const isInteractive = !isCentered

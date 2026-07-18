@@ -3372,6 +3372,9 @@ export const zhCNMessages = {
     settingsFinishTitle: '设置板块已经介绍完了',
     settingsFinishBody:
       '模型、权限以及你选择的记忆与 Skills 都在设置中管理，插件市场位于这个板块最后。以后需要调整能力时，直接从侧边栏进入设置即可。',
+    sidebarSessionsOverviewTitle: '接下来认识会话栏',
+    sidebarSessionsOverviewBody:
+      '上面的四个入口负责切换对话、工作台、任务和设置；下面的会话栏负责组织真正的工作。每个文件夹都是一个会话组，可以围绕同一件事保存多个工作区、消息和状态。',
     sidebarSessionNewFolderTitle: '文件夹会新建一个会话组',
     sidebarSessionNewFolderBody:
       '点击会话标题右侧的文件夹按钮会立即创建一个新的会话组。一个组可以围绕同一件事放入日常任务、项目开发和网页办公等多个工作区。',
@@ -3412,6 +3415,9 @@ export const zhCNMessages = {
     sidebarSessionSearchTitle: '归档闭环完成后，再认识会话搜索',
     sidebarSessionSearchBody:
       '点击会话标题右侧的放大镜，可以按标题或聊天内容搜索所有会话，快速回到以前做过的事情。',
+    sidebarSessionSearchPanelTitle: '搜索面板已经接上了',
+    sidebarSessionSearchPanelBody:
+      '输入框会自动聚焦。输入会话标题或聊天内容即可搜索，结果会保留所属会话组与工作区；点击结果会直接返回对应会话。按 Esc 也可以随时关闭。',
     optionalScheduledTasksTitle: '定时任务：让工作按计划自动运行',
     optionalScheduledTasksBody:
       '这里可以新建定时任务，设置执行时间、工作区、模型和思考深度；列表里可以暂停、立即运行、编辑，并查看每次运行记录。',

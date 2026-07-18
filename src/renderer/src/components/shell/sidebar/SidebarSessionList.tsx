@@ -45,6 +45,7 @@ import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
 import {
   dispatchOnboardingSidebarDemoFolderArchived,
+  OnboardingCloseSidebarSessionSearchEventName,
   readOnboardingSidebarDemoFolderId,
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
@@ -150,6 +151,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const uniqueSessionIds = useMemo(() => [...new Set(memberSessionIds)], [memberSessionIds])
   const { runningSessionIds, refresh: refreshRunningBackgroundTasks } =
     useSidebarSessionBackgroundTasks(uniqueSessionIds, { enabled: !collapsed })
+
+  useEffect(() => {
+    const closeSearch = (): void => setSearchOpen(false)
+    window.addEventListener(OnboardingCloseSidebarSessionSearchEventName, closeSearch)
+    return () =>
+      window.removeEventListener(OnboardingCloseSidebarSessionSearchEventName, closeSearch)
+  }, [])
 
   useEffect(() => {
     if (folderGroups.isEmpty) return
@@ -850,9 +858,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
           <div
             className={styles.folderAddControl}
-            data-tour-id={
-              isOnboardingDemoFolder ? 'sidebar-demo-folder-add' : 'sidebar-folder-add'
-            }
+            data-tour-id={isOnboardingDemoFolder ? 'sidebar-demo-folder-add' : 'sidebar-folder-add'}
             data-folder-drag-exempt="true"
             draggable={false}
             onMouseEnter={(event) => openAddMenu(group.folderId, event.currentTarget)}

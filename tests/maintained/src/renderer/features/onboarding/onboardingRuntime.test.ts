@@ -233,6 +233,13 @@ void describe('onboarding runtime', () => {
       ),
       'utf8'
     )
+    const sessionHeaderSource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionHeader.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
     const workbenchHostSource = readFileSync(
       new URL(
         '../../../../../../src/renderer/src/features/onboarding/components/WorkbenchTourContinuationHost.tsx',
@@ -257,6 +264,8 @@ void describe('onboarding runtime', () => {
     )
     assert.match(searchDialogSource, /onOpenAutoFocus/)
     assert.match(searchDialogSource, /searchInputRef\.current\?\.focus/)
+    assert.match(searchDialogSource, /data-tour-id="sidebar-session-search-panel"/)
+    assert.match(sessionHeaderSource, /data-tour-id="sidebar-session-overview"/)
     assert.ok(
       workbenchHostSource.indexOf("requestMainTourContinuation('sidebar-pages')") <
         workbenchHostSource.indexOf('window.close()')
@@ -904,6 +913,7 @@ void describe('onboarding runtime', () => {
       'plugin-marketplace-official',
       'plugin-marketplace-regular',
       'settings-section-finish',
+      'sidebar-sessions-overview',
       'sidebar-session-new-folder',
       'sidebar-workspaces',
       'workspace-folder-add',
@@ -915,6 +925,7 @@ void describe('onboarding runtime', () => {
       'archive-demo-session',
       'archive-demo-restore',
       'sidebar-session-search',
+      'sidebar-session-search-panel',
       'workspace-spaces',
     ])
   })
@@ -969,7 +980,7 @@ void describe('onboarding runtime', () => {
       const hub = tourStore.getState().steps[tourStore.getState().stepIndex]
       assert.deepEqual(hub?.advance, { kind: 'event', event: 'sidebar-page-selected' })
       assert.equal(hub?.showAdvanceButton, true)
-      assert.equal(hub?.advanceTargetStepId, 'sidebar-session-new-folder')
+      assert.equal(hub?.advanceTargetStepId, 'sidebar-sessions-overview')
 
       const cleanup = NewUserTour.eventSources?.['sidebar-page-selected']?.(() => {})
       dispatchOnboardingSidebarPageSelected('tasks')
@@ -978,6 +989,18 @@ void describe('onboarding runtime', () => {
       assert.equal(
         tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
         'tasks-page-overview'
+      )
+      resetTourStore()
+
+      startTour(NewUserTour, NewUserTour.steps)
+      goToTourStep('sidebar-pages')
+      const chatCleanup = NewUserTour.eventSources?.['sidebar-page-selected']?.(() => {})
+      dispatchOnboardingSidebarPageSelected('chat')
+      chatCleanup?.()
+
+      assert.equal(
+        tourStore.getState().steps[tourStore.getState().stepIndex]?.id,
+        'sidebar-sessions-overview'
       )
       resetTourStore()
     })
@@ -1040,6 +1063,9 @@ void describe('onboarding runtime', () => {
   void test('closes the create-archive-manage-restore loop before search and the Dock', () => {
     const chatHome = NewUserTour.steps.find((step) => step.id === 'chat-home')
     const launcher = NewUserTour.steps.find((step) => step.id === 'workspace-launcher-pick')
+    const sessionsOverview = NewUserTour.steps.find(
+      (step) => step.id === 'sidebar-sessions-overview'
+    )
     const newFolder = NewUserTour.steps.find((step) => step.id === 'sidebar-session-new-folder')
     const workspaces = NewUserTour.steps.find((step) => step.id === 'sidebar-workspaces')
     const folderAdd = NewUserTour.steps.find((step) => step.id === 'workspace-folder-add')
@@ -1053,6 +1079,7 @@ void describe('onboarding runtime', () => {
     const archiveSession = NewUserTour.steps.find((step) => step.id === 'archive-demo-session')
     const archiveRestore = NewUserTour.steps.find((step) => step.id === 'archive-demo-restore')
     const search = NewUserTour.steps.find((step) => step.id === 'sidebar-session-search')
+    const searchPanel = NewUserTour.steps.find((step) => step.id === 'sidebar-session-search-panel')
     const dock = NewUserTour.steps.find((step) => step.id === 'workspace-spaces')
 
     assert.equal(chatHome?.anchorId, 'sidebar-nav-chat')
@@ -1064,6 +1091,8 @@ void describe('onboarding runtime', () => {
       event: 'workspace-demo-selected',
     })
     assert.deepEqual(launcher?.fallbackBranches, [{ group: 'workspace-demo', value: 'system' }])
+    assert.equal(sessionsOverview?.anchorId, 'sidebar-session-overview')
+    assert.deepEqual(sessionsOverview?.advance, { kind: 'next' })
     assert.equal(newFolder?.anchorId, 'sidebar-session-new-folder')
     assert.deepEqual(newFolder?.advance, { kind: 'event', event: 'sidebar-demo-folder-created' })
     assert.equal(newFolder?.skipTargetStepId, 'sidebar-session-search')
@@ -1091,10 +1120,14 @@ void describe('onboarding runtime', () => {
       event: 'sidebar-demo-folder-restored',
     })
     assert.equal(search?.anchorId, 'sidebar-session-search')
+    assert.deepEqual(search?.advance, { kind: 'anchor-click' })
+    assert.equal(searchPanel?.anchorId, 'sidebar-session-search-panel')
+    assert.equal(searchPanel?.closeSidebarSessionSearchOnExit, true)
     assert.equal(dock?.anchorId, 'workspace-dock')
 
     const orderedIds = [
       'sidebar-pages',
+      'sidebar-sessions-overview',
       'sidebar-session-new-folder',
       'sidebar-workspaces',
       'workspace-folder-add',
@@ -1106,6 +1139,7 @@ void describe('onboarding runtime', () => {
       'archive-demo-session',
       'archive-demo-restore',
       'sidebar-session-search',
+      'sidebar-session-search-panel',
       'workspace-spaces',
     ]
     const indexes = orderedIds.map((stepId) =>
@@ -1192,7 +1226,7 @@ void describe('onboarding runtime', () => {
   })
 
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 38)
+    assert.equal(NewUserTour.version, 39)
   })
 
   void test('greets the signed-in user before explaining the tour', () => {

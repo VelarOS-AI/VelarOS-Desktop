@@ -790,7 +790,8 @@ export const enUSMessages = {
     switchToMobileViewport: 'Switch to mobile site',
     viewportFailed: 'Failed to switch browser view',
     viewportResolution: 'Page resolution',
-    viewportResolutionDescription: 'Choose a common device preset, or drag the canvas edges to resize it.',
+    viewportResolutionDescription:
+      'Choose a common device preset, or drag the canvas edges to resize it.',
     viewportPresetDesktopFhd: 'PC · Full HD',
     viewportPresetMacBook14: 'MacBook 14-inch',
     viewportPresetLaptop1440: 'Laptop · 1440',
@@ -3534,6 +3535,9 @@ export const enUSMessages = {
     settingsFinishTitle: 'You now know the Settings section',
     settingsFinishBody:
       'Models, permissions, and your selected Memory and Skills options all live in Settings, with the plugin marketplace last in this section. Return here from the sidebar whenever you need to adjust a capability.',
+    sidebarSessionsOverviewTitle: 'Now meet the conversation area',
+    sidebarSessionsOverviewBody:
+      'The four entries above switch between Chat, Workbench, Tasks, and Settings. The conversation area below organizes the actual work. Each folder is a conversation group that can keep several workspaces, messages, and their state together around one goal.',
     sidebarSessionNewFolderTitle: 'The folder button creates a conversation group',
     sidebarSessionNewFolderBody:
       'Select the folder button beside the Conversations heading to create a conversation group immediately. One group can hold Daily tasks, Project coding, and Web workspaces for the same piece of work.',
@@ -3575,6 +3579,9 @@ export const enUSMessages = {
     sidebarSessionSearchTitle: 'After the archive loop, find conversation search',
     sidebarSessionSearchBody:
       'Select the magnifying glass beside the Conversations heading to search every conversation by title or chat content and return to earlier work quickly.',
+    sidebarSessionSearchPanelTitle: 'The search panel is ready',
+    sidebarSessionSearchPanelBody:
+      'The input is focused automatically. Search by conversation title or message content; results retain their conversation group and workspace, and selecting one returns there directly. Press Esc to close the panel at any time.',
     optionalScheduledTasksTitle: 'Scheduled tasks: run work on time',
     optionalScheduledTasksBody:
       'Create a scheduled task here and choose its timing, workspace, model, and reasoning depth. You can pause, run now, edit, and inspect every run.',

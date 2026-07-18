@@ -149,6 +149,8 @@ export interface TourStepDefinition {
   closeComposerMenusOnEnter?: boolean
   /** 点击本步“下一步”时收起顶部工作区切换菜单。 */
   closeWorkspaceMenusOnAdvance?: boolean
+  /** 搜索面板教学退出时关闭临时面板，避免遮挡后续 Dock 教学。 */
+  closeSidebarSessionSearchOnExit?: boolean
   /** 离开本步时结束网页元素选取，避免跳步或关闭引导后仍残留十字光标。 */
   closeBrowserElementPickerOnAdvance?: boolean
   placement?: 'top' | 'bottom' | 'left' | 'right' | 'auto'

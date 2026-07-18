@@ -130,6 +130,7 @@ export function SidebarSessionSearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={styles.sessionSearchDialog}
+        data-tour-id="sidebar-session-search-panel"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           searchInputRef.current?.focus({ preventScroll: true })

@@ -18,7 +18,9 @@ export const TourAnchorSelectors = {
   'workbench-project-actions': '[data-tour-id="workbench-project-actions"]',
   'workbench-project-list': '[data-tour-id="workbench-project-list"]',
   /** 侧边栏下半区：会话工具、工作区成员列表与文件夹新增菜单。 */
+  'sidebar-session-overview': '[data-tour-id="sidebar-session-overview"]',
   'sidebar-session-search': '[data-tour-id="sidebar-session-search"]',
+  'sidebar-session-search-panel': '[data-tour-id="sidebar-session-search-panel"]',
   'sidebar-session-new-folder': '[data-tour-id="sidebar-session-new-folder"]',
   'sidebar-workspace-list': '[data-tour-id="sidebar-workspace-list"]',
   'sidebar-folder-add': '[data-tour-id="sidebar-folder-add"]',

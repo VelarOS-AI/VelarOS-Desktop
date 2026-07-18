@@ -365,7 +365,7 @@ function isPluginOfferEligible(context: TourEligibilityContext): boolean {
 
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 38,
+  version: 39,
   onStart: resetNewUserTourRuntime,
   eventSources: {
     'composer-add-menu-opened': (emit) => {
@@ -515,7 +515,7 @@ export const NewUserTour: TourDefinition = {
               : detail.page === 'settings'
                 ? 'settings-page-overview'
                 : detail.page === 'chat'
-                  ? 'sidebar-session-new-folder'
+                  ? 'sidebar-sessions-overview'
                   : null
         if (targetStepId) goToTourStep(targetStepId)
       }
@@ -963,7 +963,7 @@ export const NewUserTour: TourDefinition = {
       ctaKey: 'tour.sidebarPagesCta',
       placement: 'right',
       showAdvanceButton: true,
-      advanceTargetStepId: 'sidebar-session-new-folder',
+      advanceTargetStepId: 'sidebar-sessions-overview',
       advance: { kind: 'event', event: 'sidebar-page-selected' },
     },
     // 页面教学是三个独立板块。用户在上一步点击哪个侧栏入口，就直接跳入哪个板块；
@@ -1163,6 +1163,17 @@ export const NewUserTour: TourDefinition = {
       advance: { kind: 'next' },
     },
     {
+      id: 'sidebar-sessions-overview',
+      anchorId: 'sidebar-session-overview',
+      titleKey: 'tour.sidebarSessionsOverviewTitle',
+      bodyKey: 'tour.sidebarSessionsOverviewBody',
+      location: { page: 'chat' },
+      placement: 'right',
+      missingAnchor: 'center',
+      advance: { kind: 'next' },
+      retreatTargetStepId: 'sidebar-pages',
+    },
+    {
       id: 'sidebar-session-new-folder',
       anchorId: 'sidebar-session-new-folder',
       titleKey: 'tour.sidebarSessionNewFolderTitle',
@@ -1174,7 +1185,7 @@ export const NewUserTour: TourDefinition = {
       advance: { kind: 'event', event: 'sidebar-demo-folder-created' },
       allowSkipStep: true,
       skipTargetStepId: 'sidebar-session-search',
-      retreatTargetStepId: 'sidebar-pages',
+      retreatTargetStepId: 'sidebar-sessions-overview',
     },
     {
       id: 'sidebar-workspaces',
@@ -1313,8 +1324,23 @@ export const NewUserTour: TourDefinition = {
       location: { page: 'chat' },
       placement: 'right',
       missingAnchor: 'center',
-      advance: { kind: 'next' },
+      advance: { kind: 'anchor-click' },
+      allowSkipStep: true,
+      skipTargetStepId: 'workspace-spaces',
       retreatTargetStepId: 'sidebar-pages',
+    },
+    {
+      id: 'sidebar-session-search-panel',
+      anchorId: 'sidebar-session-search-panel',
+      titleKey: 'tour.sidebarSessionSearchPanelTitle',
+      bodyKey: 'tour.sidebarSessionSearchPanelBody',
+      location: { page: 'chat' },
+      placement: 'left',
+      missingAnchor: 'center',
+      anchorTimeoutMs: 2000,
+      closeSidebarSessionSearchOnExit: true,
+      advance: { kind: 'next' },
+      retreatTargetStepId: 'sidebar-session-search',
     },
     {
       id: 'workspace-spaces',

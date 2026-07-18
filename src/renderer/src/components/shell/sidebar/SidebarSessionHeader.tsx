@@ -41,7 +41,11 @@ export function SidebarSessionHeader({
   }
 
   return (
-    <Inline className={styles.sessionHeader} justify="between">
+    <Inline
+      className={styles.sessionHeader}
+      data-tour-id="sidebar-session-overview"
+      justify="between"
+    >
       <span className={styles.sessionHeaderTitle}>
         <Text id={sessionsLabelId} className={styles.sessionHeaderLabel}>
           {t('sidebar.sessions')}
