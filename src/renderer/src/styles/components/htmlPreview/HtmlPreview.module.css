@@ -1,4 +1,4 @@
-@reference "../../../../../index.css";
+@reference "../../../index.css";
 
 .root {
   width: 100%;
@@ -336,7 +336,7 @@
   border-radius: 999px;
   background: currentColor;
   opacity: 0.72;
-  animation: widget-running-dot 1.2s ease-in-out infinite;
+  animation: html-preview-running-dot 1.2s ease-in-out infinite;
 }
 
 .generationStatusDot {
@@ -429,7 +429,7 @@
   }
 }
 
-@keyframes widget-running-dot {
+@keyframes html-preview-running-dot {
   0%,
   100% {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 18%, transparent);

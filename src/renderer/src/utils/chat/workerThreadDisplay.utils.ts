@@ -15,7 +15,7 @@ const WorkerThreadRoleLabels: Record<string, string> = {
   architect: 'Architect',
   coder: 'Coder',
   browser: 'Browser',
-  'solo-agent': 'Solo Agent',
+  'primary-agent': 'Primary Agent',
 }
 
 const WorkerThreadFallbackCodenames = [
@@ -52,12 +52,10 @@ export function formatWorkerThreadDisplayName(
   return t('chat.workerThreadDisplayName', { name, role })
 }
 
-function getWorkerThreadAgentName(
-  thread: WorkerThreadDisplaySource,
-  index: number
-): string {
+function getWorkerThreadAgentName(thread: WorkerThreadDisplaySource, index: number): string {
   const normalizedAgentName = thread.agentName?.trim()
-  if (normalizedAgentName && /^[A-Za-z][A-Za-z -]*$/.test(normalizedAgentName)) return normalizedAgentName
+  if (normalizedAgentName && /^[A-Za-z][A-Za-z -]*$/.test(normalizedAgentName))
+    return normalizedAgentName
 
   const source = thread.threadId?.trim()
   if (source) {

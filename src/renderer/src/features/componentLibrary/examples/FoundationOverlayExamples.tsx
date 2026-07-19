@@ -68,7 +68,10 @@ export function DisclosureExamples(): ReactElement {
           subtitle={t('componentLibrary.overlayExample.toolCallSubtitle')}
           statusTone="running"
           statusIcon={
-            <span aria-hidden className="inline-block size-2 rounded-full bg-[var(--status-blue)]" />
+            <span
+              aria-hidden
+              className="inline-block size-2 rounded-full bg-[var(--status-blue)]"
+            />
           }
           leadingIcon={<WrenchIcon size={14} />}
           meta="12s"
@@ -107,7 +110,14 @@ export const disclosureRecommendations = [
     description:
       'ToolCatalogPanel stacks Disclosure with surface="muted", meta counts, and tool rows with trailing Checkbox.',
     preview: (
-      <Disclosure surface="muted" defaultOpen showDot={false} title="Filesystem" description="Scoped tools" meta="8">
+      <Disclosure
+        surface="muted"
+        defaultOpen
+        showDot={false}
+        title="Filesystem"
+        description="Scoped tools"
+        meta="8"
+      >
         <Stack className="py-2">
           <Text tone="caption" className="text-muted-foreground">
             read_file · list_dir …
@@ -171,7 +181,8 @@ export const disclosureRecommendations = [
   {
     id: 'widget-debug-frame',
     title: 'Widget debug frame',
-    description: 'WidgetToolRender uses a shell header with a muted background, larger title, and copy/download/reload/source actions.',
+    description:
+      'WidgetToolRender uses a shell header with a muted background, larger title, and copy/download/reload/source actions.',
     preview: (
       <div className="overflow-hidden rounded-[var(--ui-radius-panel)] border border-border/60 bg-background">
         <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-[var(--background-panel)] px-3 py-2">
@@ -179,14 +190,14 @@ export const disclosureRecommendations = [
           <Text tone="caption">copy / download / reload / source</Text>
         </div>
         <div className="p-3">
-          <Text tone="caption">WidgetFrame / Streamdown …</Text>
+          <Text tone="caption">HtmlPreviewFrame / Streamdown …</Text>
         </div>
       </div>
     ),
     code: `// components/debug/toolRenders/widget/WidgetToolRender.tsx
-<WidgetToolShell title={title} actions={<WidgetToolbarSection ... />}>
+<WidgetToolShell title={title} actions={<HtmlPreviewToolbar ... />}>
   <div className={styles.frameShell}>
-    <WidgetFrame ... />
+    <HtmlPreviewFrame ... />
   </div>
 </WidgetToolShell>
 

@@ -43,6 +43,8 @@ export function getDebugTabOptions(locale: AppLocale): Array<{ value: DebugTab; 
 
 export function getRoleLabel(roleId: string, locale: AppLocale): string {
   switch (roleId) {
+    case 'primary-agent':
+      return translateMessage(locale, 'debug.roleLabels.primaryAgent')
     case 'chat':
       return translateMessage(locale, 'debug.roleLabels.chat')
     case 'operator':

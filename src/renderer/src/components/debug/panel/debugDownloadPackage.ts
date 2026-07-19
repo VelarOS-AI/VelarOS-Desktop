@@ -65,6 +65,7 @@ export interface StructuredDebugDownloadPackageInput {
 }
 
 export interface StructuredDebugProviderTurnRawRequest {
+  contextPhaseTelemetry: ChatTurnContextSnapshot['contextPhaseTelemetry']
   systemPrompt: ChatTurnContextSnapshot['systemPrompt']
   devEnvironmentContext: ChatTurnContextSnapshot['devEnvironmentContext']
   stableCutoff: ChatTurnContextSnapshot['stableCutoff']
@@ -117,6 +118,7 @@ export interface StructuredDebugProviderTurn {
   roleLabel: ChatTurnContextSnapshot['roleLabel']
   workflowType: ChatTurnContextSnapshot['workflowType']
   roleRuntimeModel: ChatTurnContextSnapshot['roleRuntimeModel']
+  contextPhaseTelemetry: ChatTurnContextSnapshot['contextPhaseTelemetry']
   model: StructuredDebugProviderTurnModel
   tooling: StructuredDebugProviderTurnTooling
   rawRequest: StructuredDebugProviderTurnRawRequest
@@ -339,10 +341,7 @@ function debugStringOrNull(value: unknown): Nullable<string> {
   return isDebugString(value) && !value.isBlank ? value : null
 }
 
-function readDebugObjectStringField(
-  value: unknown,
-  fieldName: string
-): Nullable<string> {
+function readDebugObjectStringField(value: unknown, fieldName: string): Nullable<string> {
   if (!isDebugObject(value) || isDebugArray(value)) return null
   return debugStringOrNull((value as Record<string, unknown>)[fieldName])
 }
@@ -365,7 +364,7 @@ function extractProviderRequestSnapshot(
 
   const request = (value as Record<string, unknown>).request
   return isDebugObject(request) && !isDebugArray(request)
-    ? request as Record<string, unknown>
+    ? (request as Record<string, unknown>)
     : null
 }
 
@@ -375,7 +374,7 @@ function readRequestFingerprint(
   if (!providerRequest) return null
   const fingerprint = providerRequest.requestFingerprint
   return isDebugObject(fingerprint) && !isDebugArray(fingerprint)
-    ? fingerprint as Record<string, unknown>
+    ? (fingerprint as Record<string, unknown>)
     : null
 }
 
@@ -385,9 +384,7 @@ function buildStructuredDebugProviderTurnTooling(
 ): StructuredDebugProviderTurnTooling {
   const allowedTools = uniqueStrings(snapshot.allowedTools)
   const hasProviderRequest = TypeGuards.isPresent(providerRequest)
-  const effectiveTools = hasProviderRequest
-    ? uniqueStrings(providerRequest.availableToolNames)
-    : []
+  const effectiveTools = hasProviderRequest ? uniqueStrings(providerRequest.availableToolNames) : []
   const effectiveSet = new Set(effectiveTools)
   const allowedSet = new Set(allowedTools)
   const extraProviderTools = hasProviderRequest
@@ -400,12 +397,8 @@ function buildStructuredDebugProviderTurnTooling(
   const toolSurfaceHash = isDebugString(requestFingerprint?.toolSurfaceHash)
     ? requestFingerprint.toolSurfaceHash
     : null
-  const schemaChars = providerRequest
-    ? finiteNumberRecord(providerRequest.toolSchemaChars)
-    : {}
-  const schemaHashes = providerRequest
-    ? stringRecord(providerRequest.toolSchemaHashes)
-    : {}
+  const schemaChars = providerRequest ? finiteNumberRecord(providerRequest.toolSchemaChars) : {}
+  const schemaHashes = providerRequest ? stringRecord(providerRequest.toolSchemaHashes) : {}
 
   return {
     hasProviderRequest,
@@ -426,7 +419,8 @@ function buildStructuredDebugProviderTurnModel(
   snapshot: ChatTurnContextSnapshot
 ): StructuredDebugProviderTurnModel {
   const runtimeModel = snapshot.roleRuntimeModel as Nullable<Record<string, unknown>>
-  if (!isDebugObject(runtimeModel) || isDebugArray(runtimeModel)) return {
+  if (!isDebugObject(runtimeModel) || isDebugArray(runtimeModel))
+    return {
       provider: null,
       model: null,
       providerModel: null,
@@ -448,9 +442,7 @@ function buildStructuredDebugProviderTurnModel(
     contextWindow: nullableFiniteNumber(runtimeModel.contextWindow),
     resolutionSource: debugStringOrNull(runtimeModel.resolutionSource),
     fallbackReason: debugStringOrNull(runtimeModel.fallbackReason),
-    resolutionTrace: isDebugArray(runtimeModel.resolutionTrace)
-      ? runtimeModel.resolutionTrace
-      : [],
+    resolutionTrace: isDebugArray(runtimeModel.resolutionTrace) ? runtimeModel.resolutionTrace : [],
   }
 }
 
@@ -467,9 +459,11 @@ function buildStructuredDebugProviderTurn(
     roleLabel: snapshot.roleLabel,
     workflowType: snapshot.workflowType,
     roleRuntimeModel: snapshot.roleRuntimeModel,
+    contextPhaseTelemetry: snapshot.contextPhaseTelemetry,
     model: buildStructuredDebugProviderTurnModel(snapshot),
     tooling: buildStructuredDebugProviderTurnTooling(snapshot, providerRequest),
     rawRequest: {
+      contextPhaseTelemetry: snapshot.contextPhaseTelemetry,
       systemPrompt: snapshot.systemPrompt,
       devEnvironmentContext: snapshot.devEnvironmentContext,
       stableCutoff: snapshot.stableCutoff,
@@ -563,9 +557,10 @@ function readRawResponseToolCalls(
     const toolCallId = debugStringOrNull(record.toolCallId)
     const toolName = debugStringOrNull(record.toolName)
     if (!toolCallId || !toolName) return []
-    const input = isDebugObject(record.input) && !isDebugArray(record.input)
-      ? record.input as Record<string, unknown>
-      : null
+    const input =
+      isDebugObject(record.input) && !isDebugArray(record.input)
+        ? (record.input as Record<string, unknown>)
+        : null
 
     return [
       {
@@ -592,9 +587,7 @@ function readDroppedTools(turn: StructuredDebugProviderTurn): Set<string> {
 }
 
 function readTraceEventRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return isDebugObject(value) && !isDebugArray(value)
-    ? value as Record<string, unknown>
-    : null
+  return isDebugObject(value) && !isDebugArray(value) ? (value as Record<string, unknown>) : null
 }
 
 function readTraceToolCallId(record: Record<string, unknown>): Nullable<string> {
@@ -631,9 +624,10 @@ function buildTraceToolCallDiagnostics(
     if (kind !== 'tool-finish') continue
     const start = starts.get(toolCallId)
     const finishedAt = nullableFiniteNumber(record.timestamp)
-    const durationMs = start && TypeGuards.isPresent(finishedAt)
-      ? Math.max(0, finishedAt - start.timestamp)
-      : undefined
+    const durationMs =
+      start && TypeGuards.isPresent(finishedAt)
+        ? Math.max(0, finishedAt - start.timestamp)
+        : undefined
     const toolName = readTraceToolName(record) ?? start?.toolName ?? 'unknown'
     const error = debugStringOrNull(record.error)
     const diagnostic: StructuredDebugAgentTraceToolCallDiagnostic = {

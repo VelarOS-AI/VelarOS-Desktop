@@ -1,11 +1,15 @@
 import type { AppLocale } from '@velaros/core/types'
 
-import { useEventListener, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { HTML_PREVIEW_PROMPT_EVENT } from '@components/htmlPreview/htmlPreviewConstants'
+import {
+  useEventListener,
+  useLatest,
+  useMemoizedFn,
+  useMonotonicAsyncRequest,
+} from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 
 import { type ChatComposerSubmission } from '../runtime/models/chatTypes'
-
-const WidgetPromptEventName = 'velaros:widget-prompt'
 
 interface UseWidgetPromptBridgeOptions {
   clearPreflightNotice: () => void
@@ -24,11 +28,7 @@ export function useWidgetPromptBridge({
   sendMessage,
   validateBeforeSend,
 }: UseWidgetPromptBridgeOptions): void {
-  const {
-    completeIfActive,
-    isActive,
-    start,
-  } = useMonotonicAsyncRequest()
+  const { completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
   const clearPreflightNoticeLatest = useLatest(clearPreflightNotice)
   const onFallbackDraftLatest = useLatest(onFallbackDraft)
@@ -75,5 +75,5 @@ export function useWidgetPromptBridge({
     })()
   })
 
-  useEventListener(WidgetPromptEventName, handleWidgetPrompt)
+  useEventListener(HTML_PREVIEW_PROMPT_EVENT, handleWidgetPrompt)
 }

@@ -245,7 +245,7 @@ export interface ChatTurnContextSnapshot {
   roleDescription: Nullable<string>
   workflowType: Nullable<StreamTurnContextPayload['workflowType']>
   roleExpectedOutput: Nullable<StreamTurnContextPayload['roleExpectedOutput']>
-  roleSkillMarkdown: Nullable<string>
+  activeSkillMarkdown: Nullable<string>
   roleRouteNote: Nullable<string>
   roleRuntimeModel: StreamTurnContextPayload['roleRuntimeModel']
   systemPrompt: string
@@ -257,6 +257,7 @@ export interface ChatTurnContextSnapshot {
   messages: StreamTurnContextPayload['messages']
   allowedTools: string[]
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
+  contextPhaseTelemetry: StreamTurnContextPayload['contextPhaseTelemetry']
   toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
   runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
   toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']

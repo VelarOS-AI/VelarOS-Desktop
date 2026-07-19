@@ -17,6 +17,8 @@ export type PromptFeatureIconId =
 export interface PromptFeatureManifest {
   id: ChatPromptFeatureId
   label: string
+  /** 面向 Agent 的能力边界说明；只描述能做什么，不代表当前已经启用。 */
+  description?: string
   labelKey: string
   iconId: PromptFeatureIconId
   toolCategoryIds: readonly ToolCategoryId[]
@@ -57,6 +59,7 @@ const PromptFeatureManifestDefinitions = [
   {
     id: 'office',
     label: 'Office',
+    description: '创建、编辑、预览和转换 Word、Excel、PowerPoint、PDF 与 LaTeX PDF 文件。',
     labelKey: 'chat.composerPluginOffice',
     iconId: 'office',
     toolCategoryIds: ['office'],
@@ -127,6 +130,7 @@ const PromptFeatureManifestDefinitions = [
   {
     id: 'computer-use',
     label: 'Computer Use',
+    description: '观察屏幕并操作原生桌面应用，包括点击、输入和快捷键；高影响动作需要用户确认。',
     labelKey: 'chat.composerPluginComputerUse',
     iconId: 'computer',
     toolCategoryIds: ['computer-control'],
@@ -137,6 +141,7 @@ const PromptFeatureManifestDefinitions = [
   {
     id: 'html-artifact',
     label: 'HTML Live Preview',
+    description: '在对话中生成可实时预览的轻量 HTML 或 SVG 页面、卡片和轻交互内容。',
     labelKey: 'chat.composerHtmlArtifacts',
     iconId: 'html',
     toolCategoryIds: [],
@@ -152,6 +157,7 @@ const PromptFeatureManifestDefinitions = [
   {
     id: 'widget',
     label: 'Widget',
+    description: '在对话中渲染复杂图表、数据界面、多状态交互、Canvas 或 WebGL 组件。',
     labelKey: 'chat.composerPluginWidget',
     iconId: 'widget',
     toolCategoryIds: ['general'],

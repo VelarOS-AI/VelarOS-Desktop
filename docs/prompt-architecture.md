@@ -13,12 +13,25 @@ VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packa
 
 ## 段类型
 
-- `stable`：身份、角色、长期契约，适合 prompt cache。
+- `stable`：身份、已命中的 Skill 指针和长期契约，适合 prompt cache。主 Agent 不再注入角色 Skill。
 - `dynamic`：当前时间、权限、工具能力、记忆/知识召回、workspace/browser 状态等运行态事实。
+
+## 两阶段上下文
+
+新建交互任务采用两阶段装配，减少用户第一条消息到首条回复的冷启动负担：
+
+- `bootstrap`：只用于识别当前环境、当前工作区职责、用户目标与下一步方向。保留品牌/身份、当前工作区合同、可申请插件、界面语言，以及当前空间最小只读工具；不采集或装配技能索引、完整工具协议、编码信号、项目规则、跨项目代理、记忆治理等执行上下文。
+- `operational`：工具返回后的同一次执行续轮、已有对话续聊、已选 Skill/能力、目标模式、定时任务和无人值守任务直接使用完整上下文。
+
+`packages/agent-runtime/src/agent/ContextPhase.ts` 是阶段判定源头；`PromptState` 负责按阶段采集事实，`SoloRunPlanPreparer` 负责按阶段裁剪实际发送给 provider 的工具 schema。轻量首轮不是能力缺失：需要执行时应先使用一个最相关的只读检查、计划、澄清、插件申请或 `tool_map`，下一次 provider 请求自动恢复完整上下文。
+
+每个 turn 的 `contextPhaseTelemetry` 会进入调试面板、结构化下载包和 hooks debug 投影，统一展示阶段、判定原因、system prompt 字符数、实际工具数、工具 schema 字符数和估算 token。调试时必须同时检查首轮体积和工具续轮是否切回 `operational`。
 
 ## 工具索引提示
 
 工具名、参数、可见性和可申请能力不写进稳定 prompt。当前 `runtime.tool-capability-map` 是运行态工具执行链路提示：模型通过 `tool_map` 查询分类、完整工具名索引、工具页状态和 activation 信息，再通过 `tool_replace` 换入需要的能力或工具。换入后，目标工具会在下一轮 AI SDK tools 中以完整 schema 真实暴露。主模型路径不暴露隐藏读页和反射代理入口；工具增删改时优先维护工具注册表、类别、描述和 feature 映射，而不是复制到角色 prompt 或 skill。
+
+插件存在性与 Skill 操作手册分开装配：`runtime.available-workspace-plugins` 只列出当前工作区可申请的插件能力及启用状态；未启用能力可以由模型发起用户申请。`runtime.available-skill-pages` 只列当前工作区可读的工作方法，插件型 Skill 必须等对应 Prompt Feature 启用后才进入索引。
 
 ## Prompt Feature Manifest
 
@@ -37,7 +50,8 @@ Prompt Feature 的规范源头是 `packages/core/src/constants/promptFeatures.ts
 
 ## 执行流程段
 
-- 通用闭环已收敛进 `runtime.tool-capability-map`、`runtime.file-placement` 和 `runtime.coding-session`，不再单独注入 `runtime.execution-workflow`。
+- 当前工作区职责由 `runtime.active-workspace-contract` 按 `WorkspaceSpaceKind` 单独生成，不在同一段混写其他工作区。通用闭环保留在 `runtime.tool-capability-map` 和 `runtime.coding-session`。
+- Workbench 的空间切换只由 `runtime.workbench-workspace-navigation` 描述；切换后重新按新身份生成工作区上下文。
 - `runtime.project-execution-workflow`：仅当运行态提供项目专属 workflow 文本时注入；否则模型需要项目现场信息时应主动调用系统/工作区工具。
 - `runtime.dev-workbench-workflow`：仅 `developerContext=dev-workbench` 注入。
 

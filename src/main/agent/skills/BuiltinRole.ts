@@ -1,4 +1,4 @@
-import type { AgentRoleId } from '@velaros/core/types'
+import type { AgentRoleId, BuiltInAgentRoleId } from '@velaros/core/types'
 
 import {
   type AgentSkillDefinition,
@@ -9,11 +9,14 @@ import {
 // 跨角色模板行单源(各角色 blob 剖面互斥,重复是维护负担不是注入负担;曾漂移:
 // 安装行"最适合当前任务"vs"最适合任务")。阻塞行并入 catalog 死块清理时保留的
 // 治空转措辞(不要空转/不要推回用户)。
-const BlockedAskMinimalLine = '- 阻塞：连续尝试无果或缺少关键信息时，请求最小补充；不要空转，也不要把问题推回给用户。'
-const InstallSuggestionLine = '- 安装：缺失命令且最适合当前任务时，使用当前开放的安装建议能力；被拒绝后换方案或说明阻塞。'
-const HumanTakeoverLine = '- 人工接管：人机验证、登录、验证码、支付确认先暂停请用户处理；用户完成后重新检查页面。'
+const BlockedAskMinimalLine =
+  '- 阻塞：连续尝试无果或缺少关键信息时，请求最小补充；不要空转，也不要把问题推回给用户。'
+const InstallSuggestionLine =
+  '- 安装：缺失命令且最适合当前任务时，使用当前开放的安装建议能力；被拒绝后换方案或说明阻塞。'
+const HumanTakeoverLine =
+  '- 人工接管：人机验证、登录、验证码、支付确认先暂停请用户处理；用户完成后重新检查页面。'
 
-const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
+const BuiltinRoleSkillMarkdown: Record<BuiltInAgentRoleId, string> = {
   chat: [
     '# chat',
     '',
@@ -63,30 +66,14 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     HumanTakeoverLine,
     '- 交接：说明 URL、标题、关键内容、截图/快照路径和阻塞点。',
   ].join('\n'),
-  'solo-agent': [
-    '# solo-agent',
-    '',
-    '- 目标：直接完成任务，不做角色协作。',
-    '- 前置依赖：缺能力时按 activation.dependencies / guide.dependencyRules 定位前置入口；插件、连接器等依赖未满足时不要重复调用被拦截的原工具。',
-    '- 插件边界：Office、Computer Use 等系统工作区插件未开启时，先查 plugin 页并按依赖指南请求用户动作；必须等待用户处理时设 blocking=true。',
-    '- 浏览器：URL、网页分析或网站操作属于浏览器工作区；Workbench 用 workbench_switch_workspace(space="browser", url=...) 进入，其他 surface 派 browser 子 agent 或由用户切换，再 inspect / 截图 / 受控页面动作。',
-    '- 网页操作：结构化优先；失败后截图观察，再用鼠标键盘兜底。',
-    HumanTakeoverLine,
-    '- 本地/网站对比：先读项目结构，再检查网站；必要时把页面快照写入浏览器工作区。',
-    '- 编码：批量读取、批量修改、并行只读；收尾前集中做代码验证。',
-    '- 产物：优先用当前开放的专门产物能力；非代码产物只确认路径和结果，不跑代码验证。',
-    InstallSuggestionLine,
-    BlockedAskMinimalLine,
-  ].join('\n'),
 }
 
-const BuiltinRoleLabels: Record<AgentRoleId, string> = {
+const BuiltinRoleLabels: Record<BuiltInAgentRoleId, string> = {
   chat: '聊天',
   operator: '操作者',
   architect: '架构师',
   browser: '浏览器',
   coder: '编码者',
-  'solo-agent': '主 Agent',
 }
 
 class BuiltinRoleProvider implements AgentSkillProvider {
@@ -106,7 +93,7 @@ class BuiltinRoleProvider implements AgentSkillProvider {
     return Object.entries(BuiltinRoleSkillMarkdown).map(([roleId, markdown]) =>
       createSkillDefinition({
         id: `builtin-role:${roleId}`,
-        label: `${BuiltinRoleLabels[roleId as AgentRoleId]}角色技能`,
+        label: `${BuiltinRoleLabels[roleId as BuiltInAgentRoleId]}角色技能`,
         description: `VelarOS ${roleId} 角色的默认行为、边界和工具使用规则。`,
         provider: this,
         roleIds: [roleId as AgentRoleId],

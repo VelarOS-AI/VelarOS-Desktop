@@ -53,37 +53,45 @@ export function appendAssistantRaw(
 ): ChatTurnContextSnapshot[] {
   const hasExisting = turnContexts.some((context) => context.turn === payload.turn)
 
-  if (!hasExisting) return [
-      ...turnContexts,
-      {
-        id: genTraceId(),
-        timestamp: Date.now(),
-        turn: payload.turn,
-        roleId: null,
-        roleLabel: null,
-        roleDescription: null,
-        workflowType: null,
-        roleExpectedOutput: null,
-        roleSkillMarkdown: null,
-        roleRouteNote: null,
-        roleRuntimeModel: null,
-        systemPrompt: '',
-        devEnvironmentContext: null,
-        stableCutoff: 0,
-        promptSegments: [],
-        skippedPromptSegments: [],
-        recalledMemories: [],
-        messages: [],
-        allowedTools: [],
-        enabledToolCategories: [],
-        toolSchemaTelemetry: null,
-        runProfileTelemetry: null,
-        toolAllocatorTelemetry: null,
-        turnPlanningTelemetry: null,
-        clientRequest: null,
-        assistantResponse: payload.content,
+  if (!hasExisting) {
+    const fallbackSnapshot: ChatTurnContextSnapshot = {
+      id: genTraceId(),
+      timestamp: Date.now(),
+      turn: payload.turn,
+      roleId: null,
+      roleLabel: null,
+      roleDescription: null,
+      workflowType: null,
+      roleExpectedOutput: null,
+      activeSkillMarkdown: null,
+      roleRouteNote: null,
+      roleRuntimeModel: null,
+      systemPrompt: '',
+      devEnvironmentContext: null,
+      stableCutoff: 0,
+      promptSegments: [],
+      skippedPromptSegments: [],
+      recalledMemories: [],
+      messages: [],
+      allowedTools: [],
+      enabledToolCategories: [],
+      contextPhaseTelemetry: {
+        phase: 'operational',
+        reason: 'existing-conversation-history',
+        systemPromptChars: 0,
+        allowedToolCount: 0,
+        toolSchemaChars: 0,
+        estimatedToolSchemaTokens: 0,
       },
-    ].slice(-24)
+      toolSchemaTelemetry: null,
+      runProfileTelemetry: null,
+      toolAllocatorTelemetry: null,
+      turnPlanningTelemetry: null,
+      clientRequest: null,
+      assistantResponse: payload.content,
+    }
+    return [...turnContexts, fallbackSnapshot].slice(-24)
+  }
 
   return turnContexts.map((context) =>
     context.turn === payload.turn

@@ -46,14 +46,21 @@ class AgentSkillRepository {
   /** 角色可见的技能 descriptor（不含全文）；不按选中过滤，模型据此按需 tool_read。 */
   public listSkillsForRole(
     roleId: AgentRoleId,
-    _selectedSkillIds: string[] = [],
+    selectedSkillIds: string[] = [],
     workspaceSpace?: WorkspaceSpaceKind,
-    workspaceRoot?: Nullable<string>
+    workspaceRoot?: LooseOptional<string>,
+    promptFeatures: readonly ChatPromptFeatureId[] = []
   ): AgentSkillDescriptor[] {
     this.reloadIfNeeded()
-    return this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot).map((skill) =>
-      this.toDescriptor(skill)
-    )
+    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
+    const featureSet = new Set(promptFeatures)
+    return this.getDefinitionsForRole(
+      roleId,
+      workspaceSpace,
+      workspaceRoot,
+      selected,
+      featureSet
+    ).map((skill) => this.toDescriptor(skill))
   }
 
   /** 注入系统提示的技能段：角色身份技能注入全文，普通 skill 命中后只注入读取链接。 */
@@ -62,7 +69,7 @@ class AgentSkillRepository {
     selectedSkillIds: string[] = [],
     promptFeatures: readonly ChatPromptFeatureId[] = [],
     workspaceSpace?: WorkspaceSpaceKind,
-    workspaceRoot?: Nullable<string>
+    workspaceRoot?: LooseOptional<string>
   ): string {
     this.reloadIfNeeded()
     const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
@@ -70,7 +77,13 @@ class AgentSkillRepository {
     const fullMarkdown: string[] = []
     const linkedSkills: AgentSkillDefinition[] = []
 
-    const definitionsInSpace = this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot)
+    const definitionsInSpace = this.getDefinitionsForRole(
+      roleId,
+      workspaceSpace,
+      workspaceRoot,
+      selected,
+      featureSet
+    )
     for (const skill of definitionsInSpace) {
       if (this.shouldInjectFullMarkdown(skill)) {
         fullMarkdown.push(skill.markdown.trim())
@@ -102,22 +115,32 @@ class AgentSkillRepository {
     skillId: string,
     selectedSkillIds: string[] = [],
     workspaceSpace?: WorkspaceSpaceKind,
-    workspaceRoot?: Nullable<string>
+    workspaceRoot?: LooseOptional<string>,
+    promptFeatures: readonly ChatPromptFeatureId[] = []
   ): Nullable<AgentSkillDefinition> {
     this.reloadIfNeeded()
     const normalizedId = skillId.trim()
     if (!normalizedId) return null
 
-    const skill = this.getDefinitionsForRole(roleId, workspaceSpace, workspaceRoot).find(
-      (candidate) => candidate.id === normalizedId
-    )
+    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
+    const featureSet = new Set(promptFeatures)
+    const skill = this.getDefinitionsForRole(
+      roleId,
+      workspaceSpace,
+      workspaceRoot,
+      selected,
+      featureSet
+    ).find((candidate) => candidate.id === normalizedId)
     if (skill) return { ...skill }
 
     // 与注入侧同一契约:显式选中的技能即使不在当前空间的泛化索引里也允许读取,
     // 否则"命中 Skill"段让模型去读、读取却 404,选中意图断在半路。
-    const selected = new Set(selectedSkillIds.map((id) => id.trim()).filter(Boolean))
     if (!selected.has(normalizedId)) return null
-    const selectedSkill = this.getDefinitionForRoleIgnoringSpace(roleId, normalizedId, workspaceRoot)
+    const selectedSkill = this.getDefinitionForRoleIgnoringSpace(
+      roleId,
+      normalizedId,
+      workspaceRoot
+    )
     return selectedSkill ? { ...selectedSkill } : null
   }
 
@@ -183,7 +206,9 @@ class AgentSkillRepository {
   private getDefinitionsForRole(
     roleId: AgentRoleId,
     workspaceSpace?: WorkspaceSpaceKind,
-    workspaceRoot?: Nullable<string>
+    workspaceRoot?: LooseOptional<string>,
+    selectedSkillIds: ReadonlySet<string> = new Set(),
+    promptFeatures: ReadonlySet<ChatPromptFeatureId> = new Set()
   ): AgentSkillDefinition[] {
     return [...(this.roleSkillIds.get(roleId) ?? [])]
       .map((skillId) => this.skillsById.get(skillId))
@@ -191,7 +216,24 @@ class AgentSkillRepository {
       .filter((skill) => !isFalse(skill.enabled))
       .filter((skill) => this.isSkillVisibleInWorkspace(skill, workspaceSpace))
       .filter((skill) => this.isSkillVisibleForProjectRoot(skill, workspaceRoot))
+      .filter((skill) =>
+        this.isSkillVisibleForPromptFeatures(skill, selectedSkillIds, promptFeatures)
+      )
       .sort((left, right) => left.priority - right.priority || left.id.localeCompare(right.id))
+  }
+
+  /**
+   * 带 autoInjectPromptFeatures 的 Skill 是已启用插件的操作手册：插件未启用时不进入
+   * 当前 Skills 索引。插件是否存在、如何申请由独立的 workspace plugin prompt 段说明。
+   */
+  private isSkillVisibleForPromptFeatures(
+    skill: AgentSkillDefinition,
+    selectedSkillIds: ReadonlySet<string>,
+    promptFeatures: ReadonlySet<ChatPromptFeatureId>
+  ): boolean {
+    const requiredFeatures = skill.autoInjectPromptFeatures ?? []
+    if (requiredFeatures.isEmpty || selectedSkillIds.has(skill.id)) return true
+    return requiredFeatures.some((feature) => promptFeatures.has(feature))
   }
 
   /**
@@ -201,7 +243,7 @@ class AgentSkillRepository {
   private getDefinitionForRoleIgnoringSpace(
     roleId: AgentRoleId,
     skillId: string,
-    workspaceRoot?: Nullable<string>
+    workspaceRoot?: LooseOptional<string>
   ): Nullable<AgentSkillDefinition> {
     if (!this.roleSkillIds.get(roleId)?.has(skillId)) return null
     const skill = this.skillsById.get(skillId)
@@ -213,15 +255,11 @@ class AgentSkillRepository {
   /** 项目级技能根级精筛：只在会话活跃根等于其来源项目根时可见（多项目互不泄漏）。 */
   private isSkillVisibleForProjectRoot(
     skill: AgentSkillDefinition,
-    workspaceRoot?: Nullable<string>
+    workspaceRoot?: LooseOptional<string>
   ): boolean {
     if (!skill.projectRoot) return true
     if (!workspaceRoot?.trim()) return false
-    try {
-      return resolve(workspaceRoot) === resolve(skill.projectRoot)
-    } catch {
-      return false
-    }
+    return resolve(workspaceRoot) === resolve(skill.projectRoot)
   }
 
   private isSkillVisibleInWorkspace(

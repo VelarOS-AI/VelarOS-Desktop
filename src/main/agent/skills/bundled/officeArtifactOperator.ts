@@ -1,12 +1,12 @@
 const officeArtifactOperatorSkillMarkdown = `---
 name: Office 操作
-description: 当 Office 相关插件已开启，且用户要创建、编辑、预览、转换 Word、Excel、PowerPoint、PDF 或 LaTeX PDF 文件时使用。
+description: 在系统工作区创建、编辑、预览或转换 Word、Excel、PowerPoint、PDF 与 LaTeX PDF 文件时使用。
 version: 1.0.0
 ---
 
 # Office 操作
 
-使用 VelarOS Office 工具处理真实办公文件。开启 Office 相关 Prompt Feature 后，本 skill 会随角色提示自动命中。
+使用当前已暴露的 Office 工具处理真实办公文件。本 Skill 只在对应能力启用后进入当前工作区索引。
 
 ## 核心原则
 

@@ -18,9 +18,10 @@ interface ChatDebugPromptSectionProps {
 function hasPromptPreviewContent(snapshot: ChatTurnContextSnapshot): boolean {
   return (
     !!snapshot.systemPrompt?.trim() ||
+    !!snapshot.contextPhaseTelemetry ||
     !!snapshot.roleLabel ||
     !!snapshot.roleDescription ||
-    !!snapshot.roleSkillMarkdown ||
+    !!snapshot.activeSkillMarkdown ||
     !!snapshot.devEnvironmentContext ||
     !snapshot.promptSegments.isEmpty ||
     !snapshot.skippedPromptSegments.isEmpty
@@ -30,7 +31,8 @@ function hasPromptPreviewContent(snapshot: ChatTurnContextSnapshot): boolean {
 export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {
   const { t, locale } = useI18n()
 
-  if (!snapshot || !hasPromptPreviewContent(snapshot)) return (
+  if (!snapshot || !hasPromptPreviewContent(snapshot))
+    return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('debug.noPromptPreview')}
       </Paragraph>
@@ -38,6 +40,34 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
 
   return (
     <section className={styles.systemPromptSection}>
+      {!!snapshot.contextPhaseTelemetry && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.contextPhase')}
+          </Paragraph>
+          <Stack gap="xs">
+            <Paragraph spacing="none" className={styles.empty}>
+              {snapshot.contextPhaseTelemetry.phase === 'bootstrap'
+                ? t('debug.contextPhaseBootstrap')
+                : t('debug.contextPhaseOperational')}
+            </Paragraph>
+            <Paragraph spacing="none" className={styles.empty}>
+              {t('debug.contextPhaseReason', {
+                reason: snapshot.contextPhaseTelemetry.reason,
+              })}
+            </Paragraph>
+            <Paragraph spacing="none" className={styles.empty}>
+              {t('debug.contextPhaseMetrics', {
+                promptChars: snapshot.contextPhaseTelemetry.systemPromptChars,
+                toolCount: snapshot.contextPhaseTelemetry.allowedToolCount,
+                schemaChars: snapshot.contextPhaseTelemetry.toolSchemaChars,
+                schemaTokens: snapshot.contextPhaseTelemetry.estimatedToolSchemaTokens,
+              })}
+            </Paragraph>
+          </Stack>
+        </section>
+      )}
+
       {(!!snapshot.roleLabel || !!snapshot.roleDescription) && (
         <section className={styles.block}>
           <Paragraph spacing="none" className={styles.blockTitle}>
@@ -84,10 +114,10 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
                 </Paragraph>
                 {snapshot.roleRuntimeModel.resolutionTrace &&
                   !snapshot.roleRuntimeModel.resolutionTrace.isEmpty && (
-                  <pre className={styles.code}>
-                    {formatDebugValue(snapshot.roleRuntimeModel.resolutionTrace)}
-                  </pre>
-                )}
+                    <pre className={styles.code}>
+                      {formatDebugValue(snapshot.roleRuntimeModel.resolutionTrace)}
+                    </pre>
+                  )}
                 {!!snapshot.roleRuntimeModel.fallbackReason && (
                   <Paragraph spacing="none" className={styles.empty}>
                     {snapshot.roleRuntimeModel.fallbackReason}
@@ -99,12 +129,12 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
         </section>
       )}
 
-      {!!snapshot.roleSkillMarkdown && (
+      {!!snapshot.activeSkillMarkdown && (
         <section className={styles.block}>
           <Paragraph spacing="none" className={styles.blockTitle}>
-            {t('debug.roleSkill')}
+            {t('debug.activeSkills')}
           </Paragraph>
-          <pre className={styles.code}>{snapshot.roleSkillMarkdown}</pre>
+          <pre className={styles.code}>{snapshot.activeSkillMarkdown}</pre>
         </section>
       )}
 

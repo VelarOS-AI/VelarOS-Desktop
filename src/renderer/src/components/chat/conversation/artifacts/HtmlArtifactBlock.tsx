@@ -13,11 +13,14 @@ import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
-import { WidgetFrame } from '@components/debug/toolRenders/widget/WidgetFrame'
-import { WidgetFullscreenLayer } from '@components/debug/toolRenders/widget/WidgetFullscreenLayer'
-import { buildWidgetExportHtml } from '@components/debug/toolRenders/widget/widgetHtmlDocument'
-import { WidgetToolbarSection } from '@components/debug/toolRenders/widget/WidgetToolbarSection'
-import { DEFAULT_WIDGET_HEIGHT } from '@components/debug/toolRenders/widget/widgetToolConstants'
+import {
+  DEFAULT_HTML_PREVIEW_HEIGHT,
+  HTML_PREVIEW_ERROR_EVENT,
+} from '@components/htmlPreview/htmlPreviewConstants'
+import { buildPortableHtmlDocument } from '@components/htmlPreview/htmlPreviewDocument'
+import { HtmlPreviewFrame } from '@components/htmlPreview/HtmlPreviewFrame'
+import { HtmlPreviewFullscreenLayer } from '@components/htmlPreview/HtmlPreviewFullscreenLayer'
+import { HtmlPreviewToolbar } from '@components/htmlPreview/HtmlPreviewToolbar'
 import { useEventListener, useTimerScope } from '@hooks/generic'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
@@ -32,7 +35,7 @@ import {
 } from './htmlArtifactPresentation'
 import { HtmlArtifactSourceCode } from './HtmlArtifactSourceCode'
 
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
 
 interface HtmlArtifactScrollAnchor {
   container: HTMLElement | Window
@@ -116,7 +119,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   const shellRef = useRef<HTMLDivElement>(null)
   const pendingScrollAnchorRef = useRef<Nullable<HtmlArtifactScrollAnchor>>(null)
   const title = block.title.trim() || t('chat.htmlArtifactDefaultTitle')
-  // 与 widget 同一套剥壳:artifact 协议内容也可能被模型用 CDATA/代码围栏整体包裹。
+  // 与 Widget 并列消费同一个中立预览适配层:协议内容可能被 CDATA/代码围栏整体包裹。
   const artifactHtml = normalizeHtmlArtifactSource(block.html)
   const artifactPatches = block.patches ?? []
   const hasRenderableArtifact = !!artifactHtml
@@ -129,7 +132,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   const htmlDocument = useMemo(
     () =>
       presentation.inline === 'artifact'
-        ? buildWidgetExportHtml(artifactHtml, artifactPatches)
+        ? buildPortableHtmlDocument(artifactHtml, artifactPatches)
         : '',
     [artifactHtml, artifactPatches, presentation.inline]
   )
@@ -202,7 +205,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
 
   // 自动修复已移除:iframe 渲染真损坏时只在卡片内联提示,由用户决定重试(重载 iframe),
   // 不再向对话注入任何消息。良性运行时错误静默忽略。
-  useEventListener('velaros:widget-error', (event: Event) => {
+  useEventListener(HTML_PREVIEW_ERROR_EVENT, (event: Event) => {
     if (!(event instanceof CustomEvent) || !isObject(event.detail)) return
     const detail = event.detail as Record<string, unknown>
     if (detail.artifactId !== block.artifactId) return
@@ -229,31 +232,31 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
     }
   }, [reloadKey, showCode, timers])
 
-  // 全屏层(与 widget 卡共用一套):流式半成品在层内增量更新、不参与聊天流布局;用户关闭
+  // 全屏层由中立预览适配层提供:流式半成品在层内增量更新、不参与聊天流布局;用户关闭
   // 只收起预览、不影响协议继续生成;生成完毕自动落回页面,亦可随时经工具组全屏按钮重开。
   const fullscreenLayer = (
-    <WidgetFullscreenLayer
+    <HtmlPreviewFullscreenLayer
       open={layerOpen}
       onOpenChange={handleLayerOpenChange}
       title={title}
       statusText={block.isStreaming ? t('chat.htmlArtifactLoading') : undefined}
     >
       {hasRenderableArtifact && (
-        <WidgetFrame
+        <HtmlPreviewFrame
           html={artifactHtml}
           artifactId={block.artifactId}
           fillHost
           fitViewportWidth
           patches={artifactPatches}
           patchRevision={block.patchRevision ?? artifactPatches.length}
-          initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
+          initialHeight={block.initialHeight ?? DEFAULT_HTML_PREVIEW_HEIGHT}
           protocolText={block.protocolText ?? artifactHtml}
           reloadKey={reloadKey}
           sizeLockReady={false}
           title={title}
         />
       )}
-    </WidgetFullscreenLayer>
+    </HtmlPreviewFullscreenLayer>
   )
 
   // 无壳渲染：制品直接融进聊天页,不加卡片外框/标题栏;工具按钮悬浮右上角,hover 才显。
@@ -262,7 +265,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
       <div ref={shellRef} className={styles.chromelessRoot}>
         {presentation.inline === 'artifact' && (
           <div className={styles.floatingActions}>
-            <WidgetToolbarSection
+            <HtmlPreviewToolbar
               copyLabel={t('chat.htmlArtifactCopyCode')}
               copiedLabel={t('chat.codeBlockCopied')}
               copyValue={htmlDocument}
@@ -299,14 +302,14 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
               <Text>{t('chat.htmlArtifactLoading')}</Text>
             </div>
             {hasRenderableArtifact && (
-              <WidgetFrame
+              <HtmlPreviewFrame
                 html={artifactHtml}
                 artifactId={block.artifactId}
                 fillHost
                 fitViewportWidth
                 patches={artifactPatches}
                 patchRevision={block.patchRevision ?? artifactPatches.length}
-                initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
+                initialHeight={block.initialHeight ?? DEFAULT_HTML_PREVIEW_HEIGHT}
                 protocolText={block.protocolText ?? artifactHtml}
                 reloadKey={reloadKey}
                 sizeLockReady={false}
@@ -327,13 +330,13 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
                 </Button>
               </div>
             )}
-            <WidgetFrame
+            <HtmlPreviewFrame
               html={artifactHtml}
               artifactId={block.artifactId}
               fitViewportWidth
               patches={artifactPatches}
               patchRevision={block.patchRevision ?? artifactPatches.length}
-              initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
+              initialHeight={block.initialHeight ?? DEFAULT_HTML_PREVIEW_HEIGHT}
               protocolText={block.protocolText ?? artifactHtml}
               reloadKey={reloadKey}
               title={title}

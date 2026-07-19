@@ -4,8 +4,9 @@ import {
   type AgentRunRecord,
   type CodingContextCoordinator,
   type CrewDebugSnapshot,
+  type PrimaryAgentProfile,
   type QueryLoop,
-  type SoloProfile,
+  resolveAgentContextPhase,
   type SoloStreamLoop,
   type WorkspaceCrewDebugScope,
   type WorkspaceCrewPresenceSnapshot,
@@ -138,7 +139,7 @@ class AgentRunner {
   /** 子 Agent 的非流式 query 循环。 */
   private readonly queryLoop: QueryLoop<ToolContext, ExecutionEventBus>
   /** 解析主 Agent 允许的工具、角色和提示词能力。 */
-  private readonly primaryAgentProfile: SoloProfile
+  private readonly primaryAgentProfile: PrimaryAgentProfile
   /** 按需子智能体派发器。 */
   private readonly subAgentDispatcher: SubAgentDispatcher
   /** 声明式 Workflow 到既有子智能体派发链的无特权桥。 */
@@ -465,20 +466,18 @@ class AgentRunner {
           : undefined
         const sessionContextSnapshot =
           await this.chatStateStore.loadSessionContextSnapshot(sessionId)
-        const workspaceCrew = optionalWhenLazy(
-          surfaceRunPolicy.allowWorkspaceCrew,
-          () =>
-            this.workspaceCrew.createRuntimeForTurn({
-              parentCrewSessionId: sessionId,
-              abortController,
-              config: loopConfig,
-              dispatchConfig,
-              disabledToolNames: systemConfig.disabledToolNames,
-              events,
-              hostSandbox: hostSandboxApi,
-              resolution,
-              thinkingDepth,
-            })
+        const workspaceCrew = optionalWhenLazy(surfaceRunPolicy.allowWorkspaceCrew, () =>
+          this.workspaceCrew.createRuntimeForTurn({
+            parentCrewSessionId: sessionId,
+            abortController,
+            config: loopConfig,
+            dispatchConfig,
+            disabledToolNames: systemConfig.disabledToolNames,
+            events,
+            hostSandbox: hostSandboxApi,
+            resolution,
+            thinkingDepth,
+          })
         )
         const toolContext = this.contextHelper.buildToolContext({
           abortController,
@@ -525,40 +524,34 @@ class AgentRunner {
                   `Agent surface "${surfaceProfile.id}" does not allow sub-agent queries.`
                 )
               },
-          dispatchSubAgent: optionalWhen(
-            surfaceRunPolicy.allowSubAgents,
-            async (input) => {
-              if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
-                throw new AppError(
-                  'PERMISSION',
-                  'Sub-agent dispatch is only available from the project workspace.'
-                )
-              }
-              return this.subAgentDispatcher.dispatch({
-                input,
-                parentCtx: toolContext,
-                events,
-                config: dispatchConfig,
-              })
+          dispatchSubAgent: optionalWhen(surfaceRunPolicy.allowSubAgents, async (input) => {
+            if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+              throw new AppError(
+                'PERMISSION',
+                'Sub-agent dispatch is only available from the project workspace.'
+              )
             }
-          ),
-          runAgentWorkflow: optionalWhen(
-            surfaceRunPolicy.allowSubAgents,
-            async (input) => {
-              if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
-                throw new AppError(
-                  'PERMISSION',
-                  'Agent workflows are only available from the project workspace.'
-                )
-              }
-              return this.workflowCoordinator.run({
-                input,
-                parentCtx: toolContext,
-                events,
-                config: dispatchConfig,
-              })
+            return this.subAgentDispatcher.dispatch({
+              input,
+              parentCtx: toolContext,
+              events,
+              config: dispatchConfig,
+            })
+          }),
+          runAgentWorkflow: optionalWhen(surfaceRunPolicy.allowSubAgents, async (input) => {
+            if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+              throw new AppError(
+                'PERMISSION',
+                'Agent workflows are only available from the project workspace.'
+              )
             }
-          ),
+            return this.workflowCoordinator.run({
+              input,
+              parentCtx: toolContext,
+              events,
+              config: dispatchConfig,
+            })
+          }),
           readBackgroundJobOutput: loopConfig.readBackgroundJobOutput,
           waitBackgroundJobs: loopConfig.waitBackgroundJobs,
           cancelBackgroundJob: loopConfig.cancelBackgroundJob,
@@ -573,8 +566,19 @@ class AgentRunner {
           agentSurfaceId: surfaceProfile.id,
           hasProjectWorkspace,
         })
+        const initialContextPhase = resolveAgentContextPhase({
+          turn: 1,
+          history: messages,
+          agentSurfaceId: surfaceProfile.id,
+          unattended: loopConfig.unattended,
+          goalMode: loopConfig.goalMode,
+          selectedSkillIds: loopConfig.selectedSkillIds,
+          promptFeatures: loopConfig.promptFeatures,
+        })
         const shouldCollectCodingContext = surfaceRunPolicy.shouldCollectCodingContext
-        const codingSignals = shouldCollectCodingContext
+        const shouldCollectInitialCodingContext =
+          shouldCollectCodingContext && initialContextPhase.phase === 'operational'
+        const codingSignals = shouldCollectInitialCodingContext
           ? await this.codingContextCoordinator.collectSignals(messages, {
               developerContext: loopConfig.developerContext,
               sessionLineage: loopConfig.sessionLineage,
@@ -585,13 +589,16 @@ class AgentRunner {
           sessionId,
           agentSurfaceId: surfaceProfile.id,
           hasProjectWorkspace,
+          contextPhase: initialContextPhase.phase,
           hasCodingSignals: !!codingSignals,
           durationMs: Date.now() - contextStartedAt,
         })
         // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
         const history: ModelMessage[] = [...messages]
         const executionStartedAt = Date.now()
-        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(loopConfig.goalMode)
+        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(
+          loopConfig.goalMode
+        )
         executionTimers.after(
           executionWallClockDeadlineMs,
           () => {

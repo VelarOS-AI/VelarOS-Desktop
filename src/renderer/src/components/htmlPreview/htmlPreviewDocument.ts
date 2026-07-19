@@ -10,33 +10,34 @@ import {
   normalizeHtmlArtifactSource,
 } from '@velaros/html-artifacts'
 
-import { WIDGET_DESIGN_CSS, WIDGET_SVG_FIT_CSS } from './widgetDesignCss'
 import {
-  WIDGET_MSG_ERROR,
-  WIDGET_MSG_GENERIC,
-  WIDGET_MSG_OPEN_LINK,
-  WIDGET_MSG_PATCH,
-  WIDGET_MSG_RENDER,
-  WIDGET_MSG_RESIZE,
-  WIDGET_MSG_SEND_PROMPT,
-} from './widgetToolConstants'
+  HTML_PREVIEW_MAX_REPORTED_HEIGHT,
+  HTML_PREVIEW_MSG_ERROR,
+  HTML_PREVIEW_MSG_GENERIC,
+  HTML_PREVIEW_MSG_OPEN_LINK,
+  HTML_PREVIEW_MSG_PATCH,
+  HTML_PREVIEW_MSG_RENDER,
+  HTML_PREVIEW_MSG_RESIZE,
+  HTML_PREVIEW_MSG_SEND_PROMPT,
+} from './htmlPreviewConstants'
+import { HTML_PREVIEW_DESIGN_CSS, HTML_PREVIEW_SVG_FIT_CSS } from './htmlPreviewDesignCss'
 
-const WIDGET_ROOT_ID = 'velaros-widget-root'
-const WIDGET_BRIDGE_MESSAGES = {
-  render: WIDGET_MSG_RENDER,
-  patch: WIDGET_MSG_PATCH,
-  resize: WIDGET_MSG_RESIZE,
-  sendPrompt: WIDGET_MSG_SEND_PROMPT,
-  openLink: WIDGET_MSG_OPEN_LINK,
-  generic: WIDGET_MSG_GENERIC,
-  error: WIDGET_MSG_ERROR,
+const HTML_PREVIEW_ROOT_ID = 'velaros-html-preview-root'
+const HTML_PREVIEW_BRIDGE_MESSAGES = {
+  render: HTML_PREVIEW_MSG_RENDER,
+  patch: HTML_PREVIEW_MSG_PATCH,
+  resize: HTML_PREVIEW_MSG_RESIZE,
+  sendPrompt: HTML_PREVIEW_MSG_SEND_PROMPT,
+  openLink: HTML_PREVIEW_MSG_OPEN_LINK,
+  generic: HTML_PREVIEW_MSG_GENERIC,
+  error: HTML_PREVIEW_MSG_ERROR,
 } as const
 
-export function getWidgetCodeLanguage(widgetCode: string): string {
-  return inferHtmlArtifactContentKind(widgetCode) === 'svg' ? 'svg' : 'html'
+export function getHtmlPreviewCodeLanguage(source: string): string {
+  return inferHtmlArtifactContentKind(source) === 'svg' ? 'svg' : 'html'
 }
 
-function resolveWidgetBodyStyle(kind: HtmlArtifactContentKind): string {
+function resolveHtmlPreviewBodyStyle(kind: HtmlArtifactContentKind): string {
   return kind === 'svg'
     ? 'margin:0;width:100%;min-height:100%;overscroll-behavior:contain;background:transparent;color:var(--color-text-primary);'
     : 'margin:0;padding:16px;overscroll-behavior:contain;font-family:var(--font-sans);background:transparent;color:var(--color-text-primary);'
@@ -79,40 +80,41 @@ function buildBrandTokenRootCss(): string {
   }
 }
 
-function buildWidgetDocumentOptions(widgetCode: string): HtmlArtifactDocumentOptions {
-  const contentKind = inferHtmlArtifactContentKind(widgetCode)
+function buildHtmlPreviewDocumentOptions(source: string): HtmlArtifactDocumentOptions {
+  const contentKind = inferHtmlArtifactContentKind(source)
 
   return {
     contentKind,
     // 品牌 token 覆盖块必须排在沙箱基础 CSS 之后,才能覆盖后者的硬编码浅色默认值。
-    designCss: `${WIDGET_DESIGN_CSS}${buildBrandTokenRootCss()}`,
-    svgFitCss: WIDGET_SVG_FIT_CSS,
-    bodyStyle: resolveWidgetBodyStyle(contentKind),
-    bridgeMessages: WIDGET_BRIDGE_MESSAGES,
+    designCss: `${HTML_PREVIEW_DESIGN_CSS}${buildBrandTokenRootCss()}`,
+    svgFitCss: HTML_PREVIEW_SVG_FIT_CSS,
+    bodyStyle: resolveHtmlPreviewBodyStyle(contentKind),
+    bridgeMessages: HTML_PREVIEW_BRIDGE_MESSAGES,
+    maxReportedHeight: HTML_PREVIEW_MAX_REPORTED_HEIGHT,
   }
 }
 
-export function buildWidgetHtml(
-  widgetCode: string,
+export function buildHtmlPreviewDocument(
+  source: string,
   patches: readonly HtmlArtifactRenderPatch[] = []
 ): string {
-  return buildHtmlArtifactDocument(widgetCode, {
-    ...buildWidgetDocumentOptions(widgetCode),
+  return buildHtmlArtifactDocument(source, {
+    ...buildHtmlPreviewDocumentOptions(source),
     initialPatches: patches,
   })
 }
 
-export function buildWidgetFrameShellHtml(widgetCode: string): string {
+export function buildHtmlPreviewFrameShell(source: string): string {
   return buildHtmlArtifactShellDocument({
-    ...buildWidgetDocumentOptions(widgetCode),
-    rootId: WIDGET_ROOT_ID,
+    ...buildHtmlPreviewDocumentOptions(source),
+    rootId: HTML_PREVIEW_ROOT_ID,
   })
 }
 
 // —— 纯净导出文档(查看源码/复制/下载共用) ——
 // 只含页面自身需要的东西:meta、基础视觉 CSS(设计 CSS+品牌 token 快照)、模型内容与已应用
 // 的补丁;不带桥接/测量/补丁运行时等宿主内部逻辑,双击即可独立运行(用户裁定:三个导出面
-// 一致且纯净)。渲染 iframe 仍走内部壳(buildWidgetFrameShellHtml),两者职责分离。
+// 一致且纯净)。渲染 iframe 仍走内部壳(buildHtmlPreviewFrameShell),两者职责分离。
 
 function applyExportPatch(doc: Document, patch: HtmlArtifactRenderPatch): void {
   if (patch.type === 'style') {
@@ -154,13 +156,13 @@ function applyExportPatch(doc: Document, patch: HtmlArtifactRenderPatch): void {
   target.innerHTML = patch.html
 }
 
-export function buildWidgetExportHtml(
-  widgetCode: string,
+export function buildPortableHtmlDocument(
+  sourceHtml: string,
   patches: readonly HtmlArtifactRenderPatch[] = []
 ): string {
-  const source = normalizeHtmlArtifactSource(widgetCode)
+  const source = normalizeHtmlArtifactSource(sourceHtml)
   const contentKind = inferHtmlArtifactContentKind(source)
-  const svgCss = contentKind === 'svg' ? WIDGET_SVG_FIT_CSS : ''
+  const svgCss = contentKind === 'svg' ? HTML_PREVIEW_SVG_FIT_CSS : ''
 
   const doc = document.implementation.createHTMLDocument('')
   const charset = doc.createElement('meta')
@@ -169,7 +171,7 @@ export function buildWidgetExportHtml(
   viewport.setAttribute('name', 'viewport')
   viewport.setAttribute('content', 'width=device-width,initial-scale=1')
   const baseStyle = doc.createElement('style')
-  baseStyle.textContent = `${WIDGET_DESIGN_CSS}${buildBrandTokenRootCss()}${svgCss}body{${resolveWidgetBodyStyle(contentKind)}}`
+  baseStyle.textContent = `${HTML_PREVIEW_DESIGN_CSS}${buildBrandTokenRootCss()}${svgCss}body{${resolveHtmlPreviewBodyStyle(contentKind)}}`
   doc.head.append(charset, viewport, baseStyle)
 
   doc.body.innerHTML = source

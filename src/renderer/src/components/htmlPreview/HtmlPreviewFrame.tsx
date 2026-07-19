@@ -1,31 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { readStringScalar as readString } from '@utils'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import {
+  HTML_ARTIFACT_WHEEL_MESSAGE_TYPE,
   type HtmlArtifactFrameFit,
   type HtmlArtifactRenderPatch,
   normalizeHtmlArtifactExternalUrl,
   resolveHtmlArtifactFrameFit,
-  WIDGET_WHEEL_MESSAGE_TYPE,
 } from '@velaros/html-artifacts'
 
 import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { readString } from './widgetArgs.utils'
-import { buildWidgetFrameShellHtml } from './widgetHtmlDocument'
 import {
-  WIDGET_IFRAME_SANDBOX,
-  WIDGET_MSG_ERROR,
-  WIDGET_MSG_OPEN_LINK,
-  WIDGET_MSG_PATCH,
-  WIDGET_MSG_RENDER,
-  WIDGET_MSG_RESIZE,
-  WIDGET_MSG_SEND_PROMPT,
-} from './widgetToolConstants'
+  HTML_PREVIEW_ERROR_EVENT,
+  HTML_PREVIEW_IFRAME_SANDBOX,
+  HTML_PREVIEW_MSG_ERROR,
+  HTML_PREVIEW_MSG_OPEN_LINK,
+  HTML_PREVIEW_MSG_PATCH,
+  HTML_PREVIEW_MSG_RENDER,
+  HTML_PREVIEW_MSG_RESIZE,
+  HTML_PREVIEW_MSG_SEND_PROMPT,
+  HTML_PREVIEW_PROMPT_EVENT,
+} from './htmlPreviewConstants'
+import { buildHtmlPreviewFrameShell } from './htmlPreviewDocument'
 
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -65,7 +67,7 @@ function readHostWidth(host: Nullable<HTMLDivElement>): Nullable<number> {
   return readFrameMeasure(host.getBoundingClientRect().width)
 }
 
-export interface WidgetFrameProps {
+export interface HtmlPreviewFrameProps {
   html: string
   artifactId?: string
   fillHost?: boolean
@@ -79,7 +81,7 @@ export interface WidgetFrameProps {
   title: string
 }
 
-export function WidgetFrame({
+export function HtmlPreviewFrame({
   html,
   artifactId,
   fillHost = false,
@@ -91,7 +93,7 @@ export function WidgetFrame({
   protocolText,
   sizeLockReady = true,
   title,
-}: WidgetFrameProps): React.ReactElement {
+}: HtmlPreviewFrameProps): React.ReactElement {
   const { ref: hostRef, isIntersecting: isInViewport } = useIntersectionObserver<HTMLDivElement>({
     threshold: 0.01,
   })
@@ -104,7 +106,7 @@ export function WidgetFrame({
   const frameFitFinalizedRef = useRef(false)
   const frameFitFinalizeTimerRef = useRef<Nullable<TimerLease>>(null)
   const [frameFit, setFrameFit] = useState<HtmlArtifactFrameFit>(() => frameFitRef.current)
-  const timers = useTimerScope('WidgetFrame')
+  const timers = useTimerScope('HtmlPreviewFrame')
   const titleLatest = useLatest(title)
   const artifactIdLatest = useLatest(artifactId)
   const htmlLatest = useLatest(html)
@@ -126,12 +128,16 @@ export function WidgetFrame({
 
     if (!sizeLockReadyLatest.current || !frameFitRef.current.locked) return
 
-    frameFitFinalizeTimerRef.current = timers.after(420, () => {
-      frameFitFinalizeTimerRef.current = null
-      if (sizeLockReadyLatest.current && frameFitRef.current.locked) {
-        frameFitFinalizedRef.current = true
-      }
-    }, { label: 'htmlArtifact.fit.finalize' })
+    frameFitFinalizeTimerRef.current = timers.after(
+      420,
+      () => {
+        frameFitFinalizeTimerRef.current = null
+        if (sizeLockReadyLatest.current && frameFitRef.current.locked) {
+          frameFitFinalizedRef.current = true
+        }
+      },
+      { label: 'htmlArtifact.fit.finalize' }
+    )
   })
 
   const postRenderMessage = useMemoizedFn((): void => {
@@ -140,7 +146,7 @@ export function WidgetFrame({
 
     iframeWindow.postMessage(
       {
-        type: WIDGET_MSG_RENDER,
+        type: HTML_PREVIEW_MSG_RENDER,
         html: htmlLatest.current,
         patches: patchesLatest.current,
       },
@@ -158,7 +164,7 @@ export function WidgetFrame({
 
     iframeWindow.postMessage(
       {
-        type: WIDGET_MSG_PATCH,
+        type: HTML_PREVIEW_MSG_PATCH,
         patches: nextPatches,
       },
       '*'
@@ -226,14 +232,14 @@ export function WidgetFrame({
     }
 
     const createBlobUrl = (): string => {
-      const shellHtml = buildWidgetFrameShellHtml(htmlLatest.current)
+      const shellHtml = buildHtmlPreviewFrameShell(htmlLatest.current)
       return URL.createObjectURL(new Blob([shellHtml], { type: 'text/html' }))
     }
     const iframe = document.createElement('iframe')
     iframe.className = styles.frame
     iframe.title = title
     iframe.referrerPolicy = 'no-referrer'
-    iframe.setAttribute('sandbox', WIDGET_IFRAME_SANDBOX)
+    iframe.setAttribute('sandbox', HTML_PREVIEW_IFRAME_SANDBOX)
     applyFrameFitToIframe(iframe, frameFitRef.current, fillHost)
     iframe.style.opacity = '0'
 
@@ -286,7 +292,7 @@ export function WidgetFrame({
     }
     if (!data || !isObject(data)) return
 
-    if (data.type === WIDGET_MSG_RESIZE) {
+    if (data.type === HTML_PREVIEW_MSG_RESIZE) {
       if (!isTrue(data.rendered)) return
 
       const naturalHeight = readFrameMeasure(data.naturalHeight) ?? readFrameMeasure(data.height)
@@ -322,7 +328,7 @@ export function WidgetFrame({
       return
     }
 
-    if (data.type === WIDGET_WHEEL_MESSAGE_TYPE) {
+    if (data.type === HTML_ARTIFACT_WHEEL_MESSAGE_TYPE) {
       const wheelData = data as { deltaY?: unknown; deltaX?: unknown }
       scrollHostContainer(
         isNumber(wheelData.deltaY) ? wheelData.deltaY : 0,
@@ -331,11 +337,11 @@ export function WidgetFrame({
       return
     }
 
-    if (data.type === WIDGET_MSG_SEND_PROMPT) {
+    if (data.type === HTML_PREVIEW_MSG_SEND_PROMPT) {
       const prompt = readString(data.prompt)
       if (prompt) {
         window.dispatchEvent(
-          new CustomEvent('velaros:widget-prompt', {
+          new CustomEvent(HTML_PREVIEW_PROMPT_EVENT, {
             detail: { prompt, title: titleLatest.current },
           })
         )
@@ -343,7 +349,7 @@ export function WidgetFrame({
       return
     }
 
-    if (data.type === WIDGET_MSG_OPEN_LINK) {
+    if (data.type === HTML_PREVIEW_MSG_OPEN_LINK) {
       const url = readString(data.url)
       const externalUrl = normalizeHtmlArtifactExternalUrl(url)
       if (externalUrl) {
@@ -352,14 +358,14 @@ export function WidgetFrame({
       return
     }
 
-    if (data.type === WIDGET_MSG_ERROR) {
+    if (data.type === HTML_PREVIEW_MSG_ERROR) {
       const message = readString(data.message)
       if (message) {
         const phase = readString(data.phase)
         const patchType = readString(data.patchType)
         const patchId = readString(data.patchId)
         window.dispatchEvent(
-          new CustomEvent('velaros:widget-error', {
+          new CustomEvent(HTML_PREVIEW_ERROR_EVENT, {
             detail: {
               message,
               artifactId: artifactIdLatest.current,
@@ -382,7 +388,10 @@ export function WidgetFrame({
     let current: Nullable<HTMLElement> = hostRef.current?.parentElement ?? null
     while (current) {
       const style = window.getComputedStyle(current)
-      if (/(auto|scroll|overlay)/u.test(style.overflowY) && current.scrollHeight > current.clientHeight) {
+      if (
+        /(auto|scroll|overlay)/u.test(style.overflowY) &&
+        current.scrollHeight > current.clientHeight
+      ) {
         current.scrollBy({ top: deltaY, left: deltaX })
         return
       }

@@ -7,6 +7,7 @@ export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRuntimePromptSegments,
+  createSelectedSkillPromptSegment,
   createSkillPromptSegment,
   createTextPromptSegment,
   createThinkingDepthPromptSegment,

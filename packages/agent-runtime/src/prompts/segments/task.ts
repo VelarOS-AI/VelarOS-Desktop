@@ -1,3 +1,7 @@
+import {
+  isPromptFeatureAvailableInWorkspace,
+  PromptFeatureManifests,
+} from '@velaros/core/constants/promptFeatures'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceReport,
@@ -61,15 +65,45 @@ function getReadableRoleSkills(snapshot: RuntimePromptSnapshot): AgentSkillDescr
   return snapshot.availableSkills.filter((skill) => !skill.id.startsWith('builtin-role:'))
 }
 
+function getAvailableWorkspacePlugins(snapshot: RuntimePromptSnapshot) {
+  return PromptFeatureManifests.filter(
+    (feature) =>
+      feature.pluginFeature &&
+      !feature.parentId &&
+      isPromptFeatureAvailableInWorkspace(feature.id, snapshot.activeWorkspaceSpace)
+  )
+}
+
+export function formatAvailableWorkspacePlugins(snapshot: RuntimePromptSnapshot): string {
+  const plugins = getAvailableWorkspacePlugins(snapshot)
+  const enabled = new Set(snapshot.enabledPromptFeatures)
+  const lines = [
+    '当前工作区可申请的插件能力：',
+    '- 这些条目表示能力存在并可申请，不代表已经启用；实际可用性以本轮工具和能力状态为准。',
+    hasAnyRuntimeTool(snapshot, ['show_user_action_cards'])
+      ? '- 用户任务需要尚未启用的插件时，用 show_user_action_cards 发起开启申请；用户批准后再读取对应 Skill 并使用新暴露的工具。'
+      : '- 用户任务需要尚未启用的插件时，说明所需能力并请求用户在界面中开启；不要假装已经可用。',
+  ]
+
+  for (const plugin of plugins) {
+    lines.push(
+      `- ${plugin.id} · ${plugin.label} [${enabled.has(plugin.id) ? '已启用' : '可申请'}]：${plugin.description ?? plugin.label}`
+    )
+  }
+
+  return lines.join('\n')
+}
+
 function formatReadableRoleSkills(skills: AgentSkillDescriptor[]): string {
   const lines = [
-    '可按需读取的技能：',
+    '当前工作区可按需读取的 Skills：',
     [
       '- 这些技能正文不会常驻注入；当前任务确实需要对应规范时，',
       '用 tool_read({ ids: ["skill:<id>"], detail: "full" }) 读取。',
     ].join(''),
     '- 不要猜技能正文或不存在的 id；没有读取前只把这里当作索引。',
-    '- 内置技能可直接读取；用户安装、导入或第三方技能首次读取可能需要确认，用户拒绝后不要重试读取。',
+    '- Skill 是工作方法，不代表插件或工具已经可用；能力状态以本轮真实工具面为准。',
+    '- 内置 Skill 可直接读取；用户安装、导入或第三方 Skill 首次读取可能需要确认，用户拒绝后不要重试读取。',
   ]
 
   skills.slice(0, 12).forEach((skill) => {
@@ -77,15 +111,16 @@ function formatReadableRoleSkills(skills: AgentSkillDescriptor[]): string {
     const argumentHint = skill.argumentHint
       ? `｜输入：${compactSkillPromptText(skill.argumentHint)}`
       : ''
-    lines.push(
-      `- skill:${skill.id}：${skill.label}。${description}${argumentHint}（${skill.sourceKind}/${skill.sourceId}）`
-    )
+    lines.push(`- skill:${skill.id}：${skill.label}。${description}${argumentHint}`)
   })
 
   if (skills.length > 12) {
     // 尾部技能只给 id 清单（不带描述）——不这样做的话超过 12 条的技能对模型永久不可见
     // 且无处查询（tool_map 没有技能列表 op），装得越多越容易"失明"。
-    const remainingIds = skills.slice(12).map((skill) => `skill:${skill.id}`).join('、')
+    const remainingIds = skills
+      .slice(12)
+      .map((skill) => `skill:${skill.id}`)
+      .join('、')
     lines.push(`- 另有 ${skills.length - 12} 个技能未展开描述，仍可按 id 读取：${remainingIds}`)
   }
 
@@ -213,8 +248,17 @@ export function createTaskRuntimePromptSegments(
       text: formatSessionActiveDirectives(getSessionActiveDirectives(snapshot)),
     }),
     createTextPromptSegment({
+      id: 'runtime.available-workspace-plugins',
+      label: 'Available Workspace Plugins',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.skill + 11,
+      when: () => !getAvailableWorkspacePlugins(snapshot).isEmpty,
+      text: formatAvailableWorkspacePlugins(snapshot),
+    }),
+    createTextPromptSegment({
       id: 'runtime.available-skill-pages',
-      label: 'Available Skill Pages',
+      label: 'Current Workspace Skills',
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.skill + 12,
@@ -229,8 +273,7 @@ export function createTaskRuntimePromptSegments(
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice - 22,
       retention: 'protected',
-      when: () =>
-        hasGoalLifecycleTools(snapshot) || hasActiveDirectiveLifecycleTools(snapshot),
+      when: () => hasGoalLifecycleTools(snapshot) || hasActiveDirectiveLifecycleTools(snapshot),
       text: formatTaskConstraintLifecycle(snapshot),
     }),
     createTextPromptSegment({
@@ -349,9 +392,7 @@ export function createTaskRuntimePromptSegments(
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice + 10,
       when: () =>
-        snapshot.canUpdatePlan &&
-        snapshot.userRequestedPlan &&
-        !!snapshot.executionPlanPreview,
+        snapshot.canUpdatePlan && snapshot.userRequestedPlan && !!snapshot.executionPlanPreview,
       render: () => `当前计划：${snapshot.executionPlanPreview}`,
     },
     {
@@ -361,9 +402,7 @@ export function createTaskRuntimePromptSegments(
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice + 20,
       when: () =>
-        snapshot.canUpdatePlan &&
-        snapshot.userRequestedPlan &&
-        !!snapshot.currentExecutionAdvice,
+        snapshot.canUpdatePlan && snapshot.userRequestedPlan && !!snapshot.currentExecutionAdvice,
       render: () => `当前执行建议：${snapshot.currentExecutionAdvice}`,
     },
     {

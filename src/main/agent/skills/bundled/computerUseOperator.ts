@@ -1,12 +1,12 @@
 const computerUseOperatorSkillMarkdown = `---
 name: Computer Use 桌面控制
-description: 当 Computer Use 插件已开启，且任务必须操作原生桌面应用、读取屏幕状态、点击/输入/快捷键或完成 OS 级视觉交互时使用。
+description: 在系统工作区需要操作原生桌面应用、读取屏幕状态、点击、输入、使用快捷键或完成 OS 级视觉交互时使用。
 version: 1.0.0
 ---
 
 # Computer Use 桌面控制
 
-Computer Use 是高风险桌面控制能力。只有结构化工具无法完成、且用户已经开启插件时才使用。
+Computer Use 是高风险桌面控制能力。只有结构化工具无法完成、且本轮已经暴露对应能力时才使用。
 
 ## 核心原则
 

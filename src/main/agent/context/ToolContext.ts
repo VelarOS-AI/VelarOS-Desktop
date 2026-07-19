@@ -660,13 +660,20 @@ class ToolContextBuilder {
     } satisfies ToolContext['role']
     const getActiveWorkspaceRootForSkills = (): Nullable<string> =>
       args.workspaceRootService.getActiveRootPath(sessionId)
+    const getEnabledPromptFeaturesForSkills = () => [
+      ...new Set([
+        ...(args.config.promptFeatures ?? []),
+        ...args.codingSession.getEnabledPromptFeatures(),
+      ]),
+    ]
     const skills = {
       listRoleSkills: () =>
         this.skillRepository?.listSkillsForRole(
           role.id,
           selectedSkillIds,
           getActiveWorkspaceSpace(),
-          getActiveWorkspaceRootForSkills()
+          getActiveWorkspaceRootForSkills(),
+          getEnabledPromptFeaturesForSkills()
         ) ?? [],
       readRoleSkill: (skillId: string) => {
         // 目录式技能资源：skill:<id>/<相对路径>（渐进披露第三层）。
@@ -676,7 +683,8 @@ class ToolContextBuilder {
           baseSkillId ?? skillId,
           selectedSkillIds,
           getActiveWorkspaceSpace(),
-          getActiveWorkspaceRootForSkills()
+          getActiveWorkspaceRootForSkills(),
+          getEnabledPromptFeaturesForSkills()
         )
         if (!skill) return null
 

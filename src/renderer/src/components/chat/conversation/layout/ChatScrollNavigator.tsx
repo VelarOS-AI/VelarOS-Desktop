@@ -221,63 +221,63 @@ function ChatScrollNavigatorInner({
     [scrollRef, transcriptNavigationRef]
   )
 
+  if (!navState.visible) return null
+
   return (
     <div className={styles.root}>
-      {navState.visible && (
-        <div className={styles.rail}>
-          <IconButton
-            label={t('chat.scrollToTop')}
-            title={null}
-            size="icon"
-            shape="round"
-            className={styles.button}
-            onClick={scrollToTop}
-            disabled={followLocked || navState.isAtTop}
-          >
-            <ArrowLineUpIcon size={16} weight="bold" />
-          </IconButton>
+      <div className={styles.rail}>
+        <IconButton
+          label={t('chat.scrollToTop')}
+          title={null}
+          size="icon"
+          shape="round"
+          className={styles.button}
+          onClick={scrollToTop}
+          disabled={followLocked || navState.isAtTop}
+        >
+          <ArrowLineUpIcon size={16} weight="bold" />
+        </IconButton>
 
-          <IconButton
-            label={t('chat.scrollToPreviousSection')}
-            title={null}
-            size="icon"
-            shape="round"
-            className={styles.button}
-            onClick={() => {
-              jumpSection('previous')
-            }}
-            disabled={followLocked || !navState.hasPreviousSection}
-          >
-            <CaretUpIcon size={16} weight="bold" />
-          </IconButton>
+        <IconButton
+          label={t('chat.scrollToPreviousSection')}
+          title={null}
+          size="icon"
+          shape="round"
+          className={styles.button}
+          onClick={() => {
+            jumpSection('previous')
+          }}
+          disabled={followLocked || !navState.hasPreviousSection}
+        >
+          <CaretUpIcon size={16} weight="bold" />
+        </IconButton>
 
-          <IconButton
-            label={t('chat.scrollToNextSection')}
-            title={null}
-            size="icon"
-            shape="round"
-            className={styles.button}
-            onClick={() => {
-              jumpSection('next')
-            }}
-            disabled={followLocked || !navState.hasNextSection}
-          >
-            <CaretDownIcon size={16} weight="bold" />
-          </IconButton>
+        <IconButton
+          label={t('chat.scrollToNextSection')}
+          title={null}
+          size="icon"
+          shape="round"
+          className={styles.button}
+          onClick={() => {
+            jumpSection('next')
+          }}
+          disabled={followLocked || !navState.hasNextSection}
+        >
+          <CaretDownIcon size={16} weight="bold" />
+        </IconButton>
 
-          <IconButton
-            label={t('chat.scrollToBottom')}
-            title={null}
-            size="icon"
-            shape="round"
-            className={styles.button}
-            onClick={scrollToBottom}
-            disabled={followLocked || navState.isAtBottom}
-          >
-            <ArrowLineDownIcon size={16} weight="bold" />
-          </IconButton>
-        </div>
-      )}
+        <IconButton
+          label={t('chat.scrollToBottom')}
+          title={null}
+          size="icon"
+          shape="round"
+          className={styles.button}
+          onClick={scrollToBottom}
+          disabled={followLocked || navState.isAtBottom}
+        >
+          <ArrowLineDownIcon size={16} weight="bold" />
+        </IconButton>
+      </div>
 
       <div className={styles.followLayer}>
         <IconButton

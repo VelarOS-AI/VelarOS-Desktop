@@ -5,7 +5,7 @@ const htmlArtifactSystemSkill = {
   autoInjectPromptFeatures: ['html-artifact'] as const,
   content: `---
 name: HTML 实时预览操作
-description: 当 HTML 实时预览能力已开启，且需要创建、更新或修复轻量的流式 HTML/SVG 页面、卡片、落地页、静态内容或轻交互预览时使用。
+description: 使用当前已启用的 HTML 实时预览能力创建、更新或修复轻量 HTML/SVG 页面、卡片、落地页、静态内容或轻交互预览时使用。
 version: 1.0.0
 ---
 

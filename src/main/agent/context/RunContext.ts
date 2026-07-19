@@ -10,6 +10,7 @@ import {
   BuiltInPromptCatalog,
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
+  createSelectedSkillPromptSegment,
   createSkillPromptSegment,
   createThinkingDepthPromptSegment,
   PromptStateBuilder,
@@ -17,6 +18,7 @@ import {
 import { type AgentMemoryHelper } from '@velaros/agent-runtime'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
+  AgentContextPhase,
   ChatConfig,
   ChatPromptFeatureId,
   PromptSegmentTrace,
@@ -239,6 +241,7 @@ class RunContext {
     thinkingDepth,
     runProfile,
     promptBudget,
+    contextPhase,
   }: {
     chatConfig: ChatConfig
     systemConfig: SystemConfig
@@ -251,6 +254,7 @@ class RunContext {
     preparedToolCategories?: PromptStatePreparedToolCategories
     goalMode?: boolean
     runProfile?: LooseOptional<RunProfileId>
+    contextPhase: AgentContextPhase
     promptBudget?: LooseOptional<{
       profile: RunProfileId
       maxChars: number
@@ -264,6 +268,7 @@ class RunContext {
     recalledMemories: RecalledMemoryTrace[]
   }> {
     const activeCodingSignals =
+      contextPhase === 'operational' &&
       toolContext.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
         ? codingSignals
         : null
@@ -282,15 +287,18 @@ class RunContext {
       goalMode,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
+      contextPhase,
     })
-    // 角色行为单一来源：只注入角色技能段，不再另发角色 systemPrompt。
+    // 主 Agent 没有角色 Skill；这里只注入本轮命中的能力 Skill 指针。
     let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.primaryAgent)
-    builder = builder.registerPromptSegment(
-      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
-    )
-    builder = builder.registerPromptSegment(
-      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-    )
+    if (contextPhase === 'operational') {
+      builder = builder.registerPromptSegment(
+        createSelectedSkillPromptSegment(roleResolution.skillMarkdown)
+      )
+      builder = builder.registerPromptSegment(
+        createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
+      )
+    }
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
     }
@@ -440,7 +448,6 @@ class RunContext {
       ...signals,
     }
   }
-
 }
 
 export { RunContext }

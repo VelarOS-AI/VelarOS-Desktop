@@ -1,15 +1,13 @@
 import type { ModelMessage } from 'ai'
 
-import type {
-  ChatProviderId,
-  StreamTurnContextPayload,
-} from '@velaros/core/types'
+import type { ChatProviderId, StreamTurnContextPayload } from '@velaros/core/types'
 
 function serializePureChatDebugMessages(
   messages: ModelMessage[]
 ): StreamTurnContextPayload['messages'] {
   return messages.flatMap((message) => {
-    if (message.role !== 'user' && message.role !== 'assistant' && message.role !== 'system') return []
+    if (message.role !== 'user' && message.role !== 'assistant' && message.role !== 'system')
+      return []
 
     return [
       {
@@ -41,7 +39,7 @@ function buildPureChatTurnContextPayload(input: {
     roleDescription: '纯净聊天模式',
     workflowType: 'chat',
     roleExpectedOutput: 'conversation',
-    roleSkillMarkdown: '',
+    activeSkillMarkdown: '',
     roleRouteNote: 'pure-chat',
     roleRuntimeModel: {
       provider: input.provider,
@@ -67,6 +65,14 @@ function buildPureChatTurnContextPayload(input: {
     messages: serializePureChatDebugMessages(input.messages),
     allowedTools: [],
     enabledToolCategories: [],
+    contextPhaseTelemetry: {
+      phase: 'operational',
+      reason: 'pure-chat',
+      systemPromptChars: input.systemPrompt.length,
+      allowedToolCount: 0,
+      toolSchemaChars: 0,
+      estimatedToolSchemaTokens: 0,
+    },
   }
 }
 

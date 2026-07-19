@@ -14,10 +14,7 @@ export type {
   PromptSegmentSource,
   PromptSegmentStability,
 } from './registry'
-export {
-  PromptRegistry,
-  PromptRegistry as PromptSegments,
-} from './registry'
+export { PromptRegistry, PromptRegistry as PromptSegments } from './registry'
 export type {
   BrowserIntentHint as RuntimePromptBrowserIntentHint,
   RuntimePromptSnapshot,
@@ -27,6 +24,7 @@ export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRuntimePromptSegments,
+  createSelectedSkillPromptSegment,
   createSkillPromptSegment,
   createTextPromptSegment,
   createThinkingDepthPromptSegment,

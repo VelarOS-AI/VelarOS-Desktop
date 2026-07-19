@@ -85,7 +85,7 @@ export type SystemDefaultEditorId =
   | 'webstorm'
   | 'sublime-text'
 export type BuiltInAgentRoleId = 'chat' | 'operator' | 'architect' | 'coder' | 'browser'
-export type AgentRoleId = BuiltInAgentRoleId | 'solo-agent'
+export type AgentRoleId = BuiltInAgentRoleId | 'primary-agent'
 export type AgentRoleWorkspacePolicy = 'ignore' | 'prefer' | 'require'
 export type WorkflowType = 'chat' | 'system-task' | 'coding-task' | 'architecture-task'
 export type AgentRoleExpectedOutputKind = 'conversation' | 'task-result' | 'plan' | 'implementation'

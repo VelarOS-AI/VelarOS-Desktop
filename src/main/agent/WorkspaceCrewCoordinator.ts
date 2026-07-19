@@ -1,7 +1,7 @@
 import type {
   AgentRunRecord,
   CrewDebugSnapshot,
-  SoloProfile,
+  PrimaryAgentProfile,
   WorkspaceCrewDebugScope,
   WorkspaceCrewPresenceSnapshot,
   WorkspaceEnvelopeResult,
@@ -64,7 +64,7 @@ interface WorkspaceCrewBridgeArgs {
   disabledToolNames: string[]
   events: ExecutionEventBus
   hostSandbox: ToolHostSandboxApi
-  resolution: ReturnType<SoloProfile['resolve']>
+  resolution: ReturnType<PrimaryAgentProfile['resolve']>
   thinkingDepth: ConfigService['systemConfig']['thinkingDepth']
 }
 
@@ -79,9 +79,7 @@ interface WorkspaceCrewCoordinatorOptions {
   workspaceKernelRegistry: WorkspaceKernelRegistry
   workspaceSandboxService: WorkspaceSandboxService
   browserRuntime: ToolBrowserRuntimeApi
-  onDebugSnapshotChanged: Nullable<
-    (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
-  >
+  onDebugSnapshotChanged: Nullable<(event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void>
   /** 以下与主 Agent 流程共享的能力由 AgentRunner 注入，避免两份实现漂移。 */
   resolveComputerRuntime: () => ComputerSidecarManager
   createWorkspaceSandboxApi: (
@@ -163,9 +161,7 @@ class WorkspaceCrewCoordinator {
     return results
   }
 
-  public getPresenceSnapshot(
-    parentCrewSessionId: string
-  ): Nullable<WorkspaceCrewPresenceSnapshot> {
+  public getPresenceSnapshot(parentCrewSessionId: string): Nullable<WorkspaceCrewPresenceSnapshot> {
     const runtime = this.crewRuntimes.get(parentCrewSessionId)
     return runtime ? runtime.buildPresenceSnapshot(parentCrewSessionId) : null
   }
@@ -177,8 +173,9 @@ class WorkspaceCrewCoordinator {
     const runtime = this.crewRuntimes.get(parentCrewSessionId)
     if (!runtime) return null
     const snapshot = runtime.buildDebugSnapshot(parentCrewSessionId, selectedScope)
-    const browserLeaseSnapshot =
-      this.crewBrowserLeaseCoordinators.get(parentCrewSessionId)?.buildSnapshot()
+    const browserLeaseSnapshot = this.crewBrowserLeaseCoordinators
+      .get(parentCrewSessionId)
+      ?.buildSnapshot()
     if (!browserLeaseSnapshot) return snapshot
 
     const browserLeases = [
@@ -273,12 +270,7 @@ class WorkspaceCrewCoordinator {
       throw new AppError('INTERNAL', '浏览器运行时不支持实时画中画。')
     }
 
-    await startPreviewFrameStream(
-      instance.laneSourceSessionId,
-      browserContext,
-      options,
-      onEvent
-    )
+    await startPreviewFrameStream(instance.laneSourceSessionId, browserContext, options, onEvent)
     let stopped = false
     return async () => {
       if (stopped) return
@@ -291,9 +283,11 @@ class WorkspaceCrewCoordinator {
    * 为本轮 turn 装配 crew 运行时：仅当会话登记了 ≥2 个 project root 时激活，
    * 幂等登记工作区实例并重绑本轮执行桥。返回 null 表示本轮无 crew 场景。
    */
-  public createRuntimeForTurn(args: {
-    parentCrewSessionId: string
-  } & WorkspaceCrewBridgeArgs): Nullable<WorkspaceCrewTurnRuntime> {
+  public createRuntimeForTurn(
+    args: {
+      parentCrewSessionId: string
+    } & WorkspaceCrewBridgeArgs
+  ): Nullable<WorkspaceCrewTurnRuntime> {
     const { parentCrewSessionId, ...bridgeArgs } = args
     const projectRoots = this.options.workspaceRootService
       .listRoots(parentCrewSessionId)
@@ -322,9 +316,10 @@ class WorkspaceCrewCoordinator {
         spaceKind: WorkspaceSpaceKind.Project,
         workspaceRoot: root.path,
         runKind: index === sourceIndex ? 'principal' : 'background',
-        title: index === sourceIndex
-          ? `Principal workspace ${instanceId}`
-          : `Background workspace ${instanceId}`,
+        title:
+          index === sourceIndex
+            ? `Principal workspace ${instanceId}`
+            : `Background workspace ${instanceId}`,
       })
     })
 
@@ -483,24 +478,22 @@ class WorkspaceCrewCoordinator {
       )
     if (input.abortSignal.aborted) abortDelegate(input.abortSignal.reason)
     else
-      input.abortSignal.addEventListener(
-        'abort',
-        () => abortDelegate(input.abortSignal.reason),
-        { once: true }
-      )
+      input.abortSignal.addEventListener('abort', () => abortDelegate(input.abortSignal.reason), {
+        once: true,
+      })
 
     const readonly = input.envelope.constraints.readonly
     const browserTarget = input.targetInstance.spaceKind === WorkspaceSpaceKind.Browser
     const enabledToolCategories: ToolCategoryId[] = browserTarget
       ? ['general', 'browser']
       : readonly
-      ? ['general', 'workspace-inspect']
-      : ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute']
+        ? ['general', 'workspace-inspect']
+        : ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute']
     const delegateToolCategories: ToolCategoryId[] = browserTarget
       ? ['browser']
       : readonly
-      ? ['workspace-inspect']
-      : ['workspace-inspect', 'workspace-edit', 'workspace-execute']
+        ? ['workspace-inspect']
+        : ['workspace-inspect', 'workspace-edit', 'workspace-execute']
     let laneWorkspaceSandbox: Nullable<WorkspaceSandbox> = null
     if (!readonly) {
       const workspaceRoot = input.workspaceRoot ?? input.targetInstance.root
@@ -528,23 +521,15 @@ class WorkspaceCrewCoordinator {
       ? this.options.createWorkspaceSandboxApi(laneWorkspaceSandbox, 'primary')
       : undefined
 
-    const targetCodingSession = new CodingSessionTracker(
-      enabledToolCategories,
-      [],
-      [],
-      undefined,
-      {
-        allowedToolCategories: enabledToolCategories,
-        memoryAutonomyEnabled: false,
-        thinkingDepth: args.thinkingDepth,
-        toolSurfaceProfile: args.config.toolSurfaceProfile,
-        runProfile: args.config.runProfile,
-        activeToolCategories: enabledToolCategories,
-        activeWorkspaceSpace: browserTarget
-          ? WorkspaceSpaceKind.Browser
-          : WorkspaceSpaceKind.Project,
-      }
-    )
+    const targetCodingSession = new CodingSessionTracker(enabledToolCategories, [], [], undefined, {
+      allowedToolCategories: enabledToolCategories,
+      memoryAutonomyEnabled: false,
+      thinkingDepth: args.thinkingDepth,
+      toolSurfaceProfile: args.config.toolSurfaceProfile,
+      runProfile: args.config.runProfile,
+      activeToolCategories: enabledToolCategories,
+      activeWorkspaceSpace: browserTarget ? WorkspaceSpaceKind.Browser : WorkspaceSpaceKind.Project,
+    })
     const targetConfig: AgentConfig = {
       ...args.config,
       sessionId: input.laneSourceSessionId,
@@ -583,9 +568,7 @@ class WorkspaceCrewCoordinator {
       hostSandbox: args.hostSandbox,
       workspaceSandbox: laneWorkspaceSandboxApi,
       browserRuntime: this.options.browserRuntime,
-      workspaceCrewBrowserLease: browserTarget
-        ? this.createBrowserLeaseGate(input)
-        : undefined,
+      workspaceCrewBrowserLease: browserTarget ? this.createBrowserLeaseGate(input) : undefined,
       computerRuntime: this.options.resolveComputerRuntime(),
       execution: args.config.execution,
       events: args.events,
@@ -736,8 +719,4 @@ class WorkspaceCrewCoordinator {
 }
 
 export { WorkspaceCrewCoordinator }
-export type {
-  WorkspaceCrewBridgeArgs,
-  WorkspaceCrewCoordinatorOptions,
-  WorkspaceCrewTurnRuntime,
-}
+export type { WorkspaceCrewBridgeArgs, WorkspaceCrewCoordinatorOptions, WorkspaceCrewTurnRuntime }

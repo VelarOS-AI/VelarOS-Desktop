@@ -96,6 +96,7 @@ const BundledSkillCatalog: readonly BundledSkillCatalogEntry[] = [
     version: '1.0.0',
     content: scheduledTaskCreatorSkillMarkdown,
     systemKind: 'system-bound',
+    workspaceSpaces: [WorkspaceSpaceKind.System],
   },
   {
     id: 'scheduled-task-maintenance',

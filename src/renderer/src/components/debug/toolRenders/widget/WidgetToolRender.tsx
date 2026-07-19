@@ -6,18 +6,18 @@ import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { HtmlArtifactSourceCode } from '@components/chat/conversation/artifacts/HtmlArtifactSourceCode'
+import { buildPortableHtmlDocument } from '@components/htmlPreview/htmlPreviewDocument'
+import { HtmlPreviewFrame } from '@components/htmlPreview/HtmlPreviewFrame'
+import { HtmlPreviewFullscreenLayer } from '@components/htmlPreview/HtmlPreviewFullscreenLayer'
+import { HtmlPreviewToolbar } from '@components/htmlPreview/HtmlPreviewToolbar'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
-import { WidgetFrame } from './WidgetFrame'
-import { WidgetFullscreenLayer } from './WidgetFullscreenLayer'
-import { buildWidgetExportHtml } from './widgetHtmlDocument'
-import { WidgetToolbarSection } from './WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
 import { WidgetToolShell } from './WidgetToolShell'
 
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
 
 function buildWidgetDownloadFilename(title: string): string {
   const baseName = title
@@ -50,7 +50,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
   // 导出面(查看源码/复制/下载)用**纯净文档**:只含页面自身需要的 meta/视觉 CSS/模型内容,
   // 不带桥接与测量等宿主内部逻辑;快照 compiledHtml 是内部壳编译产物,不再用于导出。
   const htmlDocument = useMemo(
-    () => (widgetCode ? buildWidgetExportHtml(widgetCode) : null),
+    () => (widgetCode ? buildPortableHtmlDocument(widgetCode) : null),
     [widgetCode]
   )
   const hasRenderableWidget = !!htmlDocument && !!widgetCode && !block.error
@@ -63,7 +63,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
   }, [htmlDocument, title])
 
   const actions = hasRenderableWidget && (
-    <WidgetToolbarSection
+    <HtmlPreviewToolbar
       copyLabel={t('chat.widgetCopyCode')}
       copiedLabel={t('chat.codeBlockCopied')}
       copyValue={htmlDocument ?? ''}
@@ -89,9 +89,9 @@ const WidgetToolRender = memo(function WidgetToolRender({
   )
   // 全屏预览与 HTML artifact 共用同一套全屏层(不透明应用背景融入,Radix Dialog 管 Esc/焦点)。
   const previewLayer = (
-    <WidgetFullscreenLayer open={previewOpen} onOpenChange={setPreviewOpen} title={title}>
+    <HtmlPreviewFullscreenLayer open={previewOpen} onOpenChange={setPreviewOpen} title={title}>
       {hasRenderableWidget && (
-        <WidgetFrame
+        <HtmlPreviewFrame
           artifactId={block.widgetArtifact?.artifactId}
           fillHost
           fitViewportWidth
@@ -101,7 +101,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
           title={title}
         />
       )}
-    </WidgetFullscreenLayer>
+    </HtmlPreviewFullscreenLayer>
   )
 
   return (
@@ -123,7 +123,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
           <HtmlArtifactSourceCode source={htmlDocument ?? ''} />
         ) : (
           <div className={styles.frameShell}>
-            <WidgetFrame
+            <HtmlPreviewFrame
               artifactId={block.widgetArtifact?.artifactId}
               fitViewportWidth
               html={widgetCode}

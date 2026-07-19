@@ -4,8 +4,8 @@ import vm from 'node:vm'
 
 import {
   buildHtmlArtifactShellDocument,
-  WIDGET_WHEEL_MESSAGE_TYPE,
-} from '../../../../packages/html-artifacts/src'
+  HTML_ARTIFACT_WHEEL_MESSAGE_TYPE,
+} from '@velaros/html-artifacts'
 
 interface FakeWheelEvent {
   cancelable: boolean
@@ -90,7 +90,7 @@ void describe('HTML artifact wheel bridge', () => {
     assert.equal(registration.options?.passive, false)
     assert.deepEqual(messages, [
       {
-        type: WIDGET_WHEEL_MESSAGE_TYPE,
+        type: HTML_ARTIFACT_WHEEL_MESSAGE_TYPE,
         deltaX: 4,
         deltaY: 36,
       },

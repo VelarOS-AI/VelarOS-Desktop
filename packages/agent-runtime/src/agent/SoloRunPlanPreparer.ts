@@ -1,7 +1,10 @@
 import type { ModelMessage } from 'ai'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
+  AgentContextPhase,
+  AgentSurfaceId,
   ChatPromptFeatureId,
   ChatProviderId,
   ModelRequestOptions,
@@ -62,9 +65,9 @@ interface SoloRunPlanToolContext {
   hasWorkspaceRoot(): boolean
   getCurrentVisibleToolNames(): string[]
   setCurrentVisibleToolNames(toolNames: string[]): void
-  listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog'): Array<
-    SoloRunPlanToolCategory<ToolDescriptor>
-  >
+  listToolCategories(
+    scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog'
+  ): Array<SoloRunPlanToolCategory<ToolDescriptor>>
 }
 
 interface SoloRunPlanToolRegistry<TContext extends SoloRunPlanToolContext> {
@@ -102,9 +105,12 @@ interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext
   configuredTools?: readonly string[]
   roleAllowedTools: readonly string[]
   /** 显式选中技能声明的工具门控并集（allowed-tools）；null/空 = 不限制。 */
-  skillAllowedToolNames?: Nullable<readonly string[]>
+  skillAllowedToolNames?: LooseOptional<readonly string[]>
   promptFeatures?: readonly ChatPromptFeatureId[]
   goalMode?: boolean
+  contextPhase: AgentContextPhase
+  activeWorkspaceSpace: WorkspaceSpaceKind
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   roleRuntime: SoloRunPlanRoleRuntime
   toolContext: TContext
   toolRegistry: SoloRunPlanToolRegistry<TContext>
@@ -173,6 +179,37 @@ const ProposalModeAllowedNonInspectToolNames = new Set<string>([
   'browser_switch_page_target',
 ])
 const GoalModeRequiredToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
+const BootstrapSharedToolNames = [
+  'tool_map',
+  'update_plan',
+  'ask_user',
+  'show_user_action_cards',
+] as const
+const BootstrapToolNamesByWorkspace = {
+  [WorkspaceSpaceKind.System]: ['get_system_overview'],
+  [WorkspaceSpaceKind.Project]: ['ws_list_files', 'ws_search', 'ws_read'],
+  [WorkspaceSpaceKind.Browser]: [
+    'enter_browser_site',
+    'browser_get_page_state',
+    'browser_inspect_page',
+  ],
+} as const satisfies Record<WorkspaceSpaceKind, readonly string[]>
+
+function filterToolsForContextPhase(input: {
+  tools: readonly string[]
+  contextPhase: AgentContextPhase
+  activeWorkspaceSpace: WorkspaceSpaceKind
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
+}): string[] {
+  if (input.contextPhase === 'operational') return [...input.tools]
+
+  const bootstrapTools = new Set<string>([
+    ...BootstrapSharedToolNames,
+    ...BootstrapToolNamesByWorkspace[input.activeWorkspaceSpace],
+    ...(input.agentSurfaceId === 'workbench-ai' ? ['workbench_switch_workspace'] : []),
+  ])
+  return input.tools.filter((toolName) => bootstrapTools.has(toolName))
+}
 /**
  * 技能工具门控（allowed-tools）轮次仍保留的交互必备工具：读技能正文/资源、追问与确认卡、
  * 上下文自理。声明集之外全部收掉——显式选中即用户对工具面的明确授权边界。
@@ -355,6 +392,7 @@ function buildTurnPlanningSnapshotSignature(input: {
   promptFeatures?: readonly ChatPromptFeatureId[]
   goalMode?: boolean
   hasWorkspaceRoot: boolean
+  contextPhase: AgentContextPhase
 }): string {
   return JSON.stringify({
     providerId: input.providerId,
@@ -371,6 +409,7 @@ function buildTurnPlanningSnapshotSignature(input: {
     promptFeatures: sortedStrings(input.promptFeatures ?? []),
     goalMode: isTrue(input.goalMode),
     hasWorkspaceRoot: input.hasWorkspaceRoot,
+    contextPhase: input.contextPhase,
   })
 }
 
@@ -387,8 +426,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     })
   const runProfile = resolvedRunProfile.profile
   const runProfileDefinition = RunProfileDefinitions[runProfile]
-  const effectiveContextWindow =
-    input.roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
+  const effectiveContextWindow = input.roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
   const planningStartedAt = Date.now()
   const expiredToolNameLeases =
     input.toolContext.codingSession.pruneExpiredToolNameLeases?.(input.turn) ?? []
@@ -408,10 +446,11 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
 
   const toolAllocatorRequests = input.toolAllocatorRequests
     ? [...input.toolAllocatorRequests]
-    : input.toolContext.codingSession.drainToolAllocatorRequests?.() ?? []
+    : (input.toolContext.codingSession.drainToolAllocatorRequests?.() ?? [])
   const latestUserText = extractLatestUserTextFromMessages(input.history) ?? ''
   const toolAllocator = input.toolAllocator
   const shouldRunToolAllocator =
+    input.contextPhase === 'operational' &&
     !!toolAllocator &&
     (!toolAllocatorRequests.isEmpty || !isLowSignalIntentText(latestUserText))
   const currentVisibleToolNames = input.toolContext.getCurrentVisibleToolNames()
@@ -447,6 +486,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     promptFeatures: input.promptFeatures,
     goalMode: input.goalMode,
     hasWorkspaceRoot,
+    contextPhase: input.contextPhase,
   })
   const canReusePlanningSnapshot = toolAllocatorRequests.isEmpty
   const cachedPlanningSnapshot = canReusePlanningSnapshot
@@ -488,18 +528,19 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
       (categoryId) => input.toolContext.codingSession.isToolCategoryAllowed(categoryId)
     )
 
-    toolAllocatorPlan = shouldRunToolAllocator && toolAllocator
-      ? await toolAllocator.plan({
-          turn: input.turn,
-          latestUserText,
-          requests: toolAllocatorRequests,
-          runtimeToolCategories,
-          catalogToolCategories: allocatorCatalogToolCategories,
-          enabledToolCategoryIds,
-          allowedToolCategoryIds,
-          hasWorkspaceRoot,
-        })
-      : null
+    toolAllocatorPlan =
+      shouldRunToolAllocator && toolAllocator
+        ? await toolAllocator.plan({
+            turn: input.turn,
+            latestUserText,
+            requests: toolAllocatorRequests,
+            runtimeToolCategories,
+            catalogToolCategories: allocatorCatalogToolCategories,
+            enabledToolCategoryIds,
+            allowedToolCategoryIds,
+            hasWorkspaceRoot,
+          })
+        : null
     if (toolAllocatorPlan) {
       if (!toolAllocatorPlan.grantedCategoryIds.isEmpty) {
         input.toolContext.codingSession.enableToolCategories(
@@ -608,9 +649,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     )
   }
   const zoneAllocation = runPlan.context.zoneAllocation
-  input.toolContext.codingSession.setUsableContextWindowTokens?.(
-    zoneAllocation.usableContextWindow
-  )
+  input.toolContext.codingSession.setUsableContextWindowTokens?.(zoneAllocation.usableContextWindow)
   const proposalMode = !!input.promptFeatures?.includes(ProposalPromptFeatureId)
   const descriptorByName = new Map(
     runtimeToolCategories.flatMap((entry) => entry.tools.map((tool) => [tool.name, tool] as const))
@@ -618,7 +657,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const skillGate = input.skillAllowedToolNames?.length
     ? new Set([...input.skillAllowedToolNames, ...SkillGateAlwaysKeptToolNames])
     : null
-  const allowedTools = (
+  const operationalAllowedTools = (
     proposalMode
       ? runPlan.capabilities.residentToolNames.filter((toolName) => {
           const role = descriptorByName.get(toolName)?.role
@@ -626,11 +665,15 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
         })
       : runPlan.capabilities.residentToolNames
   ).filter((toolName) => !skillGate || skillGate.has(toolName))
+  const allowedTools = filterToolsForContextPhase({
+    tools: operationalAllowedTools,
+    contextPhase: input.contextPhase,
+    activeWorkspaceSpace: input.activeWorkspaceSpace,
+    agentSurfaceId: input.agentSurfaceId,
+  })
   const forcedToolChoice = toNullable(runPlan.capabilities.forcedToolChoice)
   const bootstrapToolChoice =
-    forcedToolChoice && allowedTools.includes(forcedToolChoice.toolName)
-      ? forcedToolChoice
-      : null
+    forcedToolChoice && allowedTools.includes(forcedToolChoice.toolName) ? forcedToolChoice : null
   input.setBootstrapState(runPlan.capabilities.bootstrapState)
 
   for (const reminder of runPlan.prompt.internalReminders.filter(
@@ -639,7 +682,9 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     input.history.push(createInternalFollowUpMessage(reminder.text))
   }
   if (toolAllocatorPlan && toolAllocatorRequests.length > 0) {
-    input.history.push(createInternalFollowUpMessage(`[系统] 工具分配器：${toolAllocatorPlan.message}`))
+    input.history.push(
+      createInternalFollowUpMessage(`[系统] 工具分配器：${toolAllocatorPlan.message}`)
+    )
   }
   if (bootstrapToolChoice && runPlan.capabilities.bootstrapReminder) {
     input.log.info('tool-space bootstrap forced discovery', {
@@ -712,7 +757,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   }
 }
 
-export { prepareSoloRunPlanForTurn }
+export { filterToolsForContextPhase, prepareSoloRunPlanForTurn }
 export type {
   PrepareSoloRunPlanForTurnInput,
   PrepareSoloRunPlanForTurnResult,

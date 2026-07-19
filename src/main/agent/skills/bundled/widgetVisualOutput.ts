@@ -1,6 +1,6 @@
 const widgetVisualOutputSkillMarkdown = `---
 name: Widget 操作
-description: 当 Widget 能力已开启，且需要用 show_widget 渲染复杂图表、数据驱动界面、多状态交互、仪表盘、计算器、小游戏、Canvas 或 WebGL 组件时使用。
+description: 使用当前已启用的 Widget 能力渲染复杂图表、数据界面、多状态交互、仪表盘、Canvas 或 WebGL 组件时使用。
 version: 1.0.0
 ---
 

@@ -2,11 +2,13 @@ import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceReport,
+  AgentContextPhase,
   AgentDeveloperContext,
   AgentRoleId,
   AgentSkillDescriptor,
   AgentSurfaceId,
   AppLocale,
+  ChatPromptFeatureId,
   RunProfileId,
   SystemToolPromptHint,
   ThinkingDepth,
@@ -82,6 +84,7 @@ export interface RuntimePromptSnapshot {
   thinkingDepth: ThinkingDepth
   developerContext: Nullable<AgentDeveloperContext>
   agentSurfaceId: AgentSurfaceId
+  contextPhase: AgentContextPhase
   /** 本次执行当前唯一的项目、系统或浏览器身份。 */
   activeWorkspaceSpace: WorkspaceSpaceKind
   browserModeActive: boolean
@@ -111,6 +114,7 @@ export interface RuntimePromptSnapshot {
   proposalMode: boolean
   goalMode: boolean
   selectedPromptFeatureLabels: string[]
+  enabledPromptFeatures: ChatPromptFeatureId[]
   autoPromptFeatureLabels: string[]
   availableSkills: AgentSkillDescriptor[]
   /** 已安装的文件式自定义子智能体；空数组表示无。 */
@@ -235,6 +239,18 @@ export function createSkillPromptSegment(id: string, text: string): PromptSegmen
   return createTextPromptSegment({
     id: `skill.${id}`,
     label: 'Role Skill',
+    stability: 'stable',
+    source: 'skill',
+    priority: PromptSegmentPriority.skill,
+    text,
+  })
+}
+
+/** 创建主 Agent 本轮命中的 Skill 指针段；主 Agent 不再伪装成一种角色 Skill。 */
+export function createSelectedSkillPromptSegment(text: string): PromptSegmentDefinition {
+  return createTextPromptSegment({
+    id: 'skill.active',
+    label: 'Active Skills',
     stability: 'stable',
     source: 'skill',
     priority: PromptSegmentPriority.skill,

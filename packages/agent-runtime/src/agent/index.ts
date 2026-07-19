@@ -46,6 +46,8 @@ export {
 } from './ContextDegradeLadder'
 export type { ExtractToolEvidenceInput } from './ContextEvidenceLedger'
 export { ContextEvidenceLedger, contextEvidenceLedger } from './ContextEvidenceLedger'
+export type { AgentContextPhaseDecision, ResolveAgentContextPhaseInput } from './ContextPhase'
+export { resolveAgentContextPhase } from './ContextPhase'
 export type {
   ContextBudgetLaneDefinition,
   ContextBudgetLaneId,
@@ -132,6 +134,8 @@ export {
   resolveSubAgentToolScope,
 } from './LoopRuntime'
 export * from './memory'
+export type { PrimaryAgentProfileSkillRepository } from './PrimaryAgentProfile'
+export { PrimaryAgentProfile } from './PrimaryAgentProfile'
 export * from './prompt'
 export type {
   BuildRuntimePromptStateArgs,
@@ -252,17 +256,17 @@ export type {
   SoloLoopTurnRunner,
   SoloModeStreamLoopResult,
 } from './SoloLoop'
-export {
-  SoloStreamLoop as AgentSoloModeStreamLoop,
-  SoloStreamLoop,
-} from './SoloLoop'
+export { SoloStreamLoop as AgentSoloModeStreamLoop, SoloStreamLoop } from './SoloLoop'
 export type {
   BuildSoloRunProfileTelemetryInput,
   BuildSoloToolSchemaTelemetryInput,
   SoloToolSchemaTelemetryContext,
 } from './SoloLoopTelemetryBuilder'
 export { buildSoloToolAllocatorTelemetry } from './SoloLoopTelemetryBuilder'
-export { buildSoloRunProfileTelemetry, buildSoloToolSchemaTelemetry } from './SoloLoopTelemetryBuilder'
+export {
+  buildSoloRunProfileTelemetry,
+  buildSoloToolSchemaTelemetry,
+} from './SoloLoopTelemetryBuilder'
 export type {
   ResolveSoloLoopProtectedToolsArgs,
   ResolveSoloLoopToolCategoriesForExposureArgs,
@@ -277,8 +281,6 @@ export {
   HtmlArtifactMinimumOutputTokens,
   resolveSoloTurnModelRequestOptions,
 } from './SoloModelRequestOptions'
-export type { SoloProfileSkillRepository } from './SoloProfile'
-export { SoloProfile as SoloModeAgentProfile, SoloProfile } from './SoloProfile'
 export type {
   PrepareSoloPromptHistoryInput,
   PrepareSoloPromptHistoryResult,
@@ -314,10 +316,7 @@ export type {
 } from './SoloToolUseContinuation'
 export { runSoloToolUseContinuation } from './SoloToolUseContinuation'
 export type { RunSoloTurnWindDownInput, SoloTurnWindDownResult } from './SoloTurnWindDown'
-export {
-  buildSoloTurnCapWindDownReminder,
-  runSoloTurnWindDown,
-} from './SoloTurnWindDown'
+export { buildSoloTurnCapWindDownReminder, runSoloTurnWindDown } from './SoloTurnWindDown'
 export * from './stream'
 export type {
   ExecuteStreamTurnArgs,

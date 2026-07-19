@@ -1,7 +1,7 @@
 import type {
   CodingContextCoordinator,
   KernelBackgroundJobManager,
-  SoloProfile,
+  PrimaryAgentProfile,
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
@@ -143,7 +143,7 @@ interface ExecutionRuntime {
   runContextHelper: RunContext
   codingContextCoordinator: CodingContextCoordinator
   runtimeHelper: ModelRuntime
-  primaryAgentProfile: SoloProfile
+  primaryAgentProfile: PrimaryAgentProfile
   browserRuntime: ElectronBrowserRuntime
   backgroundJobManager: KernelBackgroundJobManager
   dispose: () => void

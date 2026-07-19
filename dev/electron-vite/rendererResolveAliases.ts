@@ -43,14 +43,6 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
       replacement: fromRoot('packages/core/src/$1'),
     },
     {
-      find: /^@velaros\/html-artifacts$/,
-      replacement: fromRoot('packages/html-artifacts/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/html-artifacts\/(.+)$/,
-      replacement: fromRoot('packages/html-artifacts/src/$1'),
-    },
-    {
       find: /^@velaros\/ipc$/,
       replacement: fromRoot('packages/ipc/src/index.ts'),
     },

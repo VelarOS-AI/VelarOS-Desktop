@@ -13,9 +13,9 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { useTimerScope } from '@hooks/generic'
 
-const WidgetCopyResetDelayMs = 1600
+const HtmlPreviewCopyResetDelayMs = 1600
 
-export interface WidgetToolbarSectionProps {
+export interface HtmlPreviewToolbarProps {
   copyLabel: string
   copiedLabel: string
   copyValue: string
@@ -32,7 +32,7 @@ export interface WidgetToolbarSectionProps {
   onToggleCode: () => void
 }
 
-export function WidgetToolbarSection({
+export function HtmlPreviewToolbar({
   copyLabel,
   copiedLabel,
   copyValue,
@@ -47,8 +47,8 @@ export function WidgetToolbarSection({
   onOpenPreview,
   onReload,
   onToggleCode,
-}: WidgetToolbarSectionProps): React.ReactElement {
-  const timers = useTimerScope('WidgetToolbarSection')
+}: HtmlPreviewToolbarProps): React.ReactElement {
+  const timers = useTimerScope('HtmlPreviewToolbar')
   const copiedResetTimerRef = useRef<Nullable<TimerLease>>(null)
   const [copied, setCopied] = useState(false)
   const copyButtonLabel = copied ? copiedLabel : copyLabel
@@ -57,12 +57,12 @@ export function WidgetToolbarSection({
       setCopied(true)
       copiedResetTimerRef.current?.cancel()
       copiedResetTimerRef.current = timers.after(
-        WidgetCopyResetDelayMs,
+        HtmlPreviewCopyResetDelayMs,
         () => {
           copiedResetTimerRef.current = null
           setCopied(false)
         },
-        { label: 'widget-toolbar.copy-reset' }
+        { label: 'html-preview-toolbar.copy-reset' }
       )
     })
   }, [copyValue, timers])

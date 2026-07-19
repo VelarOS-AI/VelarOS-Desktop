@@ -3,10 +3,22 @@
 2026-07-16 首次真机验证 HTML artifact 流式传输时发现整条链路失效并根治。改动流式解析
 开关、`produce_artifact` 可用性或 stream-start 链路前必读。
 
+## 仓库边界与维护流（2026-07-19）
+
+可复用机制的权威来源已迁到公开仓库
+[`Error-Zhang/VelarOS-HTML-Artifacts`](https://github.com/Error-Zhang/VelarOS-HTML-Artifacts)：
+流式协议、补丁模型、沙箱文档、尺寸收敛、安全 URL 与 iframe bridge 都在公开包。Desktop 只
+保留系统 skill、prompt feature、会话状态、Electron 接线、品牌 token 和产品 UI。
+
+Desktop 必须消费公开仓库的**固定提交或正式版本**，不得重新建立 workspace 副本。通用修复
+先在公开仓库加测试并发布，再由 Desktop 升级依赖；只涉及提示词、Widget 选择策略或 Desktop
+交互的修改则只落 Desktop。`components/htmlPreview` 是私有宿主适配层，HTML Artifact 与 Widget
+是它的两个并列消费者；公开 runtime 不导入、不命名、也不依赖 Widget。
+
 ## 现象与根因
 
 模型按 `<artifact>` 协议输出的 HTML 全部降级成 markdown 纯文本(渲染成普通表格/段落,
-而非交互式制品 iframe)。链路(`packages/html-artifacts/src/protocol.ts:948`):
+而非交互式制品 iframe)。链路(公开包 `src/protocol.ts`):
 `applyHtmlArtifactProtocolChunk` 在 `state.enabled===false` 时直接把整块当 markdown 返回。
 
 **双重缺陷:**
@@ -66,7 +78,7 @@
   过头由溢出分支纠正并重建地板,一轮收敛。**铁律:凡"增长与收缩使用不同测量来源"的自适应
   回路,必须有跨来源的单调地板,否则分歧=振荡**。
   验证:headless Chrome(`--headless=new --virtual-time-budget --dump-dom`)跑 harness,宿主
-  复刻 WidgetFrame「收到 resize 即设高」回路,记录高度序列——修复前 `833 785 833 785…`,
+  复刻 HtmlPreviewFrame「收到 resize 即设高」回路,记录高度序列——修复前 `833 785 833 785…`,
   修复后 `833 833…` 首报即真值;换矮内容重渲染 `132 132…` 稳定收缩(100px+上下 padding 32,
   补偿分毫不差)。headless 坑:sandbox iframe 脚本不执行(去 sandbox 测)、rAF 不走帧(patch
   队列 flush 不了,用第二次 render 消息测收缩)。
@@ -90,30 +102,30 @@
   `velar-image-preview-*` 类是给暗底图片预览设计的白字,直接用会隐形)。图片预览本体也已
   全屏化(image 上限 82vw/72vh→94vw/84vh;注意该 css 文件 190 行起有一段**丢失媒体查询包裹
   的后置覆写块**,同名规则后者压前者,改尺寸必须两处同改)。
-  **全屏层统一(用户裁定)**:artifact 生成预览与 widget 卡的全屏预览合并为
-  `WidgetFullscreenLayer`(Radix Dialog,应用背景全屏,标题+可选状态行+关闭);widget 卡旧
+  **全屏层统一(用户裁定)**:artifact 生成预览与 widget 卡都消费中立预览适配层的
+  `HtmlPreviewFullscreenLayer`(Radix Dialog,应用背景全屏,标题+可选状态行+关闭);widget 卡旧
   createPortal 暗色 previewOverlay 已删。开合语义(2026-07-18 用户反转旧「生成结束不自动
   关」决议):开流自动打开(isStreaming 变 true 触发,流中被关不复开);**生成完毕自动落回
   页面**——只在 streaming→完成的**边沿**收起全屏层(HtmlArtifactBlock `wasStreamingRef`),
   制品平铺回聊天流;挂载时已完成的历史制品不触发;工具组的 CornersOut 全屏按钮
-  (WidgetToolbarSection previewLabel/onOpenPreview 插槽,widget 与 artifact 都接)随时重开。
+  (HtmlPreviewToolbar previewLabel/onOpenPreview 插槽,widget 与 artifact 都接)随时重开。
 - **滚轮透传**:平铺后 iframe 内部无可滚,wheel 事件被 iframe 文档吞掉(跨文档不冒泡),
   鼠标悬停制品上时聊天页滚不动——shell 在内部无溢出时把 wheel `postMessage`
-  (`WIDGET_WHEEL_MESSAGE_TYPE`,shell.ts 单源)给宿主,WidgetFrame 收到后向上找可滚
+  (`HTML_ARTIFACT_WHEEL_MESSAGE_TYPE`,公开 runtime 的 shell.ts 单源)给宿主,HtmlPreviewFrame 收到后向上找可滚
   容器 `scrollBy` 代滚。透传监听使用非 passive capture，并在转发时 `preventDefault`,保证
   同一次滚轮只推动宿主聊天页、不同时推动制品里的 `overflow` 滚动窗；独立打开下载 HTML
   (`window.parent === window`)时不拦截。frameHost 上也不再吞 wheel 的 stopPropagation。
-- **品牌一致**:`widgetHtmlDocument.buildBrandTokenRootCss()` 渲染时从宿主根读取 app 主题+
+- **品牌一致**:`htmlPreviewDocument.buildBrandTokenRootCss()` 渲染时从宿主根读取 app 主题+
   品牌 token(--foreground/--primary/--accent/--radius 等)注入制品 `:root`(映射成
   `--brand-*` 变量,自动随明暗主题);skill:html-artifact-output 指导模型默认用这些变量、
   按内容高度、背景透明、克制视觉。
 - **不被折叠**:html-artifact 块在 `shouldRenderSegmentOutsideProcessedActivityDisclosure`
   中始终渲染在「已处理」折叠之外。
-- **导出面三同源且纯净(用户裁定)**:查看源码=复制=下载,都是 `buildWidgetExportHtml`
-  (widgetHtmlDocument.ts)产出的**纯净可独立运行文档**——doctype+meta+视觉 CSS(设计 CSS+
+- **导出面三同源且纯净(用户裁定)**:查看源码=复制=下载,都是 `buildPortableHtmlDocument`
+  (htmlPreviewDocument.ts)产出的**纯净可独立运行文档**——doctype+meta+视觉 CSS(设计 CSS+
   品牌 token 快照)+模型内容(artifact 补丁离线应用为终态 DOM/style/script 标签);**不含**
   桥接、测量、补丁运行时、隐藏滚动条等宿主内部逻辑。渲染 iframe 仍走内部壳
-  (buildWidgetFrameShellHtml),运行与导出职责分离;快照 compiledHtml(内部壳产物)不再用于
+  (buildHtmlPreviewFrameShell),运行与导出职责分离;快照 compiledHtml(内部壳产物)不再用于
   导出。源码视图 pre-wrap 软换行防长行右缘截断误报"不完整"。验证:纯净断言(无
   postMessage/ResizeObserver/applyPatches)+导出文件 file:// 独立打开脚本正常执行。
 
@@ -126,7 +138,7 @@ CSS 文字)。CDATA 只在 XML 里透明,HTML 里从来不是。
 
 根治(运行时宽容+引导明确双保险):
 
-- **单源剥壳原语** `normalizeHtmlArtifactSource`(packages/html-artifacts/shell.ts):只剥
+- **单源剥壳原语** `normalizeHtmlArtifactSource`(公开包 `src/shell.ts`):只剥
   「包住整块内容」的外层包裹(CDATA、markdown 代码围栏,最多 3 层嵌套),流式半成品允许尾
   标记未到达;无包裹时原样返回。widget 与 artifact 协议**两条链路共用这一个入口**:
   `WidgetToolRender`(含历史快照回读——旧坏数据自愈)、`createWidgetArtifactVersion`、
@@ -202,12 +214,12 @@ html-artifact 协议在这条路上从不 finalize,制品块永久卡 `isStreami
 
 ## artifact 自动修复已彻底移除（2026-07 用户裁定）
 
-原 `htmlArtifactRepairBridge`（renderer bridge + `packages/html-artifacts/src/repair.ts`）是个
+原 `htmlArtifactRepairBridge`（renderer bridge + 当时 workspace 包的 `repair.ts`）是个
 「自愈」兜底,但两处都错:
 
 1. **不是静默的**:修复走 `sendMessage({isGuidance:true})`——一次完整可见的对话往返,把
    「你正在执行 HTML 实时预览异步修复收尾请求…」当引导气泡注入,模型再可见地回一条。污染对话。
-2. **触发信号太粗**:`velaros:widget-error` 由 iframe 外壳对**任意** `window.onerror` /
+2. **触发信号太粗**:旧预览错误事件由 iframe 外壳对**任意** `window.onerror` /
    `unhandledrejection` 上报（shell.ts:89-90,phase `'window'`/`'script'`）。这些是渲染**之后**
    的良性运行时错误——页面显示正常也会抛。调度器无 phase 过滤,一律触发可见修复。
 

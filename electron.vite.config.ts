@@ -22,9 +22,7 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve(
-  'src/main/updates/EmbeddedUpdateChannel.ts'
-)
+const DesktopUpdateChannelModulePath = resolve('src/main/updates/EmbeddedUpdateChannel.ts')
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -61,7 +59,6 @@ export default defineConfig(({ mode }) => {
             '@velaros/computer-runtime',
             '@velaros/computer-tools',
             '@velaros/core',
-            '@velaros/html-artifacts',
             '@velaros/ipc',
             '@velaros/model-runtime',
             '@velaros/memory',
@@ -107,7 +104,6 @@ export default defineConfig(({ mode }) => {
           '@velaros/computer-tools': resolve('packages/computer-tools/src'),
           '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
           '@velaros/core': resolve('packages/core/src'),
-          '@velaros/html-artifacts': resolve('packages/html-artifacts/src/index.ts'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@velaros/model-runtime': resolve('packages/model-runtime/src'),
           '@velaros/memory': resolve('packages/memory/src'),

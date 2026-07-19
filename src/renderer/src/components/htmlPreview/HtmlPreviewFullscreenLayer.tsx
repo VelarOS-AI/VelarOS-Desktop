@@ -13,14 +13,14 @@ import {
 
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
 
 /**
- * widget 卡与 HTML artifact 共用的全屏层(用户裁定合并成一套):不透明应用背景全屏融入、
+ * Widget 与 HTML Artifact 通过中立预览适配层共用的全屏层:不透明应用背景全屏融入、
  * 零面板框,顶栏=标题+可选状态行+关闭。生成期增量预览与手动全屏预览走同一实现——
  * 共享 `velar-image-preview-*` 类是给暗底图片预览设计的白字,这里逐项覆写成应用前景配色。
  */
-export function WidgetFullscreenLayer({
+export function HtmlPreviewFullscreenLayer({
   open,
   onOpenChange,
   title,

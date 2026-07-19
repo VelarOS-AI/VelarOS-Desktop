@@ -7,8 +7,8 @@ import {
   ContextBuilder,
   InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
+  PrimaryAgentProfile,
   QueryLoop,
-  SoloProfile,
   SoloStreamLoop,
   SubAgentGuidanceRelayRegistry,
   TeamModelRouter,
@@ -176,7 +176,7 @@ function createExecutionRuntime(
   const runtimeHelper = new ModelRuntime()
   const turnHelper = new TurnRunner(toolRegistry)
   const roleEngine = new AgentRoleEngine(skillRepository)
-  const primaryAgentProfile = new SoloProfile(skillRepository, { getToolCategoryId })
+  const primaryAgentProfile = new PrimaryAgentProfile(skillRepository, { getToolCategoryId })
   const browserRuntime = new ElectronBrowserRuntime()
   const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(

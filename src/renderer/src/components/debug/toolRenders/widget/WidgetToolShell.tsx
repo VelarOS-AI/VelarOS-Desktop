@@ -1,6 +1,6 @@
 import React, { memo, type ReactNode, type Ref } from 'react'
 
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
 
 interface WidgetToolShellProps {
   title: string

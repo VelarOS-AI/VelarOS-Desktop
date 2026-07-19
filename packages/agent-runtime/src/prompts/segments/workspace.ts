@@ -1,3 +1,5 @@
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import type { PromptSegmentDefinition } from '../registry'
 
 import {
@@ -13,23 +15,14 @@ import {
 function hasWorkspaceInspectCapability(snapshot: RuntimePromptSnapshot): boolean {
   return (
     hasRuntimeToolCategory(snapshot, 'workspace-inspect') ||
-    hasAnyRuntimeTool(snapshot, [
-      'ws_list_files',
-      'ws_search',
-      'ws_file_stat',
-      'ws_read',
-    ])
+    hasAnyRuntimeTool(snapshot, ['ws_list_files', 'ws_search', 'ws_file_stat', 'ws_read'])
   )
 }
 
 function hasWorkspaceEditCapability(snapshot: RuntimePromptSnapshot): boolean {
   return (
     hasRuntimeToolCategory(snapshot, 'workspace-edit') ||
-    hasAnyRuntimeTool(snapshot, [
-      'ws_edit',
-      'ws_diff',
-      'ws_rollback',
-    ])
+    hasAnyRuntimeTool(snapshot, ['ws_edit', 'ws_diff', 'ws_rollback'])
   )
 }
 
@@ -52,10 +45,8 @@ function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
   const lines = ['Workspace 工具协议：']
 
   if (hasRuntimeTool(snapshot, 'bash') && hasWorkspaceToolProtocol(snapshot)) {
-    // 并列空间宣言与跨区路由句的 canonical 在 runtime.file-placement(簇2 单源),此处只留本段增量。
-    lines.push(
-      '- 当前工作重心在项目时，文件读写、diff、编辑和项目内验证都留在 Workspace。'
-    )
+    // 工作区职责由 runtime.active-workspace-contract 负责；这里只保留项目工具本身的协议。
+    lines.push('- 当前工作重心在项目时，文件读写、diff、编辑和项目内验证都留在 Workspace。')
   }
 
   if (hasRuntimeTool(snapshot, 'ask_user')) {
@@ -100,6 +91,44 @@ export function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.activeWorkspaceRootSource === 'project'
 }
 
+/**
+ * 当前工作区是唯一职责来源。这里不介绍另外两个空间，也不承担跨空间路由说明。
+ * 共享工具协议、Workbench 导航和具体能力说明由各自独立段负责。
+ */
+export function buildActiveWorkspaceContract(snapshot: RuntimePromptSnapshot): string {
+  switch (snapshot.activeWorkspaceSpace) {
+    case WorkspaceSpaceKind.Project:
+      return [
+        '当前工作区：项目。',
+        `- 当前项目根：${snapshot.activeWorkspaceRoot ?? '以本轮项目工具返回为准'}。`,
+        '- 职责：理解和维护当前项目的源码、配置、仓库资产与工程产物。',
+        '- 工作方式：先定位真实 owning seam，再检查、修改并验证；保留工作树中与当前任务无关的已有改动。',
+        '- 文件归属：项目代码、配置、测试、文档和仓库资产都留在当前项目根内。',
+        hasRuntimeTool(snapshot, 'dispatch_agent')
+          ? '- 项目协作：只有可独立推进的项目子任务才派发；跨项目时先按 Workspace proxies 确认目标实例，每个项目使用自己的文件证据和写入边界。'
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    case WorkspaceSpaceKind.Browser:
+      return [
+        '当前工作区：浏览器。',
+        '- 职责：处理当前站点会话、页面状态、网页交互、截图、下载和站点私有产物。',
+        '- 状态纪律：先观察当前页面再执行动作，动作后重新检查；导航后的事实以最新页面状态和工具结果为准。',
+        '- 用户接管：登录、验证码、支付、授权和敏感提交交给用户处理或确认。',
+        '- 文件归属：页面快照、下载和站点流程保存在当前网站工区。',
+      ].join('\n')
+    case WorkspaceSpaceKind.System:
+    default:
+      return [
+        '当前工作区：系统。',
+        '- 职责：处理本机环境、日常事务、临时或导出产物、后台与定时任务，以及当前已启用的系统扩展能力。',
+        '- 文件归属：临时文件、导出稿和一次性脚本留在系统工作区。',
+        '- 能力边界：只使用本轮真实暴露的系统与共享工具；当前工作区未提供的能力不能通过 tool_replace 越界换入。',
+      ].join('\n')
+  }
+}
+
 export function createWorkspaceRuntimePromptSegments(
   snapshot: RuntimePromptSnapshot
 ): PromptSegmentDefinition[] {
@@ -118,15 +147,15 @@ export function createWorkspaceRuntimePromptSegments(
           snapshot.visibleRoots.length > 1
             ? `- 已登记工作区：${snapshot.visibleRoots.join(' | ')}`
             : null,
-	          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
-	          snapshot.workspaceCrewInstances.length > 1
-	            ? `- Workspace proxies：${snapshot.workspaceCrewInstances
-	                .map((instance) =>
-	                  `${instance.instanceId} -> ${instance.root ?? instance.spaceKind}`
-	                )
-	                .join(' | ')}`
-	            : null,
-	        ]
+          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
+          snapshot.workspaceCrewInstances.length > 1
+            ? `- Workspace proxies：${snapshot.workspaceCrewInstances
+                .map(
+                  (instance) => `${instance.instanceId} -> ${instance.root ?? instance.spaceKind}`
+                )
+                .join(' | ')}`
+            : null,
+        ]
           .filter(Boolean)
           .join('\n'),
     },
@@ -154,38 +183,33 @@ export function createWorkspaceRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 9,
-      when: () =>
-        !!snapshot.projectAiRulesPrompt && hasActiveProject(snapshot),
+      when: () => !!snapshot.projectAiRulesPrompt && hasActiveProject(snapshot),
       text: snapshot.projectAiRulesPrompt,
     }),
     createTextPromptSegment({
-      id: 'runtime.file-placement',
-      label: 'File Placement Policy',
+      id: 'runtime.active-workspace-contract',
+      label: 'Active Workspace Contract',
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 20,
       when: () => hasActionCapabilities(snapshot),
-      // 互斥教义 canonical(簇2 单源):其余段/角色 blob 的并列宣言与跨区路由句已剥除。
-      // "派子 Agent"句按 dispatch_agent 是否暴露两态——子 agent 剖面(嵌套硬禁)读旧句是误导。
-      text:
-        snapshot.agentSurfaceId === 'workbench-ai'
-          ? [
-              '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
-              'workspace_roots 只读确认 Workbench 当前项目、已登记 roots 和 Workspace proxies。',
-              hasRuntimeTool(snapshot, 'dispatch_agent')
-                ? '另一项目：Workbench 项目列表会预先登记为非 active roots；用 dispatch_agent target.kind=project + workspace_id 跨项目工作。用户另外给出了项目目录时，可用 workspace_add_root 只登记，不改变 Workbench 当前项目。'
-                : '当前是 System 或 Browser 身份，不允许派发子 Agent；需要跨项目时先用 workbench_switch_workspace 切回 Project。',
-            ].join('\n')
-          : [
-              '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
-              '工作空间分为项目工作区、浏览器工作区、系统工作区三套并列空间，三者互斥：当前工具空间只暴露所在空间的工具，其他空间工具不可见、也不能 tool_replace 换入；隐藏共享空间只承载会话载荷、日志和内部工具文件，不作为前端可选工作区呈现。',
-              hasRuntimeTool(snapshot, 'dispatch_agent')
-                ? '子 Agent 只在 Project 身份中用于当前项目或跨项目工作；不派往 System/Browser。'
-                : '当前 System 或 Browser 身份不允许派发子 Agent；其他空间工具不可用，需要跨空间时由用户或 Workbench 切换到对应空间。',
-              hasRuntimeTool(snapshot, 'dispatch_agent')
-                ? '另一个项目：先 workspace_roots 只读确认当前 roots/activeRoot；用户明确给出目标目录时用 workspace_add_root 登记（只登记、不激活、不切换），再派子 Agent 到该项目执行；跨项目改动按项目分开交给对应子 Agent，各自重新读取目标文件与状态再改，不复用其他项目的文件证据。'
-                : '另一个项目：先 workspace_roots 只读确认当前 roots/activeRoot；用户明确给出目标目录时用 workspace_add_root 登记（只登记、不激活、不切换）；不复用其他项目的文件证据。',
-            ].join('\n'),
+      text: buildActiveWorkspaceContract(snapshot),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.workbench-workspace-navigation',
+      label: 'Workbench Workspace Navigation',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 21,
+      when: () =>
+        snapshot.agentSurfaceId === 'workbench-ai' &&
+        hasRuntimeTool(snapshot, 'workbench_switch_workspace'),
+      text: [
+        'Workbench 工作区导航：',
+        `- 当前唯一身份：${snapshot.activeWorkspaceSpace}。`,
+        '- 目标超出当前工作区职责时，用 workbench_switch_workspace 切换；切换后只按新工作区上下文和新工具面继续。',
+        '- 不在一次身份中混用不同工作区工具，也不假设切换前的工具在切换后仍可用。',
+      ].join('\n'),
     }),
     {
       id: 'runtime.project-execution-workflow',

@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import { SoloLoopMaxTurnsHardCap } from '@velaros/core/constants/subAgent'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
 import type {
@@ -9,6 +10,7 @@ import type {
   ActiveContextArtifactStatus,
   ActiveContextUpsertInput,
   AgentConfig,
+  AgentContextPhase,
   ChatConfig,
   ChatProviderId,
   ModelRequestOptions,
@@ -40,11 +42,9 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
+import { resolveAgentContextPhase } from './ContextPhase'
 import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
-import {
-  SessionToolAllocator,
-  type ToolAllocatorRequest,
-} from './control-plane'
+import { SessionToolAllocator, type ToolAllocatorRequest } from './control-plane'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
 import { createInternalFollowUpMessage } from './history'
 import {
@@ -120,9 +120,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
       getBudgetOverrideToolNames: () => string[]
       isToolCategoryAllowed: (category: ToolCategoryId) => boolean
       getToolUsageScores?: () => Readonly<Record<string, number>>
-      getToolLayerTelemetryMetrics?: (
-        turnsPerCompletedTask?: number
-      ) => ToolLayerTelemetryMetrics
+      getToolLayerTelemetryMetrics?: (turnsPerCompletedTask?: number) => ToolLayerTelemetryMetrics
       setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
       getLastTurnPlanningTelemetry?: () => StreamTurnContextPayload['turnPlanningTelemetry']
       collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => string[]
@@ -197,6 +195,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
       profile: RunProfileId
       maxChars: number
     }>
+    contextPhase: AgentContextPhase
   }): Promise<{
     systemPrompt: string
     devEnvironmentContext: Nullable<string>
@@ -236,6 +235,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
     toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']
     turnPlanningTelemetry?: StreamTurnContextPayload['turnPlanningTelemetry']
+    contextPhaseTelemetry: StreamTurnContextPayload['contextPhaseTelemetry']
   }): StreamTurnContextPayload
 }
 
@@ -297,7 +297,13 @@ interface ExecuteSoloModeStreamLoopArgs<
 }
 
 type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 'error' }
-type SoloGoalLifecycleStatus = 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
+type SoloGoalLifecycleStatus =
+  | 'active'
+  | 'paused'
+  | 'complete'
+  | 'blocked'
+  | 'cancelled'
+  | 'removed'
 
 /**
  * 主 Agent 流式智能体循环。
@@ -485,6 +491,20 @@ class SoloStreamLoop<
         ),
       }
       args.events.emitRuntime(ChatRuntimeEvents.phase('preparing-tools'))
+      const contextPhaseDecision = resolveAgentContextPhase({
+        turn,
+        history: args.history,
+        agentSurfaceId: args.config.agentSurfaceId,
+        unattended: args.config.unattended,
+        goalMode: args.config.goalMode,
+        selectedSkillIds: args.config.selectedSkillIds,
+        promptFeatures: args.config.promptFeatures,
+      })
+      const activeWorkspaceSpace =
+        args.toolContext.codingSession.getActiveWorkspaceSpace?.() ??
+        (args.toolContext.hasWorkspaceRoot()
+          ? WorkspaceSpaceKind.Project
+          : WorkspaceSpaceKind.System)
       const preparedRunPlan = await prepareSoloRunPlanForTurn({
         turn,
         history: args.history,
@@ -493,6 +513,9 @@ class SoloStreamLoop<
         skillAllowedToolNames: args.resolution.selectedSkillAllowedTools,
         promptFeatures: args.config.promptFeatures,
         goalMode: args.config.goalMode,
+        contextPhase: contextPhaseDecision.phase,
+        activeWorkspaceSpace,
+        agentSurfaceId: args.config.agentSurfaceId,
         roleRuntime: {
           providerId: roleRuntime.providerId,
           model: roleRuntime.model,
@@ -527,8 +550,7 @@ class SoloStreamLoop<
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = preparedRunPlan.allowedTools
       const activeThinkingDepth = runProfileDefinition.defaults.thinkingDepth
-      const activeContextWindow =
-        roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
+      const activeContextWindow = roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const promptStartedAt = Date.now()
@@ -562,6 +584,7 @@ class SoloStreamLoop<
         goalMode: args.config.goalMode,
         runProfile,
         promptBudget,
+        contextPhase: contextPhaseDecision.phase,
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
         roleRuntime.model,
@@ -617,6 +640,14 @@ class SoloStreamLoop<
       args.abortController.signal.throwIfAborted()
 
       // turn context 会写入执行图和调试面板，让 UI 知道本轮角色、模型和 prompt 片段。
+      const toolSchemaTelemetry = buildSoloToolSchemaTelemetry({
+        toolContext: args.toolContext,
+        allowedTools,
+        estimateCurrentSerializedChars: (_toolContext, tools) =>
+          this.sumPreparedToolSchemaChars(tools, toolSchemaChars),
+        estimateBaselineSerializedChars: (toolContext, profile, tools) =>
+          this.toolRegistry.estimateToolsSerializedCharsForProfile?.(toolContext, profile, tools),
+      })
       const turnContextPayload = this.runContextHelper.buildTurnContextPayload({
         turn,
         roleResolution: args.resolution,
@@ -638,14 +669,15 @@ class SoloStreamLoop<
         history: args.history,
         toolContext: args.toolContext,
         allowedTools,
-        toolSchemaTelemetry: buildSoloToolSchemaTelemetry({
-          toolContext: args.toolContext,
-          allowedTools,
-          estimateCurrentSerializedChars: (_toolContext, tools) =>
-            this.sumPreparedToolSchemaChars(tools, toolSchemaChars),
-          estimateBaselineSerializedChars: (toolContext, profile, tools) =>
-            this.toolRegistry.estimateToolsSerializedCharsForProfile?.(toolContext, profile, tools),
-        }),
+        contextPhaseTelemetry: {
+          phase: contextPhaseDecision.phase,
+          reason: contextPhaseDecision.reason,
+          systemPromptChars: systemPrompt.length,
+          allowedToolCount: allowedTools.length,
+          toolSchemaChars: toolSchemaTelemetry?.currentSerializedChars ?? 0,
+          estimatedToolSchemaTokens: toolSchemaTelemetry?.currentEstimatedTokens ?? 0,
+        },
+        toolSchemaTelemetry,
         runProfileTelemetry: buildSoloRunProfileTelemetry({
           profile: runProfile,
           reason: resolvedRunProfile.reason,
@@ -682,7 +714,8 @@ class SoloStreamLoop<
           recovery: runPlan.recovery,
           abortSignal: args.abortController.signal,
           initialExecutor: executor,
-          createExecutor: () => new ToolExecutor(args.toolContext, args.events, this.executionPolicy),
+          createExecutor: () =>
+            new ToolExecutor(args.toolContext, args.events, this.executionPolicy),
           executeStreamTurn: ({ executor: turnExecutor }) =>
             // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会通过统一请求层发起请求。
             // 缺页兜底由 executeSoloStreamTurnWithContextRecovery 负责，不计入对外步数。
@@ -833,10 +866,13 @@ class SoloStreamLoop<
               buildOversizedToolCallRecoveryGuidance(args.resolution.allowedTools)
             )
           )
-          this.log.warn('oversized tool-call output truncated upstream; injecting recovery guidance and retrying', {
-            turn,
-            attempt: oversizedToolCallRecoveryAttempts,
-          })
+          this.log.warn(
+            'oversized tool-call output truncated upstream; injecting recovery guidance and retrying',
+            {
+              turn,
+              attempt: oversizedToolCallRecoveryAttempts,
+            }
+          )
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           continue
         }
@@ -858,7 +894,6 @@ class SoloStreamLoop<
       }
     }
   }
-
 }
 
 function resolveTurnCapDisabled(_config: Pick<AgentConfig, 'goalMode'>): boolean {
@@ -878,7 +913,8 @@ function readSoloGoalStatus(artifact: ActiveContextArtifact): SoloGoalLifecycleS
     status === 'paused' ||
     status === 'cancelled' ||
     status === 'removed'
-  ) return status
+  )
+    return status
   if (artifact.status === 'archived') return 'removed'
   return artifact.status === 'completed' ? 'complete' : 'active'
 }
@@ -912,7 +948,8 @@ async function inspectSoloGoalState(
     kinds: ['requirement'],
   })
   const goal = findSoloCurrentGoalArtifact(artifacts)
-  if (!goal) return {
+  if (!goal)
+    return {
       exists: false,
       terminal: false,
       status: 'missing',
@@ -927,7 +964,8 @@ async function inspectSoloGoalState(
       status === 'paused' ||
       status === 'cancelled' ||
       status === 'removed',
-    status: status === 'paused' || status === 'cancelled' || status === 'removed' ? 'blocked' : status,
+    status:
+      status === 'paused' || status === 'cancelled' || status === 'removed' ? 'blocked' : status,
     objective: goal.content,
     blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal),
   }

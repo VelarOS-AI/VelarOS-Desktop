@@ -1,7 +1,5 @@
-import {
-  hasAnyAppRuntimeFact,
-  readAppRuntimeFacts,
-} from '@velaros/core/constants/appRuntimeFacts'
+import { hasAnyAppRuntimeFact, readAppRuntimeFacts } from '@velaros/core/constants/appRuntimeFacts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { DynamicHandlesMarker, PinnedEvidenceMarker } from '../../agent/history/contextOSMessage'
 import type { PromptSegmentDefinition } from '../registry'
@@ -15,6 +13,7 @@ import {
 import { createResponseStylePromptSegment } from './response-style'
 import {
   type BrowserIntentHint,
+  createSelectedSkillPromptSegment,
   createSkillPromptSegment,
   createTextPromptSegment,
   createThinkingDepthPromptSegment,
@@ -41,32 +40,28 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (hasRuntimeTool(snapshot, 'tool_map')) {
     lines.push(
-      '1) ContextOS 工具空间：缺能力先用 tool_map 查询分类、完整工具名索引、toolOsState 和 activation；需要一类能力或连续使用某个 loadable 工具时用 tool_replace 换入，下一轮再调用真实 schema。判断下一步优先看 toolOsState：resident 可直接调用，loadable 走换页，needs_setup 先处理 activation.dependencies，unavailable 改查替代工具。'
+      'ContextOS 工具空间：缺能力先用 tool_map 查询分类、完整工具名索引、toolOsState 和 activation；需要一类能力或连续使用某个 loadable 工具时用 tool_replace 换入，下一轮再调用真实 schema。判断下一步优先看 toolOsState：resident 可直接调用，loadable 走换页，needs_setup 先处理 activation.dependencies，unavailable 改查替代工具。'
     )
   }
 
-  if (hasRuntimeTool(snapshot, 'tool_map') && hasRuntimeTool(snapshot, 'show_user_action_cards')) {
+  if (
+    snapshot.activeWorkspaceSpace === WorkspaceSpaceKind.System &&
+    (hasRuntimeTool(snapshot, 'bash') || hasRuntimeToolCategory(snapshot, 'system-control'))
+  ) {
     lines.push(
-      '2) 插件/连接器和风险审批是外设依赖：不要重复调用被拦截工具；按页表依赖请求用户动作，必须等待时 blocking=true。'
-    )
-  }
-
-  if (hasRuntimeTool(snapshot, 'bash') || hasRuntimeToolCategory(snapshot, 'system-control')) {
-    // 并列空间宣言与跨区路由句的 canonical 在 runtime.file-placement(簇2 单源)。
-    lines.push(
-      '4) system workspace：未传 cwd 时默认在系统工作区/host sandbox 根目录运行。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+      '系统工具：未传 cwd 时在系统工作区或 host sandbox 根目录运行。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要或分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 
   if (hasRuntimeToolCategory(snapshot, 'browser')) {
     lines.push(
-      '8) browser：先进入或确认站点会话，再用页面状态/DOM/截图做 bounded inspect；一次只执行必要动作，动作后重新观察；页面结论保留 URL、selector/text/screenshot 等来源，不凭旧截图继续操作。'
+      '浏览器工具：先进入或确认站点会话，再用页面状态、DOM 或截图做 bounded inspect；一次只执行必要动作，动作后重新观察；页面结论保留 URL、selector、text 或 screenshot 等来源，不凭旧截图继续操作。'
     )
   }
 
   if (hasRuntimeToolCategory(snapshot, 'office') || hasPromptFeatureLabel(snapshot, 'Office')) {
     lines.push(
-      '9) office：文档/表格/幻灯片先 inspect 文件结构、页/表/幻灯片范围和关键 metadata；只读取或修改目标范围；编辑后必须 render/preview/validate，保留文件路径、页码、sheet/slide 等 citation。'
+      'Office 工具：文档、表格和幻灯片先 inspect 文件结构、页、表、幻灯片范围和关键 metadata；只读取或修改目标范围；编辑后必须 render、preview 或 validate，保留文件路径、页码、sheet 或 slide 等 citation。'
     )
   }
 
@@ -76,19 +71,19 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     hasRuntimeToolCategory(snapshot, 'web')
   ) {
     lines.push(
-      '10) memory/knowledge/web：先 search/list 高召回候选，再 bounded read/retrieve 高信号条目；合并和回答必须保留来源、时间、scope、URL 或 citation；不足时改写 query，不要猜。'
+      'Memory / Knowledge / Web：先 search 或 list 高召回候选，再 bounded read 或 retrieve 高信号条目；合并和回答必须保留来源、时间、scope、URL 或 citation；不足时改写 query，不要猜。'
     )
   }
 
   if (hasAnyRuntimeTool(snapshot, ['recall_context'])) {
     lines.push(
-      `11) 动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时调用 recall_context 统一搜索或按 ref 取回证据。`
+      `动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时调用 recall_context 统一搜索或按 ref 取回证据。`
     )
   }
 
   if (hasAnyRuntimeTool(snapshot, ['distill_context'])) {
     lines.push(
-      '12) 上下文蒸馏：一批读取/搜索/命令结果完成使命后，调用 distill_context 记录带 file:line 的关键事实和一句话进度便签；它会把已消化的旧工具结果折叠成 recall 句柄，后续每轮都省上下文。长任务的阶段转折点（探索完动手前、大改完验证前）是最佳时机；蒸馏便签在压缩后仍保留，凭它恢复现场而不是重读文件。'
+      '上下文蒸馏：一批读取、搜索或命令结果完成使命后，调用 distill_context 记录带 file:line 的关键事实和一句话进度便签；它会把已消化的旧工具结果折叠成 recall 句柄。长任务的阶段转折点是最佳时机；后续凭蒸馏便签恢复现场，不重读已经消化的文件。'
     )
   }
 
@@ -140,7 +135,9 @@ function createAppSelfKnowledgePromptSegment(
       '被问到应用自身端口/存储位置/版本这类问题时，直接引用以上事实，不要用 ps/bash/翻源码去反推。'
     )
   } else {
-    lines.push('You run inside the VelarOS desktop app. Established facts about the host (no probing needed):')
+    lines.push(
+      'You run inside the VelarOS desktop app. Established facts about the host (no probing needed):'
+    )
     push('App', facts.appVersion ? `VelarOS ${facts.appVersion}` : 'VelarOS')
     push('Platform', facts.platform)
     push('User data root', facts.userDataRoot)
@@ -164,22 +161,61 @@ function createAppSelfKnowledgePromptSegment(
 
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
   const responseLanguage = snapshot.locale === 'zh-CN' ? '简体中文' : 'English'
+  const sessionSegment = createTextPromptSegment({
+    id: 'runtime.session',
+    label: 'Session Runtime',
+    stability: 'dynamic',
+    source: 'runtime',
+    priority: 9000,
+    text:
+      snapshot.contextPhase === 'bootstrap'
+        ? `当前界面语言：${responseLanguage}。回复和可见状态默认使用${responseLanguage}；代码、命令、路径和专有名词可保留原文。`
+        : [
+            `当前界面语言：${responseLanguage}。`,
+            `最终回复、状态说明和工具前后说明默认使用${responseLanguage}。`,
+            `可见思考过程/reasoning 摘要默认使用${responseLanguage}；若本轮 user turn 带 <reasoning-language>，可见 reasoning/thinking 文本以其中偏好为准。`,
+            '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
+            '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
+          ].join('\n'),
+  })
+
+  if (snapshot.contextPhase === 'bootstrap') {
+    const taskSegments = createTaskRuntimePromptSegments(snapshot)
+    const workspaceSegments = createWorkspaceRuntimePromptSegments(snapshot)
+    const browserSegments = createBrowserRuntimePromptSegments(snapshot)
+    const bootstrapSegmentIds = new Set([
+      'runtime.session-active-directives',
+      'runtime.available-workspace-plugins',
+      'runtime.active-workspace-contract',
+      'runtime.workbench-workspace-navigation',
+      'runtime.browser-intent',
+      'runtime.browser',
+    ])
+
+    return [
+      sessionSegment,
+      createAppSelfKnowledgePromptSegment(snapshot),
+      ...taskSegments.filter((segment) => bootstrapSegmentIds.has(segment.id)),
+      ...workspaceSegments.filter((segment) => bootstrapSegmentIds.has(segment.id)),
+      ...browserSegments.filter((segment) => bootstrapSegmentIds.has(segment.id)),
+      createTextPromptSegment({
+        id: 'runtime.bootstrap-context',
+        label: 'Fast Start Context',
+        stability: 'dynamic',
+        source: 'runtime',
+        priority: PromptSegmentPriority.runtimeAdvice - 30,
+        text: [
+          '当前是新任务的快速启动阶段。',
+          '- 这一阶段只用于理解用户目标、当前环境和后续执行方向；当前精简工具面不代表完整能力永久不可用。',
+          '- 简单问答直接回答。需要实际执行时，先调用一个最相关的只读检查、计划、澄清、插件申请或 tool_map；工具结果后的下一次模型请求会自动进入完整执行上下文。',
+          '- 不要因为某个执行工具未在本轮出现就声称系统不支持；需要时先建立最小事实锚点，不要在首个请求中做写入、命令执行或大范围探索。',
+        ].join('\n'),
+      }),
+    ]
+  }
 
   return [
-    createTextPromptSegment({
-      id: 'runtime.session',
-      label: 'Session Runtime',
-      stability: 'dynamic',
-      source: 'runtime',
-      priority: 9000,
-      text: [
-        `当前界面语言：${responseLanguage}。`,
-        `最终回复、状态说明和工具前后说明默认使用${responseLanguage}。`,
-        `可见思考过程/reasoning 摘要默认使用${responseLanguage}；若本轮 user turn 带 <reasoning-language>，可见 reasoning/thinking 文本以其中偏好为准。`,
-        '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
-        '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
-      ].join('\n'),
-    }),
+    sessionSegment,
     createResponseStylePromptSegment(snapshot),
     createAppSelfKnowledgePromptSegment(snapshot),
     ...createTaskRuntimePromptSegments(snapshot),
@@ -249,10 +285,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtime + 32,
       when: () => !snapshot.selectedPromptFeatureLabels.isEmpty,
       render: () =>
-        [
-          '本轮已选能力：',
-          `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-        ].join('\n'),
+        ['本轮已选能力：', `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`].join('\n'),
     },
     {
       id: 'runtime.system-tools',
@@ -305,6 +338,7 @@ export {
   createKnowledgePromptSegment,
   createMemoryPromptSegment,
   createRuntimePromptSegments,
+  createSelectedSkillPromptSegment,
   createSkillPromptSegment,
   createTextPromptSegment,
   createThinkingDepthPromptSegment,

@@ -30,6 +30,7 @@ interface BuildTurnContextPayloadArgs {
   runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
   toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']
   turnPlanningTelemetry?: StreamTurnContextPayload['turnPlanningTelemetry']
+  contextPhaseTelemetry: StreamTurnContextPayload['contextPhaseTelemetry']
 }
 
 /**
@@ -56,6 +57,7 @@ class TurnPayload {
     runProfileTelemetry,
     toolAllocatorTelemetry,
     turnPlanningTelemetry,
+    contextPhaseTelemetry,
   }: BuildTurnContextPayloadArgs): StreamTurnContextPayload {
     const availableTools = toolContext.listTools().map((tool) => tool.name)
     const visibleTools = allowedTools
@@ -80,7 +82,7 @@ class TurnPayload {
       roleDescription: roleResolution.description,
       workflowType: roleResolution.workflowType,
       roleExpectedOutput: roleResolution.contract.expectedOutputKind,
-      roleSkillMarkdown: roleResolution.skillMarkdown,
+      activeSkillMarkdown: roleResolution.skillMarkdown,
       roleRouteNote: roleResolution.routeNote,
       roleRuntimeModel,
       systemPrompt,
@@ -92,6 +94,7 @@ class TurnPayload {
       messages: this.serializeDebugMessages(history, turn),
       allowedTools: visibleTools,
       enabledToolCategories: visibleCategories,
+      contextPhaseTelemetry,
       toolSchemaTelemetry: toNullable(toolSchemaTelemetry),
       runProfileTelemetry: toNullable(runProfileTelemetry),
       toolAllocatorTelemetry: toNullable(toolAllocatorTelemetry),
@@ -142,7 +145,8 @@ class TurnPayload {
         options.repeatedTurn &&
         options.isHistoricalMessage &&
         content.length > RepeatedDebugUserPromptElideChars
-      ) return [
+      )
+        return [
           `[较早的用户消息已从重复调试载荷中省略；原文字符数=${content.length}]`,
           content.slice(0, RepeatedDebugUserPromptPreviewChars),
         ].join('\n')
@@ -157,12 +161,14 @@ class TurnPayload {
       if (!isPresent(part) || !isObject(part)) return part
 
       const record = part as { type?: unknown; image?: unknown; data?: unknown }
-      if (record.type === 'image' && isPresent(record.image)) return {
+      if (record.type === 'image' && isPresent(record.image))
+        return {
           ...record,
           image: this.summarizeBinaryValue(record.image),
         }
 
-      if (record.type === 'file' && isPresent(record.data)) return {
+      if (record.type === 'file' && isPresent(record.data))
+        return {
           ...record,
           data: this.summarizeBinaryValue(record.data),
         }

@@ -53,9 +53,11 @@ class AgentRoleEngine {
       skillDescriptors: this.skillRepository.listSkillsForRole(
         role.id,
         options.selectedSkillIds,
-        options.activeWorkspaceSpace
+        options.activeWorkspaceSpace,
+        undefined,
+        options.promptFeatures
       ),
-      // 多角色路径暂不接技能工具门控（主 surface 全走 solo-agent）。
+      // 多角色路径暂不接技能工具门控（主 surface 统一走 primary-agent）。
       selectedSkillAllowedTools: null,
       activeWorkspaceSpace: options.activeWorkspaceSpace,
       enabledToolCategories,

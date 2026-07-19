@@ -812,7 +812,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
   )
   const cards: ToolSpacePage[] = []
   const runtimeState: ToolAccessRuntimeState = {
-    roleId: ctx.role?.id ?? 'solo-agent',
+    roleId: ctx.role?.id ?? 'primary-agent',
     browserModeActive: !!ctx.isBrowserModeActive?.(),
     hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
     activeWorkspaceSpace: ctx.codingSession.getActiveWorkspaceSpace?.(),

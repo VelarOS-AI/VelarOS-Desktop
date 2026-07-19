@@ -156,7 +156,7 @@ void describe('workspace tool-space safety', () => {
 
   void test('keeps the complete project core toolset resident even in compact mode', () => {
     const categories = [
-      category('general', ['tool_map']),
+      category('general', ['tool_map', 'run_agent_workflow']),
       category('workspace-inspect', ['ws_read', 'ws_search', 'ws_list_files', 'ws_file_stat']),
       category('workspace-edit', ['ws_edit']),
       category('workspace-execute', ['ws_run_command']),
@@ -175,14 +175,22 @@ void describe('workspace tool-space safety', () => {
     })
 
     for (const toolName of ProjectSpaceResidentToolNames) {
-      assert.equal(plan.baseAllowedToolNames.includes(toolName), true)
-      assert.equal(plan.residentToolNames.includes(toolName), true)
+      assert.equal(
+        plan.baseAllowedToolNames.includes(toolName),
+        true,
+        `${toolName} should be part of the project base tool surface`
+      )
+      assert.equal(
+        plan.residentToolNames.includes(toolName),
+        true,
+        `${toolName} should remain resident in compact mode`
+      )
     }
   })
 
   void test('uses declared workspace identity before transient runtime inference', () => {
     const baseState = {
-      roleId: 'solo-agent' as const,
+      roleId: 'primary-agent' as const,
       browserModeActive: false,
       hasWorkspaceRoot: false,
     }

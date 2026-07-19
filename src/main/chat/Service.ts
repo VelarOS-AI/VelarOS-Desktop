@@ -183,7 +183,9 @@ class ChatService {
   private readonly kernelSessionBridge: ChatKernelSessionBridge
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
-  private readonly memoryTurnRecall: Nullable<Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>>
+  private readonly memoryTurnRecall: Nullable<
+    Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>
+  >
   private readonly memorySuggestionSource: Nullable<ChatSuggestionMemorySource>
   private readonly memoryEvidenceBridge: Nullable<
     Pick<
@@ -423,9 +425,7 @@ class ChatService {
       const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
       authorization?.assertCurrent()
       const busy =
-        status.running === true ||
-        status.pendingPrompt === true ||
-        (status.queuedInputs ?? 0) > 0
+        status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
       const pendingUser = status.hasPendingConfirmation === true || status.hasPendingInput === true
       const elapsed = Date.now() - startedAt
       const idleSettled = !busy && elapsed >= StartupGraceMs
@@ -529,11 +529,7 @@ class ChatService {
       .cancel(payload)
       .then((result) => {
         if (result.aborted && window && !window.isDestroyed()) {
-          this.emitSourceSessionStreamAborted(
-            window,
-            payload.sessionId,
-            '用户停止了运行。'
-          )
+          this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
         }
 
         if (window && isPresent(window.id)) {
@@ -851,14 +847,10 @@ class ChatService {
     const known = this.knownHookSessionIds.has(sessionId)
     this.knownHookSessionIds.add(sessionId)
     const summary = this.summarizeSessionSaveSnapshot(snapshot)
-    this.recordHookEvent(
-      known ? 'session.saved' : 'session.created',
-      sessionId,
-      {
-        source: 'session-state-save',
-        ...summary.payload,
-      }
-    )
+    this.recordHookEvent(known ? 'session.saved' : 'session.created', sessionId, {
+      source: 'session-state-save',
+      ...summary.payload,
+    })
   }
 
   private recordSessionLoadedHookEvent(
@@ -873,7 +865,9 @@ class ChatService {
     })
   }
 
-  private summarizeSessionSaveSnapshot(snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>): {
+  private summarizeSessionSaveSnapshot(
+    snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>
+  ): {
     payload: Record<string, unknown>
   } {
     const session = isObject(snapshot.session) ? (snapshot.session as Record<string, unknown>) : {}
@@ -903,7 +897,10 @@ class ChatService {
       const parsed = JSON.parse(data)
       return isObject(parsed) ? (parsed as Record<string, unknown>) : {}
     } catch (error) {
-      this.log.warn('failed to parse session disk entry for Velar hook summary', AppError.from(error))
+      this.log.warn(
+        'failed to parse session disk entry for Velar hook summary',
+        AppError.from(error)
+      )
       return {}
     }
   }
@@ -1394,6 +1391,7 @@ function compactHookDebugTurn(turn: unknown): Record<string, unknown> {
     role: record.roleLabel ?? record.roleId,
     model: record.roleRuntimeModel,
     enabledToolCategories: record.enabledToolCategories,
+    contextPhaseTelemetry: record.contextPhaseTelemetry,
     allowedToolCount: isArray(record.allowedTools) ? record.allowedTools.length : undefined,
     systemPromptChars: isString(record.systemPrompt) ? record.systemPrompt.length : undefined,
     rawRequest: deepTruncateHookValue(record.messages, 6000),
@@ -1415,6 +1413,7 @@ function fullHookDebugTurn(turn: unknown): Record<string, unknown> {
     roleLabel: record.roleLabel,
     workflowType: record.workflowType,
     model: record.roleRuntimeModel,
+    contextPhaseTelemetry: record.contextPhaseTelemetry,
     systemPrompt: record.systemPrompt,
     systemPromptChars: isString(record.systemPrompt) ? record.systemPrompt.length : undefined,
     promptSegments: record.promptSegments,
@@ -1470,7 +1469,10 @@ function projectHookSessionContextState(session: Record<string, unknown>): Recor
     stickyDockItems: deepTruncateHookValue(runtime.stickyDockItems, 400),
     usageTelemetry: usageTelemetry.slice(-12),
     compactionTrace: trace
-      .filter((entry) => isPlainObject(entry) && (entry as Record<string, unknown>).kind === 'context-compaction')
+      .filter(
+        (entry) =>
+          isPlainObject(entry) && (entry as Record<string, unknown>).kind === 'context-compaction'
+      )
       .slice(-12),
   }
 }

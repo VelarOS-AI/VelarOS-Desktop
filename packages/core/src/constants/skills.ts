@@ -6,7 +6,7 @@ export const AgentSkillRoleIds = [
   'architect',
   'browser',
   'coder',
-  'solo-agent',
+  'primary-agent',
 ] as const satisfies readonly AgentRoleId[]
 
 export const DefaultAgentSkillPriority = 100

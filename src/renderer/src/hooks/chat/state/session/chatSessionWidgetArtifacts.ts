@@ -5,7 +5,7 @@ import type {
 } from '@velaros/core/types'
 import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
 
-import { buildWidgetHtml } from '@components/debug/toolRenders/widget/widgetHtmlDocument'
+import { buildHtmlPreviewDocument } from '@components/htmlPreview/htmlPreviewDocument'
 
 const WidgetArtifactVersionId = 'v1'
 const WidgetArtifactTitleFallback = 'Widget'
@@ -58,7 +58,7 @@ export function createWidgetArtifactVersion(input: {
     ...ref,
     title: readWidgetTitle(block.args) || WidgetArtifactTitleFallback,
     htmlSource,
-    compiledHtml: buildWidgetHtml(htmlSource),
+    compiledHtml: buildHtmlPreviewDocument(htmlSource),
     sessionId: input.sessionId,
     createdFromMessageId: input.messageId,
     createdFromToolCallId: block.toolCallId,

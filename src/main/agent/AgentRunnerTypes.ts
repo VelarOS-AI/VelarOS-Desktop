@@ -12,8 +12,8 @@
 
 import type {
   CodingContextCoordinator,
+  PrimaryAgentProfile,
   QueryLoop,
-  SoloProfile,
   SoloStreamLoop,
 } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
@@ -31,10 +31,7 @@ import type {
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
-import type {
-  WorkspaceSandboxService,
-  WorkspaceWritebackCoordinator,
-} from '../workspace/sandbox'
+import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../workspace/sandbox'
 
 import type { ToolContextBuilder } from './context/ToolContext'
 import type { ModelRuntime } from './ModelRuntime'
@@ -47,7 +44,7 @@ export interface AgentRunnerComponents {
   codingContextCoordinator: CodingContextCoordinator
   primaryAgentStreamLoop: SoloStreamLoop<ToolContext, ExecutionEventBus>
   queryLoop: QueryLoop<ToolContext, ExecutionEventBus>
-  primaryAgentProfile: SoloProfile
+  primaryAgentProfile: PrimaryAgentProfile
   subAgentDispatcher: SubAgentDispatcher
 }
 

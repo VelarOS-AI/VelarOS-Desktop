@@ -103,6 +103,16 @@ export interface RunProfileTelemetryPayload {
     systemPromptChars: number;
     promptTrimmedSegmentCount: number;
 }
+export type AgentContextPhase = 'bootstrap' | 'operational';
+export type AgentContextPhaseReason = 'initial-interactive-request' | 'continued-provider-loop' | 'existing-conversation-history' | 'missing-user-request' | 'scheduled-task' | 'unattended-execution' | 'goal-mode' | 'selected-skill' | 'selected-capability' | 'active-context' | 'pure-chat';
+export interface AgentContextPhaseTelemetryPayload {
+    phase: AgentContextPhase;
+    reason: AgentContextPhaseReason;
+    systemPromptChars: number;
+    allowedToolCount: number;
+    toolSchemaChars: number;
+    estimatedToolSchemaTokens: number;
+}
 export interface TurnPlanningTelemetryPayload {
     turn: number;
     runProfile: RunProfileId;
@@ -168,7 +178,7 @@ export interface StreamTurnContextPayload {
     roleDescription: string;
     workflowType: WorkflowType;
     roleExpectedOutput: AgentRoleExpectedOutputKind;
-    roleSkillMarkdown: string;
+    activeSkillMarkdown: string;
     roleRouteNote: string;
     roleRuntimeModel: LooseOptional<{
         provider: ChatProviderId;
@@ -198,6 +208,7 @@ export interface StreamTurnContextPayload {
     messages: DebugModelMessage[];
     allowedTools: string[];
     enabledToolCategories: ToolCategoryId[];
+    contextPhaseTelemetry: AgentContextPhaseTelemetryPayload;
     toolSchemaTelemetry?: LooseOptional<ToolSchemaTelemetryPayload>;
     runProfileTelemetry?: LooseOptional<RunProfileTelemetryPayload>;
     toolAllocatorTelemetry?: LooseOptional<ToolAllocatorTelemetryPayload>;

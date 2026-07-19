@@ -11,6 +11,7 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceOptions,
   ActiveContextGovernanceReport,
+  AgentContextPhase,
   AgentDeveloperContext,
   AgentRoleId,
   AgentSkillDescriptor,
@@ -156,6 +157,7 @@ interface BuildRuntimePromptStateArgs {
   goalMode?: boolean
   thinkingDepth?: LooseOptional<ThinkingDepth>
   runProfile?: LooseOptional<RunProfileId>
+  contextPhase?: AgentContextPhase
 }
 
 interface PromptStatePreparedToolCategories {
@@ -235,7 +237,8 @@ function hasHighValueHtmlArtifactSignal(text: string, workflowType: WorkflowType
     !hasSummarySignal &&
     !hasPageSignal &&
     !hasAnalysisSignal
-  ) return false
+  )
+    return false
 
   if (
     isProjectWorkflow(workflowType) &&
@@ -243,7 +246,8 @@ function hasHighValueHtmlArtifactSignal(text: string, workflowType: WorkflowType
     !hasSummarySignal &&
     !hasPageSignal &&
     !hasAnalysisSignal
-  ) return false
+  )
+    return false
 
   return hasSummarySignal || hasVisualSignal || hasPageSignal || hasAnalysisSignal
 }
@@ -293,7 +297,9 @@ class PromptStateBuilder {
     goalMode,
     thinkingDepth,
     runProfile,
+    contextPhase = 'operational',
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
+    const bootstrapContext = contextPhase === 'bootstrap'
     const overview = toolContext.system.getOverview()
     const browserModeActive = toolContext.isBrowserModeActive()
     // 浏览器上下文只属于 Browser 身份；页面可以在后台保持，但 Project/System
@@ -308,14 +314,20 @@ class PromptStateBuilder {
       activeWorkspaceRootForSignals,
       toolContext.sessionId
     )
-    const workspaceCollaborationHint = toNullable(hints.workspaceCollaborationHint)
+    const workspaceCollaborationHint = bootstrapContext
+      ? null
+      : toNullable(hints.workspaceCollaborationHint)
     const activeRootEntry = toNullable(roots.find((entry) => entry.active))
     const activeWorkspaceRootSource =
       activeRootEntry?.source ?? (overview.activeWorkspaceRoot ? WorkspaceRootSource.Project : null)
     const hasProjectWorkspace = roots.some((entry) => isProjectWorkspaceRootSource(entry.source))
-      const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
-      const workspaceCrewInstances = toolContext.workspaceCrew?.listInstances() ?? []
-      const snapshot = toolContext.codingSession.getSnapshot()
+    const visibleRoots = (
+      bootstrapContext ? roots.filter((entry) => entry.active).slice(0, 1) : roots.slice(0, 4)
+    ).map((entry) => `[${entry.source}] ${entry.path}`)
+    const workspaceCrewInstances = bootstrapContext
+      ? []
+      : (toolContext.workspaceCrew?.listInstances() ?? [])
+    const snapshot = toolContext.codingSession.getSnapshot()
     const verificationStatus = this.formatVerificationStatus(snapshot.latestVerificationStatus)
     const modifiedCount = snapshot.modifiedPaths.length
     const currentExecutionPlan = toolContext.execution.getCurrentPlan()
@@ -326,11 +338,13 @@ class PromptStateBuilder {
       ...new Set([...promptFeatures, ...toolContext.codingSession.getEnabledPromptFeatures()]),
     ]
     const selectedPromptFeatureSet = new Set(enabledPromptFeatures)
-    const shouldInjectHtmlArtifactPrompt = shouldInjectHtmlArtifactPromptForTurn({
-      selectedPromptFeatureSet,
-      messages,
-      workflowType: roleResolution.workflowType,
-    })
+    const shouldInjectHtmlArtifactPrompt =
+      !bootstrapContext &&
+      shouldInjectHtmlArtifactPromptForTurn({
+        selectedPromptFeatureSet,
+        messages,
+        workflowType: roleResolution.workflowType,
+      })
     const userRequestedPlan = selectedPromptFeatureSet.has('plan')
     const proposalMode = selectedPromptFeatureSet.has('proposal')
     const browserToolsLoaded =
@@ -345,7 +359,7 @@ class PromptStateBuilder {
       currentBrowserUrl: toNullable(browserContext?.url),
     })
     const browserAssetSummary =
-      browserModeActive && browserContext
+      !bootstrapContext && browserModeActive && browserContext
         ? await summarizeBrowserWorkspaceAssets(toolContext.browser, browserContext)
         : null
     // 用户浏览器手动活动摘要不再进 dynamic system 层（每轮变化会打破历史前缀缓存），
@@ -377,15 +391,16 @@ class PromptStateBuilder {
     const canUpdatePlan = enabledToolNames.has('update_plan')
     const autoPromptFeatures: ChatPromptFeatureId[] = []
     const projectAiRulesContext =
-      activeWorkspaceRootSource && isProjectWorkspaceRootSource(activeWorkspaceRootSource)
+      !bootstrapContext &&
+      activeWorkspaceRootSource &&
+      isProjectWorkspaceRootSource(activeWorkspaceRootSource)
         ? await this.projectAiRulesPrompt.getProjectAiRulesContext(overview.activeWorkspaceRoot)
         : null
     const projectAiRulesPrompt =
       this.projectAiRulesPrompt.formatProjectAiRulesContext(projectAiRulesContext)
-    const activeContextArtifacts = await this.listActiveContextArtifacts(
-      toolContext,
-      overview.activeWorkspaceRoot
-    )
+    const activeContextArtifacts = bootstrapContext
+      ? []
+      : await this.listActiveContextArtifacts(toolContext, overview.activeWorkspaceRoot)
     const hasActiveGoal = activeContextArtifacts.some(
       (artifact) => isGoalArtifact(artifact) && getGoalLifecycleStatus(artifact) === 'active'
     )
@@ -395,16 +410,16 @@ class PromptStateBuilder {
         !isSessionActiveDirectiveArtifact(artifact) &&
         (proposalMode || !isTrue(artifact.metadata?.proposal))
     )
-    const activeContextGovernanceReport = await this.assessActiveContextGovernance(
-      toolContext,
-      overview.activeWorkspaceRoot
-    )
+    const activeContextGovernanceReport = bootstrapContext
+      ? null
+      : await this.assessActiveContextGovernance(toolContext, overview.activeWorkspaceRoot)
     const normalizedThinkingDepth = thinkingDepth ?? 'balanced'
     const autoMemoryEnabled = toolContext.codingSession.isMemoryAutonomyEnabled()
     // Workbench 可在一次执行内切空间，resolution 里的 descriptor 只是初始空间快照；
     // 每轮优先从 ToolContext 读取当前身份可见技能，避免 Project/Browser/System 串台。
-    const availableSkills =
-      toolContext.skills?.listRoleSkills() ?? roleResolution.skillDescriptors ?? []
+    const availableSkills = bootstrapContext
+      ? []
+      : (toolContext.skills?.listRoleSkills() ?? roleResolution.skillDescriptors ?? [])
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
@@ -414,6 +429,7 @@ class PromptStateBuilder {
       thinkingDepth: normalizedThinkingDepth,
       developerContext: toNullable(toolContext.developerContext),
       agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
+      contextPhase,
       activeWorkspaceSpace: toolContext.codingSession.getActiveWorkspaceSpace(),
       browserModeActive,
       browserUrl: toNullable(browserContext?.url),
@@ -454,23 +470,25 @@ class PromptStateBuilder {
       selectedPromptFeatureLabels: enabledPromptFeatures.map((feature) =>
         this.promptFeaturePolicy.getLabel(feature)
       ),
+      enabledPromptFeatures: [...enabledPromptFeatures],
       autoPromptFeatureLabels: autoPromptFeatures.map((feature) =>
         this.promptFeaturePolicy.getLabel(feature)
       ),
       availableSkills,
-      customSubAgents: this.safeListCustomSubAgents(),
+      customSubAgents: bootstrapContext ? [] : this.safeListCustomSubAgents(),
       recentToolFailures,
       hasCompactedContext,
       autoMemoryEnabled,
       projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,
       projectAiRulesPrompt,
       devEnvironmentContext,
-      browserModeProjectActivityCount: browserModeActive
-        ? this.countRecentNonBrowserWorkspaceActivity(
-            messages,
-            toNullable(browserContext?.workspaceRoot)
-          )
-        : null,
+      browserModeProjectActivityCount:
+        !bootstrapContext && browserModeActive
+          ? this.countRecentNonBrowserWorkspaceActivity(
+              messages,
+              toNullable(browserContext?.workspaceRoot)
+            )
+          : null,
       workspaceCollaborationHint,
     }
 
@@ -500,7 +518,7 @@ class PromptStateBuilder {
           (skill) => !skill.id.startsWith('builtin-role:')
         ),
         shouldInjectHtmlArtifactPrompt,
-        shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),
+        shouldInjectVisualWidgetPrompt: !bootstrapContext && selectedPromptFeatureSet.has('widget'),
         allowSubAgentDispatch: isTrue(toolContext.canDispatchSubAgents),
         hasExecutionPlan: !!executionPlanPreview,
         hasActiveContextArtifacts: !visibleActiveContextArtifacts.isEmpty,
@@ -704,7 +722,7 @@ class PromptStateBuilder {
           isObject(part) &&
           (part as { type?: unknown }).type === 'text' &&
           isString((part as { text?: unknown }).text) &&
-          ((part as { text: string }).text).startsWith(CompactionSummaryMarker)
+          (part as { text: string }).text.startsWith(CompactionSummaryMarker)
       )
     })
   }

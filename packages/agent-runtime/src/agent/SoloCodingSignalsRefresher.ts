@@ -26,11 +26,15 @@ interface RefreshSoloCodingSignalsForTurnInput<TSignals = CodingContextSignals> 
 async function refreshSoloCodingSignalsForTurn<TSignals = CodingContextSignals>(
   input: RefreshSoloCodingSignalsForTurnInput<TSignals>
 ): Promise<Nullable<TSignals>> {
+  const needsInitialOperationalHydration = input.turn > 1 && !isPresent(input.currentSignals)
+  const scheduledRefresh =
+    input.turn > 1 && (input.turn - 1) % SoloCodingSignalsRefreshIntervalTurns === 0
   if (
     !input.refreshCodingSignals ||
     input.turn <= 1 ||
-    (input.turn - 1) % SoloCodingSignalsRefreshIntervalTurns !== 0
-  ) return input.currentSignals
+    (!needsInitialOperationalHydration && !scheduledRefresh)
+  )
+    return input.currentSignals
 
   try {
     const refreshStartedAt = Date.now()

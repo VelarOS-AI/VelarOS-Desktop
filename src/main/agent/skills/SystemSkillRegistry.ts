@@ -1,7 +1,7 @@
 import { computerHelperResolver } from '@velaros/computer-runtime'
 import { AppError } from '@velaros/core/error'
-import { htmlArtifactSystemSkill } from '@velaros/html-artifacts'
 
+import { htmlArtifactSystemSkill } from './bundled/htmlArtifactOutput'
 import { BundledSkillCatalog, type BundledSkillCatalogEntry } from './BundledSkillCatalog'
 
 const RegisteredSystemSkills = new Map<string, BundledSkillCatalogEntry>()
