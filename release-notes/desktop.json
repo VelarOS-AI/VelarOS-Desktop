@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.18",
+      "releasedAt": "2026-07-19",
+      "title": {
+        "zh": "可视化输出与可选更新体验",
+        "en": "Visual output and optional update experience"
+      },
+      "added": {
+        "zh": [
+          "HTML 实时预览与 Widget 现在可以同时启用，并按内容复杂度选择更合适的呈现方式。",
+          "在账户页检测到可选更新后，可以直接下载或重试最新版本。"
+        ],
+        "en": [
+          "HTML Live Preview and Widget can now stay enabled together, with the most suitable presentation selected for the content.",
+          "Optional Desktop updates can now be downloaded or retried directly from the account page."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "统一工作区文件导出与聊天内实时预览的名称和引导，减少错误调用。",
+          "修正新手引导无法同时保留 Widget 与 HTML 实时预览偏好的问题。"
+        ],
+        "en": [
+          "Aligned workspace file exports and inline live-preview guidance to reduce incorrect actions.",
+          "Fixed onboarding so Widget and HTML Live Preview preferences can be retained together."
+        ]
+      }
+    },
+    {
       "version": "0.1.17",
       "releasedAt": "2026-07-19",
       "title": {

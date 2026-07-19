@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "packageManager": "bun@1.2.15",
