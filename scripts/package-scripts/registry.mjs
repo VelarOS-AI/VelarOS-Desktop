@@ -25,7 +25,6 @@ const AUDIENCE_LABELS = {
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/agent-runtime': '与宿主无关的 Agent 循环、提示词、Team、执行和工具运行时。',
-  '@velaros/arch-guard': '可移植架构守卫引擎，以及少量通用 JS/TS 检查。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
   '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
   '@velaros/browser-tools': '浏览器 Agent 工具集合。',
@@ -242,7 +241,7 @@ const ROOT_SCRIPT_METADATA = {
   'check:architecture': {
     category: CATEGORY_LABELS.architecture,
     audience: AUDIENCE_LABELS.ai,
-    summary: '直接从源码运行架构检查。',
+    summary: '使用固定版本的公共 arch-guard 引擎运行架构检查。',
   },
   'check:architecture:changed': {
     category: CATEGORY_LABELS.architecture,
@@ -445,13 +444,6 @@ const PACKAGE_SCRIPT_OVERRIDES = {
       category: CATEGORY_LABELS.build,
       audience: AUDIENCE_LABELS.release,
       summary: '编译 VelarOS arch-guard 插件，修正 ESM 扩展名并复制旧入口兼容文件。',
-    },
-  },
-  '@velaros/arch-guard': {
-    build: {
-      category: CATEGORY_LABELS.build,
-      audience: AUDIENCE_LABELS.release,
-      summary: '编译可移植 arch-guard package，并修正生成文件的 ESM 扩展名。',
     },
   },
 }

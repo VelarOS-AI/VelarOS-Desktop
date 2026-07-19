@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { collectFiles } from '@velaros/arch-guard/utils'
-import { toRelativePosix } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { collectFiles } from '@velaros/arch-guard/plugin'
+import { toRelativePosix } from '@velaros/arch-guard/plugin'
 
 /**
  * 通用规则：Markdown 文件路径必须全小写。

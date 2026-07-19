@@ -250,7 +250,7 @@ batch 依赖语义已修正：`dependsOn` 表示依赖任务必须成功完成�
 
 对应测试：
 
-- `bun --conditions=source packages/arch-guard/src/bin.ts run --only velaros/tool-file-boundaries`
+- `bun run scripts:run check:architecture --only velaros/tool-file-boundaries`
 
 ## 6. 当前验证命令
 

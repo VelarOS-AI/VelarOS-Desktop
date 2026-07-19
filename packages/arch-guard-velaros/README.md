@@ -6,7 +6,7 @@
 
 This package is the **project-specific** half of the arch-guard split:
 
-- `@velaros/arch-guard` — portable engine + tiny generic JS/TS checks such as duplication detection.
+- [`@velaros/arch-guard`](https://github.com/Error-Zhang/VelarOS-Arch-Guard) — public portable engine + generic JS/TS checks such as duplication detection; this repository consumes an immutable external commit.
 - `@velaros/arch-guard-velaros` — VelarOS coordinates and policy checks: paths, aliases, layer definitions, forbidden import map, package contract values, i18n/docs/comment rules, and project-specific architecture / code-style checks.
 
 ## Public Imports
@@ -18,6 +18,8 @@ This package is the **project-specific** half of the arch-guard split:
 ## Boundary
 
 The plugin must remain **package-only**: it depends on `@velaros/arch-guard` but **not** on Electron, the renderer, or any runtime VelarOS code. It is loaded from `arch-guard.config.mjs` at the repo root, runs in a plain Node process, and never imports app source.
+
+The public repository is the only source of truth for the engine. Engine changes are released there first, then this package upgrades its pinned commit. VelarOS-specific checks change only here and never get copied back into the public engine.
 
 ## Usage in `arch-guard.config.mjs`
 

@@ -1,5 +1,5 @@
-import { defineCheck } from '@velaros/arch-guard/core'
-import { extractImports } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { extractImports } from '@velaros/arch-guard/plugin'
 
 import { collectSourceFilesForCheck, isStringRecord, readOption, rel } from '../_helpers'
 

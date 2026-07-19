@@ -1,7 +1,7 @@
 import { basename, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { formatShortList } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { formatShortList } from '@velaros/arch-guard/plugin'
 
 import { collectInterpolationParams, listLocaleFiles, readLocaleMessageLeaves } from './_locale'
 

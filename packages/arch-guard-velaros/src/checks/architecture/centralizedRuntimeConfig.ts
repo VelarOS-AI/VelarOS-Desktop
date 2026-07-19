@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { stripCodeComments, toRelativePosix } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { stripCodeComments, toRelativePosix } from '@velaros/arch-guard/plugin'
 
 import { VelarosPaths } from '../../paths'
 import { collectSourceFilesForCheck } from '../generic/_helpers'

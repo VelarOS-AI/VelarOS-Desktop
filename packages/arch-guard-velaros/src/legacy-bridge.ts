@@ -179,7 +179,7 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
       '包之间的 @velaros/* import 是否由目标包 exports 暴露，并在依赖表中声明。',
       'publishable package 源码和 dist 不得反向依赖 Desktop 私有 IPC、renderer alias 或 Electron host 能力。',
       'core 与 agent-runtime 不得混入 Desktop IPC、app 私有资源、system/config/memory 等外部职责。',
-      '根 package scripts 是否匹配完整脚本契约，并使用源码态 arch-guard 检查入口。',
+      '根 package scripts 是否匹配完整脚本契约，并使用固定外部版本的 arch-guard 检查入口。',
       'Electron 生产构建是否永久关闭 source map，避免发布包泄露源码映射。',
       '根依赖不得重新引入已经被项目策略禁用的外部入口。',
     ],

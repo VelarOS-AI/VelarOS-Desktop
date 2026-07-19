@@ -3,8 +3,8 @@ import { basename, dirname, resolve } from 'node:path'
 
 import ts from 'typescript'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { collectFiles, isInsideDirectory } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { collectFiles, isInsideDirectory } from '@velaros/arch-guard/plugin'
 
 import { VelarosPaths } from '../../paths'
 import { VelarosNoTailwindMarker } from '../../policies'

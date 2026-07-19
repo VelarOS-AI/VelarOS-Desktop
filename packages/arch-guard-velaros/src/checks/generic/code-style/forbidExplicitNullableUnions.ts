@@ -1,4 +1,4 @@
-import { defineCheck } from '@velaros/arch-guard/core'
+import { defineCheck } from '@velaros/arch-guard/plugin'
 
 import { scanLines } from './_lineScanner'
 

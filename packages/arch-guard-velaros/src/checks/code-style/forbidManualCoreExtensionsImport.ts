@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
-import { deleteLineAt } from '@velaros/arch-guard/utils'
+import { deleteLineAt } from '@velaros/arch-guard/plugin'
 
 import { getCachedSourceFile, lineOf, toRelative, walk } from './_shared'
 

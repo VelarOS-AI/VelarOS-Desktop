@@ -44,7 +44,6 @@ const FrontendSourceRoots: readonly string[] = [
 
 /** 凡是 arch-guard 自身等工具包，统一豁免 VelarOS 项目特有规则。 */
 const PortableLibraryPrefixes: readonly string[] = [
-  'packages/arch-guard/',
   'packages/arch-guard-velaros/',
 ]
 

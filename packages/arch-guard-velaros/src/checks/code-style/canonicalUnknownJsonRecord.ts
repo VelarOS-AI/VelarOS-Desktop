@@ -1,8 +1,8 @@
 import ts from 'typescript'
 
 import { type CheckReportSection, defineCheck } from '@velaros/arch-guard'
-import type { FixContext } from '@velaros/arch-guard/core'
-import { replaceModuleSpecifierLiterals } from '@velaros/arch-guard/utils'
+import type { FixContext } from '@velaros/arch-guard/plugin'
+import { replaceModuleSpecifierLiterals } from '@velaros/arch-guard/plugin'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 import { VelarosCodeStyleFixPhase } from './fixPhases'
@@ -146,7 +146,7 @@ function reportReadStringNullishChains(
   const plans = collectReadStringNullishChainPlans(sourceFile)
   if (plans.length === 0) return
 
-  const firstPlan = plans[0]
+  const firstPlan = plans[0]!
   const line = lineOf(sourceFile, firstPlan.node)
   section.add({
     ruleId: 'prefer-read-first-string',
@@ -222,13 +222,15 @@ function buildReadStringNullishChainPlan(
 
   let index = 0
   for (; index < operands.length; index += 1) {
-    const operand = readReadStringOperand(sourceFile, operands[index])
+    const operandExpression = operands[index]
+    if (!operandExpression) break
+    const operand = readReadStringOperand(sourceFile, operandExpression)
     if (!operand) {
       break
     }
 
     readStringOperands.push(operand)
-    readStringIdentifierStarts.push(...readReadStringIdentifierStarts(operands[index]))
+    readStringIdentifierStarts.push(...readReadStringIdentifierStarts(operandExpression))
   }
 
   if (readStringOperands.length < 2) return undefined
@@ -280,11 +282,12 @@ function readDirectReadStringCall(
 
   if (expression.expression.text !== 'readString' || expression.arguments.length < 2) return undefined
 
+  const base = expression.arguments[0]
   const key = expression.arguments[1]
-  if (!isStringLiteralLike(key)) return undefined
+  if (!base || !key || !isStringLiteralLike(key)) return undefined
 
   return {
-    base: expression.arguments[0],
+    base,
     key: key.text,
   }
 }

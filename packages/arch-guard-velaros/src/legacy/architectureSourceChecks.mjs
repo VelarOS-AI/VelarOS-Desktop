@@ -73,10 +73,9 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'workspace',
 ])
 const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
-// portable / 可独立发布的包没法反向依赖 @velaros/core，因此各自维护一份等价 helper。
+// 私有架构插件不能反向依赖 @velaros/core，因此维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
 const PORTABLE_LIBRARY_PACKAGE_DIRS = [
-  resolve(ROOT_DIR, 'packages/arch-guard'),
   resolve(ROOT_DIR, 'packages/arch-guard-velaros'),
 ]
 const RENDERER_BARREL_ONLY_IMPORTS = new Map([

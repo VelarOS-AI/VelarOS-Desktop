@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { getLineNumber, parseSourceFile, toRelativePosix } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { getLineNumber, parseSourceFile, toRelativePosix } from '@velaros/arch-guard/plugin'
 
 import { collectSourceFilesForCheck } from '../generic/_helpers'
 

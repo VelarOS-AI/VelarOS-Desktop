@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { collectFiles, normalizePathSeparators } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { collectFiles, normalizePathSeparators } from '@velaros/arch-guard/plugin'
 
 import { VelarosPaths } from '../../paths'
 import { VelarosAppSharedImplementationAllowlist } from '../../policies'

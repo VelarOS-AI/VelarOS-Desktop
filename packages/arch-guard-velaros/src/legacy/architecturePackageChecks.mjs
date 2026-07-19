@@ -82,6 +82,10 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['format', 'prettier --write .'],
 ])
 
+const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set(['@velaros/arch-guard'])
+const IMMUTABLE_ARCH_GUARD_SPECIFIER =
+  /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
+
 const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
   'scripts/checkArchitecture.mjs',
   'scripts/checkMigrations.mjs',
@@ -123,6 +127,7 @@ function readPackageManifests(report) {
   const packageManifestEntries = []
   const packageManifestsByName = new Map()
   const packageDeclaredInternalDependenciesByName = new Map()
+  const externalPackageManifestsByName = new Map()
 
   for (const packageJsonFile of collectPackageJsonFiles()) {
     try {
@@ -166,7 +171,27 @@ function readPackageManifests(report) {
     }
   }
 
+  for (const packageName of EXTERNALIZED_PUBLIC_PACKAGE_NAMES) {
+    const packageJsonFile = resolve(ROOT_DIR, 'node_modules', packageName, 'package.json')
+    try {
+      const packageManifest = JSON.parse(readFileSync(packageJsonFile, 'utf-8'))
+      externalPackageManifestsByName.set(packageName, {
+        directory: dirname(packageJsonFile),
+        packageJsonFile,
+        packageManifest,
+        packageName,
+      })
+    } catch (error) {
+      manifestSection.add(
+        `${packageName}: externalized public package manifest is unavailable: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
+  }
+
   return {
+    externalPackageManifestsByName,
     packageDeclaredInternalDependenciesByName,
     packageManifestEntries,
     packageManifestsByName,
@@ -269,6 +294,18 @@ function checkPackageManifestShape(packageContext, report) {
       packageContext.packageDeclaredInternalDependenciesByName.get(packageName) ?? new Set()
 
     for (const internalDependency of declaredInternalDependencies) {
+      if (EXTERNALIZED_PUBLIC_PACKAGE_NAMES.has(internalDependency)) {
+        const dependencySpecifier =
+          packageManifest.dependencies?.[internalDependency] ??
+          packageManifest.devDependencies?.[internalDependency] ??
+          packageManifest.peerDependencies?.[internalDependency]
+        if (!IMMUTABLE_ARCH_GUARD_SPECIFIER.test(dependencySpecifier ?? '')) {
+          manifestSection.add(
+            `${relativePackageJsonFile}: ${internalDependency} must be pinned to a 40-character public repository commit.`
+          )
+        }
+        continue
+      }
       if (!packageContext.packageManifestsByName.has(internalDependency)) {
         manifestSection.add(
           `${relativePackageJsonFile}: declared internal dependency ${internalDependency} is not a local package.`
@@ -277,6 +314,13 @@ function checkPackageManifestShape(packageContext, report) {
       }
     }
   }
+}
+
+function getPackageContractEntry(packageContext, packageName) {
+  return (
+    packageContext.packageManifestsByName.get(packageName) ??
+    packageContext.externalPackageManifestsByName.get(packageName)
+  )
 }
 
 function checkPackageBuildAndDependencyDeclarations(report) {
@@ -333,7 +377,7 @@ function checkMainPackageImports(packageContext, report) {
         continue
       }
 
-      const packageEntry = packageContext.packageManifestsByName.get(packageName)
+      const packageEntry = getPackageContractEntry(packageContext, packageName)
       if (!packageEntry) {
         mainSection.add(
           `${relativeMainFile} -> ${specifier}: main imports an unknown local package.`
@@ -425,11 +469,11 @@ function checkPackageSourceImports(packageContext, report) {
     for (const specifier of extractImports(source)) {
       const internalPackageName = getInternalPackageNameFromSpecifier(specifier)
       if (internalPackageName) {
-        const internalPackageEntry = packageContext.packageManifestsByName.get(internalPackageName)
+        const internalPackageEntry = getPackageContractEntry(packageContext, internalPackageName)
 
         if (!internalPackageEntry) {
           sourceSection.add(
-            `${file} -> ${specifier}: internal package ${internalPackageName} is not declared as a local package.`
+            `${file} -> ${specifier}: package ${internalPackageName} has no resolvable contract.`
           )
         } else if (
           !packageManifestSupportsSpecifier(internalPackageEntry.packageManifest, specifier)
@@ -577,11 +621,11 @@ function checkPublishedPackageArtifacts(packageContext, report) {
     for (const specifier of extractImports(source)) {
       const internalPackageName = getInternalPackageNameFromSpecifier(specifier)
       if (internalPackageName) {
-        const internalPackageEntry = packageContext.packageManifestsByName.get(internalPackageName)
+        const internalPackageEntry = getPackageContractEntry(packageContext, internalPackageName)
 
         if (!internalPackageEntry) {
           distSection.add(
-            `${relativePath} -> ${specifier}: internal package ${internalPackageName} is not declared as a local package.`
+            `${relativePath} -> ${specifier}: package ${internalPackageName} has no resolvable contract.`
           )
         } else if (
           !packageManifestSupportsSpecifier(internalPackageEntry.packageManifest, specifier)
@@ -641,6 +685,13 @@ function checkRootDependencyPolicy(report) {
     packageJson.optionalDependencies ?? {},
     packageJson.peerDependencies ?? {},
   ]
+
+  const archGuardSpecifier = packageJson.devDependencies?.['@velaros/arch-guard']
+  if (!IMMUTABLE_ARCH_GUARD_SPECIFIER.test(archGuardSpecifier ?? '')) {
+    dependencySection.add(
+      '@velaros/arch-guard: root devDependency must be pinned to a 40-character public repository commit.'
+    )
+  }
 
   for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
     if (packageDependencyBuckets.some((bucket) => !!bucket[forbiddenImport])) {

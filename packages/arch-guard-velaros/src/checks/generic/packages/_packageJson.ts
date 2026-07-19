@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 
-import type { CheckRunContext } from '@velaros/arch-guard/core'
+import type { CheckRunContext } from '@velaros/arch-guard/plugin'
 
 interface PackageManifest {
   name?: string

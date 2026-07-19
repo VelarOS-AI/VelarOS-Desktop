@@ -29,13 +29,13 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && node ../arch-guard/scripts/fix-esm-extensions.mjs && bun run copy:legacy",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fixEsmExtensions.mjs dist && bun run copy:legacy",
     "copy:legacy": "mkdir -p dist/legacy && cp src/legacy/*.mjs dist/legacy/",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepack": "bun run --cwd ../arch-guard build && bun run build"
+    "prepack": "bun run build"
   },
   "dependencies": {
-    "@velaros/arch-guard": "workspace:*"
+    "@velaros/arch-guard": "github:Error-Zhang/VelarOS-Arch-Guard#a1912e6c824922cfe9b5c75e44a0a47dd9af15cf"
   },
   "devDependencies": {
     "@types/node": "^22.19.17",

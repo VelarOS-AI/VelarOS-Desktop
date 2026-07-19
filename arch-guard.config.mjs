@@ -11,8 +11,7 @@ import velaros from '@velaros/arch-guard-velaros'
  *   - docs / i18n / comments / packages 等 VelarOS-hosted 策略型 checks
  *   - 1 条 core 通用重复代码块检查 duplication/cross-file
  *
- * 常用命令（已在 root package.json 中暴露为 npm scripts；开发期通过 `bun --conditions=source`
- * 直接加载 packages/arch-guard 与 packages/arch-guard-velaros 源码；打包/发布时再构建 dist）：
+ * 常用命令（公共引擎固定到外部仓库 commit；本仓库只维护 arch-guard-velaros 私有插件）：
  *   bun run check:architecture            # 完整跑，输出每条违规
  *   bun run check:architecture:changed    # 只跑当前 git diff + 未跟踪文件
  *   bun run check:architecture:fix        # 同上并尝试自动修复（亦可用 CLI `--fix` 或配置项 `fix: true`）
@@ -77,8 +76,7 @@ export default defineConfig({
       '**/*.test.tsx',
       '**/*.spec.ts',
       '**/*.spec.tsx',
-      // arch-guard 工具包自身有独立约束，不套用 VelarOS Desktop 项目架构规则。
-      'packages/arch-guard/**',
+      // VelarOS 私有规则包有独立约束，不套用 Desktop 项目架构规则。
       'packages/arch-guard-velaros/**',
       // IPC 契约和第三方声明/全局声明属于生成或环境适配层。
       'packages/ipc/src/contracts.ts',

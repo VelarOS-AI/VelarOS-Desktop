@@ -1,7 +1,7 @@
-import type { CheckRunContext } from '@velaros/arch-guard/core'
-import { matchesAnyGlob } from '@velaros/arch-guard/utils'
-import { toRelativePosix } from '@velaros/arch-guard/utils'
-import { stripCodeComments } from '@velaros/arch-guard/utils'
+import type { CheckRunContext } from '@velaros/arch-guard/plugin'
+import { matchesAnyGlob } from '@velaros/arch-guard/plugin'
+import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import { stripCodeComments } from '@velaros/arch-guard/plugin'
 
 import { collectSourceFilesForCheck } from '../_helpers'
 

@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/core'
-import { collectFiles } from '@velaros/arch-guard/utils'
-import { toRelativePosix } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { collectFiles } from '@velaros/arch-guard/plugin'
+import { toRelativePosix } from '@velaros/arch-guard/plugin'
 
 /**
  * 通用规则：模块文档索引必须包含所有模块文档。

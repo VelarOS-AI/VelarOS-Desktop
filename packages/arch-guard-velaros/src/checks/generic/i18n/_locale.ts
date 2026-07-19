@@ -7,7 +7,7 @@ import {
   getPropertyNameText,
   parseSourceFile,
   unwrapExpression,
-} from '@velaros/arch-guard/utils'
+} from '@velaros/arch-guard/plugin'
 
 /**
  * 解析一个 TS locale 文件，返回 `{ key path → text }` 平铺映射。

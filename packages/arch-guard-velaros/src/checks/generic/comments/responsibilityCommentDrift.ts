@@ -1,6 +1,6 @@
-import { defineCheck } from '@velaros/arch-guard/core'
-import { toRelativePosix } from '@velaros/arch-guard/utils'
-import { forEachComment, getLineNumber, parseSourceFile } from '@velaros/arch-guard/utils'
+import { defineCheck } from '@velaros/arch-guard/plugin'
+import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import { forEachComment, getLineNumber, parseSourceFile } from '@velaros/arch-guard/plugin'
 
 import { collectSourceFilesForCheck } from '../_helpers'
 

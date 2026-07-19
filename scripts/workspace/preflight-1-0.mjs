@@ -71,8 +71,8 @@ run('workspace package 构建', npmExecutable, [
 ])
 await verifySchemaBundleBudget()
 run('工具文件边界架构门禁', 'bun', [
-  '--conditions=source',
-  'packages/arch-guard/src/bin.ts',
+  'run',
+  'arch-guard',
   'run',
   '--changed',
   '--no-baseline',

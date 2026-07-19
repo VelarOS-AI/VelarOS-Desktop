@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
-import type { CheckReportSection,FixContext } from '@velaros/arch-guard/core'
+import type { CheckReportSection,FixContext } from '@velaros/arch-guard/plugin'
 
 import {
   collectCodeStyleFiles,

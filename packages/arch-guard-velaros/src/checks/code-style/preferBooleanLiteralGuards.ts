@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
-import type { FixContext } from '@velaros/arch-guard/core'
+import type { FixContext } from '@velaros/arch-guard/plugin'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 import { VelarosCodeStyleFixPhase } from './fixPhases'
@@ -148,7 +148,7 @@ function readBooleanSubject(
 
   const record = call.arguments[0]
   const key = call.arguments[1]
-  if (!record || !ts.isStringLiteralLike(key)) return undefined
+  if (!record || !key || !ts.isStringLiteralLike(key)) return undefined
 
   return formatOptionalPropertyAccess(record, key.text, sourceFile)
 }

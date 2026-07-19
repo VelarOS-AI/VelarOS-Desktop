@@ -1,7 +1,7 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
-import type { FixContext } from '@velaros/arch-guard/core'
+import type { FixContext } from '@velaros/arch-guard/plugin'
 
 import { formatBooleanCondition, formatNegatedCondition } from './_booleanExpression'
 import {

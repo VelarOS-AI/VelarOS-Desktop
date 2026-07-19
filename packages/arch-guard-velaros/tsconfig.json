@@ -11,12 +11,7 @@
     "isolatedModules": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
-    "resolveJsonModule": true,
-    "baseUrl": ".",
-    "paths": {
-      "@velaros/arch-guard": ["../arch-guard/src/index.ts"],
-      "@velaros/arch-guard/*": ["../arch-guard/src/*"]
-    }
+    "resolveJsonModule": true
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts"]
 }
