@@ -118,15 +118,15 @@ test('final tool input reparses complete JSON strings but rejects truncated stri
   })
 })
 
-test('legacy produce_artifact calls resolve to the workspace file exporter', async () => {
+test('legacy workspace exporter calls resolve to produce_artifact without changing its canonical name', async () => {
   const { ToolExecutionPolicy } = await import(packagePath.href)
   const policy = new ToolExecutionPolicy({
-    get: (toolName) => (toolName === 'export_workspace_file' ? {} : null),
+    get: (toolName) => (toolName === 'produce_artifact' ? {} : null),
   })
 
-  assert.equal(policy.resolveCanonicalToolName('export_workspace_file'), 'export_workspace_file')
-  assert.equal(policy.resolveCanonicalToolName('produce_artifact'), 'export_workspace_file')
-  assert.equal(policy.resolveCanonicalToolName('PRODUCE_ARTIFACT'), 'export_workspace_file')
+  assert.equal(policy.resolveCanonicalToolName('produce_artifact'), 'produce_artifact')
+  assert.equal(policy.resolveCanonicalToolName('export_workspace_file'), 'produce_artifact')
+  assert.equal(policy.resolveCanonicalToolName('EXPORT_WORKSPACE_FILE'), 'produce_artifact')
 })
 
 test('stream consumer never executes a truncated final tool call', async () => {
@@ -139,7 +139,7 @@ test('stream consumer never executes a truncated final tool call', async () => {
       yield {
         type: 'tool-call',
         toolCallId: 'tool-1',
-        toolName: 'export_workspace_file',
+        toolName: 'produce_artifact',
         input: '{"type":"html","content":"cut',
       }
       yield {
@@ -185,7 +185,7 @@ test('stream consumer never executes a truncated final tool call', async () => {
   assert.equal(interruptedPartial?.hasPendingToolCalls, true)
 })
 
-test('HTML Artifact raises only its own turn output budget floor', async () => {
+test('HTML Live Preview raises only its own turn output budget floor', async () => {
   const {
     HtmlArtifactMinimumOutputTokens,
     resolveSoloTurnModelRequestOptions,

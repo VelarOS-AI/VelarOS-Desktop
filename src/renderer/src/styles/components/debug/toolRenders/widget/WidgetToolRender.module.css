@@ -344,7 +344,7 @@
   margin-right: 8px;
 }
 
-/* HTML Artifact 流式生成层:制品占满整个窗口;标题、状态和关闭按钮以玻璃控件悬浮其上。 */
+/* HTML 实时预览生成层：页面占满整个窗口；标题、状态和关闭按钮以玻璃控件悬浮其上。 */
 .generationOverlay {
   background: var(--background);
   backdrop-filter: none;

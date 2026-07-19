@@ -71,16 +71,32 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
     },
     {
       id: 'runtime.html-artifact-protocol',
-      label: 'HTML Artifact Protocol',
+      label: 'HTML Live Preview Protocol',
       stability: 'stable',
       source: 'built-in',
       priority: 705,
       when: (context) => isTrue(context.facts?.shouldInjectHtmlArtifactPrompt),
       render: () =>
         [
-          'HTML Artifact 能力已开启。',
-          '需要创建或更新隔离的流式 HTML/SVG 预览块、页面片段、图表或交互演示时，先读取 skill:html-artifact-output；普通说明继续使用 Markdown，不要用代码块触发预览。',
-          'HTML Artifact 必须直接输出 <artifact>/<patch> 流式协议；不要调用 export_workspace_file，后者只负责导出可下载的工作区文件，不能生成当前聊天里的流式预览。',
+          'HTML 实时预览能力已开启。',
+          '需要创建或更新轻量的流式 HTML/SVG 页面、卡片、落地页、静态内容或轻交互预览时，先读取 skill:html-artifact-output；普通说明继续使用 Markdown，不要用代码块触发预览。',
+          'HTML 实时预览必须直接输出 <artifact>/<patch> 流式协议；不要调用 produce_artifact，后者只负责导出可下载的工作区文件，不能生成当前聊天里的实时预览。',
+        ].join('\n'),
+    },
+    {
+      id: 'runtime.visual-rendering-routing',
+      label: 'Visual Rendering Routing',
+      stability: 'stable',
+      source: 'built-in',
+      priority: 710,
+      when: (context) =>
+        isTrue(context.facts?.shouldInjectVisualWidgetPrompt) &&
+        isTrue(context.facts?.shouldInjectHtmlArtifactPrompt),
+      render: () =>
+        [
+          'Widget 与 HTML 实时预览已同时开启，默认只选择最适合当前任务的一种，不要重复渲染同一份内容。',
+          '简单页面、卡片、落地页、静态内容和轻交互优先使用 HTML 实时预览；复杂图表、Canvas/WebGL、数据驱动界面、多状态或多步交互优先使用 Widget。',
+          '只有用户明确要求，或任务确实包含两种用途不同的呈现时，才在同一回复中同时使用两种能力。',
         ].join('\n'),
     },
     {

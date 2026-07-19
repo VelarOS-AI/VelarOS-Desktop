@@ -11,7 +11,7 @@ import { gitHistoryTools } from './GitHistory.tool'
  */
 const rawRichOutputTools = {
   /** 导出可下载、可继续打开的工作区文件。 */
-  export_workspace_file: artifactTools.export_workspace_file,
+  produce_artifact: artifactTools.produce_artifact,
   /** 读取 Git 提交历史（有效分类为 workspace-inspect）。 */
   get_git_commits: gitHistoryTools.get_git_commits,
 }

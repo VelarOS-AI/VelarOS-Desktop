@@ -11,7 +11,7 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
   role: 'control',
   category: 'general',
   summary: '在对话中渲染 sandboxed widget。',
-  suitable: ['需要展示 SVG、图表、仪表盘、表单、计算器、小游戏或交互式 HTML。'],
+  suitable: ['需要展示复杂图表、数据驱动界面、多状态交互、Canvas/WebGL、仪表盘、计算器或小游戏。'],
   forbidden: ['不要用 Markdown 代码块触发 widget 预览。'],
   protocol: ['复杂 widget 先读取 skill:widget-visual-output；再传 title、widget_code 和可选尺寸。'],
   usage: ['传 title、widget_code；按需传 display_title、width、height。'],

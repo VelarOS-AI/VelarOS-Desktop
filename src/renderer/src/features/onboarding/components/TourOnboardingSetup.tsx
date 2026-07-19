@@ -165,19 +165,11 @@ export function TourOnboardingProfile({
   const canContinue = !!role && !!primaryInterest
 
   const toggleFeatureInterest = (feature: OnboardingOptionalFeature): void => {
-    setFeatureInterests((current) => {
-      if (feature !== 'widget' && feature !== 'html-artifact')
-        return current.includes(feature)
-          ? current.filter((candidate) => candidate !== feature)
-          : [...current, feature]
-
-      const withoutVisualPresentation = current.filter(
-        (candidate) => candidate !== 'widget' && candidate !== 'html-artifact'
-      )
-      return current.includes(feature)
-        ? withoutVisualPresentation
-        : [...withoutVisualPresentation, feature]
-    })
+    setFeatureInterests((current) =>
+      current.includes(feature)
+        ? current.filter((candidate) => candidate !== feature)
+        : [...current, feature]
+    )
   }
 
   const finish = (): void => {

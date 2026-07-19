@@ -1,4 +1,4 @@
-# HTML Artifact 流式渲染：协议解析开关的权威来源
+# HTML 实时预览：协议解析开关的权威来源
 
 2026-07-16 首次真机验证 HTML artifact 流式传输时发现整条链路失效并根治。改动流式解析
 开关、`produce_artifact` 可用性或 stream-start 链路前必读。
@@ -206,7 +206,7 @@ html-artifact 协议在这条路上从不 finalize,制品块永久卡 `isStreami
 「自愈」兜底,但两处都错:
 
 1. **不是静默的**:修复走 `sendMessage({isGuidance:true})`——一次完整可见的对话往返,把
-   「你正在执行 HTML Artifact 异步修复收尾请求…」当引导气泡注入,模型再可见地回一条。污染对话。
+   「你正在执行 HTML 实时预览异步修复收尾请求…」当引导气泡注入,模型再可见地回一条。污染对话。
 2. **触发信号太粗**:`velaros:widget-error` 由 iframe 外壳对**任意** `window.onerror` /
    `unhandledrejection` 上报（shell.ts:89-90,phase `'window'`/`'script'`）。这些是渲染**之后**
    的良性运行时错误——页面显示正常也会抛。调度器无 phase 过滤,一律触发可见修复。

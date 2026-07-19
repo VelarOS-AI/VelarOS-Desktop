@@ -1,18 +1,20 @@
 const widgetVisualOutputSkillMarkdown = `---
 name: Widget 操作
-description: 当 Widget 能力已开启，且需要用 show_widget 渲染内嵌 SVG、HTML、图表、仪表盘、计算器、小游戏、Canvas 或交互组件时使用。
+description: 当 Widget 能力已开启，且需要用 show_widget 渲染复杂图表、数据驱动界面、多状态交互、仪表盘、计算器、小游戏、Canvas 或 WebGL 组件时使用。
 version: 1.0.0
 ---
 
 # Widget 操作
 
-Widget 是对话内的 sandboxed 可视化输出。它适合需要直接观看、操作或继续钻取的轻量视觉产物；普通说明、表格和代码仍然使用 Markdown 或专门工具。
+Widget 是对话内的 sandboxed 可视化输出。它适合需要直接观看、操作或继续钻取的复杂视觉产物；普通说明、表格和代码仍然使用 Markdown 或专门工具。
 
 ## 使用时机
 
 - 用户需要图表、结构图、界面草图、计算器、交互演示、小游戏或 Canvas/WebGL 片段。
 - 静态说明不足以表达状态、布局、数据关系或交互结果。
 - 需要让按钮、行项目或热点通过 sendPrompt(text) 触发下一轮更具体的视图。
+- HTML 实时预览同时开启时，简单页面、卡片、落地页、静态内容和轻交互交给 HTML 实时预览；复杂图表、数据状态、多步交互、Canvas/WebGL 才使用 Widget。
+- 默认不要和 HTML 实时预览重复展示同一份内容；只有用途确实不同或用户明确要求时才同时使用。
 
 ## 生成规则
 

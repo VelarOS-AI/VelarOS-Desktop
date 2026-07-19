@@ -10,20 +10,20 @@ import {
 } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
 
-import type { ExportWorkspaceFileInput } from './Artifacts'
+import type { ProduceArtifactInput } from './Artifacts'
 import { artifactTypeSchema, normalizeArtifactType, resolveArtifactPath, resolveSourcePath } from './Artifacts'
 import { toolRequiresWorkspace } from './Helpers'
 
 /** 把生成内容或已有文件导出到工作区交付目录。 */
-const exportWorkspaceFile = defineVelaTool<ExportWorkspaceFileInput>({
-  name: 'export_workspace_file',
+const produceArtifact = defineVelaTool<ProduceArtifactInput>({
+  name: 'produce_artifact',
   role: 'render',
   category: 'general',
   summary: '导出可下载、可继续打开的工作区文件。',
   suitable: ['需要交付 HTML 文件、Markdown、JSON/CSV、SVG、图片或后续可引用文件。'],
   forbidden: [
     '不要用它修改项目源码；项目文件修改用工作区编辑工具。',
-    '不要用它生成聊天内的 HTML Artifact 流式预览；HTML Artifact 必须直接输出 <artifact>/<patch> 协议。',
+    '不要用它生成聊天内的 HTML 实时预览；HTML 实时预览必须直接输出 <artifact>/<patch> 协议。',
   ],
   usage: ['传 content 或 source_path；可传 type、filename、title、encoding。'],
   examples: [{ type: "html", filename: "report.html", content: "<h1>Report</h1>" }],
@@ -95,7 +95,7 @@ const exportWorkspaceFile = defineVelaTool<ExportWorkspaceFileInput>({
     if (!input.content && !input.source_path) {
       throw new AppError(
         'VALIDATION',
-        'export_workspace_file requires either content or source_path.'
+        'produce_artifact requires either content or source_path.'
       )
     }
 
@@ -138,6 +138,6 @@ const exportWorkspaceFile = defineVelaTool<ExportWorkspaceFileInput>({
 
 /** rich-output artifact 工具出口。 */
 const artifactTools = {
-  export_workspace_file: exportWorkspaceFile,
+  produce_artifact: produceArtifact,
 }
 export { artifactTools }

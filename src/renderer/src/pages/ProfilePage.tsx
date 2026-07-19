@@ -5,6 +5,7 @@ import {
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CheckCircleIcon,
+  DownloadSimpleIcon,
   TicketIcon,
   UserCircleIcon,
   XCircleIcon,
@@ -17,7 +18,11 @@ import { Badge } from '@velaros/ui/primitives/display/Badge'
 
 import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
 import { SupportDialog } from '@components/account/SupportDialog'
-import { checkDesktopUpdates, useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
+import {
+  checkDesktopUpdates,
+  downloadDesktopUpdate,
+  useDesktopUpdateState,
+} from '@hooks/app/useDesktopUpdate'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { getPagePath } from '@utils/app/layout.utils'
 import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'
@@ -109,6 +114,9 @@ export default function ProfilePage(): ReactElement {
     desktopUpdate.phase === 'checking' ||
     desktopUpdate.phase === 'downloading' ||
     desktopUpdate.phase === 'downloaded'
+  const updateDownloadAvailable =
+    !!desktopUpdate.targetVersion &&
+    (desktopUpdate.phase === 'available' || desktopUpdate.phase === 'error')
   const updateStatus = (() => {
     switch (desktopUpdate.phase) {
       case 'checking':
@@ -122,7 +130,9 @@ export default function ProfilePage(): ReactElement {
       case 'downloaded':
         return t('account.profileUpdateDownloaded', { version: desktopUpdate.targetVersion ?? '' })
       case 'error':
-        return t('account.profileUpdateCheckFailed')
+        return desktopUpdate.targetVersion
+          ? t('sidebar.updateRetryLabel', { version: desktopUpdate.targetVersion })
+          : t('account.profileUpdateCheckFailed')
       default:
         return manualUpdateCheck === 'current'
           ? t('account.profileUpdateCurrent')
@@ -142,6 +152,12 @@ export default function ProfilePage(): ReactElement {
         Log.tag('ProfilePage').caught('manual Desktop update check failed', error)
         setManualUpdateCheck('error')
       })
+  }
+
+  const downloadUpdate = (): void => {
+    void downloadDesktopUpdate().catch((error) => {
+      Log.tag('ProfilePage').caught('manual Desktop update download failed', error)
+    })
   }
 
   const snapshot = state.status === 'ready' ? state.snapshot : null
@@ -191,21 +207,34 @@ export default function ProfilePage(): ReactElement {
           <small>{updateStatus}</small>
         </div>
         <div className={styles.stateActions}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={updateCheckDisabled}
-            onClick={checkForUpdates}
-          >
-            <ArrowsClockwiseIcon
-              className={styles.updateCheckIcon}
-              data-spinning={desktopUpdate.phase === 'checking'}
-              size={15}
-            />
-            {desktopUpdate.phase === 'checking'
-              ? t('account.profileUpdateCheckingAction')
-              : t('account.profileCheckForUpdates')}
-          </Button>
+          {updateDownloadAvailable ? (
+            <Button
+              variant="outline"
+              size="sm"
+              title={updateStatus}
+              aria-label={updateStatus}
+              onClick={downloadUpdate}
+            >
+              <DownloadSimpleIcon size={15} weight="bold" />
+              <span>v{desktopUpdate.targetVersion}</span>
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={updateCheckDisabled}
+              onClick={checkForUpdates}
+            >
+              <ArrowsClockwiseIcon
+                className={styles.updateCheckIcon}
+                data-spinning={desktopUpdate.phase === 'checking'}
+                size={15}
+              />
+              {desktopUpdate.phase === 'checking'
+                ? t('account.profileUpdateCheckingAction')
+                : t('account.profileCheckForUpdates')}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => void refresh()}>
             <ArrowsClockwiseIcon size={15} />
             {t('account.refresh')}
@@ -272,22 +301,35 @@ export default function ProfilePage(): ReactElement {
             {isPreview && <Badge variant="outline">{t('account.previewData')}</Badge>}
           </div>
           <div className={styles.headerActions}>
-            <Button
-              variant="outline"
-              size="sm"
-              title={updateStatus}
-              disabled={updateCheckDisabled}
-              onClick={checkForUpdates}
-            >
-              <ArrowsClockwiseIcon
-                className={styles.updateCheckIcon}
-                data-spinning={desktopUpdate.phase === 'checking'}
-                size={15}
-              />
-              {desktopUpdate.phase === 'checking'
-                ? t('account.profileUpdateCheckingAction')
-                : t('account.profileCheckForUpdates')}
-            </Button>
+            {updateDownloadAvailable ? (
+              <Button
+                variant="outline"
+                size="sm"
+                title={updateStatus}
+                aria-label={updateStatus}
+                onClick={downloadUpdate}
+              >
+                <DownloadSimpleIcon size={15} weight="bold" />
+                <span>v{desktopUpdate.targetVersion}</span>
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                title={updateStatus}
+                disabled={updateCheckDisabled}
+                onClick={checkForUpdates}
+              >
+                <ArrowsClockwiseIcon
+                  className={styles.updateCheckIcon}
+                  data-spinning={desktopUpdate.phase === 'checking'}
+                  size={15}
+                />
+                {desktopUpdate.phase === 'checking'
+                  ? t('account.profileUpdateCheckingAction')
+                  : t('account.profileCheckForUpdates')}
+              </Button>
+            )}
             <Button size="sm" onClick={() => void openAccountPage('manageSubscription')}>
               {t('account.profileManageSubscription')}
               <ArrowSquareOutIcon size={14} />

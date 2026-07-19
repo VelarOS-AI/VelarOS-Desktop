@@ -13,7 +13,6 @@ import {
   applyPromptFeatureGroupSelection,
   buildActivePluginOptions,
   buildAvailablePluginOptions,
-  getConflictingVisualPresentationFeature,
 } from './useComposerPromptFeatures.pure'
 
 interface UseComposerPromptFeaturesArgs {
@@ -51,16 +50,8 @@ function buildPromptFeatureSet(
   unavailablePromptFeatures: ReadonlySet<ChatPromptFeatureId>
 ): Set<ChatPromptFeatureId> {
   const nextFeatures = new Set<ChatPromptFeatureId>()
-  promptFeatures.forEach((feature) => {
-    const conflictingFeature = getConflictingVisualPresentationFeature(feature)
-    if (conflictingFeature) nextFeatures.delete(conflictingFeature)
-    nextFeatures.add(feature)
-  })
-  lockedPromptFeatures.forEach((feature) => {
-    const conflictingFeature = getConflictingVisualPresentationFeature(feature)
-    if (conflictingFeature) nextFeatures.delete(conflictingFeature)
-    nextFeatures.add(feature)
-  })
+  promptFeatures.forEach((feature) => nextFeatures.add(feature))
+  lockedPromptFeatures.forEach((feature) => nextFeatures.add(feature))
   unavailablePromptFeatures.forEach((feature) => nextFeatures.delete(feature))
   return nextFeatures
 }
@@ -130,14 +121,6 @@ export function useComposerPromptFeatures({
         lockedPromptFeatures,
         unavailablePromptFeatures
       )
-
-      if (enabled) {
-        const conflictingFeature = getConflictingVisualPresentationFeature(feature)
-        if (conflictingFeature) {
-          if (lockedPromptFeatureSet.has(conflictingFeature)) return
-          nextFeatures.delete(conflictingFeature)
-        }
-      }
 
       if (feature === 'office') {
         if (enabled) {

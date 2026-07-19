@@ -44,6 +44,10 @@ export async function checkDesktopUpdates(): Promise<DesktopUpdateState> {
   return Result.unwrap(await rendererIpc.app.checkForUpdates())
 }
 
+export async function downloadDesktopUpdate(): Promise<DesktopUpdateState> {
+  return Result.unwrap(await rendererIpc.app.downloadUpdate())
+}
+
 export function useDesktopUpdate(): {
   readonly state: DesktopUpdateState
   readonly download: () => void
@@ -82,15 +86,12 @@ export function useDesktopUpdate(): {
   }, [messageLatest, state.phase, state.targetVersion, tLatest])
 
   const download = useCallback(() => {
-    void rendererIpc.app
-      .downloadUpdate()
-      .then(Result.unwrap)
-      .catch(() => {
-        messageLatest.current.error({
-          title: tLatest.current('sidebar.updateDownloadFailedTitle'),
-          description: tLatest.current('sidebar.updateDownloadFailedDescription'),
-        })
+    void downloadDesktopUpdate().catch(() => {
+      messageLatest.current.error({
+        title: tLatest.current('sidebar.updateDownloadFailedTitle'),
+        description: tLatest.current('sidebar.updateDownloadFailedDescription'),
       })
+    })
   }, [messageLatest, tLatest])
 
   return { state, download }

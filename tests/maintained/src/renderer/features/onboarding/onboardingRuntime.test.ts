@@ -711,6 +711,15 @@ void describe('onboarding runtime', () => {
     assert.equal(htmlOnlyIds.includes('system-rendering-menu-open'), true)
     assert.deepEqual(tourStore.getState().optionalFeatures, ['html-artifact'])
 
+    resetTourStore()
+    startTour(NewUserTour, NewUserTour.steps)
+    selectTourOptionalFeatures(['widget', 'html-artifact'])
+    selectTourBranch('workspace-demo', WorkspaceSpaceKind.System)
+    const combinedRenderingIds = tourStore.getState().steps.map((step) => step.id)
+    assert.equal(combinedRenderingIds.includes('system-widget'), true)
+    assert.equal(combinedRenderingIds.includes('system-html-artifact'), true)
+    assert.deepEqual(tourStore.getState().optionalFeatures, ['widget', 'html-artifact'])
+
     for (const legacyStepId of [
       'optional-office-menu-open',
       'optional-office-plugins-open',
@@ -729,7 +738,7 @@ void describe('onboarding runtime', () => {
     resetTourStore()
   })
 
-  void test('keeps HTML Artifact beside Widget in the rendering submenu', () => {
+  void test('keeps HTML Live Preview beside Widget in the rendering submenu', () => {
     const source = readFileSync(
       new URL(
         '../../../../../../src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx',

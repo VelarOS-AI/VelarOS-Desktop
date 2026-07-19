@@ -90,8 +90,7 @@ export const enUSMessages = {
     profileUpdateCheckingAction: 'Checking',
     profileUpdateChecking: 'Checking this channel for a newer version…',
     profileUpdateCurrent: 'You have the latest version available on this channel.',
-    profileUpdateAvailable:
-      'Version {version} is available from the update control in the lower left.',
+    profileUpdateAvailable: 'Version {version} is available. Select it to start downloading.',
     profileUpdateDownloading: 'Downloading the update in the background: {percent}%',
     profileUpdateDownloaded: 'Version {version} is downloaded and ready after restart.',
     profileUpdateCheckFailed: 'Could not check for updates. Check your connection and try again.',
@@ -1142,10 +1141,10 @@ export const enUSMessages = {
     widgetClosePreview: 'Close widget preview',
     widgetShowCode: 'Show source',
     widgetHideCode: 'Hide source',
-    htmlArtifactDefaultTitle: 'HTML Artifact',
+    htmlArtifactDefaultTitle: 'HTML Live Preview',
     htmlArtifactLoading: 'Generating HTML…',
     htmlArtifactCopyCode: 'Copy HTML source',
-    htmlArtifactDownloadHtml: 'Download HTML artifact',
+    htmlArtifactDownloadHtml: 'Download HTML',
     htmlArtifactReload: 'Rerun',
     htmlArtifactShowCode: 'Show source',
     htmlArtifactHideCode: 'Hide source',
@@ -1258,8 +1257,9 @@ export const enUSMessages = {
     composerProposalMode: 'Proposal mode',
     composerProposalModeHint:
       'Limits the conversation to research, questions, and proposal review. It closes automatically after approval.',
-    composerHtmlArtifacts: 'HTML Artifact',
-    composerHtmlArtifactsHint: 'Allow the model to create isolated streaming HTML preview blocks.',
+    composerHtmlArtifacts: 'HTML Live Preview',
+    composerHtmlArtifactsHint:
+      'Best for simple pages, cards, static content, and lightweight interactions.',
     composerWorkbenchEditorControl: 'AI editor control',
     composerWorkbenchEditorControlHint:
       'Let Workbench AI search, open, navigate, move, and safely delete files while keeping the editor UI synchronized.',
@@ -3342,10 +3342,10 @@ export const enUSMessages = {
     profileFeatureVelarOSControl: 'VelarOS Control',
     profileFeatureOffice: 'Office documents',
     profileFeatureWidget: 'Widget visuals',
-    profileFeatureHtmlArtifact: 'Streaming HTML preview',
-    profileVisualModeLabel: 'Daily result presentation (choose one)',
+    profileFeatureHtmlArtifact: 'HTML Live Preview',
+    profileVisualModeLabel: 'Rendering capabilities (choose any)',
     profileVisualModeHint:
-      'Widget and streaming HTML preview cannot run together. Choose one, or leave both off.',
+      'HTML Live Preview handles simple pages and light interactions; Widget handles complex charts, data-driven states, Canvas/WebGL, and multi-step interactions. You can enable both.',
     profileContinue: 'Start with my preferences',
     profileRecommended: 'Recommended for you',
     pluginOfferTitle: 'For official members: AirJelly',
@@ -3392,7 +3392,7 @@ export const enUSMessages = {
     systemTopicWidgetPromptEnhancement:
       'Use the Widget capability to turn the final result into a clear, interactive visual: read the Widget skill page first and follow its rules; use a card layout with system theme variables, restrained colors, and clear hierarchy, plus light interactions such as click-to-check or progress updates; output the complete widget in one go — never source code alone or a half-finished shell.',
     systemTopicHtmlArtifactPromptEnhancement:
-      'Use HTML Artifact to turn the final result into a polished, directly previewable page: read the HTML Artifact skill page first and follow its rules; default to brand variables for colors, keep the background transparent so it blends into the app, size by content, and add tasteful motion and light interaction; the skeleton, styles, content, and scripts must all be completed within this single reply — never ship only a skeleton or raw source.',
+      'Use HTML Live Preview to turn the final result into a polished, directly previewable page: read the HTML Live Preview skill page first and follow its rules; default to brand variables for colors, keep the background transparent so it blends into the app, size by content, and add tasteful motion and light interaction; the skeleton, styles, content, and scripts must all be completed within this single reply — never ship only a skeleton or raw source.',
     projectTopicTitle: 'What would you like to do in this project first?',
     projectTopicStructure: 'Understand the structure',
     projectTopicStructurePrompt:
@@ -3450,7 +3450,7 @@ export const enUSMessages = {
     composerAddOpenHint: 'Click + to open the menu',
     composerAddMenuTitle: 'Add only what this task needs',
     composerAddMenuBody:
-      'Attach files or add quick prompts, skills, and plugins. You can also enable Office documents, Widget charts or interactive visuals, and streaming HTML Artifacts; planning, proposal, and goal modes are here too. Turn on only what helps this task.',
+      'Attach files or add quick prompts, skills, and plugins. You can also enable Office documents, Widget charts or interactive visuals, and HTML Live Preview; planning, proposal, and goal modes are here too. Turn on only what helps this task.',
     composerMenuDone: 'Got it',
     modelChoiceOpenTitle: 'Choose the model and run settings',
     modelChoiceOpenBody:
@@ -3651,9 +3651,9 @@ export const enUSMessages = {
     optionalWidgetTitle: 'Widget: visualize inside the conversation',
     optionalWidgetBody:
       'Enable Widget from “+ → Rendering” when needed. The AI can render charts, SVGs, diagrams, and interactive components directly in its answer—useful for data relationships, comparisons, and small interactive tools.',
-    optionalHtmlArtifactTitle: 'HTML Artifact: preview the page as it streams',
+    optionalHtmlArtifactTitle: 'HTML Live Preview: watch the page take shape',
     optionalHtmlArtifactBody:
-      'Enable HTML Artifact from “+ → Rendering”. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
+      'Enable HTML Live Preview from “+ → Rendering”. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
     modelDeepTitle: 'Model settings that matter',
     modelDeepBody:
       '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and the workbench. “Auxiliary models” below let you assign faster models to small jobs like translation and completion.',
@@ -4170,7 +4170,7 @@ export const enUSMessages = {
       show_widget: 'Show widget',
       web_search: 'Web search',
       web_read: 'Web read',
-      export_workspace_file: 'Export workspace file',
+      produce_artifact: 'Export workspace file',
       get_git_commits: 'Git commits',
       create_word_document: 'Create Word',
       create_presentation: 'Create presentation',
@@ -4364,7 +4364,7 @@ export const enUSMessages = {
         'Render an inline SVG, HTML, chart, or interactive widget; clicks may use sendPrompt to drive a follow-up, more specific widget.',
       web_search: 'Search the web and return an expandable source list.',
       web_read: 'Read fuller content from a web_search source or fetch a URL directly.',
-      export_workspace_file:
+      produce_artifact:
         'Export generated content or an existing file as an openable workspace file.',
       get_git_commits: 'Read recent Git commits from the active workspace.',
       create_word_document: 'Generate a .docx Word document in the workspace.',

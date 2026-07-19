@@ -34,7 +34,7 @@ function hasCreativeResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
   const labels = [...snapshot.selectedPromptFeatureLabels, ...snapshot.autoPromptFeatureLabels]
 
   return (
-    hasPromptFeatureLabel(snapshot, 'HTML Artifact') ||
+    hasPromptFeatureLabel(snapshot, 'HTML Live Preview') ||
     hasPromptFeatureLabel(snapshot, 'Widget') ||
     labels.some((label) => /show_widget|widget|创作|写作|文案|Writing|Creative/iu.test(label))
   )

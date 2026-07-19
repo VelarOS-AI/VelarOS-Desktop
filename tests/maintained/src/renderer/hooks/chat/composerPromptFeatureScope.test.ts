@@ -36,7 +36,7 @@ void describe('composer prompt feature workspace scope', () => {
     }
   })
 
-  void test('keeps Widget and HTML Artifact mutually exclusive', () => {
+  void test('allows Widget and HTML Live Preview to stay enabled together', () => {
     const options = buildAvailablePluginOptions()
     const widget = options.find((option) => option.id === 'widget')
     const htmlArtifact = options.find((option) => option.id === 'html-artifact')
@@ -50,7 +50,7 @@ void describe('composer prompt feature workspace scope', () => {
         option: widget,
         enabled: true,
       }),
-      ['widget']
+      ['html-artifact', 'widget']
     )
     assert.deepEqual(
       applyPromptFeatureGroupSelection({
@@ -58,7 +58,7 @@ void describe('composer prompt feature workspace scope', () => {
         option: htmlArtifact,
         enabled: true,
       }),
-      ['html-artifact']
+      ['html-artifact', 'widget']
     )
   })
 

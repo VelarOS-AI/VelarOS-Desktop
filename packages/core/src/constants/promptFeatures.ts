@@ -136,7 +136,7 @@ const PromptFeatureManifestDefinitions = [
   },
   {
     id: 'html-artifact',
-    label: 'HTML Artifact',
+    label: 'HTML Live Preview',
     labelKey: 'chat.composerHtmlArtifacts',
     iconId: 'html',
     toolCategoryIds: [],

@@ -13,8 +13,9 @@ export const HajimiTaskPromptFeatureIds = PromptFeatureManifests.map(
 
 export const HajimiTaskPromptFeatureGuidance = [
   `可用能力：${PromptFeatureManifests.map((feature) => `${feature.id}=${feature.label}`).join('；')}。`,
-  '用户要求 HTML/CSS/JavaScript、网页式预览、HTML Artifact，或说“用 Widget HTML 渲染”时选择 html-artifact。',
-  '只有紧凑的原生图表、图解或交互卡片才选择 widget；html-artifact 与 widget 不要同时选择。',
+  '简单的 HTML/CSS 页面、卡片、落地页、静态内容或轻交互预览选择 html-artifact。',
+  '复杂图表、Canvas/WebGL、数据驱动界面、多状态或多步交互选择 widget；用户明确说 Widget 时也选择 widget。',
+  'html-artifact 与 widget 可以同时选择；同时开启时由主模型按任务复杂度优先使用一种，只有确实需要两种不同呈现时才都输出。',
   'Office 子能力只用于对应的文档、表格、演示文稿、PDF 或 LaTeX PDF 任务。',
 ].join(' ')
 
@@ -23,7 +24,7 @@ const HajimiTaskPromptFeatureAliases: Readonly<Record<string, ChatPromptFeatureI
   'html-artifact': 'html-artifact',
   'html-artifacts': 'html-artifact',
   'html artifact': 'html-artifact',
-  'widget-html': 'html-artifact',
+  'widget-html': 'widget',
   word: 'office-document',
   excel: 'office-spreadsheet',
   spreadsheet: 'office-spreadsheet',
@@ -34,7 +35,7 @@ const HajimiTaskPromptFeatureAliases: Readonly<Record<string, ChatPromptFeatureI
   'computer use': 'computer-use',
 }
 
-/** 过滤模型生成的未知能力，并统一解决 Widget / HTML Artifact 互斥。 */
+/** 过滤模型生成的未知能力；渲染能力可并存，具体使用哪一种由主模型按任务选择。 */
 export function normalizeHajimiTaskPromptFeatures(value: unknown): ChatPromptFeatureId[] {
   const values = isString(value) ? value.split(/[,，]/u) : value
   if (!Array.isArray(values)) return []
@@ -44,7 +45,6 @@ export function normalizeHajimiTaskPromptFeatures(value: unknown): ChatPromptFea
       .map((entry) => entry.trim().toLowerCase())
       .map((entry) => HajimiTaskPromptFeatureAliases[entry] ?? entry)
   )
-  if (requested.has('html-artifact')) requested.delete('widget')
   return HajimiTaskPromptFeatureIds.filter((feature) => requested.has(feature))
 }
 

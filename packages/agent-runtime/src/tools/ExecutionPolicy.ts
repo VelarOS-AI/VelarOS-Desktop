@@ -46,7 +46,7 @@ type ToolVisibleSurfaceProfileId = ToolSurfaceProfileId | 'base'
 const ProposalModeAllowedNonInspectToolNames = new Set([
   'ask_user',
   'proposal_review',
-  'export_workspace_file',
+  'produce_artifact',
   'browser_files',
   'dispatch_agent',
   'run_agent_workflow',
@@ -63,9 +63,9 @@ const ProposalModeAllowedNonInspectToolNames = new Set([
   'browser_switch_page_target',
 ])
 
-/** 仅用于兼容旧会话和旧模型缓存；新工具面不会再暴露这些名称。 */
+/** 仅兼容曾暴露过的工具名；新工具面和提示词始终使用 canonical 名称。 */
 const LegacyToolNameAliases: Readonly<Record<string, string>> = {
-  produce_artifact: 'export_workspace_file',
+  export_workspace_file: 'produce_artifact',
 }
 
 function evaluateProposalModeToolAccess(input: {
@@ -270,7 +270,7 @@ class ToolExecutionPolicy {
   constructor(private readonly toolRegistry: ToolExecutionPolicyRegistry) {}
 
   /**
-   * 修复 provider 偶发的工具名大小写漂移，并兼容已更名工具的旧调用。
+   * 修复 provider 偶发的工具名大小写漂移，并接住旧会话残留的历史工具名。
    *
    * 部分模型会把 `bash` 这类已注入工具名输出成 `Bash`。这里只在原名不存在、
    * lower-case 名称确实存在时修复，避免把两个真实不同名的工具错误合并。

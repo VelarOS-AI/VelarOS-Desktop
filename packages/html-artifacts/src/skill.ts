@@ -4,17 +4,24 @@ const htmlArtifactSystemSkill = {
   systemKind: 'system-bound',
   autoInjectPromptFeatures: ['html-artifact'] as const,
   content: `---
-name: HTML Artifact 操作
-description: 当 HTML Artifact 能力已开启，且需要创建、更新或修复隔离的流式 HTML/SVG 预览块、页面片段、图表或交互演示时使用。
+name: HTML 实时预览操作
+description: 当 HTML 实时预览能力已开启，且需要创建、更新或修复轻量的流式 HTML/SVG 页面、卡片、落地页、静态内容或轻交互预览时使用。
 version: 1.0.0
 ---
 
-# HTML Artifact 操作
+# HTML 实时预览操作
 
-HTML Artifact 用于在回复流里直接生成可预览的隔离 HTML/SVG 产物。普通说明继续使用 Markdown；只有需要让用户看到页面、界面、图表或交互片段时才输出 Artifact 协议块。
+HTML 实时预览用于在回复流里直接生成可预览的隔离 HTML/SVG 页面。普通说明继续使用 Markdown；只有需要让用户看到页面、界面、图表或交互片段时才输出 Artifact 协议块。
 
-**不要调用 export_workspace_file。**它只导出可下载的工作区文件，不会生成当前聊天中的流式 HTML Artifact；
+**不要调用 produce_artifact。**它只导出可下载的工作区文件，不会生成当前聊天中的 HTML 实时预览；
 本能力只通过下面的 <artifact>/<patch> 协议直接输出。
+
+## 与 Widget 的选择边界
+
+- 简单页面、卡片、落地页、静态内容和少量 DOM 交互优先使用本能力。
+- 复杂图表、Canvas/WebGL、数据驱动界面、多状态或多步交互优先使用 Widget。
+- 两种能力同时开启时，默认只使用更合适的一种；不要用两种能力重复展示同一份内容。
+- 只有用户明确要求，或任务确实需要两种用途不同的呈现时，才同时输出 HTML 实时预览和 Widget。
 
 ## 协议格式
 

@@ -8,10 +8,10 @@ import {
 } from '../../../../packages/core/src/constants/hajimi'
 
 void describe('Hajimi tolerant task configuration', () => {
-  void test('maps Widget HTML requests to HTML Artifact and resolves mutual exclusion', () => {
+  void test('keeps Widget and HTML Live Preview enabled together', () => {
     assert.deepEqual(
-      normalizeHajimiTaskPromptFeatures(['widget', 'widget-html', 'unknown-plugin']),
-      ['html-artifact']
+      normalizeHajimiTaskPromptFeatures(['html-artifact', 'widget', 'widget-html', 'unknown-plugin']),
+      ['html-artifact', 'widget']
     )
   })
 

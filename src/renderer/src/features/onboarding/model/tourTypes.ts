@@ -36,7 +36,7 @@ export interface TourTopicChoiceDefinition {
   labelKey: MessageKey
   promptKey: MessageKey
   icon: TourTopicChoiceIcon
-  /** 按顺序匹配用户勾选的可视化能力；同时勾选时第一项优先。 */
+  /** 按任务适用度排序；用户同时勾选多个渲染能力时第一项优先。 */
   promptEnhancements?: readonly TourTopicPromptEnhancementDefinition[]
   /** 浏览器演示专用：网址先进入左侧起始页；promptKey 随后才进入右侧输入框。 */
   browserAddress?: string
