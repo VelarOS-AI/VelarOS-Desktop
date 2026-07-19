@@ -110,7 +110,7 @@
     "@velaros/computer-runtime": "workspace:*",
     "@velaros/computer-tools": "workspace:*",
     "@velaros/core": "workspace:*",
-    "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#f7bc731dca8dd3433bdfe873c3f09747656e8402",
+    "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#6462f0cf614414da3ec7467607dfa19a8868cb8f",
     "@velaros/ipc": "workspace:*",
     "@velaros/memory": "workspace:*",
     "@velaros/model-runtime": "workspace:*",

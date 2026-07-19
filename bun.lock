@@ -54,7 +54,7 @@
         "@velaros/computer-runtime": "workspace:*",
         "@velaros/computer-tools": "workspace:*",
         "@velaros/core": "workspace:*",
-        "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#f7bc731dca8dd3433bdfe873c3f09747656e8402",
+        "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#6462f0cf614414da3ec7467607dfa19a8868cb8f",
         "@velaros/ipc": "workspace:*",
         "@velaros/memory": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
@@ -1113,7 +1113,7 @@
 
     "@velaros/core": ["@velaros/core@workspace:packages/core"],
 
-    "@velaros/html-artifacts": ["@velaros/html-artifacts@github:Error-Zhang/VelarOS-HTML-Artifacts#f7bc731", {}, "Error-Zhang-VelarOS-HTML-Artifacts-f7bc731", "sha512-HfvSFiTBL8lF3x6wPpwEJdHY/qL4ZE4kzNbEVFpAG8d3ENNGi7+1QgVKh4ziJBfnvlwAJwcnzoWrx8yuNeX3Sw=="],
+    "@velaros/html-artifacts": ["@velaros/html-artifacts@github:Error-Zhang/VelarOS-HTML-Artifacts#6462f0c", {}, "Error-Zhang-VelarOS-HTML-Artifacts-6462f0c", "sha512-6sf6n9lFJh49rk7BJL4AIksDyVmdnDi2ThKEOsmoIlk3pUIy5ib16EaFCJt7efvnweOyGJe2C3vqyql6d75HXA=="],
 
     "@velaros/ipc": ["@velaros/ipc@workspace:packages/ipc"],
 
