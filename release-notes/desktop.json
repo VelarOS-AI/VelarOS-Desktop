@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.16",
+      "releasedAt": "2026-07-19",
+      "title": {
+        "zh": "哈基米语音引导与 HTML 全屏体验",
+        "en": "Hajimi voice guidance and fullscreen HTML artifacts"
+      },
+      "added": {
+        "zh": [
+          "哈基米可结合当前新手引导界面进行语音讲解、代选和步骤控制。",
+          "加入新手引导调试 hooks，以及面向演示录制的屏幕与音频辅助能力。"
+        ],
+        "en": [
+          "Hajimi can now understand the active onboarding screen, explain choices, and control each step by voice.",
+          "Added onboarding debug hooks plus screen and audio helpers for guided demonstrations."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修正 HTML Artifact 提前退出、切换会话后重复全屏和预览区域持续收缩的问题。",
+          "让 HTML Artifact 全屏铺满窗口，并将标题和操作按钮悬浮在内容上方。"
+        ],
+        "en": [
+          "Fixed shrinking previews after early exit and unintended fullscreen restoration after switching conversations.",
+          "HTML artifacts now fill the window while titles and controls float above the content."
+        ]
+      }
+    },
+    {
       "version": "0.1.15",
       "releasedAt": "2026-07-19",
       "title": {
