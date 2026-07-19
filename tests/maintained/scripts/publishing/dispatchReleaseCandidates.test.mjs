@@ -9,6 +9,7 @@ import {
   preflight,
 } from '../../../../scripts/publishing/dispatchReleaseCandidates.mjs'
 import {
+  attachSoftwareReleaseNote,
   assertMacPackagingHost,
   isMacInstallerAsset,
   preflightMacCandidateLayout,
@@ -93,6 +94,24 @@ test('validates the complete macOS candidate layout before the notarized build s
   const plan = await preflightMacCandidateLayout({ version: '0.1.0', channel: 'canary' })
   assert.equal(plan.artifacts.length, 5)
   assert.equal(plan.artifacts.filter(({ format }) => format === 'blockmap').length, 2)
+})
+
+test('attaches the matching Desktop release note before staging a macOS plan', async () => {
+  const plan = { kind: 'software', version: '0.1.18' }
+  const releaseNote = {
+    version: '0.1.18',
+    title: { zh: '更新', en: 'Update' },
+  }
+  const loadedVersions = []
+
+  const result = await attachSoftwareReleaseNote(plan, async (version) => {
+    loadedVersions.push(version)
+    return releaseNote
+  })
+
+  assert.equal(result, plan)
+  assert.deepEqual(loadedVersions, ['0.1.18'])
+  assert.equal(plan.releaseNote, releaseNote)
 })
 
 test('build-only dry-run preflight does not require target repo variable or write secret', async () => {

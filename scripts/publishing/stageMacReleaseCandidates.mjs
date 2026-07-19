@@ -10,6 +10,7 @@ import {
   buildPluginPlans,
   buildSoftwarePlan,
   GitHubReleaseClient,
+  loadDesktopReleaseNote,
   loadStagedArtifacts,
   stagePlan,
 } from './publishReleaseCandidates.mjs'
@@ -53,6 +54,11 @@ function pluginPlanDescriptor(plugin, channel) {
     title: `VelarOS ${plugin.id} plugin v${plugin.version} candidate`,
     artifacts: [],
   }
+}
+
+async function attachSoftwareReleaseNote(plan, loadReleaseNote = loadDesktopReleaseNote) {
+  plan.releaseNote = await loadReleaseNote(plan.version)
+  return plan
 }
 
 function isMacInstallerAsset(fileName) {
@@ -150,6 +156,9 @@ async function stageMacReleaseCandidates({
   if (client) await client.assertPrivateRepository()
 
   const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
+  if (kind !== 'plugins' && buildPlan.software.needed) {
+    await attachSoftwareReleaseNote(softwareDescriptor)
+  }
   const softwareAlreadyStaged =
     kind !== 'plugins' &&
     !dryRun &&
@@ -188,6 +197,7 @@ async function stageMacReleaseCandidates({
       version: buildPlan.software.version,
       channel,
     })
+    softwarePlan.releaseNote = softwareDescriptor.releaseNote
     if (dryRun) {
       console.log(`dry-run: local ${platformKey} software candidate validated; no upload`)
     } else {
@@ -236,6 +246,7 @@ async function stageMacReleaseCandidates({
 }
 
 export {
+  attachSoftwareReleaseNote,
   assertMacPackagingHost,
   collectMacInstallers,
   isMacInstallerAsset,
