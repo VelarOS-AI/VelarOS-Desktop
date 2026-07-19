@@ -21,7 +21,7 @@
 }
 
 .running {
-  background: color-mix(in srgb, var(--status-green-soft) 94%, var(--card));
+  background: var(--surface-interaction-card);
 }
 
 .success {

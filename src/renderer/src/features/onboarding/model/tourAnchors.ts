@@ -111,41 +111,39 @@ function hasRenderedBox(element: HTMLElement): boolean {
   })
 }
 
+export function selectCurrentAssistantResultLink(
+  outputs: readonly HTMLElement[]
+): Nullable<HTMLElement> {
+  // 同一聊天在全屏/分栏切换时可能短暂保留多个输出区；与滚轮桥接一致，最后挂载且
+  // 仍有布局的输出区才代表当前页面。链接教学只检查其中最后一条可见助手回答：
+  // 最新回答没有链接时必须跳过，不能回捞本会话早先的链接或其他页面残留的链接。
+  const currentOutput = outputs.filter(hasRenderedBox).at(-1)
+  if (!currentOutput) return null
+
+  const currentAssistantMessage = Array.from(
+    currentOutput.querySelectorAll<HTMLElement>('[data-message-role="assistant"]')
+  )
+    .filter(hasRenderedBox)
+    .at(-1)
+  if (!currentAssistantMessage) return null
+
+  return (
+    Array.from(
+      currentAssistantMessage.querySelectorAll<HTMLElement>(
+        TourAnchorSelectors['chat-result-link']
+      )
+    )
+      .filter(hasRenderedBox)
+      .at(-1) ?? null
+  )
+}
+
 function findLatestAssistantResultLink(): Nullable<HTMLElement> {
-  const outputSelector = TourAnchorSelectors['chat-output']
-  const linkSelector = TourAnchorSelectors['chat-result-link']
-  const outputs = Array.from(document.querySelectorAll<HTMLElement>(outputSelector)).filter(
-    hasRenderedBox
-  )
-
-  // 同一会话可能经历全屏/分栏切换，DOM 中会暂时同时存在旧输出区和当前输出区。
-  // 从当前仍有布局的输出区倒序寻找，再从最后一条助手回答倒序寻找，避免永远命中
-  // 首次生成的文件链接。
-  for (let outputIndex = outputs.length - 1; outputIndex >= 0; outputIndex -= 1) {
-    const output = outputs[outputIndex]
-    const assistantMessages = Array.from(
-      output.querySelectorAll<HTMLElement>('[data-message-role="assistant"]')
+  return selectCurrentAssistantResultLink(
+    Array.from(
+      document.querySelectorAll<HTMLElement>(TourAnchorSelectors['chat-output'])
     )
-
-    for (let messageIndex = assistantMessages.length - 1; messageIndex >= 0; messageIndex -= 1) {
-      const links = Array.from(
-        assistantMessages[messageIndex].querySelectorAll<HTMLElement>(linkSelector)
-      ).filter(hasRenderedBox)
-      const latestLink = links[links.length - 1]
-      if (latestLink) return latestLink
-    }
-
-    const outputLinks = Array.from(output.querySelectorAll<HTMLElement>(linkSelector)).filter(
-      hasRenderedBox
-    )
-    const latestOutputLink = outputLinks[outputLinks.length - 1]
-    if (latestOutputLink) return latestOutputLink
-  }
-
-  const renderedLinks = Array.from(document.querySelectorAll<HTMLElement>(linkSelector)).filter(
-    hasRenderedBox
   )
-  return renderedLinks[renderedLinks.length - 1] ?? null
 }
 
 export function findTourAnchorElement(id: TourAnchorId): Nullable<HTMLElement> {

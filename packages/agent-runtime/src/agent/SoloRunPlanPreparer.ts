@@ -154,6 +154,7 @@ const ProposalModeRequiredToolNames = [
   'proposal_review',
   'ask_user',
   'dispatch_agent',
+  'run_agent_workflow',
   'produce_artifact',
   'browser_files',
 ] as const

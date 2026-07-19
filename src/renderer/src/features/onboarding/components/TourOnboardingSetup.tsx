@@ -92,6 +92,7 @@ export function TourThemeChoice(): ReactElement {
             key={option.color}
             type="button"
             className={styles.themeChoice}
+            data-tour-voice-option={t(option.labelKey)}
             data-selected={selected}
             aria-pressed={selected}
             onClick={() => {
@@ -110,6 +111,7 @@ export function TourThemeChoice(): ReactElement {
       <button
         type="button"
         className={`${styles.themeChoice} ${styles.themeCustomChoice}`}
+        data-tour-voice-option={t('tour.themeCustom')}
         data-selected={customSelected || customPickerOpen}
         aria-pressed={customSelected}
         aria-expanded={customPickerOpen}
@@ -193,6 +195,7 @@ export function TourOnboardingProfile({
               key={option.value}
               type="button"
               className={styles.preferenceOption}
+              data-tour-voice-option={t(option.labelKey)}
               data-selected={role === option.value}
               aria-pressed={role === option.value}
               onClick={() => setRole(option.value)}
@@ -211,6 +214,7 @@ export function TourOnboardingProfile({
               key={space}
               type="button"
               className={styles.interestOption}
+              data-tour-voice-option={t(getWorkspaceSpaceDescriptor(space).labelKey)}
               data-selected={primaryInterest === space}
               aria-pressed={primaryInterest === space}
               onClick={() => setPrimaryInterest(space)}
@@ -230,6 +234,7 @@ export function TourOnboardingProfile({
               key={option.value}
               type="button"
               className={styles.preferenceOption}
+              data-tour-voice-option={t(option.labelKey)}
               data-selected={experience === option.value}
               aria-pressed={experience === option.value}
               onClick={() => setExperience(option.value)}
@@ -251,6 +256,7 @@ export function TourOnboardingProfile({
                 key={option.value}
                 type="button"
                 className={styles.preferenceOption}
+                data-tour-voice-option={t(option.labelKey)}
                 data-selected={selected}
                 aria-pressed={selected}
                 onClick={() => toggleFeatureInterest(option.value)}
@@ -270,6 +276,7 @@ export function TourOnboardingProfile({
                 key={option.value}
                 type="button"
                 className={styles.preferenceOption}
+                data-tour-voice-option={t(option.labelKey)}
                 data-selected={selected}
                 aria-pressed={selected}
                 onClick={() => toggleFeatureInterest(option.value)}
@@ -281,7 +288,13 @@ export function TourOnboardingProfile({
         </div>
       </div>
 
-      <button type="button" className={styles.ctaButton} disabled={!canContinue} onClick={finish}>
+      <button
+        type="button"
+        className={styles.ctaButton}
+        data-tour-voice-action="next"
+        disabled={!canContinue}
+        onClick={finish}
+      >
         {t('tour.profileContinue')}
       </button>
     </div>

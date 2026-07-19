@@ -12,6 +12,7 @@ import type {
   ChatConfig,
   ChatProviderId,
   ModelRequestOptions,
+  SubAgentStructuredOutputContract,
   SystemConfig,
   ThinkingDepth,
   ToolCategoryId,
@@ -20,6 +21,11 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
+import {
+  buildStructuredOutputRepairPrompt,
+  compileSubAgentOutputSchema,
+  parseSubAgentStructuredOutput,
+} from '../sub-agent/StructuredOutput'
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveContextDegradeAction } from './ContextDegradeLadder'
@@ -58,6 +64,7 @@ import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
 import { isReasoningOnlyEmptyResponseError } from './stream'
 
 const MaxQueryLoopReasoningOnlyVisibleAnswerRecoveryAttempts = 2
+const MaxSubAgentStructuredOutputRepairAttempts = 2
 
 interface QueryLoopSubAgentRuntimeOverride {
   provider: ChatProviderId
@@ -86,6 +93,8 @@ interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubA
   onHistoryUpdate?: (history: ModelMessage[]) => void
   /** 单 worker 中断信号（与父 abort 合并生效）。 */
   workerAbortSignal?: AbortSignal
+  structuredOutputContract?: SubAgentStructuredOutputContract
+  onStructuredOutput?: (value: unknown) => void
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -252,6 +261,9 @@ class QueryLoop<
   /** 执行一次子 Agent 委派任务。 */
   public async execute(args: ExecuteQueryLoopArgs<TContext, TEvents, TSignals>): Promise<string> {
     const startedAt = Date.now()
+    const compiledStructuredOutput = args.opts.structuredOutputContract
+      ? compileSubAgentOutputSchema(args.opts.structuredOutputContract.schema)
+      : null
     const delegation = resolveSubAgentDelegation({
       task: args.task,
       opts: args.opts,
@@ -362,6 +374,7 @@ class QueryLoop<
     const MaxFinishingReminderRounds = 2
     let finishingReminderRounds = 0
     let reasoningOnlyVisibleAnswerRecoveries = 0
+    let structuredOutputRepairAttempts = 0
     const softDeadlineAt = args.opts.softDeadlineAt
     const subAgentTurnSoftCap = SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin
     const turnCapDisabled = isTrue(args.opts.turnCapDisabled)
@@ -627,6 +640,35 @@ class QueryLoop<
         // 已经处于 aborted 状态，整条链路状态会错位。
         if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
           throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
+        }
+        if (compiledStructuredOutput) {
+          const structured = parseSubAgentStructuredOutput(
+            result.text,
+            compiledStructuredOutput
+          )
+          if (!structured.success) {
+            if (
+              structuredOutputRepairAttempts >=
+              MaxSubAgentStructuredOutputRepairAttempts
+            ) {
+              throw new AppError(
+                'VALIDATION',
+                `子 Agent 结构化输出连续校验失败：${structured.issues.join('；')}`
+              )
+            }
+            structuredOutputRepairAttempts += 1
+            history.push(
+              createInternalFollowUpMessage(
+                buildStructuredOutputRepairPrompt(
+                  compiledStructuredOutput.serialized,
+                  structured.issues
+                )
+              )
+            )
+            args.opts.onHistoryUpdate?.(history)
+            continue
+          }
+          args.opts.onStructuredOutput?.(structured.data)
         }
         this.log.info('sub-agent end', {
           status: 'completed',

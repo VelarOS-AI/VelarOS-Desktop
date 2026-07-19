@@ -303,6 +303,7 @@ function ChatPage({
       }
       conversation={conversation.conversationState}
       conversationRefreshKey={scopedConversationRefreshKey}
+      followLocked={conversation.followLocked}
       isLanding={conversation.isLanding}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
@@ -321,6 +322,7 @@ function ChatPage({
       onOpenWorkerThread={openWorkerThreadInStage}
       onOpenWorkspacePath={openWorkspacePathInStage}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
+      onFollowLockedChange={conversation.setFollowLocked}
     />
   )
   const chatPane = renderChatPane()

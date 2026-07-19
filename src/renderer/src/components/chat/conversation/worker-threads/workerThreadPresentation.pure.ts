@@ -62,8 +62,14 @@ export function getWorkerThreadStatusLabel(
   }
 }
 
-export function isWorkerThreadActive(thread: ChatWorkerThread): boolean {
+export function isWorkerThreadActive(thread: Pick<ChatWorkerThread, 'status'>): boolean {
   return thread.status !== 'completed' && thread.status !== 'failed' && thread.status !== 'aborted'
+}
+
+export function isWorkerThreadGroupProcessed<T extends Pick<ChatWorkerThread, 'status'>>(
+  threads: readonly T[]
+): boolean {
+  return threads.length > 0 && threads.every((thread) => !isWorkerThreadActive(thread))
 }
 
 export type WorkerThreadSummaryTone = 'running' | 'completed' | 'failed' | 'waiting'

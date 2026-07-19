@@ -145,6 +145,7 @@ const BrowserSpaceResidentToolNames = [
  * 也要走换入仪式)。这里在项目空间无条件把这套核心工作集拉成常驻,其余工作区不受影响。
  */
 const ProjectSpaceResidentToolNames = [
+  'run_agent_workflow',
   'ws_read',
   'ws_search',
   'ws_list_files',

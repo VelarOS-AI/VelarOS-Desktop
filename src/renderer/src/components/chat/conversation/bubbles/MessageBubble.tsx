@@ -39,6 +39,7 @@ interface MessageBubbleProps {
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
+  hiddenPlanToolCallId?: LooseOptional<string>
   hideGoalToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
@@ -152,6 +153,7 @@ function areToolVisibilityPropsEqual(
 ): boolean {
   const hasPlanTool = hasPlanToolBlock(prev.message) || hasPlanToolBlock(next.message)
   if (hasPlanTool && prev.hidePlanToolBlocks !== next.hidePlanToolBlocks) return false
+  if (hasPlanTool && prev.hiddenPlanToolCallId !== next.hiddenPlanToolCallId) return false
 
   const hasGoalTool = hasGoalToolBlock(prev.message) || hasGoalToolBlock(next.message)
   return !(hasGoalTool && prev.hideGoalToolBlocks !== next.hideGoalToolBlocks)
@@ -212,6 +214,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       inlineNoticeRuntimeSource={props.inlineNoticeRuntimeSource}
       showToolDetails={props.showToolDetails}
       hidePlanToolBlocks={props.hidePlanToolBlocks}
+      hiddenPlanToolCallId={props.hiddenPlanToolCallId}
       hideGoalToolBlocks={props.hideGoalToolBlocks}
       planUpdateIndexByToolCallId={props.planUpdateIndexByToolCallId}
       latestPlanUpdateToolCallId={props.latestPlanUpdateToolCallId}

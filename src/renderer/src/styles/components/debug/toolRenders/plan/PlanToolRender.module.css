@@ -2,7 +2,7 @@
 
 .root {
   @apply my-2 w-full overflow-hidden;
-  --plan-surface: color-mix(in srgb, var(--status-green-soft) 94%, var(--card));
+  --plan-surface: var(--surface-interaction-card);
   --plan-running-fg: var(--status-green);
   --plan-running-soft: var(--status-green-soft);
   border-radius: 14px;
@@ -30,7 +30,7 @@
 
 .plainRoot {
   @apply my-0 w-full min-w-0 overflow-hidden;
-  --plan-surface: color-mix(in srgb, var(--status-green-soft) 94%, var(--card));
+  --plan-surface: var(--surface-interaction-card);
   --plan-running-fg: var(--status-green);
   --plan-running-soft: var(--status-green-soft);
   padding: 10px 12px 8px;

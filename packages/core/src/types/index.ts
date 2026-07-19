@@ -52,6 +52,7 @@ import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext'
 import type { WorkspaceAutoApprovalNoticeBlock } from './workspace'
 
 export * from './agent'
+export * from './agentWorkflow'
 export * from './appResourcePlugin'
 export * from './chatRuntime'
 export * from './cliConnector'

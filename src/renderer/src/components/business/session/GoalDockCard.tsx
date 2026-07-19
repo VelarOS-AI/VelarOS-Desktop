@@ -33,26 +33,6 @@ function getCardTone(
   }
 }
 
-function getStatusLabel(
-  status: GoalDockViewModel['status'],
-  t: ReturnType<typeof useI18n>['t']
-): string {
-  switch (status) {
-    case 'active':
-      return t('chat.goalDockStatusActive')
-    case 'paused':
-      return t('chat.goalDockStatusPaused')
-    case 'complete':
-      return t('chat.goalDockStatusComplete')
-    case 'blocked':
-      return t('chat.goalDockStatusBlocked')
-    case 'cancelled':
-      return t('chat.goalDockStatusCancelled')
-    case 'removed':
-      return t('chat.goalDockStatusRemoved')
-  }
-}
-
 export function GoalDockCard({
   busy = false,
   model,
@@ -60,18 +40,14 @@ export function GoalDockCard({
   onContinue,
 }: GoalDockCardProps): ReactElement {
   const { t } = useI18n()
-  const statusLabel = getStatusLabel(model.status, t)
 
   return (
     <InteractionSuggestionCard
+      className={styles.card}
+      data-goal-status={model.status}
       tone={getCardTone(model.tone)}
       icon={<TargetIcon size={17} weight="bold" />}
-      title={
-        <span className={styles.titleLine}>
-          <span>{t('chat.goalDockTitle')}</span>
-          <span className={styles.statusBadge}>{statusLabel}</span>
-        </span>
-      }
+      title={t('chat.goalDockTitle')}
       description={
         <span className={styles.description} title={model.objective}>
           {model.objective}

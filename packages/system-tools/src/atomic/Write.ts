@@ -49,8 +49,14 @@ export async function executeAtomicWrite(
   }
 
   const created = !existing
-  if (existing && !input.overwrite) {
-    throw new AppError('VALIDATION', `File already exists: ${resolvedPath}; set overwrite=true to replace.`)
+  // write 语义即「把内容写到这个路径」——覆盖已有文件默认放行(模型的显式意图,不是盲写:
+  // 真正危险的系统/凭证路径由上面的 confirmSensitiveSystemMutation 走用户确认门,保内容的
+  // 外科修改另有 edit 工具)。只在调用方显式传 overwrite=false(「仅创建」意图)时才拒绝已有文件。
+  if (existing && input.overwrite === false) {
+    throw new AppError(
+      'VALIDATION',
+      `File already exists and overwrite=false was set (create-only): ${resolvedPath}`
+    )
   }
 
   const existingTextFile = existing?.isFile()

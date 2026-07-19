@@ -189,7 +189,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includeMemoryWhenAutoEnabled: false,
       includePromptFeatureCategories: false,
       restoreApprovedCategories: false,
-      hiddenToolNames: ['dispatch_agent'],
+      hiddenToolNames: ['dispatch_agent', 'run_agent_workflow'],
     },
     contextPolicy: {
       collectors: ['browser-page-state'],
@@ -231,7 +231,7 @@ const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
       includeMemoryWhenAutoEnabled: false,
       includePromptFeatureCategories: true,
       restoreApprovedCategories: false,
-      hiddenToolNames: ['dispatch_agent'],
+      hiddenToolNames: ['dispatch_agent', 'run_agent_workflow'],
     },
     contextPolicy: {
       collectors: [],

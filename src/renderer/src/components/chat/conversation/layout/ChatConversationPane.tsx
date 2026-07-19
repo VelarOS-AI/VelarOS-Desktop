@@ -153,6 +153,7 @@ export interface ChatConversationPaneProps {
   /** 对话代际刷新键：仅用于 remount 消息区，避免连带卸载输入区（如分支面板）。 */
   conversationRefreshKey?: string | number
   composer: ReactNode
+  followLocked: boolean
   preflightUserActionCard?: LooseOptional<UserActionCardType>
   scrollRef: React.RefObject<Nullable<HTMLDivElement>>
   streamSlot?: ReactNode
@@ -177,6 +178,7 @@ export interface ChatConversationPaneProps {
     text: string
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
+  onFollowLockedChange: (locked: boolean) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
 }
 
@@ -223,6 +225,7 @@ export function ChatConversationPane({
   conversation,
   conversationRefreshKey,
   composer,
+  followLocked,
   preflightUserActionCard,
   scrollRef,
   streamSlot,
@@ -239,6 +242,7 @@ export function ChatConversationPane({
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
+  onFollowLockedChange,
   onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
   const showThinkingProcess = useChatThinkingVisibility()
@@ -752,7 +756,7 @@ export function ChatConversationPane({
               inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
               showToolDetails
               hideGoalToolBlocks={hideGoalToolBlocks}
-              hidePlanToolBlocks={!!activeDockPlanBlock}
+              hiddenPlanToolCallId={activeDockPlanBlock?.toolCallId}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
               latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
               activeWorkspaceRoot={activeWorkspaceRoot}
@@ -784,7 +788,7 @@ export function ChatConversationPane({
                 inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
                 showToolDetails
                 hideGoalToolBlocks={hideGoalToolBlocks}
-                hidePlanToolBlocks={!!activeDockPlanBlock}
+                hiddenPlanToolCallId={activeDockPlanBlock?.toolCallId}
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
                 latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
                 activeWorkspaceRoot={activeWorkspaceRoot}
@@ -830,6 +834,8 @@ export function ChatConversationPane({
         </ScrollArea>
 
         <ChatScrollNavigator
+          followLocked={followLocked}
+          onFollowLockedChange={onFollowLockedChange}
           scrollRef={scrollRef}
           transcriptNavigationRef={transcriptNavigationRef}
         />

@@ -1,6 +1,7 @@
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
+import { resolveChatSessionInteractionState } from '../../models/chatRuntimeLifecycle'
 import type {
   ChatFolder,
   ChatFolderSurfaceScope,
@@ -45,6 +46,10 @@ export function toChatSessionListItems(session: ChatSession): ChatSessionListIte
       createdAt: session.createdAt,
       updatedAt: resolveWorkspaceContextUpdatedAt(session),
       isStreaming: session.isStreaming,
+      interactionState: resolveChatSessionInteractionState(session),
+      runtimeStatus: session.runtime.status,
+      lastRunStartedAt: session.runtime.lastRunStartedAt,
+      lastRunFinishedAt: session.runtime.lastRunFinishedAt,
       isEmpty: !hasWorkspaceContextMessages(session),
       crewAgentRuns: session.crewAgentRuns,
     },
@@ -245,6 +250,10 @@ export function areChatSessionListItemsEqual(
       item.createdAt === next.createdAt &&
       item.updatedAt === next.updatedAt &&
       item.isStreaming === next.isStreaming &&
+      item.interactionState === next.interactionState &&
+      item.runtimeStatus === next.runtimeStatus &&
+      item.lastRunStartedAt === next.lastRunStartedAt &&
+      item.lastRunFinishedAt === next.lastRunFinishedAt &&
       item.isEmpty === next.isEmpty &&
       item.crewAgentRuns === next.crewAgentRuns
     )

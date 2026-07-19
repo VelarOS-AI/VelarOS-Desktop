@@ -89,6 +89,8 @@ void test('enables realtime voice by default without overriding an explicit opt-
   const normalizer = new ConfigNormalizer()
   const defaults = normalizer.defaultStore
   assert.equal(defaults.system.realtimeAudio.enabled, true)
+  assert.equal(defaults.system.realtimeAudio.providers.openai.voice, 'marin')
+  assert.equal(defaults.system.realtimeAudio.providers.google.voice, 'Aoede')
 
   const persisted = normalizer.toPersistedStore(defaults)
   persisted.system!.realtimeAudio!.enabled = false
@@ -170,10 +172,16 @@ void describe('RealtimeAudioService', () => {
     }
     assert.equal(bodyText.includes('sk-long-lived-secret'), false)
     assert.equal(body.session.model, 'gpt-realtime-2.1')
-    assert.equal(body.session.audio.output.voice, 'coral')
+    assert.equal(body.session.audio.output.voice, 'marin')
     assert.deepEqual(
       body.session.tools.map(({ name }) => name),
-      ['open_velaros_page', 'start_velaros_task', 'create_velaros_scheduled_task']
+      [
+        'control_velaros_tour',
+        'show_velaros_feature',
+        'open_velaros_page',
+        'start_velaros_task',
+        'create_velaros_scheduled_task',
+      ]
     )
     assert.equal(secret.value, 'ek_test_ephemeral')
     assert.equal(secret.transport, 'openai-webrtc')

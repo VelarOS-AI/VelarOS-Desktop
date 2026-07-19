@@ -163,12 +163,17 @@ interface PetDragState {
 }
 
 type PetMood = 'idle' | 'active'
+type PetReplyAction = 'open-microphone-settings'
 
 interface PetWindowPageProps {
   initialGreeting: Nullable<{ text: string; autoDismissMs?: number; speak?: boolean }>
+  initialRealtimeOnboarding: boolean
 }
 
-export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactElement {
+export function PetWindowPage({
+  initialGreeting,
+  initialRealtimeOnboarding,
+}: PetWindowPageProps): ReactElement {
   const { locale, t } = useI18n()
   const timers = useTimerScope('PetWindowPage')
   const realtimeVoice = usePetRealtimeVoice()
@@ -182,6 +187,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
   const [thinking, setThinking] = useState(false)
   /** 管家最近一条回复或可见错误；统一显示在猫头顶气泡里，点猫或超时收起。 */
   const [replyText, setReplyText] = useState<Nullable<string>>(toNullable(initialGreeting?.text))
+  const [replyAction, setReplyAction] = useState<Nullable<PetReplyAction>>(null)
   const expanded = !!(menuEntries || thinking || replyText || statusText || realtimeVoice.active)
   const [panelReady, setPanelReady] = useState(false)
   const [grabbed, setGrabbed] = useState(false)
@@ -202,6 +208,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
   const replyHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const thinkingGuardLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
   const dragHoldLeaseRef = useRef<Nullable<{ dispose: () => void }>>(null)
+  const initialRealtimeStartedRef = useRef(false)
 
   const speakPetText = useMemoizedFn((text: string): void => {
     if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return
@@ -223,7 +230,10 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
     if (initialGreeting.speak) speakPetText(initialGreeting.text)
     const lease = timers.after(
       initialGreeting.autoDismissMs ?? ReplyHoldMs,
-      () => setReplyText(null),
+      () => {
+        setReplyText(null)
+        setReplyAction(null)
+      },
       { label: 'pet.initialGreetingHold' }
     )
     replyHoldLeaseRef.current = lease
@@ -231,7 +241,13 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
       if (replyHoldLeaseRef.current === lease) replyHoldLeaseRef.current = null
       lease.dispose()
     }
-  }, [initialGreeting?.autoDismissMs, initialGreeting?.speak, initialGreeting?.text, speakPetText, timers])
+  }, [
+    initialGreeting?.autoDismissMs,
+    initialGreeting?.speak,
+    initialGreeting?.text,
+    speakPetText,
+    timers,
+  ])
 
   // 独立宠物窗不经过主窗口的登录门控；设备被官网下线时也必须立即断开语音和麦克风。
   useEffect(
@@ -240,6 +256,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
         realtimeVoice.stop()
         setThinking(false)
         setReplyText(null)
+        setReplyAction(null)
         setStatusText(null)
       }),
     [realtimeVoice.stop]
@@ -450,17 +467,21 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
     replyHoldLeaseRef.current?.dispose()
     replyHoldLeaseRef.current = null
     setReplyText(null)
+    setReplyAction(null)
   })
 
   /** 管家回复和错误都弹在头顶；停留超时自动收起，避免短状态条裁断长文案。 */
-  const showReply = useMemoizedFn((text: string, autoDismissMs = ReplyHoldMs): void => {
-    replyHoldLeaseRef.current?.dispose()
-    replyHoldLeaseRef.current = timers.after(autoDismissMs, dismissReply, {
-      label: 'pet.replyHold',
-    })
-    setStatusText(null)
-    setReplyText(text)
-  })
+  const showReply = useMemoizedFn(
+    (text: string, autoDismissMs = ReplyHoldMs, action: Nullable<PetReplyAction> = null): void => {
+      replyHoldLeaseRef.current?.dispose()
+      replyHoldLeaseRef.current = timers.after(autoDismissMs, dismissReply, {
+        label: 'pet.replyHold',
+      })
+      setStatusText(null)
+      setReplyText(text)
+      setReplyAction(action)
+    }
+  )
 
   const markInteraction = useMemoizedFn((): void => {
     lastInteractionRef.current = Date.now()
@@ -559,13 +580,59 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
   // 连接或麦克风失败时，语音面板收起并在猫上方给出可见反馈。
   useEffect(() => {
     if (realtimeVoice.state !== 'error') return
+    if (realtimeVoice.errorCode === 'microphone-permission-denied') {
+      showReply(
+        t('tour.petRealtimeMicrophonePermissionDenied'),
+        ReplyHoldMs,
+        'open-microphone-settings'
+      )
+      return
+    }
     showReply(realtimeVoice.errorMessage ?? t('tour.petRealtimeFailed'))
-  }, [realtimeVoice.errorMessage, realtimeVoice.state, showReply, t])
+  }, [realtimeVoice.errorCode, realtimeVoice.errorMessage, realtimeVoice.state, showReply, t])
+
+  const openMicrophoneSettings = useMemoizedFn(async (): Promise<void> => {
+    try {
+      const result = await rendererIpc.settings.openMicrophoneSettings()
+      if (!result.ok) showReply(t('tour.petRealtimeOpenMicrophoneSettingsFailed'))
+    } catch (error) {
+      log.warn('哈基米打开麦克风设置失败', error)
+      showReply(t('tour.petRealtimeOpenMicrophoneSettingsFailed'))
+    }
+  })
 
   /** 庆祝一下：挠痒两秒。 */
   const celebrate = useMemoizedFn((): void => {
     quirkUntilRef.current = Date.now() + QuirkDurationMs
   })
+
+  const startRealtimeVoice = useMemoizedFn(
+    async (mode: 'default' | 'onboarding' = 'default'): Promise<void> => {
+      setMenuEntries(null)
+      setThinking(false)
+      dismissReply()
+      markInteraction()
+      await realtimeVoice.start({
+        openingLine: t(
+          mode === 'onboarding'
+            ? 'tour.petRealtimeOnboardingOpeningLine'
+            : 'tour.petRealtimeOpeningLine'
+        ),
+        continuationPrompt: t(
+          mode === 'onboarding'
+            ? 'tour.petRealtimeOnboardingContinuationPrompt'
+            : 'tour.petRealtimeContinuationPrompt'
+        ),
+      })
+    }
+  )
+
+  // 欢迎页的一次点击直接交接到语音，不要求用户再到宠物菜单里点一次麦克风。
+  useEffect(() => {
+    if (!initialRealtimeOnboarding || initialRealtimeStartedRef.current) return
+    initialRealtimeStartedRef.current = true
+    void startRealtimeVoice('onboarding')
+  }, [initialRealtimeOnboarding, startRealtimeVoice])
 
   // 管家回复推送：收到即退出思考态；回复和错误都进头顶气泡，避免长错误被窗口裁断。
   useEffect(
@@ -574,6 +641,10 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
         markInteraction()
         if (event.kind === 'wake') {
           setMood('active')
+          return
+        }
+        if (event.kind === 'start-realtime-onboarding') {
+          void startRealtimeVoice('onboarding')
           return
         }
         thinkingGuardLeaseRef.current?.dispose()
@@ -589,7 +660,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
           t(event.code === 'model-missing' ? 'tour.petStatusModelMissing' : 'tour.petStatusFailed')
         )
       }),
-    [celebrate, markInteraction, showReply, speakPetText, t]
+    [celebrate, markInteraction, showReply, speakPetText, startRealtimeVoice, t]
   )
 
   const toggleMenu = useMemoizedFn((): void => {
@@ -610,17 +681,6 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
     }
     setGreetingKey(GreetingKeys[Math.floor(Math.random() * GreetingKeys.length)])
     setMenuEntries(pickExplorationEntries(3))
-  })
-
-  const startRealtimeVoice = useMemoizedFn(async (): Promise<void> => {
-    setMenuEntries(null)
-    setThinking(false)
-    dismissReply()
-    markInteraction()
-    await realtimeVoice.start({
-      openingLine: t('tour.petRealtimeOpeningLine'),
-      continuationPrompt: t('tour.petRealtimeContinuationPrompt'),
-    })
   })
 
   const realtimeStatusText =
@@ -675,6 +735,7 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
     replyHoldLeaseRef.current?.dispose()
     replyHoldLeaseRef.current = null
     setReplyText(null)
+    setReplyAction(null)
     setThinking(true)
     // 兜底护栏：事件丢失也不能让猫永远卡在思考动画里。
     thinkingGuardLeaseRef.current?.dispose()
@@ -742,15 +803,29 @@ export function PetWindowPage({ initialGreeting }: PetWindowPageProps): ReactEle
         <div
           className={styles.speech}
           data-pet-mouse-target
-          role="button"
-          tabIndex={0}
+          role={replyAction ? undefined : 'button'}
+          tabIndex={replyAction ? undefined : 0}
           onMouseDown={(event) => event.stopPropagation()}
           onClick={dismissReply}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === 'Escape') dismissReply()
+            if (!replyAction && (event.key === 'Enter' || event.key === 'Escape')) dismissReply()
           }}
         >
-          <div className={styles.speechReply}>{replyText}</div>
+          <div className={styles.speechReplyRow}>
+            <div className={styles.speechReply}>{replyText}</div>
+            {replyAction === 'open-microphone-settings' && (
+              <button
+                type="button"
+                className={styles.speechReplyAction}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void openMicrophoneSettings()
+                }}
+              >
+                {t('tour.petRealtimeOpenMicrophoneSettings')}
+              </button>
+            )}
+          </div>
           <span className={styles.speechTail} aria-hidden />
         </div>
       )}

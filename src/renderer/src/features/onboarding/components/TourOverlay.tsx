@@ -26,6 +26,7 @@ import {
   FolderOpenIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
+  MicrophoneStageIcon,
   NewspaperIcon,
   NotePencilIcon,
   ShieldCheckIcon,
@@ -198,6 +199,7 @@ interface TourOverlayProps {
   onRetreat: () => void
   onSkipTour: () => void
   onEnsureLocation: () => void
+  onStartVoiceGuide?: () => Promise<boolean>
   onProjectSurfaceChoice?: (choice: 'current' | 'workbench') => void
   onChatFollowupChoice?: (choice: 'continue' | 'next', targetStepId?: string) => void
 }
@@ -212,6 +214,7 @@ export function TourOverlay({
   onRetreat,
   onSkipTour,
   onEnsureLocation,
+  onStartVoiceGuide,
   onProjectSurfaceChoice,
   onChatFollowupChoice,
 }: TourOverlayProps): Nullable<ReactElement> {
@@ -228,6 +231,7 @@ export function TourOverlay({
   const bubbleRef = useRef<Nullable<HTMLDivElement>>(null)
   const advancedRef = useRef(false)
   const skippedRef = useRef(false)
+  const voiceStartingRef = useRef(false)
   const topicInsertGenerationRef = useRef(0)
   const stepTitle =
     step.id === 'welcome' ? resolveTourWelcomeTitle(t, accountDisplayName) : t(step.titleKey)
@@ -299,6 +303,16 @@ export function TourOverlay({
     skippedRef.current = true
     if (step.closeBrowserElementPickerOnAdvance) dispatchOnboardingStopBrowserElementPicker()
     onSkipTour()
+  })
+
+  const startVoiceGuideOnce = useMemoizedFn(async (): Promise<void> => {
+    if (voiceStartingRef.current || !onStartVoiceGuide) return
+    voiceStartingRef.current = true
+    try {
+      await onStartVoiceGuide()
+    } finally {
+      voiceStartingRef.current = false
+    }
   })
 
   useEffect(() => {
@@ -506,6 +520,7 @@ export function TourOverlay({
   const topicChoices = resolveTourTopicChoices(step, tourStore.getState().branchSelections)
   const canAdvanceWithButton =
     step.advance.kind === 'next' || !!step.showAdvanceButton || centerFallbackActive
+  const canStartVoiceGuide = !!step.voiceGuideCtaKey && !!onStartVoiceGuide
   const useContinuousProgress = totalSteps > SegmentedProgressLimit
   const progressPercent = Math.min(100, Math.max(0, (stepNumber / totalSteps) * 100))
 
@@ -581,6 +596,7 @@ export function TourOverlay({
       <button
         type="button"
         className={styles.closeButton}
+        data-tour-voice-action="exit"
         title={t('tour.close')}
         aria-label={t('tour.close')}
         onClick={skipOnce}
@@ -644,6 +660,7 @@ export function TourOverlay({
             <button
               type="button"
               className={styles.choiceButton}
+              data-tour-voice-option={t('tour.projectContinueCurrent')}
               onClick={() => onProjectSurfaceChoice('current')}
             >
               <strong>{t('tour.projectContinueCurrent')}</strong>
@@ -652,6 +669,7 @@ export function TourOverlay({
             <button
               type="button"
               className={styles.choiceButton}
+              data-tour-voice-option={t('tour.projectOpenWorkbench')}
               onClick={() => onProjectSurfaceChoice('workbench')}
             >
               <strong>{t('tour.projectOpenWorkbench')}</strong>
@@ -670,6 +688,7 @@ export function TourOverlay({
                 key={choice.promptKey}
                 type="button"
                 className={cx('choiceButton', 'topicChoiceButton')}
+                data-tour-voice-option={t(choice.labelKey)}
                 onClick={() => chooseTopic(choice)}
               >
                 <span className={styles.topicChoiceMeta} aria-hidden>
@@ -691,6 +710,7 @@ export function TourOverlay({
             <button
               type="button"
               className={styles.choiceButton}
+              data-tour-voice-option={t('tour.chatContinueAsking')}
               onClick={() => {
                 requestInsertChatDraft('', { replace: true })
                 onChatFollowupChoice?.('continue', step.followupTargetStepId)
@@ -702,6 +722,7 @@ export function TourOverlay({
             <button
               type="button"
               className={styles.choiceButton}
+              data-tour-voice-option={t('tour.chatContinueTour')}
               onClick={() => onChatFollowupChoice?.('next', step.followupNextStepId)}
             >
               <strong>{t('tour.chatContinueTour')}</strong>
@@ -718,12 +739,22 @@ export function TourOverlay({
         )}
 
         <div className={styles.footer}>
-          <button type="button" className={styles.ghostButton} onClick={skipOnce}>
+          <button
+            type="button"
+            className={styles.ghostButton}
+            data-tour-voice-action="exit"
+            onClick={skipOnce}
+          >
             {t('tour.skip')}
           </button>
           <span className={styles.footerSpacer} />
           {stepNumber > 1 && (
-            <button type="button" className={styles.ghostButton} onClick={handlePrevious}>
+            <button
+              type="button"
+              className={styles.ghostButton}
+              data-tour-voice-action="previous"
+              onClick={handlePrevious}
+            >
               {t('tour.previous')}
             </button>
           )}
@@ -731,14 +762,30 @@ export function TourOverlay({
             <button
               type="button"
               className={styles.ghostButton}
+              data-tour-voice-action="skip-step"
               onClick={() => skipStepOnce(step.skipTargetStepId)}
             >
               {t('tour.skipStep')}
             </button>
           )}
           {canAdvanceWithButton && (
-            <button type="button" className={styles.ctaButton} onClick={handleNext}>
+            <button
+              type="button"
+              className={canStartVoiceGuide ? styles.manualTourButton : styles.ctaButton}
+              data-tour-voice-action="next"
+              onClick={handleNext}
+            >
               {centerFallbackActive ? t('tour.next') : ctaLabel}
+            </button>
+          )}
+          {canStartVoiceGuide && (
+            <button
+              type="button"
+              className={styles.ctaButton}
+              onClick={() => void startVoiceGuideOnce()}
+            >
+              <MicrophoneStageIcon size={16} weight="fill" aria-hidden />
+              {t(step.voiceGuideCtaKey!)}
             </button>
           )}
         </div>

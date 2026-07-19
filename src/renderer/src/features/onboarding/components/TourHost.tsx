@@ -10,6 +10,8 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import type { PetOnboardingTourCommandRequest } from '@velaros/ipc'
+
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
@@ -25,8 +27,11 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
+import { showLocalDynamicGuideBubble } from '../model/dynamicGuideStore'
 import { readOnboardingProfile } from '../model/onboardingProfileStore'
+import { findTourAnchorElement } from '../model/tourAnchors'
 import {
+  activateTourVoiceGuidance,
   advanceTour,
   clearTourStartRequest,
   getTourCurrentStep,
@@ -49,6 +54,7 @@ import {
   requestWorkbenchTourContinuation,
 } from '../model/workbenchTourContinuation'
 import { createDesktopUpdateTour } from '../tours/desktopUpdateTour'
+import { findExplorationEntry } from '../tours/explorationPool'
 import { NewUserTour } from '../tours/newUserTour'
 
 import { TourOverlay } from './TourOverlay'
@@ -58,6 +64,63 @@ const log = Log.tag('onboarding-tour')
 /** 启动过场（StartupIntro）还在场时不开播，避免引导被 9999 层遮住。 */
 function isStartupIntroPresent(): boolean {
   return !!document.querySelector('.appStartupIntro')
+}
+
+function normalizeVoiceChoiceText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[\s\p{P}]/gu, '')
+}
+
+function clickVoiceTourTarget(target: Nullable<HTMLElement>): boolean {
+  if (!target || (target instanceof HTMLButtonElement && target.disabled)) return false
+  target.click()
+  return true
+}
+
+function findVoiceTourChoice(
+  option: string,
+  currentAnchor: Nullable<HTMLElement>
+): Nullable<HTMLElement> {
+  const query = normalizeVoiceChoiceText(option)
+  if (query.isBlank) return null
+
+  const candidates = new Set<HTMLElement>(
+    document.querySelectorAll<HTMLElement>('[data-tour-voice-option]')
+  )
+  if (currentAnchor) {
+    candidates.add(currentAnchor)
+    currentAnchor
+      .querySelectorAll<HTMLElement>('button, [role="button"]')
+      .forEach((candidate) => candidates.add(candidate))
+  }
+  document
+    .querySelectorAll<HTMLElement>('[data-tour-workspace-dock-menu] button, [role="menu"] button')
+    .forEach((candidate) => candidates.add(candidate))
+
+  let best: Nullable<HTMLElement> = null
+  let bestScore = 0
+  for (const candidate of candidates) {
+    if (candidate instanceof HTMLButtonElement && candidate.disabled) continue
+    const labels = [
+      candidate.dataset.tourVoiceOption ?? '',
+      candidate.getAttribute('aria-label') ?? '',
+      candidate.textContent ?? '',
+    ]
+      .map(normalizeVoiceChoiceText)
+      .filter((label) => !label.isBlank)
+    const score = labels.reduce((current, label) => {
+      if (label === query) return Math.max(current, 4)
+      if (label.includes(query)) return Math.max(current, 3)
+      if (query.includes(label)) return Math.max(current, 2)
+      return current
+    }, 0)
+    if (score <= bestScore) continue
+    best = candidate
+    bestScore = score
+  }
+  return best
 }
 
 export function TourHost(): Nullable<ReactElement> {
@@ -70,6 +133,7 @@ export function TourHost(): Nullable<ReactElement> {
   const { t, locale } = useI18n()
 
   const status = useTourStore((state) => state.status)
+  const guidanceMode = useTourStore((state) => state.guidanceMode)
   const tour = useTourStore((state) => state.tour)
   const steps = useTourStore((state) => state.steps)
   const stepIndex = useTourStore((state) => state.stepIndex)
@@ -154,6 +218,38 @@ export function TourHost(): Nullable<ReactElement> {
 
     void navigate(getPagePath(target.page))
   })
+
+  const showPetVoiceGuideFeature = useMemoizedFn((feature: string): void => {
+    const entry = findExplorationEntry(`explore-${feature}`)
+    if (!entry) return
+
+    const target = entry.step.location
+    if (target?.settingsTab) {
+      const search = new URLSearchParams({
+        tab: target.settingsTab,
+        request: String(Date.now()),
+      })
+      if (target.settingsFocus) search.set('focus', target.settingsFocus)
+      void navigate({ pathname: getPagePath(target.page), search: search.toString() })
+    } else if (target) {
+      void navigate(getPagePath(target.page))
+    }
+
+    showLocalDynamicGuideBubble(`pet-voice-${feature}-${crypto.randomUUID()}`, {
+      anchorId: entry.step.anchorId,
+      title: t(entry.step.titleKey),
+      body: t(entry.step.bodyKey),
+      placement: entry.step.placement,
+    })
+  })
+
+  useEffect(
+    () =>
+      rendererIpc.app.onPetVoiceGuideFeature((event) => {
+        showPetVoiceGuideFeature(event.feature)
+      }),
+    [showPetVoiceGuideFeature]
+  )
 
   // 首启自动开播：账号与功能开关已解析 + 未看过 + 启动过场已退场。
   // 官方与普通用户都开放，账号差异只由 step.when 控制具体内容。
@@ -330,6 +426,11 @@ export function TourHost(): Nullable<ReactElement> {
 
   const handleAdvance = useMemoizedFn((): void => {
     if (currentStep?.id === 'finish') {
+      if (guidanceMode === 'voice') {
+        // 哈基米已从首屏一路陪同，不在收尾再次召唤或重复打招呼。
+        advanceTour()
+        return
+      }
       void rendererIpc.app
         .openPetWindow({
           locale,
@@ -347,6 +448,22 @@ export function TourHost(): Nullable<ReactElement> {
     advanceTour()
   })
 
+  const handleStartVoiceGuide = useMemoizedFn(async (): Promise<boolean> => {
+    if (currentStep?.id !== 'welcome') return false
+
+    try {
+      await rendererIpc.app.openPetWindow({
+        locale,
+        startRealtimeOnboarding: true,
+      })
+      activateTourVoiceGuidance()
+      return true
+    } catch (error) {
+      log.warn('failed to hand onboarding to Hajimi realtime voice', error)
+      return false
+    }
+  })
+
   const handleRetreat = useMemoizedFn((): void => {
     retreatTour(currentStep?.retreatTargetStepId)
   })
@@ -354,6 +471,49 @@ export function TourHost(): Nullable<ReactElement> {
   const handleSkipStep = useMemoizedFn((targetStepId?: string): void => {
     skipTourStep(targetStepId)
   })
+
+  const handlePetVoiceTourCommand = useMemoizedFn(
+    (command: PetOnboardingTourCommandRequest): void => {
+      const runtime = tourStore.getState()
+      const step = getTourCurrentStep(runtime)
+      if (runtime.status !== 'running' || runtime.guidanceMode !== 'voice' || !step) return
+
+      const voiceActionTarget = (action: string): Nullable<HTMLElement> =>
+        document.querySelector<HTMLElement>(`[data-tour-voice-action="${action}"]`)
+      const currentAnchor = step.anchorId ? findTourAnchorElement(step.anchorId) : null
+
+      switch (command.action) {
+        case 'next':
+          if (clickVoiceTourTarget(voiceActionTarget('next'))) return
+          clickVoiceTourTarget(currentAnchor)
+          return
+        case 'previous':
+          if (!clickVoiceTourTarget(voiceActionTarget('previous'))) handleRetreat()
+          return
+        case 'skip-step':
+          if (!clickVoiceTourTarget(voiceActionTarget('skip-step')))
+            handleSkipStep(step.skipTargetStepId)
+          return
+        case 'exit':
+          handleSkipTour()
+          return
+        case 'activate':
+          clickVoiceTourTarget(currentAnchor)
+          return
+        case 'choose':
+          clickVoiceTourTarget(findVoiceTourChoice(command.option ?? '', currentAnchor))
+          return
+      }
+    }
+  )
+
+  useEffect(
+    () =>
+      rendererIpc.app.onPetVoiceTourCommand((command) => {
+        handlePetVoiceTourCommand(command)
+      }),
+    [handlePetVoiceTourCommand]
+  )
 
   if (status !== 'running' || !currentStep) return null
 
@@ -369,6 +529,7 @@ export function TourHost(): Nullable<ReactElement> {
       onRetreat={handleRetreat}
       onSkipTour={handleSkipTour}
       onEnsureLocation={ensureStepLocation}
+      onStartVoiceGuide={handleStartVoiceGuide}
       onProjectSurfaceChoice={handleProjectSurfaceChoice}
       onChatFollowupChoice={handleChatFollowupChoice}
     />

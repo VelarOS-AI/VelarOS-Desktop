@@ -17,6 +17,7 @@ interface BuildSubAgentTaskResultInput {
   codingSnapshot?: CodingSessionSnapshot
   modelTrace?: TeamModelSelectionTrace
   toolDigest?: SubAgentToolDigestEntry[]
+  structuredOutput?: unknown
 }
 
 function buildArtifactsFromSnapshot(
@@ -50,6 +51,7 @@ function buildSubAgentTaskResult(input: BuildSubAgentTaskResultInput): SubAgentT
     thread_id: input.threadId,
     status: input.status,
     summary,
+    structured_output: input.structuredOutput,
     artifacts: buildArtifactsFromSnapshot(input.codingSnapshot),
     tool_digest: input.toolDigest,
     model_trace: input.modelTrace,

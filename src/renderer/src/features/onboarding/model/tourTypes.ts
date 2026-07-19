@@ -87,6 +87,8 @@ export interface TourStepDefinition {
   hintKey?: MessageKey
   /** 「下一步」按钮的自定义文案（欢迎步「开始引导」、收尾步「完成」）。 */
   ctaKey?: MessageKey
+  /** 首屏可选的哈基米实时语音入口；保留原 CTA 作为手动引导。 */
+  voiceGuideCtaKey?: MessageKey
   /** 非 next 步骤也显示继续按钮；用于既可点击真实页面、也可结束该选择阶段的导航枢纽。 */
   showAdvanceButton?: boolean
   /** 点击继续或完成真实交互后跳到稳定步骤；用于页面教学结束后返回导航枢纽。 */

@@ -36,6 +36,8 @@ export interface MessageRenderSegmentOptions {
 
 export interface VisibleMessageBlockOptions {
   hidePlanToolBlocks?: boolean
+  /** 置顶执行中的计划只隐藏对应快照；历史已落盘计划必须继续留在 transcript。 */
+  hiddenPlanToolCallId?: LooseOptional<string>
   hideGoalToolBlocks?: boolean
   /** 纯展示过滤：false 时保留消息数据，只从当前渲染树移除 thinking block。 */
   showThinkingProcess?: boolean
@@ -66,6 +68,12 @@ export interface ProcessedActivitySummaryBoundarySignalOptions {
 
 export interface ProcessedActivityDisclosurePlacementOptions {
   consumedScheduledTaskProposalIds?: ReadonlySet<string>
+}
+
+export interface ProcessedActivitySummaryPartition {
+  processedSegments: MessageRenderSegment[]
+  outsideSegments: MessageRenderSegment[]
+  trailingSegments: MessageRenderSegment[]
 }
 
 export interface AssistantGeneratedArtifactsVisibilityOptions {
@@ -239,7 +247,11 @@ export function getVisibleMessageBlocks(
       return
     }
 
-    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') return
+    if (
+      block.toolName === 'update_plan' &&
+      (options.hidePlanToolBlocks || block.toolCallId === options.hiddenPlanToolCallId)
+    )
+      return
     if (options.hideGoalToolBlocks && isGoalToolStateToolName(block.toolName)) return
 
     if (showToolDetails) visibleBlocks.push(block)
@@ -290,6 +302,53 @@ export function shouldRenderSegmentOutsideProcessedActivityDisclosure(
   if (block.type === 'html-artifact') return true
 
   return block.type === 'tool-call' && isToolActivitySummaryExcludedToolCall(block)
+}
+
+/**
+ * 最终答复前的工具活动只能形成一个「已处理」分组。需要外置的成品卡从分组中提取，
+ * 统一排在该分组下方；这样插入计划卡、Widget 或交互卡时不会把「已处理」切成两段。
+ */
+export function partitionProcessedActivitySummarySegments(
+  segments: MessageRenderSegment[],
+  summaryBoundaryIndex: number,
+  options: ProcessedActivityDisclosurePlacementOptions = {}
+): ProcessedActivitySummaryPartition {
+  const processedSegments: MessageRenderSegment[] = []
+  const outsideSegments: MessageRenderSegment[] = []
+  const trailingSegments: MessageRenderSegment[] = []
+  const boundary = Math.max(0, Math.min(summaryBoundaryIndex, segments.length))
+
+  for (let index = 0; index < boundary; index += 1) {
+    const segment = segments[index]
+    if (!segment) continue
+
+    if (shouldRenderSegmentOutsideProcessedActivityDisclosure(segment, options)) {
+      outsideSegments.push(segment)
+      continue
+    }
+
+    processedSegments.push(segment)
+  }
+
+  for (let index = boundary; index < segments.length; index += 1) {
+    const segment = segments[index]
+    if (!segment) continue
+
+    // 续答或块合并有时会把已经结束的思考过程延后到最终正文之后。
+    // 完成态下将这类孤立思考重新归入唯一的「已处理」分组，正文和成品卡仍留在外面。
+    if (summaryBoundaryIndex >= 0 && messageSegmentIsThinking(segment)) {
+      processedSegments.push(segment)
+      continue
+    }
+
+    trailingSegments.push(segment)
+  }
+
+  return {
+    processedSegments,
+    outsideSegments,
+    trailingSegments,
+  }
 }
 
 function findLastVisibleToolRenderSegment(
@@ -455,7 +514,12 @@ export function getProcessedActivitySummaryBoundaryIndex(
       break
     }
 
-    if (options.allowTrailingActivity && messageRenderSegmentIsTrailingActivity(segment)) {
+    // 完成态正文后出现思考块属于异常尾巴；始终允许越过它寻找最终正文边界，
+    // 后续 partition 会把它兜底搬回「已处理」。普通尾部工具活动仍沿用显式开关。
+    if (
+      messageSegmentIsThinking(segment) ||
+      (options.allowTrailingActivity && messageRenderSegmentIsTrailingActivity(segment))
+    ) {
       continue
     }
 

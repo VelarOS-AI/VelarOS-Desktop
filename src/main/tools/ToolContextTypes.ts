@@ -10,11 +10,14 @@ import type {
   AgentRoleId,
   AgentSkillDescriptor,
   AgentSurfaceId,
+  AgentWorkflowDefinition,
+  AgentWorkflowRunResult,
   AppLocale,
   ChatContextEvidenceRecord,
   ChatProviderId,
   ModelRequestOptions,
   SessionLineageContext,
+  SubAgentStructuredOutputContract,
   TeamModelRouteCategory,
   ThinkingDepth,
   ToolAvailabilityScope,
@@ -387,6 +390,8 @@ export interface ToolContext {
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   /** 主 Agent 按需派发子 Agent（dispatch_agent 工具入口）。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
+  /** 主 Agent 执行声明式多 Agent Workflow；只在 Project 主 surface 注入。 */
+  runAgentWorkflow?: (input: AgentWorkflowDefinition) => Promise<AgentWorkflowRunResult>
   /** 读取当前会话拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: (
     input: ReadToolBackgroundJobOutputInput
@@ -449,6 +454,10 @@ export interface SubAgentOptions {
   onHistoryUpdate?: (history: ModelMessage[]) => void
   /** 子 Agent worker 专用中断信号（与 relay abort 联动）。 */
   workerAbortSignal?: AbortSignal
+  /** 内部调用方要求子 Agent 最终交付的结构化输出契约。 */
+  structuredOutputContract?: SubAgentStructuredOutputContract
+  /** schema 校验成功后的内部回调，不进入模型工具面。 */
+  onStructuredOutput?: (value: unknown) => void
 }
 
 /** dispatch_agent 工具入参（ToolContext 派发入口）。 */
@@ -474,6 +483,8 @@ export interface SubAgentDispatchInput {
   attachments?: string[]
   /** 配合 threadId 中断正在运行的子 Agent。 */
   interrupt?: boolean
+  /** Workflow 内部结构化输出契约；dispatch_agent 模型参数暂不直接暴露。 */
+  structuredOutputContract?: SubAgentStructuredOutputContract
 }
 
 export interface SubAgentToolCategoryRequestResult {

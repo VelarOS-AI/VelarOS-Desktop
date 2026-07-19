@@ -61,6 +61,7 @@ const SubAgentFindingsMaxCharsEach = 480
 const SubAgentBlockedToolCategories = [] as const satisfies readonly ToolCategoryId[]
 const SubAgentBlockedToolNames = [
   'dispatch_agent',
+  'run_agent_workflow',
   'create_goal',
   'update_goal',
   'update_plan',

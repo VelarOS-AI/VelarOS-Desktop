@@ -39,13 +39,16 @@ export function TourPluginOffer(): ReactElement {
           <div key={plugin.id} className={styles.offerRow}>
             <div className={styles.offerMeta}>
               <span className={styles.offerName}>{plugin.title}</span>
-              <span className={styles.offerBlurb}>{blurbKey ? t(blurbKey) : plugin.description}</span>
+              <span className={styles.offerBlurb}>
+                {blurbKey ? t(blurbKey) : plugin.description}
+              </span>
             </div>
             <div className={styles.offerAction}>
               {plugin.action.kind === 'install' && (
                 <button
                   type="button"
                   className={styles.offerButton}
+                  data-tour-voice-option={t('tour.pluginInstallAction')}
                   onClick={() => model.install(plugin.id)}
                 >
                   {t('tour.pluginInstallAction')}

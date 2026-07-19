@@ -31,6 +31,7 @@ function resolveBrowserPreviewWindowLocale(): Nullable<AppLocale> {
 interface PetWindowRuntimeConfig {
   locale: AppLocale
   greeting: Nullable<{ text: string; autoDismissMs?: number; speak?: boolean }>
+  startRealtimeOnboarding: boolean
 }
 
 function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
@@ -51,6 +52,7 @@ function resolvePetWindowConfig(): Nullable<PetWindowRuntimeConfig> {
           ...(route.searchParams.get('speakGreeting') === 'true' ? { speak: true } : {}),
         }
       : null,
+    startRealtimeOnboarding: route.searchParams.get('startRealtimeOnboarding') === 'true',
   }
 }
 
@@ -67,7 +69,10 @@ function RootRuntime(): ReactElement {
             scope="pet-window"
             fallback={(error) => <AppShellRenderFailureResult error={error} />}
           >
-            <PetWindowPage initialGreeting={petWindowConfig.greeting} />
+            <PetWindowPage
+              initialGreeting={petWindowConfig.greeting}
+              initialRealtimeOnboarding={petWindowConfig.startRealtimeOnboarding}
+            />
           </RenderErrorBoundary>
         </StaticI18nProvider>
       </HashRouter>

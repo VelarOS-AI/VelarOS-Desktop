@@ -13,6 +13,8 @@ import type { TourDefinition, TourStepDefinition } from './tourTypes'
 
 export interface TourRuntimeState {
   status: 'idle' | 'running'
+  /** manual=用户操作；voice=哈基米语音陪同并代操作当前静态引导。 */
+  guidanceMode: 'manual' | 'voice'
   tour: Nullable<TourDefinition>
   /** 启动时按 when 过滤后的实跑步骤序列。 */
   steps: readonly TourStepDefinition[]
@@ -28,6 +30,7 @@ export interface TourRuntimeState {
 function createInitialTourState(): TourRuntimeState {
   return {
     status: 'idle',
+    guidanceMode: 'manual',
     tour: null,
     steps: [],
     sourceSteps: [],
@@ -78,6 +81,7 @@ export function startTour(tour: TourDefinition, steps: readonly TourStepDefiniti
 
   tourStore.setState({
     status: 'running',
+    guidanceMode: 'manual',
     tour,
     steps,
     sourceSteps: steps,
@@ -234,6 +238,12 @@ export function retreatTour(targetStepId?: string): void {
 export function skipTour(): void {
   if (tourStore.getState().status !== 'running') return
   finishTour('skipped')
+}
+
+/** 保留当前静态引导，只把后续按钮和选择交给哈基米语音控制。 */
+export function activateTourVoiceGuidance(): void {
+  if (tourStore.getState().status !== 'running') return
+  tourStore.setState({ guidanceMode: 'voice' })
 }
 
 /** 把主窗口引导交给另一个窗口继续，不提前写完成记录。 */

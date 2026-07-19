@@ -43,6 +43,7 @@ interface ChatConversationSurfaceProps {
   composer: ReactNode
   conversation: ChatConversationState
   conversationRefreshKey?: string | number
+  followLocked: boolean
   isLanding: boolean
   landingSideLayout?: 'default' | 'center' | 'centerDock'
   preflightUserActionCard?: LooseOptional<UserActionCard>
@@ -71,6 +72,7 @@ interface ChatConversationSurfaceProps {
     text: string
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
+  onFollowLockedChange: (locked: boolean) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
   onSelectLandingSuggestion?: (id: string) => void
 }
@@ -80,6 +82,7 @@ export function ChatConversationSurface({
   composer,
   conversation,
   conversationRefreshKey,
+  followLocked,
   isLanding,
   landingSideLayout = 'default',
   preflightUserActionCard,
@@ -104,6 +107,7 @@ export function ChatConversationSurface({
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
+  onFollowLockedChange,
   onResolvePreflightUserActionCard,
   onSelectLandingSuggestion,
 }: ChatConversationSurfaceProps): ReactElement {
@@ -146,6 +150,7 @@ export function ChatConversationSurface({
       conversationRefreshKey={conversationRefreshKey}
       browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       composer={composer}
+      followLocked={followLocked}
       preflightUserActionCard={preflightUserActionCard}
       scrollRef={scrollRef}
       streamSlot={streamSlot}
@@ -162,6 +167,7 @@ export function ChatConversationSurface({
       onRewindToMessage={onRewindToMessage}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissStickyDockItem}
+      onFollowLockedChange={onFollowLockedChange}
       onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
     />
   ) : (

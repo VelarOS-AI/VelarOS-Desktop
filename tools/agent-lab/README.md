@@ -41,7 +41,7 @@ bun tools/agent-lab/run.mjs friction     # ③ 跑摩擦回归门(~45 分钟,基
 
 | 套件 | 干什么 | 何时跑 |
 |---|---|---|
-| `friction` | 三大空间各一条连续旅程:项目 11 轮(功能/重构/git/派发/plan/goal/记忆/中止恢复/验证)+ 系统 12 轮(文档/整理/算账/web/定时全生命周期/容错/记忆回读)+ 浏览器 8 轮(导航/鼠标点击跨站/提取/回引/性能/落盘) | **默认门**:改完 agent 链路必跑;全程零工具调用失败 |
+| `friction` | 三大空间各一条连续旅程:项目 13 轮(功能/重构/git/派发/Workflow 严格投票与降级收敛/plan/goal/记忆/中止恢复/验证)+ 系统 12 轮(文档/整理/算账/web/定时全生命周期/容错/记忆回读)+ 浏览器连续旅程(导航/鼠标点击跨站/提取/回引/性能/落盘) | **默认门**:改完 agent 链路必跑;地面真值全通过且全程零工具调用失败 |
 | `chaos` | 混沌韧性旅程 8 轮:流中中止(artifact 画一半停)→中止后恢复→工具中中止→续跑→连发抢话→并发后台会话→总结;结尾双会话全量体检,落盘态零卡死 | **默认门的一半**(quick 含);动了流生命周期/中止/持久化/并发后 |
 | `context` | 单会话把任务推到治理边界:截断诚实→大载荷句柄召回分页→测试驱动内部压缩→压缩后 needle→转交布防应答 | 动了工具结果序列化/上下文治理/召回/转交 |
 | `office` | 单会话文档流水线:创建/预览/简化面 → PDF 链/转换器兜底(金标 token 开箱验内容,--only A\|B) | 改动 office 工具/空间策略/写授权后 |
@@ -60,6 +60,8 @@ bun tools/agent-lab/inspect.mjs --all-sessions          # 离线横扫全部会�
 bun tools/agent-lab/inspect.mjs --session <id>          # 单会话全量体检(内核+磁盘)
 bun tools/agent-lab/scoreboard.mjs                      # 成绩趋势;--snapshot-baseline 定格基线
 bun tools/agent-lab/batteries/journey-project.mjs       # 单电池直跑
+bun tools/agent-lab/batteries/journey-project.mjs --only J6b-workflow-vote # 只回归 Workflow 轮次
+bun tools/agent-lab/batteries/journey-project.mjs --segment workflow-stability # 同会话连续跑严格票决+单 reviewer 异常降级
 bun tools/agent-lab/batteries/office.mjs --only B       # 分阶段跑(office/部分电池支持)
 bun tools/agent-lab/clean.mjs                           # 预览练习场造的会话垃圾
 bun tools/agent-lab/clean.mjs --apply                   # 清掉(需先停 app)
@@ -72,7 +74,9 @@ bun tools/agent-lab/clean.mjs --apply                   # 清掉(需先停 app)
 1. 一个 `SESSION` 常量,全部轮次 `send_task` 发进同一会话;
 2. `Rounds` 数组:每轮 `message` + `groundTruth(answer, health)`(独立验收:查文件/跑独立进程/查稳定事实,不信模型自述);
 3. 需要对抗性编排的轮次加钩子(如 `abortAfterMs` 中止后恢复、`afterRound` 驱动 compact/handoff 等 hook 命令);
-4. 结尾对整个会话做一次 `get_debug` 全量扫,工具调用失败数即门判据。
+4. `get_debug.turns` 是累计 generation snapshot，不是独立轮次；用发送前后的最新 snapshot 做
+   diff，等待时必须同时要求 assistant transcript marker 变化，不能复用上一轮答案；
+5. 地面真值与工具失败都是门判据，任一失败都必须让进程返回非零。
 
 判据三条:
 - **连续优先**——新断言优先编排为现有旅程的一轮,而不是开新电池;确有独立价值(新空间/新链路)才新建旅程。
@@ -94,5 +98,10 @@ bun tools/agent-lab/clean.mjs --apply                   # 清掉(需先停 app)
 - **前置**:app 跑着(`bun run dev`);入口自动做桥健康检查并自愈(touch index.html 触发整页重载)。
 - **测试会话是真会话**,会出现在侧边栏;跑完用 `clean.mjs` 清。桥探针是固定单例会话(`bridge-probe`),不会繁殖。
 - **并行开发实例(codex 等)编辑 renderer 会触发 HMR 杀桥**:症状=轮次 fired=0。不是产品 bug,等它安静或重跑。
+- **模型/provider 瞬态需留档**：例如无本地工具失败的 `Forbidden`、`UND_ERR_SOCKET terminated`。
+  记录 run id、原始状态和忽略理由；不得仅凭错误关键词把未收敛改写成产品通过。Workflow
+  降级轮只有在原始结果证明 3 个节点都被调度、至少 2 份 schema 合法输出、已识别的外部异常不超过
+  1 个且 quorum=2 的 reducer 仍真实 `decided` 时才通过；异常本身另列在 report 的
+  `modelIssues`，不计作 reviewer 成功。
 - **runs/ 已 gitignore**,占大了手动清:`rm -rf tools/agent-lab/runs/* tools/agent-lab/batteries/runs/*`。
 - headless 底层是 `scripts/tools/velar-hooks.mjs`(发任务/批准/截图/debug/压缩/转交),可单独使用。

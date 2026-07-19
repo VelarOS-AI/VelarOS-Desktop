@@ -122,6 +122,7 @@ interface ExecuteWithRouteArgs {
   onTransientRetry?: (error: AppError, attempt: number) => void
   workerAbortSignal?: AbortSignal
   consumeRelayedGuidance?: () => Nullable<string>
+  onStructuredOutput?: (value: unknown) => void
 }
 
 interface ExecuteWorkerRouteArgs {
@@ -135,7 +136,10 @@ interface ExecuteWorkerRouteArgs {
   > & {
     relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
   }
-  prompt: Pick<ExecuteWithRouteArgs, 'instruction' | 'toolCategories' | 'initialHistory'>
+  prompt: Pick<
+    ExecuteWithRouteArgs,
+    'instruction' | 'toolCategories' | 'initialHistory' | 'onStructuredOutput'
+  >
   retry: Pick<ExecuteWithRouteArgs, 'retryState' | 'onTransientRetry'>
   onHistoryUpdate?: ExecuteWithRouteArgs['onHistoryUpdate']
 }
@@ -160,6 +164,11 @@ interface WorkerStatusArgs {
 interface SubAgentRetryState {
   hasVisibleOutput: boolean
   hasToolUse: boolean
+}
+
+interface SubAgentWorkerExecutionOutput {
+  text: string
+  structuredOutput?: unknown
 }
 
 interface SubAgentSandboxScope {
@@ -675,7 +684,7 @@ class SubAgentDispatcher {
         )
       }
 
-      const rawText = await this.runWithOptionalWriteLease(
+      const workerOutput = await this.runWithOptionalWriteLease(
         args.request,
         args.autonomousParentCtx,
         args.typeConfig,
@@ -699,12 +708,14 @@ class SubAgentDispatcher {
         }
       )
 
+      const rawText = workerOutput.text
       const decorated =
         args.progress.kind === 'soft-nudge' ? `${rawText}\n\n${args.progress.note}` : rawText
       const taskResult = buildSubAgentTaskResult({
         threadId: args.threadId,
         text: decorated,
         status: 'completed',
+        structuredOutput: workerOutput.structuredOutput,
       })
       this.sessionStore.appendRunResult(args.threadId, taskResult)
       this.sessionStore.setStatus(args.threadId, 'completed')
@@ -749,7 +760,7 @@ class SubAgentDispatcher {
         return this.formatTaskResult(taskResult, args.statusBase.agentName)
       }
 
-      const message = appError.message
+      const message = this.formatWorkerFailureMessage(appError)
       const taskResult = buildSubAgentTaskResult({
         threadId: args.threadId,
         text: `${message}\n\n${this.formatFailureRedispatchGuidance(args.threadId)}`,
@@ -1200,6 +1211,15 @@ class SubAgentDispatcher {
     ].join('\n')
   }
 
+  private formatWorkerFailureMessage(error: AppError): string {
+    if (!this.connectionRetryHelper.isTransientConnectionError(error)) return error.message
+
+    return [
+      `模型/provider 连接中断（${error.code}）：${error.message}`,
+      '安全自动恢复未能完成；这不是子 Agent 时间预算到期，也不是本地取消。',
+    ].join('\n')
+  }
+
   private formatTransientRetryStatus(error: AppError, attempt: number): string {
     return [
       `网络连接失败，正在重试子 Agent（${attempt + 1}/${SubAgentTransientRetryMaxAttempts}）`,
@@ -1273,7 +1293,7 @@ class SubAgentDispatcher {
     resolvedModelOverride: Nullable<string>,
     retryState: SubAgentRetryState,
     onTransientRetry?: (error: AppError, attempt: number) => void
-  ): Promise<string> {
+  ): Promise<SubAgentWorkerExecutionOutput> {
     const systemConfig = this.resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
       request.config
@@ -1325,6 +1345,7 @@ class SubAgentDispatcher {
       title
     )
     try {
+      let structuredOutput: unknown
       const rawText = await this.runWithOptionalCollaborationLease(
         workspaceRoot,
         typeConfig,
@@ -1343,7 +1364,14 @@ class SubAgentDispatcher {
               softDeadlineAt,
               relayHandle,
             },
-            prompt: { instruction, toolCategories, initialHistory },
+            prompt: {
+              instruction,
+              toolCategories,
+              initialHistory,
+              onStructuredOutput: (value) => {
+                structuredOutput = value
+              },
+            },
             retry: { retryState, onTransientRetry },
             onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
           })
@@ -1353,7 +1381,10 @@ class SubAgentDispatcher {
           return text
         }
       )
-      return rawText.trim() || '子智能体已完成，但没有返回文本。'
+      return {
+        text: rawText.trim() || '子智能体已完成，但没有返回文本。',
+        structuredOutput,
+      }
     } finally {
       if (sandboxScope.isolatedSandbox) {
         await sandboxScope.parentCtx.workspaceSandbox?.cleanupSandbox(sandboxScope.isolatedSandbox)
@@ -1558,6 +1589,8 @@ class SubAgentDispatcher {
           initialHistory: args.initialHistory,
           onHistoryUpdate: args.onHistoryUpdate,
           workerAbortSignal: args.workerAbortSignal,
+          structuredOutputContract: args.request.input.structuredOutputContract,
+          onStructuredOutput: args.onStructuredOutput,
         })
 
       if (!args.typeConfig.writeScope) return runQuery()
@@ -1779,10 +1812,26 @@ class SubAgentDispatcher {
       toNullable(typeConfig.promptAppend),
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
+      input.structuredOutputContract
+        ? [
+            '结构化交付契约：完成所有必要工具调用后，最终回复只能包含一个 JSON 值。',
+            input.structuredOutputContract.name
+              ? `schema 名称：${input.structuredOutputContract.name}`
+              : null,
+            input.structuredOutputContract.description?.trim()
+              ? `schema 说明：${input.structuredOutputContract.description.trim()}`
+              : null,
+            `JSON Schema：\n${JSON.stringify(input.structuredOutputContract.schema)}`,
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : null,
       // tool_map/tool_replace 换页教义不再写进任务指令:canonical 是系统提示词的
       // tool-capability-map 段(按 tool_map 实际暴露门控;无条件指令行会在子 agent
       // 没有 tool_map 时教一个不存在的工具)。
-      '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
+      input.structuredOutputContract
+        ? '最终回复只返回满足 schema 的 JSON，不要添加 Markdown fence 或解释。'
+        : '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)
       .join('\n\n')

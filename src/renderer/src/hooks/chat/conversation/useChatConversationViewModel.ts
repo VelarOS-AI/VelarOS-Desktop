@@ -54,8 +54,10 @@ interface UseChatConversationViewModelOptions {
 
 export interface UseChatConversationViewModelReturn {
   conversationState: ChatConversationState
+  followLocked: boolean
   isLanding: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
+  setFollowLocked: (locked: boolean) => void
 }
 
 export function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): boolean {
@@ -72,9 +74,7 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
   return null
 }
 
-export function resolveChatConversationScrollScopeKey(
-  session: Pick<ChatSession, 'id'>
-): string {
+export function resolveChatConversationScrollScopeKey(session: Pick<ChatSession, 'id'>): string {
   // member=session：会话即工作区，滚动 scope key 就是 sessionId。
   return session.id
 }
@@ -146,11 +146,15 @@ export function useChatConversationViewModel({
     (scrollTop: number) => saveChatConversationScrollPosition(scrollScopeKey, scrollTop),
     [scrollScopeKey]
   )
-  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, autoScrollResetKey, {
-    restoreKey: scrollScopeKey,
-    readScrollTop: readPersistedScrollTop,
-    writeScrollTop: savePersistedScrollTop,
-  })
+  const { followLocked, scrollRef, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
+    scrollKey,
+    autoScrollResetKey,
+    {
+      restoreKey: scrollScopeKey,
+      readScrollTop: readPersistedScrollTop,
+      writeScrollTop: savePersistedScrollTop,
+    }
+  )
   const liveTraceSummary = useMemo(
     () =>
       getLiveTraceSummary(
@@ -165,8 +169,10 @@ export function useChatConversationViewModel({
       ),
     [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, stableWorkspaceRoots, trace]
   )
-  const streamingAssistantMessage =
-    optionalWhen((isStreaming && messages.last?.role === 'assistant'), messages.last)
+  const streamingAssistantMessage = optionalWhen(
+    isStreaming && messages.last?.role === 'assistant',
+    messages.last
+  )
   const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
   // 思考块流式时，取其首句/小标题当阶段名，盖过默认的「思考中」；否则回退到 trace 摘要。
   const thinkingStageLabel =
@@ -217,7 +223,9 @@ export function useChatConversationViewModel({
 
   return {
     conversationState,
+    followLocked,
     isLanding,
     scrollRef,
+    setFollowLocked,
   }
 }

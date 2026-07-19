@@ -12,10 +12,12 @@ import type {
   VelarHookSendTaskConfig,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import type { PetOnboardingTourAction, PetVoiceGuideFeature } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
+import { classifyPetRealtimeVoiceError, type PetRealtimeVoiceErrorCode } from './petRealtimeError'
 import {
   connectGeminiRealtime,
   connectOpenAIRealtime,
@@ -28,6 +30,26 @@ import { recordPetRealtimeUsage } from './petRealtimeUsage'
 
 const log = Log.tag('pet-realtime-voice')
 const RealtimeVoiceStartTimeoutMs = 35_000
+const PetVoiceGuideFeatures = new Set<PetVoiceGuideFeature>([
+  'memory',
+  'skills',
+  'tasks',
+  'plugins',
+  'models',
+  'workbench',
+  'office',
+  'widget',
+  'html-artifact',
+  'velaros-control',
+])
+const PetOnboardingTourActions = new Set<PetOnboardingTourAction>([
+  'next',
+  'previous',
+  'skip-step',
+  'exit',
+  'choose',
+  'activate',
+])
 
 export type PetRealtimeVoiceState =
   | 'idle'
@@ -46,6 +68,7 @@ export interface PetRealtimeVoiceModel {
   state: PetRealtimeVoiceState
   transcript: string
   errorMessage: Nullable<string>
+  errorCode: Nullable<PetRealtimeVoiceErrorCode>
   active: boolean
   start: (options: PetRealtimeVoiceStartOptions) => Promise<void>
   stop: () => void
@@ -125,18 +148,24 @@ function buildTaskConfig(args: Record<string, unknown>): VelarHookSendTaskConfig
   return Object.keys(config).length ? config : undefined
 }
 
-function buildScheduledTaskSchedule(args: Record<string, unknown>): Nullable<ScheduledTaskSchedule> {
+function buildScheduledTaskSchedule(
+  args: Record<string, unknown>
+): Nullable<ScheduledTaskSchedule> {
   const scheduleValue = firstArgument(args, 'schedule')
-  const schedule = isObject(scheduleValue)
-    ? (scheduleValue as Record<string, unknown>)
-    : args
+  const schedule = isObject(scheduleValue) ? (scheduleValue as Record<string, unknown>) : args
   const rrule = firstNonBlankString(schedule, 'rrule', 'rule').replace(/^RRULE:/iu, '')
   const everyMinutes = firstArgument(schedule, 'everyMinutes', 'every_minutes', 'intervalMinutes')
   const everyMs = firstArgument(schedule, 'everyMs', 'every_ms')
   const dailyTime = firstNonBlankString(schedule, 'dailyTime', 'daily_time', 'time')
   const minuteOfDay = firstArgument(schedule, 'minuteOfDay', 'minute_of_day')
   const requestedKind = firstNonBlankString(schedule, 'kind').toLowerCase()
-  const kind = requestedKind || (rrule ? 'rrule' : isFiniteNumber(everyMinutes) || isFiniteNumber(everyMs) ? 'interval' : 'daily')
+  const kind =
+    requestedKind ||
+    (rrule
+      ? 'rrule'
+      : isFiniteNumber(everyMinutes) || isFiniteNumber(everyMs)
+        ? 'interval'
+        : 'daily')
 
   if (kind === 'rrule') {
     if (rrule.isBlank) return null
@@ -177,6 +206,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const [state, setState] = useState<PetRealtimeVoiceState>('idle')
   const [transcript, setTranscript] = useState('')
   const [errorMessage, setErrorMessage] = useState<Nullable<string>>(null)
+  const [errorCode, setErrorCode] = useState<Nullable<PetRealtimeVoiceErrorCode>>(null)
   const sessionRef = useRef<Nullable<PetRealtimeTransport>>(null)
   const transcriptRef = useRef('')
   const fixedOpeningVisibleRef = useRef(false)
@@ -203,6 +233,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     fixedOpeningVisibleRef.current = false
     setTranscript('')
     setErrorMessage(null)
+    setErrorCode(null)
     setState('idle')
   })
 
@@ -218,6 +249,32 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     async (call: PetRealtimeFunctionCall): Promise<Record<string, unknown>> => {
       const args = call.arguments
       switch (call.name) {
+        case 'control_velaros_tour': {
+          const action = firstNonBlankString(args, 'action') as PetOnboardingTourAction
+          if (!PetOnboardingTourActions.has(action))
+            return { ok: false, error: 'unsupported tour action' }
+          const option = firstNonBlankString(args, 'option', 'choice', 'label')
+          if (action === 'choose' && option.isBlank)
+            return { ok: false, error: 'visible option text is required' }
+          const result = await rendererIpc.app.petControlOnboardingTour({
+            action,
+            ...(option ? { option } : {}),
+          })
+          return result.dispatched
+            ? { ok: true, result: { action, ...(option ? { option } : {}) } }
+            : { ok: false, error: 'the visible onboarding tour is unavailable' }
+        }
+        case 'show_velaros_feature': {
+          const feature = firstNonBlankString(args, 'feature')
+          if (!PetVoiceGuideFeatures.has(feature as PetVoiceGuideFeature))
+            return { ok: false, error: 'unsupported feature' }
+          const result = await rendererIpc.app.petShowVoiceGuideFeature({
+            feature: feature as PetVoiceGuideFeature,
+          })
+          return result.dispatched
+            ? { ok: true, result: { feature, shown: true } }
+            : { ok: false, error: 'main window guide is unavailable' }
+        }
         case 'open_velaros_page': {
           const page = isString(args.page) ? (args.page as VelarHookNavigatePageId) : 'chat'
           const result = await rendererIpc.hooks.invokeVelarHookCommand({
@@ -239,7 +296,8 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             source: 'pet-realtime',
             sessionId: crypto.randomUUID(),
             message,
-            workspaceRoot: firstNonBlankString(args, 'workspaceRoot', 'workspace_root') || undefined,
+            workspaceRoot:
+              firstNonBlankString(args, 'workspaceRoot', 'workspace_root') || undefined,
             browserSiteUrl:
               firstNonBlankString(args, 'browserSiteUrl', 'browser_site_url', 'browserUrl') ||
               undefined,
@@ -263,8 +321,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             }
           const name = firstNonBlankString(args, 'name', 'title') || prompt.slice(0, 40)
           const spaceValue = firstNonBlankString(args, 'space').toLowerCase()
-          const space =
-            spaceValue === 'project' || spaceValue === 'browser' ? spaceValue : 'system'
+          const space = spaceValue === 'project' || spaceValue === 'browser' ? spaceValue : 'system'
           const result = await rendererIpc.hooks.invokeVelarHookCommand({
             kind: 'create_scheduled_task',
             source: 'pet-realtime',
@@ -272,14 +329,19 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             prompt,
             schedule,
             space,
-            workspaceRoot: firstNonBlankString(args, 'workspaceRoot', 'workspace_root') || undefined,
+            workspaceRoot:
+              firstNonBlankString(args, 'workspaceRoot', 'workspace_root') || undefined,
             browserUrl: firstNonBlankString(args, 'browserUrl', 'browser_url') || undefined,
             config: buildTaskConfig(args),
           })
           if (!result.ok) return { ok: false, retryable: false, error: result.error.message }
           return result.data.ok
             ? { ok: true, result: result.data.data ?? {} }
-            : { ok: false, retryable: false, error: result.data.error?.message ?? 'schedule failed' }
+            : {
+                ok: false,
+                retryable: false,
+                error: result.data.error?.message ?? 'schedule failed',
+              }
         }
         default:
           return { ok: false, error: `unsupported function: ${call.name}` }
@@ -317,6 +379,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     fixedOpeningVisibleRef.current = !!immediateOpeningLine
     setTranscript(immediateOpeningLine)
     setErrorMessage(null)
+    setErrorCode(null)
     setState('connecting')
 
     try {
@@ -379,6 +442,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             onError: (message: string): void => {
               if (!isCurrent()) return
               setErrorMessage(message)
+              setErrorCode('failed')
               setState('error')
               disposeSession()
             },
@@ -433,6 +497,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
       log.warn('哈基米实时语音连接失败', error)
       disposeSession()
       setErrorMessage(AppError.getMessage(error))
+      setErrorCode(classifyPetRealtimeVoiceError(error))
       setState('error')
     } finally {
       if (startAbortRef.current === startController) startAbortRef.current = null
@@ -444,6 +509,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     state,
     transcript,
     errorMessage,
+    errorCode,
     active: state !== 'idle' && state !== 'error',
     start,
     stop,

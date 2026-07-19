@@ -109,13 +109,39 @@
 }
 
 /* 管家回复正文：短句为主，长回复限高内滚，不许把小窗撑爆。 */
+.speechReplyRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 .speechReply {
+  min-width: 0;
+  flex: 1;
   max-height: 9.5rem;
   overflow-y: auto;
   font-size: var(--ui-font-body-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.speechReplyAction {
+  @apply cursor-pointer;
+  flex: none;
+  padding: 0.35rem 0.55rem;
+  border: 0.125rem solid var(--pet-ink);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--pet-ink);
+  font-size: var(--ui-font-caption);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.speechReplyAction:hover {
+  background: var(--pet-ink);
+  color: var(--pet-paper);
 }
 
 .realtimeHeader {

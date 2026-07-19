@@ -1,12 +1,23 @@
 import { asRecord, readFirstString, readString } from '@utils'
 
-import type { ToolCallBlock } from '@velaros/core/types'
+import type { ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 export interface PlanToolStepPreview {
   id: Nullable<string>
   title: string
   objective: Nullable<string>
   status: string
+}
+
+/** 一条助手消息只把最后一次计划快照作为可见卡片；更早的过程快照仍归入工具活动。 */
+export function getLatestPlanToolCallId(blocks: readonly ContentBlock[]): Nullable<string> {
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    const block = blocks[index]
+
+    if (block?.type === 'tool-call' && block.toolName === 'update_plan') return block.toolCallId
+  }
+
+  return null
 }
 
 function readPlanSteps(value: any): PlanToolStepPreview[] {

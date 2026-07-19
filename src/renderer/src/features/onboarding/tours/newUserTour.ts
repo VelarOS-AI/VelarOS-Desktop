@@ -365,7 +365,7 @@ function isPluginOfferEligible(context: TourEligibilityContext): boolean {
 
 export const NewUserTour: TourDefinition = {
   id: 'new-user',
-  version: 40,
+  version: 41,
   onStart: resetNewUserTourRuntime,
   eventSources: {
     'composer-add-menu-opened': (emit) => {
@@ -538,6 +538,7 @@ export const NewUserTour: TourDefinition = {
       titleKey: 'tour.welcomeTitle',
       bodyKey: 'tour.welcomeBody',
       ctaKey: 'tour.welcomeCta',
+      voiceGuideCtaKey: 'tour.welcomeVoiceCta',
       advance: { kind: 'next' },
     },
     {

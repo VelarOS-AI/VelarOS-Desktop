@@ -117,6 +117,8 @@ export interface SubAgentTaskResult {
   thread_id: string
   status: SubAgentTaskResultStatus
   summary: string
+  /** 调用方声明 output schema 时，经 QueryLoop 校验通过的规范化 JSON 值。 */
+  structured_output?: LooseOptional<unknown>
   artifacts?: LooseOptional<SubAgentTaskArtifacts>
   tool_digest?: LooseOptional<SubAgentToolDigestEntry[]>
   model_trace?: LooseOptional<TeamModelSelectionTrace>

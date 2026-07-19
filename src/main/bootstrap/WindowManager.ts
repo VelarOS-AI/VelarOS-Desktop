@@ -19,7 +19,11 @@ import {
   buildMainSettingsWindowRoute,
   IpcChannel,
   type PetChatReplyEvent,
+  type PetOnboardingTourAction,
+  type PetOnboardingTourCommandRequest,
   type PetOpenContextMenuRequest,
+  type PetVoiceGuideFeature,
+  type PetVoiceGuideFeatureRequest,
   type PetWindowResizeResult,
 } from '@velaros/ipc'
 
@@ -82,6 +86,26 @@ const PetExpandedWindowLayout = {
   spriteOffset: { x: 102, y: 244 },
 } as const
 const PetWindowLayoutVersion = 2
+const PetVoiceGuideFeatures = new Set<PetVoiceGuideFeature>([
+  'memory',
+  'skills',
+  'tasks',
+  'plugins',
+  'models',
+  'workbench',
+  'office',
+  'widget',
+  'html-artifact',
+  'velaros-control',
+])
+const PetOnboardingTourActions = new Set<PetOnboardingTourAction>([
+  'next',
+  'previous',
+  'skip-step',
+  'exit',
+  'choose',
+  'activate',
+])
 /** Electron 只有 macOS/Windows 能在鼠标穿透时继续把 move 事件转发给 renderer。 */
 const SupportsForwardedPetMouseMoves = process.platform === 'darwin' || process.platform === 'win32'
 const ApplicationIconPath =
@@ -138,6 +162,8 @@ class MainWindowManager {
     typedIpc.main.handle(IpcChannel.Pet_OpenContextMenu, this.handlePetOpenContextMenu)
     typedIpc.main.handle(IpcChannel.Pet_GetState, this.handlePetGetState)
     typedIpc.main.handle(IpcChannel.Pet_SetExpanded, this.handlePetSetExpanded)
+    typedIpc.main.handle(IpcChannel.Pet_ShowVoiceGuideFeature, this.handlePetShowVoiceGuideFeature)
+    typedIpc.main.handle(IpcChannel.Pet_ControlOnboardingTour, this.handlePetControlOnboardingTour)
     typedIpc.main.on(IpcChannel.Pet_Move, this.handlePetMove)
     typedIpc.main.on(IpcChannel.Pet_SetMousePassthrough, this.handlePetSetMousePassthrough)
     typedIpc.main.handle(
@@ -652,6 +678,11 @@ class MainWindowManager {
     if (alive) {
       alive.showInactive()
       sendGreeting(alive)
+      if (request?.startRealtimeOnboarding) {
+        typedIpc.renderer.send(alive.webContents, IpcChannel.Pet_ChatReply, {
+          kind: 'start-realtime-onboarding',
+        })
+      }
       return
     }
 
@@ -665,6 +696,7 @@ class MainWindowManager {
         petRouteParams.set('greetingAutoDismissMs', String(request.greetingAutoDismissMs))
       if (request.speakGreeting) petRouteParams.set('speakGreeting', 'true')
     }
+    if (request?.startRealtimeOnboarding) petRouteParams.set('startRealtimeOnboarding', 'true')
     const petRouteQuery = petRouteParams.toString()
     const display = screen.getPrimaryDisplay()
     const fallbackX = display.workArea.x + 48
@@ -798,6 +830,57 @@ class MainWindowManager {
   private readonly handlePetGetState = async (): Promise<{ enabled: boolean }> => {
     if (this.getAliveWindow(this.petWindow)) return { enabled: true }
     return { enabled: this.petWindowStateStore.read().enabled }
+  }
+
+  /** 语音引导只接受宠物窗的预定义功能 id，再把请求转给主窗口本地引导宿主。 */
+  private readonly handlePetShowVoiceGuideFeature = async (
+    event: Electron.IpcMainInvokeEvent,
+    request: PetVoiceGuideFeatureRequest
+  ): Promise<{ dispatched: boolean }> => {
+    const petWindow = this.getAliveWindow(this.petWindow)
+    const mainWindow = this.getAliveWindow(this.mainWindow)
+    if (
+      !petWindow ||
+      event.sender !== petWindow.webContents ||
+      !mainWindow ||
+      !request ||
+      !PetVoiceGuideFeatures.has(request.feature)
+    )
+      return { dispatched: false }
+
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    if (!mainWindow.isVisible()) mainWindow.show()
+    mainWindow.focus()
+    typedIpc.renderer.send(mainWindow.webContents, IpcChannel.Onboarding_VoiceGuideFeature, request)
+    return { dispatched: true }
+  }
+
+  /** 只允许宠物窗把有限的引导动作转给主窗口；不暴露任意 DOM 或脚本执行。 */
+  private readonly handlePetControlOnboardingTour = async (
+    event: Electron.IpcMainInvokeEvent,
+    request: PetOnboardingTourCommandRequest
+  ): Promise<{ dispatched: boolean }> => {
+    const petWindow = this.getAliveWindow(this.petWindow)
+    const mainWindow = this.getAliveWindow(this.mainWindow)
+    const option = request?.option?.trim()
+    if (
+      !petWindow ||
+      event.sender !== petWindow.webContents ||
+      !mainWindow ||
+      !request ||
+      !PetOnboardingTourActions.has(request.action) ||
+      (request.action === 'choose' && (!option || option.length > 160))
+    )
+      return { dispatched: false }
+
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    if (!mainWindow.isVisible()) mainWindow.show()
+    mainWindow.focus()
+    typedIpc.renderer.send(mainWindow.webContents, IpcChannel.Onboarding_VoiceTourCommand, {
+      action: request.action,
+      ...(option ? { option } : {}),
+    })
+    return { dispatched: true }
   }
 
   /** 语泡出现时向左上扩展窗口，收起后立即回到只覆盖猫本体的 96px 画布。 */

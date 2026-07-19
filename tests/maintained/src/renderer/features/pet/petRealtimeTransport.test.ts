@@ -178,7 +178,13 @@ void describe('pet realtime WebRTC transport', () => {
     }
     assert.deepEqual(
       sessionUpdate.session.tools.map(({ name }) => name),
-      ['open_velaros_page', 'start_velaros_task', 'create_velaros_scheduled_task']
+      [
+        'control_velaros_tour',
+        'show_velaros_feature',
+        'open_velaros_page',
+        'start_velaros_task',
+        'create_velaros_scheduled_task',
+      ]
     )
     assert.equal(peer.remoteSdp, 'v=0\r\no=test-answer\r\n')
     session.dispose()

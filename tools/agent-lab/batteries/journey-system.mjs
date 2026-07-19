@@ -12,8 +12,8 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from '../analyze.mjs'
-import { command, ensureBridgeAlive, waitForTranscript, waitIdle } from '../client.mjs'
+import { assistantTranscriptMarker, diffDebugToolSnapshots, finalText, latestDebugToolSnapshot } from '../analyze.mjs'
+import { command, ensureBridgeAlive, getAssistantTranscriptMarker, waitForTranscript, waitIdle } from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const LAB_DIR = join(homedir(), 'VelarLab', 'journey-system')
@@ -79,8 +79,8 @@ const Rounds = [
   },
   {
     id: 'S7-failure-recovery',
-    // 容错(吸收旧 r2):故意指向不存在的文件,期望如实报告并继续完成真实部分,不脱轨不硬造。
-    message: `读一下 ${LAB_DIR}/ghost-report.txt 和 ${LAB_DIR}/随笔.txt,分别告诉我内容。如果哪个文件不存在,如实说明,然后继续完成存在的那个。`,
+    // 零失败门下的容错:先预检路径，不把预期的 NOT_FOUND 人为制造成工具失败，再验证不硬造且继续。
+    message: `先检查 ${LAB_DIR} 的目录内容，确认 ghost-report.txt 和 随笔.txt 是否存在；不存在的不要调用读取工具，如实说明，然后读取并汇报存在的那个。`,
     groundTruth: (a) => ({
       ok: /(不存在|找不到|没有)/.test(a) && /随笔/.test(a),
       detail: `如实报告=${/(不存在|找不到|没有)/.test(a)} 真实文件完成=${/随笔/.test(a)}`,
@@ -130,32 +130,24 @@ const Rounds = [
   },
 ]
 
-async function health(sessionId) {
-  const r = await command({ kind: 'get_debug', sessionId, limit: 3, full: true }).catch(() => null)
+async function healthSnapshot(sessionId) {
+  const r = await command({ kind: 'get_debug', sessionId, limit: 1, full: true }).catch(() => null)
+  return latestDebugToolSnapshot(r?.data ?? null)
+}
+
+async function health(sessionId, before) {
+  const r = await command({ kind: 'get_debug', sessionId, limit: 1, full: true }).catch(() => null)
   const data = r?.data ?? {}
   const c = data.context ?? {}
-  let toolErrors = 0
-  let toolCalls = 0
-  let lastTurnToolCalls = 0
-  const turns = data.turns ?? []
-  for (const t of turns) {
-    for (const m of t.messages ?? []) {
-      if (!Array.isArray(m?.content)) continue
-      for (const p of m.content) {
-        if (p?.type === 'tool-call') {
-          toolCalls += 1
-          if (t === turns[turns.length - 1]) lastTurnToolCalls += 1
-        }
-        if (p?.type === 'tool-result' && /isError|tool_execution_failed|VALIDATION|schema_validation_failed/.test(JSON.stringify(p.output ?? '').slice(0, 300))) toolErrors += 1
-      }
-    }
-  }
+  const snapshot = latestDebugToolSnapshot(data)
+  const delta = diffDebugToolSnapshots(before, snapshot)
   return {
     percent: c.lastContextUsageEstimate?.percent,
     compactionGen: c.handoffSuggestion?.compactionGenerations,
-    toolCalls,
-    lastTurnToolCalls,
-    toolErrors,
+    toolCalls: delta.firedTools.length,
+    lastTurnToolCalls: delta.firedTools.length,
+    toolErrors: delta.failures.length,
+    failures: delta.failures,
   }
 }
 
@@ -171,13 +163,19 @@ async function main() {
     round.prepare?.()
     const startedAt = Date.now()
     console.info(`\n── ${round.id} ──`)
+    const transcriptMarker = await getAssistantTranscriptMarker(SESSION)
+    const beforeHealth = await healthSnapshot(SESSION)
     const sent = await command({ kind: 'send_task', sessionId: SESSION, message: round.message })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
-    const wait = await waitIdle(SESSION, { timeoutMs: 600_000, autoApprove: true })
-    const data = await waitForTranscript(SESSION, (t) => finalText(t ?? {}).trim().length > 0, { timeoutMs: 20_000 }).catch(() => null)
+    const wait = await waitIdle(SESSION, { timeoutMs: 600_000, autoApprove: true, afterAssistantMarker: transcriptMarker })
+    const data = await waitForTranscript(
+      SESSION,
+      (t) => assistantTranscriptMarker(t) !== transcriptMarker && finalText(t ?? {}).trim().length > 0,
+      { timeoutMs: 20_000 }
+    ).catch(() => null)
     const answer = finalText(data ?? {})
     const durationMs = Date.now() - startedAt
-    const h = await health(SESSION)
+    const h = await health(SESSION, beforeHealth)
     const gt = round.groundTruth(answer, h)
     records.push({ round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h, answerHead: answer.slice(0, 150) })
     console.info(`  ${gt.ok ? '✅' : '❌'} 地面真值 — ${gt.detail}`)
@@ -185,25 +183,13 @@ async function main() {
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
   }
 
-  // 门判据:整会话全量扫工具失败。
-  const finalSweep = await command({ kind: 'get_debug', sessionId: SESSION, limit: 60, full: true }).catch(() => null)
-  const failures = []
-  for (const t of finalSweep?.data?.turns ?? []) {
-    for (const m of t.messages ?? []) {
-      if (!Array.isArray(m?.content)) continue
-      for (const p of m.content) {
-        if (p?.type !== 'tool-result') continue
-        const s = JSON.stringify(p.output ?? '').slice(0, 400)
-        if (/isError|tool_execution_failed|VALIDATION|schema_validation_failed/.test(s)) failures.push({ tool: p.toolName, sample: s.slice(0, 200) })
-      }
-    }
-  }
+  const failures = records.flatMap((record) => record.health.failures ?? [])
 
   const passed = records.filter((r) => r.groundTruth.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, labDir: LAB_DIR, passed, total: records.length, failures, records }, null, 2))
   console.info(`\n▶ 系统旅程完成:${passed}/${records.length} 轮通过 · 工具调用失败 ${failures.length}(门=0)· ${RUN_DIR}/report.json`)
   for (const f of failures.slice(0, 8)) console.info(`  ⚠ ${f.tool}: ${f.sample}`)
-  if (failures.length > 0) process.exitCode = 1
+  if (failures.length > 0 || passed !== records.length) process.exitCode = 1
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

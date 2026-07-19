@@ -98,10 +98,14 @@ interface GeminiLiveServerEvent {
 const HajimiInstructions = [
   '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
   '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
+  '使用自然、亲和、清晰的女性声线，语速略慢，像耐心的产品向导；不要夸张表演。',
   '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
+  'control_velaros_tour 只用于仍显示在主窗口的首次引导，代替用户操作当前引导里的按钮或可见选项；',
+  'show_velaros_feature 用于在语音引导中打开并聚光讲解指定功能；',
   'open_velaros_page 用于打开页面；',
   'start_velaros_task 用于把调研、写代码、网页自动化等重活交给当前配置的服务商执行。',
   'create_velaros_scheduled_task 只在用户明确要求周期执行时创建定时任务；时间含糊就先问一个问题，不要重复失败调用。',
+  '系统权限、付费、账号、对外发送或不可逆动作必须由用户亲自确认，不得替用户点击确认。',
   `派发任务时按用户要求选择能力和运行配置。${HajimiTaskPromptFeatureGuidance}`,
   '不要声称动作已经完成，除非工具结果明确成功；工具失败时直接向用户解释。',
 ].join('\n')
@@ -114,6 +118,49 @@ function buildHajimiInstructions(secret: RealtimeAudioClientSecret): string {
 const GeminiTools = [
   {
     functionDeclarations: [
+      {
+        name: 'control_velaros_tour',
+        description: '控制主窗口中仍然可见的首次引导；一次只执行一个按钮动作或可见选项。',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            action: {
+              type: 'STRING',
+              enum: ['next', 'previous', 'skip-step', 'exit', 'choose', 'activate'],
+            },
+            option: {
+              type: 'STRING',
+              description: 'action=choose 时传用户说出的当前界面可见选项文字。',
+            },
+          },
+          required: ['action'],
+        },
+      },
+      {
+        name: 'show_velaros_feature',
+        description: '语音引导专用：打开并聚光讲解一个 VelarOS 功能。',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            feature: {
+              type: 'STRING',
+              enum: [
+                'memory',
+                'skills',
+                'tasks',
+                'plugins',
+                'models',
+                'workbench',
+                'office',
+                'widget',
+                'html-artifact',
+                'velaros-control',
+              ],
+            },
+          },
+          required: ['feature'],
+        },
+      },
       {
         name: 'open_velaros_page',
         description: '在 VelarOS 主窗口打开指定页面；打开设置时可带设置页签。',
@@ -189,6 +236,53 @@ const GeminiTools = [
 ] as const
 
 const OpenAIRealtimeTools = [
+  {
+    type: 'function',
+    name: 'control_velaros_tour',
+    description: '控制主窗口中仍然可见的首次引导；一次只执行一个按钮动作或可见选项。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['next', 'previous', 'skip-step', 'exit', 'choose', 'activate'],
+        },
+        option: {
+          type: 'string',
+          description: 'action=choose 时传用户说出的当前界面可见选项文字。',
+        },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'show_velaros_feature',
+    description: '语音引导专用：打开并聚光讲解一个 VelarOS 功能。',
+    parameters: {
+      type: 'object',
+      properties: {
+        feature: {
+          type: 'string',
+          enum: [
+            'memory',
+            'skills',
+            'tasks',
+            'plugins',
+            'models',
+            'workbench',
+            'office',
+            'widget',
+            'html-artifact',
+            'velaros-control',
+          ],
+        },
+      },
+      required: ['feature'],
+      additionalProperties: false,
+    },
+  },
   {
     type: 'function',
     name: 'open_velaros_page',

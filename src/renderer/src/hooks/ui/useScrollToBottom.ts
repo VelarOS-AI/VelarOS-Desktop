@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
@@ -7,11 +7,11 @@ import {
   AutoScrollSuspendEventName,
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
+  resolveAutoScrollWheelDecision,
   resolveRestoredScrollTop,
   shouldAutoScrollAfterContentResize,
   shouldCommitScheduledAutoScroll,
   shouldStartImmediateAutoScroll,
-  shouldSuspendAutoScrollForWheel,
 } from '@utils/dom/scrollBehavior.utils'
 
 const AutoScrollThresholdPx = 24
@@ -31,12 +31,20 @@ export interface UseScrollToBottomOptions {
   writeScrollTop?: (scrollTop: number) => void
 }
 
+export interface UseScrollToBottomReturn<T extends HTMLElement> {
+  followLocked: boolean
+  scrollRef: RefObject<Nullable<T>>
+  setFollowLocked: (locked: boolean) => void
+}
+
 export function useScrollToBottom<T extends HTMLElement>(
   trigger: unknown,
   resetKey: unknown = trigger,
   options: UseScrollToBottomOptions = {}
-): RefObject<Nullable<T>> {
+): UseScrollToBottomReturn<T> {
   const ref = useRef<T>(null)
+  const followLockedRef = useRef(false)
+  const [followLocked, setFollowLockedState] = useState(false)
   const shouldStickToBottomRef = useRef(true)
   const lastScrollTopRef = useRef(0)
   const lastResetKeyRef = useRef(resetKey)
@@ -128,6 +136,13 @@ export function useScrollToBottom<T extends HTMLElement>(
     const element = ref.current
     if (!element) return
 
+    if (followLockedRef.current) {
+      pendingRestoreScrollTopRef.current = null
+      shouldStickToBottomRef.current = true
+      scrollToBottom(element)
+      return
+    }
+
     if (restorePendingScrollTop(element)) return
 
     const currentScrollTop = element.scrollTop
@@ -157,6 +172,8 @@ export function useScrollToBottom<T extends HTMLElement>(
   }, [])
 
   const suspendAutoScroll = useCallback((): void => {
+    if (followLockedRef.current) return
+
     const element = ref.current
     if (!element) return
 
@@ -166,9 +183,19 @@ export function useScrollToBottom<T extends HTMLElement>(
     persistScrollTop(element.scrollTop)
   }, [cancelPendingScroll, persistScrollTop])
 
-  const suspendAutoScrollOnUpwardWheel = useCallback(
+  const handleWheel = useCallback(
     (event: WheelEvent): void => {
-      if (!shouldSuspendAutoScrollForWheel(event.deltaY)) return
+      const decision = resolveAutoScrollWheelDecision(followLockedRef.current, event.deltaY)
+
+      if (decision.shouldPreventDefault) {
+        // 跟随锁开启时，这一个捕获阶段监听器直接取消滚轮默认行为。不要让浏览器先滚动、
+        // 再靠 resize/scroll 回调拉回底部，否则会和用户输入形成事件竞争与页面抖动。
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
+
+      if (!decision.shouldSuspendAutoScroll) return
 
       // wheel 会先于 scroll 到达。流式内容可能在两者之间触发布局贴底，所以要在用户
       // 表达上滑意图时立即停掉跟随，不能等 scrollTop 已经变化后再判断。
@@ -181,6 +208,14 @@ export function useScrollToBottom<T extends HTMLElement>(
     const element = ref.current
 
     if (!element) return
+
+    if (followLockedRef.current) {
+      pendingRestoreScrollTopRef.current = null
+      shouldStickToBottomRef.current = true
+      lastScrollTopRef.current = element.scrollTop
+      persistScrollTop(element.scrollTop)
+      return
+    }
 
     if (isPresent(pendingRestoreScrollTopRef.current)) {
       shouldStickToBottomRef.current = false
@@ -203,8 +238,28 @@ export function useScrollToBottom<T extends HTMLElement>(
   }, [isAtBottom, isNearBottom, persistScrollTop])
 
   useEventListener('scroll', updatePinnedState, { target: ref, passive: true })
-  useEventListener('wheel', suspendAutoScrollOnUpwardWheel, { target: ref, passive: true })
+  useEventListener('wheel', handleWheel, {
+    target: ref,
+    capture: true,
+    passive: false,
+  })
   useEventListener(AutoScrollSuspendEventName, suspendAutoScroll, { target: ref })
+
+  const setFollowLocked = useCallback(
+    (locked: boolean): void => {
+      followLockedRef.current = locked
+      setFollowLockedState(locked)
+
+      const element = ref.current
+      if (!locked || !element) return
+
+      pendingRestoreScrollTopRef.current = null
+      shouldStickToBottomRef.current = true
+      cancelPendingScroll()
+      scrollToBottom(element)
+    },
+    [cancelPendingScroll, scrollToBottom]
+  )
 
   useEffect(() => {
     const element = ref.current
@@ -227,6 +282,14 @@ export function useScrollToBottom<T extends HTMLElement>(
     })
 
     if (!element) return
+
+    if (followLockedRef.current) {
+      pendingRestoreScrollTopRef.current = null
+      shouldStickToBottomRef.current = true
+      cancelPendingScroll()
+      scrollToBottom(element)
+      return
+    }
 
     if (restoreKeyChanged && restoreScrollTop(element)) return
 
@@ -279,6 +342,7 @@ export function useScrollToBottom<T extends HTMLElement>(
     return cancelPendingScroll
   }, [
     cancelPendingScroll,
+    followLocked,
     resetKey,
     restoreKey,
     restoreScrollTop,
@@ -308,5 +372,9 @@ export function useScrollToBottom<T extends HTMLElement>(
     }
   }, [resetKey, scrollToBottomIfPinned, trigger])
 
-  return ref
+  return {
+    followLocked,
+    scrollRef: ref,
+    setFollowLocked,
+  }
 }

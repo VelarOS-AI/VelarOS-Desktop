@@ -285,7 +285,9 @@ import type {
   PetChatReplyEvent,
   PetChatSendRequest,
   PetChatSendResult,
+  PetOnboardingTourCommandRequest,
   PetOpenContextMenuRequest,
+  PetVoiceGuideFeatureRequest,
   PetWindowMoveRequest,
   PetWindowResizeResult,
   SkillIdRequest,
@@ -322,6 +324,14 @@ export interface RendererIpcMethodTable {
   petSetMousePassthrough: (passthrough: boolean) => void
   petChat: (request: PetChatSendRequest) => Promise<PetChatSendResult>
   onPetChatReply: (listener: (event: PetChatReplyEvent) => void) => () => void
+  petShowVoiceGuideFeature: (
+    request: PetVoiceGuideFeatureRequest
+  ) => Promise<{ dispatched: boolean }>
+  onPetVoiceGuideFeature: (listener: (event: PetVoiceGuideFeatureRequest) => void) => () => void
+  petControlOnboardingTour: (
+    request: PetOnboardingTourCommandRequest
+  ) => Promise<{ dispatched: boolean }>
+  onPetVoiceTourCommand: (listener: (event: PetOnboardingTourCommandRequest) => void) => () => void
   getLightOpenFiles: () => Promise<string[]>
   toggleCrewBrowserPreviewWindow: (request: AppCrewBrowserPreviewWindowRequest) => Promise<boolean>
   getCrewBrowserPreviewWindows: () => Promise<AppCrewBrowserPreviewWindowIdentity[]>
@@ -928,6 +938,10 @@ export interface RendererIpcApi {
     | 'petSetMousePassthrough'
     | 'petChat'
     | 'onPetChatReply'
+    | 'petShowVoiceGuideFeature'
+    | 'onPetVoiceGuideFeature'
+    | 'petControlOnboardingTour'
+    | 'onPetVoiceTourCommand'
     | 'getLightOpenFiles'
     | 'toggleCrewBrowserPreviewWindow'
     | 'getCrewBrowserPreviewWindows'

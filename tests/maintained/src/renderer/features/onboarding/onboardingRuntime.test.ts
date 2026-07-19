@@ -6,9 +6,13 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { unionSpotlightRects } from '../../../../../../src/renderer/src/features/onboarding/model/bubbleGeometry'
 import { resolveHookEventAfterSequence } from '../../../../../../src/renderer/src/features/onboarding/model/hookEventCursor'
-import { selectTourScrollTargetElement } from '../../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
+import {
+  selectCurrentAssistantResultLink,
+  selectTourScrollTargetElement,
+} from '../../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import type { OnboardingOptionalFeature } from '../../../../../../src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
 import {
+  activateTourVoiceGuidance,
   clearTourStartRequest,
   goToTourStep,
   requestTourStart,
@@ -156,6 +160,7 @@ function withTestWindow(run: () => void): void {
 function resetTourStore(): void {
   tourStore.setState({
     status: 'idle',
+    guidanceMode: 'manual',
     tour: null,
     steps: [],
     sourceSteps: [],
@@ -211,6 +216,40 @@ void describe('onboarding runtime', () => {
     const currentOutput = createElement({ rendered: true, scrollHeight: 1200, clientHeight: 500 })
 
     assert.equal(selectTourScrollTargetElement([staleOutput, currentOutput]), currentOutput)
+  })
+
+  void test('teaches only links in the current output latest assistant answer', () => {
+    const renderedRect = { width: 320, height: 80 }
+    const hiddenRect = { width: 0, height: 0 }
+    const createLink = (rendered = true): HTMLElement =>
+      ({
+        getBoundingClientRect: () => (rendered ? renderedRect : hiddenRect),
+        querySelectorAll: () => [],
+      }) as unknown as HTMLElement
+    const createMessage = (links: readonly HTMLElement[]): HTMLElement =>
+      ({
+        getBoundingClientRect: () => renderedRect,
+        querySelectorAll: (selector: string) =>
+          selector === '[data-tour-id="chat-result-link"]' ? links : [],
+      }) as unknown as HTMLElement
+    const createOutput = (messages: readonly HTMLElement[]): HTMLElement =>
+      ({
+        getBoundingClientRect: () => renderedRect,
+        querySelectorAll: (selector: string) =>
+          selector === '[data-message-role="assistant"]' ? messages : [],
+      }) as unknown as HTMLElement
+
+    const historicalLink = createLink()
+    const currentLink = createLink()
+    const staleOutput = createOutput([createMessage([historicalLink])])
+    const currentOutputWithoutLink = createOutput([createMessage([])])
+    const currentOutputWithLink = createOutput([createMessage([]), createMessage([currentLink])])
+
+    assert.equal(selectCurrentAssistantResultLink([staleOutput, currentOutputWithoutLink]), null)
+    assert.equal(
+      selectCurrentAssistantResultLink([staleOutput, currentOutputWithLink]),
+      currentLink
+    )
   })
 
   void test('keeps guided interaction chrome usable while the tour is active', () => {
@@ -730,7 +769,7 @@ void describe('onboarding runtime', () => {
     assert.equal(control?.missingAnchor, 'skip')
   })
 
-  void test('summons Hajimi only from the explicit final action and carries its greeting into the first frame', () => {
+  void test('summons Hajimi from the selected onboarding path and carries launch state into the first frame', () => {
     const hostSource = readFileSync(
       new URL(
         '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
@@ -757,27 +796,54 @@ void describe('onboarding runtime', () => {
       ),
       'utf8'
     )
+    const overlaySource = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/features/onboarding/components/TourOverlay.tsx',
+        import.meta.url
+      ),
+      'utf8'
+    )
 
     assert.match(hostSource, /definition\.id === NewUserTour\.id[\s\S]*?petDismiss\(\)/)
     assert.match(hostSource, /currentStep\?\.id === 'finish'[\s\S]*?openPetWindow\(/)
-    assert.equal((hostSource.match(/openPetWindow\(/g) ?? []).length, 1)
+    assert.match(hostSource, /currentStep\?\.id !== 'welcome'[\s\S]*?startRealtimeOnboarding: true/)
+    assert.match(hostSource, /onPetVoiceGuideFeature[\s\S]*?showPetVoiceGuideFeature/)
+    assert.equal((hostSource.match(/openPetWindow\(/g) ?? []).length, 2)
+    const voiceGuideHandler = hostSource.slice(
+      hostSource.indexOf('const handleStartVoiceGuide'),
+      hostSource.indexOf('const handleRetreat')
+    )
+    assert.match(
+      voiceGuideHandler,
+      /startRealtimeOnboarding: true[\s\S]*?activateTourVoiceGuidance\(\)/
+    )
+    assert.doesNotMatch(voiceGuideHandler, /advanceTour\(|skipTour\(/)
+    assert.doesNotMatch(voiceGuideHandler, /petTourGreeting|greeting:/)
+    assert.match(hostSource, /onPetVoiceTourCommand[\s\S]*?handlePetVoiceTourCommand/)
+    assert.match(hostSource, /guidanceMode === 'voice'[\s\S]*?advanceTour\(\)[\s\S]*?return/)
+    assert.match(overlaySource, /data-tour-voice-action="next"/)
+    assert.match(overlaySource, /data-tour-voice-option=/)
+    assert.match(overlaySource, /voiceStartingRef/)
     assert.match(windowManagerSource, /petRouteParams\.set\('greeting', request\.greeting\)/)
+    assert.match(windowManagerSource, /petRouteParams\.set\('startRealtimeOnboarding', 'true'\)/)
     assert.match(
       windowManagerSource,
       /onCreated: \(created\) => \{[\s\S]*?this\.petWindow = created/
     )
-    assert.match(rootRuntimeSource, /<PetWindowPage initialGreeting=\{petWindowConfig\.greeting\}/)
+    assert.match(
+      rootRuntimeSource,
+      /<PetWindowPage[\s\S]*?initialGreeting=\{petWindowConfig\.greeting\}[\s\S]*?initialRealtimeOnboarding=/
+    )
     assert.match(
       petWindowSource,
       /useState<Nullable<string>>\([\s\S]*?toNullable\(initialGreeting\?\.text\)/
     )
-    assert.match(
-      petWindowSource,
-      /openingLine: t\('tour\.petRealtimeOpeningLine'\)[\s\S]*?continuationPrompt: t\('tour\.petRealtimeContinuationPrompt'\)/
-    )
-    const openingLineCommit = petRealtimeVoiceSource.indexOf(
-      'setTranscript(immediateOpeningLine)'
-    )
+    assert.match(petWindowSource, /'tour\.petRealtimeOpeningLine'/)
+    assert.match(petWindowSource, /'tour\.petRealtimeContinuationPrompt'/)
+    assert.match(petWindowSource, /'tour\.petRealtimeOnboardingOpeningLine'/)
+    assert.match(petWindowSource, /'tour\.petRealtimeOnboardingContinuationPrompt'/)
+    assert.match(petRealtimeVoiceSource, /petControlOnboardingTour/)
+    const openingLineCommit = petRealtimeVoiceSource.indexOf('setTranscript(immediateOpeningLine)')
     const credentialRequest = petRealtimeVoiceSource.indexOf('createRealtimeAudioClientSecret')
     assert.notEqual(openingLineCommit, -1)
     assert.notEqual(credentialRequest, -1)
@@ -851,6 +917,23 @@ void describe('onboarding runtime', () => {
     assert.equal(tourStore.getState().steps[0]?.id, NewUserTour.steps[0]?.id)
 
     resetTourStore()
+  })
+
+  void test('keeps the static onboarding step running after voice guidance starts', () => {
+    withTestWindow(() => {
+      resetTourStore()
+      resetTourProgress(tour.id)
+      startTour(tour, steps)
+
+      activateTourVoiceGuidance()
+
+      assert.equal(tourStore.getState().status, 'running')
+      assert.equal(tourStore.getState().guidanceMode, 'voice')
+      assert.equal(tourStore.getState().steps[0]?.id, 'topic')
+      assert.equal(hasTourBeenShown(tour), false)
+      resetTourProgress(tour.id)
+      resetTourStore()
+    })
   })
 
   void test('routes follow-up chat into an interactive full-conversation spotlight', () => {
@@ -1329,7 +1412,7 @@ void describe('onboarding runtime', () => {
   })
 
   void test('ships only the latest onboarding content version', () => {
-    assert.equal(NewUserTour.version, 40)
+    assert.equal(NewUserTour.version, 41)
   })
 
   void test('greets the signed-in user before explaining the tour', () => {

@@ -76,13 +76,13 @@ function isToolActivityRendererLoaded(): boolean {
 export function shouldInitiallyExpandToolActivityDisclosure({
   autoCollapseOnMount,
   defaultExpanded,
-  shouldKeepExpanded,
+  hasRunningTool,
 }: {
   autoCollapseOnMount: boolean
   defaultExpanded: boolean
-  shouldKeepExpanded: boolean
+  hasRunningTool: boolean
 }): boolean {
-  return autoCollapseOnMount || defaultExpanded || shouldKeepExpanded
+  return autoCollapseOnMount || defaultExpanded || hasRunningTool
 }
 
 const LazyToolCallBlock = lazy(async () =>
@@ -97,7 +97,6 @@ export function ToolActivityDisclosure({
   autoCollapseOnMount = false,
   defaultExpanded = false,
   isRunning,
-  keepExpanded = false,
   label,
 }: {
   blocks?: ToolCallBlockType[]
@@ -105,28 +104,26 @@ export function ToolActivityDisclosure({
   autoCollapseOnMount?: boolean
   defaultExpanded?: boolean
   isRunning?: boolean
-  keepExpanded?: boolean
   label?: string
 }): ReactElement {
   const { t, locale } = useI18n()
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
-  const shouldKeepExpanded = keepExpanded || hasRunningTool
-  const shouldAutoCollapseAfterMountRef = useRef(autoCollapseOnMount && !shouldKeepExpanded)
+  const shouldAutoCollapseAfterMountRef = useRef(autoCollapseOnMount && !hasRunningTool)
   const shouldAutoCollapseAfterMount = shouldAutoCollapseAfterMountRef.current
   // 刚结束流式的「已处理」组会以新容器挂载。先继承展开态，待浏览器至少绘制一帧后再
   // 切到折叠态，CSS 才有真实的起止状态可用于播放收起动画。
   const shouldInitiallyExpand = shouldInitiallyExpandToolActivityDisclosure({
     autoCollapseOnMount: shouldAutoCollapseAfterMount,
     defaultExpanded,
-    shouldKeepExpanded,
+    hasRunningTool,
   })
+  // 与 ThinkingBlock 一致：运行态只决定初始展开；挂载后由用户点击独占 expanded，
+  // 后续工具进度/运行状态更新不得把已收起的内容强行展开。
   const [expanded, setExpanded] = useState(shouldInitiallyExpand)
   const [contentRequested, setContentRequested] = useState(shouldInitiallyExpand)
   const [contentLoadPending, setContentLoadPending] = useState(false)
   const mountedRef = useRef(true)
-  const lastHasRunningToolRef = useRef(hasRunningTool)
-  const lastShouldKeepExpandedRef = useRef(shouldKeepExpanded)
   const timers = useTimerScope('ToolActivityDisclosure')
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const lazyChildren = isFunction(children) ? (children as () => ReactNode) : null
@@ -147,26 +144,6 @@ export function ToolActivityDisclosure({
       mountedRef.current = false
     }
   }, [])
-
-  useEffect(() => {
-    const wasRunning = lastHasRunningToolRef.current
-    const wasKeptExpanded = lastShouldKeepExpandedRef.current
-    lastHasRunningToolRef.current = hasRunningTool
-    lastShouldKeepExpandedRef.current = shouldKeepExpanded
-
-    // 运行中：默认展开，让用户看到当前正在执行的工具活动；agent 仍在执行时也保持展开，
-    // 但绿点只由 hasRunningTool 控制。
-    if (shouldKeepExpanded) {
-      if (!expanded) setExpanded(true)
-      if (!contentRequested) setContentRequested(true)
-      return
-    }
-
-    // 运行 → 已处理：自动折叠收起（之前的 WIP 误删了这段，导致执行完也一直摊开着）。
-    if ((wasRunning || wasKeptExpanded) && expanded) {
-      setExpanded(false)
-    }
-  }, [contentRequested, expanded, hasRunningTool, shouldKeepExpanded])
 
   useEffect(() => {
     if (!shouldAutoCollapseAfterMount) return

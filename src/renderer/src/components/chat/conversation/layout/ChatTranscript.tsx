@@ -67,6 +67,7 @@ export interface ChatTranscriptProps {
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
+  hiddenPlanToolCallId?: LooseOptional<string>
   hideGoalToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
@@ -113,6 +114,7 @@ function ChatTranscriptInner({
   inlineNoticeRuntimeSource = null,
   showToolDetails = true,
   hidePlanToolBlocks = false,
+  hiddenPlanToolCallId = null,
   hideGoalToolBlocks = false,
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
@@ -166,6 +168,7 @@ function ChatTranscriptInner({
             inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
             showToolDetails={showToolDetails}
             hidePlanToolBlocks={hidePlanToolBlocks}
+            hiddenPlanToolCallId={hiddenPlanToolCallId}
             hideGoalToolBlocks={hideGoalToolBlocks}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}

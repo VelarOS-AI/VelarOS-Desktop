@@ -5,6 +5,8 @@ import { readFile, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { assistantTranscriptMarker } from './analyze.mjs'
+
 const DefaultEndpointFile = join(tmpdir(), 'velaros-hooks-endpoint.json')
 const HooksLoginRequiredMessage = 'VelarOS Hooks 暂不可用，请先打开客户端并登录。'
 
@@ -148,6 +150,12 @@ export async function waitForTranscript(
   }
 }
 
+/** 读取当前最后一条 assistant 消息标识，供 send_task 前建立轮次栅栏。 */
+export async function getAssistantTranscriptMarker(sessionId, { limit = 20 } = {}) {
+  const response = await command({ kind: 'get_transcript', sessionId, limit }).catch(() => null)
+  return assistantTranscriptMarker(response?.data ?? null)
+}
+
 /**
  * 桥活性前置探针:bridge_ping(main→renderer→main 往返),确认 renderer 桥真在消费事件。
  *
@@ -191,8 +199,8 @@ export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } 
  * 长轮询等目标会话空闲/待确认/待输入；auto-approve 时自动放行工具确认，直到真正空闲或超时。
  *
  * 竞态防护（关键）：send/start 之后内核短暂 running=false（agent 还没起跑），此时不能误判空闲。
- * 先在启动宽限期内等到「见过 running=true」或「已有确认/输入等待」或「transcript 出现 assistant
- * 消息」，才进入等空闲阶段——否则空转返回抓空 transcript。
+ * 调用方传入 send_task 前的 afterAssistantMarker 后，必须等到 assistant 标识变化且 idle 连续稳定
+ * 两次才返回。这样既挡住尚未起跑的窗口，也挡住一次执行内多次模型调用之间的短暂空档。
  */
 export async function waitIdle(
   sessionId,
@@ -202,6 +210,8 @@ export async function waitIdle(
     rejectConfirmations = false,
     pollMs = 2_500,
     startupGraceMs = 20_000,
+    afterAssistantMarker,
+    settlePolls = 2,
   } = {}
 ) {
   const deadline = Date.now() + timeoutMs
@@ -209,6 +219,7 @@ export async function waitIdle(
   let last = null
   let sawRunning = false
   let rejectedConfirmation = false
+  let settledCount = 0
 
   while (Date.now() < deadline) {
     const res = await command({ kind: 'get_runtime_status', sessionId })
@@ -237,13 +248,23 @@ export async function waitIdle(
     const settled = !running && !pendingConfirmation
     if (settled) {
       if (pendingInput) return { status: last, timedOut: false, awaitingInput: true }
-      // 启动宽限内还没见过 running：可能 agent 尚未起跑，继续等，别过早收工。
-      if (!sawRunning && Date.now() < startupDeadline) {
+      let assistantAdvanced = afterAssistantMarker === undefined
+      if (afterAssistantMarker !== undefined) {
+        const currentMarker = await getAssistantTranscriptMarker(sessionId)
+        assistantAdvanced = currentMarker !== afterAssistantMarker
+      }
+      // 没有调用方栅栏的旧用法仍保留启动宽限；有栅栏时，新 assistant 内容是唯一完成证据。
+      if (!assistantAdvanced || (!sawRunning && afterAssistantMarker === undefined && Date.now() < startupDeadline)) {
+        settledCount = 0
         await sleep(pollMs)
         continue
       }
-      return { status: last, timedOut: false }
+      settledCount += 1
+      if (settledCount >= Math.max(1, settlePolls)) return { status: last, timedOut: false }
+      await sleep(pollMs)
+      continue
     }
+    settledCount = 0
     await sleep(pollMs)
   }
   return { status: last, timedOut: true }

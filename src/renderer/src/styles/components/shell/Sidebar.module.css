@@ -652,12 +652,43 @@ button.sessionMain {
   color: var(--shell-sidebar-active-ink);
 }
 
-.sessionWorkspaceIconRunning {
+.sessionItem .sessionWorkspaceIconRunning {
   color: var(--status-green);
 }
 
 .sessionWorkspaceIconPaused {
   color: var(--status-amber);
+}
+
+.sessionRunIndicator {
+  @apply h-1.5 w-1.5 shrink-0 rounded-full;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.sessionRunIndicator[data-tone='running'] {
+  background: var(--status-green);
+}
+
+.sessionRunIndicator[data-tone='blocked'] {
+  background: var(--status-amber);
+}
+
+.sessionRunIndicator[data-tone='completed'] {
+  background: var(--primary);
+}
+
+.sessionRunIndicator[data-tone='failed'] {
+  background: var(--status-red);
+}
+
+.sessionItem:hover .sessionRunIndicator,
+.sessionItem:focus-within .sessionRunIndicator {
+  opacity: 0;
+  transform: scale(0.65);
 }
 
 .sessionActions {

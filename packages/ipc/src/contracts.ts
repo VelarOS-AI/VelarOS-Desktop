@@ -357,6 +357,8 @@ export interface AppOpenPetWindowRequest {
   greetingAutoDismissMs?: number
   /** 使用 Chromium 本地 TTS 播放问候；不会建立云端语音会话或打开麦克风。 */
   speakGreeting?: boolean
+  /** 宠物窗就绪后直接进入哈基米实时语音新手引导。 */
+  startRealtimeOnboarding?: boolean
 }
 
 /** 宠物窗请求主进程弹出原生右键菜单；文案由当前 renderer locale 统一提供。 */
@@ -387,9 +389,40 @@ export interface PetChatSendResult {
   reason?: 'busy' | 'unavailable'
 }
 
+export type PetVoiceGuideFeature =
+  | 'memory'
+  | 'skills'
+  | 'tasks'
+  | 'plugins'
+  | 'models'
+  | 'workbench'
+  | 'office'
+  | 'widget'
+  | 'html-artifact'
+  | 'velaros-control'
+
+export interface PetVoiceGuideFeatureRequest {
+  feature: PetVoiceGuideFeature
+}
+
+export type PetOnboardingTourAction =
+  | 'next'
+  | 'previous'
+  | 'skip-step'
+  | 'exit'
+  | 'choose'
+  | 'activate'
+
+export interface PetOnboardingTourCommandRequest {
+  action: PetOnboardingTourAction
+  /** choose 时传用户说出的可见选项文字；其他动作忽略。 */
+  option?: string
+}
+
 /** 主进程 → 宠物窗的管家回复推送；error 走错误码由渲染层 i18n 成状态提示。 */
 export type PetChatReplyEvent =
   | { kind: 'wake' }
+  | { kind: 'start-realtime-onboarding' }
   | { kind: 'reply'; text: string; autoDismissMs?: number; speak?: boolean }
   | { kind: 'error'; code: 'model-missing' | 'failed' }
 
@@ -699,6 +732,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Pet_Move]: IpcRequestContract<PetWindowMoveRequest, void>
   [IpcChannel.Pet_SetMousePassthrough]: IpcRequestContract<boolean, void>
   [IpcChannel.Pet_Chat]: IpcRequestContract<PetChatSendRequest, PetChatSendResult>
+  [IpcChannel.Pet_ShowVoiceGuideFeature]: IpcRequestContract<
+    PetVoiceGuideFeatureRequest,
+    { dispatched: boolean }
+  >
+  [IpcChannel.Pet_ControlOnboardingTour]: IpcRequestContract<
+    PetOnboardingTourCommandRequest,
+    { dispatched: boolean }
+  >
 
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
@@ -1245,6 +1286,8 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
+  [IpcChannel.Onboarding_VoiceGuideFeature]: IpcEventContract<PetVoiceGuideFeatureRequest>
+  [IpcChannel.Onboarding_VoiceTourCommand]: IpcEventContract<PetOnboardingTourCommandRequest>
   [IpcChannel.Pet_ChatReply]: IpcEventContract<PetChatReplyEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>

@@ -1,4 +1,11 @@
 export {
+  buildStructuredOutputRepairPrompt,
+  compileSubAgentOutputSchema,
+  MaxStructuredOutputBytes,
+  MaxStructuredOutputSchemaBytes,
+  parseSubAgentStructuredOutput,
+} from './StructuredOutput'
+export {
   isBlockedInReadonlyMode,
   isReadonlySubAgentType,
   ReadonlyBlockedToolCategories,

@@ -88,6 +88,10 @@ export const rendererIpc = {
       sendSyncIpc(IpcChannel.Pet_SetMousePassthrough, passthrough),
     petChat: (request) => invokeIpc(IpcChannel.Pet_Chat, request),
     onPetChatReply: (listener) => onIpc(IpcChannel.Pet_ChatReply, listener),
+    petShowVoiceGuideFeature: (request) => invokeIpc(IpcChannel.Pet_ShowVoiceGuideFeature, request),
+    onPetVoiceGuideFeature: (listener) => onIpc(IpcChannel.Onboarding_VoiceGuideFeature, listener),
+    petControlOnboardingTour: (request) => invokeIpc(IpcChannel.Pet_ControlOnboardingTour, request),
+    onPetVoiceTourCommand: (listener) => onIpc(IpcChannel.Onboarding_VoiceTourCommand, listener),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     toggleCrewBrowserPreviewWindow: (request) =>
       invokeIpc(IpcChannel.App_ToggleCrewBrowserPreviewWindow, request),

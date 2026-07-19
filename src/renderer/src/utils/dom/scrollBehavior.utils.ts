@@ -105,6 +105,11 @@ export interface RestoredScrollTopDecision {
   shouldPersist: boolean
 }
 
+export interface AutoScrollWheelDecision {
+  shouldPreventDefault: boolean
+  shouldSuspendAutoScroll: boolean
+}
+
 export function resolveAutoScrollPinnedAfterReset({
   currentPinned,
   resetKeyChanged,
@@ -114,6 +119,22 @@ export function resolveAutoScrollPinnedAfterReset({
 
 export function shouldSuspendAutoScrollForWheel(deltaY: number): boolean {
   return Number.isFinite(deltaY) && deltaY < 0
+}
+
+export function resolveAutoScrollWheelDecision(
+  followLocked: boolean,
+  deltaY: number
+): AutoScrollWheelDecision {
+  if (followLocked)
+    return {
+      shouldPreventDefault: true,
+      shouldSuspendAutoScroll: false,
+    }
+
+  return {
+    shouldPreventDefault: false,
+    shouldSuspendAutoScroll: shouldSuspendAutoScrollForWheel(deltaY),
+  }
 }
 
 export function resolveAutoScrollPinnedAfterScroll({

@@ -371,6 +371,7 @@ function WorkbenchChatSessionPanel({
       composerDensity="compact"
       conversation={conversation.conversationState}
       conversationRefreshKey={scopedConversationRefreshKey}
+      followLocked={conversation.followLocked}
       isLanding={conversation.isLanding}
       landingSideLayout="center"
       scrollRef={conversation.scrollRef}
@@ -382,6 +383,7 @@ function WorkbenchChatSessionPanel({
       onOpenFileChange={onOpenFileChange}
       onOpenWorkspacePath={onOpenWorkspacePath}
       onReviewFileChanges={onReviewFileChanges}
+      onFollowLockedChange={conversation.setFollowLocked}
     />
   )
 }

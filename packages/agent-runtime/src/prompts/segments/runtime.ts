@@ -215,6 +215,21 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       ].join('\n'),
     }),
     createTextPromptSegment({
+      id: 'runtime.agent-workflow',
+      label: 'Multi-Agent Workflow',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 31.6,
+      when: () => hasRuntimeTool(snapshot, 'run_agent_workflow'),
+      text: [
+        '确定性多 Agent 编排（run_agent_workflow）：',
+        '- 只有复杂任务确实需要固定 parallel/pipeline/repeat/filter/dedupe/majority_vote 控制流时才用；简单任务直接完成或派一个子 Agent。',
+        '- 每个 Agent 节点必须声明 output_schema；宿主验证 JSON 并在代码侧收敛，主 Agent 不要自行冒充投票结果。',
+        '- Workflow 最多 8 个一级子 Agent、并发最多 4，仍共享 execution 级 32 派发帽；子 Agent 不能再调用 Workflow 或派发孙 Agent。',
+        '- Workflow IR 是数据，不是脚本：不能访问 fs/network/process/require/import，动态 item 由宿主作为 JSON 附件传递。',
+      ].join('\n'),
+    }),
+    createTextPromptSegment({
       id: 'runtime.run-profile',
       label: 'Run Profile',
       stability: 'dynamic',

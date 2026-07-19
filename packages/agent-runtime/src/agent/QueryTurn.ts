@@ -51,6 +51,7 @@ import {
   type AgentHistoryToolContext,
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
+  createInternalFollowUpMessage,
 } from './history'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
@@ -146,6 +147,13 @@ export interface QueryTurnResult {
   inputTokens?: LooseOptional<number>
 }
 
+interface QueryInterruptedStreamPartial {
+  assistantContent: AssistantContentPart[]
+  hasPendingToolCalls: boolean
+}
+
+const MaxQueryStreamContinuationRecoveryAttempts = 1
+
 /**
  * 子智能体和团队执行单元使用的非交互式单轮调用工具。
  *
@@ -179,25 +187,79 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       hasVisibleOutput: false,
       hasToolUse: false,
     }
-    return this.connectionRetryHelper.runWithConnectionRetry(
-      () => {
-        turnState.hasVisibleOutput = false
-        turnState.hasToolUse = false
-        return this.executeStreamingQueryTurn(args, turnState)
-      },
-      {
-        phase: 'query',
-        turn: null,
-        abortSignal: args.toolContext.abortSignal,
-        hasVisibleOutput: () => turnState.hasVisibleOutput,
-        hasToolUse: () => turnState.hasToolUse,
-        onRetry: (_error, attempt) => {
-          args.events?.emitRuntime(
-            ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
+    let continuationRecoveries = 0
+    let preservedText = ''
+
+    while (true) {
+      const interrupted = { partial: null as Nullable<QueryInterruptedStreamPartial> }
+      try {
+        const result = await this.connectionRetryHelper.runWithConnectionRetry(
+          () => {
+            turnState.hasVisibleOutput = false
+            turnState.hasToolUse = false
+            interrupted.partial = null
+            return this.executeStreamingQueryTurn(
+              args,
+              turnState,
+              (partial) => {
+                interrupted.partial = partial
+              }
+            )
+          },
+          {
+            phase: 'query',
+            turn: null,
+            abortSignal: args.toolContext.abortSignal,
+            hasVisibleOutput: () => turnState.hasVisibleOutput,
+            hasToolUse: () => turnState.hasToolUse,
+            onRetry: (_error, attempt) => {
+              args.events?.emitRuntime(
+                ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
+              )
+            },
+          }
+        )
+        return preservedText ? { ...result, text: `${preservedText}${result.text}` } : result
+      } catch (error) {
+        const partial = interrupted.partial
+        if (
+          !this.shouldRecoverInterruptedStream(
+            error,
+            args,
+            turnState,
+            partial,
+            continuationRecoveries
           )
-        },
+        ) {
+          throw error
+        }
+
+        continuationRecoveries += 1
+        const appendedAssistant = this.appendInterruptedStreamRecoveryMessages(
+          args.history,
+          partial
+        )
+        preservedText += partial.assistantContent
+          .filter((part) => part.type === 'text')
+          .map((part) => part.text ?? '')
+          .join('')
+        args.events?.emitRuntime(
+          ChatRuntimeEvents.reconnecting(
+            continuationRecoveries,
+            MaxQueryStreamContinuationRecoveryAttempts
+          )
+        )
+        this.log.warn('model query stream interrupted after partial output, requesting continuation', {
+          turn: toNullable(args.turn),
+          model: args.model,
+          recoveryAttempt: continuationRecoveries,
+          assistantContentParts: partial.assistantContent.length,
+          appendedAssistant,
+          hasPendingToolCalls: partial.hasPendingToolCalls,
+          code: AppError.from(error).code,
+        })
       }
-    )
+    }
   }
 
   private async executeStreamingQueryTurn(
@@ -205,7 +267,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     turnState: {
       hasVisibleOutput: boolean
       hasToolUse: boolean
-    }
+    },
+    onInterruptedPartial?: (partial: QueryInterruptedStreamPartial) => void
   ): Promise<QueryTurnResult> {
     const startedAt = Date.now()
     let didLogTurnEnd = false
@@ -585,6 +648,20 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             this.executionPolicy.resolveConcurrencySafe(toolName, input)
           )
         }
+      } catch (error) {
+        flushPendingRawTextFallback()
+        if (currentText) {
+          assistantContent.push({ type: 'text', text: currentText })
+          currentText = ''
+        }
+        const hasPendingToolCalls = pendingToolInputDrafts.size > 0
+        if (!assistantContent.isEmpty || hasPendingToolCalls) {
+          onInterruptedPartial?.({
+            assistantContent: assistantContent.map((part) => ({ ...part })),
+            hasPendingToolCalls,
+          })
+        }
+        throw error
       } finally {
         if (shouldReturnStreamIterator) {
           await returnStreamIteratorQuietly(streamIterator, 'query-stream')
@@ -728,6 +805,44 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
       throw error
     }
+  }
+
+  private shouldRecoverInterruptedStream(
+    error: unknown,
+    args: ExecuteQueryTurnArgs<TToolContext>,
+    turnState: { hasVisibleOutput: boolean; hasToolUse: boolean },
+    partial: Nullable<QueryInterruptedStreamPartial>,
+    recoveryAttempts: number
+  ): partial is QueryInterruptedStreamPartial {
+    if (!partial || args.toolContext.abortSignal.aborted) return false
+    if (recoveryAttempts >= MaxQueryStreamContinuationRecoveryAttempts) return false
+    // 已接受的 tool call 可能已经产生副作用且没有完整 tool-result，不能自动重放。
+    if (turnState.hasToolUse) return false
+    if (partial.assistantContent.isEmpty && !partial.hasPendingToolCalls) return false
+    return this.connectionRetryHelper.isTransientConnectionError(AppError.from(error))
+  }
+
+  private appendInterruptedStreamRecoveryMessages(
+    history: ModelMessage[],
+    partial: QueryInterruptedStreamPartial
+  ): boolean {
+    const beforeLength = history.length
+    this.turnHistoryHelper.appendAssistantMessage(history, partial.assistantContent)
+    const appendedAssistant = history.length > beforeLength
+    const lines = [
+      'The previous sub-agent response stream was interrupted by a transient provider connection failure.',
+    ]
+    if (appendedAssistant) {
+      lines.push('The partial assistant text is preserved above. Continue from it without repeating it.')
+    }
+    if (partial.hasPendingToolCalls) {
+      lines.push(
+        'A tool call was incomplete and was not executed. If it is still needed, emit a fresh complete tool call with valid arguments.'
+      )
+    }
+    lines.push('Continue the subtask now and finish the requested answer.')
+    history.push(createInternalFollowUpMessage(lines.join('\n')))
+    return appendedAssistant
   }
 
   private emitUsageTelemetry(

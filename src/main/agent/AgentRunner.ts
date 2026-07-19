@@ -64,6 +64,7 @@ import type {
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
 import { type AgentSurfaceProfile, AgentSurfaceRegistry } from './AgentSurfaceProfile'
+import { AgentWorkflowCoordinator } from './AgentWorkflowCoordinator'
 import { CodingSessionTracker } from './CodingSessionTracker'
 import { type ModelRuntime } from './ModelRuntime'
 import { resolveSubAgentExecutionKey, type SubAgentDispatcher } from './SubAgentDispatcher'
@@ -140,6 +141,8 @@ class AgentRunner {
   private readonly primaryAgentProfile: SoloProfile
   /** 按需子智能体派发器。 */
   private readonly subAgentDispatcher: SubAgentDispatcher
+  /** 声明式 Workflow 到既有子智能体派发链的无特权桥。 */
+  private readonly workflowCoordinator: AgentWorkflowCoordinator
   /** 记忆领域服务，注入给工具和上下文构建器。 */
   private readonly memoryDomainService: MemoryDomain
   /** 知识领域服务，注入给工具和上下文构建器。 */
@@ -183,6 +186,7 @@ class AgentRunner {
     this.queryLoop = components.queryLoop
     this.primaryAgentProfile = components.primaryAgentProfile
     this.subAgentDispatcher = components.subAgentDispatcher
+    this.workflowCoordinator = new AgentWorkflowCoordinator(this.subAgentDispatcher)
     this.memoryDomainService = domainServices.memoryDomainService
     this.knowledgeDomainService = domainServices.knowledgeDomainService
     this.systemDomainService = domainServices.systemDomainService
@@ -531,6 +535,23 @@ class AgentRunner {
                 )
               }
               return this.subAgentDispatcher.dispatch({
+                input,
+                parentCtx: toolContext,
+                events,
+                config: dispatchConfig,
+              })
+            }
+          ),
+          runAgentWorkflow: optionalWhen(
+            surfaceRunPolicy.allowSubAgents,
+            async (input) => {
+              if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+                throw new AppError(
+                  'PERMISSION',
+                  'Agent workflows are only available from the project workspace.'
+                )
+              }
+              return this.workflowCoordinator.run({
                 input,
                 parentCtx: toolContext,
                 events,

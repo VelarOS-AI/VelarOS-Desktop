@@ -4,6 +4,7 @@ import {
   ArrowLineUpIcon,
   CaretDownIcon,
   CaretUpIcon,
+  TargetIcon,
 } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -25,6 +26,8 @@ const SCROLL_EDGE_THRESHOLD = 8
 const SECTION_SNAP_THRESHOLD = 12
 
 interface ChatScrollNavigatorProps {
+  followLocked: boolean
+  onFollowLockedChange: (locked: boolean) => void
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   transcriptNavigationRef?: RefObject<Nullable<ChatTranscriptNavigationHandle>>
 }
@@ -48,7 +51,9 @@ const EMPTY_NAVIGATOR_STATE: ScrollNavigatorState = {
 function collectDomSectionMetrics(scrollEl: HTMLDivElement): SectionMetric[] {
   const containerRect = scrollEl.getBoundingClientRect()
   const metrics: SectionMetric[] = []
-  const nodes = scrollEl.querySelectorAll<HTMLElement>('[data-message-id][data-message-role="user"]')
+  const nodes = scrollEl.querySelectorAll<HTMLElement>(
+    '[data-message-id][data-message-role="user"]'
+  )
 
   for (const node of nodes) {
     if (!node.dataset.messageId || node.offsetHeight <= 0) continue
@@ -121,6 +126,8 @@ function isSameNavigatorState(prev: ScrollNavigatorState, next: ScrollNavigatorS
 }
 
 function ChatScrollNavigatorInner({
+  followLocked,
+  onFollowLockedChange,
   scrollRef,
   transcriptNavigationRef,
 }: ChatScrollNavigatorProps): Nullable<ReactElement> {
@@ -214,61 +221,77 @@ function ChatScrollNavigatorInner({
     [scrollRef, transcriptNavigationRef]
   )
 
-  if (!navState.visible) return null
-
   return (
     <div className={styles.root}>
-      <div className={styles.rail}>
-        <IconButton
-          label={t('chat.scrollToTop')}
-          title={null}
-          size="icon"
-          shape="round"
-          className={styles.button}
-          onClick={scrollToTop}
-          disabled={navState.isAtTop}
-        >
-          <ArrowLineUpIcon size={16} weight="bold" />
-        </IconButton>
+      {navState.visible && (
+        <div className={styles.rail}>
+          <IconButton
+            label={t('chat.scrollToTop')}
+            title={null}
+            size="icon"
+            shape="round"
+            className={styles.button}
+            onClick={scrollToTop}
+            disabled={followLocked || navState.isAtTop}
+          >
+            <ArrowLineUpIcon size={16} weight="bold" />
+          </IconButton>
 
+          <IconButton
+            label={t('chat.scrollToPreviousSection')}
+            title={null}
+            size="icon"
+            shape="round"
+            className={styles.button}
+            onClick={() => {
+              jumpSection('previous')
+            }}
+            disabled={followLocked || !navState.hasPreviousSection}
+          >
+            <CaretUpIcon size={16} weight="bold" />
+          </IconButton>
+
+          <IconButton
+            label={t('chat.scrollToNextSection')}
+            title={null}
+            size="icon"
+            shape="round"
+            className={styles.button}
+            onClick={() => {
+              jumpSection('next')
+            }}
+            disabled={followLocked || !navState.hasNextSection}
+          >
+            <CaretDownIcon size={16} weight="bold" />
+          </IconButton>
+
+          <IconButton
+            label={t('chat.scrollToBottom')}
+            title={null}
+            size="icon"
+            shape="round"
+            className={styles.button}
+            onClick={scrollToBottom}
+            disabled={followLocked || navState.isAtBottom}
+          >
+            <ArrowLineDownIcon size={16} weight="bold" />
+          </IconButton>
+        </div>
+      )}
+
+      <div className={styles.followLayer}>
         <IconButton
-          label={t('chat.scrollToPreviousSection')}
+          label={t(followLocked ? 'chat.stopFollowing' : 'chat.keepFollowing')}
           title={null}
           size="icon"
           shape="round"
-          className={styles.button}
+          className={`${styles.button} ${styles.followButton} ${followLocked ? styles.followButtonActive : ''}`}
+          aria-pressed={followLocked}
           onClick={() => {
-            jumpSection('previous')
+            onFollowLockedChange(!followLocked)
           }}
-          disabled={!navState.hasPreviousSection}
         >
-          <CaretUpIcon size={16} weight="bold" />
-        </IconButton>
-
-        <IconButton
-          label={t('chat.scrollToNextSection')}
-          title={null}
-          size="icon"
-          shape="round"
-          className={styles.button}
-          onClick={() => {
-            jumpSection('next')
-          }}
-          disabled={!navState.hasNextSection}
-        >
-          <CaretDownIcon size={16} weight="bold" />
-        </IconButton>
-
-        <IconButton
-          label={t('chat.scrollToBottom')}
-          title={null}
-          size="icon"
-          shape="round"
-          className={styles.button}
-          onClick={scrollToBottom}
-          disabled={navState.isAtBottom}
-        >
-          <ArrowLineDownIcon size={16} weight="bold" />
+          <TargetIcon size={17} weight={followLocked ? 'fill' : 'bold'} />
         </IconButton>
       </div>
     </div>

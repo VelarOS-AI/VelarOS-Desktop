@@ -23,7 +23,7 @@ import {
   getProcessedActivitySummaryBoundaryIndex,
   type GoalCompletionActivitySummary,
   type MessageRenderSegment,
-  shouldRenderSegmentOutsideProcessedActivityDisclosure,
+  partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -184,8 +184,9 @@ function AssistantMessageSegmentsInner({
 }): ReactElement {
   const { locale } = useI18n()
   const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
-  const [consumedScheduledTaskProposalIds, setConsumedScheduledTaskProposalIds] =
-    useState<ReadonlySet<string>>(() => new Set())
+  const [consumedScheduledTaskProposalIds, setConsumedScheduledTaskProposalIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
   const shouldRevealStreamingText =
     isStreaming || recentlyStreamingMessageIdRef.current === messageId
 
@@ -235,10 +236,6 @@ function AssistantMessageSegmentsInner({
       }),
     [isStreaming, questionMessage, runMarker]
   )
-  const processedActivitySummaryBoundaryIndex = useMemo(
-    () => getProcessedActivitySummaryBoundaryIndex(visibleMessageRenderSegments),
-    [visibleMessageRenderSegments]
-  )
   const shouldUseProcessedActivityBoundary = useMemo(
     () =>
       shouldUseProcessedActivitySummaryBoundary({
@@ -247,8 +244,15 @@ function AssistantMessageSegmentsInner({
       }),
     [isStreaming, runMarker]
   )
+  const processedActivitySummaryBoundaryIndex = useMemo(
+    () =>
+      shouldUseProcessedActivityBoundary
+        ? getProcessedActivitySummaryBoundaryIndex(visibleMessageRenderSegments)
+        : -1,
+    [shouldUseProcessedActivityBoundary, visibleMessageRenderSegments]
+  )
   const hasFinalSummaryText =
-    shouldUseProcessedActivityBoundary && processedActivitySummaryBoundaryIndex > 0
+    shouldUseProcessedActivityBoundary && processedActivitySummaryBoundaryIndex >= 0
   const shouldAutoCollapseProcessedActivity =
     !isStreaming && recentlyStreamingMessageIdRef.current === messageId
   const segmentSuffixStates = useMemo(
@@ -369,7 +373,6 @@ function AssistantMessageSegmentsInner({
         key={segment.key}
         blocks={segment.blocks}
         defaultExpanded={isStreaming}
-        keepExpanded={isStreaming}
       >
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
@@ -384,7 +387,6 @@ function AssistantMessageSegmentsInner({
     let inlineActivityBlocks: ToolCallBlockType[] = []
     let inlineActivityAfterToolCallElements: ReactNode[] = []
     let inlineActivityKey: Nullable<string> = null
-    let activityLeadingElementRendered = false
     let trailingActivityElementRendered = false
 
     const collectActivityBlocks = (
@@ -399,7 +401,6 @@ function AssistantMessageSegmentsInner({
     }
 
     if (!hasFinalSummaryText && activityLeadingElement) {
-      activityLeadingElementRendered = true
       renderedSegments.push(
         <React.Fragment key="activity-leading">{activityLeadingElement}</React.Fragment>
       )
@@ -482,115 +483,74 @@ function AssistantMessageSegmentsInner({
     }
 
     if (hasFinalSummaryText) {
+      const { processedSegments, outsideSegments, trailingSegments } =
+        partitionProcessedActivitySummarySegments(
+          visibleMessageRenderSegments,
+          processedActivitySummaryBoundaryIndex,
+          { consumedScheduledTaskProposalIds }
+        )
+      const outsideSegmentKeys = new Set(outsideSegments.map((segment) => segment.key))
+      const processedSegmentKeys = new Set(processedSegments.map((segment) => segment.key))
       const processedActivityRenderers: ActivitySegmentRenderer[] = []
       const processedActivityBlocks: ToolCallBlockType[] = []
-      let processedActivityAfterToolCallElements: ReactNode[] = []
-      let processedActivityKey: Nullable<string> = null
-      let trailingActivityElementRendered = false
+      const postDisclosureElements: ReactNode[] = []
 
-      const hasPendingProcessedActivity = (): boolean =>
-        !processedActivityRenderers.isEmpty ||
-        !!(activityLeadingElement && !activityLeadingElementRendered)
-
-      const flushProcessedActivityDisclosure = (): void => {
-        if (!hasPendingProcessedActivity() && processedActivityAfterToolCallElements.isEmpty) return
-
-        const renderers = [...processedActivityRenderers]
-        const blocks = [...processedActivityBlocks]
-        const afterToolCallElements = [...processedActivityAfterToolCallElements]
-        const key = processedActivityKey
-        const includeLeadingElement = !!(activityLeadingElement && !activityLeadingElementRendered)
-        const includeTrailingElement = !!(
-          activityTrailingElement && !trailingActivityElementRendered
-        )
-        if (includeLeadingElement) {
-          activityLeadingElementRendered = true
-        }
-        if (includeTrailingElement) {
-          trailingActivityElementRendered = true
-        }
-        processedActivityRenderers.length = 0
-        processedActivityBlocks.length = 0
-        processedActivityAfterToolCallElements = []
-        processedActivityKey = null
-
-        const renderProcessedActivitySegments = (): ReactNode[] => {
-          const segments: ReactNode[] = []
-
-          if (includeLeadingElement && activityLeadingElement) {
-            segments.push(
-              <React.Fragment key="activity-leading">{activityLeadingElement}</React.Fragment>
-            )
-          }
-
-          segments.push(...renderers.map((renderSegment) => renderSegment()).filter(isPresent))
-
-          if (includeTrailingElement && activityTrailingElement) {
-            segments.push(
-              <React.Fragment key="activity-trailing">{activityTrailingElement}</React.Fragment>
-            )
-          }
-
-          return segments
-        }
-
-        if (!renderers.isEmpty || includeLeadingElement) {
-          renderedSegments.push(
-            <ToolActivityDisclosure
-              key={`processed-activity:${key ?? 'unknown'}`}
-              blocks={blocks}
-              autoCollapseOnMount={shouldAutoCollapseProcessedActivity}
-              label={getProcessedActivityDisclosureLabel(blocks, locale, {
-                goalCompletionSummary,
-                responseDurationMs,
-              })}
-              isRunning={false}
-            >
-              {() => renderProcessedActivitySegments()}
-            </ToolActivityDisclosure>
-          )
-        }
-
-        renderedSegments.push(...afterToolCallElements)
-      }
-
-      visibleMessageRenderSegments.forEach((segment, index) => {
-        if (index < processedActivitySummaryBoundaryIndex) {
-          if (
-            shouldRenderSegmentOutsideProcessedActivityDisclosure(segment, {
-              consumedScheduledTaskProposalIds,
-            })
-          ) {
-            flushProcessedActivityDisclosure()
-            const renderedSegment = renderMessageRenderSegment(segment)
-            if (renderedSegment) {
-              renderedSegments.push(renderedSegment)
-            }
-            pushAfterToolCallElements(segment)
-            return
-          }
-
-          processedActivityKey ??= segment.key
+      visibleMessageRenderSegments.forEach((segment) => {
+        if (processedSegmentKeys.has(segment.key)) {
           processedActivityRenderers.push(() => renderMessageRenderSegment(segment))
           collectActivityBlocks(segment, processedActivityBlocks)
-          processedActivityAfterToolCallElements.push(
-            ...renderAfterToolCallElements(segment, `processed-segment:${segment.key}`)
-          )
+        } else if (outsideSegmentKeys.has(segment.key)) {
+          const renderedSegment = renderMessageRenderSegment(segment)
+          if (renderedSegment) postDisclosureElements.push(renderedSegment)
+        } else {
           return
         }
 
-        const renderedSegment = renderMessageRenderSegment(segment)
-        if (!renderedSegment) return
-
-        if (index === processedActivitySummaryBoundaryIndex && hasPendingProcessedActivity()) {
-          flushProcessedActivityDisclosure()
-        }
-
-        renderedSegments.push(renderedSegment)
-        pushAfterToolCallElements(segment)
+        postDisclosureElements.push(
+          ...renderAfterToolCallElements(segment, `processed-segment:${segment.key}`)
+        )
       })
 
-      flushProcessedActivityDisclosure()
+      const includeLeadingElement = !!activityLeadingElement
+      if (!processedActivityRenderers.isEmpty || includeLeadingElement) {
+        const firstProcessedKey = processedSegments[0]?.key ?? 'leading'
+        renderedSegments.push(
+          <ToolActivityDisclosure
+            key={`processed-activity:${firstProcessedKey}`}
+            blocks={processedActivityBlocks}
+            autoCollapseOnMount={shouldAutoCollapseProcessedActivity}
+            label={getProcessedActivityDisclosureLabel(processedActivityBlocks, locale, {
+              goalCompletionSummary,
+              responseDurationMs,
+            })}
+            isRunning={false}
+          >
+            {() => [
+              ...(activityLeadingElement
+                ? [<React.Fragment key="activity-leading">{activityLeadingElement}</React.Fragment>]
+                : []),
+              ...processedActivityRenderers
+                .map((renderSegment) => renderSegment())
+                .filter(isPresent),
+              ...(activityTrailingElement
+                ? [
+                    <React.Fragment key="activity-trailing">
+                      {activityTrailingElement}
+                    </React.Fragment>,
+                  ]
+                : []),
+            ]}
+          </ToolActivityDisclosure>
+        )
+      }
+
+      // 所有从「已处理」提出来的卡片和工具锚点统一落在唯一分组下方。
+      renderedSegments.push(...postDisclosureElements)
+      trailingSegments.forEach((segment) => {
+        const renderedSegment = renderMessageRenderSegment(segment)
+        if (renderedSegment) renderedSegments.push(renderedSegment)
+        pushAfterToolCallElements(segment)
+      })
       return renderedSegments
     }
 

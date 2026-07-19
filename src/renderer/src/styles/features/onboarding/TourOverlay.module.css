@@ -843,7 +843,7 @@
 }
 
 .ctaButton {
-  @apply relative cursor-pointer overflow-hidden border-none;
+  @apply relative inline-flex cursor-pointer items-center gap-2 overflow-hidden border-none;
   flex: 0 0 auto;
   padding: 0.55rem 1rem;
   border-radius: var(--ui-radius-round);
@@ -858,6 +858,29 @@
   transition:
     transform var(--ui-transition-fast),
     box-shadow var(--ui-transition-fast);
+}
+
+.manualTourButton {
+  @apply cursor-pointer border bg-transparent;
+  flex: 0 0 auto;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--ui-radius-round);
+  border-color: var(--tour-hairline);
+  color: var(--tour-ink-soft);
+  font-size: var(--ui-font-body-sm);
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    border-color var(--ui-transition-fast),
+    color var(--ui-transition-fast),
+    background var(--ui-transition-fast);
+}
+
+.manualTourButton:hover,
+.manualTourButton:focus-visible {
+  border-color: rgba(var(--tour-control-accent-rgb), 0.55);
+  background: rgb(255 255 255 / 62%);
+  color: var(--tour-ink);
 }
 
 .ctaButton::after {

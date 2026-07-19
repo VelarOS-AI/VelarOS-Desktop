@@ -948,6 +948,10 @@ export const enUSMessages = {
     unpinFolder: 'Unpin folder',
     pinWorkspace: 'Pin workspace',
     unpinWorkspace: 'Unpin workspace',
+    sessionRunStatusRunning: 'Running',
+    sessionRunStatusBlocked: 'Blocked',
+    sessionRunStatusCompleted: 'Completed',
+    sessionRunStatusFailed: 'Failed',
     defaultFolderName: 'New Folder',
     sessionSearchTitle: 'Search sessions',
     sessionSearchAriaLabel: 'Search sessions',
@@ -1075,6 +1079,7 @@ export const enUSMessages = {
     workerThreadRoleSoloAgent: 'Solo Agent',
     workerThreadsGroupTitle: 'Sub-agent runs',
     workerThreadsGroupLabel: '{title} · {count} · {current}',
+    workerThreadsProcessedGroupLabel: 'Sub-agents {count}',
     workerThreadActivityLabel: '{name} · {status}',
     workerThreadActivityLabelWithMeta: '{name} · {status} · {meta}',
     workerThreadCoordinatorRole: 'Coordinator',
@@ -1501,6 +1506,8 @@ export const enUSMessages = {
     scrollToPreviousSection: 'Previous section',
     scrollToNextSection: 'Next section',
     scrollToBottom: 'Jump to bottom',
+    keepFollowing: 'Keep following',
+    stopFollowing: 'Stop following',
     manualTestWorkspaceListTitle: 'Workspace list',
     manualTestWorkspaceListDescription:
       'Verify that the model can read the current visible workspace state.',
@@ -3297,8 +3304,9 @@ export const enUSMessages = {
     welcomeTitle: 'Hi, welcome to VelarOS',
     welcomeTitleNamed: 'Hi, {name}',
     welcomeBody:
-      'Welcome to VelarOS. It is great to meet you.\nNext, we will tune a few basics to your preferences, then walk through the workspace, conversation management, and core capabilities that fit you best.',
-    welcomeCta: 'Start tour',
+      'Welcome to VelarOS. It is great to meet you.\nHajimi can guide you by voice: instead of clicking through a tour, say what you want to see or do and Hajimi will open it, explain it, and carry it out.',
+    welcomeCta: 'Explore manually',
+    welcomeVoiceCta: 'Let Hajimi guide me by voice',
     themeChoiceTitle: 'Choose a theme color',
     themeChoiceBody:
       'Pick one of these familiar colors for a quick start, or choose any color you like.',
@@ -3713,12 +3721,20 @@ export const enUSMessages = {
     petRealtimeOpeningLine: "Hi, I'm Hajimi.",
     petRealtimeContinuationPrompt:
       'The UI has already shown the fixed opening line “Hi, I’m Hajimi.” Do not repeat or rephrase it. Add only one very short, natural English sentence inviting the user to say what they want to do.',
+    petRealtimeOnboardingOpeningLine:
+      'Hi, I’m Hajimi. The tour stays on screen—say “start,” “next,” or read any visible option aloud.',
+    petRealtimeOnboardingContinuationPrompt:
+      'You are hosting the first-time VelarOS voice tour while the static tour remains visible in the main window. The UI already showed the fixed opening line; do not repeat it. Add one very short sentence saying you will operate the visible tour and invite the user to say “start” or read an option aloud. Until the first-time tour finishes, always use control_velaros_tour: use action=next for “start/next,” action=previous for “back/previous,” and action=choose with the user’s visible option wording copied into option. Execute one command at a time, then wait for the UI to change or the user to continue. Do not bypass the static tour with show_velaros_feature or open_velaros_page. The user must personally confirm system permissions, payment, account actions, external communication, and irreversible actions; never click those confirmations for them.',
     petRealtimeStop: 'End',
     petRealtimeConnecting: 'Connecting Hajimi…',
     petRealtimeListening: "I'm listening — just speak, meow.",
     petRealtimeSpeaking: 'Hajimi is speaking',
     petRealtimeActing: 'Hajimi is operating VelarOS…',
     petRealtimeFailed: 'Realtime voice is unavailable. Check model settings and microphone access.',
+    petRealtimeMicrophonePermissionDenied: 'Microphone access is blocked',
+    petRealtimeOpenMicrophoneSettings: 'Open System Settings',
+    petRealtimeOpenMicrophoneSettingsFailed:
+      'Could not open microphone settings. Open System Settings manually.',
     petClose: 'Quit Hajimi',
   },
   memory: {

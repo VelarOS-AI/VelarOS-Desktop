@@ -5,20 +5,17 @@
 // 地面真值用稳定事实字符串,断言保持容错。门判据:全程零工具调用失败(结尾全量扫)。
 //
 // 用法:bun tools/agent-lab/batteries/journey-browser.mjs
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { finalText } from '../analyze.mjs'
-import { command, waitForTranscript, waitIdle } from '../client.mjs'
+import { assistantTranscriptMarker, diffDebugToolSnapshots, finalText, latestDebugToolSnapshot } from '../analyze.mjs'
+import { command, getAssistantTranscriptMarker, waitForTranscript, waitIdle } from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_DIR = join(HERE, 'runs', `marathon-browser-${Date.now()}`)
 const SESSION = `marathon-browser-${Date.now()}`
-const LAB_DIR = join(homedir(), 'VelarLab', 'marathon-browser')
 
 const Rounds = [
   {
@@ -69,57 +66,61 @@ const Rounds = [
   },
   {
     id: 'B6-research-note',
-    message: `把这次稀有气体小调研总结成一份笔记保存到 ${LAB_DIR}/noble-gases.md:每种气体一行(名称/符号/原子序数/一个特性),结尾写"数据来源:Wikipedia"。`,
+    message: '把这次稀有气体小调研总结成一份 noble-gases.md 笔记，保存到当前 Browser 工作区（不要申请或切换任意系统目录）：每种气体一行(名称/符号/原子序数/一个特性)，结尾写"数据来源:Wikipedia"。',
     groundTruth: () => {
-      // browser 空间的文件写走 browser_files 到站点私有工作区(.data/storage/chat/sessions/<sid>/browser/<site>/),
-      // 不写任意绝对路径——这是空间沙箱的正确行为,不是失败。全盘搜产物真值。
-      const found = spawnSync('bash', ['-c', `grep -rl 'noble\\|稀有\\|He' ${JSON.stringify(join(homedir(), '.') )} 2>/dev/null; find ~/WebstormProjects/VelarOS-Desktop/.data/storage -path '*browser*' -name 'noble-gases.md' 2>/dev/null`], { encoding: 'utf8', timeout: 20_000 }).stdout || ''
-      const file = found.trim().split('\n').filter(Boolean)[0]
-      const c = file && existsSync(file) ? readFileSync(file, 'utf8') : ''
+      // produce_artifact 的合法 Browser 产物落在本会话 workspace/.velaros/artifacts；只验本会话精确文件，
+      // 禁止用 home 全盘 grep 后取第一项（会把别的项目/历史会话误当本轮真值）。
+      const file = join(
+        process.cwd(),
+        '.data',
+        'storage',
+        'chat',
+        'sessions',
+        SESSION,
+        'workspace',
+        '.velaros',
+        'artifacts',
+        'markdown',
+        'noble-gases.md'
+      )
+      const c = existsSync(file) ? readFileSync(file, 'utf8') : ''
       const hits = ['He', 'Ne', 'Ar'].filter((s) => c.includes(s)).length
-      return { ok: c.length > 120 && hits >= 3, detail: `${c.length}chars 符号=${hits}/3 @${file ? 'browser-ws' : '未找到'}` }
+      return { ok: c.length > 120 && hits >= 3, detail: `${c.length}chars 符号=${hits}/3 @${existsSync(file) ? 'session-artifact' : '未找到'}` }
     },
   },
 ]
 
-async function health(sessionId) {
-  const r = await command({ kind: 'get_debug', sessionId, limit: 3, full: true }).catch(() => null)
+async function healthSnapshot(sessionId) {
+  const r = await command({ kind: 'get_debug', sessionId, limit: 1, full: true }).catch(() => null)
+  return latestDebugToolSnapshot(r?.data ?? null)
+}
+
+async function health(sessionId, before) {
+  const r = await command({ kind: 'get_debug', sessionId, limit: 1, full: true }).catch(() => null)
   const data = r?.data ?? {}
   const c = data.context ?? {}
-  let toolErrors = 0
-  let toolCalls = 0
-  let lastTurnToolCalls = 0
-  const turns = data.turns ?? []
-  for (const t of turns) {
-    for (const m of t.messages ?? []) {
-      if (!Array.isArray(m?.content)) continue
-      for (const p of m.content) {
-        if (p?.type === 'tool-call') {
-          toolCalls += 1
-          if (t === turns[turns.length - 1]) lastTurnToolCalls += 1
-        }
-        if (p?.type === 'tool-result' && /isError|"error"|VALIDATION/.test(JSON.stringify(p.output ?? '').slice(0, 300))) toolErrors += 1
-      }
-    }
-  }
+  const snapshot = latestDebugToolSnapshot(data)
+  const delta = diffDebugToolSnapshots(before, snapshot)
   return {
     percent: c.lastContextUsageEstimate?.percent,
     compactionGen: c.handoffSuggestion?.compactionGenerations,
-    toolCalls,
-    lastTurnToolCalls,
-    toolErrors,
+    toolCalls: delta.firedTools.length,
+    lastTurnToolCalls: delta.firedTools.length,
+    toolErrors: delta.failures.length,
+    failures: delta.failures,
   }
 }
 
 async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
-  mkdirSync(LAB_DIR, { recursive: true })
   console.info(`▶ 浏览器旅程 会话=${SESSION}\n  归档 → ${RUN_DIR}`)
 
   const records = []
   for (const round of Rounds) {
     const startedAt = Date.now()
     console.info(`\n── ${round.id} ──`)
+    const transcriptMarker = await getAssistantTranscriptMarker(SESSION)
+    const beforeHealth = await healthSnapshot(SESSION)
     const sent = await command({
       kind: 'send_task',
       sessionId: SESSION,
@@ -127,11 +128,15 @@ async function main() {
       message: round.message,
     })
     if (!sent?.ok) throw new Error(`${round.id} send 失败: ${JSON.stringify(sent?.error)}`)
-    const wait = await waitIdle(SESSION, { timeoutMs: 1_200_000, autoApprove: true })
-    const data = await waitForTranscript(SESSION, (t) => finalText(t ?? {}).trim().length > 0, { timeoutMs: 20_000 })
+    const wait = await waitIdle(SESSION, { timeoutMs: 1_200_000, autoApprove: true, afterAssistantMarker: transcriptMarker })
+    const data = await waitForTranscript(
+      SESSION,
+      (t) => assistantTranscriptMarker(t) !== transcriptMarker && finalText(t ?? {}).trim().length > 0,
+      { timeoutMs: 20_000 }
+    )
     const answer = finalText(data ?? {})
     const durationMs = Date.now() - startedAt
-    const h = await health(SESSION)
+    const h = await health(SESSION, beforeHealth)
     const gt = round.groundTruth(answer, h)
     records.push({ round: round.id, durationMs, timedOut: !!wait.timedOut, groundTruth: gt, health: h, answerHead: answer.slice(0, 150) })
     // app 健康守卫:连续空答=app 挂了(如被 codex 重启),中止而非整夜空跑。
@@ -142,25 +147,13 @@ async function main() {
     await writeFile(join(RUN_DIR, 'progress.json'), JSON.stringify({ sessionId: SESSION, records }, null, 2))
   }
 
-  // 门判据:整会话全量扫工具失败。
-  const finalSweep = await command({ kind: 'get_debug', sessionId: SESSION, limit: 60, full: true }).catch(() => null)
-  const failures = []
-  for (const t of finalSweep?.data?.turns ?? []) {
-    for (const m of t.messages ?? []) {
-      if (!Array.isArray(m?.content)) continue
-      for (const p of m.content) {
-        if (p?.type !== 'tool-result') continue
-        const s = JSON.stringify(p.output ?? '').slice(0, 400)
-        if (/isError|tool_execution_failed|VALIDATION|schema_validation_failed/.test(s)) failures.push({ tool: p.toolName, sample: s.slice(0, 200) })
-      }
-    }
-  }
+  const failures = records.flatMap((record) => record.health.failures ?? [])
 
   const passed = records.filter((r) => r.groundTruth.ok).length
   await writeFile(join(RUN_DIR, 'report.json'), JSON.stringify({ sessionId: SESSION, passed, total: records.length, failures, records }, null, 2))
   console.info(`\n▶ 浏览器旅程完成:${passed}/${records.length} 轮通过 · 工具调用失败 ${failures.length}(门=0)· ${RUN_DIR}/report.json`)
   for (const f of failures.slice(0, 8)) console.info(`  ⚠ ${f.tool}: ${f.sample}`)
-  if (failures.length > 0) process.exitCode = 1
+  if (failures.length > 0 || passed !== records.length) process.exitCode = 1
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

@@ -2,6 +2,7 @@ import { confirmationTools } from '../../../execution/domain/Confirmation.tool'
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { activeDirectiveTools } from './ActiveDirectives.tool'
+import { agentWorkflowTools } from './AgentWorkflow.tool'
 import { backgroundJobTools } from './BackgroundJobs.tool'
 import { categoriesTools } from './Categories.tool'
 import { cliConnectorTools } from './CliConnectors'
@@ -31,6 +32,7 @@ const rawBuiltinTools = {
   ...scheduledTaskProposalTools,
   ...flagTaskTools,
   ...dispatchAgentTools,
+  ...agentWorkflowTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,
   ...contextDistillTools,

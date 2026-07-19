@@ -46,6 +46,7 @@ import type {
 } from '@utils/chat/chatStatus.utils'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
 import { StyleUtils } from '@utils/style/style.utils'
+import { getLatestPlanToolCallId } from '@utils/tool/planToolBlock.utils'
 import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
@@ -61,14 +62,14 @@ const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
 function createPlanAwareToolActivityExclusionPredicate(
-  latestPlanUpdateToolCallId?: LooseOptional<string>
+  latestMessagePlanToolCallId: Nullable<string>
 ): ToolActivitySummaryExclusionPredicate {
   return (block) => {
     const isExcluded = isToolActivitySummaryExcludedToolCall(block)
 
     if (block.toolName === 'update_plan')
-      return latestPlanUpdateToolCallId
-        ? block.toolCallId === latestPlanUpdateToolCallId
+      return latestMessagePlanToolCallId
+        ? block.toolCallId === latestMessagePlanToolCallId
         : isExcluded
 
     return isExcluded
@@ -86,9 +87,9 @@ export function AssistantMessageBubble({
   inlineNoticeRuntimeSource = null,
   showToolDetails = true,
   hidePlanToolBlocks = false,
+  hiddenPlanToolCallId = null,
   hideGoalToolBlocks = false,
   planUpdateIndexByToolCallId,
-  latestPlanUpdateToolCallId,
   activeWorkspaceRoot = null,
   workspaceRoots = EmptyWorkspaceRoots,
   canShowFileChangeSummary = true,
@@ -115,6 +116,7 @@ export function AssistantMessageBubble({
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
+  hiddenPlanToolCallId?: LooseOptional<string>
   hideGoalToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
@@ -206,12 +208,13 @@ export function AssistantMessageBubble({
   } = useMemo(() => {
     const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails, {
       hidePlanToolBlocks,
+      hiddenPlanToolCallId,
       hideGoalToolBlocks,
       activeUserActionCardIds,
       showThinkingProcess,
     })
     const isPlanAwareToolActivityExcluded = createPlanAwareToolActivityExclusionPredicate(
-      latestPlanUpdateToolCallId
+      getLatestPlanToolCallId(message.blocks)
     )
     const nextRenderableSegments = buildToolRenderSegments(visibleBlocks, undefined, {
       isToolActivitySummaryExcludedToolCall: isPlanAwareToolActivityExcluded,
@@ -231,7 +234,7 @@ export function AssistantMessageBubble({
     activeUserActionCardIds,
     hideGoalToolBlocks,
     hidePlanToolBlocks,
-    latestPlanUpdateToolCallId,
+    hiddenPlanToolCallId,
     message,
     showThinkingProcess,
     showToolDetails,

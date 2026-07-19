@@ -75,14 +75,18 @@ const write = defineSystemTool<{
 }>({
   name: 'write',
   role: 'edit',
-  summary: '写入或创建系统路径上的文本文件。',
-  suitable: ['创建小型文本文件、配置片段或命令产物。'],
-  forbidden: ['不要覆盖已有文件而不显式设置 overwrite=true。'],
-  usage: ['传 path 和 content；覆盖已有文件时必须传 overwrite=true。'],
-  examples: [{ path: '~/agent-note.txt', content: 'hello\n', overwrite: true }],
+  summary: '写入或创建系统路径上的文本文件（默认覆盖已有文件）。',
+  suitable: ['创建或整体重写小型文本文件、配置片段或命令产物。'],
+  forbidden: ['只想改文件的一小段时用 edit 做精确替换，不要用 write 整体重写。'],
+  usage: [
+    '传 path 和 content；已存在的文件默认直接覆盖，无需额外参数。',
+    '只想在文件不存在时创建、绝不覆盖，才传 overwrite=false。',
+  ],
+  examples: [{ path: '~/agent-note.txt', content: 'hello\n' }],
   notes: [
     '只接受文本内容；二进制写入不在本工具范围内。',
     'content 是 JSON 解析后的原始字符串；字面 \\n 按两个字符写入。',
+    '结果里的 created=false 表示覆盖了已有文件；系统敏感路径（~/.ssh、shell 启动文件、/etc 等）覆盖前会走用户确认。',
   ],
   schema: z.object({
     path: z.string().min(1).describe(parameterDescription({ description: '目标文件路径。' })),
@@ -92,8 +96,8 @@ const write = defineSystemTool<{
     })),
     overwrite: z.boolean().optional().describe(
       parameterDescription({
-        description: '是否覆盖已有文件。',
-        notes: ['默认 false；文件已存在且未传 true 时会拒绝写入。'],
+        description: '文件已存在时是否覆盖。',
+        notes: ['默认 true（write 语义就是把内容写到该路径）；传 false 表示「仅创建」，文件已存在则拒绝写入。'],
       })
     ),
     maxBytes: z

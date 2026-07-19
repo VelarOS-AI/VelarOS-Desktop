@@ -49,6 +49,7 @@ const ProposalModeAllowedNonInspectToolNames = new Set([
   'produce_artifact',
   'browser_files',
   'dispatch_agent',
+  'run_agent_workflow',
   'read_background_job_output',
   'wait_background_jobs',
   'cancel_background_job',

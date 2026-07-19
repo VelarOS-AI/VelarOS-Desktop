@@ -65,6 +65,7 @@ export interface ChatSessionPaneSurfaceProps {
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
   conversation: ChatConversationState
+  followLocked: boolean
   isLanding: boolean
   landingWorkspaceControl?: Pick<
     WorkspaceSessionControlProps,
@@ -92,6 +93,7 @@ export interface ChatSessionPaneSurfaceProps {
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  onFollowLockedChange: (locked: boolean) => void
 }
 
 export function ChatSessionPaneSurface({
@@ -100,6 +102,7 @@ export function ChatSessionPaneSurface({
   composerControl,
   composerDensity = 'default',
   conversation,
+  followLocked,
   isLanding,
   landingWorkspaceControl,
   landingSideLayout = 'default',
@@ -118,6 +121,7 @@ export function ChatSessionPaneSurface({
   onOpenWorkerThread,
   onOpenWorkspacePath,
   onReviewFileChanges,
+  onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
   // PERF GUARD: composer 是每个可交互会话的必需 UI，必须与 transcript 同批解析和提交。
@@ -146,6 +150,7 @@ export function ChatSessionPaneSurface({
           browserScreenshotDisplayMode={browserScreenshotDisplayMode}
           conversation={conversation}
           conversationRefreshKey={conversationRefreshKey}
+          followLocked={followLocked}
           isLanding={isLanding}
           landingSideLayout={landingSideLayout}
           workspaceControl={landingWorkspaceControl}
@@ -184,6 +189,7 @@ export function ChatSessionPaneSurface({
             !conversationReadOnly,
             capabilities.execution.dismissStickyDockItem
           )}
+          onFollowLockedChange={onFollowLockedChange}
           onResolvePreflightUserActionCard={optionalWhen(
             !conversationReadOnly,
             capabilities.composer.resolvePlanModePreflightCard

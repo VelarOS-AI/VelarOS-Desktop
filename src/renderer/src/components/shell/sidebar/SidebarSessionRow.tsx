@@ -24,6 +24,16 @@ import {
   type SidebarSessionRowControl,
 } from './sidebarSessionList.shared'
 import {
+  resolveSidebarSessionRunIndicator,
+  shouldShowSidebarSessionRunIndicator,
+  type SidebarSessionRunIndicatorTone,
+} from './sidebarSessionRunIndicator.pure'
+import {
+  readSidebarRunIndicatorFeatureActivatedAt,
+  readSidebarRunIndicatorViewedKey,
+  writeSidebarRunIndicatorViewedKey,
+} from './sidebarSessionRunIndicatorStore'
+import {
   buildSidebarSessionTitleAnimationFrames,
   getSidebarSessionTitleAnimationStepMs,
   getSidebarSessionTitleDoneFrame,
@@ -50,9 +60,15 @@ interface SessionTitleRenderState {
 export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactElement {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
+  const { session, state, actions } = control
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
   const [marqueeActive, setMarqueeActive] = useState(false)
-  const { session, state, actions } = control
+  const [runIndicatorFeatureActivatedAt] = useState(() =>
+    readSidebarRunIndicatorFeatureActivatedAt()
+  )
+  const [viewedRunIndicatorKey, setViewedRunIndicatorKey] = useState<Nullable<string>>(() =>
+    readSidebarRunIndicatorViewedKey(session.memberSessionId)
+  )
   const actionsLatest = useLatest(actions)
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
   const canRenameSession = isSidebarSessionRenameAllowed(session)
@@ -79,6 +95,42 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
   const isDeletingThisSession = control.deletingSessionId === session.id
+  const runIndicator = resolveSidebarSessionRunIndicator({
+    interactionState: session.interactionState,
+    runtimeStatus: session.runtimeStatus,
+    lastRunStartedAt: session.lastRunStartedAt,
+    lastRunFinishedAt: session.lastRunFinishedAt,
+    updatedAt: session.updatedAt,
+  })
+  const showRunIndicator = shouldShowSidebarSessionRunIndicator(
+    runIndicator,
+    viewedRunIndicatorKey,
+    runIndicatorFeatureActivatedAt
+  )
+
+  const getRunIndicatorLabel = (tone: SidebarSessionRunIndicatorTone): string => {
+    switch (tone) {
+      case 'running':
+        return t('sidebar.sessionRunStatusRunning')
+      case 'blocked':
+        return t('sidebar.sessionRunStatusBlocked')
+      case 'completed':
+        return t('sidebar.sessionRunStatusCompleted')
+      case 'failed':
+        return t('sidebar.sessionRunStatusFailed')
+    }
+  }
+
+  const markRunIndicatorViewed = (): void => {
+    if (!runIndicator) return
+
+    writeSidebarRunIndicatorViewedKey(session.memberSessionId, runIndicator.key)
+    setViewedRunIndicatorKey(runIndicator.key)
+  }
+
+  useEffect(() => {
+    setViewedRunIndicatorKey(readSidebarRunIndicatorViewedKey(session.memberSessionId))
+  }, [session.memberSessionId])
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -206,11 +258,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         className={styles.sessionMain}
         disabled={isDeletingThisSession}
         onClick={() => {
+          markRunIndicatorViewed()
           actions.onSelectSession(session.id, session.memberSessionId)
           actions.onNavigateChat()
         }}
       >
-        <SidebarSessionWorkspaceIcon space={session.workspaceSpace} running={session.isStreaming} />
+        <SidebarSessionWorkspaceIcon
+          space={session.workspaceSpace}
+          running={runIndicator?.tone === 'running'}
+        />
         {isEditing ? (
           <Input
             value={state.editingTitle}
@@ -248,6 +304,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
               {titleRenderState.frame.text}
             </SidebarMarqueeTitle>
           </span>
+        )}
+        {!isEditing && showRunIndicator && runIndicator && (
+          <span
+            className={styles.sessionRunIndicator}
+            data-tone={runIndicator.tone}
+            role="status"
+            aria-label={getRunIndicatorLabel(runIndicator.tone)}
+            title={getRunIndicatorLabel(runIndicator.tone)}
+          />
         )}
       </Button>
 

@@ -152,6 +152,10 @@ export interface ChatSessionListItem {
   createdAt: number
   updatedAt: number
   isStreaming: boolean
+  interactionState: ChatSessionInteractionState
+  runtimeStatus: ChatRuntimeState['status']
+  lastRunStartedAt: Nullable<number>
+  lastRunFinishedAt: Nullable<number>
   isEmpty: boolean
   crewAgentRuns: ChatSession['crewAgentRuns']
 }
