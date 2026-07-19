@@ -39,8 +39,12 @@ function ensureSdpTerminator(sdp: string): string {
 const HajimiRealtimeInstructions = [
   '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
   '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
-  '使用自然、亲和、清晰的女性声线，语速略慢，像耐心的产品向导；不要夸张表演。',
+  '使用自然、温柔、有活力的年轻女性声线，像耐心的小姐姐产品向导；避免播报腔、机械停顿和夸张表演。',
   '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
+  '收到 VelarOS Hooks 调试注入的模拟用户话语时，用“Codex 给我的指令是：……”自然交代指令来源，然后立即继续引导；不要说“我会先复述你的话”或念调试标签。',
+  'open_velaros_onboarding 用于按用户要求打开或重新打开新手引导；close_velaros_onboarding 用于关闭当前新手引导但保留哈基米；',
+  'inspect_velaros_tour 用于读取主窗口当前引导的标题、说明、可见选项、已选选项和可执行动作；主持引导时必须先读取再提问；',
+  '当 visibleOptions 中有用户指定的选项时，必须用 control_velaros_tour 的 choose 和界面原文选择；choose 的含义是确保选中，selectedOptions 已包含该项时不会反向取消；activate 只用于没有可见选项的单一高亮控件。',
   'control_velaros_tour 只用于仍显示在主窗口的首次引导，代替用户操作当前引导里的按钮或可见选项；',
   'show_velaros_feature 用于在语音引导中打开并聚光讲解指定功能；',
   'open_velaros_page 用于打开 VelarOS 页面或设置；',
@@ -52,6 +56,24 @@ const HajimiRealtimeInstructions = [
 ].join('\n')
 
 const HajimiRealtimeTools = [
+  {
+    type: 'function',
+    name: 'open_velaros_onboarding',
+    description: '在主窗口打开或重新打开 VelarOS 新手引导，并进入哈基米语音陪同模式。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    type: 'function',
+    name: 'close_velaros_onboarding',
+    description: '关闭主窗口当前的新手引导；只关闭引导，不关闭哈基米。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    type: 'function',
+    name: 'inspect_velaros_tour',
+    description: '读取主窗口当前可见的新手引导内容，以便结合实际选项主动讲解和提问。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
   {
     type: 'function',
     name: 'control_velaros_tour',
@@ -275,6 +297,8 @@ export class RealtimeAudioService {
         transport: 'velar-openai-webrtc',
         value: 'velar-managed',
         realtimeEndpoint: 'velar://realtime/calls',
+        // Desktop 在首个音频响应前统一切到当前产品选定的自然女声。
+        voice: DefaultSystemConfig.realtimeAudio.providers.openai.voice,
         ...this.companionContextPatch(),
       }
       log.info('Velar 实时语音信令描述已就绪', {

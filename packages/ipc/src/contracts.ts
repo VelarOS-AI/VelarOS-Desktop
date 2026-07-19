@@ -406,6 +406,7 @@ export interface PetVoiceGuideFeatureRequest {
 }
 
 export type PetOnboardingTourAction =
+  | 'open'
   | 'next'
   | 'previous'
   | 'skip-step'
@@ -419,10 +420,26 @@ export interface PetOnboardingTourCommandRequest {
   option?: string
 }
 
+/** 主界面提供给哈基米的当前引导快照；只包含引导层文案，不采集页面业务内容。 */
+export interface PetOnboardingTourContext {
+  stepId: string
+  stepNumber: number
+  totalSteps: number
+  title: string
+  body: string
+  visibleText: string
+  visibleOptions: readonly string[]
+  /** visibleOptions 中当前已经处于选中状态的选项。 */
+  selectedOptions: readonly string[]
+  availableActions: readonly PetOnboardingTourAction[]
+  anchorLabel?: string
+}
+
 /** 主进程 → 宠物窗的管家回复推送；error 走错误码由渲染层 i18n 成状态提示。 */
 export type PetChatReplyEvent =
   | { kind: 'wake' }
   | { kind: 'start-realtime-onboarding' }
+  | { kind: 'debug-realtime-input'; text: string; repeat: boolean }
   | { kind: 'reply'; text: string; autoDismissMs?: number; speak?: boolean }
   | { kind: 'error'; code: 'model-missing' | 'failed' }
 
@@ -739,6 +756,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Pet_ControlOnboardingTour]: IpcRequestContract<
     PetOnboardingTourCommandRequest,
     { dispatched: boolean }
+  >
+  [IpcChannel.Pet_GetOnboardingTourContext]: IpcRequestContract<
+    undefined,
+    Nullable<PetOnboardingTourContext>
+  >
+  [IpcChannel.Onboarding_SetVoiceTourContext]: IpcRequestContract<
+    Nullable<PetOnboardingTourContext>,
+    { updated: boolean }
   >
 
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>

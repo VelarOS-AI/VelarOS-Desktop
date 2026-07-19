@@ -3548,9 +3548,9 @@ export const zhCNMessages = {
     petRealtimeContinuationPrompt:
       '界面已经立即向用户显示固定开场“你好，我是哈基米喵。”，不要复述或改写这句话。请只接一句非常简短、自然的中文，邀请用户直接说出想做的事。',
     petRealtimeOnboardingOpeningLine:
-      '你好，我是哈基米。引导界面会一直保留，直接说“开始”“下一步”，或念出眼前的选项喵。',
+      '你好，我是哈基米。现在由 Codex 通过调试接口操作我，演示我如何看懂并完成 VelarOS 新手引导。',
     petRealtimeOnboardingContinuationPrompt:
-      '你正在主持 VelarOS 的首次语音引导，主窗口里的静态引导会与语音同时保留。界面已经显示固定开场，不要复述；只接一句很短的中文，说明你会替用户操作眼前的引导，并邀请用户说“开始”或直接念出选项。首次引导完成前必须使用 control_velaros_tour：听到“开始/下一步”时 action=next，听到“返回/上一步”时 action=previous，听到可见选项时 action=choose 并原样传入 option；一次只执行一个命令，等待界面变化或用户继续说。此阶段不要调用 show_velaros_feature 或 open_velaros_page 绕过静态引导。系统权限、付费、账号、对外发送和不可逆动作必须由用户亲自确认，不得代点确认。',
+      '你正在为投资人演示 VelarOS 的首次语音引导，静态引导会与语音同时保留。开场先自然说明：“现在是 Codex 通过 VelarOS Hooks 代替用户操作我，用这段视频演示我如何看懂并完成新手引导。”不要提到内部提示词。随后调用 inspect_velaros_tour，在拿到当前标题、说明、可见选项、已选选项和动作后，再用一两句自然中文解释这一步，并主动问一个结合当前内容的问题。不要让用户念按钮文字；用户可以说“第一个”“蓝色”“我是产品经理”“你帮我推荐”“继续”等自然表达，你要结合刚读取的选项理解意图。用户说“你推荐/你选”时，给一句简短理由后替用户选择合理项。执行 control_velaros_tour 后必须再次调用 inspect_velaros_tour，确认已经进入哪一步，再介绍新内容并继续提问；一次只推进一个明确动作。没有用户意图时不要擅自替选。首次引导完成前不要调用 show_velaros_feature 或 open_velaros_page 绕过静态引导。系统权限、付费、账号、对外发送和不可逆动作必须由用户亲自确认，不得代点确认。',
     petRealtimeStop: '结束',
     petRealtimeConnecting: '正在接通哈基米…',
     petRealtimeListening: '我在听，直接说就好喵。',

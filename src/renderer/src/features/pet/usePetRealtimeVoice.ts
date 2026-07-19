@@ -43,6 +43,7 @@ const PetVoiceGuideFeatures = new Set<PetVoiceGuideFeature>([
   'velaros-control',
 ])
 const PetOnboardingTourActions = new Set<PetOnboardingTourAction>([
+  'open',
   'next',
   'previous',
   'skip-step',
@@ -71,7 +72,21 @@ export interface PetRealtimeVoiceModel {
   errorCode: Nullable<PetRealtimeVoiceErrorCode>
   active: boolean
   start: (options: PetRealtimeVoiceStartOptions) => Promise<void>
+  /** Hooks 调试专用：把文字作为一轮模拟用户语音注入当前实时会话。 */
+  injectDebugTurn: (message: string, repeat?: boolean) => boolean
   stop: () => void
+}
+
+export function buildPetDebugSimulatedUserPrompt(message: string, repeat = true): string {
+  const original = message.trim().slice(0, 2_000)
+  return [
+    '[VelarOS Hooks debug simulated user turn]',
+    `模拟用户原话：${JSON.stringify(original)}`,
+    repeat
+      ? `回答开头直接自然地说“Codex 给我的指令是：${original}。”，然后立即把这句话当成真实指令继续响应和操作。不要说“我会先复述你的话”、调试标签或“模拟用户原话”。`
+      : '把引号里的话当成用户真实表达直接响应和操作，不要念标签。',
+    '如果正在主持新手引导，先调用 inspect_velaros_tour 读取当前界面，再结合可见内容提问或执行用户选择。',
+  ].join('\n')
 }
 
 function stopMediaStream(stream: MediaStream): void {
@@ -208,6 +223,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   const [errorMessage, setErrorMessage] = useState<Nullable<string>>(null)
   const [errorCode, setErrorCode] = useState<Nullable<PetRealtimeVoiceErrorCode>>(null)
   const sessionRef = useRef<Nullable<PetRealtimeTransport>>(null)
+  const pendingDebugPromptsRef = useRef<string[]>([])
   const transcriptRef = useRef('')
   const fixedOpeningVisibleRef = useRef(false)
   const startGenerationRef = useRef(0)
@@ -230,6 +246,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     disposePendingStart()
     disposeSession()
     transcriptRef.current = ''
+    pendingDebugPromptsRef.current = []
     fixedOpeningVisibleRef.current = false
     setTranscript('')
     setErrorMessage(null)
@@ -249,6 +266,24 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     async (call: PetRealtimeFunctionCall): Promise<Record<string, unknown>> => {
       const args = call.arguments
       switch (call.name) {
+        case 'open_velaros_onboarding': {
+          const result = await rendererIpc.app.petControlOnboardingTour({ action: 'open' })
+          return result.dispatched
+            ? { ok: true, result: { opened: true } }
+            : { ok: false, error: 'the main window is unavailable' }
+        }
+        case 'close_velaros_onboarding': {
+          const result = await rendererIpc.app.petControlOnboardingTour({ action: 'exit' })
+          return result.dispatched
+            ? { ok: true, result: { closed: true } }
+            : { ok: false, error: 'the main window is unavailable' }
+        }
+        case 'inspect_velaros_tour': {
+          const context = await rendererIpc.app.petGetOnboardingTourContext()
+          return context
+            ? { ok: true, result: { tourVisible: true, context } }
+            : { ok: true, result: { tourVisible: false } }
+        }
         case 'control_velaros_tour': {
           const action = firstNonBlankString(args, 'action') as PetOnboardingTourAction
           if (!PetOnboardingTourActions.has(action))
@@ -258,10 +293,10 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
             return { ok: false, error: 'visible option text is required' }
           const result = await rendererIpc.app.petControlOnboardingTour({
             action,
-            ...(option ? { option } : {}),
+            option: toOptional(option),
           })
           return result.dispatched
-            ? { ok: true, result: { action, ...(option ? { option } : {}) } }
+            ? { ok: true, result: { action, option: toOptional(option) } }
             : { ok: false, error: 'the visible onboarding tour is unavailable' }
         }
         case 'show_velaros_feature': {
@@ -365,11 +400,21 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     sessionRef.current?.sendFunctionOutputs(outputs)
   })
 
+  const injectDebugTurn = useMemoizedFn((message: string, repeat = true): boolean => {
+    const prompt = buildPetDebugSimulatedUserPrompt(message, repeat)
+    if (message.trim().isBlank) return false
+    if (sessionRef.current?.sendUserText(prompt)) return true
+    if (state !== 'connecting') return false
+    pendingDebugPromptsRef.current.push(prompt)
+    return true
+  })
+
   const start = useMemoizedFn(async (options: PetRealtimeVoiceStartOptions): Promise<void> => {
     if (state !== 'idle' && state !== 'error') return
     const generation = ++startGenerationRef.current
     disposePendingStart()
     disposeSession()
+    pendingDebugPromptsRef.current = []
     const startController = new AbortController()
     startAbortRef.current = startController
     const timers = new TimerScope({ name: 'PetRealtimeVoice.start' })
@@ -492,9 +537,11 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
         return
       }
       sessionRef.current = session
+      pendingDebugPromptsRef.current.splice(0).forEach((prompt) => session.sendUserText(prompt))
     } catch (error) {
       if (generation !== startGenerationRef.current) return
       log.warn('哈基米实时语音连接失败', error)
+      pendingDebugPromptsRef.current = []
       disposeSession()
       setErrorMessage(AppError.getMessage(error))
       setErrorCode(classifyPetRealtimeVoiceError(error))
@@ -512,6 +559,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
     errorCode,
     active: state !== 'idle' && state !== 'error',
     start,
+    injectDebugTurn,
     stop,
   }
 }

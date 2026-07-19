@@ -94,8 +94,18 @@ void test('enables realtime voice by default without overriding an explicit opt-
 
   const persisted = normalizer.toPersistedStore(defaults)
   persisted.system!.realtimeAudio!.enabled = false
+  persisted.system!.realtimeAudio!.providers!.openai!.voice = 'coral'
+  persisted.system!.realtimeAudio!.providers!.google!.voice = 'Kore'
   const normalized = normalizer.normalizeStore(persisted)
   assert.equal(normalized.system.realtimeAudio.enabled, false)
+  assert.equal(normalized.system.realtimeAudio.providers.openai.voice, 'marin')
+  assert.equal(normalized.system.realtimeAudio.providers.google.voice, 'Aoede')
+
+  persisted.system!.realtimeAudio!.providers!.openai!.voice = 'shimmer'
+  persisted.system!.realtimeAudio!.providers!.google!.voice = 'Puck'
+  const customized = normalizer.normalizeStore(persisted)
+  assert.equal(customized.system.realtimeAudio.providers.openai.voice, 'shimmer')
+  assert.equal(customized.system.realtimeAudio.providers.google.voice, 'Puck')
 })
 
 void describe('RealtimeAudioService', () => {
@@ -176,6 +186,9 @@ void describe('RealtimeAudioService', () => {
     assert.deepEqual(
       body.session.tools.map(({ name }) => name),
       [
+        'open_velaros_onboarding',
+        'close_velaros_onboarding',
+        'inspect_velaros_tour',
         'control_velaros_tour',
         'show_velaros_feature',
         'open_velaros_page',
@@ -250,6 +263,7 @@ void describe('RealtimeAudioService', () => {
       transport: 'velar-openai-webrtc',
       value: 'velar-managed',
       realtimeEndpoint: 'velar://realtime/calls',
+      voice: 'marin',
     })
     assert.equal(requestCount, 1)
     assert.deepEqual(await service.createWebRtcCall({ sdp: 'v=0\r\no=desktop-offer' }), {

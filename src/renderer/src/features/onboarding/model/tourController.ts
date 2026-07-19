@@ -25,6 +25,7 @@ export interface TourRuntimeState {
   stepIndex: number
   /** 「重新观看」入口发出的启动请求；由 TourHost 消费（它持有资格上下文）。 */
   requestedTourId: Nullable<string>
+  requestedGuidanceMode: 'manual' | 'voice'
 }
 
 function createInitialTourState(): TourRuntimeState {
@@ -38,6 +39,7 @@ function createInitialTourState(): TourRuntimeState {
     optionalFeatures: null,
     stepIndex: 0,
     requestedTourId: null,
+    requestedGuidanceMode: 'manual',
   }
 }
 
@@ -64,24 +66,35 @@ export function getTourCurrentStep(state: TourRuntimeState): Nullable<TourStepDe
   return toNullable(state.steps[state.stepIndex])
 }
 
-/** 任意组件可调用的启动请求（例如设置页「重新观看」按钮）。 */
-export function requestTourStart(tourId: string): void {
-  tourStore.setState({ ...createInitialTourState(), requestedTourId: tourId })
+/** 任意组件可调用的启动请求（例如设置页重看或哈基米语音召回）。 */
+export function requestTourStart(
+  tourId: string,
+  guidanceMode: TourRuntimeState['guidanceMode'] = 'manual'
+): void {
+  tourStore.setState({
+    ...createInitialTourState(),
+    requestedTourId: tourId,
+    requestedGuidanceMode: guidanceMode,
+  })
 }
 
 export function clearTourStartRequest(): void {
-  tourStore.setState({ requestedTourId: null })
+  tourStore.setState({ requestedTourId: null, requestedGuidanceMode: 'manual' })
 }
 
 /** 启动引导；steps 为已按资格过滤的序列，空序列直接忽略。 */
-export function startTour(tour: TourDefinition, steps: readonly TourStepDefinition[]): void {
+export function startTour(
+  tour: TourDefinition,
+  steps: readonly TourStepDefinition[],
+  guidanceMode: TourRuntimeState['guidanceMode'] = 'manual'
+): void {
   if (steps.isEmpty) return
 
   tour.onStart?.()
 
   tourStore.setState({
     status: 'running',
-    guidanceMode: 'manual',
+    guidanceMode,
     tour,
     steps,
     sourceSteps: steps,
@@ -89,6 +102,7 @@ export function startTour(tour: TourDefinition, steps: readonly TourStepDefiniti
     optionalFeatures: null,
     stepIndex: 0,
     requestedTourId: null,
+    requestedGuidanceMode: 'manual',
   })
 }
 

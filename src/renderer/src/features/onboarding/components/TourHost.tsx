@@ -10,7 +10,11 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import type { PetOnboardingTourCommandRequest } from '@velaros/ipc'
+import type {
+  PetOnboardingTourAction,
+  PetOnboardingTourCommandRequest,
+  PetOnboardingTourContext,
+} from '@velaros/ipc'
 
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -37,6 +41,7 @@ import {
   getTourCurrentStep,
   goToTourStep,
   handoffTour,
+  requestTourStart,
   retreatTour,
   shouldAutoStartTour,
   shouldIncludeTourStepForOptionalFeatures,
@@ -60,6 +65,14 @@ import { NewUserTour } from '../tours/newUserTour'
 import { TourOverlay } from './TourOverlay'
 
 const log = Log.tag('onboarding-tour')
+const VoiceTourActions = new Set<PetOnboardingTourAction>([
+  'next',
+  'previous',
+  'skip-step',
+  'exit',
+  'choose',
+  'activate',
+])
 
 /** 启动过场（StartupIntro）还在场时不开播，避免引导被 9999 层遮住。 */
 function isStartupIntroPresent(): boolean {
@@ -77,6 +90,10 @@ function clickVoiceTourTarget(target: Nullable<HTMLElement>): boolean {
   if (!target || (target instanceof HTMLButtonElement && target.disabled)) return false
   target.click()
   return true
+}
+
+function isVoiceTourOptionSelected(target: Nullable<HTMLElement>): boolean {
+  return target?.dataset.selected === 'true' || target?.getAttribute('aria-pressed') === 'true'
 }
 
 function findVoiceTourChoice(
@@ -138,6 +155,7 @@ export function TourHost(): Nullable<ReactElement> {
   const steps = useTourStore((state) => state.steps)
   const stepIndex = useTourStore((state) => state.stepIndex)
   const requestedTourId = useTourStore((state) => state.requestedTourId)
+  const requestedGuidanceMode = useTourStore((state) => state.requestedGuidanceMode)
   const currentStep = useTourStore(getTourCurrentStep)
   const accountDisplayName =
     cloudAccountState.status === 'ready'
@@ -145,18 +163,99 @@ export function TourHost(): Nullable<ReactElement> {
       : undefined
   const pendingUpdateVersionRef = useRef<Nullable<string>>(null)
 
+  /** 只读取引导层本身的可见文案；不采集被聚光页面或聊天正文。 */
+  const readCurrentVoiceTourContext = useMemoizedFn((): Nullable<PetOnboardingTourContext> => {
+    const runtime = tourStore.getState()
+    const step = getTourCurrentStep(runtime)
+    if (runtime.status !== 'running' || !step) return null
+
+    const root = Array.from(document.querySelectorAll<HTMLElement>('[data-tour-step]')).find(
+      (candidate) => candidate.dataset.tourStep === step.id
+    )
+    const dialog = root?.querySelector<HTMLElement>('[role="dialog"]')
+    const cleanText = (value: LooseOptional<string>, maxLength: number): string =>
+      (value ?? '').replace(/\s+/gu, ' ').trim().slice(0, maxLength)
+    const visibleOptionSet = new Set<string>()
+    const selectedOptionSet = new Set<string>()
+    const addVisibleOption = (option: HTMLElement): void => {
+      if (option.getClientRects().length === 0) return
+      const label = cleanText(
+        option.dataset.tourVoiceOption ??
+          option.getAttribute('aria-label') ??
+          option.getAttribute('title') ??
+          option.textContent,
+        200
+      )
+      if (!label) return
+      visibleOptionSet.add(label)
+      if (isVoiceTourOptionSelected(option)) selectedOptionSet.add(label)
+    }
+    root?.querySelectorAll<HTMLElement>('[data-tour-voice-option]').forEach(addVisibleOption)
+    const anchor = step.anchorId ? findTourAnchorElement(step.anchorId) : null
+    anchor?.querySelectorAll<HTMLElement>('button, [role="button"]').forEach(addVisibleOption)
+    document
+      .querySelectorAll<HTMLElement>('[data-tour-workspace-dock-menu] button, [role="menu"] button')
+      .forEach(addVisibleOption)
+    const visibleOptions = [...visibleOptionSet].slice(0, 24)
+    const selectedOptions = [...selectedOptionSet].filter((option) =>
+      visibleOptions.includes(option)
+    )
+    const availableActionSet = new Set<PetOnboardingTourAction>(
+      root
+        ? Array.from(root.querySelectorAll<HTMLElement>('[data-tour-voice-action]'))
+            .map((action) => action.dataset.tourVoiceAction as PetOnboardingTourAction)
+            .filter((action) => VoiceTourActions.has(action))
+        : []
+    )
+    if (step.anchorId) availableActionSet.add('activate')
+    if (visibleOptions.length > 0) availableActionSet.add('choose')
+    const availableActions = [...availableActionSet]
+    const anchorLabel = cleanText(
+      anchor?.getAttribute('aria-label') ?? anchor?.getAttribute('title'),
+      500
+    )
+
+    return {
+      stepId: step.id,
+      stepNumber: runtime.stepIndex + 1,
+      totalSteps: runtime.steps.length,
+      title: cleanText(dialog?.getAttribute('aria-label') ?? t(step.titleKey), 500),
+      body: cleanText(t(step.bodyKey), 2000),
+      visibleText: cleanText(dialog?.innerText ?? dialog?.textContent, 4000),
+      visibleOptions,
+      selectedOptions,
+      availableActions,
+      anchorLabel: toOptional(anchorLabel),
+    }
+  })
+
+  const publishCurrentVoiceTourContext = useMemoizedFn(async (): Promise<boolean> => {
+    try {
+      const result = await rendererIpc.app.setPetOnboardingTourContext(
+        readCurrentVoiceTourContext()
+      )
+      return result.updated
+    } catch (error) {
+      log.warn('failed to publish onboarding context for Hajimi', error)
+      return false
+    }
+  })
+
   /** 拉取资格上下文并按 when 过滤步骤后开播。 */
   const launchTour = useMemoizedFn(
     async (
       definition: TourDefinition,
       startStepId?: string,
-      options: { recordShown?: boolean } = {}
+      options: {
+        recordShown?: boolean
+        guidanceMode?: 'manual' | 'voice'
+      } = {}
     ): Promise<void> => {
       if (tourStore.getState().status === 'running') return
 
-      if (definition.id === NewUserTour.id) {
-        // 新手引导里的哈基米必须由最后的「认识哈基米」显式召唤。
-        // 先收起此前持久化的宠物状态，跳过/关闭引导时也不会自行出现。
+      if (definition.id === NewUserTour.id && options.guidanceMode !== 'voice') {
+        // 手动引导里的哈基米仍由最后的「认识哈基米」显式召唤；若正是哈基米
+        // 通过语音工具召回引导，则必须保留宠物窗与实时会话共同主持流程。
         try {
           await rendererIpc.app.petDismiss()
         } catch (error) {
@@ -190,7 +289,7 @@ export function TourHost(): Nullable<ReactElement> {
         steps: eligibleSteps.map((step) => step.id),
       })
       if (options.recordShown) markTourShown(definition)
-      startTour(definition, eligibleSteps)
+      startTour(definition, eligibleSteps, options.guidanceMode)
     }
   )
 
@@ -251,6 +350,24 @@ export function TourHost(): Nullable<ReactElement> {
     [showPetVoiceGuideFeature]
   )
 
+  // 语音陪同期间每次切步都发布最新的引导层快照；结束后立即清空，避免读到旧步骤。
+  useEffect(() => {
+    if (status !== 'running' || guidanceMode !== 'voice') {
+      void rendererIpc.app.setPetOnboardingTourContext(null).catch((error) => {
+        log.warn('failed to clear Hajimi onboarding context', error)
+      })
+      return
+    }
+    const lease = timers.after(
+      0,
+      () => {
+        void publishCurrentVoiceTourContext()
+      },
+      { label: 'tour.publishVoiceContext' }
+    )
+    return () => lease.dispose()
+  }, [guidanceMode, publishCurrentVoiceTourContext, status, stepIndex, timers])
+
   // 首启自动开播：账号与功能开关已解析 + 未看过 + 启动过场已退场。
   // 官方与普通用户都开放，账号差异只由 step.when 控制具体内容。
   useEffect(() => {
@@ -303,9 +420,10 @@ export function TourHost(): Nullable<ReactElement> {
   useEffect(() => {
     if (requestedTourId !== NewUserTour.id) return
 
+    const guidanceMode = requestedGuidanceMode
     clearTourStartRequest()
-    void launchTour(NewUserTour)
-  }, [requestedTourId, launchTour])
+    void launchTour(NewUserTour, undefined, { guidanceMode })
+  }, [requestedGuidanceMode, requestedTourId, launchTour])
 
   // 独立 Workbench 演示结束后，回到主窗口继续顶部切换器与公共/可选功能教学。
   useEffect(() => {
@@ -452,6 +570,7 @@ export function TourHost(): Nullable<ReactElement> {
     if (currentStep?.id !== 'welcome') return false
 
     try {
+      if (!(await publishCurrentVoiceTourContext())) return false
       await rendererIpc.app.openPetWindow({
         locale,
         startRealtimeOnboarding: true,
@@ -474,8 +593,16 @@ export function TourHost(): Nullable<ReactElement> {
 
   const handlePetVoiceTourCommand = useMemoizedFn(
     (command: PetOnboardingTourCommandRequest): void => {
+      if (command.action === 'open') {
+        requestTourStart(NewUserTour.id, 'voice')
+        return
+      }
       const runtime = tourStore.getState()
       const step = getTourCurrentStep(runtime)
+      if (command.action === 'exit') {
+        if (runtime.status === 'running') handleSkipTour()
+        return
+      }
       if (runtime.status !== 'running' || runtime.guidanceMode !== 'voice' || !step) return
 
       const voiceActionTarget = (action: string): Nullable<HTMLElement> =>
@@ -494,14 +621,14 @@ export function TourHost(): Nullable<ReactElement> {
           if (!clickVoiceTourTarget(voiceActionTarget('skip-step')))
             handleSkipStep(step.skipTargetStepId)
           return
-        case 'exit':
-          handleSkipTour()
-          return
         case 'activate':
           clickVoiceTourTarget(currentAnchor)
           return
         case 'choose':
-          clickVoiceTourTarget(findVoiceTourChoice(command.option ?? '', currentAnchor))
+          {
+            const option = findVoiceTourChoice(command.option ?? '', currentAnchor)
+            if (!isVoiceTourOptionSelected(option)) clickVoiceTourTarget(option)
+          }
           return
       }
     }

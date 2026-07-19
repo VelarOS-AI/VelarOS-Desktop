@@ -174,11 +174,15 @@ void describe('pet realtime WebRTC transport', () => {
     assert.equal(listeningCount, 1)
     assert.equal(peer.channel.sent.length, 3)
     const sessionUpdate = JSON.parse(peer.channel.sent[0]!) as {
-      session: { tools: Array<{ name: string }> }
+      session: { tools: Array<{ name: string }>; audio: { output: { voice: string } } }
     }
+    assert.equal(sessionUpdate.session.audio.output.voice, 'marin')
     assert.deepEqual(
       sessionUpdate.session.tools.map(({ name }) => name),
       [
+        'open_velaros_onboarding',
+        'close_velaros_onboarding',
+        'inspect_velaros_tour',
         'control_velaros_tour',
         'show_velaros_feature',
         'open_velaros_page',
@@ -203,6 +207,119 @@ void describe('pet realtime WebRTC transport', () => {
 
     assert.equal(peer.channel.sent.length, 1)
     assert.equal(JSON.parse(peer.channel.sent[0]!).type, 'session.update')
+    session.dispose()
+  })
+
+  void test('injects a hook-driven text turn only after the realtime channel is ready', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+
+    const pending = connectOpenAIRealtime(secret, stream, '', callbacks)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+
+    assert.equal(session.sendUserText('  请打开新手引导  '), true)
+    assert.deepEqual(JSON.parse(peer.channel.sent[1]!), {
+      type: 'conversation.item.create',
+      item: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: '请打开新手引导' }],
+      },
+    })
+    assert.deepEqual(JSON.parse(peer.channel.sent[2]!), { type: 'response.create' })
+
+    session.dispose()
+    assert.equal(session.sendUserText('已经关闭'), false)
+  })
+
+  void test('waits for the completed response to settle before continuing after a tool call', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+
+    const pending = connectOpenAIRealtime(secret, stream, '', callbacks)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+
+    session.sendFunctionOutputs([
+      {
+        name: 'inspect_velaros_tour',
+        callId: 'call-1',
+        output: { ok: true, result: { tourVisible: true } },
+      },
+    ])
+    assert.equal(JSON.parse(peer.channel.sent[1]!).type, 'conversation.item.create')
+    assert.equal(peer.channel.sent.length, 2)
+
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    assert.deepEqual(JSON.parse(peer.channel.sent[2]!), { type: 'response.create' })
+    session.dispose()
+  })
+
+  void test('serializes a hook turn behind the active realtime response', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+
+    const pending = connectOpenAIRealtime(secret, stream, '', callbacks)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+
+    assert.equal(session.sendUserText('第一句'), true)
+    assert.equal(session.sendUserText('第二句'), true)
+    assert.equal(
+      peer.channel.sent.filter((event) => JSON.parse(event).type === 'response.create').length,
+      1
+    )
+
+    peer.channel.receive({ type: 'response.done', response: { output: [] } })
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    assert.equal(
+      peer.channel.sent.filter((event) => JSON.parse(event).type === 'response.create').length,
+      2
+    )
+    session.dispose()
+  })
+
+  void test('recovers from an upstream active-response race without closing the session', async () => {
+    installBrowserFakes()
+    const { stream } = createMicrophone()
+    const errors: string[] = []
+
+    const pending = connectOpenAIRealtime(secret, stream, '', {
+      ...callbacks,
+      onError: (message) => errors.push(message),
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const peer = FakePeerConnection.latest
+    assert.ok(peer)
+    peer.channel.open()
+    const session = await pending
+
+    assert.equal(session.sendUserText('继续'), true)
+    peer.channel.receive({
+      type: 'error',
+      error: {
+        code: 'conversation_already_has_active_response',
+        message: 'Conversation already has an active response in progress',
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 550))
+
+    assert.deepEqual(errors, [])
+    assert.equal(
+      peer.channel.sent.filter((event) => JSON.parse(event).type === 'response.create').length,
+      2
+    )
+    assert.equal(session.sendUserText('仍然可用'), true)
     session.dispose()
   })
 

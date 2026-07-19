@@ -76,6 +76,7 @@ export function ChatEmptyPlaceholder({
                 type="button"
                 className={styles.workspaceButton}
                 data-space={space}
+                data-tour-voice-option={t(descriptor.labelKey)}
                 data-launching={isLaunching}
                 data-recommended={recommended}
                 aria-busy={isLaunching}

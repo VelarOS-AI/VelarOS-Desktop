@@ -43,15 +43,13 @@ export function WidgetFullscreenLayer({
           className={`velar-image-preview-dialog-overlay ${styles.generationOverlay}`}
         />
         <DialogPrimitive.Content
-          className="velar-image-preview-dialog-content"
+          className={`velar-image-preview-dialog-content ${styles.generationContent}`}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <div className="velar-image-preview-dialog-top-bar">
-            <div className="velar-image-preview-dialog-meta">
-              <DialogTitle
-                className={`velar-image-preview-dialog-title ${styles.generationTitle}`}
-              >
+          <div className={`velar-image-preview-dialog-top-bar ${styles.generationTopBar}`}>
+            <div className={`velar-image-preview-dialog-meta ${styles.generationMeta}`}>
+              <DialogTitle className={`velar-image-preview-dialog-title ${styles.generationTitle}`}>
                 {title}
               </DialogTitle>
               {!!statusText && (

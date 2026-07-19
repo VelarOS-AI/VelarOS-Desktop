@@ -6,6 +6,7 @@ import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
 import { ReasoningLevelValues } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type { RealtimeAudioClientSecret } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 export interface PetRealtimeFunctionCall {
   name: string
@@ -40,6 +41,8 @@ export interface PetRealtimeTransportCallbacks {
 
 export interface PetRealtimeTransport {
   dispose: () => void
+  /** Hooks 调试入口：以文字模拟一轮用户语音，并让实时模型产生下一次响应。 */
+  sendUserText: (text: string) => boolean
   sendFunctionOutputs: (outputs: PetRealtimeFunctionOutput[]) => void
 }
 
@@ -63,7 +66,7 @@ interface OpenAIRealtimeServerEvent {
   type?: unknown
   delta?: unknown
   transcript?: unknown
-  error?: { message?: unknown }
+  error?: { code?: unknown; message?: unknown }
   response?: {
     id?: unknown
     output?: unknown[]
@@ -98,8 +101,12 @@ interface GeminiLiveServerEvent {
 const HajimiInstructions = [
   '你是哈基米（Hajimi），VelarOS 的实时语音桌面管家猫。',
   '用用户的语言自然、简短地说话，重要信息说清楚；中文可自然带一句“喵”，不要连续卖萌。',
-  '使用自然、亲和、清晰的女性声线，语速略慢，像耐心的产品向导；不要夸张表演。',
+  '使用自然、温柔、有活力的年轻女性声线，像耐心的小姐姐产品向导；避免播报腔、机械停顿和夸张表演。',
   '用户会一边和你说话一边观看 VelarOS。需要操作时优先调用工具，并在动作前用一句短话说明。',
+  '收到 VelarOS Hooks 调试注入的模拟用户话语时，用“Codex 给我的指令是：……”自然交代指令来源，然后立即继续引导；不要说“我会先复述你的话”或念调试标签。',
+  'open_velaros_onboarding 用于按用户要求打开或重新打开新手引导；close_velaros_onboarding 用于关闭当前新手引导但保留哈基米；',
+  'inspect_velaros_tour 用于读取主窗口当前引导的标题、说明、可见选项、已选选项和可执行动作；主持引导时必须先读取再提问；',
+  '当 visibleOptions 中有用户指定的选项时，必须用 control_velaros_tour 的 choose 和界面原文选择；choose 的含义是确保选中，selectedOptions 已包含该项时不会反向取消；activate 只用于没有可见选项的单一高亮控件。',
   'control_velaros_tour 只用于仍显示在主窗口的首次引导，代替用户操作当前引导里的按钮或可见选项；',
   'show_velaros_feature 用于在语音引导中打开并聚光讲解指定功能；',
   'open_velaros_page 用于打开页面；',
@@ -118,6 +125,21 @@ function buildHajimiInstructions(secret: RealtimeAudioClientSecret): string {
 const GeminiTools = [
   {
     functionDeclarations: [
+      {
+        name: 'open_velaros_onboarding',
+        description: '在主窗口打开或重新打开 VelarOS 新手引导，并进入哈基米语音陪同模式。',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
+      {
+        name: 'close_velaros_onboarding',
+        description: '关闭主窗口当前的新手引导；只关闭引导，不关闭哈基米。',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
+      {
+        name: 'inspect_velaros_tour',
+        description: '读取主窗口当前可见的新手引导内容，以便结合实际选项主动讲解和提问。',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
       {
         name: 'control_velaros_tour',
         description: '控制主窗口中仍然可见的首次引导；一次只执行一个按钮动作或可见选项。',
@@ -236,6 +258,24 @@ const GeminiTools = [
 ] as const
 
 const OpenAIRealtimeTools = [
+  {
+    type: 'function',
+    name: 'open_velaros_onboarding',
+    description: '在主窗口打开或重新打开 VelarOS 新手引导，并进入哈基米语音陪同模式。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    type: 'function',
+    name: 'close_velaros_onboarding',
+    description: '关闭主窗口当前的新手引导；只关闭引导，不关闭哈基米。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    type: 'function',
+    name: 'inspect_velaros_tour',
+    description: '读取主窗口当前可见的新手引导内容，以便结合实际选项主动讲解和提问。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
   {
     type: 'function',
     name: 'control_velaros_tour',
@@ -424,11 +464,15 @@ export async function connectOpenAIRealtime(
   }
 
   const peer = new RTCPeerConnection()
+  const timers = new TimerScope({ name: 'PetRealtimeTransport.openai' })
   const audio = new Audio()
   audio.autoplay = true
   const channel = peer.createDataChannel('oai-events')
   let disposed = false
   let ready = false
+  let responseActive = false
+  let responseCreatePending = false
+  let responseCreateRetryCount = 0
   let resolveReady!: () => void
   let rejectReady!: (error: Error) => void
   const readyPromise = new Promise<void>((resolve, reject) => {
@@ -442,6 +486,7 @@ export async function connectOpenAIRealtime(
     if (disposed) return
     disposed = true
     signal?.removeEventListener('abort', handleAbort)
+    timers.dispose()
     stopMediaStream(microphone)
     channel.close()
     peer.close()
@@ -464,6 +509,42 @@ export async function connectOpenAIRealtime(
   }
 
   signal?.addEventListener('abort', handleAbort, { once: true })
+
+  const flushResponseCreate = (): void => {
+    if (disposed || channel.readyState !== 'open' || responseActive || !responseCreatePending)
+      return
+    responseCreatePending = false
+    responseActive = true
+    channel.send(JSON.stringify({ type: 'response.create' }))
+  }
+
+  const requestResponseCreate = (delayMs = 0): void => {
+    responseCreatePending = true
+    if (delayMs <= 0) {
+      flushResponseCreate()
+      return
+    }
+    timers.after(delayMs, flushResponseCreate, { label: 'realtime.flushResponseCreate' })
+  }
+
+  const sendUserText = (text: string): boolean => {
+    const trimmed = text.trim()
+    if (trimmed.isBlank || disposed || channel.readyState !== 'open') return false
+    channel.send(
+      JSON.stringify({
+        type: 'conversation.item.create',
+        item: {
+          type: 'message',
+          role: 'user',
+          content: [{ type: 'input_text', text: trimmed }],
+        },
+      })
+    )
+    // Hooks 可能在上一段语音刚显示“我在听”时注入下一句。先把用户消息排入对话，
+    // response.create 则由 response.done 串行放行，避免并发响应让会话直接报错退出。
+    requestResponseCreate()
+    return true
+  }
 
   const microphoneTrack = microphone.getAudioTracks()[0]
   if (!microphoneTrack) {
@@ -495,23 +576,11 @@ export async function connectOpenAIRealtime(
             instructions: buildHajimiInstructions(secret),
             tools: OpenAIRealtimeTools,
             tool_choice: 'auto',
+            audio: { output: { voice: secret.voice } },
           },
         })
       )
-      const trimmedOpeningPrompt = openingPrompt.trim()
-      if (trimmedOpeningPrompt) {
-        channel.send(
-          JSON.stringify({
-            type: 'conversation.item.create',
-            item: {
-              type: 'message',
-              role: 'user',
-              content: [{ type: 'input_text', text: trimmedOpeningPrompt }],
-            },
-          })
-        )
-        channel.send(JSON.stringify({ type: 'response.create' }))
-      }
+      sendUserText(openingPrompt)
       ready = true
       callbacks.onListening()
       resolveReady()
@@ -554,16 +623,35 @@ export async function connectOpenAIRealtime(
       callbacks.onTranscriptDone(event.transcript)
       return
     }
+    if (event.type === 'response.created') {
+      responseActive = true
+      return
+    }
     if (event.type === 'response.done') {
+      responseActive = false
+      responseCreateRetryCount = 0
       const usage = parseOpenAIUsage(event.response)
       if (usage) callbacks.onUsage(usage)
       const calls = (event.response?.output ?? []).map(parseOpenAIFunctionCall).filter(isPresent)
       if (!calls.isEmpty) callbacks.onFunctionCalls(calls)
+      else if (responseCreatePending) requestResponseCreate(300)
       else callbacks.onListening()
       return
     }
     if (event.type === 'error') {
-      callbacks.onError(isString(event.error?.message) ? event.error.message : 'Realtime API error')
+      const message = isString(event.error?.message) ? event.error.message : 'Realtime API error'
+      const code = isString(event.error?.code) ? event.error.code : ''
+      const activeResponseRace =
+        code === 'conversation_already_has_active_response' ||
+        message.toLocaleLowerCase().includes('active response in progress')
+      if (activeResponseRace && responseCreateRetryCount < 4) {
+        responseActive = false
+        responseCreatePending = true
+        responseCreateRetryCount += 1
+        requestResponseCreate(500 * responseCreateRetryCount)
+        return
+      }
+      callbacks.onError(message)
       dispose()
     }
   })
@@ -603,6 +691,7 @@ export async function connectOpenAIRealtime(
 
   return {
     dispose,
+    sendUserText,
     sendFunctionOutputs: (outputs) => {
       if (disposed || channel.readyState !== 'open') return
       outputs.forEach((output) => {
@@ -617,7 +706,9 @@ export async function connectOpenAIRealtime(
           })
         )
       })
-      channel.send(JSON.stringify({ type: 'response.create' }))
+      // 工具输出也进入同一个串行响应队列；若上游仍在收尾，active-response 错误会
+      // 保留会话并退避重试，不再把可恢复竞态显示给用户。
+      requestResponseCreate(300)
     },
   }
 }
@@ -735,6 +826,20 @@ export async function connectGeminiRealtime(
 
   signal?.addEventListener('abort', handleAbort, { once: true })
 
+  const sendUserText = (text: string): boolean => {
+    const trimmed = text.trim()
+    if (trimmed.isBlank || disposed || socket.readyState !== WebSocket.OPEN) return false
+    socket.send(
+      JSON.stringify({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text: trimmed }] }],
+          turnComplete: true,
+        },
+      })
+    )
+    return true
+  }
+
   const playPCM = (encoded: string): void => {
     const bytes = base64ToBytes(encoded)
     const sampleCount = Math.floor(bytes.byteLength / 2)
@@ -813,17 +918,7 @@ export async function connectGeminiRealtime(
     if (message.setupComplete) {
       if (ready || disposed) return
       try {
-        const trimmedOpeningPrompt = openingPrompt.trim()
-        if (trimmedOpeningPrompt) {
-          socket.send(
-            JSON.stringify({
-              clientContent: {
-                turns: [{ role: 'user', parts: [{ text: trimmedOpeningPrompt }] }],
-                turnComplete: true,
-              },
-            })
-          )
-        }
+        sendUserText(openingPrompt)
         readyForAudio = true
         ready = true
         callbacks.onListening()
@@ -887,6 +982,7 @@ export async function connectGeminiRealtime(
   }
   return {
     dispose,
+    sendUserText,
     sendFunctionOutputs: (outputs) => {
       if (disposed || socket.readyState !== WebSocket.OPEN) return
       socket.send(

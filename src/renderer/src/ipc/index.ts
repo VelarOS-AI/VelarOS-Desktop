@@ -92,6 +92,9 @@ export const rendererIpc = {
     onPetVoiceGuideFeature: (listener) => onIpc(IpcChannel.Onboarding_VoiceGuideFeature, listener),
     petControlOnboardingTour: (request) => invokeIpc(IpcChannel.Pet_ControlOnboardingTour, request),
     onPetVoiceTourCommand: (listener) => onIpc(IpcChannel.Onboarding_VoiceTourCommand, listener),
+    petGetOnboardingTourContext: () => invokeIpc(IpcChannel.Pet_GetOnboardingTourContext),
+    setPetOnboardingTourContext: (context) =>
+      invokeIpc(IpcChannel.Onboarding_SetVoiceTourContext, context),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     toggleCrewBrowserPreviewWindow: (request) =>
       invokeIpc(IpcChannel.App_ToggleCrewBrowserPreviewWindow, request),

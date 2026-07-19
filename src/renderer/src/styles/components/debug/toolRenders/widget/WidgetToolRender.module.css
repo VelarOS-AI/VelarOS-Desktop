@@ -20,7 +20,11 @@
   justify-content: space-between;
   gap: 10px;
   padding: 0 12px;
-  background: color-mix(in srgb, var(--background-panel) 92%, var(--background-panel-strong, var(--background)));
+  background: color-mix(
+    in srgb,
+    var(--background-panel) 92%,
+    var(--background-panel-strong, var(--background))
+  );
 }
 
 .title {
@@ -81,7 +85,11 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--ui-radius-control);
-  background: color-mix(in srgb, var(--background-panel-strong, var(--background)) 72%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--background-panel-strong, var(--background)) 72%,
+    transparent
+  );
   backdrop-filter: blur(6px);
   /* 默认隐藏,悬浮制品才显露右上角工具组。 */
   opacity: 0;
@@ -98,6 +106,41 @@
   width: 100%;
   min-width: 0;
   background: transparent;
+}
+
+/* 用户提前收起全屏生成层后，流式制品固定在稳定视口内继续更新。
+   高度只跟宿主视口有关，不接受 iframe 增量测量，避免半成品持续向内收缩。 */
+.streamingInlineShell {
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 52vh, 520px);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: var(--ui-radius-panel);
+  background: var(--background);
+}
+
+.streamingInlineStatus {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--ui-radius-control);
+  background: color-mix(
+    in srgb,
+    var(--background-panel-strong, var(--background)) 78%,
+    transparent
+  );
+  color: var(--foreground-secondary);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+  backdrop-filter: blur(12px);
 }
 
 /* 渲染真损坏时的不打扰内联提示：细条、次要色，仅一句说明 + 重试链接。 */
@@ -301,36 +344,70 @@
   margin-right: 8px;
 }
 
-/* HTML Artifact 流式生成层:全屏融入——不透明应用背景取代暗色遮罩,零面板框,
-   制品(透明 body+品牌 token)像直接画在应用背景上;顶栏文字/按钮切换成应用前景色。 */
+/* HTML Artifact 流式生成层:制品占满整个窗口;标题、状态和关闭按钮以玻璃控件悬浮其上。 */
 .generationOverlay {
   background: var(--background);
   backdrop-filter: none;
 }
 
+.generationContent {
+  display: block;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.generationTopBar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  align-items: flex-start;
+  padding: 14px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(5 7 16 / 54%), transparent);
+}
+
+.generationMeta {
+  width: fit-content;
+  max-width: min(70vw, 720px);
+  flex: 0 1 auto;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--ui-radius-control);
+  background: rgb(9 11 22 / 58%);
+  color: white;
+  backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+
 .generationTitle {
-  color: var(--foreground);
+  color: white;
 }
 
 .generationSubtitle {
-  color: var(--foreground-secondary);
+  color: rgb(255 255 255 / 72%);
 }
 
 .generationCloseButton {
-  background: color-mix(in srgb, var(--background-panel) 86%, transparent);
-  color: var(--muted-foreground);
+  background: rgb(9 11 22 / 58%);
+  color: white;
   backdrop-filter: blur(10px);
+  pointer-events: auto;
 }
 
 .generationCloseButton:hover {
-  background: color-mix(in srgb, var(--background-panel) 96%, transparent);
-  color: var(--foreground);
+  background: rgb(9 11 22 / 78%);
+  color: white;
 }
 
 .generationViewport {
+  position: absolute;
+  inset: 0;
   min-width: 0;
   min-height: 0;
-  flex: 1;
+  width: 100%;
+  height: 100%;
   padding: 0;
 }
 

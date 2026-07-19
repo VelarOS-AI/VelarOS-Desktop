@@ -11,6 +11,7 @@ import type {
 } from '@velaros/core/types'
 import { isScheduledTaskSessionId } from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   type AppCrewBrowserPreviewWindowIdentity,
   type AppCrewBrowserPreviewWindowRequest,
@@ -21,6 +22,7 @@ import {
   type PetChatReplyEvent,
   type PetOnboardingTourAction,
   type PetOnboardingTourCommandRequest,
+  type PetOnboardingTourContext,
   type PetOpenContextMenuRequest,
   type PetVoiceGuideFeature,
   type PetVoiceGuideFeatureRequest,
@@ -99,6 +101,7 @@ const PetVoiceGuideFeatures = new Set<PetVoiceGuideFeature>([
   'velaros-control',
 ])
 const PetOnboardingTourActions = new Set<PetOnboardingTourAction>([
+  'open',
   'next',
   'previous',
   'skip-step',
@@ -106,6 +109,45 @@ const PetOnboardingTourActions = new Set<PetOnboardingTourAction>([
   'choose',
   'activate',
 ])
+
+function isPetOnboardingTourContext(value: unknown): value is PetOnboardingTourContext {
+  if (!isObject(value)) return false
+  const context = value as Partial<PetOnboardingTourContext>
+  return (
+    isString(context.stepId) &&
+    !context.stepId.isBlank &&
+    context.stepId.length <= 160 &&
+    isFiniteNumber(context.stepNumber) &&
+    context.stepNumber >= 1 &&
+    isFiniteNumber(context.totalSteps) &&
+    context.totalSteps >= context.stepNumber &&
+    isString(context.title) &&
+    context.title.length <= 500 &&
+    isString(context.body) &&
+    context.body.length <= 2000 &&
+    isString(context.visibleText) &&
+    context.visibleText.length <= 4000 &&
+    isArray(context.visibleOptions) &&
+    context.visibleOptions.length <= 24 &&
+    context.visibleOptions.every(
+      (option) => isString(option) && !option.isBlank && option.length <= 200
+    ) &&
+    isArray(context.selectedOptions) &&
+    context.selectedOptions.length <= 24 &&
+    context.selectedOptions.every(
+      (option) =>
+        isString(option) &&
+        !option.isBlank &&
+        option.length <= 200 &&
+        context.visibleOptions?.includes(option)
+    ) &&
+    isArray(context.availableActions) &&
+    context.availableActions.length <= PetOnboardingTourActions.size &&
+    context.availableActions.every((action) => PetOnboardingTourActions.has(action)) &&
+    (!isPresent(context.anchorLabel) ||
+      (isString(context.anchorLabel) && context.anchorLabel.length <= 500))
+  )
+}
 /** Electron 只有 macOS/Windows 能在鼠标穿透时继续把 move 事件转发给 renderer。 */
 const SupportsForwardedPetMouseMoves = process.platform === 'darwin' || process.platform === 'win32'
 const ApplicationIconPath =
@@ -132,6 +174,8 @@ class MainWindowManager {
   private lightWindow: Nullable<BrowserWindow> = null
   private petWindow: Nullable<BrowserWindow> = null
   private petWindowExpanded = false
+  /** 主窗口发布的当前引导文案快照；宠物窗只能读取，不能注入或改写。 */
+  private petOnboardingTourContext: Nullable<PetOnboardingTourContext> = null
   /** 登录门禁默认关闭；只有主窗口确认账号就绪后才允许创建独立宠物窗。 */
   private petWindowAuthenticationReady = false
 
@@ -164,6 +208,14 @@ class MainWindowManager {
     typedIpc.main.handle(IpcChannel.Pet_SetExpanded, this.handlePetSetExpanded)
     typedIpc.main.handle(IpcChannel.Pet_ShowVoiceGuideFeature, this.handlePetShowVoiceGuideFeature)
     typedIpc.main.handle(IpcChannel.Pet_ControlOnboardingTour, this.handlePetControlOnboardingTour)
+    typedIpc.main.handle(
+      IpcChannel.Pet_GetOnboardingTourContext,
+      this.handlePetGetOnboardingTourContext
+    )
+    typedIpc.main.handle(
+      IpcChannel.Onboarding_SetVoiceTourContext,
+      this.handleSetPetOnboardingTourContext
+    )
     typedIpc.main.on(IpcChannel.Pet_Move, this.handlePetMove)
     typedIpc.main.on(IpcChannel.Pet_SetMousePassthrough, this.handlePetSetMousePassthrough)
     typedIpc.main.handle(
@@ -878,9 +930,49 @@ class MainWindowManager {
     mainWindow.focus()
     typedIpc.renderer.send(mainWindow.webContents, IpcChannel.Onboarding_VoiceTourCommand, {
       action: request.action,
-      ...(option ? { option } : {}),
+      option: toOptional(option),
     })
     return { dispatched: true }
+  }
+
+  /** 宠物窗只读获取主窗口最后发布的引导快照，用于先理解当前页面再主持提问。 */
+  private readonly handlePetGetOnboardingTourContext = async (
+    event: Electron.IpcMainInvokeEvent
+  ): Promise<Nullable<PetOnboardingTourContext>> => {
+    const petWindow = this.getAliveWindow(this.petWindow)
+    if (!petWindow || event.sender !== petWindow.webContents) return null
+    // 控制工具刚触发后给主窗口一次 React 提交与快照发布机会，避免读回上一页。
+    await TimerScope.sleep(80, { label: 'pet.readOnboardingTourContext' })
+    const context = this.petOnboardingTourContext
+    return context
+      ? {
+          ...context,
+          visibleOptions: [...context.visibleOptions],
+          selectedOptions: [...context.selectedOptions],
+          availableActions: [...context.availableActions],
+        }
+      : null
+  }
+
+  /** 只有主窗口能更新快照，且内容限制在有界的引导结构内。 */
+  private readonly handleSetPetOnboardingTourContext = async (
+    event: Electron.IpcMainInvokeEvent,
+    context: Nullable<PetOnboardingTourContext>
+  ): Promise<{ updated: boolean }> => {
+    const mainWindow = this.getAliveWindow(this.mainWindow)
+    if (!mainWindow || event.sender !== mainWindow.webContents) return { updated: false }
+    if (isNull(context)) {
+      this.petOnboardingTourContext = null
+      return { updated: true }
+    }
+    if (!isPetOnboardingTourContext(context)) return { updated: false }
+    this.petOnboardingTourContext = {
+      ...context,
+      visibleOptions: [...context.visibleOptions],
+      selectedOptions: [...context.selectedOptions],
+      availableActions: [...context.availableActions],
+    }
+    return { updated: true }
   }
 
   /** 语泡出现时向左上扩展窗口，收起后立即回到只覆盖猫本体的 96px 画布。 */

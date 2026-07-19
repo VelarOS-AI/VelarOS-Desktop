@@ -241,10 +241,22 @@ class VelarHookCommandGateway {
     }
 
     if (command.kind === 'pet_op') {
-      if (command.op !== 'open' && command.op !== 'close')
-        return { code: 'INVALID_OP', message: 'op must be open or close.' }
+      if (command.op !== 'open' && command.op !== 'close' && command.op !== 'say')
+        return { code: 'INVALID_OP', message: 'op must be open, close or say.' }
       if (isPresent(command.locale) && command.locale !== 'zh-CN' && command.locale !== 'en-US')
         return { code: 'INVALID_LOCALE', message: 'locale must be zh-CN or en-US.' }
+      if (isPresent(command.onboarding) && !isBoolean(command.onboarding))
+        return { code: 'INVALID_ONBOARDING', message: 'onboarding must be a boolean.' }
+      if (
+        command.op === 'say' &&
+        (!this.isNonBlank(command.message) || command.message.trim().length > 2_000)
+      )
+        return {
+          code: 'INVALID_MESSAGE',
+          message: 'message is required for op=say and must not exceed 2000 characters.',
+        }
+      if (isPresent(command.repeat) && !isBoolean(command.repeat))
+        return { code: 'INVALID_REPEAT', message: 'repeat must be a boolean.' }
       return null
     }
 

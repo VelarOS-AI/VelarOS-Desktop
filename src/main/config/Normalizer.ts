@@ -253,7 +253,12 @@ class ConfigNormalizer {
     input?: PersistedProactiveCompanionConfigInput
   ): SystemConfig['proactiveCompanion'] {
     const defaults = DefaultSystemConfig.proactiveCompanion
-    const boundedInteger = (value: unknown, fallback: number, minimum: number, maximum: number): number =>
+    const boundedInteger = (
+      value: unknown,
+      fallback: number,
+      minimum: number,
+      maximum: number
+    ): number =>
       isFiniteNumber(value) ? Math.min(maximum, Math.max(minimum, Math.round(value))) : fallback
     return {
       enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
@@ -301,10 +306,16 @@ class ConfigNormalizer {
     ): SystemConfig['realtimeAudio']['providers'][typeof provider] => {
       const providerInput = input?.providers?.[provider]
       const providerDefaults = defaults.providers[provider]
+      const persistedVoice = providerInput?.voice?.trim()
+      const legacyDefaultVoice = provider === 'openai' ? 'coral' : 'Kore'
       return {
         baseURL: providerInput?.baseURL?.trim().replace(/\/+$/u, '') || providerDefaults.baseURL,
         model: providerInput?.model?.trim() || providerDefaults.model,
-        voice: providerInput?.voice?.trim() || providerDefaults.voice,
+        // 旧安装保存的是此前的机械感默认音色；只迁移旧默认，其他自定义声音保持不变。
+        voice:
+          persistedVoice && persistedVoice !== legacyDefaultVoice
+            ? persistedVoice
+            : providerDefaults.voice,
         reasoningEffort: providerInput?.reasoningEffort ?? providerDefaults.reasoningEffort,
       }
     }

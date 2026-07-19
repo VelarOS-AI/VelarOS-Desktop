@@ -63,7 +63,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs bubble show --title T --body B [--anchor ID] [--options a=选项A,b=选项B] [--input] [--next]  # AI 引导气泡
   node scripts/tools/velar-hooks.mjs bubble wait [--bubble ID] [--timeout-ms N]                 # 等用户应答（optionId/text/next/dismiss）
   node scripts/tools/velar-hooks.mjs bubble hide
-  node scripts/tools/velar-hooks.mjs pet open [--locale en-US] | pet close             # 召唤/收回桌面宠物（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs pet open [--locale en-US] [--onboarding] | pet close | pet say [--no-repeat] <message>  # 召唤/收回/模拟用户语音
   node scripts/tools/velar-hooks.mjs schedule-create --name N --prompt P --schedule-json '<JSON>'  # 直通创建定时任务
   node scripts/tools/velar-hooks.mjs compact --session ID                                      # 测试驱动:跑一次内部上下文压缩循环（手动压缩功能已移除,headless 验证压缩链路）
   node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
@@ -239,7 +239,11 @@ function optionalBooleanFlag(flags, name) {
 function buildSendConfig(flags) {
   const config = {}
   const skills = optionalFlag(flags, 'skills')
-  if (skills) config.selectedSkillIds = skills.split(',').map((id) => id.trim()).filter(Boolean)
+  if (skills)
+    config.selectedSkillIds = skills
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean)
   const reasoningLevel = optionalFlag(flags, 'reasoning')
   if (reasoningLevel) config.reasoningLevel = reasoningLevel
   const runProfile = optionalFlag(flags, 'run-profile')
@@ -287,7 +291,10 @@ const HookImageMaxBytes = 5 * 1024 * 1024
 function buildSendImageAttachments(flags) {
   const raw = optionalFlag(flags, 'image')
   if (!raw) return undefined
-  const paths = raw.split(',').map((item) => item.trim()).filter(Boolean)
+  const paths = raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
   if (!paths.length) return undefined
   if (paths.length > 4) throw new Error('--image 一次最多 4 张。')
   return paths.map((imagePath) => {
@@ -295,11 +302,15 @@ function buildSendImageAttachments(flags) {
     const extension = extname(resolved).toLowerCase()
     const mediaType = HookImageMediaTypes[extension]
     if (!mediaType) {
-      throw new Error(`--image 不支持的图片类型 "${extension}"(支持 ${Object.keys(HookImageMediaTypes).join('/')})。`)
+      throw new Error(
+        `--image 不支持的图片类型 "${extension}"(支持 ${Object.keys(HookImageMediaTypes).join('/')})。`
+      )
     }
     const bytes = readFileSync(resolved)
     if (bytes.byteLength > HookImageMaxBytes) {
-      throw new Error(`--image 文件过大(${Math.round(bytes.byteLength / 1024 / 1024)}MB > 5MB): ${resolved}`)
+      throw new Error(
+        `--image 文件过大(${Math.round(bytes.byteLength / 1024 / 1024)}MB > 5MB): ${resolved}`
+      )
     }
     return {
       id: `hook-img-${randomUUID()}`,
@@ -422,7 +433,10 @@ async function main() {
           : sub === 'enable' || sub === 'disable'
             ? { op: 'set_enabled', pluginId, enabled: sub === 'enable' }
             : null
-    if (!payload) throw new Error('用法: plugin list | plugin install <id> | plugin enable <id> | plugin disable <id>')
+    if (!payload)
+      throw new Error(
+        '用法: plugin list | plugin install <id> | plugin enable <id> | plugin disable <id>'
+      )
     console.log(
       JSON.stringify(
         await postHookCommand({ kind: 'plugin_op', source: 'codex', ...payload }),
@@ -455,7 +469,9 @@ async function main() {
     // config get --key chat|system | config patch --key chat|system --json '<JSON>'（顶层浅合并）
     const sub = rest[0]
     if (sub !== 'get' && sub !== 'patch') {
-      throw new Error("用法: config get --key chat|system | config patch --key chat|system --json '<JSON>'")
+      throw new Error(
+        "用法: config get --key chat|system | config patch --key chat|system --json '<JSON>'"
+      )
     }
     console.log(
       JSON.stringify(
@@ -543,9 +559,14 @@ async function main() {
   }
 
   if (command === 'pet') {
-    // pet open [--locale en-US] | pet close  —— 召唤/收回桌面宠物（控制面，官方账号）
+    // pet open|close|say —— say 以文字模拟用户说话，默认要求哈基米交代 Codex 指令来源，供录屏调试。
     const sub = rest[0]
-    if (sub !== 'open' && sub !== 'close') throw new Error('用法: pet open [--locale en-US] | pet close')
+    if (sub !== 'open' && sub !== 'close' && sub !== 'say')
+      throw new Error(
+        '用法: pet open [--locale en-US] [--onboarding] | pet close | pet say [--no-repeat] <message>'
+      )
+    const message = sub === 'say' ? rest.slice(1).join(' ').trim() : undefined
+    if (sub === 'say' && !message) throw new Error('pet say requires a message.')
     console.log(
       JSON.stringify(
         await postHookCommand({
@@ -553,6 +574,9 @@ async function main() {
           source: 'codex',
           op: sub,
           locale: optionalFlag(flags, 'locale'),
+          onboarding: sub === 'open' ? optionalBooleanFlag(flags, 'onboarding') : undefined,
+          message,
+          repeat: sub === 'say' ? (optionalBooleanFlag(flags, 'repeat') ?? true) : undefined,
         }),
         null,
         2
@@ -771,8 +795,7 @@ async function main() {
           body: JSON.stringify({
             ...buildScopedCommand('resolve_confirmation', flags),
             approved: command === 'approve',
-            rejectionMessage:
-              command === 'reject' ? rest.join(' ').trim() || undefined : undefined,
+            rejectionMessage: command === 'reject' ? rest.join(' ').trim() || undefined : undefined,
           }),
         }),
         null,
@@ -905,13 +928,13 @@ async function main() {
     let lastStatus = ''
     let idle = 0
     let sawActivity = false
-    log(`follow session=${sessionId}${autoApprove ? ' auto-approve' : ''} timeout=${timeoutMs / 1000}s`)
+    log(
+      `follow session=${sessionId}${autoApprove ? ' auto-approve' : ''} timeout=${timeoutMs / 1000}s`
+    )
     while (Date.now() - started < timeoutMs) {
       const q = new URLSearchParams({ afterSequence: String(lastSeq), sessionId })
       if (workspaceContextId) q.set('workspaceContextId', workspaceContextId)
-      const ev = await request(`/v1/hooks/events?${q.toString()}`).catch(
-        ignoreTransientHookError
-      )
+      const ev = await request(`/v1/hooks/events?${q.toString()}`).catch(ignoreTransientHookError)
       let think = 0
       let out = 0
       let agentEvents = 0
@@ -953,7 +976,13 @@ async function main() {
       if (s.running) sawActivity = true
       // 只有「已见过真实活动」后，running 转 false 且无待处理交互、且本轮无新活动事件，才算结束。
       // 否则任务刚启动（execution 尚未标记 running）会被误判 idle 提前退出。
-      if (sawActivity && !s.running && !s.hasPendingConfirmation && !s.hasPendingInput && agentEvents === 0) {
+      if (
+        sawActivity &&
+        !s.running &&
+        !s.hasPendingConfirmation &&
+        !s.hasPendingInput &&
+        agentEvents === 0
+      ) {
         idle += 1
         if (idle >= 3) {
           log('session idle — follow done')
@@ -1011,9 +1040,7 @@ async function main() {
     const listResult = workbenchOperation
       ? await listWorkbenchSessions(optionalFlag(flags, 'project-root'))
       : await postHookCommand({ kind: 'list_sessions' })
-    console.log(
-      JSON.stringify(listResult, null, 2)
-    )
+    console.log(JSON.stringify(listResult, null, 2))
     return
   }
 

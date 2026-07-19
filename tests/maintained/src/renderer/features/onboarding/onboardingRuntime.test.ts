@@ -168,6 +168,7 @@ function resetTourStore(): void {
     optionalFeatures: null,
     stepIndex: 0,
     requestedTourId: null,
+    requestedGuidanceMode: 'manual',
   })
 }
 
@@ -332,6 +333,7 @@ void describe('onboarding runtime', () => {
     assert.doesNotMatch(sidebarSource, /profileRecommended|recommendedWorkspaceSpace/)
     assert.match(launcherSource, /state\.status === 'running'[\s\S]*?readOnboardingProfile/)
     assert.match(launcherSource, /data-recommended=\{recommended\}/)
+    assert.match(launcherSource, /data-tour-voice-option=\{t\(descriptor\.labelKey\)\}/)
   })
 
   void test('retreats to an explicit recoverable step instead of a closed transient menu', () => {
@@ -796,6 +798,14 @@ void describe('onboarding runtime', () => {
       ),
       'utf8'
     )
+    const compositionSource = readFileSync(
+      new URL('../../../../../../src/main/bootstrap/Composition.ts', import.meta.url),
+      'utf8'
+    )
+    const hookCliSource = readFileSync(
+      new URL('../../../../../../scripts/tools/velar-hooks.mjs', import.meta.url),
+      'utf8'
+    )
     const overlaySource = readFileSync(
       new URL(
         '../../../../../../src/renderer/src/features/onboarding/components/TourOverlay.tsx',
@@ -805,6 +815,10 @@ void describe('onboarding runtime', () => {
     )
 
     assert.match(hostSource, /definition\.id === NewUserTour\.id[\s\S]*?petDismiss\(\)/)
+    assert.match(
+      hostSource,
+      /definition\.id === NewUserTour\.id && options\.guidanceMode !== 'voice'/
+    )
     assert.match(hostSource, /currentStep\?\.id === 'finish'[\s\S]*?openPetWindow\(/)
     assert.match(hostSource, /currentStep\?\.id !== 'welcome'[\s\S]*?startRealtimeOnboarding: true/)
     assert.match(hostSource, /onPetVoiceGuideFeature[\s\S]*?showPetVoiceGuideFeature/)
@@ -819,13 +833,27 @@ void describe('onboarding runtime', () => {
     )
     assert.doesNotMatch(voiceGuideHandler, /advanceTour\(|skipTour\(/)
     assert.doesNotMatch(voiceGuideHandler, /petTourGreeting|greeting:/)
+    assert.match(hostSource, /visibleOptions[\s\S]*?setPetOnboardingTourContext/)
+    assert.match(hostSource, /selectedOptions[\s\S]*?setPetOnboardingTourContext/)
+    assert.match(
+      hostSource,
+      /case 'choose':[\s\S]*?!isVoiceTourOptionSelected\(option\)[\s\S]*?clickVoiceTourTarget\(option\)/
+    )
+    assert.match(hostSource, /visibleOptions\.length > 0[\s\S]*?add\('choose'\)/)
     assert.match(hostSource, /onPetVoiceTourCommand[\s\S]*?handlePetVoiceTourCommand/)
+    assert.match(
+      hostSource,
+      /command\.action === 'open'[\s\S]*?requestTourStart\(NewUserTour\.id, 'voice'\)/
+    )
+    assert.match(hostSource, /command\.action === 'exit'[\s\S]*?handleSkipTour\(\)/)
     assert.match(hostSource, /guidanceMode === 'voice'[\s\S]*?advanceTour\(\)[\s\S]*?return/)
     assert.match(overlaySource, /data-tour-voice-action="next"/)
     assert.match(overlaySource, /data-tour-voice-option=/)
     assert.match(overlaySource, /voiceStartingRef/)
     assert.match(windowManagerSource, /petRouteParams\.set\('greeting', request\.greeting\)/)
     assert.match(windowManagerSource, /petRouteParams\.set\('startRealtimeOnboarding', 'true'\)/)
+    assert.match(windowManagerSource, /handlePetGetOnboardingTourContext/)
+    assert.match(windowManagerSource, /event\.sender !== mainWindow\.webContents/)
     assert.match(
       windowManagerSource,
       /onCreated: \(created\) => \{[\s\S]*?this\.petWindow = created/
@@ -842,7 +870,22 @@ void describe('onboarding runtime', () => {
     assert.match(petWindowSource, /'tour\.petRealtimeContinuationPrompt'/)
     assert.match(petWindowSource, /'tour\.petRealtimeOnboardingOpeningLine'/)
     assert.match(petWindowSource, /'tour\.petRealtimeOnboardingContinuationPrompt'/)
+    assert.match(
+      petWindowSource,
+      /event\.kind === 'debug-realtime-input'[\s\S]*?realtimeVoice\.injectDebugTurn/
+    )
+    assert.match(petRealtimeVoiceSource, /petGetOnboardingTourContext/)
     assert.match(petRealtimeVoiceSource, /petControlOnboardingTour/)
+    assert.match(petRealtimeVoiceSource, /case 'open_velaros_onboarding'/)
+    assert.match(petRealtimeVoiceSource, /case 'close_velaros_onboarding'/)
+    assert.match(
+      petRealtimeVoiceSource,
+      /buildPetDebugSimulatedUserPrompt[\s\S]*?Codex 给我的指令是/
+    )
+    assert.match(petRealtimeVoiceSource, /不要说“我会先复述你的话”/)
+    assert.match(compositionSource, /command\.op === 'say'[\s\S]*?kind: 'debug-realtime-input'/)
+    assert.match(hookCliSource, /pet open \[--locale en-US\] \[--onboarding\]/)
+    assert.match(hookCliSource, /pet say \[--no-repeat\] <message>/)
     const openingLineCommit = petRealtimeVoiceSource.indexOf('setTranscript(immediateOpeningLine)')
     const credentialRequest = petRealtimeVoiceSource.indexOf('createRealtimeAudioClientSecret')
     assert.notEqual(openingLineCommit, -1)
@@ -909,6 +952,7 @@ void describe('onboarding runtime', () => {
     assert.equal(tourStore.getState().tour, null)
     assert.equal(tourStore.getState().steps.length, 0)
     assert.equal(tourStore.getState().requestedTourId, NewUserTour.id)
+    assert.equal(tourStore.getState().requestedGuidanceMode, 'manual')
 
     clearTourStartRequest()
     startTour(NewUserTour, NewUserTour.steps)
@@ -916,6 +960,21 @@ void describe('onboarding runtime', () => {
     assert.equal(tourStore.getState().stepIndex, 0)
     assert.equal(tourStore.getState().steps[0]?.id, NewUserTour.steps[0]?.id)
 
+    resetTourStore()
+  })
+
+  void test('requests Hajimi-opened onboarding in voice guidance mode', () => {
+    resetTourStore()
+
+    requestTourStart(NewUserTour.id, 'voice')
+
+    assert.equal(tourStore.getState().status, 'idle')
+    assert.equal(tourStore.getState().requestedTourId, NewUserTour.id)
+    assert.equal(tourStore.getState().requestedGuidanceMode, 'voice')
+
+    clearTourStartRequest()
+    assert.equal(tourStore.getState().requestedTourId, null)
+    assert.equal(tourStore.getState().requestedGuidanceMode, 'manual')
     resetTourStore()
   })
 

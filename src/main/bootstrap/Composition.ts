@@ -201,7 +201,7 @@ class MainComposition {
       () =>
         BrowserWindow.getAllWindows().some(
           (window) => !window.isDestroyed() && window.isFocused()
-      ) && powerMonitor.getSystemIdleTime() < 5 * 60,
+        ) && powerMonitor.getSystemIdleTime() < 5 * 60,
       (snapshot) => {
         currentCloudAccountSnapshot = snapshot
         officialPluginAccess = !!snapshot?.account.official || !!snapshot?.account.administrator
@@ -1129,7 +1129,7 @@ function createVelarHookCommandGateway(
       return { dispatched: true, bubbleId }
     },
     petOp: async (command, authorization) => {
-      // 桌面宠物召唤/收回：与设置页按钮同一入口（WindowManager 单例窗口）。
+      // 桌面宠物召唤/收回/模拟语音：与设置页和实时语音窗口复用同一 WindowManager 链路。
       assertControlPlaneAccess()
       if (command.op === 'close') {
         desktopActions.closePetWindow?.()
@@ -1139,9 +1139,22 @@ function createVelarHookCommandGateway(
       if (!openPetWindow) {
         throw new AppError('VALIDATION', 'Pet window is unavailable in this runtime.')
       }
-      await openPetWindow({ locale: toOptional(normalizeHookText(command.locale)) })
+      await openPetWindow({
+        locale: toOptional(normalizeHookText(command.locale)),
+        startRealtimeOnboarding: command.op === 'open' && command.onboarding === true,
+      })
       authorization.assertCurrent()
-      return { opened: true }
+      if (command.op === 'say') {
+        const sendPetChatReply = desktopActions.sendPetChatReply
+        if (!sendPetChatReply) {
+          throw new AppError('VALIDATION', 'Pet realtime debug input is unavailable.')
+        }
+        const message = command.message!.trim()
+        const repeat = command.repeat !== false
+        sendPetChatReply({ kind: 'debug-realtime-input', text: message, repeat })
+        return { delivered: true, repeated: repeat }
+      }
+      return { opened: true, realtimeOnboardingStarted: command.onboarding === true }
     },
     bridgePing: async (command, authorization) => {
       // 无副作用活性探测:向主窗口 renderer 桥发 ping(nonce),等 pong 往返。

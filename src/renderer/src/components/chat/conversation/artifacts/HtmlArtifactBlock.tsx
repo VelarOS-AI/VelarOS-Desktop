@@ -23,7 +23,13 @@ import { downloadTextFile } from '@utils/dom/download.utils'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
-import { resolveHtmlArtifactPresentation } from './htmlArtifactPresentation'
+import {
+  dismissHtmlArtifactGenerationLayer,
+  dismissHtmlArtifactGenerationLayerOnUnmount,
+  resolveHtmlArtifactPresentation,
+  restoreHtmlArtifactGenerationLayer,
+  wasHtmlArtifactGenerationLayerDismissed,
+} from './htmlArtifactPresentation'
 import { HtmlArtifactSourceCode } from './HtmlArtifactSourceCode'
 
 import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
@@ -45,7 +51,9 @@ function buildArtifactDownloadFilename(title: string): string {
 
 function isScrollableHtmlArtifactContainer(element: HTMLElement): boolean {
   const style = window.getComputedStyle(element)
-  return /(auto|scroll|overlay)/u.test(style.overflowY) && element.scrollHeight > element.clientHeight
+  return (
+    /(auto|scroll|overlay)/u.test(style.overflowY) && element.scrollHeight > element.clientHeight
+  )
 }
 
 function resolveHtmlArtifactScrollContainer(element: HTMLElement): HTMLElement | Window {
@@ -97,7 +105,14 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   const [showCode, setShowCode] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [renderBroken, setRenderBroken] = useState(false)
-  const [layerOpen, setLayerOpen] = useState(false)
+  const isStreaming = !!block.isStreaming
+  const [layerOpen, setLayerOpen] = useState(
+    () => isStreaming && !wasHtmlArtifactGenerationLayerDismissed(block.artifactId)
+  )
+  const layerOpenRef = useRef(layerOpen)
+  const isStreamingRef = useRef(isStreaming)
+  layerOpenRef.current = layerOpen
+  isStreamingRef.current = isStreaming
   const shellRef = useRef<HTMLDivElement>(null)
   const pendingScrollAnchorRef = useRef<Nullable<HtmlArtifactScrollAnchor>>(null)
   const title = block.title.trim() || t('chat.htmlArtifactDefaultTitle')
@@ -107,29 +122,61 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   const hasRenderableArtifact = !!artifactHtml
   const presentation = resolveHtmlArtifactPresentation({
     hasRenderableArtifact,
-    isStreaming: !!block.isStreaming,
+    isGenerationLayerOpen: layerOpen,
+    isStreaming,
   })
   // 导出面(查看源码/复制/下载)用纯净文档:页面自身内容+已应用补丁,无宿主内部逻辑。
   const htmlDocument = useMemo(
     () =>
-      presentation.inline === 'artifact' ? buildWidgetExportHtml(artifactHtml, artifactPatches) : '',
+      presentation.inline === 'artifact'
+        ? buildWidgetExportHtml(artifactHtml, artifactPatches)
+        : '',
     [artifactHtml, artifactPatches, presentation.inline]
   )
-
-  useEffect(() => {
-    setLayerOpen(false)
-  }, [block.artifactId])
 
   // 开流自动全屏预览;流中被用户关掉不复开(依赖不变不重触发);生成完毕自动落回页面——
   // 只在 streaming→完成的边沿收起全屏层,制品平铺回聊天流(用户裁定,2026-07-18 反转旧
   // 「生成结束不自动关」决议);挂载时已完成的历史制品不受影响,用户仍可经全屏按钮随时重开。
-  const wasStreamingRef = useRef(!!block.isStreaming)
+  const activeArtifactIdRef = useRef(block.artifactId)
+  const wasStreamingRef = useRef(isStreaming)
   useEffect(() => {
-    const streaming = !!block.isStreaming
-    if (streaming) setLayerOpen(true)
-    else if (wasStreamingRef.current) setLayerOpen(false)
-    wasStreamingRef.current = streaming
-  }, [block.isStreaming])
+    const artifactId = block.artifactId
+    return () => {
+      // 流式全屏随对话切换而卸载时不会触发 Dialog.onOpenChange。
+      // 把这次离开视为收起，避免切回对话时再次自动抢占全屏。
+      dismissHtmlArtifactGenerationLayerOnUnmount({
+        artifactId,
+        isGenerationLayerOpen: layerOpenRef.current,
+        isStreaming: isStreamingRef.current,
+      })
+    }
+  }, [block.artifactId])
+  useEffect(() => {
+    const artifactChanged = activeArtifactIdRef.current !== block.artifactId
+    if (artifactChanged) {
+      activeArtifactIdRef.current = block.artifactId
+      setLayerOpen(isStreaming && !wasHtmlArtifactGenerationLayerDismissed(block.artifactId))
+    } else if (isStreaming && !wasStreamingRef.current) {
+      restoreHtmlArtifactGenerationLayer(block.artifactId)
+      setLayerOpen(true)
+    } else if (!isStreaming && wasStreamingRef.current) {
+      restoreHtmlArtifactGenerationLayer(block.artifactId)
+      setLayerOpen(false)
+    } else if (!isStreaming) {
+      restoreHtmlArtifactGenerationLayer(block.artifactId)
+    }
+    wasStreamingRef.current = isStreaming
+  }, [block.artifactId, isStreaming])
+  const handleLayerOpenChange = useCallback(
+    (open: boolean): void => {
+      if (isStreaming) {
+        if (open) restoreHtmlArtifactGenerationLayer(block.artifactId)
+        else dismissHtmlArtifactGenerationLayer(block.artifactId)
+      }
+      setLayerOpen(open)
+    },
+    [block.artifactId, isStreaming]
+  )
   const captureScrollAnchor = useCallback((): void => {
     const shell = shellRef.current
     if (!shell) return
@@ -187,7 +234,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
   const fullscreenLayer = (
     <WidgetFullscreenLayer
       open={layerOpen}
-      onOpenChange={setLayerOpen}
+      onOpenChange={handleLayerOpenChange}
       title={title}
       statusText={block.isStreaming ? t('chat.htmlArtifactLoading') : undefined}
     >
@@ -244,6 +291,28 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
           <div className={styles.stateRoot}>
             <span className={styles.runningDot} aria-hidden="true" />
             <Text>{t('chat.htmlArtifactLoading')}</Text>
+          </div>
+        ) : presentation.inline === 'streaming-preview' ? (
+          <div className={styles.streamingInlineShell}>
+            <div className={styles.streamingInlineStatus} role="status">
+              <span className={styles.runningDot} aria-hidden="true" />
+              <Text>{t('chat.htmlArtifactLoading')}</Text>
+            </div>
+            {hasRenderableArtifact && (
+              <WidgetFrame
+                html={artifactHtml}
+                artifactId={block.artifactId}
+                fillHost
+                fitViewportWidth
+                patches={artifactPatches}
+                patchRevision={block.patchRevision ?? artifactPatches.length}
+                initialHeight={block.initialHeight ?? DEFAULT_WIDGET_HEIGHT}
+                protocolText={block.protocolText ?? artifactHtml}
+                reloadKey={reloadKey}
+                sizeLockReady={false}
+                title={title}
+              />
+            )}
           </div>
         ) : showCode ? (
           // 与 widget 卡同规:查看源码=复制=下载,同一份完整可运行文档。

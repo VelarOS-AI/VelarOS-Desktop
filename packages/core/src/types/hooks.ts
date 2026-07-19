@@ -466,8 +466,8 @@ export type OnboardingGuideCommandEvent =
   | { kind: 'hide' }
 
 /**
- * 桌面宠物命令：open 召唤（幂等，已开则前置）、close 收回。
- * 无需 sessionId。内测门控：official/administrator 账号。
+ * 桌面宠物调试命令：open 召唤（幂等，已开则前置）、close 收回、say 向实时语音会话
+ * 注入一条模拟用户话语。无需 sessionId。内测门控：official/administrator 账号。
  */
 export interface VelarHookPetOpCommand {
   kind: 'pet_op'
@@ -475,9 +475,15 @@ export interface VelarHookPetOpCommand {
   source?: string
   sessionId?: string
   metadata?: Record<string, unknown>
-  op: 'open' | 'close'
+  op: 'open' | 'close' | 'say'
   /** open 时宠物窗界面语言；省略 zh-CN。 */
   locale?: 'zh-CN' | 'en-US'
+  /** open 时直接启动新手引导语音会话，便于先播放完整开场再逐轮注入。 */
+  onboarding?: boolean
+  /** say 时作为模拟用户语音发送给哈基米的文字。 */
+  message?: string
+  /** say 时要求哈基米用“Codex 给我的指令是”交代模拟指令来源；调试命令默认 true。 */
+  repeat?: boolean
 }
 
 /**

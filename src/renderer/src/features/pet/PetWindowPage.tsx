@@ -28,7 +28,7 @@ import { rendererIpc } from '@/ipc'
 import { type ExplorationEntry, pickExplorationEntries } from '../onboarding/tours/explorationPool'
 
 import onekoSheetUrl from './assets/oneko.gif'
-import { usePetRealtimeVoice } from './usePetRealtimeVoice'
+import { buildPetDebugSimulatedUserPrompt, usePetRealtimeVoice } from './usePetRealtimeVoice'
 
 import styles from '@/styles/features/pet/PetWindow.module.css'
 
@@ -607,7 +607,10 @@ export function PetWindowPage({
   })
 
   const startRealtimeVoice = useMemoizedFn(
-    async (mode: 'default' | 'onboarding' = 'default'): Promise<void> => {
+    async (
+      mode: 'default' | 'onboarding' = 'default',
+      debugTurn?: { message: string; repeat: boolean }
+    ): Promise<void> => {
       setMenuEntries(null)
       setThinking(false)
       dismissReply()
@@ -618,11 +621,13 @@ export function PetWindowPage({
             ? 'tour.petRealtimeOnboardingOpeningLine'
             : 'tour.petRealtimeOpeningLine'
         ),
-        continuationPrompt: t(
-          mode === 'onboarding'
-            ? 'tour.petRealtimeOnboardingContinuationPrompt'
-            : 'tour.petRealtimeContinuationPrompt'
-        ),
+        continuationPrompt: debugTurn
+          ? buildPetDebugSimulatedUserPrompt(debugTurn.message, debugTurn.repeat)
+          : t(
+              mode === 'onboarding'
+                ? 'tour.petRealtimeOnboardingContinuationPrompt'
+                : 'tour.petRealtimeContinuationPrompt'
+            ),
       })
     }
   )
@@ -647,6 +652,15 @@ export function PetWindowPage({
           void startRealtimeVoice('onboarding')
           return
         }
+        if (event.kind === 'debug-realtime-input') {
+          if (!realtimeVoice.injectDebugTurn(event.text, event.repeat)) {
+            void startRealtimeVoice('onboarding', {
+              message: event.text,
+              repeat: event.repeat,
+            })
+          }
+          return
+        }
         thinkingGuardLeaseRef.current?.dispose()
         thinkingGuardLeaseRef.current = null
         setThinking(false)
@@ -660,7 +674,15 @@ export function PetWindowPage({
           t(event.code === 'model-missing' ? 'tour.petStatusModelMissing' : 'tour.petStatusFailed')
         )
       }),
-    [celebrate, markInteraction, showReply, speakPetText, startRealtimeVoice, t]
+    [
+      celebrate,
+      markInteraction,
+      realtimeVoice.injectDebugTurn,
+      showReply,
+      speakPetText,
+      startRealtimeVoice,
+      t,
+    ]
   )
 
   const toggleMenu = useMemoizedFn((): void => {
