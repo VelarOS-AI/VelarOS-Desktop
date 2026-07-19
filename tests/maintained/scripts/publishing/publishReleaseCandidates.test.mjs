@@ -15,6 +15,7 @@ import {
   canonicalJson,
   hydratePlanFromStagedPlatforms,
   isTrustedGitHubAssetHost,
+  loadDesktopReleaseNote,
   parseArguments,
   publishPlan,
   stagePlan,
@@ -274,7 +275,7 @@ describe('release candidate publisher', () => {
 
     const catalog = buildCloudImportCatalog([second], 'abc1234')
     assert.deepEqual(catalog, {
-      schemaVersion: 1,
+      schemaVersion: 2,
       artifacts: [
         {
           kind: 'software',
@@ -689,6 +690,29 @@ describe('release candidate publisher', () => {
     )
   })
 
+  test('requires one bilingual Desktop release note for the release version', async () => {
+    const root = await temporaryRoot()
+    const notesPath = join(root, 'desktop.json')
+    await writeFile(
+      notesPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        releases: [
+          {
+            version: '8.0.0',
+            releasedAt: '2026-07-19',
+            title: { zh: '版本说明', en: 'Release notes' },
+            added: { zh: ['新增链路'], en: ['Added the release pipeline'] },
+            fixed: { zh: [], en: [] },
+          },
+        ],
+      })
+    )
+
+    assert.equal((await loadDesktopReleaseNote('8.0.0', notesPath)).title.en, 'Release notes')
+    await assert.rejects(loadDesktopReleaseNote('8.0.1', notesPath), /必须且只能有一份更新说明/u)
+  })
+
   test('signs canonical catalog with Ed25519 and detects tampering', () => {
     const { privateKey, publicKey } = generateKeyPairSync('ed25519')
     const artifact = {
@@ -703,8 +727,15 @@ describe('release candidate publisher', () => {
       artifactRole: 'installer',
       format: 'dmg',
     }
+    const releaseNote = {
+      version: '6.0.0',
+      releasedAt: '2026-07-19',
+      title: { zh: '已签名更新说明', en: 'Signed release notes' },
+      added: { zh: ['新增说明签名'], en: ['Signed release-note content'] },
+      fixed: { zh: [], en: [] },
+    }
     const result = {
-      plan: { channel: 'stable', tag: 'desktop-v6.0.0' },
+      plan: { channel: 'stable', tag: 'desktop-v6.0.0', releaseNote },
       assets: [{ artifact, assetId: '600', uploaded: true }],
     }
     const catalog = buildCloudImportCatalog([result], 'abcdef0', {
@@ -716,6 +747,7 @@ describe('release candidate publisher', () => {
     assert.equal(catalog.attestation.keyId, 'release-2026-01')
     const signedPayload = {
       schemaVersion: catalog.schemaVersion,
+      releaseNotes: catalog.releaseNotes,
       artifacts: catalog.artifacts,
     }
     assert.equal(
@@ -729,7 +761,7 @@ describe('release candidate publisher', () => {
     )
 
     const tampered = structuredClone(signedPayload)
-    tampered.artifacts[0].sizeBytes += 1
+    tampered.releaseNotes[0].title.en = 'Tampered release notes'
     assert.equal(
       verifyBytes(
         null,

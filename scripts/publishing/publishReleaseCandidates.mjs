@@ -12,9 +12,10 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_INSTALLERS_DIRECTORY = join(repoRoot, 'release-candidates', 'installers')
 const DEFAULT_PLUGINS_DIRECTORY = join(repoRoot, 'release-candidates', 'plugins')
 const DEFAULT_CATALOG_PATH = join(repoRoot, 'dist-release', 'candidate-catalog.json')
+const DEFAULT_RELEASE_NOTES_PATH = join(repoRoot, 'release-notes', 'desktop.json')
 const API_VERSION = '2022-11-28'
 const CANDIDATE_MANIFEST_SCHEMA_VERSION = 1
-const CATALOG_SCHEMA_VERSION = 1
+const CATALOG_SCHEMA_VERSION = 2
 const STAGED_MANIFEST_SCHEMA_VERSION = 1
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
 const ALLOWED_KINDS = new Set(['all', 'software', 'plugins'])
@@ -282,6 +283,79 @@ function validateSourceCommit(sourceCommit) {
   return sourceCommit
 }
 
+function readLocalizedReleaseNoteField(value, label, { allowEmpty = false } = {}) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${label} 必须同时包含 zh / en`)
+  }
+  const normalized = {}
+  for (const locale of ['zh', 'en']) {
+    const items = value[locale]
+    if (Array.isArray(items)) {
+      if ((!allowEmpty && items.length === 0) || items.length > 12) {
+        throw new Error(`${label}.${locale} 条目数量无效`)
+      }
+      normalized[locale] = items.map((item) => {
+        if (typeof item !== 'string' || !item.trim() || item.trim().length > 320) {
+          throw new Error(`${label}.${locale} 包含无效文本`)
+        }
+        return item.trim()
+      })
+      continue
+    }
+    if (typeof items !== 'string' || !items.trim() || items.trim().length > 160) {
+      throw new Error(`${label}.${locale} 包含无效文本`)
+    }
+    normalized[locale] = items.trim()
+  }
+  return normalized
+}
+
+function validateDesktopReleaseNote(value, expectedVersion) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`Desktop v${expectedVersion} 缺少更新说明`)
+  }
+  const version = validateVersion(value.version, 'Desktop 更新说明')
+  if (version !== expectedVersion) {
+    throw new Error(`Desktop 更新说明版本 ${version} 与 ${expectedVersion} 不一致`)
+  }
+  if (typeof value.releasedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value.releasedAt)) {
+    throw new Error(`Desktop v${version} releasedAt 必须是 YYYY-MM-DD`)
+  }
+  const note = {
+    version,
+    releasedAt: value.releasedAt,
+    title: readLocalizedReleaseNoteField(value.title, `Desktop v${version} title`),
+    added: readLocalizedReleaseNoteField(value.added, `Desktop v${version} added`, {
+      allowEmpty: true,
+    }),
+    fixed: readLocalizedReleaseNoteField(value.fixed, `Desktop v${version} fixed`, {
+      allowEmpty: true,
+    }),
+  }
+  if (note.added.zh.length + note.fixed.zh.length === 0) {
+    throw new Error(`Desktop v${version} 至少需要一条新增或修复说明`)
+  }
+  if (
+    note.added.zh.length !== note.added.en.length ||
+    note.fixed.zh.length !== note.fixed.en.length
+  ) {
+    throw new Error(`Desktop v${version} 中英文新增/修复条目数量必须一致`)
+  }
+  return note
+}
+
+async function loadDesktopReleaseNote(version, notesPath = DEFAULT_RELEASE_NOTES_PATH) {
+  const document = JSON.parse(await readFile(notesPath, 'utf8'))
+  if (document?.schemaVersion !== 1 || !Array.isArray(document.releases)) {
+    throw new Error(`Desktop 更新说明文件结构无效：${notesPath}`)
+  }
+  const matches = document.releases.filter((release) => release?.version === version)
+  if (matches.length !== 1) {
+    throw new Error(`Desktop v${version} 必须且只能有一份更新说明`)
+  }
+  return validateDesktopReleaseNote(matches[0], version)
+}
+
 async function createArtifact({
   path,
   fileName = basename(path),
@@ -474,6 +548,7 @@ function buildCandidateReleaseManifest(plan) {
     ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
     version: plan.version,
     channel: plan.channel,
+    ...(plan.releaseNote ? { releaseNotes: [plan.releaseNote] } : {}),
     artifacts: plan.artifacts.map((artifact) => ({
       kind: artifact.kind,
       ...(artifact.pluginId ? { pluginId: artifact.pluginId } : {}),
@@ -552,6 +627,7 @@ function buildStagedReleaseManifest(plan, platformKey, sourceCommit) {
     platform,
     arch,
     sourceCommit,
+    ...(plan.releaseNote ? { releaseNotes: [plan.releaseNote] } : {}),
     artifacts: artifacts.map(stagedArtifactRecord),
   }
 }
@@ -992,6 +1068,12 @@ function validateStagedManifest(manifest, plan, platformKey, sourceCommit) {
       `${plan.tag}/${platformKey} staged source commit ${String(manifest.sourceCommit)} 与当前 ${sourceCommit} 不一致；请提升版本后重新构建`
     )
   }
+  if (
+    plan.releaseNote &&
+    canonicalJson(manifest.releaseNotes ?? null) !== canonicalJson([plan.releaseNote])
+  ) {
+    throw new Error(`${plan.tag}/${platformKey} staged 更新说明与当前源码不一致`)
+  }
   return manifest.artifacts.map((record) => artifactFromStagedRecord(record, plan, platformKey))
 }
 
@@ -1225,9 +1307,17 @@ function buildCloudImportCatalog(
   signingOptions = {},
   { replaceExisting = false } = {}
 ) {
+  const releaseNotes = []
+  const releaseNoteVersions = new Set()
+  for (const { plan } of results) {
+    if (!plan.releaseNote || releaseNoteVersions.has(plan.releaseNote.version)) continue
+    releaseNoteVersions.add(plan.releaseNote.version)
+    releaseNotes.push(plan.releaseNote)
+  }
   const payload = {
     schemaVersion: CATALOG_SCHEMA_VERSION,
     ...(replaceExisting ? { replaceExisting: true } : {}),
+    ...(releaseNotes.length > 0 ? { releaseNotes } : {}),
     artifacts: results.flatMap(({ plan, assets }) =>
       assets.map(({ artifact, assetId }) => {
         if (!assetId) throw new Error('无法为未上传的 dry-run 资产生成 Cloud 导入清单')
@@ -1381,6 +1471,11 @@ async function run(options) {
   if (options.replaceExisting && plans.some((plan) => plan.kind !== 'software')) {
     throw new Error('--replace-existing 只允许用于 --kind software，插件版本仍保持不可变')
   }
+  for (const plan of plans) {
+    if (plan.kind === 'software') {
+      plan.releaseNote = await loadDesktopReleaseNote(plan.version)
+    }
+  }
 
   const attestations = options.attestationsPath
     ? JSON.parse(await readFile(options.attestationsPath, 'utf8'))
@@ -1496,6 +1591,7 @@ export {
   hydratePlanFromStagedPlatforms,
   isTrustedGitHubAssetHost,
   loadStagedArtifacts,
+  loadDesktopReleaseNote,
   parseArguments,
   publishPlan,
   run,

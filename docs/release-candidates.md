@@ -42,6 +42,8 @@ Cloud 原位更新同版本记录并保留当前版本状态。未传该参数�
 
 这个命令先检查版本、clean tree、upstream、Apple Silicon 宿主、`gh auth`、Apple 公证 profile、Actions variable、远端发布 secret 和目标仓库私有性。然后它把 macOS Desktop 与变化插件分别 staged，再按需触发两条互不混跑的工作流：`Release Desktop` 只处理 Windows/Linux 主程序，`Release Plugins` 只处理逐个版本检查后仍需构建的插件 ID。各平台直接上传自己的 staged 资产；汇总 job 校验三个 staged 清单的 SHA-256、大小和 source commit 后才写最终 `candidate-*.json` 并部署 Cloud catalog。
 
+每次 Desktop 发布还必须先在 [`release-notes/desktop.json`](../release-notes/desktop.json) 为当前版本补齐中英文更新说明。上传器会把说明写入 staged manifest、最终候选 manifest 和 Cloud catalog，并纳入 Ed25519 签名；当前版本缺少说明、同一版本重复、或中英文条目不对应时，发布会在上传前失败。Cloud 管理员正式启用该版本后，更新说明才会出现在官网历史页。
+
 它不会自动改版本、提交或 push。可以用 `--check-only` 只预检；`--dry-run` 会在本机验证 macOS、在 Actions 验证 Windows/Linux，但不会访问或修改目标 Release 仓库。中途中断后重跑会复用同一 commit 已上传的 macOS staged 资产，不会重复等待 Apple 公证。
 
 ### 失败恢复规则
@@ -104,7 +106,22 @@ bun run scripts:run release:candidates --dry-run \
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "releaseNotes": [
+    {
+      "version": "0.1.0",
+      "releasedAt": "2026-07-14",
+      "title": {
+        "zh": "首个产品验证测试版",
+        "en": "First product validation build"
+      },
+      "added": {
+        "zh": ["发布 VelarOS Desktop 首个可用测试版。"],
+        "en": ["Released the first usable VelarOS Desktop test build."]
+      },
+      "fixed": { "zh": [], "en": [] }
+    }
+  ],
   "artifacts": [
     {
       "kind": "software",
@@ -131,7 +148,7 @@ bun run scripts:run release:candidates --dry-run \
 }
 ```
 
-`attestation` 可选。签名内容严格为递归对象键排序后的 canonical JSON：`{schemaVersion,artifacts}`；数组顺序保持不变。没有发布密钥时只允许生成全部 `unsigned` 的候选 catalog。只要任一资产是 `signed`、`notarized` 或 `verified`，缺少私钥或 key id 就会失败。
+`attestation` 可选。签名内容严格为递归对象键排序后的 canonical JSON：`{schemaVersion,releaseNotes,artifacts}`；数组顺序保持不变。没有发布密钥时只允许生成全部 `unsigned` 的候选 catalog。只要任一资产是 `signed`、`notarized` 或 `verified`，缺少私钥或 key id 就会失败。
 
 没有配置 machine ingest、配置不完整或 ingest 请求失败时，上传器仍保留这份 JSON，并提示去管理后台手动导入。导入只创建候选，不会自动设置 `isCurrent`。官网只能读取后台明确启用的 `installer`。
 

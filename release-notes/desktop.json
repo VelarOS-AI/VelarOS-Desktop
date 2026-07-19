@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 1,
+  "product": "VelarOS Desktop",
+  "releases": [
+    {
+      "version": "0.1.15",
+      "releasedAt": "2026-07-19",
+      "title": {
+        "zh": "主动陪伴与必要更新",
+        "en": "Proactive companion and required updates"
+      },
+      "added": {
+        "zh": [
+          "哈基米加入主动陪伴、灵魂上下文和更完整的实时语音体验。",
+          "支持由发布策略标记的必要更新，并在侧栏图标直接显示下载进度。",
+          "扩展长会话的上下文压缩、HTML 产物流式展示和运行状态反馈。"
+        ],
+        "en": [
+          "Added proactive Hajimi companionship, soul context, and a fuller realtime voice experience.",
+          "Added policy-driven required updates with download progress shown directly in the sidebar icon.",
+          "Expanded long-session context compaction, streamed HTML artifacts, and runtime feedback."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "避免 macOS 同一候选包在恢复发布时被重复提交公证。",
+          "强化 Agent Lab 回归覆盖，并修正更新进度入口的状态表达。"
+        ],
+        "en": [
+          "Prevented the same macOS candidate from being submitted for notarization twice during release recovery.",
+          "Hardened Agent Lab regressions and corrected update-progress presentation."
+        ]
+      }
+    },
+    {
+      "version": "0.1.14",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "引导与更新提示收敛",
+        "en": "Refined onboarding and update guidance"
+      },
+      "added": {
+        "zh": [
+          "在现有引导体系中加入 Desktop 更新说明，并补充哈基米退出与重新唤起路径。",
+          "恢复窗口和桌面陪伴体验开始遵循真实登录状态。"
+        ],
+        "en": [
+          "Added Desktop update education and clear ways to dismiss or summon Hajimi again within onboarding.",
+          "Restored windows and companion surfaces now follow the real authentication lifecycle."
+        ]
+      },
+      "fixed": {
+        "zh": ["修正自动配置后的引导节奏、背景上下文和返回步骤行为。"],
+        "en": [
+          "Fixed onboarding pacing, background context, and previous-step behavior after automatic setup."
+        ]
+      }
+    },
+    {
+      "version": "0.1.13",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "会话引导更清晰",
+        "en": "Clearer session guidance"
+      },
+      "added": {
+        "zh": [
+          "新手引导加入会话列表、搜索和会话切换说明。",
+          "关键步骤会等待用户完成真实交互后再继续。"
+        ],
+        "en": [
+          "Added onboarding for the session list, search, and switching between sessions.",
+          "Key steps now wait for the user to complete the real interaction before continuing."
+        ]
+      },
+      "fixed": {
+        "zh": ["修正引导锚点缺失时的定位和完成判定。"],
+        "en": [
+          "Fixed positioning and completion checks when an onboarding anchor is temporarily unavailable."
+        ]
+      }
+    },
+    {
+      "version": "0.1.12",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "浏览器视口状态恢复",
+        "en": "Browser viewport restoration"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "从首页返回浏览器工作区时，恢复此前选择的视口模式与尺寸。",
+          "避免浏览器舞台在页面切换后退回错误的默认布局。"
+        ],
+        "en": [
+          "Restored the previously selected viewport mode and size after returning to a browser workspace.",
+          "Prevented the browser stage from falling back to the wrong default layout after navigation."
+        ]
+      }
+    },
+    {
+      "version": "0.1.11",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "浏览器视口工具与 DEV 身份",
+        "en": "Browser viewport tools and DEV identity"
+      },
+      "added": {
+        "zh": [
+          "浏览器工作区加入固定分辨率、响应式视口和更完整的舞台尺寸控制。",
+          "开发构建使用独立 DEV 图标与版本身份，避免和正式版混淆。"
+        ],
+        "en": [
+          "Added fixed resolutions, responsive viewport presets, and fuller browser-stage sizing controls.",
+          "Development builds now use a distinct DEV icon and edition identity."
+        ]
+      },
+      "fixed": {
+        "zh": ["修正浏览器头部控件在不同视口模式下的布局与状态同步。"],
+        "en": ["Fixed browser header layout and state synchronization across viewport modes."]
+      }
+    },
+    {
+      "version": "0.1.10",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "Preview 发布身份",
+        "en": "Preview release identity"
+      },
+      "added": {
+        "zh": [
+          "安装包开始固化 Stable 或 Preview 更新通道，并在客户端显示真实版本身份。",
+          "个人主页整合版本、通道、Credits 使用和支持入口。"
+        ],
+        "en": [
+          "Installers now embed their Stable or Preview update channel and expose the true edition identity in the app.",
+          "The profile surface now brings together version, channel, Credits usage, and support."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "正确区分 macOS DMG 与 ZIP 的 blockmap，保证更新元数据完整。",
+          "移除运行时切换安装通道造成的更新串线风险。"
+        ],
+        "en": [
+          "Correctly classified macOS DMG and ZIP blockmaps so update metadata stays complete.",
+          "Removed update crossover caused by switching an installer's channel at runtime."
+        ]
+      }
+    },
+    {
+      "version": "0.1.9",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "设备会话与浏览器体验",
+        "en": "Device sessions and browser experience"
+      },
+      "added": {
+        "zh": [
+          "浏览器工作区加入桌面、平板和手机视口模式与尺寸操作。",
+          "账户设备会话、离线租约和登录恢复开始统一管理。"
+        ],
+        "en": [
+          "Added desktop, tablet, and mobile viewport modes with direct sizing controls in browser workspaces.",
+          "Unified account device sessions, offline leases, and authenticated recovery."
+        ]
+      },
+      "fixed": {
+        "zh": ["修正设备撤销后的运行时访问、登录弹窗和哈基米窗口状态。"],
+        "en": [
+          "Fixed runtime access, sign-in surfaces, and Hajimi window state after a device is revoked."
+        ]
+      }
+    },
+    {
+      "version": "0.1.8",
+      "releasedAt": "2026-07-18",
+      "title": {
+        "zh": "托管模型选择同步",
+        "en": "Managed model selection sync"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "让托管模型、推荐模型与设置页选择保持一致，避免切换后回退。",
+          "macOS 打包明确使用仓库本地工具链，减少环境差异造成的失败。"
+        ],
+        "en": [
+          "Kept managed, recommended, and settings-page model selections synchronized without reverting after a switch.",
+          "Made macOS packaging use the repository-local toolchain to reduce environment-specific failures."
+        ]
+      }
+    },
+    {
+      "version": "0.1.7",
+      "releasedAt": "2026-07-17",
+      "title": {
+        "zh": "引导式工作流与实时语音",
+        "en": "Guided workflows and realtime voice"
+      },
+      "added": {
+        "zh": [
+          "扩展系统、项目和浏览器工作区的引导式 Agent 工作流与执行能力。",
+          "加入 HTML 产物流式展示、哈基米实时语音和更完整的上下文反馈。",
+          "个人主页显示版本、更新通道与账户使用信息。"
+        ],
+        "en": [
+          "Expanded guided agent workflows and execution across system, project, and browser workspaces.",
+          "Added streamed HTML artifacts, Hajimi realtime voice, and richer context feedback.",
+          "The profile now shows the app version, update channel, and account usage."
+        ]
+      },
+      "fixed": {
+        "zh": ["收敛 Agent Lab 旅程并修正更新源、账户刷新和工作区根目录同步。"],
+        "en": [
+          "Streamlined Agent Lab journeys and fixed update-source, account-refresh, and workspace-root synchronization."
+        ]
+      }
+    },
+    {
+      "version": "0.1.6",
+      "releasedAt": "2026-07-16",
+      "title": {
+        "zh": "Preview 体验与聊天稳定性",
+        "en": "Preview experience and chat stability"
+      },
+      "added": {
+        "zh": [
+          "完善新手引导、归档页和聊天建议，让首次使用路径更连续。",
+          "强化 Office 工具与富结果读取能力。"
+        ],
+        "en": [
+          "Expanded onboarding, archive views, and chat suggestions for a more continuous first-run journey.",
+          "Hardened Office tools and rich-result reading."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复过长工具结果、旧前端分块和聊天载荷读取导致的中断。",
+          "改善窗口恢复、工作区授权和建议缓存的一致性。"
+        ],
+        "en": [
+          "Fixed interruptions caused by oversized tool results, stale renderer chunks, and chat payload reads.",
+          "Improved consistency across window recovery, workspace authorization, and suggestion caching."
+        ]
+      }
+    },
+    {
+      "version": "0.1.5",
+      "releasedAt": "2026-07-16",
+      "title": {
+        "zh": "Agent、账户与哈基米",
+        "en": "Agents, accounts, and Hajimi"
+      },
+      "added": {
+        "zh": [
+          "加入可恢复的重点任务、设备席位、完整新手引导和 AI 指南控制链路。",
+          "推出哈基米桌面陪伴窗口、产品手册能力和任务状态联动。"
+        ],
+        "en": [
+          "Added resumable flagged tasks, device seats, full onboarding, and the AI guidance control path.",
+          "Introduced the Hajimi desktop companion, product-manual capabilities, and task-state integration."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "确保最终 macOS DMG 在分发前完成签名、公证与校验。",
+          "修正聊天流串行展示、账户刷新和窗口生命周期问题。"
+        ],
+        "en": [
+          "Ensured the final macOS DMG is signed, notarized, and validated before distribution.",
+          "Fixed serialized chat rendering, account refreshes, and window lifecycle issues."
+        ]
+      }
+    },
+    {
+      "version": "0.1.4",
+      "releasedAt": "2026-07-15",
+      "title": {
+        "zh": "官方 AirJelly 能力与开放插件",
+        "en": "Official AirJelly capability and open plugins"
+      },
+      "added": {
+        "zh": [
+          "推出官方专用 AirJelly Injector 的加密资源安装与解锁链路。",
+          "向普通用户开放标准插件市场与本地能力安装体验。"
+        ],
+        "en": [
+          "Added the encrypted install and unlock path for the official-only AirJelly Injector.",
+          "Opened the standard plugin marketplace and local capability installation to regular users."
+        ]
+      },
+      "fixed": {
+        "zh": ["修正官方能力可见性、插件安装状态与账号权益同步。"],
+        "en": [
+          "Fixed official-capability visibility, plugin installation state, and account entitlement synchronization."
+        ]
+      }
+    },
+    {
+      "version": "0.1.3",
+      "releasedAt": "2026-07-15",
+      "title": {
+        "zh": "安全存储与插件运行时收敛",
+        "en": "Secure storage and plugin runtime alignment"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "统一账户令牌的安全存储路径与兼容迁移，减少重复钥匙串访问。",
+          "修正 Cloud 错误重试、Velar 深度思考路由和插件市场状态。"
+        ],
+        "en": [
+          "Unified secure token storage and compatibility migration while reducing duplicate keychain access.",
+          "Fixed Cloud error retries, Velar thinking routes, and plugin marketplace state."
+        ]
+      }
+    },
+    {
+      "version": "0.1.2",
+      "releasedAt": "2026-07-15",
+      "title": {
+        "zh": "账户安全与发布通道绑定",
+        "en": "Account security and release-channel binding"
+      },
+      "added": {
+        "zh": ["加入系统安全存储、离线身份快照与登录状态恢复。"],
+        "en": ["Added system secure storage, offline identity snapshots, and session recovery."]
+      },
+      "fixed": {
+        "zh": [
+          "把 staged 候选版本绑定到明确更新通道，避免 Stable 与 Preview 串线。",
+          "修复重复安全存储读取、失效会话访问和登录拒绝提示。"
+        ],
+        "en": [
+          "Bound staged candidates to an explicit update channel to prevent Stable and Preview crossover.",
+          "Fixed duplicate secure-storage reads, expired-session access, and sign-in rejection feedback."
+        ]
+      }
+    },
+    {
+      "version": "0.1.1",
+      "releasedAt": "2026-07-15",
+      "title": {
+        "zh": "桌面自动更新与候选发布",
+        "en": "Desktop updates and candidate releases"
+      },
+      "added": {
+        "zh": [
+          "打通客户端检查、后台下载、进度展示和重启应用更新的完整链路。",
+          "建立跨平台候选产物、Cloud 导入清单和私有 Release 发布流程。",
+          "管理员账户在 Desktop 中显示明确身份标识。"
+        ],
+        "en": [
+          "Added the full check, background download, progress, and restart-to-update flow.",
+          "Established cross-platform candidates, Cloud import catalogs, and private Release publishing.",
+          "Administrator accounts now show a clear identity badge in Desktop."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "允许多个更新 blockmap，并让替换坏包与恢复上传保持幂等。",
+          "在公证前清理混版资产并修正平台范围的发布元数据。"
+        ],
+        "en": [
+          "Supported multiple update blockmaps and made bad-package replacement and upload recovery idempotent.",
+          "Added pre-notarization cleanup and corrected platform-scoped release metadata."
+        ]
+      }
+    },
+    {
+      "version": "0.1.0",
+      "releasedAt": "2026-07-14",
+      "title": {
+        "zh": "首个产品验证测试版",
+        "en": "First product validation build"
+      },
+      "added": {
+        "zh": [
+          "发布 VelarOS Desktop 首个可用测试版，作为 VelarOS Kernel 的首款验证产品。",
+          "提供系统、项目和浏览器工作区，以及可调用文件、终端、浏览器和记忆能力的 Agent。",
+          "建立本地会话、工作区状态、工具权限和产物保存的基础体验。"
+        ],
+        "en": [
+          "Released the first usable VelarOS Desktop test build as the first validation product for VelarOS Kernel.",
+          "Added system, project, and browser workspaces with agents that can use files, terminals, browsers, and memory.",
+          "Established the foundations for local sessions, workspace state, tool permissions, and saved artifacts."
+        ]
+      },
+      "fixed": {
+        "zh": [],
+        "en": []
+      }
+    }
+  ]
+}
