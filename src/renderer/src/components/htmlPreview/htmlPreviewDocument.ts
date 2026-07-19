@@ -1,14 +1,14 @@
+import type { HtmlArtifactRenderPatch } from '@velaros/html-artifacts/protocol'
 import type {
   HtmlArtifactContentKind,
   HtmlArtifactDocumentOptions,
-  HtmlArtifactRenderPatch,
-} from '@velaros/html-artifacts'
+} from '@velaros/html-artifacts/sandbox'
 import {
   buildHtmlArtifactDocument,
   buildHtmlArtifactShellDocument,
   inferHtmlArtifactContentKind,
   normalizeHtmlArtifactSource,
-} from '@velaros/html-artifacts'
+} from '@velaros/html-artifacts/sandbox'
 
 import {
   HTML_PREVIEW_MAX_REPORTED_HEIGHT,

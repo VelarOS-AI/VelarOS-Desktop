@@ -2,7 +2,7 @@ import React, { memo, useCallback, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
-import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
+import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { HtmlArtifactSourceCode } from '@components/chat/conversation/artifacts/HtmlArtifactSourceCode'

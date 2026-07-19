@@ -3,7 +3,7 @@ import type {
   ChatSessionWidgetArtifactVersion,
   ToolCallBlock,
 } from '@velaros/core/types'
-import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
+import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 
 import { buildHtmlPreviewDocument } from '@components/htmlPreview/htmlPreviewDocument'
 

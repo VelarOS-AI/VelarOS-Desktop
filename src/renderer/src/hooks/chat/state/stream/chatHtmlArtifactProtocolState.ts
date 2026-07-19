@@ -10,13 +10,13 @@ import type {
   HtmlArtifactProtocolEvent,
   HtmlArtifactProtocolStreamOptions,
   HtmlArtifactProtocolStreamState as PackageHtmlArtifactProtocolStreamState,
-} from '@velaros/html-artifacts'
+} from '@velaros/html-artifacts/protocol'
 import {
   applyHtmlArtifactProtocolChunk,
   createHtmlArtifactProtocolStreamState as createPackageHtmlArtifactProtocolStreamState,
   DEFAULT_HTML_ARTIFACT_HEIGHT,
   finalizeHtmlArtifactProtocol,
-} from '@velaros/html-artifacts'
+} from '@velaros/html-artifacts/protocol'
 
 import type { ChatSession } from '@hooks/chat'
 

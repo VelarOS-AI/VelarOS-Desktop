@@ -9,7 +9,7 @@ import React, {
 } from 'react'
 
 import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
-import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts'
+import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 

@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import { readStringScalar as readString } from '@utils'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import type { HtmlArtifactRenderPatch } from '@velaros/html-artifacts/protocol'
 import {
   HTML_ARTIFACT_WHEEL_MESSAGE_TYPE,
   type HtmlArtifactFrameFit,
-  type HtmlArtifactRenderPatch,
   normalizeHtmlArtifactExternalUrl,
   resolveHtmlArtifactFrameFit,
-} from '@velaros/html-artifacts'
+} from '@velaros/html-artifacts/sandbox'
 
 import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
