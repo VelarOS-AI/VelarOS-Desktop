@@ -80,6 +80,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
         [
           'HTML Artifact 能力已开启。',
           '需要创建或更新隔离的流式 HTML/SVG 预览块、页面片段、图表或交互演示时，先读取 skill:html-artifact-output；普通说明继续使用 Markdown，不要用代码块触发预览。',
+          'HTML Artifact 必须直接输出 <artifact>/<patch> 流式协议；不要调用 export_workspace_file，后者只负责导出可下载的工作区文件，不能生成当前聊天里的流式预览。',
         ].join('\n'),
     },
     {

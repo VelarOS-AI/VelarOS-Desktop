@@ -288,8 +288,8 @@ function runtimeUnavailableMessage(toolName: LooseOptional<string>): string {
   switch (toolName) {
     case 'dispatch_agent':
       return 'dispatch_agent 需要当前运行态允许子 Agent 派发；不可用时请由主 Agent 直接完成，或切换到支持子 Agent 的 surface。'
-    case 'produce_artifact':
-      return 'produce_artifact 需要可写 workspace/artifact 运行态；当前缺少对应工作区能力时，请先进入工作区或改用当前可见的文件产物工具。'
+    case 'export_workspace_file':
+      return 'export_workspace_file 需要可写 workspace 运行态；当前缺少对应工作区能力时，请先进入工作区或改用当前可见的文件导出工具。'
     case 'update_plan':
       return 'update_plan 需要 plan 提示能力启用；简单任务可直接执行，复杂任务需先启用计划能力后再维护计划。'
     default:

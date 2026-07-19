@@ -51,6 +51,7 @@ import {
   buildToolInputReadyMetadata,
   parseRecoverableProviderToolInputDraft,
   type ProviderToolInputDraft,
+  resolveProviderFinalToolInput,
   summarizeProviderToolInputDraft,
   takeProviderToolInputDraftForFinalCall,
 } from './tool-input'
@@ -125,6 +126,14 @@ interface PendingStreamToolCall {
   streamedInput?: {
     inputText: string
   }
+}
+
+interface RejectedStreamToolCall {
+  toolCallId: string
+  toolName: string
+  reason: string
+  receivedType: string
+  inputChars: number
 }
 
 interface StreamIdleReconnectNotifier {
@@ -207,6 +216,7 @@ class StreamConsumer {
     }
     const pendingToolCalls: PendingStreamToolCall[] = []
     const pendingToolInputDrafts = new Map<string, ProviderToolInputDraft>()
+    const rejectedToolCalls: RejectedStreamToolCall[] = []
     const allocateToolCallId = createProviderTurnToolCallIdAllocator()
     if (args.providerTurnReducer && !args.providerTurnReducer.hasStarted()) {
       args.providerTurnReducer.apply({ type: 'turn-started' })
@@ -285,7 +295,9 @@ class StreamConsumer {
       flushPendingRawTextFallback()
       flushCurrentText()
       const hasPendingToolCalls =
-        !pendingToolCalls.isEmpty || pendingToolInputDrafts.size > 0
+        !pendingToolCalls.isEmpty ||
+        pendingToolInputDrafts.size > 0 ||
+        !rejectedToolCalls.isEmpty
       if (assistantContent.isEmpty && !hasPendingToolCalls) return
 
       args.onInterruptedPartial?.({
@@ -413,9 +425,7 @@ class StreamConsumer {
 
         flushPendingRawTextFallback()
 
-        const input = (part.input ?? {}) as Record<string, unknown>
         const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
-        turnState.hasVisibleOutput = true
         diagnostics.toolCallCount += 1
         const toolCallId = allocateToolCallId(part.toolCallId)
         const streamedInput = takeProviderToolInputDraftForFinalCall(pendingToolInputDrafts, {
@@ -424,6 +434,20 @@ class StreamConsumer {
           model: args.model,
           turn: turnState.turn,
         })
+        const inputResolution = resolveProviderFinalToolInput(part.input ?? {})
+        if (!inputResolution.ok) {
+          rejectedToolCalls.push({
+            toolCallId,
+            toolName,
+            reason: inputResolution.reason,
+            receivedType: inputResolution.receivedType,
+            inputChars: inputResolution.inputChars,
+          })
+          continue
+        }
+
+        const input = inputResolution.input
+        turnState.hasVisibleOutput = true
         pendingToolCalls.push({
           toolCallId,
           toolName,
@@ -449,6 +473,37 @@ class StreamConsumer {
     }
 
     recoverStreamedToolInputDrafts()
+
+    if (!rejectedToolCalls.isEmpty) {
+      const finishDiagnostic = this.recordAbnormalFinishReasonDiagnostic(
+        diagnostics,
+        args.providerTurnReducer
+      )
+      this.emitUsageTelemetry(diagnostics, turnState, args)
+      captureInterruptedPartial()
+      this.log.warn('provider finalized an invalid tool-call input; rejecting before execution', {
+        turn: turnState.turn,
+        model: args.model,
+        rejectedToolCalls,
+        finishReasons: diagnostics.finishReasons,
+        rawFinishReasons: diagnostics.rawFinishReasons,
+        outputTokens: diagnostics.outputTokens,
+      })
+      throw new AppError(
+        'MODEL_STREAM_INTERRUPTED',
+        isRecoverableOutputTruncationDiagnostic(finishDiagnostic)
+          ? '模型输出达到长度限制，工具参数未完整生成，已在执行前中止本轮请求。'
+          : '模型服务返回了不完整的工具参数，已在执行前中止本轮请求。',
+        undefined,
+        {
+          source: 'stream-tool-input',
+          turn: turnState.turn,
+          model: args.model,
+          rejectedToolCalls,
+          finishReason: finishDiagnostic?.details.normalizedFinishReason ?? null,
+        }
+      )
+    }
 
     if (pendingToolInputDrafts.size > 0) {
       captureInterruptedPartial()

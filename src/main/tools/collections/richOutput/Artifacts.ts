@@ -31,8 +31,8 @@ export const artifactExtensionByType: Record<string, string> = {
   other: '.txt',
 }
 
-/** produce_artifact 工具入参。 */
-export type ProduceArtifactInput = {
+/** export_workspace_file 工具入参。 */
+export type ExportWorkspaceFileInput = {
   /** artifact 类型；为空时从 filename/source_path 推断。 */
   type?: z.infer<typeof artifactTypeSchema>
   /** 输出文件名；路径分隔符会被丢弃。 */

@@ -10,8 +10,8 @@ import { gitHistoryTools } from './GitHistory.tool'
  * workspace-inspect 分类。
  */
 const rawRichOutputTools = {
-  /** 生成可在对话中展示的富文本/文件产物。 */
-  produce_artifact: artifactTools.produce_artifact,
+  /** 导出可下载、可继续打开的工作区文件。 */
+  export_workspace_file: artifactTools.export_workspace_file,
   /** 读取 Git 提交历史（有效分类为 workspace-inspect）。 */
   get_git_commits: gitHistoryTools.get_git_commits,
 }

@@ -12,12 +12,12 @@ function isHiddenToolSpaceToolName(toolName: string): boolean {
 }
 
 // 交付类工具铁常驻:非常驻+需 tool_replace 换入的摩擦会让模型退回裸 write/文本贴聊天,
-// 系统性回避正规产物交付(真机马拉松实证)。show_widget/produce_artifact 都是"用户要产物时"
-// 该一步可达的交付出口。produce_artifact 仅在有 workspaceRoot/proposal 时 isAvailable,常驻只提升
+// 系统性回避正规文件交付(真机马拉松实证)。show_widget/export_workspace_file 都是"用户要交付时"
+// 该一步可达的交付出口。export_workspace_file 仅在有 workspaceRoot/proposal 时 isAvailable,常驻只提升
 // 已可用工具的优先级、不绕过 isAvailable(纯无根 system 空间仍不出现,那是独立的产物存储决策)。
 const AlwaysResidentGlobalToolNames = [
   'show_widget',
-  'produce_artifact',
+  'export_workspace_file',
   'action_card_read_me',
 ] as const
 
@@ -154,7 +154,7 @@ const ProjectSpaceResidentToolNames = [
   'ws_run_command',
   // 实证(288会话审计):code_graph 是 project 空间换入最多且换入后真实使用最重的工具
   // (63 次使用/5 次换入/12 次因跨轮被驱逐产生的 tool_unavailable 废调)。常驻只提升可见性,
-  // codegraph 插件未装时 isAvailable=false 不会 materialize(同 produce_artifact 先例)。
+  // codegraph 插件未装时 isAvailable=false 不会 materialize(同 export_workspace_file 先例)。
   'code_graph',
 ] as const
 

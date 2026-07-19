@@ -95,7 +95,7 @@ const ScheduledTaskOfficeToolNamesByFeature: Partial<
   'office-pdf-edit': ['edit_pdf_document'],
   'office-latex-pdf': ['create_latex_pdf'],
 }
-const ScheduledTaskArtifactToolNames = ['produce_artifact'] as const
+const ScheduledTaskArtifactToolNames = ['export_workspace_file'] as const
 
 const ScheduledTaskSupportedPromptFeatureSet = new Set<ChatPromptFeatureId>([
   'plan',

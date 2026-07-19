@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.17",
+      "releasedAt": "2026-07-19",
+      "title": {
+        "zh": "HTML 生成稳定性与文件导出区分",
+        "en": "Reliable HTML generation and clearer file exports"
+      },
+      "added": {
+        "zh": [
+          "将工作区文件交付能力更名为“导出工作区文件”，与聊天内 HTML Artifact 流式预览明确区分。"
+        ],
+        "en": [
+          "Renamed workspace file delivery to Export workspace file, clearly separating it from inline HTML Artifact previews."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复长 HTML 生成达到输出上限后把截断工具参数当作完整调用执行、继而显示连接中断的问题。",
+          "HTML Artifact 现在使用独立的长输出预算，并在输出被截断时保留已生成内容后安全续写。"
+        ],
+        "en": [
+          "Fixed truncated tool arguments being executed as complete calls after long HTML output reached the model limit, which could surface as a connection interruption.",
+          "HTML Artifacts now use a dedicated long-output budget and safely continue after preserving content generated before a cutoff."
+        ]
+      }
+    },
+    {
       "version": "0.1.16",
       "releasedAt": "2026-07-19",
       "title": {

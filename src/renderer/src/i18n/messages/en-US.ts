@@ -4170,7 +4170,7 @@ export const enUSMessages = {
       show_widget: 'Show widget',
       web_search: 'Web search',
       web_read: 'Web read',
-      produce_artifact: 'Produce artifact',
+      export_workspace_file: 'Export workspace file',
       get_git_commits: 'Git commits',
       create_word_document: 'Create Word',
       create_presentation: 'Create presentation',
@@ -4364,7 +4364,8 @@ export const enUSMessages = {
         'Render an inline SVG, HTML, chart, or interactive widget; clicks may use sendPrompt to drive a follow-up, more specific widget.',
       web_search: 'Search the web and return an expandable source list.',
       web_read: 'Read fuller content from a web_search source or fetch a URL directly.',
-      produce_artifact: 'Save generated content or an existing file as an openable artifact.',
+      export_workspace_file:
+        'Export generated content or an existing file as an openable workspace file.',
       get_git_commits: 'Read recent Git commits from the active workspace.',
       create_word_document: 'Generate a .docx Word document in the workspace.',
       create_presentation: 'Generate a .pptx PowerPoint presentation in the workspace.',

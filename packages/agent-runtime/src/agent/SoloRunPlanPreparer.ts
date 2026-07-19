@@ -155,7 +155,7 @@ const ProposalModeRequiredToolNames = [
   'ask_user',
   'dispatch_agent',
   'run_agent_workflow',
-  'produce_artifact',
+  'export_workspace_file',
   'browser_files',
 ] as const
 const ProposalLifecycleToolNameSet = new Set<string>(['get_proposal', 'proposal_review'])

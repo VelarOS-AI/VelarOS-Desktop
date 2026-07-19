@@ -13,6 +13,9 @@ version: 1.0.0
 
 HTML Artifact 用于在回复流里直接生成可预览的隔离 HTML/SVG 产物。普通说明继续使用 Markdown；只有需要让用户看到页面、界面、图表或交互片段时才输出 Artifact 协议块。
 
+**不要调用 export_workspace_file。**它只导出可下载的工作区文件，不会生成当前聊天中的流式 HTML Artifact；
+本能力只通过下面的 <artifact>/<patch> 协议直接输出。
+
 ## 协议格式
 
 - 使用稳定 id：<artifact version="1" id="stable-kebab-id" title="短标题">。

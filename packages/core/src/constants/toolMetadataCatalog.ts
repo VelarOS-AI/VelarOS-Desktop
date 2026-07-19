@@ -283,7 +283,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
       dedicatedRender: true,
     },
   }),
-  metadataEntry('produce_artifact', {
+  metadataEntry('export_workspace_file', {
     render: {
       leadingKind: 'artifact',
       dedicatedRender: true,

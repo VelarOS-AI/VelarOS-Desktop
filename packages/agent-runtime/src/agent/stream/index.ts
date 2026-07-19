@@ -59,12 +59,16 @@ export {
   AgentStreamDiagnosticRecorder,
   AgentStreamDiagnosticRecorder as StreamDiagnosticRecorder,
 } from './recorder'
-export type { ProviderToolInputDraft } from './tool-input'
+export type {
+  ProviderFinalToolInputResolution,
+  ProviderToolInputDraft,
+} from './tool-input'
 export {
   applyProviderToolInputStreamPart,
   buildToolInputReadyMetadata,
   parseEndedProviderToolInputDraft,
   parseRecoverableProviderToolInputDraft,
+  resolveProviderFinalToolInput,
   summarizeProviderToolInputDraft,
   takeProviderToolInputDraftForFinalCall,
 } from './tool-input'

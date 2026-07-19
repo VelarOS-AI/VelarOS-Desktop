@@ -7,6 +7,56 @@ export interface ProviderToolInputDraft {
   inputEnded: boolean
 }
 
+export type ProviderFinalToolInputResolution =
+  | { ok: true; input: Record<string, unknown>; reparsedString: boolean }
+  | {
+      ok: false
+      reason: 'final_tool_input_json_parse_failed' | 'final_tool_input_not_object'
+      receivedType: string
+      inputChars: number
+    }
+
+/**
+ * AI SDK 的 final `tool-call` 按契约应给出 object，但部分兼容网关会在输出达到上限时
+ * 把尚未闭合的 JSON 原文作为 string 交出来。这里允许完整、可解析的双重序列化 JSON
+ * 自愈；不完整或非 object 的值必须留在“未被接受的工具调用”路径，绝不能下发执行器。
+ */
+export function resolveProviderFinalToolInput(
+  value: unknown
+): ProviderFinalToolInputResolution {
+  if (isPlainObject(value)) return {
+      ok: true,
+      input: value as Record<string, unknown>,
+      reparsedString: false,
+    }
+
+  if (isString(value)) {
+    const trimmed = value.trim()
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (isPlainObject(parsed)) return {
+          ok: true,
+          input: parsed as Record<string, unknown>,
+          reparsedString: true,
+        }
+    } catch {
+      return {
+        ok: false,
+        reason: 'final_tool_input_json_parse_failed',
+        receivedType: 'string',
+        inputChars: value.length,
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    reason: 'final_tool_input_not_object',
+    receivedType: value === null ? 'null' : isArray(value) ? 'array' : typeof value,
+    inputChars: isString(value) ? value.length : 0,
+  }
+}
+
 export function buildToolInputReadyMetadata(inputText: string): Record<string, unknown> {
   return {
     phase: 'tool-input-ready',

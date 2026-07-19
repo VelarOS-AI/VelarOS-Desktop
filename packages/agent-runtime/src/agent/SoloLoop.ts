@@ -69,6 +69,7 @@ import {
   buildSoloToolAllocatorTelemetry,
   buildSoloToolSchemaTelemetry,
 } from './SoloLoopTelemetryBuilder'
+import { resolveSoloTurnModelRequestOptions } from './SoloModelRequestOptions'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
 import { consumeSoloRuntimeGuidance } from './SoloRuntimeGuidance'
@@ -472,10 +473,17 @@ class SoloStreamLoop<
       })
 
       // TODO[主链路-28]: 解析本轮实际使用的 provider/model；这里会走 ModelRuntime -> AgentModelResolver -> ModelAdapterRegistry，并支持 provider fallback/健康状态变化。
-      const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
+      const resolvedRoleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
         providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
         openRouter: args.systemConfig.openRouter,
       })
+      const roleRuntime: SoloLoopRoleRuntime = {
+        ...resolvedRoleRuntime,
+        modelRequestOptions: resolveSoloTurnModelRequestOptions(
+          resolvedRoleRuntime.modelRequestOptions,
+          args.config.promptFeatures
+        ),
+      }
       args.events.emitRuntime(ChatRuntimeEvents.phase('preparing-tools'))
       const preparedRunPlan = await prepareSoloRunPlanForTurn({
         turn,

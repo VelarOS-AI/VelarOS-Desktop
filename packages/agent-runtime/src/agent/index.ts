@@ -273,6 +273,10 @@ export {
   resolveSoloLoopProtectedTools,
   resolveSoloLoopToolCategoriesForExposure,
 } from './SoloLoopToolExposure'
+export {
+  HtmlArtifactMinimumOutputTokens,
+  resolveSoloTurnModelRequestOptions,
+} from './SoloModelRequestOptions'
 export type { SoloProfileSkillRepository } from './SoloProfile'
 export { SoloProfile as SoloModeAgentProfile, SoloProfile } from './SoloProfile'
 export type {

@@ -259,9 +259,16 @@ class StreamDiagnosticRecorder {
   }
 
   private findAbnormalFinishReason(diagnostics: StreamDiagnostics): Nullable<string> {
+    const reasons = [...diagnostics.finishReasons, ...diagnostics.rawFinishReasons]
+    // AI SDK 有时把 provider 的 max_tokens 归一成 other；先找已知异常，避免这个低信息别名
+    // 抢在 raw finish reason 前面，让真正的长度截断逃过自动恢复。
+    for (const reason of reasons) {
+      if (normalizeFinishReason(reason) in AbnormalProviderFinishReasonMessages) return reason
+    }
+
     // 非 Silent 一律上报(已知异常给专属文案,未知原因给通用文案)——未知原因静默丢弃过一次
     // 截断事故的全部痕迹。恢复判据另有白名单(OutputTruncationRecovery),不会因此误触发续写。
-    for (const reason of [...diagnostics.finishReasons, ...diagnostics.rawFinishReasons]) {
+    for (const reason of reasons) {
       if (SilentProviderFinishReasons.has(normalizeFinishReason(reason))) continue
       return reason
     }
