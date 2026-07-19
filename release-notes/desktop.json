@@ -284,24 +284,19 @@
       "version": "0.1.4",
       "releasedAt": "2026-07-15",
       "title": {
-        "zh": "官方 AirJelly 能力与开放插件",
-        "en": "Official AirJelly capability and open plugins"
+        "zh": "插件市场与能力安装",
+        "en": "Plugin marketplace and capability installation"
       },
       "added": {
-        "zh": [
-          "推出官方专用 AirJelly Injector 的加密资源安装与解锁链路。",
-          "向普通用户开放标准插件市场与本地能力安装体验。"
-        ],
+        "zh": ["向用户开放标准插件市场与本地能力安装体验。", "完善插件发现、安装与可用状态展示。"],
         "en": [
-          "Added the encrypted install and unlock path for the official-only AirJelly Injector.",
-          "Opened the standard plugin marketplace and local capability installation to regular users."
+          "Opened the standard plugin marketplace and local capability installation experience.",
+          "Improved plugin discovery, installation, and availability status."
         ]
       },
       "fixed": {
-        "zh": ["修正官方能力可见性、插件安装状态与账号权益同步。"],
-        "en": [
-          "Fixed official-capability visibility, plugin installation state, and account entitlement synchronization."
-        ]
+        "zh": ["修正插件安装状态与账号权益同步。"],
+        "en": ["Fixed plugin installation state and account entitlement synchronization."]
       }
     },
     {
