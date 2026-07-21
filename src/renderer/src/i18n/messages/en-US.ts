@@ -266,7 +266,7 @@ export const enUSMessages = {
     viewAllTopUps: 'View all top-ups',
     collapseTopUps: 'Show fewer top-ups',
     websiteOnlyNotice:
-      'Credit top-ups, receipts, and invoices are handled on the VelarOS website and Paddle secure pages.',
+      'Credit top-ups, receipts, and invoices are handled on the VelarOS website and secure hosted checkout pages.',
     lastUpdated: 'Updated {date}',
     status: {
       active: 'Active',
@@ -1052,6 +1052,30 @@ export const enUSMessages = {
   },
   chat: {
     workspaceAriaLabel: 'Chat workspace',
+    externalAgentBridgeLabel: 'Web Agent Bridge',
+    externalAgentBridgeConnectTitle: 'Connect Web Agent',
+    externalAgentBridgeConnectedTitle: 'Web Agent connected',
+    externalAgentBridgeTitle: 'Web Agent Bridge',
+    externalAgentBridgeDescription:
+      'ChatGPT handles reasoning; VelarOS owns workspace context, tools, and permissions.',
+    externalAgentBridgeFirstUse:
+      'First use: enable Developer mode at chrome://extensions and choose “Load unpacked”.',
+    externalAgentBridgeLocateExtension: 'Reveal extension folder',
+    externalAgentBridgeConnected: '{model} is bound to this workspace',
+    externalAgentBridgeBusy:
+      'ChatGPT is handling this turn. Use the composer stop button to cancel it.',
+    externalAgentBridgeReconnecting:
+      'The extension WebSocket was interrupted. VelarOS is reconnecting and replaying safely.',
+    externalAgentBridgeDisconnect: 'Disconnect',
+    externalAgentBridgePairPrompt:
+      'Open ChatGPT and the VelarOS Bridge extension, then enter this code:',
+    externalAgentBridgePairExpires: 'Pairing code expires in {seconds} seconds',
+    externalAgentBridgeCopied: 'Copied',
+    externalAgentBridgeCopyFailed: 'Could not copy. Enter the pairing code manually.',
+    externalAgentBridgeCancelPairing: 'Cancel pairing',
+    externalAgentBridgeGenerateCode: 'Generate pairing code',
+    externalAgentBridgeCompleted: 'Completed by the connected Web Agent.',
+    externalAgentBridgeCancelled: 'The Web Agent turn was cancelled.',
     loadingConversation: 'Loading conversation',
     messagesRegionAriaLabel: 'Messages',
     composerRegionAriaLabel: 'Message composer',
@@ -2841,7 +2865,11 @@ export const enUSMessages = {
     pluginAirJellyInjectorTitle: 'AirJelly Injector',
     pluginAirJellyInjectorDescription:
       'AirJelly Injector is an official internal forwarding connector between VelarOS and AirJelly. It only uses the AirJelly account already signed in on this device to access official AirJelly services. You must sign in to the local AirJelly app first; access, quota, and billing remain governed by that account and AirJelly server policies. This plugin does not bypass authentication, compromise the backend, steal credits, or evade usage limits. Its code stays encrypted on disk and unlocks only in main-process memory for an authorized official account.',
+    pluginWebAgentBridgeTitle: 'Web Agent Bridge',
+    pluginWebAgentBridgeDescription:
+      'Binds a signed-in ChatGPT webpage to the current VelarOS workspace. The webpage reasons while VelarOS owns context, tools, permissions, and execution. Access requires an account authorization; Chrome still requires one local extension load after installation.',
     pluginOfficialOnlyBadge: 'Official only',
+    pluginAuthorizedOnlyBadge: 'Authorized account',
     pluginVersion: 'Version {version}',
     pluginUpstreamLink: 'View on GitHub — download and place it in the target directory yourself',
     pluginInstallAction: 'Download',

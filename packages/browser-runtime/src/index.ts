@@ -62,6 +62,7 @@ export {
 export {
   type BrowserExternalPageLauncher,
   type BrowserSession,
+  type BrowserWebAuthnAccountSelectionRequest,
   DEFAULT_BROWSER_VIEWPORT,
   type ElectronBrowserRuntimeOptions,
 } from './BrowserRuntimeTypes'

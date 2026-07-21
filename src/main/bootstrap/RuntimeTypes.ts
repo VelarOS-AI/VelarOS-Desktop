@@ -21,6 +21,7 @@ import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../execution/Solo'
+import type { ExternalAgentBridgeService } from '../external-agent/ExternalAgentBridgeService'
 import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
@@ -58,6 +59,8 @@ interface ServiceBundle {
   configService: ConfigService
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
+  /** 外部网页模型与本地工作区之间的 loopback 扩展桥。 */
+  externalAgentBridgeService: ExternalAgentBridgeService
   /** Velar Hooks 事件总线，供内部 UI、脚本和 Codex adapter 观察执行链路。 */
   velarHookRuntime: VelarHookRuntime
   /** Velar Hooks 命令网关，所有外部指令都回到正式 chat/kernel 入口。 */
@@ -102,7 +105,7 @@ interface ServiceBundle {
   whisperTranscriptionService: WhisperTranscriptionService
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
   executionService: ExecutionService
-  /** 执行 runtime 中需要随窗口关闭释放的资源。 */
+  /** 执行 runtime：窗口关闭只清会话，主进程退出才永久释放。 */
   executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'dispose'>
 }
 

@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.17",
-    "electron": "^41.3.0",
+    "electron": "^41.10.2",
     "typescript": "^5.7.0"
   },
   "dependencies": {

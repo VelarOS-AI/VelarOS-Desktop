@@ -4,6 +4,7 @@ export type AppResourcePluginId =
   | 'cloakbrowser'
   | 'computeruse'
   | 'whisper'
+  | 'web-agent-bridge'
   | 'airjelly-injector'
 
 export type AppResourcePluginCategory =
@@ -14,7 +15,7 @@ export type AppResourcePluginCategory =
   | 'speech'
   | 'internal-connector'
 
-export type AppResourcePluginAudience = 'public' | 'official'
+export type AppResourcePluginAudience = 'public' | 'official' | 'authorized'
 
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing'
 

@@ -1614,6 +1614,8 @@ export class BrowserScreenshotEngine {
     return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0.03;
   };
   const loginTextPattern = /\\b(log\\s*in|sign\\s*in|signin|sign-in|continue\\s+with|authenticate|authentication|two[-\\s]?factor|2fa|sso)\\b|登录|登入|登陆|请登录|账号登录|密码|验证码|扫码登录|人机验证/i;
+  const passkeyPattern = /\\b(passkey|security\\s+key|complete\\s+sign-in\\s+using|verifying\\s+it(?:'|’)s\\s+you)\\b|通行密钥|安全密钥|验证(?:你|您)的身份/i;
+  const humanChallengePattern = /\\b(verify\\s+you\\s+are\\s+human|checking\\s+your\\s+browser|complete\\s+the\\s+security\\s+check)\\b|验证(?:你|您)是人类|请完成.{0,12}人机验证/i;
   const usernamePattern = /\\b(email|e-mail|username|user|account|login|phone|mobile)\\b|邮箱|账号|账户|手机号|用户名/i;
   const detectLogin = () => {
     const path = String(location.pathname || '');
@@ -1651,6 +1653,8 @@ export class BrowserScreenshotEngine {
     if (loginButtons.length > 0) signals.push('login-action');
     if (forms.length > 0) signals.push('login-form');
     if (/验证码|扫码|two[-\\s]?factor|2fa|captcha|人机验证/i.test(bodyText)) signals.push('verification-text');
+    if (passkeyPattern.test(bodyText)) signals.push('passkey-text');
+    if (humanChallengePattern.test(bodyText)) signals.push('human-challenge-text');
     if (/unauthorized|forbidden|401|403|session expired|会话已过期|未授权|无权限/i.test(bodyText)) signals.push('auth-error-text');
 
     let confidence = 0;
@@ -1661,6 +1665,8 @@ export class BrowserScreenshotEngine {
     if (signals.includes('url-login-path')) confidence += 0.22;
     if (signals.includes('title-login-text')) confidence += 0.16;
     if (signals.includes('verification-text')) confidence += 0.12;
+    if (signals.includes('passkey-text')) confidence += 0.44;
+    if (signals.includes('human-challenge-text')) confidence += 0.66;
     if (signals.includes('auth-error-text')) confidence += 0.18;
     confidence = Math.min(1, confidence);
     const requiresLogin =
@@ -1668,6 +1674,8 @@ export class BrowserScreenshotEngine {
       (
         passwordInputs.length > 0 ||
         forms.length > 0 ||
+        signals.includes('passkey-text') ||
+        signals.includes('human-challenge-text') ||
         signals.includes('auth-error-text') ||
         (signals.includes('url-login-path') && (loginButtons.length > 0 || usernameInputs.length > 0))
       );

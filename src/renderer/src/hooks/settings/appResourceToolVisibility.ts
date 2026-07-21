@@ -14,6 +14,7 @@ const ResourceToolNamesByPlugin = {
   ],
   whisper: [],
   'airjelly-injector': [],
+  'web-agent-bridge': [],
 } as const satisfies Record<AppResourcePluginId, readonly string[]>
 
 export const AllAppResourceToolNames = Object.values(ResourceToolNamesByPlugin).flat()

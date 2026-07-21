@@ -10,5 +10,10 @@
     <!-- VelarOS 会加载随应用及按需安装的原生模块。 -->
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
+    <!-- Electron WebAuthn Touch ID 平台认证器必须使用与签名 Team ID 匹配的 Keychain 分组。 -->
+    <key>keychain-access-groups</key>
+    <array>
+      <string>BQLV66VD9C.com.velaros.desktop.webauthn</string>
+    </array>
   </dict>
 </plist>

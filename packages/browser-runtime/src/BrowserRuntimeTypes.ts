@@ -73,6 +73,16 @@ export type BrowserPermissionRequestHandlerRegistration = (
   handler: BrowserPermissionRequestHandler
 ) => LooseOptional<() => void>
 
+export interface BrowserWebAuthnAccountSelectionRequest {
+  relyingPartyId: string
+  accounts: Array<{
+    credentialId: string
+    displayName?: string
+    name?: string
+    userHandle?: string
+  }>
+}
+
 export interface BrowserExternalPageLauncher {
   launch(options?: CdpExternalBrowserLaunchOptions): Promise<CdpExternalBrowserSession>
 }
@@ -93,6 +103,9 @@ export interface ElectronBrowserRuntimeOptions {
   resolvePermissionRequest?: (input: BrowserPermissionRequest) => boolean
   resolveUnmanagedPermissionRequest?: (input: BrowserUnmanagedPermissionRequest) => boolean
   registerPermissionRequestHandler?: BrowserPermissionRequestHandlerRegistration
+  selectWebAuthnAccount?: (
+    input: BrowserWebAuthnAccountSelectionRequest
+  ) => Promise<Nullable<string>>
 }
 
 export type { BrowserUserActivityEvent, BrowserUserActivitySummary }

@@ -1199,6 +1199,7 @@ export interface ValidateProviderRuntimeRequest {
     adapter?: LooseOptional<AgentProviderAdapterConfig>;
 }
 export * from './hooks';
+export * from './externalAgentBridge';
 export interface ChatConfig {
     provider: ChatProviderId;
     apiKey: string;

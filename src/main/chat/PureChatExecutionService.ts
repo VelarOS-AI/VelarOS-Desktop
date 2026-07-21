@@ -133,7 +133,13 @@ class PureChatExecutionService {
               const stream = this.modelRequestService.openPureChatStream(
                 applyModelRequestPolicy(
                   {
-                    model: runtime.provider(runtime.model, pureChatModelRequestOptions),
+                    model: runtime.provider(runtime.model, {
+                      ...pureChatModelRequestOptions,
+                      runtimeContext: {
+                        ...(pureChatModelRequestOptions.runtimeContext ?? {}),
+                        sessionId: params.config.sessionId,
+                      },
+                    }),
                     system: systemPrompt,
                     messages: params.messages,
                     abortSignal: requestSignal,

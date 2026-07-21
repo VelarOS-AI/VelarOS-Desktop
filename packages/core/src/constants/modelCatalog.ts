@@ -889,12 +889,23 @@ export function resolveOpenRouterCompatibleModelContextWindow(
 }
 
 function resolveKnownModelContextWindow(model: string): Nullable<number> {
-  const lookupCandidates = buildModelLookupCandidates(model)
+  return resolveModelContextWindowCandidates(buildModelLookupCandidates(model))
+}
+
+function resolveModelContextWindowCandidates(
+  lookupCandidates: readonly string[],
+  includeCompatibleCatalog = false
+): Nullable<number> {
   if (lookupCandidates.isEmpty) return null
 
   for (const candidate of lookupCandidates) {
     const exactMatch = KnownModelContextWindows.get(candidate)
     if (isNumber(exactMatch)) return exactMatch
+
+    if (includeCompatibleCatalog) {
+      const compatibleMatch = OpenRouterCompatibleModelContextWindows.get(candidate)
+      if (isNumber(compatibleMatch)) return compatibleMatch
+    }
   }
 
   for (const candidate of lookupCandidates) {
@@ -908,6 +919,58 @@ function resolveKnownModelContextWindow(model: string): Nullable<number> {
   }
 
   return null
+}
+
+function buildProviderModelLookupCandidates(provider: string, model: string): string[] {
+  const candidates: string[] = []
+  const seen = new Set<string>()
+  const normalizedProvider = provider.trim().toLowerCase()
+  const normalizedModel = model.trim().toLowerCase()
+
+  buildModelLookupCandidates(normalizedModel).forEach((candidate) => {
+    addCandidate(candidates, seen, candidate)
+  })
+
+  const providerAlias =
+    normalizedProvider === 'vertex'
+      ? 'google'
+      : normalizedProvider === 'bedrock'
+        ? 'anthropic'
+        : normalizedProvider
+  if (providerAlias && normalizedModel && !normalizedModel.includes('/')) {
+    addCandidate(candidates, seen, `${providerAlias}/${normalizedModel}`)
+  }
+
+  if (normalizedProvider === 'bedrock') {
+    const withoutInferenceProfile = normalizedModel.replace(/^(?:global|us|eu|apac)\./u, '')
+    const namespaceSeparator = withoutInferenceProfile.indexOf('.')
+    if (namespaceSeparator > 0 && namespaceSeparator < withoutInferenceProfile.length - 1) {
+      const namespace = withoutInferenceProfile.slice(0, namespaceSeparator)
+      const providerModel = withoutInferenceProfile.slice(namespaceSeparator + 1)
+      addCandidate(candidates, seen, providerModel)
+      addCandidate(candidates, seen, `${namespace}/${providerModel}`)
+
+      const modelWithoutBedrockRevision = providerModel.replace(/-\d{8}-v\d+(?::\d+)?$/u, '')
+      addCandidate(candidates, seen, modelWithoutBedrockRevision)
+      addCandidate(candidates, seen, `${namespace}/${modelWithoutBedrockRevision}`)
+    }
+  }
+
+  return candidates
+}
+
+/**
+ * 根据 provider 实际选中的模型 ID 查询已知窗口；无法识别时返回 null，
+ * 由调用方保留自己的安全回退值。
+ */
+export function resolveProviderModelContextWindow(
+  provider: string,
+  model: string
+): Nullable<number> {
+  return resolveModelContextWindowCandidates(
+    buildProviderModelLookupCandidates(provider, model),
+    true
+  )
 }
 
 export interface ProviderModelResolution {

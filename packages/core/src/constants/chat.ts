@@ -24,6 +24,7 @@ export {
   getResolvedProviderModel,
   getVisibleProviderModels,
   resolveModelContextWindow,
+  resolveProviderModelContextWindow,
   resolveProviderModelSelection,
 } from './modelCatalog'
 export {

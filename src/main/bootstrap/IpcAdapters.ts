@@ -5,6 +5,7 @@ import { getSystemSkillCatalog } from '../agent/skills'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
+import { ExternalAgentBridgeIpc } from '../external-agent/Ipc'
 import { VelarHooksIpc } from '../hooks/Ipc'
 import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
@@ -50,6 +51,11 @@ const IpcDefinitions = [
     id: 'chat',
     // TODO[主链路-07]: 聊天主链路的 IPC 入口在 ChatIpc；后续 chat:send 会从这里进入 ChatService。
     create: (services): IpcAdapter => new ChatIpc(services.chatService),
+  },
+  {
+    id: 'external-agent',
+    create: (services): IpcAdapter =>
+      new ExternalAgentBridgeIpc(services.externalAgentBridgeService),
   },
   {
     id: 'velar-hooks',

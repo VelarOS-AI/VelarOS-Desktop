@@ -1,6 +1,6 @@
-export type AppResourcePluginId = 'codegraph' | 'markitdown' | 'cloakbrowser' | 'computeruse' | 'whisper' | 'airjelly-injector';
+export type AppResourcePluginId = 'codegraph' | 'markitdown' | 'cloakbrowser' | 'computeruse' | 'whisper' | 'web-agent-bridge' | 'airjelly-injector';
 export type AppResourcePluginCategory = 'code-intelligence' | 'document' | 'browser' | 'desktop-control' | 'speech' | 'internal-connector';
-export type AppResourcePluginAudience = 'public' | 'official';
+export type AppResourcePluginAudience = 'public' | 'official' | 'authorized';
 export type AppResourcePluginStatus = 'available' | 'disabled' | 'fallback' | 'missing';
 export type AppResourcePluginInstallSource = 'app-resource' | 'node-package' | 'user-data' | 'not-installed';
 export type AppResourcePluginCapabilityStatus = 'available' | 'fallback' | 'disabled';

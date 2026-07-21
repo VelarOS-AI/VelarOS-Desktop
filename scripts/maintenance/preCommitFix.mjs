@@ -80,5 +80,12 @@ if (lintableFiles.length === 0) {
 }
 
 console.info(`pre-commit: auto-fixing ${lintableFiles.length} staged JS/TS file(s).`)
-run('bunx', ['eslint', '--fix', '--max-warnings=0', '--', ...lintableFiles])
+run('bunx', [
+  'eslint',
+  '--fix',
+  '--max-warnings=0',
+  '--no-warn-ignored',
+  '--',
+  ...lintableFiles,
+])
 run('git', ['add', '--', ...lintableFiles])

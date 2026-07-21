@@ -7,12 +7,13 @@
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatProviderId } from '@velaros/core/types'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
+import { ExternalAgentBridgeButton } from '@/features/chat/components/ExternalAgentBridgeButton'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import {
   resolveBrowserLinkWorkspaceAction,
@@ -47,6 +48,7 @@ const LazyChatWorkspaceStageChrome = lazy(async () =>
   }))
 )
 const log = Log.tag('chat-page')
+const WebRemoteProviderId = 'web-remote' as ChatProviderId
 
 interface ChatPageProps {
   conversationRefreshKey: number
@@ -291,13 +293,28 @@ function ChatPage({
     conversationRefreshKey,
     conversation.conversationState.activeMemberSessionId,
   ].join(':workspace:')
+  const externalAgentComposerControl = {
+    ...composer.control,
+    leftSlot: (
+      <>
+        {composer.control.leftSlot}
+        <ExternalAgentBridgeButton
+          sessionId={session.id}
+          workspaceSpace={session.space}
+          workspaceRoot={toNullable(workspace.activeProjectRootPath)}
+          browserSiteUrl={toNullable(browserContext?.url ?? session.browserSiteUrl)}
+          remoteProviderSelected={session.selectedProvider === WebRemoteProviderId}
+        />
+      </>
+    ),
+  }
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions,
     variant: 'default' | 'side' = chatPaneVariant
   ): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
-      composerControl={composer.control}
+      composerControl={externalAgentComposerControl}
       composerDensity={
         variant === 'side' && chromeState.browserChatPopoutOpen ? 'compact' : 'default'
       }

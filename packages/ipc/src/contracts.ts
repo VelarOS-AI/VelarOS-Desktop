@@ -111,6 +111,10 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  ExternalAgentBridgeEvent,
+  ExternalAgentBridgeSessionRequest,
+  ExternalAgentBridgeStartPairingRequest,
+  ExternalAgentBridgeStatus,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
@@ -711,7 +715,18 @@ export type IpcRequestContracts = {
     ChatGetGoalLifecycleRequest,
     Result<ChatGetGoalLifecycleResponse>
   >
-
+  [IpcChannel.ExternalAgent_GetStatus]: IpcRequestContract<
+    ExternalAgentBridgeSessionRequest,
+    Result<ExternalAgentBridgeStatus>
+  >
+  [IpcChannel.ExternalAgent_StartPairing]: IpcRequestContract<
+    ExternalAgentBridgeStartPairingRequest,
+    Result<ExternalAgentBridgeStatus>
+  >
+  [IpcChannel.ExternalAgent_Disconnect]: IpcRequestContract<
+    ExternalAgentBridgeSessionRequest,
+    Result<ExternalAgentBridgeStatus>
+  >
   [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
   [IpcChannel.Execution_ProvideGuidance]: IpcRequestContract<ExecutionProvideGuidanceRequest, void>
   [IpcChannel.Execution_ResolveConfirmation]: IpcRequestContract<
@@ -1318,6 +1333,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
+  [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>

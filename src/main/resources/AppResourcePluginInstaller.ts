@@ -43,6 +43,7 @@ const PluginToolDirs: Record<AppResourcePluginId, string> = {
   cloakbrowser: 'cloakbrowser',
   computeruse: 'computer-use',
   whisper: 'whisper',
+  'web-agent-bridge': 'web-agent-bridge',
   'airjelly-injector': 'airjelly-injector',
 }
 

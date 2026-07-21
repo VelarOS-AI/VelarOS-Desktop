@@ -28,6 +28,10 @@ import {
   type AirJellyInjectorRuntimeSpec,
 } from '../storage/resources/AirJellyInjectorArtifactStore'
 import {
+  webAgentBridgeArtifactStore,
+  type WebAgentBridgeRuntimeSpec,
+} from '../storage/resources/WebAgentBridgeArtifactStore'
+import {
   whisperRuntimeResolver,
   type WhisperRuntimeSpec,
 } from '../storage/speech/WhisperRuntimeResolver'
@@ -45,8 +49,11 @@ interface AppResourcePluginServiceDependencies {
   computerUseResolver?: AppResourceResolver<ComputerHelperLaunchSpec>
   whisperResolver?: AppResourceResolver<WhisperRuntimeSpec>
   airJellyInjectorResolver?: AppResourceResolver<AirJellyInjectorRuntimeSpec>
+  webAgentBridgeResolver?: AppResourceResolver<WebAgentBridgeRuntimeSpec>
   /** 由已验证 Cloud 账号快照驱动；false 时官方插件从主进程目录中消失。 */
   officialPluginAccess?: () => boolean
+  /** 网页 Agent 桥的独立账号授权；普通账号需管理员显式授权。 */
+  webAgentBridgeAccess?: () => boolean
   /** 用户停用集（来源：持久化配置）。 */
   disabledPlugins?: () => readonly AppResourcePluginId[]
   /** 安装进行中/失败状态（来源：AppResourcePluginInstaller）。 */
@@ -62,7 +69,7 @@ interface AppResourcePluginDescriptor {
   category: AppResourcePluginCategory
   upstreamUrl: string
   publisher: string
-  audience: 'public' | 'official'
+  audience: 'public' | 'official' | 'authorized'
   /** 安装并启用后点亮的增强能力。 */
   enhancedCapabilities: string[]
   /** 缺失/停用时顶上的兜底能力；没有则功能整体禁用。 */
@@ -133,6 +140,15 @@ const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDescriptor
     enhancedCapabilities: ['airjelly-provider-bridge'],
     missingReason: 'airjelly-injector-resource-missing',
   },
+  'web-agent-bridge': {
+    id: 'web-agent-bridge',
+    category: 'internal-connector',
+    upstreamUrl: '',
+    publisher: 'VelarOS',
+    audience: 'authorized',
+    enhancedCapabilities: ['external-web-agent-bridge', 'chatgpt-extension-adapter'],
+    missingReason: 'web-agent-bridge-resource-missing',
+  },
 }
 
 /**
@@ -150,7 +166,9 @@ class AppResourcePluginService {
   private readonly computerUseResolver: AppResourceResolver<ComputerHelperLaunchSpec>
   private readonly whisperResolver: AppResourceResolver<WhisperRuntimeSpec>
   private readonly airJellyInjectorResolver: AppResourceResolver<AirJellyInjectorRuntimeSpec>
+  private readonly webAgentBridgeResolver: AppResourceResolver<WebAgentBridgeRuntimeSpec>
   private readonly officialPluginAccess: () => boolean
+  private readonly webAgentBridgeAccess: () => boolean
   private readonly disabledPlugins: () => readonly AppResourcePluginId[]
   private readonly installState: (
     id: AppResourcePluginId
@@ -166,7 +184,9 @@ class AppResourcePluginService {
     this.whisperResolver = dependencies.whisperResolver ?? whisperRuntimeResolver
     this.airJellyInjectorResolver =
       dependencies.airJellyInjectorResolver ?? airJellyInjectorArtifactStore
+    this.webAgentBridgeResolver = dependencies.webAgentBridgeResolver ?? webAgentBridgeArtifactStore
     this.officialPluginAccess = dependencies.officialPluginAccess ?? (() => false)
+    this.webAgentBridgeAccess = dependencies.webAgentBridgeAccess ?? (() => false)
     this.disabledPlugins = dependencies.disabledPlugins ?? (() => [])
     this.installState = dependencies.installState ?? (() => null)
     this.userInstallRoot =
@@ -195,6 +215,15 @@ class AppResourcePluginService {
               'airjelly-injector',
               this.resolvePhysical(this.airJellyInjectorResolver),
               toAirJellyInjectorRuntime
+            ),
+          ]
+        : []),
+      ...(this.webAgentBridgeAccess()
+        ? [
+            this.describePlugin(
+              'web-agent-bridge',
+              this.resolvePhysical(this.webAgentBridgeResolver),
+              toWebAgentBridgeRuntime
             ),
           ]
         : []),
@@ -331,6 +360,14 @@ function toAirJellyInjectorRuntime(spec: AirJellyInjectorRuntimeSpec): AppResour
   return {
     packageRoot: spec.packageRoot,
     moduleEntry: spec.encryptedEntryPath,
+    version: spec.version,
+  }
+}
+
+function toWebAgentBridgeRuntime(spec: WebAgentBridgeRuntimeSpec): AppResourcePluginRuntime {
+  return {
+    packageRoot: spec.packageRoot,
+    moduleEntry: spec.providerScriptPath,
     version: spec.version,
   }
 }

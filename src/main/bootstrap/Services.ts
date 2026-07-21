@@ -114,9 +114,9 @@ class MainServices {
     }
   }
 
-  /** 窗口关闭时释放浏览器 runtime，会话级 browser/page 资源不能跨窗口残留。 */
+  /** 窗口关闭时清理浏览器会话，会话级 browser/page 资源不能跨窗口残留。 */
   public disposeBrowserSessions(): void {
-    this.services.executionRuntime.dispose()
+    this.services.executionRuntime.browserRuntime.closeAllSessions()
   }
 
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
@@ -128,6 +128,7 @@ class MainServices {
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()
     await this.services.workbenchService.closeAllTerminalSessions()
+    this.services.externalAgentBridgeService.dispose()
     await disposeCodeIntelligenceRuntime()
     this.dispose()
   }
@@ -138,7 +139,8 @@ class MainServices {
     this.cloudUpdateUnsubscribe = null
     this.cloudSessionHeartbeatTimers.dispose()
     this.cloudAuthenticatedRuntime.dispose()
-    this.disposeBrowserSessions()
+    this.services.externalAgentBridgeService.dispose()
+    this.services.executionRuntime.dispose()
     this.services.knowledgeService.close()
     this.services.memoryService.close()
   }

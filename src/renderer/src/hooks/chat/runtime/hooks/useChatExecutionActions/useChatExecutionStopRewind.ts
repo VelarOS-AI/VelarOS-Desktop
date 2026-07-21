@@ -6,9 +6,7 @@ import {
   deleteWorkspaceCheckpoints,
   restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
-import {
-  rollbackRemovedMessageFileChanges,
-} from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
+import { rollbackRemovedMessageFileChanges } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -23,10 +21,7 @@ import {
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
   pendingClientRequestRef: { current: any }
-  interruptActiveStream: (
-    summary: string,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => void
+  interruptActiveStream: (summary: string, options?: { sessionId?: LooseOptional<string> }) => void
   bumpConversationVersion: () => void
 }
 

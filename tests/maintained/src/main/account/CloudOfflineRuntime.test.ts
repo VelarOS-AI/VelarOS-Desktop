@@ -31,6 +31,7 @@ const Snapshot: CloudAccountSnapshot = {
     workbenchEditor: true,
     pluginMarketplace: true,
     experimentalFeatures: true,
+    webAgentBridge: true,
   },
   api: {
     currency: 'USD',

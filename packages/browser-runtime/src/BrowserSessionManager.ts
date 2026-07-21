@@ -19,6 +19,7 @@ import {
   type BrowserPermissionRequestHandler,
   type BrowserSession,
   type BrowserUnmanagedPermissionRequest,
+  type BrowserWebAuthnAccountSelectionRequest,
   type ElectronBrowserRuntimeOptions,
 } from './BrowserRuntimeTypes'
 import { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
@@ -123,6 +124,10 @@ class BrowserSessionManager {
   >()
   /** Electron Session 是共享对象，下载/权限监听只安装一次。 */
   private readonly instrumentedElectronSessions = new WeakSet<electron.Session>()
+  /** 权限 gateway 的反注册函数，runtime 终止时不得留下指向已释放 broker 的 handler。 */
+  private readonly permissionHandlerDisposers = new Set<() => void>()
+  /** 普通 Session Event 监听器的反注册函数。 */
+  private readonly electronSessionEventDisposers = new Set<() => void>()
   private readonly timers = new TimerScope({ name: 'BrowserSessionManager' })
   private readonly diagnostics: BrowserDiagnosticsRecorder
   private readonly pageWaiter: BrowserPageWaiter
@@ -234,29 +239,42 @@ class BrowserSessionManager {
 
     this.sessions.delete(sessionId)
     this.failedMainFrameNavigations.delete(sessionId)
+    this.pendingEvents.clearSession(sessionId)
     void this.clearWebContents(session.webContents)
     this.rejectAttachWaiters(sessionId, new AppError('VALIDATION', '浏览器页面会话已关闭。'))
     this.callbacks.onSessionClosed?.(sessionId)
   }
 
-  /** 释放全部会话和等待者。 */
-  public dispose(): void {
-    const sessions = [...this.sessions.values()]
-    this.sessions.clear()
+  /** 关闭当前窗口的全部会话，保留 manager 以便 macOS 重开主窗口时复用。 */
+  public closeAllSessions(): void {
+    for (const sessionId of [...this.sessions.keys()]) {
+      this.closeSession(sessionId)
+    }
+
     this.failedMainFrameNavigations.clear()
     this.attachWaiters.forEach((waiters) => {
       waiters.forEach((waiter) => {
         waiter.timeout.cancel()
-        waiter.reject(new AppError('VALIDATION', '浏览器页面运行时已释放。'))
+        waiter.reject(new AppError('VALIDATION', '浏览器页面会话已关闭。'))
       })
     })
     this.attachWaiters.clear()
+    this.pendingEvents.clearAll()
+  }
+
+  /** 释放全部会话和等待者。 */
+  public dispose(): void {
+    this.closeAllSessions()
+    for (const unregister of this.permissionHandlerDisposers) {
+      unregister()
+    }
+    this.permissionHandlerDisposers.clear()
+    for (const unregister of this.electronSessionEventDisposers) {
+      unregister()
+    }
+    this.electronSessionEventDisposers.clear()
     this.pendingEvents.dispose()
     this.timers.dispose()
-
-    sessions.forEach((session) => {
-      void this.clearWebContents(session.webContents)
-    })
   }
 
   /** 同步页面 URL 到上层 workspace/session context。 */
@@ -585,7 +603,7 @@ class BrowserSessionManager {
     })
   }
 
-  /** 安装 Electron Session 级事件：下载和权限请求。 */
+  /** 安装 Electron Session 级事件：下载、权限请求和 WebAuthn 账号选择。 */
   private installElectronSessionEventHandlers(
     electronSession: LooseOptional<electron.Session>
   ): void {
@@ -594,6 +612,10 @@ class BrowserSessionManager {
     if (this.instrumentedElectronSessions.has(electronSession)) return
 
     this.instrumentedElectronSessions.add(electronSession)
+    electronSession.on('select-webauthn-account', this.handleWebAuthnAccountSelection)
+    this.electronSessionEventDisposers.add(() => {
+      electronSession.off('select-webauthn-account', this.handleWebAuthnAccountSelection)
+    })
     electronSession.on('will-download', (_event, item, downloadWebContents) => {
       const lookup = this.findSessionByWebContents(downloadWebContents)
       if (!lookup) return
@@ -646,10 +668,55 @@ class BrowserSessionManager {
       })
     })
 
-    this.callbacks.registerPermissionRequestHandler?.(
+    const unregisterPermissionHandler = this.callbacks.registerPermissionRequestHandler?.(
       electronSession,
       this.handlePermissionRequest
     )
+    if (unregisterPermissionHandler) {
+      this.permissionHandlerDisposers.add(unregisterPermissionHandler)
+    }
+  }
+
+  private readonly handleWebAuthnAccountSelection = (
+    _event: electron.Event,
+    details: electron.SelectWebauthnAccountDetails,
+    callback: (credentialId?: string | null) => void
+  ): void => {
+    let settled = false
+    const settle = (credentialId?: string): void => {
+      if (settled) return
+      settled = true
+      callback(credentialId)
+    }
+
+    const request: BrowserWebAuthnAccountSelectionRequest = {
+      relyingPartyId: details.relyingPartyId,
+      accounts: details.accounts.map((account) => ({ ...account })),
+    }
+    const validCredentialIds = new Set(request.accounts.map((account) => account.credentialId))
+    if (validCredentialIds.size === 1) {
+      settle(request.accounts[0]?.credentialId)
+      return
+    }
+
+    const selector = this.callbacks.selectWebAuthnAccount
+    if (!selector) {
+      settle()
+      return
+    }
+
+    void selector(request)
+      .then((credentialId) => {
+        if (credentialId && validCredentialIds.has(credentialId)) settle(credentialId)
+        else settle()
+      })
+      .catch((error) => {
+        this.log.warn('WebAuthn Passkey 账号选择失败，取消当前验证', {
+          relyingPartyId: request.relyingPartyId,
+          error: AppError.from(error).message,
+        })
+        settle()
+      })
   }
 
   private readonly handlePermissionRequest: BrowserPermissionRequestHandler = (

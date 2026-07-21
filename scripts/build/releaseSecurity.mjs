@@ -13,6 +13,8 @@ const forbiddenSourceExtension = /(?:\.map|\.tsx?|\.mts|\.cts|\.tsbuildinfo)$/iu
 const inspectableBundleExtension = /\.(?:[cm]?js|css)$/iu
 const trailingSourceMapDirective =
   /(?:^|\n)\s*\/\/[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\r?\n)?$|\/\*[#@]\s*sourceMappingURL\s*=.*?\*\/\s*$/u
+const requiredMacWebAuthnKeychainAccessGroup =
+  'BQLV66VD9C.com.velaros.desktop.webauthn'
 const requiredFuseValues = new Map([
   [0, 48], // RunAsNode: disabled
   [1, 49], // EnableCookieEncryption: enabled
@@ -160,6 +162,13 @@ async function verifyProductionBuild(root = repoRoot) {
     }
   }
 
+  const macEntitlements = await readFile(join(root, 'build', 'entitlements.mac.plist'), 'utf8')
+  if (!macEntitlements.includes(requiredMacWebAuthnKeychainAccessGroup)) {
+    throw new Error(
+      `macOS 正式包缺少 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
+    )
+  }
+
   const windowManager = await readFile(join(root, 'src/main/bootstrap/WindowManager.ts'), 'utf8')
   if (!windowManager.includes('devTools: is.dev')) {
     throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
@@ -290,6 +299,17 @@ async function afterSign(context) {
     throw new Error('macOS 正式包签名 TeamIdentifier 不匹配 BQLV66VD9C')
   }
   if (!/flags=.*runtime/u.test(signature)) throw new Error('macOS 正式包未启用 hardened runtime')
+  const signedEntitlements = await runCommand('codesign', [
+    '-d',
+    '--entitlements',
+    '-',
+    appPath,
+  ])
+  if (!signedEntitlements.includes(requiredMacWebAuthnKeychainAccessGroup)) {
+    throw new Error(
+      `macOS 正式包签名结果缺少 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
+    )
+  }
 
   await runCommand('plutil', ['-extract', 'ElectronAsarIntegrity', 'xml1', '-o', '-', infoPlist])
   await runCommand('xcrun', ['stapler', 'validate', appPath])

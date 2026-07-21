@@ -103,6 +103,10 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  ExternalAgentBridgeEvent,
+  ExternalAgentBridgeSessionRequest,
+  ExternalAgentBridgeStartPairingRequest,
+  ExternalAgentBridgeStatus,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
@@ -487,6 +491,16 @@ export interface RendererIpcMethodTable {
   relaySubAgentGuidance: (
     request: ExecutionRelaySubAgentGuidanceRequest
   ) => Promise<Result<ExecutionRelaySubAgentGuidanceResult>>
+  getExternalAgentBridgeStatus: (
+    request: ExternalAgentBridgeSessionRequest
+  ) => Promise<Result<ExternalAgentBridgeStatus>>
+  startExternalAgentBridgePairing: (
+    request: ExternalAgentBridgeStartPairingRequest
+  ) => Promise<Result<ExternalAgentBridgeStatus>>
+  disconnectExternalAgentBridge: (
+    request: ExternalAgentBridgeSessionRequest
+  ) => Promise<Result<ExternalAgentBridgeStatus>>
+  onExternalAgentBridgeEvent: (listener: (event: ExternalAgentBridgeEvent) => void) => () => void
   listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>
   invokeVelarHookCommand: (command: VelarHookCommand) => Promise<Result<VelarHookCommandResult>>
   onGuideCommand: (listener: (event: OnboardingGuideCommandEvent) => void) => () => void
@@ -1052,7 +1066,14 @@ export interface RendererIpcApi {
     | 'onBackgroundTasksChanged'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
-  >
+  > & {
+    externalAgent: RendererIpcMethodPick<
+      | 'getExternalAgentBridgeStatus'
+      | 'startExternalAgentBridgePairing'
+      | 'disconnectExternalAgentBridge'
+      | 'onExternalAgentBridgeEvent'
+    >
+  }
   hooks: RendererIpcMethodPick<
     'listVelarHookEvents' | 'invokeVelarHookCommand' | 'onGuideCommand' | 'submitGuideResult'
   >

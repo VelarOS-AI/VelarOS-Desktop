@@ -69,23 +69,39 @@ class BrowserPendingEventsBroker {
   private readonly pendingPermissions = new Map<string, PendingPermissionEntry>()
   private nextEventId = 1
 
-  public dispose(): void {
-    this.pendingDialogs.forEach((entry) => {
+  /** 清理某个页面会话的阻塞事件，但保留 broker 供后续窗口继续复用。 */
+  public clearSession(sessionId: string): void {
+    for (const entry of [...this.pendingDialogs.values()]) {
+      if (entry.sessionId !== sessionId) continue
       entry.resolve(this.defaultDialogResponse(entry.type))
-    })
-    this.pendingDialogs.clear()
-    this.pendingDownloads.forEach((entry) => {
-      if (!entry.settled) {
-        try {
-          entry.item.cancel()
-        } catch (error) {
-          this.log.debug('取消待处理下载失败', { error: AppError.from(error).message })
-        }
-      }
-    })
-    this.pendingDownloads.clear()
-    this.pendingPermissions.forEach((entry) => entry.resolve(false))
-    this.pendingPermissions.clear()
+    }
+
+    for (const entry of [...this.pendingDownloads.values()]) {
+      if (entry.sessionId !== sessionId) continue
+      this.cancelPendingDownload(entry)
+    }
+
+    for (const entry of [...this.pendingPermissions.values()]) {
+      if (entry.sessionId !== sessionId) continue
+      entry.resolve(false)
+    }
+  }
+
+  /** 清空当前窗口留下的全部阻塞事件，但不终止 broker 生命周期。 */
+  public clearAll(): void {
+    for (const entry of [...this.pendingDialogs.values()]) {
+      entry.resolve(this.defaultDialogResponse(entry.type))
+    }
+    for (const entry of [...this.pendingDownloads.values()]) {
+      this.cancelPendingDownload(entry)
+    }
+    for (const entry of [...this.pendingPermissions.values()]) {
+      entry.resolve(false)
+    }
+  }
+
+  public dispose(): void {
+    this.clearAll()
     this.timers.dispose()
   }
 
@@ -158,7 +174,10 @@ class BrowserPendingEventsBroker {
 
     const timeout = this.scheduleTimeout(DefaultDialogTimeoutMs, () => {
       if (!this.pendingDialogs.has(id)) return
-      this.log.info('dialog pending timeout, applying default response', { sessionId: input.sessionId, type })
+      this.log.info('dialog pending timeout, applying default response', {
+        sessionId: input.sessionId,
+        type,
+      })
       settle(this.defaultDialogResponse(type))
     })
 
@@ -207,13 +226,7 @@ class BrowserPendingEventsBroker {
     this.scheduleTimeout(DefaultDownloadTimeoutMs, () => {
       const pending = this.pendingDownloads.get(id)
       if (!pending || pending.settled) return
-      pending.settled = true
-      this.pendingDownloads.delete(id)
-      try {
-        pending.item.cancel()
-      } catch (error) {
-        this.log.debug('下载超时取消失败', { error: AppError.from(error).message })
-      }
+      this.cancelPendingDownload(pending, '下载超时取消失败')
     })
   }
 
@@ -330,11 +343,11 @@ class BrowserPendingEventsBroker {
     }
   }
 
-  public resolvePermission(input: {
-    sessionId: string
-    eventId?: string
-    grant: boolean
-  }): { handled: boolean; eventId: string; granted: boolean } {
+  public resolvePermission(input: { sessionId: string; eventId?: string; grant: boolean }): {
+    handled: boolean
+    eventId: string
+    granted: boolean
+  } {
     const entry = this.findPendingEntry(this.pendingPermissions, input.sessionId, input.eventId)
     if (!entry) {
       throw new AppError('VALIDATION', '没有找到待处理的权限请求事件。')
@@ -356,6 +369,21 @@ class BrowserPendingEventsBroker {
 
   private scheduleTimeout(ms: number, callback: () => void): TimerLease {
     return this.timers.after(ms, callback)
+  }
+
+  private cancelPendingDownload(
+    entry: PendingDownloadEntry,
+    failureMessage = '取消待处理下载失败'
+  ): void {
+    if (entry.settled) return
+
+    entry.settled = true
+    this.pendingDownloads.delete(entry.id)
+    try {
+      entry.item.cancel()
+    } catch (error) {
+      this.log.debug(failureMessage, { error: AppError.from(error).message })
+    }
   }
 
   private defaultDialogResponse(type: string): { accept: boolean; promptText: string } {

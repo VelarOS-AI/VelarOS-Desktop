@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, dialog } from 'electron'
 
 import {
   AgentHistoryHelper,
@@ -55,6 +55,7 @@ import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
+import { selectBrowserWebAuthnAccount } from '../security/BrowserWebAuthnAccountSelection'
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
@@ -230,6 +231,13 @@ function createExecutionRuntime(
       defaultRendererPermissionRequestGateway.install(electronSession)
       return defaultRendererPermissionRequestGateway.setBrowserPermissionRequestHandler(handler)
     },
+    selectWebAuthnAccount: (request) =>
+      selectBrowserWebAuthnAccount(request, async (options) => {
+        const parent = BrowserWindow.getFocusedWindow()
+        return parent
+          ? dialog.showMessageBox(parent, options)
+          : dialog.showMessageBox(options)
+      }),
   })
   const runContextHelper = new RunContext(
     contextBuilder,

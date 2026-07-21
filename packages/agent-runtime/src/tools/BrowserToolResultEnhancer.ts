@@ -492,11 +492,19 @@ class BrowserToolResultEnhancer {
     const confidence = `${Math.round(detection.confidence * 100)}%`
     const signals = detection.signals.slice(0, 3).join('、')
     const signalText = signals ? `检测信号：${signals}。` : detection.reason
+    const passkeyDetected = detection.signals.includes('passkey-text')
+    const humanChallengeDetected = detection.signals.includes('human-challenge-text')
+    let title = '需要登录后继续'
+    if (passkeyDetected) title = '需要完成 Passkey 验证'
+    else if (humanChallengeDetected) title = '需要完成人机验证'
+    const recoveryHint = passkeyDetected
+      ? '如果 macOS 没有弹出系统验证窗口，请在页面中选择“Try another way/换一种方式”，改用密码、手机确认或安全密钥。'
+      : ''
 
     return {
       id: `user-action-card:browser-login:${this.safeArtifactName(host)}:${createdAt}`,
-      title: '需要登录后继续',
-      description: `我检测到 ${host} 可能停在登录、验证或会话过期页面（置信度 ${confidence}）。请在左侧浏览器完成登录，然后点“已完成登录，继续”。${signalText}`,
+      title,
+      description: `我检测到 ${host} 可能停在登录、验证或会话过期页面（置信度 ${confidence}）。请在浏览器页面区域完成操作，然后点“已完成登录，继续”。${recoveryHint}${signalText}`,
       tone: 'warning',
       icon: 'warning',
       blocking: true,

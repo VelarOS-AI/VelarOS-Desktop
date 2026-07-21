@@ -68,6 +68,10 @@ const PluginCopyKeys = {
     title: 'settings.pluginAirJellyInjectorTitle',
     description: 'settings.pluginAirJellyInjectorDescription',
   },
+  'web-agent-bridge': {
+    title: 'settings.pluginWebAgentBridgeTitle',
+    description: 'settings.pluginWebAgentBridgeDescription',
+  },
 } as const satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */
@@ -181,8 +185,13 @@ function buildPluginViewModel(
     versionLabel: version ? t('settings.pluginVersion', { version }) : null,
     upstreamUrl: toNullable(plugin.upstreamUrl),
     upstreamLabel: t('settings.pluginUpstreamLink'),
-    badgeLabel: plugin.audience === 'official' ? t('settings.pluginOfficialOnlyBadge') : null,
-    canAskModel: plugin.audience !== 'official',
+    badgeLabel:
+      plugin.audience === 'official'
+        ? t('settings.pluginOfficialOnlyBadge')
+        : plugin.audience === 'authorized'
+          ? t('settings.pluginAuthorizedOnlyBadge')
+          : null,
+    canAskModel: plugin.audience === 'public',
     errorLabel,
     action,
   }

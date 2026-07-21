@@ -599,14 +599,31 @@ class SoloStreamLoop<
         summarizeOlderHistory({
           model: await resolveSummarizerLanguageModel({
             mainModel: () =>
-              roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+              roleRuntime.provider(roleRuntime.model, {
+                ...(roleRuntime.modelRequestOptions ?? {}),
+                runtimeContext: {
+                  ...(roleRuntime.modelRequestOptions?.runtimeContext ?? {}),
+                  sessionId: args.toolContext.sessionId,
+                },
+              }),
             summarizer: args.systemConfig.contextSummarizer,
             providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-            resolveConfigured: (target) =>
-              this.runtimeHelper.resolveRoleRuntime(target, {
+            resolveConfigured: async (target) => {
+              const resolved = await this.runtimeHelper.resolveRoleRuntime(target, {
                 providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
                 openRouter: args.systemConfig.openRouter,
-              }),
+              })
+              return {
+                ...resolved,
+                modelRequestOptions: {
+                  ...(resolved.modelRequestOptions ?? {}),
+                  runtimeContext: {
+                    ...(resolved.modelRequestOptions?.runtimeContext ?? {}),
+                    sessionId: args.toolContext.sessionId,
+                  },
+                },
+              }
+            },
             log: this.log,
           }),
           olderMessages: input.olderMessages,

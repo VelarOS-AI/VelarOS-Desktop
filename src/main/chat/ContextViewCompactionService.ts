@@ -127,8 +127,7 @@ const completedPipelineStages = [
 
 const semanticSummaryTargetChars = 3_200
 
-const droppedRangeReason =
-  '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。'
+const droppedRangeReason = '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。'
 
 /**
  * Context view **压缩** 链路：估算用量 → 历史 compact → evidence/handle 注入 → 组装 view。
@@ -176,7 +175,8 @@ class ContextViewCompactionService {
       history,
       contextUsageOptions
     )
-    if (history.isEmpty) return {
+    if (history.isEmpty)
+      return {
         compacted: false,
         view: null,
         estimatedBefore,
@@ -186,13 +186,15 @@ class ContextViewCompactionService {
     // 手动压缩功能已移除:压缩只由内部看门(用量水位/运行结束)驱动,水位判定发生在
     // 调用方,这里不再设 percent 门;triggerPercent 传 0 表示无条件执行本次折叠。
     const compaction = await this.compactHistory({
+      sessionId: request.sessionId,
       model,
       systemPrompt,
       history,
       contextUsageOptions,
       triggerPercent: 0,
     })
-    if (!compaction.compacted) return {
+    if (!compaction.compacted)
+      return {
         compacted: false,
         view: null,
         estimatedBefore: compaction.estimatedBefore,
@@ -344,6 +346,7 @@ class ContextViewCompactionService {
 
   /** 压缩历史：优先语义摘要，失败则本地 compactHistory。 */
   private async compactHistory(input: {
+    sessionId: string
     model: string
     systemPrompt: string
     history: ModelMessage[]
@@ -375,6 +378,7 @@ class ContextViewCompactionService {
    * 尝试用 summarizer 模型摘要 olderMessages，仅当 estimatedAfter 严格小于 plan 前 token 时采纳。
    */
   private async trySemanticCompact(input: {
+    sessionId: string
     model: string
     systemPrompt: string
     history: ModelMessage[]
@@ -387,7 +391,8 @@ class ContextViewCompactionService {
       input.history,
       input.contextUsageOptions
     )
-    if (estimatedBefore.percent < input.triggerPercent) return {
+    if (estimatedBefore.percent < input.triggerPercent)
+      return {
         result: null,
         diagnostic: {
           status: 'not_attempted',
@@ -400,9 +405,10 @@ class ContextViewCompactionService {
       input.systemPrompt,
       input.history,
       input.contextUsageOptions,
-      input.triggerPercent,
+      input.triggerPercent
     )
-    if (!plan) return {
+    if (!plan)
+      return {
         result: null,
         diagnostic: {
           status: 'not_attempted',
@@ -411,12 +417,14 @@ class ContextViewCompactionService {
       }
 
     const semanticResolution = await this.resolveSemanticSummary({
+      sessionId: input.sessionId,
       olderMessages: plan.olderMessages,
       ruleSummary: plan.ruleSummary,
     })
     const semanticSummary = semanticResolution.summary
     const summaryBody = semanticSummary?.summary
-    if (!isPresent(summaryBody) || summaryBody.isBlank) return {
+    if (!isPresent(summaryBody) || summaryBody.isBlank)
+      return {
         result: null,
         diagnostic: semanticResolution.diagnostic,
       }
@@ -453,7 +461,8 @@ class ContextViewCompactionService {
       semanticHistory,
       input.contextUsageOptions
     )
-    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) return {
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens)
+      return {
         result: null,
         diagnostic: {
           status: 'not_smaller',
@@ -491,16 +500,19 @@ class ContextViewCompactionService {
 
   /** 解析语义摘要：可注入 summarizer，否则走 OpenRouter/contextSummarizer 配置。 */
   private async resolveSemanticSummary(input: {
+    sessionId: string
     olderMessages: ModelMessage[]
     ruleSummary: Nullable<string>
   }): Promise<ContextViewSemanticResolution> {
     if (this.contextSemanticSummarizer) {
       try {
-        const summary = this.normalizeSemanticSummary(await this.contextSemanticSummarizer({
-          olderMessages: input.olderMessages,
-          ruleSummary: input.ruleSummary,
-          targetChars: semanticSummaryTargetChars,
-        }))
+        const summary = this.normalizeSemanticSummary(
+          await this.contextSemanticSummarizer({
+            olderMessages: input.olderMessages,
+            ruleSummary: input.ruleSummary,
+            targetChars: semanticSummaryTargetChars,
+          })
+        )
         return this.semanticSummaryResolution(summary, {
           status: 'empty',
           reason: '语义摘要函数返回空摘要，已回落本地压缩。',
@@ -526,7 +538,8 @@ class ContextViewCompactionService {
       !isArray(systemConfig.providerRuntimeConfigs) ||
       !systemConfig.openRouter ||
       !systemConfig.contextSummarizer
-    ) return {
+    )
+      return {
         summary: null,
         diagnostic: {
           status: 'not_configured',
@@ -543,7 +556,14 @@ class ContextViewCompactionService {
         systemConfig
       )
       const model = await resolveSummarizerLanguageModel({
-        mainModel: () => runtime.provider(runtime.model, runtime.modelRequestOptions),
+        mainModel: () =>
+          runtime.provider(runtime.model, {
+            ...(runtime.modelRequestOptions ?? {}),
+            runtimeContext: {
+              ...(runtime.modelRequestOptions?.runtimeContext ?? {}),
+              sessionId: input.sessionId,
+            },
+          }),
         summarizer: systemConfig.contextSummarizer,
         providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
         resolveConfigured: async (target) => {
@@ -560,7 +580,13 @@ class ContextViewCompactionService {
           return {
             provider: resolved.provider,
             model: resolved.model,
-            modelRequestOptions: resolved.modelRequestOptions,
+            modelRequestOptions: {
+              ...(resolved.modelRequestOptions ?? {}),
+              runtimeContext: {
+                ...(resolved.modelRequestOptions?.runtimeContext ?? {}),
+                sessionId: input.sessionId,
+              },
+            },
             resolutionSource: resolved.resolutionSource,
           }
         },
@@ -597,7 +623,8 @@ class ContextViewCompactionService {
     summary: Nullable<SemanticSummaryResult>,
     emptyDiagnostic: ContextViewSemanticSummaryDiagnostic
   ): ContextViewSemanticResolution {
-    if (!summary) return {
+    if (!summary)
+      return {
         summary: null,
         diagnostic: emptyDiagnostic,
       }

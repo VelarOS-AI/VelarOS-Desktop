@@ -22,7 +22,12 @@ const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM])
 const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
 const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
 const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
-
+const ExternalAgentWorkspaceBindingSchema = z.looseObject({
+  sessionId: RequiredStringSchema,
+  workspaceSpace: z.enum(WorkspaceSpaceKindValues),
+  workspaceRoot: z.string().max(4_096).nullish(),
+  browserSiteUrl: z.string().max(4_096).nullish(),
+})
 const RealtimeAudioProviderConfigSchema = z.looseObject({
   baseURL: z.string().max(2_048),
   model: z.string().max(300),
@@ -477,6 +482,9 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: single(ChatWorkspaceCrewRetryRequestSchema),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
+  [IpcChannel.ExternalAgent_GetStatus]: single(SessionRequestSchema),
+  [IpcChannel.ExternalAgent_StartPairing]: single(ExternalAgentWorkspaceBindingSchema),
+  [IpcChannel.ExternalAgent_Disconnect]: single(SessionRequestSchema),
   [IpcChannel.Chat_FlaggedTaskList]: single(SessionRequestSchema),
   [IpcChannel.Chat_FlaggedTaskListByRoot]: single(
     z.looseObject({ workspaceRoot: OptionalStringSchema })

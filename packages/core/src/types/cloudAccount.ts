@@ -36,6 +36,8 @@ export interface CloudSoftwareFeatureAccessSnapshot {
   workbenchEditor: boolean
   pluginMarketplace: boolean
   experimentalFeatures: boolean
+  webAgentBridge: boolean
+  webAgentBridgeExpiresAt?: string
 }
 
 export interface CloudApiBalanceBucketSnapshot {

@@ -83,7 +83,8 @@ function buildSystemPromptDelivery(
   const stablePart = systemPrompt.slice(0, cutoff)
   const dynamicPart = systemPrompt.slice(cutoff)
 
-  if (stablePart.length < PromptCacheMinStableSystemChars) return { system: systemPrompt, leadingMessages: [] }
+  if (stablePart.length < PromptCacheMinStableSystemChars)
+    return { system: systemPrompt, leadingMessages: [] }
 
   const leadingMessages: ModelMessage[] = [createPromptCacheSystemMessage(stablePart)]
   if (!dynamicPart.isEmpty) {
@@ -239,10 +240,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 model: args.model,
                 historyMessages: args.history.length,
               })
-              const systemDelivery = buildSystemPromptDelivery(
-                args.systemPrompt,
-                args.stableCutoff
-              )
+              const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
               const providerSystem = systemDelivery.system ?? ''
               // 注意力路由内置常开，历史里随时可能出现 recall 句柄，recall_context 必须恒定可用。
               const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
@@ -299,8 +297,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                     this.turnRequestHelper.buildToolPayloadRefs(
                       args.toolContext,
                       providerMessages,
-                      (toolName) =>
-                        this.toolRegistry.getDescriptor(toolName)?.outputInline === true
+                      (toolName) => this.toolRegistry.getDescriptor(toolName)?.outputInline === true
                     ),
                 },
                 this.requestCompiler
@@ -371,7 +368,13 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>(
                 applyModelRequestPolicy(
                   {
-                    model: args.provider(args.model, args.modelRequestOptions),
+                    model: args.provider(args.model, {
+                      ...(args.modelRequestOptions ?? {}),
+                      runtimeContext: {
+                        ...(args.modelRequestOptions?.runtimeContext ?? {}),
+                        sessionId: args.toolContext.sessionId,
+                      },
+                    }),
                     system: compiledRequest.system,
                     messages: compiledRequest.messages,
                     tools: aiTools,
@@ -442,9 +445,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
             this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
             providerTurnReducer = null
             args.history.push(
-              createInternalFollowUpMessage(
-                this.buildReasoningOnlyVisibleAnswerRecoveryPrompt()
-              )
+              createInternalFollowUpMessage(this.buildReasoningOnlyVisibleAnswerRecoveryPrompt())
             )
             args.events.emitRuntime(
               ChatRuntimeEvents.retryingTurn(
@@ -614,7 +615,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     if (partial.assistantContent.isEmpty && !partial.hasPendingToolCalls) return false
 
     const appError = AppError.from(error)
-    if (isOutputTruncationError(appError)) return recoveryAttempts < MaxOutputTruncationRecoveryAttempts
+    if (isOutputTruncationError(appError))
+      return recoveryAttempts < MaxOutputTruncationRecoveryAttempts
     if (recoveryAttempts >= MaxStreamContinuationRecoveryAttempts) return false
 
     return this.connectionRetryHelper.isTransientConnectionError(appError)
@@ -681,7 +683,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   private resolveToolChoiceName(toolChoice?: ToolChoice<ToolSet>): LooseOptional<string> {
     if (!toolChoice || !isObject(toolChoice)) return undefined
 
-    const candidate = (toolChoice as { type?: unknown; toolName?: unknown })
+    const candidate = toolChoice as { type?: unknown; toolName?: unknown }
     if (candidate.type !== 'tool' || !isString(candidate.toolName)) return undefined
 
     const trimmed = candidate.toolName.trim()
@@ -707,7 +709,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
       options.requirePendingTools &&
       reducer.pendingToolCallIds().isEmpty &&
       !reducer.hasDiagnostics()
-    ) return
+    )
+      return
 
     try {
       const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })

@@ -46,6 +46,7 @@ import { ConfigStore } from '../config/Store'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { env, readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
+import { ExternalAgentBridgeService } from '../external-agent/ExternalAgentBridgeService'
 import { velarHookBridgePing, velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
@@ -69,6 +70,10 @@ import {
 } from '../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
+import {
+  WebAgentBridgePluginRuntime,
+  WebAgentBridgeProviderId,
+} from '../resources/WebAgentBridgePluginRuntime'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
 import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
 import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
@@ -84,6 +89,7 @@ import { storagePathService } from '../storage/core/PathService'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
 import { PetProactiveStateStore } from '../storage/pet/PetProactiveStateStore'
+import { webAgentBridgeArtifactStore } from '../storage/resources/WebAgentBridgeArtifactStore'
 import { ScheduledTaskLedgerFileStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
@@ -186,8 +192,10 @@ class MainComposition {
       },
     })
     let officialPluginAccess = false
+    let webAgentBridgeAccess = false
     let currentCloudAccountSnapshot: Nullable<CloudAccountSnapshot> = null
     let synchronizeOfficialPluginAccess = async (_allowed: boolean): Promise<void> => undefined
+    let synchronizeWebAgentBridgeAccess = async (_allowed: boolean): Promise<void> => undefined
     let announcePluginCatalogChange = (): void => undefined
     const cloudAccountService = new CloudAccountService(
       cloudEndpointResolver,
@@ -205,8 +213,12 @@ class MainComposition {
       (snapshot) => {
         currentCloudAccountSnapshot = snapshot
         officialPluginAccess = !!snapshot?.account.official || !!snapshot?.account.administrator
+        webAgentBridgeAccess = snapshot?.features.webAgentBridge === true
         void synchronizeOfficialPluginAccess(officialPluginAccess).catch((error) => {
-          Log.tag('airjelly-injector').warn('官方插件身份同步失败', error)
+          Log.tag('official-plugins').warn('官方插件身份同步失败', error)
+        })
+        void synchronizeWebAgentBridgeAccess(webAgentBridgeAccess).catch((error) => {
+          Log.tag('web-agent-bridge').warn('网页 Agent 桥授权同步失败', error)
         })
         announcePluginCatalogChange()
       }
@@ -231,28 +243,39 @@ class MainComposition {
       disabledPlugins: () => appResourceRuntime.disabledPlugins(),
       installState: (id) => appResourcePluginInstaller.installState(id),
       officialPluginAccess: () => officialPluginAccess,
+      webAgentBridgeAccess: () => webAgentBridgeAccess,
     })
     const airJellyInjectorRuntime = new AirJellyInjectorRuntime({
       cloud: cloudAccountService,
       config: configService,
       onChanged: () => appResourcePluginInstaller.announceChange(),
     })
+    const webAgentBridgePluginRuntime = new WebAgentBridgePluginRuntime({
+      config: configService,
+      onChanged: () => appResourcePluginInstaller.announceChange(),
+    })
     synchronizeOfficialPluginAccess = (allowed) =>
       airJellyInjectorRuntime.setOfficialAccess(allowed)
+    synchronizeWebAgentBridgeAccess = (allowed) => webAgentBridgePluginRuntime.setAccess(allowed)
     synchronizeInstalledPlugin = async (id) => {
-      if (id !== 'airjelly-injector') return
-
-      await airJellyInjectorRuntime.synchronize()
-      const airJellyProvider = 'airjelly' as ChatProviderId
-      if (providerScriptRegistry.supportsProvider(airJellyProvider)) {
-        configService.selectChatProviderDefault(airJellyProvider, AirJellyDefaultChatModel)
-      } else {
-        configService.selectChatProviderDefault('velar')
+      if (id === 'airjelly-injector') {
+        await airJellyInjectorRuntime.synchronize()
+        const airJellyProvider = 'airjelly' as ChatProviderId
+        if (providerScriptRegistry.supportsProvider(airJellyProvider)) {
+          configService.selectChatProviderDefault(airJellyProvider, AirJellyDefaultChatModel)
+        } else {
+          configService.selectChatProviderDefault('velar')
+        }
+        return
       }
+      if (id === 'web-agent-bridge') await webAgentBridgePluginRuntime.synchronize()
     }
     announcePluginCatalogChange = () => appResourcePluginInstaller.announceChange()
     void airJellyInjectorRuntime.setOfficialAccess(officialPluginAccess).catch((error) => {
       Log.tag('airjelly-injector').warn('官方插件启动同步失败', error)
+    })
+    void webAgentBridgePluginRuntime.setAccess(webAgentBridgeAccess).catch((error) => {
+      Log.tag('web-agent-bridge').warn('网页 Agent 桥启动授权同步失败', error)
     })
     // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
     migrateLegacyConfigSkills(skillFileStore)
@@ -309,6 +332,16 @@ class MainComposition {
       systemNotificationService
     )
     executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
+    const externalAgentBridgeService = new ExternalAgentBridgeService({
+      isAvailable: () =>
+        webAgentBridgeAccess &&
+        providerScriptRegistry.supportsProvider(WebAgentBridgeProviderId) &&
+        isPresent(webAgentBridgeArtifactStore.resolve()),
+      authorizeAccess: async () => {
+        await cloudAccountService.authorizeWebAgentBridge()
+      },
+      resolveExtensionRoot: () => webAgentBridgeArtifactStore.resolve()?.extensionRoot ?? null,
+    })
 
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
     // transcript 单文件存储在 runner（写入执行流）和 service（按运行历史保留集合清理）间共享。
@@ -505,6 +538,7 @@ class MainComposition {
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,
+      externalAgentBridgeService,
       velarHookRuntime,
       velarHookCommandGateway,
       velarHookHttpServer,

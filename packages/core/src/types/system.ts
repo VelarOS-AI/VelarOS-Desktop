@@ -179,10 +179,16 @@ export interface ModelRequestPolicy {
   maxOutputTokens?: number
 }
 
+/** 仅在一次 VelarOS 执行中有效，不会转发给普通模型厂商。 */
+export interface ModelRequestRuntimeContext {
+  sessionId?: string
+}
+
 export interface ModelRequestOptions {
   openRouter?: OpenRouterModelRequestOptions
   providerOptions?: Record<string, unknown>
   requestPolicy?: ModelRequestPolicy
+  runtimeContext?: ModelRequestRuntimeContext
 }
 
 export interface KnowledgeEmbeddingConfig {

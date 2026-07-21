@@ -598,7 +598,13 @@ class ChatService {
       ),
     })
     const translatedText = await this.generateThinkingTranslationText({
-      model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+      model: runtime.provider(runtime.model, {
+        ...(runtime.modelRequestOptions ?? {}),
+        runtimeContext: {
+          ...(runtime.modelRequestOptions?.runtimeContext ?? {}),
+          sessionId: payload.sessionId,
+        },
+      }),
       modelRequestOptions: runtime.modelRequestOptions,
       sourceText: sourceText.truncate(ThinkingTranslationMaxChars),
       targetLanguage,
@@ -645,7 +651,13 @@ class ChatService {
         HandoffBriefTimeoutMs,
         async (abortSignal) =>
           this.modelRequestService.generateSessionHandoffBrief({
-            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            model: runtime.provider(runtime.model, {
+              ...(runtime.modelRequestOptions ?? {}),
+              runtimeContext: {
+                ...(runtime.modelRequestOptions?.runtimeContext ?? {}),
+                sessionId: payload.sessionId,
+              },
+            }),
             modelRequestOptions: runtime.modelRequestOptions,
             transcript: transcript.truncate(HandoffBriefMaxChars),
             workspaceHint: payload.workspaceHint?.trim() || undefined,
@@ -745,7 +757,13 @@ class ChatService {
         ChatSuggestionsTimeoutMs,
         (abortSignal) =>
           this.modelRequestService.generateChatSuggestions<ChatSuggestionDraftSet>({
-            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            model: runtime.provider(runtime.model, {
+              ...(runtime.modelRequestOptions ?? {}),
+              runtimeContext: {
+                ...(runtime.modelRequestOptions?.runtimeContext ?? {}),
+                sessionId: payload.sessionId,
+              },
+            }),
             modelRequestOptions: runtime.modelRequestOptions,
             phase: payload.phase,
             locale: payload.locale,

@@ -773,8 +773,8 @@ class ElectronBrowserRuntime {
     this.targetRefs.clear(sessionId)
   }
 
-  /** 释放全部浏览器运行时状态。 */
-  public dispose(): void {
+  /** 关闭当前窗口的全部页面会话，保留 runtime 供重开窗口后继续使用。 */
+  public closeAllSessions(): void {
     this.actionQueue.clearAll()
     this.interaction.dispose()
     this.targetRefs.clearAll()
@@ -782,6 +782,13 @@ class ElectronBrowserRuntime {
     this.performance.dispose()
     this.externalPageSessions.forEach((session) => this.disposeExternalPageSession(session))
     this.externalPageSessions.clear()
+    this.activityCoordinator.clearAll()
+    this.sessionManager.closeAllSessions()
+  }
+
+  /** 主进程退出时永久释放浏览器 runtime。 */
+  public dispose(): void {
+    this.closeAllSessions()
     this.sessionManager.dispose()
   }
 

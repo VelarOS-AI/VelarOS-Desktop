@@ -146,6 +146,13 @@ class BrowserActivityCoordinator {
     this.turnContextLedgers.clearSession(sessionId)
   }
 
+  public clearAll(): void {
+    for (const sessionId of this.sessions.keys()) {
+      this.turnContextLedgers.clearSession(sessionId)
+    }
+    this.sessions.clear()
+  }
+
   private ensureSession(sessionId: string): BrowserActivitySessionState {
     const existing = this.sessions.get(sessionId)
     if (existing) return existing

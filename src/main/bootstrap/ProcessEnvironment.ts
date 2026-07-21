@@ -5,11 +5,13 @@ import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibility
 import { IpcChannel } from '@velaros/ipc'
 import { providerScriptRegistry } from '@velaros/model-runtime'
 
+import { openExternalAgentModelStream } from '../external-agent/ExternalAgentModelHost'
 import { typedIpc } from '../ipc/TypedIpc'
 import {
   handleLanguageGrammarProtocol,
   registerLanguageGrammarScheme,
 } from '../resources/languageGrammarProtocol'
+import { configureMacWebAuthn } from '../security/MacWebAuthn'
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
@@ -66,6 +68,7 @@ class MainProcessEnvironment {
   public prepareAfterReady({ applyDockIcon }: PrepareAfterReadyOptions = {}): void {
     this.configureLogging()
     this.configureApplicationMetadata(applyDockIcon)
+    this.configureWebAuthn()
     this.configureModelRuntimeHost()
     this.configureRendererPermissions()
     this.registerAppIpcHandlers()
@@ -146,7 +149,22 @@ class MainProcessEnvironment {
       openExternal: (url) => shell.openExternal(url),
       getUserDataPath: () => app.getPath('userData'),
       getAppVersion: () => app.getVersion(),
+      openExternalAgentModelStream,
     })
+  }
+
+  private configureWebAuthn(): void {
+    const result = configureMacWebAuthn(app)
+    if (result.enabled) {
+      this.log.info('macOS WebAuthn platform authenticator enabled')
+      return
+    }
+
+    if (result.reason === 'configuration-failed') {
+      this.log.warn('failed to configure macOS WebAuthn platform authenticator', {
+        error: result.error,
+      })
+    }
   }
 
   private configureRendererPermissions(): void {

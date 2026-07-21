@@ -3,6 +3,38 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.21",
+      "releasedAt": "2026-07-21",
+      "title": {
+        "zh": "网页 Agent 桥与浏览器运行时增强",
+        "en": "Web Agent Bridge and browser runtime improvements"
+      },
+      "added": {
+        "zh": [
+          "加入网页 Agent 桥，可通过本地扩展把 ChatGPT Web 作为统一 AI SDK 模型提供方接入系统、项目和浏览器工作区。",
+          "网页模型的输入、流式输出和续传现在使用 WebSocket 与网络接口完成，并与 VelarOS 的上下文、工具和权限治理保持一致。",
+          "加入云端账号授权、可配置授权时长和官方插件分发，并为 macOS 内置浏览器补充 Passkey 与 Touch ID 平台认证支持。"
+        ],
+        "en": [
+          "Added Web Agent Bridge, allowing ChatGPT Web to join System, Project, and Browser workspaces as a unified AI SDK model provider through a local extension.",
+          "Web model input, streamed output, and resume now use WebSocket and network interfaces while retaining VelarOS context, tool, and permission governance.",
+          "Added Cloud account authorization, configurable access duration, official plugin distribution, and Passkey and Touch ID platform authentication for the built-in browser on macOS."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复关闭并重开窗口后浏览器运行时无法继续创建页面会话的问题，并完善登录、人机验证和 Passkey 页面识别。",
+          "根据实际路由模型动态解析上下文窗口，避免远程模型沿用错误的固定上下文上限。",
+          "强化长会话压缩、流式回合取消和网页 Agent 断线重连，避免重复消息与中断后状态错位。"
+        ],
+        "en": [
+          "Fixed browser page sessions failing after the main window was closed and reopened, with improved sign-in, human-verification, and Passkey detection.",
+          "Resolved context windows from the model actually routed instead of retaining an incorrect fixed limit for remote models.",
+          "Hardened long-session compaction, streamed-turn cancellation, and Web Agent reconnection to prevent duplicate messages and state drift after interruptions."
+        ]
+      }
+    },
+    {
       "version": "0.1.18",
       "releasedAt": "2026-07-19",
       "title": {

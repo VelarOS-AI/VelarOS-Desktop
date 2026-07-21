@@ -613,6 +613,17 @@ export class CloudAccountService {
     })
   }
 
+  /** 网页 Agent 桥每次配对/回合前在线复核，避免已安装资源绕过账号授权。 */
+  public async authorizeWebAgentBridge(): Promise<{
+    authorized: true
+    expiresAt?: string
+  }> {
+    return this.#authorizedJson('/v1/plugins/web-agent-bridge/access', {
+      method: 'POST',
+      body: {},
+    })
+  }
+
   async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions<T> = {}): Promise<T> {
     return (await this.#authorizedJsonWithEndpoint(path, options)).value
   }

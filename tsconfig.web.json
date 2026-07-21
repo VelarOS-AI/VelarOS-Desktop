@@ -14,6 +14,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
       "@business": ["./src/renderer/src/components/business/index.ts"],
       "@business/*": ["./src/renderer/src/components/business/*"],
       "@business-styles/*": ["./src/renderer/src/styles/components/business/*"],

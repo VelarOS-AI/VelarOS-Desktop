@@ -37,6 +37,7 @@ import {
 
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
+import { resolveProviderScriptContextWindow } from './ProviderScriptContextWindow'
 import {
   providerScriptRegistry,
   type ProviderScriptRuntimeMetadata,
@@ -266,7 +267,11 @@ class AgentModelResolver {
       providerScriptMetadata?.providerModel ?? providerScriptMetadata?.model ?? fallbackModel
     const externalModel = providerScriptMetadata?.model ?? fallbackModel
     const contextWindow =
-      providerScriptMetadata?.contextWindow ?? this.resolveContextWindow(providerId)
+      resolveProviderScriptContextWindow({
+        providerId,
+        runtimeModel,
+        metadata: providerScriptMetadata,
+      }) ?? this.resolveContextWindow(providerId)
     const runProfilePolicy = resolveRunProfilePolicyForRuntime({
       requested: runProfile ?? DefaultRunProfileSelectionId,
       contextWindow,

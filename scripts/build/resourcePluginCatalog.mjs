@@ -44,6 +44,12 @@ const ResourcePlugins = [
     buildScript: 'scripts/build/packageAirJellyInjectorResources.mjs',
     version: '0.1.0',
   },
+  {
+    id: 'web-agent-bridge',
+    dir: 'web-agent-bridge',
+    buildScript: 'scripts/build/packageWebAgentBridgeResources.mjs',
+    version: '0.3.9',
+  },
 ]
 
 async function resolvePluginVersion(plugin) {

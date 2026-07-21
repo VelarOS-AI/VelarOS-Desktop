@@ -317,6 +317,16 @@ export const rendererIpc = {
         sessionId,
         force: options?.force,
       }),
+    externalAgent: {
+      getExternalAgentBridgeStatus: (request) =>
+        invokeIpc(IpcChannel.ExternalAgent_GetStatus, request),
+      startExternalAgentBridgePairing: (request) =>
+        invokeIpc(IpcChannel.ExternalAgent_StartPairing, request),
+      disconnectExternalAgentBridge: (request) =>
+        invokeIpc(IpcChannel.ExternalAgent_Disconnect, request),
+      onExternalAgentBridgeEvent: (listener) =>
+        onIpc(IpcChannel.ExternalAgent_BridgeEvent, listener),
+    },
   },
   hooks: {
     listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),

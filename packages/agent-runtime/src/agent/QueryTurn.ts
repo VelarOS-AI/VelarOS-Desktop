@@ -182,7 +182,9 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
-  public async executeQueryTurn(args: ExecuteQueryTurnArgs<TToolContext>): Promise<QueryTurnResult> {
+  public async executeQueryTurn(
+    args: ExecuteQueryTurnArgs<TToolContext>
+  ): Promise<QueryTurnResult> {
     const turnState = {
       hasVisibleOutput: false,
       hasToolUse: false,
@@ -198,13 +200,9 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             turnState.hasVisibleOutput = false
             turnState.hasToolUse = false
             interrupted.partial = null
-            return this.executeStreamingQueryTurn(
-              args,
-              turnState,
-              (partial) => {
-                interrupted.partial = partial
-              }
-            )
+            return this.executeStreamingQueryTurn(args, turnState, (partial) => {
+              interrupted.partial = partial
+            })
           },
           {
             phase: 'query',
@@ -249,15 +247,18 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             MaxQueryStreamContinuationRecoveryAttempts
           )
         )
-        this.log.warn('model query stream interrupted after partial output, requesting continuation', {
-          turn: toNullable(args.turn),
-          model: args.model,
-          recoveryAttempt: continuationRecoveries,
-          assistantContentParts: partial.assistantContent.length,
-          appendedAssistant,
-          hasPendingToolCalls: partial.hasPendingToolCalls,
-          code: AppError.from(error).code,
-        })
+        this.log.warn(
+          'model query stream interrupted after partial output, requesting continuation',
+          {
+            turn: toNullable(args.turn),
+            model: args.model,
+            recoveryAttempt: continuationRecoveries,
+            assistantContentParts: partial.assistantContent.length,
+            appendedAssistant,
+            hasPendingToolCalls: partial.hasPendingToolCalls,
+            code: AppError.from(error).code,
+          }
+        )
       }
     }
   }
@@ -396,7 +397,13 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>(
         applyModelRequestPolicy(
           {
-            model: args.provider(args.model, args.modelRequestOptions),
+            model: args.provider(args.model, {
+              ...(args.modelRequestOptions ?? {}),
+              runtimeContext: {
+                ...(args.modelRequestOptions?.runtimeContext ?? {}),
+                sessionId: args.toolContext.sessionId,
+              },
+            }),
             system: compiledRequest.system,
             messages: compiledRequest.messages,
             tools: aiTools,
@@ -582,15 +589,17 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
           }
 
-          if (applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
-            model: args.model,
-            turn: args.turn,
-            markVisibleOutput: () => {
-              turnState.hasVisibleOutput = true
-            },
-            resolveToolName: (toolName) =>
-              this.executionPolicy.resolveCanonicalToolName(toolName),
-          })) {
+          if (
+            applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
+              model: args.model,
+              turn: args.turn,
+              markVisibleOutput: () => {
+                turnState.hasVisibleOutput = true
+              },
+              resolveToolName: (toolName) =>
+                this.executionPolicy.resolveCanonicalToolName(toolName),
+            })
+          ) {
             continue
           }
 
@@ -833,7 +842,9 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       'The previous sub-agent response stream was interrupted by a transient provider connection failure.',
     ]
     if (appendedAssistant) {
-      lines.push('The partial assistant text is preserved above. Continue from it without repeating it.')
+      lines.push(
+        'The partial assistant text is preserved above. Continue from it without repeating it.'
+      )
     }
     if (partial.hasPendingToolCalls) {
       lines.push(
@@ -924,9 +935,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
   }
 
-  private createToolExecutorEvents(
-    args: ExecuteQueryTurnArgs<TToolContext>
-  ): ToolExecutorEvents {
+  private createToolExecutorEvents(args: ExecuteQueryTurnArgs<TToolContext>): ToolExecutorEvents {
     return {
       emitRuntime: (event) => args.events?.emitRuntime?.(event),
       emitNotice: (event) => args.events?.emitNotice?.(event),
@@ -956,7 +965,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       options.requirePendingTools &&
       reducer.pendingToolCallIds().isEmpty &&
       !reducer.hasDiagnostics()
-    ) return
+    )
+      return
 
     try {
       const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })

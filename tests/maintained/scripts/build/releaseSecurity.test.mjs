@@ -90,3 +90,11 @@ test('keeps browser-process-specific V8 snapshot loading disabled', async () => 
   assert.match(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*false\s*$/mu)
   assert.doesNotMatch(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*true\s*$/mu)
 })
+
+test('keeps the signed macOS WebAuthn keychain access group in release entitlements', async () => {
+  const entitlements = await readFile(join(repoRoot, 'build/entitlements.mac.plist'), 'utf8')
+  assert.match(
+    entitlements,
+    /<string>BQLV66VD9C\.com\.velaros\.desktop\.webauthn<\/string>/u
+  )
+})

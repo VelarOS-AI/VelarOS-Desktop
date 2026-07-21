@@ -7,6 +7,7 @@ export const AppResourcePluginIdList = [
   'cloakbrowser',
   'computeruse',
   'whisper',
+  'web-agent-bridge',
   'airjelly-injector',
 ] as const
 

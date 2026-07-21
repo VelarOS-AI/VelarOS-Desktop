@@ -29,10 +29,7 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveContextDegradeAction } from './ContextDegradeLadder'
-import {
-  resolveSummarizerLanguageModel,
-  summarizeOlderHistory,
-} from './ContextSemanticSummarizer'
+import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
@@ -272,10 +269,9 @@ class QueryLoop<
     const delegatedInstruction = buildSubAgentInstruction(delegation)
     const initialHistory = args.opts.initialHistory ?? []
     const hasInitialHistory = !initialHistory.isEmpty
-    const history: ModelMessage[] =
-      hasInitialHistory
-        ? [...initialHistory]
-        : [{ role: 'user', content: delegatedInstruction }]
+    const history: ModelMessage[] = hasInitialHistory
+      ? [...initialHistory]
+      : [{ role: 'user', content: delegatedInstruction }]
     if (hasInitialHistory) {
       history.push(createInternalFollowUpMessage(delegatedInstruction))
     }
@@ -432,17 +428,34 @@ class QueryLoop<
         summarizeOlderHistory({
           model: await resolveSummarizerLanguageModel({
             mainModel: () =>
-              roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
+              roleRuntime.provider(roleRuntime.model, {
+                ...(roleRuntime.modelRequestOptions ?? {}),
+                runtimeContext: {
+                  ...(roleRuntime.modelRequestOptions?.runtimeContext ?? {}),
+                  sessionId: args.parentCtx.sessionId,
+                },
+              }),
             summarizer: args.systemConfig.contextSummarizer,
             providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-            resolveConfigured: (target) =>
-              this.runtimeHelper.resolveRoleRuntime(
+            resolveConfigured: async (target) => {
+              const resolved = await this.runtimeHelper.resolveRoleRuntime(
                 { ...target, systemPromptAppend: '' },
                 {
                   providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
                   openRouter: args.systemConfig.openRouter,
                 }
-              ),
+              )
+              return {
+                ...resolved,
+                modelRequestOptions: {
+                  ...(resolved.modelRequestOptions ?? {}),
+                  runtimeContext: {
+                    ...(resolved.modelRequestOptions?.runtimeContext ?? {}),
+                    sessionId: args.parentCtx.sessionId,
+                  },
+                },
+              }
+            },
             log: this.log,
           }),
           olderMessages: input.olderMessages,
@@ -523,9 +536,7 @@ class QueryLoop<
           ) {
             reasoningOnlyVisibleAnswerRecoveries += 1
             history.push(
-              createInternalFollowUpMessage(
-                this.buildReasoningOnlyVisibleAnswerRecoveryPrompt()
-              )
+              createInternalFollowUpMessage(this.buildReasoningOnlyVisibleAnswerRecoveryPrompt())
             )
             args.opts.events?.emitRuntime(
               ChatRuntimeEvents.retryingTurn(
@@ -642,15 +653,9 @@ class QueryLoop<
           throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
         }
         if (compiledStructuredOutput) {
-          const structured = parseSubAgentStructuredOutput(
-            result.text,
-            compiledStructuredOutput
-          )
+          const structured = parseSubAgentStructuredOutput(result.text, compiledStructuredOutput)
           if (!structured.success) {
-            if (
-              structuredOutputRepairAttempts >=
-              MaxSubAgentStructuredOutputRepairAttempts
-            ) {
+            if (structuredOutputRepairAttempts >= MaxSubAgentStructuredOutputRepairAttempts) {
               throw new AppError(
                 'VALIDATION',
                 `子 Agent 结构化输出连续校验失败：${structured.issues.join('；')}`
@@ -721,11 +726,8 @@ class QueryLoop<
     )
     if (!measured) return undefined
 
-    if (
-      !allowedTools.every((toolName) =>
-        Object.prototype.hasOwnProperty.call(measured, toolName)
-      )
-    ) return undefined
+    if (!allowedTools.every((toolName) => Object.prototype.hasOwnProperty.call(measured, toolName)))
+      return undefined
 
     return Object.fromEntries(
       allowedTools.map((toolName) => [toolName, Math.max(0, measured[toolName] ?? 0)])
