@@ -43,6 +43,8 @@ release/
 
 # 从 velaros-icon.svg 自动生成的打包图标
 build/icon.png
+# Developer ID provisioning profile 由 Apple Developer 账户生成，只在发布机本地保存。
+build/VelarOS_Developer_ID.provisionprofile
 tools/agent-lab/runs/
 tools/agent-lab/batteries/runs/
 # 评分卡本机历史账本(基线 baseline.json 可提交,历史不提交)

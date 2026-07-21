@@ -15,6 +15,9 @@ const trailingSourceMapDirective =
   /(?:^|\n)\s*\/\/[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\r?\n)?$|\/\*[#@]\s*sourceMappingURL\s*=.*?\*\/\s*$/u
 const requiredMacWebAuthnKeychainAccessGroup =
   'BQLV66VD9C.com.velaros.desktop.webauthn'
+const requiredMacApplicationIdentifier = 'BQLV66VD9C.com.velaros.desktop'
+const requiredMacProvisioningProfilePath = 'build/VelarOS_Developer_ID.provisionprofile'
+const macProvisioningProfileMinimumValidityMs = 30 * 24 * 60 * 60 * 1000
 const requiredFuseValues = new Map([
   [0, 48], // RunAsNode: disabled
   [1, 49], // EnableCookieEncryption: enabled
@@ -34,6 +37,42 @@ async function pathExists(path) {
     () => true,
     () => false
   )
+}
+
+function assertMacWebAuthnProvisioningProfile(
+  profilePlist,
+  { now = new Date(), minimumValidityMs = macProvisioningProfileMinimumValidityMs } = {}
+) {
+  if (typeof profilePlist !== 'string' || profilePlist.length === 0) {
+    throw new Error('macOS WebAuthn 缺少可解码的 Developer ID provisioning profile')
+  }
+  if (!profilePlist.includes(`<string>${requiredMacApplicationIdentifier}</string>`)) {
+    throw new Error(
+      `macOS provisioning profile 未授权应用标识：${requiredMacApplicationIdentifier}`
+    )
+  }
+  const authorizesKeychainGroup =
+    profilePlist.includes(`<string>${requiredMacWebAuthnKeychainAccessGroup}</string>`) ||
+    profilePlist.includes('<string>BQLV66VD9C.*</string>')
+  if (!authorizesKeychainGroup) {
+    throw new Error(
+      `macOS provisioning profile 未授权 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
+    )
+  }
+  const expirationMatch = profilePlist.match(
+    /<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/u
+  )
+  const expirationTime = expirationMatch ? Date.parse(expirationMatch[1]) : Number.NaN
+  if (!Number.isFinite(expirationTime)) {
+    throw new Error('macOS provisioning profile 缺少有效的 ExpirationDate')
+  }
+  const nowTime = now instanceof Date ? now.getTime() : Number(now)
+  if (!Number.isFinite(nowTime) || expirationTime - nowTime < minimumValidityMs) {
+    const expiration = new Date(expirationTime).toISOString()
+    throw new Error(
+      `macOS provisioning profile 已过期或将在 30 天内过期：${expiration}`
+    )
+  }
 }
 
 async function collectFiles(root, { ignore = () => false } = {}) {
@@ -167,6 +206,26 @@ async function verifyProductionBuild(root = repoRoot) {
     throw new Error(
       `macOS 正式包缺少 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
     )
+  }
+  if (!builderConfig.includes(`provisioningProfile: ${requiredMacProvisioningProfilePath}`)) {
+    throw new Error(
+      `electron-builder.yml 必须嵌入 Developer ID provisioning profile：${requiredMacProvisioningProfilePath}`
+    )
+  }
+  if (process.platform === 'darwin') {
+    const localProvisioningProfilePath = join(root, requiredMacProvisioningProfilePath)
+    if (!(await pathExists(localProvisioningProfilePath))) {
+      throw new Error(
+        `发布机缺少 Developer ID provisioning profile：${requiredMacProvisioningProfilePath}`
+      )
+    }
+    const localProvisioningProfile = await runCommand('security', [
+      'cms',
+      '-D',
+      '-i',
+      localProvisioningProfilePath,
+    ])
+    assertMacWebAuthnProvisioningProfile(localProvisioningProfile)
   }
 
   const windowManager = await readFile(join(root, 'src/main/bootstrap/WindowManager.ts'), 'utf8')
@@ -310,6 +369,17 @@ async function afterSign(context) {
       `macOS 正式包签名结果缺少 WebAuthn keychain access group：${requiredMacWebAuthnKeychainAccessGroup}`
     )
   }
+  const provisioningProfilePath = join(appPath, 'Contents', 'embedded.provisionprofile')
+  if (!(await pathExists(provisioningProfilePath))) {
+    throw new Error('macOS 正式包缺少 Contents/embedded.provisionprofile，受限 entitlement 将无法启动')
+  }
+  const provisioningProfile = await runCommand('security', [
+    'cms',
+    '-D',
+    '-i',
+    provisioningProfilePath,
+  ])
+  assertMacWebAuthnProvisioningProfile(provisioningProfile)
 
   await runCommand('plutil', ['-extract', 'ElectronAsarIntegrity', 'xml1', '-o', '-', infoPlist])
   await runCommand('xcrun', ['stapler', 'validate', appPath])
@@ -339,6 +409,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 export {
   afterPack,
   afterSign,
+  assertMacWebAuthnProvisioningProfile,
   assertNoExternalizedVelarosPackages,
   assertSafeFileTree,
   assertSafeUnpackedTree,

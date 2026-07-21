@@ -116,6 +116,10 @@ mac:
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.inherit.plist
+  # Touch ID WebAuthn 使用受限 keychain-access-groups entitlement；Apple 要求
+  # Developer ID 直分发包嵌入与 App ID/Team ID 匹配的 distribution profile。
+  # 文件只保存在发布机本地并由发布门禁校验，不提交到仓库。
+  provisioningProfile: build/VelarOS_Developer_ID.provisionprofile
   # 凭据只从 APPLE_* 环境变量或 notarytool 钥匙串 profile 读取，绝不写入仓库。
   notarize: true
   gatekeeperAssess: false

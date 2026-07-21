@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.22",
+      "releasedAt": "2026-07-21",
+      "title": {
+        "zh": "macOS Touch ID 与启动可靠性修复",
+        "en": "macOS Touch ID and launch reliability fix"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "为 Developer ID 直分发包嵌入授权 WebAuthn Keychain 分组的 provisioning profile，在保留 Touch ID 与 Passkey 能力的同时修复 macOS 阻止应用启动的问题。",
+          "发布门禁现在同时验证 entitlement、provisioning profile 和真实 Electron 进程启动，避免仅通过签名与公证检查的坏包进入 Preview。"
+        ],
+        "en": [
+          "Embedded a Developer ID provisioning profile that authorizes the WebAuthn keychain group, preserving Touch ID and Passkey support while fixing macOS blocking app launch.",
+          "The release gate now validates entitlements, the provisioning profile, and a real Electron process launch so a package cannot enter Preview on signing and notarization checks alone."
+        ]
+      }
+    },
+    {
       "version": "0.1.21",
       "releasedAt": "2026-07-21",
       "title": {

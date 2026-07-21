@@ -14,7 +14,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
   ],
   [
     'package:win',

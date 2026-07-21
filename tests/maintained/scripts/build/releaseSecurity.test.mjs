@@ -6,10 +6,12 @@ import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
 import {
+  assertMacWebAuthnProvisioningProfile,
   assertNoExternalizedVelarosPackages,
   assertSafeFileTree,
   assertSafeUnpackedTree,
 } from '../../../../scripts/build/releaseSecurity.mjs'
+import { assertSuccessfulMacLaunchSmoke } from '../../../../scripts/build/verifyMacLaunch.mjs'
 
 const repoRoot = join(import.meta.dirname, '../../../..')
 
@@ -96,5 +98,75 @@ test('keeps the signed macOS WebAuthn keychain access group in release entitleme
   assert.match(
     entitlements,
     /<string>BQLV66VD9C\.com\.velaros\.desktop\.webauthn<\/string>/u
+  )
+})
+
+test('requires a Developer ID provisioning profile for the WebAuthn keychain group', async () => {
+  const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  assert.match(
+    builderConfig,
+    /^\s*provisioningProfile:\s*build\/VelarOS_Developer_ID\.provisionprofile\s*$/mu
+  )
+  assert.doesNotThrow(() =>
+    assertMacWebAuthnProvisioningProfile(`
+      <key>application-identifier</key>
+      <string>BQLV66VD9C.com.velaros.desktop</string>
+      <key>keychain-access-groups</key>
+      <array><string>BQLV66VD9C.*</string></array>
+      <key>ExpirationDate</key>
+      <date>2099-07-21T00:00:00Z</date>
+    `)
+  )
+  assert.throws(
+    () =>
+      assertMacWebAuthnProvisioningProfile(`
+        <key>application-identifier</key>
+        <string>BQLV66VD9C.com.velaros.desktop</string>
+      `),
+    /未授权 WebAuthn keychain access group/u
+  )
+})
+
+test('rejects an expired or nearly expired macOS provisioning profile', () => {
+  const profile = (expirationDate) => `
+    <key>application-identifier</key>
+    <string>BQLV66VD9C.com.velaros.desktop</string>
+    <key>keychain-access-groups</key>
+    <array><string>BQLV66VD9C.*</string></array>
+    <key>ExpirationDate</key>
+    <date>${expirationDate}</date>
+  `
+  assert.throws(
+    () =>
+      assertMacWebAuthnProvisioningProfile(profile('2026-07-20T00:00:00Z'), {
+        now: new Date('2026-07-21T00:00:00Z'),
+      }),
+    /已过期或将在 30 天内过期/u
+  )
+  assert.throws(
+    () =>
+      assertMacWebAuthnProvisioningProfile(profile('2026-08-01T00:00:00Z'), {
+        now: new Date('2026-07-21T00:00:00Z'),
+      }),
+    /已过期或将在 30 天内过期/u
+  )
+  assert.doesNotThrow(() =>
+    assertMacWebAuthnProvisioningProfile(profile('2026-09-01T00:00:00Z'), {
+      now: new Date('2026-07-21T00:00:00Z'),
+    })
+  )
+})
+
+test('requires the packaged Electron process to reach the launch smoke marker', () => {
+  assert.doesNotThrow(() =>
+    assertSuccessfulMacLaunchSmoke({
+      code: 0,
+      signal: null,
+      output: 'VELAROS_MAC_LAUNCH_SMOKE_OK\n',
+    })
+  )
+  assert.throws(
+    () => assertSuccessfulMacLaunchSmoke({ code: 1, signal: null, output: '' }),
+    /真实启动失败/u
   )
 })

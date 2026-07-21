@@ -42,6 +42,25 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 - 使用 `Developer ID Application: zhenglian zhang (BQLV66VD9C)` 签名，开启 hardened runtime，并通过 `build/entitlements.mac*.plist` 给 Electron/V8 及 helper 配置必需权限。
 - `mac.forceCodeSigning: true` 会在证书缺失或失效时直接终止构建，防止静默发布未签名产物。
 - `mac.notarize: true` 已开启。公证凭据只从环境变量或 macOS 钥匙串读取，不提交到仓库。
+- Touch ID / Passkey 的 WebAuthn 平台认证器使用 `BQLV66VD9C.com.velaros.desktop.webauthn` 钥匙串组。Developer ID 直分发包必须嵌入 Apple Developer 后台为显式 App ID `com.velaros.desktop` 生成的 Developer ID provisioning profile，否则 macOS `taskgated` 会在主进程执行前拒绝启动。
+
+发布机本地保存 profile 和对应元数据，二者都已被 Git 忽略：
+
+```bash
+# Apple Developer 下载的二进制 profile
+build/VelarOS_Developer_ID.provisionprofile
+
+# 本地发布环境变量；至少记录 Team ID、Bundle ID、WebAuthn group、profile 路径和 notary profile
+.env.release.local
+```
+
+生成或更新 profile 后先解码确认它授权了正确的 application identifier 和 keychain group：
+
+```bash
+security cms -D -i build/VelarOS_Developer_ID.provisionprofile | plutil -p -
+```
+
+发布门禁会在构建前验证本地 profile 的 App ID、钥匙串授权和 `ExpirationDate`，剩余有效期不足 30 天也会拒绝打包；签名后会再次验证 App 内的 `Contents/embedded.provisionprofile`，最后真实启动 Electron 主进程。不得通过移除 WebAuthn entitlement 绕过门禁。
 
 本机推荐把公证凭据保存为 `notarytool` 钥匙串 profile（密码提示中输入 Apple 账户的 App 专用密码，不是 Apple 账户登录密码）：
 
