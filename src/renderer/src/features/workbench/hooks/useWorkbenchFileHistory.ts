@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type { AppLocale } from '@velaros/core/types'
-
-import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
-import { rendererIpc } from '@/ipc'
+import { workbenchHost } from '@velaros/workbench/host'
+import { formatWorkbenchGitCommitDate } from '@velaros/workbench/models/git/changesPanel.model'
 
 export type WorkbenchFileHistoryMode = 'local' | 'git'
 
@@ -92,12 +91,12 @@ export function useWorkbenchFileHistory({
       if (!path) return ''
       if (mode === 'local') {
         const result = Result.unwrap(
-          await rendererIpc.workbench.readWorkbenchLocalHistorySnapshot({ projectRoot, path, id })
+          await workbenchHost.kernel.project.readWorkbenchLocalHistorySnapshot({ projectRoot, path, id })
         )
         return result.content
       }
       const result = Result.unwrap(
-        await rendererIpc.workspace.getWorkspaceGitFileAtCommit(sessionId as string, {
+        await workbenchHost.kernel.workspace.getWorkspaceGitFileAtCommit(sessionId as string, {
           rootPath: projectRoot,
           commitSha: id,
           path,
@@ -117,7 +116,7 @@ async function loadLocalRecords(
   locale: AppLocale
 ): Promise<WorkbenchFileHistoryRecord[]> {
   const result = Result.unwrap(
-    await rendererIpc.workbench.listWorkbenchLocalHistory({ projectRoot, path })
+    await workbenchHost.kernel.project.listWorkbenchLocalHistory({ projectRoot, path })
   )
   return result.entries.map((entry, index) => ({
     id: entry.id,
@@ -133,7 +132,7 @@ async function loadGitRecords(
   locale: AppLocale
 ): Promise<WorkbenchFileHistoryRecord[]> {
   const result = Result.unwrap(
-    await rendererIpc.workspace.getWorkspaceGitLog(sessionId, {
+    await workbenchHost.kernel.workspace.getWorkspaceGitLog(sessionId, {
       path,
       limit: GIT_HISTORY_COMMIT_LIMIT,
     })

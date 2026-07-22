@@ -13,8 +13,7 @@ import {
 
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
-
-import { WorkbenchContextMenu } from '@/features/workbench/components/chrome/WorkbenchContextMenu'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
 import {
   type CommitPanelGroupId,
   type CommitPanelSelectionModifiers,
@@ -22,13 +21,14 @@ import {
   deriveCommitPanelContextItems,
   deriveCommitPanelGroupContextItems,
   resolveCommitPanelContextMenuCapabilities,
-} from '@/features/workbench/models/git/commitPanel.model'
+} from '@velaros/workbench/models/git/commitPanel.model'
 import {
   getWorkbenchGitChangeDisplayPath,
   getWorkbenchGitChangeItemTone,
   type WorkbenchGitChangeItem,
-} from '@/features/workbench/models/git/workbenchGitModel'
-import type { I18nContextValue } from '@/i18n'
+} from '@velaros/workbench/models/git/workbenchGitModel'
+
+import { WorkbenchContextMenu } from '@/features/workbench/components/chrome/WorkbenchContextMenu'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -39,7 +39,7 @@ export interface CommitPanelLabeledGroup {
 }
 
 export interface CommitPanelChangeGroupsProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   commitGroups: readonly CommitPanelLabeledGroup[]
   expandedGroups: ReadonlySet<CommitPanelGroupId>
   selectedItem: Nullable<WorkbenchGitChangeItem>
@@ -290,7 +290,7 @@ function renderCommitPanelFileRow({
   selectedCommitPaths: ReadonlySet<string>
   pendingFileAction: Nullable<string>
   hasUnsavedOpenTabs: boolean
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   toggleFileSelection: (item: WorkbenchGitChangeItem) => void
   selectChange: (item: WorkbenchGitChangeItem, modifiers?: CommitPanelSelectionModifiers) => void
   openContextMenu: (item: WorkbenchGitChangeItem, event: MouseEvent<HTMLElement>) => void

@@ -23,15 +23,14 @@ import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/cor
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
-
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n'
-
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlMainClassName,
   getTopBarControlPanelClassName,
-} from '../topbar'
+} from '@velaros/ui/product/layout/TopBarControlFrame'
+
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n'
 
 import { GitChangeStats } from './GitChangeStats'
 import type { WorkspaceGitCommitControlLayout } from './WorkspaceGitCommitControl'

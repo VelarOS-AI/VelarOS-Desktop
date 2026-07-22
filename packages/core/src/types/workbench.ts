@@ -778,3 +778,29 @@ export interface WorkbenchEditorCommandResult {
   message: string
   data?: Record<string, unknown>
 }
+
+/** Workbench 可选语言语法能力的安装阶段。 */
+export type WorkbenchLanguageGrammarInstallPhase = 'downloading' | 'verifying' | 'failed'
+
+export interface WorkbenchLanguageGrammarInstallState {
+  phase: WorkbenchLanguageGrammarInstallPhase
+  percent?: number
+  error?: string
+}
+
+export interface WorkbenchLanguageGrammarRecord {
+  id: string
+  installed: boolean
+  version?: string
+  install?: WorkbenchLanguageGrammarInstallState
+}
+
+export interface WorkbenchLanguageGrammarCatalog {
+  generatedAt: number
+  runtimeGlobal: string
+  grammars: WorkbenchLanguageGrammarRecord[]
+}
+
+export interface WorkbenchInstallLanguageGrammarRequest {
+  id: string
+}

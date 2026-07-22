@@ -65,6 +65,87 @@ import {
 import { HammerIcon, PlayIcon } from '@phosphor-icons/react'
 
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
+import { useWorkbenchAiCompletionEnabled } from '@velaros/workbench/hooks/useWorkbenchPreferences'
+import { workbenchHost } from '@velaros/workbench/host'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { PackageManagerCommand } from '@velaros/workbench/models/commands/workbenchPackageScriptCommand'
+import {
+  addWorkbenchComment,
+  listWorkbenchCommentsForPath,
+  removeWorkbenchComment,
+  updateWorkbenchCommentAnchor,
+  updateWorkbenchCommentBody,
+  useWorkbenchComments,
+} from '@velaros/workbench/models/comments/workbenchCommentStore'
+import { getWorkbenchCodeMirrorAutocompleteTheme } from '@velaros/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
+import { createWorkbenchBasicSyntaxExtension } from '@velaros/workbench/models/editor/workbenchCodeMirrorBasicSyntax'
+import {
+  workbenchCompletionAddToOptions,
+  workbenchCompletionOptionClass,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
+import { buildWorkbenchCodeMirrorCompletionResult } from '@velaros/workbench/models/editor/workbenchCodeMirrorCompletions'
+import {
+  setWorkbenchDefinitionHoverRange,
+  workbenchDefinitionHoverExtension,
+  type WorkbenchDefinitionHoverRange,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorDefinitionHover'
+import {
+  createWorkbenchDiagnosticForegroundExtension,
+  mapWorkbenchDiagnosticToCodeMirror,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorDiagnostics'
+import { buildWorkbenchExternalValueSyncTransaction } from '@velaros/workbench/models/editor/workbenchCodeMirrorExternalSync'
+import { createWorkbenchInlayHintExtension } from '@velaros/workbench/models/editor/workbenchCodeMirrorInlayHints'
+import {
+  workbenchInlineCompletionExtension,
+  type WorkbenchInlineCompletionRuntime,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorInlineCompletion'
+import {
+  getLoadedWorkbenchLanguagePluginExtension,
+  loadWorkbenchLanguagePluginExtension,
+  resolveWorkbenchCodeMirrorLanguage,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguage'
+import {
+  buildWorkbenchEditorHoverDom,
+  collectDiagnosticsAtPosition,
+  createWorkbenchLanguageServiceHoverTooltip,
+  createWorkbenchSignatureHelpExtension,
+  findWorkbenchLanguageServiceReferences,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguageFeatures'
+import {
+  applyWorkbenchLanguageServiceEditsToContent,
+  buildWorkbenchLanguageServiceRequestBase,
+  languageServiceRangeToOffsets,
+  mergeWorkbenchLanguageServiceCompletions,
+  usesWorkbenchBuiltinLanguageService,
+  usesWorkbenchHtmlLanguageService,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguageService'
+import { workbenchLineNumbersExtension } from '@velaros/workbench/models/editor/workbenchCodeMirrorLineNumberSelection'
+import {
+  getWorkbenchCodeMirrorTheme,
+  workbenchCodeMirrorLintTheme,
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorTheme'
+import { createWorkbenchTokenOccurrenceHighlightExtension } from '@velaros/workbench/models/editor/workbenchCodeMirrorTokenOccurrenceHighlight'
+import { buildWorkbenchIdeaIndentGuideColumnsForLineRange } from '@velaros/workbench/models/editor/workbenchIndentGuides'
+import {
+  readDownloadedWorkbenchLanguagePluginIds,
+  WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
+} from '@velaros/workbench/models/editor/workbenchLanguagePluginInstallState'
+import {
+  getWorkbenchInlineCompletion,
+  getWorkbenchLanguageServiceCompletions,
+  getWorkbenchLanguageServiceDefinition,
+  getWorkbenchLanguageServiceDiagnostics,
+  getWorkbenchLanguageServiceFormat,
+  getWorkbenchLanguageServiceInlayHints,
+  getWorkbenchLanguageServiceRename,
+} from '@velaros/workbench/models/editor/workbenchLanguageServiceIpc'
+import {
+  createWorkbenchPackageScriptRunGutterExtension,
+  shouldShowWorkbenchPackageScriptRunGutter,
+} from '@velaros/workbench/models/editor/workbenchPackageScriptRunGutter'
+import type { WorkbenchProjectContextIndex } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
@@ -76,87 +157,7 @@ import {
   retainWorkbenchCommentAnchorsEffect,
   setWorkbenchCommentAnchorsEffect,
 } from '@/features/workbench/components/editor/workbenchCommentExtension'
-import { useWorkbenchAiCompletionEnabled } from '@/features/workbench/hooks/useWorkbenchPreferences'
-import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
-import {
-  addWorkbenchComment,
-  listWorkbenchCommentsForPath,
-  removeWorkbenchComment,
-  updateWorkbenchCommentAnchor,
-  updateWorkbenchCommentBody,
-  useWorkbenchComments,
-} from '@/features/workbench/models/comments/workbenchCommentStore'
-import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
-import { createWorkbenchBasicSyntaxExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorBasicSyntax'
-import {
-  workbenchCompletionAddToOptions,
-  workbenchCompletionOptionClass,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
-import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
-import {
-  setWorkbenchDefinitionHoverRange,
-  workbenchDefinitionHoverExtension,
-  type WorkbenchDefinitionHoverRange,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorDefinitionHover'
-import {
-  createWorkbenchDiagnosticForegroundExtension,
-  mapWorkbenchDiagnosticToCodeMirror,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
-import { buildWorkbenchExternalValueSyncTransaction } from '@/features/workbench/models/editor/workbenchCodeMirrorExternalSync'
-import { createWorkbenchInlayHintExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorInlayHints'
-import {
-  workbenchInlineCompletionExtension,
-  type WorkbenchInlineCompletionRuntime,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorInlineCompletion'
-import {
-  getLoadedWorkbenchLanguagePluginExtension,
-  loadWorkbenchLanguagePluginExtension,
-  resolveWorkbenchCodeMirrorLanguage,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
-import {
-  buildWorkbenchEditorHoverDom,
-  collectDiagnosticsAtPosition,
-  createWorkbenchLanguageServiceHoverTooltip,
-  createWorkbenchSignatureHelpExtension,
-  findWorkbenchLanguageServiceReferences,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageFeatures'
-import {
-  applyWorkbenchLanguageServiceEditsToContent,
-  buildWorkbenchLanguageServiceRequestBase,
-  languageServiceRangeToOffsets,
-  mergeWorkbenchLanguageServiceCompletions,
-  usesWorkbenchBuiltinLanguageService,
-  usesWorkbenchHtmlLanguageService,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
-import { workbenchLineNumbersExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorLineNumberSelection'
-import {
-  getWorkbenchCodeMirrorTheme,
-  workbenchCodeMirrorLintTheme,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
-import { createWorkbenchTokenOccurrenceHighlightExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorTokenOccurrenceHighlight'
-import { buildWorkbenchIdeaIndentGuideColumnsForLineRange } from '@/features/workbench/models/editor/workbenchIndentGuides'
-import {
-  readDownloadedWorkbenchLanguagePluginIds,
-  WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
-import {
-  getWorkbenchInlineCompletion,
-  getWorkbenchLanguageServiceCompletions,
-  getWorkbenchLanguageServiceDefinition,
-  getWorkbenchLanguageServiceDiagnostics,
-  getWorkbenchLanguageServiceFormat,
-  getWorkbenchLanguageServiceInlayHints,
-  getWorkbenchLanguageServiceRename,
-} from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
-import {
-  createWorkbenchPackageScriptRunGutterExtension,
-  shouldShowWorkbenchPackageScriptRunGutter,
-} from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
-import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+import { workbenchEditorLanguageFeatureClasses } from '@/features/workbench/components/editor/workbenchEditorLanguageFeatureClasses'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -1016,7 +1017,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     },
     ref
   ): ReactElement {
-    const { t } = useI18n()
+    const { t } = useWorkbenchI18n()
     const containerRef = useRef<HTMLDivElement>(null)
     const contextMenuRef = useRef<HTMLDivElement>(null)
     const viewRef = useRef<EditorView>(null)
@@ -1167,7 +1168,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const openFileHistoryWindow = (mode: 'local' | 'git'): void => {
       setContextMenu(null)
       if (!path) return
-      void rendererIpc.app.openFileHistoryWindow({
+      void workbenchHost.shell.openFileHistoryWindow({
         sessionId: sessionId ?? null,
         projectRoot,
         path,
@@ -1222,34 +1223,44 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       let syncedInlayHintOpenFiles: Nullable<Map<string, string>> = null
 
       return [
-        createWorkbenchLanguageServiceHoverTooltip(languageServiceContext, (view, position) => {
-          const diagnosticRange = collectDiagnosticsAtPosition(view, position)
-          const word = getIdentifierAt(view.state, position)
-          const target = getDefinitionTarget(word)
-          if (!diagnosticRange && (!word || !target)) return null
+        createWorkbenchLanguageServiceHoverTooltip(
+          languageServiceContext,
+          workbenchEditorLanguageFeatureClasses,
+          (view, position) => {
+            const diagnosticRange = collectDiagnosticsAtPosition(view, position)
+            const word = getIdentifierAt(view.state, position)
+            const target = getDefinitionTarget(word)
+            if (!diagnosticRange && (!word || !target)) return null
 
-          return {
-            pos: diagnosticRange?.from ?? word!.from,
-            end: diagnosticRange?.to ?? word!.to,
-            above: true,
-            create: () => ({
-              dom: buildWorkbenchEditorHoverDom({
-                diagnostics: diagnosticRange?.diagnostics,
-                symbolFallback:
-                  word && target
-                    ? {
-                        word: word.text,
-                        path: target.path,
-                        line: target.line,
-                        column: target.column,
-                      }
-                    : null,
+            return {
+              pos: diagnosticRange?.from ?? word!.from,
+              end: diagnosticRange?.to ?? word!.to,
+              above: true,
+              create: () => ({
+                dom: buildWorkbenchEditorHoverDom(
+                  {
+                    diagnostics: diagnosticRange?.diagnostics,
+                    symbolFallback:
+                      word && target
+                        ? {
+                            word: word.text,
+                            path: target.path,
+                            line: target.line,
+                            column: target.column,
+                          }
+                        : null,
+                  },
+                  workbenchEditorLanguageFeatureClasses
+                ),
               }),
-            }),
+            }
           }
-        }),
+        ),
         createWorkbenchTokenOccurrenceHighlightExtension(),
-        createWorkbenchSignatureHelpExtension(languageServiceContext),
+        createWorkbenchSignatureHelpExtension(
+          languageServiceContext,
+          workbenchEditorLanguageFeatureClasses
+        ),
         createWorkbenchInlayHintExtension({
           cacheKey: `${projectRoot}\u0000${path ?? ''}`,
           request: async (content, ranges) => {

@@ -3,9 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemOverview } from '@velaros/core/types'
-
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   createWorkbenchProject,
   getWorkbenchSessionId,
@@ -14,10 +12,12 @@ import {
   readWorkbenchProjects,
   saveWorkbenchProjects,
   type WorkbenchProject,
-} from '@/features/workbench/models/project/workbenchProjects'
-import { sortProjects } from '@/features/workbench/models/shared/workbenchUtils'
+} from '@velaros/workbench/models/project/workbenchProjects'
+import { sortProjects } from '@velaros/workbench/models/shared/workbenchUtils'
+
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { persistSessionWorkspaceOverview } from '@/hooks/workspace/sessionWorkspacePersistence'
-import { rendererIpc } from '@/ipc'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 type OpenProjectHandler = (
   project: WorkbenchProject,
@@ -59,7 +59,7 @@ function readInitialWorkbenchProjects(
 export async function bindWorkbenchProjectWorkspace(
   project: WorkbenchProject,
   relatedProjects: readonly WorkbenchProject[] = [project],
-  api: WorkbenchProjectWorkspaceBindingApi = rendererIpc.workspace
+  api: WorkbenchProjectWorkspaceBindingApi = workbenchHost.kernel.workspace
 ): Promise<SystemOverview> {
   const sessionId = getWorkbenchSessionId(project.id)
   const registeredProjects = normalizeWorkbenchProjectList([project, ...relatedProjects])
@@ -79,7 +79,7 @@ export async function bindWorkbenchProjectWorkspace(
 export function useWorkbenchProjectController(
   options: UseWorkbenchProjectControllerOptions = {}
 ) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const initialProjectsRef = useRef<Nullable<WorkbenchProject[]>>(null)
   if (!initialProjectsRef.current) {
     initialProjectsRef.current = readInitialWorkbenchProjects(options.bootstrapProjects)
@@ -135,7 +135,7 @@ export function useWorkbenchProjectController(
   const addProject = useMemoizedFn(async (openProjectHandler: OpenProjectHandler): Promise<void> => {
     try {
       setIsPicking(true)
-      const selectedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      const selectedPath = Result.unwrap(await workbenchHost.kernel.workspace.pickDirectory())
       if (!selectedPath) return
 
       const currentProjects = projectsRef.current

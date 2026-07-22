@@ -3,14 +3,13 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
-
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   buildPackageScriptCommandSuggestions,
   inferPackageManagerCommand,
   type WorkbenchCommandSuggestion,
-} from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 
 const log = Log.tag('workbench-command-package-suggestions')
 
@@ -45,7 +44,7 @@ export function useWorkbenchCommandPackageSuggestions({
 
       try {
         const packageJson = Result.unwrap(
-          await rendererIpc.workbench.readWorkbenchFile({
+          await workbenchHost.kernel.project.readWorkbenchFile({
             projectRoot: activeProject.rootPath,
             path: 'package.json',
             maxChars: 80_000,

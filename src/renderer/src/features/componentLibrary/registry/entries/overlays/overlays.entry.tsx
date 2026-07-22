@@ -27,6 +27,10 @@ export default defineComponentLibraryEntry({
       'TooltipContent',
       'BubbleTooltip',
       'CascadingMenu',
+      'BusinessCascadingMenu',
+      'BusinessCascadingMenuItem',
+      'BusinessCascadingMenuSelectedIndicator',
+      'BusinessCascadingSubmenuSection',
       'ImagePreviewDialog',
     ],
     examples: [

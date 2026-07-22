@@ -359,6 +359,277 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "6"
     }
   ],
+  BusinessCascadingMenu: [
+    {
+      "name": "BusinessCascadingMenu.activeSubmenuId",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "Nullable<string>",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenu.align",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(\"end\" | \"center\" | \"start\")"
+    },
+    {
+      "name": "BusinessCascadingMenu.anchor",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(props: AnchoredPopoverAnchorProps) => ReactElement",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenu.anchorClassName",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "BusinessCascadingMenu.autoCloseOnPointerLeave",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean"
+    },
+    {
+      "name": "BusinessCascadingMenu.closeDelayMs",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
+    },
+    {
+      "name": "BusinessCascadingMenu.keyboardNavigation",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean"
+    },
+    {
+      "name": "BusinessCascadingMenu.onActiveSubmenuChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(submenuId: Nullable<string>) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenu.onCloseSubmenus",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(() => void)"
+    },
+    {
+      "name": "BusinessCascadingMenu.onOpenChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(open: boolean) => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenu.open",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenu.side",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(\"top\" | \"right\" | \"bottom\" | \"left\")"
+    },
+    {
+      "name": "BusinessCascadingMenu.sideOffset",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
+    },
+    {
+      "name": "BusinessCascadingMenu.submenuAlign",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"top\" | \"bottom\" | \"trigger\"",
+      "defaultValue": "'trigger'"
+    },
+    {
+      "name": "BusinessCascadingMenu.viewportPadding",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number",
+      "defaultValue": "16"
+    },
+    {
+      "name": "BusinessCascadingMenu.widthStrategy",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(\"content\" | \"anchor\" | \"adaptive\")"
+    }
+  ],
+  BusinessCascadingMenuItem: [
+    {
+      "name": "BusinessCascadingMenuItem.icon",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.interaction",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"item\" | \"leaf\"",
+      "defaultValue": "'item'"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.label",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.labelClassName",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.menu",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "CascadingMenuRenderProps",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.selected",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.selectedIndicator",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.showSelectedIndicator",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "true"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.submenuId",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.trailing",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.variant",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"link\" | \"default\" | \"destructive\" | \"destructiveOutline\" | \"destructiveGhost\" | \"outline\" | \"secondary\" | \"ghost\" | null",
+      "defaultValue": "'ghost'"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"sm\" | \"lg\" | \"default\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
+      "defaultValue": "'block'"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.hoverBackground",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.active",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean"
+    },
+    {
+      "name": "BusinessCascadingMenuItem.asChild",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean"
+    }
+  ],
+  BusinessCascadingMenuRender: [
+    {
+      "name": "BusinessCascadingMenuRender.activeSubmenuId",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "Nullable<string>",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.classes",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "{ readonly item: \"velar-cascading-menu-item\"; readonly itemLabel: \"velar-cascading-menu-item-label\"; readonly check: \"velar-cascading-menu-check\"; readonly count: \"velar-cascading-menu-count\"; readonly disclosure: \"velar-cascading-menu-disclosure\"; readonly header: \"velar-cascading-menu-header\"; readonly sectionList: \"velar-cascading-menu-section-list\"; readonly icon: \"velar-cascading-menu-icon\"; readonly allowOverflowPanel: \"velar-cascading-menu-allow-overflow-panel\"; readonly nestedSubmenuPanel: \"velar-cascading-menu-nested-submenu-panel\"; }",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.close",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "() => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.closeSubmenus",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "() => void",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.getLeafItemProps",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "<T extends HTMLElement>(options?: CascadingMenuItemProps<T>) => CascadingMenuItemProps<T>",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.getPrimaryPanelProps",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(options?: CascadingMenuPanelProps) => CascadingMenuPanelProps",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.getSubmenuPanelProps",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(options?: CascadingMenuPanelProps) => CascadingMenuPanelProps",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.getSubmenuTriggerProps",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "<T extends HTMLElement>(submenuId: string, options?: CascadingMenuItemProps<T>) => CascadingMenuItemProps<T>",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuRender.openSubmenu",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "(submenuId: Nullable<string>) => void",
+      "recommended": "Required"
+    }
+  ],
+  BusinessCascadingMenuSelectedIndicator: [
+    {
+      "name": "BusinessCascadingMenuSelectedIndicator.menu",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "CascadingMenuRenderProps",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingMenuSelectedIndicator.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number",
+      "defaultValue": "10"
+    }
+  ],
+  BusinessCascadingSubmenuSection: [
+    {
+      "name": "BusinessCascadingSubmenuSection.header",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "BusinessCascadingSubmenuSection.hideHeader",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "BusinessCascadingSubmenuSection.menu",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "CascadingMenuRenderProps",
+      "recommended": "Required"
+    },
+    {
+      "name": "BusinessCascadingSubmenuSection.placementLevel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
+    },
+    {
+      "name": "BusinessCascadingSubmenuSection.submenuWidth",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    }
+  ],
   BusinessSurface: [
     {
       "name": "BusinessSurface.variant",
@@ -2638,6 +2909,32 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "TooltipContent.portalContainer",
       "description": "Auto-generated from TypeScript props.",
       "type": "LooseOptional<HTMLElement>"
+    }
+  ],
+  TopBarControlFrame: [
+    {
+      "name": "TopBarControlFrame.accent",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "true"
+    },
+    {
+      "name": "TopBarControlFrame.busy",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "TopBarControlFrame.plain",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "TopBarControlFrame.tone",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"default\" | \"muted\"",
+      "defaultValue": "'default'"
     }
   ],
   UiLocalizationProvider: [

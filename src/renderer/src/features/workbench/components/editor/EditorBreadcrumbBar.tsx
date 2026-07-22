@@ -5,9 +5,8 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
-import type { WorkbenchPathBreadcrumbItem } from '@/features/workbench/models/files/workbenchPathModel'
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchPathBreadcrumbItem } from '@velaros/workbench/models/files/workbenchPathModel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -26,7 +25,7 @@ export function EditorBreadcrumbBar({
   onOpenDirectory,
   onRevealSelectedFile,
 }: EditorBreadcrumbBarProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
 
   if (!selectedFilePath) return null
 

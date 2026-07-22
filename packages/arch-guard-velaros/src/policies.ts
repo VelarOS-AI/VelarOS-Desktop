@@ -27,7 +27,6 @@ const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
   '@shared/constants/windows',
   '@shared/constants/workspaceAgentSignals',
   '@shared/extensions',
-  '@shared/workbenchLanguageServices',
 ] as const)
 
 function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
@@ -107,7 +106,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'extensions.ts',
   'types/globals.d.ts',
   'types/velaros-globals.d.ts',
-  'workbenchLanguageServices.ts',
 ] as const)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [

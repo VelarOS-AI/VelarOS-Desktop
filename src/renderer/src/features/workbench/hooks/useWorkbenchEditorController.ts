@@ -7,12 +7,8 @@ import type {
   WorkbenchLanguageServiceFileEdit,
   WorkbenchReadFileResult,
 } from '@velaros/core/types'
-
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
-import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
-import { applyWorkbenchLanguageServiceEditsToContent } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
+import { workbenchHost } from '@velaros/workbench/host'
+import { applyWorkbenchLanguageServiceEditsToContent } from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import {
   buildExternalChangeNoticeKey,
   getWorkbenchEditorFilesChangedRefreshDelayMs,
@@ -22,16 +18,20 @@ import {
   movePath,
   reuseWorkbenchOpenFileSnapshots,
   WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS,
-} from '@/features/workbench/models/editor/workbenchEditorTabs'
-import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { readWorkbenchLocalHistoryThrottleMs } from '@/features/workbench/models/settings/workbenchPreferences'
-import { isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
+} from '@velaros/workbench/models/editor/workbenchEditorTabs'
+import type { WorkbenchOpenFileSnapshot } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import { readWorkbenchLocalHistoryThrottleMs } from '@velaros/workbench/models/settings/workbenchPreferences'
+import { isSameOrChildPath } from '@velaros/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchOpenEditorExternalChange,
   WorkbenchOpenEditorTab,
-} from '@/features/workbench/types/workbenchTypes'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/types/workbenchTypes'
+
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
+import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
+import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
 const log = Log.tag('workbench-editor-controller')
@@ -60,7 +60,7 @@ export function useWorkbenchEditorController({
   onFileSaved,
   onExternalFilesChanged,
 }: UseWorkbenchEditorControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const [selectedFilePath, setSelectedFilePath] = useState<Nullable<string>>(null)
   const [selectedFile, setSelectedFile] = useState<Nullable<WorkbenchReadFileResult>>(null)
   const [editorContent, setEditorContent] = useState('')
@@ -265,7 +265,7 @@ export function useWorkbenchEditorController({
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.readWorkbenchFile({
+          await workbenchHost.kernel.project.readWorkbenchFile({
             projectRoot: activeProject.rootPath,
             path,
             maxChars: 300_000,
@@ -303,7 +303,7 @@ export function useWorkbenchEditorController({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
+        await workbenchHost.kernel.project.readWorkbenchFile({
           projectRoot: activeProject.rootPath,
           path,
           maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
@@ -539,7 +539,7 @@ export function useWorkbenchEditorController({
     silent = false
   ): Promise<WorkbenchReadFileResult> {
     return Result.unwrap(
-      await rendererIpc.workbench.saveWorkbenchFile({
+      await workbenchHost.kernel.project.saveWorkbenchFile({
         projectRoot: project.rootPath,
         path: tab.path,
         content: tab.content,
@@ -593,7 +593,7 @@ export function useWorkbenchEditorController({
       tabs.map(async (tab) => {
         try {
           const diskFile = Result.unwrap(
-            await rendererIpc.workbench.readWorkbenchFile({
+            await workbenchHost.kernel.project.readWorkbenchFile({
               projectRoot: project.rootPath,
               path: tab.path,
               maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
@@ -743,7 +743,7 @@ export function useWorkbenchEditorController({
     const owningProjectId = project.id
     try {
       const diskFile = Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
+        await workbenchHost.kernel.project.readWorkbenchFile({
           projectRoot: project.rootPath,
           path,
           maxChars: EXTERNAL_FILE_READ_MAX_CHARS,

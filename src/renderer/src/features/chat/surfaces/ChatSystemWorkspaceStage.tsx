@@ -5,6 +5,12 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { EMPTY_WORKBENCH_GIT_DECORATIONS } from '@velaros/workbench/models/git/workbenchGitModel'
+import {
+  buildLightEditorTab,
+  EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
+} from '@velaros/workbench/models/lightEditorModel'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { useMemoizedFn } from '@hooks/generic'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
@@ -15,12 +21,6 @@ import {
   type WorkbenchEditorPanelAuxiliaryTab,
 } from '@/features/workbench/components/editor/EditorPanel'
 import type { WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
-import { EMPTY_WORKBENCH_GIT_DECORATIONS } from '@/features/workbench/models/git/workbenchGitModel'
-import {
-  buildLightEditorTab,
-  EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
-} from '@/features/workbench/models/lightEditorModel'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

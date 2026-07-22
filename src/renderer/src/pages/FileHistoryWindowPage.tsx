@@ -2,12 +2,12 @@ import { type ReactElement, useCallback, useEffect, useMemo, useState } from 're
 import { useLocation } from 'react-router-dom'
 
 import { Result } from '@velaros/core/result'
+import { useWorkbenchPreferences } from '@velaros/workbench/hooks/useWorkbenchPreferences'
 
 import {
   type FileHistoryMode,
   FileHistoryView,
 } from '@/features/workbench/components/editor/FileHistoryView'
-import { useWorkbenchPreferences } from '@/features/workbench/hooks/useWorkbenchPreferences'
 import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

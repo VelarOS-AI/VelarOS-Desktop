@@ -5,8 +5,10 @@ import {
   type UiLocalizationMessages,
   UiLocalizationProvider,
 } from '@velaros/ui/i18n/UiLocalizationProvider'
+import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
+import { createDesktopWorkbenchLocalization } from '@/runtime/workbench/createDesktopWorkbenchLocalization'
 
 import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
 
@@ -67,11 +69,17 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
     setLocale,
     t,
   }
+  const workbenchLocalization = useMemo(
+    () => createDesktopWorkbenchLocalization({ locale, setLocale, t }),
+    [locale, setLocale, t]
+  )
   const uiLocalizationMessages = useMemo(() => createUiLocalizationMessages(locale, t), [locale, t])
 
   return (
     <I18nContext.Provider value={value}>
-      <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
+      <WorkbenchLocalizationProvider value={workbenchLocalization}>
+        <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
+      </WorkbenchLocalizationProvider>
     </I18nContext.Provider>
   )
 }
@@ -92,10 +100,21 @@ function StaticI18nProvider({
     [locale]
   )
   const uiLocalizationMessages = useMemo(() => createUiLocalizationMessages(locale, t), [locale, t])
+  const value: I18nContextValue = { locale, setLocale: async () => undefined, t }
+  const workbenchLocalization = useMemo(
+    () => createDesktopWorkbenchLocalization({
+      locale,
+      setLocale: async () => undefined,
+      t,
+    }),
+    [locale, t]
+  )
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale: async () => undefined, t }}>
-      <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
+    <I18nContext.Provider value={value}>
+      <WorkbenchLocalizationProvider value={workbenchLocalization}>
+        <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
+      </WorkbenchLocalizationProvider>
     </I18nContext.Provider>
   )
 }

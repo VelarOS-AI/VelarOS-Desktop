@@ -6,9 +6,7 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-
-import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
-import type { WorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   buildWorkbenchProblemLocations,
   formatWorkbenchProblemDisplayMessage,
@@ -16,13 +14,15 @@ import {
   type WorkbenchProblemLocation,
   type WorkbenchProblemLocationKind,
   type WorkbenchProblemLocationSeverity,
-} from '@/features/workbench/models/editor/workbenchCodeInsightModel'
+} from '@velaros/workbench/models/editor/workbenchCodeInsightModel'
+
+import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
+import type { WorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -55,7 +55,7 @@ export function CodeInsightPanel({
   onActiveProblemChange,
   onGoToLocation,
 }: CodeInsightPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const [collapsedFilePaths, setCollapsedFilePaths] = useState<ReadonlySet<string>>(() => new Set())
   const problemLocations = useMemo(
     () =>

@@ -73,9 +73,7 @@ function downgradeCodeStyleSeverity(check: Check): SeverityLevel {
 
 function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, SeverityLevel> {
   return Object.fromEntries(
-    checks
-      .filter(isCodeStyleCheck)
-      .map((check) => [check.id, downgradeCodeStyleSeverity(check)])
+    checks.filter(isCodeStyleCheck).map((check) => [check.id, downgradeCodeStyleSeverity(check)])
   )
 }
 
@@ -96,8 +94,7 @@ function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, Seve
  */
 function velarosPlugin(options: VelarosPluginOptions = {}) {
   const includeLegacyChecks = options.includeLegacyVelarosChecks !== false
-  const includeProjectArchitecture =
-    options.includeProjectArchitectureChecks ?? includeLegacyChecks
+  const includeProjectArchitecture = options.includeProjectArchitectureChecks ?? includeLegacyChecks
   const includeVelarosCodeStyle = options.includeVelarosCodeStyleChecks !== false
   const bundleBuiltins = options.bundleBuiltinChecks === true
   const enableDepVersions = options.enableDependencyVersionConsistency !== false
@@ -135,7 +132,8 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
     : []
 
   // 即使不开 bundleBuiltinChecks，也可以单独启用与 legacy 不重叠的高价值 policy check。
-  const standaloneChecks = !bundleBuiltins && enableDepVersions ? [dependencyVersionConsistency] : []
+  const standaloneChecks =
+    !bundleBuiltins && enableDepVersions ? [dependencyVersionConsistency] : []
 
   const checks = [...projectChecks, ...builtinChecks, ...standaloneChecks]
 
@@ -228,6 +226,7 @@ export {
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
+  workbenchProductBoundary,
 } from './checks/architecture'
 export {
   VelarosAliases,

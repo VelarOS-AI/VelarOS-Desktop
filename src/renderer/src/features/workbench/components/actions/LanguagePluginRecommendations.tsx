@@ -3,12 +3,11 @@ import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import type {
   WorkbenchLanguagePluginDescriptor,
   WorkbenchLanguagePluginRecommendation,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/editor/workbenchLanguagePluginModel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -25,7 +24,7 @@ export function LanguagePluginRecommendations({
   downloadingPluginId,
   onDownloadPlugin,
 }: LanguagePluginRecommendationsProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const visibleRecommendations = recommendations.filter(
     (recommendation) =>
       !downloadedPluginIds.has(recommendation.plugin.id) ||

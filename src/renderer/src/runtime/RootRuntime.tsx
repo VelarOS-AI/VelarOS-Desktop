@@ -19,6 +19,7 @@ import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 import { CloudAccountProvider } from './account/CloudAccountContext'
 import { CloudAuthenticationGate } from './account/CloudAuthenticationGate'
 import { ModelPricingProvider } from './pricing/ModelPricingContext'
+import { DesktopWorkbenchProductRuntimeProvider } from './workbench/DesktopWorkbenchProductRuntimeProvider'
 import { StartupSequence } from './StartupSequence'
 
 function resolveBrowserPreviewWindowLocale(): Nullable<AppLocale> {
@@ -90,21 +91,23 @@ function RootRuntime(): ReactElement {
   return (
     <HashRouter>
       <AppConfigProvider>
-        <I18nProvider>
-          <CloudAccountProvider>
-            {/* 全局渲染兜底：连登录门禁也在边界内，避免账户页异常导致白屏。 */}
-            <RenderErrorBoundary
-              scope="app-shell"
-              fallback={(error) => <AppShellRenderFailureResult error={error} />}
-            >
-              <CloudAuthenticationGate>
-                <ModelPricingProvider>
-                  <StartupSequence />
-                </ModelPricingProvider>
-              </CloudAuthenticationGate>
-            </RenderErrorBoundary>
-          </CloudAccountProvider>
-        </I18nProvider>
+        <DesktopWorkbenchProductRuntimeProvider>
+          <I18nProvider>
+            <CloudAccountProvider>
+              {/* 全局渲染兜底：连登录门禁也在边界内，避免账户页异常导致白屏。 */}
+              <RenderErrorBoundary
+                scope="app-shell"
+                fallback={(error) => <AppShellRenderFailureResult error={error} />}
+              >
+                <CloudAuthenticationGate>
+                  <ModelPricingProvider>
+                    <StartupSequence />
+                  </ModelPricingProvider>
+                </CloudAuthenticationGate>
+              </RenderErrorBoundary>
+            </CloudAccountProvider>
+          </I18nProvider>
+        </DesktopWorkbenchProductRuntimeProvider>
       </AppConfigProvider>
     </HashRouter>
   )

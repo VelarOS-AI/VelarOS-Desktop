@@ -34,9 +34,8 @@ import {
   CardResultBlock,
   CardStatusPill,
 } from '@velaros/ui/product/layout/CardKit'
-
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+import { workbenchHost } from '@velaros/workbench/host'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import styles from './WorkbenchIssuesPanel.module.css'
 
@@ -114,7 +113,7 @@ function summarizeToolArgs(args: Record<string, unknown>): string {
 }
 
 export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale, t } = useWorkbenchI18n()
   const [records, setRecords] = useState<readonly FlaggedTaskRecord[]>([])
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
@@ -135,7 +134,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
     setSelectedIds(new Set())
     setOpenTranscripts(new Set())
     setTranscripts({})
-    void rendererIpc.chat
+    void workbenchHost.kernel.sessions
       .listFlaggedTasksByRoot(projectRoot)
       .then((result) => {
         if (cancelled) return
@@ -156,7 +155,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
 
   // 订阅主进程账本推送，只消费属于当前项目根的事件。
   useEffect(() => {
-    const unsubscribe = rendererIpc.chat.onFlaggedTaskChanged((event) => {
+    const unsubscribe = workbenchHost.kernel.sessions.onFlaggedTaskChanged((event) => {
       if (event.workspaceRoot !== projectRoot) return
       setRecords((previous) => upsertRecord(previous, event.record))
     })
@@ -218,7 +217,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
     if (selectedPendingIds.isEmpty || bulkBusy) return
     setBulkBusy(true)
     try {
-      const result = await rendererIpc.chat.acceptFlaggedTasks(selectedPendingIds)
+      const result = await workbenchHost.kernel.sessions.acceptFlaggedTasks(selectedPendingIds)
       if (result.ok && result.data) applyRecords(result.data)
       setSelectedIds(new Set())
     } finally {
@@ -231,7 +230,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
     setBulkBusy(true)
     try {
       const results = await Promise.all(
-        selectedPendingIds.map((taskId) => rendererIpc.chat.dismissFlaggedTask(taskId))
+        selectedPendingIds.map((taskId) => workbenchHost.kernel.sessions.dismissFlaggedTask(taskId))
       )
       const updated: FlaggedTaskRecord[] = []
       for (const result of results) if (result.ok) updated.push(result.data)
@@ -254,7 +253,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
     })
     if (openTranscripts.has(taskId) || transcripts[taskId]) return
     setTranscripts((previous) => ({ ...previous, [taskId]: { status: 'loading' } }))
-    void rendererIpc.chat
+    void workbenchHost.kernel.sessions
       .getFlaggedTaskDetail(taskId)
       .then((result) => {
         setTranscripts((previous) => ({

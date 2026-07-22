@@ -2,11 +2,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { EditorState, type Extension, type Range, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, gutter, GutterMarker } from '@codemirror/view'
 
-import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
-import { getWorkbenchCodeMirrorTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
-import { readDownloadedWorkbenchLanguagePluginIds } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
-import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import { resolveWorkbenchCodeMirrorLanguage } from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguage'
+import { getWorkbenchCodeMirrorTheme } from '@velaros/workbench/models/editor/workbenchCodeMirrorTheme'
+import { readDownloadedWorkbenchLanguagePluginIds } from '@velaros/workbench/models/editor/workbenchLanguagePluginInstallState'
+import type { WorkbenchUnifiedDiffRow } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

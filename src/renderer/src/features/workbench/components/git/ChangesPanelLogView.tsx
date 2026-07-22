@@ -5,6 +5,11 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
+import { formatWorkbenchGitCommitDate } from '@velaros/workbench/models/git/changesPanel.model'
+import type { WorkbenchCommitDiffPreview } from '@velaros/workbench/models/git/changesPanel.types'
+import type { WorkbenchUnifiedDiffRow } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import {
   HistoryTimeline,
@@ -12,16 +17,11 @@ import {
 } from '@/features/workbench/components/editor/HistoryTimeline'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
-import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
-import type { WorkbenchCommitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
-import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelLogViewProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   locale: string
   branches: WorkspaceGitBranch[]
   logBranch: string

@@ -10,6 +10,7 @@ import { installStaleModuleRecoveryListener } from '@utils/app/staleModuleRecove
 import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
 
 import { RootRuntime } from './runtime/RootRuntime'
+import { installDesktopWorkbenchHost } from './runtime/workbench/installDesktopWorkbenchHost'
 
 import './index.css'
 
@@ -22,6 +23,7 @@ Log.configure({
 
 installRuntimeInspectionBuffer()
 installStaleModuleRecoveryListener()
+installDesktopWorkbenchHost()
 
 // ChatPage 等首屏后半段使用动态 import；dev profile 需要保留完整资源时序，避免
 // 浏览器默认 250 条上限把真正拖尾的模块丢掉。生产不扩大 performance entry buffer。

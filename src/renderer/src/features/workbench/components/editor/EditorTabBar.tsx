@@ -23,20 +23,20 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
-import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
-import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
-import { useWorkbenchEditorTabOverflow } from '@/features/workbench/hooks/useWorkbenchEditorTabOverflow'
+import { useWorkbenchEditorTabOverflow } from '@velaros/workbench/hooks/useWorkbenchEditorTabOverflow'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeItem,
   type WorkbenchGitDecorationMap,
-} from '@/features/workbench/models/git/workbenchGitModel'
+} from '@velaros/workbench/models/git/workbenchGitModel'
 import type {
   WorkbenchLightEditorTab,
   WorkbenchOpenEditorTab,
-} from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/types/workbenchTypes'
+
+import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
+import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -113,7 +113,7 @@ export function EditorTabBar({
   onCloseLightTab,
   onSaveAllOpenFiles,
 }: EditorTabBarProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const [openMenu, setOpenMenu] = useState<Nullable<'tabs' | 'actions'>>(null)
   const [draggingTabPath, setDraggingTabPath] = useState<Nullable<string>>(null)
   const [dragOverTabPath, setDragOverTabPath] = useState<Nullable<string>>(null)

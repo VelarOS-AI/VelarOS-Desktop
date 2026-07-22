@@ -2,9 +2,14 @@ import { useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+import { buildWorkbenchProjectContextIndex } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import {
+  readWorkbenchProjectSession,
+  saveWorkbenchProjectSessionSnapshot,
+} from '@velaros/workbench/models/project/workbenchProjectSessionModel'
 
 import { useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import { useWorkbenchCommandController } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import { useWorkbenchEditorController } from '@/features/workbench/hooks/useWorkbenchEditorController'
@@ -14,12 +19,7 @@ import { useWorkbenchProjectController } from '@/features/workbench/hooks/useWor
 import { useWorkbenchProjectIndexController } from '@/features/workbench/hooks/useWorkbenchProjectIndexController'
 import { useWorkbenchSearchController } from '@/features/workbench/hooks/useWorkbenchSearchController'
 import { useWorkbenchTreeController } from '@/features/workbench/hooks/useWorkbenchTreeController'
-import { buildWorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import {
-  readWorkbenchProjectSession,
-  saveWorkbenchProjectSessionSnapshot,
-} from '@/features/workbench/models/project/workbenchProjectSessionModel'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 interface UseWorkbenchControllerOptions {
   bootstrapProjects?: readonly WorkbenchProject[]
@@ -36,7 +36,7 @@ export interface WorkbenchSelectFileOptions {
 }
 
 export function useWorkbenchController(options: UseWorkbenchControllerOptions = {}) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const shouldPersistProjectSession = options.persistProjectSession ?? true
   const shouldRestoreProjectSession = options.restoreProjectSession ?? true
   const [pendingSessionNavigation, setPendingSessionNavigation] =

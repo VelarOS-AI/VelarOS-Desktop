@@ -1,11 +1,12 @@
 import { forwardRef, type ReactElement } from 'react'
 
+import type { WorkbenchUnifiedDiffRow } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
+
 import {
   ReadOnlyDiffCodeMirror,
   type ReadOnlyDiffCodeMirrorHandle,
 } from '@/features/workbench/components/editor/ReadOnlyDiffCodeMirror'
-import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

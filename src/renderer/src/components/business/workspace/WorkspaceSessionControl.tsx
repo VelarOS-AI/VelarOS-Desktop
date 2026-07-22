@@ -2,17 +2,16 @@ import { CaretDownIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-
-import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n'
-
 import {
   getTopBarControlMainButtonClassName,
   TopBarControlActionGroup,
   TopBarControlFrame,
   TopBarControlMain,
-} from '../topbar'
+} from '@velaros/ui/product/layout/TopBarControlFrame'
+
+import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import {
@@ -41,14 +40,8 @@ export function WorkspaceSessionControlPreview({
   readOnly = false,
 }: WorkspaceSessionControlPreviewProps): ReactElement {
   const { t } = useI18n()
-  const sourceLabel =
-    source === 'browser'
-      ? t('workspace.browserSite')
-      : t('workspace.projectRoot')
-  const sourceClassName =
-    source === 'browser'
-      ? styles.sourceTagBrowser
-      : styles.sourceTagProject
+  const sourceLabel = source === 'browser' ? t('workspace.browserSite') : t('workspace.projectRoot')
+  const sourceClassName = source === 'browser' ? styles.sourceTagBrowser : styles.sourceTagProject
   const visibleSourceLabel = resolveWorkspaceSourceTagLabel(activeLabel, sourceLabel)
 
   return (
@@ -66,9 +59,7 @@ export function WorkspaceSessionControlPreview({
           >
             <span className={styles.triggerLabel}>{activeLabel}</span>
             {!!visibleSourceLabel && (
-              <span className={`${styles.sourceTag} ${sourceClassName}`}>
-                {visibleSourceLabel}
-              </span>
+              <span className={`${styles.sourceTag} ${sourceClassName}`}>{visibleSourceLabel}</span>
             )}
             {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
           </Button>
@@ -128,7 +119,8 @@ export function WorkspaceSessionControl({
         isBrowserStartPageActive: false,
       }
 
-  if (shouldRenderAddOnly) return (
+  if (shouldRenderAddOnly)
+    return (
       <div className={styles.root}>
         <WorkspaceSessionAddButton
           disabled={isLoading || isMutating}

@@ -13,8 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
-
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -35,7 +34,7 @@ export function ProjectAiIndexDetailsDialog({
   onOpenChange: (open: boolean) => void
   onStartProjectAiIndex: () => void
 }): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale, t } = useWorkbenchI18n()
   const running = isStarting || status?.status === 'indexing'
   const actionDisabled = running
   const rows = [
@@ -183,7 +182,7 @@ export function ProjectAiIndexDetailsDialog({
   )
 }
 
-function formatProjectAiIndexBoolean(value: boolean, t: ReturnType<typeof useI18n>['t']): string {
+function formatProjectAiIndexBoolean(value: boolean, t: ReturnType<typeof useWorkbenchI18n>['t']): string {
   return value ? t('workbench.aiIndexDetailsYes') : t('workbench.aiIndexDetailsNo')
 }
 
@@ -202,7 +201,7 @@ function formatProjectAiIndexTimestamp(
 function getProjectAiIndexDetailsStatusLabel(
   status: Nullable<WorkbenchProjectAiIndexStatus>,
   skipped: boolean,
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): string {
   if (!status) return t('workbench.aiIndexPending')
 
@@ -221,7 +220,7 @@ function getProjectAiIndexDetailsStatusLabel(
 
 function getProjectAiIndexDetailsPhaseLabel(
   phase: WorkbenchProjectAiIndexStatus['phase'],
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): string {
   switch (phase) {
     case 'scanning-project':
@@ -244,7 +243,7 @@ function getProjectAiIndexDetailsPhaseLabel(
 function getProjectAiIndexDetailsActionLabel(
   status: Nullable<WorkbenchProjectAiIndexStatus>,
   skipped: boolean,
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): string {
   switch (status?.status) {
     case 'ready':

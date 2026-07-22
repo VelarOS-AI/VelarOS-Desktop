@@ -5,12 +5,17 @@
 - 后端：`src/main/workspace/workbench/**`
 - IPC：`src/main/workspace/Ipc.ts`
 - Renderer：`src/renderer/src/features/workbench/**`
+- Desktop 适配器：`src/renderer/src/runtime/workbench/**`
+
+Workbench 的终局产品边界与分仓门槛见
+[Workbench 产品解耦架构](../workbench-product-architecture.md)。
 
 ## 职责
 
 - 提供文件树、文件读写、搜索索引、命令运行和交互式终端。
 - 隐藏内部目录，防止路径逃逸和 symlink escape。
 - 给 renderer workbench 提供稳定 backend façade。
+- 作为独立 Workbench 产品的仓内实现，通过可替换 Host/Kernel 端口访问当前 Desktop 宿主。
 - 工作台是聊天页的超集：聊天页负责对话流、输入框、会话运行态和基础工作区选择；工作台在同一套 session/workspace 模型上叠加项目文件树、编辑器、搜索、Git、终端和运行命令。
 - 工作区、当前项目 root、Git 摘要等共享行为必须落在共用业务组件或 hook/service 中；工作台可以增加更密集的项目操作，但不能 fork 聊天页的语义。
 - Git 组件只跟随当前 active 的项目工作区显示；当前不在项目工作区时，聊天页和工作台都不展示 Git 状态。
@@ -28,6 +33,8 @@
 - 不决定 agent 角色。
 - 不实现 workspace edit tool 的完整策略。
 - 不绕过 workspace root/session 校验。
+- 不直接 import Desktop renderer IPC；具体传输只允许出现在产品边界外的 Desktop 适配器中。
+- 不复制 Desktop 页面或共享组件；跨产品 UI 由 `@velaros/ui` 和后续 VelarOS 组件库提供。
 
 ## 入口文件
 
@@ -39,6 +46,9 @@
 - `src/main/workspace/workbench/SearchIndex.ts`
 - `src/main/workspace/workbench/CommandRunner.ts`
 - `src/main/workspace/workbench/TerminalSessions.ts`
+- `packages/workbench/src/host/WorkbenchHost.ts`
+- `packages/workbench/src/models/git/**`
+- `src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts`
 
 ## 主流程
 
@@ -47,6 +57,11 @@ workspace/Ipc.ts
   -> WorkbenchService
   -> createWorkbenchParts()
   -> PathResolver / DirectoryListing / FileOperations / SearchIndex / CommandRunner / TerminalSessions
+
+Desktop renderer runtime
+  -> installDesktopWorkbenchHost()
+  -> @velaros/workbench/host
+  -> Workbench product feature
 ```
 
 ## 验证锚点

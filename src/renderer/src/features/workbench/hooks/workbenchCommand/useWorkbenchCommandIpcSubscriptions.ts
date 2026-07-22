@@ -2,14 +2,13 @@ import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { WorkbenchTerminalOutputEvent } from '@velaros/core/types'
-
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   createRunOutputLine,
   createTerminalLine,
   type WorkbenchRunOutputLine,
   type WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/commands/workbenchCommandLines'
 
 function applyTerminalOutputEvent(
   sessions: WorkbenchTerminalSessionView[],
@@ -39,7 +38,7 @@ export function useWorkbenchCommandIpcSubscriptions(
   setIsRunningCommand: Dispatch<SetStateAction<boolean>>
 ): void {
   useEffect(() => {
-    const unsubscribeRunOutput = rendererIpc.workbench.onWorkbenchRunCommandOutput((event) => {
+    const unsubscribeRunOutput = workbenchHost.kernel.project.onWorkbenchRunCommandOutput((event) => {
       if (event.runId !== activeRunIdRef.current) return
 
       if (event.closed) {
@@ -55,7 +54,7 @@ export function useWorkbenchCommandIpcSubscriptions(
       )
     })
 
-    const unsubscribe = rendererIpc.workbench.onWorkbenchTerminalOutput((event) => {
+    const unsubscribe = workbenchHost.kernel.project.onWorkbenchTerminalOutput((event) => {
       // 一个 sessionId 只会命中终端会话或运行卡其中一处；两处都按 sessionId 更新即可。
       setTerminalSessions((current) => applyTerminalOutputEvent(current, event))
       setRunSessions((current) => applyTerminalOutputEvent(current, event))

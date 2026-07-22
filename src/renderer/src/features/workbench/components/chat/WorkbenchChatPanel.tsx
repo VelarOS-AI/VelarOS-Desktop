@@ -15,31 +15,31 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
-
 import {
   BusinessCascadingMenu,
   type BusinessCascadingMenuRenderProps,
   BusinessCascadingMenuSelectedIndicator,
-} from '@components/business/menu'
-import type { ChatInputCommentMentions } from '@components/chat/composer/chatInputTypes'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useChat, useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
-import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
-import { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
-import { buildWorkbenchCommentsContext } from '@/features/workbench/models/actions/workbenchCommentHandoff'
+} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+import { createWorkbenchChatSurfaceScope } from '@velaros/workbench/composition'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import { buildWorkbenchCommentsContext } from '@velaros/workbench/models/actions/workbenchCommentHandoff'
 import {
   getMostRecentlyUpdatedWorkbenchProjectChatGroup,
   isWorkbenchProjectChatGroup,
-} from '@/features/workbench/models/chat/workbenchChatSessionGroups'
+} from '@velaros/workbench/models/chat/workbenchChatSessionGroups'
 import {
   formatWorkbenchCommentLocation,
   removeWorkbenchComment,
   removeWorkbenchComments,
   useWorkbenchComments,
-} from '@/features/workbench/models/comments/workbenchCommentStore'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/comments/workbenchCommentStore'
+
+import type { ChatInputCommentMentions } from '@components/chat/composer/chatInputTypes'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { useChat, useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
+import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
+import { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -90,13 +90,6 @@ interface WorkbenchChatSessionMenuProps {
 
 function normalizeWorkbenchProjectRoot(projectRoot: string): string {
   return projectRoot.trim()
-}
-
-function createWorkbenchChatSurfaceScope(projectRoot: string): ChatFolderSurfaceScope {
-  return {
-    surface: 'workbench',
-    projectRoot,
-  }
 }
 
 function isWorkbenchChatSessionGroup(
@@ -265,7 +258,7 @@ function WorkbenchChatSessionPanel({
   onReviewFileChanges,
 }: WorkbenchChatSessionPanelProps): ReactElement {
   const { composer, conversation, execution, session } = useWorkbenchAgentSurface({ projectRoot })
-  const { t, locale } = useI18n()
+  const { t, locale } = useWorkbenchI18n()
   const scopedConversationRefreshKey = [
     conversationRefreshKey,
     conversation.conversationState.activeMemberSessionId,
@@ -402,7 +395,7 @@ export function WorkbenchChatPanel({
     () => createWorkbenchChatSurfaceScope(normalizedProjectRoot),
     [normalizedProjectRoot]
   )
-  const { t, tLatest, messageLatest } = useStableGlobalMessageTranslate()
+  const { t, tLatest, messageLatest } = useStableWorkbenchMessageTranslate()
   const { currentSession, conversationVersion } = useChat({ surfaceScope: workbenchSurfaceScope })
   const {
     activeMemberSessionId,

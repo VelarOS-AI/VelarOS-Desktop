@@ -2,10 +2,7 @@ import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-
-import { useLatest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   buildCommitPanelGroups,
   type CommitPanelGroupId,
@@ -20,10 +17,13 @@ import {
   pruneCommitPanelSelectedPaths,
   resolveCommitPanelSelection,
   resolveRelativeCommitPanelPath,
-} from '@/features/workbench/models/git/commitPanel.model'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import { buildWorkbenchGitCommitDraft } from '@/features/workbench/models/git/workbenchGitModel'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/git/commitPanel.model'
+import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
+import { buildWorkbenchGitCommitDraft } from '@velaros/workbench/models/git/workbenchGitModel'
+
+import { useLatest } from '@hooks/generic'
+import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 export interface UseWorkbenchCommitPanelArgs {
   git: WorkbenchGitPanelSessionProps
@@ -48,7 +48,7 @@ export function useWorkbenchCommitPanel({
   onOpenFile,
   onDeleteFiles,
 }: UseWorkbenchCommitPanelArgs) {
-  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { t, locale, messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const onRefreshLatest = useLatest(onRefresh)
   const [commitMessage, setCommitMessage] = useState('')
   const [commitAction, setCommitAction] = useState<Nullable<CommitPanelPrimaryAction>>(null)
@@ -257,7 +257,7 @@ export function useWorkbenchCommitPanel({
       setPendingFileAction(items.length === 1 ? `discard:${items[0].path}` : 'discard:selected')
       for (const item of items) {
         Result.unwrap(
-          await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, 'discard')
+          await workbenchHost.kernel.workspace.performWorkspaceGitFileAction(sessionId, item.path, 'discard')
         )
       }
 
@@ -314,7 +314,7 @@ export function useWorkbenchCommitPanel({
       )
       for (const item of untrackedItems) {
         Result.unwrap(
-          await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, 'stage')
+          await workbenchHost.kernel.workspace.performWorkspaceGitFileAction(sessionId, item.path, 'stage')
         )
       }
       await onRefreshLatest.current()
@@ -377,7 +377,7 @@ export function useWorkbenchCommitPanel({
     try {
       setCommitAction('commit')
       const result = Result.unwrap(
-        await rendererIpc.workspace.commitWorkspaceGitChanges(
+        await workbenchHost.kernel.workspace.commitWorkspaceGitChanges(
           sessionId,
           locale,
           commitMessage.trim() || undefined,
@@ -418,7 +418,7 @@ export function useWorkbenchCommitPanel({
     try {
       setCommitAction('push')
       const uploadResult = Result.unwrap(
-        await rendererIpc.workspace.performWorkspaceGitAction(sessionId, 'upload', {
+        await workbenchHost.kernel.workspace.performWorkspaceGitAction(sessionId, 'upload', {
           privateKeyPath: gitSshKeyPath,
         })
       )
@@ -450,7 +450,7 @@ export function useWorkbenchCommitPanel({
     try {
       setIsGeneratingCommitMessage(true)
       const result = Result.unwrap(
-        await rendererIpc.workspace.generateWorkspaceGitCommitMessage(
+        await workbenchHost.kernel.workspace.generateWorkspaceGitCommitMessage(
           sessionId,
           locale,
           optionalWhen(selectedCommitGitPaths.length, selectedCommitGitPaths)

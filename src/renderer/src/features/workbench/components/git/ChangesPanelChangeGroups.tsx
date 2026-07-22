@@ -12,25 +12,24 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
 import {
   WORKBENCH_GIT_CHANGE_GROUPS,
   workbenchGitChangeGroupLabel,
   workbenchGitChangeStatusTitle,
-} from '@/features/workbench/models/git/changesPanel.model'
+} from '@velaros/workbench/models/git/changesPanel.model'
 import {
   getWorkbenchGitChangeDisplayPath,
   getWorkbenchGitChangeItemTone,
   type WorkbenchGitChangeItem,
-} from '@/features/workbench/models/git/workbenchGitModel'
-import type { I18nContextValue } from '@/i18n'
+} from '@velaros/workbench/models/git/workbenchGitModel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelChangeGroupsProps {
   changeItems: WorkbenchGitChangeItem[]
   selectedItem: Nullable<WorkbenchGitChangeItem>
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   pendingFileAction: Nullable<string>
   onOpenChange: (item: WorkbenchGitChangeItem) => void
   onFileAction: (item: WorkbenchGitChangeItem, action: WorkspaceGitFileAction) => void

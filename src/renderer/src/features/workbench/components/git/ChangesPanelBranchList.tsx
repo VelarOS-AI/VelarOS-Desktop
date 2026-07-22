@@ -5,13 +5,12 @@ import type { WorkspaceGitBranch } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
-import type { I18nContextValue } from '@/i18n'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelBranchListProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   branches: WorkspaceGitBranch[]
   logBranch: string
   onSelectLogBranch: (name: string) => void

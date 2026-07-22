@@ -16,11 +16,11 @@ import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Input } from '@velaros/ui/primitives/forms/Input'
+import { type FileTreeNodeData } from '@velaros/workbench/models/files/fileTree.model'
+import type { WorkbenchGitDecorationMap } from '@velaros/workbench/models/git/workbenchGitModel'
+import { isWorkbenchTreeRoot } from '@velaros/workbench/models/shared/workbenchUtils'
 
 import { StyleUtils } from '@utils/style/style.utils'
-import { type FileTreeNodeData } from '@/features/workbench/models/files/fileTree.model'
-import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

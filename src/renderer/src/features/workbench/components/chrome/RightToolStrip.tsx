@@ -2,16 +2,17 @@ import { ChatCircleTextIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchRightToolWindow } from '@velaros/workbench/models/layout/workbenchSurfaceModel'
 
 import {
   type TopToolbarProps,
   WorkbenchTopTrailing,
 } from '@/features/workbench/components/chrome/TopToolbar'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
-export type RightToolWindow = 'chat'
+export type RightToolWindow = WorkbenchRightToolWindow
 
 interface RightToolStripProps {
   activeTool: Nullable<RightToolWindow>
@@ -24,7 +25,7 @@ export function RightToolStrip({
   topActions,
   onToggleTool,
 }: RightToolStripProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
 
   return (
     <div className={styles.rightToolStrip} aria-label={t('workbench.rightToolWindows')}>

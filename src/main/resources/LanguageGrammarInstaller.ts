@@ -14,9 +14,10 @@ import type {
   WorkbenchLanguageGrammarInstallState,
   WorkbenchLanguageGrammarRecord,
 } from '@velaros/ipc'
-
-import { getPluginWorkbenchLanguageServices } from '@shared/workbenchLanguageServices'
-import { WORKBENCH_GRAMMAR_RUNTIME_GLOBAL } from '@shared/workbenchLanguageServices'
+import {
+  getPluginWorkbenchLanguageServices,
+  WORKBENCH_GRAMMAR_RUNTIME_GLOBAL,
+} from '@velaros/workbench/language/workbenchLanguageServices'
 
 import { storagePathService } from '../storage/core/PathService'
 

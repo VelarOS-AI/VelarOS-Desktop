@@ -1,11 +1,11 @@
 import { type ReactElement, type ReactNode, useMemo } from 'react'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   highlightWorkbenchConsoleOutput,
   type WorkbenchConsoleOutputTokenKind,
-} from '@/features/workbench/models/commands/workbenchConsoleOutputHighlight'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/commands/workbenchConsoleOutputHighlight'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -57,7 +57,7 @@ export function WorkbenchConsoleOutputLine({
   stream,
   onOpenLink,
 }: WorkbenchConsoleOutputLineProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const tokens = useMemo(() => highlightWorkbenchConsoleOutput(text), [text])
 
   return (

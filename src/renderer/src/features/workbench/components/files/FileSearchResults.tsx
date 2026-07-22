@@ -9,11 +9,11 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchContentSearchMatch } from '@velaros/workbench/models/files/workbenchContentSearchModel'
+import type { WorkbenchGitDecorationMap } from '@velaros/workbench/models/git/workbenchGitModel'
 
 import { StyleUtils } from '@utils/style/style.utils'
-import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
-import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -48,7 +48,7 @@ export function FileSearchResults({
   onOpenContentSearchMatch,
   onOpenSearchEntry,
 }: FileSearchResultsProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
 
   return (
     <>

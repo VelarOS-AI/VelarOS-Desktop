@@ -29,6 +29,8 @@
       "@velaros/memory": ["./packages/memory/src/index.ts"],
       "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
       "@velaros/system-tools": ["./packages/system-tools/src/index.ts"],
+      "@velaros/workbench": ["./packages/workbench/src/index.ts"],
+      "@velaros/workbench/*": ["./packages/workbench/src/*"],
       "@velaros/workspace": ["./packages/workspace/src/index.ts"],
       "@velaros/workspace/agent-tools": ["./packages/workspace/src/agent-tools.ts"],
       "@velaros/workspace/plugins": ["./packages/workspace/src/plugins/index.ts"],

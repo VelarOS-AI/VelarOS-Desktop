@@ -14,6 +14,11 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { useWorkbenchHistoryRecordContent } from '@velaros/workbench/hooks/useWorkbenchHistoryRecordContent'
+import { useWorkbenchHistorySearchIndex } from '@velaros/workbench/hooks/useWorkbenchHistorySearchIndex'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import { buildWorkbenchContentDiffRows } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import { HistoryTimeline } from '@/features/workbench/components/editor/HistoryTimeline'
 import { ReadOnlyWorkbenchCode } from '@/features/workbench/components/editor/ReadOnlyWorkbenchCode'
@@ -25,11 +30,6 @@ import {
   useWorkbenchFileHistory,
   type WorkbenchFileHistoryMode,
 } from '@/features/workbench/hooks/useWorkbenchFileHistory'
-import { useWorkbenchHistoryRecordContent } from '@/features/workbench/hooks/useWorkbenchHistoryRecordContent'
-import { useWorkbenchHistorySearchIndex } from '@/features/workbench/hooks/useWorkbenchHistorySearchIndex'
-import { buildWorkbenchContentDiffRows } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -63,7 +63,7 @@ export function FileHistoryView({
   onRestore,
   onClose,
 }: FileHistoryViewProps): ReactElement {
-  const { t, locale } = useI18n()
+  const { t, locale } = useWorkbenchI18n()
   const [mode, setMode] = useState<FileHistoryMode>(initialMode)
   const [view, setView] = useState<HistoryPaneView>('content')
   const [query, setQuery] = useState('')

@@ -1,12 +1,12 @@
 import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 
-import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import type { WorkbenchCommandHistoryItem } from '@velaros/workbench/models/commands/workbenchCommandHistory'
+import type { WorkbenchRunConfiguration } from '@velaros/workbench/models/commands/workbenchRunConfigurations'
 import {
   applyWorkbenchTerminalCompletion,
   buildWorkbenchTerminalCompletionSuggestions,
-} from '@/features/workbench/models/commands/workbenchTerminalCompletion'
-import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+} from '@velaros/workbench/models/commands/workbenchTerminalCompletion'
+import type { WorkbenchProjectContextFile } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
 
 interface TerminalSessionLike {
   id: string

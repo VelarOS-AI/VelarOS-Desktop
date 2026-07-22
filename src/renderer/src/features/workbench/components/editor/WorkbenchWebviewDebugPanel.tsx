@@ -8,8 +8,7 @@ import {
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -60,7 +59,7 @@ export function WorkbenchWebviewDebugPanel({
   url,
   onNavigate,
 }: WorkbenchWebviewDebugPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const webviewRef = useRef<Nullable<DebugWebviewElement>>(null)
   const readyRef = useRef(false)
   const lastLoadedRef = useRef('')

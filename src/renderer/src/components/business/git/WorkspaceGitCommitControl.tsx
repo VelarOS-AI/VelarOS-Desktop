@@ -17,19 +17,18 @@ import type {
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
-
-import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
-import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n'
-
 import {
   getTopBarControlActionButtonClassName,
   getTopBarControlMainButtonClassName,
   TopBarControlActionGroup,
   TopBarControlFrame,
   TopBarControlMain,
-} from '../topbar'
+} from '@velaros/ui/product/layout/TopBarControlFrame'
+
+import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
+import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n'
 
 import { GitChangeStats } from './GitChangeStats'
 import { WorkspaceGitBranchMenu, type WorkspaceGitBranchMenuAction } from './WorkspaceGitBranchMenu'
@@ -128,7 +127,7 @@ export function WorkspaceGitCommitControlPreview({
         </Button>
       </TopBarControlMain>
 
-      {(variant === 'split-actions') && (
+      {variant === 'split-actions' && (
         <TopBarControlActionGroup className={cx('gitActionSplitButton')}>
           <Button
             variant="ghost"
@@ -329,7 +328,7 @@ export function WorkspaceGitCommitControl({
         />
 
         {/* Commit + Remote action 菜单 */}
-        {(variant === 'split-actions') && (
+        {variant === 'split-actions' && (
           <AnchoredPopover
             open={panel.gitActionMenuOpen}
             onOpenChange={panel.setGitActionMenuOpenState}

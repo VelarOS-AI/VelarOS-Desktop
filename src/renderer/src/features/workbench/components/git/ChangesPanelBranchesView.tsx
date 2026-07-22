@@ -4,15 +4,15 @@ import { GitBranchIcon } from '@phosphor-icons/react'
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
 
 import { ChangesPanelBranchBox } from '@/features/workbench/components/git/ChangesPanelBranchBox'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
-import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelBranchesViewProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   branch: string
   status: Nullable<SystemWorkspaceGitSummary['status']>
   branches: WorkspaceGitBranch[]

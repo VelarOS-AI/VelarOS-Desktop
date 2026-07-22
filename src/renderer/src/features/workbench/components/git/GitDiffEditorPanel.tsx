@@ -5,6 +5,13 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import { buildWorkbenchContentDiffRows } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import {
+  getWorkbenchGitChangeDisplayPath,
+  type WorkbenchGitChangeItem,
+} from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import {
   WorkbenchUnifiedDiffRows,
@@ -14,13 +21,6 @@ import {
   useWorkbenchGitDiffPreview,
   type WorkbenchEditorDiffPreview,
 } from '@/features/workbench/hooks/useWorkbenchGitDiffPreview'
-import { buildWorkbenchContentDiffRows } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import {
-  getWorkbenchGitChangeDisplayPath,
-  type WorkbenchGitChangeItem,
-} from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -33,7 +33,7 @@ interface GitDiffEditorPanelProps {
 
 function diffScopeLabel(
   scope: WorkbenchEditorDiffPreview['scope'],
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): string {
   switch (scope) {
     case 'commit':
@@ -53,7 +53,7 @@ export function GitDiffEditorPanel({
   item,
   workbenchTheme,
 }: GitDiffEditorPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const diffViewRef = useRef<WorkbenchUnifiedDiffRowsHandle>(null)
   const displayPath = getWorkbenchGitChangeDisplayPath(item)
   const { preview, isLoading, error } = useWorkbenchGitDiffPreview({ item, projectRoot, sessionId })

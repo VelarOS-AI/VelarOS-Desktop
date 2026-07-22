@@ -12,6 +12,13 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchAiChangeArchiveEntry } from '@velaros/workbench/models/chat/workbenchAiChangeArchive'
+import {
+  buildWorkbenchContentDiffRows,
+  buildWorkbenchUnifiedDiffRows,
+} from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import {
   WorkbenchUnifiedDiffRows,
@@ -21,13 +28,6 @@ import type {
   WorkbenchAiChangeArchiveApplyMode,
   WorkbenchAiChangeArchiveSnapshot,
 } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
-import type { WorkbenchAiChangeArchiveEntry } from '@/features/workbench/models/chat/workbenchAiChangeArchive'
-import {
-  buildWorkbenchContentDiffRows,
-  buildWorkbenchUnifiedDiffRows,
-} from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -50,7 +50,7 @@ export function WorkbenchAiChangeDiffPanel({
   workbenchTheme,
   onApply,
 }: WorkbenchAiChangeDiffPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const diffViewRef = useRef<WorkbenchUnifiedDiffRowsHandle>(null)
   const rows = useMemo(() => {
     if (snapshot)

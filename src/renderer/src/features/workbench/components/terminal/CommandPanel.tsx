@@ -2,6 +2,8 @@ import { type ReactElement, useEffect, useRef } from 'react'
 import { CaretDownIcon, CaretUpIcon, GitBranchIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchBottomTool } from '@velaros/workbench/models/layout/workbenchSurfaceModel'
 
 import { useTimerScope } from '@hooks/generic'
 import {
@@ -14,11 +16,10 @@ import type {
   WorkbenchRunToolBundle,
   WorkbenchTerminalToolBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
-export type BottomTool = 'git' | 'problems' | 'run' | 'terminal'
+export type BottomTool = WorkbenchBottomTool
 
 interface CommandPanelProps {
   activeTool: BottomTool
@@ -65,7 +66,7 @@ export function CommandPanel({
   onInterruptRunSession,
   onOpenConsoleLink,
 }: CommandPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const timers = useTimerScope('CommandPanel')
   const runOutputRef = useRef<HTMLDivElement>(null)
   const terminalOutputRef = useRef<HTMLDivElement>(null)

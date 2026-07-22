@@ -33,7 +33,9 @@
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       "@velaros/ui": ["./packages/ui/src/index.ts"],
-      "@velaros/ui/*": ["./packages/ui/src/*"]
+      "@velaros/ui/*": ["./packages/ui/src/*"],
+      "@velaros/workbench": ["./packages/workbench/src/index.ts"],
+      "@velaros/workbench/*": ["./packages/workbench/src/*"]
     }
   },
   "include": [
@@ -41,6 +43,8 @@
     "src/renderer/src/**/*.tsx",
     "packages/ui/src/**/*.ts",
     "packages/ui/src/**/*.tsx",
+    "packages/workbench/src/**/*.ts",
+    "packages/workbench/src/**/*.tsx",
     "packages/core/src/**/*.ts",
     "packages/ipc/src/**/*.ts",
     "src/preload/index.d.ts",

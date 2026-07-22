@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 
+import { workbenchHost } from '@velaros/workbench/host'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
 import { useDebounceFn, useLatest, useMemoizedFn } from '@hooks/generic'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { rendererIpc } from '@/ipc'
 
 const AUTO_SAVE_DELAY_MS = 3000
 const log = Log.tag('workbench-editor-autosave')
@@ -63,7 +64,7 @@ export function useWorkbenchEditorAutosave({
       exitFlushedTabKeysRef.current.add(flushKey)
 
       try {
-        rendererIpc.workbench.saveWorkbenchFileSync({
+        workbenchHost.kernel.project.saveWorkbenchFileSync({
           projectRoot: project.rootPath,
           path: tab.path,
           content: tab.content,

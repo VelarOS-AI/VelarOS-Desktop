@@ -4,6 +4,8 @@ import {
   type ReactElement,
 } from 'react'
 
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+
 import { ChromeBrowserIcon } from '@components/brand'
 import { WorkbenchAiChangeDiffPanel } from '@/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel'
 import { WorkbenchAiChangesPanel } from '@/features/workbench/components/aiChanges/WorkbenchAiChangesPanel'
@@ -21,7 +23,6 @@ import { WorkbenchEmbeddedSessionChangesPanel } from '@/features/workbench/compo
 import { FilePanel } from '@/features/workbench/components/files/FilePanel'
 import { CommitPanel } from '@/features/workbench/components/git/CommitPanel'
 import { WorkbenchIssuesPanel } from '@/features/workbench/components/issues/WorkbenchIssuesPanel'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -43,7 +44,7 @@ export function WorkbenchEmbeddedKernel({
   model,
   leftMode,
 }: WorkbenchEmbeddedKernelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const { aiChanges, files, changes, editor } = model
   const { debug } = editor
   const selectedAiChangeEntry = aiChanges.selectedEntry

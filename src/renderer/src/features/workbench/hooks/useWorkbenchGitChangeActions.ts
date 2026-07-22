@@ -3,14 +3,14 @@ import { type FormEvent,useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { AppLocale, SystemWorkspaceGitSummary, WorkspaceGitFileAction } from '@velaros/core/types'
+import { workbenchHost } from '@velaros/workbench/host'
+import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
 
 import { useLatest } from '@hooks/generic'
-import { type useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import { rendererIpc } from '@/ipc'
+import { type useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 type WorkbenchGitChangeTranslate = Pick<
-  ReturnType<typeof useStableGlobalMessageTranslate>,
+  ReturnType<typeof useStableWorkbenchMessageTranslate>,
   't' | 'messageLatest' | 'tLatest'
 >
 
@@ -72,7 +72,7 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingFileAction(actionId)
       Result.unwrap(
-        await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, action)
+        await workbenchHost.kernel.workspace.performWorkspaceGitFileAction(sessionId, item.path, action)
       )
       if (action === 'discard') {
         setSelectedChangePath(null)
@@ -120,7 +120,7 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingBranchAction(`switch:${targetBranch}`)
       const result = Result.unwrap(
-        await rendererIpc.workspace.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
+        await workbenchHost.kernel.workspace.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
       )
       await onRepositoryChangedLatest.current()
       messageLatest.current.success({
@@ -156,7 +156,7 @@ export function useWorkbenchGitChangeActions({
 
     try {
       setPendingBranchAction('create')
-      const result = Result.unwrap(await rendererIpc.workspace.createWorkspaceGitBranch(sessionId, branchName))
+      const result = Result.unwrap(await workbenchHost.kernel.workspace.createWorkspaceGitBranch(sessionId, branchName))
       setNewBranchName('')
       await onRefreshLatest.current()
       messageLatest.current.success({

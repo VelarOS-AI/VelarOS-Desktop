@@ -3,12 +3,12 @@ import { CaretRightIcon, ChatsCircleIcon, CheckIcon, FileCodeIcon } from '@phosp
 
 import { cn } from '@velaros/ui/lib/cn'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
 import {
   BusinessCascadingMenuItem,
   type BusinessCascadingMenuRenderProps,
   BusinessCascadingSubmenuSection,
-} from '@components/business/menu'
+} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+
 import type { MessageKey } from '@/i18n'
 
 import type { ChatInputPromptFeatureGroupOption, ComposerSubmenuId } from '../chatInputTypes'

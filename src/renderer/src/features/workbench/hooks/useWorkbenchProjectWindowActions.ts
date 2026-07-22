@@ -1,15 +1,15 @@
 import { useRef } from 'react'
 
 import { AppError } from '@velaros/core/error'
+import { workbenchHost } from '@velaros/workbench/host'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 
 import { useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { rendererIpc } from '@/ipc'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 export function useWorkbenchProjectWindowActions(): {
   openProjectWindow: (project: WorkbenchProject) => Promise<void>
 } {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const latestOpenWorkbenchWindowProjectRef = useRef<string>(null)
 
   const openProjectWindow = useMemoizedFn(async (project: WorkbenchProject): Promise<void> => {
@@ -18,7 +18,7 @@ export function useWorkbenchProjectWindowActions(): {
 
     try {
       // projectRootPath 一并写进窗口路由：hook 的窗口先行链路按 root 匹配复用同项目窗口。
-      await rendererIpc.app.openWorkbenchWindow({
+      await workbenchHost.shell.openWorkbenchWindow({
         projectId: project.id,
         projectName: project.name,
         projectRootPath: project.rootPath,

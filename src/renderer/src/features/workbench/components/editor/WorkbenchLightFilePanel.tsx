@@ -1,15 +1,14 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 
 import { Text } from '@velaros/ui/primitives/display/Text'
-
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
   resolveLightEditorLanguagePath,
-} from '@/features/workbench/models/lightEditorModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/lightEditorModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
+import { fileLanguage } from '@velaros/workbench/models/shared/workbenchUtils'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -45,7 +44,7 @@ export function WorkbenchLightFilePanel({
   onContentChange,
   onSave,
 }: WorkbenchLightFilePanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   if (tab.officePreview)
     return (
       <section className={styles.lightEditorPanel}>

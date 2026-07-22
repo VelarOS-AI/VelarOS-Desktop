@@ -15,6 +15,8 @@ import type {
   PetOnboardingTourCommandRequest,
   PetOnboardingTourContext,
 } from '@velaros/ipc'
+import { resolveWorkbenchProjectForRootPath } from '@velaros/workbench/models/project/workbenchProjectResolution'
+import { readWorkbenchProjects } from '@velaros/workbench/models/project/workbenchProjects'
 
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -25,8 +27,6 @@ import {
   readOnboardingBrowserPageChoice,
   readOnboardingProjectSelection,
 } from '@utils/onboarding/onboardingInteractionEvents'
-import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
-import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'

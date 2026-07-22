@@ -6,13 +6,12 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { Select } from '@velaros/ui/primitives/forms/Select'
-
-import type { I18nContextValue } from '@/i18n'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelBranchBoxProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   currentBranch?: LooseOptional<string>
   branchOptions: Array<SelectOption<string>>
   isBranchBusy: boolean

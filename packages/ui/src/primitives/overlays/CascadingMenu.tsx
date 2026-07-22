@@ -446,7 +446,7 @@ export function CascadingMenu({
             element.classList.contains('velar-cascading-menu-submenu-panel')
         )
         const firstSubmenuItem =
-          submenuPanel instanceof HTMLElement ? getPanelItems(submenuPanel).first : null
+          submenuPanel instanceof HTMLElement ? getPanelItems(submenuPanel)[0] : null
 
         if (firstSubmenuItem) {
           event.preventDefault()

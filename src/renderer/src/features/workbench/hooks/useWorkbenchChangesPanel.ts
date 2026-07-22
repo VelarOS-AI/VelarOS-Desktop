@@ -2,22 +2,22 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitLogResult } from '@velaros/core/types'
-
-import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
-import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
-import { filterWorkbenchGitLogCommits } from '@/features/workbench/models/git/changesPanel.model'
+import { workbenchHost } from '@velaros/workbench/host'
+import { filterWorkbenchGitLogCommits } from '@velaros/workbench/models/git/changesPanel.model'
 import type {
   WorkbenchCommitDiffPreview,
   WorkbenchGitDiffPreview,
-} from '@/features/workbench/models/git/changesPanel.types'
+} from '@velaros/workbench/models/git/changesPanel.types'
 import {
   buildWorkbenchUnifiedDiffRows,
   buildWorkbenchUntrackedPreviewDiff,
-} from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
+
+import { useMonotonicAsyncRequest } from '@hooks/generic'
+import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
+import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 const EMPTY_GIT_BRANCHES: NonNullable<
   NonNullable<WorkbenchChangesPanelGitProps['summary']>['branches']
@@ -38,7 +38,7 @@ export function useWorkbenchChangesPanel(
     onRepositoryChanged,
   } = git
 
-  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { t, locale, messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
 
   const [selectedChangePath, setSelectedChangePath] = useState<Nullable<string>>(null)
   const [selectedCommitSha, setSelectedCommitSha] = useState<Nullable<string>>(null)
@@ -182,7 +182,7 @@ export function useWorkbenchChangesPanel(
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.workspace.getWorkspaceGitLog(sessionId, {
+          await workbenchHost.kernel.workspace.getWorkspaceGitLog(sessionId, {
             branch: logBranch || undefined,
             limit: 80,
           })
@@ -246,7 +246,7 @@ export function useWorkbenchChangesPanel(
       try {
         if (item.group === 'untracked') {
           const file = Result.unwrap(
-            await rendererIpc.workbench.readWorkbenchFile({
+            await workbenchHost.kernel.project.readWorkbenchFile({
               projectRoot,
               path: item.path,
               maxChars: 40_000,
@@ -265,7 +265,7 @@ export function useWorkbenchChangesPanel(
         }
 
         const result = Result.unwrap(
-          await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
+          await workbenchHost.kernel.workspace.getWorkspaceGitDiff(sessionId, {
             rootPath: projectRoot,
             path: item.path,
             originalPath: item.originalPath,
@@ -324,7 +324,7 @@ export function useWorkbenchChangesPanel(
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
+          await workbenchHost.kernel.workspace.getWorkspaceGitDiff(sessionId, {
             rootPath: projectRoot,
             commitSha: commit.sha,
             maxChars: 60_000,

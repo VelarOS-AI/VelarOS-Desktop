@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
 import { useLatest } from '@hooks/generic'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export interface WorkbenchEditorCursorSnapshot {
   line: number

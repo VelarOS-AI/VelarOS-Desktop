@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { WorkbenchCodeGraphEdge, WorkbenchCodeGraphNode } from '@velaros/core/types'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-
-import { useTimerScope } from '@hooks/generic'
 import {
   buildWorkbenchCodeGraphRepulsionPairs,
   buildWorkbenchCodeGraphSimNodes,
   resolveWorkbenchCodeGraphVisibleLabelIds,
   type WorkbenchCodeGraphPosition,
   type WorkbenchCodeGraphSimNode,
-} from '@/features/workbench/models/codeGraph/workbenchCodeGraphLayout'
+} from '@velaros/workbench/models/codeGraph/workbenchCodeGraphLayout'
+
+import { useTimerScope } from '@hooks/generic'
 
 import styles from '@/styles/features/workbench/CodeGraph.module.css'
 

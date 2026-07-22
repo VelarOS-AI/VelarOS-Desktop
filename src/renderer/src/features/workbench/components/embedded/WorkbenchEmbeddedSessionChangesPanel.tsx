@@ -4,9 +4,9 @@ import { CrosshairIcon } from '@phosphor-icons/react'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import type { WorkbenchEmbeddedSessionChangeItem } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -33,7 +33,7 @@ export function WorkbenchEmbeddedSessionChangesPanel({
   onOpenFile,
   selectedFilePath,
 }: WorkbenchEmbeddedSessionChangesPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
 
   return (
     <section className={styles.commitToolPanel}>

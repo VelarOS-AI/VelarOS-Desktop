@@ -36,14 +36,13 @@ import type {
   WorkbenchLanguageServiceResolveResult,
   WorkbenchLanguageServiceSignatureHelpResult,
 } from '@velaros/core/types'
-
 import {
   getWorkbenchPathExtension,
   normalizeWorkbenchLanguage,
   resolveBuiltinWorkbenchLanguageService,
   resolvePluginWorkbenchLanguageService,
   type WorkbenchLanguageServiceDescriptor,
-} from '@shared/workbenchLanguageServices'
+} from '@velaros/workbench/language/workbenchLanguageServices'
 
 import { extractIdentifierAtPosition } from '../../codeIntelligence/codegraph/symbolExtraction'
 import { codeIntelligenceService } from '../../codeIntelligence/Runtime'

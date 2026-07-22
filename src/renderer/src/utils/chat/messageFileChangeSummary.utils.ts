@@ -1,21 +1,14 @@
-import { asRecord } from '@utils'
-
 import type {
-  ChatMessage,
   SystemFileChangePreviewResult,
-  ToolCallBlock,
   WorkspaceCheckpointFileDiff,
 } from '@velaros/core/types'
+export {
+  buildInlineWriteFileChangePreview,
+  extractMessageFileChangeDescriptors,
+  type MessageFileChangeDescriptor,
+} from '@velaros/core/utils/messageFileChanges'
 
 import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
-
-export interface MessageFileChangeDescriptor {
-  changeId: string
-  path: string
-  created: boolean
-  toolCallId: string
-  preview?: SystemFileChangePreviewResult
-}
 
 export interface MessageFileChangeSummaryEntry {
   key: string
@@ -103,185 +96,6 @@ export async function visitFileChangeIdsInToggleOrder(
     if (isUndefined(changeId)) continue
     await visit(changeId)
   }
-}
-
-function readChangeDescriptor(
-  value: any,
-  toolCallId: string
-): Nullable<MessageFileChangeDescriptor> {
-  const record = asRecord(value)
-  const source = asRecord(record?.change) ?? record
-  const changeId = source?.changeId
-  const path = source?.path
-  const created = source?.created
-
-  if (!isString(changeId) || !isString(path) || !isBoolean(created)) return null
-
-  return {
-    changeId,
-    path,
-    created,
-    toolCallId,
-  }
-}
-
-function readFirstStringValue(...values: unknown[]): Nullable<string> {
-  for (const value of values) {
-    if (isString(value) && !value.trim().isBlank) return value
-  }
-
-  return null
-}
-
-export function buildInlineWriteFileChangePreview(
-  block: ToolCallBlock
-): Nullable<SystemFileChangePreviewResult> {
-  if (block.toolName !== 'write') return null
-
-  const result = asRecord(block.result)
-  const args = asRecord(block.args)
-  if (!result || !args || isFalse(result.changed)) return null
-
-  const path = readFirstStringValue(result.path, args.path)
-  const content = args.content
-  if (!path || !isString(content)) return null
-
-  const created = isTrue(result.created)
-  const beforeContent = created
-    ? ''
-    : isString(result.beforeContent)
-      ? result.beforeContent
-      : null
-  if (!isPresent(beforeContent)) return null
-
-  return {
-    changeId: `inline:${block.toolCallId}:${path}`,
-    path,
-    created,
-    rolledBack: false,
-    revertAvailable: false,
-    beforeContent,
-    afterContent: content,
-  }
-}
-
-function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescriptor[] {
-  const result = asRecord(block.result)
-  if (!result) return []
-
-  const descriptors: MessageFileChangeDescriptor[] = []
-
-  // 工作区内核应用编辑会返回事务标识、变更文件和新修订（仅应用后才有——据此和「预览事务」区分）。
-  const newRevisions = asRecord(result.newRevisions)
-  const oldRevisions = asRecord(result.oldRevisions)
-  // 应用前没有旧修订、且不是被删除，即为新建文件——不能一律当作已存在文件。
-  const isCreatedPath = (path: string): boolean =>
-    newRevisions?.[path] !== 'deleted' && !!oldRevisions && !isPresent(oldRevisions[path])
-
-  // 多文件 ws_edit 会**拆成多个并列事务**返回 transactions[]，每个事务对应自己的 changedFiles。
-  // 必须按事务逐一映射 changeId——否则后面几个文件用第一个事务 id 去查预览会查不到，
-  // 汇总卡就只显示第一个文件（这正是「只显示创建了 html」的根因）。
-  if (isArray(result.transactions) && isPresent(newRevisions)) {
-    result.transactions.forEach((entry) => {
-      const txRecord = asRecord(entry)
-      const txId = txRecord?.transactionId
-      const txFiles = txRecord?.changedFiles
-      if (!isString(txId) || !isArray(txFiles)) return
-      txFiles.forEach((path) => {
-        if (isString(path)) {
-          descriptors.push({
-            changeId: txId,
-            path,
-            created: isCreatedPath(path),
-            toolCallId: block.toolCallId,
-          })
-        }
-      })
-    })
-    if (!descriptors.isEmpty) return descriptors
-  }
-
-  // 单事务 / 回退：顶层 transactionId(单数) 或 transactionIds[0] + 顶层 changedFiles。
-  const transactionId = isString(result.transactionId)
-    ? result.transactionId
-    : isArray(result.transactionIds)
-      ? result.transactionIds.find(
-          (entry): entry is string => isString(entry) && !entry.trim().isBlank
-        )
-      : undefined
-  if (isString(transactionId) && isArray(result.changedFiles) && isPresent(newRevisions)) {
-    result.changedFiles.forEach((path) => {
-      if (isString(path)) {
-        descriptors.push({
-          changeId: transactionId,
-          path,
-          created: isCreatedPath(path),
-          toolCallId: block.toolCallId,
-        })
-      }
-    })
-    if (!descriptors.isEmpty) return descriptors
-  }
-
-  // 优先读规范字段 fileChanges（后端所有写文件工具统一暴露）
-  if (isArray(result.fileChanges)) {
-    result.fileChanges.forEach((item) => {
-      const descriptor = readChangeDescriptor(item, block.toolCallId)
-      if (descriptor) {
-        descriptors.push(descriptor)
-      }
-    })
-    if (!descriptors.isEmpty) return descriptors
-  }
-
-  const inlineWritePreview = buildInlineWriteFileChangePreview(block)
-  if (inlineWritePreview) {
-    descriptors.push({
-      changeId: inlineWritePreview.changeId,
-      path: inlineWritePreview.path,
-      created: inlineWritePreview.created,
-      toolCallId: block.toolCallId,
-      preview: inlineWritePreview,
-    })
-    return descriptors
-  }
-
-  // 兼容旧格式：顶层 change 或 files[].change
-  const primaryDescriptor = readChangeDescriptor(result, block.toolCallId)
-  if (primaryDescriptor) {
-    descriptors.push(primaryDescriptor)
-  }
-
-  if (isArray(result.files)) {
-    result.files.forEach((file) => {
-      const descriptor = readChangeDescriptor(file, block.toolCallId)
-      if (descriptor) {
-        descriptors.push(descriptor)
-      }
-    })
-  }
-
-  return descriptors
-}
-
-export function extractMessageFileChangeDescriptors(
-  message: Pick<ChatMessage, 'blocks'>
-): MessageFileChangeDescriptor[] {
-  const descriptors = new Map<string, MessageFileChangeDescriptor>()
-
-  message.blocks.forEach((block) => {
-    if (block.type !== 'tool-call') return
-
-    readFileChangeDescriptors(block).forEach((descriptor) => {
-      // 使用变更标识和路径作为键，确保同一个工作区内核事务里的多个文件都被保留。
-      const key = `${descriptor.changeId}\0${descriptor.path}`
-      if (!descriptors.has(key)) {
-        descriptors.set(key, descriptor)
-      }
-    })
-  })
-
-  return [...descriptors.values()]
 }
 
 export function buildMessageFileChangeSummaryModel(

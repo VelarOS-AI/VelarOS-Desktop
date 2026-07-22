@@ -11,16 +11,16 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-
-import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   getWorkbenchGitChangeDisplayPath,
   getWorkbenchGitChangeItemKey,
   isSameWorkbenchGitChangeItem,
   type WorkbenchGitChangeItem,
-} from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
+
+import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -55,7 +55,7 @@ function getChangeAction(item: WorkbenchGitChangeItem): WorkbenchChatChangeActio
 
 function getChangeActionLabel(
   action: WorkbenchChatChangeAction,
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): string {
   switch (action) {
     case 'added':
@@ -83,7 +83,7 @@ export function WorkbenchChatChangePreviewPanel({
   onDiscardItem,
   onSelectItem,
 }: WorkbenchChatChangePreviewPanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const counts = useMemo(
     () =>
       items.reduce(

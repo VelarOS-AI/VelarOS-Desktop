@@ -10,13 +10,13 @@ import {
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-
-import type { WorkbenchAiChangeArchiveState } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   listWorkbenchAiChangeArchiveRounds,
   type WorkbenchAiChangeArchiveEntry,
-} from '@/features/workbench/models/chat/workbenchAiChangeArchive'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/chat/workbenchAiChangeArchive'
+
+import type { WorkbenchAiChangeArchiveState } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -64,7 +64,7 @@ function selectFileFromKeyboard(event: KeyboardEvent<HTMLDivElement>, action: ()
 }
 
 export function WorkbenchAiChangesPanel({ state }: WorkbenchAiChangesPanelProps): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale, t } = useWorkbenchI18n()
   const dateFormatter = new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',

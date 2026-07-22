@@ -3,17 +3,17 @@ import type {
   WorkbenchReadFileResult,
   WorkbenchRunCommandResult,
 } from '@velaros/core/types'
-
-import type { WorkbenchTerminalSessionView } from '@/features/workbench/hooks/useWorkbenchCommandController'
-import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import type { WorkbenchCommandHistoryItem } from '@velaros/workbench/models/commands/workbenchCommandHistory'
+import type { WorkbenchCommandSuggestion } from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
+import type { WorkbenchRunConfiguration } from '@velaros/workbench/models/commands/workbenchRunConfigurations'
 import type {
   WorkbenchProjectContextFile,
   WorkbenchProjectContextIndex,
-} from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+} from '@velaros/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
+import type { WorkbenchTerminalSessionView } from '@/features/workbench/hooks/useWorkbenchCommandController'
 
 /** 活动项目和已索引文件，用于提示、补全和上下文。 */
 export interface WorkbenchProjectBundle {

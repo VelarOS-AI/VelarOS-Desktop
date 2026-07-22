@@ -9,16 +9,16 @@ import type {
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
-
-import { useTimerScope } from '@hooks/generic'
+import { workbenchHost } from '@velaros/workbench/host'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   CODE_GRAPH_FULL_MAX_NODES,
   CODE_GRAPH_IDLE_TIMEOUT_MS,
   mergeWorkbenchCodeGraphBatches,
   resolveInitialCodeGraphMaxNodes,
-} from '@/features/workbench/models/codeGraph/workbenchCodeGraphLoading'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/codeGraph/workbenchCodeGraphLoading'
+
+import { useTimerScope } from '@hooks/generic'
 
 import { CodeGraphCanvas } from './CodeGraphCanvas'
 
@@ -45,7 +45,7 @@ export function CodeGraphDialog({
   projectName,
   currentFilePath,
 }: CodeGraphDialogProps): React.ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const timers = useTimerScope('CodeGraphDialog.fullGraph')
   const [mode, setMode] = useState<WorkbenchCodeGraphMode>(currentFilePath ? 'local' : 'full')
   const [depth, setDepth] = useState(2)
@@ -66,7 +66,7 @@ export function CodeGraphDialog({
   const fetchGraph = useCallback(
     async (maxNodes: number): Promise<WorkbenchGetCodeGraphResult> =>
       Result.unwrap(
-        await rendererIpc.workbench.getWorkbenchCodeGraph({
+        await workbenchHost.kernel.project.getWorkbenchCodeGraph({
           projectRoot,
           mode,
           centerPath: optionalWhen(mode === 'local', toOptional(currentFilePath)),

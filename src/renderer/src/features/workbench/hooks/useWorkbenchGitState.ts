@@ -1,22 +1,23 @@
 import { useEffect, useMemo } from 'react'
 
-import { useLatest } from '@hooks/generic'
-import { useWorkspaceGitLineStats } from '@hooks/workspace/useWorkspaceGitLineStats'
-import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import {
   buildWorkbenchGitChangeItems,
   buildWorkbenchGitDecorationMap,
   EMPTY_WORKBENCH_GIT_DECORATIONS,
-} from '@/features/workbench/models/git/workbenchGitModel'
+} from '@velaros/workbench/models/git/workbenchGitModel'
 import {
   buildWorkbenchGitTopBarSummary,
   resolveWorkbenchCanShowGitBranchControl,
   resolveWorkbenchHasGitRepository,
-} from '@/features/workbench/models/git/workbenchGitTopBarModel'
+} from '@velaros/workbench/models/git/workbenchGitTopBarModel'
 import {
   getWorkbenchSessionId,
   type WorkbenchProject,
-} from '@/features/workbench/models/project/workbenchProjects'
+} from '@velaros/workbench/models/project/workbenchProjects'
+
+import { useLatest } from '@hooks/generic'
+import { useWorkspaceGitLineStats } from '@hooks/workspace/useWorkspaceGitLineStats'
+import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 
 interface UseWorkbenchGitStateOptions {
   activeProject: Nullable<WorkbenchProject>

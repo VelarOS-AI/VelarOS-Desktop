@@ -2,18 +2,17 @@ import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { WorkbenchRunCommandResult } from '@velaros/core/types'
-
-import type {
-  WorkbenchRunOutputLine,
-  WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   readWorkbenchCommandHistory,
   type WorkbenchCommandHistoryItem,
-} from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/commands/workbenchCommandHistory'
+import type {
+  WorkbenchRunOutputLine,
+  WorkbenchTerminalSessionView,
+} from '@velaros/workbench/models/commands/workbenchCommandLines'
+import type { WorkbenchCommandSuggestion } from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchCommandProjectBootstrapOptions {
   activeProjectId?: string
@@ -50,7 +49,7 @@ export function useWorkbenchCommandProjectBootstrap({
 }: UseWorkbenchCommandProjectBootstrapOptions): void {
   useEffect(() => {
     terminalSessionsRef.current.forEach((session) => {
-      void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
+      void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
     setTerminalSessions([])
     setActiveTerminalSessionId(null)

@@ -2,9 +2,8 @@ import { SparkleIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-
-import type { WorkbenchEditorAutomationState } from '@/features/workbench/models/editor/workbenchEditorAutomation'
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchEditorAutomationState } from '@velaros/workbench/models/editor/workbenchEditorAutomation'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -15,7 +14,7 @@ interface WorkbenchAutomationShieldProps {
 
 function resolveAutomationPhaseLabel(
   phase: WorkbenchEditorAutomationState['phase'],
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): string {
   switch (phase) {
     case 'deleting':
@@ -35,7 +34,7 @@ export function WorkbenchAutomationShield({
   state,
   onExit,
 }: WorkbenchAutomationShieldProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const progress = Math.max(0, Math.min(100, Math.round(state.progress * 100)))
 
   return (

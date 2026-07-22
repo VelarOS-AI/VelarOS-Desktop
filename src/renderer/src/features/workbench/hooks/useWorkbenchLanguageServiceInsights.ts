@@ -4,20 +4,20 @@ import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchLanguageServiceDocumentSymbol,
 } from '@velaros/core/types'
-
-import { useLatest } from '@hooks/generic'
 import {
   buildWorkbenchLanguageServiceRequestBase,
   usesWorkbenchBuiltinLanguageService,
   usesWorkbenchTypeScriptLanguageService,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
-import { omitWorkbenchPendingDiagnostics } from '@/features/workbench/models/editor/workbenchLanguageServiceInsightsModel'
+} from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguageService'
+import { omitWorkbenchPendingDiagnostics } from '@velaros/workbench/models/editor/workbenchLanguageServiceInsightsModel'
 import {
   getWorkbenchLanguageServiceDiagnostics,
   getWorkbenchLanguageServiceDocumentSymbols,
-} from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+} from '@velaros/workbench/models/editor/workbenchLanguageServiceIpc'
+import { fileLanguage } from '@velaros/workbench/models/shared/workbenchUtils'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
+import { useLatest } from '@hooks/generic'
 
 const MAX_DIAGNOSTIC_TABS = 8
 const DIAGNOSTIC_DEBOUNCE_MS = 700

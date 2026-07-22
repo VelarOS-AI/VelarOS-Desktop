@@ -1,10 +1,10 @@
 import { AppError } from '@velaros/core/error'
+import { inferPackageManagerCommand } from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
+import { getWorkbenchFileDiagnosticView } from '@velaros/workbench/models/editor/workbenchLanguageServiceInsightsModel'
 
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
 import type { WorkbenchEmbeddedKernelModel } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 import type { StandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
-import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import { getWorkbenchFileDiagnosticView } from '@/features/workbench/models/editor/workbenchLanguageServiceInsightsModel'
 
 export interface BuildStandaloneWorkbenchEmbeddedKernelModelOptions {
   showEditorTopBar?: boolean

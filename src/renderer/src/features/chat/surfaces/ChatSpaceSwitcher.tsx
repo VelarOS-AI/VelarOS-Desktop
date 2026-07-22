@@ -3,17 +3,17 @@ import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-
-import {
-  BusinessCascadingMenu,
-  type BusinessCascadingMenuRenderProps,
-} from '@components/business/menu'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlPanelClassName,
   TopBarControlFrame,
   TopBarControlMain,
-} from '@components/business/topbar'
+} from '@velaros/ui/product/layout/TopBarControlFrame'
+import {
+  BusinessCascadingMenu,
+  type BusinessCascadingMenuRenderProps,
+} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'

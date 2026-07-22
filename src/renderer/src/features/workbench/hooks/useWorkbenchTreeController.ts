@@ -7,21 +7,21 @@ import type {
   WorkbenchListDirectoryResult,
   WorkbenchReadFileResult,
 } from '@velaros/core/types'
-
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   getWorkbenchPathAncestorDirectories,
   getWorkbenchPathParentDirectory,
-} from '@/features/workbench/models/files/workbenchPathModel'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+} from '@velaros/workbench/models/files/workbenchPathModel'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 import {
   findEntryByPath,
   isSameOrChildPath,
   isWorkbenchTreeRoot,
   ROOT_PATH,
-} from '@/features/workbench/models/shared/workbenchUtils'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/shared/workbenchUtils'
+
+import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 const WORKBENCH_TREE_DIRECTORY_LIMIT = 5000
 const WORKBENCH_TREE_DIRECTORY_BATCH_SIZE = 8
@@ -37,7 +37,7 @@ export interface WorkbenchTreeLoadOptions {
 }
 
 export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const activeProjectRef = useLatest(activeProject)
 
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set([ROOT_PATH]))
@@ -64,7 +64,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.listWorkbenchDirectory({
+          await workbenchHost.kernel.project.listWorkbenchDirectory({
             projectRoot: project.rootPath,
             path,
             includeHidden: true,

@@ -4,22 +4,22 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
   WorkbenchDeleteEntryResult, WorkbenchDirectoryEntry, WorkbenchMoveEntryResult, WorkbenchRestoreDeletedEntryResult, } from '@velaros/core/types'
-
-import { useLatest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   removeWorkbenchCommentsUnderPath,
   renameWorkbenchCommentsPath,
-} from '@/features/workbench/models/comments/workbenchCommentStore'
+} from '@velaros/workbench/models/comments/workbenchCommentStore'
 import {
   resolveTreeActionBasePath,
   resolveTreeActionBasePathForEntry,
   selectMovableTreeEntries,
-} from '@/features/workbench/models/files/workbenchTreeMutation'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { getParentPath, ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
-import type { PendingTreeAction } from '@/features/workbench/types/workbenchTypes'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/files/workbenchTreeMutation'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import { getParentPath, ROOT_PATH } from '@velaros/workbench/models/shared/workbenchUtils'
+import type { PendingTreeAction } from '@velaros/workbench/types/workbenchTypes'
+
+import { useLatest } from '@hooks/generic'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 interface UseWorkbenchMutationControllerOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -56,7 +56,7 @@ export function useWorkbenchMutationController({
   resetSearch,
   onTreeChanged,
 }: UseWorkbenchMutationControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const activeProjectRef = useLatest(activeProject)
   const closeOpenEntryPathLatest = useLatest(closeOpenEntryPath)
   const moveOpenEntryPathLatest = useLatest(moveOpenEntryPath)
@@ -168,7 +168,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await rendererIpc.workbench.createWorkbenchEntry({
+        await workbenchHost.kernel.project.createWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           parentPath: getTreeActionBasePathForEntry(parentEntry),
           name: normalizedName,
@@ -221,7 +221,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await rendererIpc.workbench.renameWorkbenchEntry({
+        await workbenchHost.kernel.project.renameWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           path: entry.path,
           newName: normalizedName,
@@ -280,7 +280,7 @@ export function useWorkbenchMutationController({
       }> = []
       for (const entry of movableEntries) {
         const result = Result.unwrap(
-          await rendererIpc.workbench.moveWorkbenchEntry({
+          await workbenchHost.kernel.project.moveWorkbenchEntry({
             projectRoot: owningProject.rootPath,
             path: entry.path,
             parentPath: parentEntry?.path ?? ROOT_PATH,
@@ -341,7 +341,7 @@ export function useWorkbenchMutationController({
       const deletedResults: WorkbenchDeleteEntryResult[] = []
       for (const entry of deletableEntries) {
         const result = Result.unwrap(
-          await rendererIpc.workbench.deleteWorkbenchEntry({
+          await workbenchHost.kernel.project.deleteWorkbenchEntry({
             projectRoot: owningProject.rootPath,
             path: entry.path,
           })
@@ -402,14 +402,14 @@ export function useWorkbenchMutationController({
       const result =
         actionSnapshot.kind === 'rename'
           ? Result.unwrap(
-              await rendererIpc.workbench.renameWorkbenchEntry({
+              await workbenchHost.kernel.project.renameWorkbenchEntry({
                 projectRoot: owningProject.rootPath,
                 path: actionSnapshot.entryPath ?? '',
                 newName: name,
               })
             )
           : Result.unwrap(
-              await rendererIpc.workbench.createWorkbenchEntry({
+              await workbenchHost.kernel.project.createWorkbenchEntry({
                 projectRoot: owningProject.rootPath,
                 parentPath: actionSnapshot.basePath,
                 name,
@@ -467,7 +467,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await rendererIpc.workbench.deleteWorkbenchEntry({
+        await workbenchHost.kernel.project.deleteWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           path: entry.path,
         })
@@ -505,7 +505,7 @@ export function useWorkbenchMutationController({
       const restoredResults: WorkbenchRestoreDeletedEntryResult[] = []
       for (const result of [...batch.results].reverse()) {
         const restored = Result.unwrap(
-          await rendererIpc.workbench.restoreDeletedWorkbenchEntry({
+          await workbenchHost.kernel.project.restoreDeletedWorkbenchEntry({
             projectRoot: batch.projectRoot,
             restoreId: result.restoreId,
           })
@@ -556,7 +556,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await rendererIpc.workbench.moveWorkbenchEntry({
+        await workbenchHost.kernel.project.moveWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           path: fromPath,
           parentPath: getParentPath(toPath),
@@ -597,7 +597,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await rendererIpc.workbench.deleteWorkbenchEntry({
+        await workbenchHost.kernel.project.deleteWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           path,
         })

@@ -5,8 +5,8 @@ import { presentationRenderer } from '@file-viewer/renderer-presentation'
 import { spreadsheetRenderer } from '@file-viewer/renderer-spreadsheet'
 import { wordRenderer } from '@file-viewer/renderer-word'
 
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -25,7 +25,7 @@ interface WorkbenchOfficeFilePanelProps {
 export function WorkbenchOfficeFilePanel({
   tab,
 }: WorkbenchOfficeFilePanelProps): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale, t } = useWorkbenchI18n()
   const preview = tab.officePreview
 
   const options = useMemo<ViewerOptions>(

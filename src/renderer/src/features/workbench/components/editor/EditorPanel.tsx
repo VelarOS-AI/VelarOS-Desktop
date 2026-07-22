@@ -27,6 +27,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { PackageManagerCommand } from '@velaros/workbench/models/commands/workbenchPackageScriptCommand'
+import { inferWorkbenchPackageManagerForPackageJsonPath } from '@velaros/workbench/models/commands/workbenchPackageScriptCommand'
+import {
+  buildWorkbenchDiagnosticProblemId,
+  findWorkbenchDiagnosticIndexAtPosition,
+  resolveWorkbenchDiagnosticNavigationIndex,
+  sortWorkbenchFileDiagnostics,
+} from '@velaros/workbench/models/editor/workbenchCodeInsightModel'
+import {
+  buildWorkbenchEditorFindMatches,
+  getWorkbenchEditorLineCount,
+  parseWorkbenchGoToLineInput,
+} from '@velaros/workbench/models/editor/workbenchEditorModel'
+import {
+  isSameWorkbenchGitChangeItem,
+  type WorkbenchGitChangeItem,
+  type WorkbenchGitDecorationMap,
+} from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
+import { fileLanguage } from '@velaros/workbench/models/shared/workbenchUtils'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
@@ -47,32 +69,10 @@ import {
 import { WorkbenchChatChangePreviewPanel } from '@/features/workbench/components/editor/WorkbenchChatChangePreviewPanel'
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
-import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
-import { inferWorkbenchPackageManagerForPackageJsonPath } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
-import {
-  buildWorkbenchDiagnosticProblemId,
-  findWorkbenchDiagnosticIndexAtPosition,
-  resolveWorkbenchDiagnosticNavigationIndex,
-  sortWorkbenchFileDiagnostics,
-} from '@/features/workbench/models/editor/workbenchCodeInsightModel'
-import {
-  buildWorkbenchEditorFindMatches,
-  getWorkbenchEditorLineCount,
-  parseWorkbenchGoToLineInput,
-} from '@/features/workbench/models/editor/workbenchEditorModel'
-import {
-  isSameWorkbenchGitChangeItem,
-  type WorkbenchGitChangeItem,
-  type WorkbenchGitDecorationMap,
-} from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchEditorProjectBundle,
   WorkbenchEditorSurfaceBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -232,7 +232,7 @@ export function EditorPanel({
     projectContextIndex,
     isSavingFile,
   } = workbenchEditor
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const onCursorPositionLatest = useLatest(onCursorPositionChange)
   const editorRef = useRef<CodeMirrorEditorHandle>(null)
   const appliedNavigationRequestIdRef = useRef<Nullable<number>>(null)

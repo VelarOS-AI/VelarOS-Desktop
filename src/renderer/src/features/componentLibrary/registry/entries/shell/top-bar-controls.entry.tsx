@@ -18,6 +18,7 @@ export default defineComponentLibraryEntry({
     usage:
       'Use for shell-level context controls such as workspace selection, Git status and page actions.',
     avoid: 'Do not place feature-local form controls in the global top bar.',
+    apiComponents: ['TopBarControlFrame'],
     examples: [
       {
         id: 'top-bar-controls-fixture',

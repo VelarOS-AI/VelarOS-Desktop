@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react'
 
-import { useLatest, useTimerScope } from '@hooks/generic'
-import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import {
   type PersistedWorkbenchEditorCursor,
   saveWorkbenchProjectSessionSnapshot,
-} from '@/features/workbench/models/project/workbenchProjectSessionModel'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+} from '@velaros/workbench/models/project/workbenchProjectSessionModel'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
+import { useLatest, useTimerScope } from '@hooks/generic'
+import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 
 const SAVE_DEBOUNCE_MS = 450
 

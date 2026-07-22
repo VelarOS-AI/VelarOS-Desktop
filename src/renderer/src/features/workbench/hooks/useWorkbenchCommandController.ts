@@ -3,38 +3,38 @@ import { useMemo,useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@velaros/core/types'
-
+import { workbenchHost } from '@velaros/workbench/host'
 import {
-  useLatest, useMemoizedFn, useUnmount } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { useWorkbenchCommandIpcSubscriptions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandIpcSubscriptions'
-import { useWorkbenchCommandPackageSuggestions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandPackageSuggestions'
-import { useWorkbenchCommandProjectBootstrap } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandProjectBootstrap'
+  upsertWorkbenchCommandHistory,
+  type WorkbenchCommandHistoryItem,
+} from '@velaros/workbench/models/commands/workbenchCommandHistory'
 import {
   createRunOutputLine,
   createTerminalLine,
   formatRunDuration,
   type WorkbenchRunOutputLine,
   type WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
-import {
-  upsertWorkbenchCommandHistory,
-  type WorkbenchCommandHistoryItem,
-} from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import { buildWorkbenchRunConfigurations } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+} from '@velaros/workbench/models/commands/workbenchCommandLines'
+import type { WorkbenchCommandSuggestion } from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
+import { buildWorkbenchRunConfigurations } from '@velaros/workbench/models/commands/workbenchRunConfigurations'
 import {
   buildWorkbenchTerminalSessionTitle,
   formatWorkbenchTerminalPrompt,
-} from '@/features/workbench/models/commands/workbenchTerminalPresentation'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/commands/workbenchTerminalPresentation'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+
+import {
+  useLatest, useMemoizedFn, useUnmount } from '@hooks/generic'
+import { useWorkbenchCommandIpcSubscriptions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandIpcSubscriptions'
+import { useWorkbenchCommandPackageSuggestions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandPackageSuggestions'
+import { useWorkbenchCommandProjectBootstrap } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandProjectBootstrap'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 export type {
   WorkbenchRunOutputLine,
   WorkbenchTerminalLine,
   WorkbenchTerminalSessionView,
-} from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
+} from '@velaros/workbench/models/commands/workbenchCommandLines'
 
 interface UseWorkbenchCommandControllerOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -45,7 +45,7 @@ export function useWorkbenchCommandController({
   activeProject,
   rootEntries,
 }: UseWorkbenchCommandControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const [commandInput, setCommandInput] = useState('')
   const [commandResult, setCommandResult] = useState<Nullable<WorkbenchRunCommandResult>>(null)
   const [commandHistory, setCommandHistory] = useState<WorkbenchCommandHistoryItem[]>([])
@@ -78,10 +78,10 @@ export function useWorkbenchCommandController({
 
   useUnmount(() => {
     terminalSessionsRef.current.forEach((session) => {
-      void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
+      void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
     runSessionsRef.current.forEach((session) => {
-      void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
+      void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
   })
 
@@ -100,13 +100,13 @@ export function useWorkbenchCommandController({
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.startWorkbenchTerminalSession({
+          await workbenchHost.kernel.project.startWorkbenchTerminalSession({
             projectRoot: owningProject.rootPath,
           })
         )
 
         if (activeProjectRef.current?.id !== owningProjectId) {
-          void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
+          void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
           return
         }
 
@@ -204,7 +204,7 @@ export function useWorkbenchCommandController({
       setCommandResult(null)
       setRunOutputLines([createRunOutputLine(runId, 'system', `$ ${command}\n`)])
       const result = Result.unwrap(
-        await rendererIpc.workbench.runWorkbenchCommand({
+        await workbenchHost.kernel.project.runWorkbenchCommand({
           projectRoot: owningProject.rootPath,
           command,
           runId,
@@ -300,7 +300,7 @@ export function useWorkbenchCommandController({
 
     try {
       Result.unwrap(
-        await rendererIpc.workbench.writeWorkbenchTerminalInput({
+        await workbenchHost.kernel.project.writeWorkbenchTerminalInput({
           sessionId,
           input: `${command}\n`,
         })
@@ -316,7 +316,7 @@ export function useWorkbenchCommandController({
 
   const stopTerminalSession = useMemoizedFn(async (sessionId: string): Promise<void> => {
     try {
-      Result.unwrap(await rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId }))
+      Result.unwrap(await workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId }))
       setTerminalSessions((current) =>
         current.map((session) =>
           session.id === sessionId ? { ...session, isRunning: false } : session
@@ -332,7 +332,7 @@ export function useWorkbenchCommandController({
   })
 
   const closeTerminalSession = useMemoizedFn((sessionId: string): void => {
-    void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
+    void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId })
     setTerminalSessions((current) => {
       const next = current.filter((session) => session.id !== sessionId)
       setActiveTerminalSessionId((currentActive) =>
@@ -348,14 +348,14 @@ export function useWorkbenchCommandController({
     async (project: WorkbenchProject, command: string, label: string): Promise<void> => {
       const owningProjectId = project.id
       const result = Result.unwrap(
-        await rendererIpc.workbench.startWorkbenchTerminalSession({
+        await workbenchHost.kernel.project.startWorkbenchTerminalSession({
           projectRoot: project.rootPath,
           initialCommand: command,
         })
       )
 
       if (activeProjectRef.current?.id !== owningProjectId) {
-        void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
+        void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
         return
       }
 
@@ -420,7 +420,7 @@ export function useWorkbenchCommandController({
 
     try {
       Result.unwrap(
-        await rendererIpc.workbench.writeWorkbenchTerminalInput({
+        await workbenchHost.kernel.project.writeWorkbenchTerminalInput({
           sessionId,
           input: `${value}\n`,
           raw: true,
@@ -453,7 +453,7 @@ export function useWorkbenchCommandController({
     // 子进程用 pipe stdio（非 PTY），\x03 不会触发信号；直接向前台进程组发 SIGINT。
     try {
       Result.unwrap(
-        await rendererIpc.workbench.stopWorkbenchTerminalSession({
+        await workbenchHost.kernel.project.stopWorkbenchTerminalSession({
           sessionId,
           signal: 'SIGINT',
           skipForceKill: true,
@@ -470,7 +470,7 @@ export function useWorkbenchCommandController({
 
   const stopRunSession = useMemoizedFn(async (sessionId: string): Promise<void> => {
     try {
-      Result.unwrap(await rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId }))
+      Result.unwrap(await workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId }))
       setRunSessions((current) =>
         current.map((session) =>
           session.id === sessionId ? { ...session, isRunning: false } : session
@@ -490,13 +490,13 @@ export function useWorkbenchCommandController({
     const project = activeProjectRef.current
     if (!session?.command || !project) return
 
-    void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
+    void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId })
 
     const command = session.command
     const label = session.title
     try {
       const result = Result.unwrap(
-        await rendererIpc.workbench.startWorkbenchTerminalSession({
+        await workbenchHost.kernel.project.startWorkbenchTerminalSession({
           projectRoot: project.rootPath,
           initialCommand: command,
         })
@@ -524,7 +524,7 @@ export function useWorkbenchCommandController({
   })
 
   const closeRunSession = useMemoizedFn((sessionId: string): void => {
-    void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
+    void workbenchHost.kernel.project.stopWorkbenchTerminalSession({ sessionId })
     setRunSessions((current) => {
       const next = current.filter((session) => session.id !== sessionId)
       setActiveRunSessionId((currentActive) =>

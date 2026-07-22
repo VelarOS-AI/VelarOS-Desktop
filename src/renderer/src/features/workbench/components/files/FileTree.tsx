@@ -11,12 +11,7 @@ import type { NodeApi, NodeRendererProps, TreeApi } from 'react-arborist'
 import { Tree } from 'react-arborist'
 
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
-
-import {
-  FileTreeRow,
-  FileTreeRowRuntimeContext,
-} from '@/features/workbench/components/files/FileTreeRow'
-import { useFileTreeActions } from '@/features/workbench/hooks/useFileTreeActions'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   buildTreeNodes,
   createOpenState,
@@ -24,10 +19,15 @@ import {
   ROW_HEIGHT,
   TREE_INDENT,
   TREE_OVERSCAN_COUNT,
-} from '@/features/workbench/models/files/fileTree.model'
-import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
-import { useI18n } from '@/i18n'
+} from '@velaros/workbench/models/files/fileTree.model'
+import type { WorkbenchGitDecorationMap } from '@velaros/workbench/models/git/workbenchGitModel'
+import { ROOT_PATH } from '@velaros/workbench/models/shared/workbenchUtils'
+
+import {
+  FileTreeRow,
+  FileTreeRowRuntimeContext,
+} from '@/features/workbench/components/files/FileTreeRow'
+import { useFileTreeActions } from '@/features/workbench/hooks/useFileTreeActions'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -96,7 +96,7 @@ export function FileTree({
   onDeleteEntries,
   onMoveEntries,
 }: FileTreeProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const treeRef = useRef<FileTreeApi>(null)
   const selectionOriginRef = useRef<'tree'>(null)
   const syncingOpenStateRef = useRef(false)

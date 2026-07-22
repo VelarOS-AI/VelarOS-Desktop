@@ -2,18 +2,18 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-
-import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   buildWorkbenchContentSearchMatches,
   mapWorkbenchContentSearchMatchResult,
   mergeWorkbenchContentSearchMatches,
   type WorkbenchContentSearchMatch,
-} from '@/features/workbench/models/files/workbenchContentSearchModel'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/files/workbenchContentSearchModel'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
+import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 interface UseWorkbenchContentSearchControllerOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -30,7 +30,7 @@ export function useWorkbenchContentSearchController({
   enabled = true,
   limit = 80,
 }: UseWorkbenchContentSearchControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const normalizedQuery = query.trim()
   const [diskMatches, setDiskMatches] = useState<WorkbenchContentSearchMatch[]>([])
   const [isSearchingContent, setIsSearchingContent] = useState(false)
@@ -70,7 +70,7 @@ export function useWorkbenchContentSearchController({
     void (async () => {
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.searchWorkbenchContent({
+          await workbenchHost.kernel.project.searchWorkbenchContent({
             projectRoot: project.rootPath,
             query: normalizedQuery,
             limit,

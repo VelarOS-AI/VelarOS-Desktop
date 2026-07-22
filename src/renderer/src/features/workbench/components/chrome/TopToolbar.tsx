@@ -20,13 +20,13 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlVariant,
 } from '@components/business'
 import { type WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -76,7 +76,7 @@ export function WorkbenchTopLeading({
   | 'gitControlVariant'
   | 'onRepositoryChanged'
 >): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const gitControlReady = !!gitSummary?.repository && !!gitSummary.status?.branch
 
   return (
@@ -129,7 +129,7 @@ export function WorkbenchTopTrailing({
 > & {
   placement?: WorkbenchTopTrailingPlacement
 }): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const isRailPlacement = placement === 'rail'
   const actionButtonClassName = isRailPlacement
     ? styles.rightToolButton
@@ -224,7 +224,7 @@ function WorkbenchRunAction({
   isRunningCommand: boolean
   hasActiveRunCommand: boolean
 }): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const [menuOpen, setMenuOpen] = useState(false)
   const [draftCommand, setDraftCommand] = useState('')
   const activeOption = useMemo(
@@ -436,7 +436,7 @@ function getProjectAiIndexActionLabel({
   status: Nullable<WorkbenchProjectAiIndexStatus>
   skipped: boolean
   running: boolean
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 }): string {
   if (running) return t(projectAiIndexPhaseKey(status?.phase ?? 'scanning-project'))
 
@@ -460,7 +460,7 @@ function getProjectAiIndexActionTitle({
 }: {
   status: Nullable<WorkbenchProjectAiIndexStatus>
   skipped: boolean
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 }): string {
   if (status?.status === 'ready' && status.indexedAt)
     return t('workbench.aiIndexReadyTitle', {

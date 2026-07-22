@@ -2,23 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-
-import { useLatest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { workbenchHost } from '@velaros/workbench/host'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   buildLightEditorTab,
   LIGHT_EDITOR_SESSION_ID,
   saveLightEditorTab,
-} from '@/features/workbench/models/lightEditorModel'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/lightEditorModel'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
+
+import { useLatest } from '@hooks/generic'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 export interface LightEditorPageModel {
   tabs: WorkbenchLightEditorTab[]
   activeTab: Nullable<WorkbenchLightEditorTab>
   isSaving: boolean
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
   setActiveTabId: (tabId: string) => void
   closeTab: (tabId: string) => void
   updateActiveTabContent: (content: string) => void
@@ -26,8 +26,8 @@ export interface LightEditorPageModel {
 }
 
 export function useLightEditorPageModel(): LightEditorPageModel {
-  const { t } = useI18n()
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { t } = useWorkbenchI18n()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const [tabs, setTabs] = useState<WorkbenchLightEditorTab[]>([])
   const [activeTabId, setActiveTabId] = useState<Nullable<string>>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -56,7 +56,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
 
       try {
         const file = Result.unwrap(
-          await rendererIpc.chat.readLocalAttachmentFile({
+          await workbenchHost.kernel.sessions.readLocalAttachmentFile({
             sessionId: LIGHT_EDITOR_SESSION_ID,
             path: normalizedPath,
           })
@@ -84,7 +84,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
   useEffect(() => {
     let disposed = false
 
-    rendererIpc.app
+    workbenchHost.shell
       .getLightOpenFiles()
       .then(async (paths) => {
         for (const path of paths) {
@@ -100,7 +100,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
         })
       })
 
-    const unsubscribe = rendererIpc.app.onLightOpenFile((path) => {
+    const unsubscribe = workbenchHost.shell.onLightOpenFile((path) => {
       void openFile(path)
     })
 
@@ -143,8 +143,8 @@ export function useLightEditorPageModel(): LightEditorPageModel {
     try {
       setIsSaving(true)
       const saved = await saveLightEditorTab(tab, {
-        saveWorkbenchFile: (request) => rendererIpc.workbench.saveWorkbenchFile(request),
-        writeLocalAttachmentFile: (request) => rendererIpc.chat.writeLocalAttachmentFile(request),
+        saveWorkbenchFile: (request) => workbenchHost.kernel.project.saveWorkbenchFile(request),
+        writeLocalAttachmentFile: (request) => workbenchHost.kernel.sessions.writeLocalAttachmentFile(request),
       })
       setTabs((current) =>
         current.map((entry) =>

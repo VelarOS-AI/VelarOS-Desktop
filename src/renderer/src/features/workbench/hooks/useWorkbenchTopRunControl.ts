@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import { useLatest } from '@hooks/generic'
-import { useI18n } from '@/i18n'
 
 interface WorkbenchRunConfigurationLike {
   command: string
@@ -62,7 +62,7 @@ export function useWorkbenchTopRunControl({
   onStopActiveRun,
   onConfigureCommand,
 }: UseWorkbenchTopRunControlOptions): WorkbenchTopRunControl {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const onOpenRunToolLatest = useLatest(onOpenRunTool)
   const onLaunchCommandLatest = useLatest(onLaunchCommand)
   const onStopActiveRunLatest = useLatest(onStopActiveRun)

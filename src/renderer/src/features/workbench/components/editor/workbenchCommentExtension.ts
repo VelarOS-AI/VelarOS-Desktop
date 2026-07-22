@@ -2,7 +2,7 @@ import type { Extension, Range, Transaction } from '@codemirror/state'
 import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 
-import { getWorkbenchComment } from '@/features/workbench/models/comments/workbenchCommentStore'
+import { getWorkbenchComment } from '@velaros/workbench/models/comments/workbenchCommentStore'
 
 /**
  * 工作台行内评论装饰扩展。

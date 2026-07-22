@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import type { AgentDeveloperContext, AgentSurfaceId, ChatMessage } from '@velaros/core/types'
-
-import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
-import { buildWorkbenchActionRunResultEvidence } from '@/features/workbench/models/actions/workbenchActionResultEvidence'
+import { buildWorkbenchActionRunResultEvidence } from '@velaros/workbench/models/actions/workbenchActionResultEvidence'
 import {
   markWorkbenchActionRunDispatched,
   markWorkbenchActionRunFinished,
-} from '@/features/workbench/models/actions/workbenchActionRuns'
+} from '@velaros/workbench/models/actions/workbenchActionRuns'
 import {
   takeWorkbenchChatDraftHandoff,
   WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY,
   type WorkbenchChatDraftHandoff,
-} from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
+} from '@velaros/workbench/models/actions/workbenchChatDraftHandoff'
+
+import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
 interface UseWorkbenchChatActionBridgeOptions {
   messages: ChatMessage[]

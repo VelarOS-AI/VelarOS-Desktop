@@ -21,6 +21,7 @@ import {
 } from '@phosphor-icons/react'
 
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
+import { usePointerResize } from '@velaros/ui/hooks/usePointerResize'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -35,7 +36,6 @@ import {
 } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
-import { usePointerResize } from '@hooks/ui/usePointerResize'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'

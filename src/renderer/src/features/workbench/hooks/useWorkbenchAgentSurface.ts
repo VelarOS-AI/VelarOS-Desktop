@@ -2,18 +2,18 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
+import { createWorkbenchChatSurfaceScope } from '@velaros/workbench/composition'
+import { workbenchHost } from '@velaros/workbench/host'
+import { resolveWorkbenchCrossProjectRoots } from '@velaros/workbench/models/chat/workbenchCrossProjectRoots'
+import { readWorkbenchProjects } from '@velaros/workbench/models/project/workbenchProjects'
 
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
-import type { ChatFolderSurfaceScope } from '@hooks/chat/runtime/models/chatTypes'
 import {
   useAgentSurfaceRuntimeContext,
   useAgentSurfaceSessionFromRuntimeContext,
 } from '@/features/agentSurface'
-import { resolveWorkbenchCrossProjectRoots } from '@/features/workbench/models/chat/workbenchCrossProjectRoots'
-import { createWorkbenchMainSettingsLocationOpener } from '@/features/workbench/models/navigation/workbenchMainSettingsNavigation'
-import { readWorkbenchProjects } from '@/features/workbench/models/project/workbenchProjects'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
-import { rendererIpc } from '@/ipc'
+import { createWorkbenchMainSettingsLocationOpener } from '@/runtime/workbench/workbenchMainSettingsNavigation'
 
 interface UseWorkbenchAgentSurfaceParams {
   projectRoot: string
@@ -52,13 +52,6 @@ function buildWorkbenchConversationWorkspaceRoots(
     },
     ...nextRoots.map((root) => (root.active ? { ...root, active: false } : root)),
   ]
-}
-
-function createWorkbenchChatSurfaceScope(projectRoot: string): ChatFolderSurfaceScope {
-  return {
-    surface: 'workbench',
-    projectRoot,
-  }
 }
 
 function useWorkbenchAgentSurfaceWorkspaceSync({
@@ -146,7 +139,7 @@ export function useWorkbenchAgentSurface({
     [normalizedProjectRoot]
   )
   const openSettingsLocation = useMemo(
-    () => createWorkbenchMainSettingsLocationOpener(rendererIpc.app),
+    () => createWorkbenchMainSettingsLocationOpener(workbenchHost.shell),
     []
   )
   const runtimeContext = useAgentSurfaceRuntimeContext({

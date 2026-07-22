@@ -34,6 +34,18 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { workbenchHost } from '@velaros/workbench/host'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchContentSearchMatch } from '@velaros/workbench/models/files/workbenchContentSearchModel'
+import {
+  buildWorkbenchFileSearchNavigationItems,
+  getWorkbenchFileSearchKeyboardAction,
+  type WorkbenchFileSearchNavigationItem,
+} from '@velaros/workbench/models/files/workbenchFileSearchNavigationModel'
+import { getWorkbenchFileTreeShortcutAction } from '@velaros/workbench/models/files/workbenchTreeMutation'
+import type { WorkbenchGitDecorationMap } from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import { ROOT_PATH } from '@velaros/workbench/models/shared/workbenchUtils'
 
 import {
   WorkspaceGitCommitControl,
@@ -48,18 +60,6 @@ import {
   FileTree,
   type FileTreeApi,
 } from '@/features/workbench/components/files/FileTree'
-import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
-import {
-  buildWorkbenchFileSearchNavigationItems,
-  getWorkbenchFileSearchKeyboardAction,
-  type WorkbenchFileSearchNavigationItem,
-} from '@/features/workbench/models/files/workbenchFileSearchNavigationModel'
-import { getWorkbenchFileTreeShortcutAction } from '@/features/workbench/models/files/workbenchTreeMutation'
-import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -176,7 +176,7 @@ export function FilePanel({
   },
   git,
 }: FilePanelProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const filePanelRef = useRef<HTMLElement>(null)
   const treeScrollRef = useRef<HTMLDivElement>(null)
   const treeApiRef = useRef<FileTreeApi>(null)
@@ -599,7 +599,7 @@ export function FilePanel({
                     icon: <ClockCounterClockwiseIcon size={14} />,
                     separatorBefore: true,
                     onSelect: () =>
-                      rendererIpc.app.openFileHistoryWindow({
+                      workbenchHost.shell.openFileHistoryWindow({
                         sessionId: toNullable(git?.sessionId),
                         projectRoot: project.rootPath,
                         path: contextMenu.entry.path,
@@ -612,7 +612,7 @@ export function FilePanel({
                     icon: <GitBranchIcon size={14} />,
                     disabled: !git?.hasRepository,
                     onSelect: () =>
-                      rendererIpc.app.openFileHistoryWindow({
+                      workbenchHost.shell.openFileHistoryWindow({
                         sessionId: toNullable(git?.sessionId),
                         projectRoot: project.rootPath,
                         path: contextMenu.entry.path,

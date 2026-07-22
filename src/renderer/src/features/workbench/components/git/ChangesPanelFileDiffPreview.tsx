@@ -2,19 +2,19 @@ import { memo, type ReactElement } from 'react'
 
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
+import { workbenchGitDiffScopeLabel } from '@velaros/workbench/models/git/changesPanel.model'
+import type { WorkbenchGitDiffPreview } from '@velaros/workbench/models/git/changesPanel.types'
+import type { WorkbenchUnifiedDiffRow } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
-import { workbenchGitDiffScopeLabel } from '@/features/workbench/models/git/changesPanel.model'
-import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
-import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelFileDiffPreviewProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   diffPreview: Nullable<WorkbenchGitDiffPreview>
   isLoadingDiff: boolean
   diffError: Nullable<string>

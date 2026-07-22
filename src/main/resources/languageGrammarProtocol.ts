@@ -6,7 +6,7 @@ import { protocol } from 'electron'
 import {
   getPluginWorkbenchLanguageServices,
   WORKBENCH_GRAMMAR_URL_SCHEME,
-} from '@shared/workbenchLanguageServices'
+} from '@velaros/workbench/language/workbenchLanguageServices'
 
 import { languageGrammarInstaller } from './LanguageGrammarInstaller'
 

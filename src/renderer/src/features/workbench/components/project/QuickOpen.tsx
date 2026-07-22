@@ -7,12 +7,12 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { useTimerScope } from '@hooks/generic'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -33,7 +33,7 @@ export function QuickOpen({
   onClose,
   onOpenLocation,
 }: QuickOpenProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const timers = useTimerScope('QuickOpen')

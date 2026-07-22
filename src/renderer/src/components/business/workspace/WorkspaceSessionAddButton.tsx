@@ -3,13 +3,12 @@ import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-
-import { StyleUtils } from '@utils/style/style.utils'
-
 import {
   getTopBarControlActionButtonClassName,
   getTopBarControlMainButtonClassName,
-} from '../topbar'
+} from '@velaros/ui/product/layout/TopBarControlFrame'
+
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 
@@ -30,7 +29,8 @@ export function WorkspaceSessionAddButton({
   onClick,
   onMouseEnter,
 }: WorkspaceSessionAddButtonProps): ReactElement {
-  if (iconOnly) return (
+  if (iconOnly)
+    return (
       <IconButton
         label={label}
         size="icon-sm"

@@ -4,9 +4,8 @@ import type { ReactElement } from 'react'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-
-import type { WorkbenchEditorFindMatch } from '@/features/workbench/models/editor/workbenchEditorModel'
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchEditorFindMatch } from '@velaros/workbench/models/editor/workbenchEditorModel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -29,7 +28,7 @@ export function EditorFindBar({
   onClose,
   onSelectMatch,
 }: EditorFindBarProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
 
   return (
     <form

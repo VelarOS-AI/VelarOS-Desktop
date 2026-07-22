@@ -36,21 +36,21 @@ import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { TextSelect, type TextSelectOption } from '@velaros/ui/primitives/forms/TextSelect'
-
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useTimerScope } from '@hooks/generic'
-import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
-import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
+import { useWorkbenchProductRuntime } from '@velaros/workbench/composition'
+import { workbenchHost } from '@velaros/workbench/host'
+import type { WorkbenchMessageKey } from '@velaros/workbench/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   getWorkbenchLanguagePluginInstallState,
   markWorkbenchLanguagePluginDownloaded,
   readDownloadedWorkbenchLanguagePluginIds,
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
+} from '@velaros/workbench/models/editor/workbenchLanguagePluginInstallState'
 import {
   getDownloadableWorkbenchLanguagePlugins,
   type WorkbenchLanguagePluginDescriptor,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
+} from '@velaros/workbench/models/editor/workbenchLanguagePluginModel'
+import type { WorkbenchKeymapConflict } from '@velaros/workbench/models/layout/workbenchKeyboardShortcuts'
 import {
   DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP,
   formatWorkbenchShortcutForPlatform,
@@ -58,16 +58,16 @@ import {
   WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS,
   type WorkbenchKeyboardShortcutAction,
   type WorkbenchKeyboardShortcutMap,
-} from '@/features/workbench/models/layout/workbenchKeyboardShortcuts'
+} from '@velaros/workbench/models/layout/workbenchKeyboardShortcuts'
 import type {
   WorkbenchAccent,
   WorkbenchDensity,
   WorkbenchPreferences,
   WorkbenchThemeId,
-} from '@/features/workbench/models/settings/workbenchPreferences'
-import type { MessageKey } from '@/i18n'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/settings/workbenchPreferences'
+
+import { useTimerScope } from '@hooks/generic'
+import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -110,7 +110,7 @@ interface WorkbenchSettingsDialogProps {
   onSetShortcut: (action: WorkbenchKeyboardShortcutAction, shortcut: string) => void
 }
 
-const ShortcutLabelKeys: Record<WorkbenchKeyboardShortcutAction, MessageKey> = {
+const ShortcutLabelKeys: Record<WorkbenchKeyboardShortcutAction, WorkbenchMessageKey> = {
   'close-right-tool': 'workbench.settingsShortcutCloseRightTool',
   'quick-open': 'workbench.settingsShortcutQuickOpen',
   'run-last-command': 'workbench.settingsShortcutRunLastCommand',
@@ -121,7 +121,7 @@ const ShortcutLabelKeys: Record<WorkbenchKeyboardShortcutAction, MessageKey> = {
   'toggle-problems': 'workbench.settingsShortcutToggleProblems',
 }
 
-const ShortcutDescriptionKeys: Record<WorkbenchKeyboardShortcutAction, MessageKey> = {
+const ShortcutDescriptionKeys: Record<WorkbenchKeyboardShortcutAction, WorkbenchMessageKey> = {
   'close-right-tool': 'workbench.settingsShortcutCloseRightToolDescription',
   'quick-open': 'workbench.settingsShortcutQuickOpenDescription',
   'run-last-command': 'workbench.settingsShortcutRunLastCommandDescription',
@@ -188,7 +188,7 @@ export function WorkbenchSettingsDialog({
   onResetShortcut,
   onSetShortcut,
 }: WorkbenchSettingsDialogProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const timers = useTimerScope('WorkbenchSettingsDialog')
   const [activeSection, setActiveSection] = useState<WorkbenchSettingsSectionId>('appearance')
   const [capturingAction, setCapturingAction] =
@@ -205,7 +205,7 @@ export function WorkbenchSettingsDialog({
 
   // AI Tab 补全的服务商/模型：复用主设置页那套 auxiliaryModels 存储（editorTabCompletion 任务）。
   const { auxiliaryModels, providerRuntimeConfigs, setAuxiliaryModelConfig } =
-    useSystemConfig().modelProvider
+    useWorkbenchProductRuntime().config.model
   const aiCompletionModelConfig = auxiliaryModels.editorTabCompletion ?? {
     provider: 'chat-config' as AuxiliaryModelProviderTarget,
     model: '',
@@ -250,7 +250,7 @@ export function WorkbenchSettingsDialog({
     const provider = selectedAiCompletionProvider
     setAiCompletionModelCatalog({ provider, loading: true, models: [] })
 
-    void rendererIpc.settings
+    void workbenchHost.kernel.settings
       .listProviderModels({
         provider,
         apiKey: aiCompletionProviderRuntime.apiKey,
@@ -382,7 +382,7 @@ export function WorkbenchSettingsDialog({
     setIsLoadingProjectAiRules(true)
     try {
       const result = Result.unwrap(
-        await rendererIpc.workbench.getWorkbenchProjectAiRules({
+        await workbenchHost.kernel.project.getWorkbenchProjectAiRules({
           projectRoot: project.rootPath,
         })
       )

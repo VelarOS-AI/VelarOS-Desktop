@@ -2,12 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
-
-import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
-import { useLatest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { workbenchHost } from '@velaros/workbench/host'
 import {
   buildWorkbenchAiChangeArchive,
   findWorkbenchAiChangeArchiveEntry,
@@ -16,8 +11,13 @@ import {
   listWorkbenchAiChangeArchiveRounds,
   type WorkbenchAiChangeArchiveEntry,
   type WorkbenchAiChangeArchiveSelectionTarget,
-} from '@/features/workbench/models/chat/workbenchAiChangeArchive'
-import { rendererIpc } from '@/ipc'
+} from '@velaros/workbench/models/chat/workbenchAiChangeArchive'
+
+import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
+import { useLatest } from '@hooks/generic'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 export interface WorkbenchAiChangeArchiveSnapshot {
   entryId: string
@@ -72,7 +72,7 @@ async function loadOlderSessionMessages(session: ChatSession): Promise<ChatMessa
 
   while (beforeIndex > 0) {
     const page = Result.unwrap(
-      await rendererIpc.chat.loadOlderMessages({
+      await workbenchHost.kernel.sessions.loadOlderMessages({
         sessionId: session.id,
         branchId: session.activeBranchId,
         beforeIndex,
@@ -92,7 +92,7 @@ async function loadSnapshotRefPreview(
 ): Promise<SystemFileChangePreviewResult> {
   if (ref.preview) return ref.preview
   return Result.unwrap(
-    await rendererIpc.workspace.getFileChangePreview(ref.sessionId, ref.changeId, ref.path)
+    await workbenchHost.kernel.workspace.getFileChangePreview(ref.sessionId, ref.changeId, ref.path)
   )
 }
 
@@ -117,7 +117,7 @@ export function useWorkbenchAiChangeArchive({
   isPathDirty,
   onFilesChanged,
 }: UseWorkbenchAiChangeArchiveOptions): WorkbenchAiChangeArchiveState {
-  const translate = useStableGlobalMessageTranslate()
+  const translate = useStableWorkbenchMessageTranslate()
   const folders = useChatStore((state) => state.chat.folders)
   const [olderMessagesBySession, setOlderMessagesBySession] = useState<
     ReadonlyMap<string, readonly ChatMessage[]>
@@ -349,11 +349,11 @@ export function useWorkbenchAiChangeArchive({
         for (const ref of orderedRefs) {
           if (mode === 'before') {
             Result.unwrap(
-              await rendererIpc.workspace.rollbackFileChange(ref.sessionId, ref.changeId, ref.path)
+              await workbenchHost.kernel.workspace.rollbackFileChange(ref.sessionId, ref.changeId, ref.path)
             )
           } else {
             Result.unwrap(
-              await rendererIpc.workspace.restoreFileChange(ref.sessionId, ref.changeId, ref.path)
+              await workbenchHost.kernel.workspace.restoreFileChange(ref.sessionId, ref.changeId, ref.path)
             )
           }
         }

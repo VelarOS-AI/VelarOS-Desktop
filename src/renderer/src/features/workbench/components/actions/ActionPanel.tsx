@@ -14,47 +14,47 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
-
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
-import { getPagePath } from '@utils/app/layout.utils'
-import { LanguagePluginRecommendations } from '@/features/workbench/components/actions/LanguagePluginRecommendations'
+import { workbenchHost } from '@velaros/workbench/host'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   buildWorkbenchActionPrompts,
   type WorkbenchActionPrompt,
   type WorkbenchActionPromptId,
-} from '@/features/workbench/models/actions/workbenchActionPrompts'
+} from '@velaros/workbench/models/actions/workbenchActionPrompts'
 import {
   createWorkbenchActionRun,
   readWorkbenchActionRuns,
   WORKBENCH_ACTION_RUNS_STORAGE_KEY,
   type WorkbenchActionRunRecord,
   type WorkbenchActionRunStatus,
-} from '@/features/workbench/models/actions/workbenchActionRuns'
-import { writeWorkbenchChatDraftHandoff } from '@/features/workbench/models/actions/workbenchChatDraftHandoff'
-import { buildWorkbenchProblemLocations } from '@/features/workbench/models/editor/workbenchCodeInsightModel'
+} from '@velaros/workbench/models/actions/workbenchActionRuns'
+import { writeWorkbenchChatDraftHandoff } from '@velaros/workbench/models/actions/workbenchChatDraftHandoff'
+import { buildWorkbenchProblemLocations } from '@velaros/workbench/models/editor/workbenchCodeInsightModel'
 import {
   buildWorkbenchEditorOutline,
   buildWorkbenchEditorProblems,
-} from '@/features/workbench/models/editor/workbenchEditorModel'
+} from '@velaros/workbench/models/editor/workbenchEditorModel'
 import {
   getWorkbenchLanguagePluginInstallState,
   markWorkbenchLanguagePluginDownloaded,
   readDownloadedWorkbenchLanguagePluginIds,
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
+} from '@velaros/workbench/models/editor/workbenchLanguagePluginInstallState'
 import {
   recommendWorkbenchLanguagePlugins,
   type WorkbenchLanguagePluginDescriptor,
-} from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+} from '@velaros/workbench/models/editor/workbenchLanguagePluginModel'
+import { fileLanguage } from '@velaros/workbench/models/shared/workbenchUtils'
+
+import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
+import { getPagePath } from '@utils/app/layout.utils'
+import { LanguagePluginRecommendations } from '@/features/workbench/components/actions/LanguagePluginRecommendations'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
   WorkbenchProjectBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -106,7 +106,7 @@ export function ActionPanel({
     isValidationStale,
     isRunningCommand,
   } = workbenchCommand
-  const { locale, t } = useI18n()
+  const { locale, t } = useWorkbenchI18n()
   const navigate = useNavigate()
   const [selectedActionId, setSelectedActionId] =
     useState<WorkbenchActionPromptId>('implementation-pass')
@@ -347,7 +347,7 @@ export function ActionPanel({
       if (!handoff) return
 
       setActionRuns(readWorkbenchActionRuns(owningProjectId))
-      await rendererIpc.app.openChatWindow()
+      await workbenchHost.shell.openChatWindow()
     } catch (error) {
       log.debug('打开聊天窗口承接 workbench action 失败，退回页面导航', {
         projectId: owningProjectId,

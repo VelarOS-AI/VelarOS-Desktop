@@ -5,6 +5,7 @@ import { modelProviderBindings } from './modelProviderBindings'
 import { rendererStyles } from './rendererStyles'
 import { sharedCoreSingleSource } from './sharedCoreSingleSource'
 import { toolFileBoundaries } from './toolFileBoundaries'
+import { workbenchProductBoundary } from './workbenchProductBoundary'
 
 const architectureChecks: readonly Check[] = [
   centralizedRuntimeConfig,
@@ -12,6 +13,7 @@ const architectureChecks: readonly Check[] = [
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
+  workbenchProductBoundary,
 ]
 
 export {
@@ -21,4 +23,5 @@ export {
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
+  workbenchProductBoundary,
 }

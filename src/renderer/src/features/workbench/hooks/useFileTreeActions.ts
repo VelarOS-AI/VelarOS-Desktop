@@ -2,14 +2,14 @@ import { type MouseEvent,type MutableRefObject, useCallback, useEffect, useState
 import type { NodeApi, TreeApi } from 'react-arborist'
 
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
-
-import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   DEFAULT_TREE_WIDTH,
   type FileTreeNodeData,
   getDefaultCreateName,
-} from '@/features/workbench/models/files/fileTree.model'
-import { isWorkbenchTreeRoot,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+} from '@velaros/workbench/models/files/fileTree.model'
+import { isWorkbenchTreeRoot,ROOT_PATH } from '@velaros/workbench/models/shared/workbenchUtils'
+
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 
 function useElementSize(): [
   (node: Nullable<HTMLDivElement>) => void,

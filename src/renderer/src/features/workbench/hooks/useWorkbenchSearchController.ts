@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { WorkbenchSearchEntriesResult } from '@velaros/core/types'
+import { workbenchHost } from '@velaros/workbench/host'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 
 import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { rendererIpc } from '@/ipc'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 interface UseWorkbenchSearchControllerOptions {
   activeProject: Nullable<WorkbenchProject>
 }
@@ -15,7 +15,7 @@ interface UseWorkbenchSearchControllerOptions {
 export function useWorkbenchSearchController({
   activeProject,
 }: UseWorkbenchSearchControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResult, setSearchResult] = useState<Nullable<WorkbenchSearchEntriesResult>>(null)
   const [isSearchingEntries, setIsSearchingEntries] = useState(false)
@@ -41,7 +41,7 @@ export function useWorkbenchSearchController({
     void (async () => {
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.searchWorkbenchEntries({
+          await workbenchHost.kernel.project.searchWorkbenchEntries({
             projectRoot: project.rootPath,
             query,
             limit: 60,

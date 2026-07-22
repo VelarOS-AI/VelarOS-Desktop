@@ -6,10 +6,9 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
-
-import { createWorkbenchProjectTitleLabels } from '@/features/workbench/models/project/workbenchProjectPresentation'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import { createWorkbenchProjectTitleLabels } from '@velaros/workbench/models/project/workbenchProjectPresentation'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -28,7 +27,7 @@ export function ProjectManager({
   onOpenProject,
   onRemoveProject,
 }: ProjectManagerProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const projectTitleLabels = useMemo(() => createWorkbenchProjectTitleLabels(projects), [projects])
 
   return (

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ChatMessage } from '@velaros/core/types'
-
-import type { ChatSession } from '@hooks/chat'
-import { useLatest } from '@hooks/generic'
-import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 import {
   getWorkbenchGitChangeItemKey,
   isSameWorkbenchGitChangeItem,
   type WorkbenchGitChangeItem,
-} from '@/features/workbench/models/git/workbenchGitModel'
+} from '@velaros/workbench/models/git/workbenchGitModel'
+
+import type { ChatSession } from '@hooks/chat'
+import { useLatest } from '@hooks/generic'
+import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 
 const SettledRunStatuses = new Set(['completed', 'failed', 'aborted'])
 

@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 
+import { workbenchHost } from '@velaros/workbench/host'
+
 import { WorkbenchAgentSignalsReportDebounceMs } from '@shared/constants/workspaceAgentSignals'
 import { useDebounceFn, useMemoizedFn } from '@hooks/generic'
 import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
-import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchAgentWorkspaceSignalsReportingOptions {
   projectRoot?: string
@@ -26,7 +27,7 @@ export function useWorkbenchAgentWorkspaceSignalsReporting({
   const flushReport = useMemoizedFn(() => {
     if (!projectRoot) return
 
-    void rendererIpc.workbench.reportWorkbenchAgentWorkspaceSignals({
+    void workbenchHost.kernel.project.reportWorkbenchAgentWorkspaceSignals({
       projectRoot,
       chatSessionId,
       focusedRelativePath,

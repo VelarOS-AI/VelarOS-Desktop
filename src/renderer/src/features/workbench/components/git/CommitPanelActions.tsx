@@ -10,14 +10,13 @@ import {
 
 import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-
-import type { CommitPanelPrimaryAction } from '@/features/workbench/models/git/commitPanel.model'
-import type { I18nContextValue } from '@/i18n'
+import type { WorkbenchI18nContextValue } from '@velaros/workbench/i18n'
+import type { CommitPanelPrimaryAction } from '@velaros/workbench/models/git/commitPanel.model'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface CommitPanelActionsProps {
-  t: I18nContextValue['t']
+  t: WorkbenchI18nContextValue['t']
   summary: Nullable<SystemWorkspaceGitSummary>
   status: SystemWorkspaceGitSummary['status']
   isCommitting: boolean

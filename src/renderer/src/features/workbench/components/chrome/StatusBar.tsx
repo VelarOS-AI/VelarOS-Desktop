@@ -4,8 +4,7 @@ import type { ReactElement } from 'react'
 import type { WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
-import { useI18n } from '@/i18n'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -41,7 +40,7 @@ export function StatusBar({
   codeGraphAvailable,
   onOpenProjectAiIndexDetails,
 }: StatusBarProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const pathSegments = selectedFilePath?.split('/').filter((value) => !!value) ?? []
   const fileName = pathSegments.at(-1) ?? ''
   const aiIndexLabel = getProjectAiIndexLabel(projectAiIndexStatus, projectAiIndexSkipped, t)
@@ -136,7 +135,7 @@ export function StatusBar({
 function getProjectAiIndexLabel(
   status: Nullable<WorkbenchProjectAiIndexStatus>,
   skipped: boolean,
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useWorkbenchI18n>['t']
 ): Nullable<string> {
   if (!status) return null
 

@@ -19,15 +19,15 @@ import {
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { useWorkbenchI18n } from '@velaros/workbench/i18n'
+import type { WorkbenchCommandHistoryItem } from '@velaros/workbench/models/commands/workbenchCommandHistory'
+import type { WorkbenchTerminalSessionView } from '@velaros/workbench/models/commands/workbenchCommandLines'
+import type { WorkbenchRunConfiguration } from '@velaros/workbench/models/commands/workbenchRunConfigurations'
+import { formatWorkbenchTerminalPrompt } from '@velaros/workbench/models/commands/workbenchTerminalPresentation'
+import type { WorkbenchProjectContextFile } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
 
 import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
 import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'
-import type { WorkbenchTerminalSessionView } from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
-import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
-import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
-import { formatWorkbenchTerminalPrompt } from '@/features/workbench/models/commands/workbenchTerminalPresentation'
-import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -50,7 +50,7 @@ export function WorkbenchTerminalToolHeader({
   onCloseTerminalSession,
   onToggleCollapsed,
 }: WorkbenchTerminalToolHeaderProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const activeTerminalSession =
     terminalSessions.find((session) => session.id === activeTerminalSessionId) ??
     terminalSessions[0]
@@ -144,7 +144,7 @@ export function WorkbenchTerminalToolPane({
   onRunTerminalInput,
   onOpenLink,
 }: WorkbenchTerminalToolPaneProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const [caret, setCaret] = useState({ index: 0, scrollLeft: 0 })
   const { activeTerminalSession, handleTerminalKeyDown } =
@@ -263,7 +263,7 @@ export function WorkbenchRunToolHeader({
   onStopRunSession,
   onToggleCollapsed,
 }: WorkbenchRunToolHeaderProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const activeRunSession =
     runSessions.find((session) => session.id === activeRunSessionId) ?? runSessions[0]
   const activeId = activeRunSession?.id
@@ -373,7 +373,7 @@ export function WorkbenchRunToolPane({
   onInterruptRunSession,
   onOpenLink,
 }: WorkbenchRunToolPaneProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useWorkbenchI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const activeRunSession =
     runSessions.find((session) => session.id === activeRunSessionId) ?? runSessions[0]

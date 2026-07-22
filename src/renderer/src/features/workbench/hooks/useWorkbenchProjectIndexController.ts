@@ -6,15 +6,15 @@ import type {
   WorkbenchIndexProjectResult,
   WorkbenchProjectAiIndexStatus,
 } from '@velaros/core/types'
+import { workbenchHost } from '@velaros/workbench/host'
+import type { WorkbenchMessageKey } from '@velaros/workbench/i18n'
+import type { WorkbenchOpenFileSnapshot } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
+import { getWorkbenchProjectAiIndexNotice } from '@velaros/workbench/models/project/workbenchProjectIndexNotice'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import { fileLanguage } from '@velaros/workbench/models/shared/workbenchUtils'
 
 import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import { getWorkbenchProjectAiIndexNotice } from '@/features/workbench/models/project/workbenchProjectIndexNotice'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
-import type { MessageKey } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 const log = Log.tag('workbench-project-index-controller')
 
@@ -32,7 +32,7 @@ export function useWorkbenchProjectIndexController({
   activeProject,
   enabled,
 }: UseWorkbenchProjectIndexControllerOptions) {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { messageLatest, tLatest } = useStableWorkbenchMessageTranslate()
   const [projectIndexResult, setProjectIndexResult] =
     useState<Nullable<WorkbenchIndexProjectResult>>(null)
   const [projectAiIndexStatus, setProjectAiIndexStatus] =
@@ -73,7 +73,7 @@ export function useWorkbenchProjectIndexController({
       const notify =
         notice.severity === 'error' ? messageLatest.current.error : messageLatest.current.warning
       notify({
-        title: tLatest.current(notice.titleKey as MessageKey),
+        title: tLatest.current(notice.titleKey as WorkbenchMessageKey),
         description: toOptional(notice.description),
       })
     },
@@ -102,7 +102,7 @@ export function useWorkbenchProjectIndexController({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.workbench.getWorkbenchProjectAiIndexStatus({
+        await workbenchHost.kernel.project.getWorkbenchProjectAiIndexStatus({
           projectRoot: owningProject.rootPath,
         })
       )
@@ -136,7 +136,7 @@ export function useWorkbenchProjectIndexController({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.workbench.indexWorkbenchProject({
+        await workbenchHost.kernel.project.indexWorkbenchProject({
           projectRoot: owningProjectRoot,
           maxDepth: 4,
           maxFiles: 120,
@@ -198,7 +198,7 @@ export function useWorkbenchProjectIndexController({
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.startWorkbenchProjectAiIndex({
+          await workbenchHost.kernel.project.startWorkbenchProjectAiIndex({
             projectRoot: owningProject.rootPath,
             maxDepth: 4,
             maxFiles: 120,
@@ -252,7 +252,7 @@ export function useWorkbenchProjectIndexController({
   useEffect(() => {
     if (!enabled) return
 
-    return rendererIpc.workbench.onWorkbenchProjectAiIndexStatusChanged((event) => {
+    return workbenchHost.kernel.project.onWorkbenchProjectAiIndexStatusChanged((event) => {
       const currentProject = activeProjectRef.current
       if (
         !currentProject ||

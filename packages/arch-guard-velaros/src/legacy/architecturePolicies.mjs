@@ -20,7 +20,6 @@ const APP_SHARED_IMPORT_ALLOWLIST = new Set([
   '@shared/constants/windows',
   '@shared/constants/workspaceAgentSignals',
   '@shared/extensions',
-  '@shared/workbenchLanguageServices',
 ])
 
 function buildSharedCoreDirectImportMap() {
@@ -99,7 +98,6 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
   'extensions.ts',
   'types/globals.d.ts',
   'types/velaros-globals.d.ts',
-  'workbenchLanguageServices.ts',
 ])
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
@@ -107,7 +105,6 @@ const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   'src/main/Ipc.ts',
   'src/main/bootstrap/Runtime.ts',
   'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
-  'src/renderer/src/features/workbench/models/editor/workbenchLanguageServiceModel.ts',
   'src/renderer/src/hooks/ahooks.ts',
   'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
   'src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',

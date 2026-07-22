@@ -16,13 +16,47 @@ import type {
   WorkbenchReadFileResult,
 } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { useWorkbenchProductRuntime } from '@velaros/workbench/composition'
+import { useWorkbenchKeyboardShortcuts } from '@velaros/workbench/hooks/useWorkbenchKeyboardShortcuts'
+import { useWorkbenchKeymapController } from '@velaros/workbench/hooks/useWorkbenchKeymapController'
+import { useWorkbenchLayoutController } from '@velaros/workbench/hooks/useWorkbenchLayoutController'
+import { useWorkbenchPreferences } from '@velaros/workbench/hooks/useWorkbenchPreferences'
+import { useWorkbenchProjectGitSettings } from '@velaros/workbench/hooks/useWorkbenchProjectGitSettings'
+import { useWorkbenchProjectRunSettings } from '@velaros/workbench/hooks/useWorkbenchProjectRunSettings'
+import { useWorkbenchStandaloneProjectSync } from '@velaros/workbench/hooks/useWorkbenchStandaloneProjectSync'
+import { useWorkbenchSurfaceState } from '@velaros/workbench/hooks/useWorkbenchSurfaceState'
+import { workbenchHost } from '@velaros/workbench/host'
+import { resolveWorkbenchChatWorkspacePath } from '@velaros/workbench/models/chat/workbenchChatWorkspacePath'
+import { getWorkbenchCommandStatusLabel } from '@velaros/workbench/models/commands/workbenchCommandStatusModel'
+import { inferPackageManagerCommand } from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
+import { inferWorkbenchPackageManagerForPackageJsonPath } from '@velaros/workbench/models/commands/workbenchPackageScriptCommand'
+import {
+  buildWorkbenchEditorAnimationPlan,
+  buildWorkbenchEditorDeleteFrame,
+  buildWorkbenchEditorTypeFrame,
+  type WorkbenchEditorAutomationState,
+} from '@velaros/workbench/models/editor/workbenchEditorAutomation'
+import { buildWorkbenchPackageScriptRunActions } from '@velaros/workbench/models/editor/workbenchPackageScriptRunGutter'
+import { resolveWorkbenchGitSurfacesActive } from '@velaros/workbench/models/git/workbenchGitSurfaceActivation'
+import { saveLightEditorTab } from '@velaros/workbench/models/lightEditorModel'
+import {
+  clearWorkbenchProjectAiIndexDecision,
+  getWorkbenchProjectAiIndexDecision,
+  setWorkbenchProjectAiIndexDecision,
+} from '@velaros/workbench/models/project/workbenchProjectAiIndexDecision'
+import {
+  createTransientWorkbenchProject,
+  ensureWorkbenchProjectRegistered,
+  normalizeWorkbenchProjectList,
+  type WorkbenchProject,
+} from '@velaros/workbench/models/project/workbenchProjects'
+import type { PersistedWorkbenchEditorCursor } from '@velaros/workbench/models/project/workbenchProjectSessionModel'
+import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { dispatchOnboardingWorkbenchCodeGraphDecision } from '@utils/onboarding/onboardingInteractionEvents'
 import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
@@ -36,43 +70,9 @@ import { useWorkbenchController } from '@/features/workbench/hooks/useWorkbenchC
 import { useWorkbenchEditorNavigationState } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
 import { useWorkbenchGitState } from '@/features/workbench/hooks/useWorkbenchGitState'
-import { useWorkbenchKeyboardShortcuts } from '@/features/workbench/hooks/useWorkbenchKeyboardShortcuts'
-import { useWorkbenchKeymapController } from '@/features/workbench/hooks/useWorkbenchKeymapController'
-import { useWorkbenchLayoutController } from '@/features/workbench/hooks/useWorkbenchLayoutController'
-import { useWorkbenchPreferences } from '@/features/workbench/hooks/useWorkbenchPreferences'
-import { useWorkbenchProjectGitSettings } from '@/features/workbench/hooks/useWorkbenchProjectGitSettings'
-import { useWorkbenchProjectRunSettings } from '@/features/workbench/hooks/useWorkbenchProjectRunSettings'
 import { useWorkbenchProjectSessionPersistence } from '@/features/workbench/hooks/useWorkbenchProjectSessionPersistence'
-import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/useWorkbenchStandaloneProjectSync'
-import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
-import { resolveWorkbenchChatWorkspacePath } from '@/features/workbench/models/chat/workbenchChatWorkspacePath'
-import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
-import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
-import { inferWorkbenchPackageManagerForPackageJsonPath } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
-import {
-  buildWorkbenchEditorAnimationPlan,
-  buildWorkbenchEditorDeleteFrame,
-  buildWorkbenchEditorTypeFrame,
-  type WorkbenchEditorAutomationState,
-} from '@/features/workbench/models/editor/workbenchEditorAutomation'
-import { buildWorkbenchPackageScriptRunActions } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
-import { resolveWorkbenchGitSurfacesActive } from '@/features/workbench/models/git/workbenchGitSurfaceActivation'
-import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
-import {
-  clearWorkbenchProjectAiIndexDecision,
-  getWorkbenchProjectAiIndexDecision,
-  setWorkbenchProjectAiIndexDecision,
-} from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
-import {
-  createTransientWorkbenchProject,
-  ensureWorkbenchProjectRegistered,
-  normalizeWorkbenchProjectList,
-  type WorkbenchProject,
-} from '@/features/workbench/models/project/workbenchProjects'
-import type { PersistedWorkbenchEditorCursor } from '@/features/workbench/models/project/workbenchProjectSessionModel'
-import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { rendererIpc } from '@/ipc'
+import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
 const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
@@ -240,12 +240,11 @@ export function useStandaloneWorkbenchPageModel(
   const surfaceMode = optionRecord?.surface ?? 'standalone'
   const shouldPersistProjectList =
     surfaceMode === 'standalone' && (!rootLockedProject || registerLockedProject)
-  const translate = useStableGlobalMessageTranslate()
+  const translate = useStableWorkbenchMessageTranslate()
   const { locale, t } = translate
   const {
-    execution: { defaultEditor },
-    git: { config: globalGitConfig },
-  } = useSystemConfig()
+    config: { defaultEditor, git: globalGitConfig },
+  } = useWorkbenchProductRuntime()
   const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
   const shouldUseProjectSession = surfaceMode === 'standalone'
   const codeGraphResourceAvailable = useCodeGraphResourceAvailability()
@@ -395,7 +394,7 @@ export function useStandaloneWorkbenchPageModel(
       }
 
       const file = Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
+        await workbenchHost.kernel.project.readWorkbenchFile({
           projectRoot: activeProject.rootPath,
           path: command.path,
           maxChars: 1_500_000,
@@ -441,7 +440,7 @@ export function useStandaloneWorkbenchPageModel(
       signal.throwIfAborted()
       updateWorkbenchEditorAutomation(event.commandId, { phase: 'saving', progress: 0.92 })
       const saved = Result.unwrap(
-        await rendererIpc.workbench.saveWorkbenchFile({
+        await workbenchHost.kernel.project.saveWorkbenchFile({
           projectRoot: activeProject.rootPath,
           path: command.path,
           content: targetContent,
@@ -554,7 +553,7 @@ export function useStandaloneWorkbenchPageModel(
         }
 
         updateWorkbenchEditorAutomation(event.commandId, { phase: 'finishing', progress: 1 })
-        await rendererIpc.workbench.acknowledgeWorkbenchEditorCommand({
+        await workbenchHost.kernel.project.acknowledgeWorkbenchEditorCommand({
           commandId: event.commandId,
           success: true,
           message: `Workbench 编辑器已完成 ${command.action} 命令。`,
@@ -569,7 +568,7 @@ export function useStandaloneWorkbenchPageModel(
           action: event.command.action,
           error: appError,
         })
-        await rendererIpc.workbench.acknowledgeWorkbenchEditorCommand({
+        await workbenchHost.kernel.project.acknowledgeWorkbenchEditorCommand({
           commandId: event.commandId,
           success: false,
           message: appError.message,
@@ -585,7 +584,7 @@ export function useStandaloneWorkbenchPageModel(
     }
   )
   useEffect(
-    () => rendererIpc.workbench.onWorkbenchEditorCommand(handleWorkbenchEditorCommand),
+    () => workbenchHost.kernel.project.onWorkbenchEditorCommand(handleWorkbenchEditorCommand),
     [handleWorkbenchEditorCommand]
   )
   useEffect(
@@ -840,7 +839,7 @@ export function useStandaloneWorkbenchPageModel(
 
     try {
       Result.unwrap(
-        await rendererIpc.workspace.initializeWorkspaceGitRepository(gitState.sessionId)
+        await workbenchHost.kernel.workspace.initializeWorkspaceGitRepository(gitState.sessionId)
       )
       await refreshProjectAndGit()
       translate.messageLatest.current.success({
@@ -867,8 +866,8 @@ export function useStandaloneWorkbenchPageModel(
 
     try {
       const saved = await saveLightEditorTab(tab, {
-        saveWorkbenchFile: (request) => rendererIpc.workbench.saveWorkbenchFile(request),
-        writeLocalAttachmentFile: (request) => rendererIpc.chat.writeLocalAttachmentFile(request),
+        saveWorkbenchFile: (request) => workbenchHost.kernel.project.saveWorkbenchFile(request),
+        writeLocalAttachmentFile: (request) => workbenchHost.kernel.sessions.writeLocalAttachmentFile(request),
       })
       editorNavigation.patchLightTabMetadata(saved)
       translate.messageLatest.current.success({
@@ -907,7 +906,7 @@ export function useStandaloneWorkbenchPageModel(
 
     try {
       const file = Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
+        await workbenchHost.kernel.project.readWorkbenchFile({
           projectRoot: entry.rootPath,
           path: entry.path,
           maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
@@ -948,7 +947,7 @@ export function useStandaloneWorkbenchPageModel(
     if (defaultEditor !== SystemDefaultEditorLightId) {
       try {
         Result.unwrap(
-          await rendererIpc.workspace.openPath(gitState.sessionId, getFileChangeOpenPath(entry))
+          await workbenchHost.kernel.workspace.openPath(gitState.sessionId, getFileChangeOpenPath(entry))
         )
       } catch (error) {
         const appError = AppError.from(error)
@@ -972,7 +971,7 @@ export function useStandaloneWorkbenchPageModel(
     const projectRoot = entry.rootPath ?? activeProject.rootPath
     try {
       const file = Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
+        await workbenchHost.kernel.project.readWorkbenchFile({
           projectRoot,
           path: entry.path,
           maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
@@ -1028,7 +1027,7 @@ export function useStandaloneWorkbenchPageModel(
   const activeProjectRootPathLatest = useLatest(workbench.activeProject?.rootPath)
   useEffect(
     () =>
-      rendererIpc.chat.onHookSendTask((event) => {
+      workbenchHost.kernel.sessions.onHookSendTask((event) => {
         const projectRoot = event.workbenchProjectRoot?.trim()
         const activeRootPath = activeProjectRootPathLatest.current
         if (!projectRoot || !activeRootPath) return
@@ -1076,7 +1075,7 @@ export function useStandaloneWorkbenchPageModel(
 
     try {
       Result.unwrap(
-        await rendererIpc.workbench.readWorkbenchFile({
+        await workbenchHost.kernel.project.readWorkbenchFile({
           projectRoot: project.rootPath,
           path: WORKBENCH_NATIVE_AI_RULES_PATH,
           maxChars: 1,
@@ -1089,7 +1088,7 @@ export function useStandaloneWorkbenchPageModel(
       })
       try {
         Result.unwrap(
-          await rendererIpc.workbench.createWorkbenchEntry({
+          await workbenchHost.kernel.project.createWorkbenchEntry({
             projectRoot: project.rootPath,
             parentPath: '.',
             name: '.velar',
@@ -1124,7 +1123,7 @@ export function useStandaloneWorkbenchPageModel(
             ].join('\n')
 
       Result.unwrap(
-        await rendererIpc.workbench.saveWorkbenchFile({
+        await workbenchHost.kernel.project.saveWorkbenchFile({
           projectRoot: project.rootPath,
           path: WORKBENCH_NATIVE_AI_RULES_PATH,
           content,

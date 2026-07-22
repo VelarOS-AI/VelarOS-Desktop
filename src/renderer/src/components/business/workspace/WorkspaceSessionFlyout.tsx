@@ -6,22 +6,21 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-
-import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n'
-
-import {
-  BusinessCascadingMenu,
-  type BusinessCascadingMenuRenderProps,
-  BusinessCascadingMenuSelectedIndicator,
-} from '../menu'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlMainClassName,
   getTopBarControlPanelClassName,
   TopBarControlMain,
-} from '../topbar'
+} from '@velaros/ui/product/layout/TopBarControlFrame'
+import {
+  BusinessCascadingMenu,
+  type BusinessCascadingMenuRenderProps,
+  BusinessCascadingMenuSelectedIndicator,
+} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+
+import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n'
 
 import {
   getBrowserWorkspaceLabel,
@@ -85,8 +84,8 @@ export function WorkspaceSessionFlyout({
     : isBrowserStartPageActive
       ? 'browser'
       : activeRootEntry
-      ? 'project'
-      : null
+        ? 'project'
+        : null
   const selectedDetailItems =
     selectedDetailKind === 'browser'
       ? browserSiteUrls
@@ -106,7 +105,10 @@ export function WorkspaceSessionFlyout({
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
   const shouldShowTriggerLabel =
-    !!activeBrowserSiteContext || isBrowserStartPageActive || !!activeRootEntry || isSystemWorkspaceActive
+    !!activeBrowserSiteContext ||
+    isBrowserStartPageActive ||
+    !!activeRootEntry ||
+    isSystemWorkspaceActive
   const triggerDisplayLabel = activeRootLabel
 
   function renderSourceTag({
@@ -155,7 +157,8 @@ export function WorkspaceSessionFlyout({
           sourceClassName: styles.sourceTagSession,
           sourceLabel: t('workspace.systemRoot'),
         })}
-      {!activeBrowserSiteContext && !!activeRootEntry &&
+      {!activeBrowserSiteContext &&
+        !!activeRootEntry &&
         renderSourceTag({
           label: triggerDisplayLabel,
           sourceClassName: styles.sourceTagProject,
@@ -281,9 +284,7 @@ export function WorkspaceSessionFlyout({
                   onSelectRoot(root.path)
                 }}
               >
-                <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-                  {label}
-                </span>
+                <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>{label}</span>
                 {renderSourceTag({
                   className: styles.menuSourceTag,
                   label,
@@ -335,9 +336,7 @@ export function WorkspaceSessionFlyout({
                   onSelectBrowserSite(url)
                 }}
               >
-                <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-                  {label}
-                </span>
+                <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>{label}</span>
                 {renderSourceTag({
                   className: styles.menuSourceTag,
                   label,
@@ -404,7 +403,8 @@ export function WorkspaceSessionFlyout({
 
   if (readOnly) return <TopBarControlMain className={cx('flyout')}>{trigger()}</TopBarControlMain>
 
-  if (!shouldUseGroupedLayout) return (
+  if (!shouldUseGroupedLayout)
+    return (
       <BusinessCascadingMenu
         open={open}
         onOpenChange={setFlyoutOpen}
@@ -428,9 +428,7 @@ export function WorkspaceSessionFlyout({
         {(menu) => (
           <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.flatPanel })}>
             {renderFlatWorkspaceItems(menu)}
-            {shouldShowEmptyState && (
-              <p className={styles.emptyText}>{t('workspace.empty')}</p>
-            )}
+            {shouldShowEmptyState && <p className={styles.emptyText}>{t('workspace.empty')}</p>}
             {error && <p className={styles.errorText}>{error}</p>}
           </div>
         )}
@@ -546,9 +544,7 @@ export function WorkspaceSessionFlyout({
               )
             ) : null}
 
-            {shouldShowEmptyState && (
-              <p className={styles.emptyText}>{t('workspace.empty')}</p>
-            )}
+            {shouldShowEmptyState && <p className={styles.emptyText}>{t('workspace.empty')}</p>}
             {error && <p className={styles.errorText}>{error}</p>}
           </div>
 

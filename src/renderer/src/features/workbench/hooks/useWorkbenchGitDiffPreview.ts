@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitDiffResult } from '@velaros/core/types'
+import { workbenchHost } from '@velaros/workbench/host'
+import { resolveWorkbenchFullFileDiffContents } from '@velaros/workbench/models/git/workbenchGitDiffModel'
+import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
 
 import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { resolveWorkbenchFullFileDiffContents } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import { rendererIpc } from '@/ipc'
 
 const FullFileMaxChars = 1_000_000
 
@@ -34,7 +34,7 @@ async function readCurrentFileContent(
   path: string
 ): Promise<WorkbenchDiffFileContent> {
   const result = Result.unwrap(
-    await rendererIpc.workbench.readWorkbenchFile({
+    await workbenchHost.kernel.project.readWorkbenchFile({
       projectRoot,
       path,
       maxChars: FullFileMaxChars,
@@ -49,7 +49,7 @@ async function readHeadFileContent(
   path: string
 ): Promise<string> {
   const result = Result.unwrap(
-    await rendererIpc.workspace.getWorkspaceGitFileAtCommit(sessionId, {
+    await workbenchHost.kernel.workspace.getWorkspaceGitFileAtCommit(sessionId, {
       rootPath: projectRoot,
       commitSha: 'HEAD',
       path,
@@ -96,7 +96,7 @@ export function useWorkbenchGitDiffPreview({
         }
 
         const result = Result.unwrap(
-          await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
+          await workbenchHost.kernel.workspace.getWorkspaceGitDiff(sessionId, {
             rootPath: projectRoot,
             path: item.path,
             originalPath: item.originalPath,

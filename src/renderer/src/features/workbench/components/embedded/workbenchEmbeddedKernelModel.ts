@@ -2,6 +2,9 @@ import type {
   BrowserElementSelection,
   WorkbenchLanguageServiceDiagnostic,
 } from '@velaros/core/types'
+import type { WorkbenchGitDecorationMap } from '@velaros/workbench/models/git/workbenchGitModel'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
@@ -19,9 +22,6 @@ import type {
 import type { CommitPanelProps } from '@/features/workbench/components/git/CommitPanel'
 import type { WorkbenchAiChangeArchiveState } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 import type { WorkbenchDebugTab } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
-import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type {
   WorkbenchEditorProjectBundle,
   WorkbenchEditorSurfaceBundle,
