@@ -122,3 +122,34 @@ void describe('ConfigService provider-script availability', () => {
     })
   })
 })
+
+void describe('ConfigNormalizer web workspace sub-agent model', () => {
+  void test('defaults website dispatch_agent to Auto', () => {
+    const normalizer = new ConfigNormalizer()
+    const normalized = normalizer.normalizeStore({})
+
+    assert.deepEqual(normalized.system.auxiliaryModels.webAgentDispatch, {
+      provider: 'chat-config',
+      model: '',
+    })
+  })
+
+  void test('preserves an explicit provider and model selection', () => {
+    const normalizer = new ConfigNormalizer()
+    const normalized = normalizer.normalizeStore({
+      system: {
+        auxiliaryModels: {
+          webAgentDispatch: {
+            provider: 'openai',
+            model: 'gpt-5.5',
+          },
+        },
+      },
+    })
+
+    assert.deepEqual(normalized.system.auxiliaryModels.webAgentDispatch, {
+      provider: 'openai',
+      model: 'gpt-5.5',
+    })
+  })
+})

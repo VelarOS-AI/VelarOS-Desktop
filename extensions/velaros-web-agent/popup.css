@@ -89,6 +89,14 @@ button:disabled {
   background: #22a06b;
 }
 
+.status.disconnected {
+  color: #d92d20;
+}
+
+.status.disconnected .dot {
+  background: #d92d20;
+}
+
 .error {
   color: #d92d20;
 }

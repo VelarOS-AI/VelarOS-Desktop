@@ -25,6 +25,11 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
       model: '',
       enabled: true,
     },
+    // 官网工作区调用 dispatch_agent 时默认沿用 Desktop 既有团队模型路由。
+    webAgentDispatch: {
+      provider: 'chat-config',
+      model: '',
+    },
     // 编辑器 Tab 内联补全。默认沿用主聊天服务商与密钥；model 留空表示自动挑该服务商下更快的补全型号。
     editorTabCompletion: {
       provider: 'chat-config',

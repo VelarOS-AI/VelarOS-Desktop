@@ -4,6 +4,7 @@ const pairButton = document.querySelector('#pair-button')
 const connected = document.querySelector('#connected')
 const disconnectButton = document.querySelector('#disconnect-button')
 const bindingLabel = document.querySelector('#binding-label')
+const bindingStatus = document.querySelector('#binding-status')
 const errorLabel = document.querySelector('#error')
 const tabStatus = document.querySelector('#tab-status')
 
@@ -34,7 +35,7 @@ async function requestLocalNetworkPermission() {
           if (error) reject(error)
           else resolve(value)
         }
-        const onOpen = () => socket.send(JSON.stringify({ version: 1, type: 'probe' }))
+        const onOpen = () => socket.send(JSON.stringify({ version: 2, type: 'probe' }))
         const onMessage = (event) => {
           const message = JSON.parse(event.data)
           if (message.type === 'hello' && message.service === 'velaros-external-agent')
@@ -59,37 +60,57 @@ async function requestLocalNetworkPermission() {
 }
 
 function describeTab(tab) {
-  if (!tab?.supported) return {
+  if (!tab?.supported)
+    return {
       text: '当前标签页不是 ChatGPT，请先打开并登录 chatgpt.com。',
       warning: true,
     }
   return {
-    text: '已检测到 ChatGPT。连接不会修改当前网页对话。',
+    text: '已检测到 ChatGPT。连接后可使用 VelarOS Kernel。',
     warning: false,
   }
+}
+
+function describeAppEdition(value) {
+  if (value === 'development') return '开发版'
+  if (value === 'preview') return '预览版'
+  if (value === 'test') return '测试版'
+  if (value === 'stable') return '正式版'
+  return ''
 }
 
 function render(response) {
   const state = response?.ok === false ? null : response
   if (state) lastResponse = response
-  const isConnected = Boolean(state?.connected)
-  pairForm.hidden = isConnected
-  connected.hidden = !isConnected
-  if (isConnected) {
-    bindingLabel.textContent = `${state.binding?.modelLabel || 'ChatGPT'} · 已接入 VelarOS`
-    tabStatus.textContent = '网页模型已连接，交互内容仅在 VelarOS 中显示。'
-    tabStatus.classList.remove('warning')
-  } else if (state) {
-    const description = describeTab(state.tab)
+  const displayState = state || lastResponse
+  const deviceEntry = displayState?.devices?.[0] || null
+  const binding = deviceEntry?.device || displayState?.binding
+  const isPaired = Boolean(displayState?.paired ?? binding)
+  const isConnected = Boolean(deviceEntry?.connected ?? displayState?.connected)
+  pairForm.hidden = isPaired
+  connected.hidden = !isPaired
+  if (isPaired) {
+    const version = String(binding?.appVersion || '').trim().replace(/^v/u, '')
+    const edition = describeAppEdition(binding?.appEdition)
+    const identity = ['VelarOS', edition, version ? `v${version}` : ''].filter(Boolean).join(' ')
+    bindingLabel.textContent = `${identity} ${isConnected ? '已连接' : '已断开'}`
+    bindingStatus.classList.toggle('disconnected', !isConnected)
+    tabStatus.hidden = true
+  } else if (displayState) {
+    tabStatus.hidden = false
+    const description = describeTab(displayState.tab)
     tabStatus.textContent = description.text
     tabStatus.classList.toggle('warning', description.warning)
   }
 
-  const error = response?.ok === false ? response.error : state?.lastError
-  errorLabel.hidden = !error
-  errorLabel.textContent = error || ''
-  pairButton.disabled = busy || Boolean(state && !state.tab?.supported)
-  pairButton.textContent = busy ? '正在连接…' : '连接到 VelarOS'
+  const error = response?.ok === false ? response.error : displayState?.lastError
+  bindingStatus.title = isPaired && !isConnected && error ? error : ''
+  errorLabel.hidden = !error || isPaired
+  errorLabel.textContent = !isPaired && error ? error : ''
+  pairButton.disabled = busy || Boolean(displayState && !displayState.tab?.supported)
+  pairButton.textContent = busy
+    ? '正在连接…'
+    : '连接到 VelarOS'
   disconnectButton.disabled = busy
   disconnectButton.textContent = busy ? '正在断开…' : '断开连接'
 }

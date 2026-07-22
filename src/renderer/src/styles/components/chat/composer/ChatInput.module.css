@@ -977,6 +977,12 @@
   padding: 4px var(--ui-space-control-x-sm) 10px;
 }
 
+.composerModelMenuItemMeta {
+  margin-inline-start: auto;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
 .composerTierSlider {
   --tier-track: rgba(var(--primary-rgb), 0.12);
   --tier-fill: var(--primary);
@@ -1624,4 +1630,55 @@
 
 .spinIcon {
   @apply animate-spin;
+}
+.providerCapabilityToolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.providerCapabilityButton {
+  min-height: 1.75rem;
+  border-radius: 0.65rem;
+  color: var(--color-text-secondary);
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.providerCapabilityButton[data-active='true'] {
+  color: var(--color-accent-primary);
+  background: color-mix(in srgb, var(--color-accent-primary) 10%, transparent);
+}
+
+.providerCapabilityChoice,
+.providerCapabilityMenuChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.providerCapabilityChoice select,
+.providerCapabilityMenuChoice select {
+  max-width: 10rem;
+  border: 0;
+  outline: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+  font: inherit;
+}
+
+.providerCapabilityMenuChoice {
+  width: 100%;
+  min-height: 2.25rem;
+  justify-content: flex-start;
+  border-radius: 0.55rem;
+  padding-inline: 0.65rem;
+}
+
+.providerCapabilityMenuChoice {
+  justify-content: space-between;
 }

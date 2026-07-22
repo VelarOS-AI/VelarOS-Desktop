@@ -2,7 +2,12 @@ import type { ToolCategoryId } from '../types/tool'
 
 import { WorkspaceSpaceKind } from './workspaceSpaces'
 
-type ToolSpaceCategoryScope = 'shared' | 'system' | 'project' | 'browser' | 'virtual'
+type ToolSpaceCategoryScope =
+  | 'shared'
+  | 'system'
+  | 'project'
+  | 'browser'
+  | 'virtual'
 type ToolSpaceCategoryTier = 'resident' | 'space-base' | 'space-extension' | 'on-demand'
 type ToolSpaceCategoryDenyReason =
   | 'space-mismatch'

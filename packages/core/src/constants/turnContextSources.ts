@@ -22,6 +22,7 @@ export const TurnContextSourcesBySpace: Record<WorkspaceSpaceKind, readonly Turn
     'memory.recall',
   ],
   [WorkspaceSpaceKind.System]: ['task.lifecycle', 'memory.recall'],
+  // 官网会话的上下文由厂商会话持有；Desktop 不自动注入本地回合上下文。
 }
 
 /** anchors 心跳：载体消息距今达到该 user 轮数即强制重发（防旧轮被注意力路由摘要化）。 */

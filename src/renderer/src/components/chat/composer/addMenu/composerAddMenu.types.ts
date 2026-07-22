@@ -8,6 +8,7 @@ import type {
   ChatInputSkillOption,
   ComposerSubmenuId,
 } from '../chatInputTypes'
+import type { ChatComposerCapabilityControl } from '../ComposerCapabilityControls'
 
 export interface ComposerAddMenuChromeProps {
   disabled: boolean
@@ -61,5 +62,6 @@ export interface ComposerAddMenuProps {
   menu: ComposerAddMenuMenuProps
   attachments: ComposerAddMenuAttachmentsProps
   features: ComposerAddMenuFeaturesProps
+  capabilityControls?: readonly ChatComposerCapabilityControl[]
   density?: 'default' | 'compact'
 }

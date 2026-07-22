@@ -56,6 +56,7 @@ import {
   saveCollapsedSidebarFolderIds,
 } from './sidebarFolderCollapseStore'
 import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
+import { SidebarRemoteSessions } from './SidebarRemoteSessions'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import {
   getSidebarSessionKeyboardItemId,
@@ -113,6 +114,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     newSessionKind,
     activeSessionId,
     activeMemberSessionId,
+    activeSessionVisible,
     isDeleteDisabled,
     deletingSessionId,
     state,
@@ -890,6 +892,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                     session: member,
                     activeSessionId,
                     activeMemberSessionId,
+                    activeSessionVisible,
                     deletingSessionId,
                     hasRunningBackgroundTasks: runningSessionIds.has(member.memberSessionId),
                     onRefreshRunningBackgroundTasks: () => {
@@ -945,17 +948,20 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         onScroll={revealScrollBar}
       >
         {!collapsed && (
-          <Stack asChild gap="xs">
-            <ul
-              className={`${styles.sessionList} ${
-                visualKeyboardNavigationActive ? styles.sessionListKeyboardActive : ''
-              }`}
-              data-tour-id="sidebar-workspace-list"
-              aria-labelledby={sessionsLabelId}
-            >
-              {folderGroups.map((group) => renderFolderGroup(group))}
-            </ul>
-          </Stack>
+          <>
+            <SidebarRemoteSessions onNavigateChat={actions.onNavigateChat} />
+            <Stack asChild gap="xs">
+              <ul
+                className={`${styles.sessionList} ${
+                  visualKeyboardNavigationActive ? styles.sessionListKeyboardActive : ''
+                }`}
+                data-tour-id="sidebar-workspace-list"
+                aria-labelledby={sessionsLabelId}
+              >
+                {folderGroups.map((group) => renderFolderGroup(group))}
+              </ul>
+            </Stack>
+          </>
         )}
       </ScrollArea>
 

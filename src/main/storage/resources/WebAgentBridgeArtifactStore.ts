@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 import { appResourceRuntime } from '@velaros/core/appResourceRuntime'
@@ -7,15 +6,7 @@ import { appResourceRuntime } from '@velaros/core/appResourceRuntime'
 export interface WebAgentBridgeRuntimeSpec {
   packageRoot: string
   extensionRoot: string
-  providerScriptPath: string
   version: string
-}
-
-/** 资源插件脚本属于受校验的存储读取，统一留在 storage 边界内。 */
-export function readWebAgentBridgeProviderScript(
-  spec: WebAgentBridgeRuntimeSpec
-): Promise<string> {
-  return readFile(spec.providerScriptPath, 'utf8')
 }
 
 class WebAgentBridgeArtifactStore {
@@ -39,12 +30,7 @@ class WebAgentBridgeArtifactStore {
       for (const packageRoot of candidates) {
         const manifestPath = join(packageRoot, 'package.json')
         const extensionRoot = join(packageRoot, 'extension')
-        const providerScriptPath = join(packageRoot, 'provider-script.js')
-        if (
-          !existsSync(manifestPath) ||
-          !existsSync(join(extensionRoot, 'manifest.json')) ||
-          !existsSync(providerScriptPath)
-        )
+        if (!existsSync(manifestPath) || !existsSync(join(extensionRoot, 'manifest.json')))
           continue
         try {
           const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
@@ -77,7 +63,6 @@ class WebAgentBridgeArtifactStore {
           return {
             packageRoot,
             extensionRoot,
-            providerScriptPath,
             version: manifest.version.trim(),
           }
         } catch (error) {

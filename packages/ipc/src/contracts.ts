@@ -111,9 +111,9 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
   ExternalAgentBridgeSessionRequest,
-  ExternalAgentBridgeStartPairingRequest,
   ExternalAgentBridgeStatus,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
@@ -248,6 +248,8 @@ import type {
   WorkbenchIndexProjectResult,
   WorkbenchInlineCompletionRequest,
   WorkbenchInlineCompletionResult,
+  WorkbenchInstallLanguageGrammarRequest,
+  WorkbenchLanguageGrammarCatalog,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -303,10 +305,6 @@ import type {
 } from '@velaros/core/types'
 
 import type { IpcChannel } from './channels'
-import type {
-  WorkbenchInstallLanguageGrammarRequest,
-  WorkbenchLanguageGrammarCatalog,
-} from './workbenchLanguageGrammar'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -720,11 +718,11 @@ export type IpcRequestContracts = {
     Result<ExternalAgentBridgeStatus>
   >
   [IpcChannel.ExternalAgent_StartPairing]: IpcRequestContract<
-    ExternalAgentBridgeStartPairingRequest,
+    ExternalAgentBridgeDeviceRequest,
     Result<ExternalAgentBridgeStatus>
   >
   [IpcChannel.ExternalAgent_Disconnect]: IpcRequestContract<
-    ExternalAgentBridgeSessionRequest,
+    ExternalAgentBridgeDeviceRequest,
     Result<ExternalAgentBridgeStatus>
   >
   [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>

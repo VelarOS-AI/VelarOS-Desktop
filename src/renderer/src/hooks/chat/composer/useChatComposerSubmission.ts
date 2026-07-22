@@ -198,7 +198,7 @@ export function useChatComposerSubmission({
       )
       const browserElementContext =
         formatBrowserElementSelectionsForPrompt(browserElementSelections)
-      const submission = {
+      const submission: ChatComposerSubmission = {
         ...baseSubmission,
         displayText: baseSubmission.displayText,
         summary: baseSubmission.summary.isBlank

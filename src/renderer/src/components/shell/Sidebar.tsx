@@ -33,6 +33,7 @@ import {
   type PageSessionKind,
 } from '@/config/pages.config'
 import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
+import { clearRemoteSessionSelection } from '@/features/chat/remote-session/remoteSessionSelectionStore'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
@@ -176,6 +177,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     routeToDefaultPage()
   }
   const navigateToPage = (pageId: PageId): void => {
+    clearRemoteSessionSelection()
     const pageDefinition = getPageDefinition(pageId)
 
     if (
@@ -245,9 +247,13 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     }
   }, [])
   const activeSessionKind = sessionPane.mode
+  const activeSessionVisible =
+    isPageVisible(activePageDefinition, pageGateContext) &&
+    activePageDefinition.sessionKind === activeSessionKind
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onStartNewFolder: (): string => {
+      clearRemoteSessionSelection()
       const kind = resolveSidebarNewSessionKind({
         requestedKind: activeSessionKind ?? 'chat',
       })
@@ -256,6 +262,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
       return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
+      clearRemoteSessionSelection()
       const projectOptions = optionalWhenLazy(space === WorkspaceSpaceKind.Project, () => ({
         deferProjectBinding: true,
         forceNew: true,
@@ -271,8 +278,12 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onMoveSession: chatSessionList.moveSidebarFolderMember,
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
     onSetSessionPinned: chatSessionList.setSidebarFolderMemberPinned,
-    onSelectSession: chatSessionList.selectSession,
+    onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>): void => {
+      clearRemoteSessionSelection()
+      chatSessionList.selectSession(sessionId, memberSessionId)
+    },
     onArchiveFolder: chatSessionList.archiveSession,
+    onArchiveWorkspace: chatSessionList.archiveWorkspace,
     onTerminateSessionBackgroundTasks: terminateSessionBackgroundTasks,
     onBeginRename: beginRename,
     onCommitRename: commitRename,
@@ -317,6 +328,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 newSessionKind: activeSessionKind,
                 activeSessionId: chatSessionList.activeSessionId,
                 activeMemberSessionId: chatSessionList.activeMemberSessionId,
+                activeSessionVisible,
                 isDeleteDisabled: chatSessionList.isStreaming,
                 deletingSessionId: chatSessionList.deletingSessionId,
                 state: sessionListState,

@@ -103,9 +103,9 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
   ExternalAgentBridgeSessionRequest,
-  ExternalAgentBridgeStartPairingRequest,
   ExternalAgentBridgeStatus,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
@@ -223,6 +223,8 @@ import type {
   WorkbenchIndexProjectResult,
   WorkbenchInlineCompletionRequest,
   WorkbenchInlineCompletionResult,
+  WorkbenchInstallLanguageGrammarRequest,
+  WorkbenchLanguageGrammarCatalog,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -301,10 +303,6 @@ import type {
   SystemListCliConnectorsRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
-import type {
-  WorkbenchInstallLanguageGrammarRequest,
-  WorkbenchLanguageGrammarCatalog,
-} from './workbenchLanguageGrammar'
 
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
@@ -495,10 +493,10 @@ export interface RendererIpcMethodTable {
     request: ExternalAgentBridgeSessionRequest
   ) => Promise<Result<ExternalAgentBridgeStatus>>
   startExternalAgentBridgePairing: (
-    request: ExternalAgentBridgeStartPairingRequest
+    request: ExternalAgentBridgeDeviceRequest
   ) => Promise<Result<ExternalAgentBridgeStatus>>
   disconnectExternalAgentBridge: (
-    request: ExternalAgentBridgeSessionRequest
+    request: ExternalAgentBridgeDeviceRequest
   ) => Promise<Result<ExternalAgentBridgeStatus>>
   onExternalAgentBridgeEvent: (listener: (event: ExternalAgentBridgeEvent) => void) => () => void
   listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>

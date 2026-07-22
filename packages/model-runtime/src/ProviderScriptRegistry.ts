@@ -30,7 +30,6 @@ import {
   resolveReasoningBudget,
   resolveReasoningEffort,
 } from './ThinkingDepthModelOptions'
-import type { WebRemoteModelHostEvent, WebRemoteModelRequest } from './WebRemoteModelProtocol'
 
 type ProviderScriptConfigEntry =
   | string
@@ -51,10 +50,6 @@ export interface ProviderScriptHostBridge {
   openExternal(url: string): Promise<void> | void
   getUserDataPath(): string
   getAppVersion(): string
-  openExternalAgentModelStream(
-    request: WebRemoteModelRequest,
-    signal?: AbortSignal
-  ): Promise<ReadableStream<WebRemoteModelHostEvent>>
 }
 
 export interface ProviderScriptRegistryOptions {
@@ -112,7 +107,6 @@ export interface ProviderScriptHelpers {
     openExternal: ProviderScriptHostBridge['openExternal']
     getUserDataPath: ProviderScriptHostBridge['getUserDataPath']
     getAppVersion: ProviderScriptHostBridge['getAppVersion']
-    openExternalAgentModelStream: ProviderScriptHostBridge['openExternalAgentModelStream']
   }
   reasoning: {
     isReasoningDisabledByLevel: typeof isReasoningDisabledByLevel
@@ -530,8 +524,6 @@ class ProviderScriptRegistry {
         openExternal: (url) => this.openExternal(url),
         getUserDataPath: () => this.getUserDataPath(),
         getAppVersion: () => this.getAppVersion(),
-        openExternalAgentModelStream: (request, signal) =>
-          this.openExternalAgentModelStream(request, signal),
       },
       reasoning: {
         isReasoningDisabledByLevel,
@@ -574,16 +566,6 @@ class ProviderScriptRegistry {
     }
   }
 
-  private openExternalAgentModelStream(
-    request: WebRemoteModelRequest,
-    signal?: AbortSignal
-  ): Promise<ReadableStream<WebRemoteModelHostEvent>> {
-    const openStream = this.hostBridge.openExternalAgentModelStream
-    if (!openStream) {
-      throw new AppError('UNAVAILABLE', '网页模型桥宿主尚未完成初始化。')
-    }
-    return openStream(request, signal)
-  }
 }
 
 class ProviderScriptModelAdapter extends ModelAdapter {

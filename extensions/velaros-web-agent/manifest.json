@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "VelarOS Web Agent Bridge (Internal)",
-  "version": "0.3.9",
+  "version": "0.8.0",
   "minimum_chrome_version": "147",
-  "description": "Connects ChatGPT to VelarOS as a private temporary AI SDK model transport.",
-  "permissions": ["storage", "tabs", "activeTab", "scripting"],
+  "description": "Connects ChatGPT conversations to the headless VelarOS Kernel and Desktop surfaces.",
+  "permissions": ["storage", "tabs", "activeTab", "scripting", "alarms"],
   "host_permissions": ["https://chatgpt.com/*", "http://127.0.0.1/*"],
   "background": {
     "service_worker": "background.js"
@@ -22,7 +22,7 @@
     },
     {
       "matches": ["https://chatgpt.com/*"],
-      "js": ["content/chatgpt-network.js"],
+      "js": ["content/chatgpt-network.js", "content/provider-surface-ui.js"],
       "run_at": "document_start",
       "world": "ISOLATED"
     }

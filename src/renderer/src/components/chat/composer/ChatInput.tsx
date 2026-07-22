@@ -81,6 +81,7 @@ import type {
   ChatVirtualPasteReference,
 } from './chatInputTypes'
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
+import type { ChatComposerCapabilityControl } from './ComposerCapabilityControls'
 import { ComposerCommentMentionMenu } from './ComposerCommentMentionMenu'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
@@ -167,6 +168,10 @@ export interface ChatInputChromeControl {
   rightActions?: React.ReactNode
   submitSlot?: React.ReactNode
   bottomSlot?: React.ReactNode
+  beforeInput?: React.ReactNode
+  afterInput?: React.ReactNode
+  /** 注入既有“+”菜单的通用能力；不传时保持原菜单结构。 */
+  menuCapabilityControls?: readonly ChatComposerCapabilityControl[]
   hideSubmit?: boolean
 }
 
@@ -215,6 +220,7 @@ const EmptySelectedCommentIds: string[] = []
 const EmptyManualTestPrompts: ChatInputManualTestPromptOption[] = []
 const EmptyFollowUpSuggestions: ChatSuggestionItem[] = []
 const EmptyVirtualPasteReferences: ChatVirtualPasteReference[] = []
+const EmptyCapabilityControls: ChatComposerCapabilityControl[] = []
 
 function markFirstChatComposerCommit(): void {
   const performance = globalThis.performance
@@ -341,6 +347,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     rightActions,
     submitSlot,
     bottomSlot,
+    beforeInput,
+    afterInput,
+    menuCapabilityControls = EmptyCapabilityControls,
     hideSubmit = false,
   } = control.chrome ?? {}
   const { isStreaming = false, canStop = false, onStop } = control.streaming ?? {}
@@ -1035,6 +1044,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     menu: composerAddMenuNavigationInput,
     attachments: composerAddMenuAttachmentInput,
     features: composerAddMenuFeatureInput,
+    capabilityControls: menuCapabilityControls,
   })
 
   return (
@@ -1107,6 +1117,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         disabled={composerDisabled}
       />
 
+      {beforeInput}
       <ChatInputCore
         filePreview={
           <ComposerFilePreview
@@ -1124,6 +1135,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             placement="legacy"
             t={t}
             disabled={composerDisabled}
+            capabilityControls={menuCapabilityControls}
             planModeActive={selectedPromptFeatures.has('plan')}
             proposalModeActive={selectedPromptFeatures.has('proposal')}
             goalModeActive={goalMode}
@@ -1265,6 +1277,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
           </>
         }
       />
+      {afterInput}
 
       <ChatInputActionRow
         leading={
@@ -1283,6 +1296,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                 placement="persistent"
                 t={t}
                 disabled={composerDisabled}
+                capabilityControls={menuCapabilityControls}
                 planModeActive={selectedPromptFeatures.has('plan')}
                 proposalModeActive={selectedPromptFeatures.has('proposal')}
                 goalModeActive={goalMode}

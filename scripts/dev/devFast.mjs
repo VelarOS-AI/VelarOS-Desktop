@@ -12,6 +12,12 @@ import { resolveConfig } from 'electron-vite'
 import { build as esbuild } from 'esbuild'
 import { createLogger, createServer } from 'vite'
 
+import {
+  packageWebAgentBridgeForDev,
+  WebAgentBridgeSourceDir,
+  webAgentBridgeHotReloadEnabled,
+} from './webAgentBridgeHotReload.mjs'
+
 const require = createRequire(import.meta.url)
 
 const WorkspaceAliases = {
@@ -24,6 +30,7 @@ const WorkspaceAliases = {
   '@velaros/memory': './packages/memory/src',
   '@velaros/office-tools': './packages/office-tools/src',
   '@velaros/system-tools': './packages/system-tools/src',
+  '@velaros/workbench': './packages/workbench/src',
   '@velaros/workspace': './packages/workspace/src',
   '@shared': './src/shared',
 }
@@ -553,6 +560,7 @@ async function startRendererAndElectron(options) {
 
   const server = await createServer(rendererConfig)
   await server.listen()
+  if (webAgentBridgeHotReloadEnabled()) watchWebAgentBridgeExtension(options, server)
   const serverConfig = server.config.server
   const protocol = serverConfig.https ? 'https:' : 'http:'
   const host = resolveRendererHost(serverConfig.host)
@@ -609,6 +617,38 @@ async function startRendererAndElectron(options) {
   process.once('SIGTERM', () => {
     void close().finally(() => process.exit(0))
   })
+}
+
+function watchWebAgentBridgeExtension(options, server) {
+  const sourceRoot = resolve(options.root, WebAgentBridgeSourceDir)
+  server.watcher.add(sourceRoot)
+
+  let timer
+  let packageChain = Promise.resolve()
+  const schedulePackage = (filePath) => {
+    const resolvedFilePath = resolve(options.root, filePath)
+    if (resolvedFilePath !== sourceRoot && !resolvedFilePath.startsWith(sourceRoot + sep)) return
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      packageChain = packageChain
+        .catch(() => undefined)
+        .then(async () => {
+          await packageWebAgentBridgeForDev(options.root)
+          server.config.logger.info(
+            'web agent bridge extension updated; refresh the ChatGPT page to load it'
+          )
+        })
+        .catch((error) => {
+          server.config.logger.error(
+            `error updating web agent bridge extension:\n${error.stack ?? error.message}`
+          )
+        })
+    }, 100)
+  }
+
+  server.watcher.on('add', schedulePackage)
+  server.watcher.on('change', schedulePackage)
+  server.watcher.on('unlink', schedulePackage)
 }
 
 function watchElectronEntrypoints(options, server, electronRuntime) {
@@ -724,6 +764,11 @@ async function main() {
   if (!process.env.VELAROS_SKILL_MARKET_BASE?.trim()) {
     await import('../build/packageSkillMarket.mjs')
     process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(join(options.root, 'dist-skills')).href
+  }
+
+  if (webAgentBridgeHotReloadEnabled()) {
+    await packageWebAgentBridgeForDev(options.root)
+    logger.info('web agent bridge extension hot reload is active')
   }
 
   await cleanupStaleElectronProcessGroup()

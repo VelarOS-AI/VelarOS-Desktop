@@ -1,6 +1,7 @@
 import { QuestionMarkIcon } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 
+import { cn } from '@velaros/ui/lib/cn'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
@@ -78,6 +79,24 @@ export function ComposerMenuItemBody({
     <span className={styles.composerMenuItemBody}>
       <Text className={styles.composerMenuItemBodyLabel}>{label}</Text>
       {!!helpContent && <ComposerMenuHelpIcon content={helpContent} />}
+    </span>
+  )
+}
+
+export function ComposerMenuSwitchIndicator({ checked }: { checked: boolean }): ReactElement {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="switch"
+      data-state={checked ? 'checked' : 'unchecked'}
+      className={cn(
+        'velar-switch',
+        'velar-switch-tone-default',
+        'velar-switch-size-xs',
+        styles.composerMenuSwitch
+      )}
+    >
+      <span className="velar-switch-thumb" />
     </span>
   )
 }

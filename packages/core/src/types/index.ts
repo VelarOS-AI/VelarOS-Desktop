@@ -7,6 +7,7 @@ import type {
   AgentSurfaceId,
   ChatPromptFeatureId,
   DebugModelMessage,
+  StreamAssistantGeneratedFilePayload,
   StreamAssistantRawPayload,
   StreamToolResultEffects,
   StreamToolResultModelImage,
@@ -73,6 +74,7 @@ export * from './systemTool'
 export * from './team'
 export * from './tool'
 export * from './turnContext'
+export * from './webConversation'
 export * from './workbench'
 export * from './workspace'
 
@@ -162,6 +164,24 @@ export interface HtmlArtifactBlock {
   updatedAt?: number
 }
 
+export interface AssistantGeneratedFileBlock {
+  type: 'assistant-generated-file'
+  id: string
+  mediaType: string
+  data?: string
+  size: number
+  filename?: string
+  storedInWorkspace?: boolean
+}
+
+export interface AssistantSourceBlock {
+  type: 'assistant-source'
+  id: string
+  sourceType: 'url'
+  url: string
+  title?: string
+}
+
 export type HtmlArtifactRenderPatch =
   | { type: 'replace'; target?: string; html: string }
   | { type: 'append'; target?: string; html: string }
@@ -182,6 +202,8 @@ export type ContentBlock =
   | ThinkingBlock
   | ToolCallBlock
   | HtmlArtifactBlock
+  | AssistantGeneratedFileBlock
+  | AssistantSourceBlock
   | SystemToolInstallSuggestionBlock
   | CapabilityAutoApprovalNoticeBlock
   | UserActionCardBlock
@@ -1004,6 +1026,7 @@ export interface ChatSessionWorkspacePayloadSnapshot {
   assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
   widgetArtifacts?: Record<string, ChatSessionWidgetArtifactVersion>
+  generatedFiles?: Record<string, StreamAssistantGeneratedFilePayload>
 }
 
 export interface ChatPersistSessionWorkspacePayloadsRequest {
@@ -1114,6 +1137,11 @@ export interface ChatFolderRegistryEntry {
   sidebarOrder: Nullable<number>
   /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
   archivedAt?: LooseOptional<number>
+  /** 单独归档的工作区成员；成员仍留在 folder 中，恢复时可回到原位置。 */
+  archivedMembers?: Array<{
+    memberSessionId: string
+    archivedAt: number
+  }>
   surfaceScope: Nullable<{
     surface: 'workbench'
     projectRoot: string
@@ -1309,6 +1337,8 @@ export type ChatStreamNoticeEvent = {
     | 'system-tool-install'
     | 'scheduled-task-proposal'
     | 'flagged-task'
+    | 'assistant-generated-file'
+    | 'assistant-source'
   payload: unknown
 }
 

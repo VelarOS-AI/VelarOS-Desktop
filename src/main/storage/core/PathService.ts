@@ -109,6 +109,11 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), 'realtime-audio-credential.bin')
   }
 
+  /** 网页 Agent 桥的设备级恢复令牌；使用系统安全存储加密。 */
+  public getExternalAgentBridgeCredentialPath(): string {
+    return join(this.getRootDir(), 'external-agent-bridge-credential.bin')
+  }
+
   /** 哈吉米主动陪伴的本机决策/冷却账本。 */
   public getPetProactiveStatePath(): string {
     return join(this.getRootDir(), 'pet-proactive-state.json')

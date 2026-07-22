@@ -8,13 +8,13 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-
 import {
   BusinessCascadingMenu,
   BusinessCascadingMenuItem,
   BusinessCascadingSubmenuSection,
-} from '@components/business/menu'
-import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
+} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+
+import type { ModelSelectOption } from '@utils/model/modelOptions.utils'
 import {
   dispatchOnboardingComposerModelMenuOpened,
   OnboardingCloseComposerMenusEventName,
@@ -22,13 +22,21 @@ import {
 import type { MessageKey } from '@/i18n'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
-import type { ChatComposerModelSelectorControl } from './ChatComposer'
+import type {
+  ChatComposerModelSelectorControl,
+  ChatComposerProviderModelSelectOption,
+  ChatComposerReasoningControl,
+} from './ChatComposer'
 import type {
   ChatInputPureChatControl,
   ChatInputRunProfileControl,
   ChatInputThinkingDepthControl,
   ChatInputThinkingVisibilityControl,
 } from './chatInputTypes'
+import {
+  type ChatComposerCapabilityControl,
+  ComposerCapabilityControls,
+} from './ComposerCapabilityControls'
 import { ComposerTierSlider } from './ComposerTierSlider'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
@@ -46,10 +54,12 @@ interface ComposerThinkingDepthOption {
 export interface ComposerModelRunSelectorProps {
   t: (key: MessageKey) => string
   modelSelector?: ChatComposerModelSelectorControl
+  reasoning?: ChatComposerReasoningControl
   runProfile?: ChatInputRunProfileControl
   thinkingDepth?: ChatInputThinkingDepthControl
   thinkingVisibility?: ChatInputThinkingVisibilityControl
   pureChat?: ChatInputPureChatControl
+  capabilityControls?: ChatComposerCapabilityControl[]
   density?: 'default' | 'compact'
 }
 
@@ -72,7 +82,7 @@ const LegacyThinkingDepthOptions: ComposerThinkingDepthOption[] = [
 ]
 
 function getSelectedModelLabel(
-  providerOption: Nullable<ProviderModelSelectOption>,
+  providerOption: Nullable<ChatComposerProviderModelSelectOption>,
   model: string
 ): string {
   const selectedModel = providerOption?.models.find((option) => option.value === model)
@@ -80,8 +90,8 @@ function getSelectedModelLabel(
 }
 
 function getProviderModelDisplayLabel(
-  providerOption: ProviderModelSelectOption,
-  visibleProvider: Nullable<ProviderModelSelectOption>,
+  providerOption: ChatComposerProviderModelSelectOption,
+  visibleProvider: Nullable<ChatComposerProviderModelSelectOption>,
   selectedModel: string
 ): string {
   const model = resolveVisibleProviderModel(providerOption, visibleProvider, selectedModel)
@@ -90,8 +100,8 @@ function getProviderModelDisplayLabel(
 }
 
 function resolveVisibleProviderModel(
-  providerOption: ProviderModelSelectOption,
-  visibleProvider: Nullable<ProviderModelSelectOption>,
+  providerOption: ChatComposerProviderModelSelectOption,
+  visibleProvider: Nullable<ChatComposerProviderModelSelectOption>,
   selectedModel: string
 ): string {
   const candidate =
@@ -124,10 +134,12 @@ function MenuSectionHeader({ label, hint }: { label: string; hint: string }): Re
 function ComposerModelRunSelectorImpl({
   t,
   modelSelector,
+  reasoning,
   runProfile,
   thinkingDepth,
   thinkingVisibility,
   pureChat,
+  capabilityControls = [],
   density = 'default',
 }: ComposerModelRunSelectorProps): ReactElement {
   const featureAccess = useCloudFeatureAccess()
@@ -164,18 +176,27 @@ function ComposerModelRunSelectorImpl({
   const visibleRunProfileOptions = featureAccess.experimentalFeatures
     ? RunProfileOptions
     : RunProfileOptions.filter((option) => option.value !== 'expanded')
+  const selectedReasoningLabel =
+    reasoning?.summaryLabel ??
+    reasoning?.options.find((option) => option.value === reasoning.value)?.label
   const selectedRunProfileLabel = runProfile
     ? t(
         visibleRunProfileOptions.find((option) => option.value === visibleRunProfileValue)
           ?.labelKey ?? 'chat.composerRunProfile_auto'
       )
-    : t('chat.composerRunProfile_auto')
+    : (selectedReasoningLabel ?? t('chat.composerRunProfile_auto'))
+  const modelMenuCapabilityControls = capabilityControls.filter(
+    (control) => control.placement === 'model-menu'
+  )
   const disabled =
     (!modelSelector || modelSelector.disabled || modelSelector.providers.isEmpty) &&
     (!runProfile || runProfile.disabled) &&
+    (!reasoning || reasoning.disabled) &&
     (!thinkingDepth || thinkingDepth.disabled) &&
     (!thinkingVisibility || thinkingVisibility.disabled) &&
-    (!pureChat || pureChat.disabled)
+    (!pureChat || pureChat.disabled) &&
+    (modelMenuCapabilityControls.isEmpty ||
+      modelMenuCapabilityControls.every((control) => control.disabled))
   const handleOpenChange = useCallback((nextOpen: boolean): void => {
     setOpen(nextOpen)
     if (!nextOpen) setActiveProvider(null)
@@ -243,6 +264,11 @@ function ComposerModelRunSelectorImpl({
                 hint={t('chat.composerRunProfileHint')}
               />
             )}
+            <ComposerCapabilityControls
+              controls={capabilityControls}
+              placement="model-menu"
+              disabled={disabled}
+            />
             {!!runProfile && (
               <div className={styles.composerModelRunMenuSegment}>
                 <ComposerTierSlider
@@ -254,6 +280,19 @@ function ComposerModelRunSelectorImpl({
                   onChange={runProfile.onChange}
                   disabled={runProfile.disabled}
                   ariaLabel={t('chat.composerRunProfile')}
+                />
+              </div>
+            )}
+
+            {!!reasoning && <MenuSectionHeader label={reasoning.label} hint={reasoning.hint} />}
+            {!!reasoning && (
+              <div className={styles.composerModelRunMenuSegment}>
+                <ComposerTierSlider
+                  value={reasoning.value}
+                  options={reasoning.options}
+                  onChange={reasoning.onChange}
+                  disabled={reasoning.disabled}
+                  ariaLabel={reasoning.label}
                 />
               </div>
             )}
@@ -382,6 +421,13 @@ function ComposerModelRunSelectorImpl({
                     selected={selected}
                     disabled={option.disabled}
                     title={option.description || option.label}
+                    trailing={
+                      option.meta ? (
+                        <Text tone="caption" className={styles.composerModelMenuItemMeta}>
+                          {option.meta}
+                        </Text>
+                      ) : undefined
+                    }
                     onClick={() => {
                       modelSelector.onChange(activeProviderOption.value, option.value)
                       menu.close()

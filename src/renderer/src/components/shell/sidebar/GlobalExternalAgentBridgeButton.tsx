@@ -4,27 +4,23 @@ import {
   CopyIcon,
   FolderOpenIcon,
   PlugsConnectedIcon,
+  PlugsIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ExternalAgentBridgeStatus } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 
 import { useAvailableAppResourcePluginIds } from '@hooks/app/useAppResourcePluginAvailability'
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-interface ExternalAgentBridgeButtonProps {
-  sessionId: string
-  workspaceSpace: WorkspaceSpaceKind
-  workspaceRoot: Nullable<string>
-  browserSiteUrl: Nullable<string>
-  remoteProviderSelected: boolean
-}
+import styles from '@/styles/components/shell/GlobalExternalAgentBridgeButton.module.css'
+
+const GlobalBridgeStatusSessionId = 'velaros:global-web-agent-bridge'
 
 const cardStyle = {
   display: 'grid',
@@ -33,13 +29,7 @@ const cardStyle = {
   padding: 4,
 } as const
 
-export function ExternalAgentBridgeButton({
-  sessionId,
-  workspaceSpace,
-  workspaceRoot,
-  browserSiteUrl,
-  remoteProviderSelected,
-}: ExternalAgentBridgeButtonProps): Nullable<ReactElement> {
+export function GlobalExternalAgentBridgeButton(): Nullable<ReactElement> {
   const { t } = useI18n()
   const availablePlugins = useAvailableAppResourcePluginIds()
   const [open, setOpen] = useState(false)
@@ -48,10 +38,13 @@ export function ExternalAgentBridgeButton({
   const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState<Nullable<string>>(null)
   const [now, setNow] = useState(Date.now())
+  const timers = useTimerScope('GlobalExternalAgentBridgeButton')
   const pluginAvailable = availablePlugins.has('web-agent-bridge')
 
   const refresh = useMemoizedFn(async (): Promise<void> => {
-    const result = await rendererIpc.chat.externalAgent.getExternalAgentBridgeStatus({ sessionId })
+    const result = await rendererIpc.chat.externalAgent.getExternalAgentBridgeStatus({
+      sessionId: GlobalBridgeStatusSessionId,
+    })
     if (result.ok) {
       setStatus(result.data)
       return
@@ -63,19 +56,24 @@ export function ExternalAgentBridgeButton({
     if (!pluginAvailable) return
     void refresh()
     return rendererIpc.chat.externalAgent.onExternalAgentBridgeEvent((event) => {
-      if (event.type === 'status-changed' && event.status.sessionId === sessionId)
-        setStatus(event.status)
+      if (
+        event.type === 'status-changed' &&
+        (event.scope === 'device' || event.sessionId === GlobalBridgeStatusSessionId)
+      )
+        void refresh()
     })
-  }, [pluginAvailable, refresh, sessionId])
+  }, [pluginAvailable, refresh])
 
   useEffect(() => {
     if (!open || !status?.pairingExpiresAt) return
     setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [open, status?.pairingExpiresAt])
+    const timer = timers.every(1000, () => setNow(Date.now()))
+    return () => {
+      timer.cancel()
+    }
+  }, [open, status?.pairingExpiresAt, timers])
 
-  if (!pluginAvailable || !remoteProviderSelected) return null
+  if (!pluginAvailable) return null
 
   const startPairing = async (): Promise<void> => {
     setLoading(true)
@@ -83,10 +81,7 @@ export function ExternalAgentBridgeButton({
     setCopied(false)
     try {
       const result = await rendererIpc.chat.externalAgent.startExternalAgentBridgePairing({
-        sessionId,
-        workspaceSpace,
-        workspaceRoot,
-        browserSiteUrl,
+        scope: 'device',
       })
       if (result.ok) setStatus(result.data)
       else setActionError(result.error.message)
@@ -100,7 +95,7 @@ export function ExternalAgentBridgeButton({
     setActionError(null)
     try {
       const result = await rendererIpc.chat.externalAgent.disconnectExternalAgentBridge({
-        sessionId,
+        scope: 'device',
       })
       if (result.ok) setStatus(result.data)
       else setActionError(result.error.message)
@@ -109,9 +104,9 @@ export function ExternalAgentBridgeButton({
     }
   }
 
-  const connected = Boolean(status?.binding)
-  const busy = status?.phase === 'busy'
-  const reconnecting = status?.phase === 'reconnecting'
+  const paired = !!status?.binding
+  const connected = paired && status?.phase === 'connected'
+  const spinning = loading
   const pairingCode = status?.pairingCode
   const pairingSeconds = status?.pairingExpiresAt
     ? Math.max(0, Math.ceil((status.pairingExpiresAt - now) / 1000))
@@ -129,25 +124,28 @@ export function ExternalAgentBridgeButton({
               : t('chat.externalAgentBridgeConnectTitle')
           }
           onClick={() => setOpen((value) => !value)}
-          style={{ color: connected ? 'var(--color-success, #22a06b)' : undefined }}
+          style={{
+            color: connected
+              ? 'var(--color-success, #22a06b)'
+              : paired
+                ? 'var(--color-danger, #d92d20)'
+                : undefined,
+          }}
         >
-          {loading || busy || reconnecting ? (
-            <SpinnerGapIcon size={16} className="spin" />
+          {spinning ? (
+            <SpinnerGapIcon size={16} className={styles.spinner} />
+          ) : connected ? (
+            <PlugsConnectedIcon size={16} weight="fill" />
           ) : (
-            <PlugsConnectedIcon size={16} weight={connected ? 'fill' : 'regular'} />
+            <PlugsIcon size={16} weight={paired ? 'bold' : 'regular'} />
           )}
         </IconButton>
       </PopoverAnchor>
-      <PopoverContent align="start" sideOffset={8} widthStrategy="content">
+      <PopoverContent align="end" side="top" sideOffset={8} widthStrategy="content">
         <div style={cardStyle}>
-          <div>
-            <strong>{t('chat.externalAgentBridgeTitle')}</strong>
-            <div style={{ marginTop: 4, fontSize: 12, opacity: 0.72 }}>
-              {t('chat.externalAgentBridgeDescription')}
-            </div>
-          </div>
+          <strong>{t('chat.externalAgentBridgeTitle')}</strong>
 
-          {status?.extensionRoot && !connected && (
+          {status?.extensionRoot && !paired && (
             <div style={{ display: 'grid', gap: 6 }}>
               <div style={{ fontSize: 12, opacity: 0.72 }}>
                 {t('chat.externalAgentBridgeFirstUse')}
@@ -156,7 +154,10 @@ export function ExternalAgentBridgeButton({
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  void rendererIpc.workspace.revealPath(sessionId, status.extensionRoot!)
+                  void rendererIpc.workspace.revealPath(
+                    GlobalBridgeStatusSessionId,
+                    status.extensionRoot!
+                  )
                 }}
               >
                 <FolderOpenIcon size={15} />
@@ -175,17 +176,7 @@ export function ExternalAgentBridgeButton({
                   })}
                 </span>
               </div>
-              {busy && (
-                <div style={{ fontSize: 12, opacity: 0.72 }}>
-                  {t('chat.externalAgentBridgeBusy')}
-                </div>
-              )}
-              {reconnecting && (
-                <div style={{ fontSize: 12, opacity: 0.72 }}>
-                  {t('chat.externalAgentBridgeReconnecting')}
-                </div>
-              )}
-              <Button size="sm" variant="outline" disabled={loading || busy} onClick={disconnect}>
+              <Button size="sm" variant="outline" disabled={loading} onClick={disconnect}>
                 {t('chat.externalAgentBridgeDisconnect')}
               </Button>
             </>
@@ -233,9 +224,18 @@ export function ExternalAgentBridgeButton({
               </Button>
             </>
           ) : (
-            <Button size="sm" disabled={loading} onClick={startPairing}>
-              {t('chat.externalAgentBridgeGenerateCode')}
-            </Button>
+            <>
+              {paired && (
+                <div style={{ fontSize: 12, color: 'var(--color-danger, #d92d20)' }}>
+                  {t('chat.externalAgentBridgeDisconnected')}
+                </div>
+              )}
+              <Button size="sm" disabled={loading} onClick={startPairing}>
+                {t(
+                  paired ? 'chat.externalAgentBridgeRepair' : 'chat.externalAgentBridgeGenerateCode'
+                )}
+              </Button>
+            </>
           )}
 
           {(actionError || status?.error) && (

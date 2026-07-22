@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "packageManager": "bun@1.2.15",
@@ -118,6 +118,7 @@
     "@velaros/office-tools": "workspace:*",
     "@velaros/system-tools": "workspace:*",
     "@velaros/ui": "workspace:*",
+    "@velaros/workbench": "workspace:*",
     "@velaros/workspace": "workspace:*",
     "ahooks": "^3.9.7",
     "ai": "^6.0.168",

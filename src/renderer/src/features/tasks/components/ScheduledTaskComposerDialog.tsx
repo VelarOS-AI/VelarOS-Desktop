@@ -845,16 +845,17 @@ function useScheduledTaskModelControls({
       providers: providerModelOptions,
       disabled: disabled || isSaving,
       onChange: (nextProvider, nextModel) => {
+        const provider = nextProvider as ChatProviderId
         const tier =
-          nextProvider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
+          provider === 'velar' ? parseVelarManagedTierOptionValue(nextModel) : undefined
         if (tier && managedModel) {
-          onModelSelectionChange(nextProvider, managedModel.defaultModel)
+          onModelSelectionChange(provider, managedModel.defaultModel)
           void updateManagedModelTier(tier).catch((error) => {
             Log.tag('cloud-account').warn('Failed to update the managed model tier', error)
           })
           return
         }
-        onModelSelectionChange(nextProvider, nextModel)
+        onModelSelectionChange(provider, nextModel)
       },
     }
   }, [

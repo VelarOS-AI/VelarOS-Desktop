@@ -64,18 +64,3 @@ export {
 export type { VelarCloudModelRuntimeBinding } from './VelarCloudModelRuntime'
 export { velarCloudModelRuntime } from './VelarCloudModelRuntime'
 export { VelarModelAdapter } from './VelarModelAdapter'
-export {
-  type WebRemoteModelFileData,
-  type WebRemoteModelFunctionTool,
-  type WebRemoteModelHostEvent,
-  type WebRemoteModelPromptMessage,
-  type WebRemoteModelPromptPart,
-  WebRemoteModelProtocolVersion,
-  type WebRemoteModelProviderTool,
-  type WebRemoteModelRequest,
-  type WebRemoteModelResponseFormat,
-  type WebRemoteModelStreamPart,
-  type WebRemoteModelTool,
-  type WebRemoteModelToolChoice,
-  type WebRemoteModelUsage,
-} from './WebRemoteModelProtocol'

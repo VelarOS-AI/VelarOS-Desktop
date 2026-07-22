@@ -239,6 +239,53 @@ button.navItem.collapsed {
   @apply m-0 w-full min-w-0 list-none flex flex-col gap-0.5 pb-3;
 }
 
+.remoteSessionSection {
+  @apply mb-2 flex min-w-0 flex-col gap-1;
+}
+
+.remoteSessionHeader {
+  @apply px-3 text-xs font-medium;
+  color: var(--foreground-muted);
+}
+
+.remoteSessionList {
+  @apply m-0 flex list-none flex-col gap-0.5 p-0;
+}
+
+.remoteSessionRow {
+  @apply flex w-full min-w-0 items-center gap-2 border-0 px-3 text-left text-sm;
+  height: var(--shell-sidebar-item-height);
+  color: var(--foreground-secondary);
+  background: transparent;
+  border-radius: var(--shell-sidebar-item-radius);
+}
+
+.remoteSessionRow:hover,
+.remoteSessionRow[data-active='true'] {
+  color: var(--foreground);
+  background: var(--shell-sidebar-hover-bg);
+}
+
+.remoteSessionIcon,
+.remoteSessionSpinner {
+  @apply size-4 shrink-0;
+}
+
+.remoteSessionSpinner {
+  color: var(--status-blue);
+  animation: remote-session-spin 0.9s linear infinite;
+}
+
+.remoteSessionTitle {
+  @apply min-w-0 flex-1 truncate;
+}
+
+@keyframes remote-session-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .sessionListKeyboardActive .sessionItem:focus-within,
 .sessionListKeyboardActive .sessionFolderHeader:focus-within {
   @apply text-foreground;

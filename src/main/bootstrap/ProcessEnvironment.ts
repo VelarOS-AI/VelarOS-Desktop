@@ -5,7 +5,6 @@ import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibility
 import { IpcChannel } from '@velaros/ipc'
 import { providerScriptRegistry } from '@velaros/model-runtime'
 
-import { openExternalAgentModelStream } from '../external-agent/ExternalAgentModelHost'
 import { typedIpc } from '../ipc/TypedIpc'
 import {
   handleLanguageGrammarProtocol,
@@ -149,7 +148,6 @@ class MainProcessEnvironment {
       openExternal: (url) => shell.openExternal(url),
       getUserDataPath: () => app.getPath('userData'),
       getAppVersion: () => app.getVersion(),
-      openExternalAgentModelStream,
     })
   }
 

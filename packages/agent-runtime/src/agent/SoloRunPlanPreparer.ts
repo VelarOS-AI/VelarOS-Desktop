@@ -193,6 +193,7 @@ const BootstrapToolNamesByWorkspace = {
     'browser_get_page_state',
     'browser_inspect_page',
   ],
+  // 官网会话工作区不进入本地 SoloLoop；保留空契约防止误注入本地 bootstrap 工具。
 } as const satisfies Record<WorkspaceSpaceKind, readonly string[]>
 
 function filterToolsForContextPhase(input: {

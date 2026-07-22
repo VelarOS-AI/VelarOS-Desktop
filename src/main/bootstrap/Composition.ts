@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { app, BrowserWindow, Notification, powerMonitor, shell } from 'electron'
+import { app, BrowserWindow, dialog, Notification, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
@@ -45,8 +45,15 @@ import { ConfigService } from '../config/Service'
 import { ConfigStore } from '../config/Store'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { env, readVelarOSDeploymentConfiguration } from '../EnvSchema'
+import { ExecutionEventBus } from '../execution/Events'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { ExternalAgentBridgeService } from '../external-agent/ExternalAgentBridgeService'
+import {
+  bindProviderWorkspaceTarget,
+  createProviderProjectWorkspaceTarget,
+  resolveProviderWorkspaceTargets,
+} from '../external-agent/ProviderWorkspaceCatalog'
+import { WebConversationToolService } from '../external-agent/WebConversationToolService'
 import { velarHookBridgePing, velarHookBridgeReady } from '../hooks/VelarHookBridgeReady'
 import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
@@ -59,6 +66,7 @@ import { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
+import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import { ModelService } from '../model/Service'
 import { PetButlerService } from '../pet/PetButlerService'
 import { PetProactiveCompanionService } from '../pet/PetProactiveCompanionService'
@@ -70,10 +78,6 @@ import {
 } from '../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../resources/AppResourcePluginService'
-import {
-  WebAgentBridgePluginRuntime,
-  WebAgentBridgeProviderId,
-} from '../resources/WebAgentBridgePluginRuntime'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
 import { scheduledTaskChatStream } from '../scheduler/ScheduledTaskChatStream'
 import { ScheduledTaskModelLedgerSummarizer } from '../scheduler/ScheduledTaskLedgerSummarizer'
@@ -86,6 +90,7 @@ import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
+import { ExternalAgentBridgeCredentialStore } from '../storage/external-agent/ExternalAgentBridgeCredentialStore'
 import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
 import { PetProactiveStateStore } from '../storage/pet/PetProactiveStateStore'
@@ -109,6 +114,7 @@ import { createWorkspaceRuntime } from '../workspace/Runtime'
 import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLifecycle'
 import { WorkbenchService } from '../workspace/workbench/Service'
 
+import { resolveApplicationEdition } from './ApplicationIdentity'
 import type {
   KnowledgeRuntime,
   MemoryRuntime,
@@ -195,7 +201,6 @@ class MainComposition {
     let webAgentBridgeAccess = false
     let currentCloudAccountSnapshot: Nullable<CloudAccountSnapshot> = null
     let synchronizeOfficialPluginAccess = async (_allowed: boolean): Promise<void> => undefined
-    let synchronizeWebAgentBridgeAccess = async (_allowed: boolean): Promise<void> => undefined
     let announcePluginCatalogChange = (): void => undefined
     const cloudAccountService = new CloudAccountService(
       cloudEndpointResolver,
@@ -216,9 +221,6 @@ class MainComposition {
         webAgentBridgeAccess = snapshot?.features.webAgentBridge === true
         void synchronizeOfficialPluginAccess(officialPluginAccess).catch((error) => {
           Log.tag('official-plugins').warn('官方插件身份同步失败', error)
-        })
-        void synchronizeWebAgentBridgeAccess(webAgentBridgeAccess).catch((error) => {
-          Log.tag('web-agent-bridge').warn('网页 Agent 桥授权同步失败', error)
         })
         announcePluginCatalogChange()
       }
@@ -250,13 +252,8 @@ class MainComposition {
       config: configService,
       onChanged: () => appResourcePluginInstaller.announceChange(),
     })
-    const webAgentBridgePluginRuntime = new WebAgentBridgePluginRuntime({
-      config: configService,
-      onChanged: () => appResourcePluginInstaller.announceChange(),
-    })
     synchronizeOfficialPluginAccess = (allowed) =>
       airJellyInjectorRuntime.setOfficialAccess(allowed)
-    synchronizeWebAgentBridgeAccess = (allowed) => webAgentBridgePluginRuntime.setAccess(allowed)
     synchronizeInstalledPlugin = async (id) => {
       if (id === 'airjelly-injector') {
         await airJellyInjectorRuntime.synchronize()
@@ -268,14 +265,10 @@ class MainComposition {
         }
         return
       }
-      if (id === 'web-agent-bridge') await webAgentBridgePluginRuntime.synchronize()
     }
     announcePluginCatalogChange = () => appResourcePluginInstaller.announceChange()
     void airJellyInjectorRuntime.setOfficialAccess(officialPluginAccess).catch((error) => {
       Log.tag('airjelly-injector').warn('官方插件启动同步失败', error)
-    })
-    void webAgentBridgePluginRuntime.setAccess(webAgentBridgeAccess).catch((error) => {
-      Log.tag('web-agent-bridge').warn('网页 Agent 桥启动授权同步失败', error)
     })
     // 旧配置式 skill → 技能文件（marker 保证只跑一次）。
     migrateLegacyConfigSkills(skillFileStore)
@@ -332,15 +325,86 @@ class MainComposition {
       systemNotificationService
     )
     executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
+    const webConversationToolService = new WebConversationToolService({
+      contextHelper: executionRuntime.contextHelper,
+      primaryAgentProfile: executionRuntime.primaryAgentProfile,
+      toolRegistry,
+      configService,
+      memoryDomainService: memoryRuntime.memoryDomainService,
+      knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
+      systemDomainService: systemRuntime.systemDomainService,
+      workspaceRootService: workspaceRuntime.workspaceRootService,
+      workspaceDomainService: workspaceRuntime.workspaceDomainService,
+      workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
+      browserRuntime: executionRuntime.browserRuntime,
+      dispatchSubAgent: (input, parentCtx) => {
+        const selection = configService.systemConfig.auxiliaryModels.webAgentDispatch
+        const chatConfig =
+          selection.provider === 'chat-config'
+            ? configService.chatConfig
+            : resolveExecutionChatConfig(configService.chatConfig, configService.systemConfig, {
+                provider: selection.provider,
+                model: selection.model,
+              })
+        const automatic = selection.provider === 'chat-config'
+        return executionRuntime.subAgentDispatcher.dispatch({
+          input: {
+            ...input,
+            // 官网不能越过 Desktop 设置指定子 Agent 模型。Auto 清空模型覆盖并保留团队路由；
+            // 显式选择时则强制使用设置里的模型。
+            model: automatic ? undefined : toOptional(chatConfig.model),
+            mode: 'sync',
+          },
+          parentCtx,
+          events: ExecutionEventBus.noop(),
+          config: {
+            ...chatConfig,
+            sessionId: parentCtx.sessionId,
+            space: WorkspaceSpaceKind.Project,
+            agentSurfaceId: 'chat',
+            thinkingDepth: configService.systemConfig.thinkingDepth,
+            teamModelMatrix: configService.systemConfig.teamModelMatrix,
+          },
+        })
+      },
+    })
     const externalAgentBridgeService = new ExternalAgentBridgeService({
-      isAvailable: () =>
-        webAgentBridgeAccess &&
-        providerScriptRegistry.supportsProvider(WebAgentBridgeProviderId) &&
-        isPresent(webAgentBridgeArtifactStore.resolve()),
+      isAvailable: () => webAgentBridgeAccess && isPresent(webAgentBridgeArtifactStore.resolve()),
       authorizeAccess: async () => {
         await cloudAccountService.authorizeWebAgentBridge()
       },
-      resolveExtensionRoot: () => webAgentBridgeArtifactStore.resolve()?.extensionRoot ?? null,
+      resolveExtensionRoot: () => toNullable(webAgentBridgeArtifactStore.resolve()?.extensionRoot),
+      credentialStore: new ExternalAgentBridgeCredentialStore(),
+      appVersion: app.getVersion(),
+      appEdition: resolveApplicationEdition(app.isPackaged, InstalledDesktopUpdateChannel),
+      resolveWebConversationToolCatalog: async ({ sessionId, workspaceSpace, readOnly }) =>
+        webConversationToolService.resolveCatalog(sessionId, workspaceSpace, readOnly),
+      executeWebConversationTool: (input) => webConversationToolService.execute(input),
+      resolveProviderWorkspaceTargets: () =>
+        resolveProviderWorkspaceTargets(workspaceRuntime.workspaceRootService),
+      pickProviderProjectWorkspace: async () => {
+        const result = await dialog.showOpenDialog({
+          title: '选择项目工作区',
+          properties: ['openDirectory', 'createDirectory'],
+        })
+        const rootPath = result.canceled ? null : toNullable(result.filePaths[0])
+        return rootPath ? createProviderProjectWorkspaceTarget(rootPath) : null
+      },
+      bindProviderWorkspaceTarget: ({ sessionId, target }) =>
+        bindProviderWorkspaceTarget(workspaceRuntime.workspaceRootService, sessionId, target),
+      disposeWebConversationToolSession: (sessionId) => {
+        webConversationToolService.disposeSession(sessionId)
+        void workspaceRuntime.workspaceRootService.deleteSession(sessionId).catch((error) => {
+          Log.tag('ExternalAgentBridge').debug('清理官网 Kernel 工作区失败', {
+            error,
+            sessionId,
+          })
+        })
+      },
+      disposeWebConversationTools: () => webConversationToolService.dispose(),
+    })
+    void externalAgentBridgeService.initialize().catch((error) => {
+      Log.tag('ExternalAgentBridge').warn('网页 Agent 桥启动失败', error)
     })
 
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。

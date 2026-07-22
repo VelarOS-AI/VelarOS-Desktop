@@ -21,6 +21,7 @@ import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { CloudSignInDialog } from './CloudSignInDialog'
+import { GlobalExternalAgentBridgeButton } from './GlobalExternalAgentBridgeButton'
 
 import styles from '@/styles/components/shell/SidebarAccountMenu.module.css'
 
@@ -197,6 +198,7 @@ export function SidebarAccountMenu({
           )}
         </nav>
       </AnchoredPopover>
+      <GlobalExternalAgentBridgeButton />
       {updateVisible && (
         <BubbleTooltip content={updateLabel} ariaLabel={updateLabel} side="top" sideOffset={7}>
           <button

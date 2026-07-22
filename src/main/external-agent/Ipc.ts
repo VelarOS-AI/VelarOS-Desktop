@@ -20,7 +20,7 @@ export class ExternalAgentBridgeIpc extends IpcEndpoint {
       this.service.startPairing(request)
     )
     this.handleResult(IpcChannel.ExternalAgent_Disconnect, (_event, request) =>
-      this.service.disconnect(request.sessionId)
+      this.service.disconnect(request)
     )
     this.service.subscribe((event) => {
       for (const window of BrowserWindow.getAllWindows()) {

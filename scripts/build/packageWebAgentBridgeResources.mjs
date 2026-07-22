@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：把官方网页 Agent Chrome 扩展与 provider 脚本打包成平台无关的资源插件。
+// 用途：把官方网页 Agent Chrome 扩展打包成平台无关的资源插件。
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,10 +31,6 @@ const packageRoot = join(
 await rm(join(repoRoot, 'out', 'resources', plugin.dir), { recursive: true, force: true })
 await mkdir(packageRoot, { recursive: true })
 await cp(sourceRoot, join(packageRoot, 'extension'), { recursive: true })
-await cp(
-  join(repoRoot, 'scripts', 'provider-scripts', 'web-agent-bridge-provider.js'),
-  join(packageRoot, 'provider-script.js')
-)
 await writeFile(
   join(packageRoot, 'package.json'),
   `${JSON.stringify(

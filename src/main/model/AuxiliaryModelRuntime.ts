@@ -30,6 +30,7 @@ const VelarAuxiliaryModelByTask: Record<AuxiliaryModelTaskId, string> = {
   subAgentGuidanceRelay: 'velar/fast',
   sessionHandoffBrief: 'velar/background',
   chatSuggestions: 'velar/background',
+  webAgentDispatch: 'velar/background',
   editorTabCompletion: 'velar/fast',
 }
 

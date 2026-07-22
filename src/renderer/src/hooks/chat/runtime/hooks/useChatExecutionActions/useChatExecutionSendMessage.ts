@@ -1,6 +1,5 @@
 import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
 import type {
   AppLocale,
   ChatMessage,
@@ -67,8 +66,6 @@ import {
   buildCheckpointLabel,
 } from '../../../state/session/conversationCheckpoints.pure'
 import { buildSessionLineageContext } from '../useChat/pure'
-
-const WebRemoteProviderId = 'web-remote' as ChatProviderId
 
 function createUserMessage(
   submission: ChatComposerSubmission,
@@ -328,16 +325,6 @@ export function useChatExecutionSendMessage({
 
       if (!shouldAppendUserMessage) return
 
-      const externalRemoteSelected = currentSession.selectedProvider === WebRemoteProviderId
-      const externalBridgeStatus = externalRemoteSelected
-        ? await rendererIpc.chat.externalAgent
-            .getExternalAgentBridgeStatus({ sessionId })
-            .catch(() => null)
-        : null
-      const externalBridgeConnected = Boolean(
-        externalBridgeStatus?.ok && externalBridgeStatus.data.binding?.sessionId === sessionId
-      )
-
       // 环境回合上下文冻结：同步读内存快照（发送路径零 IO），排除用户删掉的 delta，
       // anchors 六条件判定后把最终文本追加进 serialized.textBlocks，receipt 随消息持久化。
       const userMessageId = genId()
@@ -381,17 +368,6 @@ export function useChatExecutionSendMessage({
           )
         )
       )
-
-      if (externalRemoteSelected && !externalBridgeConnected) {
-        handleExecutionFailureForSession(
-          streamScopeId,
-          new AppError(
-            'UNAVAILABLE',
-            '已选择“网页远程 / ChatGPT Web”，请先点击输入框旁的插头图标完成配对。'
-          )
-        )
-        return
-      }
 
       const activeWorkspaceContext = [currentSession].find(
         (context) => context.id === activeMemberSessionId

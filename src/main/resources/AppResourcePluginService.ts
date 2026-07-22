@@ -367,7 +367,6 @@ function toAirJellyInjectorRuntime(spec: AirJellyInjectorRuntimeSpec): AppResour
 function toWebAgentBridgeRuntime(spec: WebAgentBridgeRuntimeSpec): AppResourcePluginRuntime {
   return {
     packageRoot: spec.packageRoot,
-    moduleEntry: spec.providerScriptPath,
     version: spec.version,
   }
 }

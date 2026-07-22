@@ -9,6 +9,7 @@
 export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',
   'attachments',
+  'capabilities',
   'plan',
   'proposal',
   'workbench-editor',
@@ -25,6 +26,7 @@ export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
   'plan',
   'proposal',
   'goal',
+  'capabilities',
   'browser-elements',
   'turn-context',
   'plugins',
@@ -47,6 +49,10 @@ export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
     placement: 'persistent',
   },
   goal: {
+    chipStyle: 'execution',
+    placement: 'persistent',
+  },
+  capabilities: {
     chipStyle: 'execution',
     placement: 'persistent',
   },

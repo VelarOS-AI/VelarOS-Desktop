@@ -19,6 +19,7 @@ export const GeneralAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
   'subAgentGuidanceRelay',
   'sessionHandoffBrief',
   'chatSuggestions',
+  'webAgentDispatch',
 ]
 
 function createModelDrafts(configs: AuxiliaryModelConfigs): Record<AuxiliaryModelTaskId, string> {
@@ -67,6 +68,13 @@ export function useAuxiliaryModelSettings(
       items: taskOrder.map((taskId) => {
         const config = auxiliaryModels[taskId]
         const providerOptions = buildProviderOptions(config.provider)
+        if (taskId === 'webAgentDispatch' && providerOptions[0]) {
+          providerOptions[0] = {
+            ...providerOptions[0],
+            label: t('settings.webAgentDispatchAuto'),
+            description: t('settings.webAgentDispatchAutoHint'),
+          }
+        }
         const optionValueSet = new Set(providerOptions.map((option) => option.value))
         const providerSelection = optionValueSet.has(config.provider)
           ? config.provider

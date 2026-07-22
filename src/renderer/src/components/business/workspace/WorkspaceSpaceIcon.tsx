@@ -1,5 +1,9 @@
 import { type ReactElement } from 'react'
-import { DesktopIcon, FolderOpenIcon, type IconWeight } from '@phosphor-icons/react'
+import {
+  DesktopIcon,
+  FolderOpenIcon,
+  type IconWeight,
+} from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 

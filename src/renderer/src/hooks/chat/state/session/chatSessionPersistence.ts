@@ -44,6 +44,12 @@ import type {
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
+import {
+  findArchivedFolderMember,
+  getVisibleFolderMemberSessionIds,
+  isFolderMemberArchived,
+  normalizeArchivedFolderMembers,
+} from './chatFolderArchiveState.pure'
 import { createFolder, createRuntimeState, createSession } from './chatSessionFactories'
 import {
   deriveSessionTitle,
@@ -128,6 +134,7 @@ export function deriveFoldersFromSessions(
       isPinned: session.isPinned,
       sidebarOrder: session.sidebarOrder,
       archivedAt: null,
+      archivedMembers: [],
       surfaceScope: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -175,6 +182,10 @@ export function restoreFoldersFromRegistry(
     isPinned: entry.isPinned,
     sidebarOrder: entry.sidebarOrder,
     archivedAt: toNullable(entry.archivedAt),
+    archivedMembers: normalizeArchivedFolderMembers(
+      entry.archivedMembers ?? [],
+      entry.memberSessionIds
+    ),
     surfaceScope: entry.surfaceScope,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -187,18 +198,45 @@ export function restoreFoldersFromRegistry(
     const memberSessionIds = folder.memberSessionIds.filter(
       (memberId) => sessionById.get(memberId)?.folderId === folder.id
     )
+    const archivedMembers = normalizeArchivedFolderMembers(folder.archivedMembers, memberSessionIds)
+    const archivedMemberIds = new Set(archivedMembers.map((entry) => entry.memberSessionId))
+    const visibleMemberSessionIds = memberSessionIds.filter(
+      (memberSessionId) => !archivedMemberIds.has(memberSessionId)
+    )
     return {
       ...folder,
       memberSessionIds,
-      activeMemberSessionId: memberSessionIds.includes(folder.activeMemberSessionId)
+      archivedMembers,
+      activeMemberSessionId: visibleMemberSessionIds.includes(folder.activeMemberSessionId)
         ? folder.activeMemberSessionId
-        : (memberSessionIds[0] ?? ''),
+        : (visibleMemberSessionIds[0] ?? ''),
     }
   })
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
   return isString(value) && !value.isBlank ? (value as ChatProviderId) : null
+}
+
+function stripLegacyWebConversationTitle(value: string): string {
+  return value.replace(/^ChatGPT\s*·\s*/u, '').trim()
+}
+
+function restoreConversationBackend(stored: StoredChatSession): {
+  selectedProvider: Nullable<ChatProviderId>
+  selectedModel: string
+} {
+  if (stored.selectedProvider !== 'web-remote')
+    return {
+      selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
+      selectedModel: (stored.selectedModel ?? '').trim(),
+    }
+
+  return {
+    // 单向清理早期试验数据：网页模型不再是 Desktop 会话 Provider。
+    selectedProvider: null,
+    selectedModel: '',
+  }
 }
 
 type LegacyRuntimeSource = {
@@ -1173,25 +1211,24 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...storedSessionFields
   } = storedWithLegacyFields
 
+  const resolvedStoredSessionFields = resolveStoredChatSessionFields({
+    kind: stored.kind,
+    goalMode: stored.goalMode,
+    space: stored.space,
+    pureChatMode: stored.pureChatMode,
+    promptFeatures: stored.promptFeatures,
+  })
+  const restoredConversationBackend = restoreConversationBackend(stored)
   const restored = liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
       ...storedSessionFields,
-      ...resolveStoredChatSessionFields({
-        kind: stored.kind,
-        goalMode: stored.goalMode,
-        space: stored.space,
-        pureChatMode: stored.pureChatMode,
-        // 漏传时 resolver 会返回 [],在 spread 顺序上把顶部展开带进来的磁盘值覆盖掉——
-        // 曾导致 promptFeatures 会话粘性不跨重启(重启后旧会话 html-artifact 等 feature 全灭,
-        // 流式协议解析降级,真机取证)。
-        promptFeatures: stored.promptFeatures,
-      }),
+      ...resolvedStoredSessionFields,
       isPinned: isTrue(stored.isPinned),
       isMemberPinned: isTrue(stored.isMemberPinned),
       sidebarOrder: isFiniteNumber(stored.sidebarOrder) ? stored.sidebarOrder : null,
-      title: storedTitle || derivedTitle,
-      selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
-      selectedModel: (stored.selectedModel ?? '').trim(),
+      title: stripLegacyWebConversationTitle(storedTitle) || derivedTitle,
+      selectedProvider: restoredConversationBackend.selectedProvider,
+      selectedModel: restoredConversationBackend.selectedModel,
       turnContexts: stored.turnContexts ?? [],
       debugNetworkTrace: isArray(stored.debugNetworkTrace) ? stored.debugNetworkTrace : [],
       debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
@@ -1517,12 +1554,147 @@ export function unarchiveFolderInChatState(state: ChatState, folderId: string): 
   }
 }
 
+/** 单独归档一个工作区成员；folder 与其他可见成员保持不变。 */
+export function archiveFolderMemberInChatState(
+  state: ChatState,
+  memberSessionId: string,
+  archivedAt = Date.now()
+): ChatState {
+  const session = state.sessions.find((entry) => entry.id === memberSessionId)
+  const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
+  if (
+    !session ||
+    !folder ||
+    !folder.memberSessionIds.includes(memberSessionId) ||
+    isPresent(folder.archivedAt) ||
+    isFolderMemberArchived(folder, memberSessionId)
+  )
+    return state
+
+  const archivedMembers = [...folder.archivedMembers, { memberSessionId, archivedAt }]
+  const visibleMemberSessionIds = folder.memberSessionIds.filter(
+    (id) => !archivedMembers.some((entry) => entry.memberSessionId === id)
+  )
+  const activeMemberSessionId =
+    folder.activeMemberSessionId === memberSessionId ||
+    !visibleMemberSessionIds.includes(folder.activeMemberSessionId)
+      ? (visibleMemberSessionIds[0] ?? '')
+      : folder.activeMemberSessionId
+
+  return {
+    ...state,
+    folders: state.folders.map((entry) =>
+      entry.id === folder.id
+        ? {
+            ...entry,
+            archivedMembers,
+            activeMemberSessionId,
+            updatedAt: archivedAt,
+          }
+        : entry
+    ),
+  }
+}
+
+/**
+ * 恢复单个工作区。若整个 folder 已归档，则只恢复目标成员，其他成员转为单独归档；
+ * 普通成员归档恢复时，除非当前没有可见成员，否则不改变活跃工作区。
+ */
+export function unarchiveFolderMemberInChatState(
+  state: ChatState,
+  memberSessionId: string
+): ChatState {
+  const session = state.sessions.find((entry) => entry.id === memberSessionId)
+  const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
+  if (!session || !folder || !folder.memberSessionIds.includes(memberSessionId)) return state
+
+  const archivedMember = findArchivedFolderMember(folder, memberSessionId)
+  const folderArchivedAt = folder.archivedAt
+  if (!archivedMember && !isPresent(folderArchivedAt)) return state
+
+  const restoredAt = Date.now()
+  const archivedMemberById = new Map(
+    folder.archivedMembers.map((entry) => [entry.memberSessionId, entry] as const)
+  )
+  const archivedMembers = isPresent(folderArchivedAt)
+    ? folder.memberSessionIds.flatMap((id) => {
+        if (id === memberSessionId) return []
+        return [
+          archivedMemberById.get(id) ?? {
+            memberSessionId: id,
+            archivedAt: folderArchivedAt,
+          },
+        ]
+      })
+    : folder.archivedMembers.filter((entry) => entry.memberSessionId !== memberSessionId)
+  const visibleMemberSessionIds = folder.memberSessionIds.filter(
+    (id) => !archivedMembers.some((entry) => entry.memberSessionId === id)
+  )
+  const activeMemberSessionId = visibleMemberSessionIds.includes(folder.activeMemberSessionId)
+    ? folder.activeMemberSessionId
+    : memberSessionId
+
+  return {
+    ...state,
+    folders: state.folders.map((entry) =>
+      entry.id === folder.id
+        ? {
+            ...entry,
+            archivedAt: null,
+            archivedMembers,
+            activeMemberSessionId,
+            updatedAt: restoredAt,
+          }
+        : entry
+    ),
+  }
+}
+
+/** 永久删除单个工作区成员；空 folder 仍保留，等待用户后续添加新工作区。 */
+export function deleteFolderMemberFromChatState(
+  state: ChatState,
+  memberSessionId: string
+): ChatState {
+  const session = state.sessions.find((entry) => entry.id === memberSessionId)
+  const folder = session ? state.folders.find((entry) => entry.id === session.folderId) : null
+  if (!session || !folder) return state
+
+  const memberSessionIds = folder.memberSessionIds.filter((id) => id !== memberSessionId)
+  const archivedMembers = folder.archivedMembers.filter(
+    (entry) => entry.memberSessionId !== memberSessionId
+  )
+  const visibleMemberSessionIds = memberSessionIds.filter(
+    (id) => !archivedMembers.some((entry) => entry.memberSessionId === id)
+  )
+  const activeMemberSessionId = visibleMemberSessionIds.includes(folder.activeMemberSessionId)
+    ? folder.activeMemberSessionId
+    : (visibleMemberSessionIds[0] ?? '')
+  const updatedAt = Date.now()
+
+  return {
+    ...state,
+    folders: state.folders.map((entry) =>
+      entry.id === folder.id
+        ? {
+            ...entry,
+            memberSessionIds,
+            archivedMembers,
+            activeMemberSessionId,
+            updatedAt,
+          }
+        : entry
+    ),
+    sessions: state.sessions.filter((entry) => entry.id !== memberSessionId),
+  }
+}
+
 /** 把某成员会话设为活跃（并把其所属 folder 设为活跃 folder）。 */
 export function selectFolderMemberSession(state: ChatState, sessionId: string): ChatState {
   const session = state.sessions.find((entry) => entry.id === sessionId)
   if (!session) return state
   const folder = state.folders.find((entry) => entry.id === session.folderId)
-  if (!folder || isPresent(folder.archivedAt)) return state
+  if (!folder || isPresent(folder.archivedAt) || isFolderMemberArchived(folder, sessionId))
+    return state
   return {
     ...state,
     ...getActiveFolderPatchForFolder(state, folder),
@@ -1550,14 +1722,21 @@ export function resolveFolderMemberSessionIdForKind(
   const preferredMemberId = folder.activeMemberSessionId
   const preferredSession = state.sessions.find(
     (session) =>
-      session.id === preferredMemberId && session.folderId === folder.id && session.kind === kind
+      session.id === preferredMemberId &&
+      session.folderId === folder.id &&
+      session.kind === kind &&
+      !isFolderMemberArchived(folder, session.id)
   )
   if (preferredSession) return preferredSession.id
 
   return (
     folder.memberSessionIds.find((memberId) => {
       const session = state.sessions.find((entry) => entry.id === memberId)
-      return session?.folderId === folder.id && session.kind === kind
+      return (
+        session?.folderId === folder.id &&
+        session.kind === kind &&
+        !isFolderMemberArchived(folder, memberId)
+      )
     }) ?? ''
   )
 }
@@ -1903,20 +2082,32 @@ export function getActiveSessionForSurface(
   surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
 ): Nullable<ChatSession> {
   const folder = getActiveFolderForSurface(state, surfaceScope)
+  if (!folder) return null
+  const visibleMemberIds = new Set(getVisibleFolderMemberSessionIds(folder))
   return toNullable(
-    state.sessions.find((session) => session.id === folder?.activeMemberSessionId) ??
-      state.sessions.find((session) => session.folderId === folder?.id)
+    state.sessions.find(
+      (session) => session.id === folder.activeMemberSessionId && visibleMemberIds.has(session.id)
+    ) ??
+      state.sessions.find(
+        (session) => session.folderId === folder.id && visibleMemberIds.has(session.id)
+      )
   )
 }
 
 /** 当前活跃成员会话 = 活跃 folder 的 activeMemberSessionId 指向的会话。 */
 export function getActiveSession(state: ChatState): ChatSession {
   const folder = toNullable(getActiveFolder(state))
-  return (
-    state.sessions.find((session) => session.id === folder?.activeMemberSessionId) ??
-    state.sessions.find((session) => session.folderId === folder?.id) ??
-    state.sessions[0]
-  )
+  const visibleMemberIds = new Set(folder ? getVisibleFolderMemberSessionIds(folder) : [])
+  return (state.sessions.find(
+    (session) => session.id === folder?.activeMemberSessionId && visibleMemberIds.has(session.id)
+  ) ??
+    state.sessions.find(
+      (session) => session.folderId === folder?.id && visibleMemberIds.has(session.id)
+    ) ??
+    state.sessions.find((session) => {
+      const owner = state.folders.find((entry) => entry.id === session.folderId)
+      return !!owner && !isPresent(owner.archivedAt) && !isFolderMemberArchived(owner, session.id)
+    }))!
 }
 
 export function isGlobalSessionKindFolder(
@@ -1930,9 +2121,14 @@ export function isGlobalSessionKindFolder(
 export function getMostRecentSessionByKind(state: ChatState, kind: ChatSessionKind) {
   const folder = state.folders.find((entry) => isGlobalSessionKindFolder(entry, kind))
   if (!folder) return null
+  const visibleMemberIds = new Set(getVisibleFolderMemberSessionIds(folder))
   return toNullable(
-    state.sessions.find((session) => session.id === folder.activeMemberSessionId) ??
-      state.sessions.find((session) => session.folderId === folder.id)
+    state.sessions.find(
+      (session) => session.id === folder.activeMemberSessionId && visibleMemberIds.has(session.id)
+    ) ??
+      state.sessions.find(
+        (session) => session.folderId === folder.id && visibleMemberIds.has(session.id)
+      )
   )
 }
 

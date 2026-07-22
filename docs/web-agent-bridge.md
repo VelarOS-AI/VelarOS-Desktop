@@ -2,102 +2,134 @@
 
 ## Purpose
 
-Web Agent Bridge lets a signed-in web chat act as an AI SDK language-model provider for VelarOS.
-API-backed and webpage-backed models enter the same `ModelRequestService`, `streamText`, context
-compiler, tool loop, permission policy, cancellation path, and chat event stream. The extension is a
-provider transport adapter, not a second Agent runtime.
+Web Agent Bridge connects a signed-in website model to VelarOS Kernel without converting the
+website into an API provider. The provider owns conversation history, context, model behavior and
+native capabilities. VelarOS owns local tool visibility, permissions, execution and audit.
 
-The first adapter supports ChatGPT. Later Claude, Gemini, Kimi, or GLM adapters reuse the same
-`LanguageModelV3` bridge contract and implement only their provider network translation.
+The bridge has two presentation modes, but one tool protocol and one Kernel execution path. A
+provider conversation always has exactly one visible surface owner:
 
-## Runtime architecture
+| `surfaceOwner` | Visible conversation | Model host | Local execution |
+| -------------- | -------------------- | ---------- | --------------- |
+| `desktop`      | VelarOS Desktop      | ChatGPT    | VelarOS Kernel  |
+| `provider`     | ChatGPT website      | ChatGPT    | VelarOS Kernel  |
 
-| Concern                                                  | Owner                                |
-| -------------------------------------------------------- | ------------------------------------ |
-| System, Project, or Browser workspace identity           | VelarOS                              |
-| Canonical prompt, history, memory and context compaction | VelarOS AI SDK runtime               |
-| Tool schemas, allow-list, approval, execution and audit  | VelarOS AI SDK runtime               |
-| Pairing, account authorization, reconnect and replay     | Desktop bridge control plane         |
-| AI SDK request/stream serialization over WebSocket       | Web Remote provider + Desktop bridge |
-| Private webpage request/SSE adaptation                   | Chrome extension provider adapter    |
-| Provider-native web search                               | Web chat provider                    |
-| Account entitlement and expiration                       | VelarOS Cloud                        |
+This invariant prevents feedback loops, duplicate messages and two competing copies of one
+conversation.
 
-`LanguageModelV3` is the internal canonical model boundary. Because `AbortSignal`, `URL`,
-`Uint8Array`, `Date`, and `ReadableStream` cannot be copied directly into JSON, the provider script
-converts each call into a versioned JSON-safe mirror containing the normalized prompt, files, tools,
-tool choice, response format, model settings and context digest. The extension returns standard
-AI SDK stream parts such as `text-delta`, `tool-call`, `finish`, and `error`.
+## Desktop-owned conversations
 
-## Context and visible UI isolation
+A Desktop-owned website conversation is a normal member of a System, Project or Browser group. It
+reuses that workspace's resource identity and tool policy while ChatGPT owns the remote context.
 
-VelarOS is the only authoritative context. The signed-in ChatGPT page is an authenticated network
-host and is never treated as the conversation UI.
+Desktop sends only the new message, attachments, current provider binding and a tool-contract
+refresh when required. The extension sends the provider turn through the signed-in page's network
+interfaces and returns normalized events. Desktop renders text, sources, files and tool cards.
+Nothing is typed into, scraped from or navigated in the visible website.
 
-Every model call carries a complete canonical snapshot and a context digest. The ChatGPT adapter
-sends each snapshot through a new isolated request with `history_and_training_disabled` enabled. It
-does not reuse the visible conversation, append to ChatGPT sidebar history, or navigate the bound tab
-to the provider's internal conversation. Responses and tool calls are rendered only by VelarOS.
+This is the existing path for users who want VelarOS to be the conversation surface.
 
-The raw snapshot and provider compatibility codec still have to be sent to the selected provider for
-inference. They are isolated from the user-visible ChatGPT page; they are not hidden from the provider
-service itself.
+## Provider-owned conversations
 
-## Authorization model
+Device pairing is global and lives beside the Desktop account controls; it is not owned by a chat
+session. When the user sends a message directly on chatgpt.com, Desktop does not create a
+`ChatSession`, a workspace member, an archive or a sidebar row. The extension adds a VelarOS
+workspace selector to ChatGPT's native `+` menu. Only after the user binds the current website
+conversation to System, a known Project root or a known Browser site does Main create an internal
+`web-kernel:*` execution session and issue a short-lived tool contract.
 
-- Official and administrator accounts have implicit long-term access.
-- A regular account needs an `account_feature_grants` row for `web-agent-bridge`.
-- A grant can be long-term or expire after 1–3650 days.
-- Revoked and expired grants disappear from the account feature snapshot and plugin manifest.
-- Desktop performs an online authorization check before pairing, resuming, and opening a model
-  stream.
-- The provider script cannot register while the account feature or installed plugin is unavailable.
-  Side-loading the extension therefore does not unlock the Desktop provider.
+The provider-owned lifecycle is:
 
-Administration changes are audited as `account.web-agent-bridge.granted` or
-`account.web-agent-bridge.revoked`.
+1. The extension observes the native website conversation request at the network boundary.
+2. It resolves the opaque workspace binding selected for that provider conversation. With no
+   selection, the request stays completely native and no contract is injected.
+3. It requests a headless contract using a stable provider surface ID and the opaque binding ID.
+4. Main resolves that ID against its live workspace catalog, creates or reuses an invisible
+   ToolContext and returns only the allowed catalog.
+5. The extension adds the contract to the provider request without changing the text displayed in
+   the website composer.
+6. If the model returns a `velaros_tool_call`, the extension withholds that compatibility turn from
+   the visible surface and asks Kernel to execute it.
+7. Kernel validates the contract, catalog revision, tool name, input, permission and concurrency
+   boundary before execution.
+8. The extension sends the result as a hidden continuation in the same provider conversation.
+9. The provider's final reply is delivered to the website. Desktop receives no conversation event.
 
-## Model and tool flow
+Provider-owned sessions are bounded and disposable. At most 32 inactive mappings are retained per
+paired device; older mappings are released, and their ToolContext is aborted. This bound is an
+implementation resource limit, not a model-context limit.
 
-1. Desktop creates a six-digit, five-minute pairing code for the current VelarOS session.
-2. The extension pairs one signed-in provider tab over a loopback-only WebSocket and receives a
-   random resume token. The tab only supplies authenticated network access; its visible conversation
-   remains untouched.
-3. Normal chat execution resolves `web-remote` through `createLanguageModelFactory()` like any API
-   provider.
-4. The provider serializes the AI SDK `LanguageModelV3CallOptions`; Desktop forwards the normalized
-   request to the bound extension.
-5. The ChatGPT adapter translates that snapshot into an isolated temporary provider request without
-   reading or writing the page DOM and without opening the resulting provider conversation.
-6. A normal response becomes standard AI SDK text stream parts. A VelarOS tool request becomes a
-   standard AI SDK `tool-call` part.
-7. The existing VelarOS tool executor applies normal visibility, permission, approval, result
-   serialization and audit rules. Its `tool-result` is included in the next canonical AI SDK call.
-8. Cancellation aborts the normal execution signal, the provider stream, the bridge request and the
-   provider fetch/WebSocket.
+## Transport versus presentation
 
-ChatGPT's private endpoint does not currently expose registration of arbitrary client tools. The
-ChatGPT adapter therefore uses `<velaros_tool_call>` only as a private provider-compatibility codec.
-That marker is parsed inside the extension and never forms a second Desktop tool protocol or tool
-runtime.
+Sending and receiving use provider network responses. DOM code is not part of transport. A small
+presentation layer is allowed to:
 
-Up to four file parts and 20 MB total are forwarded through ChatGPT's authenticated upload
-interface. Missing provider capabilities such as exact token usage are reported as unavailable; the
-adapter does not fabricate values.
+- hide tool-contract, tool-call, acknowledgement and tool-result envelopes;
+- hide intermediate compatibility messages after a page reload;
+- render normalized VelarOS tool progress and completion cards on the website.
+- add the workspace selector to the provider's native composer menu.
 
-## Transport security
+If website markup changes, the network bridge and Kernel execution remain independent. A broken
+presentation selector may expose an ugly compatibility message, but it cannot authorize or execute
+a tool.
 
-- The server listens only on `127.0.0.1` within ports `43137–43147`.
-- The WebSocket upgrade must originate from a Chrome extension origin.
-- Pairing codes are one-time and short-lived; binding tokens are 256-bit random values.
-- Tokens are scoped to one VelarOS session binding and expire after eight hours of inactivity.
-- Commands use increasing sequence numbers and acknowledgements; unacknowledged commands replay
-  after resume. Extension events use unique IDs and idempotent acknowledgements.
-- Socket frames and normalized model requests are bounded.
-- Chat provider cookies are neither read nor exported.
-- Provider requests use temporary history mode and never navigate the bound tab to an internal
-  conversation.
-- Closing a bound tab or navigating away from the supported provider disconnects the binding.
+## Tool-contract lease
+
+Website models do not expose an API tool-registration field. A long conversation may remember that
+tools exist while forgetting the current names or schemas. The bridge therefore establishes a
+versioned lease inside the conversation:
+
+- a contract ID identifies the current execution agreement;
+- a catalog revision binds the exact visible tool set;
+- every call and result contains both values;
+- the catalog is renewed after a change, explicit uncertainty, bounded turn count or bounded time;
+- `velaros_tool_catalog` recovers the current list;
+- `velaros_tool_schema` recovers exact input schemas on demand;
+- stale, unknown, malformed or out-of-scope calls are denied before ToolExecutor runs.
+
+The envelope is never an authorization token. Main's live ToolRegistry, workspace policy,
+permission confirmation mode and ToolExecutor remain authoritative.
+
+## Workspace and sub-agent boundaries
+
+Desktop-owned conversations keep the selected System, Project or Browser identity. Project
+Desktop-owned conversations may expose `dispatch_agent`; their children are independent provider
+conversations with a maximum of two active children and no recursive dispatch.
+
+Provider-owned conversations deliberately have no visible Desktop workspace. Their headless
+ToolContext is explicitly bound from the website menu to System, one known Project root or one
+known Browser site. Project bindings may expose `dispatch_agent` under the same policy as a normal
+project session; System and Browser bindings are narrowed by their own tool-space policy. No target
+is inferred from whichever Desktop page happens to be open.
+
+## Provider-native capabilities
+
+The adapter publishes the signed-in account's actual model catalog, including availability,
+context-window metadata, native capabilities and configurable reasoning efforts. Desktop-owned
+conversations map these values into the shared Desktop composer. Provider-owned conversations keep
+the website's own controls.
+
+Web search, deep research, image generation and file upload remain provider-native. They do not
+consume local tool slots unless the provider explicitly calls a VelarOS tool.
+
+## Transport and security
+
+- The server listens only on `127.0.0.1` within ports `43137-43147`.
+- A WebSocket upgrade must originate from an allowed Chrome extension origin.
+- Pairing codes are one-time and short-lived; resume tokens are 256-bit random values.
+- Desktop protects the resume token with operating-system secure storage.
+- Each local VelarOS installation has an independent device identity, edition and version.
+- Website bindings use device-scoped opaque IDs; local project paths and Desktop session IDs are
+  never sent to the page.
+- Increasing command sequences, acknowledgements and idempotent event IDs support reconnect replay.
+- Socket frames, messages, catalogs, attachments and result payloads have explicit bounds.
+- Provider cookies are neither read nor exported.
+- Provider-owned tool calls are serial within one surface; independent human conversations remain
+  independent.
+- Permission and execution audit are retained even when no Desktop conversation is rendered.
+
+Account and provider limits still apply. A web subscription is not API quota, and the bridge does
+not bypass authentication, usage policy or provider-side risk controls.
 
 ## Packaging and local testing
 
@@ -106,23 +138,11 @@ node scripts/build/buildResourcePlugins.mjs web-agent-bridge
 node scripts/build/packagePluginArtifacts.mjs web-agent-bridge
 ```
 
-The installed plugin exposes its `extension` directory in the Desktop bridge panel. Until a signed
-browser-store release exists, load that directory from `chrome://extensions` using **Load unpacked**.
-The ChatGPT network interface is private and may change. Compatibility updates stay isolated to
-`extensions/velaros-web-agent/content/chatgpt-network-main.js`; failures are explicit and never fall
-back to DOM automation.
+Until a browser-store release exists, load the extension directory from `chrome://extensions` with
+**Load unpacked**. Provider-specific transport stays under
+`extensions/velaros-web-agent/providers/` and
+`extensions/velaros-web-agent/content/chatgpt-network-main.js`. Website-only card rendering stays
+in `extensions/velaros-web-agent/content/provider-surface-ui.js`.
 
-Using a web account does not turn its subscription into API quota. Availability, limits, and allowed
-automation remain governed by the selected chat provider and account.
-
-## Current adapter boundary
-
-- Standard AI SDK text, image/file input, tool calls, tool results, cancellation, replay, temporary
-  provider requests and multiple workspace bindings are supported.
-- The current private ChatGPT response is normalized after the provider response completes; the
-  protocol already supports incremental stream parts, so provider adapters can add token-level
-  forwarding without changing VelarOS chat execution.
-- Exact usage, log probabilities, and every provider-specific structured-output feature may be
-  unavailable on the webpage endpoint.
-- Claude, Gemini, Kimi, and GLM need their own network adapter and manifest host permission; they do
-  not fork the VelarOS model runtime or tool loop.
+Provider APIs remain private and may change. New Claude, Gemini, Kimi or GLM adapters must preserve
+the single-surface-owner invariant and the same local Kernel security boundary.

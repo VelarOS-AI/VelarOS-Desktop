@@ -11,13 +11,14 @@ import {
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
-import { cn } from '@velaros/ui/lib/cn'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import type { BusinessCascadingMenuRenderProps } from '@velaros/ui/product/menus/BusinessCascadingMenu'
 
-import type { BusinessCascadingMenuRenderProps } from '@components/business/menu'
 import type { MessageKey } from '@/i18n'
 
+import type { ChatComposerCapabilityControl } from '../ComposerCapabilityControls'
+import { ComposerCapabilityMenuItems } from '../ComposerCapabilityControls'
 import {
   COMPOSER_PRIMARY_PANEL_SLOT_ORDER,
   type ComposerPrimaryPanelSlotId,
@@ -27,9 +28,7 @@ import type {
   ComposerAddMenuAttachmentsProps,
   ComposerAddMenuFeaturesProps,
 } from './composerAddMenu.types'
-import { ComposerMenuItemBody } from './ComposerMenuItemChrome'
-
-import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+import { ComposerMenuItemBody, ComposerMenuSwitchIndicator } from './ComposerMenuItemChrome'
 
 export interface ComposerAddMenuPrimaryPanelProps {
   menu: BusinessCascadingMenuRenderProps
@@ -38,6 +37,7 @@ export interface ComposerAddMenuPrimaryPanelProps {
   SubmenuDisclosureIcon: ComponentType<{ size?: number; className?: string }>
   attachments: ComposerAddMenuAttachmentsProps
   features: ComposerAddMenuFeaturesProps
+  capabilityControls: readonly ChatComposerCapabilityControl[]
 }
 
 export function ComposerAddMenuPrimaryPanel({
@@ -46,6 +46,7 @@ export function ComposerAddMenuPrimaryPanel({
   t,
   SubmenuDisclosureIcon,
   attachments: { showAddFilesItem, onSelectFilesClick },
+  capabilityControls,
   features: {
     showSkillsSubmenu,
     showQuickPromptsSubmenu,
@@ -100,6 +101,14 @@ export function ComposerAddMenuPrimaryPanel({
               <Text className={menu.classes.itemLabel}>{t('chat.composerAddFiles')}</Text>
             </Button>
           )
+        )
+      case 'capabilities':
+        return (
+          <ComposerCapabilityMenuItems
+            controls={capabilityControls}
+            menu={menu}
+            disabled={disabled}
+          />
         )
       case 'plan':
         return (
@@ -262,23 +271,5 @@ export function ComposerAddMenuPrimaryPanel({
         return isPresent(node) && <Fragment key={slot}>{node}</Fragment>
       })}
     </div>
-  )
-}
-
-function ComposerMenuSwitchIndicator({ checked }: { checked: boolean }): ReactElement {
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="switch"
-      data-state={checked ? 'checked' : 'unchecked'}
-      className={cn(
-        'velar-switch',
-        'velar-switch-tone-default',
-        'velar-switch-size-xs',
-        styles.composerMenuSwitch
-      )}
-    >
-      <span className="velar-switch-thumb" />
-    </span>
   )
 }

@@ -38,12 +38,17 @@ function resolveStoredPromptFeatures(value: unknown): ChatPromptFeatureId[] {
 /** 从磁盘 JSON 恢复 session 级强类型字段：缺省用默认，存在但非法则抛 VALIDATION。 */
 function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
   const storedPureChatMode = resolveStoredPureChatMode(stored.pureChatMode)
-  const space = resolveWorkspaceSpaceKind(
-    stored.space,
-    // 仅当缺 space 字段时，才用历史 pureChatMode 反推默认 space（兼容旧盘）。
-    storedPureChatMode ? WorkspaceSpaceKind.System : WorkspaceSpaceKind.Project,
-    'StoredChatSession.space'
-  )
+  const rawSpace = (stored as { space?: unknown }).space
+  // 短暂开发版本曾把官网对话错误建成第四种资源空间；恢复时迁移为系统工作区。
+  const space =
+    rawSpace === 'web-conversation'
+      ? WorkspaceSpaceKind.System
+      : resolveWorkspaceSpaceKind(
+          rawSpace,
+          // 仅当缺 space 字段时，才用历史 pureChatMode 反推默认 space（兼容旧盘）。
+          storedPureChatMode ? WorkspaceSpaceKind.System : WorkspaceSpaceKind.Project,
+          'StoredChatSession.space'
+        )
   // pureChatMode 与 space 解耦：直接用存储值，不再由 space===System 覆盖。
   const pureChatMode = storedPureChatMode
 

@@ -34,6 +34,8 @@ export interface ModelSelectOption {
   value: string
   label: string
   description?: string
+  /** 面向选择列表的简短元数据，例如上下文容量；不要放长说明。 */
+  meta?: string
   disabled?: boolean
 }
 
@@ -235,7 +237,6 @@ export function resolveEffectiveProviderModelSelection({
     !selectedModelValue.isBlank &&
     selectedModelValue === config.model.trim()
   const requestedModel = staleConfigModel ? defaultModel : selectedModelValue || defaultModel
-
   return {
     provider,
     model: getResolvedProviderModel(provider, requestedModel || undefined),

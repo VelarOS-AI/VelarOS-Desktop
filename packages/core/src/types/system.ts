@@ -73,6 +73,7 @@ export type AuxiliaryModelTaskId =
   | 'subAgentGuidanceRelay'
   | 'sessionHandoffBrief'
   | 'chatSuggestions'
+  | 'webAgentDispatch'
   | 'editorTabCompletion'
 export type SystemDefaultEditorId =
   | 'velaros-light'
@@ -137,6 +138,25 @@ export interface ProviderScriptManifest {
   embeddingModel?: LooseOptional<string>
   embeddingModelLocked?: LooseOptional<boolean>
   inlineCompletionModel?: LooseOptional<string>
+}
+
+export type ProviderCapabilityKind =
+  | 'language.generate'
+  | 'embedding.create'
+  | 'web.search'
+  | 'research.deep'
+  | 'file.input'
+  | 'file.output'
+  | 'image.generate'
+  | 'code.complete'
+
+export interface ProviderCapabilityDescriptor {
+  kind: ProviderCapabilityKind
+  execution: 'provider' | 'client'
+  optional: boolean
+  streaming?: boolean
+  inputMediaTypes?: string[]
+  outputMediaTypes?: string[]
 }
 
 export interface AgentProviderAdapterConfig {

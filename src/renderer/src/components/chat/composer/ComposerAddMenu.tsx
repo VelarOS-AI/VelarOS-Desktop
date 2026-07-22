@@ -3,8 +3,8 @@ import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { cn } from '@velaros/ui/lib/cn'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { BusinessCascadingMenu } from '@velaros/ui/product/menus/BusinessCascadingMenu'
 
-import { BusinessCascadingMenu } from '@components/business/menu'
 import { dispatchOnboardingComposerAddMenuOpened } from '@utils/onboarding/onboardingInteractionEvents'
 
 import type { ComposerAddMenuProps } from './addMenu/composerAddMenu.types'
@@ -33,6 +33,7 @@ export function ComposerAddMenu({
   },
   attachments,
   features,
+  capabilityControls = [],
 }: ComposerAddMenuProps): ReactElement {
   const SubmenuDisclosureIcon = CaretRightIcon
   const isCompact = density === 'compact'
@@ -81,6 +82,7 @@ export function ComposerAddMenu({
             SubmenuDisclosureIcon={SubmenuDisclosureIcon}
             attachments={attachments}
             features={features}
+            capabilityControls={capabilityControls}
           />
           <ComposerAddMenuSubmenuSections
             menu={menu}

@@ -32,7 +32,10 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
   } = useModelSettings()
   const visibleAuxiliaryItems = managedByCloud
     ? auxiliaryCard.items.filter(
-        (item) => item.taskId === 'thinkingTranslation' || item.taskId === 'chatSuggestions'
+        (item) =>
+          item.taskId === 'thinkingTranslation' ||
+          item.taskId === 'chatSuggestions' ||
+          item.taskId === 'webAgentDispatch'
       )
     : auxiliaryCard.items
 

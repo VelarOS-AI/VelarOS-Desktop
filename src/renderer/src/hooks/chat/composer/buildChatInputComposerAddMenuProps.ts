@@ -1,5 +1,6 @@
 import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
 import { type ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
+import type { ChatComposerCapabilityControl } from '@components/chat/composer/ComposerCapabilityControls'
 import type { MessageKey } from '@/i18n'
 
 export function partitionComposerCapabilityOptions(
@@ -39,6 +40,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
     canTogglePlugins: boolean
     canToggleSkills: boolean
   }
+  capabilityControls?: readonly ChatComposerCapabilityControl[]
 }
 
 export function buildChatInputComposerAddMenuProps(
@@ -46,7 +48,7 @@ export function buildChatInputComposerAddMenuProps(
   input: ChatInputComposerAddMenuBridgeInput
 ): Nullable<ComposerAddMenuProps> {
   if (!canShowComposerMenu) return null
-  const { chrome, menu, attachments, features } = input
+  const { chrome, menu, attachments, features, capabilityControls = [] } = input
   const { canTogglePlugins, canToggleSkills, pluginOptions, quickPrompts, ...featureControls } =
     features
   const { renderingOptions, pluginOptions: regularPluginOptions } =
@@ -58,6 +60,7 @@ export function buildChatInputComposerAddMenuProps(
       anchorMenuLabel: chrome.t('chat.composerAddMenu'),
     },
     menu,
+    capabilityControls,
     attachments: {
       showAddFilesItem: attachments.canAttachFiles,
       onSelectFilesClick: attachments.onSelectFilesClick,

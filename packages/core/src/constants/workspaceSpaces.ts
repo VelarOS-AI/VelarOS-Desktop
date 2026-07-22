@@ -15,10 +15,11 @@ export type WorkspaceRootSource = typeof WorkspaceRootSource[keyof typeof Worksp
  * 2. toolSpacePolicy.ts：加 scope 并声明各工具分类在新空间的 base/extension/denied 规则；
  * 3. 主进程 AgentSurfaceProfile / resolveActiveWorkspaceSpace：声明该空间的运行面与判定优先级；
  * 4. 会话层（chatSessionFactories / chatSessionPersistence / useChatSessionActions）：
- *    声明成员身份键（无 / 路径 / URL / 其他）、创建流程与复用去重规则；
+ *    声明成员身份键（无 / 路径 / URL）、创建流程与复用去重规则；
  * 5. 前端 workspaceSpaceDescriptors.ts（label/hint + ORDER）与 WorkspaceSpaceIcon.tsx 各加一项；
- * 6. chatSpaceSwitcherModel.ts / ChatSpaceSwitcher.tsx：补该空间的分段与成员枚举（当前三段硬编码，
- *    第四个空间落地时优先泛化为按 WORKSPACE_SPACE_ORDER 迭代）。
+ * 6. chatSpaceSwitcherModel.ts / ChatSpaceSwitcher.tsx：补该空间的分段与成员枚举。
+ *
+ * 对话后端（本地 Agent / 官网会话）与工作区身份正交，不能在这里新增枚举值。
  */
 export const WorkspaceSpaceKind = {
   Project: 'project',

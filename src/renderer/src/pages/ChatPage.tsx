@@ -7,19 +7,21 @@
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AgentDeveloperContext, AgentSurfaceId, ChatProviderId } from '@velaros/core/types'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
-import { ExternalAgentBridgeButton } from '@/features/chat/components/ExternalAgentBridgeButton'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
 } from '@/features/chat/models/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/chat/models/browserWorkspacePresentation'
+import { RemoteChatSessionPane } from '@/features/chat/remote-session/RemoteChatSessionPane'
+import { useSelectedRemoteSessionId } from '@/features/chat/remote-session/remoteSessionSelectionStore'
+import { useExternalAgentRemoteSessions } from '@/features/chat/remote-session/useExternalAgentRemoteSessions'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
@@ -48,7 +50,6 @@ const LazyChatWorkspaceStageChrome = lazy(async () =>
   }))
 )
 const log = Log.tag('chat-page')
-const WebRemoteProviderId = 'web-remote' as ChatProviderId
 
 interface ChatPageProps {
   conversationRefreshKey: number
@@ -64,7 +65,7 @@ interface ChatPageProps {
   onDebugOpenChange?: (open: boolean) => void
 }
 
-function ChatPage({
+function LocalChatPage({
   conversationRefreshKey,
   browserStartPageActive = false,
   agentSurfaceId = null,
@@ -293,28 +294,13 @@ function ChatPage({
     conversationRefreshKey,
     conversation.conversationState.activeMemberSessionId,
   ].join(':workspace:')
-  const externalAgentComposerControl = {
-    ...composer.control,
-    leftSlot: (
-      <>
-        {composer.control.leftSlot}
-        <ExternalAgentBridgeButton
-          sessionId={session.id}
-          workspaceSpace={session.space}
-          workspaceRoot={toNullable(workspace.activeProjectRootPath)}
-          browserSiteUrl={toNullable(browserContext?.url ?? session.browserSiteUrl)}
-          remoteProviderSelected={session.selectedProvider === WebRemoteProviderId}
-        />
-      </>
-    ),
-  }
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions,
     variant: 'default' | 'side' = chatPaneVariant
   ): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
-      composerControl={externalAgentComposerControl}
+      composerControl={composer.control}
       composerDensity={
         variant === 'side' && chromeState.browserChatPopoutOpen ? 'compact' : 'default'
       }
@@ -449,6 +435,19 @@ function ChatPage({
       )}
     </>
   )
+}
+
+function ChatPage(props: ChatPageProps): ReactElement {
+  const selectedRemoteSessionId = useSelectedRemoteSessionId()
+  const remoteSessions = useExternalAgentRemoteSessions()
+  const remoteSession = selectedRemoteSessionId
+    ? remoteSessions.find((session) => session.id === selectedRemoteSessionId)
+    : null
+
+  if (remoteSession)
+    return <ChatWindow mainPane={<RemoteChatSessionPane session={remoteSession} />} />
+
+  return <LocalChatPage {...props} />
 }
 
 export default ChatPage

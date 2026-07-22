@@ -4,14 +4,13 @@ import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
 import type { ChatProviderId } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
-import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
-
 import {
   BusinessCascadingMenu,
   BusinessCascadingMenuItem,
   BusinessCascadingSubmenuSection,
-} from '../menu'
+} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+
+import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
 export interface ProviderModelSelectionControlProps {
   label: string
@@ -123,6 +122,7 @@ function ProviderModelSelectionControlImpl({
                     selected={selected}
                     disabled={option.disabled}
                     title={option.description || option.label}
+                    trailing={option.meta ? <Text tone="caption">{option.meta}</Text> : undefined}
                     onClick={() => {
                       onChange(activeProviderOption.value, option.value)
                       menu.close()

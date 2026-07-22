@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 
 import {
   resolveAppDisplayName,
+  resolveApplicationEdition,
   resolveApplicationIconVariant,
 } from '../../../../../src/main/bootstrap/ApplicationIdentity'
 
@@ -15,5 +16,12 @@ void describe('application identity', () => {
   void test('uses a visibly marked icon only for the unpackaged development application', () => {
     assert.equal(resolveApplicationIconVariant(true), 'production')
     assert.equal(resolveApplicationIconVariant(false), 'development')
+  })
+
+  void test('reports the actual development, stable, and preview build identities', () => {
+    assert.equal(resolveApplicationEdition(false, 'stable'), 'development')
+    assert.equal(resolveApplicationEdition(false, 'canary'), 'development')
+    assert.equal(resolveApplicationEdition(true, 'stable'), 'stable')
+    assert.equal(resolveApplicationEdition(true, 'canary'), 'preview')
   })
 })

@@ -154,6 +154,8 @@ const ApplicationIconPath =
   resolveApplicationIconVariant(app.isPackaged) === 'production'
     ? productionAppIconPath
     : developmentAppIconPath
+const DevelopmentViewportRecoveryIntervalMs = 1_500
+const DevelopmentViewportSizeTolerance = 2
 
 class MainWindowManager {
   private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
@@ -314,6 +316,7 @@ class MainWindowManager {
     if (defaults.useSystemSidebarMaterial) {
       this.applySystemSidebarMaterial(window)
     }
+    this.installDevelopmentViewportRecovery(window)
 
     onCreated?.(window)
     window.on('ready-to-show', () => {
@@ -330,6 +333,99 @@ class MainWindowManager {
     await this.loadRendererRoute(window, rendererRoute)
 
     return window
+  }
+
+  /**
+   * CDP/Puppeteer 调试客户端断开后可能遗留设备尺寸覆盖。此时 Electron 原生窗口仍是
+   * 实际尺寸，而渲染视口被固定在常见的 800x600，导致右侧和底部露出透明背景。
+   *
+   * 生产环境不开放 DevTools；开发环境保留有意停靠 DevTools 的尺寸变化，但在渲染视口
+   * 与原生内容边界持续不一致时修复陈旧覆盖。
+   */
+  private installDevelopmentViewportRecovery(window: BrowserWindow): void {
+    if (!is.dev) return
+
+    const { webContents } = window
+    let recovering = false
+    let lastRecoveredSignature = ''
+
+    const recover = async (): Promise<void> => {
+      if (
+        recovering ||
+        window.isDestroyed() ||
+        webContents.isDestroyed() ||
+        webContents.isLoadingMainFrame() ||
+        webContents.isDevToolsOpened()
+      )
+        return
+
+      recovering = true
+      try {
+        const viewport = (await webContents.executeJavaScript(
+          '({ width: window.innerWidth, height: window.innerHeight })',
+          true
+        )) as { width?: unknown; height?: unknown }
+        if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height)) return
+
+        const contentBounds = window.getContentBounds()
+        const viewportWidth = Number(viewport.width)
+        const viewportHeight = Number(viewport.height)
+        const stale =
+          Math.abs(viewportWidth - contentBounds.width) > DevelopmentViewportSizeTolerance ||
+          Math.abs(viewportHeight - contentBounds.height) > DevelopmentViewportSizeTolerance
+        if (!stale) return
+
+        webContents.disableDeviceEmulation()
+        let attachedForRecovery = false
+        try {
+          if (!webContents.debugger.isAttached()) {
+            webContents.debugger.attach('1.3')
+            attachedForRecovery = true
+          }
+          if (!attachedForRecovery) return
+          await webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
+            width: contentBounds.width,
+            height: contentBounds.height,
+            deviceScaleFactor: 0,
+            mobile: false,
+          })
+          await webContents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride')
+        } finally {
+          if (attachedForRecovery && webContents.debugger.isAttached()) {
+            webContents.debugger.detach()
+          }
+        }
+        webContents.invalidate()
+        const signature = `${viewportWidth}x${viewportHeight}->${contentBounds.width}x${contentBounds.height}`
+        if (signature !== lastRecoveredSignature) {
+          lastRecoveredSignature = signature
+          this.log.warn('recovered stale development renderer viewport', { signature })
+        }
+      } catch (error) {
+        if (!window.isDestroyed() && !webContents.isDestroyed()) {
+          this.log.debug('development renderer viewport recovery skipped', error)
+        }
+      } finally {
+        recovering = false
+      }
+    }
+
+    const scheduleRecovery = (): void => {
+      void recover()
+    }
+    const recoveryTimers = new TimerScope({ name: 'WindowManager.developmentViewportRecovery' })
+    recoveryTimers.every(DevelopmentViewportRecoveryIntervalMs, scheduleRecovery, {
+      label: 'development-viewport-recovery',
+      unref: true,
+    })
+    window.on('resize', scheduleRecovery)
+    window.on('maximize', scheduleRecovery)
+    window.on('unmaximize', scheduleRecovery)
+    window.on('restore', scheduleRecovery)
+    window.on('focus', scheduleRecovery)
+    webContents.on('did-finish-load', scheduleRecovery)
+    webContents.on('devtools-closed', scheduleRecovery)
+    window.once('closed', () => recoveryTimers.dispose())
   }
 
   private createWindowOptions(
@@ -723,7 +819,7 @@ class MainWindowManager {
       }
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Pet_ChatReply, { kind: 'wake' })
-      setTimeout(showGreeting, 500)
+      void TimerScope.sleep(500, { label: 'pet.wakeBeforeGreeting' }).then(showGreeting)
     }
 
     const alive = this.getAliveWindow(this.petWindow)

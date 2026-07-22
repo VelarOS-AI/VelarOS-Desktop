@@ -139,7 +139,8 @@ export function useChatComposerOptions({
       model: visibleModel,
       providers: providerModelOptions,
       disabled: isStreaming || isModelSaving || isAwaitingInteraction,
-      onChange: handleModelSelectionChange,
+      onChange: (provider, model) =>
+        handleModelSelectionChange(provider as ChatProviderId, model),
     }
   }, [
     effectiveSelection.provider,

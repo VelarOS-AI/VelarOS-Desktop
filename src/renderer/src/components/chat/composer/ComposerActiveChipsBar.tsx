@@ -28,6 +28,10 @@ import type {
 } from './chatInputTypes'
 import { ComposerActiveChip } from './ComposerActiveChip'
 import {
+  type ChatComposerCapabilityControl,
+  ComposerCapabilityIcon,
+} from './ComposerCapabilityControls'
+import {
   COMPOSER_FUNCTION_BAR_CHIP_CONFIG,
   COMPOSER_FUNCTION_BAR_CHIP_ORDER,
   type ComposerFunctionBarChipPlacement,
@@ -73,6 +77,17 @@ function resolveCurrentFileLabel(path: string): string {
   return segments[segments.length - 1] ?? path
 }
 
+export function selectActiveComposerCapabilityControls(
+  controls: readonly ChatComposerCapabilityControl[]
+): ChatComposerCapabilityControl[] {
+  return controls.filter(
+    (control) =>
+      control.placement === 'add-menu' &&
+      control.kind === 'toggle' &&
+      isTrue(control.value)
+  )
+}
+
 export interface ComposerActiveChipsBarProps {
   leading?: ReactNode
   placement: ComposerFunctionBarChipPlacement
@@ -81,6 +96,7 @@ export interface ComposerActiveChipsBarProps {
   planModeActive: boolean
   proposalModeActive: boolean
   goalModeActive: boolean
+  capabilityControls?: readonly ChatComposerCapabilityControl[]
   onClearPlanMode: () => void
   onClearProposalMode: () => void
   onClearGoalMode: () => void
@@ -109,6 +125,7 @@ function ComposerActiveChipsBarInner({
   planModeActive,
   proposalModeActive,
   goalModeActive,
+  capabilityControls = [],
   onClearPlanMode,
   onClearProposalMode,
   onClearGoalMode,
@@ -189,6 +206,20 @@ function ComposerActiveChipsBarInner({
               ]
             : []),
         ]
+      case 'capabilities':
+        return selectActiveComposerCapabilityControls(capabilityControls).map((control) => (
+            <ComposerActiveChip
+              key={`${slot}-${control.id}`}
+              className={resolveComposerFunctionBarChipClassName(slot)}
+              chipDataPluginId={control.id}
+              title={control.description || control.label}
+              label={control.label}
+              icon={<ComposerCapabilityIcon name={control.icon} size={12} />}
+              disabled={disabled || control.disabled}
+              onRemove={() => control.onChange?.(false)}
+              removeAriaLabel={control.label}
+            />
+          ))
       case 'browser-elements':
         return browserElementSelections.map((selection) => {
           const title = formatBrowserElementSelectionTitle(

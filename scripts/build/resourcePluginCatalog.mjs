@@ -48,7 +48,7 @@ const ResourcePlugins = [
     id: 'web-agent-bridge',
     dir: 'web-agent-bridge',
     buildScript: 'scripts/build/packageWebAgentBridgeResources.mjs',
-    version: '0.3.9',
+    version: '0.8.0',
   },
 ]
 
