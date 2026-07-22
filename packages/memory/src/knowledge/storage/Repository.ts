@@ -10,6 +10,7 @@ import type {
   KnowledgeSourceKind,
 } from '@velaros/core/types'
 
+import { buildDocumentRevisionKey } from '../../shared'
 import type { MemoryDatabaseProvider } from '../../Types'
 
 import {
@@ -19,11 +20,26 @@ import {
   type KnowledgeFileIndexRow,
   type KnowledgeRows,
   type KnowledgeTextSearchRow,
+  type KnowledgeVectorIndexRecord,
+  type KnowledgeVectorSearchPartition,
 } from './RepositoryRows'
 
 /** knowledge_search_fts 的 bm25 列权重：路径/标题/摘要/正文/标签分别承担不同召回信号。 */
 const KNOWLEDGE_TEXT_BM25_COLUMN_WEIGHTS = [0, 5, 10, 6, 1.5, 4] as const
 const KNOWN_KNOWLEDGE_SOURCE_KINDS = new Set<string>(['markdown', 'text', 'json', 'config', 'code'])
+
+interface KnowledgeVectorIndexRow {
+  document_id: string
+  index_text_hash: string
+  embedding_provider: string
+  embedding_model: string
+  embedding_dimensions: number
+  profile_key: string
+  vector_table: string
+  chunk_count: number
+  created_at: number
+  updated_at: number
+}
 
 /**
  * 知识 SQLite 仓库。
@@ -294,20 +310,25 @@ class KnowledgeRepo {
     }
 
     if ((!!options.includeOutdated) && runtime) {
-      // ready 文档也可能因为 chunk 策略或 embedding runtime 变化而过期。
+      // 手动修复可补当前 profile 缺失的向量；模型切换本身不会自动调用这里。
       candidateFilters.push(
         `
         (
-          d.index_status = ?
-          AND (
-            d.index_text_hash = ''
-            OR fi.knowledge_id IS NULL
-            OR fi.index_runtime_key <> ?
+          d.index_text_hash = ''
+          OR fi.knowledge_id IS NULL
+          OR fi.index_runtime_key <> ?
+          OR NOT EXISTS (
+            SELECT 1
+            FROM knowledge_vector_indexes vi
+            WHERE vi.document_id = d.id
+              AND vi.index_text_hash = d.index_text_hash
+              AND vi.embedding_provider = ?
+              AND vi.embedding_model = ?
           )
         )
       `.trim()
       )
-      params.push(MemoryIndexStatuses.READY, runtime.indexRuntimeKey)
+      params.push(runtime.indexRuntimeKey, runtime.provider, runtime.model)
     }
 
     if (!candidateFilters.isEmpty) {
@@ -346,9 +367,8 @@ class KnowledgeRepo {
 
       const insertChunk = this.db.prepare(`
         INSERT INTO knowledge_chunks (
-          id, document_id, chunk_index, content, embedding_json,
-          embedding_model, embedding_dimensions, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          id, document_id, chunk_index, content, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?)
       `)
 
       for (const chunk of chunks) {
@@ -357,15 +377,63 @@ class KnowledgeRepo {
           chunk.documentId,
           chunk.chunkIndex,
           chunk.content,
-          // embedding 向量写在 LanceDB；SQLite 只保留兼容字段和维度信息。
-          '',
-          chunk.embeddingModel,
-          chunk.embeddingDimensions,
           chunk.createdAt,
           chunk.updatedAt
         )
       }
     })
+  }
+
+  /** 登记一份已成功写入的 profile/content-revision 向量派生物。 */
+  public upsertVectorIndex(record: KnowledgeVectorIndexRecord): void {
+    this.db
+      .prepare(
+        `
+        INSERT INTO knowledge_vector_indexes (
+          document_id, index_text_hash, embedding_provider, embedding_model,
+          embedding_dimensions, profile_key, vector_table, chunk_count,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(
+          document_id,
+          index_text_hash,
+          embedding_provider,
+          embedding_model,
+          embedding_dimensions,
+          vector_table
+        ) DO UPDATE SET
+          profile_key = excluded.profile_key,
+          chunk_count = excluded.chunk_count,
+          updated_at = excluded.updated_at
+      `
+      )
+      .run(
+        record.documentId,
+        record.indexTextHash,
+        record.embeddingProvider,
+        record.embeddingModel,
+        record.embeddingDimensions,
+        record.profileKey,
+        record.vectorTable,
+        record.chunkCount,
+        record.createdAt,
+        record.updatedAt
+      )
+  }
+
+  /** 隐私删除前列出该文档曾写入的所有物理 profile 表。 */
+  public listVectorTablesForDocument(documentId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `
+        SELECT DISTINCT vector_table
+        FROM knowledge_vector_indexes
+        WHERE document_id = ?
+      `
+      )
+      .all(documentId) as Array<{ vector_table: string }>
+
+    return rows.map((row) => row.vector_table).filter((value) => !value.isBlank)
   }
 
   /** 更新索引状态、错误信息和 chunk 数。 */
@@ -387,45 +455,67 @@ class KnowledgeRepo {
       .run(status, errorMessage, chunkCount, updatedAt, documentId)
   }
 
-  /** 查询当前 embedding runtime 下可参与向量搜索的文档 id。 */
-  public listVectorSearchCandidateIds(
+  /**
+   * 当前 provider/model 的向量物理分区。
+   *
+   * 必须同时匹配文档当前 index_text_hash；其它模型与旧内容版本在向量通道中不可见。
+   */
+  public listVectorSearchPartitions(
     workspaceRoot: string,
     runtime: { provider: ChatProviderId; model: string },
     options: Pick<KnowledgeSearchOptions, 'sourceKinds' | 'documentIds'>,
     limit: number
-  ): string[] {
+  ): KnowledgeVectorSearchPartition[] {
     const filters = [
-      'workspace_root = ?',
-      "index_status IN ('ready', 'partial')",
-      'embedding_provider = ?',
-      'embedding_model = ?',
+      'd.workspace_root = ?',
+      'vi.index_text_hash = d.index_text_hash',
+      'vi.embedding_provider = ?',
+      'vi.embedding_model = ?',
     ]
     const params: unknown[] = [workspaceRoot, runtime.provider, runtime.model]
 
     if (options.sourceKinds && !options.sourceKinds.isEmpty) {
-      filters.push(`source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
+      filters.push(`d.source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
     if (options.documentIds && !options.documentIds.isEmpty) {
       // 代码搜索会先同步候选文档，再用 documentIds 缩小向量搜索范围。
-      filters.push(`id IN (${options.documentIds.map(() => '?').join(', ')})`)
+      filters.push(`d.id IN (${options.documentIds.map(() => '?').join(', ')})`)
       params.push(...options.documentIds)
     }
 
     const rows = this.db
       .prepare(
         `
-      SELECT id
-      FROM knowledge_documents
-      WHERE ${filters.join(' AND ')}
-      ORDER BY updated_at DESC
-      LIMIT ?
-    `
+        SELECT vi.*
+        FROM knowledge_vector_indexes vi
+        JOIN knowledge_documents d ON d.id = vi.document_id
+        WHERE ${filters.join(' AND ')}
+        ORDER BY d.updated_at DESC, vi.updated_at DESC
+        LIMIT ?
+      `
       )
-      .all(...params, limit) as Array<{ id: string }>
+      .all(...params, limit) as KnowledgeVectorIndexRow[]
 
-    return rows.map((row) => row.id).filter(Boolean)
+    const partitions = new Map<string, KnowledgeVectorSearchPartition>()
+    for (const row of rows) {
+      const partitionKey = [
+        row.vector_table,
+        row.embedding_dimensions,
+      ].join('::')
+      const partition = partitions.get(partitionKey) ?? {
+        embeddingDimensions: row.embedding_dimensions,
+        vectorTable: row.vector_table,
+        documentRevisionKeys: [],
+      }
+      partition.documentRevisionKeys.push(
+        buildDocumentRevisionKey(row.document_id, row.index_text_hash)
+      )
+      partitions.set(partitionKey, partition)
+    }
+
+    return [...partitions.values()]
   }
 
   /** 使用 SQLite FTS 搜索文本候选。 */
@@ -491,7 +581,7 @@ class KnowledgeRepo {
 
   /** 获取 SQLite 侧诊断统计。 */
   public getDiagnosticsBase(
-    currentIndexRuntimeKey: string
+    runtime: KnowledgeIndexRuntime
   ): Omit<KnowledgeDiagnostics, 'runtime' | 'vectorStore'> {
     // 向量库统计由 KnowledgeVectors 单独提供，这里只统计关系型表和文件索引。
     const statusCounts = this.getIndexStatusCounts()
@@ -503,7 +593,11 @@ class KnowledgeRepo {
       readyDocuments: statusCounts[MemoryIndexStatuses.READY] ?? 0,
       partialDocuments: statusCounts[MemoryIndexStatuses.PARTIAL] ?? 0,
       failedDocuments: statusCounts[MemoryIndexStatuses.FAILED] ?? 0,
-      outdatedDocuments: this.countOutdatedDocuments(currentIndexRuntimeKey),
+      outdatedDocuments: this.countOutdatedDocuments(runtime.indexRuntimeKey),
+      activeProfileIndexedDocuments: this.countActiveProfileDocuments(runtime, true),
+      activeProfileMissingDocuments: this.countActiveProfileDocuments(runtime, false),
+      preservedVectorIndexes: this.countVectorIndexes(),
+      embeddingProfileCount: this.countEmbeddingProfiles(),
       totalChunks: this.countChunks(),
       fileIndex: this.helper.buildKnowledgeFileIndexStats(trackedBySourceKind),
     }
@@ -593,6 +687,52 @@ class KnowledgeRepo {
       )
       .get(MemoryIndexStatuses.READY, currentIndexRuntimeKey) as { count: number } | undefined
 
+    return row?.count ?? 0
+  }
+
+  /** 当前 profile 的覆盖率是诊断信息，不代表其它 profile 已过期。 */
+  private countActiveProfileDocuments(runtime: KnowledgeIndexRuntime, indexed: boolean): number {
+    const existence = indexed ? 'EXISTS' : 'NOT EXISTS'
+    const row = this.db
+      .prepare(
+        `
+        SELECT COUNT(*) AS count
+        FROM knowledge_documents d
+        WHERE d.index_text_hash <> ''
+          AND ${existence} (
+            SELECT 1
+            FROM knowledge_vector_indexes vi
+            WHERE vi.document_id = d.id
+              AND vi.index_text_hash = d.index_text_hash
+              AND vi.embedding_provider = ?
+              AND vi.embedding_model = ?
+          )
+      `
+      )
+      .get(runtime.provider, runtime.model) as { count: number } | undefined
+
+    return row?.count ?? 0
+  }
+
+  private countVectorIndexes(): number {
+    const row = this.db.prepare('SELECT COUNT(*) AS count FROM knowledge_vector_indexes').get() as
+      | { count: number }
+      | undefined
+    return row?.count ?? 0
+  }
+
+  private countEmbeddingProfiles(): number {
+    const row = this.db
+      .prepare(
+        `
+        SELECT COUNT(*) AS count
+        FROM (
+          SELECT DISTINCT embedding_provider, embedding_model, embedding_dimensions
+          FROM knowledge_vector_indexes
+        )
+      `
+      )
+      .get() as { count: number } | undefined
     return row?.count ?? 0
   }
 }

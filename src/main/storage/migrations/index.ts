@@ -1,5 +1,6 @@
 import { InitialStorageMigration } from './Migration001Initial'
 import { FlaggedTasksMigration } from './Migration002FlaggedTasks'
+import { EmbeddingProfileIsolationMigration } from './Migration003EmbeddingProfileIsolation'
 import type { StorageMigration } from './MigrationTypes'
 
 /**
@@ -15,4 +16,5 @@ import type { StorageMigration } from './MigrationTypes'
 export const StorageMigrations: StorageMigration[] = [
   InitialStorageMigration,
   FlaggedTasksMigration,
+  EmbeddingProfileIsolationMigration,
 ]

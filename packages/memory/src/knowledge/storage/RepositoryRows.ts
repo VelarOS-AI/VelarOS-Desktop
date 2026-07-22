@@ -44,6 +44,27 @@ export interface KnowledgeChunkRecord {
   updatedAt: number
 }
 
+/** SQLite knowledge_vector_indexes 中登记的一份可独立检索的向量派生物。 */
+export interface KnowledgeVectorIndexRecord {
+  documentId: string
+  indexTextHash: string
+  embeddingProvider: ChatProviderId
+  embeddingModel: string
+  embeddingDimensions: number
+  profileKey: string
+  vectorTable: string
+  chunkCount: number
+  createdAt: number
+  updatedAt: number
+}
+
+/** 查询当前 profile 时需要访问的一个物理向量分区。 */
+export interface KnowledgeVectorSearchPartition {
+  embeddingDimensions: number
+  vectorTable: string
+  documentRevisionKeys: string[]
+}
+
 /** SQLite knowledge_file_index 表行。 */
 export interface KnowledgeFileIndexRow {
   knowledge_id: string

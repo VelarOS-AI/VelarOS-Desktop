@@ -1,11 +1,15 @@
 import type { KnowledgeRecord } from '@velaros/core/types'
 
+import { buildDocumentRevisionKey } from '../../shared'
+
 import type { KnowledgeChunkRecord } from './RepositoryRows'
 
-/** LanceDB knowledge_chunks 表行。 */
+/** LanceDB profile 专属向量表行。 */
 export interface KnowledgeVectorRow extends Record<string, unknown> {
   chunk_id: string
   document_id: string
+  document_revision_key: string
+  index_text_hash: string
   workspace_root: string
   path: string
   chunk_index: number
@@ -30,14 +34,21 @@ export interface KnowledgeVectorMatch {
  */
 export class KnowledgeVectorQuery {
   /** 将含 embedding 的 chunk 转成 LanceDB 行。 */
-  public buildChunkRows(knowledge: KnowledgeRecord, chunks: KnowledgeChunkRecord[]): KnowledgeVectorRow[] {
+  public buildChunkRows(
+    knowledge: KnowledgeRecord,
+    chunks: KnowledgeChunkRecord[],
+    indexTextHash: string
+  ): KnowledgeVectorRow[] {
+    const documentRevisionKey = buildDocumentRevisionKey(knowledge.id, indexTextHash)
     return (
       chunks
         // 没有 embedding 的 chunk 不进入向量搜索。
         .filter((chunk) => !chunk.embedding.isEmpty)
         .map((chunk) => ({
-          chunk_id: chunk.id,
+          chunk_id: `${documentRevisionKey}:${chunk.chunkIndex}`,
           document_id: chunk.documentId,
+          document_revision_key: documentRevisionKey,
+          index_text_hash: indexTextHash,
           workspace_root: knowledge.workspaceRoot,
           path: knowledge.path,
           chunk_index: chunk.chunkIndex,
@@ -48,22 +59,29 @@ export class KnowledgeVectorQuery {
     )
   }
 
-  /** 构造删除某个文档全部向量行的 predicate。 */
-  public buildDeletePredicate(documentId: string): string {
+  /** 隐私删除会清理每个物理分区中属于该文档的全部向量版本。 */
+  public buildDeleteDocumentPredicate(documentId: string): string {
     return `document_id = ${this.quoteSqlString(documentId)}`
   }
 
+  /** 限定 merge 只清理完全相同的内容版本，不影响其它模型或历史版本。 */
+  public buildRevisionFilter(documentRevisionKey: string): string {
+    return `document_revision_key = ${this.quoteSqlString(documentRevisionKey)}`
+  }
+
   /** 构造向量搜索过滤条件。 */
-  public buildSearchWhereClause(options: { workspaceRoot: string; documentIds?: string[] }): string {
+  public buildSearchWhereClause(options: {
+    workspaceRoot: string
+    documentRevisionKeys: string[]
+  }): string {
     const filters = [`workspace_root = ${this.quoteSqlString(options.workspaceRoot)}`]
 
-    if (options.documentIds && !options.documentIds.isEmpty) {
-      // documentIds 用于把代码搜索限定在本次同步出的候选文件。
-      const quotedIds = options.documentIds
-        .map((documentId) => this.quoteSqlString(documentId))
+    if (!options.documentRevisionKeys.isEmpty) {
+      const quotedRevisionKeys = options.documentRevisionKeys
+        .map((revisionKey) => this.quoteSqlString(revisionKey))
         .join(', ')
-      filters.push(`document_id IN (${quotedIds})`)
-    }
+      filters.push(`document_revision_key IN (${quotedRevisionKeys})`)
+    } else filters.push('1 = 0')
 
     return filters.join(' AND ')
   }

@@ -16,7 +16,7 @@ const getKnowledgeDiagnostics = defineMemoryTool<Record<string, never>>({
   role: 'memory',
   category: 'knowledge',
   summary: '查看 knowledge 索引诊断信息。',
-  suitable: ['需要确认文档总量、索引状态、过期数量、快照追踪或向量索引状态。'],
+  suitable: ['需要确认文档总量、内容策略过期、当前 profile 覆盖率或保留向量状态。'],
   forbidden: ['不要用它同步或搜索知识。'],
   usage: ['无需参数。'],
   examples: [{}],

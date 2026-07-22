@@ -4,7 +4,7 @@
 
 测试版发布前没有需要保留的生产数据，因此开发期的 SQLite v1–v9 链与聊天 v6 协议不进入正式发布。当前代码从一个新的 v1 基线开始：
 
-- SQLite：`src/main/storage/migrations/Migration001Initial.ts` 一次创建当前完整 schema。
+- SQLite：`src/main/storage/migrations/Migration001Initial.ts` 创建不可改写的测试版 v1 基线；发布后的结构变化由后续迁移连续追加。
 - 记忆树：`src/main/storage/schema/MemoryTreeSchema.ts` 是 v1 基线的领域 schema 片段，不是另一条迁移链。
 - 聊天：`storage/chat/folders.json` 保存 folder 注册表，每个成员会话使用 `sessions/<id>/archive/manifest.json`，manifest schema 为 v1。
 - 向量、FTS、执行日志和上下文回放都是本地派生或历史数据，本次基线重置不保留。
@@ -20,6 +20,11 @@
 3. 业务 repository 只面向当前 schema，不在读路径中增加历史字段或历史 manifest 的解析分支。
 4. 破坏性迁移必须在发布前明确数据边界、回滚/备份策略和失败行为，不再预先建设一套未被真实版本使用的远程迁移协议。
 5. 迁移 SQL 和 `schema_migrations` 记录必须在同一个 SQLite 事务内提交。
+
+当前追加迁移：
+
+- v2 `flagged_tasks`：增加项目问题库。
+- v3 `embedding_profile_isolation`：删除 SQLite chunk 表里的旧 embedding 占位列并创建纯 profile registry；发布前已直接清除旧 LanceDB 单表及其派生向量，运行时不识别、不读取、不迁移旧协议。新向量按 `provider + model + dimensions + content revision` 写入唯一 profile 分区，模型切换不回填旧数据。
 
 ## 检查
 

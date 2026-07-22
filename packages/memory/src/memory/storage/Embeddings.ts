@@ -125,7 +125,7 @@ class Embeddings {
     return vectors
   }
 
-  /** 返回当前 embedding runtime，用于判断索引是否过期。 */
+  /** 返回当前 embedding runtime，用于选择精确匹配的读写 profile。 */
   public getRuntimeSelection(): EmbeddingRuntimeSelection {
     const runtime = this.getEmbeddingRuntimeConfig()
     return {

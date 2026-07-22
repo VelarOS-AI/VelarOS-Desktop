@@ -400,7 +400,7 @@ export class KnowledgeIngestion {
     )
   }
 
-  /** 判断现有知识文档是否需要重新生成 chunk/embedding。 */
+  /** 判断内容/分块快照是否损坏；embedding profile 切换不属于重建条件。 */
   private needsReindex(
     existing: KnowledgeRecord,
     snapshot: Nullable<KnowledgeFileIndexRecord>,
@@ -410,8 +410,6 @@ export class KnowledgeIngestion {
       existing.indexStatus !== MemoryIndexStatuses.READY ||
       existing.chunkCount <= 0 ||
       existing.indexTextHash.isBlank ||
-      existing.embeddingProvider !== runtime.provider ||
-      existing.embeddingModel !== runtime.model ||
       (!!snapshot && snapshot.indexRuntimeKey !== runtime.indexRuntimeKey)
     )
   }

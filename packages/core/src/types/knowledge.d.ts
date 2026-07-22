@@ -104,7 +104,13 @@ export interface KnowledgeDiagnostics {
     readyDocuments: number;
     partialDocuments: number;
     failedDocuments: number;
+    /** 只表示内容/分块策略过期，不把 embedding profile 切换算作过期。 */
     outdatedDocuments: number;
+    activeProfileIndexedDocuments: number;
+    activeProfileMissingDocuments: number;
+    /** 所有 profile 与历史内容版本的保留索引数。 */
+    preservedVectorIndexes: number;
+    embeddingProfileCount: number;
     totalChunks: number;
     fileIndex: KnowledgeFileIndexStats;
     vectorStore: KnowledgeVectorStoreStats;

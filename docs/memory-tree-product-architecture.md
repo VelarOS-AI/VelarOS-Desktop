@@ -735,7 +735,7 @@ review 使用与第一次提案隔离的上下文，重新读取必要 Evidence�
 
 树版本 CAS 只闭合“被擦内容写回树”，不闭合“已解密内容继续外发”。远程披露必须有与擦除的唯一线性化点：
 
-- `MemoryDisclosureGateway` 是**唯一**的记忆域远程披露 owner——Dream、深层召回、记忆聊天、批量重嵌等任何由记忆系统发起、把记忆内容发往远程 provider 的请求都经过它。
+- `MemoryDisclosureGateway` 是**唯一**的记忆域远程披露 owner——Dream、深层召回、记忆聊天、用户显式触发的向量补建等任何由记忆系统发起、把记忆内容发往远程 provider 的请求都经过它。
 - 已注入聊天上下文的召回内容是一个诚实标注的例外：记忆内容经回合注入进入会话历史后，会随后续聊天回合的对话历史发往用户的 chat provider，这条路径属于聊天域而非记忆域。擦除时作废该内容尚未消费的注入 chips 并从后续回合的注入中剔除；已进入历史的副本按“清除前已披露”归类，列入威胁模型的例外清单（与“远程 provider 已收到的数据无法撤回”同类）。
 - 系统维护单调递增的 `privacy_generation`；Erasure Saga 第一段在提交墓碑与 normalized targets 的同一事务中递增它，并向 read-set 与闭包相交的进行中 run 广播 abort。
 - Dream 在解密与外发之前，登记本次候选的 normalized read-set 与观察到的 `privacy_generation`。
@@ -1204,7 +1204,7 @@ FTS、向量与树投影物化视图统一装入按代际管理的 index generat
 - 每代持独立的静态加密键（存 keyring），实现可选 SQLCipher 或等价文件级加密。
 - 重建：任何一代可整体丢弃，从权威库 + blob 全量重建。
 - 擦除路径：Erasure Saga 先对当前代做行级删除并叠加 deny-set 过滤（立即生效）；随后触发 generation 轮换——新建过滤后的新代、原子切换、销毁旧代加密键（旧代文件页残留随密钥销毁失效）。多个待处理擦除可合并进一次轮换；saga 的 `verified` 以轮换完成为准。
-- 索引轮换与重嵌共享 `MemoryDreamCoordinator` 的调度，但擦除触发的轮换走免电源门控通道。
+- 隐私擦除所需的索引轮换与用户显式触发的向量补建共享 `MemoryDreamCoordinator` 的资源租约，但擦除触发的轮换走免电源门控通道。配置切换不得创建补建任务。
 
 ### 全新 schema 策略
 
@@ -1223,12 +1223,14 @@ FTS、向量与树投影物化视图统一装入按代际管理的 index generat
 
 ### 向量索引版本化
 
-- 每条向量行携带 `(embedding_provider, embedding_model, dimensions, index_generation)` 元数据。
-- 用户更换 embedding provider / model 后，旧索引不立即失效：后台按优先级（活跃 Claim 优先、dormant 最后）增量重嵌，期间查询按索引代分区检索再合并，避免不同模型向量空间直接混算相似度。
-- 向量索引整体是派生状态：任何时候都可以从权威库 + blob（需 DEK 解密）全量重建，重建按墓碑与 deny 目标排除已擦内容；重建期间 FTS 与树路径召回兜底，写入链不被 embedding 可用性阻塞。批量重嵌若使用远程 embedding provider，批次同样经 `MemoryDisclosureGateway` 复检 targets 与 privacy generation。
+- 每条向量行携带 `(embedding_provider, embedding_model, dimensions, content_revision, index_generation)` 元数据；`provider + model + dimensions` 共同构成 embedding profile，`content_revision` 绑定当前权威内容版本。
+- 用户更换 embedding provider / model 时只原子更新 active profile。这个动作对索引是严格只读的：不删除、不重建、不迁移、不回填，也不向 `MemoryDreamCoordinator` 投递任务。切回旧 profile 后，旧 profile 下仍匹配当前内容版本的向量自然恢复可见。
+- 查询先锁定 active profile，再只进入与其 provider、model、dimensions 完全一致的唯一物理分区；其它 profile 的行在向量候选阶段即不可见。禁止跨 profile 合并候选、归一化分数或用线性变换强行对齐空间。不保留 legacy 向量表兼容层；切线时直接清除旧表与旧派生数据，不读取、不迁移、不重嵌。
+- 新增或内容变化只为当时的 active profile 写一个新 `content_revision`。其它 profile 与旧 revision 的向量物理保留，但查询必须同时匹配权威对象当前 revision，所以不会召回过期正文。只有用户明确执行“补建当前向量”时，才允许为当前 revision 旁路新增另一个 profile；补建不得覆盖其它 profile。
+- 向量仍是可恢复的派生状态，但全量重建只能来自用户显式修复、灾难恢复或 Erasure Saga 的隐私轮换，不能由模型配置变化触发。重建按墓碑与 deny 目标排除已擦内容；期间 FTS 与树路径召回兜底，写入链不被 embedding 可用性阻塞。远程补建批次必须经 `MemoryDisclosureGateway` 复检 targets 与 privacy generation。
 - `index_only` 与 `sensitive` 内容的向量只嵌入脱敏后的别名、predicate 和分类标签，元数据继承 `privacy_class`，召回时按 privacy 策略过滤。
 - FTS 同为派生索引（位于加密 index generation 内）：只索引脱敏后的摘要与结构化字段，`sensitive` / `index_only` 内容只进入脱敏字段，任何时候可从权威库 + blob（需 DEK 解密）重建并按墓碑排除已擦内容，查询层按 privacy 策略强制过滤。
-- 增量重嵌、FTS 重建与归档 / 索引维护任务统一由 `MemoryDreamCoordinator` 的运行租约编排，不另设资源 owner，避免复活“各自抢占资源且没有统一租约”的旧格局。
+- 用户显式向量补建、FTS 重建与归档 / 索引维护任务统一由 `MemoryDreamCoordinator` 的运行租约编排，不另设资源 owner；active profile 配置监听不属于维护入口。
 
 ## 权威边界
 

@@ -30,11 +30,9 @@ const CODE_CHUNK_MAX_SYMBOLS = 18
  */
 class KnowledgeChunks {
 
-  /** 构造索引 runtime key，用于判断文件快照是否需要重建索引。 */
-  public getIndexRuntimeKey(runtime: { provider: string; model: string }): string {
-    return [INDEX_SOURCE_VERSION, runtime.provider.trim(), runtime.model.trim()]
-      .filter((part) => !part.isBlank)
-      .join('::')
+  /** 文件快照只跟踪分块策略；embedding profile 切换不属于内容过期。 */
+  public getIndexRuntimeKey(): string {
+    return INDEX_SOURCE_VERSION
   }
 
   /** 根据知识来源类型选择文档分块或代码分块。 */

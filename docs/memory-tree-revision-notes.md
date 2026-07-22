@@ -74,7 +74,7 @@ VelarOS 是 BYOK 产品，新用户可能长期没有配置任何 provider。原
 
 ### 10–12. 向量索引版本化 / 评估体系 / 最小切片
 
-- 向量行携带 `(provider, model, dimensions, index_generation)`，换模型增量重嵌、按代分区检索合并、向量整体可重建、FTS 兜底——延续现状 `embedding_provider/model` 行级 reindex 的成熟思路。
+- 向量行携带 `(provider, model, dimensions, content_revision, index_generation)`；模型切换只切 active profile，旧向量保留，不删除、不重建、不回填。查询只进入完全相同的 profile，禁止跨模型候选/分数合并；切回旧 profile 后原向量自然可见。新内容只写当前 profile，显式手动补建和隐私擦除是独立入口。
 - 评估体系（确定性重放、golden 证据集、召回离线 eval、注入套件、衰减模拟、diff 链一致性自检）从“Phase 2 顺带提一句 fixtures”提升为独立章：MemoryDream 的产出质量不可能靠人工盯梢，可重放性是这个系统能不能调试的分水岭。
 - 最小可发布切片 = Phase 1–3 + 树路径召回；Canvas 页面与召回解耦，可并行或后置。树成熟前本来就不可见（R-018），视觉系统不应阻塞记忆内核上线。
 
@@ -99,7 +99,7 @@ VelarOS 是 BYOK 产品，新用户可能长期没有配置任何 provider。原
 
 - **P0**：擦除改写历史与 `tree_hash` 锚点校验互斥 → 当时以哈希指纹分层解决（该方案后被第三轮评审否决，第四轮已取代，见文末）。
 - **P1**：擦除闭包漏掉派生文本（身份陈述 / 主线描述 / 压缩摘要 / 节点标题）与 run ledger → 扩入单事务（见修订 2）；R-022“零网络”与远程 embedding 矛盾 → 改为“不同步等待网络 + 确定性降级”，并把“异步模型选择”明确为允许的第二层（否则现有 TurnRecallCoordinator 复用形态违宪）；R-040“提炼”一词混指两种职责 → 拆分为“最小 Evidence 片段确定性产出”与“模型候选提取”；R-017 告知屏与 R-027“Onboarding 后置”时序冲突 → 告知屏独立轻量实现、随第一阶段交付；“所有树版本可从证据层重建”是与 diff 权威矛盾的旧措辞 → 收窄为“当前树可重建，历史唯一来源是 diff 链”；三强度契约与 episode / relation 表结构不咬合 → 契约收窄 + episodes 表补列；Claim 的 erased 墓碑无字段承载 → lifecycle_state 枚举定案并含 erased。
-- **P2**（拣要）：TreeSnapshot 逻辑定义与存储定义分层标注；信任等级落为 `memory_evidence.trust_level` 列并按“内容作者而非采集通道”确定性判定；认识状态梯子统一为 `user_confirmed > observed > derived > inferred`（`disputed` 并列）；隐藏树用户的治理动线补齐（记忆 Tab 内标题级检索列表，不呈现树形与身份）；FTS 补派生地位条款；重嵌 / 维护并入 Dream 租约；diff ops 补 `split`；树投影数据层从 Phase 4 前移到 Phase 3（否则最小切片声明不可执行）；“快速记忆清洗模型”改名“快速候选整理模型”；Product API 补 `eraseMemory`；决策表旧行与冻结行状态同步。
+- **P2**（拣要）：TreeSnapshot 逻辑定义与存储定义分层标注；信任等级落为 `memory_evidence.trust_level` 列并按“内容作者而非采集通道”确定性判定；认识状态梯子统一为 `user_confirmed > observed > derived > inferred`（`disputed` 并列）；隐藏树用户的治理动线补齐（记忆 Tab 内标题级检索列表，不呈现树形与身份）；FTS 补派生地位条款；用户显式补建 / 维护并入 Dream 租约，模型切换不进入调度；diff ops 补 `split`；树投影数据层从 Phase 4 前移到 Phase 3（否则最小切片声明不可执行）；“快速记忆清洗模型”改名“快速候选整理模型”；Product API 补 `eraseMemory`；决策表旧行与冻结行状态同步。
 - 代码事实核查：修订记录与架构文档引用的 8 项现状（TurnRecallCoordinator、Selector、save_memory 直写、useChatMemoryBridge、编码记忆辅助器断供、迁移协调器、entitlement 形态、前端相似度连线）全部属实，无一失实。
 
 ## 侦察确认的关键现状（供下一轮评审直接引用）
@@ -201,7 +201,7 @@ SQLite / FTS 与 LanceDB 不共享事务域（现有代码 `Mutation.ts` / `Repo
 - **run ledger 明文漏网**（第五轮 P0#1 的同类残留实例）：`memory_dream_runs.error` 与候选 / diff 正文原以明文躺在权威库——`error` 拆为枚举 `error_code` + `error_blob_ref`，候选正文按 ③ 类走 blob 密文，账本卫生段同步收紧。
 - **聊天注入旁路诚实化**：召回内容注入会话历史后随对话发往 chat provider 不经披露闸门——不变量收窄为“记忆域披露”，擦除时作废未消费注入并从后续回合剔除，已入历史副本按“清除前已披露”列入威胁模型例外。
 - **generation 协调器旧表述**：改为只覆盖 authority / blobs 两根，index 排除、keyring 遵循三层信封协议；“keystore”术语清零。
-- **其余**：`identity_change_json` 声明去正文；发送边界定义为台账进入 `sending` 且与 barrier 互斥；批量重嵌声明过闸门；第一段墓碑清空补盲索引；`deny_generation` ≡ `privacy_generation`（同一计数器）定死；aliases 补承诺、evidence 补 `source_match_key`、`result_ref` / `role` / `relation` 归类标注；`memory_tree_nodes` 从权威表清单挪出；FTS / 向量重建表述改为“权威库 + blob（需 DEK）+ 墓碑排除”；披露台账补 `state` 列；manifest 定义落地（存于 state blob，哈希入 #12 规范）；R-021 补“清除中时长随索引规模变化”的产品提示。
+- **其余**：`identity_change_json` 声明去正文；发送边界定义为台账进入 `sending` 且与 barrier 互斥；用户显式向量补建声明过闸门；第一段墓碑清空补盲索引；`deny_generation` ≡ `privacy_generation`（同一计数器）定死；aliases 补承诺、evidence 补 `source_match_key`、`result_ref` / `role` / `relation` 归类标注；`memory_tree_nodes` 从权威表清单挪出；FTS / 向量重建表述改为“权威库 + blob（需 DEK）+ 墓碑排除”；披露台账补 `state` 列；manifest 定义落地（存于 state blob，哈希入 #12 规范）；R-021 补“清除中时长随索引规模变化”的产品提示。
 
 ## 给下一轮评审者的核查建议
 

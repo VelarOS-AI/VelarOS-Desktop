@@ -24,7 +24,7 @@ export interface KnowledgeStartupMaintenanceResult {
 /**
  * 知识库维护服务。
  *
- * 提供诊断、启动时补建索引和手动重建索引能力，主要面向设置页/系统启动流程。
+ * 提供只读诊断、禁用态启动维护和用户显式手动补建能力。
  */
 export class KnowledgeMaintenance {
   constructor(
@@ -37,7 +37,7 @@ export class KnowledgeMaintenance {
   public async getDiagnostics(): Promise<KnowledgeDiagnostics> {
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
     const [baseDiagnostics, vectorStore] = await Promise.all([
-      Promise.resolve(this.repository.getDiagnosticsBase(runtime.indexRuntimeKey)),
+      Promise.resolve(this.repository.getDiagnosticsBase(runtime)),
       this.knowledgeVectors.getStats(),
     ])
 
@@ -61,17 +61,22 @@ export class KnowledgeMaintenance {
   public async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
     const startedAt = Date.now()
     const requestedIds = options.ids ?? []
+    const hasExplicitIds = !requestedIds.isEmpty
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
-    // 默认把异常状态和 runtime 过期的文档都纳入候选。
+    // 这是显式手动入口：默认纳入异常、内容策略过期和当前 profile 缺失的文档。
     const candidates = this.repository.listKnowledgeForReindex(
       {
         ...options,
-        statuses: options.statuses ?? [
-          MemoryIndexStatuses.PENDING,
-          MemoryIndexStatuses.PARTIAL,
-          MemoryIndexStatuses.FAILED,
-        ],
-        includeOutdated: options.includeOutdated ?? true,
+        statuses:
+          options.statuses ??
+          (hasExplicitIds
+            ? undefined
+            : [
+                MemoryIndexStatuses.PENDING,
+                MemoryIndexStatuses.PARTIAL,
+                MemoryIndexStatuses.FAILED,
+              ]),
+        includeOutdated: options.includeOutdated ?? !hasExplicitIds,
         limit: options.limit ?? MemoryConfig.MAX_LIST_LIMIT,
       },
       runtime

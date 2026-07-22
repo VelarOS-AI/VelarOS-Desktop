@@ -6,7 +6,7 @@ import { logRuntime } from '@velaros/core/logger'
 import { Result } from '@velaros/core/result'
 
 import type { EmbeddingRuntimeSelection, Embeddings } from '../../memory/storage'
-import { buildIndexTextHash, canReuseReadyEmbeddingIndex } from '../../shared'
+import { buildIndexTextHash, canReuseReadyContentIndex } from '../../shared'
 import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
@@ -35,7 +35,7 @@ export class KnowledgeMutation {
     const embeddingRuntime = this.embeddingService.getRuntimeSelection()
     return {
       ...embeddingRuntime,
-      indexRuntimeKey: this.chunkBuilder.getIndexRuntimeKey(embeddingRuntime),
+      indexRuntimeKey: this.chunkBuilder.getIndexRuntimeKey(),
     }
   }
 
@@ -89,16 +89,16 @@ export class KnowledgeMutation {
       this.chunkBuilder.buildIndexSource(record, chunks)
     )
 
-    if (existing && this.canReuseExistingIndex(existing, indexTextHash, embeddingRuntime)) {
-      // 内容、分块策略和 embedding runtime 都没变时，只刷新文档元信息，不重新写向量库。
+    if (existing && this.canReuseExistingIndex(existing, indexTextHash)) {
+      // 内容与分块没变时直接复用；embedding profile 切换不能把这里变成隐式重建入口。
       this.repository.upsertKnowledge({
         ...record,
         indexStatus: existing.indexStatus,
         indexError: '',
         chunkCount: existing.chunkCount,
         indexTextHash,
-        embeddingProvider: embeddingRuntime.provider,
-        embeddingModel: embeddingRuntime.model,
+        embeddingProvider: existing.embeddingProvider,
+        embeddingModel: existing.embeddingModel,
       })
       return this.getKnowledgeOrThrow(knowledgeId)
     }
@@ -115,6 +115,9 @@ export class KnowledgeMutation {
   public async reindexKnowledge(documentId: string): Promise<KnowledgeRecord> {
     const existing = this.getKnowledgeOrThrow(documentId)
     const chunks = this.chunkBuilder.build(existing)
+    const indexTextHash = buildIndexTextHash(this.chunkBuilder.buildIndexSource(existing, chunks))
+    const embeddingRuntime = this.embeddingService.getRuntimeSelection()
+    // 只有这个显式入口允许重新请求当前 profile；模型配置切换本身不会调用它。
     return this.indexKnowledgeRecord(
       {
         ...existing,
@@ -123,10 +126,8 @@ export class KnowledgeMutation {
       },
       {
         chunks,
-        indexTextHash: buildIndexTextHash(
-          this.chunkBuilder.buildIndexSource(existing, chunks)
-        ),
-        embeddingRuntime: this.embeddingService.getRuntimeSelection(),
+        indexTextHash,
+        embeddingRuntime,
         updateTimestamp: existing.updatedAt,
       }
     )
@@ -135,7 +136,7 @@ export class KnowledgeMutation {
   /**
    * 写入知识索引。
    *
-   * 先保存文档和 FTS，让文本搜索可用；随后生成 embedding 并替换 chunk/向量。
+   * 先保存文档和 FTS，让文本搜索可用；随后只写当前 profile/current revision 向量。
    * 向量侧失败时标记 PARTIAL，保留文本搜索和错误信息。
    */
   private async indexKnowledgeRecord(
@@ -155,19 +156,13 @@ export class KnowledgeMutation {
     })
 
     if (options.chunks.isEmpty) {
-      // 内容太短无法形成有效 chunk，清空旧索引并标记失败。
+      // 当前内容没有可索引 chunk；历史内容/profile 向量保留但因 revision 不匹配不可见。
       this.repository.replaceChunks(record.id, [])
-      const vectorClearResult = await Result.wrap(async () =>
-        this.vectorStore.replaceKnowledgeChunks(record, [])
-      )
-      const indexError = vectorClearResult.ok
-        ? '内容过短，无法建立索引'
-        : `内容过短，且知识向量索引清理失败：${AppError.fromJSON(vectorClearResult.error).message}`
 
       this.repository.updateIndexState(
         record.id,
         MemoryIndexStatuses.FAILED,
-        indexError,
+        '内容过短，无法建立索引',
         0,
         options.updateTimestamp
       )
@@ -218,12 +213,29 @@ export class KnowledgeMutation {
       return this.getKnowledgeOrThrow(record.id)
     }
 
-    // 向量库使用同 documentId 的 delete + add，保证旧 chunk 不会残留。
+    // 新 profile/revision 旁路写入；只会幂等替换完全相同的 revision。
     const vectorWriteResult = await Result.wrap(async () =>
-      this.vectorStore.replaceKnowledgeChunks(record, indexedChunks)
+      this.vectorStore.writeKnowledgeChunks(
+        record,
+        indexedChunks,
+        options.embeddingRuntime,
+        options.indexTextHash
+      )
     )
 
     if (vectorWriteResult.ok) {
+      this.repository.upsertVectorIndex({
+        documentId: record.id,
+        indexTextHash: options.indexTextHash,
+        embeddingProvider: options.embeddingRuntime.provider,
+        embeddingModel: options.embeddingRuntime.model,
+        embeddingDimensions: vectorWriteResult.data.embeddingDimensions,
+        profileKey: vectorWriteResult.data.profileKey,
+        vectorTable: vectorWriteResult.data.vectorTable,
+        chunkCount: vectorWriteResult.data.chunkCount,
+        createdAt: chunkTimestamp,
+        updatedAt: chunkTimestamp,
+      })
       this.repository.updateIndexState(
         record.id,
         MemoryIndexStatuses.READY,
@@ -260,7 +272,8 @@ export class KnowledgeMutation {
   /** 删除知识文档及其向量索引。 */
   public async deleteKnowledge(documentId: string): Promise<void> {
     this.getKnowledgeOrThrow(documentId)
-    await this.vectorStore.deleteKnowledge(documentId)
+    const vectorTables = this.repository.listVectorTablesForDocument(documentId)
+    await this.vectorStore.deleteKnowledge(documentId, vectorTables)
     this.repository.deleteKnowledge(documentId)
   }
 
@@ -269,13 +282,12 @@ export class KnowledgeMutation {
     return createHash('sha1').update(`${workspaceRoot}::${path}`).digest('hex')
   }
 
-  /** 判断现有 ready 索引是否仍适用于当前内容和 embedding runtime。 */
+  /** 判断现有 ready 索引是否仍适用于当前内容；profile 切换不是内容变化。 */
   private canReuseExistingIndex(
     existing: KnowledgeRecord,
-    indexTextHash: string,
-    embeddingRuntime: EmbeddingRuntimeSelection
+    indexTextHash: string
   ): boolean {
-    return canReuseReadyEmbeddingIndex(existing, indexTextHash, embeddingRuntime)
+    return canReuseReadyContentIndex(existing, indexTextHash)
   }
 
   /** 读取知识文档，不存在时抛业务错误。 */

@@ -98,22 +98,33 @@ export class KnowledgeQuery {
 
     try {
       const embeddingRuntime = this.embeddingService.getRuntimeSelection()
-      // 向量搜索只允许当前 embedding provider/model 的文档，避免向量维度或语义空间不一致。
-      const candidateIds = this.repository.listVectorSearchCandidateIds(
+      // 先按当前 provider/model 与当前内容版本选分区；其它 profile 在向量通道中不可见。
+      const partitions = this.repository.listVectorSearchPartitions(
         options.workspaceRoot,
         embeddingRuntime,
         options,
         MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
       )
 
-      if (!candidateIds.isEmpty) {
+      if (!partitions.isEmpty) {
         // 只有存在候选文档时才生成 query embedding，减少无意义的网络调用。
         const queryVector = await this.embeddingService.embedText(query)
-        const candidates = await this.vectorStore.searchSimilarChunks(queryVector, {
-          workspaceRoot: options.workspaceRoot,
-          documentIds: candidateIds,
-          limit: limit * MemoryConfig.VECTOR_CANDIDATE_MULTIPLIER,
-        })
+        // dimensions 也是 profile 身份的一部分；不兼容分区不做转换或跨空间混排。
+        const activePartitions = partitions.filter(
+          (partition) => partition.embeddingDimensions === queryVector.length
+        )
+        const candidates = (
+          await Promise.all(
+            activePartitions.map((partition) =>
+              this.vectorStore.searchSimilarChunks(queryVector, {
+                workspaceRoot: options.workspaceRoot,
+                vectorTable: partition.vectorTable,
+                documentRevisionKeys: partition.documentRevisionKeys,
+                limit: limit * MemoryConfig.VECTOR_CANDIDATE_MULTIPLIER,
+              })
+            )
+          )
+        ).flat()
 
         for (const candidate of candidates) {
           const score = knowledgeQueryHelper.normalizeVectorScore(candidate.distance)
