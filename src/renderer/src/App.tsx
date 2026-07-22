@@ -345,7 +345,8 @@ function MainApp(): ReactElement {
 
       const added = await chatShellActions.addWorkspaceToFolder(
         chatShellSession.currentSessionFolderId,
-        space
+        space,
+        undefined
       )
       if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
     },

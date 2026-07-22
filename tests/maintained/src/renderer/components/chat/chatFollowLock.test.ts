@@ -44,4 +44,30 @@ void describe('chat follow lock', () => {
     assert.ok(followLockIndex > visibilityGateIndex)
     assert.equal(source.includes('{navState.visible && ('), false)
   })
+
+  void test('collapses the jump controls and follow control as one narrow-width group', () => {
+    const stylesheet = readFileSync(
+      new URL(
+        '../../../../../../src/renderer/src/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    const narrowStyles = stylesheet.slice(
+      stylesheet.indexOf('@container chat-conversation-body (max-width: 640px)')
+    )
+
+    assert.match(
+      narrowStyles,
+      /\.root\s*\{[^}]*opacity:\s*var\(--scroll-navigator-collapsed-opacity\);[^}]*transform:/s
+    )
+    assert.match(
+      narrowStyles,
+      /\.root:hover,\s*\.root:focus-within\s*\{[^}]*opacity:\s*1;[^}]*transform:/s
+    )
+    assert.match(
+      narrowStyles,
+      /\.root:not\(:hover\):not\(:focus-within\) \.rail,\s*\.root:not\(:hover\):not\(:focus-within\) \.followLayer/
+    )
+  })
 })

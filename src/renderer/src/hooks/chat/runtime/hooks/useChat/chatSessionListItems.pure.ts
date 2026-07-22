@@ -1,5 +1,9 @@
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
+import {
+  findArchivedFolderMember,
+  getVisibleFolderMemberSessionIds,
+} from '../../../state/session/chatFolderArchiveState.pure'
 import { deriveSessionTitle } from '../../../state/session/chatSessionMessageState'
 import { resolveChatSessionInteractionState } from '../../models/chatRuntimeLifecycle'
 import type {
@@ -64,12 +68,15 @@ export function aggregateFolderListItems(
   sessions: readonly ChatSession[],
   folders: readonly ChatFolder[]
 ): ChatSessionListItem[] {
+  const folderById = new Map(folders.map((folder) => [folder.id, folder]))
   const activeMemberByFolder = new Map(
     folders.map((folder) => [folder.id, folder.activeMemberSessionId])
   )
   const items: ChatSessionListItem[] = []
   const indexByFolder = new Map<string, number>()
   for (const item of sessions.flatMap(toChatSessionListItems)) {
+    const folder = folderById.get(item.id)
+    if (folder && findArchivedFolderMember(folder, item.memberSessionId)) continue
     const existingIndex = indexByFolder.get(item.id)
     if (!isPresent(existingIndex)) {
       indexByFolder.set(item.id, items.length)
@@ -97,6 +104,11 @@ export interface SidebarFolderGroup {
   updatedAt: number
   /** 该 folder 的工作区成员行（系统/项目/浏览器各一行）。 */
   members: ChatSessionListItem[]
+  /** 单独归档的工作区成员，仅供归档管理页消费。 */
+  archivedMembers: Array<{
+    member: ChatSessionListItem
+    archivedAt: number
+  }>
   /** 活跃成员的 itemId（折叠态显示它、展开态高亮它）。 */
   activeMemberItemId: string
 }
@@ -144,13 +156,23 @@ export function toSidebarFolderGroups(
   })
 
   return orderedFolders.flatMap((folder) => {
-    const memberSessions = orderFolderMemberSessions(
+    const allMemberSessions = orderFolderMemberSessions(
       folder,
       folder.memberSessionIds
         .map((memberId) => sessionById.get(memberId))
         .filter((session): session is ChatSession => !!session && session.folderId === folder.id)
     )
+    const visibleMemberSessionIds = new Set(getVisibleFolderMemberSessionIds(folder))
+    const memberSessions = allMemberSessions.filter((session) =>
+      visibleMemberSessionIds.has(session.id)
+    )
     const members = memberSessions.flatMap(toChatSessionListItems)
+    const archivedMembers = allMemberSessions.flatMap((session) => {
+      const archived = findArchivedFolderMember(folder, session.id)
+      return archived
+        ? [{ member: toChatSessionListItems(session)[0], archivedAt: archived.archivedAt }]
+        : []
+    })
     // 对话名（侧边栏一行）= 活跃成员对话内容派生的主题；为空（新会话）时交由侧边栏兜底文案。
     // 与 member.title（工作区身份名）解耦：成员行/切换器仍显示工作区自己的名称。
     const activeMemberSession =
@@ -169,6 +191,7 @@ export function toSidebarFolderGroups(
         createdAt: folder.createdAt,
         updatedAt: folder.updatedAt,
         members,
+        archivedMembers,
         activeMemberItemId: resolveChatSessionListItemId(folder.id, folder.activeMemberSessionId),
       },
     ]
@@ -196,7 +219,16 @@ export function areSidebarFolderGroupsEqual(
       group.createdAt === next.createdAt &&
       group.updatedAt === next.updatedAt &&
       group.activeMemberItemId === next.activeMemberItemId &&
-      areChatSessionListItemsEqual(group.members, next.members)
+      areChatSessionListItemsEqual(group.members, next.members) &&
+      group.archivedMembers.length === next.archivedMembers.length &&
+      group.archivedMembers.every((entry, archivedIndex) => {
+        const nextEntry = next.archivedMembers[archivedIndex]
+        return (
+          !!nextEntry &&
+          entry.archivedAt === nextEntry.archivedAt &&
+          areChatSessionListItemsEqual([entry.member], [nextEntry.member])
+        )
+      })
     )
   })
 }
@@ -206,6 +238,7 @@ export interface ChatSessionListStateSlice {
   sessions: ChatSessionListItem[]
   folderGroups: SidebarFolderGroup[]
   archivedFolderGroups: SidebarFolderGroup[]
+  archivedWorkspaceGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string
   diskSessionHydrated: boolean
@@ -223,7 +256,8 @@ export function areChatSessionListStateSlicesEqual(
     left.isStreaming === right.isStreaming &&
     areChatSessionListItemsEqual(left.sessions, right.sessions) &&
     areSidebarFolderGroupsEqual(left.folderGroups, right.folderGroups) &&
-    areSidebarFolderGroupsEqual(left.archivedFolderGroups, right.archivedFolderGroups)
+    areSidebarFolderGroupsEqual(left.archivedFolderGroups, right.archivedFolderGroups) &&
+    areSidebarFolderGroupsEqual(left.archivedWorkspaceGroups, right.archivedWorkspaceGroups)
   )
 }
 

@@ -4,7 +4,7 @@ import type { ExecutionTaskExecutionAdvice, ExecutionTaskPlanStep, ExecutionTask
 import type { RunProfileId, RunProfileSelectionId } from './runProfile';
 import type { SessionLineageContext } from './storage';
 import type { SubAgentTaskResult } from './subAgentTask';
-import type { AgentDelegationContract, AgentRoleExpectedOutputKind, AgentRoleId, AppLocale, ChatProviderId, ModelRequestPolicy, PermissionConfirmationMode, ToolApprovalRiskLevel, WorkflowType } from './system';
+import type { AgentDelegationContract, AgentRoleExpectedOutputKind, AgentRoleId, AppLocale, ChatProviderId, ModelRequestPolicy, PermissionConfirmationMode, ProviderCapabilityKind, ToolApprovalRiskLevel, WorkflowType } from './system';
 import type { PlanTaskDagContract, ReasoningLevel, TeamExecutionPhase, TeamModelMatrix, ThinkingDepth, WorkspaceTaskTarget } from './team';
 import type { ToolCategoryId, ToolPermission, ToolSurfaceProfileId, UserActionCard } from './tool';
 export type { RunProfileId, RunProfileSelectionId } from './runProfile';
@@ -379,6 +379,7 @@ export interface AgentConfig {
     thinkingDepth?: ThinkingDepth;
     /** 本次请求的 Composer 思考力度 5 档；adapter 会据此决定 reasoning 开关/力度/预算。 */
     reasoningLevel?: ReasoningLevel;
+    providerCapability?: ProviderCapabilityKind;
     autoMemoryEnabled?: boolean;
     sessionLineage?: LooseOptional<SessionLineageContext>;
     grantedPermissions?: ToolPermission[];
@@ -425,6 +426,19 @@ export interface StreamToolResultModelImage {
     data: string;
     mediaType: 'image/png' | 'image/jpeg';
 }
+export interface StreamAssistantGeneratedFilePayload {
+    id: string;
+    mediaType: string;
+    data: string;
+    size: number;
+    filename?: string;
+}
+export interface StreamAssistantSourcePayload {
+    id: string;
+    sourceType: 'url';
+    url: string;
+    title?: string;
+}
 export type AgentEvent = {
     type: 'text-delta';
     text: string;
@@ -432,6 +446,12 @@ export type AgentEvent = {
     type: 'reasoning-delta';
     id: string;
     text: string;
+} | {
+    type: 'assistant-generated-file';
+    payload: StreamAssistantGeneratedFilePayload;
+} | {
+    type: 'assistant-source';
+    payload: StreamAssistantSourcePayload;
 } | {
     type: 'turn-context';
     payload: StreamTurnContextPayload;

@@ -4,12 +4,18 @@ import {
   createInlineReasoningTagSplitState,
   flushInlineReasoningTagTail,
   type InlineReasoningSegment,
+  readGeneratedFilePayload,
+  readSourcePayload,
   splitInlineReasoningTagDelta,
 } from '@velaros/agent-runtime'
 import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
-import type { AppLocale, ChatProviderId, ExecutionRecord } from '@velaros/core/types'
+import type {
+  AppLocale,
+  ChatProviderId,
+  ExecutionRecord,
+} from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
@@ -125,7 +131,6 @@ class PureChatExecutionService {
         })
 
         const timers = new TimerScope({ name: 'PureChatExecutionService.run' })
-
         try {
           await timers.withTimeout(
             this.pureChatTimeoutMs,
@@ -164,12 +169,29 @@ class PureChatExecutionService {
                 }
               }
 
-              for await (const chunk of stream.textStream) {
+              for await (const chunk of stream.fullStream) {
                 if (requestSignal.aborted) break
-                if (!chunk) continue
+                if (chunk.type === 'reasoning-delta') {
+                  events.emitReasoningDelta({ id: chunk.id, text: chunk.text })
+                  continue
+                }
+
+                const generatedFile = readGeneratedFilePayload(chunk)
+                if (generatedFile) {
+                  events.emitGeneratedFile(generatedFile)
+                  continue
+                }
+
+                const source = readSourcePayload(chunk)
+                if (source) {
+                  events.emitSource(source)
+                  continue
+                }
+
+                if (chunk.type !== 'text-delta' || !chunk.text) continue
 
                 emitInlineReasoningSegments(
-                  splitInlineReasoningTagDelta(inlineReasoningTagState, chunk)
+                  splitInlineReasoningTagDelta(inlineReasoningTagState, chunk.text)
                 )
               }
 

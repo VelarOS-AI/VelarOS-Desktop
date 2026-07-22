@@ -46,6 +46,7 @@ import {
   getActiveFolderIdForSurface,
   getActiveSession,
   getActiveSessionForSurface,
+  isFolderMemberArchived,
 } from '../../../state/session/chatSessionState'
 import { persistChatSessionToDiskNow } from '../useChatPersistence'
 import { useWorkspaceMutationLock } from '../workspaceMutationLock'
@@ -107,11 +108,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ensureSessionWorkspacePayloadsHydrated,
   })
 
-  const {
-    syncFallbackRuntimeModel,
-    emitPromptFeaturesEnabled,
-    emitPromptFeaturesDisabled,
-  } = useChatRuntimeModelSyncCallbacks({ chatConfigRef })
+  const { syncFallbackRuntimeModel, emitPromptFeaturesEnabled, emitPromptFeaturesDisabled } =
+    useChatRuntimeModelSyncCallbacks({ chatConfigRef })
   const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const {
@@ -320,6 +318,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       archiveSession: sessionActions.archiveSession,
       unarchiveSession: sessionActions.unarchiveSession,
       deleteSession: sessionActions.deleteSession,
+      archiveWorkspace: sessionActions.archiveWorkspace,
+      unarchiveWorkspace: sessionActions.unarchiveWorkspace,
+      deleteWorkspace: sessionActions.deleteWorkspace,
       deletingSessionId: sessionActions.deletingSessionId,
       isLoadingOlderMessages,
       loadOlderMessages,
@@ -334,9 +335,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sendMessage,
       sessionActions.addWorkspaceToFolder,
       sessionActions.archiveSession,
+      sessionActions.archiveWorkspace,
       sessionActions.bindActiveSessionProject,
       sessionActions.clearActiveSessionSelection,
       sessionActions.deleteSession,
+      sessionActions.deleteWorkspace,
       sessionActions.deletingSessionId,
       sessionActions.ensureSessionKind,
       sessionActions.renameSession,
@@ -356,6 +359,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.startNewChat,
       sessionActions.startNewFolder,
       sessionActions.unarchiveSession,
+      sessionActions.unarchiveWorkspace,
       stopStreaming,
       translateThinkingBlock,
     ]
@@ -412,6 +416,9 @@ function selectChatSessionListStateSlice(
     sessions: items,
     folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
     archivedFolderGroups: allFolderGroups.filter((group) => isPresent(group.archivedAt)),
+    archivedWorkspaceGroups: allFolderGroups.filter(
+      (group) => !isPresent(group.archivedAt) && !group.archivedMembers.isEmpty
+    ),
     activeSessionId: activeFolderId,
     activeMemberSessionId: activeSession.id,
     diskSessionHydrated: state.diskSessionHydrated,
@@ -473,7 +480,10 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
   const members = folder
     ? folder.memberSessionIds
         .map((memberId) => byId.get(memberId))
-        .filter((session): session is ChatSession => !!session)
+        .filter(
+          (session): session is ChatSession =>
+            !!session && !isFolderMemberArchived(folder, session.id)
+        )
     : []
   const memberSources = members.isEmpty ? [currentSession] : members
 
@@ -630,7 +640,10 @@ function useChat(options: ChatSurfaceSelectionOptions = {}): UseChatReturn {
     const byId = new Map(chat.sessions.map((session) => [session.id, session]))
     const members = folder.memberSessionIds
       .map((memberId) => byId.get(memberId))
-      .filter((session): session is typeof currentSession => !!session)
+      .filter(
+        (session): session is typeof currentSession =>
+          !!session && !isFolderMemberArchived(folder, session.id)
+      )
     return members.isEmpty ? [currentSession] : members
   }, [chat, currentSession, options.surfaceScope])
 

@@ -36,10 +36,13 @@ import { rendererIpc } from '@/ipc'
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 import {
   archiveFolderInChatState,
+  archiveFolderMemberInChatState,
   canSelectSessionWorkspaceContext,
   createEmptyFolderInChatState,
   createFreshFolder,
   deleteFolderFromChatState,
+  deleteFolderMemberFromChatState,
+  findArchivedFolderMember,
   getActiveFolder,
   getActiveSession,
   getChatFolderSurfaceActiveKey,
@@ -52,6 +55,7 @@ import {
   setSidebarFolderPinned,
   sortSessions,
   unarchiveFolderInChatState,
+  unarchiveFolderMemberInChatState,
 } from '../../state/session/chatSessionState'
 
 import type { StartNewChatOptions } from './useChat/chatContext'
@@ -179,6 +183,9 @@ export interface UseChatSessionActionsReturn {
   archiveSession: (sessionId: string) => Promise<void>
   unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
+  archiveWorkspace: (memberSessionId: string) => Promise<void>
+  unarchiveWorkspace: (memberSessionId: string) => Promise<void>
+  deleteWorkspace: (memberSessionId: string) => Promise<void>
 }
 
 export function useChatSessionActions({
@@ -345,7 +352,8 @@ export function useChatSessionActions({
         const target = state.sessions.find((session) => session.id === memberId)
         if (!target) return
         const folder = state.folders.find((entry) => entry.id === target.folderId)
-        if (!folder || isPresent(folder.archivedAt)) return
+        if (!folder || isPresent(folder.archivedAt) || findArchivedFolderMember(folder, memberId))
+          return
         if (state.activeFolderId === target.folderId && folder?.activeMemberSessionId === memberId)
           return
         setChatState((prev) => selectFolderMemberSession(prev, memberId))
@@ -359,7 +367,7 @@ export function useChatSessionActions({
             target.browserSiteUrl,
             rendererIpc.workspace
           )
-        } else {
+        } else if (target.space === WorkspaceSpaceKind.Project) {
           void syncWorkspaceRootForSelectedWorkspaceContext(
             target.id,
             target.rootPath,
@@ -582,7 +590,7 @@ export function useChatSessionActions({
           space,
           projectRef,
           browserSiteUrl,
-          // 直接打开链接的新网页成员用站点 host 命名；无 URL 的起始页仍用本地化分类名。
+          // 直接打开链接的新浏览器成员用站点 host 命名；无 URL 的起始页用本地化分类名。
           title:
             space === WorkspaceSpaceKind.Browser && browserSiteUrl
               ? undefined
@@ -647,7 +655,7 @@ export function useChatSessionActions({
           browserSiteUrl,
           rendererIpc.workspace
         )
-      } else {
+      } else if (space === WorkspaceSpaceKind.System) {
         void syncSystemWorkspaceForSelectedWorkspaceContext(memberId, rendererIpc.workspace)
       }
       return true
@@ -858,6 +866,102 @@ export function useChatSessionActions({
     [deletingSessionId, locale]
   )
 
+  const archiveWorkspace = useCallback(
+    (memberSessionId: string): Promise<void> => {
+      const currentState = getChatState()
+      const target = currentState.sessions.find((session) => session.id === memberSessionId)
+      const targetFolder = target
+        ? currentState.folders.find((folder) => folder.id === target.folderId)
+        : null
+      if (
+        !target ||
+        !targetFolder ||
+        isPresent(targetFolder.archivedAt) ||
+        !targetFolder.memberSessionIds.includes(memberSessionId) ||
+        findArchivedFolderMember(targetFolder, memberSessionId)
+      )
+        return Promise.resolve()
+      if (target.isStreaming) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveWhileStreaming'))
+      }
+      if (deletingSessionId) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveAlreadyInProgress'))
+      }
+
+      const isActiveMember =
+        targetFolder.activeMemberSessionId === memberSessionId &&
+        (currentState.activeFolderId === targetFolder.id ||
+          Object.values(currentState.surfaceActiveFolderIds ?? {}).includes(targetFolder.id))
+      let nextChatState = currentState
+      setDeletingSessionId(memberSessionId)
+      setChatState((prev) => {
+        nextChatState = archiveFolderMemberInChatState(prev, memberSessionId)
+        return nextChatState
+      })
+      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+      if (isActiveMember) bumpConversationVersion()
+      setDeletingSessionId((current) => (current === memberSessionId ? null : current))
+      return Promise.resolve()
+    },
+    [bumpConversationVersion, deletingSessionId, locale]
+  )
+
+  const unarchiveWorkspace = useCallback(
+    (memberSessionId: string): Promise<void> => {
+      if (deletingSessionId) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.archiveAlreadyInProgress'))
+      }
+      let nextChatState = getChatState()
+      setDeletingSessionId(memberSessionId)
+      setChatState((prev) => {
+        nextChatState = unarchiveFolderMemberInChatState(prev, memberSessionId)
+        return nextChatState
+      })
+      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+      setDeletingSessionId((current) => (current === memberSessionId ? null : current))
+      return Promise.resolve()
+    },
+    [deletingSessionId, locale]
+  )
+
+  const deleteWorkspace = useCallback(
+    async (memberSessionId: string): Promise<void> => {
+      const currentState = getChatState()
+      const target = currentState.sessions.find((session) => session.id === memberSessionId)
+      const targetFolder = target
+        ? currentState.folders.find((folder) => folder.id === target.folderId)
+        : null
+      if (!target || !targetFolder || !findArchivedFolderMember(targetFolder, memberSessionId))
+        return
+      if (target.isStreaming) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteWhileStreaming'))
+      }
+      if (deletingSessionId) {
+        throw new AppError('VALIDATION', readMessage(locale, 'sidebar.deleteAlreadyInProgress'))
+      }
+
+      setDeletingSessionId(memberSessionId)
+      try {
+        const evicted = collectSessionWorkspaceSnapshots(target)
+        if (!evicted.isEmpty) {
+          await deleteWorkspaceCheckpoints(target.id, evicted).catch(() => undefined)
+        }
+        await deletePersistedChatSession(target.id).catch(() => undefined)
+        clearPersistedSessionWorkspace(target.id)
+
+        let nextChatState = currentState
+        setChatState((prev) => {
+          nextChatState = deleteFolderMemberFromChatState(prev, memberSessionId)
+          return nextChatState
+        })
+        if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+      } finally {
+        setDeletingSessionId((current) => (current === memberSessionId ? null : current))
+      }
+    },
+    [deletingSessionId, locale]
+  )
+
   // 真删除仅供归档管理页调用：删整个 folder 及其全部成员会话。
   const deleteSession = useCallback(
     async (sessionId: string): Promise<void> => {
@@ -935,5 +1039,8 @@ export function useChatSessionActions({
     archiveSession,
     unarchiveSession,
     deleteSession,
+    archiveWorkspace,
+    unarchiveWorkspace,
+    deleteWorkspace,
   }
 }

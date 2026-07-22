@@ -13,7 +13,11 @@
   top: 50%;
   right: max(12px, calc((100% - 48rem - 88px) / 4));
   transform: translateY(-50%);
-  transition: right 160ms ease-out;
+  transition:
+    right 160ms ease-out,
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+  will-change: transform;
 }
 
 .followLayer {
@@ -22,6 +26,7 @@
   background: color-mix(in srgb, var(--card) 78%, transparent);
   box-shadow: 0 14px 34px color-mix(in srgb, var(--foreground) 8%, transparent);
   backdrop-filter: blur(16px);
+  transition: background 160ms ease-out;
 }
 
 .rail {
@@ -30,11 +35,7 @@
   background: color-mix(in srgb, var(--card) 78%, transparent);
   box-shadow: 0 14px 34px color-mix(in srgb, var(--foreground) 8%, transparent);
   backdrop-filter: blur(16px);
-  transition:
-    background 160ms ease-out,
-    opacity 160ms ease-out,
-    transform 160ms ease-out;
-  will-change: transform;
+  transition: background 160ms ease-out;
 }
 
 .button {
@@ -93,19 +94,20 @@
   @container chat-conversation-body (max-width: 640px) {
     .root {
       right: 0;
-    }
-
-    .rail {
-      background: var(--scroll-navigator-collapsed-background);
       opacity: var(--scroll-navigator-collapsed-opacity);
-      transform: translateX(calc(100% - var(--scroll-navigator-collapsed-visible-width)));
+      transform: translateY(-50%)
+        translateX(calc(100% - var(--scroll-navigator-collapsed-visible-width)));
     }
 
-    .rail:hover,
-    .root:focus-within .rail {
-      background: color-mix(in srgb, var(--card) 78%, transparent);
+    .root:hover,
+    .root:focus-within {
       opacity: 1;
-      transform: translateX(0);
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .root:not(:hover):not(:focus-within) .rail,
+    .root:not(:hover):not(:focus-within) .followLayer {
+      background: var(--scroll-navigator-collapsed-background);
     }
   }
 }

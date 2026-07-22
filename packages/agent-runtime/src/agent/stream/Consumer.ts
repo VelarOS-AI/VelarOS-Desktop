@@ -5,6 +5,8 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   AppLocale,
   ChatRuntimeEvent,
+  StreamAssistantGeneratedFilePayload,
+  StreamAssistantSourcePayload,
   StreamReasoningPayload,
   StreamToolCallPayload,
   StreamToolMetadataPayload,
@@ -29,6 +31,7 @@ import {
   buildEmptyAssistantStreamError,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
+import { readGeneratedFilePayload, readSourcePayload } from './generated-artifacts'
 import { readNextStreamPartWithIdleTimeout, returnStreamIteratorQuietly } from './idle-read'
 import {
   createInlineReasoningTagSplitState,
@@ -88,6 +91,8 @@ interface StreamConsumerEvents {
   emitRuntime?(event: ChatRuntimeEvent): void
   emitReasoningDelta(payload: StreamReasoningPayload): void
   emitTextDelta(text: string): void
+  emitGeneratedFile(payload: StreamAssistantGeneratedFilePayload): void
+  emitSource(payload: StreamAssistantSourcePayload): void
   emitToolStart(payload: StreamToolCallPayload): void
   emitToolMetadata?(payload: StreamToolMetadataPayload): void
 }
@@ -295,9 +300,7 @@ class StreamConsumer {
       flushPendingRawTextFallback()
       flushCurrentText()
       const hasPendingToolCalls =
-        !pendingToolCalls.isEmpty ||
-        pendingToolInputDrafts.size > 0 ||
-        !rejectedToolCalls.isEmpty
+        !pendingToolCalls.isEmpty || pendingToolInputDrafts.size > 0 || !rejectedToolCalls.isEmpty
       if (assistantContent.isEmpty && !hasPendingToolCalls) return
 
       args.onInterruptedPartial?.({
@@ -374,6 +377,19 @@ class StreamConsumer {
           continue
         }
 
+        const generatedFile = readGeneratedFilePayload(part)
+        if (generatedFile) {
+          turnState.hasVisibleOutput = true
+          args.events.emitGeneratedFile(generatedFile)
+          continue
+        }
+
+        const source = readSourcePayload(part)
+        if (source) {
+          args.events.emitSource(source)
+          continue
+        }
+
         if (part.type === 'raw') {
           const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
             part.rawValue
@@ -407,15 +423,16 @@ class StreamConsumer {
           throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
         }
 
-        if (applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
-          model: args.model,
-          turn: turnState.turn,
-          markVisibleOutput: () => {
-            turnState.hasVisibleOutput = true
-          },
-          resolveToolName: (toolName) =>
-            this.executionPolicy.resolveCanonicalToolName(toolName),
-        })) {
+        if (
+          applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
+            model: args.model,
+            turn: turnState.turn,
+            markVisibleOutput: () => {
+              turnState.hasVisibleOutput = true
+            },
+            resolveToolName: (toolName) => this.executionPolicy.resolveCanonicalToolName(toolName),
+          })
+        ) {
           continue
         }
 
@@ -598,10 +615,7 @@ class StreamConsumer {
       reasoningTokens: diagnostics.reasoningTokens,
     })
     this.emitUsageTelemetry(diagnostics, turnState, args)
-    if (
-      !turnState.hasToolUse &&
-      isRecoverableOutputTruncationDiagnostic(finishDiagnostic)
-    ) {
+    if (!turnState.hasToolUse && isRecoverableOutputTruncationDiagnostic(finishDiagnostic)) {
       // Provider 正常关流不代表回答完整；保留已展示正文并交给 StreamTurn 自动续写。
       captureInterruptedPartial()
       throw createOutputTruncationError(finishDiagnostic, {
@@ -675,7 +689,9 @@ class StreamConsumer {
         cacheReadInputTokens: diagnostics.cacheReadInputTokens,
         cacheWriteInputTokens: diagnostics.cacheWriteInputTokens,
         costUsd: diagnostics.costUsd,
-        finishReasons: diagnostics.finishReasons.isEmpty ? undefined : [...diagnostics.finishReasons],
+        finishReasons: diagnostics.finishReasons.isEmpty
+          ? undefined
+          : [...diagnostics.finishReasons],
         rawFinishReasons: diagnostics.rawFinishReasons.isEmpty
           ? undefined
           : [...diagnostics.rawFinishReasons],
@@ -704,10 +720,11 @@ class StreamConsumer {
     turnState: StreamConsumerTurnState
   ): StreamIdleReconnectNotifier {
     const delayMs = args.idleReconnectDelayMs ?? StreamIdleReconnectNoticeDelayMs
-    if (!args.events.emitRuntime || delayMs <= 0) return {
-      dispose: () => undefined,
-      markChunkReceived: () => undefined,
-    }
+    if (!args.events.emitRuntime || delayMs <= 0)
+      return {
+        dispose: () => undefined,
+        markChunkReceived: () => undefined,
+      }
 
     const timers = new TimerScope({ name: 'StreamConsumer.idleReconnect' })
     let attempt = 0
@@ -722,23 +739,27 @@ class StreamConsumer {
       cancelLease()
       if (args.abortSignal.aborted || timers.isDisposed) return
 
-      lease = timers.after(delayMs, () => {
-        if (args.abortSignal.aborted || timers.isDisposed) return
+      lease = timers.after(
+        delayMs,
+        () => {
+          if (args.abortSignal.aborted || timers.isDisposed) return
 
-        attempt += 1
-        idleNoticeActive = true
-        this.log.warn('model stream idle while waiting for provider chunks', {
-          turn: turnState.turn,
-          attempt,
-          delayMs,
-        })
-        args.events.emitRuntime?.(ChatRuntimeEvents.reconnecting(attempt))
-        schedule()
-      }, {
-        label: 'stream-idle-reconnect',
-        signal: args.abortSignal,
-        unref: true,
-      })
+          attempt += 1
+          idleNoticeActive = true
+          this.log.warn('model stream idle while waiting for provider chunks', {
+            turn: turnState.turn,
+            attempt,
+            delayMs,
+          })
+          args.events.emitRuntime?.(ChatRuntimeEvents.reconnecting(attempt))
+          schedule()
+        },
+        {
+          label: 'stream-idle-reconnect',
+          signal: args.abortSignal,
+          unref: true,
+        }
+      )
     }
 
     schedule()

@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
+  ArchiveIcon,
   PencilSimpleIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
@@ -94,7 +95,9 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const visibleTitleFrameRef = useRef(titleRenderState.frame)
   const titleAnimationKey = titleRenderState.key
   const titleAnimationActive = titleRenderState.frame.caretVisible
-  const isDeletingThisSession = control.deletingSessionId === session.id
+  const isDeletingThisSession =
+    control.deletingSessionId === session.id ||
+    control.deletingSessionId === session.memberSessionId
   const runIndicator = resolveSidebarSessionRunIndicator({
     interactionState: session.interactionState,
     runtimeStatus: session.runtimeStatus,
@@ -102,10 +105,15 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     lastRunFinishedAt: session.lastRunFinishedAt,
     updatedAt: session.updatedAt,
   })
+  const isCurrentSessionVisible =
+    control.activeSessionVisible && session.memberSessionId === control.activeMemberSessionId
+  const runIndicatorKey = runIndicator?.key ?? null
+  const runIndicatorTone = runIndicator?.tone ?? null
   const showRunIndicator = shouldShowSidebarSessionRunIndicator(
     runIndicator,
     viewedRunIndicatorKey,
-    runIndicatorFeatureActivatedAt
+    runIndicatorFeatureActivatedAt,
+    isCurrentSessionVisible
   )
 
   const getRunIndicatorLabel = (tone: SidebarSessionRunIndicatorTone): string => {
@@ -131,6 +139,18 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   useEffect(() => {
     setViewedRunIndicatorKey(readSidebarRunIndicatorViewedKey(session.memberSessionId))
   }, [session.memberSessionId])
+
+  useEffect(() => {
+    if (
+      !isCurrentSessionVisible ||
+      !runIndicatorKey ||
+      (runIndicatorTone !== 'completed' && runIndicatorTone !== 'failed')
+    )
+      return
+
+    writeSidebarRunIndicatorViewedKey(session.memberSessionId, runIndicatorKey)
+    setViewedRunIndicatorKey((current) => (current === runIndicatorKey ? current : runIndicatorKey))
+  }, [isCurrentSessionVisible, runIndicatorKey, runIndicatorTone, session.memberSessionId])
 
   useEffect(() => {
     visibleTitleFrameRef.current = titleRenderState.frame
@@ -221,6 +241,21 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     } finally {
       setTerminatingBackgroundTasks(false)
       control.onRefreshRunningBackgroundTasks()
+    }
+  }
+
+  const handleArchiveWorkspace = async (): Promise<void> => {
+    try {
+      await actionsLatest.current.onArchiveWorkspace(session.memberSessionId)
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.open({
+        title: tLatest.current('sidebar.archiveWorkspaceErrorTitle'),
+        description:
+          appError.message.trim() || tLatest.current('sidebar.archiveWorkspaceErrorFallback'),
+        tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+        showClose: true,
+      })
     }
   }
 
@@ -389,6 +424,18 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                 <PencilSimpleIcon className={styles.sessionActionIcon} />
               </IconButton>
             )}
+            <IconButton
+              label={t('sidebar.archiveWorkspace')}
+              size="icon-sm"
+              className={styles.sessionAction}
+              disabled={isDeletingThisSession}
+              onClick={(event) => {
+                event.stopPropagation()
+                void handleArchiveWorkspace()
+              }}
+            >
+              <ArchiveIcon className={styles.sessionActionIcon} />
+            </IconButton>
           </>
         )}
       </div>

@@ -7,6 +7,8 @@ import type {
   ChatRuntimeEvent,
   ModelRequestOptions,
   ReasoningLanguagePreference,
+  StreamAssistantGeneratedFilePayload,
+  StreamAssistantSourcePayload,
   StreamReasoningPayload,
   StreamToolCallPayload,
   StreamToolMetadataPayload,
@@ -41,6 +43,7 @@ import {
 } from '../tools'
 import { ToolExecutor, type ToolExecutorEvents } from '../tools'
 
+import { readGeneratedFilePayload, readSourcePayload } from './stream/generated-artifacts'
 import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 import {
   compileProviderSendRequest,
@@ -103,6 +106,8 @@ interface QueryTurnToolRegistry<
 interface QueryTurnEvents {
   emitRuntime(event: ChatRuntimeEvent): void
   emitTextDelta?(text: string): void
+  emitGeneratedFile?(payload: StreamAssistantGeneratedFilePayload): void
+  emitSource?(payload: StreamAssistantSourcePayload): void
   /**
    * 可选：推理模型的增量内容转发入口。
    * 子智能体默认不向界面投影推理内容，但调试面板可以注册监听器，
@@ -554,6 +559,19 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
               id: part.id,
               text: part.text,
             })
+            continue
+          }
+
+          const generatedFile = readGeneratedFilePayload(part)
+          if (generatedFile) {
+            turnState.hasVisibleOutput = true
+            args.events?.emitGeneratedFile?.(generatedFile)
+            continue
+          }
+
+          const source = readSourcePayload(part)
+          if (source) {
+            args.events?.emitSource?.(source)
             continue
           }
 

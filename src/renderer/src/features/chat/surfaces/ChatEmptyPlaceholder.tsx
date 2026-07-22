@@ -9,6 +9,7 @@ import {
   WorkspaceSpaceIcon,
 } from '@components/business/workspace'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
+import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
 import { useTourStore } from '@/features/onboarding/model/tourController'
 import { useI18n } from '@/i18n'
@@ -51,67 +52,71 @@ export function ChatEmptyPlaceholder({
   }
 
   return (
-    <main className={styles.root}>
-      <section className={styles.launcher} aria-labelledby="workspace-launcher-title">
-        <header className={styles.intro}>
-          <span className={styles.eyebrow}>{t('workspace.launchEyebrow')}</span>
-          <h1 id="workspace-launcher-title" className={styles.title}>
-            {t('workspace.launchTitle')}
-          </h1>
-          <p className={styles.description}>{t('workspace.launchDescription')}</p>
-        </header>
+    <main className={`${styles.root} ${styles.launchRoot}`}>
+      <div className={styles.content}>
+        <section className={styles.launcher} aria-labelledby="workspace-launcher-title">
+          <header className={styles.intro}>
+            <span className={styles.eyebrow}>{t('workspace.launchEyebrow')}</span>
+            <h1 id="workspace-launcher-title" className={styles.title}>
+              {t('workspace.launchTitle')}
+            </h1>
+            <p className={styles.description}>{t('workspace.launchDescription')}</p>
+          </header>
 
-        <div
-          className={styles.workspaceList}
-          aria-label={t('workspace.launchAriaLabel')}
-          data-tour-id="workspace-launcher-options"
-        >
-          {WORKSPACE_SPACE_ORDER.map((space) => {
-            const descriptor = getWorkspaceSpaceDescriptor(space)
-            const isLaunching = launchingSpace === space
-            const recommended = recommendedWorkspaceSpace === space
-            return (
-              <button
-                key={space}
-                type="button"
-                className={styles.workspaceButton}
-                data-space={space}
-                data-tour-voice-option={t(descriptor.labelKey)}
-                data-launching={isLaunching}
-                data-recommended={recommended}
-                aria-busy={isLaunching}
-                disabled={!!launchingSpace}
-                onClick={() => {
-                  void launchWorkspace(space)
-                }}
-              >
-                <span className={styles.workspaceIcon} aria-hidden="true">
-                  <WorkspaceSpaceIcon space={space} size={17} />
-                </span>
-                <span className={styles.workspaceCopy}>
-                  <span className={styles.workspaceTitle}>{t(descriptor.labelKey)}</span>
-                  <span className={styles.workspaceHint}>{t(descriptor.hintKey)}</span>
-                </span>
-                <span className={styles.workspaceArrow} aria-hidden="true">
-                  {isLaunching ? (
-                    <SpinnerGapIcon size={15} className={styles.spinner} />
-                  ) : recommended ? (
-                    <span className={styles.workspaceRecommendation}>
-                      {t('tour.profileRecommended')}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+          <div
+            className={styles.workspaceList}
+            aria-label={t('workspace.launchAriaLabel')}
+            data-tour-id="workspace-launcher-options"
+          >
+            {WORKSPACE_SPACE_ORDER.map((space) => {
+              const descriptor = getWorkspaceSpaceDescriptor(space)
+              const isLaunching = launchingSpace === space
+              const recommended = recommendedWorkspaceSpace === space
+              return (
+                <button
+                  key={space}
+                  type="button"
+                  className={styles.workspaceButton}
+                  data-space={space}
+                  data-tour-voice-option={t(descriptor.labelKey)}
+                  data-launching={isLaunching}
+                  data-recommended={recommended}
+                  aria-busy={isLaunching}
+                  disabled={!!launchingSpace}
+                  onClick={() => {
+                    void launchWorkspace(space)
+                  }}
+                >
+                  <span className={styles.workspaceIcon} aria-hidden="true">
+                    <WorkspaceSpaceIcon space={space} size={17} />
+                  </span>
+                  <span className={styles.workspaceCopy}>
+                    <span className={styles.workspaceTitle}>{t(descriptor.labelKey)}</span>
+                    <span className={styles.workspaceHint}>{t(descriptor.hintKey)}</span>
+                  </span>
+                  <span className={styles.workspaceArrow} aria-hidden="true">
+                    {isLaunching ? (
+                      <SpinnerGapIcon size={15} className={styles.spinner} />
+                    ) : recommended ? (
+                      <span className={styles.workspaceRecommendation}>
+                        {t('tour.profileRecommended')}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
 
-        {launchFailed && (
-          <p className={styles.error} role="status">
-            {t('workspace.operationFailed')}
-          </p>
-        )}
-      </section>
+          {launchFailed && (
+            <p className={styles.error} role="status">
+              {t('workspace.operationFailed')}
+            </p>
+          )}
+        </section>
+
+        <ChatLaunchUsageSummary />
+      </div>
     </main>
   )
 }

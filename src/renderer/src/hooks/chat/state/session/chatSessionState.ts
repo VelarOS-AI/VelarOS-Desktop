@@ -1,4 +1,9 @@
 export {
+  findArchivedFolderMember,
+  getVisibleFolderMemberSessionIds,
+  isFolderMemberArchived,
+} from './chatFolderArchiveState.pure'
+export {
   createAssistantTextMessage,
   createFolder,
   createFreshFolder,
@@ -27,6 +32,7 @@ export type {
 export {
   applyWorkspacePayloadSnapshotToSession,
   archiveFolderInChatState,
+  archiveFolderMemberInChatState,
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
   canSelectSessionWorkspaceContext,
@@ -34,6 +40,7 @@ export {
   createFolderMemberSession,
   createInitialState,
   deleteFolderFromChatState,
+  deleteFolderMemberFromChatState,
   deriveFoldersFromSessions,
   getActiveFolder,
   getActiveFolderForSurface,
@@ -61,6 +68,7 @@ export {
   setSidebarFolderPinned,
   sortSessions,
   unarchiveFolderInChatState,
+  unarchiveFolderMemberInChatState,
   updateActiveSession,
   updateSession,
   updateSessionWorkspaceContext,

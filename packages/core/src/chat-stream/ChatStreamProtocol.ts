@@ -71,7 +71,9 @@ export class ChatStreamProtocol {
     return event.payload.kind
   }
 
-  public resolveExecutionAction(kind: TerminalStreamRuntimeStateKind): TerminalRuntimeExecutionAction {
+  public resolveExecutionAction(
+    kind: TerminalStreamRuntimeStateKind
+  ): TerminalRuntimeExecutionAction {
     switch (kind) {
       case 'done':
         return 'complete'
@@ -159,6 +161,20 @@ export class ChatStreamProtocol {
             ],
           },
         ]
+      case 'assistant-generated-file':
+        return [
+          {
+            kind: 'events',
+            events: [{ type: 'notice', kind: 'assistant-generated-file', payload: event.payload }],
+          },
+        ]
+      case 'assistant-source':
+        return [
+          {
+            kind: 'events',
+            events: [{ type: 'notice', kind: 'assistant-source', payload: event.payload }],
+          },
+        ]
       case 'tool-start':
         return [
           {
@@ -229,7 +245,12 @@ export class ChatStreamProtocol {
           },
         ]
       case 'notice':
-        return [{ kind: 'events', events: [{ type: 'notice', kind: event.kind, payload: event.payload }] }]
+        return [
+          {
+            kind: 'events',
+            events: [{ type: 'notice', kind: event.kind, payload: event.payload }],
+          },
+        ]
     }
   }
 

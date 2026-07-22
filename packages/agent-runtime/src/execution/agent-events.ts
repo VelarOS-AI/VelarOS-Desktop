@@ -25,6 +25,8 @@ class ExecAgentEvents {
     switch (event.type) {
       case 'text-delta':
       case 'reasoning-delta':
+      case 'assistant-generated-file':
+      case 'assistant-source':
         return
       case 'turn-context': {
         const { roleRuntimeModel, promptSegments, skippedPromptSegments, messages, ...payload } =
@@ -122,9 +124,7 @@ class ExecAgentEvents {
             toolCallId: event.toolCallId,
             title: toNullable(event.title),
             metadata: toNullable(
-              event.metadata
-                ? compactToolResultForDisplay(event.metadata)
-                : null
+              event.metadata ? compactToolResultForDisplay(event.metadata) : null
             ),
             timestamp: toNullable(event.timestamp),
           },
@@ -164,7 +164,8 @@ class ExecAgentEvents {
   }
 
   private describeAssistantRawContent(content: unknown): Record<string, unknown> {
-    if (!isArray(content)) return {
+    if (!isArray(content))
+      return {
         type: typeof content,
       }
 
@@ -173,9 +174,7 @@ class ExecAgentEvents {
       count: content.length,
       itemTypes: content
         .map((item) =>
-          item && isObject(item)
-            ? String((item as { type?: unknown }).type)
-            : typeof item
+          item && isObject(item) ? String((item as { type?: unknown }).type) : typeof item
         )
         .slice(0, 20),
     }

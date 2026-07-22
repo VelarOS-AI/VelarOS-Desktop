@@ -188,6 +188,8 @@ const STRUCTURED_BLOCK_RENDERERS = {
     )
   },
   'workspace-auto-approval': () => null,
+  'assistant-generated-file': () => null,
+  'assistant-source': () => null,
   'scheduled-task-proposal': (block, ctx) => {
     const proposalBlock = block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
 
@@ -232,11 +234,14 @@ function useAfterFirstPaint(): boolean {
 
   useEffect(() => {
     let secondFrame: Nullable<ReturnType<typeof timers.nextFrame>> = null
-    const firstFrame = timers.nextFrame(() => {
-      secondFrame = timers.nextFrame(() => setReady(true), {
-        label: 'chat.richMarkdown.ready',
-      })
-    }, { label: 'chat.richMarkdown.afterPaint' })
+    const firstFrame = timers.nextFrame(
+      () => {
+        secondFrame = timers.nextFrame(() => setReady(true), {
+          label: 'chat.richMarkdown.ready',
+        })
+      },
+      { label: 'chat.richMarkdown.afterPaint' }
+    )
 
     return () => {
       firstFrame.cancel()
@@ -451,6 +456,9 @@ function areMessageContentBlockPropsEqual(
     // 卡片状态由 flaggedTaskStore 订阅驱动，block 与 sessionId 相同即等价。
     case 'flagged-task':
       return prev.sessionId === next.sessionId
+    case 'assistant-generated-file':
+    case 'assistant-source':
+      return true
   }
 }
 

@@ -84,16 +84,12 @@ export function ChatSpaceSwitcher({
   variant = 'topbar',
 }: ChatSpaceSwitcherProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [systemMenuOpen, setSystemMenuOpen] = useState(false)
-  const [projectMenuOpen, setProjectMenuOpen] = useState(false)
-  const [browserMenuOpen, setBrowserMenuOpen] = useState(false)
+  const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
 
   useEffect(() => {
     const closeWorkspaceMenus = (): void => {
       setMenuOpen(false)
-      setSystemMenuOpen(false)
-      setProjectMenuOpen(false)
-      setBrowserMenuOpen(false)
+      setOpenDockMenuSpace(null)
     }
     window.addEventListener(OnboardingCloseWorkspaceDockMenusEventName, closeWorkspaceMenus)
     return () =>
@@ -127,18 +123,8 @@ export function ChatSpaceSwitcher({
     },
     t,
   })
-  const systemItem = items.find((item) => item.space === WorkspaceSpaceKind.System)
-  const projectItem = items.find((item) => item.space === WorkspaceSpaceKind.Project)
-  const browserItem = items.find((item) => item.space === WorkspaceSpaceKind.Browser)
-  const systemMenuActions = menuActions.filter(
-    (action) => action.kind === 'system' || action.kind === 'add-system'
-  )
-  const projectMenuActions = menuActions.filter(
-    (action) => action.kind === 'project-root' || action.kind === 'add-project'
-  )
-  const browserMenuActions = menuActions.filter(
-    (action) => action.kind === 'browser-site' || action.kind === 'add-browser'
-  )
+  const menuActionsForSpace = (space: WorkspaceSpaceKind): ChatSpaceSwitcherMenuAction[] =>
+    menuActions.filter((action) => action.space === space)
 
   const selectProjectChatContext = (targetPath: string): boolean =>
     onSelectProjectWorkspaceContext?.(targetPath) ?? true
@@ -175,6 +161,7 @@ export function ChatSpaceSwitcher({
           return
         }
         void enterBrowserSite(item.targetUrl)
+        return
     }
   }
   const executeMenuAction = (action: ChatSpaceSwitcherMenuAction): void => {
@@ -192,10 +179,6 @@ export function ChatSpaceSwitcher({
         if (!action.targetPath) return
         onCloseBrowserStartPage?.()
         openProjectTarget(action.targetPath)
-        return
-      case 'browser-start':
-        if (!selectBrowserChatContext()) return
-        onOpenBrowserStartPage?.()
         return
       case 'browser-site':
         if (!action.targetUrl && !action.targetContextId) return
@@ -221,6 +204,7 @@ export function ChatSpaceSwitcher({
         // （旧流程把根挂在切换前的活跃成员上，导致右侧页面不切换。）
         onCloseBrowserStartPage?.()
         onAddWorkspace?.(WorkspaceSpaceKind.Project)
+        return
     }
   }
   const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {
@@ -258,15 +242,13 @@ export function ChatSpaceSwitcher({
       data-tour-workspace-dock-menu
     >
       {actions.map((action) => {
-        const disabled =
-          action.disabled || (action.kind === 'browser-start' && !onOpenBrowserStartPage)
+        const disabled = action.disabled
         const presentation = resolveChatSpaceSwitcherMenuActionPresentation(action)
-        // 仅「添加工作区 / 浏览器起始页」这类动作保留 + 图标；工作区条目去掉左图标与右侧分类标志。
+        // 仅添加动作保留 + 图标；已有工作区条目去掉左图标与右侧分类标志。
         const isAddAction =
           action.kind === 'add-system' ||
           action.kind === 'add-project' ||
-          action.kind === 'add-browser' ||
-          action.kind === 'browser-start'
+          action.kind === 'add-browser'
 
         return (
           <Button
@@ -293,9 +275,7 @@ export function ChatSpaceSwitcher({
               </span>
             )}
             <span className={menu.classes.itemLabel}>{presentation.label}</span>
-            {action.active && (
-              <CheckIcon className={styles.menuCheck} size={12} weight="bold" />
-            )}
+            {action.active && <CheckIcon className={styles.menuCheck} size={12} weight="bold" />}
           </Button>
         )
       })}
@@ -303,14 +283,12 @@ export function ChatSpaceSwitcher({
   )
   const renderSegmentMenu = ({
     actions,
-    dataMenuKind,
     item,
     open,
     setOpen,
     title,
   }: {
     actions: readonly ChatSpaceSwitcherMenuAction[]
-    dataMenuKind: 'system' | 'project' | 'browser'
     item: ChatSpaceSwitcherItem
     open: boolean
     setOpen: (open: boolean) => void
@@ -339,7 +317,7 @@ export function ChatSpaceSwitcher({
           className={getTopBarControlMainButtonClassName(
             cx('segment', item.active && 'segmentActive')
           )}
-          data-menu-kind={dataMenuKind}
+          data-menu-kind={item.space}
           aria-pressed={item.active}
           title={`${item.detail}: ${item.label}`}
           aria-label={title}
@@ -366,70 +344,33 @@ export function ChatSpaceSwitcher({
       className={styles.root}
       accent={variant !== 'dock'}
       data-variant={variant}
-      data-space-dock-menu-open={
-        variant === 'dock' && (systemMenuOpen || projectMenuOpen || browserMenuOpen)
-      }
+      data-space-dock-menu-open={variant === 'dock' && !!openDockMenuSpace}
       title={items.find((item) => item.active)?.label}
     >
       <TopBarControlMain className={styles.main}>
         <div className={styles.segmentGroup} role="group" aria-label={t('workspace.select')}>
           {variant === 'dock' ? (
-            <>
-              {!!systemItem && (
-                <div
-                  className={cx('workspaceCell', 'workspaceCellSystem')}
-                  data-menu-kind="system"
-                  data-tour-id="workspace-dock-system"
-                >
-                  {!readOnly
-                    ? renderSegmentMenu({
-                        actions: systemMenuActions,
-                        dataMenuKind: 'system',
-                        item: systemItem,
-                        open: systemMenuOpen,
-                        setOpen: setSystemMenuOpen,
-                        title: t(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.System).labelKey),
-                      })
-                    : renderSegmentButton(systemItem)}
-                </div>
-              )}
-              {!!projectItem && (
-                <div
-                  className={styles.workspaceCell}
-                  data-menu-kind="project"
-                  data-tour-id="workspace-dock-project"
-                >
-                  {!readOnly
-                    ? renderSegmentMenu({
-                        actions: projectMenuActions,
-                        dataMenuKind: 'project',
-                        item: projectItem,
-                        open: projectMenuOpen,
-                        setOpen: setProjectMenuOpen,
-                        title: t(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Project).labelKey),
-                      })
-                    : renderSegmentButton(projectItem)}
-                </div>
-              )}
-              {!!browserItem && (
-                <div
-                  className={styles.workspaceCell}
-                  data-menu-kind="browser"
-                  data-tour-id="workspace-dock-browser"
-                >
-                  {!readOnly
-                    ? renderSegmentMenu({
-                        actions: browserMenuActions,
-                        dataMenuKind: 'browser',
-                        item: browserItem,
-                        open: browserMenuOpen,
-                        setOpen: setBrowserMenuOpen,
-                        title: t(getWorkspaceSpaceDescriptor(WorkspaceSpaceKind.Browser).labelKey),
-                      })
-                    : renderSegmentButton(browserItem)}
-                </div>
-              )}
-            </>
+            items.map((item) => (
+              <div
+                key={item.space}
+                className={cx(
+                  'workspaceCell',
+                  item.space === WorkspaceSpaceKind.System && 'workspaceCellSystem'
+                )}
+                data-menu-kind={item.space}
+                data-tour-id={`workspace-dock-${item.space}`}
+              >
+                {!readOnly
+                  ? renderSegmentMenu({
+                      actions: menuActionsForSpace(item.space),
+                      item,
+                      open: openDockMenuSpace === item.space,
+                      setOpen: (open) => setOpenDockMenuSpace(open ? item.space : null),
+                      title: t(getWorkspaceSpaceDescriptor(item.space).labelKey),
+                    })
+                  : renderSegmentButton(item)}
+              </div>
+            ))
           ) : (
             <>
               {items.map((item) => renderSegmentButton(item))}

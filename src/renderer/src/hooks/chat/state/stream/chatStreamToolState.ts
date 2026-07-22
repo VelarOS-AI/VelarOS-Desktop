@@ -5,6 +5,8 @@ import type {
   ContentBlock,
   FlaggedTaskSuggestion,
   ScheduledTaskProposal,
+  StreamAssistantGeneratedFilePayload,
+  StreamAssistantSourcePayload,
   StreamToolMetadataPayload,
   StreamToolProgressPayload,
   StreamToolResultEffects,
@@ -14,9 +16,7 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
 } from '@velaros/core/types'
-import {
-  serializeToolResultForRecall,
-} from '@velaros/core/utils/toolResultSerialization'
+import { serializeToolResultForRecall } from '@velaros/core/utils/toolResultSerialization'
 
 import type { ChatSession } from '@hooks/chat'
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
@@ -149,6 +149,21 @@ function hasShownCapabilityAutoApprovalNotice(session: ChatSession): boolean {
 function hasShownUserActionCard(session: ChatSession, card: UserActionCard): boolean {
   return session.messages.some((message) =>
     message.blocks.some((block) => block.type === 'user-action-card' && block.card.id === card.id)
+  )
+}
+
+function hasAssistantGeneratedFile(session: ChatSession, id: string): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some((block) => block.type === 'assistant-generated-file' && block.id === id)
+  )
+}
+
+function hasAssistantSource(session: ChatSession, source: StreamAssistantSourcePayload): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) =>
+        block.type === 'assistant-source' && (block.id === source.id || block.url === source.url)
+    )
   )
 }
 
@@ -430,6 +445,47 @@ export function applyNoticeToSession(
   event: ChatStreamNoticeEvent
 ): ChatSession {
   switch (event.kind) {
+    case 'assistant-generated-file': {
+      const file = event.payload as StreamAssistantGeneratedFilePayload
+      if (
+        !file?.id ||
+        !file.mediaType?.trim() ||
+        !file.data ||
+        !isNumber(file.size) ||
+        file.size <= 0 ||
+        hasAssistantGeneratedFile(session, file.id)
+      )
+        return session
+
+      return appendAssistantBlock(session, {
+        type: 'assistant-generated-file',
+        id: file.id,
+        mediaType: file.mediaType,
+        data: file.data,
+        size: file.size,
+        filename: file.filename,
+      })
+    }
+
+    case 'assistant-source': {
+      const source = event.payload as StreamAssistantSourcePayload
+      if (
+        !source?.id ||
+        source.sourceType !== 'url' ||
+        !source.url?.trim() ||
+        hasAssistantSource(session, source)
+      )
+        return session
+
+      return appendAssistantBlock(session, {
+        type: 'assistant-source',
+        id: source.id,
+        sourceType: 'url',
+        url: source.url,
+        title: source.title,
+      })
+    }
+
     case 'capability-auto-approval': {
       if (isNoticeGloballySuppressed()) return session
       const notice = event.payload as CapabilityAutoApprovalNotice
@@ -441,7 +497,8 @@ export function applyNoticeToSession(
     case 'workspace-auto-approval': {
       const notice = event.payload as WorkspaceAutoApprovalNotice
       if (!notice?.id) return session
-      if (session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval')) return session
+      if (session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval'))
+        return session
       return {
         ...session,
         updatedAt: Date.now(),

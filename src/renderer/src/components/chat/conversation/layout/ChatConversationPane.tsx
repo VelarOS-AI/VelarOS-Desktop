@@ -312,6 +312,7 @@ export function ChatConversationPane({
     liveStatusResetKey
   )
   const visibleLiveTraceSummary = showThinkingProcess ? displayedLiveTraceSummary : null
+  const visibleRuntimeSummary = visibleLiveTraceSummary
 
   const isAwaitingInput = interactionState === 'awaiting-input'
   const isAwaitingConfirmation = interactionState === 'awaiting-confirmation'
@@ -423,18 +424,19 @@ export function ChatConversationPane({
   }, [handleGoalLifecycleAction, isRunActive, onContinueGoal, refreshGoalLifecycle, sessionId, t])
 
   const canRewindToMessage = interactionState === 'idle'
+  const presentationRuntime = runtime
   const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
     ? null
-    : getChatInlineNoticeMeta(runtime, t, {
-        liveTraceSummary: toOptional(visibleLiveTraceSummary),
+    : getChatInlineNoticeMeta(presentationRuntime, t, {
+        liveTraceSummary: toOptional(visibleRuntimeSummary),
       })
   const inlineNoticeRuntimeSource = useMemo(() => {
-    if (inlineNotice?.tone !== 'running' || runtime.status !== 'running') return null
+    if (inlineNotice?.tone !== 'running' || presentationRuntime.status !== 'running') return null
 
-    return isPresent(visibleLiveTraceSummary)
-      ? { runtime, liveTraceSummary: visibleLiveTraceSummary }
-      : { runtime }
-  }, [inlineNotice?.tone, runtime, visibleLiveTraceSummary])
+    return isPresent(visibleRuntimeSummary)
+      ? { runtime: presentationRuntime, liveTraceSummary: visibleRuntimeSummary }
+      : { runtime: presentationRuntime }
+  }, [inlineNotice?.tone, presentationRuntime, visibleRuntimeSummary])
   const {
     messageRunMarkerMap,
     runtimeCostContextMap,
@@ -826,7 +828,7 @@ export function ChatConversationPane({
                 <div className={styles.thinkingRow}>
                   <div className={styles.thinkingText}>
                     <span className={styles.thinkingDot} />
-                    <Paragraph spacing="none">{visibleLiveTraceSummary ?? runningLabel}</Paragraph>
+                    <Paragraph spacing="none">{visibleRuntimeSummary ?? runningLabel}</Paragraph>
                   </div>
                 </div>
               )}

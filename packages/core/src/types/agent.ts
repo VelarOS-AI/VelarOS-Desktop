@@ -552,9 +552,26 @@ export interface StreamToolResultModelImage {
   mediaType: 'image/png' | 'image/jpeg'
 }
 
+export interface StreamAssistantGeneratedFilePayload {
+  id: string
+  mediaType: string
+  data: string
+  size: number
+  filename?: string
+}
+
+export interface StreamAssistantSourcePayload {
+  id: string
+  sourceType: 'url'
+  url: string
+  title?: string
+}
+
 export type AgentEvent =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; id: string; text: string }
+  | { type: 'assistant-generated-file'; payload: StreamAssistantGeneratedFilePayload }
+  | { type: 'assistant-source'; payload: StreamAssistantSourcePayload }
   | { type: 'turn-context'; payload: StreamTurnContextPayload }
   | { type: 'assistant-raw'; payload: StreamAssistantRawPayload }
   | { type: 'worker-thread'; payload: StreamWorkerThreadPayload }

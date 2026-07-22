@@ -725,7 +725,7 @@ button.sessionMain {
 }
 
 .sessionRunIndicator[data-tone='completed'] {
-  background: var(--primary);
+  background: var(--status-green);
 }
 
 .sessionRunIndicator[data-tone='failed'] {

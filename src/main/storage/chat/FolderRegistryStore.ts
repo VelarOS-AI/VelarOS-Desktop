@@ -69,11 +69,27 @@ class ChatFolderRegistryStore {
     if (!snapshot) return null
     if (!snapshot.activeFolderId) return null
 
+    const resolveVisibleMemberSessionId = (folder: ChatFolderRegistryEntry): Nullable<string> => {
+      const archivedMemberIds = new Set(
+        (folder.archivedMembers ?? []).map((entry) => entry.memberSessionId)
+      )
+      if (folder.activeMemberSessionId && !archivedMemberIds.has(folder.activeMemberSessionId))
+        return folder.activeMemberSessionId
+      return toNullable(
+        folder.memberSessionIds.find((memberSessionId) => !archivedMemberIds.has(memberSessionId))
+      )
+    }
     const activeFolder = snapshot.folders.find(
       (folder) => folder.id === snapshot.activeFolderId && !isPresent(folder.archivedAt)
     )
-    const fallbackFolder = snapshot.folders.find((folder) => !isPresent(folder.archivedAt))
-    return toNullable(activeFolder?.activeMemberSessionId ?? fallbackFolder?.activeMemberSessionId)
+    const activeMemberSessionId = activeFolder ? resolveVisibleMemberSessionId(activeFolder) : null
+    if (activeMemberSessionId) return activeMemberSessionId
+    for (const folder of snapshot.folders) {
+      if (isPresent(folder.archivedAt)) continue
+      const fallbackMemberSessionId = resolveVisibleMemberSessionId(folder)
+      if (fallbackMemberSessionId) return fallbackMemberSessionId
+    }
+    return null
   }
 
   private parseSnapshot(raw: string): Nullable<ChatFolderRegistrySnapshot> {
@@ -112,6 +128,23 @@ class ChatFolderRegistryStore {
     const memberSessionIds = isArray(record.memberSessionIds)
       ? record.memberSessionIds.filter((memberId): memberId is string => isNonBlankString(memberId))
       : []
+    const memberSessionIdSet = new Set(memberSessionIds)
+    const archivedMemberIds = new Set<string>()
+    const archivedMembers = isArray(record.archivedMembers)
+      ? record.archivedMembers.flatMap((value) => {
+          const entry = asRecord(value)
+          const memberSessionId = trimmedStringOrEmpty(entry?.memberSessionId)
+          if (
+            !memberSessionId ||
+            !memberSessionIdSet.has(memberSessionId) ||
+            archivedMemberIds.has(memberSessionId) ||
+            !isNumber(entry?.archivedAt)
+          )
+            return []
+          archivedMemberIds.add(memberSessionId)
+          return [{ memberSessionId, archivedAt: entry.archivedAt }]
+        })
+      : []
 
     return {
       id,
@@ -121,6 +154,7 @@ class ChatFolderRegistryStore {
       isPinned: !!record.isPinned,
       sidebarOrder: numberOrNull(record.sidebarOrder),
       archivedAt: numberOrNull(record.archivedAt),
+      archivedMembers,
       surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),

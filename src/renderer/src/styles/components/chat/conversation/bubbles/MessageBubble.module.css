@@ -524,6 +524,61 @@
   line-height: 14px;
 }
 
+.providerSourceList {
+  @apply flex min-w-0 flex-col gap-1.5;
+}
+
+.providerSourceHeading {
+  color: var(--foreground-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.providerSourceLink {
+  @apply flex min-w-0 items-center justify-between gap-3 border px-3 py-2 text-left;
+  border-color: var(--input);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  color: var(--foreground-secondary);
+}
+
+.providerSourceLink:hover,
+.providerSourceLink:focus-visible {
+  border-color: color-mix(in srgb, var(--control-checked) 35%, var(--input));
+  background: color-mix(in srgb, var(--card) 98%, transparent);
+  color: var(--foreground);
+}
+
+.providerSourceLink:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--control-checked) 42%, transparent);
+  outline-offset: 2px;
+}
+
+.providerSourceText {
+  @apply flex min-w-0 flex-col;
+}
+
+.providerSourceTitle,
+.providerSourceHost {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+}
+
+.providerSourceTitle {
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 16px;
+}
+
+.providerSourceHost {
+  color: var(--foreground-secondary);
+  font-size: 10px;
+  line-height: 14px;
+}
+
 .toolGroupBody {
   @apply flex w-full min-w-0 flex-col gap-2;
   overflow-x: hidden;

@@ -26,6 +26,10 @@ import {
   shouldShowAssistantGeneratedArtifacts,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
+  AssistantProviderArtifactGroup,
+  hasVisibleAssistantProviderArtifacts,
+} from '@components/chat/conversation/tools/AssistantProviderArtifactGroup'
+import {
   type BrowserScreenshotDisplayMode,
   BrowserScreenshotGroup,
   hasVisibleBrowserScreenshots,
@@ -247,6 +251,10 @@ export function AssistantMessageBubble({
     () => hasVisibleToolModelImages(visibleBlocks),
     [visibleBlocks]
   )
+  const hasProviderArtifactGroup = useMemo(
+    () => hasVisibleAssistantProviderArtifacts(visibleBlocks),
+    [visibleBlocks]
+  )
   const activityTrailingElement = useMemo(() => {
     const elements: ReactElement[] = []
 
@@ -265,11 +273,23 @@ export function AssistantMessageBubble({
       elements.push(<ToolModelImageGroup key="tool-model-images" blocks={visibleBlocks} />)
     }
 
+    if (hasProviderArtifactGroup) {
+      elements.push(
+        <AssistantProviderArtifactGroup
+          key="assistant-provider-artifacts"
+          blocks={visibleBlocks}
+          onOpenBrowserLink={onOpenBrowserLink}
+        />
+      )
+    }
+
     return elements.isEmpty ? null : <>{elements}</>
   }, [
     browserScreenshotDisplayMode,
     hasBrowserScreenshotGroup,
+    hasProviderArtifactGroup,
     hasToolModelImageGroup,
+    onOpenBrowserLink,
     sessionId,
     visibleBlocks,
   ])
@@ -286,7 +306,8 @@ export function AssistantMessageBubble({
     !hasRenderableContent &&
     !hasVisibleActionItems &&
     !showInlineNotice &&
-    !activityLeadingElement
+    !activityLeadingElement &&
+    !generatedActivityTrailingElement
   )
     return null
 

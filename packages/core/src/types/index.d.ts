@@ -907,6 +907,11 @@ export interface ChatFolderRegistryEntry {
     sidebarOrder: Nullable<number>;
     /** 归档时间；null 表示正常显示，非空表示仅在归档页显示。 */
     archivedAt?: LooseOptional<number>;
+    /** 单独归档的工作区成员；成员仍留在 folder 中，恢复时可回到原位置。 */
+    archivedMembers?: Array<{
+        memberSessionId: string;
+        archivedAt: number;
+    }>;
     surfaceScope: Nullable<{
         surface: 'workbench';
         projectRoot: string;

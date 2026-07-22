@@ -77,7 +77,11 @@ void describe('sidebar session run indicator', () => {
     })
 
     assert.equal(shouldShowSidebarSessionRunIndicator(completed, null, 200), true)
-    assert.equal(shouldShowSidebarSessionRunIndicator(completed, completed?.key ?? null, 200), false)
+    assert.equal(shouldShowSidebarSessionRunIndicator(completed, null, 200, true), false)
+    assert.equal(
+      shouldShowSidebarSessionRunIndicator(completed, completed?.key ?? null, 200),
+      false
+    )
     assert.equal(shouldShowSidebarSessionRunIndicator(completed, null, 400), false)
   })
 

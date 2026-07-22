@@ -1,8 +1,7 @@
 import { type ReactElement, useMemo, useState } from 'react'
 import {
   ArchiveIcon,
-  ChatCircleTextIcon,
-  CodeIcon,
+  CaretRightIcon,
   FolderSimpleIcon,
   MagnifyingGlassIcon,
   SpinnerGapIcon,
@@ -23,9 +22,9 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
-import { ChromeBrowserIcon } from '@components/brand'
-import { WORKSPACE_SPACE_ORDER } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
+import type { ChatSessionListItem } from '@hooks/chat/runtime/hooks/useChat/chatContext'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
@@ -35,54 +34,64 @@ import {
 
 import styles from './ArchivePage.module.css'
 
-/**
- * 归档来源是一等分区维度：「对话」（聊天文件夹）与「工作台」（workbench 私有会话）分开成块，
- * 不再按项目根混列。工作台块内部才按项目分组；对话块按归档时间平铺，工作区位置只作徽章。
- */
-type ArchiveFolderSource = 'chat' | 'workbench'
+type ArchiveSource = 'chat' | 'workbench'
 
 interface ArchivedFolderView {
   group: SidebarFolderGroup
-  source: ArchiveFolderSource
-  memberSpaces: WorkspaceSpaceKind[]
-  browserSiteHost: Nullable<string>
-  projectRoot: Nullable<string>
+  source: ArchiveSource
+  members: ArchivedFolderMemberView[]
   projectName: Nullable<string>
   title: string
+  archivedAt: number
+  fullyArchived: boolean
 }
 
-interface WorkbenchProjectGroup {
-  key: string
-  label: string
-  folders: ArchivedFolderView[]
+interface ArchivedFolderMemberView {
+  member: ChatSessionListItem
+  archivedAt: number
+  independentlyArchived: boolean
 }
+
+type PendingDelete =
+  | { kind: 'folder'; folder: ArchivedFolderView }
+  | { kind: 'workspace'; member: ArchivedFolderMemberView }
 
 function basename(path: string): string {
   const normalized = path.replaceAll('\\', '/').replace(/\/$/, '')
   return normalized.split('/').at(-1) ?? normalized
 }
 
-function resolveFolderSource(group: SidebarFolderGroup): ArchiveFolderSource {
-  if (group.surfaceScope?.surface === 'workbench') return 'workbench'
-  return 'chat'
+function resolveSource(group: SidebarFolderGroup): ArchiveSource {
+  return group.surfaceScope?.surface === 'workbench' ? 'workbench' : 'chat'
 }
 
-function resolveProjectRoot(group: SidebarFolderGroup): Nullable<string> {
-  return toNullable(
+function resolveAllMembers(group: SidebarFolderGroup): ChatSessionListItem[] {
+  const byId = new Map<string, ChatSessionListItem>()
+  for (const member of group.members) byId.set(member.memberSessionId, member)
+  for (const entry of group.archivedMembers) {
+    byId.set(entry.member.memberSessionId, entry.member)
+  }
+  return [...byId.values()].sort((left, right) => left.createdAt - right.createdAt)
+}
+
+function resolveProjectName(
+  group: SidebarFolderGroup,
+  members: readonly ChatSessionListItem[]
+): Nullable<string> {
+  const projectRoot =
     group.surfaceScope?.projectRoot ??
-      group.members.find(
-        (member) => member.workspaceSpace === WorkspaceSpaceKind.Project && member.workspaceRoot
-      )?.workspaceRoot
-  )
+    members.find(
+      (member) => member.workspaceSpace === WorkspaceSpaceKind.Project && !!member.workspaceRoot
+    )?.workspaceRoot
+  return projectRoot ? basename(projectRoot) : null
 }
 
-function resolveBrowserSiteHost(group: SidebarFolderGroup): Nullable<string> {
-  const siteUrl = group.members.find((member) => member.browserSiteUrl)?.browserSiteUrl
-  if (!siteUrl) return null
+function resolveBrowserHost(member: ChatSessionListItem): Nullable<string> {
+  if (!member.browserSiteUrl) return null
   try {
-    return new URL(siteUrl).host
+    return new URL(member.browserSiteUrl).host
   } catch {
-    return siteUrl
+    return member.browserSiteUrl
   }
 }
 
@@ -90,44 +99,63 @@ export default function ArchivePage(): ReactElement {
   const { locale, t, tLatest, messageLatest } = useStableGlobalMessageTranslate()
   const {
     archivedFolderGroups,
+    archivedWorkspaceGroups,
     deleteSession,
+    deleteWorkspace,
     deletingSessionId,
     selectSession,
     unarchiveSession,
+    unarchiveWorkspace,
   } = useChatSessionList()
   const [query, setQuery] = useState('')
-  const [pendingDelete, setPendingDelete] = useState<Nullable<ArchivedFolderView>>(null)
+  const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set())
+  const [pendingDelete, setPendingDelete] = useState<Nullable<PendingDelete>>(null)
 
   const archivedFolders = useMemo<ArchivedFolderView[]>(
     () =>
-      archivedFolderGroups
-        .map((group) => {
-          const projectRoot = resolveProjectRoot(group)
+      [...archivedFolderGroups, ...archivedWorkspaceGroups]
+        .map((group): ArchivedFolderView => {
+          const fullyArchived = isPresent(group.archivedAt)
+          const individuallyArchivedById = new Map(
+            group.archivedMembers.map((entry) => [entry.member.memberSessionId, entry] as const)
+          )
+          const visibleMembers = fullyArchived
+            ? resolveAllMembers(group)
+            : group.archivedMembers.map((entry) => entry.member)
+          const members = visibleMembers.map((member): ArchivedFolderMemberView => {
+            const independentlyArchived = individuallyArchivedById.get(member.memberSessionId)
+            return {
+              member,
+              archivedAt: independentlyArchived?.archivedAt ?? group.archivedAt ?? group.updatedAt,
+              independentlyArchived: !!independentlyArchived,
+            }
+          })
+          const archivedAt = fullyArchived
+            ? (group.archivedAt ?? group.updatedAt)
+            : Math.max(...members.map((entry) => entry.archivedAt))
           return {
             group,
-            source: resolveFolderSource(group),
-            memberSpaces: WORKSPACE_SPACE_ORDER.filter((space) =>
-              group.members.some((member) => member.workspaceSpace === space)
-            ),
-            browserSiteHost: resolveBrowserSiteHost(group),
-            projectRoot,
-            projectName: projectRoot ? basename(projectRoot) : null,
-            title: group.title.trim() || group.folderTitle.trim() || t('sidebar.newChat'),
+            source: resolveSource(group),
+            members,
+            projectName: resolveProjectName(group, visibleMembers),
+            title: group.folderTitle.trim() || group.title.trim() || t('sidebar.newChat'),
+            archivedAt,
+            fullyArchived,
           }
         })
-        .sort((left, right) => (right.group.archivedAt ?? 0) - (left.group.archivedAt ?? 0)),
-    [archivedFolderGroups, t]
+        .sort((left, right) => right.archivedAt - left.archivedAt),
+    [archivedFolderGroups, archivedWorkspaceGroups, t]
   )
 
-  const matchedFolders = useMemo<ArchivedFolderView[]>(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase(locale)
+  const normalizedQuery = query.trim().toLocaleLowerCase(locale)
+  const matchedFolders = useMemo(() => {
     if (!normalizedQuery) return archivedFolders
-    return archivedFolders.filter((folder) => {
-      const searchable = [
+    return archivedFolders.filter((folder) =>
+      [
         folder.title,
         folder.group.folderTitle,
         folder.projectName ?? '',
-        ...folder.group.members.flatMap((member) => [
+        ...folder.members.flatMap(({ member }) => [
           member.workspaceTitle,
           member.workspaceRoot ?? '',
           member.browserSiteUrl ?? '',
@@ -135,51 +163,22 @@ export default function ArchivePage(): ReactElement {
       ]
         .join('\n')
         .toLocaleLowerCase(locale)
-      return searchable.includes(normalizedQuery)
-    })
-  }, [archivedFolders, locale, query])
-
-  const chatFolders = useMemo(
-    () => matchedFolders.filter((folder) => folder.source === 'chat'),
-    [matchedFolders]
-  )
-
-  const workbenchProjectGroups = useMemo<WorkbenchProjectGroup[]>(() => {
-    const byProject = new Map<string, WorkbenchProjectGroup>()
-    for (const folder of matchedFolders) {
-      if (folder.source !== 'workbench') continue
-      const key = folder.projectRoot ?? 'unknown'
-      const group = byProject.get(key) ?? {
-        key,
-        label: folder.projectName
-          ? t('archive.projectSection', { name: folder.projectName })
-          : t('archive.unknownProject'),
-        folders: [],
-      }
-      group.folders.push(folder)
-      byProject.set(key, group)
-    }
-    return [...byProject.values()].sort(
-      (left, right) =>
-        (right.folders[0]?.group.archivedAt ?? 0) - (left.folders[0]?.group.archivedAt ?? 0)
+        .includes(normalizedQuery)
     )
-  }, [matchedFolders, t])
-
-  const workbenchFolderCount = workbenchProjectGroups.reduce(
-    (count, group) => count + group.folders.length,
-    0
-  )
+  }, [archivedFolders, locale, normalizedQuery])
 
   const formatArchivedAt = (value: Nullable<number>): string => {
     if (!isPresent(value)) return ''
     const sameYear = new Date(value).getFullYear() === new Date().getFullYear()
     return new Intl.DateTimeFormat(
       locale,
-      sameYear ? { month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long', day: 'numeric' }
+      sameYear
+        ? { month: 'long', day: 'numeric' }
+        : { year: 'numeric', month: 'long', day: 'numeric' }
     ).format(value)
   }
 
-  const spaceChipLabel = (space: WorkspaceSpaceKind): string => {
+  const spaceLabel = (space: WorkspaceSpaceKind): string => {
     switch (space) {
       case WorkspaceSpaceKind.System:
         return t('archive.spaceSystem')
@@ -190,12 +189,8 @@ export default function ArchivePage(): ReactElement {
     }
   }
 
-  const resolveRowIcon = (folder: ArchivedFolderView): ReactElement => {
-    if (folder.source === 'workbench') return <CodeIcon size={17} />
-    const isBrowserOnly =
-      folder.memberSpaces.length === 1 && folder.memberSpaces[0] === WorkspaceSpaceKind.Browser
-    return isBrowserOnly ? <ChromeBrowserIcon size={17} /> : <ChatCircleTextIcon size={17} />
-  }
+  const sourceLabel = (source: ArchiveSource): string =>
+    t(source === 'workbench' ? 'archive.sourceWorkbench' : 'archive.sourceChat')
 
   const showActionError = (
     error: unknown,
@@ -211,6 +206,22 @@ export default function ArchivePage(): ReactElement {
     })
   }
 
+  const notifyWorkbenchRestore = (
+    source: ArchiveSource,
+    projectName: Nullable<string>,
+    fallbackTitle: string
+  ): void => {
+    if (source !== 'workbench') return
+    messageLatest.current.open({
+      title: tLatest.current('archive.restoredToWorkbenchTitle'),
+      description: tLatest.current('archive.restoredToWorkbenchDescription', {
+        name: projectName ?? fallbackTitle,
+      }),
+      tone: 'success',
+      showClose: true,
+    })
+  }
+
   const restoreFolder = async (folder: ArchivedFolderView): Promise<void> => {
     try {
       const restoreAsOnboardingDemo =
@@ -218,110 +229,179 @@ export default function ArchivePage(): ReactElement {
         document.documentElement.dataset.tourStep === 'archive-demo-restore'
       await unarchiveSession(folder.group.folderId)
       if (restoreAsOnboardingDemo) {
-        selectSession(folder.group.folderId, folder.group.members[0]?.memberSessionId)
+        selectSession(folder.group.folderId, folder.members[0]?.member.memberSessionId)
         dispatchOnboardingSidebarDemoFolderRestored(folder.group.folderId)
       }
-      // 工作台会话恢复后只在对应项目的工作台里可见，不进聊天侧边栏——明确告知去向。
-      if (folder.source === 'workbench') {
-        messageLatest.current.open({
-          title: tLatest.current('archive.restoredToWorkbenchTitle'),
-          description: tLatest.current('archive.restoredToWorkbenchDescription', {
-            name: folder.projectName ?? folder.title,
-          }),
-          tone: 'success',
-          showClose: true,
-        })
-      }
+      notifyWorkbenchRestore(folder.source, folder.projectName, folder.title)
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }
   }
 
-  const permanentlyDeleteFolder = async (): Promise<void> => {
-    const target = pendingDelete
-    if (!target) return
+  const restoreWorkspaceFromFolder = async (
+    folder: ArchivedFolderView,
+    member: ChatSessionListItem
+  ): Promise<void> => {
     try {
-      await deleteSession(target.group.folderId)
+      await unarchiveWorkspace(member.memberSessionId)
+      notifyWorkbenchRestore(folder.source, folder.projectName, member.workspaceTitle)
+    } catch (error) {
+      showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
+    }
+  }
+
+  const permanentlyDelete = async (): Promise<void> => {
+    if (!pendingDelete) return
+    try {
+      if (pendingDelete.kind === 'folder') {
+        await deleteSession(pendingDelete.folder.group.folderId)
+      } else {
+        await deleteWorkspace(pendingDelete.member.member.memberSessionId)
+      }
       setPendingDelete(null)
     } catch (error) {
       showActionError(error, 'archive.deleteErrorTitle', 'archive.deleteErrorFallback')
     }
   }
 
-  const renderSessionRow = (folder: ArchivedFolderView, showMetaLine: boolean): ReactElement => {
+  const toggleFolder = (folderId: string): void => {
+    setExpandedFolderIds((current) => {
+      const next = new Set(current)
+      if (next.has(folderId)) next.delete(folderId)
+      else next.add(folderId)
+      return next
+    })
+  }
+
+  const renderFolderDrawer = (folder: ArchivedFolderView): ReactElement => {
+    const expanded = expandedFolderIds.has(folder.group.folderId)
     const pending = deletingSessionId === folder.group.folderId
-    const isOnboardingDemoFolder =
-      folder.group.folderId === readOnboardingSidebarDemoFolderId()
-    const hasMetaLine =
-      showMetaLine &&
-      (!folder.memberSpaces.isEmpty || !!folder.browserSiteHost || !!folder.projectName)
+    const isOnboardingDemoFolder = folder.group.folderId === readOnboardingSidebarDemoFolderId()
     return (
       <article
         key={folder.group.folderId}
-        className={styles.sessionRow}
+        className={styles.folderDrawer}
+        data-expanded={expanded}
         data-tour-id={isOnboardingDemoFolder ? 'archive-demo-session' : undefined}
       >
-        <span
-          className={
-            folder.source === 'workbench'
-              ? `${styles.rowIcon} ${styles.rowIconAccent}`
-              : styles.rowIcon
-          }
-        >
-          {resolveRowIcon(folder)}
-        </span>
-        <div className={styles.sessionMeta}>
-          <h3>{folder.title}</h3>
-          {hasMetaLine && (
-            <div className={styles.metaLine}>
-              {folder.memberSpaces.map((space) => (
-                <span key={space} className={styles.chip}>
-                  {spaceChipLabel(space)}
+        <div className={styles.folderDrawerHeader}>
+          <button
+            type="button"
+            className={styles.folderToggle}
+            aria-expanded={expanded}
+            onClick={() => toggleFolder(folder.group.folderId)}
+          >
+            <span className={styles.drawerCaret} data-expanded={expanded} aria-hidden="true">
+              <CaretRightIcon size={14} weight="bold" />
+            </span>
+            <span className={styles.rowIcon}>
+              <FolderSimpleIcon size={17} />
+            </span>
+            <span className={styles.sessionMeta}>
+              <strong>{folder.title}</strong>
+              <span className={styles.metaLine}>
+                <span className={styles.chip}>{sourceLabel(folder.source)}</span>
+                {folder.projectName && (
+                  <span className={styles.hostText}>{folder.projectName}</span>
+                )}
+                <span className={styles.hostText}>
+                  {t('archive.workspaceCount', { count: folder.members.length })}
                 </span>
-              ))}
-              {folder.projectName && (
-                <span className={styles.hostText}>{folder.projectName}</span>
-              )}
-              {folder.browserSiteHost && (
-                <span className={styles.hostText}>{folder.browserSiteHost}</span>
-              )}
+              </span>
+            </span>
+          </button>
+          {folder.fullyArchived && (
+            <div className={styles.sessionActions}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className={styles.restoreButton}
+                data-tour-id={isOnboardingDemoFolder ? 'archive-demo-restore' : undefined}
+                disabled={isPresent(deletingSessionId)}
+                onClick={() => void restoreFolder(folder)}
+              >
+                {pending && <SpinnerGapIcon size={14} className={styles.spinIcon} />}
+                {t(pending ? 'archive.restoring' : 'archive.restore')}
+              </Button>
+              <IconButton
+                label={t('archive.deletePermanently')}
+                size="icon-sm"
+                variant="destructiveGhost"
+                className={styles.deleteButton}
+                disabled={isPresent(deletingSessionId)}
+                onClick={() => setPendingDelete({ kind: 'folder', folder })}
+              >
+                <TrashIcon size={16} />
+              </IconButton>
             </div>
           )}
+          <time className={styles.rowDate} dateTime={new Date(folder.archivedAt).toISOString()}>
+            {formatArchivedAt(folder.archivedAt)}
+          </time>
         </div>
-        <div className={styles.sessionActions}>
-          <Button
-            variant="secondary"
-            size="sm"
-            className={styles.restoreButton}
-            data-tour-id={isOnboardingDemoFolder ? 'archive-demo-restore' : undefined}
-            disabled={isPresent(deletingSessionId)}
-            onClick={() => void restoreFolder(folder)}
-          >
-            {pending && <SpinnerGapIcon size={14} className={styles.spinIcon} />}
-            {t(pending ? 'archive.restoring' : 'archive.restore')}
-          </Button>
-          <IconButton
-            label={t('archive.deletePermanently')}
-            size="icon-sm"
-            variant="destructiveGhost"
-            className={styles.deleteButton}
-            disabled={isPresent(deletingSessionId)}
-            onClick={() => setPendingDelete(folder)}
-          >
-            <TrashIcon size={16} />
-          </IconButton>
+        <div className={styles.folderDrawerBody} data-expanded={expanded} aria-hidden={!expanded}>
+          <div className={styles.folderDrawerBodyInner}>
+            {folder.members.map((entry) => (
+              <div key={entry.member.memberSessionId} className={styles.workspacePreviewRow}>
+                <span className={styles.workspaceIcon}>
+                  <WorkspaceSpaceIcon space={entry.member.workspaceSpace} size={14} />
+                </span>
+                <span className={styles.workspacePreviewMeta}>
+                  <strong>{entry.member.workspaceTitle}</strong>
+                  <span>
+                    {spaceLabel(entry.member.workspaceSpace)}
+                    {entry.member.workspaceRoot ? ` · ${entry.member.workspaceRoot}` : ''}
+                    {resolveBrowserHost(entry.member)
+                      ? ` · ${resolveBrowserHost(entry.member)}`
+                      : ''}
+                  </span>
+                </span>
+                <div className={styles.workspacePreviewActions}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className={styles.workspaceRestoreButton}
+                    disabled={isPresent(deletingSessionId)}
+                    onClick={() => void restoreWorkspaceFromFolder(folder, entry.member)}
+                  >
+                    {deletingSessionId === entry.member.memberSessionId && (
+                      <SpinnerGapIcon size={14} className={styles.spinIcon} />
+                    )}
+                    {t(
+                      deletingSessionId === entry.member.memberSessionId
+                        ? 'archive.restoring'
+                        : 'archive.restore'
+                    )}
+                  </Button>
+                  {entry.independentlyArchived && (
+                    <IconButton
+                      label={t('archive.deletePermanently')}
+                      size="icon-sm"
+                      variant="destructiveGhost"
+                      className={styles.deleteButton}
+                      disabled={isPresent(deletingSessionId)}
+                      onClick={() => setPendingDelete({ kind: 'workspace', member: entry })}
+                    >
+                      <TrashIcon size={15} />
+                    </IconButton>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-        <time
-          className={styles.rowDate}
-          dateTime={new Date(folder.group.archivedAt ?? 0).toISOString()}
-        >
-          {formatArchivedAt(folder.group.archivedAt)}
-        </time>
       </article>
     )
   }
 
+  const hasArchives = !archivedFolders.isEmpty
+  const hasMatches = !matchedFolders.isEmpty
   const hasQuery = !!query.trim()
+  const pendingDeleteTitle = pendingDelete
+    ? pendingDelete.kind === 'folder'
+      ? pendingDelete.folder.title
+      : pendingDelete.member.member.workspaceTitle
+    : ''
 
   return (
     <main className={styles.root}>
@@ -333,7 +413,7 @@ export default function ArchivePage(): ReactElement {
           </div>
         </header>
 
-        {!archivedFolders.isEmpty && (
+        {hasArchives && (
           <div className={styles.toolbar}>
             <label className={styles.searchField}>
               <MagnifyingGlassIcon size={17} aria-hidden="true" />
@@ -348,7 +428,7 @@ export default function ArchivePage(): ReactElement {
           </div>
         )}
 
-        {matchedFolders.isEmpty ? (
+        {!hasMatches ? (
           <section className={styles.emptyState}>
             <span className={styles.emptyIcon}>
               <ArchiveIcon size={22} />
@@ -358,42 +438,16 @@ export default function ArchivePage(): ReactElement {
           </section>
         ) : (
           <div className={styles.sections}>
-            {!chatFolders.isEmpty && (
+            {!matchedFolders.isEmpty && (
               <section className={styles.section}>
                 <div className={styles.sectionHeader}>
                   <div className={styles.sectionTitle}>
-                    <ChatCircleTextIcon size={16} />
-                    <h2>{t('archive.sectionChat')}</h2>
+                    <FolderSimpleIcon size={16} />
+                    <h2>{t('archive.sectionFolders')}</h2>
                   </div>
-                  <span>{t('archive.sessionCount', { count: chatFolders.length })}</span>
+                  <span>{t('archive.folderCount', { count: matchedFolders.length })}</span>
                 </div>
-                <div className={styles.sessionCard}>
-                  {chatFolders.map((folder) => renderSessionRow(folder, true))}
-                </div>
-              </section>
-            )}
-            {!workbenchProjectGroups.isEmpty && (
-              <section className={styles.section}>
-                <div className={styles.sectionHeader}>
-                  <div className={styles.sectionTitle}>
-                    <CodeIcon size={16} />
-                    <h2>{t('archive.sectionWorkbench')}</h2>
-                  </div>
-                  <span>{t('archive.sessionCount', { count: workbenchFolderCount })}</span>
-                </div>
-                <div className={styles.subsections}>
-                  {workbenchProjectGroups.map((group) => (
-                    <div key={group.key} className={styles.subsection}>
-                      <div className={styles.subsectionHeader}>
-                        <FolderSimpleIcon size={14} />
-                        <h3>{group.label}</h3>
-                      </div>
-                      <div className={styles.sessionCard}>
-                        {group.folders.map((folder) => renderSessionRow(folder, false))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <div className={styles.sessionCard}>{matchedFolders.map(renderFolderDrawer)}</div>
               </section>
             )}
           </div>
@@ -409,9 +463,15 @@ export default function ArchivePage(): ReactElement {
         <DialogContent className="velar-confirm-dialog" showClose={!isPresent(deletingSessionId)}>
           <DialogHeader>
             <DialogTitle>
-              {t('archive.deleteDialogTitle', { title: pendingDelete?.title ?? '' })}
+              {t('archive.deleteDialogTitle', { title: pendingDeleteTitle })}
             </DialogTitle>
-            <DialogDescription>{t('archive.deleteDialogDescription')}</DialogDescription>
+            <DialogDescription>
+              {t(
+                pendingDelete?.kind === 'workspace'
+                  ? 'archive.deleteWorkspaceDialogDescription'
+                  : 'archive.deleteDialogDescription'
+              )}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -426,7 +486,7 @@ export default function ArchivePage(): ReactElement {
               variant="destructive"
               size="sm"
               disabled={isPresent(deletingSessionId)}
-              onClick={() => void permanentlyDeleteFolder()}
+              onClick={() => void permanentlyDelete()}
             >
               {isPresent(deletingSessionId) && (
                 <SpinnerGapIcon size={14} className={styles.spinIcon} />

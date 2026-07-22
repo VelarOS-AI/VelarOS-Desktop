@@ -110,6 +110,8 @@ export interface SidebarSessionListActions {
   onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   /** 归档整个 folder；workspace 成员行不能调用这个目录级动作。 */
   onArchiveFolder: (folderId: string) => Promise<void>
+  /** 只归档指定 workspace 成员，保留所属 folder 与其他成员。 */
+  onArchiveWorkspace: (memberSessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, itemId: string, title: string) => void
   onCommitRename: () => void
@@ -125,6 +127,7 @@ export interface SidebarSessionListControl {
   newSessionKind: PageSessionKind
   activeSessionId: string
   activeMemberSessionId: string
+  activeSessionVisible: boolean
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   state: SidebarSessionListState
@@ -148,6 +151,7 @@ export interface SidebarSessionRowControl {
   session: ChatSessionListItem
   activeSessionId: string
   activeMemberSessionId: string
+  activeSessionVisible: boolean
   deletingSessionId: Nullable<string>
   hasRunningBackgroundTasks: boolean
   onRefreshRunningBackgroundTasks: () => void

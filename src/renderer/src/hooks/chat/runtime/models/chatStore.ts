@@ -23,6 +23,7 @@ import {
   getActiveSession,
   getActiveSessionForSurface,
   getChatFolderSurfaceActiveKey,
+  isFolderMemberArchived,
   sortSessions,
 } from '../../state/session/chatSessionState'
 
@@ -63,10 +64,16 @@ function getSelectedChatMember(chat: ChatState): Nullable<ChatSession> {
 
   return (
     chat.sessions.find(
-      (session) => session.id === folder.activeMemberSessionId && session.folderId === folder.id
+      (session) =>
+        session.id === folder.activeMemberSessionId &&
+        session.folderId === folder.id &&
+        !isFolderMemberArchived(folder, session.id)
     ) ??
     chat.sessions.find(
-      (session) => folder.memberSessionIds.includes(session.id) && session.folderId === folder.id
+      (session) =>
+        folder.memberSessionIds.includes(session.id) &&
+        session.folderId === folder.id &&
+        !isFolderMemberArchived(folder, session.id)
     ) ??
     null
   )

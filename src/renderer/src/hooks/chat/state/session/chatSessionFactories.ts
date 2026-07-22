@@ -1,5 +1,8 @@
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
+import {
+  WorkspaceSpaceKind,
+  type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
+} from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatPromptFeatureId,
@@ -186,30 +189,30 @@ const createEmptyContextViewStore = (): ChatWorkspaceContext['contextViewStore']
 })
 
 const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContextRuntimeFields => ({
-    messages: [],
-    messageRunMarkers: [],
-    isStreaming: false,
-    runtime: createRuntimeState(),
-    nextStepSuggestionCache: null,
-    contextView: null,
-    contextViewStore: createEmptyContextViewStore(),
-    trace: [],
-    turnContexts: [],
-    debugNetworkTrace: [],
-    debugIpcTrace: [],
-    executionGraph: null,
-    workerThreads: [],
-    crewAgentRuns: [],
-    checkpoints: createCheckpointTimeline(),
-    headSnapshot: null,
-    branches: [],
-    activeBranchId: `main-${createdAt}`,
-    workspaceSourceRoot: null,
-    messagePaging: {
-      loadedFromIndex: 0,
-      totalCount: 0,
-    },
-  })
+  messages: [],
+  messageRunMarkers: [],
+  isStreaming: false,
+  runtime: createRuntimeState(),
+  nextStepSuggestionCache: null,
+  contextView: null,
+  contextViewStore: createEmptyContextViewStore(),
+  trace: [],
+  turnContexts: [],
+  debugNetworkTrace: [],
+  debugIpcTrace: [],
+  executionGraph: null,
+  workerThreads: [],
+  crewAgentRuns: [],
+  checkpoints: createCheckpointTimeline(),
+  headSnapshot: null,
+  branches: [],
+  activeBranchId: `main-${createdAt}`,
+  workspaceSourceRoot: null,
+  messagePaging: {
+    loadedFromIndex: 0,
+    totalCount: 0,
+  },
+})
 
 function deriveWorkspaceContextTitle(rootPath: Nullable<string>, fallback: string): string {
   if (!rootPath) return fallback
@@ -314,6 +317,7 @@ export function createFolder({
     isPinned: false,
     sidebarOrder: null,
     archivedAt: null,
+    archivedMembers: [],
     surfaceScope,
     createdAt,
     updatedAt: createdAt,
@@ -375,20 +379,19 @@ export function createSession(
   legacySpace?: WorkspaceSpaceKindValue,
   legacyProjectRef?: Nullable<string>
 ): ChatSession {
-  const options: CreateSessionOptions =
-    isObject(arg)
-      ? arg
-      : {
-          id: arg,
-          createdAt: legacyCreatedAt,
-          selectedModel: legacySelectedModel,
-          kind: legacyKind,
-          selectedProvider: legacySelectedProvider,
-          goalMode: legacyGoalMode,
-          pureChatMode: legacyPureChatMode,
-          space: legacySpace,
-          projectRef: legacyProjectRef,
-        }
+  const options: CreateSessionOptions = isObject(arg)
+    ? arg
+    : {
+        id: arg,
+        createdAt: legacyCreatedAt,
+        selectedModel: legacySelectedModel,
+        kind: legacyKind,
+        selectedProvider: legacySelectedProvider,
+        goalMode: legacyGoalMode,
+        pureChatMode: legacyPureChatMode,
+        space: legacySpace,
+        projectRef: legacyProjectRef,
+      }
   const id = options.id ?? genSessionId()
   const folderId = toNullable(options.folderId?.trim()) ?? id
   return createWorkspaceContext({
@@ -436,9 +439,7 @@ export function createFreshFolder({
   surfaceScope = null,
   projectRef = null,
   title,
-  space = toNullable(projectRef?.trim())
-    ? WorkspaceSpaceKind.Project
-    : WorkspaceSpaceKind.System,
+  space = toNullable(projectRef?.trim()) ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
 }: CreateFreshSessionOptions = {}): { folder: ChatFolder; session: ChatSession } {
   const folder = createFolder({ id, createdAt, kind, surfaceScope })
   const session = createSession({
@@ -462,8 +463,9 @@ export function createFreshFolder({
 }
 
 /** @deprecated 用 createFreshFolder。保留薄封装便于逐步迁移调用点。 */
-export function createFreshSession(
-  options: CreateFreshSessionOptions = {}
-): { folder: ChatFolder; session: ChatSession } {
+export function createFreshSession(options: CreateFreshSessionOptions = {}): {
+  folder: ChatFolder
+  session: ChatSession
+} {
   return createFreshFolder(options)
 }

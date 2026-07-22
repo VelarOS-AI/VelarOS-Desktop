@@ -132,6 +132,9 @@ export interface UseChatReturn {
   archiveSession: (sessionId: string) => Promise<void>
   unarchiveSession: (sessionId: string) => Promise<void>
   deleteSession: (sessionId: string) => Promise<void>
+  archiveWorkspace: (memberSessionId: string) => Promise<void>
+  unarchiveWorkspace: (memberSessionId: string) => Promise<void>
+  deleteWorkspace: (memberSessionId: string) => Promise<void>
   hasOlderMessages: boolean
   isLoadingOlderMessages: boolean
   loadOlderMessages: () => Promise<void>
@@ -196,6 +199,9 @@ type ChatContextSessionActionSlice = Pick<
   | 'archiveSession'
   | 'unarchiveSession'
   | 'deleteSession'
+  | 'archiveWorkspace'
+  | 'unarchiveWorkspace'
+  | 'deleteWorkspace'
 >
 
 /**
@@ -212,6 +218,8 @@ export interface ChatSessionListContextValue {
   folderGroups: SidebarFolderGroup[]
   /** 已归档 folder，只供归档管理页消费。 */
   archivedFolderGroups: SidebarFolderGroup[]
+  /** 未归档 folder 中被单独归档的工作区，只供归档管理页消费。 */
+  archivedWorkspaceGroups: SidebarFolderGroup[]
   activeSessionId: string
   activeMemberSessionId: string
   diskSessionHydrated: boolean

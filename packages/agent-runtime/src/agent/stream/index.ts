@@ -5,10 +5,7 @@ export type {
   StreamConsumerToolExecutor,
   StreamConsumerTurnState,
 } from './Consumer'
-export {
-  StreamConsumer as AgentStreamConsumerHelper,
-  StreamConsumer,
-} from './Consumer'
+export { StreamConsumer as AgentStreamConsumerHelper, StreamConsumer } from './Consumer'
 export {
   AgentStreamDiagnosticHelper,
   AgentStreamDiagnosticHelper as StreamDiagnosticsHelper,
@@ -23,6 +20,7 @@ export {
   isReasoningOnlyEmptyStream,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
+export { readGeneratedFilePayload, readSourcePayload } from './generated-artifacts'
 export type { ReadNextStreamPartIdleTimeoutOptions } from './idle-read'
 export {
   DefaultStreamIdleStallTimeoutMs,
@@ -59,10 +57,7 @@ export {
   AgentStreamDiagnosticRecorder,
   AgentStreamDiagnosticRecorder as StreamDiagnosticRecorder,
 } from './recorder'
-export type {
-  ProviderFinalToolInputResolution,
-  ProviderToolInputDraft,
-} from './tool-input'
+export type { ProviderFinalToolInputResolution, ProviderToolInputDraft } from './tool-input'
 export {
   applyProviderToolInputStreamPart,
   buildToolInputReadyMetadata,

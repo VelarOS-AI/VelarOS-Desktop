@@ -1,7 +1,9 @@
 import type {
   AgentEvent,
   ChatRuntimeEvent,
+  StreamAssistantGeneratedFilePayload,
   StreamAssistantRawPayload,
+  StreamAssistantSourcePayload,
   StreamExecutionGraphPayload,
   StreamReasoningPayload,
   StreamStatePayload,
@@ -342,6 +344,16 @@ class ExecutionEventBus {
       id: payload.id,
       text: payload.text,
     })
+  }
+
+  /** 发送模型生成的文件；renderer 统一负责展示与持久化。 */
+  public emitGeneratedFile(payload: StreamAssistantGeneratedFilePayload): void {
+    this.emitAgent({ type: 'assistant-generated-file', payload })
+  }
+
+  /** 发送模型实际使用的 URL 来源。 */
+  public emitSource(payload: StreamAssistantSourcePayload): void {
+    this.emitAgent({ type: 'assistant-source', payload })
   }
 
   /** 发送当前轮角色/上下文信息，ExecutionService 会据此更新任务角色。 */
