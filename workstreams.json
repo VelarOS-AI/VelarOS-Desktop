@@ -71,7 +71,7 @@
     },
     "ui": {
       "description": "统一可组合组件库 + 未来的聊天渲染门面 conversation-ui。随 desktop 壳复用，但作为独立门面包演化。",
-      "futureRepo": "velaros-kernel (随核发行) / 独立 UI 包",
+      "futureRepo": "velaros-ui（2026-07-24 用户裁决:组件库独立仓,含 conversation-ui 与图鉴基建）",
       "owner": "",
       "globs": [
         "packages/ui/**",

@@ -32,6 +32,7 @@
 | **velaros-kernel** | `@velaros/kernel` | agent 循环 + `KernelSessionController`(admit/wake/steer/answer/approve/cancel)+ 上下文治理全 27 文件 + `kernel-protocol` + `kernel-data` + `kernel-host`/serve + `memory`(记忆树本体)+ `model-runtime` + `core` + **mod-loader** |
 | **velaros-browser** | `@velaros/browser-core` + `browser-tools` | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发 |
 | **velaros-workbench** | `@velaros/workbench` | 独立产品,沿 workbench-product-architecture 拆分 |
+| **velaros-ui**（2026-07-24 用户裁决升格独立仓） | `@velaros/ui` + `@velaros/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法 |
 | **velaros-desktop** | (根仓残余) | Electron 参考产品:renderer 壳 + main 宿主(窗口/托盘/safeStorage/updater/pet/onboarding)+ webview 内嵌浏览引擎(Electron 专属 capability) |
 
 `@velaros/kernel` 即现 `packages/agent-runtime`(215 文件、零 Electron import)**改名**,不是从零抽取——
