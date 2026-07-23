@@ -13,7 +13,10 @@ import { AppShell } from '@velaros/ui/product/layout/AppShell'
 import { suppressWorkbenchProjectAiIndexPromptForRootPath } from '@velaros/workbench/models/project/workbenchProjectAiIndexDecision'
 
 import { Sidebar, TopBar } from '@components/shell'
-import { RenderErrorBoundary } from '@components/shell/RenderErrorBoundary'
+import {
+  RenderErrorBoundary,
+  renderErrorSelfHealPort,
+} from '@components/shell/RenderErrorBoundary'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {
   isSettingsFocusTarget,
@@ -573,7 +576,11 @@ function MainApp(): ReactElement {
         </div>
       </AppShell>
       {/* 引导子树独立降级：引导层任何渲染异常只让引导消失，不许砸主界面。 */}
-      <RenderErrorBoundary scope="onboarding-tour" fallback={() => null}>
+      <RenderErrorBoundary
+        scope="onboarding-tour"
+        selfHeal={renderErrorSelfHealPort}
+        fallback={() => null}
+      >
         <TourHost />
         <DynamicGuideHost />
       </RenderErrorBoundary>

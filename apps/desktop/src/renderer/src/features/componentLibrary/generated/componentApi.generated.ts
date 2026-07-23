@@ -1107,6 +1107,34 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "false"
     }
   ],
+  ChatInteractionNotice: [
+    {
+      "name": "ChatInteractionNotice.tone",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ChatNoticeTone",
+      "recommended": "Required"
+    },
+    {
+      "name": "ChatInteractionNotice.title",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "ChatInteractionNotice.description",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "ChatInteractionNotice.icon",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    },
+    {
+      "name": "ChatInteractionNotice.actions",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "ReactNode"
+    }
+  ],
   Checkbox: [
     {
       "name": "Checkbox.checked",
@@ -2073,6 +2101,26 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "false"
     }
   ],
+  MarqueeText: [
+    {
+      "name": "MarqueeText.title",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string",
+      "recommended": "Required"
+    },
+    {
+      "name": "MarqueeText.active",
+      "description": "溢出时是否播放滚动动画。",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "MarqueeText.disabled",
+      "description": "强制静态（不测量、不滚动），如打字机重命名期间。",
+      "type": "boolean",
+      "defaultValue": "false"
+    }
+  ],
   NumberInput: [
     {
       "name": "NumberInput.value",
@@ -2346,6 +2394,30 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'vertical'"
     }
   ],
+  RenderErrorBoundary: [
+    {
+      "name": "RenderErrorBoundary.fallback",
+      "description": "降级渲染；`reset` 供「重试」交互清除错误态后重渲染子树。",
+      "type": "(error: Error, reset: () => void) => React.ReactNode",
+      "recommended": "Required"
+    },
+    {
+      "name": "RenderErrorBoundary.resetKeys",
+      "description": "任一元素引用变化即清除错误态自动重试（浅比较）。",
+      "type": "readonly unknown[]"
+    },
+    {
+      "name": "RenderErrorBoundary.scope",
+      "description": "日志与排查用的边界标识（如 app-shell / chat-message）。",
+      "type": "string",
+      "recommended": "Required"
+    },
+    {
+      "name": "RenderErrorBoundary.selfHeal",
+      "description": "宿主自愈端口（陈旧模块硬刷新等）；缺省则纯降级不自愈。",
+      "type": "RenderErrorSelfHealPort"
+    }
+  ],
   Result: [
     {
       "name": "Result.icon",
@@ -2481,6 +2553,43 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "Select.size",
       "description": "Auto-generated from TypeScript props.",
       "type": "\"default\" | \"sm\" | \"xs\" | null",
+      "defaultValue": "'default'"
+    }
+  ],
+  SessionStickyDock: [
+    {
+      "name": "SessionStickyDock.items",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "SessionStickyDockItem[]",
+      "recommended": "Required"
+    },
+    {
+      "name": "SessionStickyDock.barLabel",
+      "description": "无障碍条标签（宿主注入 i18n 文案）。",
+      "type": "string",
+      "recommended": "Required"
+    },
+    {
+      "name": "SessionStickyDock.initialCollapsed",
+      "description": "初始是否收起；组件库 fixture 可传 false 展示展开态。",
+      "type": "boolean",
+      "defaultValue": "true"
+    },
+    {
+      "name": "SessionStickyDock.autoRevealKey",
+      "description": "变化时自动展开一次；用于计划更新这类临时顶层提示。",
+      "type": "string"
+    },
+    {
+      "name": "SessionStickyDock.spotlightItemIds",
+      "description": "自动展开期间只展示这些条目；用户手动展开时仍展示全部。",
+      "type": "string[]",
+      "defaultValue": "EmptySpotlightItemIds"
+    },
+    {
+      "name": "SessionStickyDock.variant",
+      "description": "与 ChatConversationPane variant 一致，用于抵消 messageListInner 的顶 padding。",
+      "type": "\"default\" | \"side\"",
       "defaultValue": "'default'"
     }
   ],
@@ -3071,6 +3180,32 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "WorkspaceSpaceIcon.renderBrowserIcon",
       "description": "browser 分类的品牌图标注入点：由宿主提供，本库不直依产品品牌资产。",
+      "type": "(props: { size: number; }) => ReactElement",
+      "recommended": "Required"
+    }
+  ],
+  WorkspaceSpaceStatusIcon: [
+    {
+      "name": "WorkspaceSpaceStatusIcon.space",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "WorkspaceSpaceKind",
+      "recommended": "Required"
+    },
+    {
+      "name": "WorkspaceSpaceStatusIcon.running",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "WorkspaceSpaceStatusIcon.tone",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "WorkspaceSpaceStatusTone",
+      "defaultValue": "running ? 'running' : 'default'"
+    },
+    {
+      "name": "WorkspaceSpaceStatusIcon.renderBrowserIcon",
+      "description": "browser 分类的品牌图标注入点：由宿主提供，透传给内部 WorkspaceSpaceIcon。",
       "type": "(props: { size: number; }) => ReactElement",
       "recommended": "Required"
     }

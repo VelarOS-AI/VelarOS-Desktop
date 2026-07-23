@@ -12,33 +12,12 @@ export default defineComponentLibraryEntry({
     layer: 'Business',
     status: 'ready',
     domain: 'Chat Conversation',
-    source: '@components/business/chat',
-    origin: 'components/business/chat',
+    source: '@velaros/ui',
+    origin: 'packages/ui/src/product/display/ChatInteractionNotice',
     exampleMode: 'fixture',
     usage: '用于对话内轻量通知条（运行中、警告、错误），不含 runtime 推导逻辑。',
     avoid: '不要在此组件内绑定 ChatRuntimeState；由上层传入 title / description / tone。',
     examples: businessComponentExamples['chat-interaction-notice'] ?? [],
-    api: [
-      {
-        name: 'ChatInteractionNotice.tone',
-        description: '通知语气：running / warning / error。',
-        type: "'running' | 'warning' | 'error'",
-      },
-      {
-        name: 'ChatInteractionNotice.title',
-        description: '通知标题。',
-        type: 'ReactNode',
-      },
-      {
-        name: 'ChatInteractionNotice.description',
-        description: '通知正文，支持 pre-wrap。',
-        type: 'ReactNode',
-      },
-      {
-        name: 'ChatInteractionNotice.actions',
-        description: '可选操作区，通常放 Inline + Button。',
-        type: 'ReactNode',
-      },
-    ],
+    apiComponents: ['ChatInteractionNotice'],
   },
 })

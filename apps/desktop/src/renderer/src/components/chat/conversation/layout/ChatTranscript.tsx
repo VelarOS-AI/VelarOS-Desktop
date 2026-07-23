@@ -20,6 +20,7 @@ import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation
 import {
   ChatMessageRenderFailureAlert,
   RenderErrorBoundary,
+  renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
 import type {
   ChatMessageRunMarker,
@@ -153,6 +154,7 @@ function ChatTranscriptInner({
         <RenderErrorBoundary
           scope="chat-message"
           resetKeys={[message]}
+          selfHeal={renderErrorSelfHealPort}
           fallback={(error, reset) => (
             <ChatMessageRenderFailureAlert error={error} onRetry={reset} />
           )}

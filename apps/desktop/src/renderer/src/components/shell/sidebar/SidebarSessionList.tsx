@@ -23,6 +23,7 @@ import {
 import { isEmpty, optionalWhen,toNullable } from '@velaros/core'
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import { MarqueeText } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
@@ -56,7 +57,6 @@ import {
   readCollapsedSidebarFolderIds,
   saveCollapsedSidebarFolderIds,
 } from './sidebarFolderCollapseStore'
-import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
 import { SidebarRemoteSessions } from './SidebarRemoteSessions'
 import { SidebarSessionHeader } from './SidebarSessionHeader'
 import {
@@ -803,13 +803,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               <DotsSixVerticalIcon className={styles.sessionFolderDragIcon} />
             </span>
             <FolderSimpleIcon className={styles.sessionFolderGlyphIcon} />
-            <SidebarMarqueeTitle
-              className={styles.sessionFolderTitle}
-              title={folderTitle}
-              active={activeFolderTitleMarqueeId === group.folderId}
-            >
-              {folderTitle}
-            </SidebarMarqueeTitle>
+            <span className={styles.sessionFolderTitle}>
+              <MarqueeText
+                title={folderTitle}
+                active={activeFolderTitleMarqueeId === group.folderId}
+              >
+                {folderTitle}
+              </MarqueeText>
+            </span>
           </Button>
 
           <div

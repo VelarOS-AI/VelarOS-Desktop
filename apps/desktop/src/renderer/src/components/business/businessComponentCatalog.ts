@@ -55,24 +55,7 @@ export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
     usage: 'Promote stable renderers that are user-facing outside debug panes.',
     avoid: 'Do not leak debug-only event shapes into normal conversation UI.',
   },
-  {
-    id: 'session-sticky-dock',
-    name: 'Session Sticky Dock',
-    domain: 'Chat Conversation',
-    status: 'active',
-    source: 'components/business/session',
-    publicImport: '@components/business/session',
-    usage: '用于在对话顶部固定一组可插入的会话级业务卡片，并支持整体折叠。',
-    avoid: '不要把 dock 绑定到某一种卡片；通过 item view model 传入可插入的卡片内容。',
-  },
-  {
-    id: 'chat-interaction-notice',
-    name: 'Chat Interaction Notice',
-    domain: 'Chat Conversation',
-    status: 'active',
-    source: 'components/business/chat',
-    publicImport: '@components/business/chat',
-    usage: '用于对话内轻量通知条（运行中、警告、错误）；由上层传入 tone 与文案。',
-    avoid: '不要在此组件内绑定 ChatRuntimeState 或 IPC；保持纯展示。',
-  },
 ]
+
+// SessionStickyDock / ChatInteractionNotice 已作为通用组件迁入 @velaros/ui（product 面），
+// 不再是 components/business 领域叶子项；组件库图鉴条目见 registry/entries/business/。

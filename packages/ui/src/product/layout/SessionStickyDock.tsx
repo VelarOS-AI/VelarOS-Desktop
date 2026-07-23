@@ -1,14 +1,15 @@
+/**
+ * 会话级固定坞：在对话顶部固定一组可插入的业务卡片，支持整体折叠 / 自动展开。
+ *
+ * variants（封闭枚举，全仓共用一套）：`variant` = `default | side`（匹配对话面板密度，抵消顶 padding）。
+ * 样式：`.velar-session-sticky-dock` · 见 styles/components/。
+ * 注入：`barLabel`（无障碍条标签，由宿主注入 i18n 文案，本库不承载文案）。
+ */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretDoubleDownIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { StyleUtils } from '@velaros/ui'
-
-import { useI18n } from '@/i18n'
-
-import styles from '@/styles/components/business/session/SessionStickyDock.module.css'
-
-const cx = StyleUtils.bindCx(styles)
+import { cn } from '../../lib/cn'
 
 const EmptySpotlightItemIds: string[] = []
 
@@ -20,12 +21,12 @@ export interface SessionStickyDockItem {
 
 export interface SessionStickyDockProps {
   items: SessionStickyDockItem[]
+  /** 无障碍条标签（宿主注入 i18n 文案）。 */
+  barLabel: string
   /** 初始是否收起；组件库 fixture 可传 false 展示展开态。 */
   initialCollapsed?: boolean
   /** 变化时自动展开一次；用于计划更新这类临时顶层提示。 */
   autoRevealKey?: string
-  /** @deprecated 保留兼容；dock 有内容时不再自动收起。 */
-  autoRevealDurationMs?: number
   /** 自动展开期间只展示这些条目；用户手动展开时仍展示全部。 */
   spotlightItemIds?: string[]
   /** 与 ChatConversationPane variant 一致，用于抵消 messageListInner 的顶 padding。 */
@@ -34,12 +35,12 @@ export interface SessionStickyDockProps {
 
 export function SessionStickyDock({
   autoRevealKey,
+  barLabel,
   initialCollapsed = true,
   items,
   spotlightItemIds = EmptySpotlightItemIds,
   variant = 'default',
 }: SessionStickyDockProps): Nullable<ReactElement> {
-  const { t } = useI18n()
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [spotlightActive, setSpotlightActive] = useState(false)
   const prevLenRef = useRef(0)
@@ -98,16 +99,16 @@ export function SessionStickyDock({
 
   return (
     <section
-      className={cx('root', variant === 'side' && 'rootSide')}
-      aria-label={t('sessionStickyDock.barLabel')}
+      className={cn('velar-session-sticky-dock', variant === 'side' && 'velar-session-sticky-dock-side')}
+      aria-label={barLabel}
     >
-      <div className={styles.dockLayer}>
-        <div className={cx('curtain', !collapsed && 'curtainOpen')}>
-          <div className={styles.fabricClip}>
-            <div className={styles.fabric}>
-              <div className={styles.fabricInner}>
+      <div className="velar-session-sticky-dock-layer">
+        <div className={cn('velar-session-sticky-dock-curtain', !collapsed && 'velar-session-sticky-dock-curtain-open')}>
+          <div className="velar-session-sticky-dock-fabric-clip">
+            <div className="velar-session-sticky-dock-fabric">
+              <div className="velar-session-sticky-dock-fabric-inner">
                 {visibleItems.map((entry) => (
-                  <div key={entry.id} className={styles.itemBlock}>
+                  <div key={entry.id} className="velar-session-sticky-dock-item">
                     {entry.content}
                   </div>
                 ))}
@@ -116,13 +117,18 @@ export function SessionStickyDock({
           </div>
           <button
             type="button"
-            className={styles.trigger}
+            className="velar-session-sticky-dock-trigger"
             onClick={handleTriggerClick}
             aria-expanded={!collapsed}
           >
-            <span className={styles.triggerCenter} aria-hidden>
-              <span className={cx('triggerFlip', !collapsed && 'triggerFlipOpen')}>
-                <CaretDoubleDownIcon className={styles.chevronGlyph} weight="bold" />
+            <span className="velar-session-sticky-dock-trigger-center" aria-hidden>
+              <span
+                className={cn(
+                  'velar-session-sticky-dock-trigger-flip',
+                  !collapsed && 'velar-session-sticky-dock-trigger-flip-open'
+                )}
+              >
+                <CaretDoubleDownIcon className="velar-session-sticky-dock-chevron" weight="bold" />
               </span>
             </span>
           </button>

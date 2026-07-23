@@ -501,8 +501,8 @@ button.sessionFolderMain {
 
 .sessionFolderHeader[data-active='true'] button.sessionFolderMain,
 .sessionFolderHeader[data-active='true'] .sessionFolderMain svg,
-.sessionFolderHeader[data-active='true'] .sessionFolderTitle,
-.sessionFolderHeader[data-active='true'] .sidebarMarqueeTitleText {
+.sessionFolderHeader[data-active='true'] .sessionFolderTitle {
+  /* MarqueeText 文本 color: inherit——由包裹的 .sessionFolderTitle 取得 active-ink 并向下继承。 */
   color: var(--shell-sidebar-active-ink);
 }
 
@@ -678,33 +678,18 @@ button.sessionMain {
   transform: none;
 }
 
-/* 成员（工作区）行左侧图标：系统/项目/浏览器，同时承担执行态提示。 */
-.sessionWorkspaceIcon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 11px;
-  height: 14px;
-  color: var(--muted-foreground);
-}
-
-.sessionItemActive .sessionWorkspaceIcon {
+/*
+ * 成员（工作区）行左侧图标基座 + tone（default/running/paused）已迁至 @velaros/ui
+ * `WorkspaceSpaceStatusIcon`（.velar-space-status-icon）。壳侧仅保留上下文 override：
+ * 行选中时把默认 tone 图标染成 active-ink（running/paused 保留各自状态色，故限定 data-tone=default）。
+ */
+.sessionItemActive :global(.velar-space-status-icon[data-tone='default']) {
   color: var(--shell-sidebar-active-ink);
 }
 
-.sessionItemActive .sessionTitle,
-.sessionItemActive .sessionTitleText,
-.sessionItemActive .sidebarMarqueeTitleText {
+/* MarqueeText 文本 color: inherit——由包裹的 .sessionTitle 取得 active-ink 并向下继承。 */
+.sessionItemActive .sessionTitle {
   color: var(--shell-sidebar-active-ink);
-}
-
-.sessionItem .sessionWorkspaceIconRunning {
-  color: var(--status-green);
-}
-
-.sessionWorkspaceIconPaused {
-  color: var(--status-amber);
 }
 
 .sessionRunIndicator {
@@ -841,66 +826,13 @@ button.sessionAction:hover {
   isolation: isolate;
 }
 
-.sessionTitleText {
-  display: inline-block;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  box-sizing: border-box;
-  border-right: 2px solid transparent;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-  white-space: nowrap;
-}
-
-.sidebarMarqueeTitle {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.sidebarMarqueeTitleTrack {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  transform: translateX(0);
-}
-
-.sidebarMarqueeTitleText {
-  color: inherit;
-  display: inline-block;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  box-sizing: border-box;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-  white-space: nowrap;
-}
-
-.sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleTrack {
-  display: inline-flex;
-  align-items: baseline;
-  max-width: none;
-  animation: sidebar-title-marquee-loop var(--sidebar-title-marquee-duration) linear infinite;
-  will-change: transform;
-}
-
-.sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleText {
-  flex: 0 0 auto;
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-}
-
-.sidebarMarqueeTitleGap {
-  flex: 0 0 var(--sidebar-title-marquee-gap-distance);
-  width: var(--sidebar-title-marquee-gap-distance);
-}
-
-.sessionTitleTyping .sessionTitleText {
-  border-right-color: color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
+/*
+ * 跑马灯文本本体（.sidebarMarqueeTitle*）已迁至 @velaros/ui `MarqueeText`
+ * （.velar-marquee-text*）。壳侧仅保留打字机重命名光标：MarqueeText 文本无 caret track，
+ * 打字态（.sessionTitleTyping）在其文本元素右侧叠加一条闪烁光标。
+ */
+.sessionTitleTyping :global(.velar-marquee-text-item) {
+  border-right: 2px solid color-mix(in srgb, var(--foreground-secondary) 72%, transparent);
   animation: session-title-caret 720ms steps(1, end) infinite;
 }
 
@@ -1109,7 +1041,7 @@ button.sessionSearchResult {
   transform: none;
 }
 
-.sessionSearchResult .sessionWorkspaceIcon {
+.sessionSearchResult :global(.velar-space-status-icon) {
   @apply mt-[6px];
 }
 
@@ -1214,24 +1146,12 @@ button.sessionSearchResult {
   }
 }
 
-@keyframes sidebar-title-marquee-loop {
-  0% {
-    transform: translateX(0);
-  }
-
-  100% {
-    transform: translateX(calc(-1 * var(--sidebar-title-marquee-loop-distance)));
-  }
-}
+/* 跑马灯滚动 keyframe（sidebar-title-marquee-loop）已随 MarqueeText 迁至 @velaros/ui。 */
 
 @media (prefers-reduced-motion: reduce) {
-  .sessionTitleTyping .sessionTitleText {
+  /* 打字机光标动画停用；MarqueeText 自身的滚动 reduced-motion 已在 @velaros/ui 内处理。 */
+  .sessionTitleTyping :global(.velar-marquee-text-item) {
     animation: none;
     border-right-color: transparent;
-  }
-
-  .sidebarMarqueeTitle[data-marquee-active='true'] .sidebarMarqueeTitleTrack {
-    animation: none;
-    transform: translateX(0);
   }
 }

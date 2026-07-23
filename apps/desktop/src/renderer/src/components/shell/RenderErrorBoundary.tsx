@@ -1,21 +1,20 @@
 /**
- * 渲染错误边界：捕获子树 render/生命周期异常，降级为 fallback 并写日志，避免白屏整页。
+ * 应用侧渲染错误边界接线：边界类本体已迁至 `@velaros/ui`（通用 primitive），本文件留守
+ * 宿主自愈端口实现（陈旧模块硬刷新）+ 两个 app fallback UI。
  *
  * 适用场景：
  *  - 全局兜底（RootRuntime 外壳）：任何页面渲染异常降级为整页错误结果 + 重新加载；
  *  - 消息级降级（聊天 transcript）：模型生成内容（markdown/tool block/artifact）渲染
  *    异常时只牺牲该消息，其余对话不受影响。
  *
- * 关键 props：`fallback(error, reset)` 决定降级 UI；`resetKeys` 变化时自动清除错误态
- * 重试渲染（如流式更新替换了出错的消息内容）。
- *
- * 特例——陈旧模块 chunk（懒加载 import() 404）：页内重试与普通 reload 均不可能恢复
- * （浏览器 module map 与 immutable HTTP 缓存双重钉死），统一走 staleModuleRecovery
- * 硬刷新自愈；此类错误跳过 resetKeys 自动重试,避免流式更新造成重试风暴。
+ * 自愈端口 `renderErrorSelfHealPort`：陈旧模块 chunk（懒加载 import() 404）页内重试与普通
+ * reload 均不可能恢复（浏览器 module map 与 immutable HTTP 缓存双重钉死），统一走
+ * staleModuleRecovery 硬刷新自愈，并让边界跳过 resetKeys 自动重试,避免流式更新造成重试风暴。
  */
 import React, { useState } from 'react'
 
 import { Log } from '@velaros/core'
+import { type RenderErrorSelfHealPort } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Result } from '@velaros/ui/primitives/display/Result'
 
@@ -30,18 +29,20 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import styles from '@/styles/components/shell/RenderErrorBoundary.module.css'
 
-interface RenderErrorBoundaryProps {
-  /** 降级渲染；`reset` 供「重试」交互清除错误态后重渲染子树。 */
-  fallback: (error: Error, reset: () => void) => React.ReactNode
-  /** 任一元素引用变化即清除错误态自动重试（浅比较）。 */
-  resetKeys?: readonly unknown[]
-  /** 日志与排查用的边界标识（如 app-shell / chat-message）。 */
-  scope: string
-  children: React.ReactNode
-}
+export { RenderErrorBoundary, type RenderErrorSelfHealPort } from '@velaros/ui'
 
-interface RenderErrorBoundaryState {
-  error: Nullable<Error>
+/**
+ * 宿主自愈端口：陈旧模块 chunk 触发硬刷新（覆盖所有 scope，含 fallback 为 null 的边界），
+ * 并声明该类错误由外部自愈接管，使边界跳过 resetKeys 自动重试。传给所有 RenderErrorBoundary。
+ */
+export const renderErrorSelfHealPort: RenderErrorSelfHealPort = {
+  onCaughtError: (error) => {
+    if (isStaleModuleLoadError(error)) {
+      const fired = requestStaleModuleRecovery()
+      Log.tag('render-error-boundary').warn('检测到陈旧模块 chunk,请求硬刷新自愈', { fired })
+    }
+  },
+  isRecoverableExternally: (error) => isStaleModuleLoadError(error),
 }
 
 type RenderErrorFeedbackStatus = 'idle' | 'sending' | 'sent' | 'failed'
@@ -63,65 +64,6 @@ function createRenderErrorFeedbackMessage(error: Error): string {
 
 function getFeedbackPlatform(): string {
   return [navigator.platform, navigator.userAgent].filter(Boolean).join(' | ').slice(0, 200)
-}
-
-function areResetKeysEqual(
-  left: LooseOptional<readonly unknown[]>,
-  right: LooseOptional<readonly unknown[]>
-): boolean {
-  if (left === right) return true
-  if (!left || !right || left.length !== right.length) return false
-
-  return left.every((value, index) => Object.is(value, right[index]))
-}
-
-export class RenderErrorBoundary extends React.Component<
-  RenderErrorBoundaryProps,
-  RenderErrorBoundaryState
-> {
-  state: RenderErrorBoundaryState = { error: null }
-
-  public static getDerivedStateFromError(error: Error): RenderErrorBoundaryState {
-    return { error }
-  }
-
-  public componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    // 惰性取 logger：本模块可能在测试桩替换全局 Log 的窗口期被加载，避免模块级捕获坏引用。
-    Log.tag('render-error-boundary').error('子树渲染异常，已降级为 fallback', {
-      scope: this.props.scope,
-      error,
-      componentStack: info.componentStack,
-    })
-
-    // 集中在边界层自愈（而非各 fallback UI）：覆盖所有 scope,包括 fallback 为 null 的边界。
-    if (isStaleModuleLoadError(error)) {
-      const fired = requestStaleModuleRecovery()
-      Log.tag('render-error-boundary').warn('检测到陈旧模块 chunk,请求硬刷新自愈', {
-        scope: this.props.scope,
-        fired,
-      })
-    }
-  }
-
-  public componentDidUpdate(prevProps: RenderErrorBoundaryProps): void {
-    if (!this.state.error) return
-    // 陈旧模块 chunk 失效被浏览器 module map 永久缓存,页内重渲染必然再失败;
-    // 流式更新会高频改变 resetKeys,放行会造成每 chunk 一次的无效重试风暴。恢复交给硬刷新自愈。
-    if (isStaleModuleLoadError(this.state.error)) return
-    if (areResetKeysEqual(prevProps.resetKeys, this.props.resetKeys)) return
-
-    this.reset()
-  }
-
-  private readonly reset = (): void => {
-    this.setState({ error: null })
-  }
-
-  public render(): React.ReactNode {
-    if (this.state.error) return this.props.fallback(this.state.error, this.reset)
-
-    return this.props.children
-  }
 }
 
 /** 全局兜底的整页降级：错误结果 + 重新加载。挂在 I18nProvider 之下才能取到文案。 */

@@ -2,8 +2,8 @@ import { memo, type ReactElement, type ReactNode } from 'react'
 
 import type { ChatNoticeMeta } from '@velaros/conversation-ui'
 import { getChatNoticeMeta } from '@velaros/conversation-ui'
+import { ChatInteractionNotice } from '@velaros/ui'
 
-import { ChatInteractionNotice } from '@components/business/chat'
 import { type ChatRuntimeState } from '@hooks/chat'
 import { useI18n } from '@/i18n'
 

@@ -1,7 +1,12 @@
 import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
-import { InteractionSuggestionCard } from '@velaros/ui'
+import {
+  ChatInteractionNotice,
+  InteractionSuggestionCard,
+  SessionStickyDock,
+  type SessionStickyDockItem,
+} from '@velaros/ui'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
@@ -9,9 +14,6 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 
 import {
-  ChatInteractionNotice,
-  SessionStickyDock,
-  type SessionStickyDockItem,
   type ToolResultSummaryItem,
   ToolResultSummaryList,
   WorkspaceAutoApprovalNoticeCard,
@@ -161,7 +163,11 @@ function SessionStickyDockExample() {
 
   return (
     <div data-library-session-sticky-dock>
-      <SessionStickyDock initialCollapsed={false} items={stickyDockItems} />
+      <SessionStickyDock
+        initialCollapsed={false}
+        items={stickyDockItems}
+        barLabel="会话固定坞"
+      />
     </div>
   )
 }
@@ -190,7 +196,7 @@ function ChatInteractionNoticeExample() {
 }
 
 const chatInteractionNoticeExampleCode = `
-import { ChatInteractionNotice } from '@components/business'
+import { ChatInteractionNotice } from '@velaros/ui'
 
 export function ChatInteractionNoticeExample() {
   return (
@@ -247,10 +253,7 @@ export function InteractionSuggestionCardExample() {
 `
 
 const sessionStickyDockExampleCode = `
-import {
-  SessionStickyDock,
-  type SessionStickyDockItem,
-} from '@components/business'
+import { SessionStickyDock, type SessionStickyDockItem } from '@velaros/ui'
 import { ToolCallBlock } from '@components/debug'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
@@ -283,7 +286,7 @@ const items: SessionStickyDockItem[] = [
 ]
 
 export function SessionStickyDockExample() {
-  return <SessionStickyDock items={items} />
+  return <SessionStickyDock items={items} barLabel="会话固定坞" />
 }
 `
 

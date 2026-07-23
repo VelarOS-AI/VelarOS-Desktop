@@ -13,7 +13,7 @@ import type { ScheduledTask } from '@velaros/core/types'
 import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
-import { SidebarSessionWorkspaceIcon } from '@components/shell/sidebar/SidebarSessionWorkspaceIcon'
+import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import { type MessageKey, type TranslateParams, useI18n } from '@/i18n'
 
 import { minuteOfDayToTime, scheduleToFormDraft } from '../models/scheduleFormat'
@@ -69,7 +69,7 @@ export function ScheduledTaskList({
                 className={cx('taskRowSelectButton')}
                 onClick={() => onSelect(task)}
               >
-                <SidebarSessionWorkspaceIcon
+                <WorkspaceSpaceStatusIcon
                   space={getScheduledTaskSpace(task)}
                   tone={task.running === true ? 'running' : !task.enabled ? 'paused' : 'default'}
                 />

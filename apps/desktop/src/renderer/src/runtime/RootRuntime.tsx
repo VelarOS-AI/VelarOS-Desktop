@@ -9,6 +9,7 @@ import type { AppLocale } from '@velaros/core/types'
 import {
   AppShellRenderFailureResult,
   RenderErrorBoundary,
+  renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
 import { PetWindowPage } from '@/features/pet/PetWindowPage'
 import { I18nProvider, StaticI18nProvider } from '@/i18n'
@@ -68,6 +69,7 @@ function RootRuntime(): ReactElement {
           {/* 透明小窗渲染崩溃时至少露出错误文本，不许静默隐身。 */}
           <RenderErrorBoundary
             scope="pet-window"
+            selfHeal={renderErrorSelfHealPort}
             fallback={(error) => <AppShellRenderFailureResult error={error} />}
           >
             <PetWindowPage
@@ -97,6 +99,7 @@ function RootRuntime(): ReactElement {
               {/* 全局渲染兜底：连登录门禁也在边界内，避免账户页异常导致白屏。 */}
               <RenderErrorBoundary
                 scope="app-shell"
+                selfHeal={renderErrorSelfHealPort}
                 fallback={(error) => <AppShellRenderFailureResult error={error} />}
               >
                 <CloudAuthenticationGate>

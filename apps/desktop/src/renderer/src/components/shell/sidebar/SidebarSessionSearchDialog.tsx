@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
+import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import type { ChatSessionListItem } from '@hooks/chat'
 import {
   type SidebarSessionSearchGroupView,
@@ -23,8 +24,6 @@ import {
 } from '@hooks/shell/useSidebarSessionSearch'
 import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
-
-import { SidebarSessionWorkspaceIcon } from './SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -188,7 +187,7 @@ export function SidebarSessionSearchDialog({
                       className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectGroup(view)}
                     >
-                      <SidebarSessionWorkspaceIcon
+                      <WorkspaceSpaceStatusIcon
                         space={session?.workspaceSpace ?? WorkspaceSpaceKind.Project}
                         running={!!session?.isStreaming}
                       />
@@ -240,7 +239,7 @@ export function SidebarSessionSearchDialog({
                       className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectSession(session)}
                     >
-                      <SidebarSessionWorkspaceIcon
+                      <WorkspaceSpaceStatusIcon
                         space={session.workspaceSpace}
                         running={session.isStreaming}
                       />

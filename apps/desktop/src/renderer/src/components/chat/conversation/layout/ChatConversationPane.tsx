@@ -27,17 +27,16 @@ import type {
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 import { buildGoalDockViewModel } from '@velaros/core/utils/goalLifecycle'
-import { StyleUtils } from '@velaros/ui'
+import {
+  SessionStickyDock,
+  type SessionStickyDockItem,
+  StyleUtils,
+} from '@velaros/ui'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
-import {
-  GoalDockCard,
-  SessionStickyDock,
-  type SessionStickyDockItem,
-  WorkspaceAutoApprovalNoticeCard,
-} from '@components/business/session'
+import { GoalDockCard, WorkspaceAutoApprovalNoticeCard } from '@components/business/session'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
@@ -721,10 +720,10 @@ export function ChatConversationPane({
             <SessionStickyDock
               variant={variant}
               items={stickyDockItems}
+              barLabel={t('sessionStickyDock.barLabel')}
               autoRevealKey={
                 preflightDockItemId ?? goalLifecycleRevealKey ?? activeDockPlanRevealKey
               }
-              autoRevealDurationMs={2000}
               spotlightItemIds={
                 preflightDockItemId ? [preflightDockItemId] : activeDockStatusSpotlightItemIds
               }

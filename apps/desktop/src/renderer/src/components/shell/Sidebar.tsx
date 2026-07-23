@@ -9,6 +9,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
+import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { cancelWorkspaceCrewInstance } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
@@ -48,7 +49,6 @@ import {
   type SidebarControl,
   SidebarKeyboardRootAttribute,
 } from './sidebar/sidebarSessionList.shared'
-import { SidebarSessionWorkspaceIcon } from './sidebar/SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -106,7 +106,7 @@ export function SidebarPreview(): ReactElement {
                 key={session}
                 className={`${styles.sessionItem} ${index === 0 ? styles.sessionItemActive : styles.sessionItemInactive}`}
               >
-                <SidebarSessionWorkspaceIcon
+                <WorkspaceSpaceStatusIcon
                   space={WorkspaceSpaceKind.Project}
                   running={index === 1}
                 />

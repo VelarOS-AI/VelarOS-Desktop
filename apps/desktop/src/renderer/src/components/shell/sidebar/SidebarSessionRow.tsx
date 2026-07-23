@@ -9,15 +9,15 @@ import {
 
 import { optionalWhen } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
-import { StyleUtils } from '@velaros/ui'
+import { MarqueeText, StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 
+import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
-import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
 import {
   getSidebarSessionDisplayTitle,
   getSidebarSessionKeyboardItemId,
@@ -41,7 +41,6 @@ import {
   getSidebarSessionTitleDoneFrame,
   type SidebarSessionTitleAnimationFrame,
 } from './sidebarSessionTitleAnimation.pure'
-import { SidebarSessionWorkspaceIcon } from './SidebarSessionWorkspaceIcon'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -299,7 +298,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           actions.onNavigateChat()
         }}
       >
-        <SidebarSessionWorkspaceIcon
+        <WorkspaceSpaceStatusIcon
           space={session.workspaceSpace}
           running={runIndicator?.tone === 'running'}
         />
@@ -329,16 +328,16 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           />
         ) : (
           <span className={styles.sessionTitleWrap}>
-            <SidebarMarqueeTitle
-              key={`${session.id}:${titleAnimationKey}`}
-              className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}
-              textClassName={styles.sessionTitleText}
-              title={displayTitle}
-              disabled={titleAnimationActive}
-              active={marqueeActive}
-            >
-              {titleRenderState.frame.text}
-            </SidebarMarqueeTitle>
+            <span className={cx('sessionTitle', titleAnimationActive && 'sessionTitleTyping')}>
+              <MarqueeText
+                key={`${session.id}:${titleAnimationKey}`}
+                title={displayTitle}
+                disabled={titleAnimationActive}
+                active={marqueeActive}
+              >
+                {titleRenderState.frame.text}
+              </MarqueeText>
+            </span>
           </span>
         )}
         {!isEditing && showRunIndicator && runIndicator && (
