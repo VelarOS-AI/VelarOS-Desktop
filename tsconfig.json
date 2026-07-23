@@ -22,6 +22,8 @@
       "@velaros/cli/*": ["./packages/cli/src/*"],
       "@velaros/computer-runtime": ["./packages/computer-runtime/src/index.ts"],
       "@velaros/computer-tools": ["./packages/computer-tools/src/index.ts"],
+      "@velaros/conversation-ui": ["./packages/conversation-ui/src/index.ts"],
+      "@velaros/conversation-ui/*": ["./packages/conversation-ui/src/*"],
       "@velaros/core": ["./packages/core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],

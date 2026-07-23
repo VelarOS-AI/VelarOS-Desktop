@@ -151,7 +151,9 @@
       "name": "@velaros/agent-runtime",
       "version": "0.1.0",
       "dependencies": {
+        "@velaros/computer-runtime": "workspace:*",
         "@velaros/core": "workspace:*",
+        "@velaros/kernel-protocol": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
         "ai": "^6.0.168",
         "typescript": "^5.7.0",
