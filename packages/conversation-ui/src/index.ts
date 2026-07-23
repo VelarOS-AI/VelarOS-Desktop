@@ -10,3 +10,4 @@
  */
 export * from './i18n'
 export * from './stream'
+export * from './tool-render'

@@ -12,7 +12,11 @@
 - 作为聊天渲染件的唯一长期归属；desktop 只保留 store→props 投影与端口实现的胶水。
 - 已入包（步骤 1）：`ChatStreamPacer` 屏显节奏起搏器（React-free）+ `streamPaceBudget`
   纯预算函数；`ConversationLocalizationProvider` 窄本地化 Provider。
-- 后续步骤按依赖方向迁入 tool-render / cards / blocks / shell 四原子。
+- 已入包（步骤 3）：`tool-render/` 工具渲染能力注入契约（`ChatToolRenderCapabilities` +
+  Provider/hook），reverse-shared 的能力端口从 desktop 迁入，宿主反向消费。
+- 步骤 2（CSS 平行树同居）已在 desktop 内完成：`chat/conversation` 的 CSS module 逐个与组件同居，
+  为组件入包铺路。
+- 后续步骤按依赖方向迁入 cards / blocks / shell 三原子。
 
 ## Public Imports
 
@@ -21,9 +25,12 @@
   思考增量去重经构造注入，起搏器不反依 desktop 状态半壁。
 - `@velaros/conversation-ui/i18n` — `ConversationLocalizationProvider` / `useConversationI18n`
   窄本地化契约；具体文案实现由宿主注入。
+- `@velaros/conversation-ui/tool-render` — 工具渲染能力注入契约 `ChatToolRenderCapabilities` +
+  `ChatToolRenderCapabilitiesProvider` / `useChatToolRenderCapabilities`；具体 IPC 绑定由宿主注入
+  （desktop 的 `createLiveChatToolRenderCapabilities`）。
 
 ```ts
-import { ChatStreamPacer } from '@velaros/conversation-ui'
+import { ChatStreamPacer, useChatToolRenderCapabilities } from '@velaros/conversation-ui'
 import { ConversationLocalizationProvider, useConversationI18n } from '@velaros/conversation-ui/i18n'
 ```
 
