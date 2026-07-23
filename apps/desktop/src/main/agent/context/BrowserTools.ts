@@ -1,3 +1,4 @@
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import { isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserActionPolicyConfig, BrowserSiteContext } from '@velaros/core/types'
@@ -5,7 +6,6 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
-import type { ExecutionEventBus } from '../../execution/Events'
 import type {
   ToolBrowserApi,
   ToolBrowserRuntimeApi,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import {
   AgentConnectionRetryHelper,
   buildSubAgentTaskResult,
@@ -50,7 +51,6 @@ import type {
 import type { SubAgentTaskResult } from '@velaros/core/types/subAgentTask'
 
 import type { ConfigService } from '../config/Service'
-import type { ExecutionEventBus } from '../execution/Events'
 import type {
   AgentConfig,
   SubAgentDispatchInput,

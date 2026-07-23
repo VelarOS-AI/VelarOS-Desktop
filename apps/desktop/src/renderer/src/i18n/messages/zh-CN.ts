@@ -3161,8 +3161,9 @@ export const zhCNMessages = {
     auxiliaryModelModelPlaceholder: '例如 gpt-4o-mini',
     modelGroupVector: '向量',
     modelGroupVectorHint: '配置知识库检索使用的向量供应商和模型。',
-    modelGroupAuxiliary: '其他辅助模型',
-    modelGroupAuxiliaryHint: '配置摘要、翻译、Git 文案与跨会话协作等后台任务。',
+    modelGroupAuxiliary: '辅助模型功能',
+    modelGroupAuxiliaryHint:
+      '这些功能使用后台辅助模型,默认跟随主聊天模型。如需单独指定模型,请编辑数据目录中的配置文件。',
     auxiliaryModelTask: {
       thinkingTranslation: {
         label: '自动翻译',

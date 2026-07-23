@@ -6,15 +6,19 @@ import {
   AgentSkillRepository,
   BuiltinRoleProvider,
   BundledSkillProvider,
+  type ChatContextRetrievalService,
   CodingContextCoordinator,
   type ContextAttentionSessionRegistry,
   ContextBuilder,
+  type ExecutionEventBus,
+  ExecutionService,
   FileSkillProvider,
   InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
   ProjectSkillProvider,
   QueryLoop,
+  SoloExecutionService,
   SoloStreamLoop,
   SubAgentGuidanceRelayRegistry,
   TeamModelRouter,
@@ -52,7 +56,6 @@ import type {
 } from '../bootstrap/RuntimeTypes'
 import { BrowserUserScriptService } from '../browser/BrowserUserScriptService'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
-import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
 import { selectBrowserWebAuthnAccount } from '../security/BrowserWebAuthnAccountSelection'
@@ -64,15 +67,13 @@ import { defaultRendererPermissionRequestGateway } from '../security/RendererPer
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
+import { storagePathService } from '../storage/core/PathService'
 import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
 
-import { ExecutionService } from './domain/ExecutionService'
-import type { ExecutionEventBus } from './Events'
 import { buildExecutionNotificationRequest } from './NotificationPresentation'
-import { SoloExecutionService } from './Solo'
 
 const KernelBackgroundJobStalledAfterMs = 120_000
 
@@ -335,6 +336,7 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceAgentSignals,
     {
       authGate: cloudSessionAccess,
+      executionRecordsPath: storagePathService,
       guidanceRelayRegistry,
       guidanceRelayService,
       workspaceCollaborationCoordinator: workspaceRuntime.workspaceCollaborationCoordinator,

@@ -16,12 +16,12 @@ import type {
   QueryLoop,
   SoloStreamLoop,
 } from '@velaros/agent-runtime'
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import type { ChatWorkspaceCrewDebugSnapshotChangedEvent } from '@velaros/core/types'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
-import type { ExecutionEventBus } from '../execution/Events'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'

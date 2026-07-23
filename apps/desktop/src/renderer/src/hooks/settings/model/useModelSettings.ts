@@ -5,30 +5,20 @@ import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
 } from '@velaros/core/constants/chat'
-import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
 import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros/core/types'
 
 import type {
   AuxiliaryModelSettingsCardProps,
-  ContextSummarizerModelSettingsCardProps,
-  EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
-  TeamModelConfigImportCardProps,
 } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import {
-  GeneralAuxiliaryModelTaskOrder,
-  useAuxiliaryModelSettings,
-} from '@hooks/settings/model/useAuxiliaryModelSettings'
-import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
-import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
+import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import {
   buildProviderPresetChatConfigPatch,
   type ProviderValidationState,
   useProviderModelSettings,
 } from '@hooks/settings/model/useProviderModelSettings'
-import { useTeamModelConfigImportSettings } from '@hooks/settings/model/useTeamModelConfigImportSettings'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import {
   buildVelarManagedTierOptions,
@@ -65,10 +55,7 @@ export interface UseModelSettingsReturn {
     control: ModelProviderConfigCardControl
     compatibilityNote?: string
   }
-  embeddingCard: EmbeddingModelSettingsCardProps
-  summarizerCard: ContextSummarizerModelSettingsCardProps
   auxiliaryCard: AuxiliaryModelSettingsCardProps
-  teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
     error: ReturnType<typeof useChatConfig>['error']
@@ -97,7 +84,6 @@ export function useModelSettings(): UseModelSettingsReturn {
   const managedByCloud = !!providerManifest.managedByCloud
   const managedTierOptions = managedModel ? buildVelarManagedTierOptions(managedModel, t) : []
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
-  const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.provider.selected)
   const customAdapterProviderId = first(getModelProviderIdsByAdapterKind('custom-js')) ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
   const canConfigureBaseURL = isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
@@ -105,13 +91,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     (item) => item.provider === customAdapterProviderId
   )
   const customAdapter = toNullable(customRuntimeConfig?.adapter)
-  const embeddingCard = useEmbeddingModelSettings({
-    currentProvider: providerSettings.provider.selected,
-    candidateModels: providerSettings.model.options.map((option) => option.value),
-  })
-  const summarizerCard = useContextSummarizerModelSettings()
-  const auxiliaryCard = useAuxiliaryModelSettings(GeneralAuxiliaryModelTaskOrder)
-  const teamConfigImport = useTeamModelConfigImportSettings()
+  const auxiliaryCard = useAuxiliaryModelSettings()
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
       providerSettings.provider.applyPreset(provider)
@@ -242,10 +222,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       control: providerCardControl,
       compatibilityNote: providerPreset.compatibilityNote,
     },
-    embeddingCard,
-    summarizerCard,
     auxiliaryCard,
-    teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {
       saveState,
       error: chatConfigError,

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import {
   type AgentWorkflowDispatchContext,
   AgentWorkflowRuntime,
@@ -12,7 +13,6 @@ import type {
   ToolCategoryId,
 } from '@velaros/core/types'
 
-import type { ExecutionEventBus } from '../execution/Events'
 import type { AgentConfig, ToolContext } from '../tools/ToolTypes'
 
 import type { SubAgentDispatcher } from './SubAgentDispatcher'

@@ -1,139 +1,58 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
-import { ChatProviderPresets } from '@velaros/core/constants/chat'
+import type { AuxiliaryModelTaskId } from '@velaros/core/types'
+
 import type {
-  AuxiliaryModelConfigs,
-  AuxiliaryModelProviderTarget,
-  AuxiliaryModelTaskId,
-} from '@velaros/core/types'
-import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
-
-import type { AuxiliaryModelSettingsCardProps } from '@components/business/model'
-import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
+  AuxiliaryModelFeatureToggleItem,
+  AuxiliaryModelSettingsCardProps,
+} from '@components/business/model'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
-export const GeneralAuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
+/**
+ * 带用户可见功能开关的辅助模型任务。
+ *
+ * 其余辅助任务（Git 文案 / 子 Agent 指导转发 / 会话转交简报 / 官网工作区派发 / 编辑器补全）
+ * 始终跟随主模型，且没有独立启用开关，因此不在设置页出现——模型分配已收口到 config 文件。
+ */
+const ToggleableAuxiliaryModelTasks: readonly AuxiliaryModelTaskId[] = [
   'thinkingTranslation',
-  'gitCommitMessage',
-  'subAgentGuidanceRelay',
-  'sessionHandoffBrief',
   'chatSuggestions',
-  'webAgentDispatch',
 ]
 
-function createModelDrafts(configs: AuxiliaryModelConfigs): Record<AuxiliaryModelTaskId, string> {
-  return Object.fromEntries(
-    Object.entries(configs).map(([taskId, config]) => [taskId, config.model])
-  ) as Record<AuxiliaryModelTaskId, string>
-}
-
-export function useAuxiliaryModelSettings(
-  taskOrder: readonly AuxiliaryModelTaskId[] = GeneralAuxiliaryModelTaskOrder
-): AuxiliaryModelSettingsCardProps {
+export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
-  const { debugFeaturesEnabled } = useRendererPreferences()
-  const { auxiliaryModels, providerRuntimeConfigs, thinking, setAuxiliaryModelConfig } =
-    useSystemConfig().modelProvider
-  const [modelDrafts, setModelDrafts] = useState(() => createModelDrafts(auxiliaryModels))
-
-  useEffect(() => {
-    setModelDrafts(createModelDrafts(auxiliaryModels))
-  }, [auxiliaryModels])
-
-  const buildProviderOptions = useCallback(
-    (
-      selectedProvider: AuxiliaryModelProviderTarget
-    ): Array<SelectOption<AuxiliaryModelProviderTarget>> => [
-      {
-        value: 'chat-config',
-        label: t('settings.providerFollowChatAuto'),
-        description: t('settings.providerFollowChatAutoHint'),
-      },
-      ...ChatProviderPresets.filter(
-        (preset) =>
-          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
-          (!preset.debugOnly || debugFeaturesEnabled || preset.id === selectedProvider)
-      ).map((preset) => ({
-        value: preset.id,
-        label: preset.label,
-        description: preset.description,
-      })),
-    ],
-    [debugFeaturesEnabled, providerRuntimeConfigs, t]
-  )
+  const { auxiliaryModels, thinking, setAuxiliaryModelConfig } = useSystemConfig().modelProvider
 
   return useMemo(
     (): AuxiliaryModelSettingsCardProps => ({
-      items: taskOrder.map((taskId) => {
-        const config = auxiliaryModels[taskId]
-        const providerOptions = buildProviderOptions(config.provider)
-        if (taskId === 'webAgentDispatch' && providerOptions[0]) {
-          providerOptions[0] = {
-            ...providerOptions[0],
-            label: t('settings.webAgentDispatchAuto'),
-            description: t('settings.webAgentDispatchAutoHint'),
-          }
+      items: ToggleableAuxiliaryModelTasks.map((taskId): AuxiliaryModelFeatureToggleItem => {
+        const base = {
+          taskId,
+          title: t(`settings.auxiliaryModelTask.${taskId}.label`),
+          description: t(`settings.auxiliaryModelTask.${taskId}.hint`),
         }
-        const optionValueSet = new Set(providerOptions.map((option) => option.value))
-        const providerSelection = optionValueSet.has(config.provider)
-          ? config.provider
-          : 'chat-config'
-        const taskLabel = t(`settings.auxiliaryModelTask.${taskId}.label`)
+
+        if (taskId === 'thinkingTranslation')
+          return {
+            ...base,
+            enabled: thinking.autoTranslateThinking,
+            enabledLabel: t('settings.thinkingAutoTranslateLabel'),
+            onEnabledChange: (enabled: boolean) => {
+              void thinking.setAutoTranslateThinking(enabled)
+            },
+          }
 
         return {
-          taskId,
-          title: taskLabel,
-          description: t(`settings.auxiliaryModelTask.${taskId}.hint`),
-          ...(taskId === 'thinkingTranslation'
-            ? {
-                enabled: thinking.autoTranslateThinking,
-                enabledLabel: t('settings.thinkingAutoTranslateLabel'),
-                onEnabledChange: (enabled: boolean) => {
-                  void thinking.setAutoTranslateThinking(enabled)
-                },
-              }
-            : taskId === 'chatSuggestions'
-              ? {
-                  enabled: config.enabled !== false,
-                  enabledLabel: t('settings.auxiliaryModelTask.chatSuggestions.enabledLabel'),
-                  onEnabledChange: (enabled: boolean) => {
-                    void setAuxiliaryModelConfig(taskId, { enabled })
-                  },
-                }
-              : {}),
-          providerSelection,
-          providerOptions,
-          modelDraft: modelDrafts[taskId],
-          modelLabel: t('settings.auxiliaryModelModelLabel', { task: taskLabel }),
-          modelHint: t('settings.auxiliaryModelModelHint'),
-          modelPlaceholder: t('settings.auxiliaryModelModelPlaceholder'),
-          setModelDraft: (value: string) => {
-            setModelDrafts((current) => ({
-              ...current,
-              [taskId]: value,
-            }))
-          },
-          onProviderChange: (provider: AuxiliaryModelProviderTarget) => {
-            void setAuxiliaryModelConfig(taskId, { provider })
-          },
-          onModelDraftCommit: () => {
-            const next = modelDrafts[taskId].trim()
-            if (next === config.model) return
-
-            void setAuxiliaryModelConfig(taskId, { model: next })
+          ...base,
+          enabled: auxiliaryModels[taskId].enabled ?? true,
+          enabledLabel: t('settings.auxiliaryModelTask.chatSuggestions.enabledLabel'),
+          onEnabledChange: (enabled: boolean) => {
+            void setAuxiliaryModelConfig(taskId, { enabled })
           },
         }
       }),
     }),
-    [
-      auxiliaryModels,
-      buildProviderOptions,
-      modelDrafts,
-      setAuxiliaryModelConfig,
-      t,
-      taskOrder,
-      thinking,
-    ]
+    [auxiliaryModels, setAuxiliaryModelConfig, t, thinking]
   )
 }

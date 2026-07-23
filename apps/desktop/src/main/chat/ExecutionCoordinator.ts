@@ -29,6 +29,7 @@ import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros/core/utils/TurnContextFormat'
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryEvidenceBridge } from '@velaros/memory-adapter-kernel'
 
 import type { ConfigService } from '../config/Service'
@@ -275,7 +276,9 @@ class ChatExecutionCoordinator {
   public getWorkspaceCrewPresenceSnapshot(
     sessionId: string
   ): Nullable<Record<string, unknown>> {
-    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(sessionId)
+    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(
+      sessionId
+    ) as Nullable<Record<string, unknown>>
   }
 
   private runWithRequestWorkspaceRoot<T>(
@@ -462,7 +465,10 @@ class ChatExecutionCoordinator {
     sessionId: string,
     selectedScope: ChatWorkspaceCrewDebugScope
   ): Nullable<Record<string, unknown>> {
-    return this.soloExecutionService.getWorkspaceCrewDebugSnapshot(sessionId, selectedScope)
+    return this.soloExecutionService.getWorkspaceCrewDebugSnapshot(
+      sessionId,
+      selectedScope
+    ) as Nullable<Record<string, unknown>>
   }
 
   public captureWorkspaceCrewBrowserPreview(
@@ -483,7 +489,10 @@ class ChatExecutionCoordinator {
     instanceId: string,
     reason?: string
   ): Array<Record<string, unknown>> {
-    return this.soloExecutionService.cancelWorkspaceCrewInstance(sessionId, instanceId, reason)
+    return this.soloExecutionService
+      .cancelWorkspaceCrewInstance(sessionId, instanceId, reason)
+      .map((envelope) => asRecord(envelope))
+      .filter(isPresent)
   }
 
   public retryWorkspaceCrewEnvelope(
@@ -491,21 +500,29 @@ class ChatExecutionCoordinator {
     envelopeId: string,
     reason?: string
   ): Promise<Record<string, unknown>> {
-    return this.soloExecutionService.retryWorkspaceCrewEnvelope(sessionId, envelopeId, reason)
+    return this.soloExecutionService
+      .retryWorkspaceCrewEnvelope(sessionId, envelopeId, reason)
+      .then((envelope) => asRecord(envelope)!)
   }
 
   public reconcileWorkspaceCrewSession(
     sessionId: string,
     reason?: string
   ): Array<Record<string, unknown>> {
-    return this.soloExecutionService.reconcileWorkspaceCrewSession(sessionId, reason)
+    return this.soloExecutionService
+      .reconcileWorkspaceCrewSession(sessionId, reason)
+      .map((record) => asRecord(record))
+      .filter(isPresent)
   }
 
   public clearWorkspaceCrewSession(
     sessionId: string,
     reason?: string
   ): Array<Record<string, unknown>> {
-    return this.soloExecutionService.clearWorkspaceCrewSession(sessionId, reason)
+    return this.soloExecutionService
+      .clearWorkspaceCrewSession(sessionId, reason)
+      .map((envelope) => asRecord(envelope))
+      .filter(isPresent)
   }
 
   public compactContextView(

@@ -19,14 +19,10 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { isBlank, isFalse, isPresent } from '@velaros/core'
-import { ChatProviderPresets, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
+import { isPresent } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
-  AuxiliaryModelProviderTarget,
-  ChatProviderId,
-  ProviderModelCatalogEntry,
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@velaros/core/types'
@@ -36,8 +32,6 @@ import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { TextSelect, type TextSelectOption } from '@velaros/ui/primitives/forms/TextSelect'
-import { useWorkbenchProductRuntime } from '@velaros/workbench/composition'
 import { workbenchHost } from '@velaros/workbench/host'
 import type { WorkbenchMessageKey } from '@velaros/workbench/i18n'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
@@ -68,7 +62,6 @@ import type {
 } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import { useTimerScope } from '@hooks/generic'
-import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -80,12 +73,6 @@ type WorkbenchSettingsSectionId =
   | 'language'
   | 'plugins'
   | 'advanced'
-
-interface AiCompletionModelCatalogState {
-  provider: Nullable<ChatProviderId>
-  loading: boolean
-  models: ProviderModelCatalogEntry[]
-}
 
 interface WorkbenchSettingsDialogProps {
   conflicts: WorkbenchKeymapConflict[]
@@ -203,135 +190,6 @@ export function WorkbenchSettingsDialog({
     readDownloadedWorkbenchLanguagePluginIds()
   )
   const dialogRef = useRef<HTMLDivElement>(null)
-
-  // AI Tab 补全的服务商/模型：复用主设置页那套 auxiliaryModels 存储（editorTabCompletion 任务）。
-  const { auxiliaryModels, providerRuntimeConfigs, setAuxiliaryModelConfig } =
-    useWorkbenchProductRuntime().config.model
-  const aiCompletionModelConfig = auxiliaryModels.editorTabCompletion ?? {
-    provider: 'chat-config' as AuxiliaryModelProviderTarget,
-    model: '',
-  }
-  const [aiCompletionModelDraft, setAiCompletionModelDraft] = useState(
-    () => aiCompletionModelConfig.model
-  )
-  useEffect(() => {
-    setAiCompletionModelDraft(aiCompletionModelConfig.model)
-  }, [aiCompletionModelConfig.model])
-
-  const selectedAiCompletionProvider =
-    aiCompletionModelConfig.provider === 'chat-config' ? null : aiCompletionModelConfig.provider
-  const aiCompletionProviderRuntime = useMemo(() => {
-    if (!selectedAiCompletionProvider) return null
-
-    return (
-      providerRuntimeConfigs.find(
-        (runtimeConfig) => runtimeConfig.provider === selectedAiCompletionProvider
-      ) ?? getDefaultProviderRuntimeConfig(selectedAiCompletionProvider)
-    )
-  }, [providerRuntimeConfigs, selectedAiCompletionProvider])
-  const [aiCompletionModelCatalog, setAiCompletionModelCatalog] =
-    useState<AiCompletionModelCatalogState>({
-      provider: null,
-      loading: false,
-      models: [],
-    })
-
-  useEffect(() => {
-    if (
-      !open ||
-      activeSection !== 'editor' ||
-      !selectedAiCompletionProvider ||
-      !aiCompletionProviderRuntime
-    ) {
-      setAiCompletionModelCatalog({ provider: null, loading: false, models: [] })
-      return
-    }
-
-    let cancelled = false
-    const provider = selectedAiCompletionProvider
-    setAiCompletionModelCatalog({ provider, loading: true, models: [] })
-
-    void workbenchHost.kernel.settings
-      .listProviderModels({
-        provider,
-        apiKey: aiCompletionProviderRuntime.apiKey,
-        baseURL: aiCompletionProviderRuntime.baseURL,
-        defaultModel: aiCompletionProviderRuntime.defaultModel,
-        purpose: 'chat',
-        adapter: aiCompletionProviderRuntime.adapter,
-      })
-      .then((result) => {
-        if (cancelled) return
-
-        setAiCompletionModelCatalog({
-          provider,
-          loading: false,
-          models:
-            result.ok && result.data.provider === provider
-              ? result.data.models.filter((model) => !isFalse(model.available))
-              : [],
-        })
-      })
-      .catch(() => {
-        if (!cancelled) setAiCompletionModelCatalog({ provider, loading: false, models: [] })
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [activeSection, aiCompletionProviderRuntime, open, selectedAiCompletionProvider])
-
-  const aiCompletionProviderOptions = useMemo(
-    () => [
-      {
-        value: 'chat-config' as AuxiliaryModelProviderTarget,
-        label: t('workbench.settingsAiCompletionProviderFollowChat'),
-      },
-      ...ChatProviderPresets.filter(
-        (preset) =>
-          isProviderAvailableForModelSelection(preset.id, providerRuntimeConfigs) &&
-          (!preset.debugOnly || preset.id === aiCompletionModelConfig.provider)
-      ).map((preset) => ({
-        value: preset.id as AuxiliaryModelProviderTarget,
-        label: preset.label,
-      })),
-    ],
-    [aiCompletionModelConfig.provider, providerRuntimeConfigs, t]
-  )
-
-  const aiCompletionModelOptions = useMemo((): TextSelectOption[] => {
-    const options: TextSelectOption[] = [
-      { value: '', label: t('workbench.settingsAiCompletionModelPlaceholder') },
-    ]
-    const seen = new Set([''])
-    const appendOption = (value: string, label = value): void => {
-      const model = value.trim()
-      if (isBlank(model) || seen.has(model)) return
-
-      seen.add(model)
-      options.push({ value: model, label: label.trim() || model })
-    }
-
-    appendOption(aiCompletionModelDraft)
-    if (aiCompletionModelCatalog.provider === selectedAiCompletionProvider) {
-      aiCompletionModelCatalog.models.forEach((model) => appendOption(model.id, model.label))
-    }
-
-    return options
-  }, [
-    aiCompletionModelCatalog.models,
-    aiCompletionModelCatalog.provider,
-    aiCompletionModelDraft,
-    selectedAiCompletionProvider,
-    t,
-  ])
-
-  function commitAiCompletionModelDraft(nextDraft = aiCompletionModelDraft): void {
-    const next = nextDraft.trim()
-    if (next === aiCompletionModelConfig.model) return
-
-    void setAuxiliaryModelConfig('editorTabCompletion', { model: next })
-  }
 
   const sections = useMemo(
     () => [
@@ -685,38 +543,6 @@ export function WorkbenchSettingsDialog({
             size="sm"
             checked={preferences.aiCompletionEnabled}
             onCheckedChange={(checked) => onPreferencesChange({ aiCompletionEnabled: checked })}
-          />
-        </SettingRow>
-        <SettingRow
-          title={t('workbench.settingsAiCompletionProvider')}
-          description={t('workbench.settingsAiCompletionProviderHint')}
-        >
-          <Select<AuxiliaryModelProviderTarget>
-            size="sm"
-            className={styles.workbenchSettingsSelectTrigger}
-            value={aiCompletionModelConfig.provider}
-            options={aiCompletionProviderOptions}
-            onChange={(provider) => {
-              setAiCompletionModelDraft('')
-              void setAuxiliaryModelConfig('editorTabCompletion', { provider, model: '' })
-            }}
-          />
-        </SettingRow>
-        <SettingRow
-          title={t('workbench.settingsAiCompletionModel')}
-          description={t('workbench.settingsAiCompletionModelHint')}
-        >
-          <TextSelect
-            label={t('workbench.settingsAiCompletionModel')}
-            value={aiCompletionModelDraft}
-            options={aiCompletionModelOptions}
-            placeholder={t('workbench.settingsAiCompletionModelPlaceholder')}
-            loading={
-              aiCompletionModelCatalog.provider === selectedAiCompletionProvider &&
-              aiCompletionModelCatalog.loading
-            }
-            onChange={setAiCompletionModelDraft}
-            onCommit={commitAiCompletionModelDraft}
           />
         </SettingRow>
       </div>

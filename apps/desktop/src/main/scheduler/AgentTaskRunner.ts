@@ -13,6 +13,8 @@
  */
 import type { ModelMessage } from 'ai'
 
+import type { SoloExecutionService } from '@velaros/agent-runtime'
+import { ExecutionEventBus } from '@velaros/agent-runtime'
 import { isBlank, isEmpty, isString,Log } from '@velaros/core'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -27,8 +29,6 @@ import { ChatRuntimeEvents, ScheduledTaskSessionPrefix } from '@velaros/core/typ
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'
-import { ExecutionEventBus } from '../execution/Events'
-import type { SoloExecutionService } from '../execution/Solo'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'

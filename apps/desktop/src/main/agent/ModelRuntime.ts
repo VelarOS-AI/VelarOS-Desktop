@@ -1,3 +1,4 @@
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import { AgentRuntimeEvents } from '@velaros/agent-runtime'
 import type { ScopedLog } from '@velaros/core/logger'
 import {
@@ -5,8 +6,6 @@ import {
   type AgentProvider,
   type ResolvedAgentModelRuntime,
 } from '@velaros/model-runtime'
-
-import type { ExecutionEventBus } from '../execution/Events'
 
 /**
  * 主进程智能体运行时桥接。

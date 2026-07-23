@@ -1,4 +1,5 @@
-import { confirmationTools } from '../../../execution/domain/Confirmation.tool'
+import { confirmationTools } from '@velaros/agent-runtime'
+
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { activeDirectiveTools } from './ActiveDirectives.tool'

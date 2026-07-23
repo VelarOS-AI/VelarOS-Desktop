@@ -3314,9 +3314,9 @@ export const enUSMessages = {
     auxiliaryModelModelPlaceholder: 'For example gpt-4o-mini',
     modelGroupVector: 'Vector',
     modelGroupVectorHint: 'Configure the provider and model used for knowledge retrieval.',
-    modelGroupAuxiliary: 'Other auxiliary models',
+    modelGroupAuxiliary: 'Auxiliary model features',
     modelGroupAuxiliaryHint:
-      'Configure background tasks such as summarization, translation, Git copy, and handoff.',
+      'These features run on background auxiliary models that follow the main chat model by default. To assign a specific model, edit the config file in the data directory.',
     auxiliaryModelTask: {
       thinkingTranslation: {
         label: 'Auto-translate thinking',

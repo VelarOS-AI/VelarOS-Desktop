@@ -76,6 +76,7 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 | [harness/readme.md](./harness/readme.md)                                                 | AI 修改、验证与交接总协议                                        |
 | [harness/documentation-sync.md](./harness/documentation-sync.md)                         | 代码变化应同步哪份文档                                           |
 | [package-scripts.md](./package-scripts.md)                                               | 根命令与 package scripts                                         |
+| [model-assignment-config.md](./model-assignment-config.md)                               | 模型分配 config 文件 schema（缺省=跟随主模型，改文件即生效）    |
 
 ## 4. 问题、排障与踩坑
 

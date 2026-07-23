@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import type { ContextPayloadStore, ToolCapabilityPage } from '@velaros/agent-runtime'
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import type { Logger } from '@velaros/core/logger'
 import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
 import type { ApprovalPort } from '@velaros/core/tool-contract'
@@ -46,7 +47,6 @@ import type {
 } from '@velaros/core/types'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
-import type { ExecutionEventBus } from '../execution/Events'
 import type { HostExecutionSandbox } from '../execution/sandbox'
 import type { WorkspaceCrewToolContext } from '../workspace/crew/WorkspaceCrewToolContext'
 import type {

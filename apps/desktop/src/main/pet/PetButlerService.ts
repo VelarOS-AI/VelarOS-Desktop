@@ -14,6 +14,8 @@
  */
 import type { ModelMessage } from 'ai'
 
+import type { SoloExecutionService } from '@velaros/agent-runtime'
+import { ExecutionEventBus } from '@velaros/agent-runtime'
 import { isBlank,Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -23,8 +25,6 @@ import type { MemoryDomain } from '@velaros/memory'
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'
-import { ExecutionEventBus } from '../execution/Events'
-import type { SoloExecutionService } from '../execution/Solo'
 import { typedIpc } from '../ipc/TypedIpc'
 import { PetButlerSessionPrefix, petButlerTools } from '../tools/collections/builtin/PetButler.tool'
 

@@ -4,11 +4,8 @@ import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
   AuxiliaryModelSettingsCard,
-  ContextSummarizerModelSettingsRows,
-  EmbeddingModelSettingsCard,
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
-  TeamModelConfigImportCard,
 } from '@components/business/model'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
@@ -21,23 +18,7 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const {
-    providerCard,
-    managedByCloud,
-    embeddingCard,
-    summarizerCard,
-    auxiliaryCard,
-    teamConfigImport,
-    footer,
-  } = useModelSettings()
-  const visibleAuxiliaryItems = managedByCloud
-    ? auxiliaryCard.items.filter(
-        (item) =>
-          item.taskId === 'thinkingTranslation' ||
-          item.taskId === 'chatSuggestions' ||
-          item.taskId === 'webAgentDispatch'
-      )
-    : auxiliaryCard.items
+  const { providerCard, auxiliaryCard, footer } = useModelSettings()
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -66,29 +47,12 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
 
       <RealtimeAudioSettingsCard />
 
-      {!managedByCloud && (
-        <SettingsSection
-          title={t('settings.modelGroupVector')}
-          description={t('settings.modelGroupVectorHint')}
-        >
-          <EmbeddingModelSettingsCard {...embeddingCard} />
-        </SettingsSection>
-      )}
-
       <SettingsSection
         title={t('settings.modelGroupAuxiliary')}
         description={t('settings.modelGroupAuxiliaryHint')}
       >
-        <AuxiliaryModelSettingsCard
-          {...auxiliaryCard}
-          items={visibleAuxiliaryItems}
-          leadingContent={
-            !managedByCloud && <ContextSummarizerModelSettingsRows {...summarizerCard} />
-          }
-        />
+        <AuxiliaryModelSettingsCard {...auxiliaryCard} />
       </SettingsSection>
-
-      {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 
       <ModelSettingsStatusBlock
         compatibilityNote={providerCard.compatibilityNote}

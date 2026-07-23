@@ -6,6 +6,7 @@ import type {
   WorkspaceCrewPresenceSnapshot,
   WorkspaceEnvelopeResult,
 } from '@velaros/agent-runtime'
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import { parseSubAgentToolResult, WorkspaceEnvelopeStatus } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { isEmpty, isPresent, Log, toOptional } from '@velaros/core'
@@ -24,7 +25,6 @@ import type {
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
-import type { ExecutionEventBus } from '../execution/Events'
 import type { SystemDomainService } from '../system/domain/Service'
 import type {
   AgentConfig,

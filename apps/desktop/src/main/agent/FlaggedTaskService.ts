@@ -15,6 +15,8 @@ import { createHash } from 'node:crypto'
 import type { ModelMessage } from 'ai'
 import { BrowserWindow } from 'electron'
 
+import type { SoloExecutionService } from '@velaros/agent-runtime'
+import { ExecutionEventBus } from '@velaros/agent-runtime'
 import { isBlank, isString,Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -27,8 +29,6 @@ import type {
 import { IpcChannel } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'
-import { ExecutionEventBus } from '../execution/Events'
-import type { SoloExecutionService } from '../execution/Solo'
 import { typedIpc } from '../ipc/TypedIpc'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import { resolveScheduledTaskToolPolicy } from '../scheduler/ScheduledTaskToolPolicy'
