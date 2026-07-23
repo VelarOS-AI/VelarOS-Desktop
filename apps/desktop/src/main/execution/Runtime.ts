@@ -3,6 +3,7 @@ import { BrowserWindow, dialog } from 'electron'
 import {
   AgentHistoryHelper,
   AgentMemoryHelper,
+  AgentRunner,
   AgentSkillRepository,
   BuiltinRoleProvider,
   BundledSkillProvider,
@@ -15,9 +16,11 @@ import {
   FileSkillProvider,
   InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
+  ModelRuntime,
   PrimaryAgentProfile,
   ProjectSkillProvider,
   QueryLoop,
+  type RunnerToolContextBuilder,
   SoloExecutionService,
   SoloStreamLoop,
   SubAgentGuidanceRelayRegistry,
@@ -39,11 +42,10 @@ import { KnowledgeContext } from '@velaros/memory'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
-import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
-import { ModelRuntime } from '../agent/ModelRuntime'
+import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 import { skillFileStore } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
@@ -69,11 +71,22 @@ import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import { storagePathService } from '../storage/core/PathService'
 import type { SystemNotificationService } from '../system/notifications/SystemNotificationService'
-import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
+import {
+  getToolCategoryId,
+  getToolNamesForCategories,
+  ToolCategoryToolNames,
+} from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
+import { WorkspaceCrewBrowserLeaseCoordinator } from '../workspace/crew/WorkspaceCrewBrowserLease'
+import { WorkspaceCrewRuntime } from '../workspace/crew/WorkspaceCrewRuntime'
+import {
+  normalizeWorkspaceRelativePath,
+  WorkspaceKernelExternalTouchCooldownMs,
+} from '../workspace/domain/signals'
 
 import { buildExecutionNotificationRequest } from './NotificationPresentation'
+import { HostExecutionSandboxService } from './sandbox'
 
 const KernelBackgroundJobStalledAfterMs = 120_000
 
@@ -283,10 +296,19 @@ function createExecutionRuntime(
     backgroundJobManager,
     customAgentFileStore
   )
+  // 工具上下文构建器适配到运行器端口：运行器只经窄端口装配，宿主域服务（system/workspace 等）对
+  // 运行器不透明。此薄适配层把端口入参（Desktop BuildToolContextArgs 的超集）单向收窄回具体入参，
+  // 令运行器无需把 Desktop 具体服务类型拖进内核契约（glue 层允许单次 as 桥接）。
+  const runnerContextHelper: RunnerToolContextBuilder<ToolContext> = {
+    buildToolContext: (args) =>
+      contextHelper.buildToolContext(
+        args as Parameters<ToolContextBuilder['buildToolContext']>[0]
+      ),
+  }
   const agentRunner = new AgentRunner(
     {
       runtimeHelper,
-      contextHelper,
+      contextHelper: runnerContextHelper,
       codingContextCoordinator,
       primaryAgentStreamLoop: new SoloStreamLoop<ToolContext, ExecutionEventBus>(
         runtimeHelper,
@@ -322,6 +344,22 @@ function createExecutionRuntime(
       configService,
       toolRegistry,
       chatStateStore,
+      hostSandboxService: new HostExecutionSandboxService(),
+      // 桌面编码会话策略束（原 Desktop CodingSessionTracker 子类硬编码值，改为宿主注入基类追踪器）。
+      codingSessionPolicy: {
+        promptFeaturePolicy: DesktopPromptFeaturePolicy,
+        toolCategoryToolNames: ToolCategoryToolNames,
+        workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
+        normalizeWorkspaceRelativePath,
+      },
+      // Crew 运行时与浏览器租约工厂：本体留 Desktop workspace/crew，运行器只经端口装配。
+      createWorkspaceCrewRuntime: (options) =>
+        new WorkspaceCrewRuntime({
+          workspaceRootService: workspaceRuntime.workspaceRootService,
+          onDebugEvent: options.onDebugEvent,
+        }),
+      createWorkspaceCrewBrowserLeaseCoordinator: (options) =>
+        new WorkspaceCrewBrowserLeaseCoordinator(options),
       onWorkspaceCrewDebugSnapshotChanged: emitWorkspaceCrewDebugSnapshotChanged,
     }
   )

@@ -1,13 +1,7 @@
-import type { ToolContext } from '../tools/ToolContextTypes'
+import { isWorkbenchEditorControlAvailable as runnerIsWorkbenchEditorControlAvailable } from '@velaros/agent-runtime'
 
-type WorkbenchEditorControlContext = Pick<ToolContext, 'agentSurfaceId' | 'codingSession'>
-
-/** Workbench 编辑器命令的硬可见性门：surface 与用户开关缺一不可。 */
-export function isWorkbenchEditorControlAvailable(
-  ctx: WorkbenchEditorControlContext
-): boolean {
-  return (
-    ctx.agentSurfaceId === 'workbench-ai' &&
-    ctx.codingSession.hasPromptFeatureAccess('workbench-editor')
-  )
-}
+/**
+ * 迁移垫片：Workbench 编辑器命令可见性门已入 `@velaros/agent-runtime`（runner 单元）。
+ * 此处按旧路径以绑定转发，供 tools/collections 消费点无改动引用。
+ */
+export const isWorkbenchEditorControlAvailable = runnerIsWorkbenchEditorControlAvailable
