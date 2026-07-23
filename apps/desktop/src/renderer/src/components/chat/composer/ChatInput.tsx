@@ -10,6 +10,7 @@ import type {
   ChatSuggestionItem,
   TurnContextDelta,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -55,7 +56,6 @@ import {
   createVirtualPasteReference,
   shouldVirtualizePastedText,
 } from '@utils/chat/chatVirtualPasteReferences'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { ChatInputActionRow } from './ChatInputActionRow'
 import { ChatInputCore } from './ChatInputCore'

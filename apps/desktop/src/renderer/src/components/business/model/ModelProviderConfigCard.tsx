@@ -15,14 +15,13 @@ import {
 } from '@phosphor-icons/react'
 
 import type { ChatProviderId } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { TextSelect } from '@velaros/ui/primitives/forms/TextSelect'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 

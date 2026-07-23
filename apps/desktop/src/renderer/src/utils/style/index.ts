@@ -1,4 +1,3 @@
-export { StyleUtils } from './style.utils'
 export {
   buildTintedSurfaceForegroundStyle,
   mergeTintedSurfaceForegroundStyle,

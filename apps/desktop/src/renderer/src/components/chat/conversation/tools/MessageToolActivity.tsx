@@ -24,6 +24,7 @@ import {
 } from '@velaros/conversation-ui'
 import { isBlank, isFunction, isPresent, optionalWhen, optionalWhenLazy, toOptional } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
 import { ToolResultSummaryList, type ToolResultSummaryTone } from '@components/business/tool-result'
@@ -35,7 +36,6 @@ import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useTimerScope } from '@hooks/ui/useTimerScope'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import { useI18n } from '@/i18n'
 

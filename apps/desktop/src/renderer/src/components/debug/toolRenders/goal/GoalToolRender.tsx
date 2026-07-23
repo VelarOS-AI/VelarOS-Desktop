@@ -3,9 +3,9 @@ import { TargetIcon } from '@phosphor-icons/react'
 
 import { getToolDisplayName } from '@velaros/conversation-ui'
 import type { ToolCallBlock } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import { getGoalToolBlockObjective, getGoalToolBlockStatus } from '@utils/tool/goalToolBlock.utils'
 import { useI18n } from '@/i18n'
 

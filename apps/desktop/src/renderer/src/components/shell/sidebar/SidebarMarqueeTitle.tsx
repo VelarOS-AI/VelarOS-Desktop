@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react'
 
-import { StyleUtils } from '@utils/style/style.utils'
+import { StyleUtils } from '@velaros/ui'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 

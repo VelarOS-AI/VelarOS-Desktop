@@ -11,6 +11,7 @@ import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
 import { isBlank, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
 import { CalendarDatePicker } from '@velaros/ui/primitives/forms/Calendar'
@@ -26,7 +27,6 @@ import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { TimePicker } from '@velaros/ui/primitives/forms/TimePicker'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

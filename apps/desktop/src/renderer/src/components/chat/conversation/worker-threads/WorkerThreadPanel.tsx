@@ -11,6 +11,7 @@ import {
 import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
+import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
@@ -18,7 +19,6 @@ import { ToolActivityDisclosure } from '@components/chat/conversation/tools/Mess
 import type { ChatWorkerThread } from '@hooks/chat'
 import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

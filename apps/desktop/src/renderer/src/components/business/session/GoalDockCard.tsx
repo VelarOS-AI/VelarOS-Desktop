@@ -3,8 +3,9 @@ import type { ReactElement } from 'react'
 
 import type { ChatGoalLifecycleAction } from '@velaros/core/types'
 import type { GoalDockViewModel } from '@velaros/core/utils/goalLifecycle'
+import { InteractionSuggestionCard } from '@velaros/ui'
 
-import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
+import { ActionCardIconButton } from '@components/business/chat'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/session/GoalDockCard.module.css'

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
-import { StyleUtils } from '@utils/style/style.utils'
+import { StyleUtils } from '@velaros/ui'
+
 import { useI18n } from '@/i18n'
 
 import styles from './ChatConversationSkeleton.module.css'

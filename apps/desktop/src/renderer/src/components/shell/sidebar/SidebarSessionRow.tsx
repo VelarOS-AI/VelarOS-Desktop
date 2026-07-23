@@ -9,13 +9,13 @@ import {
 
 import { optionalWhen } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { SidebarMarqueeTitle } from './SidebarMarqueeTitle'
 import {

@@ -2,11 +2,11 @@ import type { ReactElement, ReactNode } from 'react'
 
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { EmptyState } from './EmptyState'
 

@@ -15,6 +15,7 @@ import type {
   SystemWorkspaceGitSummary,
   WorkspaceGitBranch,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
@@ -28,7 +29,6 @@ import {
 
 import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import { GitChangeStats } from './GitChangeStats'

@@ -4,6 +4,7 @@ import { ClockCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react
 import { isBlank } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton, type IconButtonPresetSize } from '@velaros/ui/primitives/buttons/IconButton'
 import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
@@ -28,7 +29,6 @@ import {
   type MessageCostEstimate as MessageCostEstimateValue,
 } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '../bubbles/MessageBubble.module.css'
 

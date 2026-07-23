@@ -1,6 +1,7 @@
 import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { InteractionSuggestionCard } from '@velaros/ui'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
@@ -9,7 +10,6 @@ import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 
 import {
   ChatInteractionNotice,
-  InteractionSuggestionCard,
   SessionStickyDock,
   type SessionStickyDockItem,
   type ToolResultSummaryItem,
@@ -227,7 +227,7 @@ function InteractionSuggestionCardExample() {
 const interactionSuggestionCardExampleCode = `
 import { CheckIcon } from '@phosphor-icons/react'
 
-import { InteractionSuggestionCard } from '@components/business'
+import { InteractionSuggestionCard } from '@velaros/ui'
 
 export function InteractionSuggestionCardExample() {
   return (

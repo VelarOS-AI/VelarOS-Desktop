@@ -3,9 +3,8 @@ import type { ReactElement } from 'react'
 
 import { isEmpty } from '@velaros/core'
 import type { ChatSuggestionItem } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/chat/composer/ComposerNextStepSuggestionMenu.module.css'
 

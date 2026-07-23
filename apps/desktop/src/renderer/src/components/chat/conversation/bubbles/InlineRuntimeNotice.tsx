@@ -6,12 +6,12 @@ import {
   getChatInlineNoticeMeta,
 } from '@velaros/conversation-ui'
 import { isPresent,optionalWhenLazy } from '@velaros/core'
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { VelarSailMark } from '@components/brand'
 import { renderChatNoticeToneIcon } from '@components/business/chat/chatNoticePresentation'
 import { useInterval } from '@hooks/generic'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from './MessageBubble.module.css'

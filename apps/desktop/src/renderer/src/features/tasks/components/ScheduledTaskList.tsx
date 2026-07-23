@@ -10,10 +10,10 @@ import {
 import { isBlank, last } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ScheduledTask } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { SidebarSessionWorkspaceIcon } from '@components/shell/sidebar/SidebarSessionWorkspaceIcon'
-import { StyleUtils } from '@utils/style/style.utils'
 import { type MessageKey, type TranslateParams, useI18n } from '@/i18n'
 
 import { minuteOfDayToTime, scheduleToFormDraft } from '../models/scheduleFormat'

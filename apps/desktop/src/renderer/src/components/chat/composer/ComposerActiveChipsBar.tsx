@@ -15,10 +15,10 @@ import type {
   ChatPromptFeatureId,
   TurnContextDelta,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { groupTurnContextChips } from '@utils/chat/turnContextChipGroups.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
 import type {

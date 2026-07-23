@@ -2,10 +2,10 @@ import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 
 import { isEmpty } from '@velaros/core'
+import { StyleUtils } from '@velaros/ui'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import { formatWorkerThreadDagList } from './workerThreadPresentation.pure'

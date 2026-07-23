@@ -27,6 +27,7 @@ import type {
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 import { buildGoalDockViewModel } from '@velaros/core/utils/goalLifecycle'
+import { StyleUtils } from '@velaros/ui'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -74,7 +75,6 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { StyleUtils } from '@utils/style/style.utils'
 import { isGoalToolBlockActive, isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'

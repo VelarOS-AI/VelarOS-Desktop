@@ -10,7 +10,6 @@ Prefer the stable business entry:
 import {
   ToolResultSummaryList,
   ChatInteractionNotice,
-  InteractionSuggestionCard,
   ModelSelectionControl,
   ProjectDiscoveryRootsPanel,
   SessionStickyDock,
@@ -48,7 +47,7 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 - `git`: shared branch, commit, update and upload affordance.
 - `model`: model selection surfaces for chat, dev console and settings.
 - `session`: insertable session-level cards and docks for conversation surfaces.
-- `chat`: conversation notices and ActionCard suggestion shells reused across chat tool cards.
+- `chat`: conversation notices reused across chat tool cards (the ActionCard suggestion shell `InteractionSuggestionCard` now lives in `@velaros/ui`).
 - `skill`: skill management list and editor surfaces for settings.
 - `system`: project discovery and renderer preference setup surfaces.
 - `tool`: grouped tool catalog and enabled-state surfaces for settings.

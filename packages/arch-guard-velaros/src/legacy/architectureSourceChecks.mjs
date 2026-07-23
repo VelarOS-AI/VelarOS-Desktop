@@ -226,12 +226,6 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     )
   }
 
-  if (/import\s*\{[^}]*\bStyleUtils\b[^}]*\}\s*from\s*['"]@utils['"]/.test(source)) {
-    canonicalSection.add(
-      `${file} -> @utils: import StyleUtils from @utils/style/style.utils so lazy-loaded components do not pull the utils barrel.`
-    )
-  }
-
   for (const specifier of imports) {
     const barrelImport = RENDERER_BARREL_ONLY_IMPORTS.get(specifier)
     if (barrelImport) {

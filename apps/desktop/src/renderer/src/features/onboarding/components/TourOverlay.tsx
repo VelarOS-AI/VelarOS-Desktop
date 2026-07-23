@@ -36,6 +36,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { isPresent } from '@velaros/core'
+import { StyleUtils } from '@velaros/ui'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
@@ -48,7 +49,6 @@ import {
   dispatchOnboardingCloseWorkspaceDockMenus,
   dispatchOnboardingStopBrowserElementPicker,
 } from '@utils/onboarding/onboardingInteractionEvents'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {

@@ -24,6 +24,7 @@ import {
 } from '@phosphor-icons/react'
 
 import type { BrowserPageNavigationAction } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -40,7 +41,6 @@ import {
   resolveBrowserNavigationInput,
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/browser/browserAddress.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import { resolveBrowserHeaderControlAvailability } from './browserHeaderControls.pure'

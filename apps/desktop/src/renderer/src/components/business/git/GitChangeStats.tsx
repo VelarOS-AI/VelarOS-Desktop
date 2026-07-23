@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 
 import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
-
-import { StyleUtils } from '@utils/style/style.utils'
+import { StyleUtils } from '@velaros/ui'
 
 import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
 

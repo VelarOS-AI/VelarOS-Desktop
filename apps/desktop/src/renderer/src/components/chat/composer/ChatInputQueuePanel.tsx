@@ -8,6 +8,7 @@ import {
 import type { ReactElement } from 'react'
 
 import { isBlank, isEmpty,toNullable } from '@velaros/core'
+import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
@@ -15,7 +16,6 @@ import {
   type QueuedDraftDropPlacement,
   resolveQueuedDraftDragMoves,
 } from '@utils/chat/chatInputQueueReorder.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import type { ChatInputQueuedDraft } from './chatInputTypes'

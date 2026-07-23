@@ -17,6 +17,7 @@ import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -28,7 +29,6 @@ import {
 } from '@hooks/chat/browser/browserWorkspaceArtifactsPanelModel'
 import { useBrowserWorkspaceArtifactsPanel } from '@hooks/chat/browser/useBrowserWorkspaceArtifactsPanel'
 import { useMemoizedFn } from '@hooks/generic'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/browser/panels/BrowserWorkspaceArtifactsPanel.module.css'

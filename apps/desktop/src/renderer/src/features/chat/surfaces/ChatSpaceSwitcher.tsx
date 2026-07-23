@@ -2,6 +2,7 @@ import { type ReactElement, useEffect, useState } from 'react'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import {
   getTopBarControlMainButtonClassName,
@@ -18,7 +19,6 @@ import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/work
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   type ChatSpaceSwitcherItem,

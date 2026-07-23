@@ -6,12 +6,12 @@ import { useChatToolRenderCapabilities } from '@velaros/conversation-ui'
 import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNumber, isPresent,isRecord, isTrue, Log, optionalWhenLazy } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '../bubbles/MessageBubble.module.css'

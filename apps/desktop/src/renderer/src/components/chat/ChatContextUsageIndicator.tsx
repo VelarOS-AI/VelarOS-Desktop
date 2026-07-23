@@ -1,11 +1,11 @@
 import { type ReactElement } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import { useChatContextUsageIndicatorViewModel } from '@hooks/chat/state/useChatContextUsageIndicatorViewModel'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'

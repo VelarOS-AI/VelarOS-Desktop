@@ -57,7 +57,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "ActionCard.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"error\" | null",
+      "type": "\"neutral\" | \"success\" | \"warning\" | \"error\" | \"info\" | null",
       "defaultValue": "'neutral'"
     },
     {
@@ -170,6 +170,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "true"
     },
     {
+      "name": "AnchoredPopover.side",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "PopoverSide"
+    },
+    {
       "name": "AnchoredPopover.align",
       "description": "Auto-generated from TypeScript props.",
       "type": "PopoverAlign"
@@ -183,11 +188,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "AnchoredPopover.onInteractOutside",
       "description": "Auto-generated from TypeScript props.",
       "type": "((event: Event) => void)"
-    },
-    {
-      "name": "AnchoredPopover.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverSide"
     },
     {
       "name": "AnchoredPopover.sideOffset",
@@ -512,7 +512,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "BusinessCascadingMenuItem.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"default\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
+      "type": "\"default\" | \"sm\" | \"lg\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
       "defaultValue": "'block'"
     },
     {
@@ -666,7 +666,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Button.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"default\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
+      "type": "\"default\" | \"sm\" | \"lg\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
       "defaultValue": "'default'"
     },
     {
@@ -931,7 +931,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Card.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | null",
       "defaultValue": "'default'"
     },
     {
@@ -1128,7 +1128,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Checkbox.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -1647,7 +1647,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Empty.imageSize",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"md\" | \"lg\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | null",
       "defaultValue": "'md'"
     }
   ],
@@ -1679,7 +1679,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Flex.wrap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"wrap\" | \"nowrap\" | \"reverse\"",
+      "type": "\"reverse\" | \"wrap\" | \"nowrap\"",
       "defaultValue": "'nowrap'"
     },
     {
@@ -1697,7 +1697,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Flex.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -1734,9 +1734,15 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "string"
     },
     {
+      "name": "Grid.inline",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null",
+      "defaultValue": "false"
+    },
+    {
       "name": "Grid.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -1750,12 +1756,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "\"end\" | \"center\" | \"start\" | \"between\" | null",
       "defaultValue": "'start'"
-    },
-    {
-      "name": "Grid.inline",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean | null",
-      "defaultValue": "false"
     }
   ],
   HoverRevealRow: [
@@ -1897,9 +1897,15 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "false"
     },
     {
+      "name": "Inline.wrap",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"wrap\" | \"nowrap\" | null",
+      "defaultValue": "'nowrap'"
+    },
+    {
       "name": "Inline.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -1913,12 +1919,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "\"end\" | \"center\" | \"start\" | \"between\" | null",
       "defaultValue": "'start'"
-    },
-    {
-      "name": "Inline.wrap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"wrap\" | \"nowrap\" | null",
-      "defaultValue": "'nowrap'"
     }
   ],
   Input: [
@@ -1931,8 +1931,75 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Input.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | null",
       "defaultValue": "'default'"
+    }
+  ],
+  InteractionSuggestionCard: [
+    {
+      "name": "InteractionSuggestionCard.icon",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.ReactNode"
+    },
+    {
+      "name": "InteractionSuggestionCard.title",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.ReactNode"
+    },
+    {
+      "name": "InteractionSuggestionCard.description",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.ReactNode"
+    },
+    {
+      "name": "InteractionSuggestionCard.actions",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.ReactNode"
+    },
+    {
+      "name": "InteractionSuggestionCard.onDismiss",
+      "description": "存在时在卡右上角渲染统一的关闭按钮。",
+      "type": "(() => void)"
+    },
+    {
+      "name": "InteractionSuggestionCard.dismissLabel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "InteractionSuggestionCard.muted",
+      "description": "已消费/失活态：整卡降不透明度（取代各卡自写的 .cardConsumed）。",
+      "type": "boolean"
+    },
+    {
+      "name": "InteractionSuggestionCard.iconClassName",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "InteractionSuggestionCard.bodyClassName",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "InteractionSuggestionCard.actionsClassName",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "InteractionSuggestionCard.tone",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"neutral\" | \"success\" | \"warning\" | \"error\" | \"info\" | null"
+    },
+    {
+      "name": "InteractionSuggestionCard.layout",
+      "description": "row（默认）：图标居中的单行卡，标题溢出省略——最简通知/确认卡。\nstack：图标顶对齐、标题换行、正文纵向堆叠——富卡（含展开/footer/结论块）。\n取代各卡自写的 align-items/title-nowrap 覆盖与 grid+display:contents hack。",
+      "type": "\"row\" | \"stack\" | null"
+    },
+    {
+      "name": "InteractionSuggestionCard.density",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "\"default\" | \"compact\" | null"
     }
   ],
   Link: [
@@ -1956,7 +2023,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Link.variant",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"danger\" | \"muted\" | null",
+      "type": "\"default\" | \"muted\" | \"danger\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2064,7 +2131,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "NumberInput.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2086,7 +2153,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Paragraph.spacing",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"sm\" | \"md\" | \"lg\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -2168,6 +2235,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
   ],
   PopoverContent: [
     {
+      "name": "PopoverContent.side",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "PopoverSide"
+    },
+    {
       "name": "PopoverContent.align",
       "description": "Auto-generated from TypeScript props.",
       "type": "PopoverAlign"
@@ -2181,11 +2253,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "PopoverContent.onInteractOutside",
       "description": "Auto-generated from TypeScript props.",
       "type": "((event: Event) => void)"
-    },
-    {
-      "name": "PopoverContent.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverSide"
     },
     {
       "name": "PopoverContent.sideOffset",
@@ -2225,7 +2292,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Progress.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"neutral\" | \"success\" | \"warning\" | \"error\" | \"primary\" | null",
+      "type": "\"primary\" | \"neutral\" | \"success\" | \"warning\" | \"error\" | null",
       "defaultValue": "'primary'"
     }
   ],
@@ -2244,7 +2311,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Radio.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2309,7 +2376,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Result.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"info\" | \"success\" | \"warning\" | \"error\" | null",
+      "type": "\"success\" | \"warning\" | \"error\" | \"info\" | null",
       "defaultValue": "'info'"
     }
   ],
@@ -2317,7 +2384,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Row.align",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"stretch\" | \"top\" | \"bottom\" | \"middle\" | null",
+      "type": "\"top\" | \"bottom\" | \"stretch\" | \"middle\" | null",
       "defaultValue": "'top'"
     },
     {
@@ -2329,7 +2396,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Row.gutter",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
       "defaultValue": "'md'"
     }
   ],
@@ -2413,7 +2480,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Select.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"xs\" | \"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | \"xs\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2454,7 +2521,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "SettingsPanelDialog.size",
       "description": "默认 `md`；宽表单应显式使用 `lg`、`xl` 或 `wide`。",
-      "type": "\"md\" | \"lg\" | \"xl\" | \"wide\" | \"viewport60\"",
+      "type": "\"lg\" | \"md\" | \"xl\" | \"wide\" | \"viewport60\"",
       "defaultValue": "'md'"
     },
     {
@@ -2549,7 +2616,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Space.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
       "defaultValue": "'sm'"
     }
   ],
@@ -2582,7 +2649,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Stack.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
+      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -2627,7 +2694,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Switch.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"xs\" | \"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | \"xs\" | null",
       "defaultValue": "'default'"
     },
     {
@@ -2662,7 +2729,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Tag.variant",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"outline\" | \"secondary\" | \"info\" | \"success\" | \"warning\" | \"error\" | null",
+      "type": "\"default\" | \"outline\" | \"secondary\" | \"success\" | \"warning\" | \"error\" | \"info\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2696,7 +2763,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Textarea.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\" | null",
+      "type": "\"default\" | \"sm\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2775,7 +2842,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "TimePicker.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"default\"",
+      "type": "\"default\" | \"sm\"",
       "defaultValue": "'default'"
     },
     {
@@ -2848,15 +2915,15 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "boolean"
     },
     {
+      "name": "ToolDisclosureCard.onOpenChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "((open: boolean) => void)"
+    },
+    {
       "name": "ToolDisclosureCard.defaultOpen",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean",
       "defaultValue": "false"
-    },
-    {
-      "name": "ToolDisclosureCard.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((open: boolean) => void)"
     },
     {
       "name": "ToolDisclosureCard.contentMaxHeight",

@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
-import { cn as uiCn } from '@velaros/ui/lib/cn'
+import { cn as uiCn } from './cn'
 
 export const StyleUtils = {
   /**

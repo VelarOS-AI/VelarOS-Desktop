@@ -9,6 +9,7 @@ import { isBoolean, isNonBlankString, isNumber, isPresent, isString, optionalWhe
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ToolCallBlock, WorkspaceCommandResult } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -17,7 +18,6 @@ import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   getStatusIcon,

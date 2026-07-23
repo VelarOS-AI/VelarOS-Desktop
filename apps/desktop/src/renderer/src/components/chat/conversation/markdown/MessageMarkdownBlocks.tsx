@@ -19,6 +19,7 @@ import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import { isBlank,isPresent, isString } from '@velaros/core'
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 
@@ -53,7 +54,6 @@ import {
   STREAMDOWN_MARKDOWN_PLUGINS,
 } from '@utils/markdown/streamdownMarkdown.config'
 import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '../bubbles/MessageBubble.module.css'

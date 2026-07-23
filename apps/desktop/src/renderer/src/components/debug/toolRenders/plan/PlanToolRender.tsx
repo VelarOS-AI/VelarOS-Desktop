@@ -10,11 +10,11 @@ import {
 import { getToolDisplayName, normalizeInline } from '@velaros/conversation-ui'
 import { isEmpty, optionalWhenLazy,toNullable } from '@velaros/core'
 import type { ToolCallBlock } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import {
   arePlanToolStepsCompleted,
   getPlanToolBlockExplanation,

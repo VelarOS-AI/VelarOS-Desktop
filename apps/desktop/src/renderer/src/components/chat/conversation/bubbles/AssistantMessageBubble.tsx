@@ -19,6 +19,7 @@ import type {
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 
 import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
 import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
@@ -55,7 +56,6 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getLatestPlanToolCallId } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'

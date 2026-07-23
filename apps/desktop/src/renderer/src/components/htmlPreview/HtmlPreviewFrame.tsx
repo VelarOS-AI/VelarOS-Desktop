@@ -10,10 +10,10 @@ import {
   normalizeHtmlArtifactExternalUrl,
   resolveHtmlArtifactFrameFit,
 } from '@velaros/html-artifacts/sandbox'
+import { StyleUtils } from '@velaros/ui'
 
 import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   HTML_PREVIEW_ERROR_EVENT,

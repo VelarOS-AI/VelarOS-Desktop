@@ -1,10 +1,10 @@
 import { ChatCircleDotsIcon, TrashIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import type { UseComposerCommentMentionMenuReturn } from '@hooks/chat/composer/useComposerCommentMentionMenu'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/chat/composer/ComposerCommentMentionMenu.module.css'
 

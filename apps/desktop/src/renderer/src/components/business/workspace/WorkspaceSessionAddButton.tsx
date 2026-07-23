@@ -1,14 +1,13 @@
 import { PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import {
   getTopBarControlActionButtonClassName,
   getTopBarControlMainButtonClassName,
 } from '@velaros/ui/product/layout/TopBarControlFrame'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
 

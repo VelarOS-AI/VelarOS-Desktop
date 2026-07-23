@@ -1,6 +1,7 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import {
   getTopBarControlMainButtonClassName,
@@ -10,7 +11,6 @@ import {
 } from '@velaros/ui/product/layout/TopBarControlFrame'
 
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'

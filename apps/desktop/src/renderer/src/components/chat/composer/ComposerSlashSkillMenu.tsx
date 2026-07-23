@@ -1,10 +1,10 @@
 import { FileCodeIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { StyleUtils } from '@velaros/ui'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import type { UseComposerSlashSkillMenuReturn } from '@hooks/chat/composer/useComposerSlashSkillMenu'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/composer/ComposerSlashSkillMenu.module.css'

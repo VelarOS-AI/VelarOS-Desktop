@@ -4,6 +4,7 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { isBlank,isEmpty } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { extractSessionSearchTerms } from '@velaros/core/utils/sessionSearchText'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
@@ -20,7 +21,6 @@ import {
   type SidebarSessionSearchGroupView,
   useSidebarSessionSearch,
 } from '@hooks/shell/useSidebarSessionSearch'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 

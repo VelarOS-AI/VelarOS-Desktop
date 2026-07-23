@@ -3,9 +3,9 @@ import { CheckCircleIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icon
 
 import { isEmpty } from '@velaros/core'
 import type { ScheduledTaskRun, ScheduledTaskRunStatus } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import { formatTaskRunExecutionDuration } from '../models/runHistoryPresentation'

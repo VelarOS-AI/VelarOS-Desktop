@@ -3,6 +3,7 @@ import { PictureInPictureIcon, StopIcon } from '@phosphor-icons/react'
 
 import { isEmpty,Log, optionalWhenLazy } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
@@ -21,7 +22,6 @@ import {
   resolveSidebarCrewBrowserPreviewTarget,
   resolveSidebarSessionPane,
 } from '@utils/app/sidebarSessionPane.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import {
   DefaultPageId,
   getPageDefinition,

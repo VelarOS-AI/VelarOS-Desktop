@@ -18,9 +18,9 @@ import type {
   ContentBlock,
   ReasoningLevel,
 } from '@velaros/core/types'
+import { InteractionSuggestionCard, StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 
-import { InteractionSuggestionCard } from '@components/business/chat'
 import {
   buildScheduledTaskAttachmentPayload,
   isScheduledTaskExecutionTargetSubmittable,
@@ -32,7 +32,6 @@ import {
   proposalToScheduleDraft,
   type ScheduleFormDraft,
 } from '@features/tasks/models/scheduleFormat'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

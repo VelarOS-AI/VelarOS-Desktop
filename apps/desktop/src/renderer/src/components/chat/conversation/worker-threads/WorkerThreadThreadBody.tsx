@@ -2,11 +2,11 @@ import { type ReactElement, useCallback, useMemo, useState } from 'react'
 
 import { isEmpty } from '@velaros/core'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import type { ChatTurnContextSnapshot, ChatWorkerThread } from '@hooks/chat'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
 import { WorkerThreadGuidanceInput } from './WorkerThreadGuidanceInput'

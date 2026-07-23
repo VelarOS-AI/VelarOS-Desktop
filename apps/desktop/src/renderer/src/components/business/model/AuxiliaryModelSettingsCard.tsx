@@ -1,10 +1,9 @@
 import { memo, type ReactElement } from 'react'
 
 import type { AuxiliaryModelTaskId } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 /**
  * 辅助模型功能开关项。

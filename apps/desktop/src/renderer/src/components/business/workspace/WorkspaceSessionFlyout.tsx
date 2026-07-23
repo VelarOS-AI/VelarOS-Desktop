@@ -3,6 +3,7 @@ import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 
 import { isEmpty, optionalWhenLazy } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
@@ -20,7 +21,6 @@ import {
 } from '@velaros/ui/product/menus/BusinessCascadingMenu'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {

@@ -14,6 +14,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -27,7 +28,6 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
 import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
 import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'

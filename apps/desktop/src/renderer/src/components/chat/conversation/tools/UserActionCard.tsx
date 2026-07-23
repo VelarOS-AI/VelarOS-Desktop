@@ -24,6 +24,7 @@ import type {
   UserActionCardAction,
   UserActionFormField,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Label } from '@velaros/ui/primitives/display/Label'
 import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
@@ -55,7 +56,6 @@ import {
   type UserActionCardVisualIcon,
   userActionCardVisualIconClassName,
 } from '@utils/chat/userActionCard.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from './UserActionCard.module.css'

@@ -9,11 +9,11 @@ import {
   type WorkspaceBackgroundProcessInfo,
   type WorkspaceCommandResult,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 import { translateMessage } from '@/i18n'
 

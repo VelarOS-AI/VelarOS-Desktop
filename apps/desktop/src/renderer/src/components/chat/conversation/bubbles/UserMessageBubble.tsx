@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   SerializedImageAttachment,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
@@ -22,7 +23,6 @@ import {
   extractMessageText,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from './MessageBubble.module.css'

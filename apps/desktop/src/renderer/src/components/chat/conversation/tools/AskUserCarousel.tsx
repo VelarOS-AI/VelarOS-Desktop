@@ -3,11 +3,11 @@ import { CaretLeftIcon, CaretRightIcon, PaperPlaneTiltIcon, XIcon } from '@phosp
 
 import { isArray, isBlank,isEmpty, isString } from '@velaros/core'
 import type { ContentBlock, UserActionFormField } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 
 import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCardViewModel'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import type { UserActionResolution } from './UserActionCard'

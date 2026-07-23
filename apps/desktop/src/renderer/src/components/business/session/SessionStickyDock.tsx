@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretDoubleDownIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { StyleUtils } from '@utils/style/style.utils'
+import { StyleUtils } from '@velaros/ui'
+
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/session/SessionStickyDock.module.css'

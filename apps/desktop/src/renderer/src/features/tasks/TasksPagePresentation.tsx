@@ -22,6 +22,7 @@ import {
   type SerializedMessage,
   type SystemBackgroundTaskRecord,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
@@ -31,7 +32,6 @@ import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPan
 import { WorkerThreadThreadBody } from '@components/chat/conversation/worker-threads/WorkerThreadThreadBody'
 import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 import { applyWorkerThreadEventToSession } from '@hooks/chat/state/stream/chatStreamWorkerThreadState'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import type { TasksPageModel } from '@/features/tasks/hooks/useTasksPageModel'
 import { type MessageKey, useI18n } from '@/i18n'

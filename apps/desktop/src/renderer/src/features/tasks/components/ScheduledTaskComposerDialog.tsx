@@ -37,6 +37,7 @@ import type {
   ScheduledTaskCreateInput,
   ScheduledTaskUpdateInput,
 } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
@@ -69,7 +70,6 @@ import {
   resolveEffectiveProviderModelSelection,
   toVelarManagedTierOptionValue,
 } from '@utils/model/modelOptions.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'

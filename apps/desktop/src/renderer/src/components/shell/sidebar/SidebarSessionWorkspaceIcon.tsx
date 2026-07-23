@@ -1,9 +1,9 @@
 import { type ReactElement } from 'react'
 
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros/ui'
 
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 

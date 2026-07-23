@@ -25,6 +25,7 @@ import { createPortal } from 'react-dom'
 import { ChatCircleIcon, SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
 
 import { optionalWhen,optionalWhenLazy, toNullable } from '@velaros/core'
+import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { ChromeBrowserIcon } from '@components/brand'
@@ -34,7 +35,6 @@ import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useCh
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
 import { OnboardingShowBrowserSideChatEventName } from '@utils/onboarding/onboardingInteractionEvents'
-import { StyleUtils } from '@utils/style/style.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { useI18n } from '@/i18n'
