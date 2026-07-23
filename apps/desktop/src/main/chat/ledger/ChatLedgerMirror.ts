@@ -14,6 +14,7 @@ import {
 } from '@velaros/agent-runtime'
 import { isArray, isNonBlankString, isRecord, isString, Log, numberOrNull } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import { spaceRegistry } from '@velaros/core/spaces/spaceDescriptors'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/core/types'
 
 import {
@@ -71,13 +72,28 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
    */
   public mirrorSnapshot(sessionId: string, snapshot: Nullable<ChatSessionStateSaveSnapshot>): Promise<void> {
     if (!isNonBlankString(sessionId) || !snapshot) return Promise.resolve()
+    // 会话声明式 spaceId（宪章 §2 阶段①）：从快照的成员元数据取固定空间身份，新账本首触时写入头 entry。
+    const declaredSpaceId = resolveDeclaredSpaceId(snapshot)
     return this.enqueue(sessionId, async (state) => {
       const ledger = await state.ledgerPromise
+      await this.ensureSessionInfoEntry(ledger, declaredSpaceId)
       const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
       for (const message of source.messages) {
         await this.appendMessageIfNew(ledger, state, message)
       }
     })
+  }
+
+  /**
+   * 全新会话账本首触时写入 `session-info` 头 entry（声明式 spaceId）。
+   *
+   * 只在账本为空且空间已声明时写:append-only 账本不给既有会话回插头(缺席=旧会话按运行态推断,双轨零
+   * 迁移);写入即成根 entry,后续消息挂其下。
+   */
+  private async ensureSessionInfoEntry(ledger: SessionLedger, spaceId: Nullable<string>): Promise<void> {
+    if (!spaceId) return
+    if (ledger.getEntries().length > 0) return
+    await ledger.append({ type: 'session-info', spaceId })
   }
 
   /** 压缩产物入账本：解析被替换源消息→entry id，追加 CompactionEntry。恒不抛（fire-and-forget）。 */
@@ -209,6 +225,18 @@ export function chatSaveSnapshotToProjectionSource(
   const runMarkers = session.messageRunMarkers
   const hasRuntimeMarkers = isArray(runMarkers) && runMarkers.length > 0
   return { sessionId, activeTimelineKey, timelineKeys, messages, hasRuntimeMarkers }
+}
+
+/**
+ * 从保存快照的成员元数据解析声明式 spaceId。
+ *
+ * 经 `spaceRegistry.resolve` 单源校验:命中预制空间返回其规范 id,未知/缺席返回 null（不写头 entry,
+ * 交由运行态推断双轨兜底）。
+ */
+function resolveDeclaredSpaceId(snapshot: ChatSessionStateSaveSnapshot): Nullable<string> {
+  const session = isRecord(snapshot.session) ? snapshot.session : {}
+  const descriptor = spaceRegistry.resolve(isString(session.space) ? session.space : null)
+  return descriptor ? descriptor.id : null
 }
 
 /** ChatMessage[] → 投影输入的结构子集（只保留投影会读到的字段，防御非法元素）。 */

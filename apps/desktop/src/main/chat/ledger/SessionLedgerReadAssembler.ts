@@ -251,9 +251,9 @@ function compareLedgerAgainstSnapshot(
   ledgerEntries: readonly SessionEntry[],
   snapshot: ChatSessionStateSaveSnapshot
 ): LedgerComparison {
-  // 账本转录 draft：剔除压缩 entry（快照无压缩来源，是账本超集增补），其余剥 engine 分配字段还原成 draft。
+  // 账本转录 draft：剔除压缩 / 会话信息头 entry（快照无对应来源，均是账本超集增补），其余剥 engine 分配字段还原成 draft。
   const ledgerDrafts = ledgerEntries
-    .filter((entry) => entry.type !== 'compaction')
+    .filter((entry) => entry.type !== 'compaction' && entry.type !== 'session-info')
     .map(stripEngineFields)
 
   // 现存快照直投 draft（同一投影权威）。projectChatSessionToLedgerDrafts 不产压缩 draft。
