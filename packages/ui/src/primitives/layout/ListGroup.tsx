@@ -1,3 +1,8 @@
+/**
+ * 分组列表：分节 + 行。
+ *
+ * 样式：`.velar-list-group` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { isPresent } from '@velaros/core'

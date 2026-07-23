@@ -1,3 +1,6 @@
+/**
+ * 无状态业务级级联菜单组合（Desktop 与 Workbench 共用）。
+ */
 import { CheckIcon } from '@phosphor-icons/react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 

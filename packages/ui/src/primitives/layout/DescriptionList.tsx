@@ -1,3 +1,8 @@
+/**
+ * 键值描述列表。
+ *
+ * 样式：`.velar-description-list` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { cn } from '../../lib/cn'

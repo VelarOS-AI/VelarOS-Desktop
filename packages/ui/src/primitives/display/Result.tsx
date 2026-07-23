@@ -1,3 +1,9 @@
+/**
+ * 结果态大块反馈（成功 / 失败 / 信息），含图标、标题与动作。
+ *
+ * variants（封闭枚举，全仓共用一套）：`tone` = `info | success | warning | error`。
+ * 样式：`.velar-result` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import {
   CheckCircleIcon,

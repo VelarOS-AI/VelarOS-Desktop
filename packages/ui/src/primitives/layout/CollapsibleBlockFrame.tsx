@@ -1,3 +1,8 @@
+/**
+ * 可折叠区块外框：头部 + 可展开内容。
+ *
+ * 样式：`.velar-collapsible-block-frame` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 

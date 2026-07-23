@@ -1,3 +1,8 @@
+/**
+ * 图片预览对话框（放大查看）。
+ *
+ * 样式：`.velar-image-preview-dialog-overlay` · 见 styles/components/。
+ */
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowCounterClockwiseIcon,

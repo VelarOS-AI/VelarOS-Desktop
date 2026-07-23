@@ -1,3 +1,8 @@
+/**
+ * 悬停提示气泡（基于 Radix Tooltip）。
+ *
+ * 样式：`.velar-tooltip-content` · 见 styles/components/。
+ */
 import {
   cloneElement,
   type ComponentPropsWithoutRef,

@@ -1,3 +1,9 @@
+/**
+ * Flex 布局容器，按 props 表达方向 / 对齐 / 间距。
+ *
+ * variants（封闭枚举，全仓共用一套）：`direction` = `row | column`；`gap` = `none | xs | sm | md | lg | xl`；`align` = `start | center | end | stretch | baseline`；`justify` = `start | center | end | between | around | evenly`；`wrap` = `nowrap | wrap | reverse`；`inline` = `false | true`。
+ * 样式：`.velar-flex` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

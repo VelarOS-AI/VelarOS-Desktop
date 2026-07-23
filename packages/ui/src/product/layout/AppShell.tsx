@@ -1,3 +1,8 @@
+/**
+ * 应用外壳布局：侧边栏 + 主区。
+ *
+ * 样式：`.velar-app-shell` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { cn } from '@velaros/ui/lib/cn'

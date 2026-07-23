@@ -1,3 +1,6 @@
+/**
+ * 列表容器原语。
+ */
 import React, { memo } from 'react'
 
 interface ListProps<T> {

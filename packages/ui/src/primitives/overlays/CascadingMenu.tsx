@@ -1,3 +1,8 @@
+/**
+ * 级联菜单（多级子菜单）。
+ *
+ * 样式：`.velar-cascading-menu-item` · 见 styles/components/。
+ */
 import React, {
   type ComponentPropsWithoutRef,
   type CSSProperties,

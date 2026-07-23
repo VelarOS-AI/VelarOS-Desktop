@@ -1,3 +1,6 @@
+/**
+ * 按文件类型渲染带品牌色的文件图标。
+ */
 import type { IconProps } from '@phosphor-icons/react'
 import {
   BracketsCurlyIcon,

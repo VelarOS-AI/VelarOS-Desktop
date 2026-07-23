@@ -1,3 +1,8 @@
+/**
+ * 工具披露卡（可展开工具详情）。
+ *
+ * 样式：`.velar-tool-disclosure-card` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { cn } from '@velaros/ui/lib/cn'

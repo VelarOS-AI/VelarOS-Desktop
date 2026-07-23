@@ -1,3 +1,9 @@
+/**
+ * 间距容器，按尺寸插入统一空隙。
+ *
+ * variants（封闭枚举，全仓共用一套）：`direction` = `horizontal | vertical`；`size` = `none | xs | sm | md | lg | xl`。
+ * 样式：`.velar-space` · 见 styles/components/。
+ */
 import React, { Children, memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 

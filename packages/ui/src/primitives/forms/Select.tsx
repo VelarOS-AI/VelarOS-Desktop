@@ -1,3 +1,9 @@
+/**
+ * 下拉选择，基于 Radix Select。
+ *
+ * variants（封闭枚举，全仓共用一套）：`variant` = `default | bare`；`size` = `default | sm | xs`。
+ * 样式：`.velar-select-trigger` · 见 styles/components/。
+ */
 import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react'
 import * as SelectPrimitive from '@radix-ui/react-select'

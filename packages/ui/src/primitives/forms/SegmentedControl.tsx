@@ -1,3 +1,8 @@
+/**
+ * 分段控件，卡内策略 / 模式切换（非应用级导航）。
+ *
+ * 样式：`.velar-segmented-control` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'

@@ -1,3 +1,9 @@
+/**
+ * 开关，持久二元状态切换。
+ *
+ * variants（封闭枚举，全仓共用一套）：`tone` = `default | neutral`；`size` = `default | sm | xs`。
+ * 样式：`.velar-switch` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import * as SwitchPrimitive from '@radix-ui/react-switch'
 import { cva,type VariantProps } from 'class-variance-authority'

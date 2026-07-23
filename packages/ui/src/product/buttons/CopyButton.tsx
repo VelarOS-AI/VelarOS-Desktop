@@ -1,3 +1,8 @@
+/**
+ * 复制到剪贴板按钮，含复制成功反馈。
+ *
+ * 样式：`.velar-copy-button` · 见 styles/components/。
+ */
 import { memo, type ReactElement,useEffect, useState } from 'react'
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import { useDebounceFn, useLockFn } from 'ahooks'

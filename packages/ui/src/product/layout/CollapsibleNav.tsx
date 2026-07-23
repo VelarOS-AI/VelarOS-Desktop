@@ -1,3 +1,8 @@
+/**
+ * 可折叠导航侧栏。
+ *
+ * 样式：`.velar-collapsible-nav` · 见 styles/components/。
+ */
 import React, { memo, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 

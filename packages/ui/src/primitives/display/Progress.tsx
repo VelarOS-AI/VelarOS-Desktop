@@ -1,3 +1,9 @@
+/**
+ * 线性进度条，表达确定性完成度。
+ *
+ * variants（封闭枚举，全仓共用一套）：`size` = `sm | md`；`tone` = `primary | neutral | success | warning | error`。
+ * 样式：`.velar-progress-size-sm` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 

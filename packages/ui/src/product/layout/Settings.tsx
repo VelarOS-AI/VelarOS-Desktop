@@ -1,3 +1,8 @@
+/**
+ * 设置页版式：分节 + 设置行。
+ *
+ * 样式：`.velar-settings-section` · 见 styles/components/。
+ */
 import {
   type ComponentPropsWithoutRef,
   forwardRef,

@@ -1,3 +1,8 @@
+/**
+ * 浮层气泡（基于 Radix Popover）。
+ *
+ * 样式：`.velar-popover-layer-id` · 见 styles/components/。
+ */
 import {
   cloneElement,
   type ComponentPropsWithoutRef,

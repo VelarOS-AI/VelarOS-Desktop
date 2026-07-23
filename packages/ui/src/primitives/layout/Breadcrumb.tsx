@@ -1,3 +1,8 @@
+/**
+ * 面包屑导航路径。
+ *
+ * 样式：`.velar-breadcrumb-nav` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { optionalWhenLazy } from '@velaros/core'

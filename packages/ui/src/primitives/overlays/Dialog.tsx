@@ -1,3 +1,8 @@
+/**
+ * 模态对话框（基于 Radix Dialog）。
+ *
+ * 样式：`.velar-dialog-overlay` · 见 styles/components/。
+ */
 import {
   type ComponentPropsWithoutRef,
   type ElementRef,

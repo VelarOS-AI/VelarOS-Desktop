@@ -1,3 +1,9 @@
+/**
+ * 单选组，互斥选项。
+ *
+ * variants（封闭枚举，全仓共用一套）：`size` = `default | sm`；`orientation` = `horizontal | vertical`。
+ * 样式：`.velar-radio-radio` · 见 styles/components/。
+ */
 import React, {
   createContext,
   type InputHTMLAttributes,

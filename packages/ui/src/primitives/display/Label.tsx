@@ -1,3 +1,8 @@
+/**
+ * 表单字段标签，绑定控件语义。
+ *
+ * 样式：`.velar-label` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import * as LabelPrimitive from '@radix-ui/react-label'
 

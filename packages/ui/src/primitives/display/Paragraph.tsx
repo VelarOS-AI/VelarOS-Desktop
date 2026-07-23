@@ -1,3 +1,9 @@
+/**
+ * 正文段落文本，统一行高与色阶。
+ *
+ * variants（封闭枚举，全仓共用一套）：`tone` = `default | secondary | muted`；`spacing` = `none | sm | md | lg`。
+ * 样式：`.velar-paragraph` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

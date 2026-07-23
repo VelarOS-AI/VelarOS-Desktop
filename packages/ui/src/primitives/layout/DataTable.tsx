@@ -1,3 +1,8 @@
+/**
+ * 数据表格原语，列定义驱动。
+ *
+ * 样式：`.velar-data-table-pagination-bar` · 见 styles/components/。
+ */
 import {
   type CSSProperties,
   type KeyboardEvent,

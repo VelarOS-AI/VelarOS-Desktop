@@ -1,3 +1,9 @@
+/**
+ * 行内文本链接，统一下划线与色态。
+ *
+ * variants（封闭枚举，全仓共用一套）：`variant` = `default | muted | danger`；`display` = `inline | block`。
+ * 样式：`.velar-link-link` · 见 styles/components/。
+ */
 import React, { forwardRef, memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

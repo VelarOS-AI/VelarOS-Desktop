@@ -1,3 +1,9 @@
+/**
+ * 通用弹层选择器（触发 + 浮层列表）。
+ *
+ * variants（封闭枚举，全仓共用一套）：`size` = `sm | md`；`side` = `top | bottom`。
+ * 样式：`.velar-picker` · 见 styles/components/。
+ */
 import React, { memo, useMemo, useRef } from 'react'
 import { CaretDownIcon,CheckIcon } from '@phosphor-icons/react'
 import { useBoolean, useClickAway } from 'ahooks'

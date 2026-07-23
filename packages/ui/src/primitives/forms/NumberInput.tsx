@@ -1,3 +1,8 @@
+/**
+ * 数值输入，带步进与范围约束。
+ *
+ * 样式：`.velar-number-input-field` · 见 styles/components/。
+ */
 import { memo, type ReactElement,useCallback, useEffect, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 

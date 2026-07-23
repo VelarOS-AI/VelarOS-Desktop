@@ -1,3 +1,9 @@
+/**
+ * 加载骨架占位，表达内容待载。
+ *
+ * variants（封闭枚举，全仓共用一套）：`variant` = `text | textSm | textLg | circular | rectangular | rounded`。
+ * 样式：`.velar-skeleton` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 

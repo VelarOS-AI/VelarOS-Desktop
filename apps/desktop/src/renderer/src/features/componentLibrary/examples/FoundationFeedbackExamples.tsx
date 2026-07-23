@@ -2,6 +2,10 @@ import { type ReactElement, useState } from 'react'
 import { CheckIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Progress } from '@velaros/ui/primitives/display/Progress'
+import { Result } from '@velaros/ui/primitives/display/Result'
+import { Skeleton } from '@velaros/ui/primitives/display/Skeleton'
+import { Spin } from '@velaros/ui/primitives/display/Spin'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
@@ -92,6 +96,47 @@ export function SettingsLayoutExamples(): ReactElement {
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>
+  )
+}
+
+export function StatusFeedbackExamples(): ReactElement {
+  return (
+    <Stack gap="lg">
+      <Stack gap="sm">
+        <Title level={5}>Progress</Title>
+        <Progress value={64} />
+        <Progress value={40} tone="success" size="sm" />
+        <Progress value={72} tone="warning" />
+        <Progress value={88} tone="error" />
+        <Progress indeterminate tone="neutral" />
+      </Stack>
+      <Stack gap="sm">
+        <Title level={5}>Spin</Title>
+        <Inline gap="md" align="center">
+          <Spin spinning size="sm" />
+          <Spin spinning size="md" />
+          <Spin spinning tip="Loading…" />
+        </Inline>
+      </Stack>
+      <Stack gap="sm">
+        <Title level={5}>Skeleton</Title>
+        <Skeleton variant="textLg" />
+        <Skeleton variant="text" />
+        <Skeleton variant="textSm" width={180} />
+        <Inline gap="md" align="center">
+          <Skeleton variant="circular" width={40} height={40} />
+          <Skeleton variant="rounded" width={120} height={40} />
+          <Skeleton variant="rectangular" width={120} height={40} />
+        </Inline>
+      </Stack>
+      <Stack gap="md">
+        <Title level={5}>Result</Title>
+        <Result tone="success" title="Saved" subTitle="All changes committed." />
+        <Result tone="info" title="Nothing to review" subTitle="The working tree is clean." />
+        <Result tone="warning" title="Needs attention" subTitle="2 files skipped." />
+        <Result tone="error" title="Build failed" subTitle="See the log for details." />
+      </Stack>
+    </Stack>
   )
 }
 

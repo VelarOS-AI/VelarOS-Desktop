@@ -1,3 +1,9 @@
+/**
+ * 展开 / 收起披露原语（行为层，外貌由消费方给）。
+ *
+ * variants（封闭枚举，全仓共用一套）：`tone` = `neutral | running | success | warning | error`；`surface` = `card | muted`。
+ * 样式：`.velar-disclosure` · 见 styles/components/。
+ */
 import React, { memo, useEffect, useRef, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'

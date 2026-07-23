@@ -1,3 +1,6 @@
+/**
+ * 描边删除图标按钮（破坏性动作）。
+ */
 import { memo, type ReactElement, type ReactNode } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 

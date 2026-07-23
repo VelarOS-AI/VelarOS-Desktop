@@ -1,3 +1,8 @@
+/**
+ * 紧凑工具调用行（单行工具结果展示）。
+ *
+ * 样式：`.velar-compact-tool-row-neutral` · 见 styles/components/。
+ */
 import React, { memo, useEffect, useRef, useState } from 'react'
 
 import { cn } from '@velaros/ui/lib/cn'

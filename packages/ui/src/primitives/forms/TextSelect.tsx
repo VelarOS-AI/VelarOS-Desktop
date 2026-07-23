@@ -1,3 +1,8 @@
+/**
+ * 文本样式的轻量下拉（无边框选择）。
+ *
+ * 样式：`.velar-text-select-root` · 见 styles/components/。
+ */
 import {
   type FocusEvent,
   type ReactElement,

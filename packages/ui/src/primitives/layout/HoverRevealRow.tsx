@@ -1,3 +1,8 @@
+/**
+ * 悬停显隐行：行尾动作在 hover 时露出。
+ *
+ * 样式：`.velar-hover-reveal-row` · 见 styles/components/。
+ */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { cn } from '../../lib/cn'

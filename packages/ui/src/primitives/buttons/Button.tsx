@@ -1,3 +1,9 @@
+/**
+ * 文本 / 图标+文本命令按钮，跨设置对话框、破坏性确认与顶栏次级动作复用同一套强调层级。
+ *
+ * variants（封闭枚举，全仓共用一套）：`variant` = `default | destructive | destructiveOutline | destructiveGhost | outline | secondary | ghost | link`；`size` = `default | sm | lg | block | icon`；`hoverBackground` = `true | false`。
+ * 样式：`.velar-button` · 见 styles/components/。
+ */
 import React, { forwardRef, memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'

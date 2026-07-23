@@ -1,3 +1,8 @@
+/**
+ * 日历选择面板（单日 / 范围），基于 react-day-picker。
+ *
+ * 样式：`.velar-calendar-nav-button` · 见 styles/components/。
+ */
 import { memo, type ReactElement, useEffect, useState } from 'react'
 import { CalendarBlankIcon, CaretDownIcon, XIcon } from '@phosphor-icons/react'
 import { type DateRange, DayPicker, type DayPickerProps } from 'react-day-picker'

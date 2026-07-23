@@ -1,3 +1,9 @@
+/**
+ * 行内文本原语，按 size / tone 统一排版。
+ *
+ * variants（封闭枚举，全仓共用一套）：`tone` = `default | secondary | caption | strong`；`truncate` = `false | true`。
+ * 样式：`.velar-text` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

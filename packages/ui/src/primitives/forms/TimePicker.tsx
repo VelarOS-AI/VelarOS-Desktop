@@ -1,3 +1,8 @@
+/**
+ * 时间选择器。
+ *
+ * 样式：`.velar-time-picker-option` · 见 styles/components/。
+ */
 import { type ComponentPropsWithoutRef, forwardRef, memo, type ReactElement, useState } from 'react'
 import { ClockIcon } from '@phosphor-icons/react'
 

@@ -1,3 +1,9 @@
+/**
+ * 对话内统一动作 / 通知卡（能力层零件盒）：图标 + 标题 + 正文 + 动作 + 可选关闭。
+ *
+ * variants（封闭枚举，全仓共用一套）：`tone` = `neutral | info | success | warning | error`；`layout` = `row | stack`；`density` = `default | compact`。
+ * 样式：`.velar-action-card` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'

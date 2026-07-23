@@ -1,3 +1,9 @@
+/**
+ * 标题文本，按层级统一字号与字重。
+ *
+ * variants（封闭枚举，全仓共用一套）：`level` = `1 | 2 | 3 | 4 | 5`。
+ * 样式：`.velar-title` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

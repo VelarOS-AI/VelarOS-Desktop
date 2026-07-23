@@ -1,3 +1,6 @@
+/**
+ * 锚定浮层，相对触发元素定位。
+ */
 import {
   type ComponentPropsWithoutRef,
   type MouseEventHandler,

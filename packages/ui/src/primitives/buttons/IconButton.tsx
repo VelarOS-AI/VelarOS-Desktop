@@ -1,3 +1,8 @@
+/**
+ * 纯图标动作按钮，用于工具条、行内锚点与标题附加动作。
+ *
+ * 样式：`.velar-icon-button-shape-round` · 见 styles/components/。
+ */
 import { type CSSProperties, forwardRef, memo, type ReactElement } from 'react'
 
 import { isString, optionalWhenLazy } from '@velaros/core'

@@ -1,3 +1,8 @@
+/**
+ * 分隔线（含可选标题）。
+ *
+ * 样式：`.velar-divider-vertical-dashed` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 
 import { isPresent } from '@velaros/core'

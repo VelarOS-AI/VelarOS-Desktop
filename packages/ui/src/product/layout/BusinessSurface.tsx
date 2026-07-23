@@ -1,3 +1,8 @@
+/**
+ * 业务浅色表面容器，统一分区背景。
+ *
+ * 样式：`.velar-business-surface-variant-default` · 见 styles/components/。
+ */
 import { type ComponentPropsWithoutRef, memo, type ReactElement } from 'react'
 
 import { cn } from '@velaros/ui/lib/cn'

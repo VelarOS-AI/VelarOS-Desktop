@@ -1,3 +1,9 @@
+/**
+ * 纵向堆叠容器，统一间距。
+ *
+ * variants（封闭枚举，全仓共用一套）：`gap` = `none | xs | sm | md | lg | xl`；`align` = `start | center | end | stretch`。
+ * 样式：`.velar-stack` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

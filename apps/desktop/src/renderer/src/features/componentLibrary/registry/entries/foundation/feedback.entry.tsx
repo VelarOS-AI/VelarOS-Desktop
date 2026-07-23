@@ -5,6 +5,7 @@ import {
   feedbackRecommendations,
   PanelExamples,
   SettingsLayoutExamples,
+  StatusFeedbackExamples,
 } from '@/features/componentLibrary/examples/FoundationFeedbackExamples'
 
 import { componentLibraryRegistrySections } from '../../componentLibraryRegistrySections'
@@ -69,6 +70,11 @@ export default defineComponentLibraryEntry({
       },
       { id: 'badges', label: 'Badges', node: <BadgeExamples /> },
       { id: 'panels', label: 'Panels', node: <PanelExamples /> },
+      {
+        id: 'status-feedback',
+        label: 'Progress / Spin / Skeleton / Result',
+        node: <StatusFeedbackExamples />,
+      },
       { id: 'settings-layout', label: 'Settings layout', node: <SettingsLayoutExamples /> },
     ],
   },

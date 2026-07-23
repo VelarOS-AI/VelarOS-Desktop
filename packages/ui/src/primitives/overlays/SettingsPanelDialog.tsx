@@ -1,3 +1,8 @@
+/**
+ * 设置面板对话框外壳。
+ *
+ * 样式：`.velar-settings-panel-dialog-size-md` · 见 styles/components/。
+ */
 import { type ReactElement, type ReactNode } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'

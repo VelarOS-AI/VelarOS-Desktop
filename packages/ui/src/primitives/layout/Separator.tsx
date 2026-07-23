@@ -1,3 +1,8 @@
+/**
+ * 语义分隔符（基于 Radix Separator）。
+ *
+ * 样式：`.velar-separator` · 见 styles/components/。
+ */
 import { type ComponentPropsWithoutRef, type ElementRef, forwardRef, type ReactElement } from 'react'
 import * as SeparatorPrimitive from '@radix-ui/react-separator'
 

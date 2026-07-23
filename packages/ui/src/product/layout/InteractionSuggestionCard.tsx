@@ -1,3 +1,8 @@
+/**
+ * 交互建议卡（AI 引导选项气泡）。
+ *
+ * 样式：`.velar-action-card-flat` · 见 styles/components/。
+ */
 import { type ComponentProps, type ReactElement, type ReactNode } from 'react'
 
 import { cn } from '../../lib/cn'

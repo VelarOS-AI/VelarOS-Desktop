@@ -1,3 +1,9 @@
+/**
+ * 自定义滚动区域，统一滚动条样式。
+ *
+ * variants（封闭枚举，全仓共用一套）：`axis` = `y | x | both`。
+ * 样式：`.velar-scroll-area` · 见 styles/components/。
+ */
 import React, { forwardRef, memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 

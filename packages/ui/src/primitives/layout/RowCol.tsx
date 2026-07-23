@@ -1,3 +1,9 @@
+/**
+ * 行 / 列栅格（Row + Col）。
+ *
+ * variants（封闭枚举，全仓共用一套）：`gutter` = `none | xs | sm | md | lg | xl`；`align` = `top | middle | bottom | stretch`；`justify` = `start | center | end | between`。
+ * 样式：`.velar-row-col-row` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 

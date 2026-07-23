@@ -1,3 +1,6 @@
+/**
+ * 业务数据表（DataTable 的产品级封装）。
+ */
 import { type ReactElement } from 'react'
 
 import { DataTable, type DataTableProps } from '@velaros/ui/primitives/layout/DataTable'

@@ -1,3 +1,9 @@
+/**
+ * 空状态占位块：图标 + 标题 + 说明 + 可选动作。
+ *
+ * variants（封闭枚举，全仓共用一套）：`imageSize` = `sm | md | lg`。
+ * 样式：`.velar-empty-image` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 

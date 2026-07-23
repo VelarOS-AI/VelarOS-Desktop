@@ -1,3 +1,8 @@
+/**
+ * 顶栏控制视觉框架，两款产品各自组合动作与状态。
+ *
+ * 样式：`.velar-topbar-control-frame` · 见 styles/components/。
+ */
 import type { HTMLAttributes, ReactElement, ReactNode } from 'react'
 
 import { cn } from '../../lib/cn'

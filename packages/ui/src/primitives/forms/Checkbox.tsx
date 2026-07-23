@@ -1,3 +1,9 @@
+/**
+ * 复选框，二元或不定态选择。
+ *
+ * variants（封闭枚举，全仓共用一套）：`size` = `default | sm`。
+ * 样式：`.velar-checkbox` · 见 styles/components/。
+ */
 import { type InputHTMLAttributes, memo, type ReactElement,useLayoutEffect, useRef } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'

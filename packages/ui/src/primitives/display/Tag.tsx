@@ -1,3 +1,9 @@
+/**
+ * 可着色标签片，用于筛选 / 属性标记。
+ *
+ * variants（封闭枚举，全仓共用一套）：`variant` = `default | secondary | outline | success | warning | error | info`。
+ * 样式：`.velar-tag` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import { cva, type VariantProps } from 'class-variance-authority'

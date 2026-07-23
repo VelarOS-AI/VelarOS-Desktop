@@ -1,3 +1,9 @@
+/**
+ * 网格布局容器。
+ *
+ * variants（封闭枚举，全仓共用一套）：`gap` = `none | xs | sm | md | lg | xl`；`align` = `start | center | end | stretch`；`justify` = `start | center | end | between`；`inline` = `false | true`。
+ * 样式：`.velar-grid` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 

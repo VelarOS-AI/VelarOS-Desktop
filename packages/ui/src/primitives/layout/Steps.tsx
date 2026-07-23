@@ -1,3 +1,9 @@
+/**
+ * 步骤指示器（流程进度）。
+ *
+ * variants（封闭枚举，全仓共用一套）：`direction` = `horizontal | vertical`。
+ * 样式：`.velar-steps` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { CheckIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'

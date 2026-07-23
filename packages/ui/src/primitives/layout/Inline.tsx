@@ -1,3 +1,9 @@
+/**
+ * 行内横向排列容器，统一间距。
+ *
+ * variants（封闭枚举，全仓共用一套）：`gap` = `none | xs | sm | md | lg`；`align` = `start | center | end | stretch`；`justify` = `start | center | end | between`；`wrap` = `nowrap | wrap`。
+ * 样式：`.velar-inline` · 见 styles/components/。
+ */
 import React, { memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
 import { cva,type VariantProps } from 'class-variance-authority'

@@ -1,3 +1,8 @@
+/**
+ * 标签页容器（基于 Radix Tabs）。
+ *
+ * 样式：`.velar-tabs-list` · 见 styles/components/。
+ */
 import { type ComponentPropsWithoutRef, type ElementRef, forwardRef, type ReactElement } from 'react'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 
