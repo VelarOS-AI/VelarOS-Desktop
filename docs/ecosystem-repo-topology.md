@@ -38,8 +38,9 @@
 `@velaros/kernel` 即现 `packages/agent-runtime`(215 文件、零 Electron import)**改名**,不是从零抽取——
 它自带 `packages/agent-runtime/src/kernel/` 的 controller 契约,活是配数据面+协议外壳+宿主减薄。
 
-**记忆独立仓待议,此前禁拆。** memory 现在**同仓同发行版**、作为 kernel 内的 sibling 卫星域随 kernel 发行;
-独立成 `velaros-memory` 仓要等**记忆树重构 landing 后**(见第七节)。knowledge(LanceDB/embedding 重依赖)
+**velaros-memory 已确认终局独立仓**(用户裁决 2026-07-24:"能独立的尽量都独立")。当前**同仓孵化**、
+随 kernel 发行;拆仓前置=**记忆树重构 landing**(次序铁律不变:在有 P0 的地基上不拆第二栋楼)——
+边界已就绪(DDL 入包 ✅/adapter 包 ✅/三棘轮 ✅),重构落地即拆。knowledge(LanceDB/embedding 重依赖)
 从 memory 劈出去做可下载能力包 `packages/knowledge/`,不进最小 kernel 分发。
 
 **拆序:browser → kernel → workbench → desktop(残余即根仓)。**
