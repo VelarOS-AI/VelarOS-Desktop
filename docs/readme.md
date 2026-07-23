@@ -17,6 +17,7 @@
 | ---------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
 | [product.md](./product.md)                                                   | 现行     | VelarOS、Kernel、Desktop 与 AI 应用生态的产品层级和对外表达 |
 | [brand.md](./brand.md)                                                       | 现行     | 个人 AI 操作系统品牌、语气、视觉与禁止降维的表达规则        |
+| [free-model-website-checklist.md](./free-model-website-checklist.md)         | 执行清单 | 免费软件模式的官网文案改动清单（定价/下载/FAQ/付费插件口径） |
 | [history.md](./history.md)                                                   | 历史总览 | 产品和技术如何演进到今天                                    |
 | [design-principles.md](./design-principles.md)                               | 现行     | 新增机制前的减法与所有权原则                                |
 | [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 专题规格 | 记忆树已确认需求；不等于全部已发布                          |

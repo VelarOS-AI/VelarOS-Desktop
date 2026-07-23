@@ -141,6 +141,7 @@ ModManifest {
   permissions: [<capability-scope>]          // 【v3】声明的能力 scope;其 enforcement 是裁决8 承认的"未建能力层",
                                              //   不是既有七门(七门=可见性门,不消费此字段,见下注)
   requiredAxes?: [<axisName>]                // 【v4 新增】硬需求轴:宿主不支持任一 requiredAxis → 拒载(见 partial-activation)
+  entitlements?: [<entitlement-id>]          // 【v4 占位】声明本 mod 所需付费资格;校验在 Cloud+市场,kernel 零商业判定(引宪章 §13);实现随 mod-loader 批,见 3.9
   budget?: { residentPromptTokens? }         // 挂靠既有上下文治理预算(裁决5),M3 消费
   battery?: <旅程电池入口>                     // 认证电池(在认证机隔离执行,见3.6)
   locale?: <mod 自带文案包>                    // i18n 字段形状 v1 定,运行时合并链随 M5(裁决 C10/3.8)
@@ -253,6 +254,18 @@ SpaceContribution {
 
 ### 3.8【v2 新增,v3 收窄前移范围】i18n(C10)
 mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest 带 `locale` 包(mod 自己的 key→译文映射)。**【v3 修正】** 拆两段避免前移过度:**M2 只定死 manifest `locale` 字段形状(廉价)**;**运行时 locale 查询链合并的实现随 M5**——因为唯一需要运行时 locale 包(而非编译期 key)的群体是外部 mod(裁决 8 到 M5 才落地),bundled mod M2 阶段继续用编译期 key。M2 建运行时 merge 链会连续三里程碑零消费者。
+
+### 3.9【v4 新增】entitlement 声明轴(付费资格,设计占位)
+
+> **来源**:2026-07-23 商业模式裁决([kernel-contract.md](./kernel-contract.md) §13),**非附录 A 的三轮 kernel 重生评审序列**——单独登记以免与那批修订混淆。
+
+宪章 §13 定死:**软件本体与 kernel 免费开放;收费面只有两个——可选云端服务(托管额度/同步/席位)与特殊付费插件;kernel 内零商业逻辑,付费判定住在 Cloud + marketplace 层**。落到 mod 龙骨,付费插件需要一根**声明式 entitlement 轴**。其形态与安全边界如下(v1 占位,不 load-bearing):
+
+- **manifest 只声明「需要什么资格」**:`entitlements?: [<entitlement-id>]`(见 3.2)是纯数据声明,列出本 mod 功能入口所需的付费资格 id;**不含价格、不含校验逻辑、不做任何判定**——与 permissions 同类,是声明 + 审计元数据(裁决 7 的 kernel-isomorphic 数据轴)。
+- **校验在 Cloud + marketplace,不在 kernel**:资格核验、结算、吊销全部住在云账户与市场层;kernel/mod-loader 只在 activate 时**读取云侧下发的资格结论**决定功能入口是否点亮,自身不算钱、不判付费。这是 §13「kernel 零商业判定」在加载器层的落地,与「BYOK 免登录全功能核心」既有裁决不冲突(免费本体不带 entitlement)。
+- **与信任级正交**:entitlement 回答「谁付了钱」,trust(bundled/signed/local-dev,裁决 8)回答「代码可信到什么程度」——两轴独立。付费插件仍须先过 trust/签名门,再过 entitlement 门。
+- **失效语义复用 3.7 孤儿契约**:资格离线/失效按「资格待核验」处理,由 Cloud 复核;**不因一次离线就把已购资格判没、不静默删数据**,数据保全走 3.7 生命周期契约。
+- **v1 非 load-bearing,实现随 mod-loader 批**:M5 前只有 bundled 免费官方 mod,无付费插件消费者,故 entitlement 轴与外部代码 mod 同期兑现——落在市场链路/签名验签就绪的同一档(见 3.4/M5;基建随「拆浏览器仓」的签名 + 版本化寻址先行)。用户可见语义(市场卡片如何呈现付费/未解锁/待核验)见 [free-model-website-checklist.md](./free-model-website-checklist.md) 第二节。
 
 ---
 
