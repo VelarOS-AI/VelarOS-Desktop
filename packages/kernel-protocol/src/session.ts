@@ -14,6 +14,21 @@ const sessionEntryBaseFields = {
   createdAt: z.number().int(),
 }
 
+/**
+ * 会话信息 entry：会话级元数据头（pi `SessionInfoEntry` 先例）。
+ *
+ * 声明式 `spaceId`——成员会话固定的工作区空间身份（宪章 §2「会话声明式 spaceId」阶段①）。
+ * **开放字符串**而非枚举:注册轴开放后空间 id 可超出三预制,spaceId 校验在边界对 SpaceRegistry
+ * 做,不烧进 wire 枚举（新空间零协议改动）。会话创建时追加一次;缺席 = 旧会话按运行态推断（双轨,
+ * 零迁移）。
+ */
+export const SessionInfoEntrySchema = z.strictObject({
+  ...sessionEntryBaseFields,
+  type: z.literal('session-info'),
+  spaceId: z.string(),
+})
+export type SessionInfoEntry = z.infer<typeof SessionInfoEntrySchema>
+
 /** 普通消息 entry：承载一条转录消息。 */
 export const MessageEntrySchema = z.strictObject({
   ...sessionEntryBaseFields,
@@ -79,6 +94,7 @@ export type BranchSummaryEntry = z.infer<typeof BranchSummaryEntrySchema>
  * 新增治理产物 = 追加一个新 entry 类型，已发布类型的字段在同 major 内不改。
  */
 export const SessionEntrySchema = z.discriminatedUnion('type', [
+  SessionInfoEntrySchema,
   MessageEntrySchema,
   CompactionEntrySchema,
   CustomEntrySchema,

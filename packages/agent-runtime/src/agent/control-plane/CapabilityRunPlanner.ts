@@ -1,11 +1,8 @@
 import { isEmpty } from '@velaros/core'
-import {
-  BrowserSpaceExcludedResidentToolNames,
-  BrowserSpaceResidentToolNames,
-  ProjectSpaceResidentToolNames,
-} from '@velaros/core/constants/residentTools'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 import { resolveSoloLoopTools } from '../LoopRuntime'
@@ -55,16 +52,18 @@ export interface ResolveCapabilityPageFaultsInput {
 
 class CapabilityRunPlanner {
   private readonly workspaceExecuteCommandToolName = 'ws_run_command'
+  // 阶段①查表化(宪章 §2):空间常驻集/剔除集读预制 descriptor,不再直引 residentTools 常量。
+  // descriptor 字段即引用同一权威数组,逐字节等价;这是 agent-runtime 消费空间 descriptor 的试点。
   /** browser space 一进来就常驻的核心工具(仅在 browser 类别启用时 materialize)。 */
   private readonly browserSpaceResidentToolNames: readonly string[] =
-    BrowserSpaceResidentToolNames
+    getSpaceDescriptor(WorkspaceSpaceKind.Browser).residentToolNames
   /** browser space 要从默认常驻集剔除的项目 setup 工具(仍可 tool_map 发现/page-in)。 */
   private readonly browserSpaceExcludedResidentToolNameSet = new Set<string>(
-    BrowserSpaceExcludedResidentToolNames
+    getSpaceDescriptor(WorkspaceSpaceKind.Browser).excludedResidentToolNames
   )
   /** project space 一进来就常驻的核心工作集(仅在 workspace 类别启用时 materialize)。 */
   private readonly projectSpaceResidentToolNames: readonly string[] =
-    ProjectSpaceResidentToolNames
+    getSpaceDescriptor(WorkspaceSpaceKind.Project).residentToolNames
   // 保护集必须对齐桌面真实注册面(read/stat/search/listFiles/symbols/diff/edit/rollback):
   // status/prepareEdit/commitEdit/applyEdit/validate 只存在于 workspace 包的 spec 面
   // (MCP/CLI),桌面从不暴露——挂在这里等于保护不存在的工具(审计抓出的陈旧指针)。

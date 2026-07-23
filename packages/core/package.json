@@ -38,6 +38,10 @@
       "types": "./dist/memory/*.d.ts",
       "import": "./dist/memory/*.js"
     },
+    "./spaces/*": {
+      "types": "./dist/spaces/*.d.ts",
+      "import": "./dist/spaces/*.js"
+    },
     "./types": {
       "types": "./dist/types/index.d.ts",
       "import": "./dist/types/index.js"

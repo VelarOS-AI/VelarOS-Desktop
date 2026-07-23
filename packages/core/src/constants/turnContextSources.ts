@@ -1,29 +1,18 @@
+import { buildWorkspaceSpaceRecord, getSpaceDescriptor } from '../spaces/spaceDescriptors'
 import type { TurnContextSourceId } from '../types/turnContext'
 
-import { WorkspaceSpaceKind } from './workspaceSpaces'
+import { type WorkspaceSpaceKind } from './workspaceSpaces'
 
 /**
  * 环境回合上下文的空间白名单：每个 space 允许聚合哪些信号源。
  * v1 静态清单，不做相关性模型；镜像 toolSpacePolicy 的空间感知模式。
+ *
+ * 阶段①查表化（宪章 §2）：源集权威已搬入空间 descriptor（`turnContextSourceIds` 字段），此表
+ * 由注册表派生、不再是枚举字面量硬分派。值逐字节等价于搬迁前。
+ * 官网会话的上下文由厂商会话持有；Desktop 不自动注入本地回合上下文。
  */
-export const TurnContextSourcesBySpace: Record<WorkspaceSpaceKind, readonly TurnContextSourceId[]> = {
-  [WorkspaceSpaceKind.Project]: [
-    'workspace.editor-focus',
-    'workspace.editor-selection',
-    'workspace.filesystem-touches',
-    'workspace.project-roots',
-    'task.lifecycle',
-    'memory.recall',
-  ],
-  [WorkspaceSpaceKind.Browser]: [
-    'browser.manual-activity',
-    'browser.current-page',
-    'task.lifecycle',
-    'memory.recall',
-  ],
-  [WorkspaceSpaceKind.System]: ['task.lifecycle', 'memory.recall'],
-  // 官网会话的上下文由厂商会话持有；Desktop 不自动注入本地回合上下文。
-}
+export const TurnContextSourcesBySpace: Record<WorkspaceSpaceKind, readonly TurnContextSourceId[]> =
+  buildWorkspaceSpaceRecord((descriptor) => descriptor.turnContextSourceIds)
 
 /** anchors 心跳：载体消息距今达到该 user 轮数即强制重发（防旧轮被注意力路由摘要化）。 */
 export const TurnContextAnchorHeartbeatUserTurns = 10
@@ -48,5 +37,5 @@ export function isTurnContextSourceAllowedInSpace(
   sourceId: TurnContextSourceId,
   space: WorkspaceSpaceKind,
 ): boolean {
-  return TurnContextSourcesBySpace[space].includes(sourceId)
+  return getSpaceDescriptor(space).turnContextSourceIds.includes(sourceId)
 }

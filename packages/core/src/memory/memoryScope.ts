@@ -1,4 +1,5 @@
 import { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
+import { getSpaceDescriptor } from '../spaces/spaceDescriptors'
 
 /**
  * 记忆作用域 id（序列化字符串）——空间自然实体的归集键，取代旧的
@@ -70,13 +71,14 @@ export function resolveActiveMemoryScope(input: {
         ? WorkspaceSpaceKind.Project
         : WorkspaceSpaceKind.System)
 
-  switch (space) {
-    case WorkspaceSpaceKind.Browser:
+  // 阶段①查表化（宪章 §2）：记忆归集策略读空间 descriptor 的 `memoryScope` 派生轴，不再 switch 枚举。
+  // 新空间声明 memoryScope 即自动接入,零改本函数。逐字节等价于按 space switch。
+  switch (getSpaceDescriptor(space).memoryScope) {
+    case 'site-origin':
       return buildSiteMemoryScope(safeOrigin(input.browserSiteUrl))
-    case WorkspaceSpaceKind.Project:
+    case 'project-root':
       return buildProjectMemoryScope(input.activeProjectRoot)
-    case WorkspaceSpaceKind.System:
-    default:
+    case 'system':
       return SYSTEM_MEMORY_SCOPE
   }
 }

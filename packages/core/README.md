@@ -19,6 +19,7 @@
 - `@velaros/core/chat-stream`
 - `@velaros/core/tool-contract`
 - `@velaros/core/memory/*`
+- `@velaros/core/spaces/*`
 
 ## Boundary
 
