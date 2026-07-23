@@ -200,13 +200,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "13a308fe50d6e0e7",
-      "message": "apps/desktop/src/main/config/Normalizer.ts:460: 值位 `PersistedProviderRuntimeConfigInput | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/config/Normalizer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "173e08590f433b7f",
       "message": "packages/agent-runtime/src/kernel/background-jobs.ts:740: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
@@ -588,13 +581,6 @@
       "fingerprint": "728b758c794f92df",
       "message": "packages/agent-runtime/src/kernel/session-lane.ts:620: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/kernel/session-lane.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "72f96751b85fe117",
-      "message": "apps/desktop/src/main/config/Normalizer.ts:375: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/config/Normalizer.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -1074,17 +1060,94 @@
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "122e7357ce730ae1",
-      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:810: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
       "fingerprint": "1713f957eee25bd3",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:372: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "4b4ae6d9d3f5505f",
+      "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:26: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "70ecdc197566079d",
+      "message": "apps/desktop/src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts:43: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "88fc1011ed1e5733",
+      "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:36: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "abf26d100c430f8d",
+      "message": "apps/desktop/src/renderer/src/hooks/debug/debugPanelStore.ts:118: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/hooks/debug/debugPanelStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "af06b237aec6e38c",
+      "message": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:134: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "bccb8868c0c1cc3e",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:95: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "c8341b544bb97d3c",
+      "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:66: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "d87c826361564680",
+      "message": "apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts:63: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "e58d94425caa9a16",
+      "message": "apps/desktop/src/renderer/src/utils/app/staleModuleRecovery.ts:54: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/utils/app/staleModuleRecovery.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "e9de6a6422261971",
+      "message": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:125: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "ed8085d87160ecbc",
+      "message": "apps/desktop/src/renderer/src/hooks/debug/debugNetworkBody.utils.ts:58: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/hooks/debug/debugNetworkBody.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "122e7357ce730ae1",
+      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:810: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1130,13 +1193,6 @@
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "4b4ae6d9d3f5505f",
-      "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:26: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "583704bd335c9d09",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:796: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
@@ -1148,13 +1204,6 @@
       "fingerprint": "63ae583628183fa7",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:950: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "70ecdc197566079d",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts:43: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1172,24 +1221,10 @@
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "88fc1011ed1e5733",
-      "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:36: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "9f74404aa4a4d7d3",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:990: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "abf26d100c430f8d",
-      "message": "apps/desktop/src/renderer/src/hooks/debug/debugPanelStore.ts:118: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/debug/debugPanelStore.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1200,31 +1235,10 @@
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "af06b237aec6e38c",
-      "message": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:134: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "b445b76e61aa67e9",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:811: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "bccb8868c0c1cc3e",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:95: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "c8341b544bb97d3c",
-      "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:66: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1235,38 +1249,10 @@
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "d87c826361564680",
-      "message": "apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts:63: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "e58d94425caa9a16",
-      "message": "apps/desktop/src/renderer/src/utils/app/staleModuleRecovery.ts:54: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/utils/app/staleModuleRecovery.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "e761d36bc5baad51",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:83: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "e9de6a6422261971",
-      "message": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:125: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "ed8085d87160ecbc",
-      "message": "apps/desktop/src/renderer/src/hooks/debug/debugNetworkBody.utils.ts:58: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/debug/debugNetworkBody.utils.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -3111,6 +3097,230 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "1be0402d2d3fdb9f",
+      "message": "packages/ui/src/primitives/overlays/AnchoredPopover.tsx:53: AnchoredPopoverProps.anchorClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/AnchoredPopover.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "1dc04cc8c5e03161",
+      "message": "packages/ui/src/product/layout/AppShell.tsx:21: AppShellProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/layout/AppShell.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "42fdf7907dfa9a68",
+      "message": "packages/ui/src/product/layout/ActionCard.tsx:55: ActionCardProps.bodyClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/layout/ActionCard.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "4e7a5f75b6cbceaf",
+      "message": "packages/ui/src/primitives/forms/Calendar.tsx:28: CalendarProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "585779d4cb61b583",
+      "message": "packages/ui/src/primitives/overlays/Popover.tsx:61: PopoverContentProps.style 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/Popover.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "5bfe278c6952f158",
+      "message": "packages/ui/src/primitives/forms/TextSelect.tsx:29: TextSelectProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/TextSelect.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "6cb0cfa5d7d4870c",
+      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:95: CascadingMenuProps.style 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "6fcadb004591b0dd",
+      "message": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx:20: CollapsibleBlockFrameProps.contentClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "775035211980f447",
+      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:83: CascadingMenuProps.anchorClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "7ef11855f2e9f94e",
+      "message": "packages/ui/src/primitives/layout/List.tsx:10: ListProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/layout/List.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "893b19bef29348ed",
+      "message": "packages/ui/src/product/layout/ActionCard.tsx:54: ActionCardProps.iconClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/layout/ActionCard.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "8ca95831c2d12bfa",
+      "message": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx:36: SettingsPanelDialogProps.bodyClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "95b5203da0c0ce55",
+      "message": "packages/ui/src/primitives/forms/Select.tsx:50: SelectProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/Select.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "9a3665e12ad233bc",
+      "message": "packages/ui/src/primitives/forms/Calendar.tsx:119: CalendarRangeProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "9ac0d1b56a063dca",
+      "message": "packages/ui/src/product/layout/ActionCard.tsx:56: ActionCardProps.actionsClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/layout/ActionCard.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "a3ab67bcd3d08a35",
+      "message": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx:19: CollapsibleBlockFrameProps.headerClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "a775f86b73e65264",
+      "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:32: BusinessCascadingMenuSelectedIndicatorProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "a8ebeaeec8f1c383",
+      "message": "packages/ui/src/primitives/forms/Calendar.tsx:314: CalendarDateRangePickerProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "aaa4e6232df99784",
+      "message": "packages/ui/src/product/layout/TopBarControlFrame.tsx:21: TopBarControlSlotProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/layout/TopBarControlFrame.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "ab1ae91fe0ea536a",
+      "message": "packages/ui/src/primitives/layout/HoverRevealRow.tsx:28: HoverRevealRowProps.revealClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/layout/HoverRevealRow.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "b3863dd406c245c3",
+      "message": "packages/ui/src/primitives/forms/Calendar.tsx:201: CalendarDatePickerProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "b827ac74e7cbc313",
+      "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:50: BusinessCascadingMenuItemProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "be89ce470bd90e78",
+      "message": "packages/ui/src/primitives/layout/DataTable.tsx:105: DataTableProps.tableClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/layout/DataTable.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "becd4962ccc7a11d",
+      "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:30: TooltipContentProps.arrowClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "bf4c2f127ee26d7c",
+      "message": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx:35: SettingsPanelDialogProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "bfe31cfed6e0ab08",
+      "message": "packages/ui/src/primitives/forms/SegmentedControl.tsx:20: SegmentedControlProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/forms/SegmentedControl.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "c19879b6898c018f",
+      "message": "packages/ui/src/primitives/layout/DataTable.tsx:104: DataTableProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/layout/DataTable.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "cc70261782b95eed",
+      "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:110: BubbleTooltipProps.contentClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "d868db7f3ef53351",
+      "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:54: BusinessCascadingMenuItemProps.labelClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "e80c918f35039cac",
+      "message": "packages/ui/src/product/layout/TopBarControlFrame.tsx:14: TopBarControlFrameProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/product/layout/TopBarControlFrame.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "f73a99a2348f96a6",
+      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:86: CascadingMenuProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
+      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
+      "fingerprint": "fa9270e667e7e1d5",
+      "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:111: BubbleTooltipProps.arrowClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
+      "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
+    },
+    {
+      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "0416e748d3f7cf57",
       "message": "packages/ui/src/primitives/display/Link.tsx:30: LinkProps 展开了 DOM 全属性面（ComponentPropsWithRef）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
@@ -3150,20 +3360,6 @@
       "fingerprint": "1948ac2e21cf4ee4",
       "message": "packages/ui/src/product/layout/CollapsibleNav.tsx:25: CollapsibleNavProps 展开了 DOM 全属性面（ComponentPropsWithoutRef）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/product/layout/CollapsibleNav.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "1be0402d2d3fdb9f",
-      "message": "packages/ui/src/primitives/overlays/AnchoredPopover.tsx:53: AnchoredPopoverProps.anchorClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/AnchoredPopover.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "1dc04cc8c5e03161",
-      "message": "packages/ui/src/product/layout/AppShell.tsx:21: AppShellProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/layout/AppShell.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3223,13 +3419,6 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "42fdf7907dfa9a68",
-      "message": "packages/ui/src/product/layout/ActionCard.tsx:55: ActionCardProps.bodyClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/layout/ActionCard.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "48a5bbd3be7c69c4",
       "message": "packages/ui/src/primitives/layout/DescriptionList.tsx:40: DescriptionItemProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
@@ -3258,24 +3447,10 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "4e7a5f75b6cbceaf",
-      "message": "packages/ui/src/primitives/forms/Calendar.tsx:28: CalendarProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "584d95709016211c",
       "message": "packages/ui/src/primitives/forms/Input.tsx:28: InputProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/forms/Input.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "585779d4cb61b583",
-      "message": "packages/ui/src/primitives/overlays/Popover.tsx:61: PopoverContentProps.style 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/Popover.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3290,13 +3465,6 @@
       "fingerprint": "5b2c3b80cf34ffbf",
       "message": "packages/ui/src/primitives/layout/Space.tsx:34: SpaceProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/layout/Space.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "5bfe278c6952f158",
-      "message": "packages/ui/src/primitives/forms/TextSelect.tsx:29: TextSelectProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/TextSelect.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3328,13 +3496,6 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "6cb0cfa5d7d4870c",
-      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:95: CascadingMenuProps.style 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "6cee43f043c0ce11",
       "message": "packages/ui/src/primitives/layout/Flex.tsx:61: FlexProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
@@ -3353,13 +3514,6 @@
       "fingerprint": "6ee2b57ee202a109",
       "message": "packages/ui/src/primitives/layout/Card.tsx:30: CardProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/layout/Card.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "6fcadb004591b0dd",
-      "message": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx:20: CollapsibleBlockFrameProps.contentClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3388,20 +3542,6 @@
       "fingerprint": "7576c95ae4bc6760",
       "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:105: BusinessCascadingSubmenuSectionProps 展开了 DOM 全属性面（ComponentPropsWithoutRef）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "775035211980f447",
-      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:83: CascadingMenuProps.anchorClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "7ef11855f2e9f94e",
-      "message": "packages/ui/src/primitives/layout/List.tsx:10: ListProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/layout/List.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3440,24 +3580,10 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "893b19bef29348ed",
-      "message": "packages/ui/src/product/layout/ActionCard.tsx:54: ActionCardProps.iconClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/layout/ActionCard.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "8c9ccf93af8aa15f",
       "message": "packages/ui/src/primitives/layout/RowCol.tsx:41: RowProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/layout/RowCol.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "8ca95831c2d12bfa",
-      "message": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx:36: SettingsPanelDialogProps.bodyClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3475,38 +3601,10 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "95b5203da0c0ce55",
-      "message": "packages/ui/src/primitives/forms/Select.tsx:50: SelectProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/Select.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "9a3665e12ad233bc",
-      "message": "packages/ui/src/primitives/forms/Calendar.tsx:119: CalendarRangeProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "9ac0d1b56a063dca",
-      "message": "packages/ui/src/product/layout/ActionCard.tsx:56: ActionCardProps.actionsClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/layout/ActionCard.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "9c624d9a3672ea85",
       "message": "packages/ui/src/primitives/display/Spin.tsx:26: SpinProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/display/Spin.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "a3ab67bcd3d08a35",
-      "message": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx:19: CollapsibleBlockFrameProps.headerClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/layout/CollapsibleBlockFrame.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3531,24 +3629,10 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "a775f86b73e65264",
-      "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:32: BusinessCascadingMenuSelectedIndicatorProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "a79b5aeeef191f17",
       "message": "packages/ui/src/primitives/layout/Grid.tsx:46: GridProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/layout/Grid.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "a8ebeaeec8f1c383",
-      "message": "packages/ui/src/primitives/forms/Calendar.tsx:314: CalendarDateRangePickerProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3559,20 +3643,6 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "aaa4e6232df99784",
-      "message": "packages/ui/src/product/layout/TopBarControlFrame.tsx:21: TopBarControlSlotProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/layout/TopBarControlFrame.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "ab1ae91fe0ea536a",
-      "message": "packages/ui/src/primitives/layout/HoverRevealRow.tsx:28: HoverRevealRowProps.revealClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/layout/HoverRevealRow.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "adc694fdc2b623ad",
       "message": "packages/ui/src/primitives/overlays/Dialog.tsx:41: DialogContentProps 展开了 DOM 全属性面（ComponentPropsWithoutRef）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
@@ -3580,59 +3650,10 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "b3863dd406c245c3",
-      "message": "packages/ui/src/primitives/forms/Calendar.tsx:201: CalendarDatePickerProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/Calendar.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "b827ac74e7cbc313",
-      "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:50: BusinessCascadingMenuItemProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "bdac29e5c186fa63",
       "message": "packages/ui/src/product/layout/ActionCard.tsx:120: ActionCardCodeProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/product/layout/ActionCard.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "be89ce470bd90e78",
-      "message": "packages/ui/src/primitives/layout/DataTable.tsx:105: DataTableProps.tableClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/layout/DataTable.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "becd4962ccc7a11d",
-      "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:30: TooltipContentProps.arrowClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "bf4c2f127ee26d7c",
-      "message": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx:35: SettingsPanelDialogProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/SettingsPanelDialog.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "bfe31cfed6e0ab08",
-      "message": "packages/ui/src/primitives/forms/SegmentedControl.tsx:20: SegmentedControlProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/forms/SegmentedControl.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "c19879b6898c018f",
-      "message": "packages/ui/src/primitives/layout/DataTable.tsx:104: DataTableProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/layout/DataTable.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3647,13 +3668,6 @@
       "fingerprint": "cc5938a275a6136e",
       "message": "packages/ui/src/primitives/layout/Stack.tsx:35: StackProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/layout/Stack.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "cc70261782b95eed",
-      "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:110: BubbleTooltipProps.contentClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3678,13 +3692,6 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "d868db7f3ef53351",
-      "message": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx:54: BusinessCascadingMenuItemProps.labelClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/menus/BusinessCascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "d869ce9ab4010d7b",
       "message": "packages/ui/src/product/layout/ActionCard.tsx:43: ActionCardProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
@@ -3696,13 +3703,6 @@
       "fingerprint": "e69740801451a9fa",
       "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:28: TooltipContentProps 展开了 DOM 全属性面（ComponentPropsWithoutRef）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "e80c918f35039cac",
-      "message": "packages/ui/src/product/layout/TopBarControlFrame.tsx:14: TopBarControlFrameProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/product/layout/TopBarControlFrame.tsx"
     },
     {
       "checkId": "velaros/ui-component-form-closure",
@@ -3727,24 +3727,605 @@
     },
     {
       "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "f73a99a2348f96a6",
-      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:86: CascadingMenuProps.className 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
-      "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/class-style-passthrough",
-      "fingerprint": "fa9270e667e7e1d5",
-      "message": "packages/ui/src/primitives/overlays/Tooltip.tsx:111: BubbleTooltipProps.arrowClassName 是 className/style 透传逃生口——§12.9 禁。 形态由封闭 variant 枚举 + CSS 变量单源表达，勿开外部覆盖口。",
-      "file": "packages/ui/src/primitives/overlays/Tooltip.tsx"
-    },
-    {
-      "checkId": "velaros/ui-component-form-closure",
       "ruleId": "velaros/ui-component-form-closure/ui-component-form-closure/dom-spread",
       "fingerprint": "ff63578c5623bc5b",
       "message": "packages/ui/src/primitives/layout/Steps.tsx:34: StepsProps 展开了 DOM 全属性面（ComponentProps）——§12.9 禁 ComponentProps 全展开逃生口。 组件只暴露预设形态 prop；需要转发 DOM 属性时改为在消费方本地外貌层组合，勿回灌组件库。",
       "file": "packages/ui/src/primitives/layout/Steps.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "02971e93ab33e596",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchCommandPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchCommandPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "02dd544ac950e5d2",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/HistoryTimeline.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/HistoryTimeline.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "082a9beb7ef41740",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchesView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchesView.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "0c6dbe7fc29f0d7a",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchChatChangePreviewPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchChatChangePreviewPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "102c5d091c3a2df4",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchEditorNavigationState.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchEditorNavigationState.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "116a7e4def3d732c",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/actions/LanguagePluginRecommendations.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/actions/LanguagePluginRecommendations.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "168969fee62cae94",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchLanguageServiceInsights.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchLanguageServiceInsights.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "16c18fbaeb3062f6",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorFindBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorFindBar.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "19e66bda13b7f829",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectWindowActions.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectWindowActions.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "1c98b68213a46c41",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphDialog.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphDialog.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "1f28e215f08239ef",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/actions/ActionPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks / @utils）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "2008a62e07a0bd2a",
+      "message": "apps/desktop/src/renderer/src/features/workbench/LightEditorPagePresentation.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/LightEditorPagePresentation.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "247f4c8b8cfb701c",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime / @utils）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "26bfac34aaef53c0",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelFileDiffPreview.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelFileDiffPreview.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "2c6478b2b489767b",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useOpenWorkbenchProjectFromWorkspaceRoot.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useOpenWorkbenchProjectFromWorkspaceRoot.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "2d5907fb64c213b7",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/WorkbenchUnifiedDiffRows.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/WorkbenchUnifiedDiffRows.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "307bc107d792e435",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "32b592cfbd05b381",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/workbenchEditorLanguageFeatureClasses.ts: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/workbenchEditorLanguageFeatureClasses.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "32fa49911e4440d1",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "39a7897bfdeaba54",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitState.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitState.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "3a32b9794dd5ddb7",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/aiChanges/WorkbenchAiChangesPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/aiChanges/WorkbenchAiChangesPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "3effa0ab8fb666e6",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/FileHistoryView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/FileHistoryView.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "426a0e3c7f758ec1",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchAutomationShield.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchAutomationShield.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "44ed4490e1bc56d0",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitDiffPreview.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitDiffPreview.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "4547799513626c8a",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectIndexController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectIndexController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "45d2f6b700bfe57d",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorTabBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorTabBar.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "49b13c998f43f11b",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "4b265f3f0368b5cc",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/files/FileTree.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/files/FileTree.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "4ff877d8294975d0",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchTopRunControl.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchTopRunControl.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "521f142dec0b8445",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/files/FilePanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @components / @utils）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/files/FilePanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "56c5bba3fbe472df",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectManager.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectManager.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "571e38ead72e249e",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchBox.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchBox.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "5747faf817a06c7d",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/ReadOnlyDiffCodeMirror.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/ReadOnlyDiffCodeMirror.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "5b37839af7b647ef",
+      "message": "apps/desktop/src/renderer/src/features/workbench/StandaloneWorkbenchPagePresentation.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/StandaloneWorkbenchPagePresentation.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "5d7026bcbeab25ab",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/embedded/WorkbenchEmbeddedSessionChangesPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/embedded/WorkbenchEmbeddedSessionChangesPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "5d7bb3385dc063c7",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/CodeMirrorEditor.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "5e861db47983b753",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/chat/WorkbenchChatPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（@/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/chat/WorkbenchChatPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "6406c56a520de674",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/files/FileSearchResults.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/files/FileSearchResults.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "6465d771733d69e7",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/files/FileTreeRow.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/files/FileTreeRow.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "663e8c1b0bdf077d",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/StatusBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/StatusBar.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "671965956a138ad3",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectSessionPersistence.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectSessionPersistence.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "695e8b7fb32759b6",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphCanvas.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphCanvas.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "69b1f5ad32657263",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/RightToolStrip.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/RightToolStrip.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "6b53e8664ff56cae",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchTerminalToolChrome.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchTerminalToolChrome.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "6dd102c0186c6001",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchEditorAutosave.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchEditorAutosave.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "7061f0061bbe71fa",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelWorkingTreeView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelWorkingTreeView.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "720ab1468e1428ae",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/WorkbenchContextMenu.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/WorkbenchContextMenu.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "72fe164dbc30b678",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorBreadcrumbBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorBreadcrumbBar.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "7a093b2d8e103e52",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useFileTreeActions.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useFileTreeActions.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "8205025f92bdf83a",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorGoToLineBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorGoToLineBar.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "855c46519c731552",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/TopToolbar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @components）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/TopToolbar.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "8a4a8306a78032a3",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchOfficeFilePanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchOfficeFilePanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "8d6024d93cc97cb3",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/project/QuickOpen.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/project/QuickOpen.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "8feafaef8ec28bdb",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "90a56029da538f35",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useLightEditorPageModel.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useLightEditorPageModel.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "9278c8e57bed731f",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "9297d1c88cd8301d",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelChangeGroups.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelChangeGroups.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "943951507f4d3c64",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/settings/WorkbenchSettingsDialog.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/settings/WorkbenchSettingsDialog.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "99664c28dec55d4f",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/issues/WorkbenchIssuesPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/issues/WorkbenchIssuesPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "9b006eeb617c3e22",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/ReadOnlyWorkbenchCode.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/ReadOnlyWorkbenchCode.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "9dd66d39932c1493",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "9fbd4658c94cdfd7",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useCodeGraphResourceAvailability.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useCodeGraphResourceAvailability.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "a40e2baaa2429c5c",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchTreeController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchTreeController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "a457e3ce4b377061",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "a49c7fdb57c6cb07",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchConsoleOutputLine.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchConsoleOutputLine.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "a4f865f79e120e46",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchLightFilePanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchLightFilePanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "b4f0e1f2501d93e1",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/CodeInsightPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/CodeInsightPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "b677edade0fc8880",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchChangesPanel.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchChangesPanel.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "c04277282ef68876",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelLogView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelLogView.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "c0ff5faee1e4f54c",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchList.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchList.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "c17b61ed596d7183",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanelChangeGroups.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanelChangeGroups.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "c96e17f628f9f5cf",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/CommandPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/CommandPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "cab3c1f14b88510d",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchMutationController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchMutationController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "ce908a8d793ff0f2",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchCommandController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchCommandController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "d40c50e8937cc7a3",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchCommitPanel.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchCommitPanel.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "d4e8ec4227a8e18b",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitChangeActions.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitChangeActions.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "d5dfff555ffba4d2",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchContentSearchController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchContentSearchController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "d87fdfdc256cbc41",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectAiIndexDetailsDialog.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectAiIndexDetailsDialog.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "de6d47eae912f226",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "e36a79fdedd7f108",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchSearchController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchSearchController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "e47c1b127310bff7",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanelActions.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanelActions.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "e85d92be933f9072",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/embedded/WorkbenchEmbeddedKernel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @components）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/embedded/WorkbenchEmbeddedKernel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "f3c611f71e55730b",
+      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchEditorController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchEditorController.ts"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "f765ab682624829b",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/GitDiffEditorPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/GitDiffEditorPanel.tsx"
+    },
+    {
+      "checkId": "velaros/workbench-product-boundary",
+      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
+      "fingerprint": "f92514b8e290c5ad",
+      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorFileDiagnosticSummary.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
+      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorFileDiagnosticSummary.tsx"
     }
   ]
 }
