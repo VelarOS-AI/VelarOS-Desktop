@@ -1579,13 +1579,6 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "bfaa21411b57363b",
-      "message": "apps/desktop/src/main/agent/SubAgentDispatcher.ts:590: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/agent/SubAgentDispatcher.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "c9909d8afc2279b8",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:484: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
@@ -1782,13 +1775,6 @@
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "d2c470643a16da65",
-      "message": "apps/desktop/src/main/agent/SubAgentDispatcher.ts:508: \"typeConfig.customAgentId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/main/agent/SubAgentDispatcher.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
       "fingerprint": "d6e2dd5371b93ab9",
       "message": "packages/core/src/utils/nullish.ts:15: \"value ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "packages/core/src/utils/nullish.ts"
@@ -1799,13 +1785,6 @@
       "fingerprint": "d6fb9347c784b1cb",
       "message": "apps/desktop/src/main/workspace/workbench/TerminalSessions.ts:96: \"scan.cwd ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/main/workspace/workbench/TerminalSessions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "d8955d0786995fd5",
-      "message": "apps/desktop/src/main/agent/SubAgentDispatcher.ts:333: \"customAgent?.readonly ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/main/agent/SubAgentDispatcher.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
