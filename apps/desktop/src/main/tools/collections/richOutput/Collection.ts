@@ -1,7 +1,8 @@
+import { gitHistoryTools } from '@velaros/agent-runtime'
+
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { artifactTools } from './Artifacts.tool'
-import { gitHistoryTools } from './GitHistory.tool'
 
 /**
  * general 分类下的富输出工具。

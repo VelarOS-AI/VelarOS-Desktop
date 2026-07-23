@@ -1,20 +1,20 @@
 import {
+  activeDirectiveTools,
+  agentWorkflowTools,
   backgroundJobTools,
+  categoriesTools,
   confirmationTools,
   contextDistillTools,
+  contextRetrievalTools,
+  dispatchAgentTools,
+  goalTools,
+  plansTools,
 } from '@velaros/agent-runtime'
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
-import { activeDirectiveTools } from './ActiveDirectives.tool'
-import { agentWorkflowTools } from './AgentWorkflow.tool'
-import { categoriesTools } from './Categories.tool'
 import { cliConnectorTools } from './CliConnectors'
-import { contextRetrievalTools } from './ContextRetrieval.tool'
-import { dispatchAgentTools } from './DispatchAgent.tool'
 import { flagTaskTools } from './FlagTask.tool'
-import { goalTools } from './Goals.tool'
-import { plansTools } from './Plans.tool'
 import { proposalTools } from './Proposals.tool'
 import { scheduledTaskProposalTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'

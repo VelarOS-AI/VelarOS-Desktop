@@ -2,7 +2,8 @@
 
 
 
-import { normalizeSnippet, truncateText } from './Helpers'
+import { normalizeSnippet, truncateText } from '@velaros/agent-runtime'
+
 import {
   normalizeUrlForDedup,
 } from './WebCache'

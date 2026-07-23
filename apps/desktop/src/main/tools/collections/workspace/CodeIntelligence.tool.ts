@@ -3,15 +3,15 @@
  */
 import { z } from 'zod'
 
+import { codingAnalysisTools } from '@velaros/agent-runtime'
+import { defineWorkspaceVelaTool } from '@velaros/agent-runtime'
 import { toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { codeIntelligenceService } from '../../../codeIntelligence/Runtime'
 
-import { codingAnalysisTools } from './Analysis.tool'
 import { executeLanguageServiceAction } from './CodeIntelligenceFallback'
 import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
-import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string; limit?: number }>(
   {

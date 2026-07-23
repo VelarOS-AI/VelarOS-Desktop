@@ -1,11 +1,10 @@
+import { normalizeSnippet, truncateText } from '@velaros/agent-runtime'
 import { isArray, isNotNull,isNumber, isObject, isString, optionalWhen, optionalWhenLazy, trimmedStringOrEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
 import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { env } from '../../../EnvSchema'
-
-import { normalizeSnippet, truncateText } from './Helpers'
 
 type TavilySearchDepth = 'basic' | 'advanced'
 type TavilyTransport = { kind: 'provider-script'; provider?: ChatProviderId } | { kind: 'tavily' }

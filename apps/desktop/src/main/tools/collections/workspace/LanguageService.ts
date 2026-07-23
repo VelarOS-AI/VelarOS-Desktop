@@ -1,8 +1,8 @@
+import type { WorkspaceToolContext } from '@velaros/agent-runtime'
 import { isEmpty, isPresent,optionalWhenLazy, toNullable } from '@velaros/core'
 
-import type { VelaTool } from './Types'
 
-export type LanguageToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
+export type LanguageToolContext = WorkspaceToolContext
 
 export interface LanguageQueryInput extends Record<string, any> {
   path?: string

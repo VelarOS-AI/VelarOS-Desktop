@@ -1,14 +1,14 @@
 import { z } from 'zod'
 
+import { assertSafeHttpFetchUrl } from '@velaros/agent-runtime'
+import { normalizeSnippet, truncateText } from '@velaros/agent-runtime'
 import { AppError, isBlank, isEmpty, isNumber, isPresent,optionalWhenLazy } from '@velaros/core'
 
-import { assertSafeHttpFetchUrl } from '../../network/FetchSafety'
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
 
-import { normalizeSnippet, truncateText } from './Helpers'
 import {
   getCachedSource,
   pruneSourceCache,

@@ -1,13 +1,14 @@
+import { codingSessionEditLogTools } from '@velaros/agent-runtime'
+import { codingExecuteTools } from '@velaros/agent-runtime'
+import { codingGitTools } from '@velaros/agent-runtime'
+import { workspaceKernelTools } from '@velaros/agent-runtime'
+import { wsTool } from '@velaros/agent-runtime'
+import { codingProjectInspectTools } from '@velaros/agent-runtime'
+import { ideRefactorTools } from '@velaros/agent-runtime'
+
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { codeIntelligenceTools } from './CodeIntelligence.tool'
-import { codingSessionEditLogTools } from './EditLog.tool'
-import { codingExecuteTools } from './Execute.tool'
-import { codingGitTools } from './Git.tool'
-import { workspaceKernelTools } from './Kernel.tool'
-import { wsTool } from './KernelToolShared'
-import { codingProjectInspectTools } from './ProjectInspect.tool'
-import { ideRefactorTools } from './Refactor.tool'
 
 /**
  * 工作区巡检工具 —— 内核导航。

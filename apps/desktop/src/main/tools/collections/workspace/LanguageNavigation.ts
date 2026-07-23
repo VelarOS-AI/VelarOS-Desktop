@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { WorkspaceToolContext } from '@velaros/agent-runtime'
+
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
@@ -15,7 +17,6 @@ import {
 } from './LanguageService'
 import { DefaultNavigationLimit as DefaultLimit } from './LanguageService'
 import { pythonLanguageService } from './PythonNavigation'
-import type { VelaTool } from './Types'
 
 export { DefaultLimit }
 export const DefaultMaxDepth = 12
@@ -138,7 +139,7 @@ export async function analyzeImpactWithService(
     extensions?: string[]
     maxDepth?: number
   },
-  ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1]
+  ctx: WorkspaceToolContext
 ): Promise<{
   language: string
   definitions: LanguageSymbolRecord[]

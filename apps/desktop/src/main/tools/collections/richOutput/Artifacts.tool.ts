@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 
 import { z } from 'zod'
 
+import { toolRequiresWorkspace } from '@velaros/agent-runtime'
 import { toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
@@ -13,7 +14,6 @@ import { defineVelaTool } from '../../ToolTypes'
 
 import type { ProduceArtifactInput } from './Artifacts'
 import { artifactTypeSchema, normalizeArtifactType, resolveArtifactPath, resolveSourcePath } from './Artifacts'
-import { toolRequiresWorkspace } from './Helpers'
 
 /** 把生成内容或已有文件导出到工作区交付目录。 */
 const produceArtifact = defineVelaTool<ProduceArtifactInput>({
