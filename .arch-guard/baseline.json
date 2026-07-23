@@ -11,30 +11,9 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "0b985109a97d886d",
-      "message": "packages/core/src/utils/ForgivingSchema.ts:25: `as unknown as …` double-cast bridge on \"z .number() .transform((value) => Math.min(max, Math.max(min, Math.round(value)…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/core/src/utils/ForgivingSchema.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "0c22a891efdfbe2f",
       "message": "packages/agent-runtime/src/agent/context/contextRefEnvelope.ts:114: `as unknown as …` double-cast bridge on \"record as unknown as ContextRefEnvelope\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/context/contextRefEnvelope.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "18b259d594cf07e3",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:318: `as unknown as …` double-cast bridge on \"event as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "1f568d8f6dcfe945",
-      "message": "packages/core/src/utils/ForgivingSchema.ts:39: `as unknown as …` double-cast bridge on \"schema .optional() .transform((value) => (value === undefined || value === null…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/core/src/utils/ForgivingSchema.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -63,20 +42,6 @@
       "fingerprint": "35da7d16928c935a",
       "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720: `as unknown as …` double-cast bridge on \"enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptState…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "36edabf080ab8611",
-      "message": "apps/desktop/src/main/tools/collections/workspace/workspaceToolMiddleware.ts:194: `as unknown as …` double-cast bridge on \"input as unknown as Parameters<typeof buildEditPreflight>[1]\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/tools/collections/workspace/workspaceToolMiddleware.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "374ce231b1798ed8",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:410: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -137,37 +102,9 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "ac15c1c113413bdd",
-      "message": "packages/model-runtime/src/ProviderScriptRegistry.ts:494: `as unknown as …` double-cast bridge on \"generated as unknown as ProviderScriptDefinition\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/model-runtime/src/ProviderScriptRegistry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "acf5c26766415489",
-      "message": "packages/model-runtime/src/ProviderScriptRegistry.ts:481: `as unknown as …` double-cast bridge on \"generated as unknown as ProviderScriptDefinition\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/model-runtime/src/ProviderScriptRegistry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "bc41534548667f92",
       "message": "apps/desktop/src/renderer/src/features/chat/surfaces/ChatDebugPaneSurface.tsx:114: `as unknown as …` double-cast bridge on \"debugPaneModel.workspaceCrewDebugSnapshot as unknown as Nullable<CrewDebugSnaps…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/features/chat/surfaces/ChatDebugPaneSurface.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "bc56a9d12ba517f1",
-      "message": "packages/model-runtime/src/ProviderScriptRegistry.ts:497: `as unknown as …` double-cast bridge on \"candidate as unknown as ProviderScriptDefinition\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/model-runtime/src/ProviderScriptRegistry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "c740a56d8209b3c6",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:435: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -200,13 +137,6 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "e3c9075a21fb9533",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:440: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "f168759569c7f1d0",
       "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:231: `as unknown as …` double-cast bridge on \"tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
@@ -224,13 +154,6 @@
       "fingerprint": "ff77f352de0a409f",
       "message": "packages/agent-runtime/src/agent/StreamTurn.ts:353: `as unknown as …` double-cast bridge on \"compiledRequest.requestFingerprint as unknown as Record< string, unknown >\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/StreamTurn.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "03a70c91d3f37e0e",
-      "message": "apps/desktop/src/main/tools/collections/builtin/Categories.ts:1727: 值位 `string | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/tools/collections/builtin/Categories.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -592,13 +515,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "620789e6cd27b6a9",
-      "message": "apps/desktop/src/main/tools/collections/workspace/ProjectInspect.ts:21: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/tools/collections/workspace/ProjectInspect.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "6472fea19226115f",
       "message": "packages/agent-runtime/src/kernel/session-lane.ts:390: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/kernel/session-lane.ts"
@@ -753,13 +669,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "7c4740689424f1ba",
-      "message": "packages/core/src/utils/ForgivingSchema.ts:52: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/core/src/utils/ForgivingSchema.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "7de88cfe4d0ce9da",
       "message": "packages/agent-runtime/src/kernel/background-jobs.ts:750: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
@@ -872,13 +781,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "aaa19d9854f89a18",
-      "message": "packages/core/src/utils/ForgivingSchema.ts:52: 值位 `T | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/core/src/utils/ForgivingSchema.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "aaa1ef2f38e09f53",
       "message": "apps/desktop/src/main/tools/collections/workspace/JsTsNavigation.ts:225: 值位 `ts.ImportClause | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/tools/collections/workspace/JsTsNavigation.ts"
@@ -952,13 +854,6 @@
       "fingerprint": "bd066619840684e1",
       "message": "apps/desktop/src/renderer/src/components/debug/context/contextOSPresentationModel.ts:26: 值位 `T | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/components/debug/context/contextOSPresentationModel.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "c33c9a9c5de8a4c4",
-      "message": "apps/desktop/src/main/tools/collections/workspace/Helpers.ts:14: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/tools/collections/workspace/Helpers.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -1110,13 +1005,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "ef99654fd05df3e9",
-      "message": "apps/desktop/src/main/tools/collections/builtin/Categories.ts:1179: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/tools/collections/builtin/Categories.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "f1eab2c2cb5ace2c",
       "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:1072: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
@@ -1201,44 +1089,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "33cf84c858b03fd9",
-      "message": "apps/desktop/src/main/hooks/VelarHookRuntime.ts:59: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/hooks/VelarHookRuntime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "42f0c73abf4a0f28",
-      "message": "apps/desktop/src/main/storage/scheduler/ScheduledTaskTranscriptStore.ts:85: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/scheduler/ScheduledTaskTranscriptStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "4487cc182e6f0844",
-      "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:735: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
       "fingerprint": "4b4ae6d9d3f5505f",
       "message": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:26: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "5f045764f3d513ce",
-      "message": "packages/core/src/utils/TurnContextLedger.ts:117: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/core/src/utils/TurnContextLedger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "69cce167c0adca48",
-      "message": "apps/desktop/src/main/workspace/workbench/TypeScriptProjectHost.ts:341: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/workspace/workbench/TypeScriptProjectHost.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1312,27 +1165,6 @@
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "f74baa02a03fecc3",
-      "message": "apps/desktop/src/main/scheduler/ScheduledTaskRepository.ts:246: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/scheduler/ScheduledTaskRepository.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "02d2488f18ec318b",
-      "message": "apps/desktop/src/main/storage/chat/StateStore.ts:260: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/StateStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "06f21eac7fab0110",
-      "message": "apps/desktop/src/main/storage/chat/ActiveContextStore.ts:285: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/ActiveContextStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "122e7357ce730ae1",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:810: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
@@ -1341,51 +1173,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "12ce46c96f2c2181",
-      "message": "apps/desktop/src/main/browser/BrowserUserScriptService.ts:198: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/browser/BrowserUserScriptService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "150d26d9f90aed09",
-      "message": "apps/desktop/src/main/system/IpcHelpers.ts:232: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/system/IpcHelpers.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "1ad38fa2f7ee7074",
-      "message": "apps/desktop/src/main/storage/core/TempScratch.ts:28: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/core/TempScratch.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "1c05ab05cd62b370",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts:275: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "1c86a0a47c442291",
-      "message": "apps/desktop/src/main/chat/Ipc.ts:258: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/chat/Ipc.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "1ce736ec35504958",
-      "message": "packages/office-tools/src/pdf.tool.ts:179: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/office-tools/src/pdf.tool.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "1e97cdf326d4f161",
-      "message": "apps/desktop/src/main/storage/chat/ActiveContextStore.ts:288: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/ActiveContextStore.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1411,23 +1201,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "2d53365343fb1d18",
-      "message": "apps/desktop/src/main/storage/chat/StateStore.ts:263: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/StateStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "362c78d78d4079a7",
       "message": "packages/agent-runtime/src/agent/SoloPromptHistoryPreparer.ts:65: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "packages/agent-runtime/src/agent/SoloPromptHistoryPreparer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "38e8fec6658ae023",
-      "message": "apps/desktop/src/main/resources/AppResourcePluginInstaller.ts:162: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/resources/AppResourcePluginInstaller.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1439,20 +1215,6 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "3d4fc6b363a1d5e1",
-      "message": "packages/office-tools/src/pdf.tool.ts:123: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/office-tools/src/pdf.tool.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "4a3c773bd0378947",
-      "message": "apps/desktop/src/main/system/IpcHelpers.ts:207: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/system/IpcHelpers.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "583704bd335c9d09",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:796: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
@@ -1460,30 +1222,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "634cc3211a34cdb3",
-      "message": "apps/desktop/src/main/resources/LanguageGrammarInstaller.ts:166: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/resources/LanguageGrammarInstaller.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "63ae583628183fa7",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:950: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "67e524af11a704b1",
-      "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:609: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "722d0afbcc7fc96b",
-      "message": "packages/office-tools/src/markitdownTool.ts:242: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/office-tools/src/markitdownTool.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1502,37 +1243,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "821478c043a423c9",
-      "message": "apps/desktop/src/main/storage/chat/ActiveContextStore.ts:817: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/ActiveContextStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "8a6da897efca2bcd",
-      "message": "apps/desktop/src/main/resources/AirJellyInjectorRuntime.ts:64: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/resources/AirJellyInjectorRuntime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "8b8d775fa2fe9e19",
-      "message": "packages/office-tools/src/pdf.tool.ts:350: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/office-tools/src/pdf.tool.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "9f74404aa4a4d7d3",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:990: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "a6bde62ff6f8d720",
-      "message": "packages/office-tools/src/previewTool.ts:624: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/office-tools/src/previewTool.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1544,37 +1257,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "b0427317d6fdba32",
-      "message": "apps/desktop/src/main/workspace/storage/commands/Helpers.ts:161: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/workspace/storage/commands/Helpers.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "b445b76e61aa67e9",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:811: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "b78af8c4db047cf9",
-      "message": "apps/desktop/src/main/workspace/sandbox/WritebackCoordinator.ts:150: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/workspace/sandbox/WritebackCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "b9dc9a6679c5cd34",
-      "message": "apps/desktop/src/main/system/IpcHelpers.ts:201: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/system/IpcHelpers.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "bf0265377c38392e",
-      "message": "apps/desktop/src/main/system/IpcHelpers.ts:163: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/system/IpcHelpers.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1586,20 +1271,6 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "cca1905db458f10a",
-      "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:159: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "d32f2d75f5fe2343",
-      "message": "packages/office-tools/src/officeShared.ts:580: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "packages/office-tools/src/officeShared.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "e761d36bc5baad51",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:83: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
@@ -1607,30 +1278,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "eaa937dfd45d18e2",
-      "message": "apps/desktop/src/main/external-agent/ProviderWorkspaceCatalog.ts:103: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/external-agent/ProviderWorkspaceCatalog.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "fa9d8c815a74a9dd",
-      "message": "apps/desktop/src/main/workspace/sandbox/WritebackCoordinator.ts:153: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/workspace/sandbox/WritebackCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "fb6ce5f57c598bdf",
       "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:560: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "fc846c4605c0c01b",
-      "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:156: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
@@ -1654,13 +1304,6 @@
       "file": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts"
     },
     {
-      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
-      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
-      "fingerprint": "93c35f3a411aa4d1",
-      "message": "apps/desktop/src/main/tools/collections/workspace/Helpers.ts:101: 无意义透传封装 \"isGitToolAvailable(…) → hasActiveProjectWorkspace(…)\"。改为直接调用 hasActiveProjectWorkspace 或使用 export 再导出。",
-      "file": "apps/desktop/src/main/tools/collections/workspace/Helpers.ts"
-    },
-    {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
       "fingerprint": "0c51363f6d9bc50c",
@@ -1680,13 +1323,6 @@
       "fingerprint": "13aac33aea7538a6",
       "message": "packages/ui/src/primitives/overlays/Popover.tsx:436: \"parentPopoverLayerId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "packages/ui/src/primitives/overlays/Popover.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "2c84dcc22e3d3007",
-      "message": "packages/model-runtime/src/AgentModelResolver.ts:443: \"toNullable(input.reasoningLevel) ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "packages/model-runtime/src/AgentModelResolver.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
@@ -1750,13 +1386,6 @@
       "fingerprint": "b5fe6ee30f32d08e",
       "message": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:70: \"model.overview.pressureKind ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "c0dca375e75cfad4",
-      "message": "packages/model-runtime/src/AgentModelResolver.ts:312: \"toNullable(reasoningLevel) ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "packages/model-runtime/src/AgentModelResolver.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",

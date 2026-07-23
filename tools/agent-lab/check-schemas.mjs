@@ -17,11 +17,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { AgentWorkflowRuntime } from '@velaros/agent-runtime'
+import { AgentWorkflowRuntime,agentWorkflowSchema } from '@velaros/agent-runtime'
 import { SubAgentBlockedToolNames } from '@velaros/core/constants/subAgent'
 import { createToolSchemaBundle } from '@velaros/core/tool-contract'
-
-import { agentWorkflowSchema } from '../../apps/desktop/src/main/tools/collections/builtin/AgentWorkflow'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RepoRoot = resolve(HERE, '..', '..')
