@@ -14,7 +14,7 @@
     }
   },
   "include": [
-    "apps/desktop/src/**/*.ts",
-    "apps/desktop/src/**/*.d.ts"
+    "src/**/*.ts",
+    "src/**/*.d.ts"
   ]
 }
