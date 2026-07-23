@@ -71,15 +71,16 @@
 
 ## 入口文件
 
-- `packages/browser-runtime/src/BrowserPageDriver.ts`
-- `packages/browser-runtime/src/CdpBrowserPageDriver.ts`
-- `packages/browser-runtime/src/CdpExternalBrowserLauncher.ts`
-- `packages/browser-runtime/src/CdpWebSocketTransport.ts`
+- `packages/browser-core/src/BrowserPageDriver.ts`（host 无关 driver 契约）
+- `packages/browser-runtime/src/ElectronWebContentsBrowserPageDriver.ts`（Electron webview driver 实现）
+- `packages/browser-core/src/CdpBrowserPageDriver.ts`
+- `packages/browser-core/src/CdpExternalBrowserLauncher.ts`
+- `packages/browser-core/src/CdpWebSocketTransport.ts`
 - `packages/browser-runtime/src/ElectronBrowserRuntime.ts`
-- `packages/browser-runtime/src/BrowserActivityCoordinator.ts`
+- `packages/browser-core/src/BrowserActivityCoordinator.ts`
 - `packages/browser-runtime/src/BrowserSessionManager.ts`
 - `packages/browser-runtime/src/BrowserPageWaiter.ts`
-- `packages/browser-runtime/src/BrowserWorkspaceArtifactManager.ts`
+- `packages/browser-core/src/BrowserWorkspaceArtifactManager.ts`
 - `src/main/agent/context/BrowserActionPolicy.ts`
 - `packages/browser-tools/src/Collection.ts`
 - `packages/browser-tools/src/RecipeTools.ts`

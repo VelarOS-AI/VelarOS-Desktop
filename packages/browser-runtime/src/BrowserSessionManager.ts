@@ -1,5 +1,9 @@
 import type electron from 'electron'
 
+import {
+  BrowserPendingEventsBroker,
+  buildSameViewNavigationBridgeScript,
+} from '@velaros/browser-core'
 import { isNumber, isPlainObject, isString,isTrue, numberOrNull, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -15,7 +19,6 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { type BrowserPageWaiter } from './BrowserPageWaiter'
-import { BrowserPendingEventsBroker } from './BrowserPendingEventsBroker'
 import {
   type BrowserPermissionRequestHandler,
   type BrowserSession,
@@ -23,7 +26,6 @@ import {
   type BrowserWebAuthnAccountSelectionRequest,
   type ElectronBrowserRuntimeOptions,
 } from './BrowserRuntimeTypes'
-import { buildSameViewNavigationBridgeScript } from './BrowserSameViewNavigationBridge'
 
 interface BrowserSessionManagerOptions {
   diagnostics: BrowserDiagnosticsRecorder

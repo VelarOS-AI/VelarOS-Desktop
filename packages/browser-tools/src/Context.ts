@@ -1,4 +1,4 @@
-import { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
+import { BrowserWorkspaceArtifactManager } from '@velaros/browser-core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserPendingEventKind } from '@velaros/core/types'
 

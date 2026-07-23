@@ -1,5 +1,13 @@
 import electron from 'electron'
 
+import {
+  type BrowserPageDriver,
+  type BrowserPageDriverPointerListener,
+  type BrowserPageDriverState,
+  type BrowserPageScriptBuilder,
+  type BrowserTargetRefStore,
+  normalizeBrowserPressKeyOptions,
+} from '@velaros/browser-core'
 import { isArray, isBoolean, isEmpty, isNumber, isPlainObject, isString, toNullable,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -31,13 +39,6 @@ import type {
   BrowserViewportResult,
 } from '@velaros/core/types'
 
-import { normalizeBrowserPressKeyOptions } from './BrowserKeyChord'
-import type {
-  BrowserPageDriver,
-  BrowserPageDriverPointerListener,
-  BrowserPageDriverState,
-} from './BrowserPageDriver'
-import type { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
 import type { BrowserPageWaiter } from './BrowserPageWaiter'
 import {
   type BrowserRuntimeKernel,
@@ -47,7 +48,6 @@ import {
   type ExternalBrowserPageSession,
 } from './BrowserRuntimeInternals'
 import { type BrowserSession, DEFAULT_BROWSER_VIEWPORT } from './BrowserRuntimeTypes'
-import type { BrowserTargetRefStore } from './BrowserTargetRefStore'
 
 interface BrowserPointerPoint {
   x: number

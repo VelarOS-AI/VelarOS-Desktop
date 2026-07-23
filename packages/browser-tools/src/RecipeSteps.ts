@@ -1,4 +1,4 @@
-import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
+import { BrowserPageScriptBuilder } from '@velaros/browser-core'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 

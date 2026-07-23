@@ -3,6 +3,13 @@ import { dirname } from 'node:path'
 
 import electron from 'electron'
 
+import {
+  type BrowserPageDriver,
+  type BrowserPageDriverCookie,
+  type BrowserPageDriverState,
+  type BrowserPageScriptBuilder,
+  type BrowserTargetRefStore,
+} from '@velaros/browser-core'
 import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNonBlankString, isNotNull, isNumber, isPlainObject, isString, isTrue, optionalWhen, toNullable,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -47,12 +54,6 @@ import type {
 
 import type { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import type { BrowserInteractionEngine } from './BrowserInteractionEngine'
-import type {
-  BrowserPageDriver,
-  BrowserPageDriverCookie,
-  BrowserPageDriverState,
-} from './BrowserPageDriver'
-import type { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
 import type { BrowserPageWaiter } from './BrowserPageWaiter'
 import {
   type BrowserRuntimeKernel,
@@ -64,7 +65,6 @@ import {
   resolveWorkspaceFilePath,
 } from './BrowserRuntimeInternals'
 import type { BrowserSession } from './BrowserRuntimeTypes'
-import type { BrowserTargetRefStore } from './BrowserTargetRefStore'
 
 type ElectronNetFetchOptions = Parameters<typeof electron.net.fetch>[1] & {
   session?: Electron.Session

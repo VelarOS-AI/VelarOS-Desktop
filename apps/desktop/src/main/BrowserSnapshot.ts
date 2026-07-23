@@ -2,7 +2,7 @@
 import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
-} from '@velaros/browser-runtime'
+} from '@velaros/browser-core'
 import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros/core/types'

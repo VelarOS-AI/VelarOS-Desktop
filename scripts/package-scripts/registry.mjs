@@ -27,6 +27,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/agent-runtime': '与宿主无关的 Agent 循环、提示词、Team、执行和工具运行时。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
   '@velaros/browser-composition': '受控浏览器的 renderer-neutral 产品组合协议。',
+  '@velaros/browser-core': 'host 无关的 CDP 浏览器自动化核心：页面 driver 契约、CDP driver/launcher、脚本构建器与 CdpBrowserRuntime 装配体。',
   '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
   '@velaros/browser-tools': '浏览器 Agent 工具集合。',
   '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/agent。',
@@ -34,6 +35,8 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
   '@velaros/kernel-protocol': 'kernel 契约单源包：协议版本/能力协商/契约租约/两层栈动词/会话树 entry 的 types + zod wire schema。',
   '@velaros/memory': '记忆、知识召回和上下文工具集合。',
+  '@velaros/memory-adapter-kernel':
+    'kernel↔memory 三端口胶水：turn-context 源、capture 桥、Dream 调度；宿主经 mount 一处接线。',
   '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
   '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
   '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和开发工作台工具。',

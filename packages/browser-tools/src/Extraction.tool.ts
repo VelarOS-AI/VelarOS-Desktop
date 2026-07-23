@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
+import { BrowserPageScriptBuilder } from '@velaros/browser-core'
 import { stringifyPretty } from '@velaros/core'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'

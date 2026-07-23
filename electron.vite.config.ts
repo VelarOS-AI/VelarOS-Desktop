@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => {
         externalizeDeps: {
           exclude: [
             '@velaros/agent-runtime',
+            '@velaros/browser-core',
             '@velaros/browser-tools',
             '@velaros/browser-runtime',
             '@velaros/computer-runtime',
@@ -63,6 +64,7 @@ export default defineConfig(({ mode }) => {
             '@velaros/kernel-protocol',
             '@velaros/model-runtime',
             '@velaros/memory',
+            '@velaros/memory-adapter-kernel',
             '@velaros/office-tools',
             '@velaros/system-tools',
             '@velaros/workbench',
@@ -76,7 +78,7 @@ export default defineConfig(({ mode }) => {
         // vendor 的 DevTools trace 引擎 bundle 里有懒加载 worker 的变量拼接 import，
         // 运行时不会触发，跳过 dynamic-import-vars 插件的转换检查。
         dynamicImportVarsOptions: {
-          exclude: [resolve('packages/browser-runtime/vendor/**')],
+          exclude: [resolve('packages/browser-core/vendor/**')],
         },
         rollupOptions: {
           input: {
@@ -100,6 +102,7 @@ export default defineConfig(({ mode }) => {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
           '@velaros/agent-runtime': resolve('packages/agent-runtime/src'),
+          '@velaros/browser-core': resolve('packages/browser-core/src'),
           '@velaros/browser-tools': resolve('packages/browser-tools/src'),
           '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
           '@velaros/computer-runtime': resolve('packages/computer-runtime/src'),
@@ -108,6 +111,7 @@ export default defineConfig(({ mode }) => {
           '@velaros/core': resolve('packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@velaros/model-runtime': resolve('packages/model-runtime/src'),
+          '@velaros/memory-adapter-kernel': resolve('packages/memory-adapter-kernel/src'),
           '@velaros/memory': resolve('packages/memory/src'),
           '@velaros/office-tools': resolve('packages/office-tools/src'),
           '@velaros/system-tools': resolve('packages/system-tools/src'),

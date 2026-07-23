@@ -1,5 +1,5 @@
 /// <reference path="./gifenc.d.ts" />
-import { applyPalette, GIFEncoder, quantize } from 'gifenc'
+import gifenc from 'gifenc'
 
 import { AppError } from '@velaros/core/error'
 
@@ -205,7 +205,7 @@ export function encodeScreencastFramesToGif(
   }
 
   const maxWidth = options.maxWidth ?? 800
-  const gif = GIFEncoder()
+  const gif = gifenc.GIFEncoder()
   let encodedFrames = 0
   let canvasWidth = 0
   let canvasHeight = 0
@@ -235,8 +235,8 @@ export function encodeScreencastFramesToGif(
       decoded.rgba.byteOffset,
       decoded.rgba.byteLength
     )
-    const palette = quantize(rgba, 256)
-    const indexed = applyPalette(rgba, palette)
+    const palette = gifenc.quantize(rgba, 256)
+    const indexed = gifenc.applyPalette(rgba, palette)
     gif.writeFrame(indexed, decoded.width, decoded.height, { palette, delay: delayMs })
     encodedFrames += 1
   }

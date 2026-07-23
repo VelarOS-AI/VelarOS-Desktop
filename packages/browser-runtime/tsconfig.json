@@ -12,6 +12,7 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
+      "@velaros/browser-core": ["./packages/browser-core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
       "@shared/*": ["./src/shared/*"]
     }

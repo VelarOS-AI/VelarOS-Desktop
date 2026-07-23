@@ -1,10 +1,10 @@
 import { basename } from 'node:path'
 
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import {
   BrowserWorkspaceArtifactDirectoryMap,
   BrowserWorkspaceArtifactManager,
-} from '@velaros/browser-runtime'
+} from '@velaros/browser-core'
+import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import { isPresent, stringifyPretty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'

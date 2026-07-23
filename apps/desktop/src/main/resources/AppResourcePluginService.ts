@@ -4,7 +4,7 @@ import {
   type CloakBrowserRuntimeProvider,
   cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeSpec,
-} from '@velaros/browser-runtime'
+} from '@velaros/browser-core'
 import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros/computer-runtime'
 import { isBlank,isPresent, optionalWhen } from '@velaros/core'
 import type {

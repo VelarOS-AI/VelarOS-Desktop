@@ -1,6 +1,10 @@
 import type electron from 'electron'
 
 import type {
+  CdpExternalBrowserLaunchOptions,
+  CdpExternalBrowserSession,
+} from '@velaros/browser-core'
+import type {
   BrowserNavigationHistoryRestore,
   BrowserPageDiagnosticEntry,
   BrowserUserActivityEvent,
@@ -8,11 +12,7 @@ import type {
   BrowserViewportOptions,
 } from '@velaros/core/types'
 
-import type { BrowserPageDriverFactory } from './BrowserPageDriver'
-import type {
-  CdpExternalBrowserLaunchOptions,
-  CdpExternalBrowserSession,
-} from './CdpExternalBrowserLauncher'
+import type { BrowserPageDriverFactory } from './ElectronWebContentsBrowserPageDriver'
 
 /** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */
 export const DEFAULT_BROWSER_VIEWPORT = {

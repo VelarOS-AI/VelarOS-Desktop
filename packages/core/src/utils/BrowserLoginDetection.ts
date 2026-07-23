@@ -1,17 +1,19 @@
 /**
- * 登录墙检测脚本(独立版)。
+ * 登录墙检测启发式的共享脚本片段(全仓单源)。
  *
- * 与 BrowserScreenshotEngine 截图元数据脚本里的 `detectLogin`(约 1417-1497 行)是**同一套**
- * 启发式:URL 路径 / 标题文案 / 密码框 / 登录表单 / 登录按钮 / 验证码·会话过期文案累加置信度。
- * 截图路径把它内嵌在截图元数据 IIFE 里;这里抽成独立 IIFE 表达式,供 BrowserToolResultEnhancer
- * 在 inspect_page / navigate_page 等**不截图**的观察路径上按需 `evaluateScript` 跑一遍,补上
- * 「只做 DOM 检查不截图时撞上登录墙、自动门控不触发」的缝。
- *
- * ⚠️ 改动检测启发式时,两处要同步(此文件 + BrowserScreenshotEngine.detectLogin)。返回值形状
+ * URL 路径 / 标题文案 / 密码框 / 登录表单 / 登录按钮 / 验证码·会话过期文案累加置信度,
+ * 定义 `detectLogin()`(以及它依赖的 `normalizeText` / `visible` / 若干 pattern)。返回值形状
  * 与 `BrowserLoginDetection`(@velaros/core/types)一致。
+ *
+ * 两处消费,同一份定义:
+ *  - `buildBrowserLoginDetectionScript()`(下方)把它包成独立 IIFE,供 BrowserToolResultEnhancer
+ *    在 inspect_page / navigate_page 等**不截图**的观察路径上按需 `evaluateScript` 跑一遍。
+ *  - `@velaros/browser-runtime` 的 BrowserScreenshotEngine 截图元数据脚本把它内嵌进更大的
+ *    metadata IIFE,截图时顺带产出 login 字段。
+ *
+ * ⚠️ 改动检测启发式只改这一份;两个消费点自动同步。
  */
-export function buildBrowserLoginDetectionScript(): string {
-  return `(() => {
+export const browserLoginDetectionScriptFragment = `
   const normalizeText = (value) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 500);
   const visible = (element) => {
     if (!(element instanceof Element)) return false;
@@ -101,6 +103,13 @@ export function buildBrowserLoginDetectionScript(): string {
       forms: forms.length,
     };
   };
+`
+
+/**
+ * 登录墙检测脚本(独立版):把共享启发式片段包成独立 IIFE,直接 `evaluateScript` 得到检测结果。
+ */
+export function buildBrowserLoginDetectionScript(): string {
+  return `(() => {${browserLoginDetectionScriptFragment}
   return detectLogin();
 })()`
 }

@@ -12,8 +12,8 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
-      "@velaros/browser-runtime": [
-        "./packages/browser-runtime/src/index.ts"
+      "@velaros/browser-core": [
+        "./packages/browser-core/src/index.ts"
       ],
       "@velaros/core/*": [
         "./packages/core/src/*"

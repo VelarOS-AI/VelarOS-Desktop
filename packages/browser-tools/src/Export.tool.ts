@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { BrowserPageScriptBuilder, buildBrowserPageSnapshotName } from '@velaros/browser-runtime'
+import { BrowserPageScriptBuilder, buildBrowserPageSnapshotName } from '@velaros/browser-core'
 import { stringifyPretty } from '@velaros/core'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'

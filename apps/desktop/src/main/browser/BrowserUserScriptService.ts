@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import {
   BrowserUserScriptManager,
   browserUserScriptMatchesUrl,
-} from '@velaros/browser-runtime'
+} from '@velaros/browser-core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {

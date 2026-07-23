@@ -22,12 +22,23 @@ export interface CloakBrowserRuntimeResolverOptions {
   packageResolver?: (specifier: string) => Nullable<string>
 }
 
-const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)
 const log = logRuntime.tag('CloakBrowserRuntimeResolver')
+
+// 惰性构造 require:模块顶层不做副作用,裸 import/require 本包时不触发 createRequire
+// (无宿主模块路径时会抛),只有真正解析 cloakbrowser 运行时才需要它。
+let cachedNodeRequire: Nullable<ReturnType<typeof createRequire>> = null
+function nodeRequire(): ReturnType<typeof createRequire> {
+  if (!cachedNodeRequire) {
+    cachedNodeRequire = createRequire(
+      typeof __filename === 'string' ? __filename : import.meta.url
+    )
+  }
+  return cachedNodeRequire
+}
 
 function defaultPackageResolver(specifier: string): Nullable<string> {
   try {
-    return require.resolve(specifier)
+    return nodeRequire().resolve(specifier)
   } catch (error) {
     log.debug('CloakBrowser package resolution missed', { specifier, error })
     return null
@@ -145,7 +156,7 @@ class CloakBrowserRuntimeResolver implements CloakBrowserRuntimeProvider {
 
   private readPackageJson(packageJsonPath: string): Record<string, unknown> {
     try {
-      return asRecord(require(packageJsonPath)) ?? {}
+      return asRecord(nodeRequire()(packageJsonPath)) ?? {}
     } catch (error) {
       log.debug('读取 CloakBrowser package.json 失败', { packageJsonPath, error })
       return {}

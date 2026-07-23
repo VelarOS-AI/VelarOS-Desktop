@@ -15,6 +15,7 @@
     "resolveJsonModule": true,
     "paths": {
       "@velaros/agent-runtime": ["./packages/agent-runtime/src/index.ts"],
+      "@velaros/browser-core": ["./packages/browser-core/src/index.ts"],
       "@velaros/browser-runtime": ["./packages/browser-runtime/src/index.ts"],
       "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
       "@velaros/cli": ["./packages/cli/src/index.ts"],
@@ -29,6 +30,7 @@
       "@velaros/kernel-protocol/*": ["./packages/kernel-protocol/src/*"],
       "@velaros/model-runtime": ["./packages/model-runtime/src/index.ts"],
       "@velaros/memory": ["./packages/memory/src/index.ts"],
+      "@velaros/memory-adapter-kernel": ["./packages/memory-adapter-kernel/src/index.ts"],
       "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
       "@velaros/system-tools": ["./packages/system-tools/src/index.ts"],
       "@velaros/workbench": ["./packages/workbench/src/index.ts"],

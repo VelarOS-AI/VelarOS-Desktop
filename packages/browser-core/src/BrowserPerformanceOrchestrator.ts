@@ -23,7 +23,7 @@ import {
   parseBrowserTraceEvents,
   serializeBrowserTraceToGzip,
 } from './BrowserPerformanceTraceEngine'
-import type { BrowserRuntimeKernel } from './BrowserRuntimeInternals'
+import type { BrowserPageDriverKernel } from './BrowserRuntimeInternals'
 
 /** 每个 session 的性能 trace 状态：录制中 / 最近一次录制的解析产物。 */
 interface BrowserPerformanceTraceState {
@@ -43,7 +43,7 @@ const DefaultTraceAutoStopMs = 5_000
 export class BrowserPerformanceOrchestrator {
   private readonly traces = new Map<string, BrowserPerformanceTraceState>()
 
-  constructor(private readonly kernel: BrowserRuntimeKernel) {}
+  constructor(private readonly kernel: BrowserPageDriverKernel) {}
 
   public async startTrace(
     sessionId: string,

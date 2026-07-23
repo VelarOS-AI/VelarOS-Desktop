@@ -1,4 +1,4 @@
-import type { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
+import type { BrowserWorkspaceArtifactManager } from '@velaros/browser-core'
 import { isEmpty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserRecipeSkeleton } from '@velaros/core/types'
