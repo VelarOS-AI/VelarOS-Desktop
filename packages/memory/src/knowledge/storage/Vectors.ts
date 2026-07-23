@@ -1,6 +1,7 @@
 import * as lancedb from '@lancedb/lancedb'
 import { DataType } from 'apache-arrow'
 
+import { first, isBlank, isEmpty, isPresent } from '@velaros/core'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -91,8 +92,8 @@ class KnowledgeVectors {
     await this.ensureInitialized()
 
     const rows = this.helper.buildChunkRows(knowledge, chunks, indexTextHash)
-    const dimensions = rows.first?.vector.length ?? 0
-    if (rows.isEmpty || dimensions <= 0) {
+    const dimensions = first(rows)?.vector.length ?? 0
+    if (isEmpty(rows) || dimensions <= 0) {
       throw new AppError('VALIDATION', '知识向量写入缺少有效 embedding')
     }
     if (rows.some((row) => row.vector.length !== dimensions)) {
@@ -164,7 +165,7 @@ class KnowledgeVectors {
       .limit(options.limit)
 
     const where = this.helper.buildSearchWhereClause(options)
-    if (!where.isBlank) query = query.where(where)
+    if (!isBlank(where)) query = query.where(where)
 
     const rows = await query.toArray()
     return this.helper.parseSearchRows(rows)
@@ -177,7 +178,7 @@ class KnowledgeVectors {
       .filter((name) => this.isKnowledgeVectorTable(name))
       .sort()
 
-    if (tableNames.isEmpty)
+    if (isEmpty(tableNames))
       return {
         path: this.storagePathProvider.getLanceDatabasePath(),
         tableName: `${KNOWLEDGE_VECTOR_TABLE_PREFIX}*`,
@@ -213,7 +214,7 @@ class KnowledgeVectors {
       path: this.storagePathProvider.getLanceDatabasePath(),
       tableName: `${KNOWLEDGE_VECTOR_TABLE_PREFIX}*`,
       rowCount,
-      dimensions: dimensions.size === 1 ? ([...dimensions].first ?? null) : null,
+      dimensions: dimensions.size === 1 ? (first([...dimensions]) ?? null) : null,
       indices,
     })
   }

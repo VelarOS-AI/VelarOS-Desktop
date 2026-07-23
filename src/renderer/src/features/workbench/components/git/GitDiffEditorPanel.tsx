@@ -1,6 +1,7 @@
 import { type ReactElement, useMemo, useRef } from 'react'
 import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -117,7 +118,7 @@ export function GitDiffEditorPanel({
           <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
             {error}
           </Paragraph>
-        ) : !preview || diffRows.isEmpty ? (
+        ) : !preview || isEmpty(diffRows) ? (
           <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
             {t('workbench.gitDiffEmpty')}
           </Paragraph>

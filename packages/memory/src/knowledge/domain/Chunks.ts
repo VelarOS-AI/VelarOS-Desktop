@@ -1,3 +1,4 @@
+import { first,isBlank, isEmpty, toNullable, truncate } from '@velaros/core'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import type { KnowledgeRecord, WorkspaceCodeSymbol } from '@velaros/core/types'
 
@@ -57,7 +58,7 @@ class KnowledgeChunks {
       .join('\n\n---\n\n')
 
     return [INDEX_SOURCE_VERSION, `knowledge:${knowledge.id}`, serializedChunks]
-      .filter((part) => !part.isBlank)
+      .filter((part) => !isBlank(part))
       .join('\n\n')
   }
 
@@ -82,7 +83,7 @@ class KnowledgeChunks {
         .slice(providerRange.startLine - 1, providerRange.endLine)
         .join('\n')
         .trim()
-      if (!sectionContent.isBlank) {
+      if (!isBlank(sectionContent)) {
         const prefix = this.buildChunkPrefix(knowledge, providerRange.label)
         return [`${prefix}\n内容:\n${sectionContent}`.trim()]
       }
@@ -91,7 +92,7 @@ class KnowledgeChunks {
     const symbols = extractSymbols(knowledge.path, knowledge.content)
       .sort((left, right) => left.line - right.line || left.column - right.column)
     const sections =
-      !symbols.isEmpty
+      !isEmpty(symbols)
         ? this.buildCodeSections(lines, symbols)
         : this.buildFallbackCodeSections(lines)
 
@@ -139,16 +140,16 @@ class KnowledgeChunks {
       `文档标题: ${knowledge.title.trim()}`,
       `文档路径: ${knowledge.path}`,
       `来源类型: ${knowledge.sourceKind}`,
-      knowledge.summary.isBlank ? '' : `摘要: ${knowledge.summary.trim().truncate(180)}`,
+      isBlank(knowledge.summary) ? '' : `摘要: ${truncate(knowledge.summary.trim(), 180)}`,
       label ? `区块: ${label}` : '',
     ]
-      .filter((line) => !line.isBlank)
+      .filter((line) => !isBlank(line))
       .join('\n')
   }
 
   /** 根据代码符号构建代码区块。 */
   private buildCodeSections(lines: string[], symbols: WorkspaceCodeSymbol[]): CodeChunkSection[] {
-    if (lines.isEmpty) return []
+    if (isEmpty(lines)) return []
 
     const sections: CodeChunkSection[] = []
     const uniqueSymbols = symbols
@@ -160,14 +161,14 @@ class KnowledgeChunks {
       )
       .slice(0, CODE_CHUNK_MAX_SYMBOLS)
 
-    const firstSymbolLine = (toNullable(uniqueSymbols.first?.line))
+    const firstSymbolLine = (toNullable(first(uniqueSymbols)?.line))
     if (firstSymbolLine && firstSymbolLine > 1) {
       // 文件头部通常包含 imports、常量和模块注释，作为独立区块保留。
       const headerContent = lines
         .slice(0, Math.min(firstSymbolLine - 1, 40))
         .join('\n')
         .trim()
-      if (!headerContent.isBlank) {
+      if (!isBlank(headerContent)) {
         sections.push({
           label: '模块头部',
           content: headerContent,
@@ -175,7 +176,7 @@ class KnowledgeChunks {
       }
     }
 
-    if (uniqueSymbols.isEmpty) {
+    if (isEmpty(uniqueSymbols)) {
       // 解析不到符号时退回固定行数切分。
       return this.buildFallbackCodeSections(lines)
     }
@@ -193,7 +194,7 @@ class KnowledgeChunks {
         .join('\n')
         .trim()
 
-      if (content.isBlank) {
+      if (isBlank(content)) {
         continue
       }
 
@@ -203,7 +204,7 @@ class KnowledgeChunks {
       })
     }
 
-    return !sections.isEmpty ? sections : this.buildFallbackCodeSections(lines)
+    return !isEmpty(sections) ? sections : this.buildFallbackCodeSections(lines)
   }
 
   /** 固定行数切分代码，作为符号分块的兜底。 */
@@ -212,7 +213,7 @@ class KnowledgeChunks {
     for (let start = 0; start < lines.length; start += CODE_CHUNK_MAX_LINES) {
       const end = Math.min(lines.length, start + CODE_CHUNK_MAX_LINES)
       const content = lines.slice(start, end).join('\n').trim()
-      if (content.isBlank) {
+      if (isBlank(content)) {
         continue
       }
 
@@ -228,12 +229,12 @@ class KnowledgeChunks {
   /** 普通文档先按自然区块切分，过长区块再切片。 */
   private splitSections(content: string, maxBodyLength: number): string[] {
     const rawSections = this.extractRawSections(content)
-    if (rawSections.isEmpty) return this.sliceLongText(content, maxBodyLength)
+    if (isEmpty(rawSections)) return this.sliceLongText(content, maxBodyLength)
 
     const chunks: string[] = []
     for (const section of rawSections) {
       const normalized = section.trim()
-      if (normalized.isBlank) continue
+      if (isBlank(normalized)) continue
 
       if (normalized.length <= maxBodyLength) {
         chunks.push(normalized)
@@ -255,7 +256,7 @@ class KnowledgeChunks {
 
     const pushCurrent = (): void => {
       const normalized = currentLines.join('\n').trim()
-      if (!normalized.isBlank) {
+      if (!isBlank(normalized)) {
         sections.push(normalized)
       }
       currentLines.splice(0, currentLines.length)
@@ -266,12 +267,12 @@ class KnowledgeChunks {
       const line = rawLine.trimEnd()
       const trimmed = line.trim()
 
-      if (!inCodeFence && trimmed.startsWith('#') && !currentLines.isEmpty) {
+      if (!inCodeFence && trimmed.startsWith('#') && !isEmpty(currentLines)) {
         // 新标题开始时结束上一段，保留章节边界。
         pushCurrent()
       }
 
-      if (!inCodeFence && trimmed.isBlank) {
+      if (!inCodeFence && isBlank(trimmed)) {
         pushCurrent()
         continue
       }
@@ -306,7 +307,7 @@ class KnowledgeChunks {
       }
 
       const slice = value.slice(start, end).trim()
-      if (!slice.isBlank) {
+      if (!isBlank(slice)) {
         chunks.push(slice)
       }
 

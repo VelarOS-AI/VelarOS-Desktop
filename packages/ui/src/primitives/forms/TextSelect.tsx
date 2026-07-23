@@ -9,6 +9,8 @@ import {
 } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 
 import { Input } from './Input'
@@ -47,7 +49,7 @@ export function TextSelect({
   const menuOpenRef = useRef(false)
   const listboxId = useId()
   const [menuOpen, setMenuOpen] = useState(false)
-  const shouldShowMenu = !disabled && menuOpen && (loading || !options.isEmpty)
+  const shouldShowMenu = !disabled && menuOpen && (loading || !isEmpty(options))
   const closeMenu = useCallback((): void => {
     menuOpenRef.current = false
     setMenuOpen(false)

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 
+import { isArray, isBoolean, isEmpty,isPlainObject, isPresent, isString, Log, optionalWhen, trimmedStringOrEmpty } from '@velaros/core'
 import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 import { writeJsonFileAtomicallySync } from '@velaros/core/utils/FilePersistence'
 import type { PreparedTransaction } from '@velaros/workspace'
@@ -92,7 +93,7 @@ function readStoredEntry(value: any): Nullable<StoredTransactionPreviewEntry> {
       ...preview,
       rootPath: preview.rootPath ?? rootPath,
     },
-    previews: (previews.isEmpty ? [preview] : previews).map((entry) => ({
+    previews: (isEmpty(previews) ? [preview] : previews).map((entry) => ({
       ...entry,
       rootPath: entry.rootPath ?? rootPath,
     })),
@@ -119,7 +120,7 @@ class WorkspaceTransactionPreviewCache {
    * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前记录的应用或回滚状态。
    */
   public recordPrepared(rootPath: string, tx: PreparedTransaction, sessionId: string): void {
-    if (tx.patches.isEmpty) return
+    if (isEmpty(tx.patches)) return
 
     const normalizedSessionId = trimmedStringOrEmpty(sessionId)
     if (!normalizedSessionId) return

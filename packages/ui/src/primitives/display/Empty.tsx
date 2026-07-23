@@ -1,6 +1,8 @@
 import React, { memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
+import { isPresent } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 const emptyVariants = cva('velar-empty-image', {
   variants: {

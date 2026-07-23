@@ -2,6 +2,7 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CursorIcon, XIcon } from '@phosphor-icons/react'
 import { useSearchParams } from 'react-router-dom'
 
+import { Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type {
   BrowserPagePreviewFrame,

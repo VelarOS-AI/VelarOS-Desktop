@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
+import { isArray, isNonBlankString, isNumber, isPresent, isString, Log, numberOrNull,toNullable, trimmedStringOrEmpty } from '@velaros/core'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/core/types'
 import {
   writeJsonFileAtomically,

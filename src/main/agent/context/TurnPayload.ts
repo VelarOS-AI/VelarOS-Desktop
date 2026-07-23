@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import { isInternalFollowUpMessage, isToolCategoryAvailable } from '@velaros/agent-runtime'
+import { isArray, isObject,isPresent, isString, toNullable } from '@velaros/core'
 import type {
   PromptSegmentTrace,
   SkippedPromptSegmentTrace,

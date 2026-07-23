@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty } from '@velaros/core'
 import type { RunProfileSelectionId } from '@velaros/core/types'
 
 import {
@@ -49,10 +50,10 @@ class AgentIntentPlanner {
       latestUserText,
       domains,
       complexity: this.resolveComplexity(domains),
-      confidence: domains.includes('unknown') || domains.isEmpty ? 'low' : 'medium',
+      confidence: domains.includes('unknown') || isEmpty(domains) ? 'low' : 'medium',
       requiresEvidence: requiresWorkspaceEvidence,
       requiresWorkspaceRead: requiresWorkspaceEvidence,
-      requiresToolDiscovery: !domains.isEmpty,
+      requiresToolDiscovery: !isEmpty(domains),
       requiresMutation: signals.requiresMutation,
       requiresVerification: signals.requiresVerification,
     }
@@ -90,7 +91,7 @@ class AgentIntentPlanner {
   }
 
   private resolveComplexity(domains: readonly AgentIntentDomain[]): AgentIntentPlan['complexity'] {
-    if (domains.isEmpty) return 'low'
+    if (isEmpty(domains)) return 'low'
     return domains.length === 1 ? 'single-domain' : 'multi-domain'
   }
 }
@@ -133,7 +134,7 @@ class AgentRunPlanLedgerComposer {
           pageFaults: input.capabilities.pageFaults,
         },
       }),
-      ...(!input.capabilities.pageFaults.isEmpty
+      ...(!isEmpty(input.capabilities.pageFaults)
         ? [
             agentRunPlanLedgerFactory.createEntry({
               source: 'recovery',

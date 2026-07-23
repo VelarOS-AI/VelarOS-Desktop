@@ -1,5 +1,7 @@
 import type { BrowserSearchEngineId } from '../types'
 
+import { optionalWhen } from './optionalWhen.js'
+
 const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
 const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
 const BrowserWhitespacePattern = /\s/

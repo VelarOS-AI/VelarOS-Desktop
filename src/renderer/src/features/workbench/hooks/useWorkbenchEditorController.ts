@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { isEmpty, Log, optionalWhenLazy, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -125,11 +126,11 @@ export function useWorkbenchEditorController({
 
   const applyLanguageServiceFileChanges = useMemoizedFn(
     (changes: readonly WorkbenchLanguageServiceFileEdit[]): void => {
-      if (changes.isEmpty) return
+      if (isEmpty(changes)) return
 
       for (const change of changes) {
         const tab = openTabsByPathLatest.current.get(change.path)
-        if (!tab || change.edits.isEmpty) continue
+        if (!tab || isEmpty(change.edits)) continue
 
         const nextContent = applyWorkbenchLanguageServiceEditsToContent(tab.content, change.edits)
         rememberOpenFile(tab.file, nextContent)
@@ -151,7 +152,7 @@ export function useWorkbenchEditorController({
     event: SystemWorkspaceFilesChangedEvent
   ): boolean {
     const tabs = [...openTabsByPathLatest.current.values()]
-    if (tabs.isEmpty || event.paths.isEmpty) return false
+    if (isEmpty(tabs) || isEmpty(event.paths)) return false
 
     return tabs.some((tab) =>
       event.paths.some(
@@ -337,7 +338,7 @@ export function useWorkbenchEditorController({
         pathsToRestore.push(nextSelectedFilePath)
       }
 
-      if (pathsToRestore.isEmpty) return
+      if (isEmpty(pathsToRestore)) return
 
       for (const path of pathsToRestore) {
         if (path === nextSelectedFilePath) continue
@@ -586,7 +587,7 @@ export function useWorkbenchEditorController({
   const refreshOpenFilesFromDisk = useMemoizedFn(async (): Promise<void> => {
     const project = activeProjectRef.current
     const tabs = [...openTabsByPathLatest.current.values()]
-    if (!project || tabs.isEmpty) return
+    if (!project || isEmpty(tabs)) return
 
     const owningProjectId = project.id
     const outcomes = await Promise.all(
@@ -960,7 +961,7 @@ export function useWorkbenchEditorController({
     const owningProject = activeProject
     const owningProjectId = owningProject.id
     const dirtyTabs = [...openTabsByPath.values()].filter((tab) => tab.content !== tab.file.content)
-    if (dirtyTabs.isEmpty) return
+    if (isEmpty(dirtyTabs)) return
 
     const conflictedTab = dirtyTabs.find(hasExternalChange)
     if (conflictedTab) {

@@ -1,3 +1,4 @@
+import { isEmpty,isFiniteNumber } from '@velaros/core'
 import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import type { RunProfileId } from '@velaros/core/types'
 
@@ -233,7 +234,7 @@ class PromptRunPlanner {
     pageFaults: readonly ToolPageFault[]
     recovery?: RecoveryRunPlan
   }): Nullable<string> {
-    if (input.pageFaults.isEmpty || !input.recovery) return null
+    if (isEmpty(input.pageFaults) || !input.recovery) return null
 
     const faultText = input.pageFaults
       .map((fault) => {

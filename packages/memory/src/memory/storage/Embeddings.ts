@@ -1,3 +1,4 @@
+import { first, isBlank,isEmpty, isTrue, toNullable } from '@velaros/core'
 import {
   getModelProviderManifest,
   normalizeChatBaseURLValue,
@@ -64,7 +65,7 @@ class Embeddings {
     if (cachedVector) return cachedVector
 
     const vectors = await this.embedTexts([text])
-    const vector = vectors.first
+    const vector = first(vectors)
     if (!vector) throw new AppError('NETWORK', 'Embedding 响应为空')
     if (cacheKey) this.writeQueryEmbeddingCache(cacheKey, vector)
     return vector
@@ -100,7 +101,7 @@ class Embeddings {
 
   /** 批量生成 embedding。 */
   public async embedTexts(texts: string[]): Promise<number[][]> {
-    if (texts.isEmpty) return []
+    if (isEmpty(texts)) return []
     if (!this.isEmbeddingGenerationAllowed()) {
       throw new AppError('PERMISSION', 'Embedding 只能由用户动作或回答生成链路触发。')
     }
@@ -120,7 +121,7 @@ class Embeddings {
     const vectors = parsedPayload.data.map((item) => item.embedding)
     log.debug('embedding generated', {
       count: vectors.length,
-      dimensions: vectors.first?.length ?? 0,
+      dimensions: first(vectors)?.length ?? 0,
     })
     return vectors
   }
@@ -219,7 +220,7 @@ class Embeddings {
   /** 解析 embedding model；注入式 provider 的默认模型由脚本 manifest 声明。 */
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
     const model = requestedModel.trim() || resolveDefaultEmbeddingModelForProvider(provider)
-    if (!model.isBlank) return model
+    if (!isBlank(model)) return model
 
     throw new AppError(
       'VALIDATION',

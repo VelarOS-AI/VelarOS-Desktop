@@ -3,6 +3,7 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
+import { isPresent,optionalWhen } from '@velaros/core'
 import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros/core/types'
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'

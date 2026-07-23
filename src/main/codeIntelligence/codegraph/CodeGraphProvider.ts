@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 
+import { isEmpty,last, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import {
   type CodeContextRequest,
@@ -110,7 +111,7 @@ const GRAPH_LANGUAGE_BY_EXTENSION: Record<string, string> = {
 }
 
 function languageFromPath(path: string): string {
-  const ext = path.split('.').last?.toLowerCase() ?? ''
+  const ext = last(path.split('.'))?.toLowerCase() ?? ''
   return GRAPH_LANGUAGE_BY_EXTENSION[ext] ?? 'other'
 }
 
@@ -403,7 +404,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
         seen.add(node.id)
 
         const callers = await this.cli.callers(root, launch, node.name)
-        if (!callers.isEmpty) {
+        if (!isEmpty(callers)) {
           continue
         }
 
@@ -572,7 +573,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     let frontier = [center]
     let reachedNodeLimit = false
 
-    for (let hop = 0; hop < depth && !frontier.isEmpty; hop++) {
+    for (let hop = 0; hop < depth && !isEmpty(frontier); hop++) {
       const next: string[] = []
       for (const path of frontier) {
         const neighbors = [
@@ -605,7 +606,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   }
 
   private buildFileNode(path: string): CodeNode {
-    const name = path.split('/').last ?? path
+    const name = last(path.split('/')) ?? path
     return {
       id: `file:${path}`,
       kind: 'file',
@@ -776,7 +777,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
       kind: 'route',
       limit: 40,
     })
-    if (routes.isEmpty) return null
+    if (isEmpty(routes)) return null
 
     const tracked = await this.cli.files(root, launch)
     const frameworks = inferFrameworkLabels([
@@ -820,7 +821,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   ): Promise<CodeNode[]> {
     const content = await readProjectSourceUtf8(projectRoot, path)
     const names = extractDeclaredSymbolNames(content ?? '')
-    if (names.isEmpty) return []
+    if (isEmpty(names)) return []
 
     const nodes: CodeNode[] = []
     const seen = new Set<string>()
@@ -931,11 +932,11 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     stats: CodeIndexStatus['stats']
   ): Promise<string[]> {
     const fromStats = stats?.frameworks ?? []
-    if (!fromStats.isEmpty) return fromStats
+    if (!isEmpty(fromStats)) return fromStats
 
     const tracked = await this.cli.files(projectRoot, launch).catch(() => [])
     const fromPaths = inferFrameworkLabels(tracked.map((file) => file.path))
-    if (!fromPaths.isEmpty) return fromPaths
+    if (!isEmpty(fromPaths)) return fromPaths
 
     const routeCount = stats?.nodesByKind?.route ?? 0
     if (routeCount > 0) return ['routing']

@@ -94,6 +94,11 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
+  /** 数据根目录（进程级 lockfile 等运行期文件的父级）：prod=userData，dev=cwd/.data。 */
+  public getDataRootDir(): string {
+    return this.getBaseDataDir()
+  }
+
   /** VelarOS Cloud 设备身份、登录会话与离线授权的单一加密状态文件。 */
   public getCloudAccountSessionPath(): string {
     return join(this.getRootDir(), 'cloud-account-session.bin')

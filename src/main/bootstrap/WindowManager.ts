@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, Menu, nativeImage, screen, shell } from 'electron'
 
+import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros/core'
 import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -115,7 +116,7 @@ function isPetOnboardingTourContext(value: unknown): value is PetOnboardingTourC
   const context = value as Partial<PetOnboardingTourContext>
   return (
     isString(context.stepId) &&
-    !context.stepId.isBlank &&
+    !isBlank(context.stepId) &&
     context.stepId.length <= 160 &&
     isFiniteNumber(context.stepNumber) &&
     context.stepNumber >= 1 &&
@@ -130,14 +131,14 @@ function isPetOnboardingTourContext(value: unknown): value is PetOnboardingTourC
     isArray(context.visibleOptions) &&
     context.visibleOptions.length <= 24 &&
     context.visibleOptions.every(
-      (option) => isString(option) && !option.isBlank && option.length <= 200
+      (option) => isString(option) && !isBlank(option) && option.length <= 200
     ) &&
     isArray(context.selectedOptions) &&
     context.selectedOptions.length <= 24 &&
     context.selectedOptions.every(
       (option) =>
         isString(option) &&
-        !option.isBlank &&
+        !isBlank(option) &&
         option.length <= 200 &&
         context.visibleOptions?.includes(option)
     ) &&
@@ -964,7 +965,7 @@ class MainWindowManager {
   ): Promise<void> => {
     const window = this.getAliveWindow(this.petWindow)
     const dismissLabel = request.dismissLabel.trim()
-    if (!window || event.sender !== window.webContents || dismissLabel.isBlank) return
+    if (!window || event.sender !== window.webContents || isBlank(dismissLabel)) return
 
     Menu.buildFromTemplate([
       {
@@ -1180,6 +1181,12 @@ class MainWindowManager {
   /** hook 控制面 navigate_page 用的公开导航入口（路由已在 gateway 侧按白名单校验）。 */
   public readonly focusMainWindowAtPagePath = async (pagePath: string): Promise<void> =>
     this.focusMainWindowAtHash(pagePath)
+
+  /** 单实例锁二次启动时：把已存在的主窗口恢复并前置（无存活窗口则重建）。 */
+  public readonly focusMainWindow = async (): Promise<void> => {
+    const window = await this.getOrCreateMainWindow()
+    this.openWindow(window)
+  }
 
   /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */
   private async focusMainWindowAtHash(pagePath: string): Promise<void> {
@@ -1397,7 +1404,7 @@ class MainWindowManager {
 
   /** macOS Dock 激活但没有窗口时需要重新拉起主窗口。 */
   private readonly handleAppActivate = (): void => {
-    if (BrowserWindow.getAllWindows().isEmpty) {
+    if (isEmpty(BrowserWindow.getAllWindows())) {
       void this.createMainWindow().catch((error) => {
         this.log.caught('main window recreate failed', error)
       })

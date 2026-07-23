@@ -1,3 +1,4 @@
+import { isEmpty, isPresent } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import {
@@ -21,7 +22,7 @@ export function resolveChatSessionListItemId(folderId: string, memberSessionId: 
 }
 
 function hasWorkspaceContextMessages(context: ChatWorkspaceContext): boolean {
-  return !context.messages.isEmpty || (context.messagePaging?.totalCount ?? 0) > 0
+  return !isEmpty(context.messages) || (context.messagePaging?.totalCount ?? 0) > 0
 }
 
 function resolveWorkspaceContextUpdatedAt(context: ChatWorkspaceContext): number {

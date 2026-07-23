@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { delimiter, dirname, join, resolve } from 'node:path'
 
-import { appResourceRuntime } from '@velaros/core'
+import { appResourceRuntime, isEmpty, toNullable } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -50,7 +50,7 @@ function readEnvironmentResourceRoots(): string[] {
 
 function buildDefaultResourceRoots(): string[] {
   const environmentRoots = readEnvironmentResourceRoots()
-  if (!environmentRoots.isEmpty) return environmentRoots
+  if (!isEmpty(environmentRoots)) return environmentRoots
 
   const roots = new Set<string>()
   const resourcesPath = readElectronResourcesPath()

@@ -1,4 +1,5 @@
 import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros/browser-runtime'
+import { toNullable } from '@velaros/core'
 
 interface BrowserWebAuthnAccountDialogOptions {
   type: 'question'

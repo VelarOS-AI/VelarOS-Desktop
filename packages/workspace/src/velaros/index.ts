@@ -5,7 +5,7 @@ import { createMcpLikeServer, type McpLikeServer } from "../mcp/index.js";
 import { createWorkspaceToolSchemaBundle, type WorkspaceToolSchemaBundle } from "../tool-schema.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { WorkspaceProviders } from "../types/provider.js";
-export type { ApprovalExecutionApi, ApprovalExecutionContext } from "./approval-context.js";
+export type { ApprovalExecutionContext } from "./approval-context.js";
 export { installApprovalProvider, withApprovalContext } from "./approval-context.js";
 
 export interface VelarosLikeRuntime {

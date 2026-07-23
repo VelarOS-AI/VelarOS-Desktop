@@ -1,3 +1,4 @@
+import { isEmpty, isFunction, isPresent, isString, truncate } from '@velaros/core'
 import {
   getPromptFeatureLabel,
   getPromptFeatureManifest,
@@ -455,7 +456,8 @@ function createToolPage(input: {
     kind: 'tool',
     name: input.tool.name,
     categoryId: input.categoryId,
-    summary: normalizeDescription(descriptionParts?.description ?? input.tool.description).truncate(
+    summary: truncate(
+      normalizeDescription(descriptionParts?.description ?? input.tool.description),
       180
     ),
     suitable: descriptionParts?.suitable ?? [],
@@ -843,7 +845,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
     const categoryAllowed = ctx.codingSession.isToolCategoryAllowed?.(entry.category.id) ?? true
     const categoryEnabled = ctx.codingSession.hasToolCategoryAccess(entry.category.id)
     const requiresApproval = requiresToolCategoryApproval(ctx, entry.category.id)
-    if (!entry.tools.isEmpty || entry.category.id === 'workspace') {
+    if (!isEmpty(entry.tools) || entry.category.id === 'workspace') {
       cards.push(
         createCapabilityPage({
           categoryId: entry.category.id,
@@ -905,7 +907,7 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
 function buildToolSpaceCategoryFilter(
   categoryIds: readonly ToolCategoryId[]
 ): Nullable<Set<ToolCategoryId>> {
-  if (categoryIds.isEmpty) return null
+  if (isEmpty(categoryIds)) return null
 
   return new Set<ToolCategoryId>([...categoryIds, ...expandToolSpaceCategoryList(categoryIds)])
 }

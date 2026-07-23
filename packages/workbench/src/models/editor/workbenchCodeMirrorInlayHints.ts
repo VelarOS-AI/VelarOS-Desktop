@@ -9,6 +9,7 @@ import {
   WidgetType,
 } from '@codemirror/view'
 
+import { isBlank,isNumber, Log } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceInlayHint,
   WorkbenchLanguageServiceOffsetRange,
@@ -151,7 +152,7 @@ export function buildWorkbenchInlayHintDecorations(
   hints: readonly WorkbenchLanguageServiceInlayHint[]
 ): DecorationSet {
   const ranges = hints
-    .filter((hint) => isNumber(hint.position.offset) && !hint.text.isBlank)
+    .filter((hint) => isNumber(hint.position.offset) && !isBlank(hint.text))
     .map((hint) => ({
       hint,
       position: Math.min(Math.max(0, hint.position.offset!), docLength),

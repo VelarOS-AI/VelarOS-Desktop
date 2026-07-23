@@ -18,6 +18,7 @@ import {
   KernelSessionPolicy,
   KernelSessionRunCoordinator,
 } from '@velaros/agent-runtime'
+import { isArray, isBlank, isEmpty, isNonBlankString,isPresent, isString, Log, toNullable } from '@velaros/core'
 import { createChatStreamScopeKey, readChatStreamSourceSessionId } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -311,7 +312,7 @@ class ChatKernelSessionBridge {
     if (!isPresent(latestUserMessage)) return null
 
     const content = latestUserMessage.textBlocks.join('\n').trim()
-    if (content.isBlank) return null
+    if (isBlank(content)) return null
 
     return {
       id: latestUserMessage.messageId ?? this.createInputId(scopeId),
@@ -350,10 +351,10 @@ class ChatKernelSessionBridge {
 
   private shift(sessionId: string): Nullable<PendingKernelChatRun> {
     const queue = this.pendingRuns.get(sessionId)
-    if (!queue || queue.isEmpty) return null
+    if (!queue || isEmpty(queue)) return null
 
     const run = toNullable(queue.shift())
-    if (queue.isEmpty) {
+    if (isEmpty(queue)) {
       this.pendingRuns.delete(sessionId)
     }
     return run
@@ -371,7 +372,7 @@ class ChatKernelSessionBridge {
     if (index === -1) return
 
     queue.splice(index, 1)
-    if (queue.isEmpty) {
+    if (isEmpty(queue)) {
       this.pendingRuns.delete(sessionId)
     }
   }

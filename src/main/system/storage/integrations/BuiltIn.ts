@@ -4,6 +4,7 @@ import { access, stat } from 'node:fs/promises'
 
 import { shell } from 'electron'
 
+import { Log, optionalWhenLazy } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemIntegrationDescriptor,

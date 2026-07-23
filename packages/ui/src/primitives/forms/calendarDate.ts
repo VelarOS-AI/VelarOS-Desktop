@@ -1,3 +1,4 @@
+import { isFiniteNumber } from '@velaros/core'
 export interface CalendarDateParts {
   day: number
   month: number

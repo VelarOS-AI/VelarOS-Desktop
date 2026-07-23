@@ -4,6 +4,7 @@
  */
 import { type ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import {
@@ -90,7 +91,7 @@ export function ProjectAiIndexDetailsDialog({
     },
     {
       label: t('workbench.aiIndexDetailsLanguages'),
-      value: status && !status.languages.isEmpty ? status.languages.join(', ') : null,
+      value: status && !isEmpty(status.languages) ? status.languages.join(', ') : null,
     },
     ...(status?.codeIndex
       ? [
@@ -124,7 +125,7 @@ export function ProjectAiIndexDetailsDialog({
           },
           {
             label: t('workbench.aiIndexDetailsCodeIndexFrameworks'),
-            value: !status.codeIndex.frameworks.isEmpty
+            value: !isEmpty(status.codeIndex.frameworks)
               ? status.codeIndex.frameworks.join(', ')
               : null,
           },

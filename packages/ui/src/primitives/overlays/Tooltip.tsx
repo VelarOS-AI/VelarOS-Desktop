@@ -13,6 +13,8 @@ import {
 } from 'react'
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
 
+import { isFunction, optionalWhenLazy,toOptional } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 const TooltipProvider = TooltipPrimitive.Provider
 const Tooltip = TooltipPrimitive.Root

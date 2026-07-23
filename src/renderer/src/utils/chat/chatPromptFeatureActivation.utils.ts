@@ -1,3 +1,4 @@
+import { isString } from '@velaros/core'
 import { PromptFeatureOrder } from '@velaros/core/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 

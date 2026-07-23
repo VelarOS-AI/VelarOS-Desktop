@@ -45,7 +45,6 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
   isConcurrencySafe: () => false,
   execute: async ({ command, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const execution = ctx.execution!
 
     // 先检查命令是否已经可用，避免重复打扰用户。
     const inspection = await ctx.system.inspectEnvironment([command])
@@ -83,7 +82,7 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
       }
 
     // 真正安装前必须让用户看到命令并确认。
-    const decision = await execution.awaitConfirmationDecision(
+    const decision = await ctx.approval.awaitConfirmationDecision(
       buildSystemToolInstallApplicationMessage({
         label: suggestion.label,
         command: suggestion.command,

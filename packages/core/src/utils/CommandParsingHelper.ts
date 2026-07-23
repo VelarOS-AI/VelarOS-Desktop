@@ -1,5 +1,7 @@
 import { isPresent } from '../typeGuards'
 
+import { isEmpty } from './array.js'
+
 function tokenizeShellCommand(command: string): string[] {
   const tokens: string[] = []
   let current = ''
@@ -118,7 +120,7 @@ function tokenizeShellCommand(command: string): string[] {
 }
 
 function containsTokenSequence(tokens: string[], sequence: string[]): boolean {
-  if (sequence.isEmpty || sequence.length > tokens.length) return false
+  if (isEmpty(sequence) || sequence.length > tokens.length) return false
 
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
   const normalizedSequence = sequence.map((token) => token.toLowerCase())

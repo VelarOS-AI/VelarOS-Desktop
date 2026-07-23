@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { isArray, isEmpty,isObject, isString, isTrue } from '@velaros/core'
 import type { ActiveContextArtifact } from '@velaros/core/types'
 
 const directiveTypeSchema = z.enum([
@@ -132,7 +133,7 @@ function buildNoArchiveDiagnostic(
     ? artifacts.flatMap((artifact) => readGoalConstraintReferences(artifact, idSet))
     : []
 
-  if (!goalConstraintReferences.isEmpty) return {
+  if (!isEmpty(goalConstraintReferences)) return {
       reason: 'goal_constraint' as const,
       unmatchedIds: requestedIds,
       possibleGoalConstraintIds: goalConstraintReferences.map((reference) => reference.constraintId),

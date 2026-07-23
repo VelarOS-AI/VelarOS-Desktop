@@ -1,3 +1,4 @@
+import { isEmpty,isTrue } from '@velaros/core'
 import {
   isPromptFeatureAvailableInWorkspace,
   PromptFeatureManifests,
@@ -244,7 +245,7 @@ export function createTaskRuntimePromptSegments(
       source: 'user',
       priority: PromptSegmentPriority.skill + 10,
       retention: 'protected',
-      when: () => !getSessionActiveDirectives(snapshot).isEmpty,
+      when: () => !isEmpty(getSessionActiveDirectives(snapshot)),
       text: formatSessionActiveDirectives(getSessionActiveDirectives(snapshot)),
     }),
     createTextPromptSegment({
@@ -253,7 +254,7 @@ export function createTaskRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.skill + 11,
-      when: () => !getAvailableWorkspacePlugins(snapshot).isEmpty,
+      when: () => !isEmpty(getAvailableWorkspacePlugins(snapshot)),
       text: formatAvailableWorkspacePlugins(snapshot),
     }),
     createTextPromptSegment({
@@ -263,7 +264,7 @@ export function createTaskRuntimePromptSegments(
       source: 'runtime',
       priority: PromptSegmentPriority.skill + 12,
       when: () =>
-        hasAnyRuntimeTool(snapshot, ['tool_read']) && !getReadableRoleSkills(snapshot).isEmpty,
+        hasAnyRuntimeTool(snapshot, ['tool_read']) && !isEmpty(getReadableRoleSkills(snapshot)),
       text: formatReadableRoleSkills(getReadableRoleSkills(snapshot)),
     }),
     createTextPromptSegment({
@@ -336,7 +337,7 @@ export function createTaskRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice - 10,
-      when: () => !snapshot.activeContextArtifacts.isEmpty,
+      when: () => !isEmpty(snapshot.activeContextArtifacts),
       render: () => formatActiveContextArtifacts(snapshot.activeContextArtifacts),
     },
     {

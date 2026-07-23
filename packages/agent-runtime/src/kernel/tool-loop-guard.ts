@@ -1,3 +1,4 @@
+import { isArray, isEmpty,isPlainObject, isString } from '@velaros/core'
 import { isShellCommandLikelyMutating } from '@velaros/core/utils/CommandExecutionPolicy'
 
 export interface KernelToolLoopGuardInput {
@@ -85,7 +86,7 @@ class KernelToolLoopGuard {
   public recordFailureBatch(
     batch: readonly KernelToolFailureBatchEntry[]
   ): Nullable<string> {
-    if (batch.isEmpty) {
+    if (isEmpty(batch)) {
       this.lastFailureBatchKey = null
       this.lastFailureBatchCount = 0
       return null

@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { toNullable,toOptional } from '@velaros/core'
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type {
   SubAgentSessionRecord,

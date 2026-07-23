@@ -7,6 +7,7 @@ import {
   TargetIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty,isNumber } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { ChatTranscriptNavigationHandle } from '@components/chat/conversation/layout/ChatTranscript'
@@ -201,7 +202,7 @@ function ChatScrollNavigatorInner({
       if (transcriptNavigationRef?.current?.scrollToSection(direction)) return
 
       const metrics = getSectionMetrics(scrollEl, transcriptNavigationRef)
-      if (metrics.isEmpty) return
+      if (isEmpty(metrics)) return
 
       const maxScrollTop = Math.max(scrollEl.scrollHeight - scrollEl.clientHeight, 0)
       const targetTop = resolveSectionNavigationTargetTop({

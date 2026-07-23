@@ -1,3 +1,4 @@
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 export type ProviderTurnStatus = 'pending' | 'completed'
 export type ProviderTurnToolStatus = 'pending' | 'succeeded' | 'failed'
 
@@ -248,7 +249,7 @@ export class ProviderTurnEventReducer {
   }
 
   public hasDiagnostics(): boolean {
-    return !this.diagnostics.isEmpty
+    return !isEmpty(this.diagnostics)
   }
 
   public completeWithInterruptedPendingTools(
@@ -257,7 +258,7 @@ export class ProviderTurnEventReducer {
     this.assertStarted()
 
     const pendingToolCallIds = this.pendingToolCallIds()
-    if (!pendingToolCallIds.isEmpty) {
+    if (!isEmpty(pendingToolCallIds)) {
       for (const toolCallId of pendingToolCallIds) {
         const tool = this.tools.get(toolCallId)
         if (!tool) continue
@@ -319,7 +320,7 @@ export function completeProviderTurnSnapshot(
     }
   } catch (error) {
     const interruptedToolCallIds = reducer.pendingToolCallIds()
-    if (!options.interruptPendingTools || interruptedToolCallIds.isEmpty) {
+    if (!options.interruptPendingTools || isEmpty(interruptedToolCallIds)) {
       throw error
     }
 

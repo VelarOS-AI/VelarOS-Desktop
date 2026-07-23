@@ -1,5 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 
+import { Log } from '@velaros/core'
 import type {
   StreamAssistantGeneratedFilePayload,
   StreamAssistantSourcePayload,

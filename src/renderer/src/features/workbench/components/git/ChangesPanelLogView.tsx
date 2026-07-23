@@ -1,5 +1,6 @@
 import { memo, type ReactElement, useMemo } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Title } from '@velaros/ui/primitives/display/Title'
@@ -136,7 +137,7 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
                 <dt>{t('workbench.gitCommitDate')}</dt>
                 <dd>{formatWorkbenchGitCommitDate(locale, selectedCommit)}</dd>
               </div>
-              {!selectedCommit.refs.isEmpty && (
+              {!isEmpty(selectedCommit.refs) && (
                 <div>
                   <dt>{t('workbench.gitCommitRefs')}</dt>
                   <dd>{selectedCommit.refs.join(', ')}</dd>

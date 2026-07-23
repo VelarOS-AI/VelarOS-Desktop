@@ -8,6 +8,7 @@ import type {
 } from '@velaros/agent-runtime'
 import { parseSubAgentToolResult, WorkspaceEnvelopeStatus } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
+import { isEmpty, isPresent, Log, toOptional } from '@velaros/core'
 import {
   isProjectWorkspaceRootSource,
   WorkspaceSpaceKind,
@@ -186,7 +187,7 @@ class WorkspaceCrewCoordinator {
       ...request,
       kind: 'browser-yield-request',
     }))
-    if (browserLeases.isEmpty && browserYieldRequests.isEmpty) return snapshot
+    if (isEmpty(browserLeases) && isEmpty(browserYieldRequests)) return snapshot
 
     return {
       ...snapshot,
@@ -639,7 +640,7 @@ class WorkspaceCrewCoordinator {
   }
 
   private buildDelegatePrompt(input: WorkspaceCrewDelegateExecutionInput): string {
-    const contextRefs = input.envelope.contextRefs.isEmpty
+    const contextRefs = isEmpty(input.envelope.contextRefs)
       ? 'none'
       : input.envelope.contextRefs
           .map((ref) => `- ${ref.kind}:${ref.artifactId} ${ref.label} -> ${ref.ref}`)

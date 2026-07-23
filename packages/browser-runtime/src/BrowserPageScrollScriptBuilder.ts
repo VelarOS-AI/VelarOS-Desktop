@@ -1,3 +1,5 @@
+import { isNumber } from '@velaros/core'
+
 import type { BrowserPageScrollOptions } from './types'
 
 /** 构造页面滚动脚本。 */

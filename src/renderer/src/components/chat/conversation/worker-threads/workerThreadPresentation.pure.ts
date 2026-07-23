@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
@@ -39,7 +40,7 @@ export function formatWorkerThreadKindMeta(thread: ChatWorkerThread): Nullable<s
     thread.model?.trim() || null,
   ].filter((value): value is string => !!value)
 
-  return parts.isEmpty ? null : parts.join(' · ')
+  return isEmpty(parts) ? null : parts.join(' · ')
 }
 
 export function getWorkerThreadStatusLabel(
@@ -185,7 +186,7 @@ function formatWorkerThreadList(
   items: readonly string[],
   emptyLabel: string
 ): string {
-  if ((items as string[]).isEmpty) return `${label}: ${emptyLabel}`
+  if (isEmpty((items as string[]))) return `${label}: ${emptyLabel}`
 
   return [label, ...items.map((item) => `- ${item}`)].join('\n')
 }
@@ -198,7 +199,7 @@ function createWorkerThreadInputMessage(
   const taskInput = thread.input?.trim() || thread.title.trim()
   const inputText = [
     taskInput,
-    dag && !dag.inputs.isEmpty
+    dag && !isEmpty(dag.inputs)
       ? formatWorkerThreadList(
           t('chat.workerThreadInputs'),
           dag.inputs,
@@ -265,7 +266,7 @@ export function createWorkerThreadTranscriptMessages(
   thread: ChatWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage[] {
-  if (thread.messages.isEmpty) return createWorkerThreadMessages(thread, t)
+  if (isEmpty(thread.messages)) return createWorkerThreadMessages(thread, t)
   if (hasWorkerThreadInputMessage(thread.threadId, thread.messages)) return thread.messages
 
   const inputMessage = createWorkerThreadInputMessage(thread, t)
@@ -282,5 +283,5 @@ export function resolveWorkerThreadLayoutKind(_count: number): WorkerThreadLayou
 }
 
 export function formatWorkerThreadDagList(items: readonly string[], emptyLabel: string): string {
-  return !items.isEmpty ? items.join(', ') : emptyLabel
+  return !isEmpty(items) ? items.join(', ') : emptyLabel
 }

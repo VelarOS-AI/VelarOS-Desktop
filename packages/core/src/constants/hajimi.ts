@@ -1,3 +1,4 @@
+import { isString } from '../typeGuards.js'
 import type { ChatPromptFeatureId } from '../types'
 import type { RunProfileSelectionId } from '../types/runProfile'
 import type { ReasoningLevel } from '../types/team'

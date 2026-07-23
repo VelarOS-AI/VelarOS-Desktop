@@ -1,5 +1,6 @@
 import { BrowserWindow, powerMonitor } from 'electron'
 
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { type TimerLease,TimerScope } from '@velaros/core/utils/TimerScope'
 import type { MemoryDomain, MemoryDreamRunResult } from '@velaros/memory'

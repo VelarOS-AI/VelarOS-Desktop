@@ -1,10 +1,12 @@
+import { isEmpty } from '@velaros/core'
+
 import type { ChatWorkerThread } from '@hooks/chat'
 
 function chooseWorkerThreadMessages(
   liveThread: ChatWorkerThread,
   loadedThread: ChatWorkerThread
 ): ChatWorkerThread['messages'] {
-  return liveThread.messages.isEmpty ? loadedThread.messages : liveThread.messages
+  return isEmpty(liveThread.messages) ? loadedThread.messages : liveThread.messages
 }
 
 export function resolveWorkerThreadDetailThread(

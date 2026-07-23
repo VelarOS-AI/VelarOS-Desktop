@@ -1,3 +1,5 @@
+import { isBlank } from '@velaros/core'
+
 import { type MemoryTreeRepository } from './Repository'
 import type { MemoryRecallItem, MemoryRecallOptions } from './Types'
 
@@ -9,7 +11,7 @@ export class MemoryTreeRecall {
     const rows = this.repository.recall(normalizedQuery, options)
     const reason: MemoryRecallItem['retrievalReason'] = options.deep
       ? 'deep'
-      : normalizedQuery.isBlank
+      : isBlank(normalizedQuery)
         ? options.workspaceRoot || options.scopeId
           ? 'scope'
           : 'recent'

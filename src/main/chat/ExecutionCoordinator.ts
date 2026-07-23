@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 
 import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
+import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isNumber, isObject,isPresent, isString, Log, toNullable, trimmedStringOrEmpty, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -324,13 +325,13 @@ class ChatExecutionCoordinator {
       const payload = record.payload as Record<string, unknown>
       if (isPresent(payload.kind)) summary.runtimeKind = payload.kind
       if (isPresent(payload.phase)) summary.phase = payload.phase
-      if (isString(payload.message)) summary.message = payload.message.truncate(200)
+      if (isString(payload.message)) summary.message = truncate(payload.message, 200)
     }
     if (isString(record.text)) {
       summary.textLength = record.text.length
     }
     if (isString(record.message)) {
-      summary.message = record.message.truncate(200)
+      summary.message = truncate(record.message, 200)
     }
     return summary
   }
@@ -451,7 +452,7 @@ class ChatExecutionCoordinator {
     const summary: Record<string, unknown> = {}
     for (const key of keys) {
       if (isPresent(record[key])) {
-        summary[key] = isString(record[key]) ? record[key].truncate(200) : record[key]
+        summary[key] = isString(record[key]) ? truncate(record[key], 200) : record[key]
       }
     }
     return summary
@@ -530,7 +531,7 @@ class ChatExecutionCoordinator {
 
     return () => {
       const snapshot = fanIn.peek(sessionId, space, { includeModelOnly: true })
-      if (snapshot.deltas.isEmpty && snapshot.overflowNotes.isEmpty) return null
+      if (isEmpty(snapshot.deltas) && isEmpty(snapshot.overflowNotes)) return null
 
       // mid-run 只投 delta，不重发 anchors（anchors 重发是 pre-send 冻结的职责）。
       const block = renderTurnContextBlock({
@@ -586,7 +587,7 @@ class ChatExecutionCoordinator {
     const hasValidShape =
       !!contextView &&
       isArray(contextView.messages) &&
-      !contextView.messages.isEmpty &&
+      !isEmpty(contextView.messages) &&
       Number.isInteger(contextView.coveredMessageCount) &&
       contextView.coveredMessageCount >= 0 &&
       contextView.coveredMessageCount <= messages.length
@@ -626,7 +627,7 @@ class ChatExecutionCoordinator {
 
   private isModelMessageContent(content: unknown): boolean {
     if (isString(content)) return true
-    if (!isArray(content) || content.isEmpty) return false
+    if (!isArray(content) || isEmpty(content)) return false
 
     return content.every(
       (part) => isObject(part) && isString((part as Record<string, unknown>).type)
@@ -638,7 +639,7 @@ function appendInternalFollowUps(
   messages: ModelMessage[],
   internalFollowUps: readonly ModelMessage[]
 ): ModelMessage[] {
-  if (internalFollowUps.isEmpty) return messages
+  if (isEmpty(internalFollowUps)) return messages
 
   return [...messages, ...internalFollowUps]
 }

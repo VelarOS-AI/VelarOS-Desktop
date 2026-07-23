@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -92,7 +93,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
 
   const commitDirectoryResults = useMemoizedFn(
     (results: readonly WorkbenchListDirectoryResult[], replace = false): void => {
-      if (results.isEmpty) return
+      if (isEmpty(results)) return
 
       setChildrenByPath((current) => {
         const next = replace ? new Map<string, WorkbenchDirectoryEntry[]>() : new Map(current)
@@ -104,7 +105,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
           const parentEntries = next.get(parentPath)
           if (!parentEntries) return
 
-          const hasChildren = !result.entries.isEmpty
+          const hasChildren = !isEmpty(result.entries)
           const entryIndex = parentEntries.findIndex((entry) => entry.path === result.path)
           const entry = parentEntries[entryIndex]
           if (!entry || entry.hasChildren === hasChildren) return
@@ -188,7 +189,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     if (!activeProject) return
 
     const loadedPaths = [...childrenByPathRef.current.keys()]
-    if (loadedPaths.isEmpty) {
+    if (isEmpty(loadedPaths)) {
       await loadDirectory(activeProject, ROOT_PATH)
       return
     }

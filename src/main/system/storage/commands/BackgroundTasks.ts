@@ -2,6 +2,7 @@ import { open } from 'node:fs/promises'
 
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { isArray, isEmpty, isNumber,isObject, Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemBackgroundTaskQueryOptions,
@@ -185,19 +186,19 @@ class BackgroundTasks {
     const params: Array<string | number> = []
     const sessionIds = this.normalizeSessionIds(options.sessionIds)
 
-    if (options.sessionIds && sessionIds.isEmpty) return []
+    if (options.sessionIds && isEmpty(sessionIds)) return []
 
     if (options.sessionId) {
       whereParts.push('session_id = ?')
       params.push(options.sessionId)
     }
 
-    if (!sessionIds.isEmpty) {
+    if (!isEmpty(sessionIds)) {
       whereParts.push(`session_id IN (${sessionIds.map(() => '?').join(', ')})`)
       params.push(...sessionIds)
     }
 
-    const whereClause = !whereParts.isEmpty ? `WHERE ${whereParts.join(' AND ')}` : ''
+    const whereClause = !isEmpty(whereParts) ? `WHERE ${whereParts.join(' AND ')}` : ''
     const rows = this.db
       .prepare(
         `

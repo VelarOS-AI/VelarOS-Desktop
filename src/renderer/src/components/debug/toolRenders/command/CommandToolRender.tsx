@@ -2,6 +2,7 @@ import React, { memo, useCallback, useEffect, useState } from 'react'
 import { SpinnerGapIcon, StopIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
 
+import { isBoolean, isNonBlankString, isNumber, isPresent, isString, optionalWhen,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ToolCallBlock, WorkspaceCommandResult } from '@velaros/core/types'

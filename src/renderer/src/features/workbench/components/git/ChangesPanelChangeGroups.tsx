@@ -6,6 +6,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import type { WorkspaceGitFileAction } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -47,7 +48,7 @@ export const ChangesPanelChangeGroups = memo(function ChangesPanelChangeGroups({
     <>
       {WORKBENCH_GIT_CHANGE_GROUPS.map((group) => {
         const items = changeItems.filter((item) => item.group === group)
-        if (items.isEmpty) return null
+        if (isEmpty(items)) return null
 
         return (
           <section key={group} className={styles.gitChangeGroup}>

@@ -1,4 +1,6 @@
 import type { ChatProviderId } from '../types/system'
+import { toNullable } from '../utils/nullish.js'
+import { isBlank } from '../utils/string.js'
 
 export const OllamaProviderId = 'ollama' satisfies ChatProviderId
 
@@ -55,7 +57,7 @@ export function resolveOllamaContextWindow(defaultContextWindow?: number): Nulla
 
 export function resolveOllamaVisibleChatModels(defaultModel = '', selectedModel = ''): string[] {
   const models = [resolveOllamaChatModel(defaultModel), selectedModel.trim()].filter(
-    (model) => !model.isBlank
+    (model) => !isBlank(model)
   )
 
   return [...new Set(models)]

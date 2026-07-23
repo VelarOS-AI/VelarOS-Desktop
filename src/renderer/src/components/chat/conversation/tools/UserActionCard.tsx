@@ -18,6 +18,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isArray, isBoolean, isNonBlankString, isString, optionalWhen, optionalWhenLazy } from '@velaros/core'
 import type {
   ContentBlock,
   UserActionCardAction,

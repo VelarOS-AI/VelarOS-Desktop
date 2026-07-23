@@ -1,10 +1,15 @@
-import { app } from 'electron'
+import { app, dialog } from 'electron'
+
+import { Log } from '@velaros/core'
+
+import { dataRootLock } from '../storage/core/DataRootLock'
 
 import { resolveAppDisplayName } from './ApplicationIdentity'
 import { MainComposition } from './Composition'
 import { MainProcessEnvironment } from './ProcessEnvironment'
 import { MainProcessLifecycle } from './ProcessLifecycle'
 import { MainServices } from './Services'
+import { SingleInstanceGuard } from './SingleInstanceGuard'
 import { MainWindowManager } from './WindowManager'
 
 const APP_DISPLAY_NAME = resolveAppDisplayName(app.isPackaged)
@@ -25,10 +30,17 @@ class MainBootstrap {
   private readonly windowManager = new MainWindowManager({
     onMainWindowClosed: () => this.mainProcessServices?.disposeBrowserSessions(),
   })
+  /** 单实例锁：拦同一 app 双开；二次启动把已存在主窗口前置。 */
+  private readonly singleInstanceGuard = new SingleInstanceGuard({
+    onSecondInstance: () => {
+      void this.windowManager.focusMainWindow()
+    },
+  })
   private readonly lifecycle = new MainProcessLifecycle({
     log: this.log,
     disposeResources: async () => {
       await this.mainProcessServices?.disposeAsync()
+      dataRootLock.release()
     },
   })
   /** 防止 start() 被重复调用导致 IPC handler / window 重复注册。 */
@@ -44,7 +56,38 @@ class MainBootstrap {
     if (this.hasStarted) return
 
     this.hasStarted = true
+
+    // 单实例锁：同一 app 只允许一个实例。拿不到锁=已有实例在跑，前置其窗口的动作由主实例
+    // 通过 second-instance 完成，本进程直接退出，不做任何数据初始化。
+    if (!this.singleInstanceGuard.acquire()) {
+      app.quit()
+      return
+    }
+
     this.environment.prepareBeforeReady()
+
+    // 数据根锁：防止任何进程并发写同一数据目录（vela.sqlite / folders.json / 迁移器均无并发
+    // 保护）。须在触碰任何数据（服务装配、DB 打开）之前拿到；被活进程占用则弹原生对话框后退出。
+    const lockAcquisition = dataRootLock.acquire()
+    if (!lockAcquisition.acquired) {
+      const { heldBy } = lockAcquisition
+      dialog.showErrorBox(
+        '数据目录已被占用',
+        [
+          '另一个 VelarOS 进程正在使用同一数据目录，为避免数据损坏，本次启动已取消。',
+          '',
+          `占用进程 PID：${heldBy.pid}`,
+          `版本：${heldBy.version}`,
+          `启动时间：${heldBy.startedAt}`,
+        ].join('\n')
+      )
+      app.exit(1)
+      return
+    }
+    // 尽力释放锁：graceful 退出走 lifecycle.disposeResources；will-quit 与硬退出兜底。
+    app.on('will-quit', () => dataRootLock.release())
+    process.once('exit', () => dataRootLock.release())
+
     this.lifecycle.bind()
 
     try {

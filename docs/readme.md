@@ -26,6 +26,11 @@
 
 | 文档                                                                               | 用途                                               |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/两面/冻结清单）   |
+| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：孵化簇布局、拆仓触发条件、并行工作流 |
+| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（成交稿 v4）                 |
+| [debt-census-2026-07.md](./debt-census-2026-07.md)                                 | 存量债务地图与数字看板（卫生波每批更新，只准降）   |
+| [package-extraction-map.md](./package-extraction-map.md)                           | 包抽取地图：抽取即清扫的包清单/批次/intake 标准    |
 | [architecture-map.md](./architecture-map.md)                                       | 启动、聊天执行、Agent、工具、Workspace 的主路径    |
 | [engineering.md](./engineering.md)                                                 | 目录、package 和代码归属                           |
 | [modules/readme.md](./modules/readme.md)                                           | 模块级文档总索引                                   |
@@ -48,7 +53,8 @@
 | [dev-environment-context-plan.md](./dev-environment-context-plan.md)               | 系统观测、项目发现与证据化推断的实施规划           |
 
 Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。它定义演进目标，
-不能替代描述当前代码 owner 的架构地图。
+不能替代描述当前代码 owner 的架构地图。内核边界分歧以 [kernel-contract.md](./kernel-contract.md) 为准，
+仓库拆分与并行工作流以 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) 为准。
 
 ## 3. 工程规范
 

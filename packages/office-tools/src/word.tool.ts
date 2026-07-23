@@ -11,6 +11,7 @@ import {
 } from 'docx'
 import { type z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import {
@@ -88,7 +89,7 @@ const createWordDocument = defineOfficeTool<CreateWordDocumentInput>({
   isConcurrencySafe: () => false,
   execute: async (input: CreateWordDocumentInput, ctx: OfficeToolContext) => {
     const blocks = normalizeWordBlocks(input)
-    if (blocks.isEmpty)
+    if (isEmpty(blocks))
       throw new AppError(
         'VALIDATION',
         'create_word_document: blocks/content 为空或缺失。请传入结构化 blocks 数组，或传入 Markdown/纯文本字符串。'

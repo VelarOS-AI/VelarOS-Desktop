@@ -1,3 +1,4 @@
+import { isEmpty,Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
@@ -111,7 +112,7 @@ export class MemoryTurnRecallCoordinator {
         excludeSessionId: input.sessionId,
         excludeAgentConversationEchoes: true,
       })
-    if (candidates.isEmpty && (this.deps.isAutomaticDeepRecallEnabled?.() ?? true)) {
+    if (isEmpty(candidates) && (this.deps.isAutomaticDeepRecallEnabled?.() ?? true)) {
       candidates = await this.deps.recall(query, {
         limit: RecallCandidateLimit,
         workspaceRoot: scope.startsWith('project:') ? scope.slice('project:'.length) : undefined,
@@ -125,7 +126,7 @@ export class MemoryTurnRecallCoordinator {
 
     const injectedIds = this.injectedIdsFor(input.sessionId)
     const freshCandidates = candidates.filter((candidate) => !injectedIds.has(candidate.id))
-    if (freshCandidates.isEmpty) return
+    if (isEmpty(freshCandidates)) return
 
     for (const memory of freshCandidates.slice(0, RecallMaxInjectPerTurn)) {
       injectedIds.add(memory.id)

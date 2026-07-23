@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 
+import { isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemWorkspaceGitActionRequest,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type {
   MicrophonePermissionStatus,

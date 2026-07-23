@@ -7,6 +7,7 @@
  */
 import { useEffect } from 'react'
 
+import { AppError,isBlank, isPresent, Log, toNullable } from '@velaros/core'
 import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -160,7 +161,7 @@ export function useChatGatewayBridges({
 
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
-    if (messageText.isBlank) return
+    if (isBlank(messageText)) return
     const hookWorkbenchProjectRoot = event.workbenchProjectRoot?.trim()
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
     if (!targetSession) {
@@ -405,7 +406,7 @@ export function useChatGatewayBridges({
   /** hook provide_guidance:把引导消息落进目标会话页(内核 steer 由主进程完成,这里只管可见+持久化)。 */
   const handleHookProvideGuidance = useMemoizedFn((event: ChatHookProvideGuidanceEvent): void => {
     const messageText = event.message.trim()
-    if (messageText.isBlank) return
+    if (isBlank(messageText)) return
     const targetSession = resolveHookTargetMemberSession(getChatState(), event)
     if (!targetSession) {
       log.warn('hook guidance dropped: target session not found', { sessionId: event.sessionId })

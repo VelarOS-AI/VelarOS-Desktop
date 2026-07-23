@@ -1,5 +1,6 @@
 import { isPresent, isString, isTrue } from '../typeGuards'
 
+import { isEmpty } from './array.js'
 import {
   containsTokenSequence,
   hasStandaloneBackgroundOperator,
@@ -102,7 +103,7 @@ function extractPorts(command: string): number[] {
 function resolveLongRunningReason(command: string): Nullable<string> {
   const tokens = tokenizeShellCommand(command)
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
-  if (normalizedTokens.isEmpty) return null
+  if (isEmpty(normalizedTokens)) return null
 
   const rawCommandTokens = normalizeShellCommandPositionSegment(tokens)
   const commandTokens = normalizeShellCommandPositionSegment(normalizedTokens)
@@ -174,7 +175,7 @@ function resolveLongRunningReason(command: string): Nullable<string> {
 /** 判断命令是否命中明显危险模式，需要用户显式确认。 */
 function resolveDangerousReason(command: string): Nullable<string> {
   const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
-  if (normalizedTokens.isEmpty) return null
+  if (isEmpty(normalizedTokens)) return null
 
   if (normalizedTokens.includes('sudo')) return '命令包含 sudo，可能触发提权或修改系统级资源。'
 
@@ -521,11 +522,11 @@ function isShellCommandReadOnly(command: string): boolean {
   if (isShellCommandLikelyMutating(trimmed)) return false
 
   const tokens = stripReadOnlyStderrRedirections(tokenizeShellCommand(trimmed))
-  if (tokens.isEmpty) return false
+  if (isEmpty(tokens)) return false
   if (tokens.some((token) => ReadOnlyUnsafeSyntaxTokens.has(token))) return false
 
   const segments = splitReadOnlyShellSegments(tokens)
-  return !segments.isEmpty && segments.every(isReadOnlyShellSegment)
+  return !isEmpty(segments) && segments.every(isReadOnlyShellSegment)
 }
 
 function splitReadOnlyShellSegments(tokens: readonly string[]): string[][] {
@@ -538,12 +539,12 @@ function splitReadOnlyShellSegments(tokens: readonly string[]): string[][] {
       continue
     }
 
-    if (current.isEmpty) return []
+    if (isEmpty(current)) return []
     segments.push(current)
     current = []
   }
 
-  if (current.isEmpty) return []
+  if (isEmpty(current)) return []
   segments.push(current)
   return segments
 }
@@ -578,7 +579,7 @@ function stripReadOnlyStderrRedirections(tokens: readonly string[]): string[] {
 
 function isReadOnlyShellSegment(rawTokens: readonly string[]): boolean {
   const tokens = normalizeReadOnlyShellSegment(rawTokens)
-  if (tokens.isEmpty) return false
+  if (isEmpty(tokens)) return false
 
   if (tokens[0] === 'command' && tokens[1] === '-v') return isString(tokens[2])
 
@@ -1088,7 +1089,7 @@ function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
 
 /** 精确匹配 token 序列；用于 ssh -L 这类大小写不能随意归一化的判断。 */
 function containsExactSequence(tokens: string[], sequence: string[]): boolean {
-  if (sequence.isEmpty || sequence.length > tokens.length) return false
+  if (isEmpty(sequence) || sequence.length > tokens.length) return false
 
   for (let index = 0; index <= tokens.length - sequence.length; index += 1) {
     let matched = true
@@ -1191,7 +1192,7 @@ function buildBackgroundCommandNotice(
   willRunInBackground: boolean
 ): string {
   // 端口只在能解析出来时提示，避免给用户噪声。
-  const portSuffix = !plan.ports.isEmpty ? ` 可能涉及端口：${plan.ports.join(', ')}。` : ''
+  const portSuffix = !isEmpty(plan.ports) ? ` 可能涉及端口：${plan.ports.join(', ')}。` : ''
 
   // 危险命令优先解释风险；如果同时长期运行，再补充后台任务说明。
   if (plan.isDangerous) return [

@@ -2,6 +2,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import {
   type AppLocale,

@@ -1,4 +1,5 @@
 
+import { isArray, isEmpty, isNonBlankString, isNotNull,isNumber, isPlainObject, isPresent, isString, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatContextEvidenceRecord,
@@ -430,7 +431,7 @@ class ContextRetrievalPayloadReader {
     )
     const artifactManifests =
       await this.referenceReader.readReferencedArtifactManifests(artifactReferences)
-    const hasReferences = !logSnippets.isEmpty || !artifactManifests.isEmpty
+    const hasReferences = !isEmpty(logSnippets) || !isEmpty(artifactManifests)
     // content-addressed payload 的 displayResult 与 serializedResult 完全相同(存储适配器直接赋
     // 同值),重复输出白吃一半预算。仅在两者真不同时才额外给 displayResult。
     const displayDiffersFromSerialized =
@@ -452,10 +453,10 @@ class ContextRetrievalPayloadReader {
       displayDiffersFromSerialized
         ? chatSearchText.stringifyPayload(payload.displayResult, displayBudget)
         : null,
-      !logSnippets.isEmpty
+      !isEmpty(logSnippets)
         ? `referencedLogs:\n${this.referenceReader.formatLogSnippets(logSnippets)}`
         : null,
-      !artifactManifests.isEmpty
+      !isEmpty(artifactManifests)
         ? `referencedArtifacts:\n${this.referenceReader.formatArtifactManifests(artifactManifests)}`
         : null,
     ]
@@ -706,7 +707,7 @@ class ContextRetrievalPayloadReader {
       `timestamp: ${message.timestamp}`,
       text ? `text:\n${text}` : null,
       serialized ? `serialized:\n${chatSearchText.stringifyPayload(serialized, input.maxChars)}` : null,
-      !toolBlocks.isEmpty
+      !isEmpty(toolBlocks)
         ? `toolBlocks:\n${chatSearchText.stringifyPayload(
             toolBlocks.map((block) => ({
               toolCallId: block.toolCallId,

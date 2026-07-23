@@ -5,8 +5,6 @@ import { runWorkspaceToolCommand } from './tool-commands.js'
 import type { WorkspaceCliRunResult } from './types.js'
 import { createWorkspaceCliWorkspace, persistWorkspaceCliState } from './workspace-factory.js'
 
-let workspaceRuntimeReady: Nullable<Promise<any>> = null
-
 export interface RunWorkspaceCliOptions {
   cwd?: string
 }
@@ -19,7 +17,6 @@ export async function runWorkspaceCli(
   const startedAt = Date.now()
 
   try {
-    await ensureWorkspaceCliRuntime()
     const request = parseWorkspaceCliArgs(argv)
     json = request.json
     const cwd = request.cwd ?? options.cwd ?? process.cwd()
@@ -49,11 +46,6 @@ export async function runWorkspaceCli(
 
 function isToolsCommand(command: string): boolean {
   return command.startsWith('tools.')
-}
-
-async function ensureWorkspaceCliRuntime(): Promise<void> {
-  workspaceRuntimeReady ??= import('@velaros/core/extensions')
-  await workspaceRuntimeReady
 }
 
 export async function main(

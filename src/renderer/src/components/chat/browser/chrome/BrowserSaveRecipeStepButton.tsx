@@ -1,6 +1,7 @@
 import { FloppyDiskIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { Log } from '@velaros/core'
 import type { BrowserElementSelection } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 

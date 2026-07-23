@@ -1,3 +1,5 @@
+import { isEmpty, optionalWhen } from '@velaros/core'
+
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 
 /** 管理 workspace validator，并把多个校验器结果合并为一次 validate 输出。 */
@@ -21,13 +23,13 @@ export class ValidatorRegistry {
     const toolRequirements: NonNullable<ValidationResult["toolRequirements"]> = [];
     for (const validator of this.validators) {
       if (
-        (!input.checks || input.checks.isEmpty || input.checks.includes(validator.id)) &&
+        (!input.checks || isEmpty(input.checks) || input.checks.includes(validator.id)) &&
         validator.canValidate(input)
       ) {
         const result = await validator.validate(input, ctx);
         checks.push({ id: validator.id, ok: result.ok, diagnostics: result.diagnostics });
         diagnostics.push(...result.diagnostics);
-        if (result.toolRequirements && !result.toolRequirements.isEmpty) {
+        if (result.toolRequirements && !isEmpty(result.toolRequirements)) {
           toolRequirements.push(...result.toolRequirements);
         }
       }

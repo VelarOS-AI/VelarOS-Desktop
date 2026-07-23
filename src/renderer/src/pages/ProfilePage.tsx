@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
+import { isEmpty,Log } from '@velaros/core'
 import type { CloudModelBillingSummary } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
@@ -268,7 +269,7 @@ export default function ProfilePage(): ReactElement {
       : total
   }, 0)
   const maximumBucketTokens = Math.max(0, ...overview.buckets.map((bucket) => bucket.totalTokens))
-  const activityBuckets = overview.buckets.isEmpty
+  const activityBuckets = isEmpty(overview.buckets)
     ? []
     : [
         overview.buckets[0],

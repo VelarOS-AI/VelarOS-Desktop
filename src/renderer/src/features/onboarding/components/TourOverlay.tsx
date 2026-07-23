@@ -35,6 +35,8 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isPresent } from '@velaros/core'
+
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import { requestActivateChatPromptFeature } from '@utils/chat/chatPromptFeatureActivation.utils'

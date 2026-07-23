@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
 import type { Diagnostic } from "../types/common.js";
@@ -74,7 +76,7 @@ export function lspAdapterFactory(options: LspPluginOptions): FileAdapterFactory
           let matches = (parsed.symbols ?? []).filter((s) => s.name === wanted.name);
           if (wanted.kind) matches = matches.filter((s) => s.kind === wanted.kind || (wanted.kind === "function" && s.kind === "method"));
           if (wanted.container) matches = matches.filter((s) => s.container === wanted.container);
-          if (matches.isEmpty) return { status: "not_found", reason: `未找到符号：${wanted.name}` };
+          if (isEmpty(matches)) return { status: "not_found", reason: `未找到符号：${wanted.name}` };
           if (matches.length > 1) return { status: "ambiguous", reason: `找到多个名为 ${wanted.name} 的符号`, candidates: matches.map((s) => targetFromSymbol(input.snapshot, s, adapterId)) };
           return { status: "resolved", target: targetFromSymbol(input.snapshot, matches[0], adapterId) };
         },

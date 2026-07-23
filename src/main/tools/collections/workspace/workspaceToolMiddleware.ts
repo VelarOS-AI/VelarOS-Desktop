@@ -1,3 +1,4 @@
+import { isEmpty,isFalse, isFunction, isPlainObject } from '@velaros/core'
 import {
   buildToolContractDescription,
   type DefineToolContractSurfaceInput,
@@ -210,7 +211,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
         const transactionId = (input as { transactionId?: string }).transactionId
         if (transactionId) {
           const advisories = transactionPreflightAdvisories(kernel.getTransaction(transactionId))
-          if (!advisories.isEmpty)
+          if (!isEmpty(advisories))
             return annotate(buildModelPreflightResult(middleware.action, advisories))
         }
       }
@@ -222,26 +223,15 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
           kernel,
         })
 
-      if (middleware?.approval) {
-        const execution = ctx.execution
-        if (!execution)
-          return {
-            approved: false,
-            skipped: true,
-            changed: false,
-            message: '当前运行上下文不支持工作区写入审批，已跳过该写操作。',
-          }
-
-        return annotate(
+      if (middleware?.approval) return annotate(
           await withApprovalContext(
             {
-              execution,
+              approval: ctx.approval,
               abortSignal: ctx.abortSignal,
             },
             run
           )
         )
-      }
       return annotate(await run())
     }
 

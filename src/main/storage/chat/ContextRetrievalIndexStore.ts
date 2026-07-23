@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros/core'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievalIndexDiagnostics,
@@ -448,7 +449,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     }
 
     await walk(root)
-    if (entries.isEmpty) return null
+    if (isEmpty(entries)) return null
 
     return createHash('sha256').update(entries.sort().join('\n')).digest('hex')
   }

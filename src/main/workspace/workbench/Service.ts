@@ -1,4 +1,5 @@
 import { ProjectAiRulesPrompt, ProjectAiRulesSourceLabels } from '@velaros/agent-runtime'
+import { Log } from '@velaros/core'
 import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,

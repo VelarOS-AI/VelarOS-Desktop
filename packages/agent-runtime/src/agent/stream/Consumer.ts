@@ -1,5 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 
+import { isEmpty, isNotNull, isNull,isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -250,7 +251,7 @@ class StreamConsumer {
       currentText = ''
     }
     const flushPendingToolCalls = (): void => {
-      if (pendingToolCalls.isEmpty || args.abortSignal.aborted) return
+      if (isEmpty(pendingToolCalls) || args.abortSignal.aborted) return
 
       flushCurrentText()
 
@@ -300,8 +301,8 @@ class StreamConsumer {
       flushPendingRawTextFallback()
       flushCurrentText()
       const hasPendingToolCalls =
-        !pendingToolCalls.isEmpty || pendingToolInputDrafts.size > 0 || !rejectedToolCalls.isEmpty
-      if (assistantContent.isEmpty && !hasPendingToolCalls) return
+        !isEmpty(pendingToolCalls) || pendingToolInputDrafts.size > 0 || !isEmpty(rejectedToolCalls)
+      if (isEmpty(assistantContent) && !hasPendingToolCalls) return
 
       args.onInterruptedPartial?.({
         assistantContent: assistantContent.map((part) => ({ ...part })),
@@ -491,7 +492,7 @@ class StreamConsumer {
 
     recoverStreamedToolInputDrafts()
 
-    if (!rejectedToolCalls.isEmpty) {
+    if (!isEmpty(rejectedToolCalls)) {
       const finishDiagnostic = this.recordAbnormalFinishReasonDiagnostic(
         diagnostics,
         args.providerTurnReducer
@@ -689,10 +690,10 @@ class StreamConsumer {
         cacheReadInputTokens: diagnostics.cacheReadInputTokens,
         cacheWriteInputTokens: diagnostics.cacheWriteInputTokens,
         costUsd: diagnostics.costUsd,
-        finishReasons: diagnostics.finishReasons.isEmpty
+        finishReasons: isEmpty(diagnostics.finishReasons)
           ? undefined
           : [...diagnostics.finishReasons],
-        rawFinishReasons: diagnostics.rawFinishReasons.isEmpty
+        rawFinishReasons: isEmpty(diagnostics.rawFinishReasons)
           ? undefined
           : [...diagnostics.rawFinishReasons],
         source: isNull(diagnostics.costUsd) ? 'provider' : 'gateway-cost',

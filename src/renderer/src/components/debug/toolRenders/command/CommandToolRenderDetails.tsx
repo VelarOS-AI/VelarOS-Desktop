@@ -1,6 +1,7 @@
 import { SpinnerGapIcon, StopIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { isBlank,isString } from '@velaros/core'
 import {
   type AppLocale,
   type ToolCallBlock,
@@ -40,10 +41,10 @@ function resolveDisplayCommand(
   result: Nullable<WorkspaceCommandResult>
 ): string {
   const resultCommand = result?.command
-  if (isString(resultCommand) && !resultCommand.isBlank) return resultCommand
+  if (isString(resultCommand) && !isBlank(resultCommand)) return resultCommand
 
   const argsCommand = normalizeArgs(block.args).command
-  if (isString(argsCommand) && !argsCommand.isBlank) return argsCommand
+  if (isString(argsCommand) && !isBlank(argsCommand)) return argsCommand
 
   return ''
 }

@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { ArchiveIcon, ChatCircleTextIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { isEmpty, toNullable } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -141,7 +142,7 @@ function WorkbenchChatSessionMenu({
 
     return (
       <div {...primaryPanelProps}>
-        {members.isEmpty ? (
+        {isEmpty(members) ? (
           <Button
             variant="ghost"
             size="block"
@@ -408,7 +409,7 @@ export function WorkbenchChatPanel({
         <WorkbenchChatSessionMenu
           activeMemberSessionId={activeMemberSessionId}
           currentTitle={activeGroupLabel}
-          disabled={!normalizedProjectRoot || workbenchProjectChatMembers.isEmpty}
+          disabled={!normalizedProjectRoot || isEmpty(workbenchProjectChatMembers)}
           fallbackTitle={t('sidebar.newChat')}
           members={workbenchProjectChatMembers}
           open={sessionMenuOpen}

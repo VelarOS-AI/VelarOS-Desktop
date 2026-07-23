@@ -1,4 +1,4 @@
-import { isFalse } from '@velaros/core'
+import { isFalse, stringifyPretty } from '@velaros/core'
 import type {
   BrowserRecipeSkeleton,
   BrowserSiteContext,
@@ -201,7 +201,7 @@ export async function writeBrowserRecipeRunRecord(input: {
     context: input.currentContext,
     kind: 'run',
     format: 'json',
-    content: `${JSON.stringifyPretty(input.runRecord)}\n`,
+    content: `${stringifyPretty(input.runRecord)}\n`,
     name:
       input.runName ||
       `${input.recipe.title || 'recipe'}-${new Date(input.runRecord.finishedAt).toISOString()}-run`,

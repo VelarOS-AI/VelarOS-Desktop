@@ -6,6 +6,8 @@
  */
 import { z } from 'zod'
 
+import { isEmpty, isTrue, Log } from '@velaros/core'
+
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
@@ -128,7 +130,7 @@ const findUnusedExports = defineWorkspaceVelaTool<{
         }
       }
 
-      if (allExports.isEmpty) return { unusedCount: 0, unused: [], scannedExports: 0, message: '未找到任何导出符号' }
+      if (isEmpty(allExports)) return { unusedCount: 0, unused: [], scannedExports: 0, message: '未找到任何导出符号' }
 
       // 2. For each exported symbol, check if it's referenced anywhere outside its own file
       const unused: ExportedSymbol[] = []
@@ -140,7 +142,7 @@ const findUnusedExports = defineWorkspaceVelaTool<{
             try {
               const searchResult = await kernel.search({ query: sym.name, maxResults: 10 })
               const externalRefs = searchResult.hits.filter((h) => h.path !== sym.path)
-              return externalRefs.isEmpty ? sym : null
+              return isEmpty(externalRefs) ? sym : null
             } catch (error) {
               Log.tag('WorkspaceAnalysisTools').debug('搜索导出符号引用失败，跳过该符号', {
                 symbol: sym.name,
@@ -160,7 +162,7 @@ const findUnusedExports = defineWorkspaceVelaTool<{
         unusedCount: unused.length,
         scannedExports: allExports.length,
         unused: unused.slice(0, 200),
-        message: unused.isEmpty
+        message: isEmpty(unused)
           ? `已扫描 ${allExports.length} 个导出，未发现疑似死代码`
           : `已扫描 ${allExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
         tip: '建议手动确认后再删除；入口文件、动态引用和反射场景可能有误报',

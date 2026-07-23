@@ -1,3 +1,4 @@
+import { isFalse } from '@velaros/core'
 import { DefaultOpenToolCategories } from '@velaros/core/constants/toolCategories'
 import type { ToolCategoryId, ToolOsState } from '@velaros/core/types'
 

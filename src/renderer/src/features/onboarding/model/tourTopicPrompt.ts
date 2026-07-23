@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros/core'
+
 import type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'
 import type {
   TourStepDefinition,

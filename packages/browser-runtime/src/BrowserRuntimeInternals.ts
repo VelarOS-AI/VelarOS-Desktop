@@ -1,6 +1,6 @@
 import { isAbsolute, resolve } from 'node:path'
 
-import { isFiniteNumber, isString } from '@velaros/core'
+import { isFiniteNumber, isString, optionalWhen } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserViewportOptions } from '@velaros/core/types'
 import {

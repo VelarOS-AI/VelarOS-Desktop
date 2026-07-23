@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { execa } from 'execa'
 
+import { isObject,isPresent, Log, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { WorkspaceGitRemoteActionOptions } from '@velaros/core/types'
 
@@ -86,7 +87,7 @@ class GitCommandRunner {
 
       // git 有时会把提示写到 stderr 但 exitCode 仍为 0，这里只记录不当成失败。
       if (stderr.trim()) {
-        this.log.debug('git command stderr', { args, stderr: stderr.truncate(200) })
+        this.log.debug('git command stderr', { args, stderr: truncate(stderr, 200) })
       }
 
       return stdout
@@ -115,7 +116,7 @@ class GitCommandRunner {
     const stdout = String(record.stdout ?? '').trim()
     const output = stderr || stdout
 
-    return output ? output.truncate(260) : null
+    return output ? truncate(output, 260) : null
   }
 
   private applyGitRemoteAuth(

@@ -1,5 +1,7 @@
 import { isTrue } from '../typeGuards'
 
+import { isEmpty } from './array.js'
+
 const CommandSegmentSeparators = ['&&', '||', ';', '|', '\n'] as const
 
 type CommandEvidenceMatchOptions = {
@@ -12,7 +14,7 @@ function commandEvidenceMatches(
   options: CommandEvidenceMatchOptions = {}
 ): boolean {
   const citedSegments = splitCommandEvidenceSegments(cited)
-  if (citedSegments.isEmpty) return false
+  if (isEmpty(citedSegments)) return false
 
   const ranSegments = splitCommandEvidenceSegments(ran)
   return citedSegments.every((segment) =>
@@ -27,7 +29,7 @@ function commandEvidenceSegmentMatches(
 ): boolean {
   const citedTokens = tokenizeCommandEvidenceSegment(cited)
   const ranTokens = tokenizeCommandEvidenceSegment(ran)
-  if (citedTokens.isEmpty || ranTokens.isEmpty) return false
+  if (isEmpty(citedTokens) || isEmpty(ranTokens)) return false
   if (citedTokens.join(' ') === ranTokens.join(' ')) return true
   if (citedTokens.length < 2 || citedTokens[0] !== ranTokens[0]) return false
   if (commandTokensMatchWithOnlyTrailingShellNoise(citedTokens, ranTokens)) return true
@@ -64,7 +66,7 @@ function commandTokensMatchWithInsertedShellNoise(
 }
 
 function shellNoiseTokensCanBeIgnored(tokens: readonly string[]): boolean {
-  if (tokens.isEmpty) return true
+  if (isEmpty(tokens)) return true
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!

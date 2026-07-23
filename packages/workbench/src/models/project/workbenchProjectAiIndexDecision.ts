@@ -1,3 +1,5 @@
+import { isPlainObject, Log, toNullable } from '@velaros/core'
+
 import {
   createLocalStorageJsonStore,
   type StorageLike,

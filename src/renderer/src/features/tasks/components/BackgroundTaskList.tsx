@@ -1,6 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
 
+import { isEmpty,optionalWhenLazy } from '@velaros/core'
 import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
@@ -28,7 +29,7 @@ export function BackgroundTaskList({ tasks, onTerminate }: BackgroundTaskListPro
     () => {
       setNow(Date.now())
     },
-    optionalWhenLazy(!tasks.isEmpty, () => 1000),
+    optionalWhenLazy(!isEmpty(tasks), () => 1000),
     { immediate: true }
   )
 

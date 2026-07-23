@@ -39,8 +39,6 @@ const NamespaceRunners: Record<
   agent: runAgentCli,
 }
 
-let velarosCliRuntimeReady: Nullable<Promise<unknown>> = null
-
 export async function runVelarosCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
@@ -51,7 +49,6 @@ export async function runVelarosCli(
   const json = argv.includes('--json')
 
   try {
-    await ensureVelarosCliRuntime()
     if (namespace === 'help' || namespace === '--help' || namespace === '-h') return formatVelarosCliSuccess({
         namespace: 'root',
         command: 'help',
@@ -74,9 +71,4 @@ export async function runVelarosCli(
   } catch (error) {
     return formatVelarosCliError(error, json)
   }
-}
-
-async function ensureVelarosCliRuntime(): Promise<void> {
-  velarosCliRuntimeReady ??= import('@velaros/core/extensions')
-  await velarosCliRuntimeReady
 }

@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import { PictureInPictureIcon, StopIcon } from '@phosphor-icons/react'
 
+import { isEmpty,Log, optionalWhenLazy } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -336,7 +337,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 onToggleSidebar,
               }}
             />
-            {!collapsed && !crewAgentRunGroups.isEmpty && (
+            {!collapsed && !isEmpty(crewAgentRunGroups) && (
               <section className={styles.crewLaneSection} aria-label={t('sidebar.workspaceLanes')}>
                 <Text className={styles.crewLaneHeader}>{t('sidebar.workspaceLanes')}</Text>
                 <ul className={styles.crewLaneList}>

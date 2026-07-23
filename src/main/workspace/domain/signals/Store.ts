@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 
+import { isEmpty } from '@velaros/core'
 import type { TurnContextAnchor, TurnContextSourcePeekInput } from '@velaros/core/types'
 import {
   type TurnContextLedgerPeekResult,
@@ -89,7 +90,7 @@ class WorkspaceAgentSignalsStore {
       added.push(rel)
     }
 
-    if (added.isEmpty) return
+    if (isEmpty(added)) return
     const preview = added.slice(0, 8)
     const extra = added.length > preview.length ? `（另有 ${added.length - preview.length} 项）` : ''
     this.turnContextLedgers['workspace.filesystem-touches'].append(sid, {

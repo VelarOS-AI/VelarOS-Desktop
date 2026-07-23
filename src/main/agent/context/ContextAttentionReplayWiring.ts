@@ -2,8 +2,8 @@ import { readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  type ContextAttentionReplayRecorderFactory,
   JsonlContextAttentionReplayRecorder,
-  setContextAttentionReplayRecorderFactory,
 } from '@velaros/agent-runtime'
 import { logRuntime } from '@velaros/core/logger'
 
@@ -35,23 +35,25 @@ function pruneOldReplayFiles(dir: string): void {
 }
 
 /**
- * 把注意力路由的回放记录接到应用存储：每个会话一个 JSONL，
+ * 构建注意力路由的回放记录器工厂，接到应用存储：每个会话一个 JSONL，
  * `bun run context:replay` / `context:benchmark` 直接以这些文件为输入。
+ * 返回值交给 {@link ContextAttentionSessionRegistry} 构造参数持有。
  *
- * 落盘失败只降级为无持久化，不影响模型请求编译。
+ * 落盘目录不可用时返回 null（无持久化降级），不影响模型请求编译。
  */
-export function installContextAttentionReplayPersistence(): void {
+export function createContextAttentionReplayRecorderFactory(): Nullable<ContextAttentionReplayRecorderFactory> {
   try {
     const dir = storagePathService.getContextReplaysDir()
     pruneOldReplayFiles(dir)
-    setContextAttentionReplayRecorderFactory((sessionId) => {
+    log.info('context attention replay persistence installed', { dir })
+    return (sessionId) => {
       const filePath = join(dir, `${sanitizeSessionFileName(sessionId)}.jsonl`)
       return new JsonlContextAttentionReplayRecorder(filePath, { maxBytes: MaxReplayFileBytes })
-    })
-    log.info('context attention replay persistence installed', { dir })
+    }
   } catch (error) {
     log.warn('context attention replay persistence unavailable; routing continues without it', {
       error: String(error),
     })
+    return null
   }
 }

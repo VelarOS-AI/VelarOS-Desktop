@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
@@ -20,7 +21,7 @@ export function applyWorkspaceFilesChangedToChatState(
   event: SystemWorkspaceFilesChangedEvent
 ): ChatState {
   if (event.source === 'filesystem-watch') return state
-  if (event.sessionIds.isEmpty) return state
+  if (isEmpty(event.sessionIds)) return state
 
   const changedSessionIds = new Set(event.sessionIds)
   const changedRootPath = event.rootPath.trim()

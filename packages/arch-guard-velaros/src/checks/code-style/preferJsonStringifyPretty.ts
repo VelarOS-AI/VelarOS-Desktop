@@ -8,12 +8,12 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 const preferJsonStringifyPretty = defineCheck({
   id: 'velaros/code-style/prefer-json-stringify-pretty',
-  title: 'Prefer JSON.stringifyPretty for formatted JSON',
+  title: 'Prefer stringifyPretty for formatted JSON',
   description:
-    '将 `JSON.stringify(value, null, 2)` 统一为 `JSON.stringifyPretty(value)`。',
+    '将 `JSON.stringify(value, null, 2)` 统一为 `stringifyPretty(value)`（`@velaros/core` 具名导出）。',
   verifies: [
     '识别无 replacer 的两空格 JSON 格式化。',
-    '自动替换为 `JSON.stringifyPretty(value)`。',
+    '自动替换为 `stringifyPretty(value)`。',
     '保留自定义 replacer / space 的 JSON.stringify 调用。',
   ],
   tags: ['code-style', 'json'],
@@ -28,7 +28,7 @@ const preferJsonStringifyPretty = defineCheck({
         if (!valueArgument) return
 
         const line = lineOf(sourceFile, node)
-        const replacement = `JSON.stringifyPretty(${valueArgument})`
+        const replacement = `stringifyPretty(${valueArgument})`
         section.add({
           ruleId: 'prefer-json-stringify-pretty',
           file: info.relativePath,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { isEmpty, isNonBlankString, toNullable } from '@velaros/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -129,7 +130,7 @@ export function useQueuedComposerDrafts({
       const nextItems = updater(currentItems)
       const nextByScope = { ...previous }
 
-      if (!nextItems.isEmpty) {
+      if (!isEmpty(nextItems)) {
         nextByScope[scopeId] = nextItems
       } else {
         delete nextByScope[scopeId]

@@ -1,5 +1,6 @@
 import BetterSqlite3 from 'better-sqlite3'
 
+import { isString,Log } from '@velaros/core'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 
 import { StorageMigrations } from '../migrations'

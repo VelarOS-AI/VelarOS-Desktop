@@ -3,6 +3,7 @@ import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
 } from '@velaros/browser-runtime'
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros/core/types'
 import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros/core/utils/BrowserAddressHelper'

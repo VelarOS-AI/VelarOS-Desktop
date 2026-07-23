@@ -1,3 +1,4 @@
+import { clamp, first, isBlank, isEmpty, isNumber, truncate, unique } from '@velaros/core'
 import { MemoryConfig, MemoryMatchTypes } from '@velaros/core/constants/storage'
 import type { KnowledgeRecord, KnowledgeSearchResult } from '@velaros/core/types'
 
@@ -26,12 +27,12 @@ export interface RankedKnowledgeCandidate {
 class KnowledgeQuery {
   /** 规范化搜索 limit，避免调用方传入过大或非法数量。 */
   public normalizeSearchLimit(limit: number | undefined): number {
-    return (limit ?? MemoryConfig.DEFAULT_SEARCH_LIMIT).clamp(1, MemoryConfig.MAX_SEARCH_LIMIT)
+    return clamp((limit ?? MemoryConfig.DEFAULT_SEARCH_LIMIT), 1, MemoryConfig.MAX_SEARCH_LIMIT)
   }
 
   /** LanceDB cosine distance 转成越大越相关的 0-1 分数。 */
   public normalizeVectorScore(score: number): number {
-    return (1 - score / 2).clamp(0, 1)
+    return clamp((1 - score / 2), 0, 1)
   }
 
   /** 将 SQLite bm25 rank 和列表位置合成文本相关性分数。 */
@@ -49,13 +50,13 @@ class KnowledgeQuery {
     const bm25Score =
       safeBestRank === safeWorstRank
         ? 1
-        : (1 - (safeRank - safeBestRank) / (safeWorstRank - safeBestRank)).clamp(0, 1)
-    const positionScore = total <= 1 ? 1 : (1 - position / (total - 1)).clamp(0, 1)
+        : clamp((1 - (safeRank - safeBestRank) / (safeWorstRank - safeBestRank)), 0, 1)
+    const positionScore = total <= 1 ? 1 : clamp((1 - position / (total - 1)), 0, 1)
 
-    return (
+    return clamp((
       bm25Score * MemoryConfig.TEXT_SCORE_BM25_WEIGHT +
       positionScore * MemoryConfig.TEXT_SCORE_POSITION_WEIGHT
-    ).clamp(0, 1)
+    ), 0, 1)
   }
 
   /** 根据访问时间和更新时间计算新鲜度。 */
@@ -75,19 +76,19 @@ class KnowledgeQuery {
     )
 
     // “被用过”和“被更新过”都说明文档可能更贴近当前任务。
-    return (
+    return clamp((
       accessScore * MemoryConfig.FRESHNESS_ACCESS_WEIGHT +
       updateScore * MemoryConfig.FRESHNESS_UPDATE_WEIGHT
-    ).clamp(0, 1)
+    ), 0, 1)
   }
 
   /** 用新鲜度对相关性做温和折扣，避免久远知识长期霸榜。 */
   public applyFreshnessScore(score: number, freshnessScore: number): number {
     const multiplier =
       MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER +
-      (1 - MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER) * freshnessScore.clamp(0, 1)
+      (1 - MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER) * clamp(freshnessScore, 0, 1)
 
-    return (score * multiplier).clamp(0, 1)
+    return clamp((score * multiplier), 0, 1)
   }
 
   /** 生成文本命中的摘要，优先围绕命中词截取。 */
@@ -99,7 +100,7 @@ class KnowledgeQuery {
       source.content.trim(),
       source.path.trim(),
       source.tags.trim(),
-    ].filter((value) => !value.isBlank)
+    ].filter((value) => !isBlank(value))
 
     const matchedField = fields.find((value) => this.containsAnySearchTerm(value, terms))
     const fallbackField = [
@@ -108,10 +109,10 @@ class KnowledgeQuery {
       source.path.trim(),
       source.title.trim(),
       source.tags.trim(),
-    ].find((value) => !value.isBlank)
+    ].find((value) => !isBlank(value))
 
-    if (!matchedField && !fallbackField) return source.summary.isBlank
-        ? source.content.truncate(MemoryConfig.TEXT_SNIPPET_LENGTH)
+    if (!matchedField && !fallbackField) return isBlank(source.summary)
+        ? truncate(source.content, MemoryConfig.TEXT_SNIPPET_LENGTH)
         : source.summary
 
     return this.trimSnippetAroundMatch(matchedField ?? fallbackField ?? '', terms)
@@ -126,24 +127,23 @@ class KnowledgeQuery {
       ...knowledge,
       score: this.calculateFreshnessScore(knowledge, now),
       matchType: MemoryMatchTypes.RECENT,
-      snippet: knowledge.summary.isBlank ? knowledge.content.truncate(160) : knowledge.summary,
+      snippet: isBlank(knowledge.summary) ? truncate(knowledge.content, 160) : knowledge.summary,
     }
   }
 
   /** 抽取查询词；知识搜索保留 /，方便路径片段参与匹配。 */
   private extractSearchTerms(query: string): string[] {
-    return query
+    return unique(query
       .replace(/[^\p{L}\p{N}\s/_-]/gu, ' ')
       .trim()
       .split(/\s+/)
       .map((term) => term.trim().toLowerCase())
-      .filter((term) => !term.isBlank)
-      .unique()
+      .filter((term) => !isBlank(term)))
   }
 
   /** 判断字段是否包含任一查询词。 */
   private containsAnySearchTerm(value: string, terms: string[]): boolean {
-    if (terms.isEmpty) return false
+    if (isEmpty(terms)) return false
 
     const normalizedValue = value.toLowerCase()
     return terms.some((term) => normalizedValue.includes(term))
@@ -154,12 +154,12 @@ class KnowledgeQuery {
     if (value.length <= MemoryConfig.TEXT_SNIPPET_LENGTH) return value
 
     const normalizedValue = value.toLowerCase()
-    const firstMatchIndex = terms
+    const firstMatchIndex = first(terms
       .map((term) => normalizedValue.indexOf(term))
       .filter((index) => index >= 0)
-      .sort((left, right) => left - right).first
+      .sort((left, right) => left - right))
 
-    if (!isNumber(firstMatchIndex)) return value.truncate(MemoryConfig.TEXT_SNIPPET_LENGTH)
+    if (!isNumber(firstMatchIndex)) return truncate(value, MemoryConfig.TEXT_SNIPPET_LENGTH)
 
     // 起点向前挪一点，结果里能看到命中词前后的语义。
     const start = Math.max(0, firstMatchIndex - MemoryConfig.TEXT_SNIPPET_CONTEXT_CHARS)
@@ -177,7 +177,7 @@ class KnowledgeQuery {
     const halfLifeMs = halfLifeDays * 24 * 60 * 60 * 1000
     if (halfLifeMs <= 0) return 0
 
-    return Math.exp((-Math.LN2 * ageMs) / halfLifeMs).clamp(0, 1)
+    return clamp(Math.exp((-Math.LN2 * ageMs) / halfLifeMs), 0, 1)
   }
 }
 

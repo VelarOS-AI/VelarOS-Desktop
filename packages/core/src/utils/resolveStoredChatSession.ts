@@ -5,6 +5,7 @@ import {
 } from '../constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
 import { AppError } from '../error'
+import { isArray, isBoolean, isPresent, isString } from '../typeGuards.js'
 import type { ChatPromptFeatureId, StoredChatSession } from '../types'
 
 function resolveStoredGoalMode(value: unknown): boolean {

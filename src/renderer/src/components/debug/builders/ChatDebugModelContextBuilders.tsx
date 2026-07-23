@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 
+import { isArray, isEmpty,isFiniteNumber, isNull, isNumber, isObject, isPlainObject, isString, Log, toNullable } from '@velaros/core'
 import { type AppLocale } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -312,9 +313,9 @@ function hasProviderRequestDebugData(
   return !!(
     estimate &&
       (
-        !estimate.ledger.isEmpty ||
-        !!(estimate.attentionTrace && !estimate.attentionTrace.isEmpty) ||
-        !!(estimate.zoneDiagnostics && !estimate.zoneDiagnostics.isEmpty) ||
+        !isEmpty(estimate.ledger) ||
+        !!(estimate.attentionTrace && !isEmpty(estimate.attentionTrace)) ||
+        !!(estimate.zoneDiagnostics && !isEmpty(estimate.zoneDiagnostics)) ||
         isNumber(estimate.reclaimAttempts)
       )
   )
@@ -324,7 +325,7 @@ function formatDownloadMessageSections(
   snapshot: ChatTurnContextSnapshot,
   locale: AppLocale
 ): string {
-  if (snapshot.messages.isEmpty) return translateMessage(locale, 'debug.noData')
+  if (isEmpty(snapshot.messages)) return translateMessage(locale, 'debug.noData')
 
   return snapshot.messages
     .map((message, index) =>
@@ -432,7 +433,7 @@ function renderRuntime(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Re
 }
 
 function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
-  if (snapshot.messages.isEmpty) return (
+  if (isEmpty(snapshot.messages)) return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
@@ -459,7 +460,7 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
 }
 
 function renderBadgeList(values: string[]): ReactNode {
-  if (values.isEmpty) return (
+  if (isEmpty(values)) return (
       <Paragraph spacing="none" className={styles.empty}>
         -
       </Paragraph>
@@ -479,7 +480,7 @@ function renderBadgeList(values: string[]): ReactNode {
 function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   const providerAvailableToolNames = readProviderAvailableToolNames(snapshot)
   const blocks = [
-    ...(!providerAvailableToolNames.isEmpty
+    ...(!isEmpty(providerAvailableToolNames)
       ? [
           renderSection(
             translateMessage(locale, 'debug.modelContextProviderTools'),
@@ -618,7 +619,7 @@ export function buildModelContextDownloadText(
   providerRequestEstimate: Nullable<ChatRuntimeContextUsageEstimate> = null
 ): string {
   const sorted = sortTurnContextSnapshots(turnContexts)
-  if (sorted.isEmpty) {
+  if (isEmpty(sorted)) {
     if (!hasProviderRequestDebugData(providerRequestEstimate)) return ''
 
     return [

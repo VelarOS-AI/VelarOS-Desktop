@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { isEmpty, isPresent, last,optionalWhen } from '@velaros/core'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { useLatest, useTimerScope, useUnmount } from '@hooks/generic'
@@ -8,7 +9,7 @@ const LiveStatusMinVisibleMs = 900
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
   const normalized = value?.trim()
-  return optionalWhen(normalized && !normalized.isEmpty, normalized)
+  return optionalWhen(normalized && !isEmpty(normalized), normalized)
 }
 
 /** 对话 live status 文案队列：最短可见时长内不闪烁切换。 */
@@ -36,7 +37,7 @@ export function useQueuedLiveStatusText(
   const flushQueue = useCallback((): void => {
     clearTimer()
 
-    if (!enabledLatest.current || queueRef.current.isEmpty) return
+    if (!enabledLatest.current || isEmpty(queueRef.current)) return
 
     const elapsed = Date.now() - lastChangeAtRef.current
     const delay = !isPresent(displayValueRef.current)
@@ -48,7 +49,7 @@ export function useQueuedLiveStatusText(
     }
 
     let queuedValue = queueRef.current.shift()
-    while (!queueRef.current.isEmpty && Object.is(queuedValue, displayValueRef.current)) {
+    while (!isEmpty(queueRef.current) && Object.is(queuedValue, displayValueRef.current)) {
       queuedValue = queueRef.current.shift()
     }
 
@@ -58,7 +59,7 @@ export function useQueuedLiveStatusText(
       setDisplayValue(queuedValue)
     }
 
-    if (!queueRef.current.isEmpty) {
+    if (!isEmpty(queueRef.current)) {
       timerRef.current = timers.after(LiveStatusMinVisibleMs, flushQueue, {
         label: 'chat.liveStatus.minVisible',
       })
@@ -89,10 +90,10 @@ export function useQueuedLiveStatusText(
   useEffect(() => {
     if (!enabled) return
 
-    if (Object.is(nextValue, displayValueRef.current) && queueRef.current.isEmpty) return
+    if (Object.is(nextValue, displayValueRef.current) && isEmpty(queueRef.current)) return
 
-    const hasQueuedValue = !queueRef.current.isEmpty
-    const lastQueuedValue = optionalWhen(hasQueuedValue, queueRef.current.last)
+    const hasQueuedValue = !isEmpty(queueRef.current)
+    const lastQueuedValue = optionalWhen(hasQueuedValue, last(queueRef.current))
 
     if (!hasQueuedValue || !Object.is(nextValue, lastQueuedValue)) {
       queueRef.current.push(nextValue)

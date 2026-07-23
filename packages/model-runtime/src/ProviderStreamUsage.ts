@@ -1,3 +1,4 @@
+import { isFiniteNumber,isObject, isPresent } from '@velaros/core'
 const ProviderCacheWriteInputTokenPaths = [
   ['providerMetadata', 'anthropic', 'cacheCreationInputTokens'],
   ['providerMetadata', 'vertex', 'cacheCreationInputTokens'],

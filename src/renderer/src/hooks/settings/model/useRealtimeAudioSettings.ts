@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { isBlank,Log } from '@velaros/core'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type {
   RealtimeAudioSettingsSnapshot,
@@ -156,7 +157,7 @@ export function useRealtimeAudioSettings(): RealtimeAudioSettingsModel {
   const commitAPIKey = useMemoizedFn((): void => {
     const provider = configRef.current.provider
     const nextAPIKey = apiKeyRef.current.trim()
-    if (provider === 'velar' || nextAPIKey.isBlank) return
+    if (provider === 'velar' || isBlank(nextAPIKey)) return
     enqueueUpdate(
       {
         config: configRef.current,

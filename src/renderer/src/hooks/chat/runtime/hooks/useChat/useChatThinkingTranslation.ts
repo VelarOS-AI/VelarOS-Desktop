@@ -2,6 +2,7 @@
  * 思考过程翻译控制器（从 useChat Provider 拆出）：
  * 点击语义解析（显示原文/缓存/发起翻译）→ IPC 翻译 → 写回块级翻译字段并持久化。
  */
+import { isBlank } from '@velaros/core'
 import type { AppLocale, ThinkingBlock, ThinkingDepth } from '@velaros/core/types'
 
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
@@ -75,7 +76,7 @@ export function useChatThinkingTranslation({
       const { session, block } = target
 
       const sourceText = block.text.trim() || text.trim()
-      if (sourceText.isBlank) {
+      if (isBlank(sourceText)) {
         throw new RendererError('没有可翻译的思考过程。')
       }
 
@@ -125,7 +126,7 @@ export function useChatThinkingTranslation({
       }
 
       const translatedText = result.data.text.trim()
-      if (translatedText.isBlank) {
+      if (isBlank(translatedText)) {
         throw new RendererError('模型没有返回翻译结果。')
       }
 
@@ -137,7 +138,7 @@ export function useChatThinkingTranslation({
           blockIndex,
           (entry) => ({
             ...entry,
-            text: entry.text.trim().isBlank ? sourceText : entry.text,
+            text: isBlank(entry.text.trim()) ? sourceText : entry.text,
             translatedText,
             translatedLocale: locale,
             translationVisible: true,

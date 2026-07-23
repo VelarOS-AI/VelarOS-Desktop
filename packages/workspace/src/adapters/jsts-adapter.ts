@@ -1,6 +1,6 @@
 import * as ts from 'typescript'
 
-import { isTrue } from '@velaros/core'
+import { isEmpty,isPresent, isTrue } from '@velaros/core'
 
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from '../types/adapter.js'
 import type { FileSnapshot } from '../types/snapshot.js'
@@ -300,7 +300,7 @@ async function syntaxDiagnostics(
           },
         ]
     }
-    if (!stack.isEmpty)
+    if (!isEmpty(stack))
       return [
         {
           severity: 'error',
@@ -358,7 +358,7 @@ export function jsTsAdapterFactory(): FileAdapterFactory {
               (s) => s.kind === wanted.kind || (wanted.kind === 'function' && s.kind === 'method')
             )
           if (wanted.container) matches = matches.filter((s) => s.container === wanted.container)
-          if (matches.isEmpty)
+          if (isEmpty(matches))
             return {
               status: 'not_found',
               reason: `未找到符号：${wanted.container ? `${wanted.container}.` : ''}${wanted.name}`,

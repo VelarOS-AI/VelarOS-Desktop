@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
+import { isEmpty, toNullable, toOptional } from '@velaros/core'
 import type { ReasoningLanguagePreference } from '@velaros/core/types'
 import { markLatestUserMessagePromptCacheBreakpoint } from '@velaros/model-runtime'
 
@@ -15,9 +16,9 @@ import { OversizedUserTextSafetyValveChars } from '../history/microCompaction'
 import { applyReasoningLanguagePreferenceToLatestUserMessage } from '../reasoning-language'
 
 import type { ContextPayloadStore } from './ContextPayloadStore'
-import {
-  type CompiledProviderRequest,
-  type CompileProviderRequestInput,
+import type {
+  CompiledProviderRequest,
+  CompileProviderRequestInput,
   ProviderRequestCompiler,
 } from './ProviderRequestCompiler'
 import { buildToolPayloadRefsForProviderMessages } from './ToolPayloadReferencePlanner'
@@ -47,15 +48,13 @@ export interface CompiledProviderSendRequest extends CompiledProviderRequest {
   userTextPayloadRefs: number
 }
 
-const defaultCompiler = new ProviderRequestCompiler()
-
 /**
  * 统一模型请求发送路径：先持久化超大用户文本，再清洗历史消息，再按需构建工具引用，最后编译可发送请求。
  * 调用方不应在此之前重复执行历史清洗或用户文本安全阀逻辑。
  */
 export async function compileProviderSendRequest(
   input: CompileProviderSendRequestInput,
-  compiler: ProviderRequestCompiler = defaultCompiler
+  compiler: ProviderRequestCompiler
 ): Promise<CompiledProviderSendRequest> {
   let userTextPayloadRefs: UserTextPayloadReference[] = []
   const mergedSanitizeOptions: SanitizeModelHistoryOptions = {
@@ -80,7 +79,7 @@ export async function compileProviderSendRequest(
       messages: input.rawHistoryMessages,
       store: input.payloadStore,
     })
-    if (!Object.keys(toolPayloadRefs).isEmpty) {
+    if (!isEmpty(Object.keys(toolPayloadRefs))) {
       mergedSanitizeOptions.toolResultPayloadRefs = toolPayloadRefs
     }
   }

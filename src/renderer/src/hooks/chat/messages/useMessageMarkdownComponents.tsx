@@ -17,6 +17,7 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents } from 'streamdown'
 
+import { isString } from '@velaros/core'
 import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'

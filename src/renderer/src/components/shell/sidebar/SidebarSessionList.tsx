@@ -20,6 +20,7 @@ import {
   PushPinSimpleSlashIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, optionalWhen,toNullable } from '@velaros/core'
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -118,9 +119,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     isDeleteDisabled,
     deletingSessionId,
     state,
-    actions,
-    onToggleSidebar,
   } = control
+  const { actions, onToggleSidebar } = control
 
   const sessionsLabelId = useId()
   const scrollHideTimerRef = useRef<Nullable<TimerLease>>(null)
@@ -162,7 +162,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   }, [])
 
   useEffect(() => {
-    if (folderGroups.isEmpty) return
+    if (isEmpty(folderGroups)) return
 
     const folderIds = new Set(folderGroups.map((group) => group.folderId))
     setCollapsedFolderIds((prev) => {
@@ -584,7 +584,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const focusAdjacentKeyboardItem = useCallback(
     (currentItemId: Nullable<string>, direction: 1 | -1): void => {
       const keyboardItemElements = getKeyboardItemElements()
-      if (keyboardItemElements.isEmpty) return
+      if (isEmpty(keyboardItemElements)) return
 
       const currentIndex = currentItemId
         ? keyboardItemElements.findIndex(
@@ -876,7 +876,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
           </div>
         </div>
 
-        {!folderCollapsed && !group.members.isEmpty && (
+        {!folderCollapsed && !isEmpty(group.members) && (
           <ul className={styles.sessionFolderList}>
             {group.members.map((member) => {
               const dropPlacement =

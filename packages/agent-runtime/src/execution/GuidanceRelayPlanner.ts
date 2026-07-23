@@ -1,6 +1,8 @@
 import type { ModelMessage } from 'ai'
 import { z } from 'zod'
 
+import { isArray, isBlank, isEmpty, isObject, isString, isTrue,optionalWhenLazy, truncate } from '@velaros/core'
+
 import type { SubAgentGuidanceRelayWorkerSnapshot } from './SubAgentGuidanceRelayRegistry'
 
 const GuidanceRelayTargetSchema = z.object({
@@ -38,10 +40,10 @@ function extractGuidanceUserText(message: ModelMessage): Nullable<string> {
 
   if (isString(message.content)) {
     const normalized = message.content.trim()
-    return normalized.isBlank ? null : normalized
+    return isBlank(normalized) ? null : normalized
   }
 
-  if (!isArray(message.content) || message.content.isEmpty) return null
+  if (!isArray(message.content) || isEmpty(message.content)) return null
 
   const parts = message.content
     .map((part) => {
@@ -51,7 +53,7 @@ function extractGuidanceUserText(message: ModelMessage): Nullable<string> {
     })
     .filter(Boolean)
 
-  if (parts.isEmpty) return null
+  if (isEmpty(parts)) return null
   return parts.join('\n')
 }
 
@@ -64,7 +66,7 @@ function buildGuidanceRelayPrompt(input: BuildGuidanceRelayPromptInput): string 
       `   type=${worker.subagentType}`,
       `   title=${worker.title}`,
       optionalWhenLazy(description, () => `   description=${description}`),
-      `   task=${worker.prompt.trim().truncate(600)}`,
+      `   task=${truncate(worker.prompt.trim(), 600)}`,
     ]
       .filter(Boolean)
       .join('\n')
@@ -101,13 +103,13 @@ function parseGuidanceRelayPlan(raw: unknown): GuidanceRelayPlan {
 
 function resolveMainAgentGuidanceMessage(plan: GuidanceRelayPlan): Nullable<string> {
   const understanding = plan.understanding.trim()
-  if (understanding.isBlank) return null
+  if (isBlank(understanding)) return null
 
   if (plan.mainAgent) return resolveExplicitMainAgentGuidanceMessage(plan, understanding)
 
-  if (!plan.relays.isEmpty && !isTrue(plan.notifyMainAgent)) return null
+  if (!isEmpty(plan.relays) && !isTrue(plan.notifyMainAgent)) return null
 
-  if (plan.relays.isEmpty) return `[主控补充] ${understanding}`
+  if (isEmpty(plan.relays)) return `[主控补充] ${understanding}`
 
   return `[主控补充] ${understanding}\n\n（已向 ${plan.relays.length} 个子任务 relay 引导，子 Agent 会按主控理解继续执行。）`
 }
@@ -122,7 +124,7 @@ function filterValidGuidanceRelays(
       threadId: relay.threadId.trim(),
       message: relay.message.trim(),
     }))
-    .filter((relay) => activeThreadIds.has(relay.threadId) && !relay.message.isBlank)
+    .filter((relay) => activeThreadIds.has(relay.threadId) && !isBlank(relay.message))
 }
 
 function normalizeGuidanceRelayPlan(
@@ -152,8 +154,8 @@ function normalizeMainAgentGuidance(
   return {
     mode: mainAgent.mode,
     dependsOnThreadIds,
-    ...(message && !message.isBlank ? { message } : {}),
-    ...(reason && !reason.isBlank ? { reason } : {}),
+    ...(message && !isBlank(message) ? { message } : {}),
+    ...(reason && !isBlank(reason) ? { reason } : {}),
   }
 }
 
@@ -166,7 +168,7 @@ function normalizeActiveThreadIds(
     ...new Set(
       threadIds
         .map((threadId) => threadId.trim())
-        .filter((threadId) => !threadId.isBlank && activeThreadIds.has(threadId))
+        .filter((threadId) => !isBlank(threadId) && activeThreadIds.has(threadId))
     ),
   ]
 }
@@ -179,7 +181,7 @@ function resolveExplicitMainAgentGuidanceMessage(
   if (!mainAgent || mainAgent.mode === 'none') return null
 
   const message = mainAgent.message?.trim() || understanding
-  if (message.isBlank) return null
+  if (isBlank(message)) return null
 
   if (mainAgent.mode === 'deferred') return buildDeferredMainAgentGuidanceMessage(
       plan,
@@ -194,7 +196,7 @@ function buildImmediateMainAgentGuidanceMessage(
   plan: GuidanceRelayPlan,
   message: string
 ): string {
-  if (plan.relays.isEmpty) return `[主控补充] ${message}`
+  if (isEmpty(plan.relays)) return `[主控补充] ${message}`
 
   return [
     `[主控补充] ${message}`,
@@ -211,13 +213,13 @@ function buildDeferredMainAgentGuidanceMessage(
   return [
     `[主控搁置补充] ${message}`,
     '',
-    dependsOnThreadIds.isEmpty
+    isEmpty(dependsOnThreadIds)
       ? '处理时机：当前运行中的子任务或主流程恢复后，由主控再判断是否作为后续任务执行。'
       : `依赖子任务：${dependsOnThreadIds.join(', ')}`,
-    ...(!dependsOnThreadIds.isEmpty
+    ...(!isEmpty(dependsOnThreadIds)
       ? ['处理时机：等待这些子任务完成并读取结果后，由主控再继续该后续事项。']
       : []),
-    ...(!plan.relays.isEmpty
+    ...(!isEmpty(plan.relays)
       ? [
           `（已向 ${plan.relays.length} 个子任务 relay 当前可执行引导；本条作为后续事项搁置给主控。）`,
         ]

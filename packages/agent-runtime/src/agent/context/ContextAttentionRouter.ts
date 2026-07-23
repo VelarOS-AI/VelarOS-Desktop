@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty, isNull, isNumber,isPlainObject, isString, Log, toOptional } from '@velaros/core'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
 import {
@@ -278,13 +279,13 @@ function buildGroundedFacts(text: string, query: string): Array<{ sourceLine: nu
   const facts = lines
     .map((line, index) => ({ sourceLine: index + 1, text: line.replace(/\s+/gu, ' ').trim() }))
     .filter((line) => line.text)
-  const termFacts = terms.isEmpty
+  const termFacts = isEmpty(terms)
     ? []
     : facts.filter((line) => {
         const lower = line.text.toLowerCase()
         return terms.some((term) => lower.includes(term))
       })
-  const selected = (termFacts.isEmpty ? facts : termFacts).slice(0, 5)
+  const selected = (isEmpty(termFacts) ? facts : termFacts).slice(0, 5)
 
   return selected.map((fact) => ({
     sourceLine: fact.sourceLine,
@@ -350,7 +351,7 @@ function applyPlans(
     })
   })
 
-  if (plans.isEmpty) return messages
+  if (isEmpty(plans)) return messages
 
   const plansByMessage = new Map(plans.map((plan) => [plan.messageIndex, plan]))
   let changed = false

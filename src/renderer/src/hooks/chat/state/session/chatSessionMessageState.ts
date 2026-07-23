@@ -1,3 +1,4 @@
+import { isBlank, isEmpty, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros/core'
 import { type AppError } from '@velaros/core/error'
 import type {
   AppLocale,
@@ -178,9 +179,9 @@ export function appendAssistantFeedbackMessage(
 ): ChatMessage[] {
   const normalizedText = text.trim()
 
-  if (normalizedText.isBlank) return messages
+  if (isBlank(normalizedText)) return messages
 
-  const lastMessage = messages.last
+  const lastMessage = last(messages)
 
   if (lastMessage?.role === 'assistant') {
     const lastAssistantText = lastMessage.blocks
@@ -193,8 +194,8 @@ export function appendAssistantFeedbackMessage(
   }
 
   const latestScope = {
-    runId: messages.last?.runId,
-    turnId: messages.last?.turnId,
+    runId: last(messages)?.runId,
+    turnId: last(messages)?.turnId,
   }
 
   return [...messages, createAssistantTextMessage(normalizedText, tone, latestScope)]
@@ -206,18 +207,18 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
       .filter((block): block is TextBlock => block.type === 'text')
       .map((block) => block.text.trim())
   )
-  const firstText = blocks.find((text) => !text.isBlank)
+  const firstText = blocks.find((text) => !isBlank(text))
 
   if (!firstText) {
     const firstAttachmentName = messages
       .flatMap((message) => message.attachments ?? [])
       .map((attachment) => attachment.name.trim())
-      .find((name) => !name.isBlank)
+      .find((name) => !isBlank(name))
 
-    return firstAttachmentName ? firstAttachmentName.replace(/\s+/g, ' ').truncate(28) : ''
+    return firstAttachmentName ? truncate(firstAttachmentName.replace(/\s+/g, ' '), 28) : ''
   }
 
-  return firstText.replace(/\s+/g, ' ').truncate(28)
+  return truncate(firstText.replace(/\s+/g, ' '), 28)
 }
 
 export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
@@ -229,7 +230,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
         .filter((block): block is TextBlock => block.type === 'text')
         .filter((block) => isModelVisibleTextBlock(message, block))
         .map((block) => block.text)
-        .filter((text) => !text.isBlank)
+        .filter((text) => !isBlank(text))
     )
 
     const toolCalls = dedupeToolCallsById(
@@ -256,7 +257,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
       textBlocks,
       toolCalls,
     }
-    if (textBlocks.isEmpty && toolCalls.isEmpty) return serialized
+    if (isEmpty(textBlocks) && isEmpty(toolCalls)) return serialized
     return withRuntimeMessageMetadata(serialized, message)
   })
 }
@@ -283,7 +284,7 @@ export function rewindSessionBeforeMessage(
   const evictedCheckpoints = session.checkpoints.checkpoints.filter(
     (checkpoint) => checkpoint.messageCount > targetIndex
   )
-  const workspaceCheckpoint = toNullable(keptCheckpoints.last)
+  const workspaceCheckpoint = toNullable(last(keptCheckpoints))
 
   return {
     session: {

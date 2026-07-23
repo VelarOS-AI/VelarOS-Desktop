@@ -1,3 +1,4 @@
+import { isEmpty,truncate } from '@velaros/core'
 import type { AgentEvent } from '@velaros/core/types'
 
 /** 单个子 Agent 的进展摘要行数上限；超过后停记并留一条说明，防止撑爆 job 输出。 */
@@ -6,7 +7,7 @@ const MaxDigestLines = 200
 /** 从工具入参里挑一个最有信息量的短提示（第一个非空字符串值）。 */
 function pickArgsHint(args: Record<string, unknown>): Nullable<string> {
   for (const value of Object.values(args)) {
-    if (typeof value === 'string' && value.trim()) return value.trim().truncate(60)
+    if (typeof value === 'string' && value.trim()) return truncate(value.trim(), 60)
   }
   return null
 }
@@ -28,7 +29,7 @@ class SubAgentProgressDigestRecorder {
   /** 绑定输出 sink（后台 job appendOutput），并冲刷此前缓冲的行。 */
   public bindSink(sink: (chunk: string) => void): void {
     this.sink = sink
-    if (!this.pendingLines.isEmpty) {
+    if (!isEmpty(this.pendingLines)) {
       const buffered = this.pendingLines
       this.pendingLines = []
       this.emit(buffered.join(''))
@@ -45,7 +46,7 @@ class SubAgentProgressDigestRecorder {
 
     if (event.type === 'tool-done' && event.error) {
       const toolName = this.toolNamesByCallId.get(event.toolCallId) ?? 'tool'
-      this.push(`✗ ${toolName} 失败：${event.error.trim().truncate(120)}`)
+      this.push(`✗ ${toolName} 失败：${truncate(event.error.trim(), 120)}`)
     }
   }
 

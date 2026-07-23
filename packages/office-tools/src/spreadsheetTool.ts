@@ -8,6 +8,7 @@
 import type { CellValue, Workbook } from 'exceljs'
 import { z } from 'zod'
 
+import { isArray, isBoolean, isEmpty, isNonBlankString, isNumber, isObject, isPresent, isString, optionalWhenLazy, toNullable,trimmedStringOrEmpty } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import {
   renderParameterDescription as parameterDescription,
@@ -324,7 +325,7 @@ export function parseStringifiedSpreadsheetSheets(
   if (!content.trim().startsWith('[')) return null
   try {
     const parsed = JSON.parse(content)
-    if (!isArray(parsed) || parsed.isEmpty) return null
+    if (!isArray(parsed) || isEmpty(parsed)) return null
     const looksLikeSheets = parsed.every(
       (item) => isObject(item) && !isArray(item) && isArray((item as { rows?: unknown }).rows)
     )
@@ -351,7 +352,7 @@ export function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): Sprea
   const stringifiedSheets = parseStringifiedSpreadsheetSheets(content)
   if (stringifiedSheets) return stringifiedSheets
   const rows = parseSpreadsheetContentRows(content)
-  if (rows.isEmpty) return []
+  if (isEmpty(rows)) return []
   // 文本输入默认生成单张工作表，并在有表头时冻结第一行。
   return [
     {
@@ -426,7 +427,7 @@ export function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCel
       (parseMarkdownTableRowLine(line) ?? []).slice(0, 1000).map(coerceSpreadsheetTextCell)
     )
     .filter((row) => row.length > 0)
-  return !rows.isEmpty ? rows : null
+  return !isEmpty(rows) ? rows : null
 }
 
 // 解析单行 Markdown 表格，保留中间空单元格并去掉首尾管道。
@@ -592,7 +593,7 @@ export function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult 
   if (obj.numFmt) cellStyle.numFmt = obj.numFmt
 
   let excelValue: CellValue
-  if (!!obj.richText && !obj.richText.isEmpty) {
+  if (!!obj.richText && !isEmpty(obj.richText)) {
     // 富文本会把每段文字及其字体单独传给 ExcelJS。
     excelValue = {
       richText: obj.richText.map((rt) => ({

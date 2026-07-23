@@ -4,6 +4,7 @@ import {
   readStringScalar as readString,
 } from '@utils'
 
+import { isNumber,toNullable } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
 import { MAX_WIDGET_HEIGHT, MIN_WIDGET_HEIGHT } from './widgetToolConstants'

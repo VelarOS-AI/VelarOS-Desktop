@@ -6,6 +6,8 @@
  *   └─ useChatBrowserWorkspaceSurface   → useBrowserPageStage
  */
 
+import { toNullable } from '@velaros/core'
+
 import {
   type ChatBrowserWorkspaceSurfaceModel,
   useChatBrowserWorkspaceSurface,

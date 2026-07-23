@@ -7,6 +7,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, isFalse } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
@@ -68,9 +69,9 @@ export function WorkbenchAiChangeDiffPanel({
     (row) => row.kind === 'addition' || row.kind === 'deletion'
   ).length
   const canApply =
-    !entry.snapshotRefs.isEmpty &&
+    !isEmpty(entry.snapshotRefs) &&
     entry.snapshotRefs.every((ref) => !isFalse(ref.preview?.revertAvailable))
-  const snapshotPending = !snapshot && !snapshotError && !entry.snapshotRefs.isEmpty
+  const snapshotPending = !snapshot && !snapshotError && !isEmpty(entry.snapshotRefs)
 
   return (
     <section className={styles.diffViewerPanel}>
@@ -120,11 +121,11 @@ export function WorkbenchAiChangeDiffPanel({
         </div>
       </div>
       <div className={styles.diffEditorScroll}>
-        {rows.isEmpty && !snapshotPending ? (
+        {isEmpty(rows) && !snapshotPending ? (
           <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
             {snapshotError || t('workbench.aiChangesSnapshotUnavailable')}
           </Paragraph>
-        ) : rows.isEmpty ? null : (
+        ) : isEmpty(rows) ? null : (
           <>
             {!!snapshotError && (
               <div className={styles.aiChangesDiffFallbackNotice}>{snapshotError}</div>

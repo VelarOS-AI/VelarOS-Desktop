@@ -7,6 +7,7 @@
  */
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { isArray, isString } from '@velaros/core'
 import { parseOptionalWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type {

@@ -32,6 +32,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/agent。',
   '@velaros/core': '共享契约、错误、常量和运行时工具。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
+  '@velaros/kernel-protocol': 'kernel 契约单源包：协议版本/能力协商/契约租约/两层栈动词/会话树 entry 的 types + zod wire schema。',
   '@velaros/memory': '记忆、知识召回和上下文工具集合。',
   '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
   '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',

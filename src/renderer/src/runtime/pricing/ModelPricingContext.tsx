@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { ModelPricingCatalog } from '@velaros/core/types'
 

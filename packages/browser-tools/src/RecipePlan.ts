@@ -1,4 +1,4 @@
-import { isPresent } from '@velaros/core'
+import { isPresent, toOptional } from '@velaros/core'
 import type {
   BrowserPageNavigationOptions,
   BrowserPageScrollOptions,

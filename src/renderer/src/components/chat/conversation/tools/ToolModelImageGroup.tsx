@@ -2,6 +2,7 @@ import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
 
+import { isBlank, isEmpty,isFiniteNumber, isPresent, isRecord } from '@velaros/core'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
@@ -71,7 +72,7 @@ function readToolModelImage(block: ToolCallBlockType): Nullable<ToolModelImage> 
   if (isBrowserScreenshotBackedBlock(block)) return null
 
   const image = block.modelImage
-  if (!image || image.data.isBlank) return null
+  if (!image || isBlank(image.data)) return null
 
   const title = readDisplayPath(block) ?? block.toolName
 
@@ -175,7 +176,7 @@ export const ToolModelImageGroup = memo(function ToolModelImageGroup({
     }
   }, [previewItems.length, previewOpenIndex])
 
-  if (images.isEmpty) return null
+  if (isEmpty(images)) return null
 
   const label = `${t('browser.modelImageGroup')} · ${t('browser.screenshotGroupCount', {
     count: images.length,

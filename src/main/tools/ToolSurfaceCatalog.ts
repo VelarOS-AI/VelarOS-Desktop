@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { jsonSchema } from 'ai'
 import type { z } from 'zod'
 
-import { isArray, isFalse, isPlainObject, isString } from '@velaros/core'
+import { isArray, isEmpty, isFalse, isNumber,isPlainObject, isString, Log } from '@velaros/core'
 import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurfaceProfiles'
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
@@ -55,7 +55,7 @@ function addCommonRequiredFields(
   requiredFields: Set<string>,
   branches: readonly JsonSchemaObject[]
 ): void {
-  if (branches.isEmpty) return
+  if (isEmpty(branches)) return
   const branchFieldSets = branches.map((branch) => new Set(schemaObjectRequiredFields(branch)))
   for (const field of branchFieldSets[0] ?? []) {
     if (branchFieldSets.every((fields) => fields.has(field))) requiredFields.add(field)
@@ -113,7 +113,7 @@ function mergePropertySchema(left: unknown, right: unknown): unknown {
     ...schemaConstOrEnumValues(left),
     ...schemaConstOrEnumValues(right),
   ])
-  if (!literalValues.isEmpty) {
+  if (!isEmpty(literalValues)) {
     const merged: JsonSchemaObject = { ...left, ...right, enum: literalValues }
     delete merged.const
     return merged
@@ -154,7 +154,7 @@ function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
   if (!isPlainObject(schema)) return schema
 
   const branches = topLevelCompositionBranches(schema)
-  if (branches.isEmpty) return schema
+  if (isEmpty(branches)) return schema
 
   const sanitized: JsonSchemaObject = { ...schema }
   for (const key of ProviderUnsupportedTopLevelCompositionKeys) {
@@ -168,7 +168,7 @@ function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
     mergeSchemaProperties(properties, branch.properties)
     mergeSchemaDefs(sanitized, branch)
   }
-  if (!Object.keys(properties).isEmpty) {
+  if (!isEmpty(Object.keys(properties))) {
     sanitized.type = 'object'
     sanitized.properties = properties
   }
@@ -181,7 +181,7 @@ function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
 
   if (
     !Object.hasOwn(sanitized, 'additionalProperties') &&
-    !branches.isEmpty &&
+    !isEmpty(branches) &&
     branches.every((branch) => isFalse(branch.additionalProperties))
   ) {
     sanitized.additionalProperties = false

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { isBlank, isEmpty, unique } from '@velaros/core'
 import { MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -45,10 +46,10 @@ export class KnowledgeMutation {
    * 执行流程：校验输入 -> 生成稳定 id -> 规范字段 -> 分块/hash -> 尝试复用索引 -> 必要时重建。
    */
   public async upsertKnowledge(input: KnowledgeUpsertInput): Promise<KnowledgeRecord> {
-    if (input.workspaceRoot.isBlank || input.path.isBlank) {
+    if (isBlank(input.workspaceRoot) || isBlank(input.path)) {
       throw new AppError('VALIDATION', '知识文档必须包含 workspaceRoot 和 path')
     }
-    if (input.title.isBlank || input.content.isBlank) {
+    if (isBlank(input.title) || isBlank(input.content)) {
       throw new AppError('VALIDATION', '知识文档标题和内容不能为空')
     }
 
@@ -69,10 +70,9 @@ export class KnowledgeMutation {
       summary: input.summary?.trim() ?? '',
       content: input.content.trim(),
       sourceKind: input.sourceKind,
-      tags: (input.tags ?? [])
+      tags: unique((input.tags ?? [])
         .map((tag) => tag.trim())
-        .filter((tag) => !tag.isBlank)
-        .unique(),
+        .filter((tag) => !isBlank(tag))),
       indexStatus: MemoryIndexStatuses.PENDING,
       indexError: '',
       chunkCount: existing?.chunkCount ?? 0,
@@ -155,7 +155,7 @@ export class KnowledgeMutation {
       embeddingModel: options.embeddingRuntime.model,
     })
 
-    if (options.chunks.isEmpty) {
+    if (isEmpty(options.chunks)) {
       // 当前内容没有可索引 chunk；历史内容/profile 向量保留但因 revision 不匹配不可见。
       this.repository.replaceChunks(record.id, [])
 
@@ -183,7 +183,7 @@ export class KnowledgeMutation {
         chunkIndex: chunk.index,
         content: chunk.content,
         embedding,
-        embeddingModel: embedding.isEmpty ? '' : options.embeddingRuntime.model,
+        embeddingModel: isEmpty(embedding) ? '' : options.embeddingRuntime.model,
         embeddingDimensions: embedding.length,
         createdAt: chunkTimestamp,
         updatedAt: chunkTimestamp,

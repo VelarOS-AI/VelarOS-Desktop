@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,isFiniteNumber, isObject, isPresent, isString } from '@velaros/core'
 import {
   HajimiTaskPromptFeatureGuidance,
   HajimiTaskPromptFeatureIds,
@@ -529,7 +530,7 @@ export async function connectOpenAIRealtime(
 
   const sendUserText = (text: string): boolean => {
     const trimmed = text.trim()
-    if (trimmed.isBlank || disposed || channel.readyState !== 'open') return false
+    if (isBlank(trimmed) || disposed || channel.readyState !== 'open') return false
     channel.send(
       JSON.stringify({
         type: 'conversation.item.create',
@@ -633,7 +634,7 @@ export async function connectOpenAIRealtime(
       const usage = parseOpenAIUsage(event.response)
       if (usage) callbacks.onUsage(usage)
       const calls = (event.response?.output ?? []).map(parseOpenAIFunctionCall).filter(isPresent)
-      if (!calls.isEmpty) callbacks.onFunctionCalls(calls)
+      if (!isEmpty(calls)) callbacks.onFunctionCalls(calls)
       else if (responseCreatePending) requestResponseCreate(300)
       else callbacks.onListening()
       return
@@ -828,7 +829,7 @@ export async function connectGeminiRealtime(
 
   const sendUserText = (text: string): boolean => {
     const trimmed = text.trim()
-    if (trimmed.isBlank || disposed || socket.readyState !== WebSocket.OPEN) return false
+    if (isBlank(trimmed) || disposed || socket.readyState !== WebSocket.OPEN) return false
     socket.send(
       JSON.stringify({
         clientContent: {
@@ -953,7 +954,7 @@ export async function connectGeminiRealtime(
         return { name: call.name, callId: call.id, arguments: parseArguments(call.args) }
       })
       .filter(isPresent)
-    if (!functionCalls.isEmpty) callbacks.onFunctionCalls(functionCalls)
+    if (!isEmpty(functionCalls)) callbacks.onFunctionCalls(functionCalls)
     else if (message.serverContent?.turnComplete || message.serverContent?.generationComplete) {
       callbacks.onListening()
     }

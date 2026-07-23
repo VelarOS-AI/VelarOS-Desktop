@@ -17,6 +17,7 @@ import {
   WrenchIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import type {
   FlaggedTaskRecord,
   FlaggedTaskStatus,
@@ -107,7 +108,7 @@ function formatRelative(rtf: Intl.RelativeTimeFormat, timestamp: number): string
 
 function summarizeToolArgs(args: Record<string, unknown>): string {
   const entries = Object.entries(args)
-  if (entries.isEmpty) return ''
+  if (isEmpty(entries)) return ''
   const serialized = JSON.stringify(args)
   return serialized.length > 160 ? `${serialized.slice(0, 157)}…` : serialized
 }
@@ -214,7 +215,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
   }
 
   async function fixSelected(): Promise<void> {
-    if (selectedPendingIds.isEmpty || bulkBusy) return
+    if (isEmpty(selectedPendingIds) || bulkBusy) return
     setBulkBusy(true)
     try {
       const result = await workbenchHost.kernel.sessions.acceptFlaggedTasks(selectedPendingIds)
@@ -226,7 +227,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
   }
 
   async function dismissSelected(): Promise<void> {
-    if (selectedPendingIds.isEmpty || bulkBusy) return
+    if (isEmpty(selectedPendingIds) || bulkBusy) return
     setBulkBusy(true)
     try {
       const results = await Promise.all(
@@ -311,14 +312,14 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
             <Button
               size="sm"
               variant="ghost"
-              disabled={selectedPendingIds.isEmpty || bulkBusy}
+              disabled={isEmpty(selectedPendingIds) || bulkBusy}
               onClick={() => void dismissSelected()}
             >
               {t('workbench.issuesDismissSelected')}
             </Button>
             <Button
               size="sm"
-              disabled={selectedPendingIds.isEmpty || bulkBusy}
+              disabled={isEmpty(selectedPendingIds) || bulkBusy}
               onClick={() => void fixSelected()}
             >
               {bulkBusy && <CircleNotchIcon size={12} weight="bold" className={styles.spin} />}
@@ -334,7 +335,7 @@ export function WorkbenchIssuesPanel({ projectRoot }: WorkbenchIssuesPanelProps)
             <p className={styles.notice}>{t('workbench.issuesLoading')}</p>
           ) : loadState === 'error' ? (
             <p className={styles.notice}>{t('workbench.issuesLoadFailed')}</p>
-          ) : sortedRecords.isEmpty ? (
+          ) : isEmpty(sortedRecords) ? (
             <div className={styles.empty}>
               <FlagPennantIcon size={22} weight="duotone" className={styles.emptyIcon} />
               <p className={styles.emptyText}>{t('workbench.issuesEmpty')}</p>
@@ -467,7 +468,7 @@ function IssuesTranscript({
     return <p className={styles.transcriptNotice}>{loadingLabel}</p>
   if (view.status === 'error')
     return <p className={styles.transcriptNotice}>{errorLabel}</p>
-  if (view.blocks.isEmpty) return <p className={styles.transcriptNotice}>{emptyLabel}</p>
+  if (isEmpty(view.blocks)) return <p className={styles.transcriptNotice}>{emptyLabel}</p>
 
   return (
     <div className={styles.transcript}>

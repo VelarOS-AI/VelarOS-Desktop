@@ -1,5 +1,6 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -54,7 +55,7 @@ export function WorkerThreadThreadBody({
   const threadMessages = useMemo(() => {
     const baseMessages = createWorkerThreadTranscriptMessages(thread, t)
 
-    if (localGuidanceMessages.isEmpty) return baseMessages
+    if (isEmpty(localGuidanceMessages)) return baseMessages
 
     return [...baseMessages, ...localGuidanceMessages]
   }, [localGuidanceMessages, t, thread])

@@ -1,3 +1,5 @@
+import { isArray, isEmpty,isObject, toNullable } from '@velaros/core'
+
 import { mapWorkspaceEnvelopeStatusToExecutionTaskStatus } from './envelope-status'
 import type {
   AgentRunRecord,
@@ -126,7 +128,7 @@ function buildDeadlineSnapshot(
     .map((future) => future.deadlineAt)
   return {
     pendingCount: pendingDeadlines.length,
-    nextDeadlineAt: pendingDeadlines.isEmpty ? null : Math.min(...pendingDeadlines),
+    nextDeadlineAt: isEmpty(pendingDeadlines) ? null : Math.min(...pendingDeadlines),
     futures,
   }
 }

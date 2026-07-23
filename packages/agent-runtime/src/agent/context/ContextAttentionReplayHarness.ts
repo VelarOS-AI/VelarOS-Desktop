@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+import { isArray, isString, isTrue } from '@velaros/core'
 import {
   readNumberScalar,
   readRecord as readUnknownRecord,

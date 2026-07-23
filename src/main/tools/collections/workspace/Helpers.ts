@@ -1,5 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isEmpty,isPlainObject, isPresent } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import type { VelaTool, WorkspaceAuthorizationDecision } from './Types'
@@ -84,7 +85,7 @@ async function prepareWorkspaceAccess(
 function isSameOrChild(rootPath: string, targetPath: string): boolean {
   const relativePath = relative(resolve(rootPath), resolve(targetPath))
   return (
-    relativePath.isEmpty ||
+    isEmpty(relativePath) ||
     (relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
   )
 }

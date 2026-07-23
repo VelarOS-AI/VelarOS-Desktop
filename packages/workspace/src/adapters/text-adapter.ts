@@ -1,4 +1,4 @@
-import { isTrue } from "@velaros/core";
+import { isEmpty, isString,isTrue, optionalWhen } from "@velaros/core";
 
 import type { AdapterSearchHit,FileAdapter, FileAdapterFactory } from "../types/adapter.js";
 import type { FileSnapshot } from "../types/snapshot.js";
@@ -109,7 +109,7 @@ export function createTextAdapter(): FileAdapter {
         return { status: "not_found", reason: "未找到精确片段" };
       }
       const anchors = input.target?.anchors;
-      if (anchors?.before || anchors?.after || (!!anchors?.mustContain && !anchors.mustContain.isEmpty)) {
+      if (anchors?.before || anchors?.after || (!!anchors?.mustContain && !isEmpty(anchors.mustContain))) {
         // 锚点目标先选中 before/after 之间的文本，再校验 mustContain 提示。
         let start = 0;
         let end = content.length;

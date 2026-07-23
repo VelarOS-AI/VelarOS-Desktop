@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 
 import electron from 'electron'
 
-import { isFalse, isNumber, isString } from '@velaros/core'
+import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNonBlankString, isNotNull, isNumber, isPlainObject, isString, isTrue, optionalWhen, toNullable,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -363,7 +363,7 @@ export class BrowserPageDataEngine {
       name,
       value: value.length > maxValueChars ? value.slice(0, maxValueChars) : value,
       valueTruncated: value.length > maxValueChars,
-      ...(!detailKeys.isEmpty ? { details } : {}),
+      ...(!isEmpty(detailKeys) ? { details } : {}),
     }
   }
 

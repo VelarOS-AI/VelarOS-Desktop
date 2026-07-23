@@ -1,3 +1,4 @@
+import { first,isBlank, isEmpty, isNonBlankString, isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros/core'
 import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -79,10 +80,10 @@ function createUserMessage(
     role: 'user',
     runId: scope.runId,
     turnId: scope.turnId,
-    blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
-    attachments: optionalWhen(!submission.attachments.isEmpty, submission.attachments),
+    blocks: isBlank(normalizedText) ? [] : [makeTextBlock(normalizedText)],
+    attachments: optionalWhen(!isEmpty(submission.attachments), submission.attachments),
     browserElementSelections: optionalWhenLazy(
-      submission.browserElementSelections && !submission.browserElementSelections.isEmpty,
+      submission.browserElementSelections && !isEmpty(submission.browserElementSelections),
       () => [...submission.browserElementSelections!]
     ),
     serialized: submission.serialized,
@@ -205,11 +206,11 @@ export function useChatExecutionSendMessage({
         submission.pureChatMode ??
         (submission.workspaceRootOverride ? false : currentSession.pureChatMode)
       const hasAttachments =
-        !submission.attachments.isEmpty ||
+        !isEmpty(submission.attachments) ||
         (!!submission.serialized.imageAttachments &&
-          !submission.serialized.imageAttachments.isEmpty)
-      const hasSerializedText = !submission.serialized.textBlocks.isEmpty
-      const shouldAppendUserMessage = !normalizedText.isBlank || hasAttachments || hasSerializedText
+          !isEmpty(submission.serialized.imageAttachments))
+      const hasSerializedText = !isEmpty(submission.serialized.textBlocks)
+      const shouldAppendUserMessage = !isBlank(normalizedText) || hasAttachments || hasSerializedText
 
       // 会话仍声称在跑（未过期的 stream claim）但底层流与缓冲都已不存在 → 孤儿声明，修复后放行发送。
       const orphanStreamClaim =
@@ -290,7 +291,7 @@ export function useChatExecutionSendMessage({
       }
 
       if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-        if (normalizedText.isBlank) return
+        if (isBlank(normalizedText)) return
 
         const userMessage: ChatMessage = {
           id: genId(),
@@ -432,7 +433,7 @@ export function useChatExecutionSendMessage({
             workspaceSnapshot: checkpointCapture.snapshot,
             workspaceSupported: checkpointCapture.supported,
           })
-          if (!evicted.isEmpty) {
+          if (!isEmpty(evicted)) {
             void deleteWorkspaceCheckpoints(
               sessionId,
               evicted.map((entry) => ({
@@ -445,7 +446,7 @@ export function useChatExecutionSendMessage({
           const sourceRoot =
             effectiveWorkspaceRoot ||
             session.workspaceSourceRoot ||
-            toNullable(checkpointCapture.snapshot.roots.first?.root)
+            toNullable(first(checkpointCapture.snapshot.roots)?.root)
           return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
         })
       )

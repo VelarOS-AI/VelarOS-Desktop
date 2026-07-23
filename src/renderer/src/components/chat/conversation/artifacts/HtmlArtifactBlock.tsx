@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react'
 
+import { isObject } from '@velaros/core'
 import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
 import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 import { Button } from '@velaros/ui/primitives/buttons/Button'

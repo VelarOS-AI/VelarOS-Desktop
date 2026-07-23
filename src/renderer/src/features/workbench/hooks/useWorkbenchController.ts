@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 
+import { isEmpty,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { buildWorkbenchProjectContextIndex } from '@velaros/workbench/models/project/workbenchProjectContextIndex'
@@ -148,7 +149,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
       if (
         openedProjectIdRef.current === nextProject.id &&
         project.activeProjectId === nextProject.id &&
-        !tree.rootEntries.isEmpty
+        !isEmpty(tree.rootEntries)
       )
         return
 
@@ -182,7 +183,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
             tree.setSelectedEntryPath(session.selectedEntryPath)
           }
 
-          const hasOpenTabs = !session.openTabPaths.isEmpty
+          const hasOpenTabs = !isEmpty(session.openTabPaths)
           const hasSelectedFile = !!session.selectedFilePath
           if (hasOpenTabs || hasSelectedFile) {
             await editor.restoreEditorSession({

@@ -1,3 +1,4 @@
+import { last } from '@velaros/core'
 import type {
   ChatMessage,
   ContentBlock,
@@ -50,7 +51,7 @@ function replaceLastAssistantBlocks(
   session: ChatSession,
   updater: (blocks: ContentBlock[]) => ContentBlock[]
 ): ChatSession {
-  const lastMessage = session.messages.last
+  const lastMessage = last(session.messages)
 
   if (!lastMessage || lastMessage.role !== 'assistant') return clearConnectionRetryState(
       appendAssistantMessage(session, createAssistantMessage(updater([])))
@@ -75,7 +76,7 @@ function ensureArtifactBlock(
   protocolText?: string
 ): ChatSession {
   const now = Date.now()
-  const lastMessage = session.messages.last
+  const lastMessage = last(session.messages)
 
   if (lastMessage?.role === 'assistant') {
     const existingIndex = findArtifactBlockIndex(lastMessage, artifact.id)

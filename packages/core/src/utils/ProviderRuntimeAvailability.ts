@@ -6,6 +6,9 @@ import {
 } from '../constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '../types'
 
+import { toNullable } from './nullish.js'
+import { isBlank } from './string.js'
+
 export interface ProviderRuntimeAvailabilityOptions {
   env?: Record<string, string | undefined>
   supportsProvider?: (provider: ChatProviderId) => boolean
@@ -18,7 +21,7 @@ export interface ProviderRuntimeConfiguredInput extends ProviderRuntimeAvailabil
 }
 
 function hasText(value: LooseOptional<string>): boolean {
-  return !(value?.trim() ?? '').isBlank
+  return !isBlank(value?.trim() ?? '')
 }
 
 export function normalizeProviderRuntimeConfigs(

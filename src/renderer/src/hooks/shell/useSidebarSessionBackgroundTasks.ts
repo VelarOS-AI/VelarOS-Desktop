@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { isBlank, isEmpty } from '@velaros/core'
+
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -25,14 +27,14 @@ export function useSidebarSessionBackgroundTasks(
   const normalizedSessionIds = useMemo(
     () => [
       ...new Set(
-        sessionIds.map((sessionId) => sessionId.trim()).filter((sessionId) => !sessionId.isBlank)
+        sessionIds.map((sessionId) => sessionId.trim()).filter((sessionId) => !isBlank(sessionId))
       ),
     ],
     [sessionIds]
   )
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!enabled || normalizedSessionIds.isEmpty) {
+    if (!enabled || isEmpty(normalizedSessionIds)) {
       abandonInFlightRequests()
       setRunningSessionIds(new Set())
       return
@@ -72,7 +74,7 @@ export function useSidebarSessionBackgroundTasks(
   }, [refresh, refreshKey])
 
   useEffect(() => {
-    if (!enabled || normalizedSessionIds.isEmpty) return undefined
+    if (!enabled || isEmpty(normalizedSessionIds)) return undefined
 
     return rendererIpc.chat.onBackgroundTasksChanged((event) => {
       if (!event.sessionId || !normalizedSessionIds.includes(event.sessionId)) return

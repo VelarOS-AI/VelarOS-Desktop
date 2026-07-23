@@ -1,3 +1,5 @@
+import { isBlank,isEmpty, isNonBlankString, toNullable } from '@velaros/core'
+
 import type { ChatMessagePaging, ChatSession } from '../../runtime/models/chatTypes'
 
 export type ImmediateChatSessionPersistenceFingerprints = Record<string, string>
@@ -15,7 +17,7 @@ function timelineHasPersistableMessages(
   messages: readonly unknown[],
   messagePaging: LooseOptional<ChatMessagePaging>
 ): boolean {
-  return !messages.isEmpty || (messagePaging?.totalCount ?? 0) > 0
+  return !isEmpty(messages) || (messagePaging?.totalCount ?? 0) > 0
 }
 
 export function sessionHasPersistableConversation(session: ChatSession): boolean {
@@ -181,7 +183,7 @@ export function planImmediateChatSessionPersistence(
     const fingerprint = buildImmediateChatSessionPersistenceFingerprint(session)
     fingerprints[session.id] = fingerprint
 
-    if (options.baselineOnly || fingerprint.isBlank) {
+    if (options.baselineOnly || isBlank(fingerprint)) {
       continue
     }
 

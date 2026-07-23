@@ -1,3 +1,4 @@
+import { first, isBlank, optionalWhenLazy, toNullable, toOptional } from '@velaros/core'
 import {
   getModelProviderManifest,
   getResolvedProviderModel,
@@ -198,14 +199,14 @@ class AgentModelResolver {
     chatApiKey: string,
     runtimeConfig: Nullable<AgentProviderRuntimeConfig>
   ): string {
-    return chatApiKey.isBlank ? (runtimeConfig?.apiKey ?? '') : chatApiKey
+    return isBlank(chatApiKey) ? (runtimeConfig?.apiKey ?? '') : chatApiKey
   }
 
   private resolveRuntimeBaseURL(
     chatBaseURL: string,
     runtimeConfig: Nullable<AgentProviderRuntimeConfig>
   ): string {
-    return chatBaseURL.isBlank ? (runtimeConfig?.baseURL ?? '') : chatBaseURL
+    return isBlank(chatBaseURL) ? (runtimeConfig?.baseURL ?? '') : chatBaseURL
   }
 
   private isProviderAvailable(
@@ -251,9 +252,9 @@ class AgentModelResolver {
     fallbackReason?: string
   ): Promise<ResolvedAgentModelRuntime> {
     const resolvedModel = this.resolveRuntimeModel(providerId, model, openRouterConfig)
-    const fallbackModel = !resolvedModel.model.isBlank
+    const fallbackModel = !isBlank(resolvedModel.model)
       ? resolvedModel.model
-      : (getModelProviderManifest(providerId).modelSuggestions.first ?? '')
+      : (first(getModelProviderManifest(providerId).modelSuggestions) ?? '')
     const providerScriptMetadata = await this.resolveProviderScriptRuntimeMetadata({
       providerId,
       model: fallbackModel,
@@ -297,7 +298,7 @@ class AgentModelResolver {
         model: externalModel,
         providerModel: runtimeModel,
       }
-      if (!traceReason.isBlank) selectedEntry.reason = traceReason
+      if (!isBlank(traceReason)) selectedEntry.reason = traceReason
       return selectedEntry
     })
 
@@ -329,7 +330,7 @@ class AgentModelResolver {
   ): string {
     return [primary, secondary]
       .map((reason) => reason?.trim() ?? '')
-      .filter((reason) => !reason.isBlank)
+      .filter((reason) => !isBlank(reason))
       .join('；')
   }
 
@@ -394,7 +395,7 @@ class AgentModelResolver {
     if (
       requestedModel === OpenRouterFreeModelId ||
       (openRouterConfig.useFreeModelsForDebug &&
-        (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId))
+        (isBlank(requestedModel) || requestedModel === OpenRouterAutoModelId))
     )
       return {
         model: OpenRouterFreeModelId,
@@ -405,7 +406,7 @@ class AgentModelResolver {
         },
       }
 
-    if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId)
+    if (isBlank(requestedModel) || requestedModel === OpenRouterAutoModelId)
       return {
         model: OpenRouterAutoModelId,
         requestOptions: {

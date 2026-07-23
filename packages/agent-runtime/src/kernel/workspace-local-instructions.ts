@@ -1,6 +1,8 @@
 import { lstat, open } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path'
 
+import { isArray,isBlank, isEmpty, isPlainObject, isString } from '@velaros/core'
+
 const LocalInstructionFileNames = [
   'AGENTS.md',
   'REASONIX.md',
@@ -29,7 +31,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readStringField(record: LooseOptional<Record<string, unknown>>, key: string): Nullable<string> {
   const value = record?.[key]
-  return isString(value) && !value.trim().isBlank ? value : null
+  return isString(value) && !isBlank(value.trim()) ? value : null
 }
 
 function normalizeWorkspaceRelativePath(value: string): string {
@@ -39,7 +41,7 @@ function normalizeWorkspaceRelativePath(value: string): string {
 function isSafeWorkspaceRelativePath(value: string): boolean {
   const normalized = normalizeWorkspaceRelativePath(value)
   return (
-    !normalized.isBlank &&
+    !isBlank(normalized) &&
     normalized !== '.' &&
     !isAbsolute(normalized) &&
     !normalized.startsWith('../') &&
@@ -49,7 +51,7 @@ function isSafeWorkspaceRelativePath(value: string): boolean {
 
 function isPathInsideRoot(rootPath: string, candidatePath: string): boolean {
   const rel = relative(rootPath, candidatePath)
-  return rel.isEmpty || (!rel.startsWith('..') && !isAbsolute(rel))
+  return isEmpty(rel) || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
 function readWorkspaceReadFilePaths(result: unknown): string[] {
@@ -121,11 +123,11 @@ async function readLocalInstructionFile(input: {
     seen: new Set([input.relativePath]),
   })
   const normalized = expanded.content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
-  if (normalized.isBlank) return null
+  if (isBlank(normalized)) return null
 
   const content =
     normalized.length > input.maxChars ? normalized.slice(0, input.maxChars).trimEnd() : normalized
-  if (content.isBlank) return null
+  if (isBlank(content)) return null
 
   return {
     path: input.relativePath,
@@ -247,7 +249,7 @@ async function collectWorkspaceReadLocalInstructions(
   if (!rootPath) return []
 
   const filePaths = readWorkspaceReadFilePaths(result)
-  if (filePaths.isEmpty) return []
+  if (isEmpty(filePaths)) return []
 
   const candidates = collectLocalInstructionCandidates(filePaths)
   const instructions: KernelLocalInstruction[] = []

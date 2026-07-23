@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { FileIcon } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
@@ -90,7 +91,7 @@ export function ChatSystemWorkspaceStage({
   const [activeTab, setActiveTab] = useState<Nullable<WorkbenchLightEditorTab>>(null)
   const [fileError, setFileError] = useState<Nullable<SystemWorkspaceFileError>>(null)
   const latestOpenPathRef = useRef<Nullable<string>>(null)
-  const hasEditorTabs = !!activeTab || !auxiliaryTabs.isEmpty
+  const hasEditorTabs = !!activeTab || !isEmpty(auxiliaryTabs)
 
   const openFile = useMemoizedFn(async (path: string): Promise<void> => {
     const normalizedPath = path.trim()

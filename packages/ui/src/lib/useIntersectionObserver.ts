@@ -1,5 +1,7 @@
 import { type RefObject,useEffect, useRef, useState } from 'react'
 
+import { isArray, toNullable } from '@velaros/core'
+
 /** 监听元素与视口相交状态；不支持 IntersectionObserver 的环境退回 `fallbackIsIntersecting`。 */
 export interface UseIntersectionObserverOptions extends IntersectionObserverInit {
   fallbackIsIntersecting?: boolean

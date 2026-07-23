@@ -1,5 +1,6 @@
 import { createOpenAI, type OpenAIProviderSettings } from '@ai-sdk/openai'
 
+import { isArray,isBlank, isEmpty, isPlainObject, isString } from '@velaros/core'
 import {
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
@@ -97,7 +98,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     const apiKey = this.requireApiKey(config)
     return {
       url: `${this.resolveBaseURL(config)}/embeddings`,
-      headers: apiKey.isBlank ? {} : { Authorization: `Bearer ${apiKey}` },
+      headers: isBlank(apiKey) ? {} : { Authorization: `Bearer ${apiKey}` },
       body: {
         model,
         input: texts,
@@ -147,7 +148,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     routing: NormalizedOpenRouterRouting
   ): OpenAIFetchInit | undefined {
     const shouldInjectAutoRouterPlugin =
-      routing.model === OpenRouterAutoModelId && !routing.allowedModels.isEmpty
+      routing.model === OpenRouterAutoModelId && !isEmpty(routing.allowedModels)
     const shouldInjectProviderPreferences = !!routing.providerPreferences
     const shouldInjectReasoning = this.shouldInjectOpenRouterReasoning(routing)
 
@@ -229,7 +230,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     if (!routing.thinkingDepth || routing.useFreeModelsForDebug) return false
 
     if (routing.model === OpenRouterAutoModelId) return (
-        routing.allowedModels.isEmpty ||
+        isEmpty(routing.allowedModels) ||
         routing.allowedModels.some((model) => this.matchesReasoningModel(model))
       )
 
@@ -248,7 +249,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     models.forEach((model) => {
       const trimmed = model.trim()
       if (
-        trimmed.isBlank ||
+        isBlank(trimmed) ||
         trimmed === OpenRouterAutoModelId ||
         trimmed === OpenRouterFreeModelId ||
         seen.has(trimmed)

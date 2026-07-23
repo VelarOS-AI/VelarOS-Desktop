@@ -1,5 +1,6 @@
 import { execa } from 'execa'
 
+import { isObject, Log,truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { shellEnvService } from '../../storage/core/ShellEnv'
@@ -30,7 +31,7 @@ class WorkspaceSandboxGit {
       const detail = String(record.stderr ?? record.stdout ?? '').trim()
       throw new AppError(
         'PLATFORM',
-        detail ? `git ${args[0]} failed: ${detail.truncate(260)}` : `git ${args[0]} failed`,
+        detail ? `git ${args[0]} failed: ${truncate(detail, 260)}` : `git ${args[0]} failed`,
         error
       )
     }

@@ -1,3 +1,4 @@
+import { isFalse } from '../typeGuards.js'
 import type {
   TurnContextDelta,
   TurnContextInspectHint,

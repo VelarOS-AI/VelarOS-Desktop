@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { isBlank, isBoolean, isEmpty,isFiniteNumber, isObject, isPresent, isString, Log, optionalWhen, toOptional } from '@velaros/core'
 import {
   normalizeHajimiReasoningLevel,
   normalizeHajimiRunProfile,
@@ -134,7 +135,7 @@ function firstArgument(args: Record<string, unknown>, ...names: string[]): unkno
 function firstNonBlankString(args: Record<string, unknown>, ...names: string[]): string {
   for (const name of names) {
     const value = args[name]
-    if (isString(value) && !value.trim().isBlank) return value.trim()
+    if (isString(value) && !isBlank(value.trim())) return value.trim()
   }
   return ''
 }
@@ -183,7 +184,7 @@ function buildScheduledTaskSchedule(
         : 'daily')
 
   if (kind === 'rrule') {
-    if (rrule.isBlank) return null
+    if (isBlank(rrule)) return null
     const timezone =
       firstNonBlankString(schedule, 'timezone', 'timeZone') ||
       Intl.DateTimeFormat().resolvedOptions().timeZone ||
@@ -289,7 +290,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
           if (!PetOnboardingTourActions.has(action))
             return { ok: false, error: 'unsupported tour action' }
           const option = firstNonBlankString(args, 'option', 'choice', 'label')
-          if (action === 'choose' && option.isBlank)
+          if (action === 'choose' && isBlank(option))
             return { ok: false, error: 'visible option text is required' }
           const result = await rendererIpc.app.petControlOnboardingTour({
             action,
@@ -325,7 +326,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
         }
         case 'start_velaros_task': {
           const message = firstNonBlankString(args, 'message', 'task', 'description', 'request')
-          if (message.isBlank) return { ok: false, error: 'message is required' }
+          if (isBlank(message)) return { ok: false, error: 'message is required' }
           const result = await rendererIpc.hooks.invokeVelarHookCommand({
             kind: 'send_task',
             source: 'pet-realtime',
@@ -346,11 +347,11 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
         case 'create_velaros_scheduled_task': {
           const prompt = firstNonBlankString(args, 'prompt', 'message', 'task', 'description')
           const schedule = buildScheduledTaskSchedule(args)
-          if (prompt.isBlank || !schedule)
+          if (isBlank(prompt) || !schedule)
             return {
               ok: false,
               retryable: false,
-              error: prompt.isBlank
+              error: isBlank(prompt)
                 ? '请向用户确认定时任务要执行什么；不要重复调用。'
                 : '请向用户确认频率或具体时间；不要重复调用。',
             }
@@ -385,7 +386,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
   )
 
   const handleFunctionCalls = useMemoizedFn(async (calls: PetRealtimeFunctionCall[]) => {
-    if (calls.isEmpty) return
+    if (isEmpty(calls)) return
     setState('acting')
     const outputs: PetRealtimeFunctionOutput[] = []
     for (const call of calls) {
@@ -402,7 +403,7 @@ export function usePetRealtimeVoice(): PetRealtimeVoiceModel {
 
   const injectDebugTurn = useMemoizedFn((message: string, repeat = true): boolean => {
     const prompt = buildPetDebugSimulatedUserPrompt(message, repeat)
-    if (message.trim().isBlank) return false
+    if (isBlank(message.trim())) return false
     if (sessionRef.current?.sendUserText(prompt)) return true
     if (state !== 'connecting') return false
     pendingDebugPromptsRef.current.push(prompt)

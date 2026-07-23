@@ -1,3 +1,4 @@
+import { isEmpty,Log } from '@velaros/core'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { assertSafeHttpFetchUrl, safeFetch } from '../../network/FetchSafety'
@@ -104,7 +105,7 @@ export async function loadFullSourceContent(
   cached: CachedSource,
   signal?: AbortSignal
 ): Promise<void> {
-  if (cached.fullContent && cached.chunks && !cached.chunks.isEmpty) return
+  if (cached.fullContent && cached.chunks && !isEmpty(cached.chunks)) return
 
   if (!(await canAttemptSourceNetworkRead(cached.url))) {
     applyFullSourceContent(cached, cached.snippet)

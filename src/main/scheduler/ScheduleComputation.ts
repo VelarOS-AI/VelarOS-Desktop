@@ -1,6 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { rrulestr } from 'rrule'
 
+import { isBlank,isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ScheduledTask,
@@ -60,11 +61,11 @@ export function computeNextRunAt(
  */
 export function normalizeRRuleBody(value: string): string {
   const trimmed = value.trim()
-  if (trimmed.isBlank) throw new AppError('VALIDATION', 'RRULE 不能为空。')
+  if (isBlank(trimmed)) throw new AppError('VALIDATION', 'RRULE 不能为空。')
   const lines = trimmed
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => !line.isBlank)
+    .filter((line) => !isBlank(line))
   if (lines.length !== 1) {
     throw new AppError('VALIDATION', 'RRULE 必须是单行；DTSTART 用 startAt 单独存。')
   }
@@ -78,7 +79,7 @@ export function normalizeRRuleBody(value: string): string {
 /** 校验时区字符串；非法抛错。 */
 export function assertValidTimezone(timezone: string): void {
   const tz = timezone.trim()
-  if (tz.isBlank) throw new AppError('VALIDATION', '时区不能为空。')
+  if (isBlank(tz)) throw new AppError('VALIDATION', '时区不能为空。')
   try {
     Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(tz)
   } catch (error) {

@@ -1,6 +1,7 @@
 import { type ReactElement, useMemo, useState } from 'react'
 import { CaretLeftIcon, CaretRightIcon, PaperPlaneTiltIcon, XIcon } from '@phosphor-icons/react'
 
+import { isArray, isBlank,isEmpty, isString } from '@velaros/core'
 import type { ContentBlock, UserActionFormField } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
@@ -30,8 +31,8 @@ function groupFieldsIntoPages(fields: readonly UserActionFormField[]): UserActio
 
 function isFieldAnswered(field: Nullable<UserActionFormField>, value: unknown): boolean {
   if (!field) return false
-  if (isArray(value)) return !value.isEmpty
-  if (isString(value)) return !value.trim().isBlank
+  if (isArray(value)) return !isEmpty(value)
+  if (isString(value)) return !isBlank(value.trim())
   return false
 }
 
@@ -91,7 +92,7 @@ export function AskUserCarousel({
   const rawSelected = primaryField ? viewModel.formValues[primaryField.id] : undefined
   const selectedValues: string[] = isArray(rawSelected)
     ? rawSelected.map(String)
-    : isString(rawSelected) && !rawSelected.isBlank
+    : isString(rawSelected) && !isBlank(rawSelected)
       ? [rawSelected]
       : []
   const isSelected = (value: string): boolean => selectedValues.includes(value)

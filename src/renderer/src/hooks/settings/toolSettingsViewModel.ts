@@ -1,3 +1,4 @@
+import { isEmpty,optionalWhen, optionalWhenLazy } from '@velaros/core'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
 import type { AppLocale, ToolOverview } from '@velaros/core/types'
@@ -53,7 +54,7 @@ function formatToolMeta(
     ),
   ].filter((item): item is string => !!item)
 
-  return optionalWhenLazy(!items.isEmpty, () => items.join(' · '))
+  return optionalWhenLazy(!isEmpty(items), () => items.join(' · '))
 }
 
 function formatCategoryCount(
@@ -151,9 +152,9 @@ function buildWorkspaceCatalogCategory(
         tools: category.tools,
       }
     })
-    .filter((group) => !group.tools.isEmpty)
+    .filter((group) => !isEmpty(group.tools))
 
-  if (groups.isEmpty) return null
+  if (isEmpty(groups)) return null
 
   const tools = groups.flatMap((group) => group.tools)
   const enabledCount = tools.filter((tool) => tool.enabled && !tool.overridden).length
@@ -204,7 +205,7 @@ export function buildToolCatalogCategories({
     }
 
     const category = buildCatalogCategory(entry, args)
-    if (!category.tools.isEmpty) result.push(category)
+    if (!isEmpty(category.tools)) result.push(category)
   })
 
   return result

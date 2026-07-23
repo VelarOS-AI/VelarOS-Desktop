@@ -1,3 +1,4 @@
+import { isEmpty, isFiniteNumber, isPresent } from '@velaros/core'
 import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import type {
   AppLocale,
@@ -264,7 +265,7 @@ function resolveRuntimeModel(
   context: Nullable<ChatTurnContextSnapshot>
 } {
   const sameTurnContexts = session.turnContexts.filter((context) => context.turn === usage.turn)
-  const matchedByTurn = !sameTurnContexts.isEmpty
+  const matchedByTurn = !isEmpty(sameTurnContexts)
   const candidateContexts = matchedByTurn ? sameTurnContexts : session.turnContexts
   let closestContext: Nullable<ChatTurnContextSnapshot> = null
   let closestDistance = Number.POSITIVE_INFINITY

@@ -18,6 +18,7 @@ import {
   type ToolSpaceReason,
   type ToolSpaceSchemaPolicy,
 } from '@velaros/agent-runtime'
+import { isArray, isBoolean, isEmpty, isNumber, isPlainObject, isPresent, isString, optionalWhen, optionalWhenLazy,toNullable } from '@velaros/core'
 import { getPromptFeaturesForToolCategories } from '@velaros/core/constants/promptFeatures'
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
@@ -244,7 +245,7 @@ function scoreCard(
   terms: readonly string[],
   context: ToolSearchScoreContext
 ): number {
-  if (terms.isEmpty) return 0
+  if (isEmpty(terms)) return 0
 
   const aliasText = card.aliases.join(' ')
   const searchHintText = card.searchHints.join(' ')
@@ -272,7 +273,7 @@ function buildMatchSignal(
   terms: readonly string[]
 ): Nullable<ToolMatchSignal> {
   const matchedTerms = [...new Set(matchedTermsForField(value, terms))].slice(0, 8)
-  if (matchedTerms.isEmpty) return null
+  if (isEmpty(matchedTerms)) return null
   return {
     field,
     terms: matchedTerms,
@@ -325,7 +326,7 @@ function parentCategoryIdForCategory(categoryId: ToolCategoryId): Nullable<ToolC
 }
 
 function categoryKindForCategory(categoryId: ToolCategoryId): ToolMapCategoryKind {
-  return subCategoryIdsForCategory(categoryId).isEmpty ? 'leaf' : 'bundle'
+  return isEmpty(subCategoryIdsForCategory(categoryId)) ? 'leaf' : 'bundle'
 }
 
 function activationCapabilityIdForCard(card: ToolDiscoveryCard): Nullable<string> {
@@ -523,7 +524,7 @@ function buildActivationFlow(input: {
       `tool_replace(pageIn:["${target}"]) 请求启用能力；通过后重新读取工具状态或下一轮调用。`
     )
   } else if (input.method === 'request_user_action') {
-    if (!input.pageIn.isEmpty) {
+    if (!isEmpty(input.pageIn)) {
       flow.push(
         `先 tool_replace(pageIn:${JSON.stringify(input.pageIn)}) 换入前置入口，再调用 ${input.nextTool ?? '对应工具'} 完成用户动作。`
       )
@@ -757,7 +758,7 @@ function uniqueToolSpaceIds(ids: readonly string[]): string[] {
     ...new Set(
       ids
         .map((id) => id.trim())
-        .filter((id) => !id.isEmpty)
+        .filter((id) => !isEmpty(id))
     ),
   ]
 }
@@ -803,7 +804,7 @@ function pageIdsForCategories(
   if (!categoryFilter) return []
 
   const kindFilter = new Set<ToolDiscoveryKind>(kinds)
-  const toolOsStateFilter = toolOsStates.isEmpty ? null : new Set<ToolOsState>(toolOsStates)
+  const toolOsStateFilter = isEmpty(toolOsStates) ? null : new Set<ToolOsState>(toolOsStates)
   const grouped = new Map<ToolCategoryId, ToolDiscoveryCard[]>()
   for (const card of cards) {
     if (
@@ -833,7 +834,7 @@ function capabilityPageIdsForCategories(
   categoryIds: readonly ToolCategoryId[],
   toolOsStates: readonly ToolOsState[] = []
 ): string[] {
-  const toolOsStateFilter = toolOsStates.isEmpty ? null : new Set<ToolOsState>(toolOsStates)
+  const toolOsStateFilter = isEmpty(toolOsStates) ? null : new Set<ToolOsState>(toolOsStates)
   return uniqueToolSpaceIds(
     categoryIds
       .map(activationCapabilityIdForCategory)
@@ -880,7 +881,7 @@ function resolveToolBatchTargets(
     input.toolOsStates
   )
   const stateOnlyPageIds =
-    expandedCategoryIds.isEmpty && !input.toolOsStates.isEmpty
+    isEmpty(expandedCategoryIds) && !isEmpty(input.toolOsStates)
       ? pageIdsForCategories(
           cards,
           Object.keys(ToolCategoryDefinitions) as ToolCategoryId[],
@@ -933,7 +934,7 @@ function resolveToolBatchTargets(
         ? []
         : uniqueToolSpaceIds([
             ...categoryCapabilityPageIds,
-            ...(input.toolOsStates.isEmpty ? [] : categoryPageIds),
+            ...(isEmpty(input.toolOsStates) ? [] : categoryPageIds),
             ...explicitPageIn,
             ...queryPageIds,
             ...stateOnlyPageIds,
@@ -1106,7 +1107,7 @@ export function searchToolDiscoveryCards(
   const expandedCategoryIds = expandToolCategoryFilterInput(input)
   const categoryFilter = buildToolSpaceCategoryFilter(expandedCategoryIds)
   const kindFilter = input.kind === 'all' ? null : input.kind
-  const toolOsStateFilter = input.toolOsStates.isEmpty ? null : new Set(input.toolOsStates)
+  const toolOsStateFilter = isEmpty(input.toolOsStates) ? null : new Set(input.toolOsStates)
   const cards = buildToolDiscoveryCards(ctx)
   const scoreContext = buildToolSearchScoreContext(ctx, cards)
   const domainCards = cards
@@ -1194,7 +1195,7 @@ function filterToolSpaceCards(
   const categoryFilter = buildToolSpaceCategoryFilter(expandToolCategoryFilterInput(input))
   const kindFilter = input.kind === 'all' ? null : input.kind
   const toolOsStateFilter =
-    !input.toolOsStates || input.toolOsStates.isEmpty
+    !input.toolOsStates || isEmpty(input.toolOsStates)
       ? null
       : new Set<ToolOsState>(input.toolOsStates)
 
@@ -1432,7 +1433,7 @@ export function mapToolDiscoveryCards(
       summary: toNullable(definition?.description),
       toolOs: toNullable(definition?.toolOs),
       statusSummary: buildToolSpaceStatusSummary(cards),
-      childStatusSummary: subCategoryIds.isEmpty ? null : buildToolSpaceStatusSummary(childCards),
+      childStatusSummary: isEmpty(subCategoryIds) ? null : buildToolSpaceStatusSummary(childCards),
       capability: capability ? summarizeToolSpaceMapPage(capability) : null,
       activation: capability
         ? buildToolActivationRef(capability)
@@ -1478,7 +1479,7 @@ export function mapToolDiscoveryCards(
       cursor: toNullable(input.cursor),
       maxToolsPerCategory: input.maxToolsPerCategory,
       effectiveMaxToolsPerCategory,
-      parameterAdjusted: !parameterAdjustments.isEmpty,
+      parameterAdjusted: !isEmpty(parameterAdjustments),
       parameterAdjustments,
     },
     page: {
@@ -1591,10 +1592,10 @@ export async function readRequestedSkillPages(
     op: 'read' as const,
     pages,
     missingIds,
-    deniedSkillIds: optionalWhenLazy(!deniedSkillIds.isEmpty, () => deniedSkillIds),
-    message: !deniedSkillIds.isEmpty
+    deniedSkillIds: optionalWhenLazy(!isEmpty(deniedSkillIds), () => deniedSkillIds),
+    message: !isEmpty(deniedSkillIds)
       ? `用户拒绝读取技能：${deniedSkillIds.join('、')}。不要再次尝试读取这些技能，按用户意图继续当前任务。`
-      : missingIds.isEmpty
+      : isEmpty(missingIds)
         ? '已读取技能正文。'
         : `部分技能 id 不存在：${missingIds.join('、')}。技能列表见任务提示词里的「可按需读取的技能」索引；tool_read 只读 skill:<id>，工具能力请用 tool_map 发现、tool_replace 换入。`,
   }
@@ -1700,14 +1701,14 @@ function resolveWorkspaceRootBootstrapRecommendation(
     }
 
   const visibleSetupTools = visibleWorkspaceRootSetupTools(cardsById)
-  if (!visibleSetupTools.isEmpty) return {
+  if (!isEmpty(visibleSetupTools)) return {
       missingWorkspaceRoot: true,
       recommendedPageIn: [],
       recommendedTools: visibleSetupTools,
       userActionHint: null,
     }
   const setupPageIn = workspaceRootSetupPageIn(cardsById)
-  if (!setupPageIn.isEmpty) return {
+  if (!isEmpty(setupPageIn)) return {
       missingWorkspaceRoot: true,
       recommendedPageIn: setupPageIn,
       recommendedTools: [],
@@ -1761,20 +1762,20 @@ function buildReplaceNextTurnHint(input: {
   missingWorkspaceRoot: boolean
 }): string {
   if (input.missingWorkspaceRoot) {
-    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步先调用 workspace_roots(action=list) 确认 roots；如果用户已给目标目录，调用 workspace_add_root 登记后派 dispatch_agent 子 agent 进入（系统不支持 agent 切换工作区）。'
-    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}；下一轮确认 roots，或在用户已给目标目录时调用 workspace_add_root 登记后派子 agent 进入。`
+    if (!isEmpty(input.recommendedTools)) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步先调用 workspace_roots(action=list) 确认 roots；如果用户已给目标目录，调用 workspace_add_root 登记后派 dispatch_agent 子 agent 进入（系统不支持 agent 切换工作区）。'
+    if (!isEmpty(input.recommendedPageIn)) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}；下一轮确认 roots，或在用户已给目标目录时调用 workspace_add_root 登记后派子 agent 进入。`
     return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请用户提供目标项目目录，或先在界面中加入/切换 active workspace root。'}`
   }
 
-  if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。preparedToolExamples 给出了每个换入工具的正确调用示例，请照其字段名与结构调用，不要凭摘要猜参数。'
+  if (!isEmpty(input.preparedTools) || !isEmpty(input.enabledCapabilities)) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。preparedToolExamples 给出了每个换入工具的正确调用示例，请照其字段名与结构调用，不要凭摘要猜参数。'
 
-  if (!input.recommendedTools.isEmpty) return `没有新的工具页被换入；目标页不可用。下一步直接调用 ${input.recommendedTools.join(', ')}，不要重复 page-in unavailable targets。`
+  if (!isEmpty(input.recommendedTools)) return `没有新的工具页被换入；目标页不可用。下一步直接调用 ${input.recommendedTools.join(', ')}，不要重复 page-in unavailable targets。`
 
-  if (!input.recommendedPageIn.isEmpty) return `没有新的工具页被换入；目标页不可用。先 tool_replace(pageIn:${JSON.stringify(input.recommendedPageIn)}) 换入推荐页，下一轮调用真实工具；不要重复 page-in unavailable targets。`
+  if (!isEmpty(input.recommendedPageIn)) return `没有新的工具页被换入；目标页不可用。先 tool_replace(pageIn:${JSON.stringify(input.recommendedPageIn)}) 换入推荐页，下一轮调用真实工具；不要重复 page-in unavailable targets。`
 
-  if (!input.requiresApprovalDetails.isEmpty || !input.requiresUserActionDetails.isEmpty) return '没有新的工具页被换入；请根据 requiresApprovalDetails / requiresUserActionDetails 的 reasons 处理授权、插件或用户动作。'
+  if (!isEmpty(input.requiresApprovalDetails) || !isEmpty(input.requiresUserActionDetails)) return '没有新的工具页被换入；请根据 requiresApprovalDetails / requiresUserActionDetails 的 reasons 处理授权、插件或用户动作。'
 
-  if (!input.skippedPageDetails.isEmpty) return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
+  if (!isEmpty(input.skippedPageDetails)) return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
 
   return '没有新的工具页被换入；请回到 tool_map(op:"find") 或 tool_map(op:"page") 重新确认目标页，再用 tool_replace 换入。'
 }
@@ -1876,7 +1877,7 @@ async function planToolSpaceReplacement(
     ...new Set(enabledCapabilities),
   ]
   enabledCapabilities.length = 0
-  if (!categoriesToEnable.isEmpty) {
+  if (!isEmpty(categoriesToEnable)) {
     if (ctx.requestToolCategoryAccess) {
       if (options.apply) {
         const result = await ctx.requestToolCategoryAccess(categoriesToEnable, input.reason)
@@ -1900,7 +1901,7 @@ async function planToolSpaceReplacement(
       ...getPromptFeaturesForToolCategories(enabledCapabilities),
     ]),
   ]
-  if (!finalPromptFeaturesToEnable.isEmpty && options.apply) {
+  if (!isEmpty(finalPromptFeaturesToEnable) && options.apply) {
     ctx.codingSession.enablePromptFeatures?.(finalPromptFeaturesToEnable, input.reason)
   }
 
@@ -1918,7 +1919,7 @@ async function planToolSpaceReplacement(
   // (真机:跨 run 恢复生效后模型仍连续 4 轮重复换入同一工具,因为结果从不说已可用)。
   const visibleNow = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
   const alreadyResidentTools = preparedTools.filter((name) => visibleNow.has(name))
-  if (!preparedTools.isEmpty && options.apply) {
+  if (!isEmpty(preparedTools) && options.apply) {
     ctx.codingSession.enableToolNames(preparedTools, input.reason)
   }
 
@@ -1935,7 +1936,7 @@ async function planToolSpaceReplacement(
       const categories = expandToolSpaceCategoryList([card.categoryId])
       const protectedCategories = protectedCategoryIds(categories)
       const toDisable = categories.filter((categoryId) => !protectedCategories.includes(categoryId))
-      if (!toDisable.isEmpty) {
+      if (!isEmpty(toDisable)) {
         disabledCapabilities.push(...toDisable)
       }
       skippedPages.push(...protectedCategories.map((categoryId) => `capability:${categoryId}`))
@@ -1944,10 +1945,10 @@ async function planToolSpaceReplacement(
     requiresUserAction.push(id)
   }
 
-  if (!disabledCapabilities.isEmpty && options.apply) {
+  if (!isEmpty(disabledCapabilities) && options.apply) {
     ctx.codingSession.disableToolCategories([...new Set(disabledCapabilities)], input.reason)
   }
-  if (!pageOutTools.isEmpty && options.apply) {
+  if (!isEmpty(pageOutTools) && options.apply) {
     ctx.codingSession.disableToolNames?.([...new Set(pageOutTools)], input.reason)
   }
 
@@ -2009,7 +2010,7 @@ async function planToolSpaceReplacement(
       missingWorkspaceRoot: bootstrapRecommendation.missingWorkspaceRoot,
     }),
     message: options.apply
-      ? alreadyResidentTools.length === preparedTools.length && !alreadyResidentTools.isEmpty
+      ? alreadyResidentTools.length === preparedTools.length && !isEmpty(alreadyResidentTools)
         ? `换入目标已全部驻留(${alreadyResidentTools.join('、')}),本轮即可直接调用,无需再 tool_replace。`
         : 'ContextOS 工具页替换已处理。'
       : 'ContextOS 工具页替换计划已生成；dry-run 未改变会话工具状态。',

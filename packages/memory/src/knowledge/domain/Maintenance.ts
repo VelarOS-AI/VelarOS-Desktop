@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import { MemoryConfig, MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -61,7 +62,7 @@ export class KnowledgeMaintenance {
   public async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
     const startedAt = Date.now()
     const requestedIds = options.ids ?? []
-    const hasExplicitIds = !requestedIds.isEmpty
+    const hasExplicitIds = !isEmpty(requestedIds)
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
     // 这是显式手动入口：默认纳入异常、内容策略过期和当前 profile 缺失的文档。
     const candidates = this.repository.listKnowledgeForReindex(
@@ -82,7 +83,7 @@ export class KnowledgeMaintenance {
       runtime
     )
     log.info('knowledge manual reindex start', {
-      requested: requestedIds.isEmpty ? candidates.length : requestedIds.length,
+      requested: isEmpty(requestedIds) ? candidates.length : requestedIds.length,
       candidates: candidates.length,
     })
 
@@ -118,7 +119,7 @@ export class KnowledgeMaintenance {
     }
 
     const result = {
-      requested: requestedIds.isEmpty ? candidates.length : requestedIds.length,
+      requested: isEmpty(requestedIds) ? candidates.length : requestedIds.length,
       succeeded,
       failed: failures.length,
       failures,

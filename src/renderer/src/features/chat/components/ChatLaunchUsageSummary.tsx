@@ -1,5 +1,7 @@
 import { type ReactElement, useMemo, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'
 import { useI18n } from '@/i18n'
@@ -40,7 +42,7 @@ function resolveActivityLevel(value: number, maximum: number): 0 | 1 | 2 | 3 | 4
 }
 
 function buildCalendarRows(buckets: TokenUsageBucket[]): UsageCalendarCell[][] {
-  if (buckets.isEmpty) return []
+  if (isEmpty(buckets)) return []
 
   const maximum = Math.max(...buckets.map((bucket) => bucket.totalTokens), 0)
   const firstWeekday = new Date(buckets[0].startAt).getDay()

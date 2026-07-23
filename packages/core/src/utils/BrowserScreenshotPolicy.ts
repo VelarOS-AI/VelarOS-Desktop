@@ -1,9 +1,12 @@
 import { isFalse } from '../typeGuards'
+import { isTrue } from '../typeGuards.js'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserDomStabilityOptions,
   BrowserScreenshotModelImageOptions,
 } from '../types'
+
+import { optionalWhen } from './optionalWhen.js'
 
 export const BrowserScreenshotDefaultNetworkIdleMs = 700
 

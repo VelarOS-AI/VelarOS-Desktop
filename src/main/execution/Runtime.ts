@@ -4,6 +4,7 @@ import {
   AgentHistoryHelper,
   AgentMemoryHelper,
   CodingContextCoordinator,
+  type ContextAttentionSessionRegistry,
   ContextBuilder,
   InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
@@ -147,6 +148,7 @@ function createExecutionRuntime(
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
   chatStateStore: ChatStateStore,
+  contextAttentionSessions: ContextAttentionSessionRegistry,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
@@ -175,7 +177,7 @@ function createExecutionRuntime(
   )
   const historyHelper = new AgentHistoryHelper()
   const runtimeHelper = new ModelRuntime()
-  const turnHelper = new TurnRunner(toolRegistry)
+  const turnHelper = new TurnRunner(toolRegistry, contextAttentionSessions)
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new PrimaryAgentProfile(skillRepository, { getToolCategoryId })
   const browserRuntime = new ElectronBrowserRuntime()

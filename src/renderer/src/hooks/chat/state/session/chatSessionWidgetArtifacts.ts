@@ -1,3 +1,4 @@
+import { isObject,isString } from '@velaros/core'
 import type {
   ChatSessionWidgetArtifactRef,
   ChatSessionWidgetArtifactVersion,

@@ -1,3 +1,4 @@
+import { isEmpty, isObject,isString } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
 import { type MessageKey,messages } from '../messages'
@@ -23,7 +24,7 @@ export function isTranslationKeyDebugModeEnabled(): boolean {
 }
 
 export function readMessage(locale: AppLocale, key: MessageKey): string {
-  if (!isString(key) || key.isEmpty) return ''
+  if (!isString(key) || isEmpty(key)) return ''
 
   if (showTranslationKeys) return key
 

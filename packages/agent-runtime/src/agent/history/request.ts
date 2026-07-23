@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty, optionalWhen } from '@velaros/core'
 import type { ChatContextEvidenceRecord } from '@velaros/core/types'
 
 import { repairHistoryStructureForProvider } from './compaction'
@@ -55,8 +56,8 @@ function workspaceSanitizeOptions(
 ): SanitizeModelHistoryOptions | undefined {
   const revisionHints = codingSession.getWorkspaceRevisionHints()
   const externalTouches = codingSession.getWorkspaceExternallyTouchedPaths()
-  const hasRev = revisionHints && !Object.keys(revisionHints).isEmpty
-  const hasExt = externalTouches && !externalTouches.isEmpty
+  const hasRev = revisionHints && !isEmpty(Object.keys(revisionHints))
+  const hasExt = externalTouches && !isEmpty(externalTouches)
   if (!hasRev && !hasExt) return undefined
 
   return {

@@ -15,6 +15,7 @@ import {
   WorkspaceInstanceStatus,
   WorkspaceRunStatus,
 } from '@velaros/agent-runtime'
+import { toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'

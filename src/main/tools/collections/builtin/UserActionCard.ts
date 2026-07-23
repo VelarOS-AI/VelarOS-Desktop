@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isArray, isBlank, isBoolean, isEmpty, isNumber, isPlainObject, isString, Log,optionalWhen, toNullable } from '@velaros/core'
 import {
   getToolCategoriesForPromptFeatures,
   PluginPromptFeatures,
@@ -352,7 +353,7 @@ export const userActionCardSchema = z
       ),
   })
   .superRefine((value, ctx) => {
-    if (value.blocking && value.actions.isEmpty) {
+    if (value.blocking && isEmpty(value.actions)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['actions'],
@@ -490,7 +491,7 @@ export const guidedUserActionCardSchema = z
       ),
   })
   .superRefine((value, ctx) => {
-    if (value.blocking && value.actions.isEmpty) {
+    if (value.blocking && isEmpty(value.actions)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['actions'],
@@ -651,7 +652,7 @@ export function hasBlockingUserActionCard(input: ShowUserActionCardsInput): bool
 export function buildConfirmationMessage(cards: UserActionCard[]): string {
   return cards
     .map((card, index) =>
-      [`${index + 1}. ${card.title}`, card.description].filter((part) => !part.isBlank).join('\n')
+      [`${index + 1}. ${card.title}`, card.description].filter((part) => !isBlank(part)).join('\n')
     )
     .join('\n\n')
 }
@@ -718,10 +719,10 @@ export function enablePromptFeatureActions(
       )
     ) as ChatPromptFeatureId[]
 
-  if (features.isEmpty) return ctx.codingSession.getEnabledPromptFeatures()
+  if (isEmpty(features)) return ctx.codingSession.getEnabledPromptFeatures()
 
   const categories = getToolCategoriesForPromptFeatures(features)
-  if (!categories.isEmpty) {
+  if (!isEmpty(categories)) {
     ctx.codingSession.enableToolCategories(categories, '用户确认动作卡组')
   }
 

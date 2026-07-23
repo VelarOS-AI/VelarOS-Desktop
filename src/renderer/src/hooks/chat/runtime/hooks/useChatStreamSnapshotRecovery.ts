@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { Log } from '@velaros/core'
 import type { ChatStreamSnapshot } from '@velaros/core/types'
 
 import { getChatState } from '@hooks/chat/runtime/models/chatStore'

@@ -1,3 +1,4 @@
+import { isFiniteNumber } from '@velaros/core'
 import type { AgentConfig, ModelRequestOptions } from '@velaros/core/types'
 
 /**

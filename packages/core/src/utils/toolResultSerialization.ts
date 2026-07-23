@@ -1,6 +1,11 @@
+import { Log } from '../logger/index.js'
 import { isArray, isNumber, isObject, isPlainObject, isPresent, isString } from '../typeGuards'
+import { isNull, isUndefined, numberOrNull } from '../typeGuards.js'
 
+import { isEmpty } from './array.js'
 import { mapDefined } from './mapDefined'
+import { toOptional } from './nullish.js'
+import { optionalWhenLazy } from './optionalWhen.js'
 import { readFirstString } from './unknownJsonRecord'
 
 interface ToolResultCompactionLimits {
@@ -312,7 +317,7 @@ function serializationErrorMessage(error: unknown): string {
 function stringifySerializationError(payload: Record<string, unknown>): string {
   try {
     const serialized = JSON.stringify(payload)
-    if (isString(serialized) && !serialized.isEmpty) return serialized
+    if (isString(serialized) && !isEmpty(serialized)) return serialized
   } catch {
     // arch-guard:silent-catch-ok The fallback below is static JSON.
   }

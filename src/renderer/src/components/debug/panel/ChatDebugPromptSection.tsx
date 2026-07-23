@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
@@ -23,8 +24,8 @@ function hasPromptPreviewContent(snapshot: ChatTurnContextSnapshot): boolean {
     !!snapshot.roleDescription ||
     !!snapshot.activeSkillMarkdown ||
     !!snapshot.devEnvironmentContext ||
-    !snapshot.promptSegments.isEmpty ||
-    !snapshot.skippedPromptSegments.isEmpty
+    !isEmpty(snapshot.promptSegments) ||
+    !isEmpty(snapshot.skippedPromptSegments)
   )
 }
 
@@ -113,7 +114,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
                   {getRuntimeSourceLabel(snapshot.roleRuntimeModel.resolutionSource, locale)}
                 </Paragraph>
                 {snapshot.roleRuntimeModel.resolutionTrace &&
-                  !snapshot.roleRuntimeModel.resolutionTrace.isEmpty && (
+                  !isEmpty(snapshot.roleRuntimeModel.resolutionTrace) && (
                     <pre className={styles.code}>
                       {formatDebugValue(snapshot.roleRuntimeModel.resolutionTrace)}
                     </pre>
@@ -147,7 +148,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
         </section>
       )}
 
-      {!snapshot.promptSegments.isEmpty && (
+      {!isEmpty(snapshot.promptSegments) && (
         <section className={styles.block}>
           <Paragraph spacing="none" className={styles.blockTitle}>
             {t('debug.promptSegments')}
@@ -156,7 +157,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
         </section>
       )}
 
-      {!snapshot.skippedPromptSegments.isEmpty && (
+      {!isEmpty(snapshot.skippedPromptSegments) && (
         <section className={styles.block}>
           <Paragraph spacing="none" className={styles.blockTitle}>
             {t('debug.skippedPromptSegments')}

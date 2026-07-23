@@ -1,4 +1,5 @@
 import { DynamicHandlesMarker, PinnedEvidenceMarker } from '@velaros/agent-runtime'
+import { toNullable } from '@velaros/core'
 
 import { defineVelaTool } from '../../ToolTypes'
 

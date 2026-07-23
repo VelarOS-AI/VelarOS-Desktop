@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import { isBlank, isEmpty, optionalWhenLazy, toNullable,truncate } from '@velaros/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -84,7 +85,7 @@ function formatBrowserElementSnapshot(
     `tag=${selection.tagName}`,
     selection.role ? `role=${selection.role}` : null,
     selection.selector ? `selector=${selection.selector}` : null,
-    selection.text ? `text="${selection.text.truncate(240)}"` : null,
+    selection.text ? `text="${truncate(selection.text, 240)}"` : null,
     attributes ? `attrs=${attributes}` : null,
     `rect=${selection.rect.x},${selection.rect.y},${selection.rect.width}x${selection.rect.height}`,
     `center=${selection.rect.centerX},${selection.rect.centerY}`,
@@ -96,13 +97,13 @@ function formatBrowserElementSnapshot(
 function formatBrowserElementSelectionsForPrompt(
   selections: readonly BrowserElementSelection[]
 ): string {
-  if (selections.isEmpty) return ''
+  if (isEmpty(selections)) return ''
 
   const lines = selections.map((selection, index) => {
     const parts = [`${index + 1}. current=${formatBrowserElementSnapshot(selection).join('\n   ')}`]
     const chain = selection.interactionSteps ?? []
 
-    if (!chain.isEmpty) {
+    if (!isEmpty(chain)) {
       parts.push(
         'interaction_chain:',
         ...chain.map((step) =>
@@ -126,12 +127,11 @@ function formatBrowserElementSelectionsForPrompt(
 function buildBrowserElementDisplayFallback(
   selections: readonly BrowserElementSelection[]
 ): string {
-  if (selections.isEmpty) return ''
+  if (isEmpty(selections)) return ''
 
-  return `已选择页面元素：${selections
+  return `已选择页面元素：${truncate(selections
     .map((selection) => selection.label)
-    .join('、')
-    .truncate(120)}`
+    .join('、'), 120)}`
 }
 
 export function useChatComposerSubmission({
@@ -201,14 +201,14 @@ export function useChatComposerSubmission({
       const submission: ChatComposerSubmission = {
         ...baseSubmission,
         displayText: baseSubmission.displayText,
-        summary: baseSubmission.summary.isBlank
+        summary: isBlank(baseSubmission.summary)
           ? buildBrowserElementDisplayFallback(browserElementSelections)
           : baseSubmission.summary,
-        browserElementSelections: optionalWhenLazy(!browserElementSelections.isEmpty, () => [
+        browserElementSelections: optionalWhenLazy(!isEmpty(browserElementSelections), () => [
           ...browserElementSelections!,
         ]),
         dismissedTurnContextDeltaIds: optionalWhenLazy(
-          !!dismissedTurnContextDeltaIds && !dismissedTurnContextDeltaIds.isEmpty,
+          !!dismissedTurnContextDeltaIds && !isEmpty(dismissedTurnContextDeltaIds),
           () => [...dismissedTurnContextDeltaIds!]
         ),
         serialized: {
@@ -227,9 +227,9 @@ export function useChatComposerSubmission({
         isGuidance,
       }
       if (
-        submission.displayText.isBlank &&
-        submission.attachments.isEmpty &&
-        submission.serialized.textBlocks.isEmpty
+        isBlank(submission.displayText) &&
+        isEmpty(submission.attachments) &&
+        isEmpty(submission.serialized.textBlocks)
       )
         return false
 

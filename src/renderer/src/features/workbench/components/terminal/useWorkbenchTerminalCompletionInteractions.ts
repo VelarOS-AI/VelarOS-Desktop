@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { WorkbenchCommandHistoryItem } from '@velaros/workbench/models/commands/workbenchCommandHistory'
 import type { WorkbenchRunConfiguration } from '@velaros/workbench/models/commands/workbenchRunConfigurations'
 import {
@@ -65,7 +66,7 @@ function useWorkbenchTerminalCompletionInteractions<TSession extends TerminalSes
   }, [activeTerminalSession?.input, activeTerminalSession?.id])
 
   function chooseTerminalSuggestion(index: number): void {
-    if (!activeTerminalSession || terminalSuggestions.isEmpty) return
+    if (!activeTerminalSession || isEmpty(terminalSuggestions)) return
 
     const suggestion = terminalSuggestions[index] ?? terminalSuggestions[0]
     if (!suggestion) return
@@ -80,20 +81,20 @@ function useWorkbenchTerminalCompletionInteractions<TSession extends TerminalSes
     if (!activeTerminalSession) return
 
     if (event.key === 'Tab') {
-      if (!terminalSuggestions.isEmpty) {
+      if (!isEmpty(terminalSuggestions)) {
         event.preventDefault()
         chooseTerminalSuggestion(activeSuggestionIndex)
       }
       return
     }
 
-    if (event.key === 'ArrowDown' && !terminalSuggestions.isEmpty) {
+    if (event.key === 'ArrowDown' && !isEmpty(terminalSuggestions)) {
       event.preventDefault()
       setActiveSuggestionIndex((index) => (index + 1) % terminalSuggestions.length)
       return
     }
 
-    if (event.key === 'ArrowUp' && !terminalSuggestions.isEmpty) {
+    if (event.key === 'ArrowUp' && !isEmpty(terminalSuggestions)) {
       event.preventDefault()
       setActiveSuggestionIndex(
         (index) => (index - 1 + terminalSuggestions.length) % terminalSuggestions.length

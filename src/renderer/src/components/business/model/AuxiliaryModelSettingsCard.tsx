@@ -1,5 +1,6 @@
 import { type ChangeEvent, memo, type ReactElement, type ReactNode, useCallback } from 'react'
 
+import { isBoolean } from '@velaros/core'
 import type { AuxiliaryModelProviderTarget, AuxiliaryModelTaskId } from '@velaros/core/types'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'

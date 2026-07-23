@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 
 import { z } from 'zod'
 
+import { toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import {

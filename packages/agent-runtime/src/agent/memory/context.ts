@@ -1,3 +1,5 @@
+import { isEmpty, toNullable } from '@velaros/core'
+
 import { MemoryText } from './text'
 import { CodingMemoryToolFlow } from './tool-flow'
 import type {
@@ -22,23 +24,23 @@ class CodingMemoryContext {
     const taskPathHints = (options.taskPathHints ?? []).slice(0, 6)
     const structuralPaths = (options.structuralPaths ?? []).slice(0, 6)
     const symbolHints = (options.symbolHints ?? []).slice(0, 6)
-    if (!currentPaths.isEmpty || !taskPathHints.isEmpty) {
+    if (!isEmpty(currentPaths) || !isEmpty(taskPathHints)) {
       sections.push([
         '当前信号',
-        !taskPathHints.isEmpty ? `- 任务路径提示：${taskPathHints.join(', ')}` : null,
-        !currentPaths.isEmpty ? `- 当前变更路径：${currentPaths.join(', ')}` : null,
+        !isEmpty(taskPathHints) ? `- 任务路径提示：${taskPathHints.join(', ')}` : null,
+        !isEmpty(currentPaths) ? `- 当前变更路径：${currentPaths.join(', ')}` : null,
       ].filter((line): line is string => !!line).join('\n'))
     }
 
-    if (!structuralPaths.isEmpty || !symbolHints.isEmpty) {
+    if (!isEmpty(structuralPaths) || !isEmpty(symbolHints)) {
       sections.push([
         '结构信号',
-        !symbolHints.isEmpty ? `- 符号提示：${symbolHints.join(', ')}` : null,
-        !structuralPaths.isEmpty ? `- 相关结构路径：${structuralPaths.join(', ')}` : null,
+        !isEmpty(symbolHints) ? `- 符号提示：${symbolHints.join(', ')}` : null,
+        !isEmpty(structuralPaths) ? `- 相关结构路径：${structuralPaths.join(', ')}` : null,
       ].filter((line): line is string => !!line).join('\n'))
     }
 
-    if (sections.isEmpty) return null
+    if (isEmpty(sections)) return null
 
     const header = userTask
       ? `为当前任务召回的编码上下文：${this.textHelper.truncate(userTask, this.maxSummaryLength)}`
@@ -57,19 +59,19 @@ class CodingMemoryContext {
     const concreteMoves = this.toolFlowHelper.buildConcreteToolMoves(snapshot)
 
     const lines = [
-      !snapshot.focusPaths.isEmpty
+      !isEmpty(snapshot.focusPaths)
         ? `- 优先检查：${snapshot.focusPaths.join(', ')}`
         : null,
-      !snapshot.hintedSymbols.isEmpty
+      !isEmpty(snapshot.hintedSymbols)
         ? `- 尽早检查相关符号：${snapshot.hintedSymbols.join(', ')}`
         : null,
-      !snapshot.structuralPaths.isEmpty
+      !isEmpty(snapshot.structuralPaths)
         ? `- 审查相关结构与导入影响：${snapshot.structuralPaths.join(', ')}`
         : null,
-      !snapshot.suggestedToolFlow.isEmpty
+      !isEmpty(snapshot.suggestedToolFlow)
         ? `- 建议的首轮工具流：${snapshot.suggestedToolFlow.join(' -> ')}`
         : null,
-      !snapshot.validationCommands.isEmpty
+      !isEmpty(snapshot.validationCommands)
         ? `- 任务验收标准：完成实现后运行一次以下命令，通过即可收尾——${snapshot.validationCommands.join(' && ')}`
         : null,
       snapshot.verificationNote
@@ -78,7 +80,7 @@ class CodingMemoryContext {
       ...concreteMoves.map((move) => `- 具体起手动作：${move}`),
     ].filter((line): line is string => !!line)
 
-    if (lines.isEmpty) return null
+    if (isEmpty(lines)) return null
 
     return [
       '建议的初始编码策略',
@@ -116,7 +118,7 @@ class CodingMemoryContext {
     return [
       '编码执行护栏',
       '- 只要这些信号仍然相关，就不要在至少进行一次真实工作区检查之前结束这次编码任务。',
-      !snapshot.suggestedToolFlow.isEmpty
+      !isEmpty(snapshot.suggestedToolFlow)
         ? `- 默认起手顺序：${snapshot.suggestedToolFlow.join(' -> ')}`
         : null,
       ...concreteMoves.slice(0, 3).map((move) => `- 起手动作：${move}`),
@@ -188,11 +190,11 @@ class CodingMemoryContext {
     const verificationNote = (toNullable(options.verificationPlan?.notes?.[0]))
 
     if (
-      focusPaths.isEmpty
-      && hintedSymbols.isEmpty
-      && structuralPaths.isEmpty
-      && suggestedToolFlow.isEmpty
-      && validationCommands.isEmpty
+      isEmpty(focusPaths)
+      && isEmpty(hintedSymbols)
+      && isEmpty(structuralPaths)
+      && isEmpty(suggestedToolFlow)
+      && isEmpty(validationCommands)
       && !verificationNote
     ) return null
 

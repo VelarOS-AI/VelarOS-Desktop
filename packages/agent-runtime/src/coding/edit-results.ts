@@ -1,3 +1,5 @@
+import { isArray, isEmpty, isFalse, isObject, isString,isTrue } from '@velaros/core'
+
 import { hasRelevantVerificationPaths } from './paths'
 
 class EditResults {
@@ -26,7 +28,7 @@ class EditResults {
     if (!this.editTools.has(toolName)) return false
 
     const modifiedPaths = this.extractModifiedPaths(result)
-    return !modifiedPaths.isEmpty && !hasRelevantVerificationPaths(modifiedPaths)
+    return !isEmpty(modifiedPaths) && !hasRelevantVerificationPaths(modifiedPaths)
   }
 
   public extractModifiedPaths(result: unknown): string[] {

@@ -173,6 +173,8 @@ function buildBrowserUserScriptExecutionSource(
     }
   })()`
 }
+import { isNonBlankString, isObject, isPresent,isString, optionalWhen, toNullable } from '@velaros/core'
+
 import {
   CdpExternalBrowserLauncher,
   type CdpExternalBrowserLaunchOptions,

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { readStringScalar as readString } from '@utils'
 
+import { isEmpty, isNull, isNumber, isObject, isPresent, isTrue, numberOrNull, toOptional } from '@velaros/core'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import type { HtmlArtifactRenderPatch } from '@velaros/html-artifacts/protocol'
 import {
@@ -160,7 +161,7 @@ export function HtmlPreviewFrame({
     if (!iframeWindow) return
 
     const nextPatches = patchesLatest.current.slice(appliedPatchCountRef.current)
-    if (nextPatches.isEmpty) return
+    if (isEmpty(nextPatches)) return
 
     iframeWindow.postMessage(
       {

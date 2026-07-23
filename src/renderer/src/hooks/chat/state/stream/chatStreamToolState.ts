@@ -1,3 +1,4 @@
+import { isEmpty,isNumber, isPresent, Log, optionalWhen } from '@velaros/core'
 import type {
   CapabilityAutoApprovalNotice,
   ChatContextEvidenceRecord,
@@ -377,7 +378,7 @@ export function applyToolResultToSession(
   // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级
   // 丢低位 evidence，保留 pinned/high，并保持时间序。详见同文件常量注释。
   const nextEvidenceLedger =
-    payload.evidence && !payload.evidence.isEmpty
+    payload.evidence && !isEmpty(payload.evidence)
       ? appendAndCapEvidenceLedger(session.runtime.evidenceLedger, payload.evidence)
       : (session.runtime.evidenceLedger ?? [])
 

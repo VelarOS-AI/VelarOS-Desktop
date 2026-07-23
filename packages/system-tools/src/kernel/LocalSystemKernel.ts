@@ -5,6 +5,7 @@ import { cpus, freemem, homedir, loadavg, platform, release, totalmem } from 'no
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
+import { isEmpty, isObject,isPresent, Log, toNullable } from '@velaros/core'
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import {
   shouldSkipSystemSearchEntry,
@@ -339,7 +340,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
     const pids = [
       ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => isPresent(pid))),
     ]
-    if (pids.isEmpty) return new Map()
+    if (isEmpty(pids)) return new Map()
 
     const processes = await this.listProcesses({
       pids,
@@ -1123,7 +1124,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
         let match = expression.exec(line)
         while (match) {
           yield match.index + 1
-          if (match[0].isEmpty) expression.lastIndex += 1
+          if (isEmpty(match[0])) expression.lastIndex += 1
           match = expression.exec(line)
         }
       }

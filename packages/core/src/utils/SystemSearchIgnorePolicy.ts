@@ -1,6 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isEmpty } from './array.js'
+
 interface GitIgnoreRule {
   baseRelativePath: string
   negative: boolean
@@ -62,7 +64,7 @@ class GitIgnoreSystemSearchPolicy implements SystemSearchIgnorePolicy {
 
     const ruleDirectoryPath = isDirectory ? candidatePath : dirname(candidatePath)
     const rules = await this.loadRulesForDirectory(ruleDirectoryPath)
-    if (rules.isEmpty) return false
+    if (isEmpty(rules)) return false
 
     const candidateRelativePath = toPortableRelativePath(this.repoRootPath, candidatePath)
     let ignored = false
@@ -118,7 +120,7 @@ async function findSystemSearchRepoRoot(startPath: string): Promise<Nullable<str
 
 async function readIgnoreLines(path: string): Promise<string[]> {
   const content = await readFile(path, 'utf-8').catch(() => '')
-  if (content.isEmpty) return []
+  if (isEmpty(content)) return []
   return content.split(/\r?\n/u)
 }
 
@@ -127,7 +129,7 @@ function parseGitIgnoreRule(
   baseRelativePath: string
 ): Nullable<GitIgnoreRule> {
   let line = rawLine.trimEnd()
-  if (line.isEmpty || line.startsWith('#')) return null
+  if (isEmpty(line) || line.startsWith('#')) return null
 
   let negative = false
   if (line.startsWith('!')) {
@@ -139,7 +141,7 @@ function parseGitIgnoreRule(
 
   const directoryOnly = line.endsWith('/')
   line = line.replace(/^\/+/u, '').replace(/\/+$/u, '')
-  if (line.isEmpty) return null
+  if (isEmpty(line)) return null
 
   const anchored = rawLine.startsWith('/') || line.includes('/')
   return {
@@ -147,7 +149,7 @@ function parseGitIgnoreRule(
     negative,
     directoryOnly,
     anchored,
-    segments: line.split('/').filter((segment) => !segment.isEmpty),
+    segments: line.split('/').filter((segment) => !isEmpty(segment)),
   }
 }
 
@@ -156,16 +158,16 @@ function matchesGitIgnoreRule(
   candidateRelativePath: string,
   isDirectory: boolean
 ): boolean {
-  const candidateSegments = candidateRelativePath.split('/').filter((segment) => !segment.isEmpty)
-  if (candidateSegments.isEmpty) return false
+  const candidateSegments = candidateRelativePath.split('/').filter((segment) => !isEmpty(segment))
+  if (isEmpty(candidateSegments)) return false
 
-  const baseSegments = rule.baseRelativePath.isEmpty || rule.baseRelativePath === '.'
+  const baseSegments = isEmpty(rule.baseRelativePath) || rule.baseRelativePath === '.'
     ? []
-    : rule.baseRelativePath.split('/').filter((segment) => !segment.isEmpty)
+    : rule.baseRelativePath.split('/').filter((segment) => !isEmpty(segment))
   if (!startsWithSegments(candidateSegments, baseSegments)) return false
 
   const scopedSegments = candidateSegments.slice(baseSegments.length)
-  if (scopedSegments.isEmpty) return false
+  if (isEmpty(scopedSegments)) return false
 
   if (rule.anchored) {
     if (!startsWithSegments(scopedSegments, rule.segments)) return false

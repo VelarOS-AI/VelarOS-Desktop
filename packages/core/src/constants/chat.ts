@@ -1,11 +1,12 @@
-import '../extensions'
-
 import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
   ProviderScriptManifest,
 } from '@velaros/core/types'
+
+import { first } from '../utils/array.js'
+import { isBlank } from '../utils/string.js'
 
 import {
   DefaultProviderModels,
@@ -50,7 +51,7 @@ function createModelProviderManifests(): ChatProviderPreset[] {
     modelSuggestions: getSharedProviderSuggestedModels(manifest.id),
     defaultModel: getResolvedProviderModel(
       manifest.id,
-      DefaultProviderModels[manifest.id] ?? getSharedProviderSuggestedModels(manifest.id).first
+      DefaultProviderModels[manifest.id] ?? first(getSharedProviderSuggestedModels(manifest.id))
     ),
   }))
 }
@@ -97,7 +98,7 @@ export function normalizeChatBaseURLValue(baseURL: string): string {
 }
 
 export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseURL'>): string {
-  const raw = config.baseURL.isBlank
+  const raw = isBlank(config.baseURL)
     ? getModelProviderManifest(config.provider).defaultBaseURL
     : config.baseURL
 

@@ -5,7 +5,6 @@ import { describe, test } from 'node:test'
 
 import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 
-import '@velaros/core/extensions'
 
 import { DesktopUpdateService } from '../../../../../src/main/updates/DesktopUpdateService'
 import type {

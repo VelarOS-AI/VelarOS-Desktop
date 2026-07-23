@@ -1,3 +1,4 @@
+import { isBlank, isEmpty } from '@velaros/core'
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
@@ -29,7 +30,7 @@ function readCompactPathSuffix(path: string): Nullable<string> {
   const markerLength = normalizedPath.startsWith('...', compactIndex) ? 3 : 1
   const suffix = normalizedPath.slice(compactIndex + markerLength).replace(/^\/+/, '')
 
-  return suffix.isBlank ? null : suffix
+  return isBlank(suffix) ? null : suffix
 }
 
 function findCandidateByCompactSuffix(
@@ -40,7 +41,7 @@ function findCandidateByCompactSuffix(
   const normalizedPath = normalizePathForMatch(path)
   const hasPathSeparator = /[\\/]/.test(path)
 
-  if (!suffix && (hasPathSeparator || normalizedPath.isBlank)) return null
+  if (!suffix && (hasPathSeparator || isBlank(normalizedPath))) return null
 
   const normalizedSuffix = suffix ? normalizePathForMatch(suffix) : normalizedPath
   const matchingCandidate = candidatePaths.find((candidate) => {
@@ -74,7 +75,7 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
       const root = platformCompatibility.trimTrailingPathTextSeparators(normalizedRoot)
       const separator = platformCompatibility.choosePathTextSeparator(root)
 
-      return !remainder.isEmpty ? `${root}${separator}${remainder.join(separator)}` : root
+      return !isEmpty(remainder) ? `${root}${separator}${remainder.join(separator)}` : root
     }
   }
 

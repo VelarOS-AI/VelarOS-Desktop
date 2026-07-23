@@ -17,6 +17,7 @@ import {
   ShieldCheckIcon,
 } from '@phosphor-icons/react'
 
+import { toNullable } from '@velaros/core'
 import {
   isOfficePromptFeature,
   OfficePromptFeatures,

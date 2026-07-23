@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isBlank, isPlainObject, isPresent,isString, Log, toOptional } from '@velaros/core'
+
 import {
   type ContextMemoryBlock,
   type ContextMemoryBlockLifecycle,
@@ -156,7 +158,7 @@ function extractBlockText(value: unknown): string {
   const directText = [readString(value, 'text'), readString(value, 'value')]
     .filter(Boolean)
     .join('\n')
-  if (!directText.isBlank) return directText
+  if (!isBlank(directText)) return directText
 
   try {
     return JSON.stringify(value) ?? ''

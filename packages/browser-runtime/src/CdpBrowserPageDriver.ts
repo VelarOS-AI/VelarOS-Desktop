@@ -4,14 +4,14 @@ import { dirname, join } from 'node:path'
 import {
   isArray,
   isBoolean,
+isEmpty,
   isFiniteNumber,
   isNonBlankString,
   isNotNull,
   isObject,
   isPresent,
   isString,
-  isTrue,
-} from '@velaros/core'
+  isTrue, toNullable, } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   BrowserEmulationOptions,
@@ -1033,7 +1033,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
     const normalizedPermissions = permissions
       .map((permission) => permission.trim())
       .filter(isNonBlankString)
-    if (normalizedPermissions.isEmpty) {
+    if (isEmpty(normalizedPermissions)) {
       throw new AppError('VALIDATION', 'CDP 权限列表不能为空。')
     }
 
@@ -1078,7 +1078,7 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
 
     const frameTree = await this.options.transport.send<CdpPageGetFrameTreeResponse>('Page.getFrameTree')
     const origins = this.collectFrameOrigins(frameTree.frameTree)
-    if (origins.isEmpty) return []
+    if (isEmpty(origins)) return []
 
     await this.options.transport.send('DOMStorage.enable')
     const limit = this.clampPositiveInteger(options.limit, 100)

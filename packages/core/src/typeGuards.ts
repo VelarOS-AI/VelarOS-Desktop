@@ -10,6 +10,7 @@
  * **`isRecord`**：`typeof value === 'object'` 且非 `null`、非数组（常用于 JSON/Record 形态）；**`isPlainObject`** 为同实现别名；**`isObject`**：含数组、`Date` 等一切非 null 的 object。
  * **`isFiniteNumber`**：`typeof value === 'number' && Number.isFinite(value)`（排除 `NaN` / `±Infinity`）。
  */
+import { isEmpty } from './utils/array.js'
 const isRecordGuard = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -139,7 +140,7 @@ export const TypeGuards = {
 
   /** `Array.isArray(value) && !value.isEmpty`。 */
   isNonEmptyArray(value: unknown): value is unknown[] {
-    return Array.isArray(value) && !value.isEmpty
+    return Array.isArray(value) && !isEmpty(value)
   },
 } as const
 

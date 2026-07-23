@@ -1,3 +1,5 @@
+import { isEmpty, isNonBlankString } from '@velaros/core'
+
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import { sortSessions } from '../../../state/session/chatSessionPersistence'
@@ -19,13 +21,13 @@ function hasLiveWorkspaceContext(session: ChatSession): boolean {
 }
 
 function hasWorkspaceContextContent(session: ChatSession): boolean {
-  return [session].some((context) => !context.messages.isEmpty)
+  return [session].some((context) => !isEmpty(context.messages))
 }
 
 function hasInMemoryContentOrLiveRun(session: ChatSession): boolean {
   return (
     (isNonBlankString(session.id) && isNonBlankString(session.folderId)) ||
-    !session.messages.isEmpty ||
+    !isEmpty(session.messages) ||
     hasWorkspaceContextContent(session) ||
     hasLiveWorkspaceContext(session)
   )
@@ -37,7 +39,7 @@ function shouldKeepInMemorySession(
 ): boolean {
   if (hasLiveRuntime(inMemorySession)) return true
   if (hasLiveWorkspaceContext(inMemorySession)) return true
-  if (inMemorySession.messages.isEmpty && !diskSession.messages.isEmpty) return false
+  if (isEmpty(inMemorySession.messages) && !isEmpty(diskSession.messages)) return false
   return inMemorySession.updatedAt > diskSession.updatedAt
 }
 

@@ -8,6 +8,7 @@ import { stat } from 'node:fs/promises'
 
 import PptxGenJS from 'pptxgenjs'
 
+import { isEmpty, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import {
@@ -92,7 +93,7 @@ const createPresentation = defineOfficeTool<CreatePresentationInput>({
   isConcurrencySafe: () => false,
   execute: async (input: CreatePresentationInput, ctx: OfficeToolContext) => {
     const slides = normalizePresentationSlides(input)
-    if (slides.isEmpty)
+    if (isEmpty(slides))
       throw new AppError(
         'VALIDATION',
         'create_presentation: slides/content 为空或缺失。请传入结构化 slides 数组，或传入 Markdown/纯文本字符串。'

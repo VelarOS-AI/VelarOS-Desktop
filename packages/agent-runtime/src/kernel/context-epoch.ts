@@ -1,3 +1,5 @@
+import { isPresent } from '@velaros/core'
+
 import type { ProviderTurnEventReducer } from './provider-events'
 
 export type KernelContextEpochPhase = 'stream' | 'query'

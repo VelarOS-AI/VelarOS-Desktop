@@ -1,6 +1,7 @@
 import { lstat, open, readdir } from 'node:fs/promises'
 import { dirname, join, normalize, sep } from 'node:path'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
@@ -141,7 +142,7 @@ async function isSafeRelativePath(
   expectedKind: 'directory' | 'file'
 ): Promise<boolean> {
   const segments = normalizeRelativePath(relativePath).split('/').filter(Boolean)
-  if (segments.isEmpty) return false
+  if (isEmpty(segments)) return false
 
   let currentPath = workspaceRoot
   for (let index = 0; index < segments.length; index += 1) {
@@ -420,7 +421,7 @@ async function scanProjectAiRules(
     totalChars += content.length
   }
 
-  if (files.isEmpty) return null
+  if (isEmpty(files)) return null
 
   return {
     workspaceRoot,
@@ -471,7 +472,7 @@ class ProjectAiRulesPrompt {
   }
 
   public formatProjectAiRulesContext(context: Nullable<ProjectAiRulesContext>): Nullable<string> {
-    if (!context || context.files.isEmpty) return null
+    if (!context || isEmpty(context.files)) return null
 
     const loadedFiles = context.files
       .map((file) => `${file.relativePath} (${ProjectAiRulesSourceLabels[file.source]})`)

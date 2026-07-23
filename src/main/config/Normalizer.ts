@@ -1,3 +1,4 @@
+import { isBlank, isBoolean, isFalse,isFiniteNumber, isNotUndefined, isPresent, isString, isTrue, toNullable } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import {
   ChatProviderPresets,
@@ -118,7 +119,7 @@ class ConfigNormalizer {
     const ids = new Set<string>()
     system?.providerRuntimeConfigs?.forEach((item) => {
       const id = item.provider.trim()
-      if (!id.isBlank && isPresent(item.providerScript)) ids.add(id)
+      if (!isBlank(id) && isPresent(item.providerScript)) ids.add(id)
     })
     return ids
   }
@@ -172,7 +173,7 @@ class ConfigNormalizer {
     // 重启永久删掉用户的模型选择，正是 airjelly 被打回 velar 的根因）。插件注入器只在内存注册、
     // 不持久化 providerScript 行，所以不能依赖 persistedDynamicProviderIds 作为唯一证据。
     // 真正失效（provider 拼写错误/插件永久卸载）由发送前 preflight 校验提示，此处不做裁决。
-    if (!rawProvider.isBlank && !this.normalizeProviderId(rawProvider))
+    if (!isBlank(rawProvider) && !this.normalizeProviderId(rawProvider))
       return {
         provider: rawProvider as ChatProviderId,
         apiKey: input?.apiKey ?? DefaultChatConfig.apiKey,
@@ -503,7 +504,7 @@ class ConfigNormalizer {
     if (!input || input.kind !== 'js') return null
 
     const source = input.source?.trim() ?? ''
-    if (source.isBlank) return null
+    if (isBlank(source)) return null
 
     return {
       kind: 'js',
@@ -515,7 +516,7 @@ class ConfigNormalizer {
 
   /** 只接受已知 provider id。 */
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
-    if (!isString(providerId) || providerId.isBlank) return null
+    if (!isString(providerId) || isBlank(providerId)) return null
 
     return ChatProviderPresets.some((preset) => preset.id === providerId)
       ? (providerId as ChatProviderId)
@@ -780,7 +781,7 @@ class ConfigNormalizer {
 
   /** 过滤空字符串并去重。 */
   private normalizeStringList(values?: LooseOptional<string[]>): string[] {
-    return [...new Set((values ?? []).filter((value) => !value.isBlank))]
+    return [...new Set((values ?? []).filter((value) => !isBlank(value)))]
   }
 
   /** 限制项目发现深度。 */
@@ -826,7 +827,7 @@ class ConfigNormalizer {
 
   /** API Key 优先使用配置，其次使用 provider 对应环境变量，最后使用 preset 默认值。 */
   private resolveApiKey(provider: ChatProviderId, apiKey: string): string {
-    if (!apiKey.isBlank) return apiKey
+    if (!isBlank(apiKey)) return apiKey
 
     const preset = getModelProviderManifest(provider)
     const envName = getChatProviderApiKeyEnv(provider)

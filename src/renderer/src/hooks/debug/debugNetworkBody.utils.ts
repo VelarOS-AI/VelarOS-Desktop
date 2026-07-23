@@ -1,3 +1,4 @@
+import { isString } from '@velaros/core'
 const MAX_BODY_CHARS = 64 * 1024
 
 export function headersToRecord(headers: Headers): Record<string, string> {

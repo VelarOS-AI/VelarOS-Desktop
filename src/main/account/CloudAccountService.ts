@@ -1,5 +1,6 @@
 import os from 'node:os'
 
+import { isString, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   CloudAccountBenefitsSnapshot,

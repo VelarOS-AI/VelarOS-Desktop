@@ -11,6 +11,7 @@
  * keyMetrics),这样结构感知预览能可靠呈现它们。
  */
 
+import { isArray, isPlainObject } from '@velaros/core'
 export interface StructuredExcerptOptions {
   /** 单个字符串值保留的字符数,超出截断并标注省略量。 */
   fieldValueChars: number

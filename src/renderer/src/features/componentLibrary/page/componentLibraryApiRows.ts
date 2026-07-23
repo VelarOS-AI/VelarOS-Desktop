@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import { generatedComponentApiRows } from '../generated/componentApi.generated'
 import type {
   ComponentLibraryApiRow,
@@ -30,9 +32,9 @@ function mergeApiRows(
   generatedRows: ComponentLibraryApiRow[],
   overrideRows: ComponentLibraryApiRow[] = []
 ): ComponentLibraryApiRow[] {
-  if (generatedRows.isEmpty) return overrideRows
+  if (isEmpty(generatedRows)) return overrideRows
 
-  if (overrideRows.isEmpty) return generatedRows
+  if (isEmpty(overrideRows)) return generatedRows
 
   const overridesByName = new Map(overrideRows.map((row) => [row.name, row]))
   const mergedRows = generatedRows.map((row) => ({
@@ -51,9 +53,9 @@ export function getDefaultApiRows(
 ): ComponentLibraryApiRow[] {
   const generatedRows = getGeneratedApiRows(entry)
 
-  if (entry.api && !entry.api.isEmpty) return mergeApiRows(generatedRows, entry.api)
+  if (entry.api && !isEmpty(entry.api)) return mergeApiRows(generatedRows, entry.api)
 
-  if (!generatedRows.isEmpty) return generatedRows
+  if (!isEmpty(generatedRows)) return generatedRows
 
   switch (entry.layer) {
     case 'UI': {

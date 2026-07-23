@@ -1,3 +1,4 @@
+import { isPlainObject, optionalWhenLazy,toNullable } from '@velaros/core'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import {
   getToolSurfaceFallbackChain,

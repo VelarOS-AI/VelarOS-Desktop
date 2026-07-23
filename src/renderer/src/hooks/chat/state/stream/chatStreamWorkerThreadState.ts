@@ -1,3 +1,4 @@
+import { isObject, isPresent, isString, toNullable } from '@velaros/core'
 import type {
   CapabilityAutoApprovalNotice,
   ChatMessage,

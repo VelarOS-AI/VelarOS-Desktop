@@ -7,6 +7,7 @@ import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { app, type NativeImage } from 'electron'
 import { execa } from 'execa'
 
+import { isString, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SystemDefaultEditorOption } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'

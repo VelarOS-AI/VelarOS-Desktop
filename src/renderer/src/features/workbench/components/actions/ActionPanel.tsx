@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
+import { isEmpty, isFalse,isPresent, isTrue, Log, toNullable } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
@@ -293,7 +294,7 @@ export function ActionPanel({
   function actionRunTitle(run: WorkbenchActionRunRecord): string {
     const lines = [
       run.resultDetails ?? run.resultSummary ?? run.promptPreview,
-      !run.changedFiles.isEmpty
+      !isEmpty(run.changedFiles)
         ? `${t('workbench.actionRunChangedFiles', { count: run.changedFiles.length })}: ${run.changedFiles.join(', ')}`
         : null,
       run.verificationEvidence?.command
@@ -308,7 +309,7 @@ export function ActionPanel({
   function actionRunMeta(run: WorkbenchActionRunRecord): string {
     const parts: string[] = []
 
-    if (!run.changedFiles.isEmpty) {
+    if (!isEmpty(run.changedFiles)) {
       parts.push(t('workbench.actionRunChangedFiles', { count: run.changedFiles.length }))
     }
 

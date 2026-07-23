@@ -1,4 +1,4 @@
-import { isNonBlankString } from '@velaros/core'
+import { isEmpty,isNonBlankString } from '@velaros/core'
 import type {
   BrowserElementTargetHint,
   BrowserObserveActionsResult,
@@ -36,7 +36,7 @@ export function buildObserveActionsResult(
       draft,
       score: scoreObserveActionDraft(draft, tokens),
     }))
-    .filter((entry) => tokens.isEmpty || entry.score > 0)
+    .filter((entry) => isEmpty(tokens) || entry.score > 0)
     .sort((left, right) => right.score - left.score || left.draft.index - right.draft.index)
     .slice(0, limit)
     .map(({ draft, score }) => formatObservedActionCandidate(draft, score))
@@ -208,7 +208,7 @@ function tokenizeObserveInstruction(instruction: string | undefined): string[] {
 }
 
 function scoreObserveActionDraft(draft: ObserveActionDraft, tokens: string[]): number {
-  if (tokens.isEmpty) return draft.priority
+  if (isEmpty(tokens)) return draft.priority
 
   const haystack = draft.searchableText.toLowerCase()
   const tokenScore = tokens.reduce((score, token) => haystack.includes(token) ? score + token.length + 1 : score, 0)

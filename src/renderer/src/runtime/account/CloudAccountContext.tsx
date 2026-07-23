@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { useLocation } from 'react-router-dom'
 
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   CloudAccountPageTarget,

@@ -1,6 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchContentSearchMatchResult,

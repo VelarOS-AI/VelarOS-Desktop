@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 
 import { execa } from 'execa'
 
+import { isEmpty, isObject, Log,truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { WorkspaceCheckpointFileDiff } from '@velaros/core/types'
 
@@ -31,7 +32,7 @@ function shadowRef(sessionId: string, checkpointId: string): string {
 /** git ref 段不允许空格、`~^:?*[\\` 等字符；这里做一次保守清洗，避免拼出非法 ref。 */
 function sanitizeRefSegment(value: string): string {
   const cleaned = value.replaceAll(/[^A-Za-z0-9._-]/g, '-').replace(/^[.-]+/, '')
-  return cleaned.isEmpty ? 'x' : cleaned
+  return isEmpty(cleaned) ? 'x' : cleaned
 }
 
 interface GitSnapshotCaptureInput {
@@ -73,7 +74,7 @@ const defaultGitRunner: GitRunner = async (root, args, extraEnv) => {
     const detail = String(record.stderr ?? record.stdout ?? '').trim()
     throw new AppError(
       'PLATFORM',
-      detail ? `git ${args[0]} 执行失败：${detail.truncate(260)}` : `git ${args[0]} 执行失败`,
+      detail ? `git ${args[0]} 执行失败：${truncate(detail, 260)}` : `git ${args[0]} 执行失败`,
       error
     )
   }
@@ -127,7 +128,7 @@ class GitShadowSnapshotEngine {
     const env = { GIT_INDEX_FILE: indexFile }
     await this.runGit(input.root, ['add', '-A'], env)
     const tree = (await this.runGit(input.root, ['write-tree'], env)).trim()
-    if (tree.isEmpty) {
+    if (isEmpty(tree)) {
       throw new AppError('PLATFORM', 'git write-tree 未返回 tree 对象')
     }
     const message = input.message?.trim() || `velaros-checkpoint ${input.checkpointId}`
@@ -137,7 +138,7 @@ class GitShadowSnapshotEngine {
         ...ShadowCommitIdentityEnv,
       })
     ).trim()
-    if (commitId.isEmpty) {
+    if (isEmpty(commitId)) {
       throw new AppError('PLATFORM', 'git commit-tree 未返回提交对象')
     }
     // 单独成 ref，保证对象可达不被 GC；不挂到任何用户分支上。
@@ -199,7 +200,7 @@ class GitShadowSnapshotEngine {
     const statusByPath = new Map<string, WorkspaceCheckpointFileDiff['status']>()
     for (const line of statusText.split('\n')) {
       const trimmed = line.trim()
-      if (trimmed.isEmpty) continue
+      if (isEmpty(trimmed)) continue
       const [code, filePath] = trimmed.split('\t')
       if (!code || !filePath) continue
       statusByPath.set(filePath, parseDiffStatus(code))

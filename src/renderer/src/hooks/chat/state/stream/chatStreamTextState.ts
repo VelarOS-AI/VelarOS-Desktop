@@ -1,3 +1,4 @@
+import { last } from '@velaros/core'
 import type { ContentBlock, StreamReasoningPayload, TextBlock, ThinkingBlock } from '@velaros/core/types'
 
 import type { ChatSession } from '@hooks/chat'
@@ -89,7 +90,7 @@ function findMergeableThinkingBlockIndex(blocks: readonly ContentBlock[]): numbe
 }
 
 export function applyDeltaToSession(session: ChatSession, chunk: string): ChatSession {
-  const lastMessage = session.messages.last
+  const lastMessage = last(session.messages)
 
   if (!lastMessage || lastMessage.role !== 'assistant') return clearConnectionRetryState(
       appendAssistantMessage(session, createAssistantMessage([makeTextBlock(chunk)]))
@@ -113,7 +114,7 @@ export function applyReasoningDeltaToSession(
   session: ChatSession,
   payload: StreamReasoningPayload
 ): ChatSession {
-  const lastMessage = session.messages.last
+  const lastMessage = last(session.messages)
 
   if (!lastMessage || lastMessage.role !== 'assistant') return clearConnectionRetryState(
       appendAssistantMessage(

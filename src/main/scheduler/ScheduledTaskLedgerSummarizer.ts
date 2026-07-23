@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank,Log } from '@velaros/core'
 import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
@@ -59,7 +60,7 @@ export class ScheduledTaskModelLedgerSummarizer implements ScheduledTaskLedgerSu
         model: input.task.model ?? undefined,
       }
     )
-    if (chatConfig.provider.isBlank || chatConfig.model.isBlank) {
+    if (isBlank(chatConfig.provider) || isBlank(chatConfig.model)) {
       throw new AppError('VALIDATION', '账本摘要需要可用的模型配置。')
     }
 

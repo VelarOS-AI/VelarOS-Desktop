@@ -2,6 +2,9 @@ import { getSharedProviderModels } from '@velaros/core/constants/modelCatalog'
 import { getTeamModelCapabilityProfile } from '@velaros/core/constants/teamModelScores'
 import type { ChatProviderId } from '@velaros/core/types'
 
+import { isEmpty } from '../utils/array.js'
+import { isBlank } from '../utils/string.js'
+
 /**
  * 内联补全（编辑器 Tab 补全）自动挑“更快型号”的判据。
  *
@@ -19,7 +22,7 @@ const InlineCompletionMinCoding = 0.32
 /** openrouter 等目录里的元条目（auto / free），不作为具体补全型号候选。 */
 function isMetaModelId(modelId: string): boolean {
   const normalized = modelId.trim().toLowerCase()
-  return normalized.isBlank || normalized.includes('auto') || normalized.endsWith('/free')
+  return isBlank(normalized) || normalized.includes('auto') || normalized.endsWith('/free')
 }
 
 function inlineCompletionSpeed(provider: ChatProviderId, modelId: string): number {
@@ -36,10 +39,10 @@ export function pickFastInlineCompletionModel(
   currentModel?: string
 ): string | undefined {
   const candidates = getSharedProviderModels(provider).filter((id) => !isMetaModelId(id))
-  if (candidates.isEmpty) return undefined
+  if (isEmpty(candidates)) return undefined
 
   const currentSpeed =
-    currentModel && !currentModel.trim().isBlank ? inlineCompletionSpeed(provider, currentModel) : 0
+    currentModel && !isBlank(currentModel.trim()) ? inlineCompletionSpeed(provider, currentModel) : 0
 
   let best: { id: string; speed: number; score: number } | undefined
   for (const id of candidates) {

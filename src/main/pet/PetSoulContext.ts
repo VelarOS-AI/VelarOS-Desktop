@@ -1,3 +1,4 @@
+import { Log } from '@velaros/core'
 import type { MemoryDomain, MemoryRecallItem } from '@velaros/memory'
 
 const MaxSoulContextChars = 3_600

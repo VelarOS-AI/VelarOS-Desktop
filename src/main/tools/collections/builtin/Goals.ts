@@ -1,3 +1,4 @@
+import { isArray, isEmpty,isObject, isString, isTrue, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ActiveContextArtifact,
@@ -293,7 +294,7 @@ function assertCanBlockGoal(goal: GoalSnapshot): void {
 
 function assertGoalCanComplete(goal: GoalSnapshot): void {
   const unresolvedSteps = goal.steps.filter((step) => !isResolvedGoalStep(step))
-  if (unresolvedSteps.isEmpty) return
+  if (isEmpty(unresolvedSteps)) return
 
   const labels = unresolvedSteps
     .slice(0, 4)

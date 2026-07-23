@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { isEmpty, isPresent,Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
@@ -89,7 +90,7 @@ export function useMessageFileChangeSummaryViewModel({
     () => buildMessageFileChangeSummaryModel(previews, workspaceDiffs),
     [previews, workspaceDiffs]
   )
-  const allRolledBack = !model.entries.isEmpty && model.entries.every((entry) => entry.rolledBack)
+  const allRolledBack = !isEmpty(model.entries) && model.entries.every((entry) => entry.rolledBack)
   const entries = useMemo<MessageFileChangeSummaryEntry[]>(() => {
     const nextEntries: MessageFileChangeSummaryEntry[] = []
 
@@ -132,11 +133,11 @@ export function useMessageFileChangeSummaryViewModel({
         return true
       })
 
-      if (fetchDescriptors.isEmpty || !getFileChangePreview) {
+      if (isEmpty(fetchDescriptors) || !getFileChangePreview) {
         if (!isActive(generation)) return
 
         setPreviews(inlinePreviews)
-        setLoadFailed(!fetchDescriptors.isEmpty)
+        setLoadFailed(!isEmpty(fetchDescriptors))
         return
       }
 
@@ -190,7 +191,7 @@ export function useMessageFileChangeSummaryViewModel({
 
     if (
       !sessionId ||
-      model.changeIds.isEmpty ||
+      isEmpty(model.changeIds) ||
       isTogglingChanges ||
       !restoreFileChange ||
       !rollbackFileChange
@@ -257,7 +258,7 @@ export function useMessageFileChangeSummaryViewModel({
       if (
         !sessionId ||
         !entry.changeIds ||
-        entry.changeIds.isEmpty ||
+        isEmpty(entry.changeIds) ||
         togglingEntryKey ||
         isTogglingChanges ||
         !restoreFileChange ||
@@ -320,7 +321,7 @@ export function useMessageFileChangeSummaryViewModel({
     hasDescriptors: descriptors.length > 0 || workspaceDiffs.length > 0 || !!workspaceCheckpointDiff?.error,
     isLoadingInitial: loading && previews.length === 0,
     isTogglingChanges,
-    isUnavailable: model.entries.isEmpty && (loadFailed || !!workspaceCheckpointDiff?.error),
+    isUnavailable: isEmpty(model.entries) && (loadFailed || !!workspaceCheckpointDiff?.error),
     model,
     openEntry,
     toggleAllChanges,

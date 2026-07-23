@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+import { isBlank,isString, Log } from '@velaros/core'
 import { appResourceRuntime } from '@velaros/core/appResourceRuntime'
 
 export interface AirJellyInjectorEncryptionMetadata {
@@ -47,13 +48,13 @@ function readManifest(path: string): Nullable<AirJellyInjectorPackageManifest> {
       value.schemaVersion !== 1 ||
       value.id !== 'airjelly-injector' ||
       !isString(value.version) ||
-      value.version.trim().isBlank ||
+      isBlank(value.version.trim()) ||
       !isString(value.encryptedEntry) ||
       !SafeFileNamePattern.test(value.encryptedEntry) ||
       !encryption ||
       encryption.algorithm !== 'aes-256-gcm' ||
       !isString(encryption.keyId) ||
-      encryption.keyId.trim().isBlank ||
+      isBlank(encryption.keyId.trim()) ||
       !isString(encryption.ivBase64) ||
       !isString(encryption.authTagBase64) ||
       !isString(encryption.aad) ||

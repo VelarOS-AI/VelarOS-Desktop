@@ -1,5 +1,8 @@
 import type { ErrorCode, ErrorContext } from '../error'
+import { isEmpty } from '../utils/array.js'
 import type { ContextUsageEstimate } from '../utils/contextUsage'
+import { toNullable } from '../utils/nullish.js'
+import { optionalWhen } from '../utils/optionalWhen.js'
 
 import type { ChatProviderId } from './system'
 import type { TeamExecutionPhase } from './team'
@@ -366,7 +369,7 @@ export const ChatRuntimeEvents = {
       kind: 'error',
       message,
       code,
-      context: optionalWhen((!!context && !Object.keys(context).isEmpty), context),
+      context: optionalWhen((!!context && !isEmpty(Object.keys(context))), context),
     }
   },
 

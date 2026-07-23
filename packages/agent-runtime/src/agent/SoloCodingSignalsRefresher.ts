@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import type { StreamPhasePayload } from '@velaros/core/types'

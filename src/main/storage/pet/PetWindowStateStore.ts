@@ -5,6 +5,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { isNonBlankString, isNumber, Log } from '@velaros/core'
+
 interface PetWindowStateRecord {
   enabled: boolean
   x?: number

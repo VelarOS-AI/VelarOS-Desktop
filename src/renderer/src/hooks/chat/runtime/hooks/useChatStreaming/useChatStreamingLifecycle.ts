@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros/core'
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'

@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isTrue } from '@velaros/core'
 import type {
   AgentContextPhase,
   AgentContextPhaseReason,

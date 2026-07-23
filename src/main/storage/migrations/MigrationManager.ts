@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { isEmpty,last, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import type { StorageMigration } from './MigrationTypes'
@@ -62,8 +63,8 @@ export class MigrationManager {
       }
     })
 
-    const currentVersion = rows.last?.version ?? 0
-    const latestVersion = this.migrations.last?.version ?? 0
+    const currentVersion = last(rows)?.version ?? 0
+    const latestVersion = last(this.migrations)?.version ?? 0
     if (currentVersion > latestVersion) {
       throw new AppError(
         'STORAGE',
@@ -93,7 +94,7 @@ export class MigrationManager {
     this.ensureMigrationsTable()
     const status = this.getStatus()
 
-    if (status.pendingVersions.isEmpty) {
+    if (isEmpty(status.pendingVersions)) {
       log.info('storage migrations already up to date', {
         version: status.currentVersion,
       })

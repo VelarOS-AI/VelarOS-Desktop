@@ -1,3 +1,4 @@
+import { compact, isBlank, isFiniteNumber, truncate } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   ChatMessage,
@@ -112,7 +113,7 @@ class SessionSearchService {
     const filteredSessions = allowedKinds
       ? sessions.filter((session) => allowedKinds.has(session.kind ?? 'chat'))
       : sessions
-    if (normalizedQuery.isBlank)
+    if (isBlank(normalizedQuery))
       return {
         query,
         groups: this.listSessionGroups(filteredSessions),
@@ -152,9 +153,8 @@ class SessionSearchService {
     ) return this.sessionListCache.sessions
 
     const entries = await this.stateStore.loadAllSessions()
-    const sessions = entries
-      .map((entry) => this.parseStoredSession(entry.data, entry.sessionId))
-      .compact()
+    const sessions = compact(entries
+      .map((entry) => this.parseStoredSession(entry.data, entry.sessionId)))
       .sort((left, right) => right.updatedAt - left.updatedAt)
 
     this.sessionListCache = {
@@ -325,7 +325,7 @@ class SessionSearchService {
         candidate.message.text || candidate.message.searchableText,
         terms,
         this.snippetMaxChars
-      ) ?? candidate.message.text.truncate(this.snippetMaxChars)
+      ) ?? truncate(candidate.message.text, this.snippetMaxChars)
     )
   }
 

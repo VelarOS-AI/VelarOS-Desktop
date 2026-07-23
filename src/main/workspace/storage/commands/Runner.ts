@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { Log, optionalWhenLazy,toNullable, toOptional, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkspaceBackgroundProcessInfo,
@@ -105,7 +106,7 @@ class CommandRunner {
       )
 
       log.info('workspace command start', {
-        command: normalizedCommand.truncate(120),
+        command: truncate(normalizedCommand, 120),
         cwd: absoluteCwd,
         timeoutMs,
         background: !!options.background,
@@ -179,7 +180,7 @@ class CommandRunner {
       this.safeCompleteCommandRun(runId, result)
 
       log.info('workspace command done', {
-        command: normalizedCommand.truncate(120),
+        command: truncate(normalizedCommand, 120),
         cwd: result.cwd,
         exitCode: result.exitCode,
         signal: result.signal,
@@ -317,7 +318,7 @@ class CommandRunner {
     this.safeRecordBackgroundTask(runId, result, startedAt)
 
     log.info('workspace background command done', {
-      command: command.truncate(120),
+      command: truncate(command, 120),
       cwd: result.cwd,
       exitCode: result.exitCode,
       signal: result.signal,

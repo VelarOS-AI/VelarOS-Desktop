@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { isBlank, isFiniteNumber,isPresent, isString, Log } from '@velaros/core'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import {
   HajimiTaskPromptFeatureGuidance,
@@ -250,8 +251,8 @@ export class RealtimeAudioService {
     return {
       ...config,
       apiKeyConfigured: {
-        openai: !openAIAPIKey.isBlank,
-        google: !googleAPIKey.isBlank,
+        openai: !isBlank(openAIAPIKey),
+        google: !isBlank(googleAPIKey),
       },
     }
   }
@@ -310,7 +311,7 @@ export class RealtimeAudioService {
 
     const profile = config.providers[config.provider]
     const apiKey = await this.credentialStore.loadAPIKey(config.provider)
-    if (apiKey.isBlank) {
+    if (isBlank(apiKey)) {
       throw new AppError(
         'VALIDATION',
         `请先配置${config.provider === 'openai' ? ' OpenAI' : ' Gemini'} API Key。`

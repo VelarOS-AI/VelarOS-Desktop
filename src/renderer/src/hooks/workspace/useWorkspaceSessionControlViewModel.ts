@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import {
   isProjectWorkspaceRootSource,
   WorkspaceSpaceKind,
@@ -117,7 +118,7 @@ export function useWorkspaceSessionControlViewModel({
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
-    projectWorkspaceRoots.isEmpty &&
+    isEmpty(projectWorkspaceRoots) &&
     !browserSiteContext &&
     browserSiteUrls.length === 0
 

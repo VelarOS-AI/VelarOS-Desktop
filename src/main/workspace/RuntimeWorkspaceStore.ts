@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
+import { isBlank, isNonBlankString,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
@@ -25,7 +26,7 @@ function sanitizeBranchKey(branchKey: LooseOptional<string>): string {
   const normalized = (branchKey ?? 'main')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return normalized.isBlank ? 'main' : normalized
+  return isBlank(normalized) ? 'main' : normalized
 }
 
 interface RuntimeWorkspaceStoreOptions {

@@ -1,6 +1,7 @@
 import { type KeyboardEvent, memo, type ReactElement, useEffect, useRef, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { isBlank, optionalWhenLazy } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
@@ -37,7 +38,7 @@ function ChatAwaitingInputCardInner({
   const isComposingRef = useRef(false)
   const textareaRef = useAutoResize(answer, { maxHeight: AWAITING_INPUT_MAX_HEIGHT })
   const detail = question?.trim() || t('status.awaitingInputDescription')
-  const hasAnswer = !answer.trim().isBlank
+  const hasAnswer = !isBlank(answer.trim())
   const canSubmit = !submitting && hasAnswer
   const canContinue = !submitting && !hasAnswer
   const inputLimitHelp =

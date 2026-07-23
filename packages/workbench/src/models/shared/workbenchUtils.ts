@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 import type { WorkbenchProject } from '../project/workbenchProjects'
@@ -59,7 +60,7 @@ export function getParentPath(path: string): string {
 
   const segments = path.split('/').filter((value) => !!value)
   segments.pop()
-  return !segments.isEmpty ? segments.join('/') : ROOT_PATH
+  return !isEmpty(segments) ? segments.join('/') : ROOT_PATH
 }
 
 export function isSameOrChildPath(path: string, parentPath: string): boolean {

@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { isEmpty,isFiniteNumber, isPresent } from '@velaros/core'
 import type { AppLocale, ChatContextRetrievalIndexDiagnostics } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -106,7 +107,7 @@ export function ContextOSRetrievalPanel({
               title={trace.normalizedQuery}
               badge={trace.kind}
               meta={`${formatDebugTimestamp(locale, trace.requestedAt)} · matched ${trace.matchedCount} · returned ${trace.returnedCount} · top ${formatScore(trace.topScore)}`}
-              summary={!trace.matchReasons.isEmpty ? trace.matchReasons.join(', ') : trace.query}
+              summary={!isEmpty(trace.matchReasons) ? trace.matchReasons.join(', ') : trace.query}
             >
               {!!trace.warning && <Text className={styles.recordSummary}>{trace.warning}</Text>}
               {renderRetrievalScoreStats(trace.scoreStats)}

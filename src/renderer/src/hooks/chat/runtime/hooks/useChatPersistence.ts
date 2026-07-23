@@ -6,6 +6,8 @@
  */
 import { useEffect } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import {
   persistChatSessionWorkspacePayloads,
   persistChatSessionWorkspacePayloadsSync,
@@ -133,7 +135,7 @@ function createWorkspacePayloadWriter(): {
 
   return {
     writeIfChanged: (sessions: ChatSession[], sync: boolean): void => {
-      if (sessions.isEmpty) return
+      if (isEmpty(sessions)) return
 
       const next = buildSessionWorkspacePayloadStateFingerprint(sessions)
       if (next === fingerprint) return
@@ -199,7 +201,7 @@ function createChatPersistenceSubscription(): ChatPersistenceSubscription {
     prevStreaming = nextStreaming
 
     const persistableFinished = justFinished.filter(shouldPersistChatSessionToDisk)
-    if (persistableFinished.isEmpty) return
+    if (isEmpty(persistableFinished)) return
 
     for (const session of persistableFinished) {
       saveSessionToDisk(session)
@@ -247,7 +249,7 @@ function persistAllChatSessionsSync(): void {
   if (state.diskSessionHydrated) {
     saveFolderRegistryToDiskSync(state.chat)
   }
-  if (sessions.isEmpty) return
+  if (isEmpty(sessions)) return
   persistChatSessionWorkspacePayloadsSync({
     sessions: buildPersistableSessionWorkspacePayloads(sessions),
   })

@@ -9,6 +9,7 @@
  *
  * 导出单例 {@link chatSearchText}。
  */
+import { isFiniteNumber, isString, Log,stringifyPretty } from '@velaros/core'
 class ChatSearchText {
   /** 调用方未传 maxChars 或传非法值时的默认 retrieve 字符上限。 */
   private readonly defaultMaxRetrieveChars = 8_000
@@ -68,7 +69,7 @@ class ChatSearchText {
     if (isString(value)) return this.truncate(value, maxChars)
 
     try {
-      return this.truncate(JSON.stringifyPretty(value), maxChars)
+      return this.truncate(stringifyPretty(value), maxChars)
     } catch (error) {
       Log.tag('ChatSearchText').debug('序列化搜索 payload 失败', { error })
       return this.truncate(String(value), maxChars)

@@ -13,6 +13,7 @@ import React, {
 } from 'react'
 import { useLatest, useUnmount } from 'ahooks'
 
+import { isEmpty,isFunction, optionalWhenLazy, toNullable } from '@velaros/core'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   AnchoredPopover,
@@ -466,7 +467,7 @@ export function CascadingMenu({
       if (!(navigationPanel instanceof HTMLElement)) return
 
       const items = getPanelItems(navigationPanel)
-      if (items.isEmpty) return
+      if (isEmpty(items)) return
 
       event.preventDefault()
       const currentIndex =

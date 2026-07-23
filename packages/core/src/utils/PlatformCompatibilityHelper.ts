@@ -1,3 +1,4 @@
+import { isEmpty } from './array.js'
 type RuntimePlatform = NodeJS.Platform
 
 interface PlatformCompatibilityOptions {
@@ -232,7 +233,7 @@ export class PlatformCompatibility {
           '-a',
           application,
           ...(targetPath ? [targetPath] : []),
-          ...(!args.isEmpty ? ['--args', ...args] : []),
+          ...(!isEmpty(args) ? ['--args', ...args] : []),
         ],
       }
 

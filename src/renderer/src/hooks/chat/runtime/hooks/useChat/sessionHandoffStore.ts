@@ -5,6 +5,8 @@
  * 这是既有 workbenchChatDraftHandoff「写→take-on-mount→投喂」模式的会话级泛化版：
  * 用 Record<targetMemberSessionId, seed> 支持多个待转交种子，各自被对应会话认领。
  */
+import { isNonBlankString, isNumber,isObject, isString } from '@velaros/core'
+
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 export const SESSION_HANDOFF_SEED_STORAGE_KEY = 'velaros.session-handoff-seed.v1'

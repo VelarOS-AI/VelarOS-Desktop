@@ -1,6 +1,8 @@
 import { ArrowClockwiseIcon, StopCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
+import { isEmpty,isPresent } from '@velaros/core'
+
 import { useI18n } from '@/i18n'
 
 import {
@@ -312,7 +314,7 @@ function CrewDebugPaneSurface({
           )}
         </div>
       )}
-      {!!(onStopInstance && !state.stoppableInstances.isEmpty) && (
+      {!!(onStopInstance && !isEmpty(state.stoppableInstances)) && (
         <div data-crew-debug-stop-list>
           {state.stoppableInstances.map((instance) => {
             const stopping = stoppingInstanceIds.includes(instance.instanceId)

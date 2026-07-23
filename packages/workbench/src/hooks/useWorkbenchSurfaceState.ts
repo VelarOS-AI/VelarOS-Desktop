@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { isPresent } from '@velaros/core'
+
 import type {
   WorkbenchBottomTool,
   WorkbenchLeftTool,

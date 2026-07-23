@@ -2,6 +2,8 @@ import { type Diagnostic,forEachDiagnostic, setDiagnosticsEffect } from '@codemi
 import type { Extension } from '@codemirror/state'
 import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 
+import { isEmpty } from '@velaros/core'
+
 export interface WorkbenchDiagnosticOverviewLineMarker {
   line: number
   severity: Diagnostic['severity']
@@ -109,7 +111,7 @@ function renderOverviewMarkers(
   markers: readonly WorkbenchDiagnosticOverviewLineMarker[]
 ): void {
   const contentHeight = view.contentHeight
-  if (contentHeight <= 0 || markers.isEmpty) {
+  if (contentHeight <= 0 || isEmpty(markers)) {
     track.replaceChildren()
     return
   }

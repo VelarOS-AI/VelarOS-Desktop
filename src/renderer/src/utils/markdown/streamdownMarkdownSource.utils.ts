@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 const EscapedDollar = '\\$'
 const InlineCodeDelimiterPattern = /`+/g
 const FenceLinePattern = /^ {0,3}(`{3,}|~{3,})/
@@ -84,7 +85,7 @@ function wrapUnfencedDirectoryTreeBlocks(markdown: string): string {
       continue
     }
 
-    if (isDirectoryTreeLine(line) || (treeRun.length > 0 && line.trim().isEmpty)) {
+    if (isDirectoryTreeLine(line) || (treeRun.length > 0 && isEmpty(line.trim()))) {
       treeRun.push(line)
       continue
     }
@@ -211,7 +212,7 @@ function isLikelyInlineMathContent(content: string): boolean {
   const trimmed = content.trim()
 
   if (
-    trimmed.isEmpty ||
+    isEmpty(trimmed) ||
     trimmed.includes('\n') ||
     trimmed.includes('$') ||
     PlainCurrencyAmountPattern.test(trimmed)

@@ -53,6 +53,7 @@ type OfficeToolPermission =
   | 'memory:write'
 
 // 授权契约权威在 @velaros/core/types/workspace(本地旧版含无读者死字段 workspaceSwitchSuggestion,已随收敛删除)。
+import { isObject } from '@velaros/core'
 import type {
   WorkspaceAuthorizationDecision,
   WorkspaceMutationAuthorizationInput,

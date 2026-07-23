@@ -7,6 +7,8 @@ import {
   type ViewUpdate,
 } from '@codemirror/view'
 
+import { isPresent } from '@velaros/core'
+
 /**
  * 语言无关的「同词高亮」：光标停在某个标识符上时，给可视区里所有相同单词
  * 轻轻包一层背景（类似 WebStorm）。不走语言服务，任何文件类型都生效。

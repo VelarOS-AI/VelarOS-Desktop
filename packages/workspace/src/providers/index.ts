@@ -1,6 +1,6 @@
 import { execa } from "execa";
 
-import { isString, isTrue } from "@velaros/core";
+import { isEmpty,isString, isTrue } from "@velaros/core";
 import { AppError } from "@velaros/core/error";
 
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
@@ -12,7 +12,7 @@ import { detectCommandRunToolRequirements } from "./command-requirements.js";
 export function createFileFilterProvider(options: { include?: Array<string | RegExp>; exclude?: Array<string | RegExp> } = {}): FileFilterProvider {
   return {
     shouldInclude({ path }) {
-      const included = !options.include || options.include.isEmpty || options.include.some((rule) => (rule instanceof RegExp ? rule.test(path) : matchesAny(path, [rule])));
+      const included = !options.include || isEmpty(options.include) || options.include.some((rule) => (rule instanceof RegExp ? rule.test(path) : matchesAny(path, [rule])));
       const excluded = !!options.exclude?.some((rule) => (rule instanceof RegExp ? rule.test(path) : matchesAny(path, [rule])));
       return included && !excluded;
     },

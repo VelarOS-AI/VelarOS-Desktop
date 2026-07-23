@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
+import { isBlank } from '@velaros/core'
 import { AgentSkillRoleIds } from '@velaros/core/constants/skills'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { logRuntime } from '@velaros/core/logger'
@@ -40,7 +41,7 @@ class ProjectSkillProvider implements AgentSkillProvider {
     for (const { root, filePath } of this.scanEntries()) {
       try {
         const { data, body } = parseFrontmatter(readFileSync(filePath, 'utf8'))
-        if (body.trim().isBlank) continue
+        if (isBlank(body.trim())) continue
         const isDirStyle = basename(filePath) === 'SKILL.md'
         const baseDir = isDirStyle ? dirname(filePath) : null
         const id = isDirStyle ? basename(dirname(filePath)) : basename(filePath, '.md')

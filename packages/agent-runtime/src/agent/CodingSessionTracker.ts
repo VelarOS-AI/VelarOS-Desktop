@@ -1,3 +1,4 @@
+import { isArray, isEmpty, isFiniteNumber, isNumber, isObject, isPlainObject, isPositiveNumber,isPresent, isString, isTrue, toNullable } from '@velaros/core'
 import {
   DefaultEnabledPromptFeatures,
   filterPromptFeaturesForWorkspace,
@@ -311,7 +312,7 @@ class CodingSessionTracker {
         this.budgetOverrideToolCategories.add(category)
       }
     }
-    if (!freshAutoApprovedCategories.isEmpty) {
+    if (!isEmpty(freshAutoApprovedCategories)) {
       const approvedAt = Date.now()
       this.pendingGlobalAutoApprovalNotice = {
         id: `session-auto-approval:global:${approvedAt}`,
@@ -463,7 +464,7 @@ class CodingSessionTracker {
       }
     }
 
-    if (!refreshedPaths.isEmpty) {
+    if (!isEmpty(refreshedPaths)) {
       this.toolCallDeduper.notifyWorkspaceReadSucceeded(refreshedPaths)
     }
   }
@@ -717,7 +718,7 @@ class CodingSessionTracker {
         .listTools('all')
         .filter((tool) => tool.categoryId === category)
         .map((tool) => tool.name)
-      if (!visible.isEmpty) return visible
+      if (!isEmpty(visible)) return visible
       // 回退：static catalog；保证测试/早期 boot 阶段也能渲染。
       return [...(this.toolCategoryToolNames[category] ?? [])]
     }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { isBlank } from '@velaros/core'
 import { getModelProviderManifest, getVisibleProviderModels } from '@velaros/core/constants/chat'
 import type { ChatProviderId } from '@velaros/core/types'
 
@@ -41,7 +42,7 @@ export function useChatSupportedModelsGateEffect(params: {
           }
         }
         if (
-          session.selectedModel.isBlank ||
+          isBlank(session.selectedModel) ||
           provider !== chatProvider ||
           supportedModels.has(session.selectedModel)
         ) return session

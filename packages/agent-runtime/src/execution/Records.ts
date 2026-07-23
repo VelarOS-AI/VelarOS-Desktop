@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isBlank, isEmpty,isObject, isPresent, isString, toNullable, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -47,7 +48,7 @@ class ExecutionRecordSummaryHelper {
         continue
       }
 
-      if (isString(message.content)) return message.content.trim().truncate(80) || '执行任务'
+      if (isString(message.content)) return truncate(message.content.trim(), 80) || '执行任务'
 
       if (!isArray(message.content)) {
         continue
@@ -64,7 +65,7 @@ class ExecutionRecordSummaryHelper {
         .join('\n')
         .trim()
 
-      if (!text.isBlank) return text.truncate(80)
+      if (!isBlank(text)) return truncate(text, 80)
     }
 
     return '执行任务'
@@ -572,7 +573,7 @@ class ExecutionRecords {
     const planChange = this.planLedgerHelper.buildPlanChangePayload(previousPlan, nextPlan)
     this.store.appendEvent(executionId, {
       kind: 'plan-updated',
-      severity: !planChange.removedStepIds.isEmpty ? 'warning' : 'info',
+      severity: !isEmpty(planChange.removedStepIds) ? 'warning' : 'info',
       title: '执行计划已更新',
       message: input.explanation ?? `当前计划包含 ${nextPlan.length} 个步骤。`,
       taskId: task.id,

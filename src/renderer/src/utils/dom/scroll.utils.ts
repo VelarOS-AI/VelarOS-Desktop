@@ -1,3 +1,4 @@
+import { isFunction } from '@velaros/core'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 const DEFAULT_SCROLL_INTO_VIEW_OPTIONS: ScrollIntoViewOptions = {

@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react'
 
+import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable,toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ActiveContextArtifact,
@@ -324,11 +325,11 @@ export function ChatConversationPane({
       onResolveConfirmation,
     })
   const shouldRenderAwaitingConfirmationCard =
-    isAwaitingConfirmation && !!onResolveConfirmation && activeUserActionCards.isEmpty
+    isAwaitingConfirmation && !!onResolveConfirmation && isEmpty(activeUserActionCards)
   const shouldHideInlineNoticeForAwaitingInteraction =
     shouldRenderAwaitingInputCard ||
     shouldRenderAwaitingConfirmationCard ||
-    !activeUserActionCardIds.isEmpty
+    !isEmpty(activeUserActionCardIds)
   const stickyUserActionCardIds = useMemo(
     () =>
       runtime.stickyDockItems
@@ -337,8 +338,8 @@ export function ChatConversationPane({
     [runtime.stickyDockItems]
   )
   const transcriptActiveUserActionCardIds = useMemo(() => {
-    if (stickyUserActionCardIds.isEmpty) return activeUserActionCardIds
-    if (activeUserActionCardIds.isEmpty) return stickyUserActionCardIds
+    if (isEmpty(stickyUserActionCardIds)) return activeUserActionCardIds
+    if (isEmpty(activeUserActionCardIds)) return stickyUserActionCardIds
 
     return [...activeUserActionCardIds, ...stickyUserActionCardIds]
   }, [activeUserActionCardIds, stickyUserActionCardIds])
@@ -457,8 +458,8 @@ export function ChatConversationPane({
   })
   const isTranscriptRunActive = isRunActive
   const fallbackAssistantMessageId = optionalWhenLazy(
-    visibleMessages.last?.role === 'assistant',
-    () => visibleMessages.last!.id
+    last(visibleMessages)?.role === 'assistant',
+    () => last(visibleMessages)!.id
   )
   const activeAssistantMessageId = isTranscriptRunActive
     ? (streamingAssistantMessageId ?? fallbackAssistantMessageId)
@@ -696,7 +697,7 @@ export function ChatConversationPane({
     (message: ChatMessage) => {
       const threads = workerThreadPlacement.afterMessageId.get(message.id)
 
-      return threads && !threads.isEmpty ? renderWorkerThreadPanel(threads) : null
+      return threads && !isEmpty(threads) ? renderWorkerThreadPanel(threads) : null
     },
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
@@ -704,7 +705,7 @@ export function ChatConversationPane({
     (block: ToolCallBlockType) => {
       const threads = workerThreadPlacement.afterToolCallId.get(block.toolCallId)
 
-      return threads && !threads.isEmpty ? renderWorkerThreadPanel(threads) : null
+      return threads && !isEmpty(threads) ? renderWorkerThreadPanel(threads) : null
     },
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
@@ -742,7 +743,7 @@ export function ChatConversationPane({
                 preflightDockItemId ? [preflightDockItemId] : activeDockStatusSpotlightItemIds
               }
             />
-            {!workerThreadPlacement.beforeTranscript.isEmpty
+            {!isEmpty(workerThreadPlacement.beforeTranscript)
               ? renderWorkerThreadPanel(workerThreadPlacement.beforeTranscript)
               : null}
             <ChatTranscript

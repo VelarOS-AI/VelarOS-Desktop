@@ -3,6 +3,7 @@ import { pickedCompletion } from '@codemirror/autocomplete'
 import type { ChangeSpec, EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
+import { isPresent } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceCompletionItem,
   WorkbenchLanguageServiceCompletionTextEdit,

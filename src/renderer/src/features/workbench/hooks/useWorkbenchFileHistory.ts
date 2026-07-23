@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { AppError } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { AppLocale } from '@velaros/core/types'
 import { workbenchHost } from '@velaros/workbench/host'

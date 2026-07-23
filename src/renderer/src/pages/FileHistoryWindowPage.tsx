@@ -1,6 +1,7 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
+import { Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import { useWorkbenchPreferences } from '@velaros/workbench/hooks/useWorkbenchPreferences'
 

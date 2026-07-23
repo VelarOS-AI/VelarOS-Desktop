@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank, isEmpty, isNumber, isPresent, isString,isTrue } from '@velaros/core'
 import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import type { ToolCategoryId } from '@velaros/core/types'
 import {
@@ -236,7 +237,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         issues: sanitization.issues,
         remainingMessages: args.history.length,
       }
-      const hasStructuralIssues = !sanitization.issues.isEmpty || sanitization.removedMessages > 0
+      const hasStructuralIssues = !isEmpty(sanitization.issues) || sanitization.removedMessages > 0
       if (hasStructuralIssues) {
         this.log.warn('history sanitized', details)
       } else {
@@ -510,7 +511,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>
   ): void {
     const evidenceRecords = args.toolContext.evidenceLedger
-    if (evidenceRecords && !evidenceRecords.isEmpty) {
+    if (evidenceRecords && !isEmpty(evidenceRecords)) {
       const selected = contextEvidenceLedger.selectCompactionEvidence([...evidenceRecords])
       const reconciled = contextEvidenceLedger.reconcileEvidenceFreshness(
         selected,
@@ -686,7 +687,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       targetChars: 3_200,
       signal: args.signal,
     })
-    if (!isPresent(summaryBody) || summaryBody.isBlank) {
+    if (!isPresent(summaryBody) || isBlank(summaryBody)) {
       // 摘要失败/为空(含模型不可用):进入冷却,避免每轮重复白调。
       this.semanticStallAtHistoryLength = args.history.length
       return noop()
@@ -896,7 +897,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     mode: 'query' | 'solo',
     turn: number
   ): void {
-    if (!history.isEmpty) return
+    if (!isEmpty(history)) return
 
     const fallbackHistory = this.historyHelper.buildFallbackHistory(originalHistory)
     history.splice(0, history.length, ...fallbackHistory)

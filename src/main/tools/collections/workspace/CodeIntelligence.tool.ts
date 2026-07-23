@@ -3,6 +3,7 @@
  */
 import { z } from 'zod'
 
+import { toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { codeIntelligenceService } from '../../../codeIntelligence/Runtime'

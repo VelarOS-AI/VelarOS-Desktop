@@ -1,4 +1,3 @@
-import '../../../../../packages/core/src/extensions'
 
 import assert from 'node:assert/strict'
 import { createCipheriv, createHash } from 'node:crypto'

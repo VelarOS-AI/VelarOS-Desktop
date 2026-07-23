@@ -1,3 +1,4 @@
+import { compact, isBlank,isEmpty } from '@velaros/core'
 import { MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import type { ChatProviderId } from '@velaros/core/types'
 import type {
@@ -216,7 +217,7 @@ class KnowledgeRepo {
 
   /** 批量查询知识文档，并按入参 id 顺序返回。 */
   public findKnowledgeByIds(ids: string[]): KnowledgeRecord[] {
-    if (ids.isEmpty) return []
+    if (isEmpty(ids)) return []
 
     // SQL IN 不保证返回顺序，查询后用 Map 重新对齐调用方的候选排序。
     const placeholders = ids.map(() => '?').join(', ')
@@ -225,7 +226,7 @@ class KnowledgeRepo {
       .all(...ids) as KnowledgeDocumentRow[]
 
     const rowMap = new Map(rows.map((row) => [row.id, this.helper.mapKnowledgeRow(row)]))
-    return ids.map((id) => rowMap.get(id)).compact()
+    return compact(ids.map((id) => rowMap.get(id)))
   }
 
   /** 列出某个工作区下指定来源类型的知识文档。 */
@@ -236,7 +237,7 @@ class KnowledgeRepo {
     const filters = ['workspace_root = ?']
     const params: unknown[] = [workspaceRoot]
 
-    if (sourceKinds && !sourceKinds.isEmpty) {
+    if (sourceKinds && !isEmpty(sourceKinds)) {
       filters.push(`source_kind IN (${sourceKinds.map(() => '?').join(', ')})`)
       params.push(...sourceKinds)
     }
@@ -262,7 +263,7 @@ class KnowledgeRepo {
     const filters = ['workspace_root = ?']
     const params: unknown[] = [workspaceRoot]
 
-    if (sourceKinds && !sourceKinds.isEmpty) {
+    if (sourceKinds && !isEmpty(sourceKinds)) {
       filters.push(`source_kind IN (${sourceKinds.map(() => '?').join(', ')})`)
       params.push(...sourceKinds)
     }
@@ -288,23 +289,23 @@ class KnowledgeRepo {
     const filters: string[] = []
     const params: unknown[] = []
 
-    if (options.ids && !options.ids.isEmpty) {
+    if (options.ids && !isEmpty(options.ids)) {
       filters.push(`d.id IN (${options.ids.map(() => '?').join(', ')})`)
       params.push(...options.ids)
     }
 
-    if (options.workspaceRoot && !options.workspaceRoot.isBlank) {
+    if (options.workspaceRoot && !isBlank(options.workspaceRoot)) {
       filters.push('d.workspace_root = ?')
       params.push(options.workspaceRoot)
     }
 
-    if (options.sourceKinds && !options.sourceKinds.isEmpty) {
+    if (options.sourceKinds && !isEmpty(options.sourceKinds)) {
       filters.push(`d.source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
     const candidateFilters: string[] = []
-    if (options.statuses && !options.statuses.isEmpty) {
+    if (options.statuses && !isEmpty(options.statuses)) {
       candidateFilters.push(`d.index_status IN (${options.statuses.map(() => '?').join(', ')})`)
       params.push(...options.statuses)
     }
@@ -331,7 +332,7 @@ class KnowledgeRepo {
       params.push(runtime.indexRuntimeKey, runtime.provider, runtime.model)
     }
 
-    if (!candidateFilters.isEmpty) {
+    if (!isEmpty(candidateFilters)) {
       filters.push(`(${candidateFilters.join(' OR ')})`)
     }
 
@@ -339,7 +340,7 @@ class KnowledgeRepo {
       SELECT d.*
       FROM knowledge_documents d
       LEFT JOIN knowledge_file_index fi ON fi.knowledge_id = d.id
-      ${!filters.isEmpty ? `WHERE ${filters.join(' AND ')}` : ''}
+      ${!isEmpty(filters) ? `WHERE ${filters.join(' AND ')}` : ''}
       ORDER BY d.updated_at DESC
       LIMIT ?
     `
@@ -433,7 +434,7 @@ class KnowledgeRepo {
       )
       .all(documentId) as Array<{ vector_table: string }>
 
-    return rows.map((row) => row.vector_table).filter((value) => !value.isBlank)
+    return rows.map((row) => row.vector_table).filter((value) => !isBlank(value))
   }
 
   /** 更新索引状态、错误信息和 chunk 数。 */
@@ -474,12 +475,12 @@ class KnowledgeRepo {
     ]
     const params: unknown[] = [workspaceRoot, runtime.provider, runtime.model]
 
-    if (options.sourceKinds && !options.sourceKinds.isEmpty) {
+    if (options.sourceKinds && !isEmpty(options.sourceKinds)) {
       filters.push(`d.source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
-    if (options.documentIds && !options.documentIds.isEmpty) {
+    if (options.documentIds && !isEmpty(options.documentIds)) {
       // 代码搜索会先同步候选文档，再用 documentIds 缩小向量搜索范围。
       filters.push(`d.id IN (${options.documentIds.map(() => '?').join(', ')})`)
       params.push(...options.documentIds)
@@ -526,17 +527,17 @@ class KnowledgeRepo {
   ): KnowledgeTextSearchRow[] {
     // FTS MATCH 语法敏感，helper 会把用户输入转成安全 OR 查询。
     const ftsQuery = this.helper.sanitizeFtsQuery(query)
-    if (ftsQuery.isBlank) return []
+    if (isBlank(ftsQuery)) return []
 
     const filters = ['d.workspace_root = ?']
     const params: unknown[] = [options.workspaceRoot]
 
-    if (options.sourceKinds && !options.sourceKinds.isEmpty) {
+    if (options.sourceKinds && !isEmpty(options.sourceKinds)) {
       filters.push(`d.source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
-    if (options.documentIds && !options.documentIds.isEmpty) {
+    if (options.documentIds && !isEmpty(options.documentIds)) {
       filters.push(`d.id IN (${options.documentIds.map(() => '?').join(', ')})`)
       params.push(...options.documentIds)
     }
@@ -565,7 +566,7 @@ class KnowledgeRepo {
 
   /** 更新知识文档访问时间。 */
   public touchKnowledge(ids: string[], timestamp: number): void {
-    if (ids.isEmpty) return
+    if (isEmpty(ids)) return
 
     const placeholders = ids.map(() => '?').join(', ')
     this.db

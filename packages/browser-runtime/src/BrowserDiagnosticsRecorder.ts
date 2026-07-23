@@ -1,3 +1,4 @@
+import { isString } from '@velaros/core'
 import type { BrowserPageDiagnosticEntry, BrowserPageDiagnosticLevel } from '@velaros/core/types'
 
 import type { BrowserSession } from './BrowserRuntimeTypes'

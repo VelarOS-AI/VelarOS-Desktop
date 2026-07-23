@@ -1,3 +1,4 @@
+import { isObject,isString } from '@velaros/core'
 export const VectorFailureLogWindowMs = 10 * 60_000
 
 interface VectorFailureLogger {

@@ -1,6 +1,8 @@
 import { lstat, open } from 'node:fs/promises'
 import { basename } from 'node:path'
 
+import { isEmpty } from '@velaros/core'
+
 import { chatSearchText } from '../search/Text'
 
 import {
@@ -44,7 +46,7 @@ class ContextRetrievalReferenceReader {
     references: ReferencedLogPath[],
     totalBudgetChars: number
   ): Promise<LogReadSnippet[]> {
-    if (references.isEmpty) return []
+    if (isEmpty(references)) return []
 
     const perLogBudget = Math.max(
       800,

@@ -1,5 +1,6 @@
 import type electron from 'electron'
 
+import { isNumber, isPlainObject, isString,isTrue, numberOrNull, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {

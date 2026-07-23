@@ -1,6 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { ClockCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { isBlank } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -44,7 +45,7 @@ export function MessageCopyButton({
   label: string
   copiedLabel: string
 }): Nullable<ReactElement> {
-  if (text.isBlank) return null
+  if (isBlank(text)) return null
 
   return (
     <CopyButton

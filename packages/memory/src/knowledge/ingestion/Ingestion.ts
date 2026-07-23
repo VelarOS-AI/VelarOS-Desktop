@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { isBlank, toNullable } from '@velaros/core'
 import { MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -83,7 +84,7 @@ export class KnowledgeIngestion {
     workspaceRoot: string,
     options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
-    if (workspaceRoot.isBlank) {
+    if (isBlank(workspaceRoot)) {
       throw new AppError('VALIDATION', '同步知识文档时必须提供 workspaceRoot')
     }
 
@@ -190,7 +191,7 @@ export class KnowledgeIngestion {
     workspaceRoot: string,
     options: Pick<KnowledgeSearchOptions, 'pathHints' | 'symbolHints' | 'documentIds'>
   ): Promise<KnowledgeCodeSyncResult> {
-    if (workspaceRoot.isBlank) {
+    if (isBlank(workspaceRoot)) {
       throw new AppError('VALIDATION', '同步代码知识时必须提供 workspaceRoot')
     }
 
@@ -409,7 +410,7 @@ export class KnowledgeIngestion {
     return (
       existing.indexStatus !== MemoryIndexStatuses.READY ||
       existing.chunkCount <= 0 ||
-      existing.indexTextHash.isBlank ||
+      isBlank(existing.indexTextHash) ||
       (!!snapshot && snapshot.indexRuntimeKey !== runtime.indexRuntimeKey)
     )
   }

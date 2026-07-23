@@ -1,3 +1,6 @@
+import { isBoolean } from '../typeGuards.js'
+import { isEmpty } from '../utils/array.js'
+
 import { LogAssertionError, LogError } from './errors.js'
 import {
   buildConsolePayload,
@@ -158,7 +161,7 @@ export class LogRuntime implements GlobalLog {
 
   public async flush(): Promise<void> {
     const pending = Array.from(this.pendingTasks)
-    if (!pending.isEmpty) {
+    if (!isEmpty(pending)) {
       await Promise.allSettled(pending)
     }
 

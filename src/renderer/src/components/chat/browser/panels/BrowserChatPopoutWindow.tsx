@@ -1,6 +1,8 @@
 import { type ReactElement, type ReactNode,useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { isPresent } from '@velaros/core'
+
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 

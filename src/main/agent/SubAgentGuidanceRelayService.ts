@@ -7,6 +7,7 @@ import {
   resolveMainAgentGuidanceMessage,
   type SubAgentGuidanceRelayWorkerSnapshot,
 } from '@velaros/agent-runtime'
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'

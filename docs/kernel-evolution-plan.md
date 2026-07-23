@@ -3,6 +3,14 @@
 > 本文件定义 VelarOS 从当前桌面应用形态演进为个人 AI 操作系统与完整 AI 应用生态的路线，
 > VelarOS Kernel 是这条路线的共同系统根基。
 > 产品定位见 [product.md](./product.md)，工程组织规则见 [engineering.md](./engineering.md)。
+>
+> **2026-07-23 重生架构修订**：三轮 kernel 架构评审后，本文"长期优先级"中的 headless runtime、
+> 多产品共享同一内核实例已**提为主线**；内核边界的裁决权移交 [kernel-contract.md](./kernel-contract.md)
+> （四环分层 / call·session 两面 / 冻结与处决清单），仓库拆分节奏与并行工作流见
+> [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)，贡献点模型见
+> [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)。本文继续管**纵向阶段目标**
+> （Durable Execution / Capability Registry / Policy Engine / Kernel API / Memory / Planner /
+> Observability 的内容定义），阶段排序以拓扑文档的工作流为准。
 
 ## 演进目标
 

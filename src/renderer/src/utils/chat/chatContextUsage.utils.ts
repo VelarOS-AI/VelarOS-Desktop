@@ -1,3 +1,4 @@
+import { isEmpty,last } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
@@ -85,7 +86,7 @@ export function buildChatContextUsageSnapshot({
 }: BuildChatContextUsageArgs): Nullable<ChatContextUsageSnapshot> {
   if (!messages.length && !includeEmpty) return null
 
-  const latestTurnContext = turnContexts.last
+  const latestTurnContext = last(turnContexts)
   const shouldUseRuntimeEstimate =
     !!lastRuntimeEstimate &&
     (!latestTurnContext || lastRuntimeEstimate.timestamp >= latestTurnContext.timestamp)
@@ -97,8 +98,8 @@ export function buildChatContextUsageSnapshot({
     : 0
   const contextUsageToolOptions =
     activeTurnContext &&
-    (!activeTurnContext.allowedTools.isEmpty ||
-      !activeTurnContext.enabledToolCategories.isEmpty)
+    (!isEmpty(activeTurnContext.allowedTools) ||
+      !isEmpty(activeTurnContext.enabledToolCategories))
       ? {
           extraContext: {
             allowedTools: activeTurnContext.allowedTools,
@@ -279,7 +280,7 @@ function buildZoneBreakdownLabel(
     .filter((zone) => zone.overBudgetTokens > 0)
     .slice(0, 3)
     .map((zone) => `${zone.zone} +${zone.overBudgetTokens}`)
-  if (topZones.isEmpty) return null
+  if (isEmpty(topZones)) return null
 
   return locale.startsWith('zh')
     ? `分区压力：${topZones.join(' · ')}`

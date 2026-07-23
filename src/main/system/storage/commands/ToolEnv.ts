@@ -1,5 +1,6 @@
 import ElectronStoreImport from 'electron-store'
 
+import { isObject,toNullable } from '@velaros/core'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemToolInstallSuggestion,

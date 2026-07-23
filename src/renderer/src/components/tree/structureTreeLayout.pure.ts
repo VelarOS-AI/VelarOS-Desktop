@@ -1,3 +1,4 @@
+import { first, isEmpty, last } from '@velaros/core'
 export interface StructureTreeLayoutNode<TData> {
   id: string
   data: TData
@@ -76,7 +77,7 @@ function layoutSubtree<TData>(
 ): LayoutMeasuredNode<TData> {
   const y = padding + depth * verticalSpacing
 
-  if (node.children.isEmpty) {
+  if (isEmpty(node.children)) {
     const x = leftX + horizontalSpacing / 2
     return {
       positioned: { id: node.id, data: node.data, x, y, children: [] },
@@ -92,7 +93,7 @@ function layoutSubtree<TData>(
     cursor += measured.width
   }
 
-  const x = (positionedChildren.first!.x + positionedChildren.last!.x) / 2
+  const x = (first(positionedChildren)!.x + last(positionedChildren)!.x) / 2
   return {
     positioned: { id: node.id, data: node.data, x, y, children: positionedChildren },
     width: cursor - leftX,

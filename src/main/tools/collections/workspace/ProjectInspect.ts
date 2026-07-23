@@ -1,6 +1,7 @@
 
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isArray, isEmpty, isObject, isPlainObject, isPresent, isString, toNullable } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 
 import type { VelaTool } from './Types'
@@ -12,7 +13,7 @@ type ProjectInfoToolContext = Parameters<VelaTool<Record<string, never>>['execut
 
 function isSameOrChild(rootPath: string, targetPath: string): boolean {
   const rel = relative(resolve(rootPath), resolve(targetPath))
-  return rel.isEmpty || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+  return isEmpty(rel) || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
 export function resolveSandboxSourceProjectRoot(

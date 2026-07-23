@@ -19,6 +19,7 @@ import {
   KnowledgeMutation,
   KnowledgeVectorQuery,
 } from '@velaros/memory'
+import { unique } from '@velaros/core'
 
 const workspaceRoot = '/tmp/profile-isolation'
 const documentPath = 'memory.md'
@@ -88,7 +89,7 @@ class FakeKnowledgeRepository {
   }
 
   public listVectorTablesForDocument(): string[] {
-    return this.vectorIndexes.map((index) => index.vectorTable).unique()
+    return unique(this.vectorIndexes.map((index) => index.vectorTable))
   }
 
   public deleteKnowledge(): void {

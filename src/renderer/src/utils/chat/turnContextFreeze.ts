@@ -1,3 +1,4 @@
+import { isEmpty, isPresent } from '@velaros/core'
 import { TurnContextAnchorHeartbeatUserTurns } from '@velaros/core/constants/turnContextSources'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -58,7 +59,7 @@ export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullabl
       countUserTurnsSinceCarrier(history, lastReceipt.anchorCarrierMessageId) >=
         TurnContextAnchorHeartbeatUserTurns)
 
-  if (included.isEmpty && snapshot.overflowNotes.isEmpty && !resendAnchors && dismissedDeltaIds.isEmpty)
+  if (isEmpty(included) && isEmpty(snapshot.overflowNotes) && !resendAnchors && isEmpty(dismissedDeltaIds))
     return null
 
   const textBlock = renderTurnContextBlock({

@@ -5,6 +5,7 @@
 
 import { useCallback } from 'react'
 
+import { isBlank, optionalWhenLazy,toNullable } from '@velaros/core'
 import {
   getModelProviderManifest,
   getResolvedProviderModel,
@@ -83,7 +84,7 @@ export function useProviderPreflightValidation(): {
         }
     }
 
-    if (effectiveApiKey.isBlank && !providerPreset.apiKeyOptional) return {
+    if (isBlank(effectiveApiKey) && !providerPreset.apiKeyOptional) return {
         focus: 'provider',
         notice: {
           tone: 'error',
@@ -94,7 +95,7 @@ export function useProviderPreflightValidation(): {
 
     if (
       providerManifest.validationKind === 'custom-adapter-source' &&
-      (runtimeConfig?.adapter?.source ?? '').isBlank
+      isBlank(runtimeConfig?.adapter?.source ?? '')
     ) return {
         focus: 'provider',
         notice: {

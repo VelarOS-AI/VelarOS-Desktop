@@ -1,3 +1,4 @@
+import { isEmpty,Log } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
@@ -58,7 +59,7 @@ export function useChatPageComposerRestoreMessage({
         )
       ).filter((file): file is File => !!file)
 
-      if (restoredFiles.isEmpty || !isActive(generation)) return
+      if (isEmpty(restoredFiles) || !isActive(generation)) return
 
       composerDraftLatest.current.setFiles(restoredFiles)
     } finally {

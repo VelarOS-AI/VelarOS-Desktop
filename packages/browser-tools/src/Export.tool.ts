@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { BrowserPageScriptBuilder, buildBrowserPageSnapshotName } from '@velaros/browser-runtime'
+import { stringifyPretty } from '@velaros/core'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
@@ -215,7 +216,7 @@ const browserExportPage = defineBrowserTool<{
             context,
             kind: 'extract',
             format: 'json',
-            content: `${JSON.stringifyPretty(tableResult)}\n`,
+            content: `${stringifyPretty(tableResult)}\n`,
             name: args.name,
           })
           return { kind: args.kind, ...tableResult, savedPath: saved.path, savedRelativePath: saved.relativePath }

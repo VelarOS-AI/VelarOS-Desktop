@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
+import { isEmpty, isNumber } from '@velaros/core'
 import {
   readBoolean,
   readNumber,
@@ -159,7 +160,7 @@ export function loadContextAttentionBenchmarkManifest(
 
   const baseDir = dirname(filePath)
   const inputs = readStringArray(record, 'inputs')
-  if (inputs.isEmpty) throw new Error(`Context attention benchmark manifest requires at least one input: ${filePath}`)
+  if (isEmpty(inputs)) throw new Error(`Context attention benchmark manifest requires at least one input: ${filePath}`)
 
   return {
     schemaVersion: 1,
@@ -399,7 +400,7 @@ function selectCaseRecords(
   benchmarkCase: ContextAttentionBenchmarkCase,
   failures: ContextAttentionBenchmarkFailure[]
 ): ContextAttentionReplayRecord[] {
-  if (benchmarkCase.routeIds.isEmpty) return [...records]
+  if (isEmpty(benchmarkCase.routeIds)) return [...records]
 
   const selected = records.filter((record) => benchmarkCase.routeIds.includes(record.routeId))
   benchmarkCase.routeIds.forEach((routeId) => {
@@ -460,8 +461,8 @@ export function evaluateContextAttentionReplayBenchmark(
     failures.push(...caseFailures)
     caseResults.push({
       id: benchmarkCase.id,
-      routeIds: !benchmarkCase.routeIds.isEmpty ? benchmarkCase.routeIds : routeIdsForRecords(selectedRecords),
-      passed: caseFailures.isEmpty,
+      routeIds: !isEmpty(benchmarkCase.routeIds) ? benchmarkCase.routeIds : routeIdsForRecords(selectedRecords),
+      passed: isEmpty(caseFailures),
       evaluation: caseEvaluation,
       failures: caseFailures,
     })
@@ -470,7 +471,7 @@ export function evaluateContextAttentionReplayBenchmark(
   return {
     schemaVersion: 1,
     name: manifest.name,
-    passed: failures.isEmpty,
+    passed: isEmpty(failures),
     inputFiles:
       (manifest as Partial<LoadedContextAttentionBenchmarkManifest>).inputPaths ??
       manifest.inputs,

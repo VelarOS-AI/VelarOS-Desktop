@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
 
+import { Log, toOptional } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import type { SerializedError } from '@velaros/core/error'
 import type {

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { last,toNullable } from '@velaros/core'
 import type { StreamExecutionGraphPayload } from '@velaros/core/types'
 
 import type {
@@ -36,7 +37,7 @@ function resolveLatestTurnContextForPrompt(
     if (snapshot.systemPrompt?.trim()) return snapshot
   }
 
-  return toNullable(turnContexts.last)
+  return toNullable(last(turnContexts))
 }
 
 export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): DebugSessionSnapshot {

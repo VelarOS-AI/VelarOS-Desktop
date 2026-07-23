@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { relative, resolve } from 'node:path'
 
+import { isEmpty,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { storageRealpathSync } from '../../storage/core/FileSystem'
@@ -171,7 +172,7 @@ class WorkspaceCollaborationCoordinator {
   public tryAcquireLease(request: CollaborationLeaseRequest): CollaborationAcquireResult {
     const normalizedRequest = this.normalizeRequest(request)
     const blockingLeases = this.findBlockingLeases(normalizedRequest)
-    if (!blockingLeases.isEmpty) return this.buildBlockedResult(normalizedRequest, blockingLeases)
+    if (!isEmpty(blockingLeases)) return this.buildBlockedResult(normalizedRequest, blockingLeases)
 
     const leaseId = `lease-${randomUUID()}`
     const snapshot: CollaborationLeaseSnapshot = {
@@ -256,7 +257,7 @@ class WorkspaceCollaborationCoordinator {
 
   public assertNoActiveActors(request: CollaborationActiveActorRequest): void {
     const blockingActors = this.findBlockingActors(request)
-    if (!blockingActors.isEmpty) {
+    if (!isEmpty(blockingActors)) {
       throw new AppError('CONFLICT', this.buildActorBlockedReason(request, blockingActors))
     }
   }
@@ -278,7 +279,7 @@ class WorkspaceCollaborationCoordinator {
     const rootPath = normalizeRootPath(request.rootPath)
     const snapshot = this.getSnapshot(rootPath)
     const actors = snapshot.actors.filter((actor) => actor.actorId !== request.requesterActorId)
-    if (actors.isEmpty && snapshot.leases.isEmpty) return null
+    if (isEmpty(actors) && isEmpty(snapshot.leases)) return null
 
     const lines = ['协作状态：']
     for (const actor of actors.slice(0, 5)) {

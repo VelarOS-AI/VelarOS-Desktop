@@ -12,6 +12,8 @@
  */
 import { useEffect, useRef } from 'react'
 
+import { Log } from '@velaros/core'
+
 import {
   SessionHandoffSeedWrittenEventName,
   takeSessionHandoffSeed,

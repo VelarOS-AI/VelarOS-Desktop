@@ -1,3 +1,5 @@
+import { isPresent } from '@velaros/core'
+
 import { WorkspaceError } from "../errors.js";
 import type { PreparedPatch } from "../types/edit.js";
 import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";

@@ -1,3 +1,4 @@
+import { isArray, isEmpty,isNumber } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import type { UserPlanStatus } from './Plans'
@@ -125,7 +126,7 @@ function completeSteps<T extends UserStep>(
   options: StepEngineOptions
 ): StepCompletionResult<T> {
   const refs: readonly StepRef[] = isArray(stepRefs) ? (stepRefs as readonly StepRef[]) : [stepRefs as StepRef]
-  if (refs.isEmpty) {
+  if (isEmpty(refs)) {
     throw new AppError('VALIDATION', 'complete_step requires at least one plan step reference.')
   }
 
@@ -154,7 +155,7 @@ function completeSingleStep<T extends UserStep>(
   stepRef: StepRef,
   options: StepEngineOptions
 ): StepCompletionResult<T> {
-  if (steps.isEmpty) {
+  if (isEmpty(steps)) {
     throw new AppError('VALIDATION', options.emptyMessage)
   }
 

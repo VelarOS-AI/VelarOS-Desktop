@@ -10,6 +10,7 @@
  * session.runtime.handoffSuggestion（见 recordHandoffCompactionSample），本模块只做判定，
  * 不触碰运行时状态，方便单测。
  */
+import { isBlank, isNumber,last } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatSessionHandoffSuggestionState } from '@hooks/chat/runtime/models/chatTypes'
@@ -61,7 +62,7 @@ function extractMessagePlainText(message: ChatMessage): string {
       if (block.type === 'thinking') return ''
       return ''
     })
-    .filter((text) => !text.isBlank)
+    .filter((text) => !isBlank(text))
     .join('\n')
 }
 
@@ -77,7 +78,7 @@ export function buildHandoffTranscript(
   for (const message of messages) {
     if (message.role !== 'user' && message.role !== 'assistant') continue
     const text = extractMessagePlainText(message)
-    if (text.isBlank) continue
+    if (isBlank(text)) continue
     const speaker = message.role === 'user' ? 'User' : 'Assistant'
     lines.push(`${speaker}: ${text}`)
   }
@@ -97,7 +98,7 @@ export function isHandoffRunwayShrinking(runwaySamples: readonly number[]): bool
   const samples = runwaySamples.filter((value) => Number.isFinite(value) && value >= 0)
   if (samples.length < HandoffMinCompactionGenerations) return false
 
-  const latest = samples.last
+  const latest = last(samples)
   if (!isNumber(latest)) return false
 
   const priorMax = Math.max(...samples.slice(0, -1))

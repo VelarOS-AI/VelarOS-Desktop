@@ -1,3 +1,5 @@
+import { isPresent } from '../typeGuards.js'
+
 import { mergeContext, mergeErrorOptions } from './helpers.js'
 import type { LogRuntime } from './runtime.js'
 import type { LogContext, LogErrorOptions, LogLevel, ScopedLog } from './types.js'

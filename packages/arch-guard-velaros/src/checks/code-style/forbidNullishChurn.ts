@@ -121,7 +121,7 @@ const forbidNullishChurn = defineCheck({
           const line = lineOf(sourceFile, node)
           const fixHint =
             fallback === 'null'
-              ? ' Use global toNullable(...) instead (process entry must load @velaros/core/extensions).'
+              ? ' Use toNullable(...) instead — a named export of @velaros/core.'
               : ' Keep the existing value or normalize at a boundary helper.'
           section.add({
             ruleId: 'fallback-to-nullish',

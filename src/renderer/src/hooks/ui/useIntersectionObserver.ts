@@ -1,5 +1,7 @@
 import { type RefObject,useEffect, useRef, useState } from 'react'
 
+import { isArray, toNullable } from '@velaros/core'
+
 export interface UseIntersectionObserverOptions extends IntersectionObserverInit {
   fallbackIsIntersecting?: boolean
   initialIsIntersecting?: boolean

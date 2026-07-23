@@ -1,3 +1,4 @@
+import { isBlank, isString } from '@velaros/core'
 export const InsertChatDraftEventName = 'velaros:insert-chat-draft'
 
 interface InsertChatDraftEventDetail {
@@ -24,7 +25,7 @@ export function canClaimChatDraftInsertion(
 }
 
 export function appendChatDraftText(currentValue: string, text: string): string {
-  return currentValue.isBlank ? text : `${currentValue.trimEnd()}\n\n${text}`
+  return isBlank(currentValue) ? text : `${currentValue.trimEnd()}\n\n${text}`
 }
 
 /**
@@ -49,7 +50,7 @@ export function claimChatDraftInsertion(event: Event): Nullable<ClaimedChatDraft
 
   const text = isString(detail.text) ? detail.text : ''
   const replace = !!detail.replace
-  if (text.isBlank && !replace) return null
+  if (isBlank(text) && !replace) return null
 
   detail.handled = true
   return { text, replace }

@@ -1,3 +1,4 @@
+import { isArray, isEmpty,isPresent, isTrue, Log, numberOrNull, trimmedStringOrEmpty } from '@velaros/core'
 import { isRecord, readNumberScalar as readNumber } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
@@ -47,7 +48,7 @@ function normalizeCommandHistoryMap(value: unknown): Record<string, WorkbenchCom
       .filter((item): item is WorkbenchCommandHistoryItem => !!item)
       .slice(0, MAX_HISTORY_ITEMS)
 
-    if (!items.isEmpty) {
+    if (!isEmpty(items)) {
       result[projectId] = items
     }
   }

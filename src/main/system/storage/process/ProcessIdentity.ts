@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 
+import { isObject,Log, toNullable } from '@velaros/core'
 import type { SystemBackgroundTaskStatus } from '@velaros/core/types'
 import {
   PlatformCompatibility,

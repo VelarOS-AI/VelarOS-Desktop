@@ -9,6 +9,7 @@
 import { type ReactElement, useMemo, useState } from 'react'
 import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
+import { isBlank, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
@@ -85,7 +86,7 @@ export function ScheduleDraftFields({
 
   const handleGenerate = async (): Promise<void> => {
     const input = nlInput.trim()
-    if (input.isBlank || generating) return
+    if (isBlank(input) || generating) return
     setGenerating(true)
     setGenerateError(null)
     try {
@@ -116,12 +117,12 @@ export function ScheduleDraftFields({
 
   const timezoneOptions = useMemo(() => {
     const zones = [draft.timezone, resolveHostTimezone(), ...CommonTimezones].filter(
-      (zone) => !zone.isBlank
+      (zone) => !isBlank(zone)
     )
     return [...new Set(zones)].map((zone) => ({ value: zone, label: zone }))
   }, [draft.timezone])
 
-  const rruleStatus: 'idle' | 'valid' | 'invalid' = draft.rrule.trim().isBlank
+  const rruleStatus: 'idle' | 'valid' | 'invalid' = isBlank(draft.rrule.trim())
     ? 'idle'
     : isValidRRuleBody(draft.rrule)
       ? 'valid'
@@ -169,7 +170,7 @@ export function ScheduleDraftFields({
     nextTimeValue: string
   ): void => {
     const currentDateValue = timestampToCalendarDateValue(currentTimestamp)
-    if (currentDateValue.isBlank) return
+    if (isBlank(currentDateValue)) return
 
     updateDateTimeField(key, currentDateValue, nextTimeValue)
   }
@@ -246,7 +247,7 @@ export function ScheduleDraftFields({
               />
               <Button
                 variant="secondary"
-                disabled={disabled || generating || nlInput.trim().isBlank}
+                disabled={disabled || generating || isBlank(nlInput.trim())}
                 onClick={() => void handleGenerate()}
               >
                 {generating ? <Spin spinning /> : t('tasksPage.rruleGenerate')}
@@ -283,7 +284,7 @@ export function ScheduleDraftFields({
               disabled={disabled}
               onChange={(event) => onChange({ rrule: event.target.value })}
             />
-            {!draft.rruleDescription.isBlank && (
+            {!isBlank(draft.rruleDescription) && (
               <span className={cx('rruleHint')}>{draft.rruleDescription}</span>
             )}
           </div>
@@ -317,7 +318,7 @@ export function ScheduleDraftFields({
                 <TimePicker
                   id={`${idPrefix}-start-time`}
                   value={startTimeValue}
-                  disabled={disabled || startDateValue.isBlank}
+                  disabled={disabled || isBlank(startDateValue)}
                   aria-label={`${t('tasksPage.fieldStartAt')} ${t('tasksPage.timeLabel')}`}
                   onChange={(nextTimeValue) =>
                     updateDateTimeTime('rruleStartAt', draft.rruleStartAt, nextTimeValue)
@@ -402,7 +403,7 @@ export function ScheduleDraftFields({
                   <TimePicker
                     id={`${idPrefix}-end-time`}
                     value={endTimeValue}
-                    disabled={disabled || endDateValue.isBlank}
+                    disabled={disabled || isBlank(endDateValue)}
                     aria-label={`${t('tasksPage.fieldEndAt')} ${t('tasksPage.timeLabel')}`}
                     onChange={(nextTimeValue) =>
                       updateDateTimeTime('rruleEndAt', draft.rruleEndAt, nextTimeValue)

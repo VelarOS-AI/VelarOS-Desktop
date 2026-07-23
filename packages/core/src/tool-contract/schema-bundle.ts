@@ -1,9 +1,7 @@
-// 本模块用到 .isEmpty 等原型扩展;deep-import(绕过包入口)时也要保证已装载。
-import '../extensions'
-
 import { z } from 'zod'
 
 import { isArray, isRecord, isString } from '../typeGuards'
+import { isEmpty } from '../utils/array.js'
 
 export interface ToolSchemaSource {
   name: string
@@ -52,10 +50,10 @@ export function schemaToInputSchema(schema: z.ZodType): Record<string, unknown> 
 
 /** 稳定并收紧即将发送给 provider 的工具 JSON schema。 */
 export function canonicalizeProviderInputSchema(schema: unknown): Record<string, unknown> {
-  if (!isRecord(schema) || Object.keys(schema).isEmpty) return { type: 'object' }
+  if (!isRecord(schema) || isEmpty(Object.keys(schema))) return { type: 'object' }
 
   const canonical = canonicalizeSchemaObject(schema)
-  return !Object.keys(canonical).isEmpty ? canonical : { type: 'object' }
+  return !isEmpty(Object.keys(canonical)) ? canonical : { type: 'object' }
 }
 
 /** 生成面向模型的紧凑工具 schema 包；公共结构只放在顶层 $defs 中一次。 */
@@ -300,7 +298,7 @@ function canonicalizeSchemaObject(value: Record<string, unknown>): Record<string
         break
       case 'required': {
         const required = canonicalizeStringArray(nested)
-        if (!required.isEmpty) next[key] = required
+        if (!isEmpty(required)) next[key] = required
         break
       }
       case 'dependentRequired': {
@@ -332,9 +330,9 @@ function canonicalizeDependentRequired(value: unknown): Nullable<Record<string, 
     .sort()
     .flatMap((key): Array<[string, string[]]> => {
       const required = canonicalizeStringArray(value[key])
-      return required.isEmpty ? [] : [[key, required]]
+      return isEmpty(required) ? [] : [[key, required]]
     })
-  return entries.isEmpty ? null : Object.fromEntries(entries)
+  return isEmpty(entries) ? null : Object.fromEntries(entries)
 }
 
 function canonicalizeStringArray(value: unknown): string[] {

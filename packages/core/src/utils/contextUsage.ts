@@ -1,7 +1,9 @@
 import { resolveModelContextWindow } from '../constants/chat'
+import { isArray, isBoolean, isFiniteNumber,isNumber, isObject, isPresent, isString } from '../typeGuards.js'
 
 import { resolveUsableContextWindow } from './contextBudget'
 import { mapDefined } from './mapDefined'
+import { clamp } from './number.js'
 import { countTokensTiktoken, resolveTokenizerEngine } from './tokenizer'
 
 export interface ContextUsageEstimate {
@@ -435,7 +437,7 @@ export function estimateContextUsage(
     ? Math.max(0, Math.floor(options.reservedOutputTokens ?? 0))
     : 0
   const safetyMarginPercent = hasBudgetTuning
-    ? (options.safetyMarginPercent ?? 0).clamp(0, 90)
+    ? clamp((options.safetyMarginPercent ?? 0), 0, 90)
     : 0
   const usableContextWindow = hasBudgetTuning
     ? resolveUsableContextWindow({ contextWindow, reservedOutputTokens, safetyMarginPercent })

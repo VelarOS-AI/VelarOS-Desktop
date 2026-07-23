@@ -1,3 +1,4 @@
+import { isEmpty,isPresent, optionalWhen } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   BrowserTurnContextSnapshot,
@@ -93,5 +94,5 @@ function describePendingEvents(snapshot: BrowserTurnContextSnapshot): Nullable<s
     ),
   ].filter(isPresent)
 
-  return parts.isEmpty ? null : parts.join('、')
+  return isEmpty(parts) ? null : parts.join('、')
 }

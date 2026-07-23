@@ -1,3 +1,4 @@
+import { isArray, isEmpty,isNonBlankString, isObject, isString, optionalWhen } from '@velaros/core'
 import { type AppError } from '@velaros/core/error'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -162,7 +163,7 @@ function buildExecutionFailureResult(toolName: string, error: AppError): ToolFai
     toolName,
     {
       code: error.code,
-      details: optionalWhen(!Object.keys(details).isEmpty, details),
+      details: optionalWhen(!isEmpty(Object.keys(details)), details),
     }
   )
 }

@@ -1,5 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 
+import { isArray, isEmpty, isFiniteNumber, isObject,isPlainObject, isPresent, isString, toNullable } from '@velaros/core'
 import { readProviderCacheWriteInputTokens } from '@velaros/model-runtime'
 
 import type {
@@ -353,9 +354,9 @@ class StreamDiagnosticRecorder {
       `keys=${sample.keys.join('|') || 'n/a'}`,
       !isPresent(sample.choiceCount) ? null : `choices=${sample.choiceCount}`,
       sample.deltaType ? `deltaType=${sample.deltaType}` : null,
-      !sample.deltaKeys.isEmpty ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
+      !isEmpty(sample.deltaKeys) ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
       sample.contentBlockType ? `contentBlockType=${sample.contentBlockType}` : null,
-      !sample.contentBlockKeys.isEmpty
+      !isEmpty(sample.contentBlockKeys)
         ? `contentBlockKeys=${sample.contentBlockKeys.join('|')}`
         : null,
       sample.messageStopReason ? `messageStopReason=${sample.messageStopReason}` : null,
@@ -369,12 +370,12 @@ class StreamDiagnosticRecorder {
       !isPresent(sample.messageUsageOutputTokens)
         ? null
         : `messageUsageOutputTokens=${sample.messageUsageOutputTokens}`,
-      !sample.messageKeys.isEmpty ? `messageKeys=${sample.messageKeys.join('|')}` : null,
-      !sample.messageContentTypes.isEmpty
+      !isEmpty(sample.messageKeys) ? `messageKeys=${sample.messageKeys.join('|')}` : null,
+      !isEmpty(sample.messageContentTypes)
         ? `messageContentTypes=${sample.messageContentTypes.join('|')}`
         : null,
       sample.itemType ? `itemType=${sample.itemType}` : null,
-      !sample.itemKeys.isEmpty ? `itemKeys=${sample.itemKeys.join('|')}` : null,
+      !isEmpty(sample.itemKeys) ? `itemKeys=${sample.itemKeys.join('|')}` : null,
     ]
       .filter((part): part is string => !!part)
       .join(' ')

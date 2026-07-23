@@ -7,6 +7,8 @@ import {
 } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
+import { isPresent } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 const resultVariants = cva('velar-result', {
   variants: {

@@ -1,3 +1,5 @@
+import { isEmpty, isPresent,isString } from '@velaros/core'
+
 import type { ProviderTurnEventReducer } from './provider-events'
 
 export interface KernelPrefixShapeInput {
@@ -171,7 +173,7 @@ function compareKernelPrefixShape(
 
   const diagnostic: KernelPrefixShapeDiagnostic = {
     ...current,
-    prefixChanged: previous ? !prefixChangeReasons.isEmpty : false,
+    prefixChanged: previous ? !isEmpty(prefixChangeReasons) : false,
     prefixChangeReasons,
   }
   if (isPresent(cache.cacheHitTokens)) {

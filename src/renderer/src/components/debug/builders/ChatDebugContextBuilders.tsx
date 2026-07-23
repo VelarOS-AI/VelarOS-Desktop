@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { isArray, isEmpty, isObject, isPresent, optionalWhenLazy } from '@velaros/core'
 import { type AppLocale } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
@@ -53,7 +54,7 @@ function extractChangedValue(current: unknown, previous: unknown): unknown | und
     }
   })
 
-  return !Object.keys(diff).isEmpty ? diff : current
+  return !isEmpty(Object.keys(diff)) ? diff : current
 }
 
 function buildContextDescription(
@@ -77,7 +78,7 @@ function buildContextDescription(
     )
   }
 
-  if (!requestDiff && !responseDiff) return !changedLabels.isEmpty
+  if (!requestDiff && !responseDiff) return !isEmpty(changedLabels)
       ? changedLabels.join(' · ')
       : translateMessage(locale, 'debug.contextNoChanges')
 

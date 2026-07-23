@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type {
   AgentRoleId,
   ExecutionTaskPlanStep,
@@ -44,9 +45,9 @@ class ExecPlanLedger {
     currentPlan: ExecutionTaskPlanStep[],
     nextPlan: ExecutionTaskPlanStep[],
   ): ExecutionTaskPlanStep[] {
-    if (currentPlan.isEmpty) return nextPlan
+    if (isEmpty(currentPlan)) return nextPlan
 
-    if (nextPlan.isEmpty) return currentPlan
+    if (isEmpty(nextPlan)) return currentPlan
 
     // 模型已经用 update_plan 亲手写了计划:scaffold 默认计划只是角色占位,不得再把它覆盖回去。
     // (历史 bug:每个 turn 的 updateRole 都会用单步 operator-execute 冲掉模型的多步计划,

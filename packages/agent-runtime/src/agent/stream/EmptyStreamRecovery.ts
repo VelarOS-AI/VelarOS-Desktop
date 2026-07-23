@@ -1,3 +1,4 @@
+import { isFiniteNumber,isTrue } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import type { StreamDiagnostics } from './types'

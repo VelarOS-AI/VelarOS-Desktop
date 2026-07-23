@@ -11,6 +11,7 @@ import { getLanguageService as getHtmlLanguageService } from 'vscode-html-langua
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import { URI } from 'vscode-uri'
 
+import { isEmpty, isNumber,isPresent, Log, toNullable, toOptional } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceCapability,
   WorkbenchLanguageServiceCompletionResult,
@@ -187,7 +188,7 @@ class WorkbenchLanguageServices {
       )
       .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location))
 
-    if (!locations.isEmpty)
+    if (!isEmpty(locations))
       return {
         projectRoot: snapshot.projectRoot,
         path: snapshot.requestPath,

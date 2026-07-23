@@ -1,13 +1,13 @@
 import {
   isBoolean,
+isEmpty,
   isFiniteNumber,
   isNonBlankString,
   isNotNull,
   isObject,
   isPresent,
   isString,
-  isTrue,
-} from '@velaros/core'
+  isTrue, toNullable, } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   BrowserNetworkControlOptions,
@@ -879,7 +879,7 @@ export class BrowserCdpNetworkController {
 
   private async syncFetchInterception(): Promise<void> {
     const patterns = this.buildFetchInterceptionPatterns()
-    if (patterns.isEmpty) {
+    if (isEmpty(patterns)) {
       await this.deps.send('Fetch.disable')
       return
     }
@@ -914,7 +914,7 @@ export class BrowserCdpNetworkController {
     }
 
     for (const urlPattern of this.blockedURLPatterns) {
-      if (this.blockedResourceTypes.isEmpty) {
+      if (isEmpty(this.blockedResourceTypes)) {
         appendPattern(urlPattern)
         continue
       }
@@ -932,7 +932,7 @@ export class BrowserCdpNetworkController {
   }
 
   private matchesBlockedResourceType(resourceType: string): boolean {
-    return this.blockedResourceTypes.isEmpty || this.blockedResourceTypes.includes(resourceType)
+    return isEmpty(this.blockedResourceTypes) || this.blockedResourceTypes.includes(resourceType)
   }
 
   private findNetworkMockResponse(url: string): Nullable<BrowserNetworkMockResponse> {

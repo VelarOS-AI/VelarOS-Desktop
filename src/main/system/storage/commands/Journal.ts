@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { isArray, isBoolean, isEmpty, isPresent, isString,Log, toNullable } from '@velaros/core'
 import type {
   SystemCommandResult,
   SystemCommandRunQueryOptions,
@@ -167,7 +168,7 @@ class CommandJournal extends Singleton {
       params.push(options.background ? 1 : 0)
     }
 
-    const whereClause = !whereParts.isEmpty ? `WHERE ${whereParts.join(' AND ')}` : ''
+    const whereClause = !isEmpty(whereParts) ? `WHERE ${whereParts.join(' AND ')}` : ''
     const limit = this.normalizeLimit(options.limit)
     const rows = this.db
       .prepare(

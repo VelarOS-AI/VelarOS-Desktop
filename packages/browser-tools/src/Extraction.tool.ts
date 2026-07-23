@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
+import { stringifyPretty } from '@velaros/core'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
@@ -84,7 +85,7 @@ const browserExtractTable = defineBrowserTool<{
         context,
         kind: 'extract',
         format: 'json',
-        content: `${JSON.stringifyPretty(result)}\n`,
+        content: `${stringifyPretty(result)}\n`,
         name,
       })
       return { ...result, savedPath: saved.path, savedRelativePath: saved.relativePath }
@@ -159,7 +160,7 @@ const browserExtractList = defineBrowserTool<{
         context,
         kind: 'extract',
         format: 'json',
-        content: `${JSON.stringifyPretty(result)}\n`,
+        content: `${stringifyPretty(result)}\n`,
         name,
       })
       return { ...result, savedPath: saved.path, savedRelativePath: saved.relativePath }
@@ -288,7 +289,7 @@ const browserPaginateExtract = defineBrowserTool<{
         context,
         kind: 'extract',
         format: 'json',
-        content: `${JSON.stringifyPretty(summary)}\n`,
+        content: `${stringifyPretty(summary)}\n`,
         name,
       })
       return { ...summary, savedPath: saved.path, savedRelativePath: saved.relativePath }

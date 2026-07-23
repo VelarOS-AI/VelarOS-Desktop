@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty, isNumber, optionalWhen,toNullable, truncate } from '@velaros/core'
 import type { ToolCategoryId } from '@velaros/core/types'
 
 import {
@@ -73,7 +74,7 @@ function buildFingerprint(input: {
   intentText: string
 }): string {
   const toolPart = input.forcedToolName ?? 'none'
-  return `${input.kind}:${toolPart}:${input.intentText.truncate(80)}`
+  return `${input.kind}:${toolPart}:${truncate(input.intentText, 80)}`
 }
 
 function shouldSuppressForcedDiscovery(input: {
@@ -136,7 +137,7 @@ function buildDiscoveryReminder(input: {
   pageInCategories: readonly ToolCategoryId[]
   complex: boolean
 }): string {
-  const categoryText = !input.pageInCategories.isEmpty
+  const categoryText = !isEmpty(input.pageInCategories)
     ? `已预换入候选类别：${input.pageInCategories.join('、')}。`
     : '当前不自动换入高风险或需用户动作的类别。'
   const scopeText = input.complex
@@ -174,7 +175,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
     ),
   ]
 
-  if (domains.isEmpty && pageInCategories.isEmpty) return {
+  if (isEmpty(domains) && isEmpty(pageInCategories)) return {
       decision: { kind: 'none' },
       pageInCategories: [],
       pageInTools: [],
@@ -209,7 +210,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
   const effectiveForcedToolChoice = suppressed ? null : forcedToolChoice
   const effectiveDecisionKind: ToolSpaceBootstrapDecisionKind = effectiveForcedToolChoice
     ? 'discover'
-    : !pageInCategories.isEmpty
+    : !isEmpty(pageInCategories)
       ? 'preload'
       : 'none'
   return {
@@ -219,7 +220,7 @@ function planToolSpaceBootstrap(input: ToolSpaceBootstrapPlannerInput): ToolSpac
         ? complex
           ? 'complex-multi-domain-discovery'
           : 'intent-discovery'
-        : optionalWhen(!pageInCategories.isEmpty, 'intent-preload'),
+        : optionalWhen(!isEmpty(pageInCategories), 'intent-preload'),
     },
     pageInCategories,
     pageInTools: [],

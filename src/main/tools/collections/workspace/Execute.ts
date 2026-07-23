@@ -1,5 +1,6 @@
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isEmpty,isString } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { isShellCommandReadOnly } from '@velaros/core/utils/CommandExecutionPolicy'
 
@@ -75,13 +76,13 @@ export async function isLikelyProjectDirectory(
     limit: 1,
     refresh: true,
   })
-  return !projects.isEmpty
+  return !isEmpty(projects)
 }
 
 export function isSameOrChild(rootPath: string, targetPath: string): boolean {
   const relativePath = relative(resolve(rootPath), resolve(targetPath))
   return (
-    relativePath.isEmpty ||
+    isEmpty(relativePath) ||
     (relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
   )
 }

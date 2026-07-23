@@ -1,4 +1,4 @@
-import { isString } from '@velaros/core'
+import { isEmpty,isString, toNullable } from '@velaros/core'
 
 import { precheckBrowserInlineScriptSyntax } from './BrowserEvaluateScriptBuilder'
 import type { BrowserPageWaitOptions } from './types'
@@ -239,7 +239,7 @@ class BrowserPageWaitScriptBuilder {
   private normalizeString(value: string | undefined): Nullable<string> {
     if (!isString(value)) return null
     const trimmed = value.trim()
-    return trimmed.isEmpty ? null : trimmed
+    return isEmpty(trimmed) ? null : trimmed
   }
 }
 

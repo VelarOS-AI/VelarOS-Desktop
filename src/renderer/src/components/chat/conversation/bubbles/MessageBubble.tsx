@@ -1,5 +1,6 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 
+import { isPresent } from '@velaros/core'
 import type {
   ChatMessage,
   ChatProviderId,

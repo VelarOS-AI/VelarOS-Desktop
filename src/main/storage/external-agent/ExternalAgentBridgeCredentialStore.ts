@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises'
 
 import electron from 'electron'
 
+import { isNonBlankString, isNumber, isObject, isPlainObject, isString, isUndefined, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ExternalAgentBridgeAppEdition,

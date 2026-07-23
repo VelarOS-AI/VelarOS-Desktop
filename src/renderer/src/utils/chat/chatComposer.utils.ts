@@ -1,5 +1,6 @@
 import { readStringScalar } from '@utils'
 
+import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros/core'
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -25,7 +26,7 @@ export function getChatMessageComposerDraftText(message: ChatMessage | undefined
     if (block.type !== 'text') continue
 
     const text = block.text.trimEnd()
-    if (text.isBlank) continue
+    if (isBlank(text)) continue
 
     textBlocks.push(text)
   }
@@ -148,16 +149,16 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
 }
 
 function buildSummary(input: string, attachments: ChatAttachmentMeta[]): string {
-  if (!input.isBlank) return input.truncate(160)
+  if (!isBlank(input)) return truncate(input, 160)
 
-  if (attachments.isEmpty) return ''
+  if (isEmpty(attachments)) return ''
 
   let summary = ''
   for (const attachment of attachments) {
     summary = summary ? `${summary}, ${attachment.name}` : attachment.name
   }
 
-  return summary.truncate(160)
+  return truncate(summary, 160)
 }
 
 export async function buildComposerMessage(
@@ -176,13 +177,13 @@ export async function buildComposerMessage(
 
   let messageText = normalizedInput
 
-  if (!files.isEmpty) {
+  if (!isEmpty(files)) {
     const segments = [translateMessage(locale, 'composer.attachmentsLabel')]
     for (const file of files) {
       segments.push(buildAttachmentSection(file, locale))
     }
 
-    if (!normalizedInput.isBlank) {
+    if (!isBlank(normalizedInput)) {
       segments.push(translateMessage(locale, 'composer.userNoteLabel', { input: normalizedInput }))
     }
 
@@ -195,7 +196,7 @@ export async function buildComposerMessage(
     attachments,
     serialized: {
       role: 'user',
-      textBlocks: messageText.isBlank ? [] : [messageText],
+      textBlocks: isBlank(messageText) ? [] : [messageText],
       imageAttachments,
       toolCalls: [],
     } satisfies SerializedMessage,

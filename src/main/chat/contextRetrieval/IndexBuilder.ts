@@ -1,3 +1,4 @@
+import { isArray,isFunction } from '@velaros/core'
 import type { ChatContextEvidenceRecord } from '@velaros/core/types'
 
 import {

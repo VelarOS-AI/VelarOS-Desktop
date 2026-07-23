@@ -1,6 +1,8 @@
-import '../extensions'
-
 import type { ChatProviderId, ProviderScriptManifest } from '@velaros/core/types'
+
+import { isNumber } from '../typeGuards.js'
+import { first,isEmpty } from '../utils/array.js'
+import { isBlank } from '../utils/string.js'
 
 import {
   DirectOpenAICompatibleProviderIds,
@@ -830,7 +832,7 @@ function buildModelLookupCandidates(model: string): string[] {
   const seen = new Set<string>()
   const queue = [trimmed]
 
-  while (!queue.isEmpty) {
+  while (!isEmpty(queue)) {
     const candidate = queue.shift()
     if (!candidate || seen.has(candidate)) {
       continue
@@ -896,7 +898,7 @@ function resolveModelContextWindowCandidates(
   lookupCandidates: readonly string[],
   includeCompatibleCatalog = false
 ): Nullable<number> {
-  if (lookupCandidates.isEmpty) return null
+  if (isEmpty(lookupCandidates)) return null
 
   for (const candidate of lookupCandidates) {
     const exactMatch = KnownModelContextWindows.get(candidate)
@@ -1008,22 +1010,22 @@ export function resolveProviderModelSelection(
 
   if (
     CustomModelProviderIds.includes(providerId as (typeof CustomModelProviderIds)[number]) &&
-    !requestedModel.isBlank
+    !isBlank(requestedModel)
   )
     return {
       model: requestedModel,
       didFallback: false,
     }
 
-  if (!requestedModel.isBlank && suggestions.includes(requestedModel))
+  if (!isBlank(requestedModel) && suggestions.includes(requestedModel))
     return {
       model: requestedModel,
       didFallback: false,
     }
 
   return {
-    model: suggestions.first ?? requestedModel,
-    didFallback: !requestedModel.isBlank && (suggestions.first ?? '') !== requestedModel,
+    model: first(suggestions) ?? requestedModel,
+    didFallback: !isBlank(requestedModel) && (first(suggestions) ?? '') !== requestedModel,
   }
 }
 

@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
 import { type ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
 import type { ChatComposerCapabilityControl } from '@components/chat/composer/ComposerCapabilityControls'
@@ -68,9 +70,9 @@ export function buildChatInputComposerAddMenuProps(
     features: {
       ...featureControls,
       showSkillsSubmenu: canToggleSkills,
-      showQuickPromptsSubmenu: !quickPrompts.isEmpty,
-      showRenderingSubmenu: canTogglePlugins && !renderingOptions.isEmpty,
-      showPluginsSubmenu: canTogglePlugins && !regularPluginOptions.isEmpty,
+      showQuickPromptsSubmenu: !isEmpty(quickPrompts),
+      showRenderingSubmenu: canTogglePlugins && !isEmpty(renderingOptions),
+      showPluginsSubmenu: canTogglePlugins && !isEmpty(regularPluginOptions),
       quickPrompts,
       renderingOptions,
       pluginOptions: regularPluginOptions,

@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 
@@ -67,7 +69,7 @@ export function WorkbenchContextMenu({
     const buttons = [
       ...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
     ]
-    if (buttons.isEmpty) return
+    if (isEmpty(buttons)) return
 
     const currentIndex = buttons.findIndex((button) => button === document.activeElement)
     const nextIndex =

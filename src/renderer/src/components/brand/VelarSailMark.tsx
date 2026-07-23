@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useState } from 'react'
 
+import { optionalWhenLazy } from '@velaros/core'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { StyleUtils } from '@utils/style/style.utils'

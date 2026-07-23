@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type { ContextAttentionDecision } from './ContextAttentionPolicyEngine'
 
 export type ContextAttentionRouteViolationSeverity = 'fatal' | 'warning'
@@ -101,7 +103,7 @@ export class ContextAttentionRouteValidator {
     const warningViolations = violations.filter((violation) => violation.severity === 'warning')
 
     return {
-      passed: fatalViolations.isEmpty,
+      passed: isEmpty(fatalViolations),
       checked: [
         'hard-retained-inline',
         'failure-evidence-inline',
@@ -113,7 +115,7 @@ export class ContextAttentionRouteValidator {
       violations,
       fatalViolations,
       warningViolations,
-      fallbackRequired: !fatalViolations.isEmpty,
+      fallbackRequired: !isEmpty(fatalViolations),
       fallbackApplied: false,
     }
   }

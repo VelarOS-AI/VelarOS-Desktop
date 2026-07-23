@@ -1,3 +1,4 @@
+import { isEmpty, isPresent, toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { logRuntime } from '@velaros/core/logger'
 import type { TurnContextDeltaSource } from '@velaros/core/types'
@@ -179,7 +180,7 @@ class KernelBackgroundJobManager {
   ): KernelBackgroundJob {
     const job = this.requireJob(id)
     const chunk = output.toString()
-    if (!chunk.isEmpty) {
+    if (!isEmpty(chunk)) {
       this.appendOutputChunk(id, chunk)
     }
     if (job.status === 'running') {
@@ -208,7 +209,7 @@ class KernelBackgroundJobManager {
   ): Promise<KernelBackgroundJobOutputSnapshot[]> {
     const normalizedSessionId = assertNonBlank(sessionId, 'sessionId')
     const jobIds = this.selectWaitJobIds(normalizedSessionId, input.jobIds)
-    if (jobIds.isEmpty) return []
+    if (isEmpty(jobIds)) return []
 
     const timeoutMs = normalizeWaitTimeoutMs(input.timeoutMs)
     if (jobIds.every((id) => !this.isJobRunningForSession(normalizedSessionId, id))) return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
@@ -282,7 +283,7 @@ class KernelBackgroundJobManager {
           !cancelledIds.has(job.id) &&
           this.matchesCancelLineage(job, pending)
       )
-      if (batch.isEmpty) break
+      if (isEmpty(batch)) break
 
       for (const job of batch) {
         this.cancelJob(job, now)
@@ -330,7 +331,7 @@ class KernelBackgroundJobManager {
 
         return {
           ...this.turnContextLedgers.peek(input.sessionId, input),
-          anchors: running.isEmpty
+          anchors: isEmpty(running)
             ? []
             : [
                 {
@@ -353,7 +354,7 @@ class KernelBackgroundJobManager {
       const batch = [...this.jobs.values()].filter(
         (job) => !droppedIds.has(job.id) && this.matchesCancelLineage(job, pending)
       )
-      if (batch.isEmpty) break
+      if (isEmpty(batch)) break
 
       for (const job of batch) {
         droppedIds.add(job.id)
@@ -482,7 +483,7 @@ class KernelBackgroundJobManager {
     requestedJobIds: readonly string[] | undefined
   ): string[] {
     const normalizedIds = (requestedJobIds ?? []).map((id) => id.trim()).filter(Boolean)
-    if (!normalizedIds.isEmpty) return [...new Set(normalizedIds)].filter((id) => this.jobs.get(id)?.sessionId === sessionId)
+    if (!isEmpty(normalizedIds)) return [...new Set(normalizedIds)].filter((id) => this.jobs.get(id)?.sessionId === sessionId)
 
     return [...this.jobs.values()]
       .filter((job) => job.sessionId === sessionId && job.status === 'running')

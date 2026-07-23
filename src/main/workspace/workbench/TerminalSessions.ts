@@ -2,6 +2,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 
+import { isEmpty,isNotNull, isNull } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchTerminalInputRequest,
@@ -213,7 +214,7 @@ class TerminalSessions {
    */
   public async closeAllSessions(): Promise<void> {
     const sessions = [...this.terminalSessions.entries()]
-    if (sessions.isEmpty) return
+    if (isEmpty(sessions)) return
 
     const forceKillDelayMs = this.commandHelper.getForceKillDelayMs()
     await Promise.all(

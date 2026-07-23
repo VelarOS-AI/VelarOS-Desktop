@@ -1,3 +1,4 @@
+import { isNonBlankString } from '@velaros/core'
 export function createProviderTurnToolCallIdAllocator(): (toolCallId: unknown) => string {
   const seenToolCallIds = new Set<string>()
   let nextSyntheticToolCallIndex = 0

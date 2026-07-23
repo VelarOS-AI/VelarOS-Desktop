@@ -1,14 +1,15 @@
+import { isBlank,isEmpty } from '@velaros/core'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
 
 class KnowledgeContext {
   public buildKnowledgeRecallContext(results: KnowledgeSearchResult[]): Nullable<string> {
-    if (results.isEmpty) return null
+    if (isEmpty(results)) return null
 
     const sections = results
       .slice(0, 4)
       .map((result, index) => [
         `${index + 1}. ${result.title} (${result.path})`,
-        result.summary.isBlank ? null : `摘要：${result.summary}`,
+        isBlank(result.summary) ? null : `摘要：${result.summary}`,
         `片段：${result.snippet}`,
       ].filter((line): line is string => !!line).join('\n'))
 
@@ -20,13 +21,13 @@ class KnowledgeContext {
   }
 
   public buildCodeRecallContext(results: KnowledgeSearchResult[]): Nullable<string> {
-    if (results.isEmpty) return null
+    if (isEmpty(results)) return null
 
     const sections = results
       .slice(0, 4)
       .map((result, index) => [
         `${index + 1}. ${result.path}`,
-        result.summary.isBlank ? null : `索引摘要：${result.summary}`,
+        isBlank(result.summary) ? null : `索引摘要：${result.summary}`,
         `相关代码片段：${result.snippet}`,
       ].filter((line): line is string => !!line).join('\n'))
 

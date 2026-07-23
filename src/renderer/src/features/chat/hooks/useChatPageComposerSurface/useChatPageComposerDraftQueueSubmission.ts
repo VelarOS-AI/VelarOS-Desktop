@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 
+import { isEmpty, isPresent,optionalWhen, toNullable } from '@velaros/core'
 import {
   filterPromptFeaturesForWorkspace,
   normalizePromptFeatures,
@@ -389,7 +390,7 @@ export function useChatPageComposerDraftQueueSubmission({
   // 下次对话自动退出方案模式」对后台完成的会话同样成立。
   useEffect(() => {
     const pending = consumePendingDisabledPromptFeatures(composerDraftScopeKey)
-    if (pending.isEmpty) return
+    if (isEmpty(pending)) return
     const disabled = new Set(pending)
     composerDraftLatest.current.setPromptFeatures(
       composerDraftLatest.current.draft.promptFeatures.filter((feature) => !disabled.has(feature))

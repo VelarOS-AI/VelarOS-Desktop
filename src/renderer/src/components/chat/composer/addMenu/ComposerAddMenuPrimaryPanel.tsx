@@ -11,6 +11,7 @@ import {
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
+import { isPresent } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import type { BusinessCascadingMenuRenderProps } from '@velaros/ui/product/menus/BusinessCascadingMenu'

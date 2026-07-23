@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type React from 'react'
 
+import { isEmpty,isNotNull, isNull } from '@velaros/core'
+
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 
 export const NoSlashSkillHighlightIndex = -1
@@ -113,7 +115,7 @@ export function useComposerSlashSkillMenu({
     () => (isNull(query) ? [] : filterSlashSkillOptions(availableSkills, query)),
     [availableSkills, query]
   )
-  const open = !disabled && !dismissed && isNotNull(query) && !items.isEmpty
+  const open = !disabled && !dismissed && isNotNull(query) && !isEmpty(items)
 
   // 输入变化时复位：重新打开、重置高亮到第一项。
   useEffect(() => {

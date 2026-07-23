@@ -1,3 +1,4 @@
+import { isArray, isFunction, isObject, isTrue,Log } from '@velaros/core'
 type StorageLike = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
 
 const log = Log.tag('local-storage-json-store')

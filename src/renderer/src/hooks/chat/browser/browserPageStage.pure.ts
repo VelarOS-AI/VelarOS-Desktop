@@ -2,6 +2,7 @@
  * 浏览器页面舞台的纯逻辑层：缩放 clamp、注入脚本常量、元素选择器消息解析与归一化。
  * 全部为无副作用纯函数/常量，从 useBrowserPageStageActions 抽出以收敛 god-hook。
  */
+import { isArray, isEmpty,isFiniteNumber, isNumber, isPlainObject, isString, Log, optionalWhen } from '@velaros/core'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
@@ -205,6 +206,6 @@ export function normalizeBrowserElementSelection(value: any): Nullable<BrowserEl
 
   return {
     ...normalized,
-    interactionSteps: optionalWhen(!interactionSteps.isEmpty, interactionSteps),
+    interactionSteps: optionalWhen(!isEmpty(interactionSteps), interactionSteps),
   }
 }

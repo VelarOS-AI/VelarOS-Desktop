@@ -7,6 +7,7 @@
  *
  * 只放真正静态的进程级事实；会话级/易变状态仍走 turn-context 与 runtime snapshot。
  */
+import { isPresent } from '../typeGuards.js'
 export interface AppRuntimeFacts {
   /** 应用版本号，如 "0.3.1"。 */
   appVersion: Nullable<string>

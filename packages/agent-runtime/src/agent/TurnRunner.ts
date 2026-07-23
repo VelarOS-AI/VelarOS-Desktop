@@ -6,6 +6,7 @@ import { type AppError } from '@velaros/core/error'
 
 import { KernelContextEpochGuard } from '../kernel'
 
+import type { ContextAttentionSessionRegistry } from './context'
 import { sanitizeHistoryForProvider } from './history'
 import {
   AgentTurnHistoryHelper,
@@ -59,12 +60,20 @@ class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolCont
   private readonly streamTurnHelper: StreamTurn<TToolContext>
   private readonly contextEpochGuard = new KernelContextEpochGuard()
 
-  constructor(private readonly toolRegistry: TurnRunnerToolRegistry<TToolContext>) {
-    this.queryTurnHelper = new QueryTurn(toolRegistry, this.turnHistoryHelper)
+  constructor(
+    private readonly toolRegistry: TurnRunnerToolRegistry<TToolContext>,
+    private readonly contextAttentionSessions: ContextAttentionSessionRegistry
+  ) {
+    this.queryTurnHelper = new QueryTurn(
+      toolRegistry,
+      this.turnHistoryHelper,
+      this.contextAttentionSessions
+    )
     this.streamTurnHelper = new StreamTurn(
       toolRegistry,
       this.connectionRetryHelper,
-      this.turnHistoryHelper
+      this.turnHistoryHelper,
+      this.contextAttentionSessions
     )
   }
 

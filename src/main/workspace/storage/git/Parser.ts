@@ -1,3 +1,4 @@
+import { isEmpty, toNullable } from '@velaros/core'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitDiffResult,
@@ -24,7 +25,7 @@ class GitParser {
       .map((line) => line.trimEnd())
       .filter(Boolean)
 
-    if (lines.isEmpty) return {
+    if (isEmpty(lines)) return {
         branch: null,
         upstream: null,
         ahead: 0,
@@ -45,7 +46,7 @@ class GitParser {
       upstream,
       ahead,
       behind,
-      isClean: entries.isEmpty,
+      isClean: isEmpty(entries),
       changedFiles: entries.length,
       stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?')
         .length,
@@ -170,7 +171,7 @@ class GitParser {
   /** 根据当前变更生成一个简短默认提交信息。 */
   public createCommitMessage(status: WorkspaceGitStatusResult): string {
     const entries = status.entries
-    if (entries.isEmpty) return 'Update workspace changes'
+    if (isEmpty(entries)) return 'Update workspace changes'
 
     if (entries.length === 1) {
       const [entry] = entries

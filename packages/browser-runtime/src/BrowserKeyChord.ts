@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type {
   BrowserKeyModifier,
   BrowserPressKeyOptions,
@@ -32,12 +33,12 @@ export function normalizeBrowserPressKeyOptions(
     if (modifier) {
       modifiers.add(modifier)
       foundChordModifier = true
-    } else if (!trimmed.isEmpty) {
+    } else if (!isEmpty(trimmed)) {
       keyParts.push(trimmed)
     }
   }
 
-  if (!foundChordModifier || keyParts.isEmpty) return options
+  if (!foundChordModifier || isEmpty(keyParts)) return options
 
   return {
     ...options,

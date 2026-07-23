@@ -22,10 +22,6 @@
       "types": "./dist/error.d.ts",
       "import": "./dist/error.js"
     },
-    "./extensions": {
-      "types": "./dist/extensions.d.ts",
-      "import": "./dist/extensions.js"
-    },
     "./result": {
       "types": "./dist/result.d.ts",
       "import": "./dist/result.js"

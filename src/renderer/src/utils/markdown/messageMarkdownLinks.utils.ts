@@ -1,3 +1,4 @@
+import { isBlank } from '@velaros/core'
 export type MessageMarkdownHrefTarget =
   | { kind: 'web'; url: string }
   | { kind: 'external-protocol'; url: string }
@@ -99,7 +100,7 @@ function normalizeFileUrlPath(href: string): Nullable<string> {
 export function isMessageMarkdownFileReference(value: string): boolean {
   const trimmed = value.trim()
   if (
-    trimmed.isBlank ||
+    isBlank(trimmed) ||
     WebLinkPattern.test(trimmed) ||
     ExternalNonWebLinkPattern.test(trimmed) ||
     VersionLikePattern.test(stripFileReferenceLocation(trimmed)) ||

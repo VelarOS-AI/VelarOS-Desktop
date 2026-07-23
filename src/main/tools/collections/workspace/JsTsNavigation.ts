@@ -2,6 +2,7 @@ import nodePath from 'node:path'
 
 import * as ts from 'typescript'
 
+import { isFalse,isNumber, isPresent, isTrue, numberOrNull, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 

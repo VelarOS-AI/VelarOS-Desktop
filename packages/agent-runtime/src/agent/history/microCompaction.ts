@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isBlank, isPresent,isRecord, isString } from '@velaros/core'
+
 import { buildContextRefEnvelope, isFoldStubText } from '../context/contextRefEnvelope'
 
 import { isInternalFollowUpMessage } from './internalMessages'
@@ -79,7 +81,7 @@ export function isFailureLikeToolResultValue(value: string): boolean {
   if (isString(parsed)) return hasFailureLikeTextPrefix(parsed)
   if (!isRecord(parsed)) return false
 
-  if (isString(parsed.error) && !parsed.error.trim().isBlank) return true
+  if (isString(parsed.error) && !isBlank(parsed.error.trim())) return true
   if (!isString(parsed.status)) return false
 
   const status = parsed.status.trim().toLowerCase()

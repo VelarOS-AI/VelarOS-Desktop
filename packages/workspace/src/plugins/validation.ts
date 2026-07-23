@@ -1,3 +1,5 @@
+import { isArray, isString } from '@velaros/core'
+
 import { WORKSPACE_PACKAGE_VERSION } from "../core/defaults.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import { commandValidator, type CommandValidatorOptions,eslintFixer, eslintValidator, prettierFixer, prettierValidator, tscValidator } from "../validation/command.js";

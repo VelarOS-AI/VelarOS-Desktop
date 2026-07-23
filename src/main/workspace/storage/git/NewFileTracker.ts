@@ -3,6 +3,7 @@ import { isAbsolute, resolve } from 'node:path'
 
 import { execa } from 'execa'
 
+import { isEmpty, isObject,isPresent, Log } from '@velaros/core'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
@@ -41,7 +42,7 @@ class GitNewFileTracker {
       error: null,
     }
 
-    if (requestedPaths.isEmpty) return result
+    if (isEmpty(requestedPaths)) return result
 
     try {
       const gitRoot = await this.findGitRoot(normalizedRoot)
@@ -137,7 +138,7 @@ class GitNewFileTracker {
     gitRoot: string,
     relativePaths: readonly string[]
   ): Promise<string[]> {
-    if (relativePaths.isEmpty) return []
+    if (isEmpty(relativePaths)) return []
 
     const output = await this.runGit(gitRoot, [
       'ls-files',

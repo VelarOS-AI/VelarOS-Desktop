@@ -1,3 +1,4 @@
+import { isEmpty,isPresent } from '@velaros/core'
 import type { ChatConfig } from '@velaros/core/types'
 
 import {
@@ -193,7 +194,7 @@ function buildStructuredSystemPrompt(args: {
     }),
   ].join('\n')
 
-  if (args.dynamicParts.isEmpty) {
+  if (isEmpty(args.dynamicParts)) {
     const systemPrompt = `${stablePrefix}\n</sp>`
     return { systemPrompt, stableCutoff: systemPrompt.length }
   }

@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -283,7 +284,7 @@ export function AssistantMessageBubble({
       )
     }
 
-    return elements.isEmpty ? null : <>{elements}</>
+    return isEmpty(elements) ? null : <>{elements}</>
   }, [
     browserScreenshotDisplayMode,
     hasBrowserScreenshotGroup,

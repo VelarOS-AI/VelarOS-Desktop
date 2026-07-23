@@ -1,3 +1,4 @@
+import { isArray,isBlank, isEmpty, isPresent, isString, optionalWhenLazy } from '@velaros/core'
 import type {
   AssistantGeneratedFileBlock,
   ChatMessage,
@@ -35,7 +36,7 @@ type SessionStorageShape =
   | ChatSession
 
 function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
-  if (message.toolCalls.isEmpty) return message
+  if (isEmpty(message.toolCalls)) return message
 
   return {
     ...message,
@@ -66,7 +67,7 @@ function getMessageText(message: ChatMessage): string {
   return message.blocks
     .filter((block): block is TextBlock => block.type === 'text')
     .map((block) => block.text.trim())
-    .filter((text) => !text.isBlank)
+    .filter((text) => !isBlank(text))
     .join('\n')
     .trim()
 }
@@ -86,7 +87,7 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 
   const serializedText = message.serialized.textBlocks
     .map((text) => text.trim())
-    .filter((text) => !text.isBlank)
+    .filter((text) => !isBlank(text))
     .join('\n')
     .trim()
 
@@ -386,7 +387,7 @@ function collectWidgetArtifactKeys(session: ChatSession): string[] {
           !block.error &&
           !block.isRunning &&
           isString(block.args.widget_code) &&
-          !block.args.widget_code.isBlank
+          !isBlank(block.args.widget_code)
         ) {
           keys.add(buildWidgetArtifactKey(buildWidgetArtifactRef(block.toolCallId)))
         }

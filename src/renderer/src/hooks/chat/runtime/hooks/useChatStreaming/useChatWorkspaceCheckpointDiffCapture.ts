@@ -1,3 +1,5 @@
+import { isEmpty,Log } from '@velaros/core'
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   captureWorkspaceCheckpoint,
@@ -47,7 +49,7 @@ export function useChatWorkspaceCheckpointDiffCapture({
       if (!target) return
       const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
 
-      if (target.before.roots.isEmpty) {
+      if (isEmpty(target.before.roots)) {
         applyDiffState(sourceSessionId, target.messageId, {
           capturedAt: Date.now(),
           changes: [],
@@ -70,7 +72,7 @@ export function useChatWorkspaceCheckpointDiffCapture({
           })
           deleteSnapshot = after
 
-          if (after.snapshot.roots.isEmpty) {
+          if (isEmpty(after.snapshot.roots)) {
             applyDiffState(sourceSessionId, target.messageId, {
               capturedAt: Date.now(),
               changes: [],
@@ -104,7 +106,7 @@ export function useChatWorkspaceCheckpointDiffCapture({
             error: String(error),
           })
         } finally {
-          if (deleteSnapshot && !deleteSnapshot.snapshot.roots.isEmpty) {
+          if (deleteSnapshot && !isEmpty(deleteSnapshot.snapshot.roots)) {
             await deleteWorkspaceCheckpoints(sourceSessionId, [
               { checkpointId: deleteSnapshot.checkpointId, snapshot: deleteSnapshot.snapshot },
             ])

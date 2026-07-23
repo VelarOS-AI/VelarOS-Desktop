@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import {
   ReasoningLevelValues,
   WorkspaceSpaceKindValues,
@@ -290,7 +291,7 @@ const listScheduledTasks = defineVelaTool<Record<string, never>>({
       available: true,
       count: tasks.length,
       tasks,
-      message: tasks.isEmpty ? '当前没有任何定时任务。' : `共 ${tasks.length} 条定时任务。`,
+      message: isEmpty(tasks) ? '当前没有任何定时任务。' : `共 ${tasks.length} 条定时任务。`,
     }
   },
 })
@@ -332,7 +333,7 @@ const getScheduledTaskRuns = defineVelaTool<{ taskId: string; limit?: number }>(
       taskId: input.taskId.trim(),
       count: runs.length,
       runs,
-      message: runs.isEmpty ? '该任务还没有运行记录。' : `返回近 ${runs.length} 条运行记录。`,
+      message: isEmpty(runs) ? '该任务还没有运行记录。' : `返回近 ${runs.length} 条运行记录。`,
     }
   },
 })
@@ -538,25 +539,22 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
       }
     }
 
-    const execution = ctx.execution
-    if (execution) {
-      const decision = await execution.awaitConfirmationDecision(
-        `确认删除定时任务「${existing.name}」？删除后其运行历史一并清除，不可撤销。`,
-        ctx.abortSignal,
-        {
-          approvalRisk: 'high',
-          riskScope: `scheduled-task-delete:${taskId}`,
-        }
-      )
-      if (!decision.approved)
-        return {
-          available: true,
-          deleted: false,
-          message: decision.message?.trim()
-            ? `用户拒绝删除，并说明：${decision.message.trim()}`
-            : '用户拒绝删除该定时任务。',
-        }
-    }
+    const decision = await ctx.approval.awaitConfirmationDecision(
+      `确认删除定时任务「${existing.name}」？删除后其运行历史一并清除，不可撤销。`,
+      ctx.abortSignal,
+      {
+        approvalRisk: 'high',
+        riskScope: `scheduled-task-delete:${taskId}`,
+      }
+    )
+    if (!decision.approved)
+      return {
+        available: true,
+        deleted: false,
+        message: decision.message?.trim()
+          ? `用户拒绝删除，并说明：${decision.message.trim()}`
+          : '用户拒绝删除该定时任务。',
+      }
 
     scheduling.deleteTask(taskId)
     return {

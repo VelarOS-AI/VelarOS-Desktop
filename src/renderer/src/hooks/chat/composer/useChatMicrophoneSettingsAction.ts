@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import { optionalWhenLazy } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

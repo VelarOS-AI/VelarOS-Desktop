@@ -1,3 +1,4 @@
+import { isEmpty, isPresent } from '@velaros/core'
 import type { ChatContextRetrievalScoreStats } from '@velaros/core/types'
 import { extractSessionSearchTerms } from '@velaros/core/utils/sessionSearchText'
 
@@ -201,7 +202,7 @@ class ChatSearchRanking {
     const matchedSymbols = querySymbolHints.filter((hint) =>
       lowerText.includes(hint.toLowerCase())
     )
-    const termScore = input.terms.isEmpty
+    const termScore = isEmpty(input.terms)
       ? 0
       : input.terms.reduce(
           (score, term) => score + (lowerText.includes(term) ? 1 : 0),
@@ -209,8 +210,8 @@ class ChatSearchRanking {
         ) / input.terms.length
     const exactPhraseScore =
       lowerQuery.length >= 4 && lowerText.includes(lowerQuery) ? 1 : 0
-    const pathScore = queryPathHints.isEmpty ? 0 : matchedPaths.length / queryPathHints.length
-    const symbolScore = querySymbolHints.isEmpty
+    const pathScore = isEmpty(queryPathHints) ? 0 : matchedPaths.length / queryPathHints.length
+    const symbolScore = isEmpty(querySymbolHints)
       ? 0
       : matchedSymbols.length / querySymbolHints.length
     const queryErrorTerms = this.errorNeedleTerms.filter((term) =>
@@ -220,14 +221,14 @@ class ChatSearchRanking {
       lowerText.includes(term)
     )
     // 必须 query 与正文「都在聊错误」才给分，避免正文偶然出现 error 单词误伤
-    const errorScore = queryErrorTerms.isEmpty || textErrorTerms.isEmpty ? 0 : 1
+    const errorScore = isEmpty(queryErrorTerms) || isEmpty(textErrorTerms) ? 0 : 1
     const queryPlanTerms = this.planNeedleTerms.filter((term) =>
       lowerQuery.includes(term)
     )
     const textPlanTerms = this.planNeedleTerms.filter((term) =>
       lowerText.includes(term)
     )
-    const planScore = queryPlanTerms.isEmpty || textPlanTerms.isEmpty ? 0 : 1
+    const planScore = isEmpty(queryPlanTerms) || isEmpty(textPlanTerms) ? 0 : 1
     const total = Math.max(1, input.total ?? 1)
     const index = Math.max(0, input.index ?? total - 1)
     const recencyScore = total <= 1 ? 1 : index / (total - 1)
@@ -248,7 +249,7 @@ class ChatSearchRanking {
       semanticScore > 0 && recencyScore >= 0.75 ? '近期轮次' : null,
     ].filter((item): item is string => Boolean(item))
     const score = semanticScore + (semanticScore > 0 ? recencyScore * 0.12 : 0)
-    const errorFingerprint = textErrorTerms.isEmpty
+    const errorFingerprint = isEmpty(textErrorTerms)
       ? null
       : [...new Set(textErrorTerms)].slice(0, 4).join(',')
 
@@ -256,8 +257,8 @@ class ChatSearchRanking {
       score,
       semanticScore,
       matchReasons,
-      pathHints: matchedPaths.isEmpty ? textPathHints.slice(0, 4) : matchedPaths,
-      symbolHints: matchedSymbols.isEmpty ? textSymbolHints.slice(0, 4) : matchedSymbols,
+      pathHints: isEmpty(matchedPaths) ? textPathHints.slice(0, 4) : matchedPaths,
+      symbolHints: isEmpty(matchedSymbols) ? textSymbolHints.slice(0, 4) : matchedSymbols,
       recencyScore,
       errorFingerprint,
     }
@@ -311,7 +312,7 @@ class ChatSearchRanking {
       }
     }
 
-    if (normalizedScores.isEmpty) return {
+    if (isEmpty(normalizedScores)) return {
         min: null,
         max: null,
         average: null,

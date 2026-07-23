@@ -20,6 +20,7 @@ import {
   WrenchIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, isFunction,optionalWhen, toNullable } from '@velaros/core'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 import { usePointerResize } from '@velaros/ui/hooks/usePointerResize'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -362,7 +363,7 @@ export function ChatWorkspaceStageChrome({
       const closedIndex = workspaceStageAuxiliaryTabIds.indexOf(closedTabId)
       const remainingTabIds = workspaceStageAuxiliaryTabIds.filter((tabId) => tabId !== closedTabId)
 
-      if (remainingTabIds.isEmpty) return null
+      if (isEmpty(remainingTabIds)) return null
       if (closedIndex < 0) return toNullable(remainingTabIds[0])
 
       return toNullable(remainingTabIds[Math.min(closedIndex, remainingTabIds.length - 1)])

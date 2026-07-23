@@ -1,9 +1,11 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank, isEmpty,isNonEmptyArray, isString } from '@velaros/core'
+
 function hasUserVisibleGuidance(message: ModelMessage): boolean {
   if (message.role !== 'user') return false
 
-  if (isString(message.content)) return !message.content.trim().isBlank
+  if (isString(message.content)) return !isBlank(message.content.trim())
 
   return isNonEmptyArray(message.content)
 }
@@ -23,10 +25,10 @@ class ExecutionGuidanceQueue {
 
   public consume(executionId: string): Nullable<ModelMessage> {
     const messages = this.messagesByExecutionId.get(executionId)
-    if (!messages || messages.isEmpty) return null
+    if (!messages || isEmpty(messages)) return null
 
     const [message, ...remaining] = messages
-    if (!remaining.isEmpty) {
+    if (!isEmpty(remaining)) {
       this.messagesByExecutionId.set(executionId, remaining)
     } else {
       this.messagesByExecutionId.delete(executionId)

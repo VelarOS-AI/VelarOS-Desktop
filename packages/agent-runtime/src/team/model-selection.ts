@@ -1,3 +1,4 @@
+import { first, isBlank, isEmpty } from '@velaros/core'
 import {
   getModelProviderManifest,
   getResolvedProviderModel,
@@ -54,7 +55,7 @@ class TeamModelSelection {
         openRouterConfig,
       })
 
-    if (!explicitModel.isBlank && supportedModels.includes(explicitModel)) return {
+    if (!isBlank(explicitModel) && supportedModels.includes(explicitModel)) return {
         model: explicitModel,
         score: scoreTeamModelCandidate(provider, explicitModel, category, strategy) + 0.08,
         mode: 'explicit',
@@ -70,7 +71,7 @@ class TeamModelSelection {
       supportedModels,
     })
 
-    if (!explicitModel.isBlank) return {
+    if (!isBlank(explicitModel)) return {
         ...rankedModel,
         mode: 'fallback',
         reason: `explicit model ${explicitModel} is unavailable on ${provider}; fell back to scored auto-selection`,
@@ -86,7 +87,7 @@ class TeamModelSelection {
   ): string[] {
     const presetDefault = getResolvedProviderModel(
       provider,
-      getModelProviderManifest(provider).modelSuggestions.first || undefined
+      first(getModelProviderManifest(provider).modelSuggestions) || undefined
     )
     const runtimeDefault = getResolvedProviderModel(
       provider,
@@ -135,7 +136,7 @@ class TeamModelSelection {
       args.strategy,
       args.category
     )
-    const scoredModels = !allowedModels.isEmpty
+    const scoredModels = !isEmpty(allowedModels)
       ? this.expandOpenRouterAllowedModelPatterns(allowedModels, args.supportedModels)
       : args.supportedModels
     const score = this.scoreBestModel(args.category, args.strategy, 'openrouter', scoredModels)
@@ -151,7 +152,7 @@ class TeamModelSelection {
       allowedModels,
       score,
       mode: 'openrouter-auto',
-      reason: !allowedModels.isEmpty
+      reason: !isEmpty(allowedModels)
         ? `OpenRouter auto-router constrained to ${allowedModels.length} allowed models`
         : 'OpenRouter auto-router can choose from its full model pool',
     }
@@ -199,7 +200,7 @@ class TeamModelSelection {
         const matches = supportedModels.filter((supportedModel) =>
           this.matchesOpenRouterPattern(supportedModel, model)
         )
-        return !matches.isEmpty ? matches : [model]
+        return !isEmpty(matches) ? matches : [model]
       })
     )
   }
@@ -238,7 +239,7 @@ class TeamModelSelection {
     models: string[]
   ): number {
     const scoredModels = models.filter((model) => !this.isOpenRouterRoutingModel(model))
-    if (scoredModels.isEmpty) return scoreTeamModelCandidate(provider, '', category, strategy)
+    if (isEmpty(scoredModels)) return scoreTeamModelCandidate(provider, '', category, strategy)
 
     return scoredModels.reduce(
       (bestScore, model) =>
@@ -257,7 +258,7 @@ class TeamModelSelection {
   }): RankedModelSelection {
     const presetDefault = getResolvedProviderModel(
       args.provider,
-      getModelProviderManifest(args.provider).modelSuggestions.first || undefined
+      first(getModelProviderManifest(args.provider).modelSuggestions) || undefined
     )
     const runtimeDefault = getResolvedProviderModel(
       args.provider,

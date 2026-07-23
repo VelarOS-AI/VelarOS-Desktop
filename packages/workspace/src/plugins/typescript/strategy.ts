@@ -1,4 +1,4 @@
-import { isPresent } from "@velaros/core";
+import { isEmpty,isPresent } from "@velaros/core";
 
 import { WorkspaceError } from "../../errors.js";
 import type { PreparedPatch } from "../../types/edit.js";
@@ -40,7 +40,7 @@ function findSymbolRange(input: PatchStrategyInput): { start: number; end: numbe
     return true;
   });
   if (matches.length !== 1) {
-    throw new WorkspaceError(matches.isEmpty ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET", `replace_symbol 预期 1 个匹配，实际找到 ${matches.length} 个`);
+    throw new WorkspaceError(isEmpty(matches) ? "TARGET_NOT_FOUND" : "AMBIGUOUS_TARGET", `replace_symbol 预期 1 个匹配，实际找到 ${matches.length} 个`);
   }
   return { start: matches[0].range.startOffset ?? 0, end: matches[0].range.endOffset ?? 0 };
 }
@@ -165,7 +165,7 @@ function removeImport(input: PatchStrategyInput): PreparedPatch[] {
   const content = input.snapshot.content ?? "";
   const parsed = parseTs(input.snapshot.path, content);
   const imports = parsed.symbols.filter((s) => s.kind === "import" && (!op.module || s.name === op.module));
-  if (imports.isEmpty) throw new WorkspaceError("TARGET_NOT_FOUND", `未找到 import：${op.module ?? op.name ?? "<any>"}`);
+  if (isEmpty(imports)) throw new WorkspaceError("TARGET_NOT_FOUND", `未找到 import：${op.module ?? op.name ?? "<any>"}`);
   if (imports.length > 1 && !op.module) throw new WorkspaceError("AMBIGUOUS_TARGET", `remove_import 找到 ${imports.length} 个 import；请指定 module`);
   const target = imports[0];
   const start = target.range.startOffset ?? 0;
@@ -179,7 +179,7 @@ function removeImport(input: PatchStrategyInput): PreparedPatch[] {
     const current = braceMatch[1].split(",").map((s: string) => s.trim()).filter(Boolean);
     const next = current.filter((name: string) => name !== op.name);
     if (next.length === current.length) throw new WorkspaceError("TARGET_NOT_FOUND", `未找到 named import：${op.name}`);
-    if (!next.isEmpty) {
+    if (!isEmpty(next)) {
       const newStmt = stmt.replace(/\{[^}]*\}/, `{ ${next.join(", ")} }`);
       return [patch(input.snapshot.path, input.snapshot.revision, content, content.slice(0, start) + newStmt + content.slice(end), { op: "remove_import", name: op.name })];
     }

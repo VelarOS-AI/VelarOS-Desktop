@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isTrue,toNullable, toOptional } from '@velaros/core'
 import { SoloLoopMaxTurnsHardCap } from '@velaros/core/constants/subAgent'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'

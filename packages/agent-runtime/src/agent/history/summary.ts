@@ -1,5 +1,7 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
+import { isArray,isEmpty, isString, toNullable } from '@velaros/core'
+
 import { SummaryHighlights } from './highlights'
 import { HistoryMessages } from './messages'
 import {
@@ -43,11 +45,11 @@ class HistorySummary {
     olderTurns: AgentHistoryTurn[],
   ): Nullable<string> {
     const sections = this.sectionHelper.cloneSummarySections(existingSummarySections)
-    let shouldCaptureGoal = sections.goal.isEmpty
+    let shouldCaptureGoal = isEmpty(sections.goal)
     olderTurns.forEach((turn) => {
       const turnSections = this.summarizeTurnSections(turn, shouldCaptureGoal)
       this.sectionHelper.mergeSummarySections(sections, turnSections)
-      if (!turnSections.goal.isEmpty) {
+      if (!isEmpty(turnSections.goal)) {
         shouldCaptureGoal = false
       }
     })
@@ -109,7 +111,7 @@ class HistorySummary {
         if (!this.isVerbatimUserAnchorCandidate(message, text)) return
 
         const isExplicitConstraint =
-          !this.highlightHelper.extractUserConstraintHighlights([text]).isEmpty
+          !isEmpty(this.highlightHelper.extractUserConstraintHighlights([text]))
         if (!isFirstOlderUserText && !isExplicitConstraint) return
 
         if (seen.has(text)) return
@@ -215,7 +217,7 @@ class HistorySummary {
       segments.push(`状态：${assistantPreview}`)
     }
 
-    if (!toolNames.isEmpty) {
+    if (!isEmpty(toolNames)) {
       segments.push(`工具：${toolNames.join(', ')}`)
     }
 
@@ -228,7 +230,7 @@ class HistorySummary {
       }
     }
 
-    return !segments.isEmpty
+    return !isEmpty(segments)
       ? this.previewText(segments.join(' | '), this.maxSummaryLength + 80)
       : null
   }

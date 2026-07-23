@@ -1,4 +1,5 @@
 import type { ChatPromptFeatureId, ToolCategoryId } from '../types'
+import { toNullable } from '../utils/nullish.js'
 
 import { getToolPromptFeatureGate as getRequiredPromptFeatureForTool } from './toolMetadataCatalog'
 import { WorkspaceSpaceKind } from './workspaceSpaces'

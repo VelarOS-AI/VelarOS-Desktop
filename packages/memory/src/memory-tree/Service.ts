@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import { MemoryDream } from './Dream'
 import { MemoryTreeRecall } from './Recall'
 import { type MemoryTreeRepository } from './Repository'
@@ -115,10 +117,10 @@ export class MemoryTreeDomain {
     const affected = this.repository.transaction(() =>
       this.repository.setSessionEvidenceEligibility(sessionId, state)
     )
-    const resumed = state === 'active' && !affected.evidenceIds.isEmpty
+    const resumed = state === 'active' && !isEmpty(affected.evidenceIds)
       ? this.dream.run({ trigger: 'immediate' })
       : null
-    const treeVersion = affected.evidenceIds.isEmpty
+    const treeVersion = isEmpty(affected.evidenceIds)
       ? this.repository.getMetaInteger('tree_version')
       : resumed?.state === 'committed'
         ? resumed.treeVersionAfter

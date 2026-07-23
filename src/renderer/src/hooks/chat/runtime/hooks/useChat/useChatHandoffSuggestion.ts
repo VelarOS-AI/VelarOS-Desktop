@@ -13,6 +13,7 @@
  */
 import { useEffect } from 'react'
 
+import { isBlank, isNonBlankString,isNumber, Log, toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -144,7 +145,7 @@ function buildDeterministicHandoffBrief(session: ChatSession, locale: AppLocale)
   const lastUserText =
     lastUser?.blocks
       .map((block) => (block.type === 'text' ? block.text.trim() : ''))
-      .filter((text) => !text.isBlank)
+      .filter((text) => !isBlank(text))
       .join('\n') ?? ''
   const workspaceHint =
     session.rootPath?.trim() || session.browserSiteUrl?.trim() || ''
@@ -155,7 +156,7 @@ function buildDeterministicHandoffBrief(session: ChatSession, locale: AppLocale)
       lastUserText ? `最近一次用户诉求：\n${lastUserText}` : '',
       '请先回顾本工作区相关记忆，确认目标与未决事项后继续推进。',
     ]
-      .filter((line) => !line.isBlank)
+      .filter((line) => !isBlank(line))
       .join('\n\n')
 
   return [
@@ -164,7 +165,7 @@ function buildDeterministicHandoffBrief(session: ChatSession, locale: AppLocale)
     lastUserText ? `Most recent user request:\n${lastUserText}` : '',
     'Recall workspace-scoped memory first, confirm the goal and open threads, then continue.',
   ]
-    .filter((line) => !line.isBlank)
+    .filter((line) => !isBlank(line))
     .join('\n\n')
 }
 
@@ -249,7 +250,7 @@ export function useChatHandoffSuggestion({
       session.rootPath?.trim() || session.browserSiteUrl?.trim() || undefined
     try {
       const transcript = buildHandoffTranscript(session.messages)
-      if (transcript.isBlank) return buildDeterministicHandoffBrief(session, localeRef.current)
+      if (isBlank(transcript)) return buildDeterministicHandoffBrief(session, localeRef.current)
 
       const response = await rendererIpc.chat.summarizeSessionForHandoff({
         sessionId: session.id,
@@ -260,7 +261,7 @@ export function useChatHandoffSuggestion({
         model: session.selectedModel || chatConfigRef.current.model,
       })
       const brief = Result.unwrap(response).brief.trim()
-      return brief.isBlank ? buildDeterministicHandoffBrief(session, localeRef.current) : brief
+      return isBlank(brief) ? buildDeterministicHandoffBrief(session, localeRef.current) : brief
     } catch (error) {
       log.debug('续跑简报生成失败，回退到确定性模板', {
         sessionId: session.id,

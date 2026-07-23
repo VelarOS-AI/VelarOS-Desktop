@@ -25,6 +25,8 @@
       "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
+      "@velaros/kernel-protocol": ["./packages/kernel-protocol/src/index.ts"],
+      "@velaros/kernel-protocol/*": ["./packages/kernel-protocol/src/*"],
       "@velaros/model-runtime": ["./packages/model-runtime/src/index.ts"],
       "@velaros/memory": ["./packages/memory/src/index.ts"],
       "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
@@ -50,6 +52,7 @@
     "tests/maintained/src/**/*.ts",
     "tests/maintained/setup.ts",
     "dev/**/*.ts",
+    "packages/kernel-protocol/src/**/*.ts",
     "electron.vite.config.ts"
   ],
   "exclude": [

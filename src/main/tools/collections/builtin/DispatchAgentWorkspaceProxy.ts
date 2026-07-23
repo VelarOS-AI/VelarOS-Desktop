@@ -4,6 +4,7 @@ import {
   type WorkspaceEnvelopeResult,
   WorkspaceEnvelopeStatus,
 } from '@velaros/agent-runtime'
+import { truncate } from '@velaros/core'
 
 import type { DispatchAgentInput } from './DispatchAgent'
 
@@ -27,8 +28,8 @@ function mapWorkspaceEnvelopeStatus(
 
 export function createWorkspaceProxyIdempotencyKey(input: DispatchAgentInput): string {
   if (!input.target?.workspace_id) return 'current-workspace'
-  const title = input.description?.trim() || input.prompt.trim().truncate(80) || 'dispatch'
-  return `${input.target.workspace_id}:${title}`.truncate(240)
+  const title = input.description?.trim() || truncate(input.prompt.trim(), 80) || 'dispatch'
+  return truncate(`${input.target.workspace_id}:${title}`, 240)
 }
 
 export function formatWorkspaceProxyResult(

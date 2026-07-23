@@ -8,6 +8,7 @@
  */
 import { z } from 'zod'
 
+import { isBoolean, isFiniteNumber, isNonBlankString } from '@velaros/core'
 import {
   HajimiTaskPromptFeatureGuidance,
   normalizeHajimiReasoningLevel,

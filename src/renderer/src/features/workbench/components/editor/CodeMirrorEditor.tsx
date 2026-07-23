@@ -64,6 +64,7 @@ import {
 } from '@codemirror/view'
 import { HammerIcon, PlayIcon } from '@phosphor-icons/react'
 
+import { isEmpty, isPresent, Log, toNullable, toOptional } from '@velaros/core'
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 import { useWorkbenchAiCompletionEnabled } from '@velaros/workbench/hooks/useWorkbenchPreferences'
 import { workbenchHost } from '@velaros/workbench/host'
@@ -616,7 +617,7 @@ function createWorkbenchCompletionSource({
       position: positionLineColumnFromState(context.state, selection.head),
     })
     if (generation !== requestGeneration) return null
-    if (!lspResult.ok || lspResult.data.items.isEmpty) return localResult || null
+    if (!lspResult.ok || isEmpty(lspResult.data.items)) return localResult || null
 
     const from = localResult?.from ?? before?.from ?? selection.head
     const to = localResult?.to ?? selection.head
@@ -1455,20 +1456,20 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             position: positionLineColumnFromState(view.state, identifier.from),
             newName: nextName,
           })
-          if (result.ok && !result.data.changes.isEmpty) {
+          if (result.ok && !isEmpty(result.data.changes)) {
             const currentFileChange = pathRef.current
               ? result.data.changes.find((change) => change.path === pathRef.current)
               : null
             const currentFileEdits = currentFileChange?.edits ?? []
             const otherFileChanges = result.data.changes.filter(
-              (change) => change.path !== pathRef.current && !change.edits.isEmpty
+              (change) => change.path !== pathRef.current && !isEmpty(change.edits)
             )
 
-            if (!otherFileChanges.isEmpty) {
+            if (!isEmpty(otherFileChanges)) {
               callbacksRef.current.onApplyLanguageServiceFileChanges?.(otherFileChanges)
             }
 
-            if (!currentFileEdits.isEmpty) {
+            if (!isEmpty(currentFileEdits)) {
               const changes = currentFileEdits
                 .map((edit) => languageServiceEditToCodeMirrorChange(view.state, edit))
                 .sort((a, b) => b.from - a.from)
@@ -1481,7 +1482,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               return
             }
 
-            if (!otherFileChanges.isEmpty) {
+            if (!isEmpty(otherFileChanges)) {
               setContextMenu(null)
               view.focus()
               return
@@ -1503,7 +1504,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         identifier.text,
         nextName
       )
-      if (changes.isEmpty) return
+      if (isEmpty(changes)) return
 
       setContextMenu(null)
       view.dispatch({
@@ -1519,7 +1520,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (!view || !identifier) return
 
       const ranges = buildIdentifierSelectionRanges(view.state.doc.toString(), identifier.text)
-      if (ranges.isEmpty) return
+      if (isEmpty(ranges)) return
 
       setContextMenu(null)
       view.dispatch({
@@ -1550,7 +1551,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         (location) => location.path === pathRef.current && location.range
       )
 
-      if (!currentFileReferences.isEmpty) {
+      if (!isEmpty(currentFileReferences)) {
         const content = view.state.doc.toString()
         const ranges = currentFileReferences
           .map((location) =>
@@ -1559,7 +1560,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           .filter((range): range is NonNullable<typeof range> => isPresent(range))
           .map((range) => EditorSelection.range(range.from, range.to))
 
-        if (!ranges.isEmpty) {
+        if (!isEmpty(ranges)) {
           setContextMenu(null)
           view.dispatch({
             selection: EditorSelection.create(ranges),
@@ -1595,7 +1596,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           result.ok && pathRef.current
             ? result.data.changes.find((change) => change.path === pathRef.current)
             : null
-        if (!currentFileChange || currentFileChange.edits.isEmpty) return
+        if (!currentFileChange || isEmpty(currentFileChange.edits)) return
 
         const nextContent = applyWorkbenchLanguageServiceEditsToContent(
           content,

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   ToolDiscoveryAvailabilityValues,
 } from '@velaros/agent-runtime'
+import { isEmpty,isNotUndefined } from '@velaros/core'
 import {
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
@@ -432,7 +433,7 @@ export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
   .omit({ op: true })
   .strip()
   .superRefine((value, issueCtx) => {
-    if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) return
+    if (!isEmpty(value.pageIn) || !isEmpty(value.pageOut)) return
 
     issueCtx.addIssue({
       code: 'custom',

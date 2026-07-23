@@ -16,6 +16,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
+import { isEmpty } from '@velaros/core'
 import type { VelarHookGuideBubbleInput, VelarHookGuideResultKind } from '@velaros/core/types'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -273,7 +274,7 @@ export function DynamicGuideOverlay({
 
         <p className={styles.body}>{bubble.body}</p>
 
-        {!options.isEmpty && (
+        {!isEmpty(options) && (
           <div className={styles.optionList}>
             {options.map((option) => (
               <button

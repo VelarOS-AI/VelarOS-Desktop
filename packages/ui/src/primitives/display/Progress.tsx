@@ -1,6 +1,8 @@
 import React, { memo } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 
+import { optionalWhen, optionalWhenLazy } from '@velaros/core'
+
 import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 const progressVariants = cva('', {

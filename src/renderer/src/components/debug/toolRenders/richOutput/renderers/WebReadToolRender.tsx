@@ -6,6 +6,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
+import { isPresent, isTrue, optionalWhen } from '@velaros/core'
 import type { ToolCallBlock } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'

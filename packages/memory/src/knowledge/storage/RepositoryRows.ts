@@ -1,3 +1,4 @@
+import { isBlank } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import type { ChatProviderId } from '@velaros/core/types'
 import type {
@@ -121,7 +122,7 @@ export class KnowledgeRows {
   public buildSearchTagsText(tags: string[]): string {
     return tags
       .map((tag) => tag.trim())
-      .filter((tag) => !tag.isBlank)
+      .filter((tag) => !isBlank(tag))
       .join(' ')
   }
 
@@ -190,12 +191,12 @@ export class KnowledgeRows {
   public sanitizeFtsQuery(query: string): string {
     const normalized = query.replace(/[^\p{L}\p{N}\s/_-]/gu, ' ').trim()
 
-    if (normalized.isBlank) return ''
+    if (isBlank(normalized)) return ''
 
     return (
       normalized
         .split(/\s+/)
-        .filter((term) => !term.isBlank)
+        .filter((term) => !isBlank(term))
         // 每个词单独加引号并用 OR 连接，避免特殊字符影响 FTS 语法。
         .map((term) => `"${term.replaceAll('"', '""')}"`)
         .join(' OR ')
@@ -204,7 +205,7 @@ export class KnowledgeRows {
 
   /** 安全解析 JSON，坏数据时返回 fallback。 */
   private parseJson<T>(raw: string, fallback: T): T {
-    if (raw.isBlank) return fallback
+    if (isBlank(raw)) return fallback
 
     try {
       return JSON.parse(raw) as T

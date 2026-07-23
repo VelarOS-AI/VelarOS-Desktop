@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isString, toNullable } from '@velaros/core'
 import type { ChatProviderId, StreamTurnContextPayload } from '@velaros/core/types'
 
 function serializePureChatDebugMessages(

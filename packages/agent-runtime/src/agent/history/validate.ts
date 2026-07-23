@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { coerceTrimmedString, isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -99,7 +100,7 @@ export function stripOrphanToolResultParts(
       }
       changedMessages += 1
       // 剥空则整条丢弃，避免留下空 tool 消息。
-      if (!kept.isEmpty) {
+      if (!isEmpty(kept)) {
         result.push({ ...message, content: kept } as ModelMessage)
       }
       continue
@@ -184,7 +185,7 @@ export function validateModelHistory(
       return
     }
 
-    if (message.content.isEmpty) {
+    if (isEmpty(message.content)) {
       addIssue(issues, messageIndex, role, 'tool 消息不能为空')
       return
     }
@@ -252,7 +253,7 @@ export function validateModelHistory(
   }
 
   return {
-    valid: issues.isEmpty,
+    valid: isEmpty(issues),
     issues,
   }
 }

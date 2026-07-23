@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { isNonBlankString } from '@velaros/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceOptions,

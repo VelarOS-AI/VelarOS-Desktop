@@ -1,6 +1,7 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 
+import { isEmpty, optionalWhenLazy } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
@@ -72,8 +73,8 @@ export function WorkspaceSessionFlyout({
     workspaceRoots,
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => isProjectWorkspaceRootSource(root.source))
-  const hasProjectRoots = !projectRoots.isEmpty
-  const hasBrowserSiteUrls = !browserSiteUrls.isEmpty
+  const hasProjectRoots = !isEmpty(projectRoots)
+  const hasBrowserSiteUrls = !isEmpty(browserSiteUrls)
   const hasBrowserWorkspaceEntry = true
   const shouldShowEmptyState = false
   const isBrowserModeActive = !!activeBrowserSiteContext || isBrowserStartPageActive
@@ -92,7 +93,7 @@ export function WorkspaceSessionFlyout({
       : selectedDetailKind === 'project'
         ? projectRoots
         : []
-  const shouldShowDetailPanel = !!selectedDetailKind && !selectedDetailItems.isEmpty
+  const shouldShowDetailPanel = !!selectedDetailKind && !isEmpty(selectedDetailItems)
   const detailPanelLabel =
     selectedDetailKind === 'browser'
       ? t('workspace.browserSite')

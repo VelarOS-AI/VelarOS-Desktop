@@ -1,7 +1,10 @@
-import type { ToolContractRuntimeSpec, ToolContractSurface } from '@velaros/core/tool-contract'
+import type {
+  ApprovalPort,
+  ToolContractRuntimeSpec,
+  ToolContractSurface,
+} from '@velaros/core/tool-contract'
 import type {
   SystemToolInstallSuggestion,
-  ToolExecutionApi,
   ToolPermission,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
@@ -107,7 +110,7 @@ export interface WorkspaceToolContext {
   workspace: WorkspaceToolWorkspaceApi
   workspaceSandbox?: ToolWorkspaceSandboxApi
   system: WorkspaceToolSystemApi
-  execution: Nullable<ToolExecutionApi>
+  approval: ApprovalPort
 }
 
 export type ToolContext = WorkspaceToolContext

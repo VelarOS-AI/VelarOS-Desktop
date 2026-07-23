@@ -1,4 +1,4 @@
-import { isTrue } from "@velaros/core";
+import { isEmpty,isTrue } from "@velaros/core";
 
 import type { FileAdapter, FileAdapterFactory } from "../../types/adapter.js";
 import type { FileSnapshot } from "../../types/snapshot.js";
@@ -57,7 +57,7 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
         parse({ snapshot }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
           return {
-            ok: parsed.diagnostics.isEmpty,
+            ok: isEmpty(parsed.diagnostics),
             diagnostics: parsed.diagnostics.map((diagnostic) => ({
               severity: "error",
               message: `TypeScript AST 解析错误：${String(diagnostic.messageText)}`,
@@ -111,7 +111,7 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
             if (requested.container && requested.container !== symbol.container) return false;
             return true;
           });
-          if (symbols.isEmpty) return { status: "not_found", reason: `未找到符号：${requested.container ? `${requested.container}.` : ""}${requested.name}` };
+          if (isEmpty(symbols)) return { status: "not_found", reason: `未找到符号：${requested.container ? `${requested.container}.` : ""}${requested.name}` };
           const targets = symbols.map((symbol) => toTarget(input.snapshot, input, symbol));
           if (targets.length === 1) return { status: "resolved", target: targets[0] };
           return { status: "ambiguous", candidates: targets, reason: `找到 ${targets.length} 个名为 ${requested.name} 的 JS/TS 符号` };
@@ -124,7 +124,7 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
             source: "typescript-ast",
             data: { code: diagnostic.code },
           }));
-          return { ok: diagnostics.isEmpty, diagnostics, checks: [{ id: "typescript.syntax", ok: diagnostics.isEmpty, diagnostics }] };
+          return { ok: isEmpty(diagnostics), diagnostics, checks: [{ id: "typescript.syntax", ok: isEmpty(diagnostics), diagnostics }] };
         },
       };
       return adapter;

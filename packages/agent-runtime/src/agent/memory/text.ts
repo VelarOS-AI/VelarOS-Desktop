@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 
 import type { ModelMessage } from 'ai'
 
+import { isEmpty } from '@velaros/core'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import {
@@ -57,7 +58,7 @@ class MemoryText {
     if (task) return task
 
     const pathHints = this.getTaskPathHints(messages)
-    if (!pathHints.isEmpty) return pathHints.join(' ')
+    if (!isEmpty(pathHints)) return pathHints.join(' ')
 
     return basename(workspaceRoot) || 'coding'
   }

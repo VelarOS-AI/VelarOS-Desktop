@@ -1,3 +1,4 @@
+import { isBlank } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import { makeTextBlock } from '@hooks/chat/state/session/chatSessionState'
@@ -14,7 +15,7 @@ export function createPreflightDecisionPendingMessage({
   createdAt,
 }: CreatePreflightDecisionPendingMessageInput): Nullable<ChatMessage> {
   const text = input.trim()
-  if (text.isBlank) return null
+  if (isBlank(text)) return null
 
   return {
     id,

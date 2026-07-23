@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 
+import { isPresent,Log, toNullable } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchLanguageServiceFileEdit,

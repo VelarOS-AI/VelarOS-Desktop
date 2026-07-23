@@ -1,6 +1,3 @@
-/** 须在任何业务模块之前执行，以便 `globalThis` 注入 isBoolean / isString / Log 等与入口依赖链中顶层求值一致。 */
-import '@shared/extensions'
-
 import 'dotenv/config'
 
 import { app } from 'electron'

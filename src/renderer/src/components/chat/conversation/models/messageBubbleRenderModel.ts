@@ -1,3 +1,4 @@
+import { isBlank, isEmpty, isFalse, isFiniteNumber, isPresent,optionalWhenLazy } from '@velaros/core'
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -185,7 +186,7 @@ export function extractMessageText(message: ChatMessage): string {
     if (block.type !== 'text') continue
 
     const text = block.text.trimEnd()
-    if (text.isBlank) continue
+    if (isBlank(text)) continue
 
     result = result ? `${result}\n\n${text}` : text
   }
@@ -263,9 +264,9 @@ export function getVisibleMessageBlocks(
 export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
   switch (segment.kind) {
     case 'tool-group':
-      return !segment.blocks.isEmpty
+      return !isEmpty(segment.blocks)
     case 'merged-tool':
-      return !segment.group.blocks.isEmpty
+      return !isEmpty(segment.group.blocks)
     case 'block':
       break
   }
@@ -281,7 +282,7 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     case 'workspace-auto-approval':
       return false
     case 'text':
-      return !segment.block.text.isBlank
+      return !isBlank(segment.block.text)
     default:
       return false
   }
@@ -374,7 +375,7 @@ export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): strin
 export function getLastTextSegmentKey(segments: readonly ToolRenderSegment[]): string | undefined {
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const segment = segments[index]
-    if (segment?.kind === 'block' && segment.block.type === 'text' && !segment.block.text.isBlank)
+    if (segment?.kind === 'block' && segment.block.type === 'text' && !isBlank(segment.block.text))
       return segment.key
   }
 
@@ -418,7 +419,7 @@ export function buildMessageRenderSegments(
     options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingSegments = (): void => {
-    if (pendingSegments.isEmpty) return
+    if (isEmpty(pendingSegments)) return
 
     messageSegments.push({
       kind: 'activity-group',
@@ -433,7 +434,7 @@ export function buildMessageRenderSegments(
   segments.forEach((segment) => {
     const toolBlocks = getToolBlocksFromRenderSegment(segment, isExcludedToolCall)
 
-    if (!toolBlocks.isEmpty) {
+    if (!isEmpty(toolBlocks)) {
       pendingSegments.push(segment)
       pendingBlocks.push(...toolBlocks)
       return
@@ -467,7 +468,7 @@ function messageSegmentHasStartedText(segment: MessageRenderSegment): boolean {
     segment.kind === 'segment' &&
     segment.segment.kind === 'block' &&
     segment.segment.block.type === 'text' &&
-    !segment.segment.block.text.isBlank
+    !isBlank(segment.segment.block.text)
   )
 }
 
@@ -480,7 +481,7 @@ function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
     segment.kind === 'segment' &&
     segment.segment.kind === 'block' &&
     segment.segment.block.type === 'thinking' &&
-    !segment.segment.block.text.isBlank
+    !isBlank(segment.segment.block.text)
   )
 }
 
@@ -492,7 +493,7 @@ function messageRenderSegmentHasVisibleContent(segment: MessageRenderSegment): b
 
 function messageRenderSegmentIsTrailingActivity(segment: MessageRenderSegment): boolean {
   return (
-    (segment.kind === 'activity-group' && !segment.blocks.isEmpty) ||
+    (segment.kind === 'activity-group' && !isEmpty(segment.blocks)) ||
     messageSegmentIsThinking(segment)
   )
 }
@@ -539,7 +540,7 @@ export function hasStartedTextAfterSegment(
 }
 
 function messageSegmentHasStartedToolActivity(segment: MessageRenderSegment): boolean {
-  return segment.kind === 'activity-group' && !segment.blocks.isEmpty
+  return segment.kind === 'activity-group' && !isEmpty(segment.blocks)
 }
 
 export function hasStartedToolActivityAfterSegment(
@@ -587,7 +588,7 @@ export function shouldCollapseActivityGroupSegment(
   _latestPlanUpdateToolCallId?: LooseOptional<string>
 ): boolean {
   const segment = segments[index]
-  if (!segment || segment.kind !== 'activity-group' || segment.blocks.isEmpty) return false
+  if (!segment || segment.kind !== 'activity-group' || isEmpty(segment.blocks)) return false
 
   return false
 }
@@ -622,7 +623,7 @@ function formatGoalCompletionActivityLabel(
     )
   }
 
-  if (details.isEmpty) return translateMessage(locale, 'chat.goalCompleted')
+  if (isEmpty(details)) return translateMessage(locale, 'chat.goalCompleted')
 
   return translateMessage(locale, 'chat.goalCompletedWithDetails', {
     details: details.join(' · '),

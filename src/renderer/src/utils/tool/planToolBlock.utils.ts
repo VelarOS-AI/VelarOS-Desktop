@@ -1,5 +1,6 @@
 import { asRecord, readFirstString, readString } from '@utils'
 
+import { isArray, isEmpty } from '@velaros/core'
 import type { ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 export interface PlanToolStepPreview {
@@ -46,7 +47,7 @@ export function getPlanToolBlockSteps(
   const resultRecord = asRecord(block.result)
   const resultSteps = readPlanSteps(resultRecord?.plan)
 
-  return !resultSteps.isEmpty ? resultSteps : readPlanSteps(block.args.plan)
+  return !isEmpty(resultSteps) ? resultSteps : readPlanSteps(block.args.plan)
 }
 
 export function getPlanToolBlockExplanation(
@@ -57,7 +58,7 @@ export function getPlanToolBlockExplanation(
 }
 
 export function arePlanToolStepsCompleted(steps: readonly PlanToolStepPreview[]): boolean {
-  return !steps.isEmpty && steps.every((step) => isTerminalPlanStepStatus(step.status))
+  return !isEmpty(steps) && steps.every((step) => isTerminalPlanStepStatus(step.status))
 }
 
 export function hasFailedPlanToolStep(steps: readonly PlanToolStepPreview[]): boolean {

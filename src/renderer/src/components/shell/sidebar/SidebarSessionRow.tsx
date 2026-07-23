@@ -7,6 +7,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { optionalWhen } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'

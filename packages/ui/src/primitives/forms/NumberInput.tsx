@@ -1,6 +1,7 @@
 import { memo, type ReactElement,useCallback, useEffect, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 
+import { isBlank } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input, type InputProps } from '@velaros/ui/primitives/forms/Input'
 
@@ -68,7 +69,7 @@ export const NumberInput = memo(
 
     const commitValue = useCallback(
       (raw: string): void => {
-        if (raw.trim().isBlank) {
+        if (isBlank(raw.trim())) {
           setDraft(String(value))
           return
         }
@@ -125,10 +126,10 @@ export const NumberInput = memo(
         onChange={(event) => {
           const nextDraft = event.target.value
           // 拒绝非数字字符（含粘贴）：非空且不匹配字符集时不更新草稿。
-          if (!nextDraft.isBlank && !draftPattern.test(nextDraft)) return
+          if (!isBlank(nextDraft) && !draftPattern.test(nextDraft)) return
           setDraft(nextDraft)
 
-          if (nextDraft.trim().isBlank) return
+          if (isBlank(nextDraft.trim())) return
 
           const parsed = +nextDraft
           if (!Number.isFinite(parsed)) return

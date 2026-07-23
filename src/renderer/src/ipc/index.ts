@@ -1,5 +1,6 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
 
+import { isArray, isPresent, isString, optionalWhenLazy,toOptional } from '@velaros/core'
 import { ConfigKey } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import type {

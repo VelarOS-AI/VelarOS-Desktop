@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactElement } from 'react'
 
+import { isPresent } from '@velaros/core'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

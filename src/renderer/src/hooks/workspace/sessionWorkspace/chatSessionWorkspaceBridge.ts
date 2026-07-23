@@ -2,6 +2,7 @@
  * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
+import { isEmpty,Log } from '@velaros/core'
 import {
   isProjectWorkspaceRootSource,
   WorkspaceSpaceKind,
@@ -54,7 +55,7 @@ function buildProjectDiscoveryPreheatKey(overview: SystemOverview): Nullable<str
     .map((root) => root.path)
     .sort((left, right) => left.localeCompare(right, 'en'))
 
-  if (projectRoots.isEmpty) return null
+  if (isEmpty(projectRoots)) return null
 
   return JSON.stringify({
     activeRoot: overview.activeWorkspaceRoot,

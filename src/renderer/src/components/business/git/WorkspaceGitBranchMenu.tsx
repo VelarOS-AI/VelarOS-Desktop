@@ -19,6 +19,7 @@ import {
   PlusIcon,
 } from '@phosphor-icons/react'
 
+import { isBlank,isEmpty } from '@velaros/core'
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
@@ -71,8 +72,8 @@ function insertBranchTrie(
   branch: WorkspaceGitBranch,
   namespace: 'local' | 'remote'
 ): void {
-  const parts = branch.name.split('/').filter((part) => !part.isEmpty)
-  if (parts.isEmpty) return
+  const parts = branch.name.split('/').filter((part) => !isEmpty(part))
+  if (isEmpty(parts)) return
 
   let level = root
   let pathAcc = ''
@@ -196,7 +197,7 @@ export function WorkspaceGitBranchMenu({
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
 
   const branches: WorkspaceGitBranch[] =
-    !summary.branches.isEmpty || !status?.branch
+    !isEmpty(summary.branches) || !status?.branch
       ? summary.branches
       : [
           {
@@ -208,7 +209,7 @@ export function WorkspaceGitBranchMenu({
         ]
 
   const normalizedSearch = branchSearch.trim().toLowerCase()
-  const searching = !normalizedSearch.isBlank
+  const searching = !isBlank(normalizedSearch)
   const filteredBranches = searching
     ? branches.filter((entry) => entry.name.toLowerCase().includes(normalizedSearch))
     : branches
@@ -346,7 +347,7 @@ export function WorkspaceGitBranchMenu({
   function renderTrieNode(node: BranchTrieNode, depth: number): Nullable<ReactElement> {
     const leafPad = LIST_ROW_PADDING_PX + depth * BRANCH_TREE_INDENT_STEP_PX
     const childKeys = sortedTrieKeys(node.children)
-    const hasChildren = !childKeys.isEmpty
+    const hasChildren = !isEmpty(childKeys)
 
     if (!hasChildren) return node.branch ? renderBranchRow(node.branch, leafPad) : null
 
@@ -384,7 +385,7 @@ export function WorkspaceGitBranchMenu({
     label: string,
     entries: WorkspaceGitBranch[]
   ): Nullable<ReactElement> {
-    if (entries.isEmpty) return null
+    if (isEmpty(entries)) return null
     const trie = buildBranchTrie(entries, kind)
     const { groupKeys, leafKeys } = partitionRootTrieKeys(trie)
 
@@ -481,7 +482,7 @@ export function WorkspaceGitBranchMenu({
         </div>
       </div>
 
-      {(!filteredMenuActions.isEmpty || createActionMatches) && (
+      {(!isEmpty(filteredMenuActions) || createActionMatches) && (
         <div className={styles.gitBranchActions}>
           {filteredMenuActions.map((action) => (
             <Button
@@ -498,7 +499,7 @@ export function WorkspaceGitBranchMenu({
           ))}
           {createActionMatches && (
             <>
-              {!filteredMenuActions.isEmpty && <div className={styles.gitBranchActionDivider} />}
+              {!isEmpty(filteredMenuActions) && <div className={styles.gitBranchActionDivider} />}
               <Button
                 variant="ghost"
                 size="block"
@@ -519,7 +520,7 @@ export function WorkspaceGitBranchMenu({
       <div className={styles.gitBranchList}>
         {renderBranchSection('local', t('topBar.gitBranchSectionLocal'), localBranches)}
         {renderBranchSection('remote', t('topBar.gitBranchSectionRemote'), remoteBranches)}
-        {filteredBranches.isEmpty && (
+        {isEmpty(filteredBranches) && (
           <p className={styles.gitBranchEmpty}>{t('topBar.gitBranchMenuEmpty')}</p>
         )}
       </div>

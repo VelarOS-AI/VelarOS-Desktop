@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
+import { isArray, isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, optionalWhenLazy,toNullable } from '@velaros/core'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import { logRuntime } from '@velaros/core/logger'
 import {
@@ -418,7 +419,7 @@ function repairBlankToolCallIdsByAdjacentResults(
 
   history.forEach((message, messageIndex) => {
     const calls = readPositionalAssistantToolCalls(message, messageIndex)
-    if (calls.isEmpty || calls.every((call) => !!call.toolCallId)) return
+    if (isEmpty(calls) || calls.every((call) => !!call.toolCallId)) return
 
     const results = collectFollowingPositionalToolResults(history, messageIndex)
     if (calls.length !== results.length) return
@@ -487,10 +488,10 @@ function backfillAssistantToolCallNamesFromResults(
   let changedMessages = 0
   const nextHistory = history.map((message, messageIndex) => {
     const calls = readAssistantToolCallNameCandidates(message)
-    if (calls.isEmpty || calls.every((call) => !!call.toolName)) return message
+    if (isEmpty(calls) || calls.every((call) => !!call.toolName)) return message
 
     const references = collectFollowingToolResultNameReferences(history, messageIndex)
-    if (references.isEmpty || !isArray(message.content)) return message
+    if (isEmpty(references) || !isArray(message.content)) return message
 
     const useIdLookup = hasDistinctNonEmptyToolCallIds(calls)
     const resultNameById = new Map<string, string>()
@@ -553,13 +554,13 @@ function readProviderSpecificReasoningText(record: Record<string, unknown>): Nul
   if (
     record.type === 'reasoning' &&
     isString(record.text) &&
-    !record.text.trim().isBlank
+    !isBlank(record.text.trim())
   ) return record.text
 
   if (
     record.type === 'thinking' &&
     isString(record.thinking) &&
-    !record.thinking.trim().isBlank
+    !isBlank(record.thinking.trim())
   ) return record.thinking
 
   return null
@@ -828,7 +829,7 @@ export function isReplayUnsafeAssistantMessage(message: ModelMessage): boolean {
     return !text || isDisplayOnlyEmptyResponseText(text)
   }
 
-  if (!isArray(content) || content.isEmpty) return true
+  if (!isArray(content) || isEmpty(content)) return true
 
   if (
     isTextOnlyAssistantContent(content) &&
@@ -1016,7 +1017,7 @@ function buildStaleBrowserSnapshotStub(toolName: string, serializedValue: string
   try {
     const parsed = JSON.parse(serializedValue) as Record<string, unknown>
     const ref = parsed.ref ?? parsed.payloadRef
-    if (isString(ref) && !ref.isBlank) return JSON.stringify({
+    if (isString(ref) && !isBlank(ref)) return JSON.stringify({
         __contextRef: 'stale-page-snapshot',
         toolName,
         ref,
@@ -1226,7 +1227,7 @@ function enforceAggregateToolResultBudget(
   payloadRefs?: Readonly<Record<string, string>>
 ): AggregateToolResultBudgetResult {
   const references = collectToolResultReferences(history)
-  if (references.isEmpty) return { history, changedMessages: 0, truncatedCount: 0, bytesSaved: 0 }
+  if (isEmpty(references)) return { history, changedMessages: 0, truncatedCount: 0, bytesSaved: 0 }
 
   // 最近 MinRecentToolResultsToProtect 条结果强制豁免，确保当前轮工具输出始终可见。
   const protectedCount = Math.min(MinRecentToolResultsToProtect, references.length)
@@ -1549,7 +1550,7 @@ function rewriteStaleWorkspaceReadsInMessages(
   revisionMap: Readonly<Record<string, string>>,
   externallyTouchedPaths?: ReadonlySet<string>
 ): ModelHistorySanitizationResult {
-  const hasRevisionHints = !Object.keys(revisionMap).isEmpty
+  const hasRevisionHints = !isEmpty(Object.keys(revisionMap))
   const hasExternalTouches = !!externallyTouchedPaths?.size
   if (!hasRevisionHints && !hasExternalTouches) return { history, changedMessages: 0 }
 
@@ -1660,8 +1661,8 @@ export function sanitizeModelHistory(
   const revisionMap = options?.workspaceRevisionByPath ?? {}
   const externalList = options?.workspaceExternallyTouchedPaths
   const externallyTouched =
-    optionalWhenLazy((externalList && !(externalList as string[]).isEmpty), () => new Set(externalList))
-  if (!Object.keys(revisionMap).isEmpty || externallyTouched?.size) {
+    optionalWhenLazy((externalList && !isEmpty((externalList as string[]))), () => new Set(externalList))
+  if (!isEmpty(Object.keys(revisionMap)) || externallyTouched?.size) {
     const staleRewrite = rewriteStaleWorkspaceReadsInMessages(
       workingHistory,
       revisionMap,
@@ -1673,7 +1674,7 @@ export function sanitizeModelHistory(
 
   if (!options?.skipOversizedUserTextSafetyValve) {
     const payloadRefsByMessageIndex = optionalWhenLazy(
-      options?.userTextPayloadRefs && !(options.userTextPayloadRefs as UserTextPayloadReference[]).isEmpty,
+      options?.userTextPayloadRefs && !isEmpty((options.userTextPayloadRefs as UserTextPayloadReference[])),
       () =>
         new Map(
           (options?.userTextPayloadRefs ?? []).map((reference) => [

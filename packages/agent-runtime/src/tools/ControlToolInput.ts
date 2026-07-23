@@ -1,3 +1,4 @@
+import { isEmpty, isFiniteNumber,isPlainObject, isPresent, isString } from '@velaros/core'
 const ReflectToolCallToolName = 'tool_reflect'
 const MaxTimedToolCallTimeoutMs = 10 * 60 * 1_000
 
@@ -18,7 +19,7 @@ type TimedToolCallParseResult =
 
 function parseTimedToolCallInput(args: Record<string, unknown>): TimedToolCallParseResult {
   const rawToolName = args.toolName
-  if (!isString(rawToolName) || rawToolName.trim().isEmpty) return { ok: false, reason: 'toolName must be a non-empty string.' }
+  if (!isString(rawToolName) || isEmpty(rawToolName.trim())) return { ok: false, reason: 'toolName must be a non-empty string.' }
 
   const rawArgs = args.args
   if (isPresent(rawArgs) && !isPlainObject(rawArgs)) return { ok: false, reason: 'args must be an object when provided.' }
@@ -34,7 +35,7 @@ function parseTimedToolCallInput(args: Record<string, unknown>): TimedToolCallPa
       toolName: rawToolName.trim(),
       args: isPlainObject(rawArgs) ? { ...rawArgs } : {},
       timeoutMs,
-      reason: isString(rawReason) && !rawReason.trim().isEmpty ? rawReason.trim() : null,
+      reason: isString(rawReason) && !isEmpty(rawReason.trim()) ? rawReason.trim() : null,
     },
   }
 }

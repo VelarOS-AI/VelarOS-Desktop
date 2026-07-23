@@ -8,6 +8,7 @@ import {
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { isEmpty,isNull } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Progress } from '@velaros/ui/primitives/display/Progress'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
@@ -123,7 +124,7 @@ function AuthorizedPluginMarketplacePanel(): ReactElement {
           </SettingsCard>
         )}
 
-        {!model.stateMessage && model.plugins.isEmpty && (
+        {!model.stateMessage && isEmpty(model.plugins) && (
           <SettingsCard>
             <div className={styles.stateRow}>
               {model.loading

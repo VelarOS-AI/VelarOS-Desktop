@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { isEmpty,isPresent, Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 
@@ -73,7 +74,7 @@ export function useBatchEditPreviews({
         .filter(isPresent)
       const getFileChangePreview = capabilities.getFileChangePreview
 
-      if (!sessionId || previewRequests.isEmpty || !getFileChangePreview) {
+      if (!sessionId || isEmpty(previewRequests) || !getFileChangePreview) {
         if (!isBatchEditPreviewGenerationActive(generation)) return
 
         setPreviews(new Map())
@@ -177,7 +178,7 @@ export function useBatchEditPreviews({
       if (
         !sessionId ||
         !entry.changeIds ||
-        entry.changeIds.isEmpty ||
+        isEmpty(entry.changeIds) ||
         togglingEntryKey ||
         !restoreFileChange ||
         !rollbackFileChange

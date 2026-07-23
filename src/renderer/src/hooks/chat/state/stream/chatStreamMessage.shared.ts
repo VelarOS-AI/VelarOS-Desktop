@@ -1,3 +1,4 @@
+import { isNonBlankString, last } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatSession } from '@hooks/chat'
@@ -72,7 +73,7 @@ export function appendAssistantBlock(
   session: ChatSession,
   block: ChatMessage['blocks'][number]
 ): ChatSession {
-  const lastMessage = session.messages.last
+  const lastMessage = last(session.messages)
 
   if (!lastMessage || lastMessage.role !== 'assistant') return appendAssistantMessage(session, createAssistantMessage([block]))
 

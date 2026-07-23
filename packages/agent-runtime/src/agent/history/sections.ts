@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty, isString } from '@velaros/core'
+
 import {
   CompactionSummaryInstruction,
   CompactionSummaryMarker,
@@ -133,13 +135,13 @@ class SummarySectionsHelper {
 
   /** 判断摘要分段中是否至少包含一条有效内容。 */
   public hasSummarySections(sections: SummarySections): boolean {
-    return SummarySectionOrder.some((key) => !sections[key].isEmpty)
+    return SummarySectionOrder.some((key) => !isEmpty(sections[key]))
   }
 
   /** 把摘要分段渲染成可注入模型历史的压缩摘要文本。 */
   public buildCompactionSummaryText(sections: SummarySections): LooseOptional<string> {
     const lines = this.renderSummarySections(sections)
-    if (lines.isEmpty) return null
+    if (isEmpty(lines)) return null
 
     return [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...lines].join('\n')
   }
@@ -187,7 +189,7 @@ class SummarySectionsHelper {
 
     SummarySectionOrder.forEach((key) => {
       const selectedItems = this.selectSummarySectionItems(key, sections[key])
-      if (selectedItems.isEmpty) return
+      if (isEmpty(selectedItems)) return
 
       const value = this.buildSummarySectionValue(key, selectedItems)
       if (!value) return
@@ -204,7 +206,7 @@ class SummarySectionsHelper {
   ): LooseOptional<string> {
     let currentItems = [...items]
 
-    while (!currentItems.isEmpty) {
+    while (!isEmpty(currentItems)) {
       const joined = currentItems.join(' | ')
       if (joined.length <= SummarySectionLineLengths[key]) return joined
 
@@ -267,7 +269,7 @@ class SummarySectionsHelper {
       item.includes('/') || /\.[A-Za-z0-9]{1,10}$/.test(item)
     const explicitFiles = items.filter(looksLikeExplicitFile)
     const moduleNames = items.filter((item) => !looksLikeExplicitFile(item))
-    const selected = !explicitFiles.isEmpty
+    const selected = !isEmpty(explicitFiles)
       ? explicitFiles.slice(0, maxItems)
       : []
 

@@ -5,6 +5,7 @@ import {
   readStringArray,
 } from '@utils'
 
+import { isBlank, isEmpty, isFalse, isFiniteNumber, isNonBlankString,isPresent } from '@velaros/core'
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
@@ -70,7 +71,7 @@ function compactPath(path: string, maxSegments = 2): string {
   const normalized = platformCompatibility.normalizePathTextForComparison(path)
   const segments = normalized.split('/').filter((value) => !!value)
 
-  if (segments.isEmpty) return path
+  if (isEmpty(segments)) return path
 
   if (segments.length <= maxSegments) return segments.join('/')
 
@@ -117,7 +118,7 @@ function formatCliArgToken(token: string): string {
 }
 
 function formatCliArgvPreview(argv: string[]): Nullable<string> {
-  if (argv.isEmpty) return null
+  if (isEmpty(argv)) return null
 
   const parts: string[] = []
   let redactNextValue = false
@@ -150,7 +151,7 @@ function formatCategory(categoryId: string, locale?: AppLocale): string {
 }
 
 function formatCategories(categories: string[], locale?: AppLocale): Nullable<string> {
-  if (categories.isEmpty) return null
+  if (isEmpty(categories)) return null
 
   const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
   return categories.map((category) => formatCategory(category, locale)).join(separator)
@@ -167,7 +168,7 @@ function formatToolSpaceTarget(target: string, locale?: AppLocale): string {
 }
 
 function formatToolSpaceTargets(targets: string[], locale?: AppLocale): Nullable<string> {
-  if (targets.isEmpty) return null
+  if (isEmpty(targets)) return null
 
   const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
   return targets.map((target) => formatToolSpaceTarget(target, locale)).join(separator)
@@ -178,7 +179,7 @@ function getToolReadSkillNames(toolName: string, args: Nullable<Record<string, a
 
   return readStringArray(args, 'ids')
     .map((id) => id.trim().replace(/^skill:/iu, '').trim())
-    .filter((id) => !id.isBlank)
+    .filter((id) => !isBlank(id))
 }
 
 function formatToolReadSkillNames(
@@ -187,7 +188,7 @@ function formatToolReadSkillNames(
   locale?: AppLocale
 ): Nullable<string> {
   const skillNames = getToolReadSkillNames(toolName, args)
-  if (skillNames.isEmpty) return null
+  if (isEmpty(skillNames)) return null
 
   const separator = locale ? translateMessage(locale, 'common.shortListSeparator') : ', '
   return skillNames.join(separator)
@@ -205,7 +206,7 @@ function getPrimaryArgPreview(
     readString(args, 'fromPath'),
     readString(args, 'toPath'),
   ]
-    .filter((value): value is string => !!value && !value.isBlank)
+    .filter((value): value is string => !!value && !isBlank(value))
     .map((value) => formatPath(value, pathFormatter))[0]
 
   if (pathPreview) return pathPreview
@@ -220,7 +221,7 @@ function getPrimaryArgPreview(
     readString(args, 'url'),
     readString(args, 'application'),
     readString(args, 'title'),
-  ].find((value): value is string => !!value && !value.isBlank)
+  ].find((value): value is string => !!value && !isBlank(value))
 
   if (textPreview) return normalizeInline(textPreview)
 
@@ -267,13 +268,13 @@ export function getToolDetailItems(
     readString(args, 'title'),
   ]
   const pushDetail = (detail: Nullable<string>): void => {
-    if (!detail || detail.isBlank || details.includes(detail)) return
+    if (!detail || isBlank(detail) || details.includes(detail)) return
 
     details.push(detail)
   }
 
   getToolReadSkillNames(block.toolName, args).forEach(pushDetail)
-  if (!details.isEmpty) return details
+  if (!isEmpty(details)) return details
 
   readStringArray(args, 'paths').forEach((path) => pushDetail(formatPath(path, cwdFormatter)))
   pathValues.forEach((path) => pushDetail(path ? formatPath(path, cwdFormatter) : null))
@@ -284,7 +285,7 @@ export function getToolDetailItems(
     pushDetail(formatToolSpaceTarget(target, locale))
   )
 
-  if (!details.isEmpty) return details
+  if (!isEmpty(details)) return details
 
   textValues.forEach((text) => pushDetail(text ? normalizeInline(text) : null))
 
@@ -437,14 +438,14 @@ export function getToolDescription(
   if (block.error) {
     const compactError = truncateInline(block.error, 88)
     const description = [detail, compactError].filter((value) => !!value).join(' · ')
-    return description.isBlank ? compactError : description
+    return isBlank(description) ? compactError : description
   }
 
   if (block.isRunning) return detail ?? staticDescription ?? translateMessage(locale, 'toolSummary.running')
 
   const resultSummary = getToolResultSummary(block, locale)
   const description = [detail, resultSummary].filter((value) => !!value).join(' · ')
-  if (!description.isBlank) return description
+  if (!isBlank(description)) return description
   if (!isPresent(staticDescription)) return undefined
   return staticDescription
 }
@@ -459,7 +460,7 @@ export function getToolGroupPreview(
     .filter((value): value is string => isNonBlankString(value))
     .filter((value, index, items) => items.indexOf(value) === index)
 
-  if (previews.isEmpty) return undefined
+  if (isEmpty(previews)) return undefined
 
   const primary = previews[0]
   return blocks.length > 1

@@ -19,6 +19,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isBlank, isFalse, isPresent } from '@velaros/core'
 import { ChatProviderPresets, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import { Result } from '@velaros/core/result'
 import type {
@@ -305,7 +306,7 @@ export function WorkbenchSettingsDialog({
     const seen = new Set([''])
     const appendOption = (value: string, label = value): void => {
       const model = value.trim()
-      if (model.isBlank || seen.has(model)) return
+      if (isBlank(model) || seen.has(model)) return
 
       seen.add(model)
       options.push({ value: model, label: label.trim() || model })

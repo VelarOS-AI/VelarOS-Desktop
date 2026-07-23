@@ -18,6 +18,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isPresent } from '@velaros/core'
 import type { WorkbenchReadFileResult } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'

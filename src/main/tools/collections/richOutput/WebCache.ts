@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
+import { Log } from '@velaros/core'
+
 const SourceCacheMaxItems = 300
 const SourceCacheTtlMs = 6 * 60 * 60 * 1000
 const log = Log.tag('WebSourceCache')

@@ -1,3 +1,4 @@
+import { isPresent, isString, Log, stringifyPretty } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
 import { translateMessage } from '@/i18n'
@@ -14,7 +15,7 @@ export function formatUnknownPayload(value: any): string {
   if (!isPresent(value)) return '—'
   if (isString(value)) return value
   try {
-    return JSON.stringifyPretty(value)
+    return stringifyPretty(value)
   } catch (error) {
     log.debug('序列化工具展示 payload 失败，使用字符串兜底', {
       error: String(error),

@@ -1,3 +1,4 @@
+import { toNullable } from '@velaros/core'
 import type {
   SystemCapabilityId,
   SystemIntegrationDescriptor,

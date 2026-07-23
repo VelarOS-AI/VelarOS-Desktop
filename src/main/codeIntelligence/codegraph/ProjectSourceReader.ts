@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 

@@ -1,4 +1,5 @@
 
+import { isArray,isEmpty, isPlainObject, isPresent, isString, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import {
@@ -254,7 +255,7 @@ export class ToolExecutor {
       const promises = this.tools
         .filter((tool) => tool.status === 'executing' && tool.promise)
         .map((tool) => tool.promise!)
-      if (promises.isEmpty) {
+      if (isEmpty(promises)) {
         // 不变量：只要 hasPending=true，drainQueue 之后必定有处于 executing 的工具
         // （否则就一直没人会 done）。走到这里意味着调度器/canRun 出现 bug，例如
         // 队列里全是 unsafe 但被自己阻塞、或某轮 race 条件导致 promise 字段被清空。
@@ -310,7 +311,7 @@ export class ToolExecutor {
 
   private canRun(isConcurrencySafe: boolean): boolean {
     const executing = this.tools.filter((t) => t.status === 'executing')
-    if (executing.isEmpty) return true
+    if (isEmpty(executing)) return true
     return (
       isConcurrencySafe &&
       executing.every((t) => t.isConcurrencySafe) &&
@@ -798,7 +799,7 @@ export class ToolExecutor {
         interruptPendingTools: true,
       })
       this.providerTurnSnapshotEmitted = true
-      if (!completion.interruptedToolCallIds.isEmpty) {
+      if (!isEmpty(completion.interruptedToolCallIds)) {
         log.warn('provider turn snapshot interrupted pending tools', {
           toolCallIds: completion.interruptedToolCallIds,
         })
@@ -866,14 +867,14 @@ export class ToolExecutor {
   private applyRepeatedFailureBatchGuard(results: ToolResult[]): void {
     const currentResults = results.slice(this.failureBatchResultCursor)
     this.failureBatchResultCursor = results.length
-    if (currentResults.isEmpty) {
+    if (isEmpty(currentResults)) {
       this.loopGuard.recordFailureBatch([])
       return
     }
 
     const failureBatch = this.toLoopGuardFailureBatch(currentResults)
     const message = this.loopGuard.recordFailureBatch(failureBatch)
-    if (!message || currentResults.isEmpty) return
+    if (!message || isEmpty(currentResults)) return
 
     const target = currentResults[0]!
     const reason = [target.error, `[loop guard] ${message}`].filter(isString).join('\n\n')
@@ -885,7 +886,7 @@ export class ToolExecutor {
   private toLoopGuardFailureBatch(
     results: readonly ToolResult[]
   ): Array<{ toolName: string; error: string }> {
-    if (results.isEmpty) return []
+    if (isEmpty(results)) return []
 
     const failures: Array<{ toolName: string; error: string }> = []
     for (const result of results) {

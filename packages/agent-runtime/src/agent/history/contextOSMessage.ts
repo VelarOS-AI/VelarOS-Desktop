@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty,isString, trimmedStringOrEmpty } from '@velaros/core'
+
 /**
  * 上下文系统压缩流水线产物的中文标记常量。
  *
@@ -157,7 +159,7 @@ export function buildContextOSGeneratedAssistantMessage(parts: {
     .map((value) => (trimmedStringOrEmpty(value)))
     .filter((value) => value.length > 0)
 
-  if (blocks.isEmpty) return null
+  if (isEmpty(blocks)) return null
 
   return {
     role: 'assistant',

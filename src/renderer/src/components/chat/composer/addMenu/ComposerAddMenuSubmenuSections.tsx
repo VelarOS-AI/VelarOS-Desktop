@@ -1,6 +1,7 @@
 import { type PointerEvent, type ReactElement, useEffect, useState } from 'react'
 import { CaretRightIcon, ChatsCircleIcon, CheckIcon, FileCodeIcon } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import { cn } from '@velaros/ui/lib/cn'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import {
@@ -57,7 +58,7 @@ export function ComposerAddMenuSubmenuSections({
     (option) => option.id === 'office' || !isOfficeDetailPluginOption(option)
   )
   const officeDetailOptions = pluginOptions.filter(isOfficeDetailPluginOption)
-  const showOfficeDetailMenu = activePluginDetailId === 'office' && !officeDetailOptions.isEmpty
+  const showOfficeDetailMenu = activePluginDetailId === 'office' && !isEmpty(officeDetailOptions)
 
   useEffect(() => {
     if (activeSubmenuId !== 'plugins') setActivePluginDetailId(null)
@@ -138,7 +139,7 @@ export function ComposerAddMenuSubmenuSections({
                 {selected && (
                   <CheckIcon size={11} weight="bold" className={styles.composerPluginCheck} />
                 )}
-                {option.id === 'office' && !officeDetailOptions.isEmpty && (
+                {option.id === 'office' && !isEmpty(officeDetailOptions) && (
                   <CaretRightIcon size={11} className={styles.composerPluginDisclosure} />
                 )}
               </button>

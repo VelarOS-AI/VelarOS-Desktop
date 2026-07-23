@@ -15,6 +15,7 @@ import {
 } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 
+import { isObject, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchCreateEntryRequest,

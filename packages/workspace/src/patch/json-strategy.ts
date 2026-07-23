@@ -1,4 +1,4 @@
-import { isPresent } from "@velaros/core";
+import { isArray, isEmpty, isPresent, optionalWhen, stringifyPretty } from "@velaros/core";
 
 import { WorkspaceError } from "../errors.js";
 import type { PreparedPatch } from "../types/edit.js";
@@ -8,14 +8,14 @@ import { id } from "../utils/id.js";
 import { countChangedLines } from "../utils/text.js";
 
 function pointerParts(pointer: string): string[] {
-  if (pointer.isEmpty) return [];
+  if (isEmpty(pointer)) return [];
   if (!pointer.startsWith("/")) throw new WorkspaceError("INVALID_INPUT", `JSON pointer 无效：${pointer}`);
   return pointer.slice(1).split("/").map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
 }
 
 function setAt(root: any, pointer: string, value: any, mode: "add" | "replace" | "remove") {
   const parts = pointerParts(pointer);
-  if (parts.isEmpty) return optionalWhen(!(mode === "remove"), value);
+  if (isEmpty(parts)) return optionalWhen(!(mode === "remove"), value);
   let cur = root;
   for (let i = 0; i < parts.length - 1; i++) {
     const key = parts[i];
@@ -58,7 +58,7 @@ export function jsonPatchStrategy(): PatchStrategy {
         }
         data = setAt(data, p.path, p.value, p.op);
       }
-      const newContent = `${JSON.stringifyPretty(data)}\n`;
+      const newContent = `${stringifyPretty(data)}\n`;
       const diff = unifiedDiff(snap.path, snap.content, newContent);
       const changedLines = countChangedLines(diff);
       const prepared: PreparedPatch = {

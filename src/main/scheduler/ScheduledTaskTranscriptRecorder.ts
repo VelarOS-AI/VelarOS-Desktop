@@ -9,6 +9,7 @@
  *
  * 纯内存、无 IO、无 React，便于单测。failsafe：未知/无关事件忽略；序列化失败兜底为占位串。
  */
+import { isString } from '@velaros/core'
 import type { AgentEvent, ScheduledTaskTranscriptBlock } from '@velaros/core/types'
 
 /** 序列化工具结果为字符串，避免大对象/不可序列化值进入 transcript。 */

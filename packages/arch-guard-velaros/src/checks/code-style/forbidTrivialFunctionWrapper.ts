@@ -2,58 +2,64 @@ import ts from 'typescript'
 
 import { type CheckReportSection, defineCheck } from '@velaros/arch-guard'
 
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf } from './_shared'
+import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from './_shared'
 
 /**
- * 禁止「仅把参数按序透传给另一函数」的无意义具名封装（`export function f(a){return g(a)}`）。
+ * 禁止「仅把参数按序透传给另一函数」的无意义具名封装（`function f(a){return g(a)}`）。
  * 请改为在调用方直接使用目标函数，或使用 `export { g as f } from` 等再导出（不产生多余栈帧）。
+ *
+ * 覆盖面（宪章 §12.5「无域语义的一行转发函数禁止」）：
+ *   - export / default 的 `function` 声明。
+ *   - **任意** `const x = (…) => impl(…)` / `const x = function(…){ return impl(…) }`——
+ *     不再局限于 export 顶层，local const 箭头转发同样计入（普查盲区）。
+ * async / 解构参数 / rest / 走向 import 值或方法调用的边界薄封装保守跳过。
  */
 const forbidTrivialFunctionWrapper = defineCheck({
   id: 'velaros/code-style/forbid-trivial-function-wrapper',
   title: 'Forbid trivial one-line forwarder functions',
   description:
-    '（建议）禁止仅透传参数的 export 函数；直接调用底层实现或 `export { x as y } from`。async / 解构参数 / rest 等保守跳过。',
+    '禁止仅透传参数的一行转发函数（export function 与任意 const 箭头转发）；直接调用底层实现或 `export { x as y } from`。async / 解构参数 / rest 保守跳过。',
   verifies: [
-    '扫描 export 的 function 与 `export const x = () => …`；体为单 return 调用或箭头表达式直接调用。',
+    '扫描 export 的 function 与任意 `const x = () => …`（含 local）；体为单 return 调用或箭头表达式直接调用。',
     '仅当实参与形参个数相同且第 i 个实参为与第 i 个形参同名的 Identifier 时报告。',
   ],
   tags: ['code-style', 'readability'],
-  defaultSeverity: 'info',
+  defaultSeverity: 'warning',
   run({ context, report }) {
     const section = report.section('Trivial function forward')
     for (const info of collectCodeStyleFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
       const importedValueNames = collectImportedValueNames(sourceFile)
-      for (const stmt of sourceFile.statements) {
-        if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
-          const mods = ts.getCombinedModifierFlags(stmt)
+      walk(sourceFile, (node) => {
+        if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+          const mods = ts.getCombinedModifierFlags(node)
           if (mods & (ts.ModifierFlags.Export | ts.ModifierFlags.Default)) {
             reportIfTrivialForwarder(
               section,
               info.relativePath,
               sourceFile,
-              stmt,
-              stmt.name.text,
+              node,
+              node.name.text,
               importedValueNames
             )
           }
-        } else if (ts.isVariableStatement(stmt)) {
-          if (!hasExportModifier(stmt)) continue
-          for (const decl of stmt.declarationList.declarations) {
-            if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
-            if (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer)) {
-              reportIfTrivialForwarder(
-                section,
-                info.relativePath,
-                sourceFile,
-                decl.initializer,
-                decl.name.text,
-                importedValueNames
-              )
-            }
+          return
+        }
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+          if (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer)) {
+            reportIfTrivialForwarder(
+              section,
+              info.relativePath,
+              sourceFile,
+              node.initializer,
+              node.name.text,
+              importedValueNames
+            )
           }
-        } else if (ts.isExportAssignment(stmt) && !stmt.isExportEquals && stmt.expression) {
-          const expr = stmt.expression
+          return
+        }
+        if (ts.isExportAssignment(node) && !node.isExportEquals && node.expression) {
+          const expr = node.expression
           if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
             reportIfTrivialForwarder(
               section,
@@ -65,16 +71,10 @@ const forbidTrivialFunctionWrapper = defineCheck({
             )
           }
         }
-      }
+      })
     }
   },
 })
-
-function hasExportModifier(stmt: ts.VariableStatement): boolean {
-  const mod = stmt.modifiers
-  if (!mod) return false
-  return mod.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
-}
 
 function functionLikeIsAsync(fn: ts.FunctionLikeDeclaration): boolean {
   const mod = fn.modifiers

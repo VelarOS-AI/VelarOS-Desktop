@@ -13,6 +13,7 @@
  */
 import type { ModelMessage } from 'ai'
 
+import { isBlank, isEmpty, isString,Log } from '@velaros/core'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -103,7 +104,7 @@ export class AgentScheduledTaskRunner {
       }
 
       const config = this.buildAgentConfig(task)
-      const hasModelConfig = !config.provider.isBlank && !config.model.isBlank
+      const hasModelConfig = !isBlank(config.provider) && !isBlank(config.model)
       const missingModelDetail = '尚未配置模型供应商或模型，已跳过本次定时任务。'
       if (!hasModelConfig) {
         this.persistTranscript(task, runId, startedAt, 'skipped', missingModelDetail, recorder)
@@ -472,7 +473,7 @@ export class AgentScheduledTaskRunner {
   ): ModelMessage {
     const text = this.buildTaskPrompt(task, previousLedger)
     const imageAttachments = task.serializedImageAttachments ?? []
-    if (imageAttachments.isEmpty) return { role: 'user', content: text }
+    if (isEmpty(imageAttachments)) return { role: 'user', content: text }
 
     return {
       role: 'user',
@@ -645,8 +646,8 @@ export class AgentScheduledTaskRunner {
 }
 
 function getAbortDetail(signal: AbortSignal): string {
-  if (isString(signal.reason) && !signal.reason.trim().isBlank) return signal.reason
-  if (signal.reason instanceof Error && !signal.reason.message.trim().isBlank)
+  if (isString(signal.reason) && !isBlank(signal.reason.trim())) return signal.reason
+  if (signal.reason instanceof Error && !isBlank(signal.reason.message.trim()))
     return signal.reason.message
   return ScheduledTaskTerminatedDetail
 }

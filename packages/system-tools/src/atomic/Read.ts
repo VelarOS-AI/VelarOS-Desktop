@@ -1,5 +1,6 @@
 import { open } from 'node:fs/promises'
 
+import { isEmpty,isNumber } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import {
@@ -93,7 +94,7 @@ interface AtomicReadResultBuildInput {
 }
 
 function buildAtomicReadResult(input: AtomicReadResultBuildInput): AtomicReadResult {
-  if (input.lines.isEmpty && isNumber(input.totalLines)) {
+  if (isEmpty(input.lines) && isNumber(input.totalLines)) {
     const safeEndLine = Math.min(input.totalLines, input.requestedEndLine)
     if (input.startLine > safeEndLine) {
       throw new AppError(

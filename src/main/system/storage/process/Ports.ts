@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemOpenPortInfo,
@@ -106,7 +107,7 @@ class PortStore {
     const pids = [
       ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => isPresent(pid))),
     ]
-    if (pids.isEmpty) return new Map()
+    if (isEmpty(pids)) return new Map()
 
     const processes = await this.processes.listProcesses({
       pids,
@@ -139,7 +140,7 @@ class PortStore {
   /** 归一化 ports 过滤集合。 */
   private normalizePortSet(options: SystemOpenPortQueryOptions): Nullable<Set<number>> {
     const values = (options.ports ?? []).filter((port) => Number.isInteger(port) && port > 0)
-    return !values.isEmpty ? new Set(values) : null
+    return !isEmpty(values) ? new Set(values) : null
   }
 
   /** 限制端口列表长度。 */

@@ -29,9 +29,7 @@ const requestConfirmationTool: VelaTool<{ message: string }> = {
   permissions: [],
   isConcurrencySafe: () => false,
   execute: async ({ message }, ctx) => {
-    const execution = ctx.execution!
-
-    await execution.awaitConfirmation(message, ctx.abortSignal, {
+    await ctx.approval.awaitConfirmation(message, ctx.abortSignal, {
       requireManualApproval: true,
     })
     return { approved: true }

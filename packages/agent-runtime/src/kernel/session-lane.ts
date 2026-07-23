@@ -1,3 +1,4 @@
+import { isPresent } from '@velaros/core'
 export type KernelInputDelivery = 'queue' | 'steer'
 export type KernelInputRole = 'user' | 'system' | 'assistant' | 'tool'
 export type KernelInputStatus = 'admitted' | 'promoted' | 'cancelled'

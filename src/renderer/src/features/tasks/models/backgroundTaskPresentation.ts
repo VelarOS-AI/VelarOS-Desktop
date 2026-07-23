@@ -1,3 +1,4 @@
+import { isBlank } from '@velaros/core'
 type BackgroundTaskDurationTranslate = (
   key: 'status.elapsedSeconds' | 'status.elapsedMinutesSeconds' | 'status.elapsedHoursMinutes',
   params: Record<string, string | number>
@@ -20,7 +21,7 @@ export function getSidebarBackgroundTaskSessionIds(
   for (const group of folderGroups) {
     for (const member of group.members) {
       const sessionId = member.memberSessionId.trim()
-      if (sessionId.isBlank || seen.has(sessionId)) continue
+      if (isBlank(sessionId) || seen.has(sessionId)) continue
 
       seen.add(sessionId)
       sessionIds.push(sessionId)

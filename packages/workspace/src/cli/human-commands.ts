@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { isArray, isFiniteNumber, isNonBlankString, isString,isUndefined, optionalWhen, stringifyPretty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import type { Workspace } from '../core/workspace.js'
@@ -234,7 +235,7 @@ function commandResult(
 }
 
 function jsonCommandResult(command: WorkspaceCliCommand, result: any): HumanWorkspaceCommandResult {
-  return commandResult(command, result, `${JSON.stringifyPretty(result)}\n`)
+  return commandResult(command, result, `${stringifyPretty(result)}\n`)
 }
 
 function humanCommands(): WorkspaceCliCommand[] {

@@ -8,6 +8,7 @@ import {
   readSourcePayload,
   splitInlineReasoningTagDelta,
 } from '@velaros/agent-runtime'
+import { Log } from '@velaros/core'
 import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'

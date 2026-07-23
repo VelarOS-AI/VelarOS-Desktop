@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { UserActionCard as UserActionCardType, UserActionCardResult } from '@velaros/core/types'
 
 import type { ChatRuntimeState } from '@hooks/chat'
@@ -42,7 +43,7 @@ export function useAwaitingConfirmationUserActionCards({
     return cards
   }, [isAwaitingConfirmation, runtime.awaitingConfirmationUserActionCards])
   const activeUserActionCardIds = useMemo(() => {
-    if (activeUserActionCards.isEmpty) return EmptyUserActionCardIds
+    if (isEmpty(activeUserActionCards)) return EmptyUserActionCardIds
 
     return activeUserActionCards.map((card) => card.id)
   }, [activeUserActionCards])
@@ -55,7 +56,7 @@ export function useAwaitingConfirmationUserActionCards({
 
   const resolveUserActionCard = useCallback(
     (result: UserActionCardResult): void => {
-      if (!onResolveConfirmation || activeUserActionCardIds.isEmpty) return
+      if (!onResolveConfirmation || isEmpty(activeUserActionCardIds)) return
 
       setUserActionCardResults((current) => {
         if (current[result.cardId]) return current

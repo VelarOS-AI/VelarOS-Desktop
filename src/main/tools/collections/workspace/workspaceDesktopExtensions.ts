@@ -6,6 +6,7 @@
  */
 import { z } from 'zod'
 
+import { isNumber } from '@velaros/core'
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import {
   requiredResultLimit,

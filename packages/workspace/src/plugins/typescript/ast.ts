@@ -1,5 +1,7 @@
 import * as ts from 'typescript'
 
+import { isUndefined } from '@velaros/core'
+
 import type { SymbolInfo } from '../../types/adapter.js'
 import type { Range } from '../../types/common.js'
 import { sha256 } from '../../utils/hash.js'

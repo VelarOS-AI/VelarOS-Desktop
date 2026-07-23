@@ -1,3 +1,4 @@
+import { Log } from '@velaros/core'
 import {
   clampWorkbenchPaneSize,
 } from '@velaros/core/constants/workbenchViewport'

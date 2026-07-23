@@ -13,6 +13,7 @@ import {
   type WorkspaceEnvelopeResult,
 } from '@velaros/agent-runtime'
 import { ComputerSidecarManager } from '@velaros/computer-runtime'
+import { isEmpty,isPresent, isTrue, Log, optionalWhen, optionalWhenLazy, toNullable } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   DefaultExecutionWallClockDeadlineMs,
@@ -707,7 +708,7 @@ class AgentRunner {
         // 执行结束后保存换页驻留集(pageOut/租约到期的自然不在集合里,不会复活)。
         const pagedInToolNames = codingSession.getBudgetOverrideToolNames()
         const pagedInCategories = codingSession.getBudgetOverrideToolCategories()
-        if (!pagedInToolNames.isEmpty || !pagedInCategories.isEmpty) {
+        if (!isEmpty(pagedInToolNames) || !isEmpty(pagedInCategories)) {
           this.sessionPageInRegistry.set(approvalRegistryKey, {
             toolNames: new Set(pagedInToolNames),
             categories: new Set<ToolCategoryId>(pagedInCategories),
@@ -717,7 +718,7 @@ class AgentRunner {
         }
         // 执行结束后按本轮最新集合覆盖授权注册表；空集合表示清掉旧授权。
         const approvedNow = codingSession.getSessionApprovedToolCategories()
-        if (!approvedNow.isEmpty) {
+        if (!isEmpty(approvedNow)) {
           this.sessionApprovalRegistry.set(
             approvalRegistryKey,
             new Set<ToolCategoryId>(approvedNow)

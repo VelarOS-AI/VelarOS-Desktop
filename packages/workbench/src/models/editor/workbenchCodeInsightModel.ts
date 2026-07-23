@@ -1,3 +1,4 @@
+import { isPresent } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchRunCommandResult,

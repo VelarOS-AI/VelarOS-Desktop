@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 
+import { isEmpty,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { WorkspaceGitLineStats } from '@velaros/core/types'
 
@@ -146,10 +147,10 @@ class GitLineStats {
 
   /** 统计文本行数；末尾换行不额外算空行。 */
   private countTextLines(content: string): number {
-    if (content.isEmpty) return 0
+    if (isEmpty(content)) return 0
 
     const lines = content.split(/\r\n|\r|\n/)
-    return lines[lines.length - 1].isEmpty ? lines.length - 1 : lines.length
+    return isEmpty(lines[lines.length - 1]) ? lines.length - 1 : lines.length
   }
 
   /** 合并两份行数统计。 */

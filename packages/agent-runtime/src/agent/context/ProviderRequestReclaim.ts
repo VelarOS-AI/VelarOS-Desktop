@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isString } from '@velaros/core'
+
 import {
   CompactionSummaryMarker,
   DynamicHandlesInstruction,

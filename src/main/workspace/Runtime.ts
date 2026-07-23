@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { BrowserWindow } from 'electron'
 
+import { isObject, isString,Log } from '@velaros/core'
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 

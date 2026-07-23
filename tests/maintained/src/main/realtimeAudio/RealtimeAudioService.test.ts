@@ -18,6 +18,7 @@ import {
 } from '../../../../../src/main/realtimeAudio/Service'
 import type { CloudSecureStorageAdapter } from '../../../../../src/main/storage/account/CloudAccountTokenStore'
 import { RealtimeAudioCredentialStore } from '../../../../../src/main/storage/speech/RealtimeAudioCredentialStore'
+import { isBlank } from '@velaros/core'
 
 class MemoryConfigStore {
   public value: ConfigStoreShape
@@ -47,7 +48,7 @@ class MemoryCredentialStore {
     value: string
   ): Promise<void> {
     const apiKey = value.trim()
-    if (apiKey.isBlank) delete this.apiKeys[provider]
+    if (isBlank(apiKey)) delete this.apiKeys[provider]
     else this.apiKeys[provider] = apiKey
   }
 }

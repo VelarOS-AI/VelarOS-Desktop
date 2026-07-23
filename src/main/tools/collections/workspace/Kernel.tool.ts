@@ -14,6 +14,7 @@
  * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
  */
 
+import { isArray, isEmpty,isNonBlankString, optionalWhen, toOptional } from '@velaros/core'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 import { executeWorkspaceRead } from '@velaros/workspace'
 
@@ -180,7 +181,7 @@ const workspaceSearch = defineDesktopWorkspaceTool(
         query: input.query,
         regex: input.regex,
         maxResults: input.maxResults,
-        include: optionalWhen(!include.isEmpty, include),
+        include: optionalWhen(!isEmpty(include), include),
         exclude,
         excludeGitignored: input.excludeGitignored,
         root: input.path,
@@ -488,7 +489,7 @@ const workspaceDiff = defineDesktopWorkspaceTool(
       },
     },
     execute: async ({ input, kernel }) => {
-      if (input.sessionTransactionIds && !input.sessionTransactionIds.isEmpty) {
+      if (input.sessionTransactionIds && !isEmpty(input.sessionTransactionIds)) {
         const results = await Promise.all(
           input.sessionTransactionIds.map((transactionId) => kernel.diff({ transactionId }))
         )

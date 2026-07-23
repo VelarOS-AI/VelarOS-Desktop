@@ -1,5 +1,6 @@
 import { open, stat } from 'node:fs/promises'
 
+import { isEmpty } from '@velaros/core'
 import type {
   SystemCommandRunRecord,
   SystemRecentLogEntry,
@@ -27,7 +28,7 @@ class LogStore {
   public async readRecentLogs(options: SystemRecentLogQueryOptions = {}): Promise<SystemRecentLogEntry[]> {
     const limit = this.normalizeLimit(options.limit)
     const sources = new Set(
-      !options.sources || options.sources.isEmpty
+      !options.sources || isEmpty(options.sources)
         ? options.sources
         : (['background-task', 'command-run', 'application'] as const)
     )

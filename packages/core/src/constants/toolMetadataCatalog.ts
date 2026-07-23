@@ -8,6 +8,7 @@ import type {
   ToolMetadata,
   ToolRenderKind,
 } from '../types'
+import { toNullable } from '../utils/nullish.js'
 
 import { WorkspaceKernelToolNames } from './workspaceToolNames'
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { isNonBlankString } from '@velaros/core'
 import type {
   VelarHookEvent,
   VelarHookEventInput,

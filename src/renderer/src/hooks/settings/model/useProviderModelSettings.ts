@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { AppError,isBlank, isEmpty, isObject, isPresent, toNullable } from '@velaros/core'
 import {
   type ChatProviderPreset,
   ChatProviderPresets,
@@ -141,7 +142,7 @@ export function shouldDisableProviderModelSelection({
   apiKey: string
   apiKeyOptional?: boolean
 }): boolean {
-  return !apiKeyOptional && apiKey.trim().isBlank
+  return !apiKeyOptional && isBlank(apiKey.trim())
 }
 
 function createProviderModelCatalogSignature({
@@ -155,7 +156,7 @@ function createProviderModelCatalogSignature({
     provider,
     apiKeyHash: hashModelCatalogSignaturePart(apiKey.trim()),
     baseURL: baseURL.trim(),
-    adapter: adapterSource.isBlank
+    adapter: isBlank(adapterSource)
       ? null
       : {
           providerId: adapter?.providerId?.trim() ?? '',
@@ -181,7 +182,7 @@ export function getCachedProviderModelCatalog({
   if (entry.signature !== signature) return null
   if (entry.catalog.provider !== provider) return null
   if (entry.catalog.source !== 'remote') return null
-  if (entry.catalog.models.isEmpty || isPresent(entry.catalog.error)) return null
+  if (isEmpty(entry.catalog.models) || isPresent(entry.catalog.error)) return null
   if (now - entry.cachedAt >= ProviderModelCatalogCacheTtlMs) return null
 
   return entry.catalog
@@ -228,7 +229,7 @@ function rememberProviderModelCatalog(
   catalog: ProviderModelCatalog
 ): void {
   if (catalog.source !== 'remote') return
-  if (catalog.models.isEmpty || isPresent(catalog.error)) return
+  if (isEmpty(catalog.models) || isPresent(catalog.error)) return
 
   providerModelCatalogCacheStore.update((cache) =>
     writeProviderModelCatalogCacheEntry({
@@ -558,7 +559,7 @@ export function useProviderModelSettings({
   const providerValidationActionDisabled =
     currentProviderValidationState?.status === 'checking' ||
     (currentProviderValidationState?.status !== 'valid' &&
-      apiKeyValue.isBlank &&
+      isBlank(apiKeyValue) &&
       !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
@@ -625,7 +626,7 @@ export function useProviderModelSettings({
   const handleApiKeyBlur = useCallback((): void => {
     if (
       providerPreset.apiKeyOptional ||
-      apiKeyValue.isBlank ||
+      isBlank(apiKeyValue) ||
       currentProviderValidationState?.status === 'valid'
     )
       return

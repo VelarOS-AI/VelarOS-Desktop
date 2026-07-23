@@ -1,6 +1,7 @@
 import { type BrowserWindow } from 'electron'
 
 import type { KernelBackgroundJobManager } from '@velaros/agent-runtime'
+import { first,isArray, isBlank, isNonBlankString, isObject, isPlainObject, isPresent, isString, Log, toNullable, toOptional, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -265,8 +266,8 @@ class ChatService {
     const latestUserMessage = [...payload.messages]
       .reverse()
       .find((message) => message?.role === 'user')
-    const query = latestUserMessage?.textBlocks?.first?.trim() ?? ''
-    if (query.isBlank) return
+    const query = first(latestUserMessage?.textBlocks ?? [])?.trim() ?? ''
+    if (isBlank(query)) return
 
     this.memoryTurnRecall.notifyUserMessage({
       sessionId: payload.sessionId,
@@ -575,7 +576,7 @@ class ChatService {
     payload: ChatTranslateThinkingRequest
   ): Promise<ChatTranslateThinkingResponse> {
     const sourceText = payload.text.trim()
-    if (sourceText.isBlank) {
+    if (isBlank(sourceText)) {
       throw new AppError('VALIDATION', '没有可翻译的思考过程。')
     }
 
@@ -606,11 +607,11 @@ class ChatService {
         },
       }),
       modelRequestOptions: runtime.modelRequestOptions,
-      sourceText: sourceText.truncate(ThinkingTranslationMaxChars),
+      sourceText: truncate(sourceText, ThinkingTranslationMaxChars),
       targetLanguage,
     })
     const normalizedText = translatedText.trim()
-    if (normalizedText.isBlank) {
+    if (isBlank(normalizedText)) {
       throw new AppError('INTERNAL', '模型没有返回翻译结果。')
     }
 
@@ -623,7 +624,7 @@ class ChatService {
     payload: ChatSummarizeForHandoffRequest
   ): Promise<ChatSummarizeForHandoffResponse> {
     const transcript = payload.transcript.trim()
-    if (transcript.isBlank) {
+    if (isBlank(transcript)) {
       throw new AppError('VALIDATION', '没有可用于生成续跑简报的对话内容。')
     }
 
@@ -659,7 +660,7 @@ class ChatService {
               },
             }),
             modelRequestOptions: runtime.modelRequestOptions,
-            transcript: transcript.truncate(HandoffBriefMaxChars),
+            transcript: truncate(transcript, HandoffBriefMaxChars),
             workspaceHint: payload.workspaceHint?.trim() || undefined,
             locale: payload.locale,
             maxRetries: AiSdkMaxRetries,
@@ -672,7 +673,7 @@ class ChatService {
         }
       )
       const normalizedBrief = brief.trim()
-      if (normalizedBrief.isBlank) {
+      if (isBlank(normalizedBrief)) {
         throw new AppError('INTERNAL', '模型没有返回续跑简报。')
       }
       return { brief: normalizedBrief }
@@ -690,7 +691,7 @@ class ChatService {
     payload: ChatGenerateSuggestionsRequest
   ): Promise<ChatGenerateSuggestionsResponse> {
     const transcript = payload.transcript?.trim() ?? ''
-    if (payload.phase === 'next-turn' && transcript.isBlank) {
+    if (payload.phase === 'next-turn' && isBlank(transcript)) {
       throw new AppError('VALIDATION', '没有可用于生成下一步建议的对话内容。')
     }
 
@@ -749,7 +750,7 @@ class ChatService {
       payload.phase === 'next-turn'
         ? `Recent conversation:\n${transcript.slice(-ChatSuggestionTranscriptMaxChars)}`
         : '',
-    ].filter((section) => !section.isBlank)
+    ].filter((section) => !isBlank(section))
 
     const timers = new TimerScope({ name: 'ChatService.generateSuggestions' })
     try {

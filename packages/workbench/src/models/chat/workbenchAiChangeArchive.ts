@@ -1,3 +1,4 @@
+import { isEmpty, isPresent, toNullable } from '@velaros/core'
 import type {
   ChatMessage,
   SystemFileChangePreviewResult,
@@ -352,10 +353,10 @@ function buildConversation(
           .sort((left, right) => left.path.localeCompare(right.path, 'en')),
       })
     )
-    .filter((round) => !round.entries.isEmpty)
+    .filter((round) => !isEmpty(round.entries))
     .reverse()
 
-  if (visibleRounds.isEmpty) return null
+  if (isEmpty(visibleRounds)) return null
 
   return {
     id: folder.id,

@@ -1,4 +1,4 @@
-import { isFalse } from '@velaros/core'
+import { isBlank,isFalse, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemConfig,
@@ -78,7 +78,7 @@ class SystemNotificationService {
     request: SystemNotificationRequest
   ): Nullable<CreateSystemNotificationInput> {
     const title = request.title.trim()
-    if (title.isBlank) return null
+    if (isBlank(title)) return null
 
     const body = request.body?.trim()
 

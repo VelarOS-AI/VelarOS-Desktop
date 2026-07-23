@@ -1,3 +1,4 @@
+import { isEmpty,isPresent } from '@velaros/core'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 export const TOOL_GROUP_COLLAPSE_MIN = 4
@@ -92,7 +93,7 @@ export function buildToolRenderSegments(
     options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingToolBlocks = (): void => {
-    if (pendingToolBlocks.isEmpty) return
+    if (isEmpty(pendingToolBlocks)) return
 
     const mergedGroups = mergeToolCallGroups(pendingToolBlocks)
 

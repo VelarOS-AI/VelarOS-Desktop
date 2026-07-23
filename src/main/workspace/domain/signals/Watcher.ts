@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { type FSWatcher, watch } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
+import { isEmpty,Log } from '@velaros/core'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { WorkspaceRootService } from '../Roots'
@@ -242,7 +243,7 @@ class WorkspaceFilesystemWatcher {
       for (const sessionId of sessionIds) {
         this.signalsStore.addTouches(sessionId, rootAbs, paths)
       }
-      if (!sessionIds.isEmpty) {
+      if (!isEmpty(sessionIds)) {
         this.notifyFilesChanged({
           rootPath: rootAbs,
           paths: changedPaths,

@@ -2,6 +2,7 @@ import type { Extension, Range, Transaction } from '@codemirror/state'
 import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 
+import { isEmpty } from '@velaros/core'
 import { getWorkbenchComment } from '@velaros/workbench/models/comments/workbenchCommentStore'
 
 /**
@@ -295,7 +296,7 @@ export function createWorkbenchCommentExtension(
     const removed = before.anchors
       .filter((anchor) => !afterIds.has(anchor.id))
       .map((anchor) => anchor.id)
-    if (!removed.isEmpty) options.onAnchorsRemoved(removed)
+    if (!isEmpty(removed)) options.onAnchorsRemoved(removed)
 
     if (update.docChanged) {
       const lineUpdates = after.anchors.map((anchor) => ({
@@ -303,7 +304,7 @@ export function createWorkbenchCommentExtension(
         startLine: update.state.doc.lineAt(anchor.from).number,
         endLine: update.state.doc.lineAt(Math.max(anchor.from, anchor.to - 1)).number,
       }))
-      if (!lineUpdates.isEmpty) options.onAnchorLinesChanged(lineUpdates)
+      if (!isEmpty(lineUpdates)) options.onAnchorLinesChanged(lineUpdates)
     }
   })
 

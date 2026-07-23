@@ -11,6 +11,7 @@
  */
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { isEmpty, isNumber } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatTranscriptNavigationHandle } from '@components/chat/conversation/layout/ChatTranscript'
@@ -73,7 +74,7 @@ function computeSectionStarts(messages: ChatMessage[]): number[] {
   messages.forEach((message, index) => {
     if (message.role === 'user') starts.push(index)
   })
-  if (starts.isEmpty || starts[0] !== 0) starts.unshift(0)
+  if (isEmpty(starts) || starts[0] !== 0) starts.unshift(0)
 
   return starts
 }

@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type { ToolContext } from './Types'
 
 /** coding 工具共用的结果裁剪和改动路径推断 helper。 */
@@ -8,14 +10,14 @@ class CodingToolHelper {
     changedPaths?: string[],
     cwd?: string
   ): Promise<string[]> {
-    if (changedPaths && !changedPaths.isEmpty) {
+    if (changedPaths && !isEmpty(changedPaths)) {
       // 去重后返回，避免验证计划重复处理同一路径。
       return Array.from(new Set(changedPaths))
     }
 
     const snapshot = ctx.codingSession.getSnapshot()
     // 没有 cwd 时可以直接信任当前 coding session 记录的修改路径。
-    if (!cwd && !snapshot.modifiedPaths.isEmpty) return snapshot.modifiedPaths
+    if (!cwd && !isEmpty(snapshot.modifiedPaths)) return snapshot.modifiedPaths
 
     // 传了 cwd 或 session 没记录时，读取 Git 变更作为兜底。
     const changedEntries = cwd

@@ -1,3 +1,4 @@
+import { isEmpty,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -39,7 +40,7 @@ export async function restoreWorkspaceCheckpoint(
   sessionId: string,
   snapshot: WorkspaceCheckpointSnapshot
 ): Promise<boolean> {
-  if (snapshot.roots.isEmpty) return false
+  if (isEmpty(snapshot.roots)) return false
   const result = Result.unwrap(
     await rendererIpc.workspace.restoreWorkspaceCheckpoint({ sessionId, snapshot })
   )
@@ -67,7 +68,7 @@ export async function deleteWorkspaceCheckpoints(
   entries: Array<{ checkpointId: string; snapshot: WorkspaceCheckpointSnapshot }>
 ): Promise<void> {
   for (const entry of entries) {
-    if (entry.snapshot.roots.isEmpty) {
+    if (isEmpty(entry.snapshot.roots)) {
       continue
     }
     try {

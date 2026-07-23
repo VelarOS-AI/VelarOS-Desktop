@@ -1,3 +1,4 @@
+import { isBlank,isString } from '@velaros/core'
 import type {
   ExecutionEventRecord,
   ExecutionRecord,
@@ -55,7 +56,7 @@ function resolveLatestAssistantOutputSummary(
 function normalizeNotificationText(value: unknown): Nullable<string> {
   if (!isString(value)) return null
   const normalized = value.replace(/\s+/g, ' ').trim()
-  return normalized.isBlank ? null : normalized
+  return isBlank(normalized) ? null : normalized
 }
 
 export { buildExecutionNotificationRequest }

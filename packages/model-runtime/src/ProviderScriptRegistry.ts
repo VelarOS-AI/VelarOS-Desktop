@@ -9,6 +9,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
 
+import { isArray, isBlank, isBoolean, isEmpty,isFunction, isPlainObject, isString, optionalWhen, toNullable, toOptional, trimmedStringOrEmpty } from '@velaros/core'
 import { ModelProviderOperationalManifests } from '@velaros/core/constants/modelProviderManifest'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -404,11 +405,11 @@ class ProviderScriptRegistry {
     if (!isArray(scripts)) return []
 
     return scripts.flatMap((entry): string[] => {
-      if (isString(entry)) return entry.trim().isBlank ? [] : [entry.trim()]
+      if (isString(entry)) return isBlank(entry.trim()) ? [] : [entry.trim()]
       if (!isPlainObject(entry) || entry.enabled === false) return []
 
       const scriptPath = entry.path?.trim() ?? ''
-      return scriptPath.isBlank ? [] : [scriptPath]
+      return isBlank(scriptPath) ? [] : [scriptPath]
     })
   }
 
@@ -549,7 +550,7 @@ class ProviderScriptRegistry {
   private getUserDataPath(): string {
     try {
       const path = this.hostBridge.getUserDataPath?.()
-      if (path && !path.isBlank) return path
+      if (path && !isBlank(path)) return path
     } catch (error) {
       ProviderScriptLog.debug('provider script host userData path unavailable', { error })
     }
@@ -628,7 +629,7 @@ function normalizeProviderScriptModels(value: unknown): ProviderModelCatalogEntr
   return value.flatMap((item): ProviderModelCatalogEntry[] => {
     if (!isPlainObject(item)) return []
     const id = String(item.id ?? '').trim()
-    if (id.isBlank) return []
+    if (isBlank(id)) return []
 
     const label = String(item.label ?? id).trim() || id
     const contextWindow = toPositiveInteger(item.contextWindow)
@@ -681,7 +682,7 @@ function normalizeProviderScriptManifest(value: unknown): ProviderScriptManifest
   const description = trimmedStringOrEmpty(value.description)
   const defaultModel = trimmedStringOrEmpty(value.defaultModel)
   const models = normalizeProviderScriptModels(value.models)
-  if (!label || !description || !defaultModel || models.isEmpty)
+  if (!label || !description || !defaultModel || isEmpty(models))
     throw new AppError(
       'VALIDATION',
       'provider script manifest 必须声明 label、description、defaultModel 和 models。'

@@ -57,6 +57,7 @@
         "@velaros/core": "workspace:*",
         "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#3531480b7da4230c0b50b675a9675dc7229ca419",
         "@velaros/ipc": "workspace:*",
+        "@velaros/kernel-protocol": "workspace:*",
         "@velaros/memory": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
         "@velaros/office-tools": "workspace:*",
@@ -270,6 +271,17 @@
       "version": "0.1.0",
       "dependencies": {
         "@velaros/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/kernel-protocol": {
+      "name": "@velaros/kernel-protocol",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.3.6",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
@@ -1153,6 +1165,8 @@
     "@velaros/html-artifacts": ["@velaros/html-artifacts@github:Error-Zhang/VelarOS-HTML-Artifacts#3531480", {}, "Error-Zhang-VelarOS-HTML-Artifacts-3531480", "sha512-EmVTD0R/8mKHeSYg7Z/h5R36LCEQEgwULeSR7DVMaaaKVIyWlvzZKYUq1ea1i7PTyqJLDsvmIqkN/kio6iyOSA=="],
 
     "@velaros/ipc": ["@velaros/ipc@workspace:packages/ipc"],
+
+    "@velaros/kernel-protocol": ["@velaros/kernel-protocol@workspace:packages/kernel-protocol"],
 
     "@velaros/memory": ["@velaros/memory@workspace:packages/memory"],
 

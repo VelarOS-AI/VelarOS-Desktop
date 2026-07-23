@@ -5,6 +5,8 @@
  * 生成摘要供模型与浏览器预览使用。
  */
 
+import { toNullable } from '@velaros/core'
+
 import {
   buildWorkspaceMutationSkippedResult,
   cleanupNormalizedWordInput,

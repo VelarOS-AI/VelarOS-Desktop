@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react'
 
+import { isBlank, isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   ChatMessage,
   ContentBlock,
@@ -57,7 +58,7 @@ function messageSegmentStartsText(segment: MessageRenderSegment): boolean {
     segment.kind === 'segment' &&
     segment.segment.kind === 'block' &&
     segment.segment.block.type === 'text' &&
-    !segment.segment.block.text.isBlank
+    !isBlank(segment.segment.block.text)
   )
 }
 
@@ -66,12 +67,12 @@ function messageSegmentStartsThinking(segment: MessageRenderSegment): boolean {
     segment.kind === 'segment' &&
     segment.segment.kind === 'block' &&
     segment.segment.block.type === 'thinking' &&
-    !segment.segment.block.text.isBlank
+    !isBlank(segment.segment.block.text)
   )
 }
 
 function messageSegmentStartsToolActivity(segment: MessageRenderSegment): boolean {
-  return segment.kind === 'activity-group' && !segment.blocks.isEmpty
+  return segment.kind === 'activity-group' && !isEmpty(segment.blocks)
 }
 
 function buildMessageSegmentSuffixStates(
@@ -101,7 +102,7 @@ function buildMessageSegmentSuffixStates(
 }
 
 function shouldRenderActivityGroupDisclosure(segment: MessageRenderSegment): boolean {
-  return segment.kind === 'activity-group' && !segment.blocks.isEmpty
+  return segment.kind === 'activity-group' && !isEmpty(segment.blocks)
 }
 
 function collectToolCallBlocksFromToolRenderSegment(
@@ -417,7 +418,7 @@ function AssistantMessageSegmentsInner({
         !trailingActivityElementRendered
       )
 
-      if (renderers.isEmpty && !includeTrailingElement && afterToolCallElements.isEmpty) return
+      if (isEmpty(renderers) && !includeTrailingElement && isEmpty(afterToolCallElements)) return
 
       if (includeTrailingElement) {
         trailingActivityElementRendered = true
@@ -460,7 +461,7 @@ function AssistantMessageSegmentsInner({
       }
 
       const segments = renderSegments()
-      if (segments.isEmpty) {
+      if (isEmpty(segments)) {
         renderedSegments.push(...afterToolCallElements)
         return
       }
@@ -512,7 +513,7 @@ function AssistantMessageSegmentsInner({
       })
 
       const includeLeadingElement = !!activityLeadingElement
-      if (!processedActivityRenderers.isEmpty || includeLeadingElement) {
+      if (!isEmpty(processedActivityRenderers) || includeLeadingElement) {
         const firstProcessedKey = processedSegments[0]?.key ?? 'leading'
         renderedSegments.push(
           <ToolActivityDisclosure
@@ -569,7 +570,7 @@ function AssistantMessageSegmentsInner({
       if (!renderedSegment) return
 
       flushInlineActivitySegments({
-        includeTrailing: !inlineActivityRenderers.isEmpty,
+        includeTrailing: !isEmpty(inlineActivityRenderers),
       })
       renderedSegments.push(renderedSegment)
       pushAfterToolCallElements(segment)

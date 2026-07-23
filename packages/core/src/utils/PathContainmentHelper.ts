@@ -1,5 +1,8 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isPresent } from '../typeGuards.js'
+
+import { isEmpty } from './array.js'
 import { platformCompatibility } from './PlatformCompatibilityHelper'
 
 export interface PathContainmentPlatform {
@@ -21,7 +24,7 @@ function isRelativePathInsideRoot(
   platform: PathContainmentPlatform = DefaultPathPlatform
 ): boolean {
   return (
-    relativePath.isEmpty
+    isEmpty(relativePath)
     || relativePath === '.'
     || (
       relativePath !== '..'

@@ -3,6 +3,7 @@ import type { ModelMessage } from 'ai'
 import type { ContextPayloadStore, ToolCapabilityPage } from '@velaros/agent-runtime'
 import type { Logger } from '@velaros/core/logger'
 import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
+import type { ApprovalPort } from '@velaros/core/tool-contract'
 import type {
   AgentDelegationContract,
   AgentDeveloperContext,
@@ -349,6 +350,12 @@ export interface ToolContext {
   contextViewActive?: boolean
   /** 当前角色信息。 */
   role: ToolRoleApi
+  /**
+   * 审批通道；类型上不可选——通道永远存在，差别只在实现：
+   * Desktop 宿主复用 execution 确认机制（确认卡 / standard-open 自动放行 / 破坏性硬门），
+   * 无审批通道的宿主（web 桥 / 无人值守构造路径）得到设计式 deny。
+   */
+  approval: ApprovalPort
   /** 执行 API；后台查询场景可能为空。 */
   execution: Nullable<ToolExecutionApi>
   /** 列出工具：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */

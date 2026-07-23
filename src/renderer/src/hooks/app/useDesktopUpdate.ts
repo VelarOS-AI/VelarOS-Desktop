@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { DesktopUpdateState } from '@velaros/ipc'
 

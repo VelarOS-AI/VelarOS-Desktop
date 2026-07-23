@@ -6,6 +6,7 @@ import type {
 } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 
+import { isNumber, isPlainObject, isString } from '@velaros/core'
 import {
   reasoningLevelToThinkingDepth,
   resolveThinkingDepth,

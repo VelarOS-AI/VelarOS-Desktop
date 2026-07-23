@@ -21,6 +21,8 @@ import {
 } from 'react'
 import { MicrophoneIcon } from '@phosphor-icons/react'
 
+import { Log, toNullable } from '@velaros/core'
+
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'

@@ -2,6 +2,7 @@ import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'r
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
 
+import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNumber, isPresent,isRecord, isTrue, Log, optionalWhenLazy } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
@@ -336,7 +337,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
   useEffect(() => {
     const currentDisplayItems = displayItemsRef.current
 
-    if (currentDisplayItems.isEmpty) {
+    if (isEmpty(currentDisplayItems)) {
       setObjectUrlsById(new Map())
       return undefined
     }
@@ -419,7 +420,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
     }
   }, [previewItems.length, previewOpenIndex])
 
-  if (screenshots.isEmpty) return null
+  if (isEmpty(screenshots)) return null
 
   const label = `${t('browser.screenshotGroup')} · ${t('browser.screenshotGroupCount', {
     count: screenshots.length,

@@ -1,3 +1,4 @@
+import { isString } from '../typeGuards.js'
 import type { AppResourcePluginId } from '../types/appResourcePlugin'
 
 /** 内置可选资源插件全集（插件市场目录）。 */

@@ -114,6 +114,7 @@
     "@velaros/core": "workspace:*",
     "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#3531480b7da4230c0b50b675a9675dc7229ca419",
     "@velaros/ipc": "workspace:*",
+    "@velaros/kernel-protocol": "workspace:*",
     "@velaros/memory": "workspace:*",
     "@velaros/model-runtime": "workspace:*",
     "@velaros/office-tools": "workspace:*",

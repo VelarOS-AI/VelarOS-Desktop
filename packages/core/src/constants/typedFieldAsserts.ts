@@ -1,8 +1,10 @@
 import { AppError } from '../error'
 import { isString } from '../typeGuards'
+import { isArray,isPresent } from '../typeGuards.js'
 import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
 import type { ChatPromptFeatureId } from '../types/agent'
 import type { ReasoningLevel, ThinkingDepth } from '../types/team'
+import { isBlank } from '../utils/string.js'
 
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
 
@@ -185,7 +187,7 @@ function assertChatPromptFeatureIds(
   }
 
   return value.map((entry, index) => {
-    if (!isString(entry) || entry.isBlank) {
+    if (!isString(entry) || isBlank(entry)) {
       throw new AppError('VALIDATION', `无效的 ${field}[${index}]：${String(entry)}`)
     }
 

@@ -2,6 +2,7 @@ import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 import { peekLooseBoolean, peekLooseString, readRecord } from '@utils'
 
+import { isFalse,isPresent, isString, toNullable } from '@velaros/core'
 import type { ToolCallBlock, WorkspaceCommandResult } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'

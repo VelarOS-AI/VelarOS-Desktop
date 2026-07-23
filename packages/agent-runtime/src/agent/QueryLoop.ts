@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank,isEmpty, isPresent, isTrue, toNullable } from '@velaros/core'
 import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import {
   AgentTurnCapWindDownMargin,
@@ -268,7 +269,7 @@ class QueryLoop<
     })
     const delegatedInstruction = buildSubAgentInstruction(delegation)
     const initialHistory = args.opts.initialHistory ?? []
-    const hasInitialHistory = !initialHistory.isEmpty
+    const hasInitialHistory = !isEmpty(initialHistory)
     const history: ModelMessage[] = hasInitialHistory
       ? [...initialHistory]
       : [{ role: 'user', content: delegatedInstruction }]
@@ -639,7 +640,7 @@ class QueryLoop<
                 toolContext: childCtx,
               })
             : []
-        if (!finishingReminders.isEmpty) {
+        if (!isEmpty(finishingReminders)) {
           for (const reminder of finishingReminders) {
             history.push(createInternalFollowUpMessage(reminder))
           }
@@ -762,7 +763,7 @@ async function consumeQueryLoopRelayedGuidance(input: {
   log: Pick<ReturnType<typeof logRuntime.tag>, 'info'>
 }): Promise<void> {
   const relay = (await input.consumeRelayedGuidance?.())?.trim()
-  if (!relay || relay.isBlank) return
+  if (!relay || isBlank(relay)) return
 
   input.history.push(
     createInternalFollowUpMessage(

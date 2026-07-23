@@ -1,3 +1,4 @@
+import { clamp,compact, first, isBlank, isEmpty, last, truncate } from '@velaros/core'
 import { MemoryConfig, MemoryMatchTypes } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -36,21 +37,21 @@ export class KnowledgeQuery {
     query: string,
     options: KnowledgeSearchOptions
   ): Promise<KnowledgeSearchResult[]> {
-    if (options.workspaceRoot.isBlank) {
+    if (isBlank(options.workspaceRoot)) {
       throw new AppError('VALIDATION', '搜索知识文档时必须提供 workspaceRoot')
     }
 
     const limit = knowledgeQueryHelper.normalizeSearchLimit(options.limit)
     const now = Date.now()
 
-    if (query.isBlank) {
+    if (isBlank(query)) {
       // 空查询退化为最近/最新知识列表，并按访问时间更新结果权重。
       return this.repository
         .listKnowledgeByWorkspaceRoot(options.workspaceRoot, options.sourceKinds)
         .filter(
           (knowledge) =>
             !options.documentIds ||
-            options.documentIds.isEmpty ||
+            isEmpty(options.documentIds) ||
             options.documentIds.includes(knowledge.id)
         )
         .slice(0, limit)
@@ -64,8 +65,8 @@ export class KnowledgeQuery {
       limit * MemoryConfig.TEXT_CANDIDATE_MULTIPLIER
     )
     const textScores = new Map<string, RankedKnowledgeCandidate>()
-    const bestTextRank = textMatches.first?.rank ?? 0
-    const worstTextRank = textMatches.last?.rank ?? bestTextRank
+    const bestTextRank = first(textMatches)?.rank ?? 0
+    const worstTextRank = last(textMatches)?.rank ?? bestTextRank
 
     textMatches.forEach((match, index) => {
       // bm25 rank 越小越好；helper 会归一化成越大越好的 score。
@@ -106,7 +107,7 @@ export class KnowledgeQuery {
         MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
       )
 
-      if (!partitions.isEmpty) {
+      if (!isEmpty(partitions)) {
         // 只有存在候选文档时才生成 query embedding，减少无意义的网络调用。
         const queryVector = await this.embeddingService.embedText(query)
         // dimensions 也是 profile 身份的一部分；不兼容分区不做转换或跨空间混排。
@@ -135,7 +136,7 @@ export class KnowledgeQuery {
           vectorScores.set(candidate.documentId, {
             documentId: candidate.documentId,
             score,
-            snippet: candidate.content.truncate(180),
+            snippet: truncate(candidate.content, 180),
             matchType: MemoryMatchTypes.VECTOR,
           })
         }
@@ -166,12 +167,12 @@ export class KnowledgeQuery {
     const merged = this.mergeCandidates(textScores, vectorScores)
 
     const mergedCandidates = [...merged.values()]
-    if (mergedCandidates.isEmpty) return []
+    if (isEmpty(mergedCandidates)) return []
 
     const knowledgeIds = mergedCandidates.map((candidate) => candidate.documentId)
     const documents = this.repository.findKnowledgeByIds(knowledgeIds)
     const documentMap = new Map(documents.map((document) => [document.id, document]))
-    const rankedCandidates = mergedCandidates
+    const rankedCandidates = compact(mergedCandidates
       .map((candidate) => {
         const document = documentMap.get(candidate.documentId)
         if (!document) return null
@@ -196,12 +197,11 @@ export class KnowledgeQuery {
             options.pathHints ?? []
           ),
         }
-      })
-      .compact()
+      }))
       .sort((left, right) => right.score - left.score)
       .slice(0, limit)
 
-    if (rankedCandidates.isEmpty) return []
+    if (isEmpty(rankedCandidates)) return []
 
     // 搜到的文档更新 last_accessed_at，后续空查询/新鲜度排序会受影响。
     this.touchKnowledge(
@@ -209,7 +209,7 @@ export class KnowledgeQuery {
       now
     )
 
-    return rankedCandidates
+    return compact(rankedCandidates
       .map((candidate) => {
         const document = documentMap.get(candidate.documentId)
         if (!document) return null
@@ -220,8 +220,7 @@ export class KnowledgeQuery {
           matchType: candidate.matchType,
           snippet: candidate.snippet,
         }
-      })
-      .compact()
+      }))
   }
 
   private mergeCandidates(
@@ -260,7 +259,7 @@ export class KnowledgeQuery {
       const lastTouchedAt = this.lastTouchedAtByKnowledgeId.get(id) ?? 0
       return now - lastTouchedAt >= KnowledgeAccessTouchThrottleMs
     })
-    if (touchableIds.isEmpty) return
+    if (isEmpty(touchableIds)) return
 
     this.repository.touchKnowledge(touchableIds, now)
     touchableIds.forEach((id) => this.lastTouchedAtByKnowledgeId.set(id, now))
@@ -272,7 +271,7 @@ export class KnowledgeQuery {
     knowledge: KnowledgeRecord,
     pathHints: string[]
   ): number {
-    if (pathHints.isEmpty) return score
+    if (isEmpty(pathHints)) return score
 
     const normalizedPath = knowledge.path.toLowerCase()
     let boost = 0
@@ -282,7 +281,7 @@ export class KnowledgeQuery {
         .trim()
         .toLowerCase()
         .replace(/^\.?\//, '')
-      if (normalizedHint.isBlank) continue
+      if (isBlank(normalizedHint)) continue
 
       if (normalizedPath === normalizedHint) {
         // 精确路径命中权重最高。
@@ -292,14 +291,14 @@ export class KnowledgeQuery {
 
       if (
         normalizedPath.includes(normalizedHint) ||
-        normalizedPath.includes(normalizedHint.split('/').last ?? normalizedHint)
+        normalizedPath.includes(last(normalizedHint.split('/')) ?? normalizedHint)
       ) {
         // 模糊路径或文件名命中给较小加权。
         boost = Math.max(boost, 0.08)
       }
     }
 
-    return (score + boost).clamp(0, 1)
+    return clamp((score + boost), 0, 1)
   }
 
   /** 根据符号提示给代码文档加权。 */
@@ -308,14 +307,14 @@ export class KnowledgeQuery {
     knowledge: KnowledgeRecord,
     symbolHints: string[]
   ): number {
-    if (knowledge.sourceKind !== 'code' || symbolHints.isEmpty) return score
+    if (knowledge.sourceKind !== 'code' || isEmpty(symbolHints)) return score
 
     const normalizedTags = knowledge.tags.map((tag) => tag.toLowerCase())
     let boost = 0
 
     for (const hint of symbolHints) {
       const normalizedHint = hint.trim().toLowerCase()
-      if (normalizedHint.isBlank) continue
+      if (isBlank(normalizedHint)) continue
 
       if (
         normalizedTags.some((tag) => tag === normalizedHint || tag.endsWith(`:${normalizedHint}`))
@@ -330,7 +329,7 @@ export class KnowledgeQuery {
       }
     }
 
-    return (score + boost).clamp(0, 1)
+    return clamp((score + boost), 0, 1)
   }
 
   /** 用户显式要求某类 sourceKind 时给匹配文档一个很小的稳定加权。 */
@@ -341,6 +340,6 @@ export class KnowledgeQuery {
   ): number {
     if (!requestedSourceKinds?.length) return score
 
-    return requestedSourceKinds.includes(knowledge.sourceKind) ? (score + 0.02).clamp(0, 1) : score
+    return requestedSourceKinds.includes(knowledge.sourceKind) ? clamp((score + 0.02), 0, 1) : score
   }
 }

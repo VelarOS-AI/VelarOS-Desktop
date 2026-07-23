@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import type { SystemDevEnvironmentSummary, SystemProjectContextSummary } from '@velaros/core/types'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import {
@@ -298,7 +299,7 @@ export function filterProjectContextSummary(
   summary: SystemProjectContextSummary,
   include?: ProjectContextInclude[]
 ): SystemProjectContextSummary | Partial<SystemProjectContextSummary> {
-  if (!include || include.isEmpty || include.includes('all')) {
+  if (!include || isEmpty(include) || include.includes('all')) {
     // 未指定 include 或显式 all 时返回完整摘要。
     return summary
   }
@@ -333,7 +334,7 @@ export function filterDevEnvironmentSummary(
 
   // 没传 sections 时使用保守默认值，降低普通调用的噪声和 token 占用。
   const includedSections =
-    sections && !sections.isEmpty ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
+    sections && !isEmpty(sections) ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
   const output: Partial<SystemDevEnvironmentSummary> & {
     generatedAt: number
     includedSections: DevEnvironmentSection[]

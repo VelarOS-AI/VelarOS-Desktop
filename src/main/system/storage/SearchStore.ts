@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir, platform } from 'node:os'
 import { extname, join, relative, resolve } from 'node:path'
 
+import { isEmpty, isPresent } from '@velaros/core'
 import {
   shouldSkipSystemSearchEntry,
   shouldSkipSystemSearchProtectedDirectory,
@@ -61,7 +62,7 @@ class SystemSearch {
   ): Promise<SystemGlobalSearchResult> {
     abortSignal?.throwIfAborted()
     const normalizedQuery = options.query.trim()
-    if (normalizedQuery.isEmpty) {
+    if (isEmpty(normalizedQuery)) {
       throw new AppError('VALIDATION', '全局搜索内容不能为空')
     }
 
@@ -482,7 +483,7 @@ class SystemSearch {
   private normalizeEntryTypes(
     entryTypes?: Array<WorkspaceFileEntry['type']>
   ): ReadonlySet<WorkspaceFileEntry['type']> {
-    const values = !!entryTypes && !entryTypes.isEmpty ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
+    const values = !!entryTypes && !isEmpty(entryTypes) ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
     return new Set(values)
   }
 
@@ -550,7 +551,7 @@ class SystemSearch {
   }
 
   private scorePathMatch(filePath: string, hints: string[]): number {
-    if (hints.isEmpty) return 0
+    if (isEmpty(hints)) return 0
     const lower = filePath.toLowerCase()
     let score = 0
 

@@ -1,3 +1,4 @@
+import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros/core'
 import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
@@ -98,7 +99,7 @@ function arrayDefaultValue(value: LooseOptional<UserActionFormValue>): string[] 
 }
 
 export function buildInitialFormValues(fields: readonly UserActionFormField[]): FormDraftValues {
-  if (fields.isEmpty) return {}
+  if (isEmpty(fields)) return {}
 
   const values: FormDraftValues = {}
   for (const field of fields) {
@@ -129,7 +130,7 @@ function normalizeFieldValue(
   }
   if (field.type === 'number') {
     const text = trimmedStringOrEmpty(value)
-    if (text.isBlank) return ''
+    if (isBlank(text)) return ''
     const parsed = +text
     return Number.isFinite(parsed) ? parsed : null
   }
@@ -148,19 +149,19 @@ export function validateUserActionForm(
   for (const field of fields) {
     const draftValue = draft[field.id]
     const normalized = normalizeFieldValue(field, draftValue)
-    const isEmpty =
+    const fieldIsEmpty =
       isNull(normalized) ||
-      (isString(normalized) && normalized.isBlank) ||
-      (isArray(normalized) && normalized.isEmpty) ||
+      (isString(normalized) && isBlank(normalized)) ||
+      (isArray(normalized) && isEmpty(normalized)) ||
       (field.type === 'checkbox' && field.required && !normalized)
 
-    if (field.required && isEmpty) {
+    if (field.required && fieldIsEmpty) {
       errors[field.id] = t('userActionForm.requiredError')
       continue
     }
     if (field.type === 'number') {
       const raw = trimmedStringOrEmpty(draftValue)
-      if (!raw.isBlank && isNull(normalized)) {
+      if (!isBlank(raw) && isNull(normalized)) {
         errors[field.id] = t('userActionForm.invalidNumber')
         continue
       }

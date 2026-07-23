@@ -1,6 +1,7 @@
 import { ArrowRightIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { ChatSuggestionItem } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
@@ -26,7 +27,7 @@ export function ComposerNextStepSuggestionMenu({
   label,
   disabled = false,
 }: ComposerNextStepSuggestionMenuProps): Nullable<ReactElement> {
-  if (suggestions.isEmpty || !onSelect) return null
+  if (isEmpty(suggestions) || !onSelect) return null
 
   return (
     <div className={styles.panel} role="listbox" aria-label={label}>

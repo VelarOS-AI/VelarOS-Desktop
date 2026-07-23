@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 
 import { execa } from 'execa'
 
+import { isEmpty,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchDirectoryEntry,
@@ -184,7 +185,7 @@ class DirectoryListing {
 
   private async getGitIgnoredPaths(projectRoot: string, paths: string[]): Promise<Set<string>> {
     const normalizedPaths = paths.filter((path) => path && path !== '.')
-    if (normalizedPaths.isEmpty) return new Set()
+    if (isEmpty(normalizedPaths)) return new Set()
 
     // `git check-ignore --stdin -z`：通过 stdin 注入 NUL 分隔的相对路径，stdout 回吐被忽略的路径子集。
     // execa 的 `input` 选项直接处理 stdin 写入与关闭；非零退出（含 1=无任何路径被忽略）按"空集合"对待。

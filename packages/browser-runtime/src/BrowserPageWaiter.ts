@@ -1,5 +1,6 @@
 import type { Event as ElectronEvent, WebContents } from 'electron'
 
+import { isBlank, isFalse, isFunction, isNumber,isPlainObject, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { BrowserDomStabilityOptions, BrowserPageStabilityResult } from '@velaros/core/types'
@@ -504,7 +505,7 @@ class BrowserPageWaiter {
     if (!isPlainObject(details)) return null
 
     const id = details.id
-    if (isString(id) && !id.isBlank) return id
+    if (isString(id) && !isBlank(id)) return id
     if (isNumber(id)) return String(id)
 
     return null

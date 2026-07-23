@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 
+import { isEmpty,isFalse, isPresent, toNullable } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentRoleId, AgentSkillDescriptor, ChatPromptFeatureId } from '@velaros/core/types'
 
@@ -232,7 +233,7 @@ class AgentSkillRepository {
     promptFeatures: ReadonlySet<ChatPromptFeatureId>
   ): boolean {
     const requiredFeatures = skill.autoInjectPromptFeatures ?? []
-    if (requiredFeatures.isEmpty || selectedSkillIds.has(skill.id)) return true
+    if (isEmpty(requiredFeatures) || selectedSkillIds.has(skill.id)) return true
     return requiredFeatures.some((feature) => promptFeatures.has(feature))
   }
 
@@ -267,7 +268,7 @@ class AgentSkillRepository {
     workspaceSpace?: WorkspaceSpaceKind
   ): boolean {
     const allowedSpaces = skill.workspaceSpaces ?? []
-    if (allowedSpaces.isEmpty) return true
+    if (isEmpty(allowedSpaces)) return true
     if (!workspaceSpace) return true
     return allowedSpaces.includes(workspaceSpace)
   }
@@ -289,7 +290,7 @@ class AgentSkillRepository {
     skills: readonly AgentSkillDefinition[],
     selected: ReadonlySet<string> = new Set()
   ): string {
-    if (skills.isEmpty) return ''
+    if (isEmpty(skills)) return ''
 
     const formatLine = (skill: AgentSkillDefinition): string => {
       const description = skill.description?.replace(/\s+/gu, ' ').trim()
@@ -301,7 +302,7 @@ class AgentSkillRepository {
     const matchedSkills = skills.filter((skill) => !selected.has(skill.id))
 
     const lines = ['# 命中 Skill']
-    if (!selectedSkills.isEmpty) {
+    if (!isEmpty(selectedSkills)) {
       // 用户显式选中 ≠ 泛化命中：选中即指令，回答前必须先读并遵循——措辞太软会被模型自主裁量跳过。
       lines.push(
         '',
@@ -309,7 +310,7 @@ class AgentSkillRepository {
         ...selectedSkills.map(formatLine)
       )
     }
-    if (!matchedSkills.isEmpty) {
+    if (!isEmpty(matchedSkills)) {
       lines.push(
         '',
         '以下 Skill 与当前请求匹配，正文不直接注入；需要时调用 tool_read 读取：',

@@ -1,3 +1,5 @@
+import { isPresent } from '@velaros/core'
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import {

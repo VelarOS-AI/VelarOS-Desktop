@@ -1,6 +1,7 @@
 import { DownloadSimpleIcon, PuzzlePieceIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
@@ -31,7 +32,7 @@ export function LanguagePluginRecommendations({
       downloadingPluginId === recommendation.plugin.id
   )
 
-  if (visibleRecommendations.isEmpty) return null
+  if (isEmpty(visibleRecommendations)) return null
 
   return (
     <section className={styles.languagePluginSection}>

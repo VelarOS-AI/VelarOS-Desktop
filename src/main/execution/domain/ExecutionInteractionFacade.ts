@@ -4,6 +4,7 @@ import type {
   ExecutionStore,
   SourceSessionGuard,
 } from '@velaros/agent-runtime'
+import { isEmpty,isPresent } from '@velaros/core'
 import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -148,7 +149,7 @@ class ExecutionInteractionFacade {
       (execution.awaitingConfirmation?.userActionCards ?? []).map((card) => card.id)
     )
     const resultCardIds = request.userActionCardResults?.map((result) => result.cardId.trim()) ?? []
-    if (!resultCardIds.isEmpty && resultCardIds.some((cardId) => !expectedCardIds.has(cardId))) {
+    if (!isEmpty(resultCardIds) && resultCardIds.some((cardId) => !expectedCardIds.has(cardId))) {
       throw new AppError('VALIDATION', '确认卡片已过期，请忽略这组旧卡片。')
     }
 
@@ -157,7 +158,7 @@ class ExecutionInteractionFacade {
     // UI 自己把同一份 JSON 借道 rejectionMessage 传输;这里以结构化字段为真源统一序列化,
     // headless 调用方(hook resolve_confirmation 带 cardResults)不必知道借道约定——
     // 否则校验通过后卡结果被丢,approve 也会被这类工具判成退回。
-    const message = !resultCardIds.isEmpty
+    const message = !isEmpty(resultCardIds)
       ? JSON.stringify({ userActionCardResults: request.userActionCardResults })
       : request.rejectionMessage
 

@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path'
 
 import electron from 'electron'
 
-import { isNumber, isString } from '@velaros/core'
+import { isArray, isFalse, isNumber, isObject, isPlainObject, isString, isTrue,optionalWhenLazy, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {

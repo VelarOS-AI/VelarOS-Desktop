@@ -2,6 +2,11 @@ import '../extensions.js'
 
 import { z } from 'zod'
 
+import { Log } from '../logger/index.js'
+import { isArray, isNotUndefined, isObject,isRecord, isString } from '../typeGuards.js'
+import { toNullable } from '../utils/nullish.js'
+import { optionalWhen } from '../utils/optionalWhen.js'
+
 import {
   parseVelarosCliGlobalFlags,
   readJsonPayload,

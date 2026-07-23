@@ -9,6 +9,7 @@ import ExcelJS, { type CellValue } from 'exceljs'
 import JSZip from 'jszip'
 import { z } from 'zod'
 
+import { isArray,isEmpty, isObject, isPresent, isString } from '@velaros/core'
 import {
   renderParameterDescription as parameterDescription,
 } from '@velaros/core/utils/ToolDescription'
@@ -503,7 +504,7 @@ export function buildSlidePreviewHtml(slide: PreviewSlide): string {
     '<article class="slide-preview">',
     `<div class="slide-number">Slide ${slide.index}</div>`,
     `<h2>${escapeHtml(slide.title)}</h2>`,
-    !slide.bullets.isEmpty
+    !isEmpty(slide.bullets)
       ? `<ul>${slide.bullets.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
       : '',
     '</article>',

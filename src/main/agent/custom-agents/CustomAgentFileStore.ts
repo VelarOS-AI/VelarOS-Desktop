@@ -10,6 +10,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { isEmpty } from '@velaros/core'
 import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import { AppError } from '@velaros/core/error'
@@ -45,7 +46,7 @@ function parseToolCategories(raw: LooseOptional<string>): Nullable<ToolCategoryI
     .split(/[,，]/)
     .map((item) => item.trim())
     .filter((item) => known.has(item)) as ToolCategoryId[]
-  return categories.isEmpty ? null : [...new Set(categories)]
+  return isEmpty(categories) ? null : [...new Set(categories)]
 }
 
 function parseReadonly(raw: LooseOptional<string>): Nullable<boolean> {

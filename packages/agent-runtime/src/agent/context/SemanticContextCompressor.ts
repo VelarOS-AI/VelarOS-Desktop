@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty,isPlainObject, isString, Log } from '@velaros/core'
+
 export interface SemanticCompressionPayloadManifest {
   handleId: string
   summary: string
@@ -107,7 +109,7 @@ function fallbackSummary(input: SemanticContextCompressInput, reason: string): S
   const summary = [
     'Deterministic context compression fallback.',
     `Older messages: ${input.olderMessages.length}.`,
-    !retainedHandles.isEmpty
+    !isEmpty(retainedHandles)
       ? `Retained payload handles: ${retainedHandles.join(', ')}.`
       : 'Retained payload handles: none.',
   ].join('\n')
@@ -138,7 +140,7 @@ export class SemanticContextCompressor {
     const text = await this.options.summarize({ prompt, signal: input.signal })
     const parsed = parseCompressionJson(text)
 
-    if (!parsed || parsed.summary.isEmpty) return fallbackSummary(input, 'model compression returned invalid JSON')
+    if (!parsed || isEmpty(parsed.summary)) return fallbackSummary(input, 'model compression returned invalid JSON')
 
     if (parsed.summary.length > targetChars) return fallbackSummary(input, 'model compression exceeded target size')
 

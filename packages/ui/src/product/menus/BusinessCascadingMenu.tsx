@@ -1,6 +1,8 @@
 import { CheckIcon } from '@phosphor-icons/react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 
+import { optionalWhen, toOptional } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 import { Button, type ButtonProps } from '../../primitives/buttons/Button'
 import { Text } from '../../primitives/display/Text'

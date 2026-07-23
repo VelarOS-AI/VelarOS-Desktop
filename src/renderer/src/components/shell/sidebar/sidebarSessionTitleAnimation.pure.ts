@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 export type SidebarSessionTitleAnimationPhase = 'clear' | 'type' | 'done'
 
 export interface SidebarSessionTitleAnimationFrame {
@@ -50,7 +51,7 @@ export function buildSidebarSessionTitleAnimationFrames(
     })
   }
 
-  if (nextCharacters.isEmpty) {
+  if (isEmpty(nextCharacters)) {
     frames.push(getSidebarSessionTitleDoneFrame(''))
     return frames
   }

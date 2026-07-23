@@ -1,3 +1,4 @@
+import { optionalWhenLazy } from '@velaros/core'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import {
   type FilePresentationVariant,

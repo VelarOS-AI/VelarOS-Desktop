@@ -1,3 +1,4 @@
+import { isArray, isBlank, isEmpty, isFiniteNumber,isNonBlankString, isObject, isPresent, isString, Log, toNullable, trimmedStringOrEmpty } from '@velaros/core'
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { resolveActiveMemoryScope, scopeTypeForScopeId } from '@velaros/core/memory/memoryScope'
@@ -74,7 +75,7 @@ export class MemoryEvidenceBridge {
       .filter((block) => !block.trimStart().startsWith(TurnContextBlockOpenTag))
       .join('\n')
       .trim()
-    if (content.isBlank) return
+    if (isBlank(content)) return
     this.enqueue([
       {
         sourceType: 'chat_message',
@@ -109,7 +110,7 @@ export class MemoryEvidenceBridge {
     const evidence = messages
       .map((message) => this.toEvidence(sessionId, sessionTitle, workspaceRoot, message))
       .filter(isPresent)
-    if (!evidence.isEmpty) this.enqueue(evidence)
+    if (!isEmpty(evidence)) this.enqueue(evidence)
   }
 
   /**
@@ -177,7 +178,7 @@ export class MemoryEvidenceBridge {
   public captureExecutionObservation(input: ExecutionObservationInput): void {
     if (!this.canCapture(this.options.isExecutionCaptureEnabled)) return
     const kind = input.kind.trim()
-    if (kind.isBlank) return
+    if (isBlank(kind)) return
     this.enqueue([
       {
         sourceType: 'execution_event',
@@ -204,7 +205,7 @@ export class MemoryEvidenceBridge {
   /** 会话源被删除时不物理抹除记忆，只让其 Evidence 退出有效支持集合。 */
   public markSessionSourceDeleted(sessionId: string): void {
     const normalized = sessionId.trim()
-    if (normalized.isBlank) return
+    if (isBlank(normalized)) return
     this.enqueueAction(() => {
       this.domain.setSessionEvidenceEligibility(normalized, 'source_deleted')
     })
@@ -226,7 +227,7 @@ export class MemoryEvidenceBridge {
       .filter(isNonBlankString)
       .join('\n')
       .trim()
-    if (content.isBlank) return null
+    if (isBlank(content)) return null
 
     return {
       sourceType: 'chat_message',
@@ -268,7 +269,7 @@ export class MemoryEvidenceBridge {
   }
 
   private titleFromContent(content: string): string {
-    const line = content.split('\n').find((item) => !item.trim().isBlank) ?? content
+    const line = content.split('\n').find((item) => !isBlank(item.trim())) ?? content
     const normalized = line.replace(/\s+/g, ' ').trim()
     return normalized.length <= 72 ? normalized : `${normalized.slice(0, 71).trimEnd()}…`
   }
@@ -313,7 +314,7 @@ export class MemoryEvidenceBridge {
   private readWorkspaceTarget(args: Record<string, unknown>): string {
     for (const key of ['path', 'filePath', 'rootPath', 'cwd']) {
       const value = args[key]
-      if (isString(value) && !value.trim().isBlank) return value.trim().slice(0, 240)
+      if (isString(value) && !isBlank(value.trim())) return value.trim().slice(0, 240)
     }
     return ''
   }

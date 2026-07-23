@@ -1,6 +1,7 @@
 import { CheckCircleIcon, ClockCountdownIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { isEmpty,isPlainObject, isString, isTrue, numberOrNull, optionalWhen, toOptional } from '@velaros/core'
 import type {
   AppLocale,
   ToolCallBlock,
@@ -158,7 +159,7 @@ export function summarizeOutput(
   if (!result) return null
 
   if (result.backgroundProcess) {
-    const portDetail = !result.backgroundProcess.ports.isEmpty
+    const portDetail = !isEmpty(result.backgroundProcess.ports)
       ? ` ${translateMessage(locale, 'commandTool.backgroundPorts', {
           ports: result.backgroundProcess.ports.join(', '),
         })}`

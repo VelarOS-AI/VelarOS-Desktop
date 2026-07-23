@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { AppError, isBlank, isEmpty, isNumber, isPresent,optionalWhenLazy } from '@velaros/core'
+
 import { assertSafeHttpFetchUrl } from '../../network/FetchSafety'
 import {
   renderParameterDescription as parameterDescription,
@@ -61,7 +63,7 @@ const webSearch = defineVelaTool<WebSearchInput>({
     try {
       // Tavily basic 成本低；如果没有结果，再升级到 advanced。
       let payload = await tavilySearch(query, 'basic', limit, ctx.abortSignal)
-      if (payload.results.isEmpty) {
+      if (isEmpty(payload.results)) {
         payload = await tavilySearch(query, 'advanced', limit, ctx.abortSignal)
       }
 
@@ -73,7 +75,7 @@ const webSearch = defineVelaTool<WebSearchInput>({
       }))
 
       const compactAnswer =
-        optionalWhenLazy(payload.answer && !payload.answer.isBlank, () =>
+        optionalWhenLazy(payload.answer && !isBlank(payload.answer), () =>
           truncateText(normalizeSnippet(payload.answer!), WebSearchAnswerMaxChars)
         )
 
@@ -87,7 +89,7 @@ const webSearch = defineVelaTool<WebSearchInput>({
         read_hint:
           'If you need fuller details from a source, call web_read with that result source_id.',
         message:
-          optionalWhenLazy(!(!related.isEmpty || compactAnswer), () => 'No web results were returned by the search provider.'),
+          optionalWhenLazy(!(!isEmpty(related) || compactAnswer), () => 'No web results were returned by the search provider.'),
       }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return {
@@ -180,7 +182,7 @@ const webRead = defineVelaTool<WebReadInput>({
     const chunks = cached.chunks ?? []
     if (chunks.length === 0) {
       // 直传 URL 抓取失败没有搜索 snippet 可兜底,必须显式报错而非静默返回空内容。
-      if (directUrlMode && (cached.snippet ?? '').isBlank) return {
+      if (directUrlMode && isBlank((cached.snippet ?? ''))) return {
           error: true,
           source_id: cached.sourceId,
           url: cached.url,

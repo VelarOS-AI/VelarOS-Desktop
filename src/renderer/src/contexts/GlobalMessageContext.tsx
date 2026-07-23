@@ -16,6 +16,8 @@
 import React, { createContext, useContext, useMemo } from 'react'
 import { toast, Toaster } from 'sonner'
 
+import { isPresent, optionalWhen,optionalWhenLazy } from '@velaros/core'
+
 import {
   type GlobalMessagePosition,
   resolveGlobalMessageToasterLayout,

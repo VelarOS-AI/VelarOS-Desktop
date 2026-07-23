@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 
@@ -34,7 +35,7 @@ export function useBackgroundTasks({
   onErrorRef.current = onError
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (sessionIds.isEmpty) {
+    if (isEmpty(sessionIds)) {
       if (mounted.current) {
         setTasks([])
         setLoading(false)

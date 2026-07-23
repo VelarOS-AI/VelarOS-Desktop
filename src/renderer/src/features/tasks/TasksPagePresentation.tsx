@@ -10,6 +10,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty,isPresent } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
   type ReasoningLevel,
@@ -241,7 +242,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
                     <div className={cx('loadingRow')}>
                       <Spin spinning />
                     </div>
-                  ) : scheduled.tasks.isEmpty ? (
+                  ) : isEmpty(scheduled.tasks) ? (
                     <div className={cx('emptyState')}>{t('tasksPage.scheduledEmpty')}</div>
                   ) : (
                     <ScheduledTaskList
@@ -296,7 +297,7 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
                   <div className={cx('loadingRow')}>
                     <Spin spinning />
                   </div>
-                ) : background.tasks.isEmpty ? (
+                ) : isEmpty(background.tasks) ? (
                   <div className={cx('emptyState')}>{t('tasksPage.backgroundEmpty')}</div>
                 ) : (
                   <BackgroundTaskList

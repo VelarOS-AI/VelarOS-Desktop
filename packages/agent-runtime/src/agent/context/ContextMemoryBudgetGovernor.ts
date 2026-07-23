@@ -1,3 +1,4 @@
+import { isFiniteNumber } from '@velaros/core'
 import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 
 import type { ContextLedgerEntry } from './ContextLedger'

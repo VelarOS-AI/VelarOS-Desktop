@@ -1,6 +1,7 @@
 /**
  * commit_edit 门控与编排：从 Kernel.tool 抽离，统一 needs_model_review 语义。
  */
+import { isEmpty, Log } from '@velaros/core'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 import type {
   ApplyResult,
@@ -216,7 +217,7 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
   }
 
   const failedGroups = preparedGroups.filter((group) => !group.validation.ok)
-  if (!failedGroups.isEmpty) return buildModelReviewResult(
+  if (!isEmpty(failedGroups)) return buildModelReviewResult(
       wsTool.commitEdit,
       failedGroups.map((group) => `子事务 ${group.tx.transactionId} 校验失败`),
       {
@@ -244,13 +245,13 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
     ...transactionRequiresModelReview(group.tx, group.operations, { usableContextWindowTokens }),
     ...transactionPreflightAdvisories(group.tx).map((advisory) => advisory.message),
   ])
-  if (!reviewReasons.isEmpty && !input.confirmRisk) return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), {
+  if (!isEmpty(reviewReasons) && !input.confirmRisk) return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), {
       ...baseResult,
-      editBudget: optionalWhen(!overBudget.isEmpty, buildEditBudgetGuidance(overBudget)),
+      editBudget: optionalWhen(!isEmpty(overBudget), buildEditBudgetGuidance(overBudget)),
       // 纯风险/建议类审核（非超预算、非校验失败）：diff 已备好并通过校验，模型只需带**相同的
       // operations** 加 confirmRisk 重提交即可写盘。默认文案偏向 amend/拆小，会误导模型用空
       // operations 去「确认」，所以这里覆盖成明确的 confirmRisk 重提交指引。
-      ...(overBudget.isEmpty
+      ...(isEmpty(overBudget)
         ? {
             message:
               `本次编辑已通过校验，仅因风险需要模型确认；工具尚未写盘。确认 diff 无误后，用**相同的 operations** 加 confirmRisk: true 重新调用 ${wsTool.edit} 即可写盘。`,
@@ -268,7 +269,7 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
     for (const group of preparedGroups) {
       const applyResult = await withApprovalContext(
         {
-          execution: ctx.execution!,
+          approval: ctx.approval,
           abortSignal: ctx.abortSignal,
         },
         () => kernel.applyEdit({ transactionId: group.tx.transactionId })
@@ -310,7 +311,7 @@ export async function executeCommitEditWithGating(options: ExecuteCommitEditOpti
         })
       }
     }
-    if (!rolledBackTransactions.isEmpty && error instanceof Error) {
+    if (!isEmpty(rolledBackTransactions) && error instanceof Error) {
       error.message = `${error.message} 已尝试回滚已应用子事务：${rolledBackTransactions.join(', ')}。`
     }
     return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {

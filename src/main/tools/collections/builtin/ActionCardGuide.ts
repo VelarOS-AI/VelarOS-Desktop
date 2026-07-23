@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 export const ActionCardGuideModules = ['basics', 'form', 'surfaces'] as const
 
 /** show_user_action_cards 可按需加载的说明模块。 */
@@ -65,7 +66,7 @@ const ModuleGuides: Record<ActionCardGuideModule, string> = {
 }
 
 export function getActionCardGuide(modules: ActionCardGuideModule[]): string {
-  const selected: ActionCardGuideModule[] = !modules.isEmpty ? modules : ['basics']
+  const selected: ActionCardGuideModule[] = !isEmpty(modules) ? modules : ['basics']
   const seen = new Set<ActionCardGuideModule>()
   // 去重保序，避免重复请求同一模块导致说明膨胀。
   const sections = selected.flatMap((module) => {

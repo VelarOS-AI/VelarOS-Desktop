@@ -1,3 +1,5 @@
+import { isPresent,isString, Log } from '@velaros/core'
+
 import type { CliCommandResult } from './types'
 
 const log = Log.tag('CliConnectorError')

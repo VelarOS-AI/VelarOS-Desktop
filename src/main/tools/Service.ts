@@ -1,3 +1,4 @@
+import { Log } from '@velaros/core'
 import { AllToolCategories } from '@velaros/core/constants/toolCategories'
 import type { ToolOverview } from '@velaros/core/types'
 

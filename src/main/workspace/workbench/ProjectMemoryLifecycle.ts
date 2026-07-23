@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
+import { AppError, isEmpty,isNonBlankString, isObject, isString, Log, toNullable, toOptional } from '@velaros/core'
 import type {
   CodeIndexDiagnostics,
   CodeIndexStatus,
@@ -754,7 +755,7 @@ class ProjectMemoryLifecycle {
   }
 
   private buildLikelyCommands(packageManager: Nullable<string>, scripts: string[]): string[] {
-    if (!packageManager || scripts.isEmpty) return []
+    if (!packageManager || isEmpty(scripts)) return []
 
     const priority = ['dev', 'build', 'test', 'lint', 'typecheck', 'check', 'format']
     const selected = [

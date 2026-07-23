@@ -3,13 +3,13 @@ import './errors'
 
 import ReactDOM from 'react-dom/client'
 
+import { Log } from '@velaros/core'
+
 import { ComponentLibraryPreviewRuntime } from './runtime/componentLibraryPreviewRuntime'
 
 import './index.css'
 
 async function bootstrapComponentLibrary(): Promise<void> {
-  await import('@shared/extensions')
-
   Log.configure({
     appName: 'VelarOS Component Library',
     serviceName: 'component-library-browser',
@@ -17,8 +17,7 @@ async function bootstrapComponentLibrary(): Promise<void> {
     platform: 'browser',
   })
 
-  // 本入口无任何错误边界,懒加载 chunk 失效会白屏;必须动态装载——该模块依赖
-  // '@shared/extensions' 注入的全局,不能先于上面的 await 求值。
+  // 本入口无任何错误边界,懒加载 chunk 失效会白屏;必须动态装载。
   const { installStaleModuleRecoveryListener } = await import('@utils/app/staleModuleRecovery')
   installStaleModuleRecoveryListener()
 

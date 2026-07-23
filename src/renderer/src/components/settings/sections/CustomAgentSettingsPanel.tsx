@@ -11,6 +11,7 @@ import {
 import type { ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 
+import { isEmpty } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
@@ -208,7 +209,7 @@ export function CustomAgentSettingsPanel(): ReactElement {
         </div>
 
         <TabsContent value="installed" className={styles.list}>
-          {model.agents.isEmpty ? (
+          {isEmpty(model.agents) ? (
             <SettingsCard>
               <Empty
                 className={styles.empty}
@@ -235,7 +236,7 @@ export function CustomAgentSettingsPanel(): ReactElement {
             <SettingsCard>
               <Empty className={styles.empty} title={model.marketErrorLabel} />
             </SettingsCard>
-          ) : model.market.isEmpty ? (
+          ) : isEmpty(model.market) ? (
             <SettingsCard>
               <Empty className={styles.empty} title={t('settings.agentMarketEmpty')} />
             </SettingsCard>

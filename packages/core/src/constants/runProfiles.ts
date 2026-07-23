@@ -1,3 +1,4 @@
+import { isNotUndefined,isNumber, isString } from '../typeGuards.js'
 import type {
   ModelRequestPolicy,
   RunProfileBudget,
@@ -8,6 +9,7 @@ import type {
   RunProfileSelectionId,
   ToolCategoryId,
 } from '../types'
+import { isBlank } from '../utils/string.js'
 
 import { resolveModelContextWindow } from './modelCatalog'
 import {
@@ -156,7 +158,7 @@ function resolveRunProfileContextWindow(input: {
       reasonPrefix: 'context-window',
     }
 
-  if (isString(input.model) && !input.model.trim().isBlank) return {
+  if (isString(input.model) && !isBlank(input.model.trim())) return {
       contextWindow: resolveModelContextWindow(input.model),
       reasonPrefix: 'model-context-window',
     }

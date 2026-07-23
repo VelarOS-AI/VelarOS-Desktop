@@ -9,6 +9,7 @@ import nodePath from 'node:path'
 
 import { z } from 'zod'
 
+import { isEmpty, optionalWhen } from '@velaros/core'
 import { withApprovalContext } from '@velaros/workspace/velaros'
 
 import {
@@ -218,7 +219,7 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
         }
       }
 
-      if (operations.isEmpty) return {
+      if (isEmpty(operations)) return {
           changed: false,
           matchCount: matches.length,
           fileCount: 0,
@@ -227,7 +228,7 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
-        { execution: ctx.execution!, abortSignal: ctx.abortSignal },
+        { approval: ctx.approval, abortSignal: ctx.abortSignal },
         () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
@@ -237,7 +238,7 @@ const searchReplaceInFiles = defineWorkspaceVelaTool<{
         totalReplacements,
         changedPaths: result.changedFiles.slice(0, 30),
         transactionId: result.transactionId,
-        skipped: optionalWhen((!skipped.isEmpty), skipped),
+        skipped: optionalWhen((!isEmpty(skipped)), skipped),
         message: `Replaced in ${result.changedFiles.length} files (${totalReplacements} replacements)`,
       }
     }
@@ -410,7 +411,7 @@ const renameSymbol = defineWorkspaceVelaTool<{
         }
       }
 
-      if (operations.isEmpty) return {
+      if (isEmpty(operations)) return {
           changed: false,
           matchCount: matches.length,
           fileCount: 0,
@@ -419,7 +420,7 @@ const renameSymbol = defineWorkspaceVelaTool<{
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
-        { execution: ctx.execution!, abortSignal: ctx.abortSignal },
+        { approval: ctx.approval, abortSignal: ctx.abortSignal },
         () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
@@ -429,7 +430,7 @@ const renameSymbol = defineWorkspaceVelaTool<{
         totalReplacements,
         changedFileList: result.changedFiles.slice(0, 30),
         transactionId: result.transactionId,
-        skipped: optionalWhen((!skipped.isEmpty), skipped),
+        skipped: optionalWhen((!isEmpty(skipped)), skipped),
         message: `Renamed "${input.oldName}" → "${input.newName}" in ${result.changedFiles.length} files (${totalReplacements} occurrences)`,
       }
     }
@@ -615,7 +616,7 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
 
       const tx = await kernel.prepareEdit({ operations } as Parameters<typeof kernel.prepareEdit>[0])
       const result = await withApprovalContext(
-        { execution: ctx.execution!, abortSignal: ctx.abortSignal },
+        { approval: ctx.approval, abortSignal: ctx.abortSignal },
         () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
@@ -625,7 +626,7 @@ const moveFileUpdateImports = defineWorkspaceVelaTool<{
         toPath: input.toPath,
         updatedImporters: result.changedFiles.filter((f) => f !== input.toPath),
         transactionId: result.transactionId,
-        skipped: optionalWhen((!skipped.isEmpty), skipped),
+        skipped: optionalWhen((!isEmpty(skipped)), skipped),
         message: `Moved "${input.fromPath}" → "${input.toPath}", updated ${result.changedFiles.length - 1} importer(s)`,
       }
     }

@@ -1,3 +1,4 @@
+import { isFunction } from '@velaros/core'
 import type { WorkspaceKernelToolName } from '@velaros/core/constants/workspaceToolNames'
 import { AppError } from '@velaros/core/error'
 import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'

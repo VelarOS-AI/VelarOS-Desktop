@@ -1,5 +1,7 @@
 import * as iconv from "iconv-lite";
 
+import { isEmpty, isPresent } from '@velaros/core'
+
 import type { Range } from "../types/common.js";
 
 export type WorkspaceTextEncoding =
@@ -207,7 +209,7 @@ export function countChangedLines(diff: string): number {
 }
 
 export function uniqueIndexOf(content: string, needle: string): { index: number; count: number } {
-  if (needle.isEmpty) return { index: -1, count: 0 };
+  if (isEmpty(needle)) return { index: -1, count: 0 };
   let count = 0;
   let index = -1;
   let from = 0;

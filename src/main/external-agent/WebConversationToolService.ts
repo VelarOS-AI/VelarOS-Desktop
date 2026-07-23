@@ -1,29 +1,33 @@
-import { createHash } from 'node:crypto'
-
 import {
   AgentPermissionPolicy,
   CodingSessionTracker,
   type PrimaryAgentProfile,
-  ToolExecutionPolicy,
-  ToolExecutor,
-  type ToolExecutorEvents,
 } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros/core'
 import { getDefaultToolCategoriesForSpace } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import {
   type VelarToolCallEnvelope,
   type VelarToolCatalogSnapshot,
-  type VelarToolDescriptor,
   type VelarToolResultEnvelope,
   type WebConversationBinding,
   WebConversationProtocolVersion,
 } from '@velaros/core/types'
+import {
+  type HostProjection,
+  type LeaseDenialReason,
+  type LeaseDeniedResponse,
+  ToolCatalogDiscoveryToolName,
+  ToolCatalogSnapshotSchema,
+  type ToolDescriptor,
+} from '@velaros/kernel-protocol'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { ConfigService } from '../config/Service'
+import { type KernelExecutionBinding,KernelExecutionFacade } from '../execution/domain/KernelExecutionFacade'
 import type { SystemDomainService } from '../system/domain/Service'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import { compactStructuredToolDescription } from '../tools/ToolDescription'
@@ -35,8 +39,7 @@ import type {
   WorkspaceRootService,
 } from '../workspace/domain'
 
-const ToolCatalogDiscoveryName = 'velaros_tool_catalog'
-const ToolSchemaDiscoveryName = 'velaros_tool_schema'
+const WebAgentHostId = 'web-agent'
 
 /** 网页会话不复用本地 Agent loop 或后台 job；独立子会话只经 dispatch_agent 进入。 */
 const WebConversationHiddenToolNames = new Set([
@@ -48,45 +51,23 @@ const WebConversationHiddenToolNames = new Set([
   ...ToolCategoryToolNames.web,
 ])
 
-const CatalogDiscoveryDescriptors: readonly VelarToolDescriptor[] = [
-  {
-    name: ToolCatalogDiscoveryName,
-    description: '重新读取当前 VelarOS 工具目录及其目录版本。',
-    category: 'general',
-    readOnly: true,
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      additionalProperties: false,
-    },
-  },
-  {
-    name: ToolSchemaDiscoveryName,
-    description: '按工具名读取当前版本的真实参数结构；调用不熟悉的工具前先使用它。',
-    category: 'general',
-    readOnly: true,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        names: {
-          type: 'array',
-          items: { type: 'string', minLength: 1 },
-          minItems: 1,
-          maxItems: 12,
-        },
-      },
-      required: ['names'],
-      additionalProperties: false,
-    },
-  },
-]
+const WebDispatchAgentInputNames = new Set([
+  'agent_name',
+  'subagent_type',
+  'tool_scope',
+  'tool_categories',
+  'prompt',
+  'description',
+  'readonly',
+  'route_category',
+  'attachments',
+])
 
 interface WebConversationToolRuntime {
   configFingerprint: string
   workspaceSpace: WebConversationBinding['workspaceSpace']
   abortController: AbortController
-  context: ToolContext
-  allowedToolNames: string[]
+  binding: KernelExecutionBinding
 }
 
 interface WebConversationToolServiceOptions {
@@ -112,24 +93,7 @@ interface ExecuteWebConversationToolOptions {
   onProgress?: (text: string) => void
 }
 
-function normalizeSchema(value: unknown): Record<string, unknown> {
-  return isPlainObject(value) ? value : {}
-}
-
-const WebDispatchAgentInputNames = new Set([
-  'agent_name',
-  'subagent_type',
-  'tool_scope',
-  'tool_categories',
-  'prompt',
-  'description',
-  'readonly',
-  'route_category',
-  'attachments',
-])
-
-function normalizeWebDispatchAgentSchema(value: unknown): Record<string, unknown> {
-  const schema = normalizeSchema(value)
+function narrowWebDispatchAgentSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const properties = isPlainObject(schema.properties)
     ? Object.fromEntries(
         Object.entries(schema.properties).filter(([name]) => WebDispatchAgentInputNames.has(name))
@@ -153,29 +117,51 @@ function compactDescription(description: string): string {
   return compacted.length > 280 ? `${compacted.slice(0, 277)}...` : compacted
 }
 
-function readRequestedToolNames(input: Record<string, unknown>): string[] {
-  if (!isArray(input.names)) return []
-  return [
-    ...new Set(
-      input.names
-        .filter((value): value is string => isString(value))
-        .map((value) => value.trim())
-        .filter(Boolean)
-    ),
-  ].slice(0, 12)
+/** 网页 host 的可编程投影：dispatch_agent 窄化到官网入参白名单，其余工具压缩描述。 */
+function projectWebDescriptor(descriptor: ToolDescriptor): ToolDescriptor {
+  if (descriptor.name === 'dispatch_agent')
+    return {
+      name: descriptor.name,
+      description:
+        '使用 Desktop 当前配置的本地子 Agent 完成独立复杂任务，并把结果同步返回当前官网会话。',
+      inputSchema: narrowWebDispatchAgentSchema(descriptor.inputSchema),
+      category: descriptor.category,
+      readOnly: false,
+    }
+  return { ...descriptor, description: compactDescription(descriptor.description) }
+}
+
+// 对外 JSON 的字段名保持现状（`revision` / 结果信封 denied），kernel-protocol 侧已正名为
+// `catalogRevision` 与分立的 LeaseDeniedResponse；两者的映射在此桥内做，待插件同步升级后统一。
+function leaseDenialMessage(reason: LeaseDenialReason, toolName: string): string {
+  switch (reason) {
+    case 'stale-revision':
+      return '工具目录已经变化，本次调用未执行。VelarOS 将续租最新目录。'
+    case 'out-of-scope':
+    case 'unknown-tool':
+      return `工具 ${toolName} 不在当前网页会话目录中，本次调用未执行。`
+    case 'unknown-contract':
+      return '工具调用使用了失效的官网 Kernel 契约，本次调用未执行。'
+    case 'malformed':
+      return '工具调用信封格式无效，本次调用未执行。'
+  }
 }
 
 /**
  * 官网会话的本地工具门面。
  *
- * 它复用 Desktop 的 ToolRegistry/ToolContext/ToolExecutor，但不进入 Agent loop，
- * dispatch_agent 复用 Desktop 的 SubAgentDispatcher；官网只看到版本化工具目录与结果信封。
+ * 它是 kernel 执行层门面（{@link KernelExecutionFacade}）的消费者：自己只负责构建网页
+ * host 的每会话 ToolContext（宿主装配）与把 kernel-protocol 形状映射回已部署插件的 wire
+ * 形状，执行本体一律走门面，不再手搓 ToolExecutor 或自算目录修订。
  */
 export class WebConversationToolService {
   private readonly runtimes = new Map<string, WebConversationToolRuntime>()
   private readonly permissionPolicy = new AgentPermissionPolicy()
+  private readonly facade: KernelExecutionFacade
 
-  constructor(private readonly options: WebConversationToolServiceOptions) {}
+  constructor(private readonly options: WebConversationToolServiceOptions) {
+    this.facade = new KernelExecutionFacade(options.toolRegistry)
+  }
 
   public resolveCatalog(
     sessionId: string,
@@ -183,134 +169,17 @@ export class WebConversationToolService {
     readOnly = false
   ): VelarToolCatalogSnapshot {
     const runtime = this.resolveRuntime(sessionId, workspaceSpace)
-    const tools = this.listRuntimeTools(runtime, readOnly)
-    const revision = createHash('sha256')
-      .update(JSON.stringify(tools))
-      .digest('base64url')
-      .slice(0, 20)
-    return {
-      protocolVersion: WebConversationProtocolVersion,
-      revision,
-      tools,
-    }
+    const { tools, catalogRevision } = this.facade.resolveCatalog(runtime.binding, { readOnly })
+    return this.toWireCatalog(tools, catalogRevision)
   }
 
   public async execute(input: ExecuteWebConversationToolOptions): Promise<VelarToolResultEnvelope> {
     const runtime = this.resolveRuntime(input.sessionId, input.workspaceSpace)
-    const catalog = this.resolveCatalog(
-      input.sessionId,
-      input.workspaceSpace,
-      isTrue(input.readOnly)
-    )
-    const baseResult = {
-      protocolVersion: WebConversationProtocolVersion,
-      contractId: input.call.contractId,
-      catalogRevision: catalog.revision,
-      toolCallId: input.call.toolCallId,
-      toolName: input.call.toolName,
-    } as const
-
-    if (input.call.catalogRevision !== catalog.revision)
-      return {
-        ...baseResult,
-        status: 'denied',
-        error: '工具目录已经变化，本次调用未执行。VelarOS 将续租最新目录。',
-        output: { currentCatalogRevision: catalog.revision },
-      }
-
-    if (input.call.toolName === ToolCatalogDiscoveryName)
-      return { ...baseResult, status: 'success', output: catalog }
-    if (input.call.toolName === ToolSchemaDiscoveryName) {
-      const names = readRequestedToolNames(input.call.input)
-      if (names.isEmpty)
-        return {
-          ...baseResult,
-          status: 'error',
-          error: 'names 必须包含 1 到 12 个工具名。',
-        }
-      const descriptors = new Map(catalog.tools.map((tool) => [tool.name, tool]))
-      return {
-        ...baseResult,
-        status: 'success',
-        output: {
-          catalogRevision: catalog.revision,
-          tools: names.flatMap((name) => {
-            const descriptor = descriptors.get(name)
-            return descriptor ? [descriptor] : []
-          }),
-          missing: names.filter((name) => !descriptors.has(name)),
-        },
-      }
-    }
-
-    const descriptor = catalog.tools.find((tool) => tool.name === input.call.toolName)
-    if (!descriptor || WebConversationHiddenToolNames.has(input.call.toolName))
-      return {
-        ...baseResult,
-        status: 'denied',
-        error: `工具 ${input.call.toolName} 不在当前网页会话目录中，本次调用未执行。`,
-        output: { currentCatalogRevision: catalog.revision },
-      }
-
-    runtime.context.setCurrentVisibleToolNames?.(
-      catalog.tools
-        .map((tool) => tool.name)
-        .filter((name) => name !== ToolCatalogDiscoveryName && name !== ToolSchemaDiscoveryName)
-    )
-    runtime.context.setCurrentVisibleToolRegistrationSignatures?.(
-      Object.fromEntries(
-        catalog.tools.flatMap((tool) => {
-          const signature = this.options.toolRegistry.getRegistrationSignature(tool.name)
-          return signature ? [[tool.name, signature]] : []
-        })
-      )
-    )
-
-    try {
-      return await this.options.workspaceRootService.runWithSessionContext(
-        input.sessionId,
-        async () => {
-          const executionPolicy = new ToolExecutionPolicy(this.options.toolRegistry)
-          const events: ToolExecutorEvents = {
-            emitRuntime: () => undefined,
-            emitNotice: () => undefined,
-            emitToolStart: () => undefined,
-            emitToolProgress: (payload) => input.onProgress?.(payload.chunk),
-            emitToolMetadata: () => undefined,
-            emitToolDone: () => undefined,
-          }
-          const executor = new ToolExecutor(runtime.context, events, executionPolicy)
-          executor.enqueue(
-            input.call.toolCallId,
-            input.call.toolName,
-            input.call.input,
-            executionPolicy.resolveConcurrencySafe(input.call.toolName, input.call.input)
-          )
-          const [result] = await executor.collectAll()
-          if (!result)
-            throw new AppError('INVARIANT', `工具 ${input.call.toolName} 没有返回执行结果。`)
-          if (result.error)
-            return {
-              ...baseResult,
-              status: result.error.toLowerCase().includes('permission') ? 'denied' : 'error',
-              error: result.error,
-              output: result.modelResult ?? result.result,
-            }
-          return {
-            ...baseResult,
-            status: 'success',
-            output: result.modelResult ?? result.result,
-          }
-        }
-      )
-    } catch (error) {
-      const appError = AppError.from(error)
-      return {
-        ...baseResult,
-        status: appError.code === 'PERMISSION' ? 'denied' : 'error',
-        error: appError.message,
-      }
-    }
+    const outcome = await this.facade.executeTool(runtime.binding, input.call, {
+      readOnly: isTrue(input.readOnly),
+      onProgress: (chunk) => input.onProgress?.(chunk),
+    })
+    return this.toWireResult(outcome, input.call)
   }
 
   public dispose(): void {
@@ -409,47 +278,64 @@ export class WebConversationToolService {
         : undefined,
     })
     codingSession.attachToolContext(context)
+    const hostProjection: HostProjection = {
+      hostId: WebAgentHostId,
+      includeCategories: null,
+      excludeToolNames: [...WebConversationHiddenToolNames],
+    }
+    const binding: KernelExecutionBinding = {
+      toolContext: context,
+      allowedToolNames: resolution.allowedTools,
+      hostProjection,
+      projectDescriptor: projectWebDescriptor,
+      runInSessionScope: (run) =>
+        this.options.workspaceRootService.runWithSessionContext(normalizedSessionId, run),
+    }
     const runtime = {
       configFingerprint,
       workspaceSpace,
       abortController,
-      context,
-      allowedToolNames: resolution.allowedTools,
+      binding,
     }
     this.runtimes.set(normalizedSessionId, runtime)
     return runtime
   }
 
-  private listRuntimeTools(
-    runtime: WebConversationToolRuntime,
-    readOnly: boolean
-  ): VelarToolDescriptor[] {
-    const tools = this.options.toolRegistry
-      .listAvailable(runtime.context, runtime.allowedToolNames)
-      .filter((tool) => !WebConversationHiddenToolNames.has(tool.name))
-      .filter((tool) => !readOnly || tool.role === 'inspect')
-      .map((tool): VelarToolDescriptor => {
-        const schema = this.options.toolRegistry.describeToolInputSchema(runtime.context, tool.name)
-        if (tool.name === 'dispatch_agent')
-          return {
-            name: tool.name,
-            description:
-              '使用 Desktop 当前配置的本地子 Agent 完成独立复杂任务，并把结果同步返回当前官网会话。',
-            inputSchema: normalizeWebDispatchAgentSchema(schema?.schema),
-            category: tool.categoryId,
-            readOnly: false,
-          }
-        return {
-          name: tool.name,
-          description: compactDescription(schema?.description ?? tool.description),
-          inputSchema: normalizeSchema(schema?.schema),
-          category: tool.categoryId,
-          readOnly: tool.role === 'inspect',
-        }
-      })
-      .sort((left, right) => left.name.localeCompare(right.name))
-    return [...CatalogDiscoveryDescriptors, ...tools]
+  // 对外快照仍用 `revision` 字段名（映射门面的 catalogRevision），不破坏已部署插件。
+  private toWireCatalog(tools: ToolDescriptor[], catalogRevision: string): VelarToolCatalogSnapshot {
+    return { protocolVersion: WebConversationProtocolVersion, revision: catalogRevision, tools }
+  }
+
+  private toWireResult(
+    outcome: VelarToolResultEnvelope | LeaseDeniedResponse,
+    call: VelarToolCallEnvelope
+  ): VelarToolResultEnvelope {
+    if ('reason' in outcome) return this.flattenLeaseDenied(outcome, call)
+    if (outcome.toolName === ToolCatalogDiscoveryToolName && outcome.status === 'success')
+      return { ...outcome, output: this.toWireCatalogOutput(outcome.output) }
+    return outcome
+  }
+
+  // 租约层拒绝在 kernel-protocol 里是分立的 LeaseDeniedResponse；对外仍压平成结果信封的
+  // denied 语义（携最新 revision + currentCatalogRevision），逐字节对齐已部署插件。
+  private flattenLeaseDenied(
+    denied: LeaseDeniedResponse,
+    call: VelarToolCallEnvelope
+  ): VelarToolResultEnvelope {
+    return {
+      protocolVersion: WebConversationProtocolVersion,
+      contractId: call.contractId,
+      catalogRevision: denied.latestCatalogRevision,
+      toolCallId: call.toolCallId,
+      toolName: call.toolName,
+      status: 'denied',
+      error: leaseDenialMessage(denied.reason, call.toolName),
+      output: { currentCatalogRevision: denied.latestCatalogRevision },
+    }
+  }
+
+  private toWireCatalogOutput(output: unknown): VelarToolCatalogSnapshot {
+    const snapshot = ToolCatalogSnapshotSchema.parse(output)
+    return this.toWireCatalog(snapshot.tools, snapshot.catalogRevision)
   }
 }
-
-export { ToolCatalogDiscoveryName, ToolSchemaDiscoveryName }

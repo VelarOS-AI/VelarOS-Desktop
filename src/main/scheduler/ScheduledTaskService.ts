@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { isBlank, isPresent, isString,Log, toNullable } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   assertChatPromptFeatureIds,
@@ -169,8 +170,8 @@ export class ScheduledTaskService {
   public createTask(input: ScheduledTaskCreateInput): ScheduledTask {
     const name = input.name.trim()
     const prompt = input.prompt.trim()
-    if (name.isBlank) throw new AppError('VALIDATION', '定时任务名称不能为空。')
-    if (prompt.isBlank) throw new AppError('VALIDATION', '定时任务提示词不能为空。')
+    if (isBlank(name)) throw new AppError('VALIDATION', '定时任务名称不能为空。')
+    if (isBlank(prompt)) throw new AppError('VALIDATION', '定时任务提示词不能为空。')
     this.validateSchedule(input.schedule)
 
     const now = this.now()
@@ -208,8 +209,8 @@ export class ScheduledTaskService {
 
     const name = input.name?.trim() ?? existing.name
     const prompt = input.prompt?.trim() ?? existing.prompt
-    if (name.isBlank) throw new AppError('VALIDATION', '定时任务名称不能为空。')
-    if (prompt.isBlank) throw new AppError('VALIDATION', '定时任务提示词不能为空。')
+    if (isBlank(name)) throw new AppError('VALIDATION', '定时任务名称不能为空。')
+    if (isBlank(prompt)) throw new AppError('VALIDATION', '定时任务提示词不能为空。')
 
     const schedule = input.schedule ?? existing.schedule
     const enabled = input.enabled ?? existing.enabled
@@ -533,7 +534,7 @@ export class ScheduledTaskService {
   ): Nullable<string> {
     const trimmed = value?.trim() ?? ''
     if (space !== WorkspaceSpaceKind.Browser) return null
-    if (trimmed.isBlank) throw new AppError('VALIDATION', '浏览器工作区定时任务必须填写 URL。')
+    if (isBlank(trimmed)) throw new AppError('VALIDATION', '浏览器工作区定时任务必须填写 URL。')
 
     try {
       // 这里仅校验“像 URL”，真正导航仍走 browser runtime 的地址归一化。
@@ -635,7 +636,7 @@ export class ScheduledTaskService {
 }
 
 function getAbortDetail(signal: AbortSignal): string {
-  if (isString(signal.reason) && !signal.reason.trim().isBlank) return signal.reason
-  if (signal.reason instanceof Error && !signal.reason.message.trim().isBlank) return signal.reason.message
+  if (isString(signal.reason) && !isBlank(signal.reason.trim())) return signal.reason
+  if (signal.reason instanceof Error && !isBlank(signal.reason.message.trim())) return signal.reason.message
   return TerminatedRunDetail
 }

@@ -1,3 +1,4 @@
+import { isEmpty,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   AppLocale,
@@ -116,7 +117,7 @@ class GitMessageGenerator {
   private async getCommitMessageDiff(paths?: readonly string[]): Promise<string> {
     try {
       const scopedPaths = this.normalizeCommitMessagePaths(paths)
-      if (!scopedPaths.isEmpty) {
+      if (!isEmpty(scopedPaths)) {
         const maxCharsPerFile = Math.max(
           1000,
           Math.floor(GitCommitMessageDiffMaxChars / scopedPaths.length)
@@ -161,13 +162,13 @@ class GitMessageGenerator {
     paths?: readonly string[]
   ): WorkspaceGitStatusResult {
     const scopedPaths = this.normalizeCommitMessagePaths(paths)
-    if (scopedPaths.isEmpty) return status
+    if (isEmpty(scopedPaths)) return status
 
     const pathSet = new Set(scopedPaths)
     const entries = status.entries.filter((entry) => pathSet.has(entry.path))
     return {
       ...status,
-      isClean: entries.isEmpty,
+      isClean: isEmpty(entries),
       changedFiles: entries.length,
       stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?')
         .length,

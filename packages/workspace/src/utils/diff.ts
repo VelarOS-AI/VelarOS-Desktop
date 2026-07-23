@@ -1,5 +1,7 @@
 import { structuredPatch } from "diff";
 
+import { isEmpty } from '@velaros/core'
+
 /**
  * 生成标准 unified diff。
  *
@@ -25,7 +27,7 @@ export function unifiedDiff(path: string, oldContent = "", newContent = ""): str
   if (oldContent === newContent) return "";
 
   const patch = structuredPatch(path, path, oldContent, newContent, "", "", { context: 3 });
-  if (patch.hunks.isEmpty) return "";
+  if (isEmpty(patch.hunks)) return "";
 
   const lines: string[] = [`--- a/${path}`, `+++ b/${path}`];
   for (const hunk of patch.hunks) {

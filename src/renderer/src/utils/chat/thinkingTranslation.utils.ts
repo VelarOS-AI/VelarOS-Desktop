@@ -1,3 +1,4 @@
+import { isBlank, isNonBlankString, isTrue } from '@velaros/core'
 import type { AppLocale, ThinkingBlock } from '@velaros/core/types'
 
 export type ThinkingTextLanguage = 'english' | 'chinese' | 'mixed' | 'neutral'
@@ -52,7 +53,7 @@ export function detectThinkingTextLanguage(text: string): ThinkingTextLanguage {
 }
 
 export function shouldOfferThinkingTranslation(text: string, locale: AppLocale): boolean {
-  if (text.isBlank) return false
+  if (isBlank(text)) return false
 
   const language = detectThinkingTextLanguage(text)
   if (language === 'neutral') return false

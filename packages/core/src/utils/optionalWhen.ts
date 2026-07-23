@@ -14,8 +14,6 @@ import {
  * 类型守卫与同参 identity 请写 **`optionalWhen(isString, value)`**（勿写 **`optionalWhen(isString(value), value)`**）。
  * 需要默认值时写 **`optionalWhen(isString, value, '')`**。
  * 只有 `TypeGuards` 里的 predicate 函数会被当作类型守卫执行；其它函数作为条件传入会抛错。
- *
- * 宿主进程在入口加载 `@velaros/core/extensions` 时，会把同一函数挂到 **`globalThis.optionalWhen`**。
  */
 type AnyFunction = (...args: any[]) => unknown
 type OptionalWhenTypeGuard<T> = (value: unknown) => value is T

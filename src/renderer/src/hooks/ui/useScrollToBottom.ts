@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { isPresent } from '@velaros/core'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { useEventListener, useTimerScope } from '@hooks/generic'

@@ -19,13 +19,10 @@ const memoryCliTools = {
   ...knowledgeTools,
 }
 
-let memoryCliRuntimeReady: Nullable<Promise<unknown>> = null
-
 export async function runMemoryCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
 ): Promise<VelarosCliRunResult> {
-  await ensureMemoryCliRuntime()
   return runToolCollectionCli<MemoryToolContext>(argv, {
     namespace: 'memory',
     binName: 'velaros-memory',
@@ -60,11 +57,6 @@ function createHostRequiredProxy(capability: string): Record<string, unknown> {
       },
     }
   )
-}
-
-async function ensureMemoryCliRuntime(): Promise<void> {
-  memoryCliRuntimeReady ??= import('@velaros/core/extensions')
-  await memoryCliRuntimeReady
 }
 
 function isDirectCliEntry(): boolean {

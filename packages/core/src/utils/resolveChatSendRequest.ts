@@ -7,6 +7,7 @@ import {
   resolveWorkspaceSpaceKind,
 } from '../constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
+import { isTrue } from '../typeGuards.js'
 import type { ChatSendRequest, RunProfileSelectionId } from '../types'
 import type { ReasoningLevel, ThinkingDepth } from '../types/team'
 

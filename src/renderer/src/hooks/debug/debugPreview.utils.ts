@@ -1,3 +1,4 @@
+import { isString, stringifyPretty } from '@velaros/core'
 const MAX_PREVIEW_CHARS = 8 * 1024
 
 export function serializeDebugPreview(
@@ -12,7 +13,7 @@ export function serializeDebugPreview(
     if (isString(value)) {
       rawText = value
     } else {
-      rawText = JSON.stringifyPretty(value)
+      rawText = stringifyPretty(value)
     }
   } catch {
     rawText = String(value)

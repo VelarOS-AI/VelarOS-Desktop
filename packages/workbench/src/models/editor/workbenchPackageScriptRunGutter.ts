@@ -2,6 +2,8 @@ import { jsonLanguage } from '@codemirror/lang-json'
 import { type Extension, RangeSetBuilder } from '@codemirror/state'
 import { gutter, GutterMarker } from '@codemirror/view'
 
+import { isEmpty,isString, toNullable } from '@velaros/core'
+
 import {
   buildWorkbenchPackageScriptRunCommand,
   type PackageManagerCommand,
@@ -217,7 +219,7 @@ export function createWorkbenchPackageScriptRunGutterExtension({
   path,
 }: WorkbenchPackageScriptRunExtensionOptions): Extension {
   const actions = buildWorkbenchPackageScriptRunActions({ content, packageManager, path })
-  if (actions.isEmpty) return []
+  if (isEmpty(actions)) return []
 
   return gutter({
     class: 'cm-workbenchPackageScriptRunGutter',

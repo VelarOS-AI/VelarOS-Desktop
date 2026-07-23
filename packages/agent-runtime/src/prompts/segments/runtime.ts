@@ -1,3 +1,4 @@
+import { isEmpty, isPresent } from '@velaros/core'
 import { hasAnyAppRuntimeFact, readAppRuntimeFacts } from '@velaros/core/constants/appRuntimeFacts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
@@ -99,7 +100,7 @@ const MaxCustomSubAgentPromptEntries = 12
  */
 function renderCustomSubAgentLines(snapshot: RuntimePromptSnapshot): string[] {
   const agents = snapshot.customSubAgents
-  if (!agents || agents.isEmpty) return []
+  if (!agents || isEmpty(agents)) return []
   const entries = agents
     .slice(0, MaxCustomSubAgentPromptEntries)
     .map((agent) => `${agent.id}（base: ${agent.base}）：${agent.description}`)
@@ -283,7 +284,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 32,
-      when: () => !snapshot.selectedPromptFeatureLabels.isEmpty,
+      when: () => !isEmpty(snapshot.selectedPromptFeatureLabels),
       render: () =>
         ['本轮已选能力：', `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`].join('\n'),
     },
@@ -293,7 +294,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 35,
-      when: () => !snapshot.systemToolHints.isEmpty,
+      when: () => !isEmpty(snapshot.systemToolHints),
       render: () =>
         [
           '已确认可用的系统命令提示：',

@@ -6,6 +6,8 @@
  *   throw AppError.from(error, 'IPC')
  */
 
+import { isEmpty } from './utils/array.js'
+import { optionalWhen } from './utils/optionalWhen.js'
 import { isArray, isBoolean, isNumber, isObject, isPresent, isString } from './typeGuards'
 
 export type ErrorCode =
@@ -76,7 +78,7 @@ export class AppError extends Error {
     return {
       code: this.code,
       message: this.message,
-      context: optionalWhen((!Object.keys(this.context).isEmpty), this.context),
+      context: optionalWhen((!isEmpty(Object.keys(this.context))), this.context),
     }
   }
 

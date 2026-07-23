@@ -1,3 +1,4 @@
+import { isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ScheduledTask,

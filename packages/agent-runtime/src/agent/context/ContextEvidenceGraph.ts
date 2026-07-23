@@ -1,3 +1,5 @@
+import { toNullable, toOptional } from '@velaros/core'
+
 import type { ContextMemoryBlock } from './ContextLedger'
 import type { ContextWorkspaceStateInput } from './ContextMemoryOS'
 

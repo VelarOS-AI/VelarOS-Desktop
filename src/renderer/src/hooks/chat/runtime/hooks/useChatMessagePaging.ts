@@ -11,6 +11,8 @@
  */
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 
+import { Log } from '@velaros/core'
+
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'

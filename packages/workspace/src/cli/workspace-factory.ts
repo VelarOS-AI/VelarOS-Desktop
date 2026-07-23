@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { isArray, isPlainObject,isString, stringifyPretty } from '@velaros/core'
+
 import type { Workspace } from '../core/workspace.js'
 import { createRecommendedWorkspace } from '../presets/index.js'
 import {
@@ -51,7 +53,7 @@ export async function persistWorkspaceCliState(workspace: Workspace): Promise<vo
   const state = exportWorkspaceCliState(workspace)
   const filePath = workspaceCliStatePath(workspace.root)
   await mkdir(join(workspace.root, WorkspaceCliStateDir), { recursive: true })
-  await writeFile(filePath, `${JSON.stringifyPretty(state)}\n`, 'utf8')
+  await writeFile(filePath, `${stringifyPretty(state)}\n`, 'utf8')
 }
 
 async function restoreWorkspaceCliState(workspace: Workspace): Promise<void> {

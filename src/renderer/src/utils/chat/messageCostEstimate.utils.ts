@@ -1,3 +1,4 @@
+import { isBlank, isEmpty, isFiniteNumber, isPresent } from '@velaros/core'
 import type {
   AppLocale,
   ChatContextUsageAccountingConfidence,
@@ -153,7 +154,7 @@ function calculateTokenCost(
 }
 
 function estimateTextTokens(model: string, role: 'user' | 'assistant', text: string): number {
-  if (text.trim().isBlank) return 0
+  if (isBlank(text.trim())) return 0
 
   return estimateContextUsage(model, '', [{ role, content: text }]).estimatedTokens
 }
@@ -165,7 +166,7 @@ function extractChatMessageText(message: ChatMessage): string {
     if (block.type !== 'text') continue
 
     const text = block.text.trimEnd()
-    if (text.isBlank) continue
+    if (isBlank(text)) continue
 
     textBlocks.push(text)
   }
@@ -245,7 +246,7 @@ function estimateVisibleSessionCost(input: {
       continue
     }
 
-    if (message.role !== 'assistant' || text.isBlank) continue
+    if (message.role !== 'assistant' || isBlank(text)) continue
 
     const inputTokens = estimateTextTokens(model, 'user', latestQuestion)
     const outputTokens = estimateTextTokens(model, 'assistant', text)
@@ -262,10 +263,10 @@ function estimateRuntimeTelemetryCost(input: {
   usageTelemetry: StreamUsageTelemetryPayload[]
   turnContexts?: LooseOptional<ChatTurnContextSnapshot[]>
 }): Nullable<SessionCostEstimate> {
-  if (input.usageTelemetry.isEmpty) return null
+  if (isEmpty(input.usageTelemetry)) return null
 
   const runtimeCostModel =
-    input.turnContexts && !input.turnContexts.isEmpty
+    input.turnContexts && !isEmpty(input.turnContexts)
       ? resolveLatestRuntimeCostModel({
           provider: input.provider,
           model: input.model,
@@ -313,7 +314,7 @@ export function estimateMessageCost(input: {
   answer: string
 }): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
-  if (answer.isBlank) return null
+  if (isBlank(answer)) return null
 
   const model = input.model.trim()
   const price = resolveModelPrice(input.pricingCatalog, input.provider, model)
@@ -333,10 +334,10 @@ export function estimateAssistantMessageCost(input: {
   turnContexts?: ChatTurnContextSnapshot[]
 }): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
-  if (answer.isBlank) return null
+  if (isBlank(answer)) return null
 
   const runtimeCostModel =
-    input.turnContexts && !input.turnContexts.isEmpty
+    input.turnContexts && !isEmpty(input.turnContexts)
       ? resolveLatestRuntimeCostModel({
           provider: input.provider,
           model: input.model,
@@ -369,7 +370,7 @@ export function estimateSessionCost(input: {
   if (runtimeEstimate) return runtimeEstimate
 
   const runtimeCostModel =
-    input.turnContexts && !input.turnContexts.isEmpty
+    input.turnContexts && !isEmpty(input.turnContexts)
       ? resolveLatestRuntimeCostModel({
           provider: input.provider,
           model: input.model,

@@ -1,3 +1,4 @@
+import { isEmpty, optionalWhenLazy, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -139,16 +140,16 @@ class DevEnvPrompt {
       lines.push(`- Git：${branch}，${dirtyText}`)
     }
 
-    if (projectContext && !projectContext.runningTasks.isEmpty) {
+    if (projectContext && !isEmpty(projectContext.runningTasks)) {
       lines.push(
         `- 后台任务：${projectContext.runningTasks
           .slice(0, 2)
-          .map((task) => `${task.command.truncate(48)} (#${task.pid})`)
+          .map((task) => `${truncate(task.command, 48)} (#${task.pid})`)
           .join(' | ')}`
       )
     }
 
-    if (projectContext && !projectContext.openPorts.isEmpty) {
+    if (projectContext && !isEmpty(projectContext.openPorts)) {
       lines.push(
         `- 监听端口：${projectContext.openPorts
           .slice(0, 5)
@@ -157,7 +158,7 @@ class DevEnvPrompt {
       )
     }
 
-    if (!summary.relatedProcesses.isEmpty) {
+    if (!isEmpty(summary.relatedProcesses)) {
       lines.push(
         `- 相关进程：${summary.relatedProcesses
           .slice(0, 2)
@@ -166,15 +167,15 @@ class DevEnvPrompt {
       )
     }
 
-    if (!summary.risks.isEmpty) {
-      lines.push(`- 风险：${summary.risks.slice(0, 2).join('；')}`.truncate(220))
+    if (!isEmpty(summary.risks)) {
+      lines.push(truncate(`- 风险：${summary.risks.slice(0, 2).join('；')}`, 220))
     }
 
-    if (!summary.recentLogs.isEmpty) {
+    if (!isEmpty(summary.recentLogs)) {
       lines.push(
         `- 最近日志：${summary.recentLogs
           .slice(0, 2)
-          .map((entry) => `${entry.summary} -> ${entry.excerpt.replace(/\s+/g, ' ').truncate(72)}`)
+          .map((entry) => `${entry.summary} -> ${truncate(entry.excerpt.replace(/\s+/g, ' '), 72)}`)
           .join(' | ')}`
       )
     }
@@ -201,10 +202,10 @@ class DevEnvPrompt {
     const verificationScripts = this.selectVerificationScripts(project.scripts)
     const lines: string[] = ['当前项目执行流程：', `- 项目：${project.name}（${project.path}）`]
 
-    if (!project.projectKinds.isEmpty || project.packageManager !== 'unknown') {
+    if (!isEmpty(project.projectKinds) || project.packageManager !== 'unknown') {
       lines.push(
         `- 技术栈线索：${[
-          !project.projectKinds.isEmpty ? project.projectKinds.join(', ') : null,
+          !isEmpty(project.projectKinds) ? project.projectKinds.join(', ') : null,
           project.packageManager !== 'unknown' ? `${project.packageManager} scripts` : null,
         ]
           .filter(Boolean)
@@ -221,23 +222,23 @@ class DevEnvPrompt {
       )
     }
 
-    if (projectContext && !projectContext.recentFailedCommandRuns.isEmpty) {
+    if (projectContext && !isEmpty(projectContext.recentFailedCommandRuns)) {
       const latestFailedRun = projectContext.recentFailedCommandRuns[0]
       lines.push(
         `- 最近失败优先级最高：先查看 \`${latestFailedRun.command}\` 的输出，再决定是否修复或重跑。`
       )
     }
 
-    if (projectContext && !projectContext.runningTasks.isEmpty) {
+    if (projectContext && !isEmpty(projectContext.runningTasks)) {
       lines.push(
         `- 已有后台任务：${projectContext.runningTasks
           .slice(0, 2)
-          .map((task) => `${task.command.truncate(48)} (#${task.pid})`)
+          .map((task) => `${truncate(task.command, 48)} (#${task.pid})`)
           .join(' | ')}；需要运行态验证时先复用现有服务。`
       )
     }
 
-    if (projectContext && !projectContext.openPorts.isEmpty) {
+    if (projectContext && !isEmpty(projectContext.openPorts)) {
       lines.push(
         `- 已监听端口：${projectContext.openPorts
           .slice(0, 5)
@@ -252,7 +253,7 @@ class DevEnvPrompt {
           .map((name) => `${name}: bun run ${name}`)
           .join(' | ')}`
       )
-    } else if (!project.scripts.isEmpty) {
+    } else if (!isEmpty(project.scripts)) {
       lines.push(
         `- 可用脚本线索：${project.scripts
           .slice(0, 4)

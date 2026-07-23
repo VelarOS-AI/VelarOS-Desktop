@@ -1,3 +1,4 @@
+import { isBlank, optionalWhen } from '@velaros/core'
 export type ChatInputSendButtonTone = 'active' | 'disabled' | 'submitting'
 export type ChatInputPrimaryActionKind = 'send' | 'sending' | 'stop'
 
@@ -53,7 +54,7 @@ function hasDraftContent(
   auxiliaryContentCount = 0
 ): boolean {
   return (
-    !value.isBlank ||
+    !isBlank(value) ||
     fileCount > 0 ||
     virtualPasteReferenceCount > 0 ||
     auxiliaryContentCount > 0

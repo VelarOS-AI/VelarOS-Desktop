@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { first,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { GLOBAL_MEMORY_SCOPE, scopeTypeForScopeId } from '@velaros/core/memory/memoryScope'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
@@ -263,7 +264,7 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
     return {
       mode,
       query,
-      snapshotVersion: memories.first?.snapshotVersion ?? 0,
+      snapshotVersion: first(memories)?.snapshotVersion ?? 0,
       count: memories.length,
       memories: memories.map(compactRecall),
     }

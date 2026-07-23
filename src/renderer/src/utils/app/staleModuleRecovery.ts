@@ -7,6 +7,8 @@
  * （命中 immutable HTTP 缓存）都不可能恢复,唯一出路是绕过 HTTP 缓存的整窗硬刷新。
  * 生产构建走 file:// 分包,常规情况下不会触发;检测按错误签名门控,不误伤其他错误。
  */
+import { isPresent } from '@velaros/core'
+
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 /** Chromium/WebKit/Firefox 对动态 import 加载失败的三种签名 + rollup 预载助手的错误名。 */

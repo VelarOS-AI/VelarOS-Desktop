@@ -1,3 +1,4 @@
+import { isBlank,Log } from '@velaros/core'
 import {
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
@@ -142,7 +143,7 @@ class ConfigService {
     reason?: LooseOptional<string>
   }): void {
     const id = input.id.trim()
-    if (id.isBlank) {
+    if (isBlank(id)) {
       throw new AppError('VALIDATION', '提示词段 id 不能为空。')
     }
 

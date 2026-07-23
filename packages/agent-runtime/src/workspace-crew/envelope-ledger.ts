@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros/core'
+
 import { buildCrewDebugSnapshot } from './debug-projection'
 import {
   isTerminalWorkspaceEnvelopeStatus,

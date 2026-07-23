@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { isEmpty, Log, toNullable } from '@velaros/core'
 import {
   isProjectWorkspaceRootSource,
   WorkspaceRootSource,
@@ -96,7 +97,7 @@ class WorkspaceGitService {
         ? [activeProjectRoot, ...projectRoots]
         : projectRoots
 
-    if (rootsForSummaries.isEmpty) return { summaries: [], activeSummary: null }
+    if (isEmpty(rootsForSummaries)) return { summaries: [], activeSummary: null }
 
     const summaries = await Promise.all(
       rootsForSummaries.map((root) => this.getWorkspaceGitSummaryForRoot(sessionId, root.path))

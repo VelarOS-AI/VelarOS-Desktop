@@ -20,6 +20,7 @@ import {
   TERMINAL_STREAM_RUNTIME_STATE_KINDS,
   type TerminalStreamRuntimeStateKind,
 } from '../types/chatRuntime'
+import { toOptional } from '../utils/nullish.js'
 
 import type {
   AgentBridgeDispatch,

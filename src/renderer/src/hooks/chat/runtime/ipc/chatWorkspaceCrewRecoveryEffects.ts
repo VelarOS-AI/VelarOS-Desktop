@@ -1,3 +1,5 @@
+import { Log } from '@velaros/core'
+
 import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '../models/chatTypes'

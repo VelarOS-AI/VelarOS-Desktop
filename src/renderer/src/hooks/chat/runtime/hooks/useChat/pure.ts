@@ -1,3 +1,4 @@
+import { isBlank, isEmpty, isNonBlankString, isNumber, last, toNullable } from '@velaros/core'
 import type {
   ChatMessage,
   SessionLineageContext,
@@ -44,7 +45,7 @@ export interface LatestRunCompactionBoundary {
 
 export function normalizeManualSessionTitle(title: string): Nullable<string> {
   const normalized = title.replace(/\s+/g, ' ').trim()
-  return normalized.isBlank ? null : normalized
+  return isBlank(normalized) ? null : normalized
 }
 
 export function applyGeneratedContextTitle(
@@ -67,7 +68,7 @@ export function removeQueuedSubmission(
   const nextQueue = existing.filter((item) => item.id !== queuedId)
   const nextBySession = { ...queue }
 
-  if (!nextQueue.isEmpty) {
+  if (!isEmpty(nextQueue)) {
     nextBySession[sessionId] = nextQueue
   } else {
     delete nextBySession[sessionId]
@@ -96,7 +97,7 @@ export function resolveLatestRunCompactionBoundary(
   if (latestRunStartIndex <= 0) return null
 
   const sourceMessages = messages.slice(0, latestRunStartIndex)
-  const sourceLastMessage = sourceMessages.last
+  const sourceLastMessage = last(sourceMessages)
 
   return {
     latestRunId,

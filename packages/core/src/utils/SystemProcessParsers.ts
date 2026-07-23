@@ -1,5 +1,7 @@
 import { basename } from 'node:path'
 
+import { isPresent } from '../typeGuards.js'
+
 export interface ParsedProcessRow {
   pid: number
   ppid: number

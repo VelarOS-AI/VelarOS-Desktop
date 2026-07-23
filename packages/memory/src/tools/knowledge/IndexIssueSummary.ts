@@ -1,3 +1,4 @@
+import { truncate } from '@velaros/core'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
 
 interface KnowledgeIndexIssue {
@@ -55,7 +56,7 @@ function summarizeKnowledgeIndexIssues(
     issueMap.set(key, {
       ...classification,
       count: 1,
-      sample: message.truncate(240),
+      sample: truncate(message, 240),
       affectedDocumentIds: [result.id],
     })
   }

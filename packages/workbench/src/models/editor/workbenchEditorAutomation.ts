@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type { WorkbenchEditorCommand } from '@velaros/core/types'
 
 export type WorkbenchEditorAutomationPhase =
@@ -60,10 +61,10 @@ export function buildWorkbenchEditorAnimationPlan(
     beforeMiddle,
     afterMiddle,
     suffix: suffixLength > 0 ? after.slice(afterMiddleEnd) : '',
-    deleteFrameCount: beforeMiddle.isEmpty
+    deleteFrameCount: isEmpty(beforeMiddle)
       ? 0
       : Math.min(18, Math.max(1, Math.ceil(beforeMiddle.length / 48))),
-    typeFrameCount: afterMiddle.isEmpty
+    typeFrameCount: isEmpty(afterMiddle)
       ? 0
       : Math.min(140, Math.max(1, Math.ceil(afterMiddle.length / 24))),
   }

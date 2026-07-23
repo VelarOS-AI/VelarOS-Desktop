@@ -1,3 +1,4 @@
+import { isArray, isEmpty, isRecord, isString, toNullable } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
@@ -55,7 +56,7 @@ function readThreadId(value: unknown): Nullable<string> {
 
   const threadId = value.trim()
 
-  return threadId.isEmpty ? null : threadId
+  return isEmpty(threadId) ? null : threadId
 }
 
 function truncateDispatchTitle(value: string): string {
@@ -110,7 +111,7 @@ function createPendingWorkerThreadFromDispatchToolCall(
 
 function collectThreadIdsFromString(value: string, threadIds: Set<string>): void {
   const trimmed = value.trim()
-  if (trimmed.isEmpty) return
+  if (isEmpty(trimmed)) return
 
   const subAgentResultPattern =
     /<subagent-result type="application\/json">\s*([\s\S]*?)\s*<\/subagent-result>/gu

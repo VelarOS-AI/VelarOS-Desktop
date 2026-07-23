@@ -11,6 +11,7 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
+import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue,optionalWhen, toNullable } from '@velaros/core'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -215,7 +216,7 @@ export function restoreFoldersFromRegistry(
 }
 
 function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
-  return isString(value) && !value.isBlank ? (value as ChatProviderId) : null
+  return isString(value) && !isBlank(value) ? (value as ChatProviderId) : null
 }
 
 function stripLegacyWebConversationTitle(value: string): string {
@@ -692,7 +693,7 @@ function normalizeRestoredContextView(
     retrievalHandles: contextView.retrievalHandles ?? [],
     debugTrace: contextView.debugTrace ?? [],
     generatedTitle:
-      isString(contextView.generatedTitle) && !contextView.generatedTitle.isBlank
+      isString(contextView.generatedTitle) && !isBlank(contextView.generatedTitle)
         ? contextView.generatedTitle
         : null,
     pipeline,
@@ -1048,7 +1049,7 @@ function normalizeStoredWorkspaceSnapshot(value: unknown): WorkspaceCheckpointSn
 function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpoint> {
   if (!isObject(value)) return null
   const candidate = value as Partial<ConversationCheckpoint>
-  if (!isString(candidate.id) || candidate.id.isBlank) return null
+  if (!isString(candidate.id) || isBlank(candidate.id)) return null
   const snapshot = normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot)
   return {
     id: candidate.id,
@@ -1057,7 +1058,7 @@ function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpo
     messageCount: isNumber(candidate.messageCount) ? Math.max(0, candidate.messageCount) : 0,
     cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
     workspaceSnapshot: snapshot,
-    workspaceSupported: !snapshot.roots.isEmpty,
+    workspaceSupported: !isEmpty(snapshot.roots),
   }
 }
 

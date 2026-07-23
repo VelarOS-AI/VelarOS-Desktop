@@ -1,4 +1,5 @@
-import { recordContextAttentionRecallOutcome } from '@velaros/agent-runtime'
+import type { ContextAttentionSessionRegistry } from '@velaros/agent-runtime'
+import { isEmpty, isFiniteNumber,isNotNull, isPositiveNumber, numberOrNull, toNullable } from '@velaros/core'
 import type {
   ChatContextReadEvidenceRequest,
   ChatContextReadEvidenceResult,
@@ -122,6 +123,8 @@ class ChatContextRetrievalService {
   constructor(
     payloadStore: ChatPayloadStore,
     stateStore: ChatStateStore,
+    /** 注意力路由会话状态登记处；召回结果经此回学给下一轮路由。 */
+    private readonly contextAttentionSessions: ContextAttentionSessionRegistry,
     private readonly indexStore: ChatContextRetrievalIndexStore =
       new ChatContextRetrievalIndexFileStore(),
     options: ChatContextRetrievalServiceOptions = {}
@@ -189,7 +192,10 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
-      recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: payload.found })
+      this.contextAttentionSessions.recordRecallOutcome(sessionId, {
+        ref: handleId,
+        found: payload.found,
+      })
       return payload
     }
 
@@ -202,11 +208,14 @@ class ChatContextRetrievalService {
         repeated,
         retrievalCount,
       })
-      recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: payload.found })
+      this.contextAttentionSessions.recordRecallOutcome(sessionId, {
+        ref: handleId,
+        found: payload.found,
+      })
       return payload
     }
 
-    recordContextAttentionRecallOutcome(sessionId, { ref: handleId, found: false })
+    this.contextAttentionSessions.recordRecallOutcome(sessionId, { ref: handleId, found: false })
     // 铁律1:匹配失败必须列出有效项供自纠,并自动把 ref 当 query 兜底搜一轮——
     // 把"召回失败→模型盲猜重试"的抖动收敛成一次往返。
     const validHandleSamples = await this.listValidHandleSamples(sessionId)
@@ -293,7 +302,7 @@ class ChatContextRetrievalService {
           index: message.messageIndex,
           total: totalMessages,
         })
-        if (ranking.semanticScore <= 0 && !terms.isEmpty) return null
+        if (ranking.semanticScore <= 0 && !isEmpty(terms)) return null
 
         return {
           handleId: message.handleId,
@@ -352,7 +361,7 @@ class ChatContextRetrievalService {
       totalMessages: index.messages.length,
       items,
       trace,
-      retryHints: retryHints.isEmpty ? undefined : retryHints,
+      retryHints: isEmpty(retryHints) ? undefined : retryHints,
       warning: this.combineSearchWarnings(trace.warning, retryHints),
     }
   }
@@ -517,7 +526,7 @@ class ChatContextRetrievalService {
           terms,
           text: haystack,
         })
-        if (ranking.semanticScore <= 0 && !terms.isEmpty) {
+        if (ranking.semanticScore <= 0 && !isEmpty(terms)) {
           continue
         }
 
@@ -570,7 +579,7 @@ class ChatContextRetrievalService {
       query,
       items: returnedItems,
       trace,
-      retryHints: retryHints.isEmpty ? undefined : retryHints,
+      retryHints: isEmpty(retryHints) ? undefined : retryHints,
       warning: this.combineSearchWarnings(trace.warning, retryHints),
     }
   }
@@ -653,7 +662,7 @@ class ChatContextRetrievalService {
     query: string
     terms: string[]
   }): ChatContextRetrievalIndexToolPayload[] {
-    const withLogs = input.toolPayloads.filter((toolPayload) => !toolPayload.logReferences.isEmpty)
+    const withLogs = input.toolPayloads.filter((toolPayload) => !isEmpty(toolPayload.logReferences))
     if (withLogs.length <= this.terminalOutputPayloadCandidateLimit) return withLogs
 
     const ranked = withLogs.map((toolPayload) => {
@@ -670,7 +679,7 @@ class ChatContextRetrievalService {
     const matched = ranked.filter(
       (item) => item.ranking.score > 0 || item.ranking.semanticScore > 0
     )
-    const candidates = matched.isEmpty ? ranked : matched
+    const candidates = isEmpty(matched) ? ranked : matched
 
     return candidates
       .sort((left, right) => {
@@ -722,7 +731,7 @@ class ChatContextRetrievalService {
       Boolean(part?.trim())
     )
 
-    return parts.isEmpty ? null : parts.join(' ')
+    return isEmpty(parts) ? null : parts.join(' ')
   }
 
   private async readReferencedLogsOnce(input: {
@@ -732,7 +741,7 @@ class ChatContextRetrievalService {
   }): Promise<LogReadSnippet[]> {
     const references = input.references.slice(0, contextRetrievalReferences.maxReferencedLogs)
     const missingReferences = references.filter((reference) => !input.cacheByPath.has(reference.path))
-    if (!missingReferences.isEmpty) {
+    if (!isEmpty(missingReferences)) {
       const missingSnippets = await this.referenceReader.readReferencedLogs(
         missingReferences,
         input.totalBudgetChars

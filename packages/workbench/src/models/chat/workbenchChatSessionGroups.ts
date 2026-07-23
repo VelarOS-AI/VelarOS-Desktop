@@ -1,3 +1,4 @@
+import { toNullable } from '@velaros/core'
 export interface WorkbenchProjectChatGroupCandidate {
   kind: string
   surfaceScope?: LooseOptional<{

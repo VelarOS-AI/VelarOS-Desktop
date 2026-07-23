@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 
+import { isBlank, isEmpty, isNonBlankString } from '@velaros/core'
+
 import { getWorkspaceCrewDebugSnapshot } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 import { applyWorkspaceCrewDebugSnapshotToSession } from '@hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
@@ -15,7 +17,7 @@ export function selectWorkspaceCrewProjectionSessionIds({
 }): string[] {
   return sessions.flatMap((session) => {
     const hasWorkspaceContextCrewRuns = [session].some(
-      (context) => !context.crewAgentRuns.isEmpty
+      (context) => !isEmpty(context.crewAgentRuns)
     )
     const hasStreamingWorkspaceContext = [session].some(
       (context) => context.isStreaming
@@ -24,7 +26,7 @@ export function selectWorkspaceCrewProjectionSessionIds({
       session.id === activeSessionId ||
       session.isStreaming ||
       hasStreamingWorkspaceContext ||
-      !session.crewAgentRuns.isEmpty ||
+      !isEmpty(session.crewAgentRuns) ||
       hasWorkspaceContextCrewRuns
     ) return [session.id]
     return []
@@ -46,7 +48,7 @@ export function useChatWorkspaceCrewRunProjectionSyncEffect({
   }).join('\n')
 
   useEffect(() => {
-    if (!enabled || sessionIdsKey.isBlank) return undefined
+    if (!enabled || isBlank(sessionIdsKey)) return undefined
 
     let active = true
     let inFlight = false

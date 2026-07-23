@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { isEmpty, truncate } from '@velaros/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -127,7 +128,7 @@ function renderPressureZones(
   locale: AppLocale,
   t: ReturnType<typeof useI18n>['t']
 ): ReactElement {
-  if (model.pressureZones.isEmpty) return <ContextOSEmptyLine />
+  if (isEmpty(model.pressureZones)) return <ContextOSEmptyLine />
 
   return (
     <div className={styles.recordList}>
@@ -157,7 +158,7 @@ function renderRetrievalQueries(
   locale: AppLocale,
   t: ReturnType<typeof useI18n>['t']
 ): ReactElement {
-  if (model.retrievalQueries.isEmpty) return <ContextOSEmptyLine />
+  if (isEmpty(model.retrievalQueries)) return <ContextOSEmptyLine />
 
   return (
     <div className={styles.recordList}>
@@ -167,7 +168,7 @@ function renderRetrievalQueries(
           title={query.normalizedQuery}
           badge={query.kind}
           meta={`returned ${query.returnedCount}/${query.matchedCount} · top ${isContextOSFiniteNumber(query.topScore) ? query.topScore.toFixed(3) : '-'}`}
-          summary={query.warning ?? (!query.matchReasons.isEmpty ? query.matchReasons.join(', ') : query.query)}
+          summary={query.warning ?? (!isEmpty(query.matchReasons) ? query.matchReasons.join(', ') : query.query)}
         >
           {(query.retrievalCount > 1) && (
             <Text className={styles.recordSummary}>
@@ -190,7 +191,7 @@ function renderRetrievalQueries(
 }
 
 function renderEvidence(model: ContextOSPresentationModel, locale: AppLocale): ReactElement {
-  if (model.evidenceRecords.isEmpty && model.retrievalHandles.isEmpty) return <ContextOSEmptyLine />
+  if (isEmpty(model.evidenceRecords) && isEmpty(model.retrievalHandles)) return <ContextOSEmptyLine />
 
   return (
     <div className={styles.recordList}>
@@ -201,7 +202,7 @@ function renderEvidence(model: ContextOSPresentationModel, locale: AppLocale): R
           badge={record.importance}
           meta={`${record.kind} · ${record.lifecycle} · ${record.freshness ?? 'unknown'}`}
           path={record.path}
-          excerpt={record.excerpt ? record.excerpt.truncate(420) : undefined}
+          excerpt={record.excerpt ? truncate(record.excerpt, 420) : undefined}
         />
       ))}
       {model.retrievalHandles.map((handle) => (
@@ -253,7 +254,7 @@ export function ContextOSTabPanel({
         {renderPressureZones(model, locale, t)}
       </ContextOSSubsection>
       <ContextOSSubsection title={t('debug.contextViewPipeline')}>
-        {model.pipelineStages.isEmpty ? (
+        {isEmpty(model.pipelineStages) ? (
           <ContextOSEmptyLine />
         ) : (
           <ContextOSPipelineStages stages={model.pipelineStages} />

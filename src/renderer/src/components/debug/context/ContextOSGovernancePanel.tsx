@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -88,7 +89,7 @@ export function ContextOSGovernancePanel({
         ]}
       />
 
-      {!actionableSuggestions.isEmpty ? (
+      {!isEmpty(actionableSuggestions) ? (
         <div className={styles.recordList}>
           {actionableSuggestions.map((suggestion) => {
             const isPending = pendingIds.has(suggestion.id)

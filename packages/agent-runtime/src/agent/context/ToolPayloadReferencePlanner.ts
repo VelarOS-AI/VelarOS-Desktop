@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray,isPlainObject, isString } from '@velaros/core'
+
 import type { ContextPayloadStore } from './ContextPayloadStore'
 import { ToolResultCanonicalizer } from './ToolResultCanonicalizer'
 

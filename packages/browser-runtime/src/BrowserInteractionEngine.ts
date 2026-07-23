@@ -1,6 +1,6 @@
 import electron from 'electron'
 
-import { isNumber, isString } from '@velaros/core'
+import { isArray, isBoolean, isEmpty, isNumber, isPlainObject, isString, toNullable,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -506,7 +506,7 @@ export class BrowserInteractionEngine {
   }
 
   private countLongestCommonSubsequence(before: string[], after: string[]): number {
-    if (before.isEmpty || after.isEmpty) return 0
+    if (isEmpty(before) || isEmpty(after)) return 0
 
     let previous = Array.from({ length: after.length + 1 }, () => 0)
     for (const beforeLine of before) {

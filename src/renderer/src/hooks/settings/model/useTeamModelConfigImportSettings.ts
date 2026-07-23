@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { isRecord } from '@utils'
 
+import { isArray, isBlank, isString, stringifyPretty } from '@velaros/core'
 import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
@@ -144,7 +145,7 @@ function getImportErrorMessage(error: any, fallback: string): string {
     (error instanceof Error && error.message === InvalidTeamConfigMessage)
   ) return fallback
 
-  if (error instanceof Error && !error.message.isBlank) return error.message
+  if (error instanceof Error && !isBlank(error.message)) return error.message
 
   return fallback
 }
@@ -156,12 +157,12 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
   const [feedback, setFeedback] = useState<Nullable<TeamModelConfigImportFeedback>>(null)
 
   const previewJsonText = useMemo(
-    () => `${JSON.stringifyPretty(buildOpenRouterTeamExport(teamModelMatrix))}\n`,
+    () => `${stringifyPretty(buildOpenRouterTeamExport(teamModelMatrix))}\n`,
     [teamModelMatrix]
   )
 
   const templateText = useMemo(
-    () => `${JSON.stringifyPretty(createOpenRouterTeamConfigTemplate())}\n`,
+    () => `${stringifyPretty(createOpenRouterTeamConfigTemplate())}\n`,
     []
   )
 

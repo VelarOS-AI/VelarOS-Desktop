@@ -1,3 +1,4 @@
+import { isFiniteNumber,Log } from '@velaros/core'
 import type { SystemProactiveCompanionConfig } from '@velaros/core/types'
 import type { ScheduledTask, ScheduledTaskRun } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'

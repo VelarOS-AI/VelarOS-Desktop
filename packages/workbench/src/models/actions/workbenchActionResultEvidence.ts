@@ -1,3 +1,4 @@
+import { isBlank, isEmpty, isNonBlankString, isPresent, Log, toNullable } from '@velaros/core'
 import { hasToolActivityKind } from '@velaros/core/constants/toolMetadataCatalog'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '@velaros/core/types'
 import { extractMessageFileChangeDescriptors } from '@velaros/core/utils/messageFileChanges'
@@ -59,7 +60,7 @@ function extractMessageText(message: ChatMessage | undefined): string {
   return message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
     .map((block) => block.text.trimEnd())
-    .filter((text) => !text.trim().isBlank)
+    .filter((text) => !isBlank(text.trim()))
     .join('\n\n')
     .trim()
 }
@@ -103,7 +104,7 @@ function readCommandOutputSummary(
     error,
   ].filter((part): part is string => !!part)
 
-  if (parts.isEmpty) return null
+  if (isEmpty(parts)) return null
 
   return truncate(parts.join('\n'), VERIFICATION_SUMMARY_LIMIT)
 }
@@ -164,7 +165,7 @@ function buildVerificationPlanEvidence(
     command: lastStep ? readStepCommand(lastStep) : readCommand(block, result),
     success,
     exitCode: readNumber(lastStepResult, 'exitCode'),
-    summary: !summaryParts.isEmpty
+    summary: !isEmpty(summaryParts)
       ? truncate(summaryParts.join('\n'), VERIFICATION_SUMMARY_LIMIT)
       : null,
   }

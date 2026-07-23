@@ -9,6 +9,7 @@ import type {
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '@velaros/core'
+import { isArray, isBlank, isEmpty, isNumber,isObject, isPlainObject, isPresent, isString, isTrue, Log, numberOrNull } from '@velaros/core'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
@@ -619,10 +620,10 @@ class ChatPayloadStore {
   /** 三表均为空时视为 empty snapshot，save 会 rm 整个 payloads 目录。 */
   private isEmptySnapshot(snapshot: ChatSessionWorkspacePayloadSnapshot): boolean {
     return (
-      Object.keys(snapshot.userMessages).isEmpty &&
-      Object.keys(snapshot.assistantMessages).isEmpty &&
-      Object.keys(snapshot.toolResults).isEmpty &&
-      Object.keys(snapshot.widgetArtifacts ?? {}).isEmpty
+      isEmpty(Object.keys(snapshot.userMessages)) &&
+      isEmpty(Object.keys(snapshot.assistantMessages)) &&
+      isEmpty(Object.keys(snapshot.toolResults)) &&
+      isEmpty(Object.keys(snapshot.widgetArtifacts ?? {}))
     )
   }
 
@@ -653,7 +654,7 @@ class ChatPayloadStore {
   private optionalWidgetArtifacts(
     widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion>
   ): Partial<Pick<ChatSessionWorkspacePayloadSnapshot, 'widgetArtifacts'>> {
-    return Object.keys(widgetArtifacts).isEmpty ? {} : { widgetArtifacts }
+    return isEmpty(Object.keys(widgetArtifacts)) ? {} : { widgetArtifacts }
   }
 
   /**
@@ -708,7 +709,7 @@ class ChatPayloadStore {
       )
     )
 
-    return Object.keys(preserved).isEmpty
+    return isEmpty(Object.keys(preserved))
       ? next
       : {
           ...next,
@@ -819,7 +820,7 @@ class ChatPayloadStore {
     const displayResult = payload.displayResult
     if (
       !isString(serializedResult) ||
-      serializedResult.isBlank ||
+      isBlank(serializedResult) ||
       Object.is(displayResult, undefined)
     ) return null
 
@@ -858,8 +859,8 @@ class ChatPayloadStore {
       !artifactId ||
       !versionId ||
       !title ||
-      htmlSource.isBlank ||
-      compiledHtml.isBlank ||
+      isBlank(htmlSource) ||
+      isBlank(compiledHtml) ||
       !sessionId ||
       !createdFromMessageId ||
       !createdFromToolCallId ||
@@ -883,7 +884,7 @@ class ChatPayloadStore {
 
   /** 非空 trim 字符串，否则 undefined。 */
   private optionalTrimmedString(value: unknown): string | undefined {
-    return isString(value) && !value.isBlank ? value.trim() : undefined
+    return isString(value) && !isBlank(value) ? value.trim() : undefined
   }
 }
 

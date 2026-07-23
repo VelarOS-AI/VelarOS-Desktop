@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import { first, Log, optionalWhen,toNullable } from '@velaros/core'
 import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
@@ -97,7 +98,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const managedTierOptions = managedModel ? buildVelarManagedTierOptions(managedModel, t) : []
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
   const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.provider.selected)
-  const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
+  const customAdapterProviderId = first(getModelProviderIdsByAdapterKind('custom-js')) ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
   const canConfigureBaseURL = isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
   const customRuntimeConfig = providerRuntimeConfigs.find(

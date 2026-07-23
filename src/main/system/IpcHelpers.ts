@@ -12,6 +12,7 @@ import {
   systemPreferences,
 } from 'electron'
 
+import { isBlank, isFiniteNumber, isObject,type Log, optionalWhen, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   MicrophonePermissionStatus,
@@ -265,7 +266,7 @@ function hasInvalidProjectNameCharacter(name: string): boolean {
 async function createProjectDirectory(name: string): Promise<string> {
   const normalizedName = name.trim().normalize('NFC')
   if (
-    normalizedName.isBlank ||
+    isBlank(normalizedName) ||
     normalizedName === '.' ||
     normalizedName === '..' ||
     hasInvalidProjectNameCharacter(normalizedName)

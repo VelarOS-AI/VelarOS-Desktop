@@ -1,5 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { resolveWorkbenchChatWorkspacePath } from '@velaros/workbench/models/chat/workbenchChatWorkspacePath'
 import { resolveWorkbenchProjectForRootPath } from '@velaros/workbench/models/project/workbenchProjectResolution'
 import {
@@ -220,7 +221,7 @@ function ChatWorkspaceWorkbenchStageContent({
       )
     : null
   const hasEditorTabs = standaloneEmbeddedModel
-    ? !standaloneEmbeddedModel.editor.workbenchEditor.openTabs.isEmpty ||
+    ? !isEmpty(standaloneEmbeddedModel.editor.workbenchEditor.openTabs) ||
       !!standaloneEmbeddedModel.editor.diff.activeDiffItem ||
       !!standaloneEmbeddedModel.editor.diff.lightTab ||
       auxiliaryTabs.length > 0 ||

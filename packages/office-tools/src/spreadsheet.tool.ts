@@ -8,6 +8,7 @@
 import ExcelJS from 'exceljs'
 import { type z } from 'zod'
 
+import { isEmpty, isPresent,isString, optionalWhenLazy } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import {
@@ -88,7 +89,7 @@ const createSpreadsheet = defineOfficeTool<CreateSpreadsheetInput>({
   execute: async (input: CreateSpreadsheetInput, ctx: OfficeToolContext) => {
     // 先把所有输入规整为工作表数组，后续生成逻辑只关心 sheets。
     const sheets = normalizeSpreadsheetSheets(input)
-    if (sheets.isEmpty)
+    if (isEmpty(sheets))
       throw new AppError(
         'VALIDATION',
         'create_spreadsheet: sheets/content 为空或缺失。请传入结构化 sheets 数组，或传入 CSV/TSV/Markdown 表格字符串。'
@@ -140,7 +141,7 @@ const createSpreadsheet = defineOfficeTool<CreateSpreadsheetInput>({
           })),
         })
 
-        if (!!sheetInput.columns && !sheetInput.columns.isEmpty) {
+        if (!!sheetInput.columns && !isEmpty(sheetInput.columns)) {
           // 列定义主要负责表头、key、宽度和默认列样式。
           sheet.columns = sheetInput.columns.map((col) =>
             isString(col)

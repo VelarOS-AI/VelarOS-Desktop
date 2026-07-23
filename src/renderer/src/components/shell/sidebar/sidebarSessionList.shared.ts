@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react'
 
+import { isBlank } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ChatSessionListItem } from '@hooks/chat'
@@ -167,7 +168,7 @@ export function getSidebarSessionDisplayTitle(
   const sessionTitle = session.title.trim() || labels.chat
   const workspaceTitle = session.workspaceTitle.trim()
 
-  if (workspaceTitle.isBlank || workspaceTitle === sessionTitle) return sessionTitle
+  if (isBlank(workspaceTitle) || workspaceTitle === sessionTitle) return sessionTitle
 
   return `${sessionTitle} - ${workspaceTitle}`
 }

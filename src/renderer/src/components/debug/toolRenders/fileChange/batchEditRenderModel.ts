@@ -7,6 +7,7 @@ import {
   readStringPreserveOuterWhitespace,
 } from '@utils'
 
+import { isBlank, isObject, isPresent, isString, optionalWhenLazy,toOptional } from '@velaros/core'
 import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
@@ -60,7 +61,7 @@ export function parseFileChangePreviewKey(key: string): Nullable<FileChangePrevi
 
   const changeId = key.slice(0, separatorIndex)
   const path = key.slice(separatorIndex + PreviewKeySeparator.length)
-  if (changeId.isBlank || path.isBlank) return null
+  if (isBlank(changeId) || isBlank(path)) return null
 
   return { key, changeId, path }
 }
@@ -200,7 +201,7 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 export function getErrorMessage(error: unknown, fallback: string): string {
   const messageRecord = isObject(error) ? (error as Record<string, unknown>) : null
   return (
-    (isString(error) && !error.trim().isBlank ? error : null) ??
+    (isString(error) && !isBlank(error.trim()) ? error : null) ??
     readStringPreserveOuterWhitespace(messageRecord, 'message') ??
     fallback
   )

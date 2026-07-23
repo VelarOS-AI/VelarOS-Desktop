@@ -5,6 +5,7 @@
  * （ChatTranscript / MessageBubble / AssistantMessageSegments / MessageToolActivity）消费的
  * {@link ChatMessage} 形态，从而复用聊天回放而不重建渲染器。全部纯函数，便于单测。
  */
+import { isBlank, isEmpty,isPresent, isString, optionalWhen } from '@velaros/core'
 import type { ChatMessage, ContentBlock, ScheduledTaskRunTranscript } from '@velaros/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
@@ -39,11 +40,11 @@ export function transcriptToReplayMessages(
   for (const block of transcript.blocks) {
     switch (block.kind) {
       case 'text': {
-        if (!block.text.isBlank) assistantBlocks.push({ type: 'text', text: block.text })
+        if (!isBlank(block.text)) assistantBlocks.push({ type: 'text', text: block.text })
         break
       }
       case 'thinking': {
-        if (!block.text.isBlank) assistantBlocks.push({ type: 'thinking', text: block.text })
+        if (!isBlank(block.text)) assistantBlocks.push({ type: 'thinking', text: block.text })
         break
       }
       case 'tool':
@@ -66,7 +67,7 @@ export function transcriptToReplayMessages(
     }
   }
 
-  const assistantMessage: Nullable<ChatMessage> = assistantBlocks.isEmpty
+  const assistantMessage: Nullable<ChatMessage> = isEmpty(assistantBlocks)
     ? null
     : {
         id: `scheduled-run-${runId}-assistant`,

@@ -9,6 +9,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view'
 
+import { isEmpty } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceDisplayPartKind,
   WorkbenchLanguageServiceHoverResult,
@@ -125,7 +126,7 @@ export function collectDiagnosticsAtPosition(
   forEachDiagnostic(view.state, (diagnostic, diagnosticFrom, diagnosticTo) => {
     if (pos < diagnosticFrom || pos > diagnosticTo) return
 
-    if (diagnostics.isEmpty) {
+    if (isEmpty(diagnostics)) {
       from = diagnosticFrom
       to = diagnosticTo
     } else {
@@ -138,7 +139,7 @@ export function collectDiagnosticsAtPosition(
     }
   })
 
-  if (diagnostics.isEmpty) return null
+  if (isEmpty(diagnostics)) return null
 
   diagnostics.sort(
     (left, right) =>
@@ -418,7 +419,7 @@ export function createWorkbenchSignatureHelpExtension(
         if (generation !== requestGeneration) return
 
         const signatureHelp = result.ok ? result.data.signatureHelp : null
-        if (!signatureHelp || signatureHelp.signatures.isEmpty) {
+        if (!signatureHelp || isEmpty(signatureHelp.signatures)) {
           this.hide()
           return
         }

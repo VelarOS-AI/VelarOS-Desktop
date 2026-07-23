@@ -6,6 +6,7 @@
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
+import { last,Log, optionalWhenLazy, toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
@@ -165,7 +166,7 @@ function LocalChatPage({
     }
   }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
   const lastBrowserElementSelection = toNullable(
-    composer.control.input.features?.browserElementSelections?.last
+    last(composer.control.input.features?.browserElementSelections ?? [])
   )
   const handleDryRunRecipe = useMemoizedFn((relativePath: string): void => {
     composer.control.input.input.onValueChange(

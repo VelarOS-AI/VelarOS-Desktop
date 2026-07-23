@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { promisify } from 'node:util'
 
+import { isEmpty,Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
@@ -122,7 +123,7 @@ class ProcessStore {
       (pid) => Number.isInteger(pid) && pid > 0
     )
 
-    return !values.isEmpty ? new Set(values) : null
+    return !isEmpty(values) ? new Set(values) : null
   }
 
   /** 解析用户过滤条件；onlyCurrentUser 会回退到当前系统用户。 */

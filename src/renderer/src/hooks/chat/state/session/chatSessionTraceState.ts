@@ -1,3 +1,4 @@
+import { last,toNullable } from '@velaros/core'
 import type {
   SerializedMessage,
   StreamAssistantRawPayload,
@@ -115,7 +116,7 @@ function getTraceFingerprint(event: ChatTraceEvent): string {
 }
 
 export function appendTraceEvent(trace: ChatTraceEvent[], event: ChatTraceEvent): ChatTraceEvent[] {
-  const lastEvent = trace.last
+  const lastEvent = last(trace)
 
   if (lastEvent && getTraceFingerprint(lastEvent) === getTraceFingerprint(event)) return trace
 

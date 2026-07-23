@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isObject,isString } from '@velaros/core'
 import type { ReasoningLanguagePreference } from '@velaros/core/types'
 
 const ReasoningLanguageBlockPattern = /^\s*<reasoning-language>[\s\S]*?<\/reasoning-language>\s*/i

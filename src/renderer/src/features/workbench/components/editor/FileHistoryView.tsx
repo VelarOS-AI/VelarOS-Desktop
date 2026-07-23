@@ -7,6 +7,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, isNotNull,isNull, toNullable } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -84,7 +85,7 @@ export function FileHistoryView({
   })
 
   const trimmedQuery = query.trim()
-  const searchActive = !trimmedQuery.isEmpty
+  const searchActive = !isEmpty(trimmedQuery)
 
   const searchIndex = useWorkbenchHistorySearchIndex({
     records: source.records,
@@ -220,7 +221,7 @@ export function FileHistoryView({
               <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
                 {source.listError}
               </Paragraph>
-            ) : filteredRecords.isEmpty ? (
+            ) : isEmpty(filteredRecords) ? (
               <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
                 {emptyMessage}
               </Paragraph>
@@ -259,7 +260,7 @@ export function FileHistoryView({
       )
 
     if (view === 'diff') {
-      if (diffRows.isEmpty)
+      if (isEmpty(diffRows))
         return (
           <Paragraph spacing="none" tone="muted" className={styles.gitDiffEmpty}>
             {t('workbench.fileHistoryNoDiff')}

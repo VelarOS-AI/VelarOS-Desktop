@@ -1,3 +1,4 @@
+import { isEmpty, toNullable } from '@velaros/core'
 import { getBuiltInNextRoles } from '@velaros/core/constants/agentRoles'
 import type {
   AgentDelegationContract,
@@ -284,7 +285,7 @@ class ExecRouting {
   public validateDelegation(args: ValidateDelegationArgs): DelegationValidationResult {
     const allowedNextRoles = this.resolveAllowedNextRoles(args.currentTask, args.currentRoleId)
     const fallbackAllowedRoles = args.fallbackAllowedRoles ?? []
-    const effectiveAllowedRoles = !allowedNextRoles.isEmpty
+    const effectiveAllowedRoles = !isEmpty(allowedNextRoles)
       ? allowedNextRoles
       : fallbackAllowedRoles
 
@@ -318,7 +319,7 @@ class ExecRouting {
 
     if (!roleAllowedRoles.length) return [...taskSuggestedRoles]
 
-    if (taskSuggestedRoles.isEmpty) return [...roleAllowedRoles]
+    if (isEmpty(taskSuggestedRoles)) return [...roleAllowedRoles]
 
     return roleAllowedRoles.filter((roleId) => taskSuggestedRoles.includes(roleId))
   }
@@ -359,13 +360,13 @@ class ExecRouting {
   private resolveActionableDelegationRoles(
     currentTask: ExecutionTaskRecord,
   ): AgentRoleId[] {
-    if (currentTask.executionPlan.isEmpty) return currentTask.suggestedNextRoles
+    if (isEmpty(currentTask.executionPlan)) return currentTask.suggestedNextRoles
 
     const actionableRoles = this.planStateHelper.refreshExecutionPlan(currentTask.executionPlan)
       .filter((step) => step.mode === 'delegated' && step.actionable && step.status === 'pending')
       .map((step) => step.roleId)
 
-    return !actionableRoles.isEmpty
+    return !isEmpty(actionableRoles)
       ? actionableRoles
       : currentTask.suggestedNextRoles
   }

@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { isBlank, isFunction, isPresent, optionalWhen, optionalWhenLazy, toOptional } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
@@ -322,7 +323,7 @@ function MergedToolCallRowInner({
   const detailsText = details.join(detailSeparator)
   let title = ''
   const appendTitlePart = (value: string): void => {
-    if (value.isBlank) return
+    if (isBlank(value)) return
 
     title = title ? `${title} ${value}` : value
   }

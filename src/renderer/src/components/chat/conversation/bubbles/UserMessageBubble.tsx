@@ -1,6 +1,7 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CursorClickIcon, PulseIcon, SignpostIcon } from '@phosphor-icons/react'
 
+import { isBlank, isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   ChatAttachmentMeta,
   ChatMessage,
@@ -82,7 +83,7 @@ function UserMessageBubbleInner({
     }
   }, [previewItems.length, previewOpenIndex])
   const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
-  const hasUserActions = canShowRewindAction || !copyText.isBlank
+  const hasUserActions = canShowRewindAction || !isBlank(copyText)
   const guidanceStatus = message.guidanceStatus ?? (isGuidedInput ? 'sent' : null)
   const guidanceLabel =
     guidanceStatus === 'awaiting-decision'
@@ -125,7 +126,7 @@ function UserMessageBubbleInner({
                     canChooseRewindFiles={canChooseRewindFiles}
                   />
                 )}
-                {!copyText.isBlank && (
+                {!isBlank(copyText) && (
                   <MessageCopyButton
                     text={copyText}
                     label={t('chat.copyPrompt')}
@@ -150,7 +151,7 @@ function UserMessageBubbleInner({
               previewLabel={t('chat.openImagePreview')}
               onPreviewImage={setPreviewOpenIndex}
             />
-            {!!message.turnContext && !message.turnContext.chips.isEmpty && (
+            {!!message.turnContext && !isEmpty(message.turnContext.chips) && (
               <div
                 className={styles.userBrowserElementList}
                 aria-label={t('common.environmentContext')}
@@ -167,7 +168,7 @@ function UserMessageBubbleInner({
                 ))}
               </div>
             )}
-            {!browserElementSelections.isEmpty && (
+            {!isEmpty(browserElementSelections) && (
               <div className={styles.userBrowserElementList} aria-label={t('browser.pickElement')}>
                 {browserElementSelections.map((selection) => (
                   <span
@@ -193,7 +194,7 @@ function UserMessageBubbleInner({
                 ))}
               </div>
             )}
-            {!copyText.isBlank && (
+            {!isBlank(copyText) && (
               <Paragraph spacing="none" className={styles.textContent}>
                 {copyText}
               </Paragraph>

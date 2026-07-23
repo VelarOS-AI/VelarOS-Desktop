@@ -2,6 +2,8 @@ import { basename, extname, isAbsolute, join, normalize } from 'node:path'
 
 import { z } from 'zod'
 
+import { isBlank } from '@velaros/core'
+
 
 
 
@@ -56,7 +58,7 @@ export function sanitizeFilename(input: string, fallback: string): string {
     .replaceAll(/\s+/g, ' ')
     .trim()
 
-  return cleaned.isBlank ? fallback : cleaned.slice(0, 120)
+  return isBlank(cleaned) ? fallback : cleaned.slice(0, 120)
 }
 
 /** 根据显式类型或文件扩展名推断 artifact 类型。 */

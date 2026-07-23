@@ -8,6 +8,7 @@ import {
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { isEmpty } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Progress } from '@velaros/ui/primitives/display/Progress'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
@@ -130,7 +131,7 @@ export function CliConnectorMarketplacePanel(): ReactElement {
         </SettingsCard>
       )}
 
-      {(!model.stateMessage && model.connectors.isEmpty) && (
+      {(!model.stateMessage && isEmpty(model.connectors)) && (
         <SettingsCard>
           <div className={styles.stateRow}>{t('settings.cliConnectorEmpty')}</div>
         </SettingsCard>

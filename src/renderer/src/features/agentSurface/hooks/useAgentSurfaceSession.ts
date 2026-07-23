@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { isEmpty, toNullable } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 
@@ -86,7 +87,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
   })
   const conversationQueuedMessages = useMemo(
     () =>
-      !composer.preflightDecisionMessages.isEmpty
+      !isEmpty(composer.preflightDecisionMessages)
         ? [...chat.chatRuntime.queuedMessages, ...composer.preflightDecisionMessages]
         : chat.chatRuntime.queuedMessages,
     [chat.chatRuntime.queuedMessages, composer.preflightDecisionMessages]

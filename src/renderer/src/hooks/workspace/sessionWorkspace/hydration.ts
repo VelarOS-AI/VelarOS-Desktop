@@ -8,6 +8,7 @@
  *
  * 对齐结束后写回本地存储并通知订阅方。
  */
+import { isEmpty } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { Result, type Result as ResultValue } from '@velaros/core/result'
 import type {
@@ -42,7 +43,7 @@ function shouldHydrateSessionWorkspace(
   const hasPersistedProjectActiveRoot = workspace.activeRoot
     ? workspace.roots.includes(workspace.activeRoot)
     : false
-  return configuredRoots.isEmpty && (!workspace.roots.isEmpty || hasPersistedProjectActiveRoot)
+  return isEmpty(configuredRoots) && (!isEmpty(workspace.roots) || hasPersistedProjectActiveRoot)
 }
 
 function getProjectWorkspaceRoots(overview: SystemOverview) {

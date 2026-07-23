@@ -1,3 +1,4 @@
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskRecord,
@@ -109,7 +110,7 @@ function createSystemRecentProjectEntry(
   const matchingWorkspaceRoots = workspaceRoots.filter((rootPath) =>
     isSystemPathWithinProject(project.path, rootPath)
   )
-  if (!matchingWorkspaceRoots.isEmpty) {
+  if (!isEmpty(matchingWorkspaceRoots)) {
     score += 20
     evidence.push('当前工作区已关联到该项目')
   }

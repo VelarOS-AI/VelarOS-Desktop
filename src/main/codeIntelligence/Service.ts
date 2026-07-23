@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 
+import { Log } from '@velaros/core'
 import {
   type CodeGraphViewRequest,
   type CodeIndexStatus,

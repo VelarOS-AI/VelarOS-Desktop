@@ -10,6 +10,7 @@
 
 import { dirname, join, relative, resolve } from 'node:path'
 
+import { isEmpty } from '@velaros/core'
 import type { WorkspaceCodeSymbol } from '@velaros/core/types'
 
 // ---------------------------------------------------------------------------
@@ -40,7 +41,7 @@ export function isLikelyTextFile(buffer: Buffer): boolean {
 // ---------------------------------------------------------------------------
 
 export function getCodeExtensions(filter?: string[]): string[] {
-  if (filter && !filter.isEmpty) return filter.filter((e) => CODE_EXTENSIONS.has(e))
+  if (filter && !isEmpty(filter)) return filter.filter((e) => CODE_EXTENSIONS.has(e))
   return [...CODE_EXTENSIONS]
 }
 
@@ -149,7 +150,7 @@ export function createImportTargetCandidates(
 // ---------------------------------------------------------------------------
 
 export function scorePathMatch(filePath: string, hints: string[]): number {
-  if (hints.isEmpty) return 0
+  if (isEmpty(hints)) return 0
   const lower = filePath.toLowerCase()
   let score = 0
   for (const hint of hints) {

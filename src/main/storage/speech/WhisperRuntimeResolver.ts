@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { appResourceRuntime } from '@velaros/core'
+import { appResourceRuntime, Log,toNullable } from '@velaros/core'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 const PluginId = 'whisper'

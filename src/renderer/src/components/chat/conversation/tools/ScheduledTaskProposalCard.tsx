@@ -8,6 +8,7 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
 
+import { isBlank, isPresent,toNullable } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -81,8 +82,8 @@ function ScheduledTaskProposalCardInner({
 
   const interactionDisabled = submitting || created
   const canSubmit =
-    !name.trim().isBlank &&
-    !prompt.trim().isBlank &&
+    !isBlank(name.trim()) &&
+    !isBlank(prompt.trim()) &&
     isScheduleDraftSubmittable(draft) &&
     isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl) &&
     !interactionDisabled

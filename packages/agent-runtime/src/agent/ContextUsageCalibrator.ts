@@ -17,6 +17,7 @@
  * - 进程内、按模型隔离；不持久化（每次启动重新学习，几轮即可收敛）。
  */
 
+import { clamp,isFiniteNumber } from '@velaros/core'
 const DefaultCalibrationFactor = 1
 /** EMA 学习率：每个样本对系数的修正强度，越小越平滑。 */
 const CalibrationLearningRate = 0.25
@@ -51,14 +52,11 @@ class ContextUsageCalibrator {
       actualInputTokens <= 0
     ) return
 
-    const residual = (actualInputTokens / predictedInputTokens).clamp(MinResidual, MaxResidual)
+    const residual = clamp((actualInputTokens / predictedInputTokens), MinResidual, MaxResidual)
     const current = this.getFactor(model)
     // 线性 EMA：朝着 current * residual 的目标移动，避免单样本跳变。
     const target = current * residual
-    const next = (current + CalibrationLearningRate * (target - current)).clamp(
-      MinCalibrationFactor,
-      MaxCalibrationFactor,
-    )
+    const next = clamp((current + CalibrationLearningRate * (target - current)), MinCalibrationFactor, MaxCalibrationFactor)
     this.factorByModel.set(model, next)
   }
 

@@ -1,5 +1,7 @@
 import React, { memo } from 'react'
 
+import { optionalWhenLazy } from '@velaros/core'
+
 import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 export interface BreadcrumbProps extends React.ComponentProps<'nav'> {}

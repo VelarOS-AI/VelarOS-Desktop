@@ -1,4 +1,4 @@
-import { TypeGuards } from '@velaros/core'
+import { isBlank,TypeGuards } from '@velaros/core'
 import type {
   ActiveContextGovernanceReport,
   AppLocale,
@@ -338,7 +338,7 @@ function stringRecord(value: unknown): Record<string, string> {
 }
 
 function debugStringOrNull(value: unknown): Nullable<string> {
-  return isDebugString(value) && !value.isBlank ? value : null
+  return isDebugString(value) && !isBlank(value) ? value : null
 }
 
 function readDebugObjectStringField(value: unknown, fieldName: string): Nullable<string> {

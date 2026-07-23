@@ -1,5 +1,7 @@
 import { type MutableRefObject, type RefObject, useCallback, useEffect, useRef } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import { mergeChatInputFiles, normalizeIncomingFile } from '@components/chat/composer/chatInputUtils'
 import {
   type ChatComposerLimitViolation,
@@ -49,7 +51,7 @@ export function useChatInputFileAttachments({
       index += 1
     }
 
-    if (normalizedFiles.isEmpty) return
+    if (isEmpty(normalizedFiles)) return
 
     const mergedFiles = mergeChatInputFiles(files, normalizedFiles)
     const violation = getImageAttachmentLimitViolation(mergedFiles)

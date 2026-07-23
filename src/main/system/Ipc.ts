@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron'
 
-import { appResourceRuntime } from '@velaros/core'
+import { appResourceRuntime, isBlank, isString, isTrue, Log } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -208,7 +208,7 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.System_InstallCliConnector, (_event, request) => {
       const id = request?.id
-      if (!isString(id) || id.isBlank) {
+      if (!isString(id) || isBlank(id)) {
         throw new AppError('VALIDATION', `未知 CLI 连接器：${String(id)}`)
       }
 

@@ -1,3 +1,4 @@
+import { isArray, isEmpty, isObject, isPlainObject,isPresent, isString } from '@velaros/core'
 interface ToolSchemaIssue {
   path: PropertyKey[]
   message: string
@@ -280,7 +281,7 @@ class ToolArgsSchemaValidator {
   }
 
   private writePathValue(root: unknown, path: readonly PropertyKey[], value: unknown): boolean {
-    if (path.isEmpty) return false
+    if (isEmpty(path)) return false
 
     let current = root
     for (const segment of path.slice(0, -1)) {
@@ -333,7 +334,7 @@ class ToolArgsSchemaValidator {
     depth = 0
   ): { changed: boolean; value: unknown } {
     const trimmed = value.trim()
-    if (trimmed.isEmpty) return { changed: false, value }
+    if (isEmpty(trimmed)) return { changed: false, value }
 
     const jsonEncodedString = this.normalizeJsonEncodedStringForExpectedType(trimmed, expected, depth)
     if (jsonEncodedString.changed) return jsonEncodedString

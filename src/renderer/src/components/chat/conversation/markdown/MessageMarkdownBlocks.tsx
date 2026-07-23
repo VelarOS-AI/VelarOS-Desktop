@@ -17,6 +17,7 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
+import { isBlank,isPresent, isString } from '@velaros/core'
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
@@ -244,7 +245,7 @@ function ThinkingBlockInner({
     messageId,
   ])
 
-  if (displayText.isBlank) return null
+  if (isBlank(displayText)) return null
 
   const label = t('chat.thinkingProcess')
   const translateButtonLabel =
@@ -709,7 +710,7 @@ function MessageMarkdownBlockInner({
     })
   }, [streamdownText, tailMarker])
 
-  if (block.text.isBlank) return null
+  if (isBlank(block.text)) return null
 
   return (
     <div
@@ -771,7 +772,7 @@ function StreamingTextBlockInner({
     })
   }, [streamdownText, visibleTailMarker])
 
-  if (block.text.isBlank) return null
+  if (isBlank(block.text)) return null
 
   return (
     <div className={styles.streamingMarkdownStack}>

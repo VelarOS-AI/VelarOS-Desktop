@@ -1,3 +1,4 @@
+import { isEmpty,toNullable } from '@velaros/core'
 import type {
   AgentRoleId,
   ExecutionTaskExecutionAdvice,
@@ -46,7 +47,7 @@ class ExecPlanState {
 
   public resolveRecommendedAction(task: ExecutionTaskRecord): Nullable<ExecutionTaskRecommendedAction> {
     const plan = this.refreshExecutionPlan(task.executionPlan)
-    if (plan.isEmpty) return null
+    if (isEmpty(plan)) return null
 
     const actionableDelegatedStep = this.selectPreferredActionableDelegatedStep(plan)
     if (actionableDelegatedStep) return {
@@ -156,7 +157,7 @@ class ExecPlanState {
       && step.status === 'pending'
     )
 
-    if (actionableSteps.isEmpty) return null
+    if (isEmpty(actionableSteps)) return null
 
     return toNullable(actionableSteps
       .sort((left, right) => {

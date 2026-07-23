@@ -1,3 +1,4 @@
+import { isFiniteNumber } from '../typeGuards.js'
 export const MinExecutionStepCount = 1
 export const MaxExecutionStepCount = 100
 export const DefaultTeamWorkerStepCount = 50

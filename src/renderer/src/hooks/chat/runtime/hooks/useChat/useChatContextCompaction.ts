@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react'
 
+import { AppError,isEmpty, isNumber, Log, toNullable } from '@velaros/core'
 import type {
   ChatSessionContextView,
   StreamContextUsagePressureKind,
@@ -116,7 +117,7 @@ export function useChatContextCompaction({
         const session = toNullable(
           getChatState().sessions.find((entry) => entry.id === sessionId)
         )
-        if (!session || session.messages.isEmpty) {
+        if (!session || isEmpty(session.messages)) {
           throw new RendererError('当前会话没有可压缩的上下文。')
         }
 

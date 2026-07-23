@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
 
+import { isBlank, isEmpty } from '@velaros/core'
 import type { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { focusComposerTextareaWithCaretNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
@@ -132,9 +133,9 @@ export function useChatInputDraftActions({
     }
 
     if (
-      limitedValue.value.trim().isBlank &&
+      isBlank(limitedValue.value.trim()) &&
       !nextFiles.length &&
-      nextVirtualPasteReferences.isEmpty
+      isEmpty(nextVirtualPasteReferences)
     )
       return
 
@@ -193,9 +194,9 @@ export function useChatInputDraftActions({
       if (
         !disabled &&
         !isSubmitting &&
-        (!value.isBlank ||
+        (!isBlank(value) ||
           !!files.length ||
-          !virtualPasteReferences.isEmpty ||
+          !isEmpty(virtualPasteReferences) ||
           auxiliaryContentCount > 0)
       )
         void requestSend()

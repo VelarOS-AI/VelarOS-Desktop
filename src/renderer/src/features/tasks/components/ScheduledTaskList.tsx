@@ -7,6 +7,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
+import { isBlank, last } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ScheduledTask } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -191,7 +192,7 @@ export function getScheduledTaskScheduleSummary(
   }
   if (task.schedule.kind === 'rrule') {
     const description = task.schedule.description?.trim()
-    if (description && !description.isBlank) return description
+    if (description && !isBlank(description)) return description
     const draft = scheduleToFormDraft(task.schedule)
     const time = minuteOfDayToTime(draft.dailyHour * 60 + draft.dailyMinute)
     switch (draft.kind) {
@@ -226,8 +227,8 @@ export function getScheduledTaskSpace(task: ScheduledTask): WorkspaceSpaceKind {
 
 function getPathBasename(path: string): string {
   const normalized = path.trim().replace(/[/\\]+$/u, '')
-  if (normalized.isBlank) return ''
-  return normalized.split(/[/\\]/u).last ?? normalized
+  if (isBlank(normalized)) return ''
+  return last(normalized.split(/[/\\]/u)) ?? normalized
 }
 
 function getBrowserHost(url: string): string {

@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 import ElectronStoreImport from 'electron-store'
 
+import { Log } from '@velaros/core'
+
 import { storagePathService } from '../storage/core/PathService'
 
 import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'

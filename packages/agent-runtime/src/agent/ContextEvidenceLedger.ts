@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty,isNonBlankString, isPresent, isString, isTrue, toNullable } from '@velaros/core'
 import type {
   ChatCompactContextWorkspaceTruth,
   ChatContextEvidenceImportance,
@@ -497,7 +498,7 @@ class ContextEvidenceLedger {
   private buildPinnedEvidenceText(
     evidenceLedger: ChatContextEvidenceRecord[]
   ): LooseOptional<string> {
-    if (evidenceLedger.isEmpty) return null
+    if (isEmpty(evidenceLedger)) return null
 
     const lines = [PinnedEvidenceMarker, PinnedEvidenceInstruction]
     let inlineChars = lines.join('\n').length

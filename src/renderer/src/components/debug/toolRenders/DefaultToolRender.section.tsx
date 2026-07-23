@@ -1,6 +1,7 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
+import { isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -123,7 +124,7 @@ export const DefaultToolRender = memo(
         defaultOpen={false}
       >
         <Stack className={styles.sections} gap="sm">
-          {!Object.keys(block.args).isEmpty && (
+          {!isEmpty(Object.keys(block.args)) && (
             <Stack className={styles.section} gap="xs">
               <Paragraph spacing="none" className={styles.sectionLabel}>
                 {t('debug.toolArgs')}

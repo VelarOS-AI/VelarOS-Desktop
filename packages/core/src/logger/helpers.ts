@@ -1,4 +1,5 @@
 import { isFunction, isObject, isPresent, isString } from '../typeGuards.js'
+import { isEmpty } from '../utils/array.js'
 
 import type {
   LogContext,
@@ -113,7 +114,7 @@ export function mergeErrorOptions(
 export function buildConsolePayload(record: LogMessageRecord): unknown[] {
   const payload: unknown[] = [record.message]
 
-  if (!record.args.isEmpty) {
+  if (!isEmpty(record.args)) {
     payload.push(...record.args)
   }
 
@@ -121,7 +122,7 @@ export function buildConsolePayload(record: LogMessageRecord): unknown[] {
     payload.push(record.error)
   }
 
-  if (!Object.keys(record.context).isEmpty) {
+  if (!isEmpty(Object.keys(record.context))) {
     payload.push({ context: record.context })
   }
 

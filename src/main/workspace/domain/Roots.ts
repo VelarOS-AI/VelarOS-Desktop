@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
+import { isEmpty,Log, toNullable } from '@velaros/core'
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { AgentSurfaceId, BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
@@ -432,7 +433,7 @@ class WorkspaceRootService {
 
   /** 判断当前 session 是否已有项目 root。 */
   public hasProjectRoot(sessionId: string): boolean {
-    return !this.ensureSessionState(sessionId).roots.isEmpty
+    return !isEmpty(this.ensureSessionState(sessionId).roots)
   }
 
   /** 判断路径是否已经作为当前 session 的公开项目工作区 root 加入。 */

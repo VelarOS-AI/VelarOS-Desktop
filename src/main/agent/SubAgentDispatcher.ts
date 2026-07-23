@@ -21,6 +21,7 @@ import {
   type TeamModelRouteResult,
   type WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
+import { isBoolean, isEmpty, isFunction, Log, optionalWhen, toNullable,toOptional, truncate } from '@velaros/core'
 import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import {
   type CustomSubAgentDefinition,
@@ -392,7 +393,7 @@ class SubAgentDispatcher {
 
     const title =
       dispatchRequest.input.description?.trim() ||
-      dispatchRequest.input.prompt.trim().truncate(80) ||
+      truncate(dispatchRequest.input.prompt.trim(), 80) ||
       `${typeConfig.subagentType} sub-agent`
 
     const signature = this.progressLedger.buildSignature(
@@ -528,7 +529,7 @@ class SubAgentDispatcher {
         this.emitWorkerStatus({
           ...statusBase,
           status: 'failed',
-          summary: authorizationError.truncate(200),
+          summary: truncate(authorizationError, 200),
           error: authorizationError,
           result: taskResult,
         })
@@ -558,7 +559,7 @@ class SubAgentDispatcher {
       this.emitWorkerStatus({
         ...statusBase,
         status: 'failed',
-        summary: appError.message.truncate(200),
+        summary: truncate(appError.message, 200),
         error: appError.message,
         result: taskResult,
       })
@@ -731,7 +732,7 @@ class SubAgentDispatcher {
       this.emitWorkerStatus({
         ...args.statusBase,
         status: 'completed',
-        summary: taskResult.summary.trim().truncate(200),
+        summary: truncate(taskResult.summary.trim(), 200),
         result: taskResult,
       })
       this.completeSubAgentBackgroundJob(args.backgroundJobId, taskResult.summary)
@@ -771,7 +772,7 @@ class SubAgentDispatcher {
       this.emitWorkerStatus({
         ...args.statusBase,
         status: 'failed',
-        summary: message.truncate(200),
+        summary: truncate(message, 200),
         error: message,
         result: taskResult,
       })
@@ -812,7 +813,7 @@ class SubAgentDispatcher {
     if (!jobId || !this.backgroundJobManager) return
 
     try {
-      this.backgroundJobManager.complete(jobId, { result: summary.trim().truncate(2_000) })
+      this.backgroundJobManager.complete(jobId, { result: truncate(summary.trim(), 2_000) })
     } catch (error) {
       this.log.warn('sub-agent background job completion failed', AppError.from(error))
     }
@@ -822,7 +823,7 @@ class SubAgentDispatcher {
     if (!jobId || !this.backgroundJobManager) return
 
     try {
-      this.backgroundJobManager.fail(jobId, { error: errorMessage.trim().truncate(2_000) })
+      this.backgroundJobManager.fail(jobId, { error: truncate(errorMessage.trim(), 2_000) })
     } catch (error) {
       if (String(error).includes('already cancelled')) return
       this.log.warn('sub-agent background job failure update failed', AppError.from(error))
@@ -1023,7 +1024,7 @@ class SubAgentDispatcher {
     return [
       `未知的 subagent_type："${requestedType}"。`,
       `内置类型：${SubAgentTypeIds.join(', ')}。`,
-      customIds.isEmpty
+      isEmpty(customIds)
         ? '当前没有已安装的自定义子智能体。'
         : `已安装的自定义子智能体：${customIds.join(', ')}。`,
       '请改用上述类型之一，或直接自行完成该任务。',
@@ -1223,7 +1224,7 @@ class SubAgentDispatcher {
   private formatTransientRetryStatus(error: AppError, attempt: number): string {
     return [
       `网络连接失败，正在重试子 Agent（${attempt + 1}/${SubAgentTransientRetryMaxAttempts}）`,
-      error.message.truncate(120),
+      truncate(error.message, 120),
     ].join('：')
   }
 
@@ -1572,7 +1573,7 @@ class SubAgentDispatcher {
         this.getAgentRunner().query(args.instruction, effectiveParentCtx, {
           roleId: args.typeConfig.roleId,
           toolCategories: args.toolCategories,
-          allowedTools: !args.typeConfig.toolNames.isEmpty
+          allowedTools: !isEmpty(args.typeConfig.toolNames)
             ? [...args.typeConfig.toolNames]
             : undefined,
           requestToolCategories: (categories, reason) =>
@@ -1735,14 +1736,14 @@ class SubAgentDispatcher {
     )
     const enabledBefore = request.parentCtx.codingSession.getEnabledToolCategories()
 
-    if (requestedCategories.isEmpty) return {
+    if (isEmpty(requestedCategories)) return {
         enabled: false,
         approved: false,
         reason,
         requestedCategories: expandedRequest,
         enabledCategories: enabledBefore,
         skippedCategories: expandedRequest,
-        message: blockedCategories.isEmpty
+        message: isEmpty(blockedCategories)
           ? '没有可为子智能体开放的工具分类。'
           : `子智能体不开放这些工具分类：${blockedCategories.join(', ')}。请主智能体自行使用，或改派不依赖这些能力的子任务。`,
       }
@@ -1752,7 +1753,7 @@ class SubAgentDispatcher {
       (categoryId) => !enabledSetBefore.has(categoryId)
     )
 
-    if (!missingCategories.isEmpty) {
+    if (!isEmpty(missingCategories)) {
       request.parentCtx.codingSession.enableToolCategories(missingCategories, reason)
     }
 
@@ -1767,16 +1768,16 @@ class SubAgentDispatcher {
     )
 
     return {
-      enabled: !approvedCategories.isEmpty,
-      approved: !approvedCategories.isEmpty,
+      enabled: !isEmpty(approvedCategories),
+      approved: !isEmpty(approvedCategories),
       autoApproved: true,
       reason,
       requestedCategories: expandedRequest,
       enabledCategories: enabledAfter,
       skippedCategories,
-      message: skippedCategories.isEmpty
+      message: isEmpty(skippedCategories)
         ? '主智能体已批准并开放这些工具分类；请在下一轮使用对应工具。'
-        : !blockedCategories.isEmpty
+        : !isEmpty(blockedCategories)
           ? `主智能体已处理请求，但子智能体永不开放这些工具分类：${blockedCategories.join(', ')}。其他未开放分类：${skippedCategories.filter((categoryId) => !blockedCategories.includes(categoryId)).join(', ') || '无'}。`
           : `主智能体只开放了部分工具分类，未开放：${skippedCategories.join(', ')}。`,
     }
@@ -1904,7 +1905,7 @@ class SubAgentDispatcher {
   private formatHighRiskConfirmationStatus(message: string): string {
     const detail = message.trim()
     return detail
-      ? `等待父线程确认高风险操作：${detail.truncate(180)}`
+      ? `等待父线程确认高风险操作：${truncate(detail, 180)}`
       : '等待父线程确认高风险操作。'
   }
 

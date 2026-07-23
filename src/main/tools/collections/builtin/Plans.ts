@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@velaros/core/types'
 
 import type { StepEngineOptions } from './StepRefs'
@@ -57,7 +58,7 @@ interface PlanStepCompletionResult {
 export function resolvePlanLifecycle(input: UpdatePlanInput): 'active' | 'completed' | 'archived' {
   if (input.lifecycle === 'completed' || input.lifecycle === 'archived') return input.lifecycle
 
-  const hasSteps = !!input.plan && !input.plan.isEmpty
+  const hasSteps = !!input.plan && !isEmpty(input.plan)
   const allTerminal = hasSteps && input.plan!.every(
     (step) =>
       step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'

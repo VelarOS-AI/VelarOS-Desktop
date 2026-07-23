@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import { ChatStreamSessionLog } from '@velaros/core/chat-stream'
 import {
   createChatStreamScopeKey,
@@ -108,14 +109,14 @@ class ChatStreamSnapshotStore {
       cursorMap.set(this.createCursorScopeKey(cursor), Math.max(0, cursor.afterSequence ?? 0))
     }
 
-    const sessions = !!cursors && !cursors.isEmpty
+    const sessions = !!cursors && !isEmpty(cursors)
       ? cursors
           .flatMap((cursor) => this.findSessionsForCursor(cursor))
       : [...this.sessions.values()]
 
     return sessions
       .map((managed) => managed.log.snapshot(cursorMap.get(managed.scopeKey) ?? 0))
-      .filter((snapshot) => snapshot.isStreaming || !snapshot.items.isEmpty)
+      .filter((snapshot) => snapshot.isStreaming || !isEmpty(snapshot.items))
   }
 
   /**

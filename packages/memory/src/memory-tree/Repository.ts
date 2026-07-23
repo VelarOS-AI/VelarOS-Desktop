@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { first,isArray, isBlank, isEmpty, isObject, isString, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { buildProjectMemoryScope } from '@velaros/core/memory/memoryScope'
@@ -371,7 +372,7 @@ export class MemoryTreeRepository {
   }
 
   public markEvidenceProcessed(evidenceIds: readonly string[], runId: string): void {
-    if (evidenceIds.isEmpty) return
+    if (isEmpty(evidenceIds)) return
     const update = this.db.prepare(
       `UPDATE memory_evidence SET processed_at = ?, processed_by_run_id = ? WHERE id = ?`
     )
@@ -641,7 +642,7 @@ export class MemoryTreeRepository {
     confidence: number
     validFrom: number
   }): void {
-    if (input.alias.isBlank) return
+    if (isBlank(input.alias)) return
     this.db
       .prepare(
         `INSERT INTO memory_concept_aliases(concept_id, alias, source, confidence, valid_from)
@@ -1126,7 +1127,7 @@ export class MemoryTreeRepository {
       expectedBase = diff.version
     }
     if (expectedBase !== latest.version) errors.push(`diff 链只到 v${expectedBase}，快照已到 v${latest.version}`)
-    return { valid: errors.isEmpty, checkedThroughVersion: expectedBase, errors }
+    return { valid: isEmpty(errors), checkedThroughVersion: expectedBase, errors }
   }
 
   private listTreeDiffRows(throughVersion: number): TreeDiffRow[] {
@@ -1243,7 +1244,7 @@ export class MemoryTreeRepository {
     const predicates = [
       ...new Set((options.categories ?? []).map((category) => RecallPredicateByCategory[category])),
     ]
-    const predicateClause = predicates.isEmpty
+    const predicateClause = isEmpty(predicates)
       ? ''
       : `AND c.predicate IN (${predicates.map(() => '?').join(', ')})`
     const provenanceClause = `
@@ -1272,7 +1273,7 @@ export class MemoryTreeRepository {
       options.excludeAgentConversationEchoes ? 1 : 0,
     ] as const
 
-    if (normalizedQuery.isBlank) return this.db
+    if (isBlank(normalizedQuery)) return this.db
         .prepare(
           `SELECT c.*, c.id AS id, concept.id AS concept_id, concept.concept_type,
                   concept.canonical_name, concept.scope_type, concept.scope_id,
@@ -1335,7 +1336,7 @@ export class MemoryTreeRepository {
 
     // FTS 已召满时跳过 LIKE 兜底：LIKE 是全表扫描，只在 FTS 命中不足时补充，
     // 避免每次召回都做一次数万行的长文本全表匹配拖垮同步路径。
-    const likeTerms = (searchTerms.isEmpty ? [normalizedQuery] : searchTerms)
+    const likeTerms = (isEmpty(searchTerms) ? [normalizedQuery] : searchTerms)
       .slice(0, 12)
       .map((term) => `%${term.replace(/[%_]/g, '\\$&')}%`)
     const likeClause = likeTerms
@@ -1385,7 +1386,7 @@ export class MemoryTreeRepository {
     const snapshotVersion = this.getMetaInteger('tree_version')
     // 整棵树只加载一次并索引：否则每条召回结果都会全表扫描 memory_tree_nodes 一遍，
     // limit=12 的一次召回会把整棵树加载 12 遍，是同步召回毫秒预算的主要杀手。
-    const treeIndex = rows.isEmpty ? null : this.buildTreePathIndex()
+    const treeIndex = isEmpty(rows) ? null : this.buildTreePathIndex()
     return rows.map((row) => ({
       id: row.id,
       claimId: row.id,
@@ -1419,7 +1420,7 @@ export class MemoryTreeRepository {
          WHERE c.id = ? LIMIT 1`
       )
       .get(claimId) as RecallRow | undefined
-    return row ? toNullable(this.toRecallItems([row], 'recent').first) : null
+    return row ? toNullable(first(this.toRecallItems([row], 'recent'))) : null
   }
 
   public getTreeState(): MemoryTreeState {
@@ -1479,7 +1480,7 @@ export class MemoryTreeRepository {
         .prepare(`SELECT id FROM memory_evidence WHERE session_id = ? ORDER BY ingest_sequence`)
         .all(sessionId) as Array<{ id: string }>
     ).map((row) => row.id)
-    if (evidenceIds.isEmpty) return { evidenceIds, claimIds: [] }
+    if (isEmpty(evidenceIds)) return { evidenceIds, claimIds: [] }
 
     const update = this.db.prepare(`UPDATE memory_evidence SET eligibility_state = ? WHERE id = ?`)
     const claimIds = new Set<string>()
@@ -1551,7 +1552,7 @@ export class MemoryTreeRepository {
         .run(Date.now(), Date.now(), claimId)
       return
     }
-    if (!claim.lifecycle_reason.isEmpty && claim.lifecycle_reason !== 'support_removed') return
+    if (!isEmpty(claim.lifecycle_reason) && claim.lifecycle_reason !== 'support_removed') return
     this.db
       .prepare(
         `UPDATE memory_claims SET lifecycle_state = 'active', lifecycle_reason = '', valid_to = NULL,
@@ -1568,7 +1569,7 @@ export class MemoryTreeRepository {
   }
 
   private recomputeRelationSupport(evidenceIds: readonly string[]): void {
-    if (evidenceIds.isEmpty) return
+    if (isEmpty(evidenceIds)) return
     const relationIds = (
       this.db
         .prepare(
@@ -1604,9 +1605,9 @@ export class MemoryTreeRepository {
     claimIds: readonly string[],
     evidenceIds: readonly string[] = []
   ): void {
-    if (claimIds.isEmpty && evidenceIds.isEmpty) return
+    if (isEmpty(claimIds) && isEmpty(evidenceIds)) return
     const conceptIds = new Set<string>()
-    if (!claimIds.isEmpty) {
+    if (!isEmpty(claimIds)) {
       const rows = this.db
         .prepare(
           `SELECT subject_concept_id FROM memory_claims
@@ -1615,7 +1616,7 @@ export class MemoryTreeRepository {
         .all(...claimIds) as Array<{ subject_concept_id: string }>
       for (const row of rows) conceptIds.add(row.subject_concept_id)
     }
-    if (!evidenceIds.isEmpty) {
+    if (!isEmpty(evidenceIds)) {
       const rows = this.db
         .prepare(
           `SELECT r.source_type, r.source_id, r.target_type, r.target_id
@@ -1674,7 +1675,7 @@ export class MemoryTreeRepository {
         )
     }
 
-    if (claimIds.isEmpty) return
+    if (isEmpty(claimIds)) return
     const episodeIds = (
       this.db
         .prepare(

@@ -1,5 +1,6 @@
 import { asRecord, readFirstString } from '@utils'
 
+import { toNullable } from '@velaros/core'
 import type { ToolCallBlock } from '@velaros/core/types'
 
 const GoalStateToolNames = new Set(['create_goal', 'update_goal'])

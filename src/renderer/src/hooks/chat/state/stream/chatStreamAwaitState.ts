@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
@@ -20,7 +21,7 @@ function appendAwaitingUserActionCardMessages(
   payload: StreamAwaitingConfirmationPayload
 ): ChatSession['messages'] {
   const cards = payload.userActionCards ?? []
-  if (cards.isEmpty) return session.messages
+  if (isEmpty(cards)) return session.messages
 
   const existingCardIds = new Set(
     session.messages.flatMap((message) =>
@@ -30,7 +31,7 @@ function appendAwaitingUserActionCardMessages(
     )
   )
   const newCards = cards.filter((card) => card.id && !existingCardIds.has(card.id))
-  if (newCards.isEmpty) return session.messages
+  if (isEmpty(newCards)) return session.messages
 
   const newCardBlocks = newCards.map((card) => ({
     type: 'user-action-card' as const,

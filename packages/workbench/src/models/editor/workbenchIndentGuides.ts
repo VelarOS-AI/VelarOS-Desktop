@@ -1,5 +1,7 @@
 import { Text } from '@codemirror/state'
 
+import { isBlank,isEmpty } from '@velaros/core'
+
 export interface WorkbenchIndentGuideDescriptor {
   /** 零基、结束行不包含，匹配缩进引导描述模型。 */
   startLine: number
@@ -148,7 +150,7 @@ export function buildWorkbenchIdeaIndentGuideDescriptors(
   for (let lineIndex = 1; lineIndex < lineIndents.length; lineIndex += 1) {
     const currentIndent = Math.abs(lineIndents[lineIndex])
 
-    while (!indents.isEmpty && currentIndent <= indents[indents.length - 1]) {
+    while (!isEmpty(indents) && currentIndent <= indents[indents.length - 1]) {
       const indentLevel = indents.pop()!
       const startLine = lines.pop()!
       if (indentLevel > 0 && hasGuideBodyLine(lineIndents, indentLevel, startLine, lineIndex)) {
@@ -164,7 +166,7 @@ export function buildWorkbenchIdeaIndentGuideDescriptors(
     }
   }
 
-  while (!indents.isEmpty) {
+  while (!isEmpty(indents)) {
     const indentLevel = indents.pop()!
     const startLine = lines.pop()!
     if (indentLevel > 0) {
@@ -216,7 +218,7 @@ export function buildWorkbenchIdeaIndentGuideColumnsForLineRange(
   const to = doc.line(normalizedEnd).to
   const sourceLines = doc.sliceString(from, to).split('\n')
   const hasSyntheticRoot = normalizedStart > 1
-  const firstContentLine = sourceLines.find((line) => !line.isBlank) ?? ''
+  const firstContentLine = sourceLines.find((line) => !isBlank(line)) ?? ''
   const syntheticIndent = Math.max(
     0,
     countLeadingIndentColumns(firstContentLine, tabSize) - tabSize

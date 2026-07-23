@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
+import { isBlank,isEmpty } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { extractSessionSearchTerms } from '@velaros/core/utils/sessionSearchText'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -51,7 +52,7 @@ function formatSessionSearchTime(locale: string, timestamp: number): string {
 
 function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
   const terms = extractSessionSearchTerms(query)
-  if (terms.isEmpty || snippet.isBlank) return snippet
+  if (isEmpty(terms) || isBlank(snippet)) return snippet
 
   const pattern = new RegExp(
     `(${terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
@@ -120,7 +121,7 @@ export function SidebarSessionSearchDialog({
   // 三种互斥状态：浏览（空查询）/ 搜索中 / 已出结果，避免“搜索中”与列表同时呈现。
   const mode: 'browse' | 'searching' | 'results' = searching
     ? 'searching'
-    : hasContentQuery || !groupedResults.isEmpty
+    : hasContentQuery || !isEmpty(groupedResults)
       ? 'results'
       : 'browse'
   const showGroupedResults = mode === 'results'
@@ -159,11 +160,11 @@ export function SidebarSessionSearchDialog({
             <div className={styles.sessionSearchEmpty}>
               <Text>{t('sidebar.sessionSearchSearching')}</Text>
             </div>
-          ) : showGroupedResults && groupedResults.isEmpty ? (
+          ) : showGroupedResults && isEmpty(groupedResults) ? (
             <div className={styles.sessionSearchEmpty}>
               <Text>{t('sidebar.sessionSearchNoResults')}</Text>
             </div>
-          ) : showLocalResults && localResults.isEmpty ? (
+          ) : showLocalResults && isEmpty(localResults) ? (
             <div className={styles.sessionSearchEmpty}>
               <Text>{t('sidebar.sessionSearchNoResults')}</Text>
             </div>
@@ -201,7 +202,7 @@ export function SidebarSessionSearchDialog({
                           <span className={styles.sessionSearchTimeRow}>
                             <span className={styles.sessionSearchTimeText}>{timeRange}</span>
                           </span>
-                          {!view.group.matches.isEmpty && (
+                          {!isEmpty(view.group.matches) && (
                             <ul className={styles.sessionSearchMatches}>
                               {view.group.matches.map((match) => (
                                 <li

@@ -1,3 +1,4 @@
+import { toNullable } from '@velaros/core'
 import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
 import type { AppLocale, UserActionCardResult } from '@velaros/core/types'
 

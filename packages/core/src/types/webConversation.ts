@@ -14,6 +14,7 @@ import {
   isString,
   isTrue,
 } from '../typeGuards'
+import { isEmpty } from '../utils/array.js'
 import { optionalWhen } from '../utils/optionalWhen'
 
 import type { ProviderCapabilityDescriptor } from './system'
@@ -146,7 +147,7 @@ function normalizeWebConversationModelReasoning(
       ? value.defaultEffort.trim()
       : null
   const configurable = isTrue(value.configurable)
-  return !efforts.isEmpty || configurable
+  return !isEmpty(efforts) || configurable
     ? { configurable, efforts, defaultEffort, levelMap }
     : null
 }
@@ -185,7 +186,7 @@ export function normalizeWebConversationProviderSnapshot(
       },
     ]
   })
-  if (models.isEmpty) return null
+  if (isEmpty(models)) return null
   const requestedDefault = isNonBlankString(value.defaultModelId)
     ? value.defaultModelId.trim()
     : null

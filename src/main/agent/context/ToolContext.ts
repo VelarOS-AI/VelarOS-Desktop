@@ -1,8 +1,10 @@
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
+import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros/core'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
+import { type ApprovalPort, defaultDenyApprovalPort } from '@velaros/core/tool-contract'
 import type {
   ActiveContextGovernanceOptions,
   ActiveContextListOptions,
@@ -230,7 +232,7 @@ class ToolContextBuilder {
     options?: ToolConfirmationDecisionOptions
   ): Nullable<string> {
     if (options?.requireManualApproval) return null
-    if (options?.userActionCards && !options.userActionCards.isEmpty) return null
+    if (options?.userActionCards && !isEmpty(options.userActionCards)) return null
     return this.resolveConfirmationRiskScope(options)
   }
 
@@ -435,6 +437,10 @@ class ToolContextBuilder {
       args.config.permissionConfirmationMode ?? 'standard-open',
       Boolean(args.config.unattended)
     )
+    // 审批通道：Desktop 宿主直接复用带确认卡/standard-open 自动放行/破坏性硬门的 execution
+    // 机制（行为逐字节不变）；execution 为空的宿主（web 桥/无人值守）得到设计式 deny 端口，
+    // 不再靠 `ctx.execution!` 撞 null 事故式拒绝。
+    const approval: ApprovalPort = execution ?? defaultDenyApprovalPort
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
@@ -643,7 +649,7 @@ class ToolContextBuilder {
           ...entry,
           tools: entry.tools.filter((tool) => tool.systemEnabled ?? true),
         }))
-        .filter((entry) => !entry.tools.isEmpty)
+        .filter((entry) => !isEmpty(entry.tools))
     const role = {
       get id() {
         return args.roleState.getResolution().id
@@ -771,6 +777,7 @@ class ToolContextBuilder {
       conversation,
       contextPayloadStore: this.contextPayloadStore,
       role,
+      approval,
       execution,
       evidenceLedger: args.sessionContext?.evidenceLedger,
       runtimeEvidence,

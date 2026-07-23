@@ -1,5 +1,6 @@
 import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
+import { isBlank,optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
@@ -327,7 +328,7 @@ function MessageContentBlockInner({
     })
   }
 
-  if (block.text.isBlank) return null
+  if (isBlank(block.text)) return null
 
   const useLiveTextRenderer = shouldUseLiveTextRenderer({
     isStreaming,

@@ -1,3 +1,4 @@
+import { isEmpty, stringifyPretty } from '@velaros/core'
 import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros/core/types'
 
 import { WorkerThreadEditorPanel } from '@components/chat/conversation/worker-threads/WorkerThreadEditorPanel'
@@ -74,7 +75,7 @@ function renderWorkspaceCrewRunDetail({
         <span data-kind="envelope-ids">{detail.envelopeIds.join(',')}</span>
         <span data-kind="worker-thread-ids">{detail.workerThreadIds.join(',')}</span>
       </div>
-      {runWorkerThreads.isEmpty ? (
+      {isEmpty(runWorkerThreads) ? (
         <div data-kind="worker-thread-detail-empty">{t('debug.crewWorkerThreadEmpty')}</div>
       ) : (
         runWorkerThreads.map((thread) => (
@@ -115,7 +116,7 @@ export function ChatDebugPaneSurface({
     ? (): void => {
         downloadTextFile(
           buildCrewDebugDownloadFilename(crewDebugSnapshot),
-          JSON.stringifyPretty(buildCrewDebugDownloadPackage(crewDebugSnapshot)),
+          stringifyPretty(buildCrewDebugDownloadPackage(crewDebugSnapshot)),
           { mimeType: 'application/json;charset=utf-8' }
         )
       }

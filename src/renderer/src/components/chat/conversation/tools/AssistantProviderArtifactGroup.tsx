@@ -1,6 +1,7 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { ArrowSquareOutIcon, CaretRightIcon } from '@phosphor-icons/react'
 
+import { isEmpty,isPresent } from '@velaros/core'
 import type {
   AssistantGeneratedFileBlock,
   AssistantSourceBlock,
@@ -91,7 +92,7 @@ export const AssistantProviderArtifactGroup = memo(function AssistantProviderArt
       setPreviewOpenIndex(previewItems.length ? previewItems.length - 1 : null)
   }, [previewItems.length, previewOpenIndex])
 
-  if (images.isEmpty && sources.isEmpty) return null
+  if (isEmpty(images) && isEmpty(sources)) return null
 
   const itemCount = images.length + sources.length
   const label = `${t('chat.providerArtifacts')} · ${t('chat.providerArtifactCount', {
@@ -133,7 +134,7 @@ export const AssistantProviderArtifactGroup = memo(function AssistantProviderArt
         >
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
-              {!images.isEmpty && (
+              {!isEmpty(images) && (
                 <div className={styles.browserScreenshotGrid}>
                   {images.map((image, index) => {
                     const title =
@@ -161,7 +162,7 @@ export const AssistantProviderArtifactGroup = memo(function AssistantProviderArt
                   })}
                 </div>
               )}
-              {!sources.isEmpty && (
+              {!isEmpty(sources) && (
                 <div className={styles.providerSourceList}>
                   <span className={styles.providerSourceHeading}>{t('chat.providerSources')}</span>
                   {sources.map((source) => (

@@ -1,3 +1,4 @@
+import { isArray, isNull,isObject, isPlainObject, isString } from '@velaros/core'
 class ProviderRawStreamText {
   public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
     if (!rawValue || !isObject(rawValue)) return ''

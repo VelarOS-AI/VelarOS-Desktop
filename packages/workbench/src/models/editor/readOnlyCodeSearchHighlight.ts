@@ -2,6 +2,8 @@ import { SearchCursor } from '@codemirror/search'
 import { type EditorState, type Extension, RangeSetBuilder, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view'
 
+import { isEmpty } from '@velaros/core'
+
 const searchMatchMark = Decoration.mark({ class: 'cm-workbenchHistorySearchMatch' })
 
 function buildMatches(state: EditorState, query: string): DecorationSet {
@@ -19,7 +21,7 @@ function buildMatches(state: EditorState, query: string): DecorationSet {
 /** 只读代码预览里高亮某个字面量搜索词（大小写不敏感）的所有出现。 */
 export function buildReadOnlyCodeSearchHighlight(query: string): Extension {
   const normalized = query.trim()
-  if (normalized.isEmpty) return []
+  if (isEmpty(normalized)) return []
 
   return StateField.define<DecorationSet>({
     create: (state) => buildMatches(state, normalized),

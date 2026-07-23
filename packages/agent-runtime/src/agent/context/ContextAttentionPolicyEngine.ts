@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty, isNotNull, isNull,isPlainObject, isString, Log } from '@velaros/core'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
 import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
@@ -214,7 +215,7 @@ function lexicalSimilarity(query: string, content: string): number {
 
   const tokenSimilarity = overlap / queryTokens.size
   const queryMentions = extractMentionCandidates(query)
-  if (queryMentions.isEmpty) return tokenSimilarity
+  if (isEmpty(queryMentions)) return tokenSimilarity
 
   const contentLower = content.toLowerCase()
   const mentionHits = queryMentions.filter((candidate) => contentLower.includes(candidate)).length
@@ -225,7 +226,7 @@ function lexicalSimilarity(query: string, content: string): number {
 
 function pathSimilarity(query: string, content: string): number {
   const queryPaths = extractPathCandidates(query)
-  if (queryPaths.isEmpty) return 0
+  if (isEmpty(queryPaths)) return 0
 
   const contentLower = content.toLowerCase()
   const hits = queryPaths.filter((path) => contentLower.includes(path)).length
@@ -234,7 +235,7 @@ function pathSimilarity(query: string, content: string): number {
 
 function symbolSimilarity(query: string, content: string): number {
   const querySymbols = extractSymbolCandidates(query)
-  if (querySymbols.isEmpty) return 0
+  if (isEmpty(querySymbols)) return 0
 
   const contentSymbols = new Set(extractSymbolCandidates(content))
   const hits = querySymbols.filter((symbol) => contentSymbols.has(symbol)).length
@@ -245,10 +246,10 @@ function bm25LikeSimilarity(query: string, content: string): number {
   const queryTokens = [...new Set(tokenizeList(query).flatMap((token) => token.split(/[./:-]/u).concat(token)))]
     .map((token) => token.trim())
     .filter((token) => token.length >= 3)
-  if (queryTokens.isEmpty) return 0
+  if (isEmpty(queryTokens)) return 0
 
   const contentTokens = tokenizeList(content)
-  if (contentTokens.isEmpty) return 0
+  if (isEmpty(contentTokens)) return 0
 
   const frequencies = new Map<string, number>()
   contentTokens.forEach((token) => {

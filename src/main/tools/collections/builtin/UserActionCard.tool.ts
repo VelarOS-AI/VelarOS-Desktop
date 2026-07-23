@@ -16,6 +16,8 @@ import type { ShowUserActionCardsInput } from './UserActionCard'
 
 const parameterDescriptionText = (text: string): string =>
   renderParameterDescription({ description: text })
+import { isEmpty } from '@velaros/core'
+
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
 import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
 
@@ -113,10 +115,8 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
     const userActionCards = buildResult.cards
     const blockingCards = userActionCards.filter((card) => card.blocking)
 
-    if (!blockingCards.isEmpty) {
-      const execution = ctx.execution!
-
-      const decision = await execution.awaitConfirmationDecision(
+    if (!isEmpty(blockingCards)) {
+      const decision = await ctx.approval.awaitConfirmationDecision(
         buildConfirmationMessage(userActionCards),
         ctx.abortSignal,
         {
@@ -295,7 +295,7 @@ const askUser = defineVelaTool<AskUserInput>({
       }
 
     const userActionCards = built.cards
-    const decision = await ctx.execution!.awaitConfirmationDecision(
+    const decision = await ctx.approval.awaitConfirmationDecision(
       buildConfirmationMessage(userActionCards),
       ctx.abortSignal,
       { requireManualApproval: true, userActionCards }

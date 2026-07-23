@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
@@ -232,7 +233,7 @@ const archiveActiveDirective = defineVelaTool<{
       )
       .map((artifact) => artifact.id)
 
-    if (matchingIds.isEmpty) return {
+    if (isEmpty(matchingIds)) return {
         archivedIds: [],
         archivedCount: 0,
         directives: [],

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros/core'
 import { type AppLocale } from '@velaros/core/types'
 
 import { type ChatTraceEvent } from '@hooks/chat'

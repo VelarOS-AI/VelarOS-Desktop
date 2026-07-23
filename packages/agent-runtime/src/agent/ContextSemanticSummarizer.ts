@@ -15,6 +15,7 @@
 
 import type { LanguageModel, ModelMessage } from 'ai'
 
+import { isBlank, isEmpty, isObject, isPresent, isString, toNullable,toOptional, trimmedStringOrEmpty, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -84,14 +85,14 @@ function serializeMessageForSummary(message: ModelMessage): string {
     }
   }
 
-  return `[${role}] ${text.truncate(MaxPerMessageChars)}`
+  return `[${role}] ${truncate(text, MaxPerMessageChars)}`
 }
 
 function normalizeSummaryGuidance(summaryGuidance?: readonly string[]): string[] {
   return (summaryGuidance ?? [])
     .map((item) => item.replace(/\s+/g, ' ').trim())
-    .filter((item) => !item.isBlank)
-    .map((item) => item.truncate(500))
+    .filter((item) => !isBlank(item))
+    .map((item) => truncate(item, 500))
 }
 
 /** 把较老消息序列化为有界文本（从最近的较老消息往前取，直到字节预算用尽）。 */
@@ -105,7 +106,7 @@ function buildSummarizerInput(
   // 从尾部（更接近当前）往前收集，优先保留更相关的较老内容。
   for (let index = olderMessages.length - 1; index >= 0; index -= 1) {
     const block = serializeMessageForSummary(olderMessages[index])
-    if (used + block.length > MaxSummarizerInputChars && !blocks.isEmpty) {
+    if (used + block.length > MaxSummarizerInputChars && !isEmpty(blocks)) {
       break
     }
     blocks.unshift(block)
@@ -113,11 +114,11 @@ function buildSummarizerInput(
   }
 
   const sections: string[] = []
-  if (isPresent(ruleSummary) && !ruleSummary.isBlank) {
+  if (isPresent(ruleSummary) && !isBlank(ruleSummary)) {
     sections.push(`已有规则摘要（作为种子，可纠正/补全）：\n${ruleSummary}`)
   }
   const guidance = normalizeSummaryGuidance(summaryGuidance)
-  if (!guidance.isEmpty) {
+  if (!isEmpty(guidance)) {
     sections.push(`额外摘要指导（必须遵守）：\n${guidance.map((item) => `- ${item}`).join('\n')}`)
   }
   sections.push(`较早的对话历史：\n${blocks.join('\n')}`)
@@ -128,7 +129,7 @@ function normalizeSummaryTitle(value: unknown): Nullable<string> {
   if (!isString(value)) return null
 
   const normalized = value.replace(/\s+/g, ' ').trim()
-  return normalized.isBlank ? null : normalized.truncate(40)
+  return isBlank(normalized) ? null : truncate(normalized, 40)
 }
 
 function extractJsonObjectText(text: string): string {
@@ -144,14 +145,14 @@ function extractJsonObjectText(text: string): string {
 
 function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResult> {
   const trimmed = text.trim()
-  if (trimmed.isBlank) return null
+  if (isBlank(trimmed)) return null
 
   try {
     const parsed = JSON.parse(extractJsonObjectText(trimmed)) as unknown
     if (isObject(parsed)) {
       const record = parsed as Record<string, unknown>
       const summary = trimmedStringOrEmpty(record.summary)
-      if (!summary.isBlank)
+      if (!isBlank(summary))
         return {
           summary,
           title: normalizeSummaryTitle(record.title),
@@ -174,7 +175,7 @@ function parseSemanticSummaryResult(text: string): Nullable<SemanticSummaryResul
 async function summarizeOlderHistoryWithTitle(
   request: SemanticSummaryRequest
 ): Promise<Nullable<SemanticSummaryResult>> {
-  if (request.olderMessages.isEmpty) return null
+  if (isEmpty(request.olderMessages)) return null
 
   try {
     const text = await (
@@ -192,10 +193,10 @@ async function summarizeOlderHistoryWithTitle(
       modelRequestOptions: request.modelRequestOptions,
     })
     const parsed = parseSemanticSummaryResult(text)
-    if (!parsed || parsed.summary.isBlank) return null
+    if (!parsed || isBlank(parsed.summary)) return null
 
     return {
-      summary: parsed.summary.truncate(Math.max(256, request.targetChars)),
+      summary: truncate(parsed.summary, Math.max(256, request.targetChars)),
       title: parsed.title,
     }
   } catch (error) {
@@ -248,7 +249,7 @@ async function resolveSummarizerLanguageModel(
   input: ResolveSummarizerModelInput
 ): Promise<LanguageModel> {
   const summarizer = toNullable(input.summarizer)
-  if (!summarizer || summarizer.provider === 'chat-config' || summarizer.model.isBlank)
+  if (!summarizer || summarizer.provider === 'chat-config' || isBlank(summarizer.model))
     return input.mainModel()
 
   const runtimeConfig = findProviderRuntimeConfig(input.providerRuntimeConfigs, summarizer.provider)

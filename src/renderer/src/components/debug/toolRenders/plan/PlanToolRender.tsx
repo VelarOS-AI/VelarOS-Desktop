@@ -7,6 +7,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, optionalWhenLazy,toNullable } from '@velaros/core'
 import type { ToolCallBlock } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -175,7 +176,7 @@ function PlanStepsPreview({
 }): Nullable<React.ReactElement> {
   const { t } = useI18n()
 
-  if (steps.isEmpty)
+  if (isEmpty(steps))
     return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('toolSummary.planNoSteps')}

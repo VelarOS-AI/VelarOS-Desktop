@@ -432,6 +432,16 @@ export interface ToolConfirmationDecisionOptions {
   userActionCards?: UserActionCard[]
 }
 
+/** 一次工具执行审批的结构化决策（审批通道与 execution 确认机制共用的单一形状）。 */
+export interface ApprovalDecision {
+  /** 是否放行本次操作。 */
+  approved: boolean
+  /** 拒绝原因或用户批注；无则为 null。 */
+  message: Nullable<string>
+  /** 是否由策略自动放行（standard-open 低风险等），未经用户交互。 */
+  autoApproved?: boolean
+}
+
 export interface ToolExecutionApi {
   executionId: string
   awaitConfirmation: (
@@ -443,7 +453,7 @@ export interface ToolExecutionApi {
     message: string,
     abortSignal?: AbortSignal,
     options?: ToolConfirmationDecisionOptions
-  ) => Promise<{ approved: boolean; message: Nullable<string>; autoApproved?: boolean }>
+  ) => Promise<ApprovalDecision>
   awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
   createTask: (input: {
     kind?: 'delegated'

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
+import { Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { workbenchHost } from '@velaros/workbench/host'

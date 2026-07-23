@@ -15,6 +15,7 @@
  */
 import { z } from 'zod'
 
+import { isArray, isEmpty, isFalse, isNonBlankString, isPlainObject, isPositiveNumber,isPresent, isString, toOptional } from '@velaros/core'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
@@ -248,7 +249,7 @@ export function riskyPathAdvisories(
   const normalizedPaths = uniqueValues(paths.map(normalizeToolPath))
   return WorkspaceRiskyPathPatterns.flatMap((rule) => {
     const matches = normalizedPaths.filter((pathValue) => rule.pattern.test(pathValue))
-    return matches.isEmpty
+    return isEmpty(matches)
       ? []
       : [
           {
@@ -465,7 +466,7 @@ export function resolveWorkspaceSearchExcludes(
     ...(presets ?? []).flatMap((preset) => WorkspaceSearchExcludePresetGlobs[preset]),
     ...(exclude ?? []),
   ]
-  return optionalWhenLazy(!values.isEmpty, () => [...new Set(values)])
+  return optionalWhenLazy(!isEmpty(values), () => [...new Set(values)])
 }
 
 export function hasSearchNoiseExclusion(
@@ -528,7 +529,7 @@ export function buildDiscoveryPreflight(
       ],
     })
   }
-  return advisories.isEmpty ? null : buildModelPreflightResult(action, advisories)
+  return isEmpty(advisories) ? null : buildModelPreflightResult(action, advisories)
 }
 
 export interface WorkspaceFileTreeNode {
@@ -943,7 +944,7 @@ export function buildEditPreflight(
   const overwriteCreates = operations.filter(
     (operation) => operation.type === 'create_file' && operation.overwrite
   )
-  if (!overwriteCreates.isEmpty) {
+  if (!isEmpty(overwriteCreates)) {
     advisories.push({
       code: 'workspace-create-file-overwrite',
       severity: 'danger',
@@ -967,7 +968,7 @@ export function buildEditPreflight(
       ],
     })
   }
-  return advisories.isEmpty ? null : buildModelPreflightResult(action, advisories)
+  return isEmpty(advisories) ? null : buildModelPreflightResult(action, advisories)
 }
 
 /**

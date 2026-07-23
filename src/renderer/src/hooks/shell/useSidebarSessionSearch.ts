@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { isBlank, isEmpty, toNullable } from '@velaros/core'
 import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
 import {
   normalizeSessionSearchText,
@@ -57,7 +58,7 @@ export function useSidebarSessionSearch({
   const [searching, setSearching] = useState(false)
   const [remoteGroups, setRemoteGroups] = useState<ChatSessionSearchResultGroup[]>([])
   const normalizedQuery = useMemo(() => normalizeSessionSearchText(query), [query])
-  const hasContentQuery = !normalizedQuery.isBlank
+  const hasContentQuery = !isBlank(normalizedQuery)
 
   const localResults = useMemo<SidebarSessionSearchResult[]>(
     () =>
@@ -86,7 +87,7 @@ export function useSidebarSessionSearch({
   )
 
   const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
-    if (searching || remoteGroups.isEmpty) return []
+    if (searching || isEmpty(remoteGroups)) return []
 
     return remoteGroups.flatMap((group) => {
       // 搜索结果的 sessionId 是成员会话 id；本地列表项的 id 是 folder id。

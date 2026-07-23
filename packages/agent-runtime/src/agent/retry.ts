@@ -1,3 +1,4 @@
+import { isArray, isBoolean, isFunction,isNumber, isObject, isPresent, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { TimerScope } from '@velaros/core/utils/TimerScope'

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { isEmpty,toNullable } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 import { extractMessageFileChangeDescriptors } from '@velaros/core/utils/messageFileChanges'
 
@@ -261,7 +262,7 @@ export function useWorkbenchChatChangePreview({
   ])
 
   return {
-    active: autoOpen && enabled && !items.isEmpty,
+    active: autoOpen && enabled && !isEmpty(items),
     items,
     runKey,
   }

@@ -1,3 +1,4 @@
+import { isBlank } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatSession } from '@hooks/chat'
@@ -153,7 +154,7 @@ function applyStalePendingInteractionNoticeToSession(
   const cleared = clearRestoredPendingInteraction(session)
   const normalizedMessage = message.trim()
 
-  if (normalizedMessage.isBlank) return cleared
+  if (isBlank(normalizedMessage)) return cleared
 
   return {
     ...cleared,

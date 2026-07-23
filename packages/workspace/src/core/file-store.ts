@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
+import { isEmpty, isNull,isPresent, isUndefined, optionalWhen } from '@velaros/core'
+
 import { WorkspaceError } from "../errors.js";
 import type { FileListEntry, FileStatInput, FileStatResult,ObserveInput, ReadInput, ReadResult } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";
@@ -96,7 +98,7 @@ function limitContent(content: string, maxBytes?: number, maxChars?: number): By
         const lineWithBreak = `${line}\n`;
         const lineBytes = enc.encode(lineWithBreak).length;
         if (bytes + lineBytes > maxBytes) {
-          if (keptLines.isEmpty && maxBytes > 0) {
+          if (isEmpty(keptLines) && maxBytes > 0) {
             keptLines.push(sliceByUtf8Bytes(line, maxBytes, enc));
           }
           break;
@@ -115,7 +117,7 @@ function limitContent(content: string, maxBytes?: number, maxChars?: number): By
     for (const line of current.split("\n")) {
       const lineWithBreak = `${line}\n`;
       if (chars + lineWithBreak.length > maxChars) {
-        if (keptLines.isEmpty && maxChars > 0) {
+        if (isEmpty(keptLines) && maxChars > 0) {
           keptLines.push(line.slice(0, maxChars));
         }
         break;
@@ -139,7 +141,7 @@ function estimateTokensFromBytes(sizeBytes: number): number {
 }
 
 function countTextLines(content: string): number {
-  if (content.isEmpty) return 0;
+  if (isEmpty(content)) return 0;
   const newlineMatches = content.match(/\n/g)?.length ?? 0;
   return content.endsWith("\n") ? newlineMatches : newlineMatches + 1;
 }
@@ -179,7 +181,7 @@ async function readLimitedTextPrefix(
 
   try {
     while (true) {
-      const decoded = !chunks.isEmpty ? decodeWorkspaceTextBuffer(concatByteChunks(chunks)) : "";
+      const decoded = !isEmpty(chunks) ? decodeWorkspaceTextBuffer(concatByteChunks(chunks)) : "";
       const remainingChars = limits.maxChars ? Math.max(1, limits.maxChars - (decoded?.length ?? 0)) : undefined;
       const charByteBudget = remainingChars ? remainingChars * 4 : ReadPrefixChunkBytes;
       const remainingBytes = limits.maxBytes
@@ -751,7 +753,7 @@ export class FileStore {
 
     const gitCheckIgnoredPaths = async (paths: string[]): Promise<Nullable<Set<string>>> => {
       const candidates = [...new Set(paths.map((item) => normalizeRel(item)).filter(Boolean))];
-      if (!excludeGitignored || gitCheckIgnoreUnavailable || candidates.isEmpty) return null;
+      if (!excludeGitignored || gitCheckIgnoreUnavailable || isEmpty(candidates)) return null;
 
       try {
         // 优先使用 git 自己的 ignore 引擎，它比本地解析更能覆盖边界情况。
@@ -785,7 +787,7 @@ export class FileStore {
       paths: string[],
       rules: readonly GitignoreRule[]
     ): Promise<Set<string>> => {
-      if (!excludeGitignored || paths.isEmpty) return new Set();
+      if (!excludeGitignored || isEmpty(paths)) return new Set();
       const gitIgnored = await gitCheckIgnoredPaths(paths);
       if (gitIgnored) return gitIgnored;
       return new Set(paths.filter((item) => isGitignored(item, rules)));
@@ -831,8 +833,8 @@ export class FileStore {
         const abs = path.join(dirAbs, entry.name);
         const rel = normalizeRel(path.relative(this.root, abs));
         if (gitIgnored.has(rel)) continue;
-        if (!exclude.isEmpty && matchesAny(rel, exclude)) continue;
-        const included = include.isEmpty || matchesAny(rel, include);
+        if (!isEmpty(exclude) && matchesAny(rel, exclude)) continue;
+        const included = isEmpty(include) || matchesAny(rel, include);
         const action = entry.isDirectory() ? "observe" : "search";
         let outputRel = rel;
         if (entry.isSymbolicLink()) {

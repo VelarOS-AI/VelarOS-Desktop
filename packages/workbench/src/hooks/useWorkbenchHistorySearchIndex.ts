@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { isEmpty,Log } from '@velaros/core'
+
 const log = Log.tag('workbench-history-search')
 
 export interface WorkbenchHistorySearchIndex {
@@ -33,10 +35,10 @@ export function useWorkbenchHistorySearchIndex({
       setContents(cacheRef.current.map)
     }
 
-    if (!active || records.isEmpty) return
+    if (!active || isEmpty(records)) return
 
     const missing = records.filter((record) => !cacheRef.current.map.has(record.id))
-    if (missing.isEmpty) {
+    if (isEmpty(missing)) {
       setContents(new Map(cacheRef.current.map))
       return
     }

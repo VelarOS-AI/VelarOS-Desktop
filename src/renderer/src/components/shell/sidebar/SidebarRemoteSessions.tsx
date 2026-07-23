@@ -1,6 +1,8 @@
 import { ChatCircleDotsIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import {
   selectRemoteSession,
   useSelectedRemoteSessionId,
@@ -18,7 +20,7 @@ export function SidebarRemoteSessions({
   const { t } = useI18n()
   const sessions = useExternalAgentRemoteSessions().filter((session) => session.phase === 'running')
   const selectedSessionId = useSelectedRemoteSessionId()
-  if (sessions.isEmpty) return null
+  if (isEmpty(sessions)) return null
 
   return (
     <section className={styles.remoteSessionSection} aria-label={t('sidebar.remoteSessions')}>

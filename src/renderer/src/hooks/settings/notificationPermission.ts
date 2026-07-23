@@ -1,3 +1,4 @@
+import { Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { SystemNotificationPermissionStatus } from '@velaros/core/types'
 

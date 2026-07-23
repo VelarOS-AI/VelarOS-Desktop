@@ -12,7 +12,6 @@ import { join } from 'node:path'
 
 import Database from 'better-sqlite3'
 
-import '@velaros/core/extensions'
 import { MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import type { ChatProviderId, KnowledgeRecord } from '@velaros/core/types'
 import {

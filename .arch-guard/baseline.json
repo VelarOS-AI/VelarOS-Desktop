@@ -1,4 +1,2217 @@
 {
   "version": 1,
-  "entries": []
+  "entries": [
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "02cbd33c120e6923",
+      "message": "packages/agent-runtime/src/agent/QueryTurn.ts:359: `as unknown as …` double-cast bridge on \"compiledRequest.requestFingerprint as unknown as Record< string, unknown >\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/QueryTurn.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "0b985109a97d886d",
+      "message": "packages/core/src/utils/ForgivingSchema.ts:25: `as unknown as …` double-cast bridge on \"z .number() .transform((value) => Math.min(max, Math.max(min, Math.round(value)…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/core/src/utils/ForgivingSchema.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "0c22a891efdfbe2f",
+      "message": "packages/agent-runtime/src/agent/context/contextRefEnvelope.ts:114: `as unknown as …` double-cast bridge on \"record as unknown as ContextRefEnvelope\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/context/contextRefEnvelope.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "139e20cfe631e500",
+      "message": "src/main/chat/ExecutionCoordinator.ts:437: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "1f568d8f6dcfe945",
+      "message": "packages/core/src/utils/ForgivingSchema.ts:39: `as unknown as …` double-cast bridge on \"schema .optional() .transform((value) => (value === undefined || value === null…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/core/src/utils/ForgivingSchema.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "24c1554cee791efa",
+      "message": "src/main/tools/collections/workspace/workspaceToolMiddleware.ts:194: `as unknown as …` double-cast bridge on \"input as unknown as Parameters<typeof buildEditPreflight>[1]\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/tools/collections/workspace/workspaceToolMiddleware.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "28a9870b4ad68cbd",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:721: `as unknown as …` double-cast bridge on \"runtimeToolCategories as unknown as PromptStatePreparedToolCategories['all']\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "2a05ae40e7ab98fc",
+      "message": "src/main/account/CloudEndpointResolver.ts:127: `as unknown as …` double-cast bridge on \"value as unknown as SignedCloudRoutingManifest\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/account/CloudEndpointResolver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "32aabe95d4f8d554",
+      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:574: `as unknown as …` double-cast bridge on \"message as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "32f1c7814693448e",
+      "message": "src/main/execution/Solo.ts:147: `as unknown as …` double-cast bridge on \"this.agentRunner.retryWorkspaceCrewEnvelope( sessionId, envelopeId, reason ) as…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/execution/Solo.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "35da7d16928c935a",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720: `as unknown as …` double-cast bridge on \"enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptState…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "3d4ce8cbff19b66a",
+      "message": "src/main/chat/ExecutionCoordinator.ts:315: `as unknown as …` double-cast bridge on \"event as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "46506fa80d92ecb2",
+      "message": "packages/cli/src/router.ts:34: `as unknown as …` double-cast bridge on \"(await runWorkspaceCli(argv, options)) as unknown as VelarosCliRunResult\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/cli/src/router.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "565545851cb88533",
+      "message": "src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts:93: `as unknown as …` double-cast bridge on \"snapshot as unknown as CrewDebugSnapshot\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "59e2f8ec13b5c0f9",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:242: `as unknown as …` double-cast bridge on \"(await import(pathToFileURL(runtime.moduleEntry).href)) as unknown as CloakBrow…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "5e305a1da47d7745",
+      "message": "src/renderer/src/features/workbench/components/editor/WorkbenchOfficeFilePanel.tsx:15: `as unknown as …` double-cast bridge on \"[ wordRenderer, spreadsheetRenderer, presentationRenderer, ] as unknown as NonN…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/renderer/src/features/workbench/components/editor/WorkbenchOfficeFilePanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "5f11060dd42a9c99",
+      "message": "src/main/workspace/workbench/TypeScriptProjectHost.ts:574: `as unknown as …` double-cast bridge on \"null as unknown as ts.LanguageService\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/workspace/workbench/TypeScriptProjectHost.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "5f543885b48b2a7d",
+      "message": "src/renderer/src/features/chat/surfaces/ChatDebugPaneSurface.tsx:114: `as unknown as …` double-cast bridge on \"debugPaneModel.workspaceCrewDebugSnapshot as unknown as Nullable<CrewDebugSnaps…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/renderer/src/features/chat/surfaces/ChatDebugPaneSurface.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "5fc9e727d0d59d7b",
+      "message": "src/main/external-agent/ExternalAgentBridgeService.ts:799: `as unknown as …` double-cast bridge on \"raw as unknown as ExtensionEvent\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/external-agent/ExternalAgentBridgeService.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "6c3a60112b4510c6",
+      "message": "src/main/execution/Solo.ts:137: `as unknown as …` double-cast bridge on \"this.agentRunner.cancelWorkspaceCrewInstance(sessionId, instanceId, reason) as …\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/execution/Solo.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "8a2c4e1ddbc4ac55",
+      "message": "src/main/execution/Solo.ts:158: `as unknown as …` double-cast bridge on \"this.agentRunner.reconcileWorkspaceCrewSession(sessionId, reason) as unknown as…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/execution/Solo.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "911e6b237e74c872",
+      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:577: `as unknown as …` double-cast bridge on \"strippedMessage.record as unknown as ModelMessage\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "93931e661dbdffca",
+      "message": "src/main/execution/Solo.ts:167: `as unknown as …` double-cast bridge on \"this.agentRunner.clearWorkspaceCrewSession(sessionId, reason) as unknown as Arr…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/execution/Solo.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "9525d5fbcf57b4ae",
+      "message": "src/renderer/src/components/debug/panel/debugDownloadPackage.ts:707: `as unknown as …` double-cast bridge on \"snapshot.runtime as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/renderer/src/components/debug/panel/debugDownloadPackage.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "9a23f76716641a61",
+      "message": "packages/agent-runtime/src/agent/LoopRuntime.ts:146: `as unknown as …` double-cast bridge on \"{ system: boundedSystem, } as unknown as Partial<TContext>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/LoopRuntime.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "a5e77594f7d6794e",
+      "message": "src/main/storage/speech/RealtimeAudioCredentialStore.ts:23: `as unknown as …` double-cast bridge on \"electron as unknown as { safeStorage: CloudSecureStorageAdapter }\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/storage/speech/RealtimeAudioCredentialStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "ac15c1c113413bdd",
+      "message": "packages/model-runtime/src/ProviderScriptRegistry.ts:494: `as unknown as …` double-cast bridge on \"generated as unknown as ProviderScriptDefinition\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/model-runtime/src/ProviderScriptRegistry.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "acf5c26766415489",
+      "message": "packages/model-runtime/src/ProviderScriptRegistry.ts:481: `as unknown as …` double-cast bridge on \"generated as unknown as ProviderScriptDefinition\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/model-runtime/src/ProviderScriptRegistry.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "ad7a7214653ba66e",
+      "message": "src/main/chat/ExecutionCoordinator.ts:432: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "bc56a9d12ba517f1",
+      "message": "packages/model-runtime/src/ProviderScriptRegistry.ts:497: `as unknown as …` double-cast bridge on \"candidate as unknown as ProviderScriptDefinition\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/model-runtime/src/ProviderScriptRegistry.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "c5a689b6811f3f09",
+      "message": "src/renderer/src/runtime/account/CloudAccountContext.tsx:72: `as unknown as …` double-cast bridge on \"window as unknown as CloudAccountBridgeWindow\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/renderer/src/runtime/account/CloudAccountContext.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "d2baf59e094066e2",
+      "message": "src/main/storage/account/CloudAccountTokenStore.ts:41: `as unknown as …` double-cast bridge on \"electron as unknown as { safeStorage: CloudSecureStorageAdapter }\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/storage/account/CloudAccountTokenStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "d37be8dbecbff64e",
+      "message": "packages/office-tools/src/pdfTools.ts:127: `as unknown as …` double-cast bridge on \"globalThis as unknown as PdfjsNodeGlobals\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/office-tools/src/pdfTools.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "de481035e65e6794",
+      "message": "packages/workspace/src/cli/workspace-factory.ts:111: `as unknown as …` double-cast bridge on \"workspace as unknown as { targets: Map<string, any> evidence: Map<string, any> …\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/workspace/src/cli/workspace-factory.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "e8ed5b868d526f46",
+      "message": "src/main/external-agent/ExternalAgentBridgeService.ts:720: `as unknown as …` double-cast bridge on \"body as unknown as ExtensionPairRequest\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/external-agent/ExternalAgentBridgeService.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "ed8fa3dd2fc4921d",
+      "message": "src/main/chat/ExecutionCoordinator.ts:407: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "ee6bf7a4196366e8",
+      "message": "src/main/storage/external-agent/ExternalAgentBridgeCredentialStore.ts:37: `as unknown as …` double-cast bridge on \"electron as unknown as { safeStorage: CloudSecureStorageAdapter }\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/main/storage/external-agent/ExternalAgentBridgeCredentialStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "f14719c42df181d8",
+      "message": "src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts:92: `as unknown as …` double-cast bridge on \"filterCrewDebugSnapshotForWorkspaceRoot( snapshot as unknown as CrewDebugSnapsh…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "f168759569c7f1d0",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:231: `as unknown as …` double-cast bridge on \"tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "ff77f352de0a409f",
+      "message": "packages/agent-runtime/src/agent/StreamTurn.ts:353: `as unknown as …` double-cast bridge on \"compiledRequest.requestFingerprint as unknown as Record< string, unknown >\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/StreamTurn.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "04a358f76b326777",
+      "message": "packages/browser-tools/src/ObserveActions.ts:202: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-tools/src/ObserveActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "05552e3e6f7e56ae",
+      "message": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:36: 值位 `T | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "0afa381ff6dbaf17",
+      "message": "src/main/workspace/domain/Verification.ts:113: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/domain/Verification.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "0ba2565df2a83f3b",
+      "message": "src/renderer/src/utils/style/tintedSurfaceStyle.ts:184: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/style/tintedSurfaceStyle.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "0c55c4f24b207ed4",
+      "message": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts:74: 值位 `OpenAIFetchInit | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "0cc232421de16dcf",
+      "message": "packages/workspace/src/patch/jsts-strategy.ts:10: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/patch/jsts-strategy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "0d9c0d48444676b7",
+      "message": "packages/browser-runtime/src/BrowserElementQueryScriptBuilder.ts:269: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserElementQueryScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "12af79d428e8ae04",
+      "message": "src/main/storage/chat/PayloadStore.ts:763: 值位 `Record<string, SerializedMessage> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "133fedc00c787e1b",
+      "message": "src/main/workspace/workbench/FileOperations.ts:442: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/FileOperations.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1456e2eb415aedfe",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:517: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "173e08590f433b7f",
+      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:740: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "19aa11d661e44d7c",
+      "message": "src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts:133: 值位 `Record<string, ChatSessionWidgetArtifactVersion> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1a25b2bdee406653",
+      "message": "src/renderer/src/features/workbench/components/files/FileTreeRow.tsx:37: 值位 `CSSProperties | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/features/workbench/components/files/FileTreeRow.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1a972626d3c9df78",
+      "message": "packages/agent-runtime/src/agent/SoloModelRequestOptions.ts:11: 值位 `ModelRequestOptions | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/agent/SoloModelRequestOptions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1b503e092bf66d32",
+      "message": "packages/workspace/src/cli/args.ts:45: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/cli/args.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1be8fad15d94737c",
+      "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:1042: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1c9ff92cfd6327e1",
+      "message": "packages/model-runtime/src/OpenAIModelAdapter.ts:112: 值位 `ModelRequestOptions | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/OpenAIModelAdapter.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1d41eb0ce622ed51",
+      "message": "src/main/workspace/workbench/TypeScriptLanguageFeatures.ts:89: 值位 `readonly ts.SymbolDisplayPart[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/TypeScriptLanguageFeatures.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1f6725d976f0da4e",
+      "message": "packages/browser-runtime/src/BrowserRuntimeInternals.ts:123: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserRuntimeInternals.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "1fe4c8e52699c819",
+      "message": "packages/browser-runtime/src/BrowserPageScrollScriptBuilder.ts:60: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserPageScrollScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "21acff21e4d01004",
+      "message": "src/main/workspace/collaboration/Coordinator.ts:99: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/collaboration/Coordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "24a18e0c73e64ff8",
+      "message": "packages/model-runtime/src/ModelRequestPolicy.ts:16: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/ModelRequestPolicy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "24ce8403f142f49a",
+      "message": "src/renderer/src/hooks/chat/state/session/chatSessionWidgetArtifacts.ts:95: 值位 `Record<string, ChatSessionWidgetArtifactVersion> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/state/session/chatSessionWidgetArtifacts.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "285f2fdaf18cbd6b",
+      "message": "src/main/system/storage/commands/CommandSandbox.ts:79: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/system/storage/commands/CommandSandbox.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "289902357db0cf40",
+      "message": "packages/agent-runtime/src/agent/SoloModelRequestOptions.ts:12: 值位 `AgentConfig['promptFeatures'] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/agent/SoloModelRequestOptions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "2b69651c5c2ac18e",
+      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:756: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "2bc60555b7e2d5f5",
+      "message": "packages/agent-runtime/src/execution/Store.ts:687: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/execution/Store.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "2c2bd5ba1c37ee48",
+      "message": "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts:32: 值位 `Response | Request | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "2c6a17baca9f19c4",
+      "message": "packages/agent-runtime/src/tools/ExecutionPolicy.ts:507: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/tools/ExecutionPolicy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "2d012422bcbebb8b",
+      "message": "src/renderer/src/hooks/chat/composer/useChatComposerDraftState.ts:95: 值位 `readonly BrowserElementSelection[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/composer/useChatComposerDraftState.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "32b0adbe6c7529f2",
+      "message": "packages/agent-runtime/src/agent/PrimaryAgentProfile.ts:28: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/agent/PrimaryAgentProfile.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "32f23fbad4a7bf80",
+      "message": "src/renderer/src/components/debug/context/contextOSPresentationModel.ts:26: 值位 `T | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/components/debug/context/contextOSPresentationModel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "33b801935870eda0",
+      "message": "src/renderer/src/utils/chat/chatComposer.utils.ts:20: 值位 `ChatMessage | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/chat/chatComposer.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "345eb0711170a5b6",
+      "message": "src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts:113: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "3699564c9f8eed39",
+      "message": "packages/agent-runtime/src/tools/Executor.ts:180: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/tools/Executor.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "36dd8e6fa455bc12",
+      "message": "packages/ui/src/product/layout/CompactToolRow.tsx:51: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/ui/src/product/layout/CompactToolRow.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "37534ed7c3ae1506",
+      "message": "packages/workspace/src/cli/human-commands.ts:197: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/cli/human-commands.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "385aa386342b56ff",
+      "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:1056: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "3acd8fb9dafd29b7",
+      "message": "src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts:135: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "3d0275a761aab429",
+      "message": "packages/browser-runtime/src/BrowserPageWaiter.ts:688: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserPageWaiter.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "4233bc102a3b1b83",
+      "message": "packages/model-runtime/src/PromptCacheModelOptions.ts:333: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/PromptCacheModelOptions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "44ee73e5552da4fd",
+      "message": "packages/browser-runtime/src/BrowserPageWaitScriptBuilder.ts:239: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserPageWaitScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "452d3206df18d07a",
+      "message": "packages/agent-runtime/src/tools/Executor.ts:591: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/tools/Executor.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "46c09ac1eb09fb95",
+      "message": "packages/browser-runtime/src/BrowserWorkspaceArtifactManager.ts:315: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserWorkspaceArtifactManager.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "47d82b73b8699321",
+      "message": "packages/ui/src/primitives/overlays/CascadingMenu.tsx:99: 值位 `((event: EventType) => void) | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/ui/src/primitives/overlays/CascadingMenu.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "49b5fd44ad25b0d7",
+      "message": "packages/ui/src/primitives/layout/Disclosure.tsx:49: 值位 `number | string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/ui/src/primitives/layout/Disclosure.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "4ad55a19cf7f01c4",
+      "message": "packages/browser-runtime/src/BrowserWaitForSelectorScriptBuilder.ts:186: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserWaitForSelectorScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "4afc0df22806e564",
+      "message": "src/renderer/src/features/workbench/components/issues/WorkbenchIssuesPanel.tsx:461: 值位 `TranscriptView | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/features/workbench/components/issues/WorkbenchIssuesPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "4c560b79ddd8ddfe",
+      "message": "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts:75: 值位 `BodyInit | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "4db6421a05235777",
+      "message": "src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts:10: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "4f5222a875205a05",
+      "message": "packages/core/src/cli/args.ts:175: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/core/src/cli/args.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "512ee2370641a791",
+      "message": "src/main/tools/collections/workspace/JsTsNavigation.ts:239: 值位 `ts.NamedExportBindings | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/collections/workspace/JsTsNavigation.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "526cf765f101fd19",
+      "message": "packages/model-runtime/src/AgentModelResolver.ts:364: 值位 `ModelRequestOptions | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/AgentModelResolver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "5427336b8ffbd955",
+      "message": "packages/browser-tools/src/ObserveActions.ts:53: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-tools/src/ObserveActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "55c53570394c1473",
+      "message": "packages/model-runtime/src/OpenAIModelAdapter.ts:147: 值位 `OpenAIFetchInit | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/OpenAIModelAdapter.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "566dfb68ecc59ac0",
+      "message": "src/renderer/src/utils/storage/localStorageStore.ts:59: 值位 `StorageLogger | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/storage/localStorageStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "57b0c493988d25e8",
+      "message": "src/main/workspace/workbench/LanguageServices.ts:98: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/LanguageServices.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "582d5e296f29d1be",
+      "message": "src/main/config/Normalizer.ts:375: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/config/Normalizer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "5ae53d095f4093ca",
+      "message": "packages/browser-runtime/src/BrowserRuntimeInternals.ts:112: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserRuntimeInternals.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "5bf59c3e999a1e08",
+      "message": "packages/agent-runtime/src/agent/prompt/project-ai-rules.ts:159: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/agent/prompt/project-ai-rules.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "5bfab015610f298d",
+      "message": "packages/browser-runtime/src/BrowserPageStorageScriptBuilder.ts:72: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserPageStorageScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "5d17076940410d09",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:505: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "5e7958336491a270",
+      "message": "src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts:39: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6257888bbe9ff5d3",
+      "message": "src/main/storage/chat/PayloadStore.ts:799: 值位 `Record<string, any> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6472fea19226115f",
+      "message": "packages/agent-runtime/src/kernel/session-lane.ts:390: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/session-lane.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6548cda3681ec553",
+      "message": "packages/agent-runtime/src/execution/plan-ledger.ts:161: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/execution/plan-ledger.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6b65a4c693718b13",
+      "message": "packages/browser-runtime/src/BrowserInteractionEngine.ts:611: 值位 `Nullable<{ x: number; y: number }> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserInteractionEngine.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6c16968f42e2d435",
+      "message": "packages/workspace/src/core/file-store.ts:341: 值位 `FileFilterProvider | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/core/file-store.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6ca1699549f74e69",
+      "message": "packages/workspace/src/patch/text-strategy.ts:10: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/patch/text-strategy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6d491f937609cfa9",
+      "message": "packages/system-tools/src/atomic/WorkspaceBoundary.ts:159: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/system-tools/src/atomic/WorkspaceBoundary.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6eaf9c31beed7824",
+      "message": "packages/agent-runtime/src/execution/plan-ledger.ts:163: 值位 `ExecutionTaskPlanStep | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/execution/plan-ledger.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6ec573830e215553",
+      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:513: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "6fc55d5fc8de7d04",
+      "message": "packages/agent-runtime/src/tools/Executor.ts:579: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/tools/Executor.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "728b758c794f92df",
+      "message": "packages/agent-runtime/src/kernel/session-lane.ts:620: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/session-lane.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "72d913bc054632c3",
+      "message": "src/main/workspace/workbench/DirectoryListing.ts:214: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/DirectoryListing.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "75cf48474eb583ae",
+      "message": "packages/office-tools/src/officeShared.ts:219: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/office-tools/src/officeShared.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "76a709859adf2e35",
+      "message": "src/renderer/src/utils/style/tintedSurfaceStyle.ts:185: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/style/tintedSurfaceStyle.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "76e3f71c8e5d30fc",
+      "message": "packages/browser-tools/src/TargetActionRecovery.ts:189: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-tools/src/TargetActionRecovery.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "7a5b1aa43510c6b0",
+      "message": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts:93: 值位 `OpenAIFetchInit | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "7b3d6d93223f5cb1",
+      "message": "packages/memory/src/tools/knowledge/workspace.ts:7: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/memory/src/tools/knowledge/workspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "7c4740689424f1ba",
+      "message": "packages/core/src/utils/ForgivingSchema.ts:52: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/core/src/utils/ForgivingSchema.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "7de88cfe4d0ce9da",
+      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:750: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "7eeab6445bb656bf",
+      "message": "packages/agent-runtime/src/kernel/session-lane.ts:634: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/session-lane.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "80bb52c3cabc1e96",
+      "message": "packages/model-runtime/src/UserJsModelAdapter.ts:599: 值位 `UserAdapterProviderSettings | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/UserJsModelAdapter.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "80e4d4c8d053c1b7",
+      "message": "src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts:80: 值位 `ChatContextEvidenceRecord[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "80f7b17868153bba",
+      "message": "packages/browser-runtime/src/BrowserEvaluateScriptBuilder.ts:181: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserEvaluateScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "8146c106eea0ee42",
+      "message": "packages/memory/src/knowledge/domain/QueryHelper.ts:29: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/memory/src/knowledge/domain/QueryHelper.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "8372194c3f647e83",
+      "message": "src/renderer/src/pages/ProfilePage.tsx:256: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/pages/ProfilePage.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "8407fd1c3f6b7163",
+      "message": "src/renderer/src/hooks/settings/useSkillMarketplaceSettings.ts:15: 值位 `boolean | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/settings/useSkillMarketplaceSettings.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "84b0767d1afa26bd",
+      "message": "packages/browser-runtime/src/BrowserPageWaitScriptBuilder.ts:229: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserPageWaitScriptBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "887cadcd738cca54",
+      "message": "src/renderer/src/components/business/model/TeamModelConfigImportCard.tsx:61: 值位 `File | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/components/business/model/TeamModelConfigImportCard.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "8ab8dc33a1d1ae2d",
+      "message": "src/renderer/src/utils/chat/chatStatus.utils.ts:210: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/chat/chatStatus.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "935a166307a11df4",
+      "message": "src/renderer/src/components/chat/conversation/worker-threads/workerThreadPresentation.pure.ts:78: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/components/chat/conversation/worker-threads/workerThreadPresentation.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "940d4b88d16a0257",
+      "message": "src/renderer/src/hooks/ui/useObjectUrl.ts:4: 值位 `Blob | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/ui/useObjectUrl.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "960956de877422ce",
+      "message": "src/renderer/src/hooks/app/preferences/rendererPreferences.ts:26: 值位 `Partial<RendererPreferences> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/app/preferences/rendererPreferences.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "97073bb988633e36",
+      "message": "src/main/workspace/workbench/LanguageServices.ts:85: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/LanguageServices.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "972a35268e33d767",
+      "message": "src/main/storage/chat/PayloadStore.ts:783: 值位 `Record<string, any> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "989b126678d66e30",
+      "message": "src/main/EnvSchema.ts:62: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/EnvSchema.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "989bfe3978c3393c",
+      "message": "src/renderer/src/pages/TokenUsagePage.tsx:394: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/pages/TokenUsagePage.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "9b7d35bbbe664699",
+      "message": "src/main/config/Normalizer.ts:460: 值位 `PersistedProviderRuntimeConfigInput | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/config/Normalizer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "9bed86c1400ffe4a",
+      "message": "packages/workspace/src/plugins/typescript/strategy.ts:12: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/plugins/typescript/strategy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "a326953d56d11de6",
+      "message": "packages/model-runtime/src/AgentModelResolver.ts:344: 值位 `ModelRequestOptions | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/AgentModelResolver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "a3ca441f39aa05b0",
+      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:483: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "a5161b05e8eca2f7",
+      "message": "packages/browser-tools/src/RecipeRun.ts:209: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-tools/src/RecipeRun.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "a78c332cdeea90da",
+      "message": "src/main/workspace/storage/commands/Helpers.ts:222: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/storage/commands/Helpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "a7bd3e1d4ab19e43",
+      "message": "packages/workspace/src/core/workspace.ts:258: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/core/workspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "a9989bc5dcfa76c5",
+      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:769: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "aaa19d9854f89a18",
+      "message": "packages/core/src/utils/ForgivingSchema.ts:52: 值位 `T | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/core/src/utils/ForgivingSchema.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "abf08af8f58263ea",
+      "message": "src/main/tools/collections/workspace/JsTsNavigation.ts:225: 值位 `ts.ImportClause | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/collections/workspace/JsTsNavigation.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "ad976b89beb33021",
+      "message": "src/main/tools/ToolRegistry.ts:312: 值位 `string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/ToolRegistry.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "affa467e4315e1af",
+      "message": "packages/model-runtime/src/ModelRequestPolicy.ts:15: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/model-runtime/src/ModelRequestPolicy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "b58363c253466047",
+      "message": "packages/agent-runtime/src/kernel/session-lane.ts:593: 值位 `KernelSessionRunDemand | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/session-lane.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "b5d2f47971df99b1",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:523: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "bc866a9026010dc1",
+      "message": "src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts:30: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c05e0aed75a3129d",
+      "message": "packages/browser-runtime/src/BrowserPerformanceOrchestrator.ts:249: 值位 `Nullable<number> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserPerformanceOrchestrator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c0e0fe2c5cf73e14",
+      "message": "src/main/workspace/collaboration/Coordinator.ts:56: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/collaboration/Coordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c0ffa49fdc36734e",
+      "message": "src/main/system/storage/SearchStore.ts:496: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/system/storage/SearchStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c3b3278c07718028",
+      "message": "src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts:144: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c474334704091b24",
+      "message": "packages/core/src/utils/toolResultSerialization.ts:372: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/core/src/utils/toolResultSerialization.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c482bde75fa321ec",
+      "message": "src/main/workspace/workbench/TypeScriptProjectHost.ts:112: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/TypeScriptProjectHost.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c5a140626c10c52f",
+      "message": "packages/browser-tools/src/ObserveActions.ts:30: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-tools/src/ObserveActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c779c81c501b672c",
+      "message": "src/main/workspace/workbench/TypeScriptLanguageFeatures.ts:94: 值位 `readonly ts.SymbolDisplayPart[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/TypeScriptLanguageFeatures.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c8ee6fef3cba8c49",
+      "message": "src/main/workspace/workbench/TypeScriptCompletions.ts:108: 值位 `readonly ts.SymbolDisplayPart[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/TypeScriptCompletions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "c9a4fd3c377b011d",
+      "message": "src/main/workspace/storage/commands/Helpers.ts:180: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/storage/commands/Helpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "caf46fa4709db814",
+      "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:1178: 值位 `string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "cd89b5d2cca01b5d",
+      "message": "packages/agent-runtime/src/kernel/session-lane.ts:627: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/session-lane.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d027df292c13988a",
+      "message": "src/renderer/src/utils/storage/localStorageStore.ts:61: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/storage/localStorageStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d12422be132ed7c7",
+      "message": "src/renderer/src/utils/tool/toolCallSummary.utils.ts:30: 值位 `PathDisplayFormatter | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/tool/toolCallSummary.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d23da45d97f6f2ac",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:248: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d33fb7d7a791e307",
+      "message": "packages/workspace/src/core/workspace.ts:41: 值位 `ResolvedTarget | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/core/workspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d713974f0e119dd9",
+      "message": "packages/agent-runtime/src/sub-agent/SubAgentResultBuilder.ts:24: 值位 `CodingSessionSnapshot | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/sub-agent/SubAgentResultBuilder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d874e2ee63d40714",
+      "message": "packages/browser-runtime/src/BrowserRuntimeInternals.ts:134: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserRuntimeInternals.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d8f4fd1e84cb8a44",
+      "message": "packages/agent-runtime/src/kernel/session-lane.ts:390: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/kernel/session-lane.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d92651c695a8279d",
+      "message": "packages/agent-runtime/src/tools/ControlToolRunner.ts:49: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/tools/ControlToolRunner.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d9908d27dcec2e6d",
+      "message": "src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts:17: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "d9db29ce54f50dcd",
+      "message": "packages/workspace/src/plugins/typescript/ast.ts:30: 值位 `ts.PropertyName | ts.BindingName | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/plugins/typescript/ast.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "dbbf3b932148da68",
+      "message": "src/main/tools/collections/builtin/Categories.ts:1179: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/collections/builtin/Categories.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "dc5c8684e5ab1d6a",
+      "message": "src/main/tools/collections/workspace/Helpers.ts:14: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/collections/workspace/Helpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "ded44756d1e342e2",
+      "message": "packages/workspace/src/core/file-store.ts:326: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/core/file-store.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "dfaca3e7c42292d8",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:416: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "e4be8dc3652277fd",
+      "message": "src/renderer/src/utils/chat/chatComposer.utils.ts:38: 值位 `ChatMessage | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/chat/chatComposer.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "e4ea34e35370c7dd",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:511: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "e562fcedb33cc920",
+      "message": "packages/agent-runtime/src/execution/Store.ts:678: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/agent-runtime/src/execution/Store.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "e5b3c4b5fc96d6a9",
+      "message": "packages/workspace/src/plugins/typescript/strategy.ts:49: 值位 `{ startOffset?: number; endOffset?: number } | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/plugins/typescript/strategy.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "e8877b4e7639ba36",
+      "message": "src/main/workspace/workbench/SearchIndex.ts:422: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/workspace/workbench/SearchIndex.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "eba002c84236cb96",
+      "message": "packages/browser-runtime/src/BrowserInteractionEngine.ts:1362: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/browser-runtime/src/BrowserInteractionEngine.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "edbc79c4264600e8",
+      "message": "src/main/tools/collections/workspace/ProjectInspect.ts:21: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/collections/workspace/ProjectInspect.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "f1bdd0914226b3f1",
+      "message": "src/main/tools/collections/builtin/Categories.ts:1727: 值位 `string | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/main/tools/collections/builtin/Categories.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "f1eab2c2cb5ace2c",
+      "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:1072: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "f533d814805889b2",
+      "message": "src/renderer/src/features/tasks/models/scheduleFormat.ts:224: 值位 `Nullable<string> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/features/tasks/models/scheduleFormat.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "f6e7eb1600a0338c",
+      "message": "src/renderer/src/utils/style/tintedSurfaceStyle.ts:36: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "src/renderer/src/utils/style/tintedSurfaceStyle.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "f93541c470a10b96",
+      "message": "packages/workspace/src/agent-tools.ts:212: 值位 `string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/agent-tools.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "fb2d7bd819ade510",
+      "message": "packages/workspace/src/core/workspace.ts:42: 值位 `Partial<Range> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/core/workspace.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "fb39afbcab5bb02e",
+      "message": "packages/workspace/src/plugins/typescript/ast.ts:99: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/workspace/src/plugins/typescript/ast.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
+      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
+      "fingerprint": "fe51fa762878823c",
+      "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:801: 值位 `AbortSignal | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
+      "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "0dcf331d2d9cb6bd",
+      "message": "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:36: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "108512461e66a808",
+      "message": "src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts:43: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "12688ab93ce2da14",
+      "message": "packages/browser-runtime/src/BrowserScreencastRecorder.ts:161: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserScreencastRecorder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "157202bcbe308843",
+      "message": "src/main/workspace/workbench/TypeScriptProjectHost.ts:341: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/workspace/workbench/TypeScriptProjectHost.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "2920b12cc4d53763",
+      "message": "src/renderer/src/utils/app/staleModuleRecovery.ts:54: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/utils/app/staleModuleRecovery.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "2df192236e86caaa",
+      "message": "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:66: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "337c51c2ab9d7b0c",
+      "message": "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts:26: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "3d501be49d08c898",
+      "message": "packages/browser-runtime/src/BrowserPageDriver.ts:357: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserPageDriver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "48960bb4b6ff491e",
+      "message": "src/main/hooks/VelarHookRuntime.ts:59: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/hooks/VelarHookRuntime.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "4a24d55701c963c5",
+      "message": "src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:125: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "5f045764f3d513ce",
+      "message": "packages/core/src/utils/TurnContextLedger.ts:117: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/core/src/utils/TurnContextLedger.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "5f44289ba59d13aa",
+      "message": "src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:95: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "67b58f192008f272",
+      "message": "src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:134: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "9bb5e2ab0e789554",
+      "message": "src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts:63: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "a739851c7c1bd0a5",
+      "message": "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts:58: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "c690dbf23c7a8b28",
+      "message": "src/main/storage/chat/PayloadStore.ts:735: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "c8563a438bc48828",
+      "message": "packages/browser-runtime/src/BrowserPerformanceTracing.ts:144: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserPerformanceTracing.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "c9f8093228e2682a",
+      "message": "src/main/scheduler/ScheduledTaskRepository.ts:246: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/scheduler/ScheduledTaskRepository.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "cbb273ab3a1a5fa8",
+      "message": "src/main/storage/scheduler/ScheduledTaskTranscriptStore.ts:85: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/scheduler/ScheduledTaskTranscriptStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "cd4c263c9304ea83",
+      "message": "src/renderer/src/hooks/debug/debugPanelStore.ts:118: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/debug/debugPanelStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
+      "fingerprint": "d009af72f887bf25",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:372: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "17babb5e1167a5c8",
+      "message": "packages/browser-runtime/src/CdpBrowserPageDriver.ts:402: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CdpBrowserPageDriver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "194e96009c940c16",
+      "message": "src/renderer/src/features/pet/petRealtimeTransport.ts:484: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/pet/petRealtimeTransport.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "1c6ca607e19ae84a",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:179: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "1ce736ec35504958",
+      "message": "packages/office-tools/src/pdf.tool.ts:179: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/office-tools/src/pdf.tool.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "1db57abf388f711b",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:101: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "1dfe4c3c9d63385d",
+      "message": "packages/browser-runtime/src/CdpExternalBrowserLauncher.ts:207: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CdpExternalBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "21a609ab0950deff",
+      "message": "src/main/storage/chat/ActiveContextStore.ts:288: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/ActiveContextStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "23116a53a68749bb",
+      "message": "src/main/storage/chat/StateStore.ts:263: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/StateStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "24607e1c178e187b",
+      "message": "src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx:140: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "27f45626d7738434",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:166: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "2951a53524a2ab29",
+      "message": "src/renderer/src/features/pet/petRealtimeTransport.ts:796: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/pet/petRealtimeTransport.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "2cdf64b2ca8d064a",
+      "message": "src/renderer/src/hooks/chat/browser/useBrowserUserScriptsPanel.ts:124: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/browser/useBrowserUserScriptsPanel.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "362c78d78d4079a7",
+      "message": "packages/agent-runtime/src/agent/SoloPromptHistoryPreparer.ts:65: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/agent-runtime/src/agent/SoloPromptHistoryPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "385fff6f6bdd055c",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:497: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "3bd390173e87f847",
+      "message": "src/main/storage/chat/PayloadStore.ts:156: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "3d4fc6b363a1d5e1",
+      "message": "packages/office-tools/src/pdf.tool.ts:123: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/office-tools/src/pdf.tool.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "42136bfd3c26adfd",
+      "message": "packages/browser-runtime/src/BrowserScreencastRecorder.ts:119: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserScreencastRecorder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "429c77843ebacbc9",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:181: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "44addd9c5c1ea20e",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:501: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "4516328d35ab0843",
+      "message": "packages/browser-runtime/src/CdpBrowserPageDriver.ts:322: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CdpBrowserPageDriver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "461e92821030232f",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:178: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "4a979402753c7849",
+      "message": "src/main/external-agent/ProviderWorkspaceCatalog.ts:103: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/external-agent/ProviderWorkspaceCatalog.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "4b39b505c62b7f03",
+      "message": "src/renderer/src/features/pet/petRealtimeTransport.ts:560: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/pet/petRealtimeTransport.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "4edf4ed2aa20d79e",
+      "message": "packages/browser-runtime/src/BrowserPerformanceOrchestrator.ts:93: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserPerformanceOrchestrator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "50a73f4b50bb87fb",
+      "message": "src/main/workspace/sandbox/WritebackCoordinator.ts:153: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/workspace/sandbox/WritebackCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "53872e78fe410915",
+      "message": "src/renderer/src/features/pet/petRealtimeTransport.ts:811: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/pet/petRealtimeTransport.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "54d1703a51de61c0",
+      "message": "packages/browser-runtime/src/BrowserPerformanceTracing.ts:142: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserPerformanceTracing.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "578c0cd0a638a37b",
+      "message": "src/main/chat/Ipc.ts:258: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/chat/Ipc.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "57b71ed2fc75fe2d",
+      "message": "src/main/system/IpcHelpers.ts:201: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/system/IpcHelpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "58ceca892034b46c",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts:275: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "5eb266aad2e4ce62",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:948: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "6252628bdfdebf57",
+      "message": "src/main/resources/AppResourcePluginInstaller.ts:162: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/resources/AppResourcePluginInstaller.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "625687e731023f6c",
+      "message": "packages/browser-runtime/src/BrowserPerformanceOrchestrator.ts:87: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserPerformanceOrchestrator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "62cfd40368e0f317",
+      "message": "packages/browser-runtime/src/BrowserScreencastRecorder.ts:142: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserScreencastRecorder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "685c192220ee38e9",
+      "message": "src/main/system/IpcHelpers.ts:163: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/system/IpcHelpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "6b8b0b6b077bb146",
+      "message": "src/main/browser/BrowserUserScriptService.ts:198: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/browser/BrowserUserScriptService.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "6bdadcefba8c3537",
+      "message": "src/main/storage/chat/ActiveContextStore.ts:285: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/ActiveContextStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "70a069917b3641b5",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:992: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "722d0afbcc7fc96b",
+      "message": "packages/office-tools/src/markitdownTool.ts:242: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/office-tools/src/markitdownTool.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "748f1d0f7733af3b",
+      "message": "src/renderer/src/features/pet/petRealtimeTransport.ts:810: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/pet/petRealtimeTransport.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "757b8de3b4ff66dd",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:990: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "792c3cd4cffa86e2",
+      "message": "src/main/storage/external-agent/ExternalAgentBridgeCredentialStore.ts:92: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/external-agent/ExternalAgentBridgeCredentialStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "8138b22f15c5e418",
+      "message": "src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:83: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "86e8d411b0c038b5",
+      "message": "src/main/storage/core/TempScratch.ts:28: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/core/TempScratch.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "88b13b94fd79a3a3",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:164: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "8b8d775fa2fe9e19",
+      "message": "packages/office-tools/src/pdf.tool.ts:350: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/office-tools/src/pdf.tool.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "8db810c9d937f09c",
+      "message": "packages/browser-runtime/src/BrowserSessionActionQueue.ts:15: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserSessionActionQueue.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "976ba64359b5a27a",
+      "message": "src/main/storage/chat/PayloadStore.ts:159: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "9db921e670a7bdd9",
+      "message": "src/main/resources/AirJellyInjectorRuntime.ts:64: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/resources/AirJellyInjectorRuntime.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "a6bde62ff6f8d720",
+      "message": "packages/office-tools/src/previewTool.ts:624: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/office-tools/src/previewTool.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "a90f1b8451437a51",
+      "message": "packages/browser-runtime/src/CloakBrowserLauncher.ts:158: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CloakBrowserLauncher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "ad68a9b780c77442",
+      "message": "src/renderer/src/components/business/workspace/WorkspaceSessionControl.tsx:146: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/components/business/workspace/WorkspaceSessionControl.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "b2b8a1bcc2feea25",
+      "message": "packages/browser-runtime/src/CdpBrowserPageDriver.ts:326: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CdpBrowserPageDriver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "b2de579a31ee9587",
+      "message": "src/main/system/IpcHelpers.ts:232: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/system/IpcHelpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "b60ccb090105bf63",
+      "message": "src/main/storage/chat/PayloadStore.ts:609: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/PayloadStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "bc9dd035ad7d0c05",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:950: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "bee38e1681b59f0d",
+      "message": "src/main/storage/chat/StateStore.ts:260: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/StateStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "c11e2399adf89373",
+      "message": "packages/browser-runtime/src/CdpBrowserPageDriver.ts:1288: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/CdpBrowserPageDriver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "d32f2d75f5fe2343",
+      "message": "packages/office-tools/src/officeShared.ts:580: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/office-tools/src/officeShared.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "d696c238badd3c6e",
+      "message": "src/main/storage/speech/RealtimeAudioCredentialStore.ts:81: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/speech/RealtimeAudioCredentialStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "d812613ad8ff5142",
+      "message": "src/main/storage/external-agent/ExternalAgentBridgeCredentialStore.ts:83: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/external-agent/ExternalAgentBridgeCredentialStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "d90b775ffa146960",
+      "message": "src/main/system/IpcHelpers.ts:207: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/system/IpcHelpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "d9b010578e2f3f04",
+      "message": "src/main/agent/SubAgentDispatcher.ts:590: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/agent/SubAgentDispatcher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "db6eb60bab2b2bb7",
+      "message": "src/main/resources/LanguageGrammarInstaller.ts:166: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/resources/LanguageGrammarInstaller.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "db855a37c369eaa0",
+      "message": "packages/browser-runtime/src/BrowserScreencastRecorder.ts:166: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserScreencastRecorder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "e192a4cfe9788f88",
+      "message": "src/main/chat/ContextRetrievalService.ts:651: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/chat/ContextRetrievalService.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "e4472cc8410b42cd",
+      "message": "packages/browser-runtime/src/BrowserScreencastRecorder.ts:131: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserScreencastRecorder.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "e500984bce9bcf25",
+      "message": "packages/browser-runtime/src/BrowserPerformanceTracing.ts:175: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserPerformanceTracing.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "f48ac6020e6b1bc4",
+      "message": "src/main/storage/chat/ActiveContextStore.ts:817: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/storage/chat/ActiveContextStore.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "f6efef39be453e50",
+      "message": "src/main/workspace/sandbox/WritebackCoordinator.ts:150: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/workspace/sandbox/WritebackCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "f70424a4c4ac6687",
+      "message": "src/main/workspace/storage/commands/Helpers.ts:161: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "src/main/workspace/storage/commands/Helpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-swallowed-errors",
+      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
+      "fingerprint": "f86f444c7e7d1b60",
+      "message": "packages/browser-runtime/src/BrowserSessionActionQueue.ts:14: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
+      "file": "packages/browser-runtime/src/BrowserSessionActionQueue.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
+      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
+      "fingerprint": "11f56a4994354b7c",
+      "message": "src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts:467: 无意义透传封装 \"createFreshSession(…) → createFreshFolder(…)\"。改为直接调用 createFreshFolder 或使用 export 再导出。",
+      "file": "src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
+      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
+      "fingerprint": "38eb2dd9a65903d2",
+      "message": "src/main/hooks/VelarHookBridgeReady.ts:41: 无意义透传封装 \"onReady(…) → settle(…)\"。改为直接调用 settle 或使用 export 再导出。",
+      "file": "src/main/hooks/VelarHookBridgeReady.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
+      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
+      "fingerprint": "73b97b35ecc1b03e",
+      "message": "src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx:393: 无意义透传封装 \"collectActivityBlocks(…) → collectToolCallBlocksFromMessageRenderSegment(…)\"。改为直接调用 collectToolCallBlocksFromMessageRenderSegment 或使用 export 再导出。",
+      "file": "src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
+      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
+      "fingerprint": "95a2dc093860826a",
+      "message": "src/main/tools/collections/workspace/Helpers.ts:101: 无意义透传封装 \"isGitToolAvailable(…) → hasActiveProjectWorkspace(…)\"。改为直接调用 hasActiveProjectWorkspace 或使用 export 再导出。",
+      "file": "src/main/tools/collections/workspace/Helpers.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "13aac33aea7538a6",
+      "message": "packages/ui/src/primitives/overlays/Popover.tsx:436: \"parentPopoverLayerId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/ui/src/primitives/overlays/Popover.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "1796866366d20e5f",
+      "message": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts:260: \"toNullable(session.selectedProvider) ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "1e36d42f5616661c",
+      "message": "src/main/agent/SubAgentDispatcher.ts:333: \"customAgent?.readonly ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/agent/SubAgentDispatcher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "2c84dcc22e3d3007",
+      "message": "packages/model-runtime/src/AgentModelResolver.ts:443: \"toNullable(input.reasoningLevel) ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/model-runtime/src/AgentModelResolver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "2eac2722582cf7f5",
+      "message": "src/renderer/src/features/tasks/TasksPagePresentation.tsx:663: \"task.workspaceRoot ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/features/tasks/TasksPagePresentation.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "384d54d6c0ac857b",
+      "message": "src/renderer/src/features/chat/remote-session/RemoteChatSessionPane.tsx:26: \"tool.finishedAt ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/features/chat/remote-session/RemoteChatSessionPane.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "45e8c6fe34cc4391",
+      "message": "packages/ui/src/primitives/overlays/Popover.tsx:300: \"anchorElement ?.closest<HTMLElement>('[data-velar-theme-scope]') ?.getAttribute…\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/ui/src/primitives/overlays/Popover.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "484f9307eabda766",
+      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1150: \"reference.toolCallId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "4c9af99b2e31c83c",
+      "message": "src/renderer/src/hooks/settings/useCustomAgentSettings.ts:234: \"state.id ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/hooks/settings/useCustomAgentSettings.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "57a3b5d990789fd7",
+      "message": "src/main/scheduler/ScheduledTaskLedgerSummarizer.ts:60: \"input.task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/scheduler/ScheduledTaskLedgerSummarizer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "66d486d1031fa8d1",
+      "message": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:141: \"zone.topReason ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "6e62ae7d881698e3",
+      "message": "src/main/scheduler/ScheduledTaskLedgerSummarizer.ts:59: \"input.task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/scheduler/ScheduledTaskLedgerSummarizer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "7157c47037db498e",
+      "message": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:70: \"model.overview.pressureKind ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "8078002a099f5dfd",
+      "message": "src/main/workspace/workbench/TypeScriptCompletions.ts:243: \"service.getCompletionEntryDetails( fileName, offset, entry.name, CompletionForm…\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/workspace/workbench/TypeScriptCompletions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "91b09ef42f0aa2a6",
+      "message": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:92: \"model.overview.contextViewId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "948dcdf3ddbb22d8",
+      "message": "src/main/scheduler/AgentTaskRunner.ts:386: \"task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/scheduler/AgentTaskRunner.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "b26f9edf8a7f5792",
+      "message": "src/main/workspace/workbench/TerminalSessions.ts:96: \"scan.cwd ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/workspace/workbench/TerminalSessions.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "c0dca375e75cfad4",
+      "message": "packages/model-runtime/src/AgentModelResolver.ts:312: \"toNullable(reasoningLevel) ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/model-runtime/src/AgentModelResolver.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "ca6a9815ff830bd9",
+      "message": "src/main/scheduler/AgentTaskRunner.ts:387: \"task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/scheduler/AgentTaskRunner.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "d34276e897b5ec84",
+      "message": "src/main/agent/SubAgentDispatcher.ts:508: \"typeConfig.customAgentId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/agent/SubAgentDispatcher.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "d6e2dd5371b93ab9",
+      "message": "packages/core/src/utils/nullish.ts:15: \"value ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/core/src/utils/nullish.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "daa2306d0a3a7e43",
+      "message": "src/main/scheduler/AgentTaskRunner.ts:390: \"task.reasoningLevel ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "src/main/scheduler/AgentTaskRunner.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "e1a1c5b3dafd1dc6",
+      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1116: \"reference.toolName ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "fa2a9ba6d843fae3",
+      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1151: \"reference.toolName ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
+    }
+  ]
 }

@@ -15,6 +15,7 @@ import {
   StopIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty,toNullable } from '@velaros/core'
 import type { SystemWorkspaceGitSummary, WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
@@ -350,7 +351,7 @@ function WorkbenchRunAction({
             </button>
           </div>
         </form>
-        {!topRun.options.isEmpty && (
+        {!isEmpty(topRun.options) && (
           <div className={styles.runActionSectionLabel}>{t('workbench.runDetectedCommands')}</div>
         )}
         {topRun.options.map((option) => {

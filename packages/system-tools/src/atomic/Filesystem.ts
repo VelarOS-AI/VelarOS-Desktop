@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
@@ -240,11 +241,11 @@ export function truncateToChars(
   let usedChars = 0
 
   for (const line of lines) {
-    const separatorChars = !outputLines.isEmpty ? 1 : 0
+    const separatorChars = !isEmpty(outputLines) ? 1 : 0
     const nextChars = usedChars + separatorChars + line.length
 
     if (nextChars > maxChars) {
-      if (outputLines.isEmpty) return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
+      if (isEmpty(outputLines)) return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
       return {
         content: outputLines.join('\n'),
         lineCount: outputLines.length,

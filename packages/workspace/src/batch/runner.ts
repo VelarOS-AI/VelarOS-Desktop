@@ -1,3 +1,5 @@
+import { first, isEmpty, isFalse,isPresent } from '@velaros/core'
+
 import { toErrorObject } from "../errors.js";
 import type { BatchConflict, BatchInput, BatchResult, BatchTask, BatchTaskResult } from "../types/batch.js";
 import type { PreparedTransaction } from "../types/edit.js";
@@ -64,7 +66,7 @@ export function detectBatchConflicts(items: Array<{ taskId: string; tx: Prepared
         const rangesA = patchRange(a.tx, file);
         const rangesB = patchRange(b.tx, file);
         const hasOverlap = rangesA.some((ra) => rangesB.some((rb) => overlaps(ra, rb)));
-        if (hasOverlap) conflicts.push({ taskA: a.taskId, taskB: b.taskId, file, reason: !rangesA.isEmpty && !rangesB.isEmpty ? "OVERLAPPING_RANGE" : "SAME_FILE" });
+        if (hasOverlap) conflicts.push({ taskA: a.taskId, taskB: b.taskId, file, reason: !isEmpty(rangesA) && !isEmpty(rangesB) ? "OVERLAPPING_RANGE" : "SAME_FILE" });
       }
     }
   }
@@ -184,7 +186,7 @@ async function runDag(
       peakActive = Math.max(peakActive, activeCount);
 
       // 没有可调度任务、也没有在飞任务，但仍有剩余 → 未满足依赖或循环依赖。
-      if (ready.isEmpty && activeCount === 0 && remaining.size > 0) {
+      if (isEmpty(ready) && activeCount === 0 && remaining.size > 0) {
         for (const task of [...remaining.values()]) {
           results.push({ id: task.id, ok: false, error: { message: "存在未满足的依赖或循环依赖" }, startedAt: Date.now(), finishedAt: Date.now() });
           failedTaskIds.add(task.id);
@@ -213,7 +215,7 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
 
   const buildMetrics = (): BatchResult["metrics"] => ({
     totalTasks: allResults.length,
-    concurrencyLimit: phaseMetrics.first?.concurrency ?? 0,
+    concurrencyLimit: first(phaseMetrics)?.concurrency ?? 0,
     peakActive: Math.max(0, ...phaseMetrics.map((m) => m.peakActive)),
     maxQueuedReady: Math.max(0, ...phaseMetrics.map((m) => m.maxQueuedReady)),
     durationMs: Date.now() - startedAt,
@@ -227,7 +229,7 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
     failed = nonApply.failed;
     preparedTransactions.push(...nonApply.prepared.map((p) => p.tx));
     const conflicts = isFalse(input.conflictCheck) ? [] : detectBatchConflicts(nonApply.prepared);
-    if (!conflicts.isEmpty) return { ok: false, results: allResults, conflicts, rolledBackTransactions, preparedTransactions, metrics: buildMetrics() };
+    if (!isEmpty(conflicts)) return { ok: false, results: allResults, conflicts, rolledBackTransactions, preparedTransactions, metrics: buildMetrics() };
     if (!failed || isFalse(input.stopOnError)) {
       const apply = await runDag(kernel, input, (task) => task.op.kind === "apply", {
         failedDependencyIds: nonApply.failedTaskIds,
@@ -267,7 +269,7 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
     preparedTransactions,
     metrics: buildMetrics(),
   };
-  if (!rollbackFailures.isEmpty) {
+  if (!isEmpty(rollbackFailures)) {
     result.rollbackFailures = rollbackFailures;
   }
   return result;

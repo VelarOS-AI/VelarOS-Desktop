@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs'
 
+import { isArray, isEmpty, isFiniteNumber,isNull, isObject, isPresent, isString, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -89,9 +90,9 @@ class ExecDebugPayload {
     const taskById = new Map(execution.tasks.map((task) => [task.id, task]))
     const planOwnerTask =
       toNullable(this.resolvePlanOwnerTask(currentTask, taskById) ??
-      execution.tasks.find((task) => !task.executionPlan.isEmpty))
+      execution.tasks.find((task) => !isEmpty(task.executionPlan)))
 
-    if (!planOwnerTask || planOwnerTask.executionPlan.isEmpty) return null
+    if (!planOwnerTask || isEmpty(planOwnerTask.executionPlan)) return null
 
     const statusById = new Map(planOwnerTask.executionPlan.map((step) => [step.id, step.status]))
     const activeStepId = this.resolveActiveStepId(planOwnerTask, currentTask)
@@ -137,7 +138,7 @@ class ExecDebugPayload {
     let cursor: Nullable<ExecutionTaskRecord> = currentTask
     while (cursor) {
       const isLinkedCurrentTask = currentTask.linkedPlanStepId && cursor.id === currentTask.id
-      if (!cursor.executionPlan.isEmpty && !isLinkedCurrentTask) return cursor
+      if (!isEmpty(cursor.executionPlan) && !isLinkedCurrentTask) return cursor
 
       if (!cursor.parentTaskId) {
         break
@@ -145,7 +146,7 @@ class ExecDebugPayload {
       cursor = toNullable(taskById.get(cursor.parentTaskId))
     }
 
-    return !currentTask.executionPlan.isEmpty ? currentTask : null
+    return !isEmpty(currentTask.executionPlan) ? currentTask : null
   }
 
   private resolveActiveStepId(
@@ -755,7 +756,7 @@ class ExecutionStore {
       !this.isFiniteNumber(record.updatedAt) ||
       !isString(currentTaskId) ||
       !isArray(record.tasks) ||
-      record.tasks.isEmpty ||
+      isEmpty(record.tasks) ||
       !isArray(record.events)
     ) return false
 

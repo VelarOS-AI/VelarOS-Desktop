@@ -4,7 +4,6 @@
  * summary: Cloud 已返回的业务错误应立即显示，只有没有业务错误码的瞬时服务故障才重试。
  * area: packages
  */
-import '@velaros/core/extensions'
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

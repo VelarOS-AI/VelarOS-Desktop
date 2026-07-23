@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path'
 
+import { isEmpty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { storagePathExistsSync, writeStorageTextFile } from '../../storage/core/FileSystem'
@@ -38,7 +39,7 @@ class WorkspaceWritebackCoordinator {
       }
 
     const conflicts = await this.detectConflicts(sandbox, changes.changedPaths)
-    if (!conflicts.isEmpty) return {
+    if (!isEmpty(conflicts)) return {
         status: 'conflict',
         changedPaths: changes.changedPaths,
         conflicts,

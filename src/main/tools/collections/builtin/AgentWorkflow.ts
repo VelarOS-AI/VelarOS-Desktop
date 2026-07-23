@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { SubAgentBlockedToolCategories } from '@velaros/core/constants/subAgent'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import type {
@@ -65,7 +66,7 @@ const workflowAgentCallSchema: z.ZodType<AgentWorkflowAgentCall> = z.object({
     })
   ),
 }).strip().superRefine((value, issueCtx) => {
-  if (value.tool_scope !== 'custom' || !value.tool_categories.isEmpty) return
+  if (value.tool_scope !== 'custom' || !isEmpty(value.tool_categories)) return
   issueCtx.addIssue({
     code: 'custom',
     message: 'tool_scope=custom 时至少需要一个 tool_categories。',

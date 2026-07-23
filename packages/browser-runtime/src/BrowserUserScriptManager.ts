@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { isArray, isBoolean, isEmpty, isFiniteNumber, isNonBlankString, isObject, isPresent, isString, optionalWhen, stringifyPretty,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   BrowserSiteContext,
@@ -175,7 +176,7 @@ function requireStoredPatterns(value: unknown, field: string, optional: boolean)
     throw new AppError('VALIDATION', `浏览器用户脚本索引字段 ${field} 无效。`)
   }
   const patterns = normalizePatterns(value, field)
-  if (!optional && patterns.isEmpty) {
+  if (!optional && isEmpty(patterns)) {
     throw new AppError('VALIDATION', `浏览器用户脚本索引字段 ${field} 不能为空。`)
   }
   return patterns
@@ -313,7 +314,7 @@ class BrowserUserScriptManager {
     const id = createScriptId(name)
     const code = normalizeCode(draft.code)
     const match = normalizePatterns(draft.match, 'match')
-    if (match.isEmpty) throw new AppError('VALIDATION', '脚本至少需要一个 match 规则。')
+    if (isEmpty(match)) throw new AppError('VALIDATION', '脚本至少需要一个 match 规则。')
     const script: BrowserUserScriptRecord = {
       id,
       name,
@@ -352,7 +353,7 @@ class BrowserUserScriptManager {
     if ('description' in patch) script.description = normalizeDescription(patch.description)
     if (isPresent(patch.match)) {
       const match = normalizePatterns(patch.match, 'match')
-      if (match.isEmpty) throw new AppError('VALIDATION', '脚本至少需要一个 match 规则。')
+      if (isEmpty(match)) throw new AppError('VALIDATION', '脚本至少需要一个 match 规则。')
       script.match = match
     }
     if (isPresent(patch.excludeMatch)) script.excludeMatch = normalizePatterns(patch.excludeMatch, 'excludeMatch')
@@ -490,7 +491,7 @@ class BrowserUserScriptManager {
   }
 
   private async saveStore(store: BrowserUserScriptStore): Promise<void> {
-    await this.access.writeFile(BrowserUserScriptIndexPath, `${JSON.stringifyPretty(store)}\n`, {
+    await this.access.writeFile(BrowserUserScriptIndexPath, `${stringifyPretty(store)}\n`, {
       overwrite: true,
     })
   }

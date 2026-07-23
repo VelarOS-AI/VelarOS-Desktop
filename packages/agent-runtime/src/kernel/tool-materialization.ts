@@ -1,3 +1,4 @@
+import { isEmpty, isPlainObject,toOptional } from '@velaros/core'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
 
@@ -74,7 +75,7 @@ export class KernelToolResultMaterializer {
 
     const claims = this.localInstructionClaimsFor(input.sessionId, input.localInstructionClaimScope)
     const localInstructions = await collectWorkspaceReadLocalInstructions(displayResult, claims)
-    if (localInstructions.isEmpty) return modelResult
+    if (isEmpty(localInstructions)) return modelResult
 
     localInstructions.forEach((instruction) => claims.add(instruction.path))
     if (isRecord(modelResult)) return { ...modelResult, localInstructions }

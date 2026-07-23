@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 
+import { isBlank,isEmpty, isPresent, Log, toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -79,7 +80,7 @@ function areChatFolderSurfaceScopesEqual(
 }
 
 function chatSessionHasNoConversation(session: ChatSession): boolean {
-  return session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) <= 0
+  return isEmpty(session.messages) && (session.messagePaging?.totalCount ?? 0) <= 0
 }
 
 function findUnstartedScopedFolder(
@@ -95,7 +96,7 @@ function findUnstartedScopedFolder(
       if (entry.kind !== kind) return false
       if (!areChatFolderSurfaceScopesEqual(entry.surfaceScope, normalizedSurfaceScope)) return false
       const members = state.sessions.filter((session) => session.folderId === entry.id)
-      return !members.isEmpty && members.every(chatSessionHasNoConversation)
+      return !isEmpty(members) && members.every(chatSessionHasNoConversation)
     })
   )
 
@@ -712,7 +713,7 @@ export function useChatSessionActions({
       const normalizedModel = model.trim()
       const normalizedDefaultModel = defaultModel.trim()
       const nextSelectedModel =
-        normalizedModel.isBlank || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
+        isBlank(normalizedModel) || normalizedModel === normalizedDefaultModel ? '' : normalizedModel
 
       setChatState((prev) => {
         const activeId =
@@ -759,7 +760,7 @@ export function useChatSessionActions({
           ? null
           : provider
       const nextSelectedModel =
-        normalizedModel.isBlank ||
+        isBlank(normalizedModel) ||
         (!nextSelectedProvider && normalizedModel === normalizedDefaultModel)
           ? ''
           : normalizedModel
@@ -943,7 +944,7 @@ export function useChatSessionActions({
       setDeletingSessionId(memberSessionId)
       try {
         const evicted = collectSessionWorkspaceSnapshots(target)
-        if (!evicted.isEmpty) {
+        if (!isEmpty(evicted)) {
           await deleteWorkspaceCheckpoints(target.id, evicted).catch(() => undefined)
         }
         await deletePersistedChatSession(target.id).catch(() => undefined)
@@ -985,7 +986,7 @@ export function useChatSessionActions({
         // 某成员未落盘/删除失败不应阻断整段对话的删除（否则会出现「文件夹没法删除」）。
         for (const member of folderMembers) {
           const evicted = collectSessionWorkspaceSnapshots(member)
-          if (!evicted.isEmpty) {
+          if (!isEmpty(evicted)) {
             await deleteWorkspaceCheckpoints(member.id, evicted).catch(() => undefined)
           }
           await deletePersistedChatSession(member.id).catch(() => undefined)

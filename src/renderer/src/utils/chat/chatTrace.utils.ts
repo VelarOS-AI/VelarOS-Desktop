@@ -1,3 +1,4 @@
+import { isEmpty, isNumber, isPresent, isString, Log, optionalWhen,stringifyPretty, toNullable, truncate } from '@velaros/core'
 import type { AppLocale, ChatMessage, ToolCallBlock } from '@velaros/core/types'
 
 import { type ChatTraceEvent } from '@hooks/chat'
@@ -156,7 +157,7 @@ export function formatDebugValue(value: any): string {
   if (isString(value)) return value
 
   try {
-    return JSON.stringifyPretty(value)
+    return stringifyPretty(value)
   } catch (error) {
     log.debug('序列化 trace 调试值失败，使用字符串兜底', {
       error: String(error),
@@ -311,7 +312,7 @@ function getTraceTurnStatus(
     case 'run-start':
       return {
         text: latest.summary
-          ? translateMessage(locale, 'trace.receivedTask', { summary: latest.summary.truncate(48) })
+          ? translateMessage(locale, 'trace.receivedTask', { summary: truncate(latest.summary, 48) })
           : translateMessage(locale, 'trace.runStartTitle'),
         tone: 'running',
       }
@@ -353,7 +354,7 @@ export function getLatestTraceTurnActivitySummary(
   pathFormatter?: PathDisplayFormatter,
   connectionRetryAttempt?: LooseOptional<number>
 ): TraceTurnActivitySummary | undefined {
-  if (trace.isEmpty) return undefined
+  if (isEmpty(trace)) return undefined
 
   const latestRunTrace = getLatestRunTrace(trace)
   const turn = findLatestTraceTurn(latestRunTrace)
@@ -453,19 +454,23 @@ export function getLiveTraceSummary(
           )}`
         : translateMessage(locale, 'trace.liveProcessing')
     case 'awaiting-confirmation':
-      return (
-        latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingConfirmationTitle')
-      )
+      return isPresent(latest.summary)
+        ? truncate(latest.summary, 48)
+        : translateMessage(locale, 'trace.awaitingConfirmationTitle')
     case 'awaiting-input':
-      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.awaitingInputTitle')
+      return isPresent(latest.summary)
+        ? truncate(latest.summary, 48)
+        : translateMessage(locale, 'trace.awaitingInputTitle')
     case 'reconnecting':
-      return latest.summary?.truncate(48) ?? translateMessage(locale, 'trace.liveReconnecting')
+      return isPresent(latest.summary)
+        ? truncate(latest.summary, 48)
+        : translateMessage(locale, 'trace.liveReconnecting')
     case 'error':
-      return (
-        latest.error?.truncate(48) ??
-        latest.summary?.truncate(48) ??
-        translateMessage(locale, 'trace.liveError')
-      )
+      return isPresent(latest.error)
+        ? truncate(latest.error, 48)
+        : isPresent(latest.summary)
+          ? truncate(latest.summary, 48)
+          : translateMessage(locale, 'trace.liveError')
   }
 
   return undefined

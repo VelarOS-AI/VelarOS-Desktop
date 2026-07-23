@@ -1,3 +1,4 @@
+import { isArray, isBlank, isNumber, isString, Log, toNullable } from '@velaros/core'
 import type {
   ChatFolderRegistryEntry,
   ChatFolderRegistrySnapshot,
@@ -12,7 +13,7 @@ import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 const log = Log.tag('VelarHookSessionCatalog')
 
 function normalizeText(value: unknown): Nullable<string> {
-  return isString(value) && !value.trim().isBlank ? value.trim() : null
+  return isString(value) && !isBlank(value.trim()) ? value.trim() : null
 }
 
 function parseSession(entry: ChatSessionStateDiskEntry): Nullable<Record<string, unknown>> {

@@ -1,3 +1,4 @@
+import { isEmpty, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkspaceGitBranch,
@@ -153,7 +154,7 @@ class GitStore {
     }
 
     const pathspecs = this.normalizeGitFilePaths([options.originalPath, options.path])
-    if (!pathspecs.isEmpty) {
+    if (!isEmpty(pathspecs)) {
       args.push('--', ...pathspecs)
     }
 
@@ -168,7 +169,7 @@ class GitStore {
 
     const args = ['show', '--format=', '--patch', commitSha]
     const pathspecs = this.normalizeGitFilePaths([options.originalPath, options.path])
-    if (!pathspecs.isEmpty) {
+    if (!isEmpty(pathspecs)) {
       args.push('--', ...pathspecs)
     }
 
@@ -208,7 +209,7 @@ class GitStore {
     }
 
     const commitPaths = this.normalizeCommitPaths(paths)
-    if (!commitPaths.isEmpty) {
+    if (!isEmpty(commitPaths)) {
       await this.gitCommandRunner.runGit(['reset', '--'])
       await this.gitCommandRunner.runGit(['add', '-A', '--', ...commitPaths])
     } else {
@@ -235,7 +236,7 @@ class GitStore {
 
   /** 把用户路径标准化成 git 相对路径，并去重。 */
   private normalizeCommitPaths(paths?: readonly string[]): string[] {
-    if (!paths || paths.isEmpty) return []
+    if (!paths || isEmpty(paths)) return []
 
     const normalized = new Set<string>()
     for (const path of paths) {

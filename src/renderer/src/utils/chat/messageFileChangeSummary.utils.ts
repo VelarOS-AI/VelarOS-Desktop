@@ -8,6 +8,8 @@ export {
   type MessageFileChangeDescriptor,
 } from '@velaros/core/utils/messageFileChanges'
 
+import { isEmpty,isFalse, isUndefined, toNullable } from '@velaros/core'
+
 import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
 export interface MessageFileChangeSummaryEntry {
@@ -173,7 +175,7 @@ export function buildMessageFileChangeSummaryModel(
     applyDisplayDiffSummary(existing, diffSummary)
     existing.rootPath = toNullable(existing.rootPath ?? diff.root)
     existing.created = existing.created || diff.status === 'added'
-    existing.rolledBack = existing.changeIds.isEmpty ? false : existing.rolledBack
+    existing.rolledBack = isEmpty(existing.changeIds) ? false : existing.rolledBack
     entriesByPath.set(existingKey, existing)
   })
 

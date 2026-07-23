@@ -21,6 +21,7 @@ import {
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
 
+import { isBlank, isEmpty, isPresent, last,Log } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   ReasoningLevelValues,
@@ -106,7 +107,7 @@ export async function buildScheduledTaskAttachmentPayload(
   files: readonly File[],
   locale: ReturnType<typeof useI18n>['locale']
 ): Promise<ScheduledTaskAttachmentPayload> {
-  if (files.isEmpty) return { attachments: [], serializedImageAttachments: [] }
+  if (isEmpty(files)) return { attachments: [], serializedImageAttachments: [] }
 
   const message = await buildComposerMessage(prompt, [...files], locale)
   return {
@@ -207,8 +208,8 @@ export function ScheduledTaskComposerDialog({
   }
 
   const canSubmit =
-    !name.trim().isBlank &&
-    !prompt.trim().isBlank &&
+    !isBlank(name.trim()) &&
+    !isBlank(prompt.trim()) &&
     isScheduleDraftSubmittable(draft) &&
     isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl) &&
     !submitting
@@ -216,7 +217,7 @@ export function ScheduledTaskComposerDialog({
   const handleSubmit = async (): Promise<void> => {
     const trimmedName = name.trim()
     const trimmedPrompt = prompt.trim()
-    if (trimmedName.isBlank || trimmedPrompt.isBlank) return
+    if (isBlank(trimmedName) || isBlank(trimmedPrompt)) return
     if (!isScheduleDraftSubmittable(draft)) return
     if (!isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl)) return
     const schedule = formDraftToSchedule(draft)
@@ -646,7 +647,7 @@ export function ScheduledTaskComposerBody({
               disabled={disabled || pickingWorkspaceRoot}
               className={cx(
                 'scheduledTaskToolbarButton',
-                workspaceRoot.trim().isBlank && 'scheduledTaskToolbarPlaceholder'
+                isBlank(workspaceRoot.trim()) && 'scheduledTaskToolbarPlaceholder'
               )}
               onClick={() => void handlePickWorkspaceRoot()}
             >
@@ -732,7 +733,7 @@ export function ScheduledTaskComposerBody({
             widthStrategy="content"
             className={cx('scheduledTaskToolbarPopover', 'skillImportPopover')}
           >
-            {installedSkills.isEmpty ? (
+            {isEmpty(installedSkills) ? (
               <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
             ) : (
               <div className={cx('skillImportList')}>
@@ -744,7 +745,7 @@ export function ScheduledTaskComposerBody({
                     onClick={() => void handleImportSkillPrompt(skill.id)}
                   >
                     <span className={cx('skillImportName')}>{skill.name}</span>
-                    {!skill.description.isBlank && (
+                    {!isBlank(skill.description) && (
                       <span className={cx('skillImportDescription')}>{skill.description}</span>
                     )}
                   </button>
@@ -771,8 +772,8 @@ export function isScheduledTaskExecutionTargetSubmittable(
   workspaceRoot: string,
   browserUrl: string
 ): boolean {
-  if (space === WorkspaceSpaceKind.Browser) return !browserUrl.trim().isBlank
-  if (space === WorkspaceSpaceKind.Project) return !workspaceRoot.trim().isBlank
+  if (space === WorkspaceSpaceKind.Browser) return !isBlank(browserUrl.trim())
+  if (space === WorkspaceSpaceKind.Project) return !isBlank(workspaceRoot.trim())
   return true
 }
 
@@ -823,7 +824,7 @@ function useScheduledTaskModelControls({
   )
 
   useEffect(() => {
-    if (provider || !model.trim().isBlank) return
+    if (provider || !isBlank(model.trim())) return
     onModelSelectionChange(effectiveSelection.provider, effectiveSelection.model)
   }, [
     effectiveSelection.model,
@@ -834,7 +835,7 @@ function useScheduledTaskModelControls({
   ])
 
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
-    if (providerModelOptions.isEmpty) return undefined
+    if (isEmpty(providerModelOptions)) return undefined
     return {
       label: t('chat.selectModel'),
       provider: effectiveSelection.provider,
@@ -950,6 +951,6 @@ function formatTime(hour: number, minute: number): string {
 
 function getPathBasename(path: string): string {
   const normalized = path.trim().replace(/[/\\]+$/u, '')
-  if (normalized.isBlank) return ''
-  return normalized.split(/[/\\]/u).last ?? normalized
+  if (isBlank(normalized)) return ''
+  return last(normalized.split(/[/\\]/u)) ?? normalized
 }

@@ -1,3 +1,4 @@
+import { isNumber, isObject,isString, stringifyPretty, toNullable } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 
 import {
@@ -112,7 +113,7 @@ class BrowserWorkspaceArtifactManager {
 
     await this.access.writeFile(
       BrowserWorkspaceManifestPath,
-      `${JSON.stringifyPretty(manifest)}\n`,
+      `${stringifyPretty(manifest)}\n`,
       {
         overwrite: true,
       }
@@ -231,7 +232,7 @@ class BrowserWorkspaceArtifactManager {
       context: input.context,
       kind: 'recipe',
       format: 'json',
-      content: `${JSON.stringifyPretty(skeleton)}\n`,
+      content: `${stringifyPretty(skeleton)}\n`,
       name:
         input.name || buildBrowserRecipeSkeletonName(input.inspection.url, input.inspection.title),
       overwrite: input.overwrite,

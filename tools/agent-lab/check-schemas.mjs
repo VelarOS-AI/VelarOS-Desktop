@@ -5,8 +5,6 @@
 //  ② browser 模型面保形:40 工具 inputSchema 哈希对 baselines/ 基线,防止重构静默改模型面。
 // 有意的 schema 变化:SCHEMA_BASELINE_UPDATE=1 bun tools/agent-lab/check-schemas.mjs 重生成基线,
 // 并在提交信息里说明差异。
-import '../../src/shared/extensions'
-
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

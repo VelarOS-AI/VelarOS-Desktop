@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type React from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import type { ChatInputCommentMentionOption } from '@components/chat/composer/chatInputTypes'
 
 /** 输入值是否处于 `@` 评论调用形态：以 `@` 开头的单行短查询（仅第一个位置生效）。 */
@@ -66,7 +68,7 @@ export function useComposerCommentMentionMenu({
     [available, query]
   )
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds])
-  const open = !disabled && !dismissed && query !== null && !items.isEmpty
+  const open = !disabled && !dismissed && query !== null && !isEmpty(items)
 
   // 输入变化时复位：重新打开、重置高亮到第一项。
   useEffect(() => {

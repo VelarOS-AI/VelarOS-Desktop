@@ -1,3 +1,5 @@
+import { isNumber,isPresent } from '@velaros/core'
+
 import type {
   ContextAttentionActionCandidate,
   ContextAttentionDecision,

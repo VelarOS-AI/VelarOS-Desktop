@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 
+import { isEmpty, toOptional } from '@velaros/core'
 import type { WorkbenchChatSessionSurfaceProps } from '@velaros/workbench/composition'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import { buildWorkbenchCommentsContext } from '@velaros/workbench/models/actions/workbenchCommentHandoff'
@@ -41,7 +42,7 @@ export function DesktopWorkbenchChatSessionSurface({
     const sessionSelections = pendingBrowserElementSelections.filter(
       (item) => item.targetSessionId === session.id
     )
-    if (sessionSelections.isEmpty) return
+    if (isEmpty(sessionSelections)) return
 
     sessionSelections.forEach((item) => {
       composer.addBrowserElementSelection(item.selection)
@@ -97,7 +98,7 @@ export function DesktopWorkbenchChatSessionSurface({
             comments.length > 0 ? t('workbench.chatCommentMentionHint') : field.placeholder,
           onSend: async (draft?: Parameters<typeof originalOnSend>[0]) => {
             const chosen = comments.filter((comment) => selectedCommentIds.includes(comment.id))
-            const outgoing = chosen.isEmpty
+            const outgoing = isEmpty(chosen)
               ? draft
               : {
                   ...draft,
@@ -108,7 +109,7 @@ export function DesktopWorkbenchChatSessionSurface({
                   })(),
                 }
             await originalOnSend(outgoing)
-            if (!chosen.isEmpty) {
+            if (!isEmpty(chosen)) {
               removeWorkbenchComments(selectedCommentIds)
               setSelectedCommentIds([])
             }

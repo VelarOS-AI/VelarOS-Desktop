@@ -1,6 +1,7 @@
-import '../extensions'
-
 import type { ChatProviderId, TeamModelRouteCategory, ThinkingDepth } from '@velaros/core/types'
+
+import { isNumber } from '../typeGuards.js'
+import { isBlank } from '../utils/string.js'
 
 import { KnownTeamModelCapabilityOverrides, type ModelCapabilityProfile } from './modelCatalog'
 
@@ -204,7 +205,7 @@ export function getTeamModelCapabilityProfile(
   const normalizedModel = model.trim().toLowerCase()
   let profile = applyPatch(BaseCapabilityProfile, ProviderCapabilityAdjustments[providerId])
 
-  if (!normalizedModel.isBlank) {
+  if (!isBlank(normalizedModel)) {
     profile = applyPatch(profile, KnownTeamModelCapabilityOverrides[normalizedModel])
     profile = applyModelNameHeuristics(profile, normalizedModel)
   }

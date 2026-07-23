@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 type WorkspaceCrewBrowserDriverKind = 'foreground' | 'external'

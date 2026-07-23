@@ -14,6 +14,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
+import { isEmpty,isFunction } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import {
@@ -300,7 +301,7 @@ export function enqueueDeferredChatSubmission(queued: QueuedChatSubmission): voi
 export function clearQueuedChatSubmissionsForSession(sessionId: string): void {
   setQueuedChatSubmissionsBySession((prev) => {
     const pending = prev[sessionId]
-    if (!pending || pending.isEmpty) return prev
+    if (!pending || isEmpty(pending)) return prev
 
     const next = { ...prev }
     delete next[sessionId]

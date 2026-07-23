@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros/core'
+
 import type { SystemToolContext } from './Types'
 
 type WorkspaceRuntimeSandboxStatus = 'active' | 'enabled_not_active' | 'disabled'

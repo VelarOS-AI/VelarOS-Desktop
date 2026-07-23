@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
+import { isEmpty, Log } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentProviderRuntimeConfig,
@@ -45,7 +46,7 @@ function isSkillAllowedInWorkspace(
   workspaceSpace: WorkspaceSpaceKind
 ): boolean {
   const workspaceSpaces = skill.workspaceSpaces ?? []
-  return workspaceSpaces.isEmpty || workspaceSpaces.includes(workspaceSpace)
+  return isEmpty(workspaceSpaces) || workspaceSpaces.includes(workspaceSpace)
 }
 
 function isUserSelectableSkill(skill: SkillSummary, workspaceSpace: WorkspaceSpaceKind): boolean {
@@ -131,7 +132,7 @@ export function useChatComposerOptions({
     [managedModel, onModelSelectionChange, updateManagedModelTier]
   )
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
-    if (providerModelOptions.isEmpty) return undefined
+    if (isEmpty(providerModelOptions)) return undefined
 
     return {
       label: t('chat.selectModel'),

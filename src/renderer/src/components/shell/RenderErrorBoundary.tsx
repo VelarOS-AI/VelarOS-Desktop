@@ -15,6 +15,7 @@
  */
 import React, { useState } from 'react'
 
+import { Log } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Result } from '@velaros/ui/primitives/display/Result'
 

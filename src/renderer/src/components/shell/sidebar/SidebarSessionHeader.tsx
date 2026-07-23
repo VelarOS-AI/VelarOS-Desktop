@@ -1,6 +1,7 @@
 import { FolderSimpleIcon, KeyboardIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { optionalWhen } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'

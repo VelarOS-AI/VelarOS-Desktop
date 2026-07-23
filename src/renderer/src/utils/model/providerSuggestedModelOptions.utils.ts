@@ -1,3 +1,4 @@
+import { isBlank, isFalse } from '@velaros/core'
 import {
   getModelProviderManifest,
   getProviderModelLabel,
@@ -21,7 +22,7 @@ function appendModelOption(
   optionsState: { readonly disabled?: boolean; readonly description?: string } = {}
 ): void {
   const trimmed = value.trim()
-  if (trimmed.isBlank) return
+  if (isBlank(trimmed)) return
 
   if (seen.has(trimmed)) {
     const existing = options.find((option) => option.value === trimmed)

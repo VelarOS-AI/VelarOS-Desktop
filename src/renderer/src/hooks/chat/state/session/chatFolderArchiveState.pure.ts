@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros/core'
+
 import type { ChatFolder } from '../../runtime/models/chatTypes'
 
 export type ArchivedFolderMember = ChatFolder['archivedMembers'][number]

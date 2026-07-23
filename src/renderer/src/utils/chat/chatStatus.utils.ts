@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,isNumber, isPresent, optionalWhenLazy, truncate } from '@velaros/core'
 import type { TeamExecutionPhase } from '@velaros/core/types'
 
 import { type ChatRunStatus, type ChatRuntimeState } from '@hooks/chat'
@@ -141,14 +142,17 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
     case 'aborted':
       return t('status.stoppedRun')
     case 'awaiting-confirmation':
-      return (
-        runtime.awaitingConfirmationMessage?.truncate(120) ??
-        t('status.awaitingConfirmationDescription')
-      )
+      return isPresent(runtime.awaitingConfirmationMessage)
+        ? truncate(runtime.awaitingConfirmationMessage, 120)
+        : t('status.awaitingConfirmationDescription')
     case 'awaiting-input':
-      return runtime.awaitingInputQuestion?.truncate(120) ?? t('status.awaitingInputDescription')
+      return isPresent(runtime.awaitingInputQuestion)
+        ? truncate(runtime.awaitingInputQuestion, 120)
+        : t('status.awaitingInputDescription')
     case 'failed':
-      return runtime.lastError?.truncate(120) ?? t('status.seeErrorInContent')
+      return isPresent(runtime.lastError)
+        ? truncate(runtime.lastError, 120)
+        : t('status.seeErrorInContent')
     default:
       return undefined
   }
@@ -205,12 +209,12 @@ export function getChatNoticeMeta(
 
 function buildInlineNoticeText(title: string, detail: string | undefined): string {
   const parts: string[] = []
-  if (!title.isBlank) parts.push(title)
+  if (!isBlank(title)) parts.push(title)
 
   const detailText = detail?.trim()
-  if (detailText && !detailText.isBlank) parts.push(detailText)
+  if (detailText && !isBlank(detailText)) parts.push(detailText)
 
-  return parts.join(' · ').truncate(140)
+  return truncate(parts.join(' · '), 140)
 }
 
 function formatRunningElapsedShort(startedAt: number, now: number, t: Translate): string {
@@ -242,7 +246,7 @@ function buildRunningInlineNoticeText(
     : options?.liveTraceSummary?.trim() || null
   const parts: string[] = []
   const appendPart = (value: LooseOptional<string>): void => {
-    if (!value || value.isBlank || parts.includes(value)) return
+    if (!value || isBlank(value) || parts.includes(value)) return
 
     parts.push(value)
   }
@@ -258,7 +262,7 @@ function buildRunningInlineNoticeText(
       : null
   )
 
-  return (!parts.isEmpty ? parts.join(' · ') : t('status.running')).truncate(140)
+  return truncate((!isEmpty(parts) ? parts.join(' · ') : t('status.running')), 140)
 }
 
 export function getChatInlineNoticeMeta(

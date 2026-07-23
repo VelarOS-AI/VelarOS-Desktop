@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { first, isBlank, isTrue, isUndefined, toNullable } from '@velaros/core'
 import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
@@ -85,7 +86,7 @@ function createEmbeddingModelCatalogSignature({
     provider,
     apiKeyHash: hashEmbeddingModelCatalogSignaturePart(apiKey.trim()),
     baseURL: baseURL.trim(),
-    adapter: adapterSource.isBlank
+    adapter: isBlank(adapterSource)
       ? null
       : {
           providerId: adapter?.providerId?.trim() ?? '',
@@ -103,7 +104,7 @@ function appendEmbeddingModelOption(
   label?: string
 ): void {
   const trimmed = value.trim()
-  if (trimmed.isBlank || seen.has(trimmed)) return
+  if (isBlank(trimmed) || seen.has(trimmed)) return
 
   seen.add(trimmed)
   options.push({
@@ -202,7 +203,7 @@ export function resolveEmbeddingModelDraft({
     return resolveDefaultEmbeddingModelForProvider(providerSelection)
 
   const model = configuredModel.trim()
-  if (!model.isBlank) return model
+  if (!isBlank(model)) return model
 
   if (providerSelection === 'auto' || providerSelection === 'chat-config')
     return resolveAutoEmbeddingSelection({
@@ -251,7 +252,7 @@ export function useEmbeddingModelSettings({
 
     return optionValueSet.has(DefaultEmbeddingProviderTarget)
       ? DefaultEmbeddingProviderTarget
-      : (providerOptions.first?.value ?? DefaultEmbeddingProviderTarget)
+      : (first(providerOptions)?.value ?? DefaultEmbeddingProviderTarget)
   }, [knowledgeEmbedding.provider, optionValueSet, providerOptions])
   const resolvedModelDraft = useMemo(
     () =>
@@ -378,7 +379,7 @@ export function useEmbeddingModelSettings({
         return
       }
 
-      if (apiKeyValue.isBlank && !selectedProviderManifest.apiKeyOptional) {
+      if (isBlank(apiKeyValue) && !selectedProviderManifest.apiKeyOptional) {
         applyModelCatalogState({
           provider: selectedEmbeddingProvider,
           signature: currentModelCatalogSignature,

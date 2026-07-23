@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   TurnContextAnchor,
@@ -40,7 +41,7 @@ function buildAnchors(deps: ProjectRootsSourceDeps, sessionId: string): TurnCont
   if (!deps.hasActiveProjectRoot(sessionId)) return []
 
   const roots = deps.listRoots(sessionId)
-  if (roots.isEmpty) return []
+  if (isEmpty(roots)) return []
 
   const active = roots.find((entry) => entry.active)
   const others = roots.filter((entry) => !entry.active)
@@ -54,7 +55,7 @@ function buildAnchors(deps: ProjectRootsSourceDeps, sessionId: string): TurnCont
     })
   }
 
-  if (!others.isEmpty) {
+  if (!isEmpty(others)) {
     const shown = others.slice(0, MaxInlineRootAnchors)
     const suffix = others.length > shown.length ? ` 等 ${others.length} 个` : ''
     anchors.push({

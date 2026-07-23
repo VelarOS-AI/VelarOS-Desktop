@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 
+import { isEmpty, isPresent, optionalWhen,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import { workbenchHost } from '@velaros/workbench/host'
@@ -152,7 +153,7 @@ export function useWorkbenchCommitPanel({
 
   function selectGroupForContextMenu(items: WorkbenchGitChangeItem[]): void {
     const selectedItems = items.filter((item) => selectedCommitPaths.has(item.path))
-    if (!selectedItems.isEmpty) {
+    if (!isEmpty(selectedItems)) {
       setSelectedChangePath(selectedItems[0].path)
       return
     }
@@ -187,7 +188,7 @@ export function useWorkbenchCommitPanel({
   }
 
   function toggleGroupSelection(items: WorkbenchGitChangeItem[]): void {
-    if (items.isEmpty) return
+    if (isEmpty(items)) return
 
     const paths = items.map((item) => item.path)
     const shouldDeselect = paths.every((path) => selectedCommitPaths.has(path))
@@ -240,7 +241,7 @@ export function useWorkbenchCommitPanel({
   }
 
   async function rollbackItems(items: WorkbenchGitChangeItem[]): Promise<void> {
-    if (items.isEmpty || pendingFileAction) return
+    if (isEmpty(items) || pendingFileAction) return
 
     if (warnUnsavedOpenTabs()) return
 
@@ -306,7 +307,7 @@ export function useWorkbenchCommitPanel({
 
   async function addItemsToVersionControl(items: WorkbenchGitChangeItem[]): Promise<void> {
     const untrackedItems = items.filter((item) => item.group === 'untracked')
-    if (untrackedItems.isEmpty || pendingFileAction) return
+    if (isEmpty(untrackedItems) || pendingFileAction) return
 
     try {
       setPendingFileAction(
@@ -341,13 +342,13 @@ export function useWorkbenchCommitPanel({
   }
 
   async function deleteItems(items: WorkbenchGitChangeItem[]): Promise<void> {
-    if (items.isEmpty || pendingFileAction) return
+    if (isEmpty(items) || pendingFileAction) return
     if (warnUnsavedOpenTabs()) return
 
     const deletableItems = items.filter(
       (item) => item.indexStatus !== 'D' && item.workTreeStatus !== 'D'
     )
-    if (deletableItems.isEmpty) return
+    if (isEmpty(deletableItems)) return
 
     const confirmed = window.confirm(
       deletableItems.length === 1

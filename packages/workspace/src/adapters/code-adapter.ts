@@ -1,4 +1,4 @@
-import { isTrue } from "@velaros/core";
+import { isEmpty,isTrue } from "@velaros/core";
 
 import type { FileAdapter, FileAdapterFactory, SymbolInfo } from "../types/adapter.js";
 import type { FileSnapshot } from "../types/snapshot.js";
@@ -89,7 +89,7 @@ export function codeAdapterFactory(): FileAdapterFactory {
           if (!symbol) return { status: "not_found", reason: "code adapter 未收到 symbol target" };
           const content = input.snapshot.content ?? "";
           const symbols = findCodeSymbols(content).filter((s) => s.name === symbol.name && (!symbol.kind || s.kind === symbol.kind));
-          if (symbols.isEmpty) return { status: "not_found", reason: `未找到符号：${symbol.name}` };
+          if (isEmpty(symbols)) return { status: "not_found", reason: `未找到符号：${symbol.name}` };
           const candidates: ResolvedTarget[] = symbols.map((s) => {
             const expanded = expandCodeBlock(content, s.range.startOffset ?? 0);
             const exactSnippet = content.slice(expanded.startOffset, expanded.endOffset);

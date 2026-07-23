@@ -17,6 +17,7 @@
  */
 import { BrowserWindow } from 'electron'
 
+import { toNullable } from '@velaros/core'
 import type {
   ChatAbortRequest,
   ChatActiveContextRequest,

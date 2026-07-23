@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir, release } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
+import { isEmpty,toNullable } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -251,7 +252,7 @@ class EnvironmentAnalyzer {
       .map((commandName) => commandName.trim())
       .filter(Boolean)
 
-    if (!normalizedCommands.isEmpty) return [...new Set(normalizedCommands)]
+    if (!isEmpty(normalizedCommands)) return [...new Set(normalizedCommands)]
 
     return platformCompatibility.getDefaultInspectableCommands()
   }

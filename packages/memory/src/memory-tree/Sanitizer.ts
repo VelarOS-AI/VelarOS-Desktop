@@ -1,3 +1,4 @@
+import { isArray, isBlank,isObject, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import {
   buildProjectMemoryScope,
@@ -71,7 +72,7 @@ function sanitizeMetadataValue(value: unknown, depth: number = 0): unknown {
 
 export function sanitizeMemoryEvidenceInput(input: MemoryEvidenceInput): MemoryEvidenceInput {
   const content = redactSecrets(normalizeText(input.content, MaxEvidenceContentChars))
-  if (content.isBlank) throw new AppError('VALIDATION', '记忆证据内容不能为空。')
+  if (isBlank(content)) throw new AppError('VALIDATION', '记忆证据内容不能为空。')
 
   return {
     ...input,

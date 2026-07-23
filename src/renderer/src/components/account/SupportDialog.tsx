@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArrowUpIcon, RobotIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { Log } from '@velaros/core'
 import type {
   CloudSupportChatResponse,
   UserActionCard as UserActionCardType,

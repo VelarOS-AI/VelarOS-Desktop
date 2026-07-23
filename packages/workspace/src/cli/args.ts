@@ -1,4 +1,4 @@
-import { isNull, isUndefined } from '@velaros/core'
+import { isEmpty,isNull, isUndefined } from '@velaros/core'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 
 import { WorkspaceCliError, type WorkspaceCliRequest } from './types.js'
@@ -43,7 +43,7 @@ function valueAfter(argv: string[], name: string): Nullable<string> {
 }
 
 function isMissingFlagValue(name: string, value: string | undefined): boolean {
-  return isUndefined(value) || value.startsWith('--') || (value.isEmpty && !EmptyStringValueFlags.has(name))
+  return isUndefined(value) || value.startsWith('--') || (isEmpty(value) && !EmptyStringValueFlags.has(name))
 }
 
 function normalizeGlobalFlags(argv: string[]): string[] {
@@ -142,7 +142,7 @@ function splitCsv(value: Nullable<string>): string[] | undefined {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
-  return optionalWhen((!items.isEmpty), items)
+  return optionalWhen((!isEmpty(items)), items)
 }
 
 function baseRequest(

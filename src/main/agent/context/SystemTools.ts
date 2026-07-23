@@ -1,3 +1,4 @@
+import { isNotUndefined } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { SystemDomainService } from '../../system/domain/Service'

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { isEmpty, isFalse, isNonBlankString,isPlainObject, isPositiveNumber, isPresent, Log, optionalWhen, toNullable, unique } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemFileChangePreviewResult,
@@ -283,11 +284,11 @@ class WorkspaceDomainService {
       if (results.length >= limit) break
       if (
         !!options.entryTypes &&
-        !options.entryTypes.isEmpty &&
+        !isEmpty(options.entryTypes) &&
         !options.entryTypes.includes(entry.type)
       )
         continue
-      if (!!options.extensions && !options.extensions.isEmpty && entry.type === 'file') {
+      if (!!options.extensions && !isEmpty(options.extensions) && entry.type === 'file') {
         const ext = entry.path.split('.').pop() ?? ''
         if (!options.extensions.includes(ext)) continue
       }
@@ -662,7 +663,7 @@ class WorkspaceDomainService {
       }
       operations.push(intent)
     }
-    if (operations.isEmpty) return
+    if (isEmpty(operations)) return
 
     const tx = await kernel.prepareEdit({
       operations,
@@ -715,7 +716,7 @@ class WorkspaceDomainService {
     if (!requestedPath) return entry.preview
 
     const normalizedRequestedPath = this.normalizePreviewPath(requestedPath, entry.rootPath)
-    const previews = entry.previews?.isEmpty ? [entry.preview] : (entry.previews ?? [entry.preview])
+    const previews = isEmpty(entry.previews ?? []) ? [entry.preview] : (entry.previews ?? [entry.preview])
     const match = previews.find((preview) => {
       const normalizedPreviewPath = this.normalizePreviewPath(preview.path, entry.rootPath)
       return normalizedPreviewPath === normalizedRequestedPath
@@ -786,7 +787,7 @@ class WorkspaceDomainService {
     const sessionId = this.resolvePreviewSessionId(entry)
 
     const paths = this.collectPreviewPaths(entry)
-    if (paths.isEmpty) return
+    if (isEmpty(paths)) return
 
     this.notifyWorkspaceFilesChanged({
       rootPath: entry.rootPath,
@@ -836,7 +837,7 @@ class WorkspaceDomainService {
     return {
       checkpointId: input.checkpointId,
       snapshot,
-      supported: !snapshot.roots.isEmpty,
+      supported: !isEmpty(snapshot.roots),
     }
   }
 
@@ -878,11 +879,10 @@ class WorkspaceDomainService {
     sessionId: string,
     rootPath?: LooseOptional<string>
   ): string[] {
-    const roots = this.workspaceRootService
+    const roots = unique(this.workspaceRootService
       .listRoots(sessionId)
       .map((entry) => entry.path)
-      .filter((path): path is string => isNonBlankString(path))
-      .unique()
+      .filter((path): path is string => isNonBlankString(path)))
     const normalizedRootPath = rootPath?.trim()
     if (!normalizedRootPath) return roots
 

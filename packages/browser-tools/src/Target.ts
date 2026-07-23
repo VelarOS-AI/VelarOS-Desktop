@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty, toNullable } from '@velaros/core'
 import type { BrowserElementTargetHint } from '@velaros/core/types'
 
 /**
@@ -39,7 +40,7 @@ export const browserTargetHintSchema = z
       !!value.css ||
       !!value.text ||
       !!value.name ||
-      !attributes.isEmpty
+      !isEmpty(attributes)
 
     if (!hasTarget) {
       issueCtx.addIssue({

@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type { AppLocale, WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@velaros/core/types'
 
 import type { WorkbenchRunConfiguration } from '../commands/workbenchRunConfigurations'
@@ -132,13 +133,13 @@ function formatContextSummary(
       `根目录：${input.projectRoot}`,
       formatTarget(input),
       `上下文：已索引 ${input.projectContextIndex.indexedFileCount} 个文件，抽取 ${input.projectContextIndex.symbols.length} 个符号，已加载 ${input.projectContextIndex.loadedDirectoryCount} 个目录。`,
-      !sampleFiles.isEmpty ? `代表文件：${sampleFiles.join('、')}` : null,
-      !sampleSymbols.isEmpty ? `代表符号：${sampleSymbols.join('、')}` : null,
-      !openFileLines.isEmpty ? `已打开文件：${openFileLines.join('、')}` : null,
-      !outlineLines.isEmpty ? `当前文件大纲：${outlineLines.join('、')}` : null,
-      !problemLines.isEmpty ? `当前文件 Problems：${problemLines.join('；')}` : null,
-      !problemLocationLines.isEmpty ? `工程 Problems：${problemLocationLines.join('；')}` : null,
-      !runConfigLines.isEmpty ? `可用运行配置：${runConfigLines.join('；')}` : null,
+      !isEmpty(sampleFiles) ? `代表文件：${sampleFiles.join('、')}` : null,
+      !isEmpty(sampleSymbols) ? `代表符号：${sampleSymbols.join('、')}` : null,
+      !isEmpty(openFileLines) ? `已打开文件：${openFileLines.join('、')}` : null,
+      !isEmpty(outlineLines) ? `当前文件大纲：${outlineLines.join('、')}` : null,
+      !isEmpty(problemLines) ? `当前文件 Problems：${problemLines.join('；')}` : null,
+      !isEmpty(problemLocationLines) ? `工程 Problems：${problemLocationLines.join('；')}` : null,
+      !isEmpty(runConfigLines) ? `可用运行配置：${runConfigLines.join('；')}` : null,
       validationCommand
         ? `建议验证命令：${validationCommand}`
         : '建议验证命令：请先识别项目验证入口',
@@ -153,13 +154,13 @@ function formatContextSummary(
     `Root: ${input.projectRoot}`,
     formatTarget(input),
     `Context: indexed ${input.projectContextIndex.indexedFileCount} files, extracted ${input.projectContextIndex.symbols.length} symbols, loaded ${input.projectContextIndex.loadedDirectoryCount} directories.`,
-    !sampleFiles.isEmpty ? `Representative files: ${sampleFiles.join(', ')}` : null,
-    !sampleSymbols.isEmpty ? `Representative symbols: ${sampleSymbols.join(', ')}` : null,
-    !openFileLines.isEmpty ? `Open files: ${openFileLines.join(', ')}` : null,
-    !outlineLines.isEmpty ? `Current file outline: ${outlineLines.join(', ')}` : null,
-    !problemLines.isEmpty ? `Current file Problems: ${problemLines.join('; ')}` : null,
-    !problemLocationLines.isEmpty ? `Project Problems: ${problemLocationLines.join('; ')}` : null,
-    !runConfigLines.isEmpty ? `Run configurations: ${runConfigLines.join('; ')}` : null,
+    !isEmpty(sampleFiles) ? `Representative files: ${sampleFiles.join(', ')}` : null,
+    !isEmpty(sampleSymbols) ? `Representative symbols: ${sampleSymbols.join(', ')}` : null,
+    !isEmpty(openFileLines) ? `Open files: ${openFileLines.join(', ')}` : null,
+    !isEmpty(outlineLines) ? `Current file outline: ${outlineLines.join(', ')}` : null,
+    !isEmpty(problemLines) ? `Current file Problems: ${problemLines.join('; ')}` : null,
+    !isEmpty(problemLocationLines) ? `Project Problems: ${problemLocationLines.join('; ')}` : null,
+    !isEmpty(runConfigLines) ? `Run configurations: ${runConfigLines.join('; ')}` : null,
     validationCommand
       ? `Suggested check command: ${validationCommand}`
       : 'Suggested check command: identify the project check entry first',
@@ -303,8 +304,8 @@ export function buildWorkbenchActionPrompts(
 ): WorkbenchActionPrompt[] {
   const validationCommand = getValidationCommand(input)
   const hasFixableProblems =
-    !input.selectedFileProblems.isEmpty ||
-    (!!input.problemLocations && !input.problemLocations.isEmpty)
+    !isEmpty(input.selectedFileProblems) ||
+    (!!input.problemLocations && !isEmpty(input.problemLocations))
 
   return [
     {

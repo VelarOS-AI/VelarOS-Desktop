@@ -1,5 +1,7 @@
 import { readStringScalar } from '@utils'
 
+import { isFiniteNumber, isPresent, isTrue,toNullable } from '@velaros/core'
+
 import type {
   ChatMessageRunMarkerStatus,
   ChatMessageRunMarkerTurnKind,

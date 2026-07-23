@@ -3,6 +3,8 @@ import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react'
 import * as SelectPrimitive from '@radix-ui/react-select'
 import { cva, type VariantProps } from 'class-variance-authority'
 
+import { isPresent, toNullable } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 
 const selectVariants = cva('velar-select-trigger', {

@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from "@velaros/core";
+import { isArray,isEmpty, isPlainObject, isString } from "@velaros/core";
 
 import type { FixInput, FixResult, WorkspaceFixContext, WorkspaceFixer } from "../types/fix.js";
 import type { CommandProvider, WorkspaceProviders } from "../types/provider.js";
@@ -66,7 +66,7 @@ export function commandValidator(options: CommandValidatorOptions): WorkspaceVal
     id: options.id,
     canValidate(input) {
       if (options.when && !options.when(input)) return false;
-      if (!options.fileExtensions || options.fileExtensions.isEmpty) return true;
+      if (!options.fileExtensions || isEmpty(options.fileExtensions)) return true;
       const paths = input.paths ?? [];
       return paths.some((p) => options.fileExtensions!.some((ext) => p.endsWith(ext)));
     },
@@ -104,7 +104,7 @@ export function prettierFixer(args = ["prettier"]): WorkspaceFixer {
   return {
     id: "external.prettier",
     canFix(input) {
-      return !input.checks || input.checks.isEmpty || input.checks.includes("external.prettier")
+      return !input.checks || isEmpty(input.checks) || input.checks.includes("external.prettier")
     },
     async fix(input, ctx): Promise<FixResult> {
       const paths = input.paths?.filter((pathValue) => pathMatchesExtensions(pathValue, fileExtensions)) ?? [];
@@ -114,11 +114,11 @@ export function prettierFixer(args = ["prettier"]): WorkspaceFixer {
         if (!isString(content)) continue;
         const commandResult = await runFixCommand(ctx, {
           command: "npx",
-          args: [...(!baseArgs.isEmpty ? baseArgs : ["prettier"]), "--stdin-filepath", pathValue],
+          args: [...(!isEmpty(baseArgs) ? baseArgs : ["prettier"]), "--stdin-filepath", pathValue],
           stdin: content,
           timeoutMs: 60_000,
         });
-        if (commandResult.toolRequirements && !commandResult.toolRequirements.isEmpty) {
+        if (commandResult.toolRequirements && !isEmpty(commandResult.toolRequirements)) {
           result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
         }
         if (commandResult.exitCode !== 0) {
@@ -149,7 +149,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
   return {
     id: "external.eslint",
     canFix(input) {
-      return !input.checks || input.checks.isEmpty || input.checks.includes("external.eslint")
+      return !input.checks || isEmpty(input.checks) || input.checks.includes("external.eslint")
     },
     async fix(input, ctx): Promise<FixResult> {
       const paths = input.paths?.filter((pathValue) => pathMatchesExtensions(pathValue, fileExtensions)) ?? [];
@@ -160,7 +160,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
         const commandResult = await runFixCommand(ctx, {
           command: "npx",
           args: [
-            ...(!baseArgs.isEmpty ? baseArgs : ["eslint"]),
+            ...(!isEmpty(baseArgs) ? baseArgs : ["eslint"]),
             "--fix-dry-run",
             "--format",
             "json",
@@ -171,7 +171,7 @@ export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
           stdin: content,
           timeoutMs: 60_000,
         });
-        if (commandResult.toolRequirements && !commandResult.toolRequirements.isEmpty) {
+        if (commandResult.toolRequirements && !isEmpty(commandResult.toolRequirements)) {
           result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
         }
         const output = [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim();

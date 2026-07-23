@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
+import { isEmpty, isPresent, Log, optionalWhen, toNullable } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type {
   SystemActiveProjectInference,
@@ -423,14 +424,14 @@ class ProjectAnalyzer {
     return {
       ...options,
       rootPaths:
-        options?.rootPaths && !options.rootPaths.isEmpty
+        options?.rootPaths && !isEmpty(options.rootPaths)
           ? options.rootPaths
-          : !projectDiscoveryConfig.scanRoots.isEmpty
+          : !isEmpty(projectDiscoveryConfig.scanRoots)
             ? projectDiscoveryConfig.scanRoots
-            : optionalWhen((!workspaceRoots.isEmpty), workspaceRoots),
+            : optionalWhen((!isEmpty(workspaceRoots)), workspaceRoots),
       maxDepth: options?.maxDepth ?? projectDiscoveryConfig.maxDepth,
       excludeNames:
-        options?.excludeNames && !options.excludeNames.isEmpty
+        options?.excludeNames && !isEmpty(options.excludeNames)
           ? options.excludeNames
           : projectDiscoveryConfig.excludeNames,
     }

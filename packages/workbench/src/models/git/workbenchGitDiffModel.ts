@@ -1,5 +1,7 @@
 import { applyPatch, parsePatch, reversePatch, structuredPatch } from 'diff'
 
+import { isEmpty,isString, Log } from '@velaros/core'
+
 const log = Log.tag('workbench-git-diff-model')
 
 export type WorkbenchGitDiffLineKind = 'meta' | 'hunk' | 'addition' | 'deletion' | 'context'
@@ -208,7 +210,7 @@ export function buildWorkbenchContentDiffRows(
 
   const context = fullFile ? Number.MAX_SAFE_INTEGER : 3
   const patch = structuredPatch(path, path, oldContent, newContent, '', '', { context })
-  if (patch.hunks.isEmpty) return []
+  if (isEmpty(patch.hunks)) return []
 
   const maxLines = fullFile ? FullFileMaxDiffLines : DefaultMaxDiffLines
   const rows: WorkbenchUnifiedDiffRow[] = []

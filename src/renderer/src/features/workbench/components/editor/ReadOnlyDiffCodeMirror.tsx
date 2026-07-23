@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { EditorState, type Extension, type Range, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, gutter, GutterMarker } from '@codemirror/view'
 
+import { isEmpty, isNotNull } from '@velaros/core'
 import { resolveWorkbenchCodeMirrorLanguage } from '@velaros/workbench/models/editor/workbenchCodeMirrorLanguage'
 import { getWorkbenchCodeMirrorTheme } from '@velaros/workbench/models/editor/workbenchCodeMirrorTheme'
 import { readDownloadedWorkbenchLanguagePluginIds } from '@velaros/workbench/models/editor/workbenchLanguagePluginInstallState'
@@ -107,7 +108,7 @@ export const ReadOnlyDiffCodeMirror = forwardRef<
       goToChange: (direction: 1 | -1): void => {
         const view = viewRef.current
         const anchors = anchorsRef.current
-        if (!view || anchors.isEmpty) return
+        if (!view || isEmpty(anchors)) return
 
         let next = cursorRef.current + direction
         if (next < 0) next = anchors.length - 1

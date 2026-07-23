@@ -1,3 +1,4 @@
+import { isArray, isBlank, isObject, isString, toNullable, toOptional, truncate } from '@velaros/core'
 import type { AgentEvent, ExecutionEventSeverity, StreamStatePayload } from '@velaros/core/types'
 import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSerialization'
 
@@ -199,8 +200,8 @@ class ExecAgentEvents {
 
 function normalizeAssistantOutputSummary(value: string): Nullable<string> {
   const normalized = value.replace(/\s+/g, ' ').trim()
-  if (normalized.isBlank) return null
-  return normalized.truncate(MaxAssistantOutputSummaryChars)
+  if (isBlank(normalized)) return null
+  return truncate(normalized, MaxAssistantOutputSummaryChars)
 }
 
 export { ExecAgentEvents }

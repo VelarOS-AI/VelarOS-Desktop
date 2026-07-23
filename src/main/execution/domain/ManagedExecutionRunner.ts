@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import type { ExecutionRecords, ExecutionStore, SourceSessionGuard } from '@velaros/agent-runtime'
+import { isBlank,isString } from '@velaros/core'
 import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
@@ -281,8 +282,8 @@ class ManagedExecutionRunner {
 }
 
 function resolveAbortReason(reason: unknown): string {
-  if (isString(reason) && !reason.trim().isBlank) return reason
-  if (reason instanceof Error && !reason.message.trim().isBlank) return reason.message
+  if (isString(reason) && !isBlank(reason.trim())) return reason
+  if (reason instanceof Error && !isBlank(reason.message.trim())) return reason.message
   return '运行被终止'
 }
 

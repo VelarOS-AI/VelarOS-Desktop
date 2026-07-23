@@ -13,11 +13,9 @@ function isDirectCliEntry(): boolean {
 }
 
 if (isDirectCliEntry()) {
-  import('@velaros/core/extensions')
-    .then(() => main())
-    .catch((error) => {
-      const message = error instanceof Error ? error.stack ?? error.message : String(error)
-      process.stderr.write(`${message}\n`)
-      process.exitCode = 1
-    })
+  main().catch((error) => {
+    const message = error instanceof Error ? error.stack ?? error.message : String(error)
+    process.stderr.write(`${message}\n`)
+    process.exitCode = 1
+  })
 }

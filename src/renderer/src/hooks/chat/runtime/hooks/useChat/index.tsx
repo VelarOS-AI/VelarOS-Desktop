@@ -8,6 +8,7 @@
 import React, { useCallback, useContext, useEffect, useMemo } from 'react'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -417,7 +418,7 @@ function selectChatSessionListStateSlice(
     folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
     archivedFolderGroups: allFolderGroups.filter((group) => isPresent(group.archivedAt)),
     archivedWorkspaceGroups: allFolderGroups.filter(
-      (group) => !isPresent(group.archivedAt) && !group.archivedMembers.isEmpty
+      (group) => !isPresent(group.archivedAt) && !isEmpty(group.archivedMembers)
     ),
     activeSessionId: activeFolderId,
     activeMemberSessionId: activeSession.id,
@@ -485,7 +486,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
             !!session && !isFolderMemberArchived(folder, session.id)
         )
     : []
-  const memberSources = members.isEmpty ? [currentSession] : members
+  const memberSources = isEmpty(members) ? [currentSession] : members
 
   return {
     currentSessionId: currentSession.id,
@@ -495,7 +496,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
     currentSessionRootPath: currentSession.rootPath,
     currentSessionWorkspaceVersion: currentSession.workspaceVersion,
     hasStartedChatSession:
-      !currentSession.messages.isEmpty || (currentSession.messagePaging?.totalCount ?? 0) > 0,
+      !isEmpty(currentSession.messages) || (currentSession.messagePaging?.totalCount ?? 0) > 0,
     hasConversation: hasActiveFolder,
     conversationVersion: state.conversationVersion,
     activeFolderMemberProjections: memberSources.map((member) => ({
@@ -644,7 +645,7 @@ function useChat(options: ChatSurfaceSelectionOptions = {}): UseChatReturn {
         (session): session is typeof currentSession =>
           !!session && !isFolderMemberArchived(folder, session.id)
       )
-    return members.isEmpty ? [currentSession] : members
+    return isEmpty(members) ? [currentSession] : members
   }, [chat, currentSession, options.surfaceScope])
 
   const queuedMessages = useMemo(

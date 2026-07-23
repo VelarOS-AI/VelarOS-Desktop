@@ -1,3 +1,4 @@
+import { isFunction, isObject,isPresent } from '../typeGuards.js'
 type TimerScopeKind = 'animation-frame' | 'interval' | 'timeout'
 
 type TimerCallback = () => void

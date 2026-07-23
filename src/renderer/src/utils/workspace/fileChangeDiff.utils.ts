@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 export interface FileDiffRow {
   kind: 'context' | 'add' | 'remove' | 'collapsed'
   oldLineNumber: Nullable<number>
@@ -70,15 +71,15 @@ function normalizeLines(content: string): string[] {
   const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const lines = normalized.split('\n')
 
-  if (lines.length === 1 && lines[0].isEmpty) return []
+  if (lines.length === 1 && isEmpty(lines[0])) return []
 
   return lines
 }
 
 function buildDiffOperations(beforeLines: string[], afterLines: string[]): DiffOperation[] {
-  if (beforeLines.isEmpty) return afterLines.map((text) => ({ kind: 'add', text }))
+  if (isEmpty(beforeLines)) return afterLines.map((text) => ({ kind: 'add', text }))
 
-  if (afterLines.isEmpty) return beforeLines.map((text) => ({ kind: 'remove', text }))
+  if (isEmpty(afterLines)) return beforeLines.map((text) => ({ kind: 'remove', text }))
 
   if (beforeLines.length * afterLines.length > MAX_LCS_CELLS) return buildFallbackOperations(beforeLines, afterLines)
 

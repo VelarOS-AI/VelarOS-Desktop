@@ -8,6 +8,8 @@ import {
   type ViewUpdate,
 } from '@codemirror/view'
 
+import { isBlank } from '@velaros/core'
+
 const JavaScriptKeywordPattern =
   /\b(?:as|async|await|break|case|catch|class|const|continue|debugger|declare|default|delete|do|else|enum|export|extends|false|finally|for|from|function|get|if|implements|import|in|infer|instanceof|interface|keyof|let|namespace|never|new|null|of|private|protected|public|readonly|return|satisfies|set|static|string|super|switch|symbol|this|throw|true|try|type|typeof|undefined|unknown|var|void|while|with|yield)\b/g
 const PythonKeywordPattern =
@@ -50,7 +52,7 @@ function isCodePosition(lineText: string, position: number): boolean {
       continue
     }
     if (char === '/' && next === '/') return false
-    if (char === '#' && lineText.slice(0, index).isBlank) return false
+    if (char === '#' && isBlank(lineText.slice(0, index))) return false
     if (char === '"' || char === "'" || char === '`') quote = char
   }
 

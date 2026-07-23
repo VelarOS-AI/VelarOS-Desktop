@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { isEmpty,toNullable } from '@velaros/core'
 import {
   type AppLocale,
   type ExecutionEventRecord,
@@ -105,7 +106,7 @@ function buildExecutionContent(task: ExecutionTask, depth: number, locale: AppLo
     )
   }
 
-  if (!task.suggestedNextRoles.isEmpty) {
+  if (!isEmpty(task.suggestedNextRoles)) {
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.executionSuggestedNextRoles'),
@@ -116,7 +117,7 @@ function buildExecutionContent(task: ExecutionTask, depth: number, locale: AppLo
     )
   }
 
-  if (!task.executionPlan.isEmpty) {
+  if (!isEmpty(task.executionPlan)) {
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.executionRecommendedPlan'),
@@ -264,7 +265,7 @@ function buildPlanViewContent(planView: ExecutionPlanView, locale: AppLocale): R
                       {step.objective}
                     </Paragraph>
                   )}
-                  {!step.blockedBy.isEmpty && (
+                  {!isEmpty(step.blockedBy) && (
                     <Paragraph spacing="none" className={styles.planStepMeta}>
                       {translateMessage(locale, 'debug.executionBlockingSteps')}:{' '}
                       {step.blockedBy.join(' · ')}
@@ -371,7 +372,7 @@ function buildExecutionEventContent(event: ExecutionEventRecord, locale: AppLoca
             </Paragraph>
           )
         : null,
-      !Object.keys(event.payload).isEmpty
+      !isEmpty(Object.keys(event.payload))
         ? renderSection(
             translateMessage(locale, 'debug.executionEventPayload'),
             <pre className={styles.code}>{formatDebugValue(event.payload)}</pre>
@@ -468,7 +469,7 @@ export function buildExecutionItems(
                     </Paragraph>
                   )
                 : null,
-              !executionAdvice.blockingStepIds.isEmpty
+              !isEmpty(executionAdvice.blockingStepIds)
                 ? renderSection(
                     translateMessage(locale, 'debug.executionBlockingSteps'),
                     <Paragraph spacing="none" className={styles.empty}>

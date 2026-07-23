@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { isNumber,isObject, isString, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchListLocalHistoryResult,

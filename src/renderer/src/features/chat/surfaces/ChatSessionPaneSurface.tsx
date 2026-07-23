@@ -7,6 +7,7 @@
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 
+import { optionalWhen } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,

@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank,isEmpty, last, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -102,11 +103,11 @@ class CodingContextCoordinator {
       const currentPaths = await this.getCurrentChangedPaths()
       const structuralStartedAt = Date.now()
       const structuralPaths =
-        policy.structuralPaths && !symbolHints.isEmpty
+        policy.structuralPaths && !isEmpty(symbolHints)
           ? await this.getStructuralSignalPaths(symbolHints, currentPaths)
           : []
       this.log.info('coding context structural signals done', {
-        skipped: !policy.structuralPaths || symbolHints.isEmpty,
+        skipped: !policy.structuralPaths || isEmpty(symbolHints),
         durationMs: Date.now() - structuralStartedAt,
       })
       const recallStartedAt = Date.now()
@@ -201,10 +202,10 @@ class CodingContextCoordinator {
       ).slice(0, 8)
       const query = [
         this.memoryHelper.buildRecallQuery(messages, workspaceRoot),
-        ...pathHints.map((path) => path.split('/').last ?? path),
+        ...pathHints.map((path) => last(path.split('/')) ?? path),
         ...symbolHints.slice(0, 4),
       ]
-        .filter((part) => !part.isBlank)
+        .filter((part) => !isBlank(part))
         .join(' ')
 
       const results = await this.knowledgeDomainService.searchKnowledge(query, {
@@ -248,10 +249,10 @@ class CodingContextCoordinator {
       ).slice(0, 10)
       const query = [
         this.memoryHelper.buildRecallQuery(messages, workspaceRoot),
-        ...pathHints.map((path) => path.split('/').last ?? path),
+        ...pathHints.map((path) => last(path.split('/')) ?? path),
         ...symbolHints.slice(0, 6),
       ]
-        .filter((part) => !part.isBlank)
+        .filter((part) => !isBlank(part))
         .join(' ')
 
       const results = await this.knowledgeDomainService.searchKnowledge(query, {
@@ -319,9 +320,9 @@ class CodingContextCoordinator {
     structuralPaths: string[],
     taskPathHints: string[]
   ): Promise<Nullable<WorkspaceVerificationPlan>> {
-    const changedPaths = !currentPaths.isEmpty
+    const changedPaths = !isEmpty(currentPaths)
       ? currentPaths
-      : !structuralPaths.isEmpty
+      : !isEmpty(structuralPaths)
         ? structuralPaths
         : taskPathHints
 

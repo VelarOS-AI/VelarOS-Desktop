@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isString } from '@velaros/core'
+
 import { isContextOSGeneratedAssistantMessage } from './contextOSMessage'
 
 const InternalFollowUpPrefix = '[VelarOS internal follow-up]\n'

@@ -1,3 +1,4 @@
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatMessage } from '@velaros/core/types'
 
@@ -71,7 +72,7 @@ export function useChatExecutionStopRewind({
       const rewoundMessage = toNullable(checkpoint.removedMessages[0])
       const hasWorkspaceCheckpoint =
         isPresent(checkpoint.workspaceCheckpoint) &&
-        !checkpoint.workspaceCheckpoint.workspaceSnapshot.roots.isEmpty
+        !isEmpty(checkpoint.workspaceCheckpoint.workspaceSnapshot.roots)
       const fileEffects = resolveHistoryMessageRewindFileEffects(
         currentSession,
         {
@@ -111,7 +112,7 @@ export function useChatExecutionStopRewind({
         }
         return rewoundSession
       })
-      if (!checkpoint.evictedCheckpoints.isEmpty) {
+      if (!isEmpty(checkpoint.evictedCheckpoints)) {
         void deleteWorkspaceCheckpoints(
           currentSession.id,
           checkpoint.evictedCheckpoints.map((entry) => ({

@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto'
 import type { ModelMessage } from 'ai'
 import { BrowserWindow } from 'electron'
 
+import { isBlank, isString,Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -262,7 +263,7 @@ export class FlaggedTaskService {
   async #run(record: FlaggedTaskRecord): Promise<void> {
     const { suggestion } = record
     const config = this.#buildAgentConfig(suggestion)
-    if (config.provider.isBlank || config.model.isBlank) {
+    if (isBlank(config.provider) || isBlank(config.model)) {
       this.#transition(suggestion.id, 'failed', '尚未配置模型供应商或模型，无法执行修复。')
       return
     }
@@ -439,7 +440,7 @@ function createSummaryRecorder(): {
       if (event.type !== 'reasoning-delta') activeText = false
     },
     read: () => {
-      const last = segments.findLast((segment) => !segment.trim().isBlank)
+      const last = segments.findLast((segment) => !isBlank(segment.trim()))
       return last ? last.trim() : null
     },
   }

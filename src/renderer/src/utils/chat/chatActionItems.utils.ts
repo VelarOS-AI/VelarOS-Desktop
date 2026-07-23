@@ -1,3 +1,4 @@
+import { isBlank, isBoolean,isPlainObject, isString, isTrue, optionalWhen } from '@velaros/core'
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
@@ -25,7 +26,7 @@ function normalizePathCandidate(value: any): Nullable<string> {
   if (!isString(value)) return null
 
   const normalized = value.trim()
-  return normalized.isBlank ? null : normalized
+  return isBlank(normalized) ? null : normalized
 }
 
 function getPathLabel(path: string): string {

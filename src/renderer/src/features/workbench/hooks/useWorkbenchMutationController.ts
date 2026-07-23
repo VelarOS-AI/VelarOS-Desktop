@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 
+import { isEmpty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -119,7 +120,7 @@ export function useWorkbenchMutationController({
     project: WorkbenchProject,
     results: WorkbenchDeleteEntryResult[]
   ): void {
-    if (results.isEmpty) return
+    if (isEmpty(results)) return
 
     deleteUndoStackRef.current = [
       ...deleteUndoStackRef.current,
@@ -266,7 +267,7 @@ export function useWorkbenchMutationController({
     const owningProjectId = owningProject.id
 
     const movableEntries = selectMovableTreeEntries(entries)
-    if (movableEntries.isEmpty) return
+    if (isEmpty(movableEntries)) return
 
     for (const entry of movableEntries) {
       if (!ensureNoUnsavedFilesInPath(entry.path)) return
@@ -330,7 +331,7 @@ export function useWorkbenchMutationController({
     const owningProjectId = owningProject.id
 
     const deletableEntries = entries.filter((entry) => entry.path !== ROOT_PATH)
-    if (deletableEntries.isEmpty) return
+    if (isEmpty(deletableEntries)) return
 
     for (const entry of deletableEntries) {
       if (!ensureNoUnsavedFilesInPath(entry.path)) return

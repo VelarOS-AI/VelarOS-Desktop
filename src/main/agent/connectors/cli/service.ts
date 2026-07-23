@@ -1,3 +1,4 @@
+import { isEmpty, isPresent,Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   CliConnectorCatalog,
@@ -28,7 +29,7 @@ interface CliConnectorServiceOptions {
 /** 选出与当前平台匹配的安装命令；无平台标注的命令视为通用兜底。 */
 function pickPlatformInstallCommand(definition: CliConnectorDefinition): Nullable<string> {
   const commands = definition.setup?.install?.commands ?? []
-  if (commands.isEmpty) return null
+  if (isEmpty(commands)) return null
 
   const matched = commands.find((command) => command.platforms?.includes(process.platform))
   const generic = commands.find((command) => !command.platforms)
@@ -257,7 +258,7 @@ export class CliConnectorService {
    */
   public getSystemPromptSnippet(): string {
     const connectors = this.listConnectors()
-    if (connectors.isEmpty) return ''
+    if (isEmpty(connectors)) return ''
 
     const lines = connectors
       .map(

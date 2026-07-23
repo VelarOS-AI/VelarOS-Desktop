@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { CaretLeftIcon, CaretRightIcon, TableIcon } from '@phosphor-icons/react'
 
+import { isEmpty, isFalse,isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
 import { Select } from '@velaros/ui/primitives/forms/Select'
@@ -129,7 +130,7 @@ function colStyle(width?: number | string, minWidth?: number | string) {
   if (isPresent(minWidth)) {
     style.minWidth = isNumber(minWidth) ? `${minWidth}px` : minWidth
   }
-  return optionalWhen(!Object.keys(style).isEmpty, style)
+  return optionalWhen(!isEmpty(Object.keys(style)), style)
 }
 
 function applySort<T>(

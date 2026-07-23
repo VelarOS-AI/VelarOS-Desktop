@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,toNullable } from '@velaros/core'
 import {
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
@@ -192,7 +193,7 @@ class TeamRouter {
       chatConfig,
       systemConfig.providerRuntimeConfigs
     )
-    const requestedModel = chatConfig.model.trim().isBlank
+    const requestedModel = isBlank(chatConfig.model.trim())
       ? runtimeConfig.defaultModel
       : chatConfig.model
     const model =
@@ -339,7 +340,7 @@ class TeamRouter {
     return {
       ...chatConfig,
       provider: runtimeConfig.provider,
-      model: requestedModel.trim().isBlank
+      model: isBlank(requestedModel.trim())
         ? getResolvedProviderModel(runtimeConfig.provider, runtimeConfig.defaultModel)
         : requestedModel,
       apiKey: runtimeConfig.apiKey,
@@ -362,13 +363,13 @@ class TeamRouter {
       ...runtimeConfig,
       provider: chatConfig.provider,
       enabled: runtimeConfig?.enabled ?? defaultConfig.enabled,
-      apiKey: chatConfig.apiKey.trim().isBlank
+      apiKey: isBlank(chatConfig.apiKey.trim())
         ? (runtimeConfig?.apiKey ?? defaultConfig.apiKey)
         : chatConfig.apiKey,
-      baseURL: chatConfig.baseURL.trim().isBlank
+      baseURL: isBlank(chatConfig.baseURL.trim())
         ? (runtimeConfig?.baseURL ?? defaultConfig.baseURL)
         : chatConfig.baseURL,
-      defaultModel: chatConfig.model.trim().isBlank
+      defaultModel: isBlank(chatConfig.model.trim())
         ? (runtimeConfig?.defaultModel ?? defaultConfig.defaultModel)
         : chatConfig.model,
     }
@@ -405,7 +406,7 @@ class TeamRouter {
       providerCount: args.orderedProviders.length,
     })
     // 如果 worker 显式指定 model，命中时加分，没命中时轻微扣分。
-    const explicitModelBonus = args.workerConfig.model.trim().isBlank
+    const explicitModelBonus = isBlank(args.workerConfig.model.trim())
       ? 0
       : modelSelection.mode === 'explicit'
         ? 0.18
@@ -442,21 +443,21 @@ class TeamRouter {
       )
       if (primaryHealthy) return primaryHealthy
 
-      if (!args.healthy.isEmpty) return this.pickHighestScoredCandidate(args.healthy)
+      if (!isEmpty(args.healthy)) return this.pickHighestScoredCandidate(args.healthy)
 
       const primaryAvailable = args.available.find(
         (candidate) => candidate.runtimeConfig.provider === args.primaryProvider
       )
       if (primaryAvailable) return primaryAvailable
 
-      if (!args.available.isEmpty) return this.pickHighestScoredCandidate(args.available)
+      if (!isEmpty(args.available)) return this.pickHighestScoredCandidate(args.available)
 
       return this.pickHighestScoredCandidate(args.fallback)
     }
 
-    if (!args.healthy.isEmpty) return this.pickHighestScoredCandidate(args.healthy)
+    if (!isEmpty(args.healthy)) return this.pickHighestScoredCandidate(args.healthy)
 
-    if (!args.available.isEmpty) return this.pickHighestScoredCandidate(args.available)
+    if (!isEmpty(args.available)) return this.pickHighestScoredCandidate(args.available)
 
     return this.pickHighestScoredCandidate(args.fallback)
   }
@@ -551,11 +552,11 @@ class TeamRouter {
         : workerConfig.provider === 'chat-config'
           ? 'chat-config'
           : `pinned:${workerConfig.provider}`
-    const modelLabel = workerConfig.model.isBlank
+    const modelLabel = isBlank(workerConfig.model)
       ? selection.reason
       : `custom model ${workerConfig.model}`
     const allowedModelLabel =
-      selection.allowedModels && !selection.allowedModels.isEmpty
+      selection.allowedModels && !isEmpty(selection.allowedModels)
         ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
         : ''
     return `${strategy} run strategy uses OpenRouter shared provider for ${workerType}/${category}; Team routing only narrows allowed_models/providerPreferences and does not switch providers (target ${targetLabel}, selected ${selection.runtimeConfig.provider} / ${selection.model}, route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`

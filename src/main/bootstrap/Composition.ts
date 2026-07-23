@@ -5,8 +5,12 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, Notification, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
-import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
-import { appResourceRuntime } from '@velaros/core'
+import {
+  AgentPermissionPolicy,
+  ChatMessageHelper,
+  ContextAttentionSessionRegistry,
+} from '@velaros/agent-runtime'
+import { appResourceRuntime, isEmpty, isNonBlankString,isPresent, Log, toNullable, toOptional } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
 import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
@@ -25,7 +29,7 @@ import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros/model-r
 import { CloudAccountService } from '../account/CloudAccountService'
 import { CloudEndpointResolver, type CloudMarket } from '../account/CloudEndpointResolver'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
-import { installContextAttentionReplayPersistence } from '../agent/context/ContextAttentionReplayWiring'
+import { createContextAttentionReplayRecorderFactory } from '../agent/context/ContextAttentionReplayWiring'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
 import { FlaggedTaskService } from '../agent/FlaggedTaskService'
@@ -164,8 +168,12 @@ class MainComposition {
       isProviderScriptAvailable: (provider) => providerScriptRegistry.supportsProvider(provider),
     })
     const systemNotificationService = createSystemNotificationService(configService)
-    // 注意力路由内置常开；回放记录落盘给 context:replay / context:benchmark 用。
-    installContextAttentionReplayPersistence()
+    // 注意力路由内置常开；会话级粘滞/回学/回放状态收进本注册处实例（替代旧模块级全局 Map，
+    // 避免多宿主同进程装配串会话），由 ProviderRequestCompiler 与 ContextRetrievalService 共享同一份。
+    // 回放记录落盘给 context:replay / context:benchmark 用。
+    const contextAttentionSessions = new ContextAttentionSessionRegistry({
+      replayRecorderFactory: createContextAttentionReplayRecorderFactory(),
+    })
     // 资源插件运行时状态先于任何 resolver 使用方注册：
     // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
     appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
@@ -293,7 +301,8 @@ class MainComposition {
     const chatStateStore = new ChatStateStore()
     const contextRetrievalService = new ChatContextRetrievalService(
       chatPayloadStore,
-      chatStateStore
+      chatStateStore,
+      contextAttentionSessions
     )
     const sessionSearchService = new SessionSearchService(chatStateStore)
     const velarHookRuntime = new VelarHookRuntime()
@@ -322,6 +331,7 @@ class MainComposition {
       chatPayloadStore,
       contextRetrievalService,
       chatStateStore,
+      contextAttentionSessions,
       systemNotificationService
     )
     executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
@@ -793,7 +803,7 @@ function createVelarHookCommandGateway(
         message: command.message.trim(),
         timestamp: Date.now(),
         config: toOptional(command.config),
-        imageAttachments: imageAttachments.isEmpty ? undefined : imageAttachments,
+        imageAttachments: isEmpty(imageAttachments) ? undefined : imageAttachments,
       })
       return {
         accepted: true,

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { isEmpty, isFiniteNumber, isNumber, isPositiveNumber, isPresent, isTrue } from '@velaros/core'
 import type { ChatMessage, ChatProviderId } from '@velaros/core/types'
 
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
@@ -156,7 +157,7 @@ export function useChatConversationTranscriptModel({
   const runtimeCostContextMap = useMemo(() => {
     const nextMap = new Map<string, ChatTurnContextSnapshot[]>()
 
-    if (!latestAssistantMessage || turnContexts.isEmpty) return nextMap
+    if (!latestAssistantMessage || isEmpty(turnContexts)) return nextMap
 
     const marker = messageRunMarkerMap.get(latestAssistantMessage.id)
     const maxTurn =
@@ -169,7 +170,7 @@ export function useChatConversationTranscriptModel({
             : null
     const latestRunContexts = getRuntimeCostContextsForTurn(turnContexts, maxTurn)
 
-    if (!latestRunContexts.isEmpty) {
+    if (!isEmpty(latestRunContexts)) {
       nextMap.set(latestAssistantMessage.id, latestRunContexts)
     }
 

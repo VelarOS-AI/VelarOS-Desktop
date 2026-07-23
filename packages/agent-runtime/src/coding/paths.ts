@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 const CodeVerificationExtensions = new Set([
   '.c',
   '.cc',
@@ -95,7 +96,7 @@ function isVerificationPath(path: string): boolean {
 }
 
 function hasRelevantVerificationPaths(paths: string[]): boolean {
-  if (paths.isEmpty) return true
+  if (isEmpty(paths)) return true
 
   return paths.some(isVerificationPath)
 }

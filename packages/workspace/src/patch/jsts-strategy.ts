@@ -1,3 +1,5 @@
+import { isEmpty, isFalse,isPresent } from '@velaros/core'
+
 import { WorkspaceError } from "../errors.js";
 import type { PreparedPatch } from "../types/edit.js";
 import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
@@ -30,7 +32,7 @@ function importInsertOffset(content: string): number {
   for (const line of lines) {
     const trimmed = line.trim();
     const lineEnd = offset + line.length + 1;
-    if (trimmed.startsWith("#!") || trimmed === "'use strict';" || trimmed === '"use strict";' || trimmed.isEmpty) {
+    if (trimmed.startsWith("#!") || trimmed === "'use strict';" || trimmed === '"use strict";' || isEmpty(trimmed)) {
       offset = lineEnd;
       continue;
     }

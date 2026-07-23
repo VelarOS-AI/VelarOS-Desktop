@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem } from '@velaros/core/types'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -52,7 +53,7 @@ export const EmptyState = ({
       data-space={workspaceSpace}
       data-compact={compact}
     >
-      <div className={styles.launchRow} data-has-suggestions={!suggestions.isEmpty}>
+      <div className={styles.launchRow} data-has-suggestions={!isEmpty(suggestions)}>
         <div className={styles.identity}>
           <div className={styles.workspaceLabel}>
             <span aria-hidden="true">
@@ -63,7 +64,7 @@ export const EmptyState = ({
           <h1 className={styles.title}>{t(workspaceDescriptor.startTitleKey)}</h1>
           <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>
         </div>
-        {!suggestions.isEmpty && !!onSelectSuggestion && (
+        {!isEmpty(suggestions) && !!onSelectSuggestion && (
           <section className={styles.promptSection} aria-label={t('chat.memorySuggestionsTitle')}>
             <div className={styles.promptSectionHeader}>
               <span className={styles.promptSectionTitle}>{t('chat.memorySuggestionsTitle')}</span>

@@ -1,5 +1,6 @@
 import { app } from 'electron'
 
+import { Log, toNullable } from '@velaros/core'
 import { configureAppRuntimeFacts } from '@velaros/core/constants/appRuntimeFacts'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'

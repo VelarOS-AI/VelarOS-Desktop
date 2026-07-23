@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
+import { isArray, isBlank, isEmpty, isFalse, isObject, isPlainObject, isString, stringifyPretty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
@@ -24,12 +25,7 @@ import {
   ContextAttentionRouter,
   type ContextAttentionRouterResult,
 } from './ContextAttentionRouter'
-import {
-  readContextAttentionSessionActions,
-  readContextAttentionSessionOutcomes,
-  resolveContextAttentionReplayRecorder,
-  writeContextAttentionSessionActions,
-} from './ContextAttentionSessionRuntime'
+import type { ContextAttentionSessionRegistry } from './ContextAttentionSessionRegistry'
 import { ContextEvidenceGraphBuilder } from './ContextEvidenceGraph'
 import { type ContextLedgerEntry, type ContextMemoryBlock, estimateBlockTokens } from './ContextLedger'
 import {
@@ -262,7 +258,7 @@ function buildToolResultRewriteSignals(
       ref: entry.ref,
     }))
 
-  if (rewrittenEntries.isEmpty) return []
+  if (isEmpty(rewrittenEntries)) return []
 
   return [
     {
@@ -443,7 +439,7 @@ function normalizeToolSchemaCharEntries(
 ): Array<[string, number]> {
   return Object.entries(toolSchemaChars ?? {})
     .map(([toolName, chars]) => [toolName.trim(), Number.isFinite(chars) ? Math.max(0, chars) : 0] as [string, number])
-    .filter(([toolName]) => !toolName.isBlank)
+    .filter(([toolName]) => !isBlank(toolName))
     .sort(([left], [right]) => left.localeCompare(right))
 }
 
@@ -547,16 +543,16 @@ function buildProviderVisibleRetainedContextMessage(
       stale: Boolean(block.lifecycle?.stale || block.lifecycle?.expired || block.stale),
       content: (block.contentText ?? '').trim(),
     }))
-    .filter((block) => !block.content.isBlank)
+    .filter((block) => !isBlank(block.content))
 
-  if (retainedBlocks.isEmpty) return null
+  if (isEmpty(retainedBlocks)) return null
 
   return {
     role: 'user',
     content: [
       '[ContextOS retained context]',
       'The following active-task and pinned-evidence blocks are hard retained for this request. They are context, not a replacement for the latest user instruction.',
-      JSON.stringifyPretty(retainedBlocks),
+      stringifyPretty(retainedBlocks),
     ].join('\n'),
   }
 }
@@ -602,7 +598,7 @@ function assertProviderRequestInvariants(
   }
 
   const explicitToolSurface =
-    Boolean(input.availableToolNames) || !Object.keys(input.toolSchemaChars ?? {}).isEmpty
+    Boolean(input.availableToolNames) || !isEmpty(Object.keys(input.toolSchemaChars ?? {}))
   if (
     explicitToolSurface &&
     requestFingerprint.contextRefCount > 0 &&
@@ -611,7 +607,7 @@ function assertProviderRequestInvariants(
     issues.push('provider-visible context handles require resident recall_context tool')
   }
 
-  if (issues.isEmpty) return
+  if (isEmpty(issues)) return
 
   throw new AppError(
     'VALIDATION',
@@ -846,6 +842,8 @@ export class ProviderRequestCompiler {
   private readonly memoryOS = new ContextMemoryOS()
   private readonly contextAttentionRouter = new ContextAttentionRouter()
 
+  constructor(private readonly contextAttentionSessions: ContextAttentionSessionRegistry) {}
+
   public compile(input: CompileProviderRequestInput): CompiledProviderRequest {
     return this.compileInternal(input, buildInitialReclaimState(input.toolPayloadReferenceBudgetChars))
   }
@@ -954,12 +952,17 @@ export class ProviderRequestCompiler {
           mode: attentionMode,
           budgetTokens: toNullable(input.contextWindow),
           evidenceGraph,
-          previousActionsByBlockId: readContextAttentionSessionActions(input.sessionId),
-          blockOutcomes: readContextAttentionSessionOutcomes(input.sessionId),
+          previousActionsByBlockId: this.contextAttentionSessions.readSessionActions(input.sessionId),
+          blockOutcomes: this.contextAttentionSessions.readSessionOutcomes(input.sessionId),
         })
       : null
 
-    if (attentionRoute) writeContextAttentionSessionActions(input.sessionId, attentionRoute, initialClassified.blocks)
+    if (attentionRoute)
+      this.contextAttentionSessions.writeSessionActions(
+        input.sessionId,
+        attentionRoute,
+        initialClassified.blocks
+      )
     const providerVisibleMessages = withProviderVisibleRetainedContext(
       attentionRoute?.messages ?? toolResultDedupe.messages,
       initialClassified.blocks
@@ -981,7 +984,7 @@ export class ProviderRequestCompiler {
     assertProviderRequestInvariants(input, requestFingerprint, 'compile')
     const attentionReplayRecorder =
       input.contextAttentionReplayRecorder ??
-      resolveContextAttentionReplayRecorder(input.sessionId)
+      this.contextAttentionSessions.resolveReplayRecorder(input.sessionId)
     if (attentionRoute && attentionReplayRecorder) {
       try {
         attentionReplayRecorder.record({

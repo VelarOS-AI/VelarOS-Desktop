@@ -13,6 +13,7 @@
  *  - **干净收尾（end/done）平滑收尾**：挂起为 pendingTerminal，等 FIFO 积压逐帧吐完后才
  *    finalize，避免正文一次性闪现；其余终止/交互事件（error/aborted/awaiting/…）仍立即排空应用。
  */
+import { isEmpty, isPresent } from '@velaros/core'
 import type { ChatStreamEvent } from '@velaros/core/types'
 import type { TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -119,7 +120,7 @@ function blockPendingCharCount(block: PacerBlock): number {
 }
 
 function blockIsDrained(block: PacerBlock): boolean {
-  return block.kind === 'event' ? block.events.isEmpty : block.pendingChars.isEmpty
+  return block.kind === 'event' ? isEmpty(block.events) : isEmpty(block.pendingChars)
 }
 
 export class ChatStreamPacer {
@@ -301,7 +302,7 @@ export class ChatStreamPacer {
         continue
       }
 
-      while (!block.events.isEmpty) {
+      while (!isEmpty(block.events)) {
         const event = block.events.shift()
         if (!event) continue
         if (streaming) this.options.applyDeferredLiveEvent(sessionId, event)
@@ -326,12 +327,12 @@ export class ChatStreamPacer {
     }
 
     // 平滑收尾中（已收到 end/done）：连最后一个吐空的块也出队，直至队列排空再 finalize。
-    const draining = !state.pendingTerminals.isEmpty
+    const draining = !isEmpty(state.pendingTerminals)
     while (state.blocks.length > (draining ? 0 : 1) && blockIsDrained(state.blocks[0])) {
       state.blocks.shift()
     }
 
-    if (state.blocks.isEmpty) {
+    if (isEmpty(state.blocks)) {
       // 积压逐帧吐完 → 此刻才应用挂起的终止事件（finalize），正文不再一次性闪现。
       this.applyPendingTerminals(sessionId, state)
       this.sessions.delete(sessionId)
@@ -361,7 +362,7 @@ export class ChatStreamPacer {
     front.started = true
     if (front.kind === 'event') {
       let applied = 0
-      while (applied < budget.eventBudget && !front.events.isEmpty) {
+      while (applied < budget.eventBudget && !isEmpty(front.events)) {
         const event = front.events.shift()
         if (event) {
           this.options.applyDeferredLiveEvent(sessionId, event)
@@ -382,16 +383,16 @@ export class ChatStreamPacer {
 
   private rescheduleIfPending(sessionId: string, state: PacerSessionState): void {
     const hasPending = state.blocks.some(
-      (block) => blockPendingCharCount(block) > 0 || (block.kind === 'event' && !block.events.isEmpty)
+      (block) => blockPendingCharCount(block) > 0 || (block.kind === 'event' && !isEmpty(block.events))
     )
     // 平滑收尾中即使队首已吐空也要继续排帧，下一帧出队收尾块并应用终止事件。
-    if (hasPending || !state.pendingTerminals.isEmpty) {
+    if (hasPending || !isEmpty(state.pendingTerminals)) {
       this.scheduleSession(sessionId, state)
       return
     }
 
     // 仍有一个直播中的空队首块时保留 state（供后续增量并入），但不空转排帧。
-    if (state.blocks.isEmpty) this.sessions.delete(sessionId)
+    if (isEmpty(state.blocks)) this.sessions.delete(sessionId)
   }
 
   private getSessionState(sessionId: string): PacerSessionState {
@@ -404,7 +405,7 @@ export class ChatStreamPacer {
   }
 
   private applyPendingTerminals(sessionId: string, state: PacerSessionState): void {
-    while (!state.pendingTerminals.isEmpty) {
+    while (!isEmpty(state.pendingTerminals)) {
       const terminal = state.pendingTerminals.shift()
       if (terminal) this.options.applyImmediateLiveEvent(sessionId, terminal)
     }

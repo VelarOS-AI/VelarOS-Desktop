@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isBlank, isPresent,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { GeneratedScheduleRule, GenerateScheduleRuleInput } from '@velaros/core/types'
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
@@ -52,7 +53,7 @@ export class ScheduleRuleGenerator {
 
   public async generate(input: GenerateScheduleRuleInput): Promise<GeneratedScheduleRule> {
     const text = input.input.trim()
-    if (text.isBlank) {
+    if (isBlank(text)) {
       throw new AppError('VALIDATION', '请先描述触发时间或周期。')
     }
     const timezone = input.timezone?.trim() || hostTimezone()

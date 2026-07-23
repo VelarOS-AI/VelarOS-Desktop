@@ -12,6 +12,7 @@ import {
   SourceSessionGuard,
   SubAgentGuidanceRelayRegistry,
 } from '@velaros/agent-runtime'
+import { isBlank,isEmpty, Log, toNullable } from '@velaros/core'
 import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -263,7 +264,7 @@ class ExecutionService {
     }
 
     const activeWorkers = this.guidanceRelayRegistry.listActiveWorkers(executionId)
-    if (!activeWorkers.isEmpty && this.guidanceRelayService) {
+    if (!isEmpty(activeWorkers) && this.guidanceRelayService) {
       try {
         authorization?.assertCurrent()
         const planned = await this.guidanceRelayService.planRelay({
@@ -326,7 +327,7 @@ class ExecutionService {
     }
 
     const threadId = request.threadId.trim()
-    if (threadId.isBlank) {
+    if (isBlank(threadId)) {
       throw new AppError('VALIDATION', '子智能体 threadId 不能为空。')
     }
 
@@ -360,12 +361,12 @@ class ExecutionService {
     }
 
     const threadId = request.threadId.trim()
-    if (threadId.isBlank) {
+    if (isBlank(threadId)) {
       throw new AppError('VALIDATION', '子智能体 threadId 不能为空。')
     }
 
     const message = request.message.trim()
-    if (message.isBlank) {
+    if (isBlank(message)) {
       throw new AppError('VALIDATION', '引导消息不能为空。')
     }
 
@@ -437,7 +438,7 @@ class ExecutionService {
   /** 系统安全模块使用：中断同一 source session 下所有 workspace context 的活跃执行。 */
   public abortSourceSessionAllContexts(sourceSessionId: string, reason = '用户停止了运行。'): boolean {
     const executionIds = this.sourceSessionGuard.abortAllForSourceSession(sourceSessionId, reason)
-    if (executionIds.isEmpty) return false
+    if (isEmpty(executionIds)) return false
 
     this.log.info('source session all-context execution abort requested', {
       sourceSessionId,
@@ -449,7 +450,7 @@ class ExecutionService {
   /** Cloud 登录失效等系统级边界使用：一次中断所有活跃 agent 执行。 */
   public abortAllActive(reason = '系统停止了运行。'): readonly string[] {
     const executionIds = this.sourceSessionGuard.abortAll(reason)
-    if (!executionIds.isEmpty) {
+    if (!isEmpty(executionIds)) {
       this.log.info('all active executions abort requested', { executionIds, reason })
     }
     return executionIds

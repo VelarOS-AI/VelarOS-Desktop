@@ -1,3 +1,4 @@
+import { isArray, isFiniteNumber,isNull, isObject, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
 

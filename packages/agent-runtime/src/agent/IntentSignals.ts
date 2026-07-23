@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isObject,isString } from '@velaros/core'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { stripTurnContextBlocks } from '@velaros/core/utils/TurnContextFormat'
 

@@ -1,3 +1,5 @@
+import { isEmpty,isNonBlankString, optionalWhen } from '@velaros/core'
+
 import { toErrorObject } from '../errors.js'
 import type { FixInput, FixResult, WorkspaceFixContext, WorkspaceFixer } from '../types/fix.js'
 
@@ -70,7 +72,7 @@ export class FixerRegistry {
   public async fix(input: FixInput, ctx: WorkspaceFixContext): Promise<FixResult> {
     let result = emptyResult(input.transactionId)
     for (const fixer of this.fixers) {
-      if (input.checks && !input.checks.isEmpty && !input.checks.includes(fixer.id)) continue
+      if (input.checks && !isEmpty(input.checks) && !input.checks.includes(fixer.id)) continue
       let canFix = false
       try {
         canFix = await fixer.canFix(input, ctx)

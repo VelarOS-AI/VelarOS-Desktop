@@ -5,7 +5,7 @@ import {
   BrowserWorkspaceArtifactDirectoryMap,
   BrowserWorkspaceArtifactManager,
 } from '@velaros/browser-runtime'
-import { isPresent } from '@velaros/core'
+import { isPresent, stringifyPretty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -327,7 +327,7 @@ class SystemBrowserService {
       context: browserContext,
       kind: 'recipe',
       format: 'json',
-      content: `${JSON.stringifyPretty(skeleton)}\n`,
+      content: `${stringifyPretty(skeleton)}\n`,
       name: recipePath.replace(/^recipes\//, '').replace(/\.json$/, ''),
       overwrite: true,
     })

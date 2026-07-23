@@ -1,4 +1,4 @@
-import { isPlainObject, isRecord, isString, isUndefined } from '@velaros/core'
+import { AppError,isPlainObject, isRecord, isString, isUndefined, stringifyPretty } from '@velaros/core'
 import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 
 import { WorkspaceError } from '../errors.js'
@@ -34,7 +34,7 @@ export function formatWorkspaceCliSuccess(
   }
   return {
     envelope,
-    text: input.json ? `${JSON.stringifyPretty(envelope)}\n` : input.text,
+    text: input.json ? `${stringifyPretty(envelope)}\n` : input.text,
     exitCode: input.exitCode ?? 0,
   }
 }
@@ -112,7 +112,7 @@ export function formatWorkspaceCliError(error: any, json: boolean): WorkspaceCli
   return {
     envelope,
     text: json
-      ? `${JSON.stringifyPretty(envelope)}\n`
+      ? `${stringifyPretty(envelope)}\n`
       : `${normalized.code}: ${normalized.message}\n`,
     exitCode: normalized.exitCode,
   }

@@ -1,3 +1,4 @@
+import { isEmpty, trimmedStringOrEmpty } from '@velaros/core'
 export interface StreamingMarkdownBlockBuffer {
   kind: 'table'
   text: string
@@ -43,7 +44,7 @@ function splitTableCells(line: string): string[] {
 export function isMarkdownTableDelimiterRow(line: string): boolean {
   const cells = splitTableCells(line)
 
-  return !cells.isEmpty && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
+  return !isEmpty(cells) && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
 }
 
 export function isPotentialMarkdownTableRow(line: string): boolean {
@@ -51,7 +52,7 @@ export function isPotentialMarkdownTableRow(line: string): boolean {
 
   if (!trimmed.includes('|') || isMarkdownTableDelimiterRow(trimmed)) return false
 
-  return splitTableCells(trimmed).some((cell) => !cell.trim().isEmpty)
+  return splitTableCells(trimmed).some((cell) => !isEmpty(cell.trim()))
 }
 
 export function containsMarkdownTable(text: string): boolean {
@@ -69,11 +70,11 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
     .map(stripMarkdownLineEnding)
     .map((line) => line.trim())
 
-  while (lines[0].isEmpty) {
+  while (isEmpty(lines[0])) {
     lines.shift()
   }
 
-  while (lines[lines.length - 1].isEmpty) {
+  while (isEmpty(lines[lines.length - 1])) {
     lines.pop()
   }
 
@@ -87,11 +88,11 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
 
   if (tableStartIndex < 0) return false
 
-  if (lines.slice(0, tableStartIndex).some((line) => !line.isEmpty)) return false
+  if (lines.slice(0, tableStartIndex).some((line) => !isEmpty(line))) return false
 
   for (let index = tableStartIndex + 2; index < lines.length; index += 1) {
     const line = lines[index]
-    if (line.isEmpty) {
+    if (isEmpty(line)) {
       continue
     }
 
@@ -110,7 +111,7 @@ export function takeNextStreamingMarkdownFlush({
   if (forceRelease) {
     const text = `${blockBuffer?.text ?? ''}${pendingText}`
     return {
-      emitText: !text.isEmpty ? text : null,
+      emitText: !isEmpty(text) ? text : null,
       pendingText: '',
       blockBuffer: null,
       waitingForBlock: false,

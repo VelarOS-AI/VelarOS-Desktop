@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type { WorkbenchProjectContextFile } from '../project/workbenchProjectContextIndex'
 
 import type { WorkbenchCommandHistoryItem } from './workbenchCommandHistory'
@@ -117,7 +119,7 @@ export function buildWorkbenchTerminalCompletionSuggestions({
     })
   }
 
-  if (!lowerToken.isEmpty) {
+  if (!isEmpty(lowerToken)) {
     files
       .map((file) => ({ file, score: scoreFileMatch(file, lowerToken) }))
       .filter((entry) => entry.score >= 0)

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -74,7 +75,7 @@ async function executeWorkbenchEditorCommand(
     action: command.action,
     synchronized: true,
     projectRoot,
-    changed: !changedFiles.isEmpty,
+    changed: !isEmpty(changedFiles),
     changedFiles,
     message: result.message,
     ...result.data,

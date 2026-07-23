@@ -10,6 +10,8 @@ import {
   WidgetType,
 } from '@codemirror/view'
 
+import { isBlank } from '@velaros/core'
+
 /**
  * 编辑器 Tab 内联补全（Cursor 式 ghost text）。
  *
@@ -192,7 +194,7 @@ function buildInlineSuggestionPlugin(runtime: WorkbenchInlineCompletionRuntime):
         // 期间又输入了/换了模型/光标移动了，丢弃这次结果。
         if (requestToken !== this.token) return
         if (this.view.state.selection.main.head !== pos) return
-        if (!text || text.isBlank) return
+        if (!text || isBlank(text)) return
 
         // 建议开头与光标后文完全一致时没意义（模型只是把后文复述了一遍）。
         if (suffix.startsWith(text)) return

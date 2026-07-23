@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty,isFalse, toNullable } from '@velaros/core'
 import {
   compactToolInputForModel,
   extractSerializationHintsFromToolInput,
@@ -150,7 +151,7 @@ class TurnHistory {
       })
     })
 
-    if (modelContent.isEmpty) return
+    if (isEmpty(modelContent)) return
 
     history.push({
       role: 'assistant',

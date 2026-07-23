@@ -2,6 +2,7 @@ import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
 
+import { isArray, isBlank, isBoolean, isEmpty,isFalse, isNonBlankString, isNumber, isObject, isPresent, isString, isTrue, Log, optionalWhenLazy } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type {
   SystemFileChangePreviewResult,
@@ -73,9 +74,9 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   const transactionId = isString(resultRecord.transactionId)
     ? resultRecord.transactionId
     : isArray(transactionIds)
-      ? transactionIds.find((entry): entry is string => isString(entry) && !entry.trim().isBlank)
+      ? transactionIds.find((entry): entry is string => isString(entry) && !isBlank(entry.trim()))
       : undefined
-  if (!isString(transactionId) || transactionId.trim().isBlank) return null
+  if (!isString(transactionId) || isBlank(transactionId.trim())) return null
 
   const changedFiles = resultRecord.changedFiles
   let firstFromChanged: string | undefined
@@ -122,7 +123,7 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
 function getErrorMessage(error: unknown, fallback = ''): string {
   const messageRecord = isObject(error) ? (error as Record<string, unknown>) : null
   return (
-    (isString(error) && !error.trim().isBlank ? error : null) ??
+    (isString(error) && !isBlank(error.trim()) ? error : null) ??
     readStringPreserveOuterWhitespace(messageRecord, 'message') ??
     fallback
   )
@@ -251,7 +252,7 @@ function buildTargetLabel(
   fallback: string,
   formatPathForDisplay?: (path: string) => string
 ): { label: string; title: string } {
-  if (paths.isEmpty) return { label: fallback, title: fallback }
+  if (isEmpty(paths)) return { label: fallback, title: fallback }
 
   const displayPaths = paths.map((path) =>
     formatPathForDisplay ? formatPathForDisplay(path) : path
@@ -424,7 +425,7 @@ const SingleFileChangeToolRender = memo(
       if (
         !sessionId ||
         !entryToToggle.changeIds ||
-        entryToToggle.changeIds.isEmpty ||
+        isEmpty(entryToToggle.changeIds) ||
         isTogglingChange ||
         !restoreFileChange ||
         !rollbackFileChange

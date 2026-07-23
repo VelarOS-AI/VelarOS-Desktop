@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { isArray, isBlank, isEmpty, isNumber,isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros/core'
 import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros/core/constants/chatStorage'
 import { StoragePaths } from '@velaros/core/constants/storage'
 import type {
@@ -358,7 +359,7 @@ class ChatStateStore {
     activeSessionId: Nullable<string>
   ): Promise<ChatStartupSessionStateResponse> {
     const entries = this.listSessionStateDirectoryNames()
-    if (entries.isEmpty) return { activeEntry: null, sessionCount: 0 }
+    if (isEmpty(entries)) return { activeEntry: null, sessionCount: 0 }
     if (!activeSessionId) return { activeEntry: null, sessionCount: entries.length }
 
     // PERF GUARD: folders.json 已经给出首屏活跃成员；这里必须按 sessionId 直读。
@@ -431,7 +432,7 @@ class ChatStateStore {
     threadId: string
   ): Promise<Nullable<Record<string, unknown>>> {
     const normalizedThreadId = threadId.trim()
-    if (normalizedThreadId.isBlank) return null
+    if (isBlank(normalizedThreadId)) return null
 
     const dir = storagePathService.getSessionArchiveDir(sessionId)
     const detail = await this.loadWorkerThreadDetailFromPath(
@@ -538,7 +539,7 @@ class ChatStateStore {
 
   /** 将 renderer 单条 timeline snapshot 转为内部 TimelineSaveInput（含 partial 标记）。 */
   private normalizeTimelineSaveInput(value: ChatSessionStateTimelineSnapshot): TimelineSaveInput[] {
-    if (!value || !isString(value.key) || value.key.isBlank) return []
+    if (!value || !isString(value.key) || isBlank(value.key)) return []
     const paging = this.normalizeMessagePaging(value.messagePaging)
     return [{
       key: value.key,
@@ -709,7 +710,7 @@ class ChatStateStore {
       existing?.timelines.reduce((total, timeline) => total + timeline.messageCount, 0) ?? 0
     if (existingMessageCount <= 0) return false
 
-    return !inputs.some((input) => !input.messages.isEmpty)
+    return !inputs.some((input) => !isEmpty(input.messages))
   }
 
   /**
@@ -885,7 +886,7 @@ class ChatStateStore {
         return threadId ? [[threadId, detail] as const] : []
       })
     )
-    if (summaries.isEmpty) return details
+    if (isEmpty(summaries)) return details
 
     const ordered = summaries.map((summary) => {
       const threadId = readStringScalar(summary.threadId)
@@ -943,7 +944,7 @@ class ChatStateStore {
     workerThreads: Array<Record<string, unknown>>
   ): Promise<void> {
     const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
-    if (workerThreads.isEmpty) {
+    if (isEmpty(workerThreads)) {
       await rm(detailDir, { recursive: true, force: true })
       return
     }
@@ -976,7 +977,7 @@ class ChatStateStore {
     workerThreads: Array<Record<string, unknown>>
   ): void {
     const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
-    if (workerThreads.isEmpty) {
+    if (isEmpty(workerThreads)) {
       rmSync(detailDir, { recursive: true, force: true })
       return
     }

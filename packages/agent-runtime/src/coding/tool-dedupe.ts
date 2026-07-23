@@ -1,3 +1,4 @@
+import { isArray, isEmpty, isNonBlankString, isObject, isString } from '@velaros/core'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 import {
@@ -65,7 +66,7 @@ function buildToolFingerprint(
     const normalized = normalizeToolCallFingerprintValue(args) as Record<string, unknown>
     for (const key of ['ids', 'pageIn', 'pageOut', 'categoryIds']) {
       const values = readStringArray(args[key])
-      if (!values.isEmpty) {
+      if (!isEmpty(values)) {
         normalized[key] = values.sort()
       }
     }
@@ -282,7 +283,7 @@ class ToolCallDeduper {
    * 失败记忆里存的是 `./foo.ts` 这种"形态不一致导致匹配失败"的隐性 bug。
    */
   public notifyWorkspaceReadSucceeded(paths: readonly string[]): void {
-    if ((paths as string[]).isEmpty || this.lastWorkspaceEditFailures.size === 0) return
+    if (isEmpty((paths as string[])) || this.lastWorkspaceEditFailures.size === 0) return
     const touched = new Set<string>()
     for (const raw of paths) {
       if (!isString(raw)) continue
@@ -326,7 +327,7 @@ class ToolCallDeduper {
       ...requestedCategoryPromptFeatures,
     ])
 
-    if (requestedCategories.isEmpty && requestedFeatures.isEmpty) return null
+    if (isEmpty(requestedCategories) && isEmpty(requestedFeatures)) return null
 
     const enabledToolCategories = this.options.getEnabledToolCategories()
     const enabledPromptFeatures = this.options.getEnabledPromptFeatures()

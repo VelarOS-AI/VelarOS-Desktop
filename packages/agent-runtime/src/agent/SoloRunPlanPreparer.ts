@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty, isTrue, toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
@@ -437,7 +438,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     runProfileDefinition.defaults.toolSurfaceProfile,
     `run profile ${runProfile}`
   )
-  if (!runProfileDefinition.automaticToolCategories.isEmpty) {
+  if (!isEmpty(runProfileDefinition.automaticToolCategories)) {
     input.toolContext.codingSession.enableToolCategories(
       [...runProfileDefinition.automaticToolCategories],
       `run profile ${runProfile}`
@@ -453,7 +454,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const shouldRunToolAllocator =
     input.contextPhase === 'operational' &&
     !!toolAllocator &&
-    (!toolAllocatorRequests.isEmpty || !isLowSignalIntentText(latestUserText))
+    (!isEmpty(toolAllocatorRequests) || !isLowSignalIntentText(latestUserText))
   const currentVisibleToolNames = input.toolContext.getCurrentVisibleToolNames()
   const enabledToolCategoryIds = input.toolContext.codingSession.getEnabledToolCategories()
   const budgetOverrideToolCategoryIds =
@@ -489,7 +490,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     hasWorkspaceRoot,
     contextPhase: input.contextPhase,
   })
-  const canReusePlanningSnapshot = toolAllocatorRequests.isEmpty
+  const canReusePlanningSnapshot = isEmpty(toolAllocatorRequests)
   const cachedPlanningSnapshot = canReusePlanningSnapshot
     ? input.toolContext.codingSession.getTurnPlanningSnapshot?.<SoloTurnPlanningSnapshot>(
         planningSnapshotSignature
@@ -543,13 +544,13 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
           })
         : null
     if (toolAllocatorPlan) {
-      if (!toolAllocatorPlan.grantedCategoryIds.isEmpty) {
+      if (!isEmpty(toolAllocatorPlan.grantedCategoryIds)) {
         input.toolContext.codingSession.enableToolCategories(
           toolAllocatorPlan.grantedCategoryIds,
           'tool allocator lease'
         )
       }
-      if (!toolAllocatorPlan.grantedToolNames.isEmpty) {
+      if (!isEmpty(toolAllocatorPlan.grantedToolNames)) {
         input.toolContext.codingSession.enableToolNames?.(
           toolAllocatorPlan.grantedToolNames,
           'tool allocator lease'
@@ -643,7 +644,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     ...runPlanRecoveryInput,
   })
 
-  if (!runPlan.capabilities.requestedCategories.isEmpty) {
+  if (!isEmpty(runPlan.capabilities.requestedCategories)) {
     input.toolContext.codingSession.enableToolCategories(
       runPlan.capabilities.requestedCategories,
       'agent run plan: capability request'

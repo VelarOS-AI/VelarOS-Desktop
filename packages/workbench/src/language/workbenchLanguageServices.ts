@@ -3,6 +3,7 @@
  * 供产物内的转发桩取用（保证 facet 实例身份一致）。必须与 scripts/build/packageLanguageGrammars.mjs
  * 里 RUNTIME_GLOBAL 的字面量保持一致。
  */
+import { toNullable } from '@velaros/core'
 export const WORKBENCH_GRAMMAR_RUNTIME_GLOBAL = '__VELAROS_CM__'
 
 /**

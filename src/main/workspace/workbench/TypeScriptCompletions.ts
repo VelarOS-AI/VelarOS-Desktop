@@ -1,5 +1,6 @@
 import * as ts from 'typescript'
 
+import { isEmpty, isPresent } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceCompletionItem,
   WorkbenchLanguageServiceRange,
@@ -50,7 +51,7 @@ function prioritizeCompletionEntries(
     })
     .filter((scored) => scored.matches)
 
-  if (scored.isEmpty) return entries.slice(0, MaxCompletionItems)
+  if (isEmpty(scored)) return entries.slice(0, MaxCompletionItems)
 
   scored.sort((left, right) => {
     if (left.startsWith !== right.startsWith) return left.startsWith ? -1 : 1
@@ -187,7 +188,7 @@ function collectAdditionalTextEdits(
     }
   }
 
-  return edits.isEmpty ? undefined : edits
+  return isEmpty(edits) ? undefined : edits
 }
 
 export function buildTypeScriptCompletionItems({

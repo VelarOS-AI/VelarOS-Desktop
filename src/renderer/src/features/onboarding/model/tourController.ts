@@ -7,6 +7,8 @@
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
+import { isEmpty,toNullable } from '@velaros/core'
+
 import type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'
 import { hasTourBeenShown, markTourFinished, type TourFinishStatus } from './tourProgressStore'
 import type { TourDefinition, TourStepDefinition } from './tourTypes'
@@ -88,7 +90,7 @@ export function startTour(
   steps: readonly TourStepDefinition[],
   guidanceMode: TourRuntimeState['guidanceMode'] = 'manual'
 ): void {
-  if (steps.isEmpty) return
+  if (isEmpty(steps)) return
 
   tour.onStart?.()
 

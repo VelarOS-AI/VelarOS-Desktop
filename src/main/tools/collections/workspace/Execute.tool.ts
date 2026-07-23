@@ -1,6 +1,7 @@
 
 import { z } from 'zod'
 
+import { toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import {
   analyzeCommandExecution,
@@ -276,7 +277,7 @@ const runCommand = defineWorkspaceVelaTool<{
     // 用非终止型确认（awaitConfirmationDecision）：被拒时不炸掉整轮，而是把结构化的
     // "未执行/被拒 + 原因" 交回模型，让它能对用户解释并改策略，而不是干巴巴复述内部错误串。
     if (plan.isDangerous) {
-      const decision = await ctx.execution!.awaitConfirmationDecision(
+      const decision = await ctx.approval.awaitConfirmationDecision(
         buildBackgroundCommandConfirmationMessage(
           command,
           plan,

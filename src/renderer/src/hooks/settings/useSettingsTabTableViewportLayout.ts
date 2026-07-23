@@ -1,5 +1,7 @@
 import { type CSSProperties, type MutableRefObject,useRef, useState } from 'react'
 
+import { isPresent } from '@velaros/core'
+
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 
 /** 设置外壳、标签、分区标题和批量停靠区等预留空间。 */

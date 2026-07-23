@@ -1,3 +1,4 @@
+import { isString } from '@velaros/core'
 import type { SystemDefaultEditorId } from '@velaros/core/types'
 
 export interface SystemDefaultEditorDefinition {

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 
+import { optionalWhen } from '@velaros/core'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'

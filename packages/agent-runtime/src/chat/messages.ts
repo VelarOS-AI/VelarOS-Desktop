@@ -1,5 +1,6 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
+import { isEmpty, isNonBlankString,isNumber } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SerializedMessage } from '@velaros/core/types'
 import { compactToolInputForModel } from '@velaros/core/utils/toolResultSerialization'
@@ -106,7 +107,7 @@ class ChatMessages {
         modelMessages.push({ role: 'assistant', content: assistantContent })
       }
 
-      if (!message.toolCalls.isEmpty) {
+      if (!isEmpty(message.toolCalls)) {
         modelMessages.push({ role: 'tool', content: this.buildToolResults(message) })
       }
     }
@@ -138,7 +139,7 @@ class ChatMessages {
       })
     }
 
-    return !content.isEmpty ? content : null
+    return !isEmpty(content) ? content : null
   }
 
   private buildAssistantContent(message: SerializedMessage): AssistantModelContentPart[] {

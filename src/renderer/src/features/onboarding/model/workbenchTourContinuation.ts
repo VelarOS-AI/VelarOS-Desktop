@@ -1,3 +1,5 @@
+import { isNumber,isString } from '@velaros/core'
+
 import type { OnboardingProjectSource } from '@utils/onboarding/onboardingInteractionEvents'
 
 const WorkbenchTourContinuationStorageKey = 'velaros.onboarding.workbench-continuation.v2'

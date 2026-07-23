@@ -1,3 +1,5 @@
+import { isTrue } from '@velaros/core'
+
 import type { PromptSegmentDefinition } from './registry'
 import { SegmentRegistry } from './registry'
 

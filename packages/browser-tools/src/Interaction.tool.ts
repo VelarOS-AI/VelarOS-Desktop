@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { isNumber, isPresent, isString, numberOrNull } from '@velaros/core'
+import { isNumber, isPresent, isString, numberOrNull, toOptional } from '@velaros/core'
 import type {
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,

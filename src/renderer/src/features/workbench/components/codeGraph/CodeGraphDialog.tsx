@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 
+import { Log, optionalWhen, toNullable,toOptional } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type {
   WorkbenchCodeGraphMode,

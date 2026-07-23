@@ -1,17 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import { isEmpty } from '@velaros/core'
+import type { ApprovalPort } from '@velaros/core/tool-contract'
+
 import type { ApprovalProvider } from '../types/policy.js'
 
-export interface ApprovalExecutionApi {
-  awaitConfirmationDecision: (
-    message: string,
-    abortSignal: AbortSignal,
-    options?: { approvalRisk?: 'low' | 'high'; riskScope?: string }
-  ) => Promise<{ approved: boolean }>
-}
-
 export interface ApprovalExecutionContext {
-  execution: ApprovalExecutionApi
+  approval: ApprovalPort
   abortSignal: AbortSignal
 }
 
@@ -34,7 +29,7 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
       const riskLabel =
         request.risk === 'high' ? '高风险操作' : '需要审批'
       const pathList =
-        request.paths && !request.paths.isEmpty
+        request.paths && !isEmpty(request.paths)
           ? `\n${request.paths.map((path) => `  - ${path}`).join('\n')}`
           : ''
 
@@ -46,7 +41,7 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
         .filter(Boolean)
         .join('\n')
 
-      const decision = await ctx.execution.awaitConfirmationDecision(message, ctx.abortSignal, {
+      const decision = await ctx.approval.awaitConfirmationDecision(message, ctx.abortSignal, {
         approvalRisk: request.risk === 'high' ? 'high' : 'low',
         riskScope:
           request.risk === 'high'

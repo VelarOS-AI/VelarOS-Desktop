@@ -5,6 +5,7 @@ import type {
   ControlledBrowserSurfaceInput,
   ControlledBrowserSurfaceRenderOptions,
 } from '@velaros/browser-composition'
+import { toNullable } from '@velaros/core'
 
 import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
 

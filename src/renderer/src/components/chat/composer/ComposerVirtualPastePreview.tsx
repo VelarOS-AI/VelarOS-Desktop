@@ -1,6 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { CaretRightIcon, ClipboardTextIcon, XIcon } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
@@ -26,7 +27,7 @@ function ComposerVirtualPastePreviewInner({
   onInsertMarker,
   onRemove,
 }: ComposerVirtualPastePreviewProps): Nullable<ReactElement> {
-  if (references.isEmpty) return null
+  if (isEmpty(references)) return null
 
   return (
     <div className={styles.virtualPasteList}>

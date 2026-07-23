@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { isEmpty, isFalse,Log, toNullable } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
 
@@ -117,7 +118,7 @@ function toggleSetValue(current: ReadonlySet<string>, id: string): ReadonlySet<s
 }
 
 function inferAppliedMode(entry: WorkbenchAiChangeArchiveEntry): WorkbenchAiChangeArchiveApplyMode {
-  return !entry.snapshotRefs.isEmpty &&
+  return !isEmpty(entry.snapshotRefs) &&
     entry.snapshotRefs.every((ref) => ref.preview?.rolledBack === true)
     ? 'before'
     : 'after'
@@ -204,7 +205,7 @@ export function useWorkbenchAiChangeArchive({
     const pagedSessions = relevantSessions.filter(
       (session) => (session.messagePaging?.loadedFromIndex ?? 0) > 0
     )
-    if (pagedSessions.isEmpty) return
+    if (isEmpty(pagedSessions)) return
 
     setHistoryLoading(true)
     void Promise.all(
@@ -357,7 +358,7 @@ export function useWorkbenchAiChangeArchive({
       }
 
       if (
-        entry.snapshotRefs.isEmpty ||
+        isEmpty(entry.snapshotRefs) ||
         entry.snapshotRefs.some((ref) => isFalse(ref.preview?.revertAvailable))
       ) {
         notifyLatest.current?.({

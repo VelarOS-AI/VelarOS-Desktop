@@ -2,6 +2,8 @@ import React, { memo, useEffect, useRef, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
+import { isBoolean, isNumber, isPresent, optionalWhenLazy } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 import { useDisclosurePresence } from '../../lib/useDisclosurePresence'
 import { useIntersectionObserver } from '../../lib/useIntersectionObserver'

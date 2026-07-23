@@ -1,5 +1,6 @@
 import { memo, type ReactElement, useMemo } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { ChatAttachmentMeta, SerializedImageAttachment } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
@@ -78,7 +79,7 @@ function UserAttachmentGalleryInner({
 
   return (
     <div className={styles.userAttachmentStack}>
-      {!previewImages.isEmpty && (
+      {!isEmpty(previewImages) && (
         <div className={styles.userAttachmentGrid}>
           {previewImages.map(({ attachment, imageAttachment }, imageIndex) => {
             const src = buildImageAttachmentSrc(imageAttachment)
@@ -110,7 +111,7 @@ function UserAttachmentGalleryInner({
         </div>
       )}
 
-      {!fileLikeAttachments.isEmpty && (
+      {!isEmpty(fileLikeAttachments) && (
         <div className={styles.userFileList}>
           {fileLikeAttachments.map((attachment) => (
             <div key={attachment.id} className={styles.userFileChip}>

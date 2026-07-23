@@ -1,3 +1,4 @@
+import { isBlank,Log } from '@velaros/core'
 import {
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
@@ -46,7 +47,7 @@ class InlineCompletionGenerator {
   ): Promise<WorkbenchInlineCompletionResult> {
     const prefix = request.prefix ?? ''
     // 光标前完全没有内容时不值得请求模型。
-    if (prefix.trim().isBlank) return EmptyResult
+    if (isBlank(prefix.trim())) return EmptyResult
 
     try {
       const chatConfig = this.resolveEffectiveChatConfig()
@@ -171,7 +172,7 @@ class InlineCompletionGenerator {
     // 去掉尾部空白（含换行）；ghost text 结尾挂空行没有意义。
     text = text.replace(/\s+$/, '')
 
-    if (text.trim().isBlank) return ''
+    if (isBlank(text.trim())) return ''
 
     return text
   }

@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
@@ -235,7 +236,7 @@ class SessionToolAllocator {
         continue
       }
 
-      if (requestedCategories.isEmpty) continue
+      if (isEmpty(requestedCategories)) continue
 
       this.unresolvedRequestCounts.delete(this.buildRequestSignature(request))
     }
@@ -378,12 +379,12 @@ class SessionToolAllocator {
   }): string {
     if (input.fuse.tripped) return input.fuse.message ?? '工具申请已熔断。'
     const granted = uniqueToolCategoryIds(input.grantedCategoryIds)
-    if (granted.isEmpty && input.deniedRequests.isEmpty) return '工具分配器保留基础驻留工具，本轮没有额外发放。'
+    if (isEmpty(granted) && isEmpty(input.deniedRequests)) return '工具分配器保留基础驻留工具，本轮没有额外发放。'
     const parts: string[] = []
-    if (!granted.isEmpty) {
+    if (!isEmpty(granted)) {
       parts.push(`已发放工具分类：${granted.join(', ')}。`)
     }
-    if (!input.deniedRequests.isEmpty) {
+    if (!isEmpty(input.deniedRequests)) {
       parts.push(
         `未发放：${input.deniedRequests
           .map((item) => `${item.categoryId}/${item.code}${item.message ? `：${item.message}` : ''}`)

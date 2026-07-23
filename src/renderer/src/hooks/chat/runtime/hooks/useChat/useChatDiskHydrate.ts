@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { isPresent, Log } from '@velaros/core'
 import type { ChatFolderRegistrySnapshot, ThinkingDepth } from '@velaros/core/types'
 
 import {

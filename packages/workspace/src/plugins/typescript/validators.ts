@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../../types/validation.js";
 
 import { parseTs } from "./ast.js";
@@ -25,9 +27,9 @@ export function typescriptSyntaxValidator(): WorkspaceValidator {
           data: { code: diagnostic.code },
         }));
         result.diagnostics.push(...diagnostics);
-        result.checks.push({ id: `typescript.syntax:${path}`, ok: diagnostics.isEmpty, diagnostics });
+        result.checks.push({ id: `typescript.syntax:${path}`, ok: isEmpty(diagnostics), diagnostics });
       }
-      result.ok = result.diagnostics.isEmpty;
+      result.ok = isEmpty(result.diagnostics);
       return result;
     },
   };

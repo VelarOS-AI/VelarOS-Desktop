@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { ConfigKey } from '@velaros/core/constants/config'
 import {
   ReasoningLevelValues,
@@ -583,7 +584,7 @@ const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<
 function formatValidationIssue(error: z.ZodError): string {
   const issue = error.issues[0]
   if (!issue) return 'unknown schema error'
-  const path = issue.path.isEmpty ? '<args>' : issue.path.join('.')
+  const path = isEmpty(issue.path) ? '<args>' : issue.path.join('.')
   return `${path}: ${issue.message}`
 }
 

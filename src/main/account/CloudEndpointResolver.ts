@@ -1,5 +1,6 @@
 import { createPublicKey, verify } from 'node:crypto'
 
+import { isArray, isBoolean,isEmpty, isPlainObject, isString, isUndefined } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
@@ -112,7 +113,7 @@ function normalizeWebsiteOrigin(value: string): string {
     url.password ||
     url.search ||
     url.hash ||
-    (!url.pathname.isEmpty && url.pathname !== '/')
+    (!isEmpty(url.pathname) && url.pathname !== '/')
   ) {
     throw new AppError('SECURITY', 'Cloud 路由包含无效官网地址。')
   }
@@ -305,7 +306,7 @@ export class CloudEndpointResolver implements CloudEndpointProvider {
     ) {
       throw new AppError('SECURITY', 'Cloud 路由清单签名无效。')
     }
-    if (manifest.cloudOrigins.filter((origin) => origin.enabled).isEmpty) {
+    if (isEmpty(manifest.cloudOrigins.filter((origin) => origin.enabled))) {
       throw new AppError('SECURITY', 'Cloud 路由清单没有可用源站。')
     }
     if (

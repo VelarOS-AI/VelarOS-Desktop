@@ -1,3 +1,4 @@
+import { isBlank, isObject, Log, toNullable } from '@velaros/core'
 import { getModelProviderManifest } from '@velaros/core/constants/chat'
 import type {
   AgentProviderAdapterConfig,
@@ -40,7 +41,7 @@ export async function validateProviderRuntimeConfig(
   messages: ProviderRuntimeValidationMessages = {}
 ): Promise<{ ok: boolean; message: Nullable<string> }> {
   if (getModelProviderManifest(runtimeConfig.provider).validationKind === 'custom-adapter-source') {
-    const hasAdapterSource = !(runtimeConfig.adapter?.source ?? '').isBlank
+    const hasAdapterSource = !isBlank(runtimeConfig.adapter?.source ?? '')
     if (!hasAdapterSource) return {
         ok: false,
         message: messages.customAdapterMissing ?? 'Upload the Custom Adapter JS file first.',
@@ -48,7 +49,7 @@ export async function validateProviderRuntimeConfig(
   }
 
   const preset = getModelProviderManifest(runtimeConfig.provider)
-  if (!runtimeConfig.enabled || (runtimeConfig.apiKey.isBlank && !preset.apiKeyOptional)) return { ok: false, message: null }
+  if (!runtimeConfig.enabled || (isBlank(runtimeConfig.apiKey) && !preset.apiKeyOptional)) return { ok: false, message: null }
 
   const { rendererIpc } = await import('@/ipc')
   const result = await rendererIpc.settings.validateProviderRuntime({
@@ -78,7 +79,7 @@ export function getProviderValidationSignature(
     provider,
     apiKey: apiKey.trim(),
     baseURL: normalizeBaseURL(baseURL.trim()),
-    adapter: adapterSource.isBlank
+    adapter: isBlank(adapterSource)
       ? null
       : {
           providerId: adapter?.providerId?.trim() ?? '',

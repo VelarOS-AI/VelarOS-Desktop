@@ -12,6 +12,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
@@ -165,7 +166,7 @@ export function BrowserWorkspaceArtifactsPanel({
       <div className={cx('body')}>
         {!!panel.error && <Text className={cx('error')}>{panel.error}</Text>}
         {panel.isLoading && <Text className={cx('muted')}>…</Text>}
-        {!panel.isLoading && items.isEmpty && (
+        {!panel.isLoading && isEmpty(items) && (
           <Text className={cx('muted')}>
             {totalArtifacts > 0
               ? t('browser.workspaceArtifactsKindEmpty', { kind: activeKindLabel })

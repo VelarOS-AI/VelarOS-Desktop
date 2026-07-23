@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactElement, useCallback, useRef, useState } from 'react'
 import { PaperPlaneRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { isBlank,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage } from '@velaros/core/types'
@@ -101,7 +102,7 @@ export function WorkerThreadGuidanceInput({
 
   if (!isWorkerThreadActive(thread)) return null
 
-  const canSend = !isSending && !message.trim().isBlank
+  const canSend = !isSending && !isBlank(message.trim())
 
   return (
     <div className={styles.workerThreadGuidanceInput} role="group" aria-label={t('chat.workerThreadGuidanceInputAriaLabel')}>

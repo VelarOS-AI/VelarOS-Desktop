@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { BrowserArtifactWriteCapability } from './Capabilities'
@@ -111,7 +112,7 @@ const browserUserScripts = defineBrowserTool<z.input<typeof browserUserScriptsSc
       }
       case 'update': {
         const { action: _action, id, ...patch } = parsed
-        if (Object.keys(patch).isEmpty)
+        if (isEmpty(Object.keys(patch)))
           throw new AppError('VALIDATION', 'update 至少需要一个要修改的字段。')
         return ctx.browser.manageUserScripts({ action: 'update', id, patch })
       }

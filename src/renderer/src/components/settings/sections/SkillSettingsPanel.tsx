@@ -10,6 +10,7 @@ import {
 import type { ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 
+import { isEmpty } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
@@ -240,7 +241,7 @@ export function SkillSettingsPanel(): ReactElement {
         </div>
 
         <TabsContent value="installed" className={styles.tabContent}>
-          {model.installed.isEmpty ? (
+          {isEmpty(model.installed) ? (
             <SettingsCard>
               <Empty
                 className={styles.empty}
@@ -251,7 +252,7 @@ export function SkillSettingsPanel(): ReactElement {
           ) : (
             <>
               {visibleInstalledSkills.map(renderInstalledSkillCard)}
-              {!hiddenInstalledSkills.isEmpty && (
+              {!isEmpty(hiddenInstalledSkills) && (
                 <div className={styles.hiddenSkillGroup}>
                   <div className={styles.hiddenSkillHeader}>
                     <h3 className={styles.hiddenSkillTitle}>
@@ -273,7 +274,7 @@ export function SkillSettingsPanel(): ReactElement {
             <SettingsCard>
               <Empty className={styles.empty} title={model.marketErrorLabel} />
             </SettingsCard>
-          ) : model.market.isEmpty ? (
+          ) : isEmpty(model.market) ? (
             <SettingsCard>
               <Empty className={styles.empty} title={t('settings.skillMarketEmpty')} />
             </SettingsCard>

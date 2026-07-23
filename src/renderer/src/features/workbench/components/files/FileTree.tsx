@@ -10,6 +10,7 @@ import {
 import type { NodeApi, NodeRendererProps, TreeApi } from 'react-arborist'
 import { Tree } from 'react-arborist'
 
+import { isBlank, isEmpty } from '@velaros/core'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
@@ -70,7 +71,7 @@ function renderFileTreeNode(props: NodeRendererProps<FileTreeNodeData>): ReactEl
 }
 
 function matchFileTreeSearch(node: NodeApi<FileTreeNodeData>, normalizedTerm: string): boolean {
-  if (normalizedTerm.isBlank) return true
+  if (isBlank(normalizedTerm)) return true
 
   return (
     node.data.name.toLowerCase().includes(normalizedTerm) ||
@@ -277,7 +278,7 @@ export function deleteSelectedTreeEntries(tree: Nullable<FileTreeApi>): void {
   if (!tree) return
 
   const selectedIds = [...tree.selectedIds].filter((id) => id !== ROOT_PATH)
-  if (selectedIds.isEmpty) return
+  if (isEmpty(selectedIds)) return
 
   void tree.delete(selectedIds)
 }

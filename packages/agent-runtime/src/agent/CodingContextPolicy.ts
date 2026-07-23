@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank,isEmpty } from '@velaros/core'
 import { parseOptionalThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { AgentDeveloperContext, SessionLineageContext, ThinkingDepth } from '@velaros/core/types'
 
@@ -67,7 +68,7 @@ function resolveCodingContextCollectionPolicy(
     )
 
   const isTrivialInput = hasTrivialInput(promptText)
-  const hasTaskHints = !input.taskPathHints.isEmpty
+  const hasTaskHints = !isEmpty(input.taskPathHints)
   const isLightTask = hasLightweightIntent(promptText)
 
   const createPolicy = (memoryMode: ResolvedCodingContextMemoryMode, reason: string) =>
@@ -90,7 +91,7 @@ function resolveCodingContextCollectionPolicy(
 
   if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) return createPolicy('scoped', 'path-scoped-task')
 
-  if (!wantsMemory && !wantsBroadContext && input.symbolHints.isEmpty && isLightTask) return createPolicy('scoped', 'light-task')
+  if (!wantsMemory && !wantsBroadContext && isEmpty(input.symbolHints) && isLightTask) return createPolicy('scoped', 'light-task')
 
   return createPolicy(wantsMemory || wantsBroadContext ? 'deep' : 'standard', 'default')
 }
@@ -165,7 +166,7 @@ function resolveRecallBudget(
 
 function getRecallComplexity(promptText: string): 'small' | 'medium' | 'large' {
   const trimmed = promptText.trim()
-  const wordCount = trimmed.split(/\s+/).filter((part) => !part.isBlank).length
+  const wordCount = trimmed.split(/\s+/).filter((part) => !isBlank(part)).length
   const charCount = trimmed.length
 
   if (charCount <= 30 || wordCount <= 5) return 'small'
@@ -183,7 +184,7 @@ function hasMemoryRecallIntent(text: string): boolean {
 
 function hasTrivialInput(text: string): boolean {
   const trimmed = text.trim()
-  if (trimmed.isBlank) return true
+  if (isBlank(trimmed)) return true
 
   return (
     trimmed.length <= 12 &&

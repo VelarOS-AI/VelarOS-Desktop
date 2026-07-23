@@ -8,6 +8,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty,isPresent } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -394,8 +395,8 @@ export default function ArchivePage(): ReactElement {
     )
   }
 
-  const hasArchives = !archivedFolders.isEmpty
-  const hasMatches = !matchedFolders.isEmpty
+  const hasArchives = !isEmpty(archivedFolders)
+  const hasMatches = !isEmpty(matchedFolders)
   const hasQuery = !!query.trim()
   const pendingDeleteTitle = pendingDelete
     ? pendingDelete.kind === 'folder'
@@ -438,7 +439,7 @@ export default function ArchivePage(): ReactElement {
           </section>
         ) : (
           <div className={styles.sections}>
-            {!matchedFolders.isEmpty && (
+            {!isEmpty(matchedFolders) && (
               <section className={styles.section}>
                 <div className={styles.sectionHeader}>
                   <div className={styles.sectionTitle}>

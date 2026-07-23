@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import * as path from "node:path";
 
+import { isEmpty } from '@velaros/core'
+
 import { matchesAny } from "./glob.js";
 import { normalizeRel } from "./path.js";
 
@@ -64,7 +66,7 @@ export function parseGitignore(content: string, baseRel = ""): GitignoreRule[] {
     if (!pattern) continue;
 
     const patterns = buildPatterns(pattern, normalizedBase);
-    if (patterns.isEmpty) continue;
+    if (isEmpty(patterns)) continue;
     rules.push({ negated, patterns });
   }
 

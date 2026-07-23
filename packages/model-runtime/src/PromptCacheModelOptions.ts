@@ -6,6 +6,7 @@ import type {
 } from '@ai-sdk/provider'
 import type { LanguageModel, ModelMessage } from 'ai'
 
+import { isEmpty,isPlainObject, isPresent, isString } from '@velaros/core'
 import type { ModelRequestOptions } from '@velaros/core/types'
 
 const SessionPromptCacheKeyHashSeed = 0x811c9dc5
@@ -250,7 +251,7 @@ function hasExplicitProviderPromptCacheKey(providerOptions: unknown): boolean {
   if (!isPlainObject(providerWireOptions)) return isPresent(providerWireOptions)
 
   const promptCacheKey = providerWireOptions[PromptCacheKeyField]
-  return isString(promptCacheKey) && !promptCacheKey.trim().isEmpty
+  return isString(promptCacheKey) && !isEmpty(promptCacheKey.trim())
 }
 
 function mergePromptCacheBreakpointProviderOptions(
@@ -325,7 +326,7 @@ function readVelarosPromptCacheKey(providerOptions: Record<string, unknown>): Lo
   if (!isString(promptCacheKey)) return undefined
 
   const trimmed = promptCacheKey.trim()
-  return trimmed.isEmpty ? undefined : trimmed
+  return isEmpty(trimmed) ? undefined : trimmed
 }
 
 function mergeProviderOptionRecord(

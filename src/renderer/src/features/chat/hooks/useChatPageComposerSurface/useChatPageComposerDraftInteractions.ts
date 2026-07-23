@@ -1,3 +1,4 @@
+import { isBlank, isEmpty, toNullable } from '@velaros/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -124,10 +125,10 @@ export function useChatPageComposerDraftInteractions({
       const browserElementSelections = draft.browserElementSelections
 
       if (
-        input.isBlank &&
+        isBlank(input) &&
         files.length === 0 &&
-        browserElementSelections.isEmpty &&
-        virtualPasteReferences.isEmpty
+        isEmpty(browserElementSelections) &&
+        isEmpty(virtualPasteReferences)
       )
         return
 

@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo } from 'react'
 
+import { optionalWhenLazy, toNullable } from '@velaros/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,

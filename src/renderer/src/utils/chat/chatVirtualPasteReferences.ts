@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,truncate } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
 export const ChatComposerVirtualPasteMinChars = 8_000
@@ -20,7 +21,7 @@ export function shouldVirtualizePastedText(input: {
   maxInputChars: number
 }): boolean {
   const text = input.pastedText.trim()
-  if (text.isBlank) return false
+  if (isBlank(text)) return false
 
   return (
     text.length >= ChatComposerVirtualPasteMinChars || input.nextInputLength > input.maxInputChars
@@ -40,9 +41,9 @@ export function createVirtualPasteReference(input: {
   const firstLine = trimmedText
     .split(/\r?\n/u)
     .map((line) => line.trim())
-    .find((line) => !line.isBlank)
-  const title = (firstLine ?? input.id).replace(/\s+/gu, ' ').truncate(42)
-  const lineCount = trimmedText.isBlank ? 0 : trimmedText.split(/\r?\n/u).length
+    .find((line) => !isBlank(line))
+  const title = truncate((firstLine ?? input.id).replace(/\s+/gu, ' '), 42)
+  const lineCount = isBlank(trimmedText) ? 0 : trimmedText.split(/\r?\n/u).length
 
   return {
     id: input.id,
@@ -82,11 +83,11 @@ export function formatVirtualPasteReferencesForMessage(input: {
     }
   }
 
-  if (appendedReferences.isEmpty) return nextText
+  if (isEmpty(appendedReferences)) return nextText
 
   const appendedText = appendedReferences
     .map((reference) => formatVirtualPasteReference(reference, input.locale))
     .join('\n')
 
-  return [nextText, appendedText].filter((part) => !part.isBlank).join('\n\n')
+  return [nextText, appendedText].filter((part) => !isBlank(part)).join('\n\n')
 }

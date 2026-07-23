@@ -1,4 +1,7 @@
+import { isTrue } from '../typeGuards.js'
 import type { ActiveContextArtifact, ActiveContextUpsertInput } from '../types'
+
+import { toNullable } from './nullish.js'
 
 const GoalArtifactId = 'active-goal'
 

@@ -1,3 +1,4 @@
+import { isNonBlankString, isPlainObject } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { type VelarToolCallEnvelope, WebConversationProtocolVersion } from '@velaros/core/types'
 

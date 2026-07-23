@@ -6,28 +6,15 @@ Web Agent Bridge connects a signed-in website model to VelarOS Kernel without co
 website into an API provider. The provider owns conversation history, context, model behavior and
 native capabilities. VelarOS owns local tool visibility, permissions, execution and audit.
 
-The bridge has two presentation modes, but one tool protocol and one Kernel execution path. A
-provider conversation always has exactly one visible surface owner:
+The bridge has one tool protocol and one Kernel execution path. Since `c13cbbe30` the only live
+mode is provider-owned: `WebConversationSurfaceOwner` has the single value `provider`. The website
+owns the visible conversation and the model host; VelarOS Kernel owns local execution.
 
-| `surfaceOwner` | Visible conversation | Model host | Local execution |
-| -------------- | -------------------- | ---------- | --------------- |
-| `desktop`      | VelarOS Desktop      | ChatGPT    | VelarOS Kernel  |
-| `provider`     | ChatGPT website      | ChatGPT    | VelarOS Kernel  |
-
-This invariant prevents feedback loops, duplicate messages and two competing copies of one
-conversation.
-
-## Desktop-owned conversations
-
-A Desktop-owned website conversation is a normal member of a System, Project or Browser group. It
-reuses that workspace's resource identity and tool policy while ChatGPT owns the remote context.
-
-Desktop sends only the new message, attachments, current provider binding and a tool-contract
-refresh when required. The extension sends the provider turn through the signed-in page's network
-interfaces and returns normalized events. Desktop renders text, sources, files and tool cards.
-Nothing is typed into, scraped from or navigated in the visible website.
-
-This is the existing path for users who want VelarOS to be the conversation surface.
+> Historical note: an earlier desktop-owned mode (Desktop as the conversation surface with ChatGPT
+> as model host) was removed in `c13cbbe30` together with the AI-SDK provider wrapper. A few
+> `@deprecated conversation_message` segments remain in the extension for rollback only; Desktop
+> has no caller. In the rebirth architecture this bridge is the reference consumer of the kernel
+> **execution layer** (see [kernel-contract.md](./kernel-contract.md) §3).
 
 ## Provider-owned conversations
 
@@ -92,10 +79,6 @@ permission confirmation mode and ToolExecutor remain authoritative.
 
 ## Workspace and sub-agent boundaries
 
-Desktop-owned conversations keep the selected System, Project or Browser identity. Project
-Desktop-owned conversations may expose `dispatch_agent`; their children are independent provider
-conversations with a maximum of two active children and no recursive dispatch.
-
 Provider-owned conversations deliberately have no visible Desktop workspace. Their headless
 ToolContext is explicitly bound from the website menu to System, one known Project root or one
 known Browser site. Project bindings may expose `dispatch_agent` under the same policy as a normal
@@ -105,9 +88,8 @@ is inferred from whichever Desktop page happens to be open.
 ## Provider-native capabilities
 
 The adapter publishes the signed-in account's actual model catalog, including availability,
-context-window metadata, native capabilities and configurable reasoning efforts. Desktop-owned
-conversations map these values into the shared Desktop composer. Provider-owned conversations keep
-the website's own controls.
+context-window metadata, native capabilities and configurable reasoning efforts. Provider-owned
+conversations keep the website's own controls.
 
 Web search, deep research, image generation and file upload remain provider-native. They do not
 consume local tool slots unless the provider explicitly calls a VelarOS tool.

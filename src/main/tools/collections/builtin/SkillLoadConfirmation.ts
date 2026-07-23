@@ -37,7 +37,6 @@ async function confirmAutoLoadedSkillPages(
   ids: readonly string[]
 ): Promise<Set<string>> {
   const denied = new Set<string>()
-  const execution = ctx.execution!
 
   for (const id of ids) {
     const skillId = readSkillPageId(id)
@@ -48,7 +47,7 @@ async function confirmAutoLoadedSkillPages(
     // 内置技能属于系统能力，读取不需要额外确认。
     if (!skill || skill.descriptor.sourceKind === 'builtin') continue
 
-    const decision = await execution.awaitConfirmationDecision(
+    const decision = await ctx.approval.awaitConfirmationDecision(
       buildSkillLoadConfirmationMessage({
         label: skill.descriptor.label,
         id: skillId,

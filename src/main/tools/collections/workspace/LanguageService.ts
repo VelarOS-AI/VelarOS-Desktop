@@ -1,3 +1,5 @@
+import { isEmpty, isPresent,optionalWhenLazy, toNullable } from '@velaros/core'
+
 import type { VelaTool } from './Types'
 
 export type LanguageToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
@@ -223,7 +225,7 @@ export function normalizeExtensionsWithDefault(
   input: LooseOptional<string[]>,
   defaults: readonly string[]
 ): string[] {
-  const source = input && !input.isEmpty ? input : [...defaults]
+  const source = input && !isEmpty(input) ? input : [...defaults]
   return [...new Set(source.map(normalizeExtension).filter(Boolean))]
 }
 

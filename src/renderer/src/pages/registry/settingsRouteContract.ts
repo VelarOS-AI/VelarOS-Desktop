@@ -1,3 +1,5 @@
+import { isString } from '@velaros/core'
+
 import type { MessageKey } from '@/i18n'
 
 interface SettingsTabRouteDefinitionBase {

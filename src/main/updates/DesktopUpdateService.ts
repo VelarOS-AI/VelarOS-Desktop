@@ -1,5 +1,6 @@
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 
+import { isEmpty,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { DesktopUpdateChannel, DesktopUpdatePolicy } from '@velaros/core/types'
 import type { DesktopUpdateState } from '@velaros/ipc'
@@ -175,7 +176,7 @@ export class DesktopUpdateService {
         platform: this.#platform,
         arch: this.#arch,
       })
-      if (releases.catalog.artifacts.isEmpty) {
+      if (isEmpty(releases.catalog.artifacts)) {
         await this.#replaceFeed(null)
         this.#setState({ phase: 'idle', currentVersion: this.#currentVersion })
         return this.getState()

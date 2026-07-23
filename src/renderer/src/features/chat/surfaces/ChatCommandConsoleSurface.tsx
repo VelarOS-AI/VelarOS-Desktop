@@ -20,6 +20,7 @@ import {
 } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
 
+import { isBoolean, isEmpty,isNumber, isPresent, isString, optionalWhen, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -649,7 +650,7 @@ export function ChatCommandConsoleSurface({
             </div>
           </header>
           <div className={styles.commandList}>
-            {!entries.isEmpty ? (
+            {!isEmpty(entries) ? (
               entries.map((entry) => (
                 <ChatCommandConsoleRow
                   key={`${entry.id}:${entry.isRunning ? 'running' : 'idle'}`}

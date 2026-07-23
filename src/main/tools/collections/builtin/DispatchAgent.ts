@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import {
   SubAgentBlockedToolCategories,
   type SubAgentTypeId,
@@ -217,7 +218,7 @@ const dispatchAgentSchema = z.object({
       })
     ),
 }).superRefine((value, issueCtx) => {
-  if (value.tool_scope !== 'custom' || !value.tool_categories.isEmpty) return
+  if (value.tool_scope !== 'custom' || !isEmpty(value.tool_categories)) return
 
   issueCtx.addIssue({
     code: 'custom',

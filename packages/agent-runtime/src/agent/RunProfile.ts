@@ -1,3 +1,4 @@
+import { isBoolean, isEmpty,isNumber, isPresent, isTrue, numberOrNull, optionalWhenLazy } from '@velaros/core'
 import { AlwaysResidentGlobalToolNames } from '@velaros/core/constants/residentTools'
 import {
   resolveRunProfileForRuntime,
@@ -290,7 +291,7 @@ function applyRunProfileToolExposure(
         applyToolSchemaCharBudget(orderedTools, {
           maxToolSchemaChars: pageableSchemaBudget!,
           toolSchemaChars: options.toolSchemaChars!,
-          allowOversizeFirst: orderedResidentTools.isEmpty,
+          allowOversizeFirst: isEmpty(orderedResidentTools),
         }),
         maxToolCount,
         { soft: true }
@@ -324,7 +325,7 @@ function applyToolSchemaCharBudget(
 
   for (const toolName of tools) {
     const cost = Math.max(0, options.toolSchemaChars[toolName] ?? 0)
-    if (used + cost > budget && (!options.allowOversizeFirst || !kept.isEmpty)) {
+    if (used + cost > budget && (!options.allowOversizeFirst || !isEmpty(kept))) {
       continue
     }
 

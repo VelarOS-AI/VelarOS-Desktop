@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { isArray, isRecord, isString, isUndefined, optionalWhen, stringifyPretty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { createAgentTools } from '../agent-tools.js'
@@ -184,6 +185,6 @@ function toolCommandResult(command: WorkspaceCliRequest['command'], result: any)
   return {
     kind: `velaros.workspaceCli.${command}`,
     result,
-    text: `${JSON.stringifyPretty(result)}\n`,
+    text: `${stringifyPretty(result)}\n`,
   }
 }

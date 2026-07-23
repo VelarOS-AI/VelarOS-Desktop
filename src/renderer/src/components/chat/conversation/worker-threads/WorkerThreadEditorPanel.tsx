@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useState } from 'react'
 
+import { isArray, isEmpty,isNumber, isObject, Log, toNullable } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
 
@@ -87,7 +88,7 @@ export function WorkerThreadEditorPanel({
   })
 
   useEffect(() => {
-    if (!thread.messages.isEmpty || threadDetailStatus) return
+    if (!isEmpty(thread.messages) || threadDetailStatus) return
 
     let cancelled = false
     const threadId = thread.threadId

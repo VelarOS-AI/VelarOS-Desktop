@@ -6,6 +6,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -50,7 +51,7 @@ export const MessageFileChangeSummary = memo(
         </div>
       )
 
-    if (summary.model.entries.isEmpty) return summary.isUnavailable ? (
+    if (isEmpty(summary.model.entries)) return summary.isUnavailable ? (
         <div className={styles.root}>
           <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
         </div>
@@ -74,7 +75,7 @@ export const MessageFileChangeSummary = memo(
               size="sm"
               hoverBackground={false}
               className={styles.toggleAllButton}
-              disabled={summary.isTogglingChanges || summary.model.changeIds.isEmpty}
+              disabled={summary.isTogglingChanges || isEmpty(summary.model.changeIds)}
               onClick={() => {
                 void summary.toggleAllChanges()
               }}
@@ -96,7 +97,7 @@ export const MessageFileChangeSummary = memo(
                 size="sm"
                 hoverBackground={false}
                 className={styles.reviewButton}
-                disabled={summary.entries.isEmpty}
+                disabled={isEmpty(summary.entries)}
                 onClick={() => {
                   void onReviewEntries(summary.entries)
                 }}

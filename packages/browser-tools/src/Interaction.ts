@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { isPresent, isString } from '@velaros/core'
+import { isEmpty,isPresent, isString } from '@velaros/core'
 import type {
   BrowserPageNavigationOptions,
   BrowserTargetActionKind,
@@ -69,7 +69,7 @@ export const browserPerformTargetActionGuidedSchema = z
   })
   .superRefine((input, issueCtx) => {
     const hasTarget =
-      !!input.css || !!input.text || !!input.name || !Object.keys(input.attributes ?? {}).isEmpty
+      !!input.css || !!input.text || !!input.name || !isEmpty(Object.keys(input.attributes ?? {}))
     if (!hasTarget) {
       issueCtx.addIssue({
         code: z.ZodIssueCode.custom,

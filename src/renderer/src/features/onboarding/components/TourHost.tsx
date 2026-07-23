@@ -10,6 +10,7 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { isBlank, Log, toOptional } from '@velaros/core'
 import type {
   PetOnboardingTourAction,
   PetOnboardingTourCommandRequest,
@@ -101,7 +102,7 @@ function findVoiceTourChoice(
   currentAnchor: Nullable<HTMLElement>
 ): Nullable<HTMLElement> {
   const query = normalizeVoiceChoiceText(option)
-  if (query.isBlank) return null
+  if (isBlank(query)) return null
 
   const candidates = new Set<HTMLElement>(
     document.querySelectorAll<HTMLElement>('[data-tour-voice-option]')
@@ -126,7 +127,7 @@ function findVoiceTourChoice(
       candidate.textContent ?? '',
     ]
       .map(normalizeVoiceChoiceText)
-      .filter((label) => !label.isBlank)
+      .filter((label) => !isBlank(label))
     const score = labels.reduce((current, label) => {
       if (label === query) return Math.max(current, 4)
       if (label.includes(query)) return Math.max(current, 3)

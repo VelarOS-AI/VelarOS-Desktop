@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 
 import electron from 'electron'
 
+import { isObject, isString,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { CloudPasswordSession } from '@velaros/core/types'
 import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'

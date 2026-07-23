@@ -26,6 +26,7 @@ import qwenIconUrl from '@lobehub/icons-static-svg/icons/qwen-color.svg'
 import zhipuIconUrl from '@lobehub/icons-static-svg/icons/zhipu-color.svg'
 import { CaretDownIcon, CaretUpIcon, ChartLineUpIcon, SparkleIcon } from '@phosphor-icons/react'
 
+import { isEmpty, isPresent, Log } from '@velaros/core'
 import type { CloudModelBillingSummary } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import {
@@ -105,7 +106,7 @@ function buildLinePath(buckets: TokenUsageBucket[], maxTokens: number): string {
 
 function pickAxisLabels(buckets: TokenUsageBucket[]): Set<number> {
   const labels = new Set<number>()
-  if (buckets.isEmpty) return labels
+  if (isEmpty(buckets)) return labels
   const targetCount = Math.min(6, buckets.length)
   for (let index = 0; index < targetCount; index += 1) {
     labels.add(Math.round((index / Math.max(1, targetCount - 1)) * (buckets.length - 1)))
@@ -508,7 +509,7 @@ export default function TokenUsagePage(): ReactElement {
             <span>{t('account.tokenUsageCost')}</span>
             <span>{t('account.tokenUsageShare')}</span>
           </div>
-          {overview.models.isEmpty ? (
+          {isEmpty(overview.models) ? (
             <div className={styles.modelEmpty}>{t('account.tokenUsageModelEmpty')}</div>
           ) : (
             <ul className={styles.modelList}>

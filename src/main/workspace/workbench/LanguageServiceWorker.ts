@@ -1,6 +1,3 @@
-/** Worker 入口也必须先安装项目的 globalThis 扩展。 */
-import '@shared/extensions'
-
 import { parentPort } from 'node:worker_threads'
 
 import { AppError } from '@velaros/core/error'

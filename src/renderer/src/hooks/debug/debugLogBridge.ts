@@ -1,3 +1,4 @@
+import { isString, Log,optionalWhen } from '@velaros/core'
 import type { LogRecord } from '@velaros/core/logger'
 import { createCallbackTransport } from '@velaros/core/logger'
 

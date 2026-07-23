@@ -22,6 +22,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { toNullable } from '@velaros/core'
 import type {
   SystemWorkspaceGitSummary,
   WorkbenchDirectoryEntry,

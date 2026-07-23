@@ -1,4 +1,4 @@
-import { isPresent } from "@velaros/core";
+import { isEmpty,isPresent } from "@velaros/core";
 
 import type { PreparedTransaction } from "../types/edit.js";
 import type { CorePolicy } from "../types/policy.js";
@@ -34,7 +34,7 @@ export function scopeValidator(): WorkspaceValidator {
           }
         }
       }
-      return { ok: diagnostics.isEmpty, diagnostics, checks: [{ id: "core.scope", ok: diagnostics.isEmpty, diagnostics }] };
+      return { ok: isEmpty(diagnostics), diagnostics, checks: [{ id: "core.scope", ok: isEmpty(diagnostics), diagnostics }] };
     },
   };
 }
@@ -43,7 +43,7 @@ export function postconditionValidator(): WorkspaceValidator {
   return {
     id: "core.postcondition",
     canValidate(input) {
-      return !!input.postconditions && !input.postconditions.isEmpty;
+      return !!input.postconditions && !isEmpty(input.postconditions);
     },
     async validate(input: ValidateInput, ctxRaw: any): Promise<ValidationResult> {
       const ctx = ctxRaw as ValidationContextCore;
@@ -70,7 +70,7 @@ export function postconditionValidator(): WorkspaceValidator {
           }
         }
       }
-      return { ok: diagnostics.isEmpty, diagnostics, checks: [{ id: "core.postcondition", ok: diagnostics.isEmpty, diagnostics }] };
+      return { ok: isEmpty(diagnostics), diagnostics, checks: [{ id: "core.postcondition", ok: isEmpty(diagnostics), diagnostics }] };
     },
   };
 }

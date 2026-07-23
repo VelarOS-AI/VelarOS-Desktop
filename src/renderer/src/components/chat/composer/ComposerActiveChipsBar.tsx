@@ -9,6 +9,7 @@ import {
   TargetIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty,isTrue, optionalWhenLazy } from '@velaros/core'
 import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
@@ -354,7 +355,7 @@ function ComposerActiveChipsBarInner({
     chipNodes.push(...slotChips(slot))
   }
 
-  if (!leading && chipNodes.isEmpty) return null
+  if (!leading && isEmpty(chipNodes)) return null
 
   return (
     <Inline

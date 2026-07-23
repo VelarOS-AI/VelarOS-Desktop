@@ -1,3 +1,5 @@
+import { isArray, isBlank, isFiniteNumber,isObject, isString } from '@velaros/core'
+
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 const STORAGE_KEY = 'velaros.sidebar.session-folder-collapse.v1'
@@ -16,7 +18,7 @@ function normalizeFolderIds(value: unknown): string[] {
       value
         .filter(isString)
         .map((id) => id.trim())
-        .filter((id) => !id.isBlank)
+        .filter((id) => !isBlank(id))
     )
   )
 }

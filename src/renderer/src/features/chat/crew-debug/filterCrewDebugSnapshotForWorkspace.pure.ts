@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type {
   CrewDebugEnvelopeEntry,
   CrewDebugRunStatus,
@@ -72,7 +74,7 @@ export function filterCrewDebugSnapshotForWorkspaceRoot(
     },
     deadlineSnapshot: {
       pendingCount: deadlinePendingCount,
-      nextDeadlineAt: pendingDeadlines.isEmpty ? null : Math.min(...pendingDeadlines),
+      nextDeadlineAt: isEmpty(pendingDeadlines) ? null : Math.min(...pendingDeadlines),
       futures: deadlineFutures,
     },
     reaperSnapshot: {

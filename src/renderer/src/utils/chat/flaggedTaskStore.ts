@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
+import { toNullable } from '@velaros/core'
 import type { FlaggedTaskRecord } from '@velaros/core/types'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'

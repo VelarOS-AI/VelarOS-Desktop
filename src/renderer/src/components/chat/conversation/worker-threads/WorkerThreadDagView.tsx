@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { StyleUtils } from '@utils/style/style.utils'
@@ -39,7 +41,7 @@ export function WorkerThreadDagView({
     }
   }, [threads])
 
-  if (dagThreads.isEmpty) return null
+  if (isEmpty(dagThreads)) return null
 
   return (
     <div className={styles.workerThreadDagView}>
@@ -96,7 +98,7 @@ export function WorkerThreadDagView({
                   {formatWorkerThreadDagList(expectedOutputs, t('chat.workerThreadDagEmptyValue'))}
                 </span>
               </div>
-              {!dependencySummaries.isEmpty && (
+              {!isEmpty(dependencySummaries) && (
                 <div className={styles.workerThreadDagNodeDetail}>
                   <span className={styles.workerThreadDagNodeLabel}>
                     {t('chat.workerThreadDagUpstream')}

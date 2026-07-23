@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { AgentOutputJsonSchema } from '@velaros/core/types'
 
@@ -80,7 +81,7 @@ function inspectSchemaNode(
   }
 
   const unsupported = Object.keys(node).filter((key) => !AllowedSchemaKeywords.has(key))
-  if (!unsupported.isEmpty) {
+  if (!isEmpty(unsupported)) {
     throw new AppError(
       'VALIDATION',
       `${path} 含首版不支持的 schema 关键字：${unsupported.join(', ')}。`

@@ -13,6 +13,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -82,7 +83,7 @@ export function BrowserUserScriptsPanel({
   const editorRisk = draft
     ? summarizeBrowserUserScriptRisk({ matches: draft.matches, world: draft.world })
     : null
-  const canSaveDraft = !!draft?.name.trim() && !!draft.source.trim() && !draft.matches.isEmpty
+  const canSaveDraft = !!draft?.name.trim() && !!draft.source.trim() && !isEmpty(draft.matches)
 
   useEffect(() => {
     if (!isOpen) {

@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import type { WorkbenchOpenEditorTab } from '../../types/workbenchTypes'
 import type { WorkbenchProjectContextFile } from '../project/workbenchProjectContextIndex'
 import { fileLanguage } from '../shared/workbenchUtils'
@@ -17,7 +19,7 @@ function normalizeQuery(query: string): string[] {
     .trim()
     .toLowerCase()
     .split(/\s+/)
-    .filter((token) => !token.isEmpty)
+    .filter((token) => !isEmpty(token))
 }
 
 function isSubsequence(needle: string, haystack: string): boolean {
@@ -31,7 +33,7 @@ function isSubsequence(needle: string, haystack: string): boolean {
     if (cursor === needle.length) return true
   }
 
-  return needle.isEmpty
+  return isEmpty(needle)
 }
 
 function scoreToken(token: string, name: string, path: string): number {

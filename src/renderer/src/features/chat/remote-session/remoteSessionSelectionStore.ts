@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+import { toNullable } from '@velaros/core'
+
 let selectedRemoteSessionId: Nullable<string> = null
 const listeners = new Set<() => void>()
 

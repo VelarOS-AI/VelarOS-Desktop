@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { isBoolean, isNonBlankString,isPlainObject, isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   VelarHookCommand,

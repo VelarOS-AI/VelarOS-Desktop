@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
@@ -195,7 +196,7 @@ class WorkspaceKernelRegistry {
           })
         }
         const newFiles = this.getNewFilePaths(tx)
-        if (!newFiles.isEmpty && this.shouldTrackNewFiles()) {
+        if (!isEmpty(newFiles) && this.shouldTrackNewFiles()) {
           this.newFilesByTransactionId.set(tx.transactionId, newFiles)
         }
       },
@@ -210,7 +211,7 @@ class WorkspaceKernelRegistry {
         this.txPreviewCache.markApplied(result.transactionId)
         const newFiles = this.newFilesByTransactionId.get(result.transactionId) ?? []
         this.newFilesByTransactionId.delete(result.transactionId)
-        if (!newFiles.isEmpty) {
+        if (!isEmpty(newFiles)) {
           await this.trackNewFiles(rootPath, newFiles)
         }
         this.captureLocalHistoryForApply(rootPath, result, log)
@@ -251,7 +252,7 @@ class WorkspaceKernelRegistry {
   }
 
   private emitWorkspaceFilesChangedForApplyResult(rootPath: string, result: ApplyResult): void {
-    if (!this.notifyWorkspaceFilesChanged || result.changedFiles.isEmpty) return
+    if (!this.notifyWorkspaceFilesChanged || isEmpty(result.changedFiles)) return
 
     const sessionId = this.resolveCurrentSessionId()?.trim()
     this.notifyWorkspaceFilesChanged({

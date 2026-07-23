@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
@@ -20,13 +21,13 @@ function clonePromptFeatureOption(
 }
 
 function getPromptFeatureRank(option: ChatInputPromptFeatureGroupOption): number {
-  const candidateIds = !option.featureIds.isEmpty
+  const candidateIds = !isEmpty(option.featureIds)
     ? option.featureIds
     : [option.id as ChatPromptFeatureId]
   const ranks = candidateIds.map((id) => ChatPromptFeatureOrder.indexOf(id))
   const validRanks = ranks.filter((rank) => rank >= 0)
 
-  return !validRanks.isEmpty ? Math.min(...validRanks) : 999_999
+  return !isEmpty(validRanks) ? Math.min(...validRanks) : 999_999
 }
 
 function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPromptFeatureId[] {

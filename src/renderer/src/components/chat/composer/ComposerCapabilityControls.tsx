@@ -8,6 +8,7 @@ import {
   SparkleIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty,isString, isTrue } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import {
   BusinessCascadingMenuItem,
@@ -142,7 +143,7 @@ export function ComposerCapabilityMenuItems({
   menu,
   disabled = false,
 }: ComposerCapabilityMenuItemsProps): Nullable<ReactElement> {
-  if (controls.isEmpty) return null
+  if (isEmpty(controls)) return null
   return (
     <>
       {controls.map((control) => {
@@ -188,7 +189,7 @@ export function ComposerCapabilityControls({
   disabled = false,
 }: ComposerCapabilityControlsProps): Nullable<ReactElement> {
   const visible = controls.filter((control) => control.placement === placement)
-  if (visible.isEmpty) return null
+  if (isEmpty(visible)) return null
   return (
     <div className={styles.providerCapabilityToolbar} data-capability-placement={placement}>
       {visible.map((control) => {

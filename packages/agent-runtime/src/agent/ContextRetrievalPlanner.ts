@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isEmpty, isRecord,isString } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   ChatContextRetrievalHandle,
@@ -56,7 +57,7 @@ function buildMessageSummary(message: SerializedMessage): string {
   const toolNames = message.toolCalls.map((toolCall) => toolCall.toolName)
   const parts = [
     text ? truncate(text, MaxSummaryChars) : null,
-    !toolNames.isEmpty ? `tools: ${[...new Set(toolNames)].join(', ')}` : null,
+    !isEmpty(toolNames) ? `tools: ${[...new Set(toolNames)].join(', ')}` : null,
   ].filter((item): item is string => Boolean(item))
 
   return parts.join(' | ') || `${message.role} message`
@@ -69,7 +70,7 @@ class ContextRetrievalPlanner {
     const handles: ChatContextRetrievalHandle[] = []
 
     input.messages.forEach((message, messageIndex) => {
-      if (!message.textBlocks.isEmpty || !message.toolCalls.isEmpty) {
+      if (!isEmpty(message.textBlocks) || !isEmpty(message.toolCalls)) {
         handles.push({
           id: `message:${messageIndex}`,
           kind: 'message',
@@ -214,7 +215,7 @@ class ContextRetrievalPlanner {
   }
 
   private buildRetrievalIndexText(handles: ChatContextRetrievalHandle[]): LooseOptional<string> {
-    if (handles.isEmpty) return null
+    if (isEmpty(handles)) return null
 
     const lines = [
       DynamicHandlesMarker,

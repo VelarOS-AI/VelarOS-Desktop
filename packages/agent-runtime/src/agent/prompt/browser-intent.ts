@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isPresent } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 
 import { extractLatestUserTextFromMessages } from '../IntentSignals'

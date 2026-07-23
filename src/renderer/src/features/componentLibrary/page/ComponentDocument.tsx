@@ -1,6 +1,7 @@
 import { memo, type ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 
+import { isEmpty } from '@velaros/core'
 import { List } from '@velaros/ui/primitives/layout/List'
 
 import {
@@ -41,9 +42,9 @@ export const ComponentDocument = memo(function ComponentDocument({
   const { section, entry } = listEntry
   const recommendedExamples = getRecommendedUsageExamples(entry)
   const generalExamples = getGeneralUsageExamples(entry)
-  const hasRecommendations = !!entry.recommendations && !entry.recommendations.isEmpty
-  const showRecommendedSection = hasRecommendations || !recommendedExamples.isEmpty
-  const showGeneralSection = !generalExamples.isEmpty
+  const hasRecommendations = !!entry.recommendations && !isEmpty(entry.recommendations)
+  const showRecommendedSection = hasRecommendations || !isEmpty(recommendedExamples)
+  const showGeneralSection = !isEmpty(generalExamples)
   const entryDisplayLabel = resolveComponentLibraryEntryDisplayName(t, entry.id, entry.name)
 
   return (

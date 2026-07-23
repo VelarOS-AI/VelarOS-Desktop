@@ -1,5 +1,6 @@
 import { Children, type ReactNode } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type { AppLocale, StreamExecutionGraphPayload } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
@@ -175,7 +176,7 @@ export function getRuntimeSourceLabel(source: string, locale: AppLocale): string
 }
 
 export function renderBlocks(blocks: ReactNode[], locale: AppLocale): ReactNode {
-  return !blocks.isEmpty ? (
+  return !isEmpty(blocks) ? (
     <Stack gap="sm">{Children.toArray(blocks)}</Stack>
   ) : (
     <Paragraph spacing="none" className={styles.empty}>

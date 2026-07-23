@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 
+import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import {
   shouldSkipProjectDiscoveryDirectory,
   WorkspaceHiddenDirectoryAllowlist,
@@ -147,7 +148,7 @@ class ProjectDiscovery {
         PROJECT_MARKER_NAMES.has(entry.name) ||
         PROJECT_MARKER_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))
     )
-    const isProject = !markerEntries.isEmpty
+    const isProject = !isEmpty(markerEntries)
 
     if (isProject && !args.seenPaths.has(args.currentPath)) {
       args.seenPaths.add(args.currentPath)
@@ -199,7 +200,7 @@ class ProjectDiscovery {
       .map((entry) => (toNullable(entry?.mtimeMs)))
       .filter((value): value is number => isPresent(value) && Number.isFinite(value))
 
-    return !values.isEmpty ? Math.max(...values) : null
+    return !isEmpty(values) ? Math.max(...values) : null
   }
 
   /** 判断目录是否应跳过，例如 node_modules、构建产物或用户排除项。 */
@@ -209,7 +210,7 @@ class ProjectDiscovery {
 
   /** 解析扫描根目录，只保留存在的目录并去重。 */
   private async resolveRoots(rootPaths?: string[]): Promise<string[]> {
-    const roots = !!rootPaths && !rootPaths.isEmpty ? rootPaths : []
+    const roots = !!rootPaths && !isEmpty(rootPaths) ? rootPaths : []
     const resolvedRoots = await Promise.all(
       roots.map(async (rootPath) => {
         const absolutePath = resolve(rootPath)

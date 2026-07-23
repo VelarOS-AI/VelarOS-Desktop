@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty, isFunction, isObject, isPresent,isString, toNullable, truncate } from '@velaros/core'
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   isSubAgentBlockedToolName,
@@ -153,7 +154,7 @@ function resolveSubAgentDelegation(args: ResolveSubAgentDelegationArgs): AgentDe
 
   const targetRoleId = args.opts.roleId ?? 'operator'
   return {
-    title: args.task.truncate(60),
+    title: truncate(args.task, 60),
     objective: args.task,
     targetRoleId,
     authorizedContext: args.opts.context?.trim(),
@@ -172,7 +173,7 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
     '你只能基于下方授权上下文和授权工具分类完成任务，不要自行扩展边界。',
     `目标角色：${contract.targetRoleId}`,
     `期望产出：${contract.expectedOutput}`,
-    !contract.authorizedToolCategories.isEmpty
+    !isEmpty(contract.authorizedToolCategories)
       ? `授权工具分类：${contract.authorizedToolCategories.join(', ')}`
       : '授权工具分类：未额外收缩，使用该角色默认可用能力',
     contract.authorizedContext ? `授权上下文：\n${contract.authorizedContext}` : null,
@@ -184,7 +185,7 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
 
 /** 根据委派合约和目标角色收窄子 Agent 的工具及类别边界。 */
 function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentToolScope {
-  const hasExplicitAuthorizedCategories = !args.delegation.authorizedToolCategories.isEmpty
+  const hasExplicitAuthorizedCategories = !isEmpty(args.delegation.authorizedToolCategories)
   const authorizedToolNames = [
     ...new Set(
       (args.authorizedToolNames ?? [])
@@ -192,7 +193,7 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
         .filter((toolName) => toolName && !isSubAgentBlockedToolName(toolName))
     ),
   ]
-  const hasExplicitAuthorizedTools = !authorizedToolNames.isEmpty
+  const hasExplicitAuthorizedTools = !isEmpty(authorizedToolNames)
   const authorizedToolCategories = args.delegation.authorizedToolCategories.filter(
     (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
   )
@@ -212,7 +213,7 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
       ResidentControlToolNames.includes(toolName as (typeof ResidentControlToolNames)[number])
     )
   })
-  if (!authorizedToolCategories.isEmpty && allowedTools.isEmpty) {
+  if (!isEmpty(authorizedToolCategories) && isEmpty(allowedTools)) {
     throw new AppError(
       'VALIDATION',
       `目标角色 ${args.roleResolution.label} 当前拿不到请求的工具分类：${authorizedToolCategories.join(', ')}`
@@ -290,7 +291,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
       (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
     )
 
-    if (expandedCategories.isEmpty) return {
+    if (isEmpty(expandedCategories)) return {
         enabled: false,
         approved: false,
         reason,
@@ -300,7 +301,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
         message: '没有请求任何工具分类。',
       }
 
-    if (requestedCategories.isEmpty) return {
+    if (isEmpty(requestedCategories)) return {
         enabled: false,
         approved: false,
         reason,
@@ -328,7 +329,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     const approvedCategories = requestedCategories.filter(
       (categoryId) => !decision.skippedCategories.includes(categoryId)
     )
-    if (!approvedCategories.isEmpty) {
+    if (!isEmpty(approvedCategories)) {
       approvedCategories.forEach((categoryId) => allowedCategorySet.add(categoryId))
       expandAllowedToolsForCategories(approvedCategories)
       args.parentCtx.codingSession.enableToolCategories(approvedCategories, reason)
@@ -336,7 +337,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
 
     return {
       ...decision,
-      enabled: !approvedCategories.isEmpty,
+      enabled: !isEmpty(approvedCategories),
       requestedCategories: expandedCategories,
       enabledCategories: args.parentCtx.codingSession.getEnabledToolCategories(),
       skippedCategories: [...blockedCategories, ...decision.skippedCategories],
@@ -376,7 +377,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
         })
         .filter(
           (category) =>
-            !isBlockedSubAgentToolCategory(category.category.id) && !category.tools.isEmpty
+            !isBlockedSubAgentToolCategory(category.category.id) && !isEmpty(category.tools)
         )
     },
     getEnabledToolCategories: () => [...allowedCategorySet],

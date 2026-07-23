@@ -1,5 +1,6 @@
 import type { LanguageModel, ModelMessage, TextStreamPart, ToolSet } from 'ai'
 
+import { isEmpty, isNotNull, isNull,isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -47,6 +48,7 @@ import { readGeneratedFilePayload, readSourcePayload } from './stream/generated-
 import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 import {
   compileProviderSendRequest,
+  ContextAttentionSessionRegistry,
   type ContextPayloadStore,
   ProviderRequestCompiler,
 } from './context'
@@ -174,7 +176,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
-  private readonly requestCompiler = new ProviderRequestCompiler()
+  private readonly requestCompiler: ProviderRequestCompiler
   private readonly log = logRuntime.tag('QueryTurn')
   private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'query')
   private readonly prefixShapeTracker = new KernelPrefixShapeTracker()
@@ -182,9 +184,12 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry<TToolContext>,
     private readonly turnHistoryHelper: AgentTurnHistoryHelper,
+    /** 注意力路由会话状态登记处（宿主级单实例，跨回合粘滞/回学/回放共享一份）。 */
+    private readonly contextAttentionSessions: ContextAttentionSessionRegistry = new ContextAttentionSessionRegistry(),
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
+    this.requestCompiler = new ProviderRequestCompiler(this.contextAttentionSessions)
   }
 
   public async executeQueryTurn(
@@ -682,7 +687,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           currentText = ''
         }
         const hasPendingToolCalls = pendingToolInputDrafts.size > 0
-        if (!assistantContent.isEmpty || hasPendingToolCalls) {
+        if (!isEmpty(assistantContent) || hasPendingToolCalls) {
           onInterruptedPartial?.({
             assistantContent: assistantContent.map((part) => ({ ...part })),
             hasPendingToolCalls,
@@ -845,7 +850,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     if (recoveryAttempts >= MaxQueryStreamContinuationRecoveryAttempts) return false
     // 已接受的 tool call 可能已经产生副作用且没有完整 tool-result，不能自动重放。
     if (turnState.hasToolUse) return false
-    if (partial.assistantContent.isEmpty && !partial.hasPendingToolCalls) return false
+    if (isEmpty(partial.assistantContent) && !partial.hasPendingToolCalls) return false
     return this.connectionRetryHelper.isTransientConnectionError(AppError.from(error))
   }
 
@@ -981,14 +986,14 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     if (!reducer || !args.onProviderTurnSnapshot) return
     if (
       options.requirePendingTools &&
-      reducer.pendingToolCallIds().isEmpty &&
+      isEmpty(reducer.pendingToolCallIds()) &&
       !reducer.hasDiagnostics()
     )
       return
 
     try {
       const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
-      if (!completion.interruptedToolCallIds.isEmpty) {
+      if (!isEmpty(completion.interruptedToolCallIds)) {
         this.log.warn('provider turn snapshot interrupted pending tools', {
           toolCallIds: completion.interruptedToolCallIds,
         })

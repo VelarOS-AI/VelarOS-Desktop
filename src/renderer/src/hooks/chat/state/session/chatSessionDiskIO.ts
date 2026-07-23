@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,isObject, isString, Log } from '@velaros/core'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { ChatFolderRegistrySnapshot } from '@velaros/core/types'
 
@@ -103,7 +104,7 @@ function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
 function isFlatWorkspaceSessionRecord(value: unknown): boolean {
   if (!value || !isObject(value)) return false
   const record = value as Record<string, unknown>
-  return isString(record.id) && !record.id.trim().isBlank
+  return isString(record.id) && !isBlank(record.id.trim())
 }
 
 export async function loadStartupSessionFromDisk(
@@ -143,7 +144,7 @@ export async function loadAllSessionsFromDisk(
     markChatStartup('chat-all-sessions:request')
     const result = await rendererIpc.chat.loadAllSessionStates()
     markChatStartup('chat-all-sessions:response')
-    if (!result.ok || result.data.isEmpty) return null
+    if (!result.ok || isEmpty(result.data)) return null
 
     const sessions = result.data.flatMap(({ data }) => {
       const session = restoreSessionDataFromDisk(data)
@@ -151,7 +152,7 @@ export async function loadAllSessionsFromDisk(
     })
 
     const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
-    if (startupSessions.isEmpty) return null
+    if (isEmpty(startupSessions)) return null
 
     const pendingReconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
     const reconciled = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)

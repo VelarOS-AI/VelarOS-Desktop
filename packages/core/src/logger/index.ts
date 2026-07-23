@@ -1,6 +1,6 @@
 export { LogAssertionError, LogError } from './errors'
 export { Loggable,Logger } from './Logger'
-export { LoggerFactory,logRuntime } from './manager'
+export { logRuntime as Log,LoggerFactory,logRuntime } from './manager'
 export { LogRuntime } from './runtime'
 export { createCallbackTransport, createMemoryTransport } from './transports'
 export type {

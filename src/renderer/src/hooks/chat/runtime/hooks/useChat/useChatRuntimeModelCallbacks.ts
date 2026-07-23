@@ -1,5 +1,6 @@
 import type { MutableRefObject } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   type ChatConfig,
@@ -81,7 +82,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
       features: ChatPromptFeatureId[],
       sessionId: string
     ): void => {
-      if (features.isEmpty) return
+      if (isEmpty(features)) return
 
       // 会话执行模式粘性与草稿同步开启，后续 send 省略 promptFeatures 时回落值保持一致。
       updateChatSession(sessionId, (session) => ({
@@ -101,7 +102,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
 
   const emitPromptFeaturesDisabled = useMemoizedFn(
     (features: ChatPromptFeatureId[], sessionId: string): void => {
-      if (features.isEmpty) return
+      if (isEmpty(features)) return
 
       // 双通道:window 事件只对当前活跃会话生效(桥按 sessionId 过滤);待办账本兜住
       // 非活跃会话(后台批准提案),用户切回时由 composer surface 消费并剥除草稿 feature。

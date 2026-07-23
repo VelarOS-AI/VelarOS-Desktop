@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchLanguageServiceDocumentSymbol,
@@ -73,7 +74,7 @@ export function useWorkbenchLanguageServiceInsights({
 
   useEffect(() => {
     const root = contextRef.current.projectRoot
-    if (!root || diagnosticTargets.isEmpty) {
+    if (!root || isEmpty(diagnosticTargets)) {
       setDiagnosticsByPath(new Map())
       setDiagnosticsPendingPaths(new Set())
       return undefined

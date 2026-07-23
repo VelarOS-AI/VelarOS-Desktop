@@ -1,3 +1,5 @@
+import { isPresent } from '@velaros/core'
+
 import type { PromptSegmentDefinition } from '../registry'
 
 import { hasRuntimeTool, PromptSegmentPriority, type RuntimePromptSnapshot } from './shared'

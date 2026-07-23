@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import { id } from "../utils/id.js";
 
 /** 覆盖事务将要修改的相对路径的内存锁。 */
@@ -22,7 +24,7 @@ export class LockManager {
   public async lock(paths: string[], owner: string): Promise<WorkspaceLock> {
     const normalized = [...new Set(paths)].sort();
     const lock: WorkspaceLock = { lockId: id("lock"), owner, paths: normalized, createdAt: Date.now() };
-    if (normalized.isEmpty) return lock;
+    if (isEmpty(normalized)) return lock;
 
     return new Promise<WorkspaceLock>((resolve) => {
       this.queue.push({ lock, resolve });

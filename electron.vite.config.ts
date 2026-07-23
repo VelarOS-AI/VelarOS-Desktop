@@ -60,6 +60,7 @@ export default defineConfig(({ mode }) => {
             '@velaros/computer-tools',
             '@velaros/core',
             '@velaros/ipc',
+            '@velaros/kernel-protocol',
             '@velaros/model-runtime',
             '@velaros/memory',
             '@velaros/office-tools',

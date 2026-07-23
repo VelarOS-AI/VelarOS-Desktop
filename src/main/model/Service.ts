@@ -1,3 +1,4 @@
+import { isArray, isBlank, isEmpty, isObject, isPresent, isString, Log, optionalWhen, optionalWhenLazy } from '@velaros/core'
 import {
   getModelProviderManifest,
   getProviderModelLabel,
@@ -77,7 +78,7 @@ class ModelService {
         baseURL: request.baseURL,
       })
 
-      if (!request.apiKey.isBlank || manifest.apiKeyOptional) {
+      if (!isBlank(request.apiKey) || manifest.apiKeyOptional) {
         try {
           const models = await this.listRemoteProviderModels(
             request,
@@ -85,7 +86,7 @@ class ModelService {
             manifest.validationKind
           )
 
-          if (!models.isEmpty) {
+          if (!isEmpty(models)) {
             this.log.info('provider models resolved from remote catalog', {
               provider,
               count: models.length,
@@ -138,7 +139,7 @@ class ModelService {
   ): Promise<{ ok: boolean; message: Nullable<string> }> {
     // apiKey 必填的 provider 如果没填，直接返回不可用，不发网络请求。
     const manifest = getModelProviderManifest(request.provider)
-    if (request.apiKey.isBlank && !manifest.apiKeyOptional) return { ok: false, message: null }
+    if (isBlank(request.apiKey) && !manifest.apiKeyOptional) return { ok: false, message: null }
 
     const baseURL = resolveChatBaseURL({
       provider: request.provider,
@@ -146,7 +147,7 @@ class ModelService {
     })
 
     if (manifest.validationKind === 'custom-adapter-source') {
-      if ((request.adapter?.source ?? '').isBlank)
+      if (isBlank(request.adapter?.source ?? ''))
         return { ok: false, message: '请先上传 Custom Adapter JS 文件。' }
 
       try {
@@ -234,7 +235,7 @@ class ModelService {
         ...request,
         baseURL,
       })
-      if (models.isEmpty)
+      if (isEmpty(models))
         return this.createPresetProviderModelCatalog(request.provider, fetchedAt, request.purpose)
 
       this.log.info('provider script models resolved from local script', {
@@ -385,7 +386,7 @@ class ModelService {
           isString(modelRecord.displayName),
           modelRecord.displayName as string
         )
-        return id.isBlank ? [] : [{ id, label }]
+        return isBlank(id) ? [] : [{ id, label }]
       })
     }
 
@@ -397,7 +398,7 @@ class ModelService {
       const label = isString(modelRecord.display_name)
         ? modelRecord.display_name
         : optionalWhen(isString(modelRecord.displayName), modelRecord.displayName as string)
-      return id.isBlank ? [] : [{ id, label }]
+      return isBlank(id) ? [] : [{ id, label }]
     })
   }
 
@@ -432,7 +433,7 @@ class ModelService {
           headers: [
             ...optionalHeader(
               'Authorization',
-              optionalWhenLazy(!request.apiKey.isBlank, () => `Bearer ${request.apiKey}`)
+              optionalWhenLazy(!isBlank(request.apiKey), () => `Bearer ${request.apiKey}`)
             ),
             ['Content-Type', 'application/json'],
             ['HTTP-Referer', this.websiteOrigin],
@@ -447,7 +448,7 @@ class ModelService {
           headers: [
             ...optionalHeader(
               'Authorization',
-              optionalWhenLazy(!request.apiKey.isBlank, () => `Bearer ${request.apiKey}`)
+              optionalWhenLazy(!isBlank(request.apiKey), () => `Bearer ${request.apiKey}`)
             ),
             ['Content-Type', 'application/json'],
           ],
@@ -511,7 +512,7 @@ class ModelService {
       )
         return invalidLabel
 
-      return text.isBlank ? `HTTP ${status}` : text.slice(0, 160)
+      return isBlank(text) ? `HTTP ${status}` : text.slice(0, 160)
     }
   }
 

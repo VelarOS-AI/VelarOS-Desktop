@@ -6,6 +6,7 @@ import {
   type CloakBrowserRuntimeSpec,
 } from '@velaros/browser-runtime'
 import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros/computer-runtime'
+import { isBlank,isPresent, optionalWhen } from '@velaros/core'
 import type {
   AppResourcePluginCapability,
   AppResourcePluginCatalog,
@@ -268,7 +269,7 @@ class AppResourcePluginService {
       fallbackAvailable,
       audience: descriptor.audience,
       publisher: descriptor.publisher,
-      upstreamUrl: optionalWhen(!descriptor.upstreamUrl.isBlank, descriptor.upstreamUrl),
+      upstreamUrl: optionalWhen(!isBlank(descriptor.upstreamUrl), descriptor.upstreamUrl),
       capabilities: this.describeCapabilities(descriptor, { installed, enabled }),
     }
 

@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useMemo } from 'react'
 
+import { isBlank, isEmpty,last, optionalWhen } from '@velaros/core'
 import type {
   AppLocale,
   ChatMessage,
@@ -61,8 +62,8 @@ export interface UseChatConversationViewModelReturn {
 }
 
 export function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): boolean {
-  const lastBlock = message?.blocks.last
-  return message?.role === 'assistant' && lastBlock?.type === 'thinking' && !lastBlock.text.isBlank
+  const lastBlock = last(message?.blocks ?? [])
+  return message?.role === 'assistant' && lastBlock?.type === 'thinking' && !isBlank(lastBlock.text)
 }
 
 function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMessage> {
@@ -102,12 +103,12 @@ export function useChatConversationViewModel({
     model: billingModel.model,
   }
   const stableWorkspaceRoots = workspaceRoots.length === 0 ? EmptyWorkspaceRoots : workspaceRoots
-  const lastMessage = messages.last
-  const lastBlock = lastMessage?.blocks.last
-  const lastQueuedMessage = queuedMessages.last
+  const lastMessage = last(messages)
+  const lastBlock = last(lastMessage?.blocks ?? [])
+  const lastQueuedMessage = last(queuedMessages)
   const lastOutboundMessage = findLastUserMessage(queuedMessages) ?? findLastUserMessage(messages)
-  const lastStickyDockItem = runtime.stickyDockItems.last
-  const lastAwaitingConfirmationUserActionCard = runtime.awaitingConfirmationUserActionCards.last
+  const lastStickyDockItem = last(runtime.stickyDockItems)
+  const lastAwaitingConfirmationUserActionCard = last(runtime.awaitingConfirmationUserActionCards)
   const scrollScopeKey = resolveChatConversationScrollScopeKey(currentSession)
   const scrollKey = [
     scrollScopeKey,
@@ -131,7 +132,7 @@ export function useChatConversationViewModel({
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
     currentSession.workerThreads.length,
-    currentSession.workerThreads.last?.updatedAt ?? '',
+    last(currentSession.workerThreads)?.updatedAt ?? '',
   ].join(':')
   const autoScrollResetKey = [
     scrollScopeKey,
@@ -170,8 +171,8 @@ export function useChatConversationViewModel({
     [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, stableWorkspaceRoots, trace]
   )
   const streamingAssistantMessage = optionalWhen(
-    isStreaming && messages.last?.role === 'assistant',
-    messages.last
+    isStreaming && last(messages)?.role === 'assistant',
+    last(messages)
   )
   const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
   // 思考块流式时，取其首句/小标题当阶段名，盖过默认的「思考中」；否则回退到 trace 摘要。
@@ -219,7 +220,7 @@ export function useChatConversationViewModel({
     ...conversationWorkspaceState,
     ...conversationPaginationState,
   }
-  const isLanding = messages.isEmpty && queuedMessages.isEmpty && !isStreaming
+  const isLanding = isEmpty(messages) && isEmpty(queuedMessages) && !isStreaming
 
   return {
     conversationState,

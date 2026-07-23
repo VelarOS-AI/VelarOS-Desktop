@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { CheckCircleIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
+import { isEmpty } from '@velaros/core'
 import type { ScheduledTaskRun, ScheduledTaskRunStatus } from '@velaros/core/types'
 import { Spin } from '@velaros/ui/primitives/display/Spin'
 
@@ -62,7 +63,7 @@ export function ScheduledTaskRunHistory({
       </div>
     )
 
-  if (runs.isEmpty)
+  if (isEmpty(runs))
     return (
       <div className={cx('runHistory')}>
         <span className={cx('sectionDescription')}>{t('tasksPage.noRuns')}</span>

@@ -8,6 +8,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 
+import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'

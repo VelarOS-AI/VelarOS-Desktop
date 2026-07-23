@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 
+import { AppError,isBlank } from '@velaros/core'
 import { getModelProviderManifest, getResolvedProviderModel } from '@velaros/core/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros/core/types'
 
@@ -78,7 +79,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
       )
 
       if (
-        runtimeConfig.apiKey.isBlank &&
+        isBlank(runtimeConfig.apiKey) &&
         !getModelProviderManifest(runtimeConfig.provider).apiKeyOptional
       ) {
         setProviderValidationStates((previous) => ({
@@ -129,7 +130,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
       } catch (validationError: any) {
         const message =
           AppError.getMessage(validationError)
-        const nextMessage = message.isBlank
+        const nextMessage = isBlank(message)
           ? tLatest.current('settings.providerValidationInvalid')
           : message
 
@@ -161,7 +162,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
     ): void => {
       const signature = getProviderValidationSignature(provider, apiKey, baseURL)
 
-      if (apiKey.isBlank && !getModelProviderManifest(provider).apiKeyOptional) {
+      if (isBlank(apiKey) && !getModelProviderManifest(provider).apiKeyOptional) {
         applyProviderValidationState(provider, apiKey, baseURL, {
           status: 'idle',
           message: null,

@@ -6,6 +6,7 @@
  */
 import { RRule } from 'rrule'
 
+import { isBlank, isPresent, toNullable } from '@velaros/core'
 import type { ScheduledTaskProposal, ScheduledTaskSchedule } from '@velaros/core/types'
 
 /** 表单里 schedule 的模式。常用按钮会落到 RRULE，interval 保留固定间隔语义。 */
@@ -88,7 +89,7 @@ export function stripRRulePrefix(value: string): string {
  */
 export function isValidRRuleBody(value: string): boolean {
   const normalized = stripRRulePrefix(value)
-  if (normalized.isBlank) return false
+  if (isBlank(normalized)) return false
   try {
     RRule.fromString(normalized)
     return true
@@ -109,7 +110,7 @@ export function timestampToDateTimeLocal(ts: Nullable<number>): string {
 
 /** `<input type="datetime-local">` 的值 → 毫秒时间戳（宿主本地墙钟）；空/非法返回 null。 */
 export function dateTimeLocalToTimestamp(value: string): Nullable<number> {
-  if (value.isBlank) return null
+  if (isBlank(value)) return null
   const ms = new Date(value).getTime()
   return Number.isFinite(ms) ? ms : null
 }
@@ -223,7 +224,7 @@ export function proposalToScheduleDraft(proposal: ScheduledTaskProposal): {
 function trimNullableStringToNonBlank(value: Nullable<string> | undefined): Nullable<string> {
   if (!isPresent(value)) return null
   const trimmed = value.trim()
-  return trimmed.isBlank ? null : trimmed
+  return isBlank(trimmed) ? null : trimmed
 }
 
 /** 表单草稿转换为持久化 schedule；调用方负责保证草稿数值已校验。 */

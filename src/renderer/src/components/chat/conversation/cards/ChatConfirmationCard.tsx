@@ -1,6 +1,7 @@
 import { memo, type ReactElement, useMemo } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
 
+import { isBlank, isEmpty, toNullable } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Label } from '@velaros/ui/primitives/display/Label'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
@@ -31,7 +32,7 @@ function getMessageLines(message: Nullable<string>): string[] {
 
   for (const line of (message ?? '').split('\n')) {
     const trimmedLine = line.trim()
-    if (!trimmedLine.isEmpty) lines.push(trimmedLine)
+    if (!isEmpty(trimmedLine)) lines.push(trimmedLine)
   }
 
   return lines
@@ -40,14 +41,14 @@ function getMessageLines(message: Nullable<string>): string[] {
 function readPrefixedLine(lines: string[], prefix: string): Nullable<string> {
   const line = lines.find((candidate) => candidate.startsWith(prefix))
   const value = line?.slice(prefix.length).trim()
-  return value && !value.isBlank ? value : null
+  return value && !isBlank(value) ? value : null
 }
 
 function parseInstallConfirmationMessage(
   message: Nullable<string>
 ): Nullable<InstallConfirmationDetail> {
   const lines = getMessageLines(message)
-  const title = lines.find((line) => !line.isBlank)
+  const title = lines.find((line) => !isBlank(line))
 
   if (title !== '系统工具安装申请') return null
 
@@ -86,7 +87,7 @@ function formatConfirmationDescription({
 }): string {
   const lines = getMessageLines(message)
 
-  if (lines.isEmpty) return fallback
+  if (isEmpty(lines)) return fallback
 
   if (lines[0] === '模型请求加载按需能力。') {
     const plugin = readPrefixedLine(lines, '插件：')

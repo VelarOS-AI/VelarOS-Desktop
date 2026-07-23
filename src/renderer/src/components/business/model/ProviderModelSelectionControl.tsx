@@ -1,6 +1,7 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
 
+import { isEmpty,toNullable } from '@velaros/core'
 import type { ChatProviderId } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -54,7 +55,7 @@ function ProviderModelSelectionControlImpl({
   const activeProviderOption = toNullable(
     providers.find((option) => option.value === effectiveActiveProvider)
   )
-  const isDisabled = disabled || providers.isEmpty
+  const isDisabled = disabled || isEmpty(providers)
 
   return (
     <BusinessCascadingMenu

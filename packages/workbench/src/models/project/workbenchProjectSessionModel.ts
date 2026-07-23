@@ -1,3 +1,4 @@
+import { isArray,Log } from '@velaros/core'
 import {
   isRecord,
   readNumberScalar as readNumber,

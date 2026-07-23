@@ -2,6 +2,8 @@ import React, { memo } from 'react'
 import { CheckIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
+import { isPresent } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 export type StepStatus = 'wait' | 'process' | 'finish' | 'error'
 

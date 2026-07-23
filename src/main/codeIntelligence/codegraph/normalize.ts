@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from 'node:path'
 
+import { isArray, isFiniteNumber, isNotNull } from '@velaros/core'
 import type {
   CodeEdge,
   CodeEdgeKind,

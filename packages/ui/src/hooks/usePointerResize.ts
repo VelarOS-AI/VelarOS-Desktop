@@ -1,5 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, useCallback } from 'react'
 
+import { isFunction } from '@velaros/core'
+
 export interface PointerResizeMove {
   deltaX: number
   deltaY: number

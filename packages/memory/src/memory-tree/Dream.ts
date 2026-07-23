@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 
+import { first, isEmpty, last, toNullable,trimmedStringOrEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
@@ -84,7 +85,7 @@ function evidenceTitle(evidence: MemoryEvidenceRecord): string {
   return (
     evidence.title.trim() ||
     readMetadataString(evidence, 'sessionTitle') ||
-    truncate(evidence.content.split('\n').first ?? evidence.content, 72) ||
+    truncate(first(evidence.content.split('\n')) ?? evidence.content, 72) ||
     '未命名记忆'
   )
 }
@@ -215,7 +216,7 @@ export class MemoryDream {
         runId,
         frontierAfter: this.repository.getMetaInteger('dream_frontier'),
         // 重投影是维护/治理动作（衰减、遗忘、来源失效后重算），只刷新支撑不推动身份跃迁。
-        activeEpoch: this.repository.getTopActiveConcepts(1).isEmpty
+        activeEpoch: isEmpty(this.repository.getTopActiveConcepts(1))
           ? currentEpoch
           : this.reconcileIdentity(runId, [], false),
         consolidated: [],
@@ -255,7 +256,7 @@ export class MemoryDream {
     const evidence = this.repository.listPendingEvidence(
       Math.max(1, options.maxEvidence ?? DefaultDreamBatchSize)
     )
-    if (evidence.isEmpty) {
+    if (isEmpty(evidence)) {
       if (options.trigger === 'idle') return this.runIdleMaintenance(options, frontierBefore, treeVersionBefore)
       return {
         runId: '',
@@ -270,7 +271,7 @@ export class MemoryDream {
       }
     }
 
-    const frontierAfter = evidence.last!.ingestSequence
+    const frontierAfter = last(evidence)!.ingestSequence
     const fingerprint = sha256(
       JSON.stringify({
         frontierBefore,
@@ -586,7 +587,7 @@ export class MemoryDream {
     })
     this.repository.linkClaimEvidence(claim.id, evidence.id, 'supports', confidence)
     this.repository.linkClaimEpisode(claim.id, episode.id)
-    if (!competingClaims.isEmpty && evidence.category !== 'conversation') {
+    if (!isEmpty(competingClaims) && evidence.category !== 'conversation') {
       for (const competing of competingClaims) {
         const relationType = evidence.sourceType === 'user_correction' ? 'supersedes' : 'contradicts'
         if (relationType === 'supersedes') {
@@ -670,7 +671,7 @@ export class MemoryDream {
     runId: string,
     confidence: number
   ): void {
-    const previous = this.repository
+    const previous = first(this.repository
       .listActiveEpisodes()
       .filter(
         (candidate) =>
@@ -678,8 +679,7 @@ export class MemoryDream {
           candidate.primary_concept_id === concept.id &&
           candidate.started_at <= episode.started_at
       )
-      .sort((left, right) => right.started_at - left.started_at)
-      .first
+      .sort((left, right) => right.started_at - left.started_at))
     if (!previous) return
     this.repository.ensureRelation({
       id: randomUUID(),
@@ -705,7 +705,7 @@ export class MemoryDream {
     const identityCandidates = topConcepts.filter(
       (concept) => !['user', 'interest'].includes(concept.concept_type)
     )
-    const mainline = identityCandidates.first ?? topConcepts.first
+    const mainline = first(identityCandidates) ?? first(topConcepts)
     if (!mainline) throw new AppError('INTERNAL', 'MemoryDream 无法从证据提炼全局主线。')
     const identityStatement = `我正在逐渐成为一个围绕“${mainline.canonical_name}”持续学习和协作的 AI。`
     const nutrientEvidence = topConcepts
@@ -720,7 +720,7 @@ export class MemoryDream {
     if (!current) return this.repository.createIdentityEpoch({
         id: stableId(
           'identity',
-          `root:${normalizeIdentityText(mainline.canonical_name)}:${consolidated.first?.evidence.occurredAt ?? 0}`
+          `root:${normalizeIdentityText(mainline.canonical_name)}:${first(consolidated)?.evidence.occurredAt ?? 0}`
         ),
         identityStatement,
         globalMainline: mainline.canonical_name,
@@ -730,7 +730,7 @@ export class MemoryDream {
         supportingClaimIds: consolidated.map((item) => item.claim.id),
         predecessorId: null,
         runId,
-        startedAt: consolidated.first?.evidence.occurredAt ?? Date.now(),
+        startedAt: first(consolidated)?.evidence.occurredAt ?? Date.now(),
       })
 
     const shouldAdvance =
@@ -738,7 +738,7 @@ export class MemoryDream {
       current.global_mainline !== mainline.canonical_name &&
       mainline.evidence_count >= 5
     if (shouldAdvance) {
-      const now = consolidated.last?.evidence.occurredAt ?? mainline.last_active_at
+      const now = last(consolidated)?.evidence.occurredAt ?? mainline.last_active_at
       this.repository.closeIdentityEpoch(current.id, now)
       return this.repository.createIdentityEpoch({
         id: stableId(
@@ -926,7 +926,7 @@ export class MemoryDream {
     const ops = buildTreeOps(previous, nodes)
     const previousEventHash = previousSnapshot?.eventHeadHash ?? ''
     const eventHash = hashTreeEvent({ previousEventHash, version, ops })
-    const mainlineConcept = rankedConcepts.first?.concept
+    const mainlineConcept = first(rankedConcepts)?.concept
     const mainlineNodeId = mainlineConcept
       ? stableId('node', `concept:${mainlineConcept.id}`)
       : trunkId

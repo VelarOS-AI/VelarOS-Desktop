@@ -1,6 +1,7 @@
 import { memo, type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, QuestionIcon } from '@phosphor-icons/react'
 
+import { first, isEmpty,toNullable } from '@velaros/core'
 import type { RunProfileSelectionId } from '@velaros/core/types'
 import type { ReasoningLevel } from '@velaros/core/types/team'
 import { cn } from '@velaros/ui/lib/cn'
@@ -111,7 +112,7 @@ function resolveVisibleProviderModel(
 
   if (providerOption.models.some((option) => option.value === candidate)) return candidate
 
-  return providerOption.defaultModel || providerOption.models.first?.value || candidate
+  return providerOption.defaultModel || first(providerOption.models)?.value || candidate
 }
 
 function MenuSectionHeader({ label, hint }: { label: string; hint: string }): ReactElement {
@@ -189,13 +190,13 @@ function ComposerModelRunSelectorImpl({
     (control) => control.placement === 'model-menu'
   )
   const disabled =
-    (!modelSelector || modelSelector.disabled || modelSelector.providers.isEmpty) &&
+    (!modelSelector || modelSelector.disabled || isEmpty(modelSelector.providers)) &&
     (!runProfile || runProfile.disabled) &&
     (!reasoning || reasoning.disabled) &&
     (!thinkingDepth || thinkingDepth.disabled) &&
     (!thinkingVisibility || thinkingVisibility.disabled) &&
     (!pureChat || pureChat.disabled) &&
-    (modelMenuCapabilityControls.isEmpty ||
+    (isEmpty(modelMenuCapabilityControls) ||
       modelMenuCapabilityControls.every((control) => control.disabled))
   const handleOpenChange = useCallback((nextOpen: boolean): void => {
     setOpen(nextOpen)
@@ -346,7 +347,7 @@ function ComposerModelRunSelectorImpl({
                       title={
                         providerOption.description || `${providerOption.label} / ${modelLabel}`
                       }
-                      disabled={modelSelector.disabled || providerOption.models.isEmpty}
+                      disabled={modelSelector.disabled || isEmpty(providerOption.models)}
                       trailing={<CaretRightIcon size={12} className={menu.classes.disclosure} />}
                     />
                   )

@@ -5,6 +5,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useControlledBrowserSurface } from '@velaros/browser-composition'
+import { isEmpty,isObject, isString, isTrue, Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -906,7 +907,7 @@ export function useStandaloneWorkbenchPageModel(
     entries: readonly WorkbenchChatFileChangeEntry[]
   ): Promise<void> {
     const activeProject = workbench.activeProject
-    if (!activeProject || entries.isEmpty) return
+    if (!activeProject || isEmpty(entries)) return
 
     const entry = findFileChangeReviewEntry({
       activeProjectRoot: activeProject.rootPath,

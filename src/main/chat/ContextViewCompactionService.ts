@@ -13,6 +13,7 @@ import {
   type SemanticSummaryResult,
   summarizeOlderHistoryWithTitle,
 } from '@velaros/agent-runtime'
+import { isArray, isBlank, isEmpty, isPresent, isString, Log, toNullable, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatCompactContextRequest,
@@ -175,7 +176,7 @@ class ContextViewCompactionService {
       history,
       contextUsageOptions
     )
-    if (history.isEmpty)
+    if (isEmpty(history))
       return {
         compacted: false,
         view: null,
@@ -423,7 +424,7 @@ class ContextViewCompactionService {
     })
     const semanticSummary = semanticResolution.summary
     const summaryBody = semanticSummary?.summary
-    if (!isPresent(summaryBody) || summaryBody.isBlank)
+    if (!isPresent(summaryBody) || isBlank(summaryBody))
       return {
         result: null,
         diagnostic: semanticResolution.diagnostic,
@@ -645,16 +646,16 @@ class ContextViewCompactionService {
 
     if (isString(result)) {
       const summary = result.trim()
-      return summary.isBlank ? null : { summary, title: null }
+      return isBlank(summary) ? null : { summary, title: null }
     }
 
     const summary = result.summary.trim()
-    if (summary.isBlank) return null
+    if (isBlank(summary)) return null
 
     const title = isString(result.title) ? result.title.replace(/\s+/g, ' ').trim() : ''
     return {
       summary,
-      title: title.isBlank ? null : title.truncate(40),
+      title: isBlank(title) ? null : truncate(title, 40),
     }
   }
 

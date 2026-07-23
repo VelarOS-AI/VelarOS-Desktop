@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { isEmpty, toNullable,truncate } from '@velaros/core'
 import type {
   ActiveContextGovernanceReport,
   AppLocale,
@@ -41,7 +42,7 @@ function renderRetrievalHandles(
   contextView: ChatSessionContextView,
   locale: AppLocale
 ): ReactNode {
-  if (contextView.retrievalHandles.isEmpty) return (
+  if (isEmpty(contextView.retrievalHandles)) return (
       <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
@@ -63,7 +64,7 @@ function renderRetrievalHandles(
 }
 
 function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLocale): ReactNode {
-  if (contextView.evidenceLedger.isEmpty) return (
+  if (isEmpty(contextView.evidenceLedger)) return (
       <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
@@ -78,7 +79,7 @@ function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLoc
           badge={record.importance}
           meta={`${record.kind} · ${record.lifecycle} · ${record.freshness ?? 'unknown'}`}
           path={record.path}
-          excerpt={record.excerpt ? record.excerpt.truncate(520) : undefined}
+          excerpt={record.excerpt ? truncate(record.excerpt, 520) : undefined}
         />
       ))}
     </div>
@@ -91,7 +92,7 @@ function renderContextViewVersions(
   locale: AppLocale,
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
-  if (contextViews.isEmpty) return (
+  if (isEmpty(contextViews)) return (
       <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
@@ -293,7 +294,7 @@ function buildContextViewContent(
     ),
     renderSection(
       translateMessage(locale, 'debug.contextViewDroppedRanges'),
-      !contextView.droppedRanges.isEmpty ? (
+      !isEmpty(contextView.droppedRanges) ? (
         renderValueBlock(contextView.droppedRanges)
       ) : (
         <Paragraph spacing="none" className={contextStyles.empty}>
@@ -304,7 +305,7 @@ function buildContextViewContent(
     ),
     renderSection(
       translateMessage(locale, 'debug.contextViewDebugTrace'),
-      !contextView.debugTrace.isEmpty ? (
+      !isEmpty(contextView.debugTrace) ? (
         renderValueBlock(contextView.debugTrace)
       ) : (
         <Paragraph spacing="none" className={contextStyles.empty}>

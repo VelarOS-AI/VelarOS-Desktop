@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ActiveContextArtifact,
@@ -159,7 +160,7 @@ export const PromptSegmentPriority = {
 } as const
 
 export function formatLabelList(labels: string[]): string {
-  return !labels.isEmpty ? labels.join('、') : '无'
+  return !isEmpty(labels) ? labels.join('、') : '无'
 }
 
 export function hasPromptFeatureLabel(snapshot: RuntimePromptSnapshot, label: string): boolean {
@@ -194,7 +195,7 @@ export function hasAnyRuntimeTool(snapshot: RuntimePromptSnapshot, toolNames: st
 
 export function hasAnyRuntimeToolAvailable(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.toolCapabilityCategories.some(
-    (category) => category.enabled && !category.tools.isEmpty
+    (category) => category.enabled && !isEmpty(category.tools)
   )
 }
 

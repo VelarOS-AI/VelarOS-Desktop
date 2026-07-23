@@ -4,6 +4,7 @@ import {
   type ReactElement,
 } from 'react'
 
+import { isEmpty } from '@velaros/core'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 
 import { ChromeBrowserIcon } from '@components/brand'
@@ -100,7 +101,7 @@ export function WorkbenchEmbeddedKernel({
         },
       ]
     : []
-  const hasDebugTabsLayer = !debug.tabs.isEmpty || !!debug.agentBrowser
+  const hasDebugTabsLayer = !isEmpty(debug.tabs) || !!debug.agentBrowser
   const debugTabsLayer = hasDebugTabsLayer ? (
     <div className={styles.webviewDebugLayer}>
       {debug.tabs.map((tab) => (

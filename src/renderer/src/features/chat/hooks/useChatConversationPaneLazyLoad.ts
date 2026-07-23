@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 
+import { isFunction } from '@velaros/core'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { ChatConversationPane } from '@components/chat/conversation/layout/ChatConversationPane'

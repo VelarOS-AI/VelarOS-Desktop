@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { isBlank } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   parseOptionalReasoningLevel,
@@ -291,7 +292,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     try {
       const parsed = JSON.parse(raw) as unknown
       if (!Array.isArray(parsed)) return []
-      const features = parsed.filter((entry): entry is ChatPromptFeatureId => typeof entry === 'string' && !entry.trim().isBlank)
+      const features = parsed.filter((entry): entry is ChatPromptFeatureId => typeof entry === 'string' && !isBlank(entry.trim()))
       return normalizePromptFeatures(features)
     } catch {
       return []
@@ -314,7 +315,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
         const size = typeof record.size === 'number' && Number.isFinite(record.size)
           ? record.size
           : 0
-        if (id.isBlank || name.isBlank) return []
+        if (isBlank(id) || isBlank(name)) return []
 
         return [
           {
@@ -351,7 +352,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
         const size = typeof record.size === 'number' && Number.isFinite(record.size)
           ? record.size
           : 0
-        if (id.isBlank || filename.isBlank || data.isBlank) return []
+        if (isBlank(id) || isBlank(filename) || isBlank(data)) return []
 
         return [
           {

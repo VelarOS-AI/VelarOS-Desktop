@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserSiteContext,
@@ -69,7 +70,7 @@ async function listBrowserArtifactGroup(
       .filter((path) => path.startsWith(`${group.directory}/`))
       .slice(0, limitPerGroup)
 
-    if (filePaths.isEmpty) return null
+    if (isEmpty(filePaths)) return null
 
     return {
       kind: group.kind,
@@ -104,7 +105,7 @@ async function summarizeBrowserAssets(
     )
   ).filter((group): group is BrowserWorkspaceAssetGroup => !!group)
 
-  if (groups.isEmpty) return null
+  if (isEmpty(groups)) return null
 
   return {
     siteUrl: context.url,

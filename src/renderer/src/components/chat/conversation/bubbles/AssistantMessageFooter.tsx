@@ -1,5 +1,6 @@
 import { memo, type ReactElement } from 'react'
 
+import { isBlank } from '@velaros/core'
 import type { AppLocale, ChatMessage } from '@velaros/core/types'
 
 import {
@@ -26,7 +27,7 @@ function AssistantMessageFooterInner({
   copiedLabel: string
   locale: AppLocale
 }): Nullable<ReactElement> {
-  if (answerText.isBlank) return null
+  if (isBlank(answerText)) return null
 
   return (
     <div className={styles.assistantCopyFooter}>

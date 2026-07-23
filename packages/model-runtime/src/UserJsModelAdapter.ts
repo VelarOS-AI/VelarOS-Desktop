@@ -5,6 +5,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
 
+import { isBlank, isFunction, isObject, isPresent,isString, isUndefined, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { ChatProviderId } from '@velaros/core/types'
@@ -305,7 +306,7 @@ class UserJsModelAdapter extends ModelAdapter {
   private evaluateAdapter(config: ModelAdapterConfig): EvaluatedUserAdapter {
     const source = config.adapter?.source?.trim() ?? ''
 
-    if (source.isBlank) {
+    if (isBlank(source)) {
       throw new AppError('VALIDATION', '请先上传 Custom Adapter JS 文件。')
     }
 
@@ -525,8 +526,8 @@ function formatUserAdapterConsoleMessage(
   method: UserAdapterConsoleMethod,
   args: unknown[]
 ): string {
-  const message = args.map(formatUserAdapterConsoleArg).filter((arg) => !arg.isBlank).join(' ')
-  if (message.isBlank) return `用户 JS adapter console.${method}`
+  const message = args.map(formatUserAdapterConsoleArg).filter((arg) => !isBlank(arg)).join(' ')
+  if (isBlank(message)) return `用户 JS adapter console.${method}`
 
   return `用户 JS adapter console.${method}: ${message}`
 }
@@ -575,7 +576,7 @@ function normalizeLanguageModelDescriptor(
     descriptor.__velarosCustomAdapterDescriptor !== 'language-model' ||
     !isUserAdapterProviderKind(descriptor.providerKind) ||
     !isString(descriptor.modelId) ||
-    descriptor.modelId.isBlank
+    isBlank(descriptor.modelId)
   ) {
     throw new AppError(
       'VALIDATION',

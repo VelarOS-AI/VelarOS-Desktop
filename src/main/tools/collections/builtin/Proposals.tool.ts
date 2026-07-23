@@ -163,7 +163,7 @@ const proposalReview = defineVelaTool<z.input<typeof proposalReviewSchema>>({
       createdAt: Date.now(),
     }
 
-    const decision = await ctx.execution!.awaitConfirmationDecision(
+    const decision = await ctx.approval.awaitConfirmationDecision(
       `${input.title}\n${input.summary}\n方案文档：${input.document_path}`,
       ctx.abortSignal,
       {

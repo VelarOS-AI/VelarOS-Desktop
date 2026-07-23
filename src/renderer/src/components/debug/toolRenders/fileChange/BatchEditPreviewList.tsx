@@ -1,5 +1,7 @@
 import React, { memo, type ReactElement } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
@@ -36,7 +38,7 @@ export const BatchEditPreviewList = memo(
     isRunning,
     t,
   }: BatchEditPreviewListProps): ReactElement => {
-    if (model.files.isEmpty) return (
+    if (isEmpty(model.files)) return (
         <div className={styles.feedbackCard}>
           {isRunning ? t('chat.fileChangeBatchApplying') : t('chat.fileChangePreviewUnavailable')}
         </div>

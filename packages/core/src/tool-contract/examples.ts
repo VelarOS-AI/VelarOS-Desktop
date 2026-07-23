@@ -1,4 +1,5 @@
 import { isArray, isBoolean, isNull, isNumber, isRecord, isString } from '../typeGuards'
+import { isEmpty } from '../utils/array.js'
 
 import type { NonEmptyToolContractList } from './types'
 
@@ -21,7 +22,7 @@ function serializeToolExampleInput(value: unknown): string {
       const renderedKey = /^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`
       return `${renderedKey}: ${serializeToolExampleInput(nested)}`
     })
-    return entries.isEmpty ? '{}' : `{ ${entries.join(', ')} }`
+    return isEmpty(entries) ? '{}' : `{ ${entries.join(', ')} }`
   }
   return 'null'
 }

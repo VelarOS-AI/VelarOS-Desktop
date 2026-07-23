@@ -1,5 +1,6 @@
 import React, { memo, Suspense } from 'react'
 
+import { isArray } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 import {

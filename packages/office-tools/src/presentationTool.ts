@@ -8,6 +8,7 @@
 import type PptxGenJS from 'pptxgenjs'
 import { z } from 'zod'
 
+import { isArray, isEmpty, isNonBlankString, isPresent, isString, optionalWhen } from '@velaros/core'
 import {
   renderParameterDescription as parameterDescription,
 } from '@velaros/core/utils/ToolDescription'
@@ -439,7 +440,7 @@ export function parsePresentationContentToSlides(
   const sections = splitPresentationContent(content).slice(0, 200)
   return sections
     .map((section, index) => buildPresentationSlideFromLines(section, index, deckTitle, template))
-    .filter((slide) => !slide.elements.isEmpty)
+    .filter((slide) => !isEmpty(slide.elements))
 }
 
 /** 按 Markdown 一级标题或 --- 分隔内容块。 */
@@ -567,7 +568,7 @@ export function buildTemplatePresentationSlide(input: {
             breakLine: false,
           },
         },
-        ...(!bodyLines.isEmpty
+        ...(!isEmpty(bodyLines)
           ? [
               {
                 kind: 'text' as const,

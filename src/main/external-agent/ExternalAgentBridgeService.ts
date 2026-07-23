@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http'
 
 import { type RawData, WebSocket, WebSocketServer } from 'ws'
 
+import { isNonBlankString, isNumber,isPlainObject, isString, Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ExternalAgentBridgeAppEdition,

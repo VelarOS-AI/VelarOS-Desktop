@@ -1,6 +1,8 @@
 import { isNumber, isString } from '../typeGuards'
 import type { ToolCategoryId } from '../types/tool'
 
+import { isBlank } from './string.js'
+
 type NonEmptyDescriptionItems = readonly [string, ...string[]]
 
 interface StructuredToolDescriptionSpec {
@@ -111,7 +113,7 @@ function isStructuredListSection(block: string): boolean {
   const lines = block.split('\n')
   if (lines.length < 2) return false
 
-  return lines.slice(1).every((line) => line.startsWith('- ') && !line.slice(2).trim().isBlank)
+  return lines.slice(1).every((line) => line.startsWith('- ') && !isBlank(line.slice(2).trim()))
 }
 
 function isStructuredToolDescription(description: string): boolean {

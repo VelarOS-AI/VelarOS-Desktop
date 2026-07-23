@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray,isEmpty, isFunction, isPlainObject } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
@@ -250,7 +251,7 @@ async function runSoloFinishingGate<
   }
 
   const executionPlanState = readExecutionPlanFinishingState(input.toolContext, input.log)
-  if (executionPlanState && !executionPlanState.unresolved.isEmpty) {
+  if (executionPlanState && !isEmpty(executionPlanState.unresolved)) {
     input.history.push(createInternalFollowUpMessage(
       buildExecutionPlanRequiredReminder(executionPlanState)
     ))
@@ -293,7 +294,7 @@ function readExecutionPlanFinishingState(
 
   try {
     const plan = execution.getCurrentPlan() as ExecutionTaskPlanStep[]
-    if (!isArray(plan) || plan.isEmpty) return null
+    if (!isArray(plan) || isEmpty(plan)) return null
 
     return {
       total: plan.length,

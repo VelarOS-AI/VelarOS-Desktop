@@ -16,6 +16,7 @@ import { readFile } from 'node:fs/promises'
 import { Document, Packer } from 'docx'
 import { degrees, PDFDocument, StandardFonts } from 'pdf-lib'
 
+import { toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 

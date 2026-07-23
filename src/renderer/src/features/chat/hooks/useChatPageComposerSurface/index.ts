@@ -8,6 +8,7 @@
 
 import { readStringScalar } from '@utils'
 
+import { toOptional } from '@velaros/core'
 import type {
   BrowserElementSelection,
   ChatMessage,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
+import { isEmpty, toNullable } from '@velaros/core'
 import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
 import { createWorkbenchChatSurfaceScope } from '@velaros/workbench/composition'
@@ -77,7 +78,7 @@ function useDesktopWorkbenchAgentSurfaceWorkspaceSync({
     )
     const isProjectRootActive = overview.activeWorkspaceRoot === normalizedProjectRoot
 
-    if (missingRootPaths.isEmpty && isProjectRootActive) {
+    if (isEmpty(missingRootPaths) && isProjectRootActive) {
       syncInFlightRef.current = null
       return undefined
     }

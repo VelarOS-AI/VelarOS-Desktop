@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import type {
   ToolAvailabilityScope,
@@ -170,11 +171,11 @@ class ToolRegistry {
         )
         return {
           category,
-          enabled: !tools.isEmpty && ctx.codingSession.hasToolCategoryAccess(category.id),
+          enabled: !isEmpty(tools) && ctx.codingSession.hasToolCategoryAccess(category.id),
           tools,
         }
       })
-      .filter((entry) => !entry.tools.isEmpty)
+      .filter((entry) => !isEmpty(entry.tools))
   }
 
   private createActiveDescriptor<TTool extends RegistryTool<any>>(

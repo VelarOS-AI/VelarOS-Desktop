@@ -1,5 +1,7 @@
 import '../extensions.js'
 
+import { stringifyPretty } from '../utils/json.js'
+
 import {
   VelarosCliError,
   type VelarosCliErrorEnvelope,
@@ -33,8 +35,8 @@ export function formatVelarosCliSuccess(input: FormatVelarosCliSuccessInput): Ve
   return {
     envelope,
     text: input.json
-      ? `${JSON.stringifyPretty(envelope)}\n`
-      : ensureTrailingNewline(input.text ?? JSON.stringifyPretty(input.result)),
+      ? `${stringifyPretty(envelope)}\n`
+      : ensureTrailingNewline(input.text ?? stringifyPretty(input.result)),
     exitCode: 0,
   }
 }
@@ -61,7 +63,7 @@ export function formatVelarosCliError(error: unknown, json: boolean): VelarosCli
   return {
     envelope,
     text: json
-      ? `${JSON.stringifyPretty(envelope)}\n`
+      ? `${stringifyPretty(envelope)}\n`
       : `${normalized.code}: ${normalized.message}\n`,
     exitCode: normalized.exitCode,
   }

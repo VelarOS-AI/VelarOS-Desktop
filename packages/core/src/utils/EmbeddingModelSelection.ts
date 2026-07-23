@@ -1,6 +1,8 @@
 import { getModelProviderManifest } from '../constants/chat'
 import type { ChatProviderId } from '../types'
 
+import { isBlank } from './string.js'
+
 const EmbeddingAdapterKinds = new Set([
   'openai-sdk',
   'openai-compatible',
@@ -67,7 +69,7 @@ export function selectEmbeddingModelCandidate(candidateModels: readonly string[]
 
   for (const rawCandidate of candidateModels) {
     const candidate = normalizeCandidateModel(rawCandidate)
-    if (candidate.isBlank) continue
+    if (isBlank(candidate)) continue
 
     const score = getEmbeddingCandidateScore(candidate)
     if (score > bestScore) {
@@ -81,7 +83,7 @@ export function selectEmbeddingModelCandidate(candidateModels: readonly string[]
 
 export function filterEmbeddingModelCandidates(candidateModels: readonly string[]): string[] {
   return candidateModels.map(normalizeCandidateModel).filter((candidate, index, list) => {
-    if (candidate.isBlank || list.indexOf(candidate) !== index) return false
+    if (isBlank(candidate) || list.indexOf(candidate) !== index) return false
     return getEmbeddingCandidateScore(candidate) > 0
   })
 }

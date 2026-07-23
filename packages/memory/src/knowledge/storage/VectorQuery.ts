@@ -1,3 +1,4 @@
+import { compact, isEmpty, isFiniteNumber,isString } from '@velaros/core'
 import type { KnowledgeRecord } from '@velaros/core/types'
 
 import { buildDocumentRevisionKey } from '../../shared'
@@ -43,7 +44,7 @@ export class KnowledgeVectorQuery {
     return (
       chunks
         // 没有 embedding 的 chunk 不进入向量搜索。
-        .filter((chunk) => !chunk.embedding.isEmpty)
+        .filter((chunk) => !isEmpty(chunk.embedding))
         .map((chunk) => ({
           chunk_id: `${documentRevisionKey}:${chunk.chunkIndex}`,
           document_id: chunk.documentId,
@@ -76,7 +77,7 @@ export class KnowledgeVectorQuery {
   }): string {
     const filters = [`workspace_root = ${this.quoteSqlString(options.workspaceRoot)}`]
 
-    if (!options.documentRevisionKeys.isEmpty) {
+    if (!isEmpty(options.documentRevisionKeys)) {
       const quotedRevisionKeys = options.documentRevisionKeys
         .map((revisionKey) => this.quoteSqlString(revisionKey))
         .join(', ')
@@ -88,7 +89,7 @@ export class KnowledgeVectorQuery {
 
   /** 解析 LanceDB 搜索行，非法行丢弃。 */
   public parseSearchRows(rows: Array<Record<string, unknown>>): KnowledgeVectorMatch[] {
-    return rows
+    return compact(rows
       .map((row) => {
         if (!isString(row.document_id) || !isString(row.chunk_id) || !isString(row.content) || !isFiniteNumber(row._distance)
         ) return null
@@ -99,8 +100,7 @@ export class KnowledgeVectorQuery {
           content: row.content,
           distance: row._distance,
         }
-      })
-      .compact()
+      }))
   }
 
   /** SQL 风格字符串转义，用于 LanceDB where/delete predicate。 */

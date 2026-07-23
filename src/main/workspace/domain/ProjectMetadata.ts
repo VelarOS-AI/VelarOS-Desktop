@@ -1,3 +1,4 @@
+import { isObject, isPresent,isString } from '@velaros/core'
 import type { WorkspaceProjectInfo } from '@velaros/core/types'
 import type { WorkspaceKernel } from '@velaros/workspace'
 

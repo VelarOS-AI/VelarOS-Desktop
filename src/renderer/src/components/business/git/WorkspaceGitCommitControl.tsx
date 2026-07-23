@@ -9,6 +9,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, isPresent, optionalWhen,toNullable } from '@velaros/core'
 import type {
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitSummary,
@@ -206,7 +207,7 @@ export function WorkspaceGitCommitControl({
   const isDisabled = disabled || !isDirty || panel.isBusy
   const branch = status.branch
 
-  const branches: WorkspaceGitBranch[] = !summary.branches.isEmpty
+  const branches: WorkspaceGitBranch[] = !isEmpty(summary.branches)
     ? summary.branches
     : [{ name: branch, current: true, upstream: status.upstream }]
 

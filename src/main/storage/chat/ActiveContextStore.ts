@@ -2,6 +2,7 @@ import { existsSync, rmdirSync, rmSync } from 'node:fs'
 import { readFile, rm,rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isObject, isPlainObject, isPositiveNumber, isString,Log, toNullable, trimmedStringOrEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ActiveContextApplyGovernanceDecisionInput,
@@ -166,7 +167,7 @@ class ActiveContextStore {
       return nextArtifact
     })
 
-    if (!archived.isEmpty) {
+    if (!isEmpty(archived)) {
       await this.saveArtifacts(normalizedSessionId, nextArtifacts)
     }
 
@@ -339,7 +340,7 @@ class ActiveContextStore {
       .map((artifact) => this.normalizeArtifact(artifact, sessionId))
       .filter((artifact): artifact is ActiveContextArtifact => !!artifact)
 
-    if (normalizedArtifacts.isEmpty) {
+    if (isEmpty(normalizedArtifacts)) {
       await rm(filePath, { force: true })
       await this.removeSessionWorkspaceIfEmpty(sessionId)
       return
@@ -359,7 +360,7 @@ class ActiveContextStore {
       .map((artifact) => this.normalizeArtifact(artifact, sessionId))
       .filter((artifact): artifact is ActiveContextArtifact => !!artifact)
 
-    if (normalizedArtifacts.isEmpty) {
+    if (isEmpty(normalizedArtifacts)) {
       rmSync(filePath, { force: true })
       this.removeSessionWorkspaceIfEmptySync(sessionId)
       return
@@ -760,7 +761,7 @@ class ActiveContextStore {
       .map((line) => line.trim().toLowerCase())
       .filter(Boolean)
     const statusLines = lines.filter((line) => /^\d+\.\s*\[/.test(line) || line.includes(']'))
-    if (statusLines.isEmpty) return false
+    if (isEmpty(statusLines)) return false
 
     const doneCount = statusLines.filter((line) =>
       /\[(completed|complete|done|verified|通过|完成|已完成)\]/i.test(line)
@@ -776,7 +777,7 @@ class ActiveContextStore {
     activeCount: number,
     suggestions: ActiveContextGovernanceSuggestion[]
   ): string {
-    if (suggestions.isEmpty) return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
+    if (isEmpty(suggestions)) return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
 
     const archiveCount = suggestions.filter((item) => item.action === 'suggest-archive').length
     const completeCount = suggestions.filter((item) => item.action === 'suggest-complete').length

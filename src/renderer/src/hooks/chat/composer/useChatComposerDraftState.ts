@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { isBlank, isEmpty,isFunction, isTrue } from '@velaros/core'
 import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
@@ -206,7 +207,7 @@ export function useChatComposerDraftState({
     (prompt: string): void => {
       setDraft((previous) => {
         const input = clampChatComposerInput(
-          previous.input.isBlank ? prompt : `${previous.input.trimEnd()}\n\n${prompt}`
+          isBlank(previous.input) ? prompt : `${previous.input.trimEnd()}\n\n${prompt}`
         ).value
 
         return {
@@ -292,7 +293,7 @@ export function useChatComposerDraftState({
     (item: ComposerQueuedDraftLike): void => {
       setDraft((previous) => {
         const input = clampChatComposerInput(
-          previous.input.isBlank
+          isBlank(previous.input)
             ? item.value
             : [previous.input.trimEnd(), item.value.trim()].filter((value) => !!value).join('\n\n')
         ).value
@@ -392,7 +393,7 @@ export function useChatComposerDraftState({
   }, [draft.selectedSkillIds, enabledSkillIds, setDraft])
 
   useEffect(() => {
-    if (!isAwaitingInput || draft.files.isEmpty) return
+    if (!isAwaitingInput || isEmpty(draft.files)) return
 
     setDraft({ files: [] })
   }, [draft.files.length, isAwaitingInput, setDraft])

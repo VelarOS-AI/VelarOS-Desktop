@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isBoolean,optionalWhen } from '@velaros/core'
 import type { BrowserEvaluateScriptResult, BrowserPageStorageResult } from '@velaros/core/types'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 

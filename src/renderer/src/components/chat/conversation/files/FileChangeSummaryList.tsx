@@ -17,6 +17,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -288,7 +289,7 @@ function DiffTable({
       const visible: FileDiffSummary[] = []
       for (const summary of summaries) {
         const trimmed = trimDiffSummaryToChangedRange(summary)
-        if (!trimmed.rows.isEmpty) {
+        if (!isEmpty(trimmed.rows)) {
           visible.push(trimmed)
         }
       }
@@ -310,7 +311,7 @@ function DiffTable({
     }
   }, [items])
   const visibleWindow = useMemo(() => {
-    if (items.isEmpty) return {
+    if (isEmpty(items)) return {
         startIndex: 0,
         endIndex: 0,
         topSpacerHeight: 0,

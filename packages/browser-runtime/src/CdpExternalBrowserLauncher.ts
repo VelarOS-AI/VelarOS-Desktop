@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { isArray, isNonBlankString, isObject, isPresent, isString } from '@velaros/core'
+import { isArray, isEmpty,isNonBlankString, isObject, isPresent, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { PlatformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
@@ -448,7 +448,7 @@ class CdpExternalBrowserLauncher {
       ? `exitCode=${child.exitCode}`
       : `signal=${child.signalCode ?? 'unknown'}`
     const lines = this.selectChromeStderrDiagnostics(stderr.lines)
-    if (lines.isEmpty) return `外部浏览器启动失败，进程在写入 DevToolsActivePort 前退出：${status}`
+    if (isEmpty(lines)) return `外部浏览器启动失败，进程在写入 DevToolsActivePort 前退出：${status}`
 
     const hint = this.hasSandboxStderr(lines)
       ? '\nHint: Linux/CI/容器环境可尝试在外部浏览器 args 中加入 --no-sandbox。'
@@ -474,7 +474,7 @@ class CdpExternalBrowserLauncher {
         lower.includes('abort')
       )
     })
-    if (!relevant.isEmpty) return relevant.slice(-5)
+    if (!isEmpty(relevant)) return relevant.slice(-5)
 
     return lines.slice(-5)
   }

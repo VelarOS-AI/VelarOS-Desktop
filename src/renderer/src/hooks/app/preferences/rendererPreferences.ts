@@ -1,3 +1,4 @@
+import { isBoolean,isObject, isString, Log } from '@velaros/core'
 import { DefaultRendererPreferences } from '@velaros/core/constants/config'
 import type { AppLocale, RendererPreferences } from '@velaros/core/types'
 

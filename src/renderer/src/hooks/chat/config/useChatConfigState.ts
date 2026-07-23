@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { isBlank } from '@velaros/core'
 import {
   DefaultChatConfig, getModelProviderManifest, getVisibleProviderModels, } from '@velaros/core/constants/chat'
 import {
@@ -168,7 +169,7 @@ export function useChatConfigState({
         ? config.model
         : '',
       ...getVisibleProviderModels(config.provider, preset.modelSuggestions),
-    ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
+    ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
 
     return values.map((model) => createModelSelectOption(config.provider, model, t))
   }, [config.model, config.provider, t])

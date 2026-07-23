@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { isBlank,isEmpty, isNotNull, isUndefined, optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock } from '@velaros/core/types'
 
 import { useTimerScope } from '@hooks/generic'
@@ -203,7 +204,7 @@ export function useUserActionCardViewModel({
 
   const activeInputEntry = toNullable(actionEntries.find((entry) => entry.key === inputActionKey))
   const completedEntry = toNullable(actionEntries.find((entry) => entry.key === completedActionKey))
-  const shouldShowCardActions = !activeInputEntry && !actionEntries.isEmpty
+  const shouldShowCardActions = !activeInputEntry && !isEmpty(actionEntries)
   const shouldShowSkipButton = !hasRejectActionEntry(actionEntries) && !settled
 
   const finishAction = (entry: UserActionEntry, resolution: UserActionResolution): void => {
@@ -238,7 +239,7 @@ export function useUserActionCardViewModel({
 
       const validation = validateUserActionForm(formFields, formValues, t)
       setFormErrors(validation.errors)
-      if (!Object.keys(validation.errors).isEmpty) return
+      if (!isEmpty(Object.keys(validation.errors))) return
 
       pendingActionKeyRef.current = entry.key
       setPendingActionKey(entry.key)
@@ -265,7 +266,7 @@ export function useUserActionCardViewModel({
 
     if (action.kind === 'enable_prompt_features') {
       const promptFeatures = normalizePromptFeatures(action.promptFeatures)
-      if (promptFeatures.isEmpty) {
+      if (isEmpty(promptFeatures)) {
         pendingActionKeyRef.current = null
         setPendingActionKey(null)
         return
@@ -304,7 +305,7 @@ export function useUserActionCardViewModel({
     const { action } = entry
     if (action.kind !== 'submit_input' && action.kind !== 'reject') return false
     if (!action.input?.required) return false
-    return inputValue.trim().isBlank
+    return isBlank(inputValue.trim())
   }
 
   const skipCard = (): void => {
@@ -356,7 +357,7 @@ export function useUserActionCardViewModel({
       settled ||
       !!pendingActionKey ||
       (action.kind === 'enable_prompt_features' &&
-        normalizePromptFeatures(action.promptFeatures).isEmpty) ||
+        isEmpty(normalizePromptFeatures(action.promptFeatures))) ||
       (isCompleted && shouldDisableAfterCompletion(card, action))
     )
   }

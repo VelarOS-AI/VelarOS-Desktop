@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { isBlank, isEmpty,toNullable } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
@@ -90,13 +91,13 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
   function formatQueuedDraftText(item: ChatInputQueuedDraft): string {
     const text = item.value.trim()
 
-    if (!text.isBlank) return text
+    if (!isBlank(text)) return text
 
     const firstVirtualPasteReference = item.virtualPasteReferences?.[0]
     if (firstVirtualPasteReference)
       return `${firstVirtualPasteReference.id}: ${firstVirtualPasteReference.title}`
 
-    if (!item.files.isEmpty) {
+    if (!isEmpty(item.files)) {
       let fileSummary = ''
       for (const file of item.files) {
         fileSummary = fileSummary ? `${fileSummary}, ${file.name}` : file.name

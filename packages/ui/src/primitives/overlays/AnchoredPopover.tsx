@@ -9,6 +9,7 @@ import {
   useRef,
 } from 'react'
 
+import { isFunction } from '@velaros/core'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 
 type PopoverContentProps = ComponentPropsWithoutRef<typeof PopoverContent>

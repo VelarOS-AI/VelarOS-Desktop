@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 
+import { isBlank,isEmpty, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -62,7 +63,7 @@ class ShellEnvService extends Singleton {
   /** 依次尝试候选登录 shell，全部失败时回退 process.env。 */
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
     const shells = platformCompatibility.getLoginShellCandidates(process.env)
-    if (shells.isEmpty) return { ...process.env }
+    if (isEmpty(shells)) return { ...process.env }
 
     for (const shell of shells) {
       try {
@@ -166,7 +167,7 @@ class ShellEnvService extends Singleton {
     const entries = buffer.toString('utf8').split('\0')
 
     for (const entry of entries) {
-      if (entry.isBlank) {
+      if (isBlank(entry)) {
         continue
       }
 

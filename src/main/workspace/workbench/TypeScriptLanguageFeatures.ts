@@ -1,5 +1,6 @@
 import * as ts from 'typescript'
 
+import { isPresent } from '@velaros/core'
 import type {
   WorkbenchLanguageServiceDisplayPart,
   WorkbenchLanguageServiceDisplayPartKind,

@@ -1,3 +1,4 @@
+import { isArray, isEmpty,isFunction, isString } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 
@@ -41,7 +42,7 @@ export function usePromptFeaturesEnabledBridge({
         : []
     )
 
-    if (promptFeatures.isEmpty) {
+    if (isEmpty(promptFeatures)) {
       settle?.({ ok: false })
       return
     }
@@ -67,7 +68,7 @@ export function usePromptFeaturesEnabledBridge({
           )
         : []
     )
-    if (promptFeatures.isEmpty || !onPromptFeaturesDisabledLatest.current) return
+    if (isEmpty(promptFeatures) || !onPromptFeaturesDisabledLatest.current) return
 
     void Promise.resolve(onPromptFeaturesDisabledLatest.current(promptFeatures))
   })

@@ -1,3 +1,4 @@
+import { compact, isPresent, Log, toNullable } from '@velaros/core'
 import type {
   SystemDiffWorkspaceCheckpointResult,
   SystemRestoreWorkspaceCheckpointResult,
@@ -62,7 +63,7 @@ class WorkspaceSnapshotService {
    * 非 git 根跳过；单根捕获失败不阻断其余根（记录原因）。返回的 `roots` 为空表示无任何可快照根。
    */
   public async capture(input: CaptureCheckpointInput): Promise<WorkspaceCheckpointSnapshot> {
-    const roots = (
+    const roots = compact((
       await Promise.all(
         input.roots.map(async (root) => {
           if (!(await this.isSupported(root))) return null
@@ -86,7 +87,7 @@ class WorkspaceSnapshotService {
           }
         })
       )
-    ).compact()
+    ))
     return { roots }
   }
 
@@ -154,7 +155,7 @@ class WorkspaceSnapshotService {
 
     return {
       changes: results.flatMap((entry) => entry?.changes ?? []),
-      failedRoots: results.map((entry) => toNullable(entry?.failure)).compact(),
+      failedRoots: compact(results.map((entry) => toNullable(entry?.failure))),
     }
   }
 

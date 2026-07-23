@@ -8,6 +8,7 @@ import {
   ToolCapabilityRegistry,
   ToolRegistryHelper,
 } from '@velaros/agent-runtime'
+import { isEmpty,isNumber, isPresent, Log, toNullable } from '@velaros/core'
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import { isToolCategoryHiddenByWorkspaceIsolation } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -740,7 +741,7 @@ class ToolRegistry {
   private removeOverriddenToolsForProvider(providerId: string): void {
     for (const [name, entries] of this.overriddenRegistry) {
       const remaining = entries.filter((entry) => entry.providerId !== providerId)
-      if (!remaining.isEmpty) {
+      if (!isEmpty(remaining)) {
         this.overriddenRegistry.set(name, remaining)
       } else {
         this.overriddenRegistry.delete(name)
@@ -754,7 +755,7 @@ class ToolRegistry {
 
     const restored = entries.pop()!
 
-    if (entries.isEmpty) {
+    if (isEmpty(entries)) {
       this.overriddenRegistry.delete(name)
     }
 

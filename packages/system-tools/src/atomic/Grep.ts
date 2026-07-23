@@ -1,5 +1,6 @@
 import { realpath, stat } from 'node:fs/promises'
 
+import { isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import type { ToolContext } from '../Types.js'
@@ -53,7 +54,7 @@ function buildMatcher(input: AtomicGrepInput): (line: string) => Iterable<number
       let match = expression.exec(line)
       while (match) {
         starts.push(match.index + 1)
-        if (match[0].isEmpty) {
+        if (isEmpty(match[0])) {
           expression.lastIndex += 1
         }
         match = expression.exec(line)

@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises'
 
 import electron from 'electron'
 
+import { isBlank, isEmpty, isObject, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SystemDirectRealtimeAudioProviderId } from '@velaros/core/types'
 import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'
@@ -65,10 +66,10 @@ export class RealtimeAudioCredentialStore {
     const operation = this.#mutationTail.then(async () => {
       await this.loadAPIKey(provider)
       const apiKeys = { ...this.#cachedState?.apiKeys }
-      if (apiKey.isBlank) delete apiKeys[provider]
+      if (isBlank(apiKey)) delete apiKeys[provider]
       else apiKeys[provider] = apiKey
 
-      if (Object.keys(apiKeys).isEmpty) {
+      if (isEmpty(Object.keys(apiKeys))) {
         await rm(this.#path, { force: true })
         this.#cachedState = { schemaVersion: 2, apiKeys: {} }
         return

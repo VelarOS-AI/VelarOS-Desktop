@@ -72,6 +72,8 @@ export const maxDepthSchema = z
 
 // 第三份拷贝已收敛:实现在 LanguageService(共享脚手架),此处保名 import+re-export
 // (本文件自身也在用,export-from 不入本地作用域)。
+import { isEmpty } from '@velaros/core'
+
 import {
   normalizeExtension,
   normalizeSourcePath as normalizePath,
@@ -84,7 +86,7 @@ export function serviceMatchesExtensions(
   service: LanguageNavigationService,
   extensions?: string[]
 ): boolean {
-  if (!extensions || extensions.isEmpty) return true
+  if (!extensions || isEmpty(extensions)) return true
   const requested = new Set(extensions.map(normalizeExtension))
   return service.extensions.some((extension) => requested.has(normalizeExtension(extension)))
 }
@@ -107,7 +109,7 @@ export function selectLanguageServices(input: {
     const matched = services.filter((service) =>
       service.extensions.map(normalizeExtension).includes(extension)
     )
-    if (!matched.isEmpty) return matched
+    if (!isEmpty(matched)) return matched
   }
 
   return services.filter((service) => serviceMatchesExtensions(service, input.extensions))

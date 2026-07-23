@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isBlank, isEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
@@ -82,7 +83,7 @@ const cancelBackgroundJobSchema = z.object({
 type CancelBackgroundJobInput = z.input<typeof cancelBackgroundJobSchema>
 
 function filterBackgroundJobOutput(output: string, filter?: string): string {
-  if (!filter?.trim() || output.isBlank) return output
+  if (!filter?.trim() || isBlank(output)) return output
 
   let regexp: RegExp
   try {
@@ -105,7 +106,7 @@ function formatBackgroundJobOutput(
   const truncationNotice = snapshot.truncated
     ? `\n[cached output truncated: omitted ${Math.max(0, Math.floor(snapshot.omittedChars ?? 0))} earlier chars]`
     : ''
-  if (output.isBlank) return `${header}${truncationNotice}\n(no new output)`
+  if (isBlank(output)) return `${header}${truncationNotice}\n(no new output)`
   return `${header}${truncationNotice}\n${output}`
 }
 
@@ -113,7 +114,7 @@ function formatBackgroundJobWaitResults(
   snapshots: readonly ToolBackgroundJobOutputSnapshot[],
   filter?: string
 ): string {
-  if (snapshots.isEmpty) return 'No background jobs to wait for.'
+  if (isEmpty(snapshots)) return 'No background jobs to wait for.'
   return snapshots
     .map((snapshot) =>
       formatBackgroundJobOutput(

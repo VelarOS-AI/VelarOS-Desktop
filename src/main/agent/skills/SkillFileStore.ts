@@ -10,6 +10,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 
+import { isArray, isBlank, isEmpty,isString, stringifyPretty, trimmedStringOrEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
@@ -238,7 +239,7 @@ class SkillFileStore {
     if (!name) {
       throw new AppError('VALIDATION', 'skill-frontmatter-name-missing')
     }
-    if (body.isBlank) {
+    if (isBlank(body)) {
       throw new AppError('VALIDATION', 'skill-body-empty')
     }
 
@@ -302,7 +303,7 @@ class SkillFileStore {
     for (const entry of entries) {
       const label = trimmedStringOrEmpty(entry.label)
       const markdown = trimmedStringOrEmpty(entry.markdown)
-      if (label.isBlank || markdown.isBlank) continue
+      if (isBlank(label) || isBlank(markdown)) continue
 
       const id = slugify(label)
       if (!id || existsSync(this.filePathOf(id))) continue
@@ -357,9 +358,9 @@ class SkillFileStore {
       if (!isArray(parsed)) return new Set()
       return new Set(
         parsed
-          .filter((entry): entry is string => isString(entry) && !entry.trim().isBlank)
+          .filter((entry): entry is string => isString(entry) && !isBlank(entry.trim()))
           .map((entry) => this.normalizeSkillId(entry))
-          .filter((entry) => !entry.isBlank)
+          .filter((entry) => !isBlank(entry))
       )
     } catch (error) {
       this.log.warn('读取技能禁用状态失败，忽略该状态文件', { error })
@@ -370,7 +371,7 @@ class SkillFileStore {
   private writeDisabledSkillIds(disabledSkillIds: ReadonlySet<string>): void {
     writeFileSync(
       this.disabledStatePath(),
-      `${JSON.stringifyPretty([...disabledSkillIds].sort())}\n`,
+      `${stringifyPretty([...disabledSkillIds].sort())}\n`,
       'utf8'
     )
   }
@@ -445,7 +446,7 @@ class SkillFileStore {
         baseDir,
         resourcePaths: baseDir ? this.listSkillResources(baseDir) : [],
       }
-      if (record.markdown.isEmpty) return null
+      if (isEmpty(record.markdown)) return null
 
       this.parseCache.set(filePath, { mtimeMs: stats.mtimeMs, record })
       return record

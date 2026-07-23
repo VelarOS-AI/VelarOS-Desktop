@@ -7,6 +7,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { isEmpty, isFalse } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
@@ -46,7 +47,7 @@ function statusCode(entry: WorkbenchAiChangeArchiveEntry): string {
 
 function canApplySnapshotEntry(entry: WorkbenchAiChangeArchiveEntry): boolean {
   return (
-    !entry.snapshotRefs.isEmpty &&
+    !isEmpty(entry.snapshotRefs) &&
     entry.snapshotRefs.every((ref) => !isFalse(ref.preview?.revertAvailable))
   )
 }
@@ -87,12 +88,12 @@ export function WorkbenchAiChangesPanel({ state }: WorkbenchAiChangesPanelProps)
       </header>
 
       <ScrollArea className={styles.aiChangesScroll}>
-        {state.historyLoading && rounds.isEmpty ? (
+        {state.historyLoading && isEmpty(rounds) ? (
           <div className={styles.aiChangesEmptyState}>
             <SpinnerGapIcon size={15} className={styles.spinIcon} />
             {t('workbench.aiChangesHistoryLoading')}
           </div>
-        ) : rounds.isEmpty ? (
+        ) : isEmpty(rounds) ? (
           <div className={styles.aiChangesEmptyState}>{t('workbench.aiChangesEmpty')}</div>
         ) : (
           <div className={styles.aiChangesRoundList}>

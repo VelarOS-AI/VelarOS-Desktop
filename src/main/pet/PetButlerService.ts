@@ -14,6 +14,7 @@
  */
 import type { ModelMessage } from 'ai'
 
+import { isBlank,Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { PetChatReplyEvent, PetChatSendRequest, PetChatSendResult } from '@velaros/ipc'
@@ -129,7 +130,7 @@ export class PetButlerService {
       this.deps.sendReply({ kind: 'error', code: 'model-missing' })
       return
     }
-    if (config.provider.isBlank || config.model.isBlank) {
+    if (isBlank(config.provider) || isBlank(config.model)) {
       this.deps.sendReply({ kind: 'error', code: 'model-missing' })
       return
     }

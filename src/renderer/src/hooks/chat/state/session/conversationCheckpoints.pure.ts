@@ -1,3 +1,5 @@
+import { isBlank, last,toNullable, truncate } from '@velaros/core'
+
 import type {
   ConversationCheckpoint,
   ConversationCheckpointTimeline,
@@ -20,8 +22,8 @@ export function createCheckpointTimeline(): ConversationCheckpointTimeline {
 /** 从一段文本派生检查点标签（折叠空白、截断）；空文本回退到时间戳。 */
 export function buildCheckpointLabel(summary: LooseOptional<string>, createdAt: number): string {
   const normalized = (summary ?? '').replace(/\s+/g, ' ').trim()
-  if (normalized.isBlank) return `检查点 · ${new Date(createdAt).toLocaleTimeString()}`
-  return normalized.truncate(CheckpointLabelMaxChars)
+  if (isBlank(normalized)) return `检查点 · ${new Date(createdAt).toLocaleTimeString()}`
+  return truncate(normalized, CheckpointLabelMaxChars)
 }
 
 export function findCheckpoint(
@@ -66,7 +68,7 @@ export function advanceLatestCheckpointToMessageBoundary(
   timeline: ConversationCheckpointTimeline,
   input: { messageCount: number; cutoffTimestamp: number }
 ): ConversationCheckpointTimeline {
-  const latestCheckpoint = timeline.checkpoints.last
+  const latestCheckpoint = last(timeline.checkpoints)
   if (!latestCheckpoint) return timeline
 
   const messageCount = Math.max(0, Math.floor(input.messageCount))

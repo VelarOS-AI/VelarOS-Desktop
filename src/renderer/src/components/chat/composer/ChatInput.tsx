@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpIcon } from '@phosphor-icons/react'
 
+import { isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
 import { getUnavailablePromptFeaturesForWorkspace } from '@velaros/core/constants/promptFeatures'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -512,13 +513,13 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const activeFollowUpSuggestionId =
     highlightedFollowUpSuggestion?.id ?? visibleSelectedFollowUpSuggestionId
   const followUpSuggestionMenuOpen =
-    !followUpSuggestionsDismissed && !visibleFollowUpSuggestions.isEmpty
+    !followUpSuggestionsDismissed && !isEmpty(visibleFollowUpSuggestions)
   const suggestionKeyboardHint = !composerDisabled
     ? followUpSuggestionMenuOpen
       ? canAcceptInlineCompletion
         ? 'complete'
         : null
-      : !visibleFollowUpSuggestions.isEmpty
+      : !isEmpty(visibleFollowUpSuggestions)
         ? 'open'
         : null
     : null
@@ -572,7 +573,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
   const handleFollowUpSuggestionKeyDown = (
     event: React.KeyboardEvent<HTMLTextAreaElement>
   ): boolean => {
-    if (composerDisabled || visibleFollowUpSuggestions.isEmpty) return false
+    if (composerDisabled || isEmpty(visibleFollowUpSuggestions)) return false
     const action = resolveNextStepSuggestionKeyboardAction(
       event.key,
       highlightedFollowUpSuggestionIndex,
@@ -1032,7 +1033,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     pluginOptions,
     selectedPromptFeatures,
     updatePromptFeatureGroup,
-    canToggleSkills: !!onSelectedSkillIdsChange && !availableSkills.isEmpty,
+    canToggleSkills: !!onSelectedSkillIdsChange && !isEmpty(availableSkills),
     quickPrompts,
     availableSkills,
     selectedSkillIdSet,
@@ -1195,7 +1196,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
 
                 if (shouldVirtualizePaste) {
                   event.preventDefault()
-                  if (!pastedFiles.isEmpty) appendFiles(pastedFiles)
+                  if (!isEmpty(pastedFiles)) appendFiles(pastedFiles)
                   appendVirtualPasteReference(pastedText)
                   return
                 }
@@ -1209,7 +1210,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
                   return
                 }
 
-                if (pastedFiles.isEmpty) return
+                if (isEmpty(pastedFiles)) return
 
                 event.preventDefault()
                 appendFiles(pastedFiles)

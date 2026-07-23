@@ -14,13 +14,10 @@ import type { BrowserToolContext } from './Types'
 
 export type { VelarosCliRunOptions as RunBrowserToolsCliOptions }
 
-let browserToolsCliRuntimeReady: Nullable<Promise<unknown>> = null
-
 export async function runBrowserToolsCli(
   argv: string[],
   options: VelarosCliRunOptions = {}
 ): Promise<VelarosCliRunResult> {
-  await ensureBrowserToolsCliRuntime()
   return runToolCollectionCli<BrowserToolContext>(argv, {
     namespace: 'browser',
     binName: 'velaros-browser',
@@ -65,11 +62,6 @@ function createHostRequiredProxy(capability: string): Record<string, unknown> {
       },
     }
   )
-}
-
-async function ensureBrowserToolsCliRuntime(): Promise<void> {
-  browserToolsCliRuntimeReady ??= import('@velaros/core/extensions')
-  await browserToolsCliRuntimeReady
 }
 
 function isDirectCliEntry(): boolean {

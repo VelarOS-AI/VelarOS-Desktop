@@ -6,6 +6,7 @@
  * 步骤定义只允许引用 {@link TourAnchorId}，不允许写裸 CSS 选择器，
  * 这样锚点漂移时只需要改这一处。
  */
+import { isEmpty } from '@velaros/core'
 export const TourAnchorSelectors = {
   /** 侧边栏主导航整块（介绍页面布局用）。 */
   'sidebar-nav': '[data-tour-id="sidebar-nav"]',
@@ -161,7 +162,7 @@ export function selectTourScrollTargetElement(
   elements: readonly HTMLElement[]
 ): Nullable<HTMLElement> {
   const rendered = elements.filter(hasRenderedBox)
-  const candidates = rendered.isEmpty ? elements : rendered
+  const candidates = isEmpty(rendered) ? elements : rendered
 
   for (let index = candidates.length - 1; index >= 0; index -= 1) {
     const candidate = candidates[index]

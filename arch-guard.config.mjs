@@ -49,6 +49,15 @@ export default defineConfig({
     'comments/responsibility-comment-drift': { severity: 'warning' },
     'velaros/code-style/prefer-boolean-data-attributes': { severity: 'error' },
     'velaros/code-style/prefer-conditional-jsx-and': { severity: 'error' },
+    // —— 存量债务棘轮门（docs/debt-census-2026-07.md §6）——
+    // 这些门要拦净新违规，须为 error（plugin 会把 code-style 默认降一级，此处显式钉回）。
+    // 存量由 .arch-guard/baseline.json 逐条豁免，只降不升；新增即红。
+    'velaros/code-style/forbid-double-cast-bridge': { severity: 'error' },
+    'velaros/code-style/forbid-undefined-coalescing': { severity: 'error' },
+    // 一行转发门从 info 提牙到 warn（覆盖面已扩到 local const 箭头转发）。
+    'velaros/code-style/forbid-trivial-function-wrapper': { severity: 'warning' },
+    // forbid-explicit-undefined-union / forbid-swallowed-errors 走 plugin 默认降级（error→warning）
+    // 作为软性计数门：存量入基线冻结，新增在 CI 日志可见但不硬拦（避免误伤边界注解 / 真 fallback）。
   },
   files: {
     // 架构检查只覆盖项目源码：应用 src + monorepo packages。

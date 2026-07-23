@@ -1,5 +1,7 @@
 import * as ts from 'typescript'
 
+import { isEmpty, toOptional } from '@velaros/core'
+
 export interface ContextCodePruningRange {
   startLine: number
   endLine: number
@@ -215,7 +217,7 @@ function queryTerms(query: string): string[] {
 }
 
 function isLikelyCode(text: string, filePaths: readonly string[]): boolean {
-  if (!filePaths.isEmpty) return true
+  if (!isEmpty(filePaths)) return true
   if (CodeFencePattern.test(text)) return true
 
   const lines = normalizeLineEndings(text).split('\n')
@@ -343,7 +345,7 @@ function buildRubricScores(input: {
       ].filter((reason) => allReasons.has(reason)).length / 4
     ),
     diagnosticRelevance: roundRubric(SafetyLinePattern.test(selectedText) ? 1 : 0),
-    editRisk: roundRubric((queryLooksLikeEdit ? 0.5 : 0.15) + (input.filePaths.isEmpty ? 0 : 0.25) + (publicApiLines > 0 ? 0.2 : 0)),
+    editRisk: roundRubric((queryLooksLikeEdit ? 0.5 : 0.15) + (isEmpty(input.filePaths) ? 0 : 0.25) + (publicApiLines > 0 ? 0.2 : 0)),
     publicApiRisk: roundRubric(ratio(publicApiLines, Math.max(1, selectedLines.length))),
     testRelevance: roundRubric(testLines > 0 || /\b(test|spec|验证|测试)\b/iu.test(input.query) ? Math.max(0.35, ratio(testLines, Math.max(1, selectedLines.length))) : 0),
   }
@@ -426,7 +428,7 @@ function extractTypeScriptDeclarations(input: {
     if (!isSemanticDeclaration(statement)) return
 
     const names = declarationNames(statement)
-    if (names.isEmpty) return
+    if (isEmpty(names)) return
 
     const range = lineRangeForNode(input.sourceFile, statement, input.lineOffset)
     const identifiers = new Set<string>()
@@ -486,12 +488,12 @@ function selectTypeScriptAstLines(input: {
     originalLines,
     lineOffset: parseReady.lineOffset,
   })
-  if (declarations.isEmpty) return null
+  if (isEmpty(declarations)) return null
 
   const selectedDeclarationIndexes = new Map<number, Set<string>>()
   declarations.forEach((declaration) => {
     const reasons = declarationSelectionReasons(declaration, input.terms)
-    if (reasons.isEmpty) return
+    if (isEmpty(reasons)) return
 
     selectedDeclarationIndexes.set(declaration.index, new Set(reasons))
   })

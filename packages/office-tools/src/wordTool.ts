@@ -33,6 +33,7 @@ import {
 import JSZip from 'jszip'
 import { z } from 'zod'
 
+import { isArray, isEmpty, isNonBlankString, isPresent, isString, optionalWhen,optionalWhenLazy, trimmedStringOrEmpty } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import {
   renderParameterDescription as parameterDescription,
@@ -453,7 +454,7 @@ export function parseWordContentToBlocks(content: string): WordBlock[] {
 
   /** 输出当前累积项目符号列表。 */
   const flushBullets = (): void => {
-    if (bulletItems.isEmpty) return
+    if (isEmpty(bulletItems)) return
     blocks.push({ kind: 'bullets', items: bulletItems })
     bulletItems = []
   }
@@ -654,7 +655,7 @@ export function buildParagraphChildren(
   text?: string,
   runs?: WordTextRun[]
 ): Array<TextRun | ExternalHyperlink> {
-  if (!!runs && !runs.isEmpty) return runs.map(buildTextRun)
+  if (!!runs && !isEmpty(runs)) return runs.map(buildTextRun)
   if (text) return [new TextRun({ text })]
   return [new TextRun({ text: '' })]
 }
@@ -682,7 +683,7 @@ export function buildWordTableCell(
       new Paragraph({
         alignment: alignToDocx(cell.align),
         children:
-          !!cell.runs && !cell.runs.isEmpty
+          !!cell.runs && !isEmpty(cell.runs)
             ? cell.runs.map(buildTextRun)
             : [
                 new TextRun({
@@ -796,7 +797,7 @@ export function buildWordChildren(
         break
       }
       case 'paragraph': {
-        if ((!block.runs || block.runs.isEmpty) && block.text) {
+        if ((!block.runs || isEmpty(block.runs)) && block.text) {
           // 纯文本段落按换行拆成多个 Word 段落，保留可读排版。
           for (const line of block.text.split(/\r?\n/)) {
             children.push(
@@ -832,7 +833,7 @@ export function buildWordChildren(
                 bullet: { level: item.level ?? 0 },
                 spacing: { after: 80 },
                 children:
-                  !!item.runs && !item.runs.isEmpty
+                  !!item.runs && !isEmpty(item.runs)
                     ? item.runs.map(buildTextRun)
                     : [new TextRun({ text: item.text })],
               })
@@ -916,7 +917,7 @@ export function buildAcademicWordFrontMatter(
           organization: '单位',
         }
   const metadataRows = buildAcademicMetadataRows(input, labels)
-  const hasCoverContent = !!input.title || !!input.metadata?.subtitle || !metadataRows.isEmpty
+  const hasCoverContent = !!input.title || !!input.metadata?.subtitle || !isEmpty(metadataRows)
 
   if (input.title) {
     children.push(
@@ -965,7 +966,7 @@ export function buildAcademicWordFrontMatter(
     hasCoverContent &&
     (shouldIncludeAcademicToc(input) ||
       input.abstract ||
-      (!!input.keywords && !input.keywords.isEmpty))
+      (!!input.keywords && !isEmpty(input.keywords)))
   ) {
     children.push(new Paragraph({ text: '', pageBreakBefore: true }))
   }
@@ -985,12 +986,12 @@ export function buildAcademicWordFrontMatter(
         beginDirty: true,
       })
     )
-    if (input.abstract || (!!input.keywords && !input.keywords.isEmpty)) {
+    if (input.abstract || (!!input.keywords && !isEmpty(input.keywords))) {
       children.push(new Paragraph({ text: '', pageBreakBefore: true }))
     }
   }
 
-  if (input.abstract || (!!input.keywords && !input.keywords.isEmpty)) {
+  if (input.abstract || (!!input.keywords && !isEmpty(input.keywords))) {
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -1007,7 +1008,7 @@ export function buildAcademicWordFrontMatter(
         })
       )
     }
-    if (!!input.keywords && !input.keywords.isEmpty) {
+    if (!!input.keywords && !isEmpty(input.keywords)) {
       children.push(
         new Paragraph({
           alignment: AlignmentType.BOTH,
@@ -1300,7 +1301,7 @@ export function mergeWordDocumentRelationships(
     additions.push(replaceWordRelationshipElementId(relationshipXml, oldId, newId))
     remappedChildrenXml = replaceWordChildRelationshipReferences(remappedChildrenXml, oldId, newId)
   }
-  if (additions.isEmpty)
+  if (isEmpty(additions))
     return { relationshipsXml: existingRelsXml, fragmentChildrenXml: remappedChildrenXml }
   const closeIndex = existingRelsXml.lastIndexOf('</Relationships>')
   if (closeIndex < 0)

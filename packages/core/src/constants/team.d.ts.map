@@ -1,1 +1,0 @@
-{"version":3,"file":"team.d.ts","sourceRoot":"","sources":["team.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EACV,eAAe,EAGf,cAAc,EACd,aAAa,EAEd,MAAM,qBAAqB,CAAA;AAE5B,eAAO,MAAM,kBAAkB,EAAE,aAAa,EAAiC,CAAA;AAC/E,eAAO,MAAM,eAAe,EAAE,cAAc,EAS3C,CAAA;AAED,eAAO,MAAM,sCAAsC,EAAE,MAAM,CAAC,cAAc,EAAE,MAAM,EAAE,CAqBnF,CAAA;AA0CD,wBAAgB,4BAA4B,IAAI,eAAe,CAwB9D"}

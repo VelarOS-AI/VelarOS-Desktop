@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject, RefObject } from 'react'
 
+import { isBlank,optionalWhen, optionalWhenLazy } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { AppLocale } from '@velaros/core/types'
 
@@ -158,7 +159,7 @@ export function useChatInputVoiceRecognition({
       actionLabel: optionalWhenLazy(canOpenSettings, () =>
         tLatest.current('chat.voiceInputOpenMicrophoneSettings')
       ),
-      onAction: optionalWhen(canOpenSettings, () => {
+      onAction: optionalWhen<boolean, () => void>(canOpenSettings, () => {
         void openMicrophoneSettings()
       }),
     })
@@ -184,7 +185,7 @@ export function useChatInputVoiceRecognition({
       const result = event.results[index]
       const transcript = result?.[0]?.transcript ?? ''
 
-      if (transcript.trim().isBlank) {
+      if (isBlank(transcript.trim())) {
         continue
       }
 
@@ -212,7 +213,7 @@ export function useChatInputVoiceRecognition({
   })
 
   const applyLocalTranscript = useMemoizedFn((transcript: string): void => {
-    if (transcript.trim().isBlank) return
+    if (isBlank(transcript.trim())) return
 
     const parsedTranscript = parseVoiceTranscript(transcript)
     const nextBaseValue = appendVoiceTranscript(voiceBaseValueRef.current, parsedTranscript.text)
@@ -238,7 +239,7 @@ export function useChatInputVoiceRecognition({
 
     try {
       const audioBase64 = await capture.stop()
-      if (audioBase64.isBlank) return
+      if (isBlank(audioBase64)) return
       const result = Result.unwrap(
         await rendererIpc.settings.transcribeLocalSpeech({ audioBase64, locale })
       )
@@ -246,7 +247,7 @@ export function useChatInputVoiceRecognition({
       setVoiceInputError(null)
     } catch (error) {
       showVoiceInputError(
-        error instanceof Error && !error.message.isBlank
+        error instanceof Error && !isBlank(error.message)
           ? error.message
           : tLatest.current('chat.voiceInputError')
       )

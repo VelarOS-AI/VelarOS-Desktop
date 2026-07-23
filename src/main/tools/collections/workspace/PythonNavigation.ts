@@ -2,6 +2,8 @@ import nodePath from 'node:path'
 
 import { pythonLanguage } from '@codemirror/lang-python'
 
+import { isEmpty, isFalse,isPresent, toNullable } from '@velaros/core'
+
 import type {
   FindImportersInput,
   FindImportsInput,
@@ -121,7 +123,7 @@ function parseAllNames(content: string): Nullable<Set<string>> {
     }
   }
 
-  return !names.isEmpty ? new Set(names) : null
+  return !isEmpty(names) ? new Set(names) : null
 }
 
 function parsePythonSymbols(path: string, content: string): LanguageSymbolRecord[] {
@@ -193,13 +195,13 @@ function splitImportGroups(content: string, tokens: PythonSyntaxNode[]): PythonS
     const text = importTokenText(content, token)
     if (text === '(' || text === ')') continue
     if (text === ',') {
-      if (!current.isEmpty) groups.push(current)
+      if (!isEmpty(current)) groups.push(current)
       current = []
       continue
     }
     current.push(token)
   }
-  if (!current.isEmpty) groups.push(current)
+  if (!isEmpty(current)) groups.push(current)
   return groups
 }
 

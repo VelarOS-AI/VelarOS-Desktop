@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,isPresent, truncate } from '@velaros/core'
 import {
   SubAgentFindingsMaxCharsEach,
   SubAgentFindingsMaxRecords,
@@ -75,7 +76,7 @@ class SubAgentProgressLedger {
   ): DispatchSignature {
     const normalizedPrompt = normalizeText(prompt)
     const trimmedDescription = description?.trim()
-    const targetSource = isPresent(trimmedDescription) && !trimmedDescription.isBlank
+    const targetSource = isPresent(trimmedDescription) && !isBlank(trimmedDescription)
       ? `d:${hashText(normalizeText(trimmedDescription))}`
       : `p:${hashText(normalizedPrompt)}`
     return {
@@ -132,12 +133,12 @@ class SubAgentProgressLedger {
     finding: { type: SubAgentTypeKey; title: string; summary: string }
   ): void {
     const summary = finding.summary.trim()
-    if (summary.isBlank) return
+    if (isBlank(summary)) return
     const records = this.findings.get(executionKey) ?? []
     records.push({
       type: finding.type,
-      title: finding.title.trim().truncate(80),
-      summary: summary.truncate(SubAgentFindingsMaxCharsEach),
+      title: truncate(finding.title.trim(), 80),
+      summary: truncate(summary, SubAgentFindingsMaxCharsEach),
     })
     if (records.length > SubAgentFindingsMaxRecords) {
       records.splice(0, records.length - SubAgentFindingsMaxRecords)
@@ -148,7 +149,7 @@ class SubAgentProgressLedger {
   /** 构造注入子智能体指令的「已知发现」前缀；无可用发现时返回 null。 */
   public buildPriorFindingsBriefing(executionKey: string): Nullable<string> {
     const records = this.findings.get(executionKey) ?? []
-    if (records.isEmpty) return null
+    if (isEmpty(records)) return null
     const lines = records.map(
       (record) => `- [${record.type}] ${record.title}：${record.summary}`
     )

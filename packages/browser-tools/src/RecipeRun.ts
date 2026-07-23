@@ -1,4 +1,5 @@
 import type { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
+import { isEmpty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 
@@ -69,13 +70,13 @@ class BrowserRecipeRunner {
     const providedInputs = inputs ?? {}
     const variableResolution = resolveBrowserRecipeInputVariables(providedInputs, variables)
     const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
-    if (!executionPlan.missingInputs.isEmpty && !dryRun) {
+    if (!isEmpty(executionPlan.missingInputs) && !dryRun) {
       throw new AppError(
         'VALIDATION',
         `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`
       )
     }
-    if (!variableResolution.missingVariableNames.isEmpty && !dryRun) {
+    if (!isEmpty(variableResolution.missingVariableNames) && !dryRun) {
       throw new AppError(
         'VALIDATION',
         `recipe 变量缺失：${variableResolution.missingVariableNames.join(', ')}`

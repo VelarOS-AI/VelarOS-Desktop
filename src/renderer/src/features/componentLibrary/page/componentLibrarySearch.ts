@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import type {
   ComponentLibraryEntry,
@@ -64,7 +66,7 @@ export function getVisibleSections({
         return getEntrySearchText(entry, section.title, t).includes(normalizedQuery)
       }),
     }))
-    .filter((section) => !section.entries.isEmpty)
+    .filter((section) => !isEmpty(section.entries))
 }
 
 export function flattenSections(sections: ComponentLibrarySection[]): ComponentLibraryListEntry[] {

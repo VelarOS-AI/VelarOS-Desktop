@@ -1,3 +1,4 @@
+import { isBlank, isEmpty } from '@velaros/core'
 interface SubAgentGuidanceRelayWorkerSnapshot {
   threadId: string
   title: string
@@ -85,7 +86,7 @@ class SubAgentGuidanceRelayRegistry {
 
   public enqueueRelay(executionId: string, threadId: string, message: string): boolean {
     const normalized = message.trim()
-    if (normalized.isBlank) return false
+    if (isBlank(normalized)) return false
 
     const worker = this.workersByExecutionId.get(executionId)?.get(threadId)
     if (!worker) return false
@@ -120,7 +121,7 @@ class SubAgentGuidanceRelayRegistry {
 
   private consumeRelay(executionId: string, threadId: string): Nullable<string> {
     const worker = this.workersByExecutionId.get(executionId)?.get(threadId)
-    if (!worker || worker.relayQueue.isEmpty) return null
+    if (!worker || isEmpty(worker.relayQueue)) return null
 
     return worker.relayQueue.shift() ?? null
   }

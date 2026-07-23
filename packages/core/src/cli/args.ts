@@ -2,6 +2,11 @@ import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { AppError } from '../error.js'
+import { isString, isUndefined } from '../typeGuards.js'
+import { isEmpty } from '../utils/array.js'
+import { toNullable } from '../utils/nullish.js'
+
 import { VelarosCliError } from './types.js'
 
 const ValuelessGlobalFlags = new Set(['--json'])
@@ -168,5 +173,5 @@ function valueAfter(argv: readonly string[], name: string): Nullable<string> {
 }
 
 function isMissingFlagValue(name: string, value: string | undefined): boolean {
-  return isUndefined(value) || value.startsWith('--') || (value.isEmpty && !EmptyStringValueFlags.has(name))
+  return isUndefined(value) || value.startsWith('--') || (isEmpty(value) && !EmptyStringValueFlags.has(name))
 }

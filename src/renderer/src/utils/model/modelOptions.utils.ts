@@ -1,3 +1,4 @@
+import { isBlank, isEmpty,isFalse } from '@velaros/core'
 import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
@@ -134,7 +135,7 @@ export function buildComposerModelOptions({
 function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: string): boolean {
   return (
     CustomModelProviderIds.includes(provider as (typeof CustomModelProviderIds)[number]) &&
-    !model.isBlank
+    !isBlank(model)
   )
 }
 
@@ -142,19 +143,19 @@ function isProviderRuntimeSelectableInChat(runtimeConfig: AgentProviderRuntimeCo
   if (!runtimeConfig.enabled) return false
 
   const manifest = getModelProviderManifest(runtimeConfig.provider)
-  if (manifest.adapterKind === 'custom-js') return !(runtimeConfig.adapter?.source ?? '').isBlank
+  if (manifest.adapterKind === 'custom-js') return !isBlank(runtimeConfig.adapter?.source ?? '')
 
   if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
     const configuredModel = resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
     return (
-      !runtimeConfig.baseURL.isBlank &&
-      !configuredModel.isBlank &&
+      !isBlank(runtimeConfig.baseURL) &&
+      !isBlank(configuredModel) &&
       configuredModel !== manifest.defaultModel
     )
   }
 
   const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
-  return manifest.apiKeyOptional || !effectiveApiKey.isBlank
+  return manifest.apiKeyOptional || !isBlank(effectiveApiKey)
 }
 
 function mergeChatConfigRuntime(
@@ -206,7 +207,7 @@ export function isProviderRuntimeVisibleInChat(runtimeConfig: AgentProviderRunti
 
   const manifest = getModelProviderManifest(runtimeConfig.provider)
   const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
-  if (effectiveApiKey.isBlank) return false
+  if (isBlank(effectiveApiKey)) return false
 
   const signature = getProviderValidationSignature(
     runtimeConfig.provider,
@@ -234,7 +235,7 @@ export function resolveEffectiveProviderModelSelection({
   const selectedModelValue = selectedModel.trim()
   const staleConfigModel =
     provider !== config.provider &&
-    !selectedModelValue.isBlank &&
+    !isBlank(selectedModelValue) &&
     selectedModelValue === config.model.trim()
   const requestedModel = staleConfigModel ? defaultModel : selectedModelValue || defaultModel
   return {
@@ -286,7 +287,7 @@ export function buildAvailableProviderModelOptions({
         : [
             shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
             ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
-          ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
+          ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
     const baseOptions =
       preset.id === 'velar' && managedModel
         ? buildVelarManagedTierOptions(managedModel, t)
@@ -299,7 +300,7 @@ export function buildAvailableProviderModelOptions({
       options: baseOptions,
     })
 
-    if (models.isEmpty) return []
+    if (isEmpty(models)) return []
 
     return [
       {

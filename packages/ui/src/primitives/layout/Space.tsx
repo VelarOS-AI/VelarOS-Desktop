@@ -1,6 +1,8 @@
 import React, { Children, memo } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
+import { isPresent } from '@velaros/core'
+
 import { cn } from '../../lib/cn'
 const spaceVariants = cva('velar-space', {
   variants: {

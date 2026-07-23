@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isBlank,isEmpty, isFiniteNumber, isPresent } from '@velaros/core'
 import {
   ContextUsageCompactionPercent,
   type ContextUsageEstimate,
@@ -240,7 +241,7 @@ class HistoryHelper {
 
       const toolCalls = this.messageHelper.extractAssistantToolCalls(message)
       const toolCallIds = toolCalls.map((toolCall) => toolCall.toolCallId)
-      if (toolCallIds.isEmpty) {
+      if (isEmpty(toolCallIds)) {
         pushSanitized(message)
         stableLength = sanitized.length
         continue
@@ -332,7 +333,7 @@ class HistoryHelper {
     resultIds: ReadonlySet<string>
   ): Nullable<HistoryToolCallReference[]> {
     const missingToolCalls = toolCalls.filter((toolCall) => !resultIds.has(toolCall.toolCallId))
-    if (missingToolCalls.isEmpty) return []
+    if (isEmpty(missingToolCalls)) return []
 
     const seen = new Set<string>()
     for (const toolCall of toolCalls) {
@@ -471,7 +472,7 @@ class HistoryHelper {
     const olderTurns = turns.slice(0, Math.max(turns.length - minKeep, 0))
     const recentTurns = minKeep === 0 ? [] : turns.slice(-minKeep)
     const olderMessages = olderTurns.flatMap((turn) => turn.messages)
-    if (olderMessages.isEmpty) return null
+    if (isEmpty(olderMessages)) return null
 
     const preservedMessages = [...existingSummaryMessages]
     const verbatimUserAnchors =
@@ -550,7 +551,7 @@ class HistoryHelper {
     semanticSummary: string,
   ): SemanticSummaryValidationResult {
     const anchors = this.extractSemanticSummaryAnchors(ruleSummary)
-    if (anchors.isEmpty) return {
+    if (isEmpty(anchors)) return {
         valid: true,
         anchors,
         missingAnchors: [],
@@ -562,7 +563,7 @@ class HistoryHelper {
     )
 
     return {
-      valid: missingAnchors.isEmpty,
+      valid: isEmpty(missingAnchors),
       anchors,
       missingAnchors,
     }
@@ -598,7 +599,7 @@ class HistoryHelper {
     let currentMessages: ModelMessage[] = []
 
     history.forEach((message) => {
-      if (this.isConversationStartMessage(message) && !currentMessages.isEmpty) {
+      if (this.isConversationStartMessage(message) && !isEmpty(currentMessages)) {
         conversations.push({ messages: currentMessages })
         currentMessages = []
       }
@@ -606,7 +607,7 @@ class HistoryHelper {
       currentMessages.push(message)
     })
 
-    if (!currentMessages.isEmpty) {
+    if (!isEmpty(currentMessages)) {
       conversations.push({ messages: currentMessages })
     }
 
@@ -688,7 +689,7 @@ class HistoryHelper {
     const turns = this.splitHistoryIntoConversations(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message))
     )
-    if (turns.isEmpty) return null
+    if (isEmpty(turns)) return null
 
     const maxKeepRecentTurns = this.summaryHelper.hasSummarySections(existingSummarySections)
       ? turns.length
@@ -700,7 +701,7 @@ class HistoryHelper {
 
     for (let keepRecentTurns = maxKeepRecentTurns; keepRecentTurns >= minKeep; keepRecentTurns -= 1) {
       const olderTurns = turns.slice(0, Math.max(turns.length - keepRecentTurns, 0))
-      if (olderTurns.isEmpty && !this.summaryHelper.hasSummarySections(existingSummarySections)) {
+      if (isEmpty(olderTurns) && !this.summaryHelper.hasSummarySections(existingSummarySections)) {
         continue
       }
 
@@ -808,7 +809,7 @@ class HistoryHelper {
   }
 
   private extractSemanticSummaryAnchors(ruleSummary: Nullable<string>): string[] {
-    if (!isPresent(ruleSummary) || ruleSummary.isBlank) return []
+    if (!isPresent(ruleSummary) || isBlank(ruleSummary)) return []
 
     const anchors: string[] = []
     const addAnchor = (value: string): void => {

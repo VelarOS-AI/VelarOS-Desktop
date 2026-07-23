@@ -1,5 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
+import { isEmpty } from '@velaros/core'
+
 /**
  * 工作台行内评论存储（**仅会话内存，不落盘**）。
  *
@@ -107,7 +109,7 @@ export function updateWorkbenchCommentBody(id: string, rawBody: string): void {
 }
 
 export function removeWorkbenchComments(ids: readonly string[]): void {
-  if (ids.isEmpty) return
+  if (isEmpty(ids)) return
   const removed = new Set(ids)
   const next = comments.filter((comment) => !removed.has(comment.id))
   if (next.length === comments.length) return

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { toNullable } from '@velaros/core'
 import type {
   ExternalAgentBridgeStatus,
   WebConversationProviderSnapshot,

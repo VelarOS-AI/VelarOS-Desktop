@@ -5,8 +5,6 @@ import { runToolCollectionCli } from '../packages/core/src/cli/index.ts'
 import { systemExtensionTools, systemTools } from '../packages/system-tools/src/index.ts'
 import { createLocalSystemKernel } from '../packages/system-tools/src/kernel/LocalSystemKernel.ts'
 
-await import('@velaros/core/extensions')
-
 const allSystemTools = { ...systemTools, ...systemExtensionTools }
 
 function createCtx(cwd) {

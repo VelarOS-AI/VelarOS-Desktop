@@ -1,5 +1,6 @@
 import type { ModelMessage, ToolSet } from 'ai'
 
+import { isEmpty, isFunction, isPlainObject, isString, isTrue, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import type { ChatRuntimeEvent } from '@velaros/core/types'
@@ -174,7 +175,7 @@ class ProviderTurnRequestHelper {
       isOutputInlineToolName,
     })
 
-    return Object.keys(refs).isEmpty ? undefined : refs
+    return isEmpty(Object.keys(refs)) ? undefined : refs
   }
 
   public async resolveContextMemoryInputs(
@@ -188,7 +189,7 @@ class ProviderTurnRequestHelper {
         status: 'active',
         kinds: ['requirement', 'decision'],
       })
-      if (artifacts.isEmpty) return {}
+      if (isEmpty(artifacts)) return {}
 
       const sorted = [...artifacts].sort(
         (left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
@@ -225,7 +226,7 @@ class ProviderTurnRequestHelper {
 
       return {
         activeTask,
-        pinnedEvidence: pinnedEvidence.isEmpty ? undefined : pinnedEvidence,
+        pinnedEvidence: isEmpty(pinnedEvidence) ? undefined : pinnedEvidence,
       }
     } catch (error) {
       this.log.warn('resolve context memory inputs from active context failed', {

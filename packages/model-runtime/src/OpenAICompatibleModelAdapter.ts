@@ -1,5 +1,6 @@
 import { createOpenAI, type OpenAIProviderSettings } from '@ai-sdk/openai'
 
+import { isBlank, isPlainObject,isString, Log } from '@velaros/core'
 import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
 import type { ChatProviderId } from '@velaros/core/types'
 
@@ -43,7 +44,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
     const apiKey = this.requireApiKey(config)
     return {
       url: `${this.resolveBaseURL(config)}/embeddings`,
-      headers: apiKey.isBlank ? {} : { Authorization: `Bearer ${apiKey}` },
+      headers: isBlank(apiKey) ? {} : { Authorization: `Bearer ${apiKey}` },
       body: {
         model,
         input: texts,
@@ -53,7 +54,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
 
   /** 本地 OpenAI-compatible provider 需要在 SDK 请求前做少量 body/header 兼容。 */
   private createCompatibleFetch(provider: ChatProviderId, apiKey: string): OpenAIFetch | undefined {
-    const shouldStripBlankAuth = apiKey.isBlank
+    const shouldStripBlankAuth = isBlank(apiKey)
     const shouldInjectOllamaContext =
       provider === OllamaProviderId && !!resolveOllamaContextWindow()
 

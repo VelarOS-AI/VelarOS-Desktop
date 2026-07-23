@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'

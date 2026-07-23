@@ -1,6 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { FolderOpenIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import { isBlank,Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -148,7 +149,7 @@ export function ProjectWorkspaceSetupPlaceholder({
                 setActionError(null)
               }}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter' || projectName.trim().isBlank) return
+                if (event.key !== 'Enter' || isBlank(projectName.trim())) return
                 event.preventDefault()
                 void createFolder()
               }}
@@ -167,7 +168,7 @@ export function ProjectWorkspaceSetupPlaceholder({
               {t('common.cancel')}
             </Button>
             <Button
-              disabled={projectName.trim().isBlank || openingAction === 'create'}
+              disabled={isBlank(projectName.trim()) || openingAction === 'create'}
               onClick={() => {
                 void createFolder()
               }}

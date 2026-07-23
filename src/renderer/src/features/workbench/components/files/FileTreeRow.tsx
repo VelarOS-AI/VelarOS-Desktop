@@ -12,6 +12,7 @@ import {
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
 import type { NodeRendererProps } from 'react-arborist'
 
+import { isNumber } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'

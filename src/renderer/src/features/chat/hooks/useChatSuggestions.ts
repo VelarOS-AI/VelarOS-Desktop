@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { isEmpty, Log, toOptional } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { AppLocale, ChatSuggestionItem } from '@velaros/core/types'
 
@@ -63,7 +64,7 @@ export function useChatSuggestions({
       setLanding([])
       return
     }
-    if (isStreaming || !messages.isEmpty) return
+    if (isStreaming || !isEmpty(messages)) return
 
     const cacheKey = [
       'new-session',

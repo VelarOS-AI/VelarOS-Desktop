@@ -7,6 +7,7 @@ import {
   readStringArray,
 } from '@utils'
 
+import { isArray, isBlank, isEmpty,isFalse, isPresent, isString } from '@velaros/core'
 import type { AppLocale, ToolCallBlock } from '@velaros/core/types'
 
 import {
@@ -34,7 +35,7 @@ interface ToolActivityCounts {
 }
 
 function addPath(target: Set<string>, path: LooseOptional<string>): void {
-  if (!isPresent(path) || path.trim().isBlank) return
+  if (!isPresent(path) || isBlank(path.trim())) return
 
   target.add(path.trim())
 }
@@ -239,7 +240,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     )
   }
 
-  if (parts.isEmpty && counts.planUpdateCount) {
+  if (isEmpty(parts) && counts.planUpdateCount) {
     parts.push(
       translateMessage(
         locale,

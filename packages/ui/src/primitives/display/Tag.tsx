@@ -2,6 +2,8 @@ import React, { memo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import { cva, type VariantProps } from 'class-variance-authority'
 
+import { isPresent } from '@velaros/core'
+
 import { useUiLocalization } from '../../i18n/UiLocalizationProvider'
 import { cn } from '../../lib/cn'
 const tagVariants = cva('velar-tag', {

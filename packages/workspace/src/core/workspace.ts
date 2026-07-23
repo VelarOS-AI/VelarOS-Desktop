@@ -1,6 +1,6 @@
 import * as path from "node:path";
 
-import { isPresent } from "@velaros/core";
+import { isArray,isEmpty, isFalse, isNotNull, isNull, isObject, isPresent, isString, isUndefined, optionalWhen, toOptional } from "@velaros/core";
 import { AppError } from "@velaros/core/error";
 
 import { AuditJournal } from "../audit/journal.js";
@@ -293,7 +293,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private async trackCreatedFilesInGit(paths: string[]): Promise<string[]> {
     const files = [...new Set(paths)].filter(Boolean);
-    if (files.isEmpty || !(await this.isInsideGitWorkTree())) return [];
+    if (isEmpty(files) || !(await this.isInsideGitWorkTree())) return [];
     // intent-to-add 让新建文件进入 git diff 视野，但不会暂存文件内容。
     const result = await this.runGit(["add", "--intent-to-add", "--", ...files]);
     if (result.exitCode === 0) return files;
@@ -306,7 +306,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   private async untrackCreatedFilesFromGit(paths: string[]): Promise<string[]> {
     const files = [...new Set(paths)].filter(Boolean);
-    if (files.isEmpty || !(await this.isInsideGitWorkTree())) return [];
+    if (isEmpty(files) || !(await this.isInsideGitWorkTree())) return [];
     const result = await this.runGit(["rm", "--cached", "--ignore-unmatch", "--", ...files]);
     if (result.exitCode === 0) return files;
     this.providers.logger?.warn?.("workspace.git.untrackCreatedFiles.failed", {
@@ -412,7 +412,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           command: this.providers.command,
           policy: this.policy,
         });
-        if (rgResult.toolRequirements && !rgResult.toolRequirements.isEmpty) {
+        if (rgResult.toolRequirements && !isEmpty(rgResult.toolRequirements)) {
           toolRequirements = rgResult.toolRequirements;
         }
         if (isNotNull(rgResult.hits)) {
@@ -685,7 +685,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       }
       if (result.status === "ambiguous") ambiguous.push(...result.candidates);
     }
-    if (!ambiguous.isEmpty) return { status: "ambiguous", candidates: ambiguous, reason: `找到 ${ambiguous.length} 个候选目标` };
+    if (!isEmpty(ambiguous)) return { status: "ambiguous", candidates: ambiguous, reason: `找到 ${ambiguous.length} 个候选目标` };
     return { status: "not_found", reason: "没有 adapter 能解析该目标" };
   }
 
@@ -1086,7 +1086,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const preparedTx = tx as PreparedTransaction;
     await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
     const overlay = await this.buildTransactionContentOverlay(input.transactionId);
-    if (!overlay.diagnostics.isEmpty) {
+    if (!isEmpty(overlay.diagnostics)) {
       throw new WorkspaceError("INVALID_INPUT", "无法 amend 该事务：当前暂存补丁不能干净重放", {
         diagnostics: overlay.diagnostics,
       });
@@ -1134,7 +1134,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
     await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
     const originalOverlay = await this.buildTransactionContentOverlay(input.transactionId);
-    if (!originalOverlay.diagnostics.isEmpty) return {
+    if (!isEmpty(originalOverlay.diagnostics)) return {
         ok: false,
         changed: false,
         transactionId: input.transactionId,
@@ -1213,7 +1213,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       ];
     });
 
-    if (!operations.isEmpty) {
+    if (!isEmpty(operations)) {
       await this.amendEdit({
         transactionId: input.transactionId,
         operations,
@@ -1347,7 +1347,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       },
     };
     let result = await this.validators.validate(input, ctx);
-    if (!overlay.diagnostics.isEmpty) {
+    if (!isEmpty(overlay.diagnostics)) {
       result.diagnostics.push(...overlay.diagnostics);
       result.checks.push({
         id: "core.transaction-replay",

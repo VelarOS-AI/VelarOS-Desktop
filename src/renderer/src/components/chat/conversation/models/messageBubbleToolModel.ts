@@ -1,5 +1,6 @@
 import { asRecord, readStringPreserveOuterWhitespace } from '@utils'
 
+import { isBlank, isEmpty,isNonBlankString, toNullable } from '@velaros/core'
 import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
@@ -106,13 +107,13 @@ export function getMergedCommandCopyValue(group: MergedToolCallGroup): Nullable<
 
   for (const block of group.blocks) {
     const command = getToolBlockCommand(block)
-    if (!command || command.trim().isBlank || seen.has(command)) continue
+    if (!command || isBlank(command.trim()) || seen.has(command)) continue
 
     seen.add(command)
     commands.push(command)
   }
 
-  if (commands.isEmpty) return null
+  if (isEmpty(commands)) return null
 
   return commands.join('\n')
 }

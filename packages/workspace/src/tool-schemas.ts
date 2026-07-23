@@ -10,7 +10,7 @@
  */
 import { z } from 'zod'
 
-import { isArray, isNonBlankString, isNumber, isString } from '@velaros/core'
+import { isArray, isEmpty,isNonBlankString, isNumber, isString } from '@velaros/core'
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
@@ -749,7 +749,7 @@ export const editIntentSchema = z.object({
 ).superRefine((intent, ctx) => {
   // L0：把「targetId 或 path+oldText 二选一」从散文升级为可校验约束，并给出可执行的报错。
   // refinement 不会序列化进 JSON schema，因此对 token 预算零开销。
-  if (isString(intent.targetId) && !intent.targetId.isEmpty) return
+  if (isString(intent.targetId) && !isEmpty(intent.targetId)) return
   const op = intent.operation as { type?: string; path?: unknown; oldText?: unknown }
   const rangeBoundOps = new Set([
     'replace_text',

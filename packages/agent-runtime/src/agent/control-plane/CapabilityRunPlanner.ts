@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros/core'
 import {
   BrowserSpaceExcludedResidentToolNames,
   BrowserSpaceResidentToolNames,
@@ -134,7 +135,7 @@ class CapabilityRunPlanner {
       ...browserSpaceResidency.browserResidentToolNames,
       ...projectSpaceResidency.projectResidentToolNames,
     ]
-    const effectiveProtectedToolNames = spaceResidentToolNames.isEmpty
+    const effectiveProtectedToolNames = isEmpty(spaceResidentToolNames)
       ? protectedToolNames
       : [
           ...new Set([
@@ -417,7 +418,7 @@ class CapabilityRunPlanner {
   }): ToolPageFault[] {
     const pagedIn = new Set(input.budgetOverrideToolNames)
     const evicted = input.droppedToolNames.filter((toolName) => pagedIn.has(toolName))
-    if (evicted.isEmpty) {
+    if (isEmpty(evicted)) {
       input.collectNewlyEvictedPagedInTools?.([])
       return []
     }

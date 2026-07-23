@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 
+import { isBlank,toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   VelarHookCommand,
@@ -335,7 +336,7 @@ class VelarHookHttpServer {
       chunks.push(buffer)
     }
     const body = Buffer.concat(chunks).toString('utf8')
-    if (body.isBlank) throw new AppError('VALIDATION', 'request body is empty')
+    if (isBlank(body)) throw new AppError('VALIDATION', 'request body is empty')
     return JSON.parse(body)
   }
 

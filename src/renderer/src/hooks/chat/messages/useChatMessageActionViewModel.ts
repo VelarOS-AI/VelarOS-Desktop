@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
+import { isFalse, Log, optionalWhen } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'

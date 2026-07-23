@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
+import { stringifyPretty } from '@velaros/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -113,7 +114,7 @@ export const ChatDebugPanel = memo(
 
     const downloadText = useMemo(
       () =>
-        JSON.stringifyPretty(buildStructuredDebugDownloadPackage({
+        stringifyPretty(buildStructuredDebugDownloadPackage({
           locale,
           sessionId,
           activeModule,

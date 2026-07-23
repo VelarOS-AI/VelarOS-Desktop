@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { Log, optionalWhenLazy, toNullable, toOptional,truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros/core/types'
 
@@ -68,7 +69,7 @@ class SystemCommands {
     )
 
     log.info('system command start', {
-      command: normalizedCommand.truncate(120),
+      command: truncate(normalizedCommand, 120),
       cwd: cwdPath,
       timeoutMs,
       background: !!options.background,
@@ -255,7 +256,7 @@ class SystemCommands {
     this.safeRecordBackgroundTask(runId, result, startedAt)
 
     log.info('system background command done', {
-      command: command.truncate(120),
+      command: truncate(command, 120),
       cwd: result.cwd,
       exitCode: result.exitCode,
       signal: result.signal,

@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isArray, isEmpty, isObject, isPlainObject,isString, isTrue, toNullable, truncate } from '@velaros/core'
 import { isRunProfileId } from '@velaros/core/constants/runProfiles'
 import {
   isProjectWorkspaceRootSource,
@@ -513,7 +514,7 @@ class PromptStateBuilder {
         canUpdatePlan,
         userRequestedPlan,
         selectedPromptFeatures: enabledPromptFeatures,
-        hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
+        hasSelectedPromptFeatures: !isEmpty(enabledPromptFeatures),
         hasAvailableSkillPages: availableSkills.some(
           (skill) => !skill.id.startsWith('builtin-role:')
         ),
@@ -521,8 +522,8 @@ class PromptStateBuilder {
         shouldInjectVisualWidgetPrompt: !bootstrapContext && selectedPromptFeatureSet.has('widget'),
         allowSubAgentDispatch: isTrue(toolContext.canDispatchSubAgents),
         hasExecutionPlan: !!executionPlanPreview,
-        hasActiveContextArtifacts: !visibleActiveContextArtifacts.isEmpty,
-        hasSessionActiveDirectives: !sessionActiveDirectives.isEmpty,
+        hasActiveContextArtifacts: !isEmpty(visibleActiveContextArtifacts),
+        hasSessionActiveDirectives: !isEmpty(sessionActiveDirectives),
         hasActiveContextGovernanceSuggestions:
           (activeContextGovernanceReport?.suggestions.length ?? 0) > 0,
         hasExecutionAdvice: !!currentExecutionAdvice,
@@ -648,7 +649,7 @@ class PromptStateBuilder {
       }
 
       if (filteredTools) {
-        if (!filteredTools.isEmpty) {
+        if (!isEmpty(filteredTools)) {
           filteredCategories.push({
             ...entry,
             tools: filteredTools,
@@ -657,7 +658,7 @@ class PromptStateBuilder {
         continue
       }
 
-      if (!entry.tools.isEmpty) {
+      if (!isEmpty(entry.tools)) {
         filteredCategories.push(entry)
       }
     }
@@ -666,7 +667,7 @@ class PromptStateBuilder {
   }
 
   private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): Nullable<string> {
-    if (plan.isEmpty) return null
+    if (isEmpty(plan)) return null
 
     const preview = plan
       .slice(0, 6)
@@ -758,7 +759,7 @@ class PromptStateBuilder {
           /command not found|"success"\s*:\s*false/i.test(value)
 
         if (looksLikeFailure) {
-          failures.push(`${part.toolName}: ${value.replace(/\s+/g, ' ').trim().truncate(140)}`)
+          failures.push(`${part.toolName}: ${truncate(value.replace(/\s+/g, ' ').trim(), 140)}`)
         }
       }
     }

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
+import { isEmpty,toNullable } from '@velaros/core'
+
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
 import { withTempScratchDir } from '../../storage/core/TempScratch'
@@ -81,7 +83,7 @@ class WorkspaceSandboxService {
           env
         )
       ).sort()
-      const diff = !changedPaths.isEmpty
+      const diff = !isEmpty(changedPaths)
         ? await this.git.run(
           sandbox.root,
           ['diff', '--cached', '--binary', 'HEAD', '--'],
@@ -96,7 +98,7 @@ class WorkspaceSandboxService {
         baseCommit: sandbox.baseCommit,
         changedPaths,
         diff,
-        hasChanges: !changedPaths.isEmpty,
+        hasChanges: !isEmpty(changedPaths),
       }
     })
   }

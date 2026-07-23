@@ -1,3 +1,4 @@
+import { isPresent } from '@velaros/core'
 import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
 
 import type {

@@ -1,6 +1,6 @@
 import { type z } from 'zod'
 
-import { isString } from '@velaros/core'
+import { isEmpty,isString } from '@velaros/core'
 import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'
 import {
   compactStructuredToolDescription,
@@ -183,7 +183,7 @@ export async function executeWorkspaceCommitEdit(workspace: WorkspaceKernel, inp
     ...transactionSummary,
     patchCount: patches.length,
     validation,
-    ...(!deferredFinalizerChecks.isEmpty
+    ...(!isEmpty(deferredFinalizerChecks)
       ? {
           deferredFinalizerChecks,
           finalizerNote:
@@ -222,7 +222,7 @@ export async function resolveCommitValidationChecks(
   )
   return {
     checks:
-      !checksWithoutFinalizers.isEmpty ? checksWithoutFinalizers : [CommitEditNoDefaultValidatorCheck],
+      !isEmpty(checksWithoutFinalizers) ? checksWithoutFinalizers : [CommitEditNoDefaultValidatorCheck],
     deferredFinalizerChecks,
   }
 }

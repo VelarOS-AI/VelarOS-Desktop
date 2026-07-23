@@ -1,5 +1,6 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
+import { isArray, isBoolean,isNumber, isObject, isPresent, isString } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 
 const log = logRuntime.tag('AgentHistoryMessages')

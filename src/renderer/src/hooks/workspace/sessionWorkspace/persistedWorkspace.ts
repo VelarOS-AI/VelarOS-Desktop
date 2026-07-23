@@ -6,6 +6,7 @@
  */
 import { readStringScalar } from '@utils'
 
+import { isArray, isBlank, isEmpty, isNumber, isObject, isPresent,isString, Log, optionalWhen, toNullable } from '@velaros/core'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type {
   BrowserNavigationHistoryEntry,
@@ -54,7 +55,7 @@ const persistedWorkspaceMapStore = createLocalStorageJsonStore<
 function normalizeWorkspaceRoots(roots: string[]): string[] {
   return roots
     .map((root) => root.trim())
-    .filter((root, index, allRoots) => !root.isBlank && allRoots.indexOf(root) === index)
+    .filter((root, index, allRoots) => !isBlank(root) && allRoots.indexOf(root) === index)
 }
 
 function normalizeBrowserSiteUrls(urls: string[]): string[] {
@@ -112,7 +113,7 @@ function normalizeBrowserNavigationHistoryIndex(
   index: number | undefined,
   entries: BrowserNavigationHistoryEntry[]
 ): number {
-  if (entries.isEmpty) return -1
+  if (isEmpty(entries)) return -1
 
   if (!Number.isInteger(index)) return entries.length - 1
 
@@ -240,11 +241,11 @@ export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessi
 export function hasPersistedSessionWorkspace(sessionId: string): boolean {
   const workspace = loadPersistedSessionWorkspace(sessionId)
   return (
-    !workspace.roots.isEmpty ||
+    !isEmpty(workspace.roots) ||
     isPresent(workspace.activeRoot) ||
     isPresent(workspace.browserSiteUrl) ||
-    !workspace.browserSiteUrls.isEmpty ||
-    !workspace.browserNavigationHistory.isEmpty
+    !isEmpty(workspace.browserSiteUrls) ||
+    !isEmpty(workspace.browserNavigationHistory)
   )
 }
 
@@ -318,11 +319,11 @@ export function persistSessionWorkspace(
   } satisfies PersistedSessionWorkspace
 
   if (
-    normalizedWorkspace.roots.isEmpty &&
+    isEmpty(normalizedWorkspace.roots) &&
     !isPresent(normalizedWorkspace.activeRoot) &&
     !isPresent(normalizedWorkspace.browserSiteUrl) &&
-    normalizedWorkspace.browserSiteUrls.isEmpty &&
-    normalizedWorkspace.browserNavigationHistory.isEmpty
+    isEmpty(normalizedWorkspace.browserSiteUrls) &&
+    isEmpty(normalizedWorkspace.browserNavigationHistory)
   ) {
     clearPersistedSessionWorkspace(sessionId)
     return

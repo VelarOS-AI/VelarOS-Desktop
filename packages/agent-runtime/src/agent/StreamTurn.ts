@@ -1,5 +1,6 @@
 import type { LanguageModel, ModelMessage, TextStreamPart, ToolChoice, ToolSet } from 'ai'
 
+import { isEmpty, isObject, isPositiveNumber, isString,toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -34,6 +35,7 @@ import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
   compileProviderSendRequest,
+  ContextAttentionSessionRegistry,
   type ContextPayloadStore,
   ProviderRequestCompiler,
 } from './context'
@@ -110,7 +112,7 @@ function buildSystemPromptDelivery(
     return { system: systemPrompt, leadingMessages: [] }
 
   const leadingMessages: ModelMessage[] = [createPromptCacheSystemMessage(stablePart)]
-  if (!dynamicPart.isEmpty) {
+  if (!isEmpty(dynamicPart)) {
     leadingMessages.push({ role: 'system', content: dynamicPart })
   }
 
@@ -215,7 +217,7 @@ export interface StreamTurnResult {
 class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolContext> {
   /** 逐块消费 fullStream，并把文本/tool call 分发到事件总线和 ToolExecutor。 */
   private readonly streamConsumerHelper: StreamConsumer
-  private readonly requestCompiler = new ProviderRequestCompiler()
+  private readonly requestCompiler: ProviderRequestCompiler
   private readonly log = logRuntime.tag('StreamTurn')
   private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'stream')
   private readonly prefixShapeTracker = new KernelPrefixShapeTracker()
@@ -227,10 +229,13 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     private readonly connectionRetryHelper: AgentConnectionRetryHelper,
     /** assistant/tool 历史拼接工具。 */
     private readonly turnHistoryHelper: AgentTurnHistoryHelper,
+    /** 注意力路由会话状态登记处（宿主级单实例，跨回合粘滞/回学/回放共享一份）。 */
+    private readonly contextAttentionSessions: ContextAttentionSessionRegistry = new ContextAttentionSessionRegistry(),
     /** 后端统一模型请求层。 */
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.streamConsumerHelper = new StreamConsumer(toolRegistry)
+    this.requestCompiler = new ProviderRequestCompiler(this.contextAttentionSessions)
   }
 
   /** 执行单个 stream turn。 */
@@ -651,7 +656,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   ): partial is InterruptedStreamPartial {
     if (!partial) return false
     if (args.abortSignal.aborted) return false
-    if (partial.assistantContent.isEmpty && !partial.hasPendingToolCalls) return false
+    if (isEmpty(partial.assistantContent) && !partial.hasPendingToolCalls) return false
 
     const appError = AppError.from(error)
     if (isOutputTruncationError(appError))
@@ -746,14 +751,14 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     if (!reducer || !args.onProviderTurnSnapshot) return
     if (
       options.requirePendingTools &&
-      reducer.pendingToolCallIds().isEmpty &&
+      isEmpty(reducer.pendingToolCallIds()) &&
       !reducer.hasDiagnostics()
     )
       return
 
     try {
       const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
-      if (!completion.interruptedToolCallIds.isEmpty) {
+      if (!isEmpty(completion.interruptedToolCallIds)) {
         this.log.warn('provider turn snapshot interrupted pending tools', {
           toolCallIds: completion.interruptedToolCallIds,
         })

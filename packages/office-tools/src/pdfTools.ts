@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises'
 import { type PDFDocument, type PDFPage, type RGB, rgb } from 'pdf-lib'
 import { z } from 'zod'
 
+import { isEmpty,isFunction, isPlainObject } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
@@ -414,11 +415,11 @@ export function resolvePdfPageNumbers(
 ): number[] {
   const removed = new Set(removePages ?? [])
   const rawPages =
-    !!selection && !selection.isEmpty
+    !!selection && !isEmpty(selection)
       ? selection
       : Array.from({ length: pageCount }, (_, index) => index + 1)
   const pages = rawPages.filter((page) => page >= 1 && page <= pageCount && !removed.has(page))
-  if (pages.isEmpty) throw new AppError('VALIDATION', 'PDF 处理后没有剩余页面。')
+  if (isEmpty(pages)) throw new AppError('VALIDATION', 'PDF 处理后没有剩余页面。')
   return pages
 }
 
@@ -473,7 +474,7 @@ export function applyPdfMetadata(document: PDFDocument, metadata?: PdfMetadataIn
   if (metadata.title) document.setTitle(metadata.title)
   if (metadata.author) document.setAuthor(metadata.author)
   if (metadata.subject) document.setSubject(metadata.subject)
-  if (!!metadata.keywords && !metadata.keywords.isEmpty) document.setKeywords(metadata.keywords)
+  if (!!metadata.keywords && !isEmpty(metadata.keywords)) document.setKeywords(metadata.keywords)
 }
 
 // 在指定页面绘制一段文字戳，默认放在页面左下角附近。

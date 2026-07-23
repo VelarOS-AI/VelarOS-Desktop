@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { isFunction } from '@velaros/core'
+
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
