@@ -125,6 +125,12 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 命令面同等立住**：velaros-hooks 是 kernel-host 的一等命令面（随 kernel-host 批次并入协议传输
 绑定），hookCommands 是正式贡献轴（kind+schema+handler+gate），不是调试后门。
 
+**设置贡献轴（2026-07-23 用户裁决）**：插件/mod 可向设置页注册控件——数据半壁走 `settingsSchema`
+（内核轴，声明式），渲染半壁走 `settingsRenderers`（壳级轴，不透明信封透传）；**Desktop 提供
+基础分类框架**（模型 / 权限 / 插件 / 外观等基类），mod 的设置区挂进既有分类，不自立顶级分类
+（分类新增是壳的产品决策）。与"模型分配控制面收口"并行不悖：基础面只留开关，扩展面按 mod
+划分注册。
+
 **装配即注册（2026-07-23 用户裁决）**：工具合集与空间集合一律经**注册面**装配——工具包出
 manifest 声明（名字 / 分类 / 空间可见性 / 常驻性），空间由 descriptor 注册轴声明（browser 空间
 由浏览器能力包贡献）；**禁止硬编码合集清单与枚举硬分派**（`ToolCollections` 手工合集与
@@ -459,6 +465,11 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - **BYOK 免登录 + 登录解锁托管面混合制**：纯 BYOK 免登录会掏空托管定价权，故 BYOK 可免登录使用，
   托管模型额度 / 云能力需登录解锁。BYOK 明文 `settings.json` 从不进 safeStorage（headless 零新增债）。
 - **破坏性命令硬门化经 ApprovalPort 表达**：不在内核枚举 UI，机制在 Ring 0、策略在 Ring 1、UI 在 Ring 3。
+- **商业模式（2026-07-23 用户裁决）**：**软件本体免费**——kernel 与全部基础功能免费开放；
+  收费面只有两个：①云端服务（托管模型 / 同步 / 座位等，用户自愿选择）②**特殊付费插件**
+  （marketplace 层 entitlement 门控，走云账户）。**kernel 内零商业逻辑**——付费判定住在
+  Cloud + marketplace 层，mod manifest 的 entitlement 轴只声明"需要什么资格"，验证在云端；
+  BYOK 免登录全功能核心的既有裁决不变。对外材料（官网 / 定价文案）需按此口径梳理。
 - **模型分配控制面收口**（2026-07-23）：辅助模型任务（tab 补全 / web 桥派发 / 召回重排 / 转交
   简报等）**默认全部跟随主模型**（缺省配置 = follow main）；客户端设置 UI **不再暴露模型分配**，
   只留功能启用开关；高级修改走**数据根 config 文件**（schema 有文档，改文件即生效）；server host

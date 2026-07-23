@@ -5,9 +5,9 @@ import { type CheckReportSection, defineCheck } from '@velaros/arch-guard'
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from '../code-style/_shared'
 
 const WorkspaceToolPromptFiles = new Set([
-  'src/main/tools/collections/workspace/KernelToolShared.ts',
-  'src/main/tools/collections/workspace/Kernel.tool.ts',
-  'src/main/tools/collections/workspace/Collection.ts',
+  'apps/desktop/src/main/tools/collections/workspace/KernelToolShared.ts',
+  'apps/desktop/src/main/tools/collections/workspace/Kernel.tool.ts',
+  'apps/desktop/src/main/tools/collections/workspace/Collection.ts',
 ])
 
 const ForbiddenModelVisibleToolNamePatterns: Array<{

@@ -102,16 +102,16 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   'packages/memory/src/knowledge/domain/Types.ts',
-  'src/main/Ipc.ts',
-  'src/main/bootstrap/Runtime.ts',
-  'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
-  'src/renderer/src/hooks/ahooks.ts',
-  'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
-  'src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
-  'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
-  'src/renderer/src/hooks/settings/memory/useMemoryTableViewportLayout.ts',
-  'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
-  'src/shared/extensions.ts',
+  'apps/desktop/src/main/Ipc.ts',
+  'apps/desktop/src/main/bootstrap/Runtime.ts',
+  'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
+  'apps/desktop/src/renderer/src/hooks/ahooks.ts',
+  'apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
+  'apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
+  'apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
+  'apps/desktop/src/renderer/src/hooks/settings/memory/useMemoryTableViewportLayout.ts',
+  'apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
+  'apps/desktop/src/shared/extensions.ts',
 ])
 
 const STABLE_MESSAGING_HOOK_NAMES = [

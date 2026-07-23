@@ -8,7 +8,7 @@ import type {
   ProviderScriptManifest,
 } from '@velaros/core/types'
 
-import { buildProviderSuggestedModelOptions } from '../../../../../../../src/renderer/src/utils/model/providerSuggestedModelOptions.utils'
+import { buildProviderSuggestedModelOptions } from '../../../../../../../apps/desktop/src/renderer/src/utils/model/providerSuggestedModelOptions.utils'
 
 const ProviderId = 'fixture-provider' as ChatProviderId
 const Manifest: ProviderScriptManifest = {

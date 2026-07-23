@@ -6,20 +6,20 @@ import {
   resolveBrowserViewportMode,
   resolveDefaultBrowserViewportMode,
   resolveBrowserViewModeViewport,
-} from '../../../../../../src/renderer/src/components/chat/browser/chrome/browserViewportModes'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/browser/chrome/browserViewportModes'
 import {
   BrowserViewportResolutionPresets,
   normalizeBrowserViewportResolution,
-} from '../../../../../../src/renderer/src/components/chat/browser/chrome/browserViewportResolutions'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/browser/chrome/browserViewportResolutions'
 import {
   computeBrowserViewportPresentation,
   resolveBrowserScrollbarLayoutThickness,
-} from '../../../../../../src/renderer/src/components/chat/browser/workspace/browserViewportPresentation'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/browser/workspace/browserViewportPresentation'
 import {
   resolveDraggedBrowserViewport,
   resolveKeyboardResizedBrowserViewport,
-} from '../../../../../../src/renderer/src/components/chat/browser/workspace/browserViewportResize'
-import { resolveBrowserViewportIntentRestore } from '../../../../../../src/renderer/src/hooks/chat/browser/browserViewportIntent'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/browser/workspace/browserViewportResize'
+import { resolveBrowserViewportIntentRestore } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/browser/browserViewportIntent'
 
 void describe('browser viewport modes', () => {
   void test('chooses a useful initial mode from the visible browser width', () => {

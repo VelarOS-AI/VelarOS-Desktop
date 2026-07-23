@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "purpose": "并行防踩踏簇所有权清单。每个簇 = 终局分仓的目录镜像集合（见 docs/ecosystem-repo-topology.md §二 / docs/package-extraction-map.md §一）。arch-guard 的 velaros/workstream-ownership 检查对 `git diff --cached --name-only` 跑：一次提交的暂存文件只许落在一个簇 + 共享白名单，跨簇即 error，无暂存文件时静默通过。owner 字段留空，由认领实例在开工时填入自己的标识（人名 / codex 实例名），用来把 WIP 暂存进 index 的坑变成机械红。",
+  "docs": [
+    "docs/ecosystem-repo-topology.md",
+    "docs/package-extraction-map.md"
+  ],
+  "sharedWhitelist": {
+    "description": "跨簇共享的文档与根配置。任何一个簇的提交都可以同时携带这些文件而不触发跨簇 error（例如改代码顺带更新 docs、或往 .arch-guard/baseline.json 追加豁免）。依赖变更（package.json / bun.lock）虽在白名单内可随簇提交，但按拓扑 §七仍应作为基建簇的例外事件当代码评审。",
+    "rootLevelFilesAreShared": true,
+    "globs": [
+      "docs/**",
+      "release-notes/**",
+      ".arch-guard/**",
+      "scratchpad/**",
+      ".vscode/**",
+      ".idea/**"
+    ]
+  },
+  "clusters": {
+    "kernel": {
+      "description": "终局 velaros-kernel 仓：agent 循环 + 会话控制 + 执行三件套 + 上下文治理 + 协议 + 模型/工作区/系统/办公/桌控工具库。全部 host 无关、零 Electron。",
+      "futureRepo": "velaros-kernel",
+      "owner": "",
+      "globs": [
+        "packages/agent-runtime/**",
+        "packages/kernel-protocol/**",
+        "packages/core/**",
+        "packages/model-runtime/**",
+        "packages/workspace/**",
+        "packages/system-tools/**",
+        "packages/office-tools/**",
+        "packages/computer-tools/**",
+        "packages/computer-runtime/**",
+        "packages/cli/**",
+        "packages/kernel-data/**",
+        "packages/kernel-host/**",
+        "packages/cli-connectors/**",
+        "packages/knowledge/**"
+      ]
+    },
+    "memory": {
+      "description": "终局 velaros-memory 仓：记忆树引擎（Evidence / Dream / TreeDiff 三端口）。当前随 kernel 发行、对 kernel 零 import，但拓扑 §一/§七将其列为独立并行工作流 WS3（独立性最高、天然可异步），故单列一簇以最大化防踩踏隔离。重构 landing 前禁拆仓。",
+      "futureRepo": "velaros-memory",
+      "owner": "",
+      "globs": [
+        "packages/memory/**",
+        "packages/memory-adapter-kernel/**"
+      ]
+    },
+    "browser": {
+      "description": "终局 velaros-browser 仓：CDP 半壁 + CdpBrowserRuntime + 浏览器工具族 + renderer-neutral 组合协议 + 网页 agent 扩展。以能力包 mod 形态分发。",
+      "futureRepo": "velaros-browser",
+      "owner": "",
+      "globs": [
+        "packages/browser-runtime/**",
+        "packages/browser-tools/**",
+        "packages/browser-composition/**",
+        "packages/browser-core/**",
+        "extensions/**"
+      ]
+    },
+    "workbench": {
+      "description": "终局 velaros-workbench 仓：独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）。src/renderer 内的 workbench 宿主适配保留在 desktop 簇。",
+      "futureRepo": "velaros-workbench",
+      "owner": "",
+      "globs": [
+        "packages/workbench/**",
+        "apps/workbench/**"
+      ]
+    },
+    "ui": {
+      "description": "统一可组合组件库 + 未来的聊天渲染门面 conversation-ui。随 desktop 壳复用，但作为独立门面包演化。",
+      "futureRepo": "velaros-kernel (随核发行) / 独立 UI 包",
+      "owner": "",
+      "globs": [
+        "packages/ui/**",
+        "packages/conversation-ui/**"
+      ]
+    },
+    "desktop": {
+      "description": "终局根仓残余 = velaros-desktop 参考产品：Electron renderer 壳 + main 宿主（窗口 / 托盘 / safeStorage / updater / pet / onboarding）+ webview 内嵌浏览引擎 + IPC 传输层 + 打包资产 + 内嵌构建配置。批 0b 之后 src/ 平移为 apps/desktop/src/。",
+      "futureRepo": "velaros-desktop（根仓残余）",
+      "owner": "",
+      "globs": [
+        "src/**",
+        "apps/desktop/**",
+        "packages/ipc/**",
+        "dev/**",
+        "build/**",
+        "skills-market/**"
+      ]
+    },
+    "infra": {
+      "description": "基建簇（工作流跨切）：脚本链 / agent-lab 跑分练习场 / arch-guard 执法机械门 / CI 与 git hooks / 退役的 tests 存档。依赖与 CI 变更定为基建簇独占的例外事件（当代码评审）。",
+      "futureRepo": "随各仓分发（机制非可发行产品）",
+      "owner": "",
+      "globs": [
+        "scripts/**",
+        "tools/**",
+        "packages/arch-guard/**",
+        "packages/arch-guard-velaros/**",
+        ".github/**",
+        ".husky/**",
+        "tests/**"
+      ]
+    }
+  }
+}

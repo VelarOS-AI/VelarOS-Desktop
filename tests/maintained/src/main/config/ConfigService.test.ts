@@ -8,8 +8,8 @@ import {
 } from '@velaros/core/constants/chat'
 import type { ChatProviderId, ProviderScriptManifest } from '@velaros/core/types'
 
-import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../src/main/config/Normalizer'
-import { ConfigService } from '../../../../../src/main/config/Service'
+import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../apps/desktop/src/main/config/Normalizer'
+import { ConfigService } from '../../../../../apps/desktop/src/main/config/Service'
 
 class MemoryConfigStore {
   public value: ConfigStoreShape

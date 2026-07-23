@@ -5,7 +5,7 @@ import type { BrowserWebAuthnAccountSelectionRequest } from '../../../../../pack
 import {
   type BrowserWebAuthnAccountDialogOptions,
   selectBrowserWebAuthnAccount,
-} from '../../../../../src/main/security/BrowserWebAuthnAccountSelection'
+} from '../../../../../apps/desktop/src/main/security/BrowserWebAuthnAccountSelection'
 
 const request: BrowserWebAuthnAccountSelectionRequest = {
   relyingPartyId: 'accounts.example.com',

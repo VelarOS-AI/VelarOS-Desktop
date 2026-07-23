@@ -195,7 +195,7 @@ export default [
       'scripts/**',
       '**/*.config.cjs',
       'bun.lock',
-      'src/renderer/public/**',
+      'apps/desktop/src/renderer/public/**',
       // vendor 生成产物（DevTools trace 引擎 bundle）
       'packages/browser-runtime/vendor/**',
       // core dist-in-src：.js/.d.ts 是 tsc 编译产物（与 .ts 源同目录提交），不是源码
@@ -333,7 +333,7 @@ export default [
       'scripts/**/*.{js,mjs,cjs}',
       'packages/workspace/src/cli.ts',
       'packages/core/src/logger/**/*.{ts,tsx}',
-      'src/renderer/src/utils/debug/**/*.{ts,tsx}',
+      'apps/desktop/src/renderer/src/utils/debug/**/*.{ts,tsx}',
     ],
     rules: {
       'no-console': 'off',
@@ -348,10 +348,10 @@ export default [
   {
     files: ['**/*.{ts,tsx}'],
     ignores: [
-      'src/main/index.ts',
-      'src/main/workspace/workbench/LanguageServiceWorker.ts',
-      'src/renderer/src/main.tsx',
-      'src/shared/extensions.ts',
+      'apps/desktop/src/main/index.ts',
+      'apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts',
+      'apps/desktop/src/renderer/src/main.tsx',
+      'apps/desktop/src/shared/extensions.ts',
       'src/test/setup/bunExtensions.ts',
     ],
     rules: {

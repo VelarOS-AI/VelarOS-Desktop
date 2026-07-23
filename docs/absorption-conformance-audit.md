@@ -130,7 +130,7 @@
 
 ## F.【已处理 · P1】主窗口 webPreferences 安全位未钉死
 
-原问题：[WindowManager.ts](../src/main/bootstrap/WindowManager.ts) 的 `createWindowOptions` 在 `webPreferences` 里先设置默认项，再展开 `windowOptions.webPreferences`。调用方可以静默覆盖 `contextIsolation` / `nodeIntegration` / `sandbox` 等安全位。
+原问题：[WindowManager.ts](../apps/desktop/src/main/bootstrap/WindowManager.ts) 的 `createWindowOptions` 在 `webPreferences` 里先设置默认项，再展开 `windowOptions.webPreferences`。调用方可以静默覆盖 `contextIsolation` / `nodeIntegration` / `sandbox` 等安全位。
 
 **验收**：把 `contextIsolation: true`、`nodeIntegration: false`、`sandbox` 显式写在 `...windowOptions.webPreferences` 展开之后；防回潮测试断言主窗口最终这三位恒定。
 
@@ -142,7 +142,7 @@
 
 ## G.【已处理 · P1】preload 暴露通用 `electronAPI`，IPC 缺运行时白名单和 sender 校验
 
-原问题：[src/preload/index.ts](../src/preload/index.ts) 暴露 `@electron-toolkit/preload` 的通用 `electronAPI`，renderer 侧 typed IPC 依赖编译期类型，运行时没有 channel 白名单；main 侧共享 IPC 包装层没有对高危 channel 做 sender origin 校验。
+原问题：[src/preload/index.ts](../apps/desktop/src/preload/index.ts) 暴露 `@electron-toolkit/preload` 的通用 `electronAPI`，renderer 侧 typed IPC 依赖编译期类型，运行时没有 channel 白名单；main 侧共享 IPC 包装层没有对高危 channel 做 sender origin 校验。
 
 **验收**：用手写窄 `contextBridge` 替换通用 `electronAPI`，只转发已知 `IpcChannel` 集合，不暴露裸 `ipcRenderer`；命令执行/文件写类 channel 在共享 `ipcMain` 包装层加 `senderFrame` origin 校验。防回潮测试覆盖未知 channel 被拒、非应用源 frame 调高危 channel 被拒。
 
@@ -156,7 +156,7 @@
 
 ## H.【已处理 · P1】`ChatContext` value 未 memo 导致流式期全树重渲
 
-原问题：[useChat/index.tsx](../src/renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx) 每次 render 新建 `ChatContext.Provider value`，流式 delta 会让只关心会话列表的消费者跟着当前会话消息重渲。
+原问题：[useChat/index.tsx](../apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx) 每次 render 新建 `ChatContext.Provider value`，流式 delta 会让只关心会话列表的消费者跟着当前会话消息重渲。
 
 **验收**：`ChatContext` 拆 state / actions 双 context；actions 用 `useMemoizedFn` 一次 memo；state 再按低频会话列表 / 高频当前会话 messages 切片，使 Sidebar 脱离流式订阅。防回潮测试：流式 delta 不触发 Sidebar 重渲。
 
@@ -219,7 +219,7 @@
 
 沿多条链做了泄漏/双源排查，以下经代码核实**无问题**，是吸收质量好的佐证：
 
-- **SubAgentDispatcher**（1704 行）：`semaphores` / `dispatchCountByExecution` / `cancelledAsyncThreads` 均有 `clearExecution` 清理路径，复合键 `executionKey/threadId` 存删一致（[:1018](../src/main/agent/SubAgentDispatcher.ts)），非 god class 而是高内聚。
+- **SubAgentDispatcher**（1704 行）：`semaphores` / `dispatchCountByExecution` / `cancelledAsyncThreads` 均有 `clearExecution` 清理路径，复合键 `executionKey/threadId` 存删一致（[:1018](../apps/desktop/src/main/agent/SubAgentDispatcher.ts)），非 god class 而是高内聚。
 - **BrowserSessionManager 监听器**：13+ 个 `webContents.on` 随 webContents 销毁而释放；`instrumentedElectronSessions` 是 `WeakSet`（[:123](../packages/browser-runtime/src/BrowserSessionManager.ts)），无 GC 钉死、无重复注册。
 - **DB migrations**：`Migration001~005` 序号连续无缺口无重复。
 - **空 catch**：3 处全是注入沙箱 JS 的 `catch(ignore){}` 字符串与 PowerShell 串，非 TS 吞错。

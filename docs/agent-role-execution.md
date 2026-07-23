@@ -78,7 +78,7 @@
 
 当前实现位置：
 
-- [AgentRoleEngine.ts](../src/main/agent/AgentRoleEngine.ts)
+- [AgentRoleEngine.ts](../apps/desktop/src/main/agent/AgentRoleEngine.ts)
 - [system.ts](../packages/core/src/types/system.ts)
 
 ## 路由层
@@ -192,7 +192,7 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 当前执行图实现位置：
 
-- [ExecutionService.ts](../src/main/execution/domain/ExecutionService.ts)
+- [ExecutionService.ts](../apps/desktop/src/main/execution/domain/ExecutionService.ts)
 - [routing.ts](../packages/agent-runtime/src/execution/routing.ts)
 - [execution.ts](../packages/core/src/types/execution.ts)
 
@@ -220,9 +220,9 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 当前实现位置：
 
-- [ExecutionService.ts](../src/main/execution/domain/ExecutionService.ts)
+- [ExecutionService.ts](../apps/desktop/src/main/execution/domain/ExecutionService.ts)
 - [state-machine.ts](../packages/agent-runtime/src/execution/state-machine.ts)
-- [Confirmation.tool.ts](../src/main/execution/domain/Confirmation.tool.ts)
+- [Confirmation.tool.ts](../apps/desktop/src/main/execution/domain/Confirmation.tool.ts)
 - [Interactions.ts](../packages/agent-runtime/src/execution/Interactions.ts)
 
 ## 运行时行为

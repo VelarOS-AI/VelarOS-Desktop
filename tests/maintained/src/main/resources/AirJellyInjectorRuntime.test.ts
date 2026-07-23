@@ -13,8 +13,8 @@ import { ProviderScriptRegistry } from '@velaros/model-runtime'
 import {
   AirJellyDefaultChatModel,
   AirJellyInjectorRuntime,
-} from '../../../../../src/main/resources/AirJellyInjectorRuntime'
-import type { AirJellyInjectorRuntimeSpec } from '../../../../../src/main/storage/resources/AirJellyInjectorArtifactStore'
+} from '../../../../../apps/desktop/src/main/resources/AirJellyInjectorRuntime'
+import type { AirJellyInjectorRuntimeSpec } from '../../../../../apps/desktop/src/main/storage/resources/AirJellyInjectorArtifactStore'
 
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 

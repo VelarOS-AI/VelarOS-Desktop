@@ -17,7 +17,7 @@ import velaros from '@velaros/arch-guard-velaros'
  *   bun run check:architecture:fix        # 同上并尝试自动修复（亦可用 CLI `--fix` 或配置项 `fix: true`）
  *   bun run check:architecture:changed:fix # 只修当前 git diff + 未跟踪文件
  *   bun run check:architecture:verify     # CI / AI agent 友好的一行总结
- *   bun run check:architecture -- src/main/foo.ts packages/core/src/bar.ts
+ *   bun run check:architecture -- apps/desktop/src/main/foo.ts packages/core/src/bar.ts
  *                                          # 像 eslint 一样按指定文件 / 目录 / glob 跑
  *   bun run check:architecture:list       # 列出所有已注册 check
  *   bun run check:architecture:baseline   # 跑一遍并把所有违规写入 .arch-guard/baseline.json
@@ -62,7 +62,7 @@ export default defineConfig({
   files: {
     // 架构检查只覆盖项目源码：应用 src + monorepo packages。
     // scripts/docs 等入口由各自测试或文档检查负责，不进入项目架构规则。
-    roots: ['src', 'packages'],
+    roots: ['apps/desktop/src', 'packages'],
     // JS/MJS 多为工具脚本、构建产物或发布入口，避免被 TS 项目架构规则误扫。
     extensions: ['.ts', '.tsx'],
     excludePatterns: [

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { MemoryRecallItem } from '@velaros/memory'
 
-import { buildPetSoulContext } from '../../../../../src/main/pet/PetSoulContext'
+import { buildPetSoulContext } from '../../../../../apps/desktop/src/main/pet/PetSoulContext'
 
 function memory(claimId: string, title: string): MemoryRecallItem {
   return {

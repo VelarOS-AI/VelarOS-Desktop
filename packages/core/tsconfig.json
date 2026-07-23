@@ -10,11 +10,11 @@
     "baseUrl": ".",
     "paths": {
       "@velaros/core/*": ["./src/*"],
-      "@shared/*": ["../../src/shared/*"]
+      "@shared/*": ["../../apps/desktop/src/shared/*"]
     }
   },
   "include": [
-    "src/**/*.ts",
-    "src/**/*.d.ts"
+    "apps/desktop/src/**/*.ts",
+    "apps/desktop/src/**/*.d.ts"
   ]
 }

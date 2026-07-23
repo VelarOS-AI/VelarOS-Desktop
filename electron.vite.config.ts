@@ -22,7 +22,7 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve('src/main/updates/EmbeddedUpdateChannel.ts')
+const DesktopUpdateChannelModulePath = resolve('apps/desktop/src/main/updates/EmbeddedUpdateChannel.ts')
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -80,9 +80,9 @@ export default defineConfig(({ mode }) => {
         },
         rollupOptions: {
           input: {
-            index: resolve('src/main/index.ts'),
+            index: resolve('apps/desktop/src/main/index.ts'),
             'workbench-language-worker': resolve(
-              'src/main/workspace/workbench/LanguageServiceWorker.ts'
+              'apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts'
             ),
           },
           treeshake: mode === 'development' ? false : undefined,
@@ -113,7 +113,7 @@ export default defineConfig(({ mode }) => {
           '@velaros/system-tools': resolve('packages/system-tools/src'),
           '@velaros/workbench': resolve('packages/workbench/src'),
           '@velaros/workspace': resolve('packages/workspace/src'),
-          '@shared': resolve('src/shared'),
+          '@shared': resolve('apps/desktop/src/shared'),
         },
       },
     },
@@ -125,6 +125,11 @@ export default defineConfig(({ mode }) => {
         sourcemap: enableSourceMaps,
         minify: isProduction,
         reportCompressedSize: !isProduction,
+        // src → apps/desktop/src 平移后，electron-vite 默认的 <root>/src/preload/index.ts 约定
+        // 已失效，必须显式指定入口。
+        rollupOptions: {
+          input: resolve('apps/desktop/src/preload/index.ts'),
+        },
       },
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
@@ -132,16 +137,22 @@ export default defineConfig(({ mode }) => {
           '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
           '@velaros/core': resolve('packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@shared': resolve('src/shared'),
+          '@shared': resolve('apps/desktop/src/shared'),
         },
       },
     },
     renderer: {
+      // src → apps/desktop/src 平移后，renderer 的 vite root 与入口不再命中 electron-vite
+      // 默认的 <root>/src/renderer 约定，必须显式指定 root 与 index.html 入口。
+      root: resolve('apps/desktop/src/renderer'),
       build: {
         // Renderer 任何模式都不输出 map；主进程/预加载仅允许显式 dev:sourcemap 调试。
         sourcemap: false,
         minify: isProduction,
         reportCompressedSize: !isProduction,
+        rollupOptions: {
+          input: resolve('apps/desktop/src/renderer/index.html'),
+        },
       },
       // STABILITY GUARD: 扫描全部 renderer 源码（含 React.lazy 的字面量动态 import）,
       // 让依赖预构建集合在 dev server 启动时一次性固化。默认只从 index.html 静态爬,

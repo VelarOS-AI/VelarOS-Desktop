@@ -10,7 +10,7 @@ import { createServer } from 'vite'
 import { createComponentLibraryResolveAliases } from '../../dev/electron-vite/rendererResolveAliases.ts'
 
 const DefaultPort = 5201
-const RendererRoot = resolve('src/renderer')
+const RendererRoot = resolve('apps/desktop/src/renderer')
 const ComponentLibraryHtml = resolve(RendererRoot, 'index.component-library.html')
 
 function readPort() {
@@ -46,7 +46,7 @@ const server = await createServer({
   cacheDir: resolve('node_modules/.vite-component-library'),
   // 与主配置同理：启动时固化依赖预构建集合,避免会话中途 re-optimization 自毒（glob 相对 root）。
   optimizeDeps: {
-    entries: ['index.component-library.html', 'src/**/*.{ts,tsx}'],
+    entries: ['index.component-library.html', 'apps/desktop/src/**/*.{ts,tsx}'],
   },
   server: {
     host: '127.0.0.1',

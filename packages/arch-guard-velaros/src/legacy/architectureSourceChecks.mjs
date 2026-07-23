@@ -84,40 +84,40 @@ const RENDERER_BARREL_ONLY_IMPORTS = new Map([
   ['@/i18n/messages', '@/i18n'],
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
-  'src/main/storage/',
-  'src/main/system/domain/',
-  'src/main/system/storage/',
-  'src/main/workspace/domain/',
-  'src/main/workspace/storage/',
-  'src/main/workspace/workbench/',
-  'src/main/execution/devWorkbench/',
+  'apps/desktop/src/main/storage/',
+  'apps/desktop/src/main/system/domain/',
+  'apps/desktop/src/main/system/storage/',
+  'apps/desktop/src/main/workspace/domain/',
+  'apps/desktop/src/main/workspace/storage/',
+  'apps/desktop/src/main/workspace/workbench/',
+  'apps/desktop/src/main/execution/devWorkbench/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
-  'src/main/bootstrap/FileLog.ts',
-  'src/main/BrowserWorkspaceFileAccess.ts',
-  'src/main/agent/context/ContextAttentionReplayWiring.ts',
-  'src/main/agent/custom-agents/CustomAgentFileStore.ts',
-  'src/main/agent/custom-agents/CustomAgentMarketClient.ts',
-  'src/main/agent/skills/LegacySkillMigration.ts',
+  'apps/desktop/src/main/bootstrap/FileLog.ts',
+  'apps/desktop/src/main/BrowserWorkspaceFileAccess.ts',
+  'apps/desktop/src/main/agent/context/ContextAttentionReplayWiring.ts',
+  'apps/desktop/src/main/agent/custom-agents/CustomAgentFileStore.ts',
+  'apps/desktop/src/main/agent/custom-agents/CustomAgentMarketClient.ts',
+  'apps/desktop/src/main/agent/skills/LegacySkillMigration.ts',
   // 项目技能 provider 只扫描已注册项目根下的 .velaros/skills，并在读取前校验枚举资源。
-  'src/main/agent/skills/ProjectSkillProvider.ts',
-  'src/main/agent/skills/SkillFileStore.ts',
-  'src/main/agent/skills/SkillMarketClient.ts',
-  'src/main/chat/contextRetrieval/ReferenceReader.ts',
-  'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
-  'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
-  'src/main/config/Store.ts',
-  'src/main/resources/AppResourcePluginInstaller.ts',
-  'src/main/resources/LanguageGrammarInstaller.ts',
-  'src/main/resources/languageGrammarProtocol.ts',
-  'src/main/system/service/SystemService.ts',
-  'src/main/tools/collections/builtin/WaitForObservation.ts',
-  'src/main/tools/collections/builtin/WaitForObservationObservers.ts',
-  'src/main/tools/collections/builtin/WaitForObservation.tool.ts',
-  'src/main/tools/collections/richOutput/Artifacts.ts',
-  'src/main/tools/collections/richOutput/Artifacts.tool.ts',
-  'src/main/workspace/Runtime.ts',
-  'src/main/workspace/RuntimeWorkspaceStore.ts',
+  'apps/desktop/src/main/agent/skills/ProjectSkillProvider.ts',
+  'apps/desktop/src/main/agent/skills/SkillFileStore.ts',
+  'apps/desktop/src/main/agent/skills/SkillMarketClient.ts',
+  'apps/desktop/src/main/chat/contextRetrieval/ReferenceReader.ts',
+  'apps/desktop/src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
+  'apps/desktop/src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
+  'apps/desktop/src/main/config/Store.ts',
+  'apps/desktop/src/main/resources/AppResourcePluginInstaller.ts',
+  'apps/desktop/src/main/resources/LanguageGrammarInstaller.ts',
+  'apps/desktop/src/main/resources/languageGrammarProtocol.ts',
+  'apps/desktop/src/main/system/service/SystemService.ts',
+  'apps/desktop/src/main/tools/collections/builtin/WaitForObservation.ts',
+  'apps/desktop/src/main/tools/collections/builtin/WaitForObservationObservers.ts',
+  'apps/desktop/src/main/tools/collections/builtin/WaitForObservation.tool.ts',
+  'apps/desktop/src/main/tools/collections/richOutput/Artifacts.ts',
+  'apps/desktop/src/main/tools/collections/richOutput/Artifacts.tool.ts',
+  'apps/desktop/src/main/workspace/Runtime.ts',
+  'apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
@@ -262,8 +262,8 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      !relativeFile.startsWith('src/renderer/src/features/chat/hooks/useChatPageComposerSurface/') &&
-      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
+      !relativeFile.startsWith('apps/desktop/src/renderer/src/features/chat/hooks/useChatPageComposerSurface/') &&
+      relativeFile !== 'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
       specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
       /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(source)
     ) {
@@ -274,7 +274,7 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
+      relativeFile !== 'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
       specifier === '@/features/chat/hooks/useChatPageSurface' &&
       /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
     ) {
@@ -352,7 +352,7 @@ function allowsMainDirectFileSystemImport(relativeFile) {
 
 function checkMainDirectFileSystemBoundary(file, imports, report) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  if (!relativeFile.startsWith('src/main/')) return
+  if (!relativeFile.startsWith('apps/desktop/src/main/')) return
 
   const directFileSystemImports = imports.filter((specifier) =>
     NODE_FILE_SYSTEM_IMPORTS.has(specifier)
@@ -362,7 +362,7 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
   report
     .section('主进程直接文件系统边界')
     .add(
-      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 src/main/storage/ 下，特殊有界读取需登记到白名单。`
+      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 apps/desktop/src/main/storage/ 下，特殊有界读取需登记到白名单。`
     )
 }
 
@@ -470,14 +470,14 @@ function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
   for (const [memberName, count] of memberCounts) {
     if (count > 0) {
       ipcSection.add(
-        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped src/renderer/src/ipc rendererIpc object table.`
+        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped apps/desktop/src/renderer/src/ipc rendererIpc object table.`
       )
     }
   }
 
   if (RENDERER_DIRECT_ELECTRON_API_PATTERN.test(sourceText)) {
     ipcSection.add(
-      `${relativeFile}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
+      `${relativeFile}: window.electron access must stay inside apps/desktop/src/renderer/src/ipc; use grouped rendererIpc domains.`
     )
   }
 

@@ -13,8 +13,8 @@ import {
   saveWorkbenchProjects,
 } from '../../../../../../packages/workbench/src/models/project/workbenchProjects'
 import type { StorageLike } from '../../../../../../packages/workbench/src/persistence/localStorageJsonStore'
-import { createDesktopWorkbenchLocalization } from '../../../../../../src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization'
-import { resolveWorkbenchBrowserActivationToken } from '../../../../../../src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatProjection'
+import { createDesktopWorkbenchLocalization } from '../../../../../../apps/desktop/src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization'
+import { resolveWorkbenchBrowserActivationToken } from '../../../../../../apps/desktop/src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatProjection'
 
 function createMemoryStorage(): StorageLike {
   const values = new Map<string, string>()

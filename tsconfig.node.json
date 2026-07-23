@@ -40,15 +40,15 @@
       "@velaros/workspace/providers": ["./packages/workspace/src/providers/index.ts"],
       "@velaros/workspace/velaros": ["./packages/workspace/src/velaros/index.ts"],
       "@velaros/workspace/result": ["./packages/workspace/src/result.ts"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./apps/desktop/src/shared/*"]
     }
   },
   "include": [
-    "src/main/**/*.ts",
-    "src/preload/**/*.ts",
-    "src/preload/**/*.d.ts",
-    "src/shared/**/*.ts",
-    "src/shared/**/*.d.ts",
+    "apps/desktop/src/main/**/*.ts",
+    "apps/desktop/src/preload/**/*.ts",
+    "apps/desktop/src/preload/**/*.d.ts",
+    "apps/desktop/src/shared/**/*.ts",
+    "apps/desktop/src/shared/**/*.d.ts",
     "tests/maintained/src/**/*.ts",
     "tests/maintained/setup.ts",
     "dev/**/*.ts",

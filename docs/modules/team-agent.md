@@ -2,9 +2,9 @@
 
 ## 模块范围
 
-- 派发器：[`src/main/agent/SubAgentDispatcher.ts`](../../src/main/agent/SubAgentDispatcher.ts)
+- 派发器：[`src/main/agent/SubAgentDispatcher.ts`](../../apps/desktop/src/main/agent/SubAgentDispatcher.ts)
 - 子 Agent 模块：[`packages/agent-runtime/src/sub-agent/`](../../packages/agent-runtime/src/sub-agent/)
-- 工具：[`src/main/tools/collections/builtin/DispatchAgent.tool.ts`](../../src/main/tools/collections/builtin/DispatchAgent.tool.ts)
+- 工具：[`src/main/tools/collections/builtin/DispatchAgent.tool.ts`](../../apps/desktop/src/main/tools/collections/builtin/DispatchAgent.tool.ts)
 - 类型路由：[`packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts`](../../packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
 - 子 Agent 循环：`packages/agent-runtime/src/agent/QueryLoop.ts` + `src/main/agent/AgentRunner.query()`
 - 模型路由 / 写租约：`packages/agent-runtime/src/team/model-router.ts`、`WriteLease.ts`

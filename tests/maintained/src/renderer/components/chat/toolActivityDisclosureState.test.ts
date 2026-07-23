@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { shouldInitiallyExpandToolActivityDisclosure } from '../../../../../../src/renderer/src/components/chat/conversation/tools/MessageToolActivity'
+import { shouldInitiallyExpandToolActivityDisclosure } from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/tools/MessageToolActivity'
 
 void describe('tool activity disclosure state', () => {
   void test('starts running activity expanded without making runtime state a permanent lock', () => {

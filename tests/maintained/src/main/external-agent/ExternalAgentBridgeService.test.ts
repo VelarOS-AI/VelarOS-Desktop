@@ -11,11 +11,11 @@ import {
   type VelarToolCatalogSnapshot,
 } from '@velaros/core/types'
 
-import { ExternalAgentBridgeService } from '../../../../../src/main/external-agent/ExternalAgentBridgeService'
+import { ExternalAgentBridgeService } from '../../../../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService'
 import type {
   ExternalAgentBridgeCredential,
   ExternalAgentBridgeCredentialStoreLike,
-} from '../../../../../src/main/storage/external-agent/ExternalAgentBridgeCredentialStore'
+} from '../../../../../apps/desktop/src/main/storage/external-agent/ExternalAgentBridgeCredentialStore'
 
 const ExtensionOrigin = 'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 

@@ -75,7 +75,7 @@ const rendererStyles = defineCheck({
       ),
     ])
     const rendererSourceFiles = context.files
-      .collect(['src'], SourceExtensions)
+      .collect(['apps/desktop/src'], SourceExtensions)
       .filter((file) => isInsideDirectory(file, rendererAliasDir))
     const seenRendererVisualFiles = [...new Set([...rendererSourceFiles, ...rendererStyleFiles])]
 

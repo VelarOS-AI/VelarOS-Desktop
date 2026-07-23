@@ -6,7 +6,7 @@ import type { MemoryRecallItem } from '../../../../../packages/memory/src/memory
 import {
   resolveChatSuggestionMemoryScope,
   selectEligibleSuggestionMemories,
-} from '../../../../../src/main/chat/ChatSuggestions'
+} from '../../../../../apps/desktop/src/main/chat/ChatSuggestions'
 
 function memory(scopeId: string, claimId: string): MemoryRecallItem {
   return {

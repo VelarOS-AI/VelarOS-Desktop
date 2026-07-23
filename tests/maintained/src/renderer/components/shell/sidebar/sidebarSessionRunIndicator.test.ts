@@ -5,8 +5,8 @@ import {
   resolveSidebarSessionRunIndicator,
   shouldShowSidebarSessionRunIndicator,
   type SidebarSessionRunIndicatorInput,
-} from '../../../../../../../src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicator.pure'
-import { readSidebarRunIndicatorFeatureActivatedAt } from '../../../../../../../src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore'
+} from '../../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicator.pure'
+import { readSidebarRunIndicatorFeatureActivatedAt } from '../../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore'
 
 const BaseInput: SidebarSessionRunIndicatorInput = {
   interactionState: 'idle',

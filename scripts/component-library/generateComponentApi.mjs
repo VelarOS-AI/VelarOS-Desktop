@@ -10,9 +10,9 @@ const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
 const TSCONFIG_PATH = resolve(ROOT_DIR, 'tsconfig.web.json')
 const OUTPUT_PATH = resolve(
   ROOT_DIR,
-  'src/renderer/src/features/componentLibrary/generated/componentApi.generated.ts'
+  'apps/desktop/src/renderer/src/features/componentLibrary/generated/componentApi.generated.ts'
 )
-const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'src/renderer/src/features/componentLibrary')
+const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/features/componentLibrary')
 const PUBLIC_INDEX_FILES = [
   resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
   resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
@@ -21,7 +21,7 @@ const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
   resolve(ROOT_DIR, 'packages/ui/src'),
   resolve(ROOT_DIR, 'packages/ui/src'),
-  resolve(ROOT_DIR, 'src/renderer/src/components/brand'),
+  resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/components/brand'),
 ]
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const INTERNAL_PROP_DESCRIPTION = 'Auto-generated from TypeScript props.'
@@ -38,7 +38,7 @@ function findProjectRoot(startDir) {
   let currentDir = startDir
 
   while (true) {
-    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'src'))) {
+    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'apps/desktop/src'))) {
       return currentDir
     }
 
@@ -380,7 +380,7 @@ function assertPublicComponentsAreDocumented(components, checker, program) {
         ...missing.map((componentName) => `  - ${componentName}`),
         '',
         'Add an auto-discovered registry entry under',
-        'src/renderer/src/features/componentLibrary/registry/entries/** or update an existing',
+        'apps/desktop/src/renderer/src/features/componentLibrary/registry/entries/** or update an existing',
         '`apiComponents` array. See registry/README.md.',
       ].join('\n')
     )

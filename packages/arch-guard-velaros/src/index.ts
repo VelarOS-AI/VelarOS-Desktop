@@ -152,7 +152,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
         aliases: VelarosAliases,
         layers: VelarosLayers,
         rules: VelarosLayerRules,
-        include: ['src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+        include: ['apps/desktop/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
       },
       'packages/exports-contract': {
         packagesDir: VelarosPaths.packagesDir,
@@ -190,10 +190,10 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       // VelarOS 走自研的 velaros/code-style/* 拆分（packages/arch-guard-velaros/src/checks/code-style）。
       'comments/responsibility-comment-drift': {
         rules: VelarosResponsibilityCommentDriftRules,
-        roots: ['src', 'packages'],
+        roots: ['apps/desktop/src', 'packages'],
       },
       'duplication/cross-file': {
-        roots: ['src', 'packages'],
+        roots: ['apps/desktop/src', 'packages'],
         // 旧 legacy duplication 使用 24 行窗口；保持一致以避免误差过大。
         windowSize: 24,
         minLineLength: 30,
@@ -201,10 +201,10 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
           '**/*.test.ts',
           '**/__tests__/**',
           '**/*.d.ts',
-          'src/preload/**',
-          'src/renderer/src/i18n/messages/**',
+          'apps/desktop/src/preload/**',
+          'apps/desktop/src/renderer/src/i18n/messages/**',
           'packages/ipc/src/contracts.ts',
-          'src/main/**/Ipc.ts',
+          'apps/desktop/src/main/**/Ipc.ts',
         ],
       },
     },
@@ -223,11 +223,13 @@ export {
   architectureChecks,
   browserCompositionBoundary,
   centralizedRuntimeConfig,
+  kernelClusterBoundary,
   modelProviderBindings,
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
   workbenchProductBoundary,
+  workstreamOwnership,
 } from './checks/architecture'
 export {
   VelarosAliases,

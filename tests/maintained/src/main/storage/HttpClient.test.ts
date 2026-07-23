@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 
 import { AppError } from '@velaros/core/error'
 
-import { httpClient } from '../../../../../src/main/storage/core/HttpClient'
+import { httpClient } from '../../../../../apps/desktop/src/main/storage/core/HttpClient'
 
 void describe('HttpClient Cloud error envelopes', () => {
   void test('preserves a replaced Desktop session as a distinct authentication error', async () => {

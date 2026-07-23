@@ -2,15 +2,15 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { hasVisibleAssistantProviderArtifacts } from '../../../../../../src/renderer/src/components/chat/conversation/tools/AssistantProviderArtifactGroup'
+import { createSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { hasVisibleAssistantProviderArtifacts } from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/tools/AssistantProviderArtifactGroup'
 import {
   applyWorkspacePayloadSnapshotToSession,
   buildSessionWorkspacePayloadSnapshot,
   sessionNeedsWorkspacePayloadHydration,
   stripSessionForStorage,
-} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads'
-import { applyNoticeToSession } from '../../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamToolState'
+} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads'
+import { applyNoticeToSession } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState'
 
 void describe('assistant provider artifacts', () => {
   void test('stores generated images outside the session manifest and hydrates them for display', () => {

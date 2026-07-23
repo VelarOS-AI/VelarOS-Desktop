@@ -11,7 +11,7 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
 const CanonicalUnknownJsonRecordFile = 'packages/core/src/utils/unknownJsonRecord.ts'
 
 /** 渲染进程仅此文件允许直引 `@velaros/core/.../unknownJsonRecord`，并再 export 给业务。 */
-const RendererUnknownJsonWhitelist = new Set(['src/renderer/src/utils/index.ts'])
+const RendererUnknownJsonWhitelist = new Set(['apps/desktop/src/renderer/src/utils/index.ts'])
 
 const CoreUnknownJsonRecordSpecifier = '@velaros/core/utils/unknownJsonRecord'
 const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier, '@utils'])
@@ -27,16 +27,16 @@ const canonicalUnknownJsonRecord = defineCheck({
   id: 'velaros/code-style/canonical-unknown-json-record',
   title: 'Canonical unknown JSON record helpers',
   description:
-    'JSON payload 收窄与字段读取必须使用 packages/core/utils/unknownJsonRecord；渲染层经由 `src/renderer/src/utils/index.ts` re-export，业务从 `@utils` import。',
+    'JSON payload 收窄与字段读取必须使用 packages/core/utils/unknownJsonRecord；渲染层经由 `apps/desktop/src/renderer/src/utils/index.ts` re-export，业务从 `@utils` import。',
   verifies: [
     '除权威文件外，禁止声明名为 asRecord/readRecord 的函数、方法与同名 const 箭头克隆。',
-    'src/renderer/src/ 下除 utils/index.ts 外，禁止从 @velaros/core/utils/unknownJsonRecord import（须从 `@utils` 取用 barrel re-export）。',
+    'apps/desktop/src/renderer/src/ 下除 utils/index.ts 外，禁止从 @velaros/core/utils/unknownJsonRecord import（须从 `@utils` 取用 barrel re-export）。',
   ],
   tags: ['code-style', 'json', 'architecture'],
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Canonical unknown JSON record')
-    const rendererPrefix = 'src/renderer/src/'
+    const rendererPrefix = 'apps/desktop/src/renderer/src/'
 
     for (const info of collectCodeStyleFiles(context)) {
       if (info.relativePath === CanonicalUnknownJsonRecordFile) {
@@ -79,7 +79,7 @@ function reportForbiddenDuplicateDeclarations(
     line,
     message: `${relativePath}:${line}: local "${name}" duplicates @velaros/core/utils/unknownJsonRecord — import isRecord/readRecord/asRecord from the canonical module instead (${snippetOf(sourceFile, node)}).`,
     fingerprintInput: `${relativePath}::${line}::${name}`,
-    suggestion: `Delete this helper and use \`${name}\` from \`@velaros/core/utils/unknownJsonRecord\`, or — in renderer code — import from \`@utils\` (see src/renderer/src/utils/index.ts).`,
+    suggestion: `Delete this helper and use \`${name}\` from \`@velaros/core/utils/unknownJsonRecord\`, or — in renderer code — import from \`@utils\` (see apps/desktop/src/renderer/src/utils/index.ts).`,
   })
 }
 

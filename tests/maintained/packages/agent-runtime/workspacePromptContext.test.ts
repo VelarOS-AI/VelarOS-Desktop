@@ -8,11 +8,11 @@ import type { RuntimePromptSnapshot } from '../../../../packages/agent-runtime/s
 import { createRuntimePromptSegments } from '../../../../packages/agent-runtime/src/prompts/segments/runtime'
 import { formatAvailableWorkspacePlugins } from '../../../../packages/agent-runtime/src/prompts/segments/task'
 import { buildActiveWorkspaceContract } from '../../../../packages/agent-runtime/src/prompts/segments/workspace'
-import { AgentSkillRepository } from '../../../../src/main/agent/skills/AgentSkillRepository'
+import { AgentSkillRepository } from '../../../../apps/desktop/src/main/agent/skills/AgentSkillRepository'
 import {
   createSkillDefinition,
   type AgentSkillProvider,
-} from '../../../../src/main/agent/skills/AgentSkillProvider'
+} from '../../../../apps/desktop/src/main/agent/skills/AgentSkillProvider'
 
 function snapshot(
   activeWorkspaceSpace: RuntimePromptSnapshot['activeWorkspaceSpace'],

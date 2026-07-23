@@ -10,7 +10,7 @@ import { runMemoryCli } from '../../packages/memory/src/cli.ts'
 import { runOfficeToolsCli } from '../../packages/office-tools/src/cli.ts'
 import { runSystemToolsCli } from '../../packages/system-tools/src/cli.ts'
 import { runWorkspaceCli } from '../../packages/workspace/src/cli/runner.ts'
-import { ToolCollectionsByCategory } from '../../src/main/tools/ToolCollections.ts'
+import { ToolCollectionsByCategory } from '../../apps/desktop/src/main/tools/ToolCollections.ts'
 
 const CliRunners = {
   browser: runBrowserToolsCli,

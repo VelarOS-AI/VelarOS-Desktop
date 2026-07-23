@@ -163,7 +163,7 @@ export async function getAssistantTranscriptMarker(sessionId, { limit = 20 } = {
  * accepted/completed,renderer 却不处理,整轮电池白烧。ping 往返能抓到这种假死。
  * 探活零副作用:不建会话、不发消息、不聚焦窗口(旧版发「回一个字:好」的 send 探针会在
  * 用户侧边栏留下探活会话垃圾,用户多次投诉后废除,勿改回)。
- * 恢复法=touch src/renderer/index.html 触发 vite 整页重载。
+ * 恢复法=touch apps/desktop/src/renderer/index.html 触发 vite 整页重载。
  */
 export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } = {}) {
   const probeOnce = async (ms) => {
@@ -181,7 +181,7 @@ export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } 
   if (autoHeal) {
     // 自愈:HMR 杀桥后 touch index.html 触发 vite 整页重载(比重启 app 轻),再复探一次。
     // 桥可能在电池中途被 codex 的 renderer 保存杀掉,所以调用方也可在 case 间重调本函数。
-    const indexHtml = new URL('../../src/renderer/index.html', import.meta.url)
+    const indexHtml = new URL('../../apps/desktop/src/renderer/index.html', import.meta.url)
     const now = new Date()
     await utimes(indexHtml, now, now).catch(() => {})
     console.info('  [bridge] 探测失败,已 touch index.html 触发整页重载,复探中…')
@@ -191,7 +191,7 @@ export async function ensureBridgeAlive({ timeoutMs = 45_000, autoHeal = true } 
 
   throw new Error(
     'hook 桥断开(bridge_ping 无 pong)且自愈失败。多为 renderer HMR 杀桥/编译错误——' +
-      '查 vite 输出;手动恢复:touch src/renderer/index.html 或重启 app。'
+      '查 vite 输出;手动恢复:touch apps/desktop/src/renderer/index.html 或重启 app。'
   )
 }
 

@@ -3,8 +3,8 @@ import { describe, test } from 'node:test'
 
 import type { ChatMessage } from '@velaros/core/types'
 
-import { getVisibleMessageBlocks } from '../../../../../../src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
-import { normalizeChatComposerThinkingPreference } from '../../../../../../src/renderer/src/hooks/chat/composer/chatComposerThinkingPreference.pure'
+import { getVisibleMessageBlocks } from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
+import { normalizeChatComposerThinkingPreference } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/chatComposerThinkingPreference.pure'
 
 const message: ChatMessage = {
   id: 'assistant-with-thinking',

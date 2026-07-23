@@ -122,7 +122,7 @@ function checkToolRenderRegistry(context, report) {
 
     if (/toolNames\s*:\s*\[/.test(source)) {
       toolRenderSection.add(
-        `${file}: tool render registrations must not hard-code toolNames arrays; add the group to src/shared/constants/toolRendering.ts.`
+        `${file}: tool render registrations must not hard-code toolNames arrays; add the group to apps/desktop/src/shared/constants/toolRendering.ts.`
       )
     }
   }
@@ -346,7 +346,7 @@ function checkComponentLibraryPreviewRuntime(report) {
     !devComponentLibraryBrowserSource.includes('index.component-library.html')
   ) {
     previewSection.add(
-      'Component library must use src/renderer/index.component-library.html as the standalone browser entry.'
+      'Component library must use apps/desktop/src/renderer/index.component-library.html as the standalone browser entry.'
     )
   }
 

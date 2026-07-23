@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { classifyPetRealtimeVoiceError } from '../../../../../../src/renderer/src/features/pet/petRealtimeError'
+import { classifyPetRealtimeVoiceError } from '../../../../../../apps/desktop/src/renderer/src/features/pet/petRealtimeError'
 
 void describe('pet realtime error classification', () => {
   void test('recognizes microphone permission denials without relying on the English message', () => {

@@ -7,7 +7,7 @@ import {
   resolveHtmlArtifactPresentation,
   restoreHtmlArtifactGenerationLayer,
   wasHtmlArtifactGenerationLayerDismissed,
-} from '../../../../../../src/renderer/src/components/chat/conversation/artifacts/htmlArtifactPresentation'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/artifacts/htmlArtifactPresentation'
 
 void describe('HTML artifact presentation lifecycle', () => {
   void test('keeps streaming output out of the inline artifact surface', () => {

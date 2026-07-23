@@ -21,7 +21,7 @@ import {
   KnowledgeVectorQuery,
   KnowledgeVectors,
 } from '@velaros/memory'
-import { EmbeddingProfileIsolationMigration } from '../../../../src/main/storage/migrations/Migration003EmbeddingProfileIsolation'
+import { EmbeddingProfileIsolationMigration } from '../../../../apps/desktop/src/main/storage/migrations/Migration003EmbeddingProfileIsolation'
 
 let storagePath = ''
 

@@ -52,7 +52,7 @@ const centralizedRuntimeConfig = defineCheck({
   description:
     '运行时默认值必须收敛到分类配置对象，避免同一阈值、文件名和版本号在业务文件中重复定义。',
   verifies: [
-    'src/main/config/AppRuntimeConfig.ts 是否暴露 AppRuntimeConfig.activeContext.storage/governance 分组。',
+    'apps/desktop/src/main/config/AppRuntimeConfig.ts 是否暴露 AppRuntimeConfig.activeContext.storage/governance 分组。',
     'active context 文件名、schema version、治理阈值和默认预算是否只从集中配置读取。',
     '源码中是否重新定义历史 active context 配置常量或硬编码默认预算。',
   ],
@@ -65,7 +65,7 @@ const centralizedRuntimeConfig = defineCheck({
 
     if (!existsSync(runtimeConfigFile)) {
       runtimeConfigSection.add(
-        'src/main/config/AppRuntimeConfig.ts: 请创建统一的应用运行时配置对象。'
+        'apps/desktop/src/main/config/AppRuntimeConfig.ts: 请创建统一的应用运行时配置对象。'
       )
     } else {
       const source = context.cache.readSource(runtimeConfigFile)
@@ -83,7 +83,7 @@ const centralizedRuntimeConfig = defineCheck({
       `\\bconst\\s+(${ActiveContextConfigBindings.join('|')})\\b`
     )
     const files = collectSourceFilesForCheck(context, {
-      roots: ['src', 'packages'],
+      roots: ['apps/desktop/src', 'packages'],
       extensions: ['.ts', '.tsx'],
     })
 

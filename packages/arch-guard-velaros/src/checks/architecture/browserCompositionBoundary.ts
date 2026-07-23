@@ -59,11 +59,11 @@ const browserCompositionBoundary = defineCheck({
 
     const desktopAdapterFile = resolve(
       context.rootDir,
-      'src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts'
+      'apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts'
     )
     if (!existsSync(desktopAdapterFile)) {
       section.add(
-        'src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts: Desktop 必须提供受控浏览器 renderer 适配器。'
+        'apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts: Desktop 必须提供受控浏览器 renderer 适配器。'
       )
     }
   },

@@ -8,11 +8,11 @@ import type {
 } from '@velaros/core/types'
 import type { MemoryRecallItem } from '@velaros/memory'
 
-import { PetProactiveCompanionService } from '../../../../../src/main/pet/PetProactiveCompanionService'
+import { PetProactiveCompanionService } from '../../../../../apps/desktop/src/main/pet/PetProactiveCompanionService'
 import type {
   PetProactiveStateRecord,
   PetProactiveStateStore,
-} from '../../../../../src/main/storage/pet/PetProactiveStateStore'
+} from '../../../../../apps/desktop/src/main/storage/pet/PetProactiveStateStore'
 
 const BaseConfig: SystemProactiveCompanionConfig = {
   enabled: true,

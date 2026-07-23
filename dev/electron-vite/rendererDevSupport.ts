@@ -169,7 +169,7 @@ export function createDevBindDataComponentVitePlugin(): Plugin {
     name: 'dev-bind-data-component-vite-plugin',
     enforce: 'pre',
     async transform(code: string, id: string) {
-      if (!id.includes('/src/renderer/src/') || !/\.(t|j)sx$/.test(id)) return null
+      if (!id.includes('/apps/desktop/src/renderer/src/') || !/\.(t|j)sx$/.test(id)) return null
 
       const { transformAsync } = await loadBabelCore()
       const result = await transformAsync(code, {

@@ -32,7 +32,7 @@ const WorkspaceAliases = {
   '@velaros/system-tools': './packages/system-tools/src',
   '@velaros/workbench': './packages/workbench/src',
   '@velaros/workspace': './packages/workspace/src',
-  '@shared': './src/shared',
+  '@shared': './apps/desktop/src/shared',
 }
 
 const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
@@ -246,9 +246,9 @@ function createAliasMap(root) {
 function createElectronWatchRoots(root) {
   const aliasMap = createAliasMap(root)
   return [
-    resolve(root, 'src/main'),
-    resolve(root, 'src/preload'),
-    resolve(root, 'src/shared'),
+    resolve(root, 'apps/desktop/src/main'),
+    resolve(root, 'apps/desktop/src/preload'),
+    resolve(root, 'apps/desktop/src/shared'),
     ...Object.values(aliasMap),
   ]
 }
@@ -327,7 +327,7 @@ async function buildElectronEntrypoints(options) {
   await Promise.all([
     esbuild({
       ...common,
-      entryPoints: ['src/main/index.ts'],
+      entryPoints: ['apps/desktop/src/main/index.ts'],
       outfile: join(outDir, 'main/index.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
@@ -337,13 +337,13 @@ async function buildElectronEntrypoints(options) {
     // 诊断/补全/悬浮等全部语言服务请求静默失败（编辑器不再显示语法错误）。
     esbuild({
       ...common,
-      entryPoints: ['src/main/workspace/workbench/LanguageServiceWorker.ts'],
+      entryPoints: ['apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts'],
       outfile: join(outDir, 'main/workbench-language-worker.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
     esbuild({
       ...common,
-      entryPoints: ['src/preload/index.ts'],
+      entryPoints: ['apps/desktop/src/preload/index.ts'],
       outfile: join(outDir, 'preload/index.js'),
     }),
   ])

@@ -4,13 +4,13 @@ import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
-import { unionSpotlightRects } from '../../../../../../src/renderer/src/features/onboarding/model/bubbleGeometry'
-import { resolveHookEventAfterSequence } from '../../../../../../src/renderer/src/features/onboarding/model/hookEventCursor'
+import { unionSpotlightRects } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/bubbleGeometry'
+import { resolveHookEventAfterSequence } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/hookEventCursor'
 import {
   selectCurrentAssistantResultLink,
   selectTourScrollTargetElement,
-} from '../../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
-import type { OnboardingOptionalFeature } from '../../../../../../src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourAnchors'
+import type { OnboardingOptionalFeature } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/onboardingOptionalFeatures'
 import {
   activateTourVoiceGuidance,
   clearTourStartRequest,
@@ -23,27 +23,27 @@ import {
   shouldAutoStartTour,
   startTour,
   tourStore,
-} from '../../../../../../src/renderer/src/features/onboarding/model/tourController'
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourController'
 import {
   hasTourBeenShown,
   markTourShown,
   resetTourProgress,
-} from '../../../../../../src/renderer/src/features/onboarding/model/tourProgressStore'
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourProgressStore'
 import {
   resolveTourTopicChoices,
   resolveTourTopicPromptEnhancement,
-} from '../../../../../../src/renderer/src/features/onboarding/model/tourTopicPrompt'
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourTopicPrompt'
 import type {
   TourDefinition,
   TourStepDefinition,
-} from '../../../../../../src/renderer/src/features/onboarding/model/tourTypes'
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourTypes'
 import {
   normalizeTourDisplayName,
   resolveTourWelcomeTitle,
-} from '../../../../../../src/renderer/src/features/onboarding/model/tourWelcome'
-import { buildWorkbenchTourSteps } from '../../../../../../src/renderer/src/features/onboarding/model/workbenchTourSteps'
-import { createDesktopUpdateTour } from '../../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
-import { NewUserTour } from '../../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
+} from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/tourWelcome'
+import { buildWorkbenchTourSteps } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourSteps'
+import { createDesktopUpdateTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/desktopUpdateTour'
+import { NewUserTour } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour'
 import {
   getWorkbenchProjectAiIndexDecision,
   suppressWorkbenchProjectAiIndexPromptForRootPath,
@@ -52,7 +52,7 @@ import {
   ActivateChatPromptFeatureEventName,
   claimChatPromptFeatureActivation,
   requestActivateChatPromptFeature,
-} from '../../../../../../src/renderer/src/utils/chat/chatPromptFeatureActivation.utils'
+} from '../../../../../../apps/desktop/src/renderer/src/utils/chat/chatPromptFeatureActivation.utils'
 import {
   consumeOnboardingBrowserStartPageDraft,
   dispatchOnboardingBrowserPageChoiceSelected,
@@ -72,7 +72,7 @@ import {
   readOnboardingProjectSelection,
   readOnboardingSidebarDemoFolderId,
   resetOnboardingInteractionState,
-} from '../../../../../../src/renderer/src/utils/onboarding/onboardingInteractionEvents'
+} from '../../../../../../apps/desktop/src/renderer/src/utils/onboarding/onboardingInteractionEvents'
 
 const steps: readonly TourStepDefinition[] = [
   {
@@ -256,35 +256,35 @@ void describe('onboarding runtime', () => {
   void test('keeps guided interaction chrome usable while the tour is active', () => {
     const overlaySource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/onboarding/components/TourOverlay.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourOverlay.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const overlayStyles = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/styles/features/onboarding/TourOverlay.module.css',
+        '../../../../../../apps/desktop/src/renderer/src/styles/features/onboarding/TourOverlay.module.css',
         import.meta.url
       ),
       'utf8'
     )
     const searchDialogSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionSearchDialog.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarSessionSearchDialog.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const sessionHeaderSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionHeader.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarSessionHeader.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const workbenchHostSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/onboarding/components/WorkbenchTourContinuationHost.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/WorkbenchTourContinuationHost.tsx',
         import.meta.url
       ),
       'utf8'
@@ -317,14 +317,14 @@ void describe('onboarding runtime', () => {
   void test('shows the temporary workspace recommendation on the right launcher only', () => {
     const sidebarSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarSessionList.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarSessionList.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const launcherSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/chat/surfaces/ChatEmptyPlaceholder.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/ChatEmptyPlaceholder.tsx',
         import.meta.url
       ),
       'utf8'
@@ -368,7 +368,7 @@ void describe('onboarding runtime', () => {
     const chooseFolder = NewUserTour.steps.find((step) => step.id === 'project-choose-folder')
     const setupSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/chat/surfaces/ProjectWorkspaceSetupPlaceholder.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/chat/surfaces/ProjectWorkspaceSetupPlaceholder.tsx',
         import.meta.url
       ),
       'utf8'
@@ -741,14 +741,14 @@ void describe('onboarding runtime', () => {
   void test('keeps HTML Live Preview beside Widget in the rendering submenu', () => {
     const source = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const pluginSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx',
         import.meta.url
       ),
       'utf8'
@@ -783,32 +783,32 @@ void describe('onboarding runtime', () => {
   void test('summons Hajimi from the selected onboarding path and carries launch state into the first frame', () => {
     const hostSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourHost.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const windowManagerSource = readFileSync(
-      new URL('../../../../../../src/main/bootstrap/WindowManager.ts', import.meta.url),
+      new URL('../../../../../../apps/desktop/src/main/bootstrap/WindowManager.ts', import.meta.url),
       'utf8'
     )
     const rootRuntimeSource = readFileSync(
-      new URL('../../../../../../src/renderer/src/runtime/RootRuntime.tsx', import.meta.url),
+      new URL('../../../../../../apps/desktop/src/renderer/src/runtime/RootRuntime.tsx', import.meta.url),
       'utf8'
     )
     const petWindowSource = readFileSync(
-      new URL('../../../../../../src/renderer/src/features/pet/PetWindowPage.tsx', import.meta.url),
+      new URL('../../../../../../apps/desktop/src/renderer/src/features/pet/PetWindowPage.tsx', import.meta.url),
       'utf8'
     )
     const petRealtimeVoiceSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/pet/usePetRealtimeVoice.ts',
+        '../../../../../../apps/desktop/src/renderer/src/features/pet/usePetRealtimeVoice.ts',
         import.meta.url
       ),
       'utf8'
     )
     const compositionSource = readFileSync(
-      new URL('../../../../../../src/main/bootstrap/Composition.ts', import.meta.url),
+      new URL('../../../../../../apps/desktop/src/main/bootstrap/Composition.ts', import.meta.url),
       'utf8'
     )
     const hookCliSource = readFileSync(
@@ -817,7 +817,7 @@ void describe('onboarding runtime', () => {
     )
     const overlaySource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/onboarding/components/TourOverlay.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourOverlay.tsx',
         import.meta.url
       ),
       'utf8'
@@ -907,21 +907,21 @@ void describe('onboarding runtime', () => {
     const second = createDesktopUpdateTour('1.2.4')
     const hostSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/onboarding/components/TourHost.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/onboarding/components/TourHost.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const updateButtonSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/shell/sidebar/SidebarAccountMenu.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/shell/sidebar/SidebarAccountMenu.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const updateButtonStyles = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/styles/components/shell/SidebarAccountMenu.module.css',
+        '../../../../../../apps/desktop/src/renderer/src/styles/components/shell/SidebarAccountMenu.module.css',
         import.meta.url
       ),
       'utf8'
@@ -1278,21 +1278,21 @@ void describe('onboarding runtime', () => {
   void test('anchors every page teaching module to its real page controls', () => {
     const projectManagerSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/workbench/components/project/ProjectManager.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/workbench/components/project/ProjectManager.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const tasksPageSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/features/tasks/TasksPagePresentation.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/features/tasks/TasksPagePresentation.tsx',
         import.meta.url
       ),
       'utf8'
     )
     const settingsFrameSource = readFileSync(
       new URL(
-        '../../../../../../src/renderer/src/components/settings/layout/SettingsTabsFrame.tsx',
+        '../../../../../../apps/desktop/src/renderer/src/components/settings/layout/SettingsTabsFrame.tsx',
         import.meta.url
       ),
       'utf8'

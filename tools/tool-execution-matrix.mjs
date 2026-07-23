@@ -113,9 +113,9 @@ async function collectModelSurface(cwd) {
     { ToolCollectionsByCategory },
     { ToolRegistry },
   ] = await Promise.all([
-    import('../src/main/tools/BuiltinProvider.ts'),
-    import('../src/main/tools/ToolCollections.ts'),
-    import('../src/main/tools/ToolRegistry.ts'),
+    import('../apps/desktop/src/main/tools/BuiltinProvider.ts'),
+    import('../apps/desktop/src/main/tools/ToolCollections.ts'),
+    import('../apps/desktop/src/main/tools/ToolRegistry.ts'),
   ])
   const registry = new ToolRegistry()
   registry.registerProvider(new BuiltinProvider())

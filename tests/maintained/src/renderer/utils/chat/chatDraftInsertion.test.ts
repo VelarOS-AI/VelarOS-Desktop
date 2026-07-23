@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { canClaimChatDraftInsertion } from '../../../../../../src/renderer/src/utils/chat/chatDraftInsertion.utils'
+import { canClaimChatDraftInsertion } from '../../../../../../apps/desktop/src/renderer/src/utils/chat/chatDraftInsertion.utils'
 
 function createTarget(input: {
   connected?: boolean

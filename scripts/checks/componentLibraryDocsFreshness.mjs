@@ -9,7 +9,7 @@ import ts from 'typescript'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
 const TSCONFIG_PATH = resolve(ROOT_DIR, 'tsconfig.web.json')
-const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'src/renderer/src/features/componentLibrary')
+const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/features/componentLibrary')
 const REGISTRY_ENTRIES_DIR = resolve(COMPONENT_LIBRARY_DIR, 'registry/entries')
 const EXAMPLES_DIR = resolve(COMPONENT_LIBRARY_DIR, 'examples')
 const PLAYGROUNDS_DIR = resolve(COMPONENT_LIBRARY_DIR, 'playgrounds')
@@ -20,7 +20,7 @@ const PUBLIC_INDEX_FILES = [
 const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
   resolve(ROOT_DIR, 'packages/ui/src'),
-  resolve(ROOT_DIR, 'src/renderer/src/components/brand'),
+  resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/components/brand'),
 ]
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const DOC_IMPORT_EXTENSIONS = ['.tsx', '.ts', '.md', '.mdx']
@@ -29,7 +29,7 @@ function findProjectRoot(startDir) {
   let currentDir = startDir
 
   while (true) {
-    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'src'))) {
+    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'apps/desktop/src'))) {
       return currentDir
     }
 
@@ -304,7 +304,7 @@ function resolveImportPath(specifier, fromFile) {
   if (cleanSpecifier.startsWith('.')) {
     basePath = resolve(dirname(fromFile), cleanSpecifier)
   } else if (cleanSpecifier.startsWith('@/')) {
-    basePath = resolve(ROOT_DIR, 'src/renderer/src', cleanSpecifier.slice(2))
+    basePath = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src', cleanSpecifier.slice(2))
   } else {
     return null
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { activateMarkdownTailMarker } from '../../../../../../src/renderer/src/utils/markdown/markdownTailMarker.utils'
+import { activateMarkdownTailMarker } from '../../../../../../apps/desktop/src/renderer/src/utils/markdown/markdownTailMarker.utils'
 
 interface FakeElementOptions {
   nextElementSibling?: FakeElement

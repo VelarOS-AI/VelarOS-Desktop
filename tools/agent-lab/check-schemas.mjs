@@ -21,7 +21,7 @@ import { AgentWorkflowRuntime } from '@velaros/agent-runtime'
 import { SubAgentBlockedToolNames } from '@velaros/core/constants/subAgent'
 import { createToolSchemaBundle } from '@velaros/core/tool-contract'
 
-import { agentWorkflowSchema } from '../../src/main/tools/collections/builtin/AgentWorkflow'
+import { agentWorkflowSchema } from '../../apps/desktop/src/main/tools/collections/builtin/AgentWorkflow'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RepoRoot = resolve(HERE, '..', '..')
@@ -108,7 +108,7 @@ for (const spec of LockedToolBundles) {
   }
 }
 
-// agent-workflow 工具住在 desktop 壳(src/main),无独立 dist 产物,就地构建其 inputSchema 面复核零参数退化。
+// agent-workflow 工具住在 desktop 壳(apps/desktop/src/main),无独立 dist 产物,就地构建其 inputSchema 面复核零参数退化。
 try {
   const workflowBundle = bundleOf({ run_agent_workflow: { schema: agentWorkflowSchema } })
   const workflowTools = workflowBundle.tools.map((tool) => ({

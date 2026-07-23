@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { AppResourcePluginIdList } from '../../../../../packages/core/src/constants/appResourcePlugins'
-import { AppResourcePluginService } from '../../../../../src/main/resources/AppResourcePluginService'
+import { AppResourcePluginService } from '../../../../../apps/desktop/src/main/resources/AppResourcePluginService'
 
 const missingResolver = { resolve: () => null }
 

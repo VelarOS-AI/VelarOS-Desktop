@@ -5,7 +5,7 @@ import {
   getToolActivitySummary,
   getToolDetailItems,
   getToolDetailSummary,
-} from '../../../../../../src/renderer/src/utils/tool/toolCallSummary.utils'
+} from '../../../../../../apps/desktop/src/renderer/src/utils/tool/toolCallSummary.utils'
 
 void describe('tool call summaries', () => {
   void test('shows the requested skill name on tool_read cards', () => {

@@ -22,7 +22,7 @@ const toolFileBoundaries = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const files = collectSourceFilesForCheck(context, {
-      roots: ['src', 'packages'],
+      roots: ['apps/desktop/src', 'packages'],
       extensions: ['.ts'],
     })
     const section = report.section('Tool file boundaries')

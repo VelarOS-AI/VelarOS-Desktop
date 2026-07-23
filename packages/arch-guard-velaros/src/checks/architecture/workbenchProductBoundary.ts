@@ -93,11 +93,11 @@ const workbenchProductBoundary = defineCheck({
 
     const desktopAdapterFile = resolve(
       context.rootDir,
-      'src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts'
+      'apps/desktop/src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts'
     )
     if (!existsSync(desktopAdapterFile)) {
       section.add(
-        'src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts: Desktop 必须在产品边界外提供适配器。'
+        'apps/desktop/src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts: Desktop 必须在产品边界外提供适配器。'
       )
     }
 
@@ -110,21 +110,21 @@ const workbenchProductBoundary = defineCheck({
 
     const desktopLocalizationAdapterFile = resolve(
       context.rootDir,
-      'src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization.ts'
+      'apps/desktop/src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization.ts'
     )
     if (!existsSync(desktopLocalizationAdapterFile)) {
       section.add(
-        'src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization.ts: Desktop 必须在产品边界外适配 Workbench 本地化。'
+        'apps/desktop/src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization.ts: Desktop 必须在产品边界外适配 Workbench 本地化。'
       )
     }
 
     const desktopChatAdapterFile = resolve(
       context.rootDir,
-      'src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts'
+      'apps/desktop/src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts'
     )
     if (!existsSync(desktopChatAdapterFile)) {
       section.add(
-        'src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts: Desktop 必须投影 Workbench Chat Provider。'
+        'apps/desktop/src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts: Desktop 必须投影 Workbench Chat Provider。'
       )
     }
 
