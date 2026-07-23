@@ -9,5 +9,7 @@
  * 后续的 tool-render / cards / blocks / shell）是实现细节，外部禁直依内部深路径。
  */
 export * from './i18n'
+export * from './render-slots'
+export * from './status'
 export * from './stream'
 export * from './tool-render'

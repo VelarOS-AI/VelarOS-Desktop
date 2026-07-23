@@ -27,7 +27,16 @@
   窄本地化契约；具体文案实现由宿主注入。
 - `@velaros/conversation-ui/tool-render` — 工具渲染能力注入契约 `ChatToolRenderCapabilities` +
   `ChatToolRenderCapabilitiesProvider` / `useChatToolRenderCapabilities`；具体 IPC 绑定由宿主注入
-  （desktop 的 `createLiveChatToolRenderCapabilities`）。
+  （desktop 的 `createLiveChatToolRenderCapabilities`）。工具展示名/描述/摘要纯 util
+  （`toolPresentation` / `toolCallSummary`）也归此，翻译经注入的纯函数 translator。
+- `@velaros/conversation-ui/status` — 会话运行状态渲染纯 util（`getChatStatusMeta` /
+  `getChatNoticeMeta` / `getChatInlineNoticeMeta`）；接收 `locale` + 运行态窄投影 `ChatStatusRuntime`。
+- `@velaros/conversation-ui/render-slots` — 管线黑名单卡件的注入面 `ConversationRenderSlots`
+  （§12.9 封闭有限具名集合）+ `ConversationRenderSlotsProvider` / `useConversationRenderSlots`；
+  宿主在装配点提供 desktop 卡件实现。
+- `@velaros/conversation-ui/i18n`（含纯函数 translator）：`configureConversationTranslator` /
+  `conversationTranslate` / `conversationLookupMessage`——纯 util 侧翻译注入点，与 React 侧
+  `useConversationI18n` 同源，缺注入报可读错误。
 
 ```ts
 import { ChatStreamPacer, useChatToolRenderCapabilities } from '@velaros/conversation-ui'

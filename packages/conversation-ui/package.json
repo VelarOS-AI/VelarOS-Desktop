@@ -22,6 +22,14 @@
     "./tool-render": {
       "types": "./dist/tool-render/index.d.ts",
       "import": "./dist/tool-render/index.js"
+    },
+    "./status": {
+      "types": "./dist/status/index.d.ts",
+      "import": "./dist/status/index.js"
+    },
+    "./render-slots": {
+      "types": "./dist/render-slots/index.d.ts",
+      "import": "./dist/render-slots/index.js"
     }
   },
   "files": [
@@ -32,7 +40,7 @@
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
-    "prepack": "bun run --cwd ../core build && bun run --cwd ../ui build && bun run build"
+    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/conversation-ui"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
