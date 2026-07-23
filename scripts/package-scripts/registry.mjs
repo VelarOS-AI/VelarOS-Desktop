@@ -111,6 +111,12 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '从源素材重新生成应用图标资源。',
   },
+  'build:packages': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.release,
+    summary:
+      '从各 package 的 @velaros/* 依赖派生真实依赖图，拓扑排序后依序构建；加 --for <pkg> 只建某包的依赖闭包+自身。',
+  },
   'package:mac': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,

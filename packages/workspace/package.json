@@ -81,10 +81,10 @@
   ],
   "scripts": {
     "clean": "rm -rf dist .tmp velaros-workspace-*.tgz",
-    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && chmod +x dist/cli.js && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test ../../tests/maintained/packages/workspace/*.mjs",
-    "prepack": "npm run build",
+    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/workspace",
     "pack:local": "npm pack --pack-destination .",
     "test:eval": "npm run build && node --test ../../tests/maintained/packages/workspace/eval.mjs",
     "preflight": "npm run build && npm test && npm run test:eval",

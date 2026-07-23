@@ -32,7 +32,7 @@
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fixEsmExtensions.mjs dist && bun run copy:legacy",
     "copy:legacy": "mkdir -p dist/legacy && cp src/legacy/*.mjs dist/legacy/",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepack": "bun run build"
+    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/arch-guard-velaros"
   },
   "dependencies": {
     "@velaros/arch-guard": "github:Error-Zhang/VelarOS-Arch-Guard#a1912e6c824922cfe9b5c75e44a0a47dd9af15cf"

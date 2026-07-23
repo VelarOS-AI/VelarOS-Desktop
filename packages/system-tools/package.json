@@ -28,7 +28,7 @@
     "generate:schema-bundle": "bun scripts/generate-schema-bundle.mjs",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && chmod +x dist/cli.js && node ../../scripts/build/copy-velaros-globals-to-dist.mjs && bun run generate:schema-bundle",
     "test": "bun run build && node --test ../../tests/maintained/packages/system-tools/*.mjs",
-    "prepack": "bun run --cwd ../core build && bun run build"
+    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/system-tools"
   },
   "dependencies": {
     "@velaros/core": "workspace:*",

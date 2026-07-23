@@ -20,7 +20,7 @@
     "clean": "rm -rf dist",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
     "test": "bun run build && node --test ../../tests/maintained/packages/model-runtime/*.mjs",
-    "prepack": "bun run --cwd ../core build && bun run build"
+    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/model-runtime"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.71",

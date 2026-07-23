@@ -44,7 +44,7 @@
     "generate:schema-snapshot": "bun scripts/generate-schema-snapshot.mjs",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fix-esm-extensions.mjs dist && node ../../scripts/build/copy-velaros-globals-to-dist.mjs && bun run generate:schema-snapshot",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepack": "bun run build"
+    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/kernel-protocol"
   },
   "dependencies": {
     "zod": "^4.3.6"

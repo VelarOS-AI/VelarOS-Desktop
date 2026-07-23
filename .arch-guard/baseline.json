@@ -578,13 +578,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "5a539993f872e487",
-      "message": "apps/desktop/src/renderer/src/utils/tool/toolCallSummary.utils.ts:30: 值位 `PathDisplayFormatter | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/utils/tool/toolCallSummary.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "5bf59c3e999a1e08",
       "message": "packages/agent-runtime/src/agent/prompt/project-ai-rules.ts:159: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/agent/prompt/project-ai-rules.ts"
@@ -805,13 +798,6 @@
       "fingerprint": "7eeab6445bb656bf",
       "message": "packages/agent-runtime/src/kernel/session-lane.ts:634: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/kernel/session-lane.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "803d01918316964c",
-      "message": "apps/desktop/src/renderer/src/utils/chat/chatStatus.utils.ts:210: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/utils/chat/chatStatus.utils.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
