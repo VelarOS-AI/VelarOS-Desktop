@@ -78,6 +78,7 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 | [harness/documentation-sync.md](./harness/documentation-sync.md)                         | 代码变化应同步哪份文档                                           |
 | [package-scripts.md](./package-scripts.md)                                               | 根命令与 package scripts                                         |
 | [model-assignment-config.md](./model-assignment-config.md)                               | 模型分配 config 文件 schema（缺省=跟随主模型，改文件即生效）    |
+| [mcp-integration-config.md](./mcp-integration-config.md)                                 | MCP 接入通道：外部工具服务器 config schema、适配器与审批           |
 
 ## 4. 问题、排障与踩坑
 

@@ -141,6 +141,21 @@ export const PersistedBrowserConfigSchema = z
   })
   .partial()
 
+/**
+ * 外部 MCP 工具服务器声明（stdio 接入；改文件即生效，客户端设置 UI 不暴露）。
+ *
+ * 宽容形状：name/command 缺失时保留空串由 Normalizer 丢弃该条，避免一个坏条目打碎整份配置。
+ */
+export const PersistedMcpServerConfigSchema = z.object({
+  name: z.string().trim().default(''),
+  command: z.string().trim().default(''),
+  args: z.array(z.string()).default([]),
+  env: z.record(z.string(), z.string()).default({}),
+  cwd: z.string().trim().nullable().default(null),
+  enabled: z.boolean().default(true),
+  autoApprove: z.union([z.boolean(), z.array(z.string().trim())]).default(false),
+})
+
 /** 应用资源插件（插件市场）配置：仅记录用户手动停用的插件。 */
 export const PersistedAppResourcePluginConfigSchema = z
   .object({
@@ -257,6 +272,8 @@ export const PersistedSystemConfigSchema = z.looseObject({
   memory: PersistedMemoryConfigSchema.optional(),
   proactiveCompanion: PersistedProactiveCompanionConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
+  // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。
+  mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),
 })
 
 /** 完整 settings 文件 schema。 */

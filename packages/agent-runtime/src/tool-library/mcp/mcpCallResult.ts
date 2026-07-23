@@ -4,11 +4,16 @@
 // 或 `{ toolResult }`。翻译规则：拼接 text 片段；结构化内容优先返回对象；isError → 抛 AppError
 // （让标准 ToolExecutor 失败路径把它记成工具错误结果，回到模型）。
 
-import { isArray, isPresent, isRecord } from '@velaros/core'
+import { isArray, isBoolean, isPresent, isRecord } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 import type { McpRawCallResult } from './McpClientConnection'
+
+/** MCP result 的 isError 标志（unknown 边界字段）；仅 boolean true 视为失败。 */
+function isErrorResult(raw: McpRawCallResult): boolean {
+  return isBoolean(raw.isError) && raw.isError
+}
 
 /** 从 MCP content 数组拼接可读文本（text 片段），并对非文本片段给出占位摘要。 */
 function joinContentText(content: readonly unknown[]): string {
@@ -42,7 +47,7 @@ function joinContentText(content: readonly unknown[]): string {
 export function translateMcpCallResult(raw: McpRawCallResult, label: string): unknown {
   // 备用形态：`{ toolResult }`（无 content 数组）。
   if (!isArray(raw.content) && isPresent(raw.toolResult)) {
-    if (raw.isError === true) {
+    if (isErrorResult(raw)) {
       throw new AppError('EXECUTION', `MCP 工具失败：${label}`)
     }
     return raw.toolResult
@@ -52,7 +57,7 @@ export function translateMcpCallResult(raw: McpRawCallResult, label: string): un
   const text = joinContentText(content)
   const structured = isRecord(raw.structuredContent) ? raw.structuredContent : null
 
-  if (raw.isError === true) {
+  if (isErrorResult(raw)) {
     throw new AppError('EXECUTION', text || `MCP 工具失败：${label}`)
   }
 

@@ -1,4 +1,4 @@
-import { isBlank, isBoolean, isFalse,isFiniteNumber, isNotUndefined, isPresent, isString, isTrue, toNullable } from '@velaros/core'
+import { isArray, isBlank, isBoolean, isFalse,isFiniteNumber, isNotUndefined, isPlainObject, isPresent, isString, isTrue, toNullable } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import {
   ChatProviderPresets,
@@ -71,6 +71,7 @@ type PersistedTeamModelMatrixInput = NonNullable<
 type PersistedProviderRuntimeConfigInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['providerRuntimeConfigs']
 >[number]
+type PersistedMcpServersConfigInput = NonNullable<PersistedSystemConfigInput>['mcpServers']
 
 /** 主进程内部使用的完整配置形状。 */
 export interface ConfigStoreShape {
@@ -247,7 +248,54 @@ class ConfigNormalizer {
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
       proactiveCompanion: this.normalizeProactiveCompanionConfig(input?.proactiveCompanion),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
+      mcpServers: this.normalizeMcpServerConfigs(input?.mcpServers),
     }
+  }
+
+  /**
+   * 归一化外部 MCP 服务器声明。
+   *
+   * 逐条防御：名称或命令任一为空即丢弃（无法连接）；名称需唯一（工具名前缀与 provider id
+   * 唯一）；持久化 schema 已补齐各字段默认值，此处只做过滤与去重。
+   */
+  private normalizeMcpServerConfigs(
+    input?: PersistedMcpServersConfigInput
+  ): SystemConfig['mcpServers'] {
+    if (!isArray(input)) return []
+
+    const seen = new Set<string>()
+    const result: SystemConfig['mcpServers'] = []
+    for (const entry of input) {
+      const name = entry?.name?.trim() ?? ''
+      const command = entry?.command?.trim() ?? ''
+      if (isBlank(name) || isBlank(command) || seen.has(name)) continue
+      seen.add(name)
+      result.push({
+        name,
+        command,
+        args: (entry?.args ?? []).filter(isString),
+        env: this.normalizeStringRecord(entry?.env),
+        cwd: entry?.cwd?.trim() || null,
+        enabled: isBoolean(entry?.enabled) ? entry.enabled : true,
+        autoApprove: this.normalizeMcpAutoApprove(entry?.autoApprove),
+      })
+    }
+    return result
+  }
+
+  private normalizeMcpAutoApprove(input: unknown): boolean | string[] {
+    if (isBoolean(input)) return input
+    if (isArray(input)) return [...new Set(input.filter(isString).map((name) => name.trim()).filter((name) => !isBlank(name)))]
+    return false
+  }
+
+  private normalizeStringRecord(input: unknown): Record<string, string> {
+    if (!isPlainObject(input)) return {}
+    const result: Record<string, string> = {}
+    for (const [key, value] of Object.entries(input)) {
+      if (isString(value)) result[key] = value
+    }
+    return result
   }
 
   private normalizeProactiveCompanionConfig(

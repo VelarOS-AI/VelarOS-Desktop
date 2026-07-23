@@ -8,7 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ErrorCode } from '@modelcontextprotocol/sdk/types.js'
 
-import { isArray, isBoolean, isPresent, isRecord, isString, Log } from '@velaros/core'
+import { isArray, isBoolean, isPresent, isRecord, isString, Log, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -78,7 +78,8 @@ export class McpClientConnection {
       args: [...this.spec.args],
       // 部分 env（PATH 等）默认继承；配置 env 覆盖之。缺省 env 会替换而非合并，故显式并入安全默认集。
       env: { ...getDefaultEnvironment(), ...this.spec.env },
-      cwd: this.spec.cwd ?? undefined,
+      // cwd 缺席（null）时归一化为 undefined（继承主进程 cwd）；toOptional 是唯一合法边界转换点。
+      cwd: toOptional(this.spec.cwd),
       stderr: 'pipe',
     })
     const client = new Client({ name: 'velaros-mcp-host', version: '1.0.0' })

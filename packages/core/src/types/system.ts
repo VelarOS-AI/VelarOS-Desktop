@@ -513,6 +513,34 @@ export interface MemoryTreeDreamRunSummary {
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
 
+/**
+ * 单个外部 MCP 工具服务器的接入声明（宪章 §2 第③工具接入通道）。
+ *
+ * 经 stdio 拉起一个进程外工具服务器，其工具由 MCP 适配器翻译为标准工具描述符注册进
+ * 工具注册表，与内置工具走同一条执行路（同一执行器 / 审批端口）。SSE/HTTP 传输暂未实现。
+ * 权威 schema 与「改文件即生效」语义见 docs/mcp-integration-config.md；客户端设置 UI 不暴露
+ * MCP（控制面收口，后续 mod 化走插件市场 / 设置贡献轴）。
+ */
+export interface McpServerConfig {
+  /** 服务器唯一名；用于工具名前缀 `mcp__<name>__<tool>` 与 provider id（`mcp:<name>`）。 */
+  name: string
+  /** stdio 启动命令（可执行文件或解释器）。 */
+  command: string
+  /** 传给命令的参数。 */
+  args: string[]
+  /** 附加环境变量（与继承的安全默认环境合并）。 */
+  env: Record<string, string>
+  /** 工作目录；null=继承主进程 cwd。 */
+  cwd: Nullable<string>
+  /** 是否启用；false 时不连接、不注册其工具。 */
+  enabled: boolean
+  /**
+   * 自动放行策略：true=该服务器全部工具免确认；string[]=仅列出的（未加前缀的原始）工具名免确认；
+   * false/[]=全部工具每次调用走 ApprovalPort 确认。缺省 false。
+   */
+  autoApprove: boolean | string[]
+}
+
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
   reasoningLanguage: ReasoningLanguagePreference
@@ -534,6 +562,8 @@ export interface SystemConfig {
   memory: SystemMemoryConfig
   proactiveCompanion: SystemProactiveCompanionConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
+  /** 外部 MCP 工具服务器接入声明（数据根 config 文件驱动；缺省空）。 */
+  mcpServers: McpServerConfig[]
 }
 
 export interface RendererPreferences {

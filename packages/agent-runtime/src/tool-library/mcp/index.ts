@@ -2,25 +2,25 @@
 // 家=tool-library/mcp/：host 无关的连接 + 翻译；desktop 侧装配（provider/manager/config）在
 // apps/desktop tools/mcp。对外经 @velaros/agent-runtime 桶暴露。
 
-export {
-  McpCallTimeoutMs,
-  McpClientConnection,
-  McpConnectTimeoutMs,
-} from './McpClientConnection'
+export { translateMcpCallResult } from './mcpCallResult'
 export type {
   McpConnectionSpec,
   McpRawCallResult,
   McpToolAnnotations,
   McpToolDescriptor,
 } from './McpClientConnection'
-export { translateMcpCallResult } from './mcpCallResult'
 export {
-  buildMcpToolName,
-  convertMcpInputSchema,
-  translateMcpTool,
-} from './mcpToolTranslation'
+  McpCallTimeoutMs,
+  McpClientConnection,
+  McpConnectTimeoutMs,
+} from './McpClientConnection'
 export type {
   McpAutoApprovePolicy,
   TranslatedMcpTool,
   TranslateMcpToolInput,
+} from './mcpToolTranslation'
+export {
+  buildMcpToolName,
+  convertMcpInputSchema,
+  translateMcpTool,
 } from './mcpToolTranslation'

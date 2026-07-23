@@ -130,6 +130,7 @@ class MainServices {
     await this.services.executionService.disposeAsync()
     await this.services.workbenchService.closeAllTerminalSessions()
     this.services.externalAgentBridgeService.dispose()
+    await this.services.toolService.disposeAsync()
     await disposeCodeIntelligenceRuntime()
     this.dispose()
   }
