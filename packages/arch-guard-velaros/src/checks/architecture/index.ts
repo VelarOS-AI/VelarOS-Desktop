@@ -5,6 +5,7 @@ import { centralizedRuntimeConfig } from './centralizedRuntimeConfig'
 import { kernelClusterBoundary } from './kernelClusterBoundary'
 import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
+import { noEnumDispatchRegression } from './noEnumDispatchRegression'
 import { rendererStyles } from './rendererStyles'
 import { sharedCoreSingleSource } from './sharedCoreSingleSource'
 import { toolFileBoundaries } from './toolFileBoundaries'
@@ -19,6 +20,7 @@ const architectureChecks: readonly Check[] = [
   kernelClusterBoundary,
   memoryProductBoundary,
   modelProviderBindings,
+  noEnumDispatchRegression,
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
@@ -35,6 +37,7 @@ export {
   kernelClusterBoundary,
   memoryProductBoundary,
   modelProviderBindings,
+  noEnumDispatchRegression,
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,

@@ -1059,6 +1059,44 @@
             },
             "type": {
               "type": "string",
+              "const": "session-info"
+            },
+            "spaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "parentId",
+            "createdAt",
+            "type",
+            "spaceId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "parentId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "createdAt": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "type": {
+              "type": "string",
               "const": "message"
             },
             "message": {
