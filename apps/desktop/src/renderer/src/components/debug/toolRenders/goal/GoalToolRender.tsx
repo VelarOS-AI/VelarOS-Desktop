@@ -1,12 +1,12 @@
 import React, { memo } from 'react'
 import { TargetIcon } from '@phosphor-icons/react'
 
+import { getToolDisplayName } from '@velaros/conversation-ui'
 import type { ToolCallBlock } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { StyleUtils } from '@utils/style/style.utils'
 import { getGoalToolBlockObjective, getGoalToolBlockStatus } from '@utils/tool/goalToolBlock.utils'
-import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/goal/GoalToolRender.module.css'

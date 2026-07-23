@@ -1,14 +1,12 @@
 import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
+import { type ConversationRenderSlots, useConversationRenderSlots } from '@velaros/conversation-ui'
 import { isBlank,optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
-import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
-import { FlaggedTaskSuggestionCard } from '@components/chat/conversation/tools/FlaggedTaskSuggestionCard'
-import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/ScheduledTaskProposalCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import {
   UserActionCard,
@@ -71,6 +69,8 @@ type MessageContentBlockRenderContext = {
     blockIndex: number
     text: string
   }) => Promise<void>
+  /** 宿主专属黑名单卡件的注入 render-slot（§12.9 封闭具名集合）。 */
+  slots: ConversationRenderSlots
 }
 
 type StructuredBlockRenderer = (
@@ -138,11 +138,10 @@ const STRUCTURED_BLOCK_RENDERERS = {
       block={block as Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>}
     />
   ),
-  'capability-auto-approval': (block) => (
-    <CapabilityAutoApprovalNoticeCard
-      block={block as Extract<ContentBlock, { type: 'capability-auto-approval' }>}
-    />
-  ),
+  'capability-auto-approval': (block, ctx) =>
+    ctx.slots.capabilityAutoApprovalNotice({
+      block: block as Extract<ContentBlock, { type: 'capability-auto-approval' }>,
+    }),
   'user-action-card': (block, ctx) => {
     const userActionBlock = block as Extract<ContentBlock, { type: 'user-action-card' }>
     const card = userActionBlock.card
@@ -194,20 +193,17 @@ const STRUCTURED_BLOCK_RENDERERS = {
   'scheduled-task-proposal': (block, ctx) => {
     const proposalBlock = block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
 
-    return (
-      <ScheduledTaskProposalCard
-        block={proposalBlock}
-        consumed={!!ctx.consumedScheduledTaskProposalIds?.has(proposalBlock.proposal.id)}
-        onConsumed={ctx.onScheduledTaskProposalConsumed}
-      />
-    )
+    return ctx.slots.scheduledTaskProposal({
+      block: proposalBlock,
+      consumed: !!ctx.consumedScheduledTaskProposalIds?.has(proposalBlock.proposal.id),
+      onConsumed: ctx.onScheduledTaskProposalConsumed,
+    })
   },
-  'flagged-task': (block, ctx) => (
-    <FlaggedTaskSuggestionCard
-      block={block as Extract<ContentBlock, { type: 'flagged-task' }>}
-      sessionId={ctx.sessionId}
-    />
-  ),
+  'flagged-task': (block, ctx) =>
+    ctx.slots.flaggedTaskSuggestion({
+      block: block as Extract<ContentBlock, { type: 'flagged-task' }>,
+      sessionId: ctx.sessionId,
+    }),
 } satisfies Record<Exclude<ContentBlock['type'], 'text'>, StructuredBlockRenderer>
 
 function getStructuredBlockRenderer(blockType: string): Nullable<StructuredBlockRenderer> {
@@ -304,6 +300,7 @@ function MessageContentBlockInner({
   onTranslateThinkingBlock,
 }: MessageContentBlockProps): Nullable<ReactElement> {
   const hasRenderedLiveTextRef = useRef(false)
+  const slots = useConversationRenderSlots()
 
   if (block.type !== 'text') {
     const renderer = getStructuredBlockRenderer(block.type)
@@ -325,6 +322,7 @@ function MessageContentBlockInner({
       consumedScheduledTaskProposalIds,
       onScheduledTaskProposalConsumed,
       onTranslateThinkingBlock,
+      slots,
     })
   }
 

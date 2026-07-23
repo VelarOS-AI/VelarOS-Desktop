@@ -2,12 +2,12 @@ import React, { memo } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
 
+import { getToolDisplayName, getToolStatusLabel } from '@velaros/conversation-ui'
 import { isArray, isBlank, isEmpty, isFalse, isNonBlankString, isObject, isString, isTrue } from '@velaros/core'
 import type { ToolCallBlock } from '@velaros/core/types'
 import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
 
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'

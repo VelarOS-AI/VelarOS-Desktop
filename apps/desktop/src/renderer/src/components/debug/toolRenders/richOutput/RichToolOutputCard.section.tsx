@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 
+import { getToolStatusLabel } from '@velaros/conversation-ui'
 import type { ToolCallBlock } from '@velaros/core/types'
 import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 
 import type { RichCardCollapsibleTone } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
 import { RichCardCollapsibleShell } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
-import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
 export interface RichToolOutputCardProps {

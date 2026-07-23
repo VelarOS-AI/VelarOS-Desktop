@@ -1,3 +1,5 @@
+import type { ChatInlineNoticeMeta } from '@velaros/conversation-ui'
+import { formatToolDurationMs } from '@velaros/conversation-ui'
 import { isBlank, isEmpty, isFalse, isFiniteNumber, isPresent,optionalWhenLazy } from '@velaros/core'
 import type {
   AppLocale,
@@ -10,7 +12,6 @@ import type {
 } from '@velaros/core/types'
 
 import type { ChatMessageRunMarker } from '@hooks/chat'
-import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
@@ -19,7 +20,6 @@ import {
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
-import { formatToolDurationMs } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
 export type MessageRenderSegment =

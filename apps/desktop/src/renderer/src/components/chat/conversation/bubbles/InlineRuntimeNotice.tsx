@@ -1,16 +1,16 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
 
+import {
+  type ChatInlineNoticeMeta,
+  type ChatInlineNoticeRuntimeSource,
+  getChatInlineNoticeMeta,
+} from '@velaros/conversation-ui'
 import { isPresent,optionalWhenLazy } from '@velaros/core'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { VelarSailMark } from '@components/brand'
 import { renderChatNoticeToneIcon } from '@components/business/chat/chatNoticePresentation'
 import { useInterval } from '@hooks/generic'
-import {
-  type ChatInlineNoticeMeta,
-  type ChatInlineNoticeRuntimeSource,
-  getChatInlineNoticeMeta,
-} from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -25,7 +25,7 @@ function InlineRuntimeNoticeInner({
   notice: ChatInlineNoticeMeta
   runtimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
 }): ReactElement {
-  const { t } = useI18n()
+  const { locale } = useI18n()
   const [clock, setClock] = useState(() => Date.now())
   const shouldRefreshRunningNotice =
     notice.tone === 'running' && runtimeSource?.runtime.status === 'running'
@@ -46,9 +46,9 @@ function InlineRuntimeNoticeInner({
       : { now: clock }
 
     return (
-      getChatInlineNoticeMeta(runtimeSource.runtime, t, options) ?? notice
+      getChatInlineNoticeMeta(runtimeSource.runtime, locale, options) ?? notice
     )
-  }, [clock, notice, runtimeSource, shouldRefreshRunningNotice, t])
+  }, [clock, locale, notice, runtimeSource, shouldRefreshRunningNotice])
 
   const noticeIcon =
     displayNotice.tone === 'running' ? (

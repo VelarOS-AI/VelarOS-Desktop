@@ -12,6 +12,11 @@ import {
 } from 'react'
 import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
+import {
+  getMergedToolGroupStatusLabel,
+  getToolDescription,
+  getToolDisplayName,
+} from '@velaros/conversation-ui'
 import { isBlank, isFunction, isPresent, optionalWhen, optionalWhenLazy, toOptional } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
@@ -32,11 +37,6 @@ import {
   type MergedToolCallGroup,
   mergeToolCallGroups,
 } from '@utils/tool/toolCallRenderGrouping.utils'
-import {
-  getMergedToolGroupStatusLabel,
-  getToolDescription,
-  getToolDisplayName,
-} from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '../bubbles/MessageBubble.module.css'

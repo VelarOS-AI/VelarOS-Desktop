@@ -1,16 +1,16 @@
-import { isEmpty,optionalWhen, optionalWhenLazy } from '@velaros/core'
-import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
-import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
-import type { AppLocale, ToolOverview } from '@velaros/core/types'
-
-import type { ToolCatalogCategory } from '@components/business/tool'
 import {
   getToolCategoryDescription,
   getToolCategoryLabel,
   getToolDescriptionText,
   getToolDisplayName,
   getToolPermissionDisplayName,
-} from '@utils/tool/toolPresentation.utils'
+} from '@velaros/conversation-ui'
+import { isEmpty,optionalWhen, optionalWhenLazy } from '@velaros/core'
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
+import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
+import type { AppLocale, ToolOverview } from '@velaros/core/types'
+
+import type { ToolCatalogCategory } from '@components/business/tool'
 import type { MessageKey, TranslateParams } from '@/i18n'
 
 type ToolOverviewCategory = ToolOverview['categories'][number]

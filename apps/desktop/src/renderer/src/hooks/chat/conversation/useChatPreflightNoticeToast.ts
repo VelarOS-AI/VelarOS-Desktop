@@ -8,9 +8,10 @@
 
 import { useEffect } from 'react'
 
+import type { ChatNoticeMeta } from '@velaros/conversation-ui'
+
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 interface UseChatPreflightNoticeToastOptions {
   clearPreflightNotice: () => void

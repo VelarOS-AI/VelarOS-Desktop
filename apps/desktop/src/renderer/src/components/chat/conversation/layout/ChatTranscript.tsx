@@ -1,5 +1,9 @@
 import { Fragment, memo, type ReactElement, type ReactNode, useLayoutEffect } from 'react'
 
+import type {
+  ChatInlineNoticeMeta,
+  ChatInlineNoticeRuntimeSource,
+} from '@velaros/conversation-ui'
 import { toNullable } from '@velaros/core'
 import type {
   ChatMessage,
@@ -21,10 +25,6 @@ import type {
   ChatMessageRunMarker,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type {
-  ChatInlineNoticeMeta,
-  ChatInlineNoticeRuntimeSource,
-} from '@utils/chat/chatStatus.utils'
 import type { SectionMetric } from '@utils/dom/scrollBehavior.utils'
 
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []

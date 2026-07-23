@@ -1,6 +1,18 @@
-import type { ConversationI18nContextValue } from '@velaros/conversation-ui'
+import {
+  configureConversationTranslator,
+  type ConversationI18nContextValue,
+} from '@velaros/conversation-ui'
 
-import type { I18nContextValue, MessageKey } from '@/i18n'
+import { type I18nContextValue, type MessageKey, readMessageOrNull, translateMessage } from '@/i18n'
+
+/**
+ * 注入 conversation-ui 纯函数侧的 translator（与 React 侧 Provider 同源——都走 desktop 的
+ * `translateMessage`）。模块级副作用：本模块被 I18nProvider 引入即注入一次，早于会话 UI 渲染。
+ */
+configureConversationTranslator({
+  translate: (locale, key, params) => translateMessage(locale, key as MessageKey, params),
+  lookupMessage: (locale, key) => readMessageOrNull(locale, key as MessageKey),
+})
 
 /**
  * 把 desktop 的 `useI18n()` 实现桥接成 conversation-ui 的窄本地化契约。

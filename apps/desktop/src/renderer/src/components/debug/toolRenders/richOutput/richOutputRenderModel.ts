@@ -4,9 +4,9 @@ import {
   readStringScalar as readString,
 } from '@utils'
 
+import { normalizeInline } from '@velaros/conversation-ui'
 import { isArray, isNumber, isPresent, isString, isUndefined, Log, toOptional } from '@velaros/core'
 
-import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import type { MessageKey } from '@/i18n'
 
 export { readNumber, readRecord, readString }

@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react'
 
+import { getChatInlineNoticeMeta, useConversationRenderSlots } from '@velaros/conversation-ui'
 import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable,toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -73,7 +74,6 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { isGoalToolBlockActive, isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
@@ -109,12 +109,6 @@ function buildGoalContinueGuidanceMessage(text: string): SerializedMessage {
 const LazyPlanToolRender = lazy(async () =>
   import('@components/debug/toolRenders/plan/PlanToolRender').then((module) => ({
     default: module.PlanToolRender,
-  }))
-)
-
-const LazyWorkerThreadPanel = lazy(async () =>
-  import('@components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
-    default: module.WorkerThreadPanel,
   }))
 )
 
@@ -247,7 +241,8 @@ export function ChatConversationPane({
   onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
   const showThinkingProcess = useChatThinkingVisibility()
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const slots = useConversationRenderSlots()
   const inputDockRef = useRef<HTMLElement>(null)
   const [inputDockHeight, setInputDockHeight] = useState(0)
   const objectAssemblySource524 = conversation
@@ -428,7 +423,7 @@ export function ChatConversationPane({
   const presentationRuntime = runtime
   const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
     ? null
-    : getChatInlineNoticeMeta(presentationRuntime, t, {
+    : getChatInlineNoticeMeta(presentationRuntime, locale, {
         liveTraceSummary: toOptional(visibleRuntimeSummary),
       })
   const inlineNoticeRuntimeSource = useMemo(() => {
@@ -674,24 +669,15 @@ export function ChatConversationPane({
     [visibleMessages, workerThreads]
   )
   const renderWorkerThreadPanel = useCallback(
-    (threads: ChatWorkerThread[]) => (
-      <Suspense fallback={null}>
-        <LazyWorkerThreadPanel
-          threads={threads}
-          sessionId={sessionId}
-          variant={variant}
-          selectedThreadId={selectedWorkerThreadId}
-          onOpenThread={onOpenWorkerThread}
-        />
-      </Suspense>
-    ),
-    [
-      conversation.activeMemberSessionId,
-      onOpenWorkerThread,
-      selectedWorkerThreadId,
-      sessionId,
-      variant,
-    ]
+    (threads: ChatWorkerThread[]) =>
+      slots.workerThreadPanel({
+        threads,
+        sessionId,
+        variant,
+        selectedThreadId: selectedWorkerThreadId,
+        onOpenThread: onOpenWorkerThread,
+      }),
+    [onOpenWorkerThread, selectedWorkerThreadId, sessionId, slots, variant]
   )
   const renderWorkerThreadsAfterMessage = useCallback(
     (message: ChatMessage) => {

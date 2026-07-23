@@ -4,6 +4,7 @@ export {
   interpolate,
   isTranslationKeyDebugModeEnabled,
   readMessage,
+  readMessageOrNull,
   setTranslationKeyDebugMode,
   translateMessage,
 } from './core/i18n.shared'

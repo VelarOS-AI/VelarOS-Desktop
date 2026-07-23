@@ -7,6 +7,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 
+import { getToolDisplayName, normalizeInline } from '@velaros/conversation-ui'
 import { isEmpty, optionalWhenLazy,toNullable } from '@velaros/core'
 import type { ToolCallBlock } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -21,7 +22,6 @@ import {
   hasFailedPlanToolStep,
   type PlanToolStepPreview,
 } from '@utils/tool/planToolBlock.utils'
-import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.module.css'

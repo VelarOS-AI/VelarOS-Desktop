@@ -1,5 +1,10 @@
 import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 
+import {
+  type ChatInlineNoticeMeta,
+  type ChatInlineNoticeRuntimeSource,
+  useConversationRenderSlots,
+} from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import type {
   ChatMessage,
@@ -32,7 +37,6 @@ import {
 } from '@components/chat/conversation/tools/AssistantProviderArtifactGroup'
 import {
   type BrowserScreenshotDisplayMode,
-  BrowserScreenshotGroup,
   hasVisibleBrowserScreenshots,
 } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import {
@@ -45,10 +49,6 @@ import type {
   ChatMessageRunMarker,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type {
-  ChatInlineNoticeMeta,
-  ChatInlineNoticeRuntimeSource,
-} from '@utils/chat/chatStatus.utils'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getLatestPlanToolCallId } from '@utils/tool/planToolBlock.utils'
@@ -256,18 +256,17 @@ export function AssistantMessageBubble({
     () => hasVisibleAssistantProviderArtifacts(visibleBlocks),
     [visibleBlocks]
   )
+  const slots = useConversationRenderSlots()
   const activityTrailingElement = useMemo(() => {
     const elements: ReactElement[] = []
 
     if (hasBrowserScreenshotGroup) {
-      elements.push(
-        <BrowserScreenshotGroup
-          key="browser-screenshots"
-          blocks={visibleBlocks}
-          displayMode={browserScreenshotDisplayMode}
-          sessionId={sessionId}
-        />
-      )
+      const browserScreenshotElement = slots.browserScreenshotGroup({
+        blocks: visibleBlocks,
+        displayMode: browserScreenshotDisplayMode,
+        sessionId,
+      })
+      if (browserScreenshotElement) elements.push(browserScreenshotElement)
     }
 
     if (hasToolModelImageGroup) {
@@ -292,6 +291,7 @@ export function AssistantMessageBubble({
     hasToolModelImageGroup,
     onOpenBrowserLink,
     sessionId,
+    slots,
     visibleBlocks,
   ])
   const showInlineNotice =

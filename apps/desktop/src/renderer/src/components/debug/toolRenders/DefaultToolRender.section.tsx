@@ -1,14 +1,6 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
-import { isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
-import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
-
-import { StyleUtils } from '@utils/style/style.utils'
 import {
   getToolDescription,
   getToolDetailSummary,
@@ -17,7 +9,15 @@ import {
   getToolStatusLabel,
   humanizeToolName,
   normalizeInline,
-} from '@utils/tool/toolCallSummary.utils'
+} from '@velaros/conversation-ui'
+import { isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
+
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
   formatUnknownPayload,

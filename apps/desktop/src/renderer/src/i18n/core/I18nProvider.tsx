@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react'
 
+import { ConversationRenderSlotsProvider } from '@velaros/conversation-ui'
 import { ConversationLocalizationProvider } from '@velaros/conversation-ui/i18n'
 import type { AppLocale } from '@velaros/core/types'
 import {
@@ -10,6 +11,7 @@ import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 import { createDesktopConversationLocalization } from '@/runtime/conversation/createDesktopConversationLocalization'
+import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
 import { createDesktopWorkbenchLocalization } from '@/runtime/workbench/createDesktopWorkbenchLocalization'
 
 import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
@@ -85,9 +87,11 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
     <I18nContext.Provider value={value}>
       <WorkbenchLocalizationProvider value={workbenchLocalization}>
         <ConversationLocalizationProvider value={conversationLocalization}>
-          <UiLocalizationProvider messages={uiLocalizationMessages}>
-            {children}
-          </UiLocalizationProvider>
+          <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
+            <UiLocalizationProvider messages={uiLocalizationMessages}>
+              {children}
+            </UiLocalizationProvider>
+          </ConversationRenderSlotsProvider>
         </ConversationLocalizationProvider>
       </WorkbenchLocalizationProvider>
     </I18nContext.Provider>
@@ -128,9 +132,11 @@ function StaticI18nProvider({
     <I18nContext.Provider value={value}>
       <WorkbenchLocalizationProvider value={workbenchLocalization}>
         <ConversationLocalizationProvider value={conversationLocalization}>
-          <UiLocalizationProvider messages={uiLocalizationMessages}>
-            {children}
-          </UiLocalizationProvider>
+          <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
+            <UiLocalizationProvider messages={uiLocalizationMessages}>
+              {children}
+            </UiLocalizationProvider>
+          </ConversationRenderSlotsProvider>
         </ConversationLocalizationProvider>
       </WorkbenchLocalizationProvider>
     </I18nContext.Provider>

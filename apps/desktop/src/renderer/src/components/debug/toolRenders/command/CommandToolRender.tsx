@@ -3,6 +3,7 @@ import { SpinnerGapIcon, StopIcon, TerminalWindowIcon } from '@phosphor-icons/re
 import { isRecord } from '@utils'
 
 import { useChatToolRenderCapabilities } from '@velaros/conversation-ui'
+import { getToolDisplayName, getToolStatusLabel } from '@velaros/conversation-ui'
 import { isBoolean, isNonBlankString, isNumber, isPresent, isString, optionalWhen,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -16,7 +17,6 @@ import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCar
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
-import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 
 import {
