@@ -2,6 +2,7 @@ import type {
   CodingContextCoordinator,
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
+  RunContext,
   SkillFileStore,
   SkillMarketClient,
   WriteLeaseCoordinator,
@@ -13,7 +14,6 @@ import type { KnowledgeDomain, KnowledgeVectors, MemoryDomain } from '@velaros/m
 import type { MemoryService } from '@velaros/memory-adapter-kernel'
 
 import type { CloudAccountService } from '../account/CloudAccountService'
-import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'

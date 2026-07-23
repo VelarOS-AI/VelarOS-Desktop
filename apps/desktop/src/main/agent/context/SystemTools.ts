@@ -1,11 +1,10 @@
+import { restoreProjectWorkspaceToolMode } from '@velaros/agent-runtime'
 import { isNotUndefined } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
 import type { ToolContext } from '../../tools/ToolTypes'
-
-import { restoreProjectWorkspaceToolMode } from './ToolCategoryModeSync'
 
 interface BuildSystemToolContextArgs {
   abortSignal: AbortSignal

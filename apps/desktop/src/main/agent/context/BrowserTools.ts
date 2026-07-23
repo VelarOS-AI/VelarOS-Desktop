@@ -1,4 +1,10 @@
-import type { ExecutionEventBus } from '@velaros/agent-runtime'
+import {
+  type BrowserActionPolicyRequest,
+  checkBrowserActionPolicy,
+  enterBrowserToolMode,
+  type ExecutionEventBus,
+  leaveBrowserToolMode,
+} from '@velaros/agent-runtime'
 import { isPresent, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { BrowserActionPolicyConfig, BrowserSiteContext } from '@velaros/core/types'
@@ -13,12 +19,6 @@ import type {
   ToolExecutionApi,
 } from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
-
-import {
-  type BrowserActionPolicyRequest,
-  checkBrowserActionPolicy,
-} from './BrowserActionPolicy'
-import { enterBrowserToolMode, leaveBrowserToolMode } from './ToolCategoryModeSync'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal

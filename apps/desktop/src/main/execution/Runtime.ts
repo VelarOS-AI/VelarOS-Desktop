@@ -20,6 +20,7 @@ import {
   PrimaryAgentProfile,
   ProjectSkillProvider,
   QueryLoop,
+  RunContext,
   type RunnerToolContextBuilder,
   SoloExecutionService,
   SoloStreamLoop,
@@ -42,7 +43,6 @@ import { KnowledgeContext } from '@velaros/memory'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
-import { RunContext } from '../agent/context/RunContext'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
@@ -260,6 +260,7 @@ function createExecutionRuntime(
     memoryHelper,
     knowledgeHelper,
     workspaceRuntime.workspaceAgentSignals,
+    DesktopPromptFeaturePolicy,
     () =>
       customAgentFileStore.listDescriptors().map((descriptor) => ({
         id: descriptor.id,

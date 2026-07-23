@@ -1,15 +1,18 @@
+import {
+  WorkspaceAuthorization,
+  type WorkspaceAuthorizationArgs,
+} from '@velaros/agent-runtime'
+
 import type { ToolWorkspaceApi } from '../../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
+  WorkspaceRootService,
 } from '../../workspace/domain'
 
-import {
-  WorkspaceAuthorization,
-  type WorkspaceAuthorizationArgs,
-} from './WorkspaceAuthorization'
-
 interface BuildWorkspaceToolContextArgs extends WorkspaceAuthorizationArgs {
+  /** 桌面根服务具体面（授权端口之外仍需 runWithRootOverride 等宿主方法）。 */
+  workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
   /** 工作区内核实例注册表，用于向工具工作区接口暴露内核访问能力。 */
   workspaceKernelRegistry: WorkspaceKernelRegistry

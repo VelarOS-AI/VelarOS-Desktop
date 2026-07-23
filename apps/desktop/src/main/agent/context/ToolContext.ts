@@ -1,5 +1,9 @@
-import type { AgentSkillRepository, ChatContextRetrievalService } from '@velaros/agent-runtime'
-import type { ExecutionEventBus } from '@velaros/agent-runtime'
+import {
+  type AgentSkillRepository,
+  type ChatContextRetrievalService,
+  type ExecutionEventBus,
+  isExecutionModeSelected,
+} from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros/core'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
@@ -407,8 +411,8 @@ class ToolContextBuilder {
     const skillArguments = args.config.skillArguments?.trim() ?? ''
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
-    const planningMode = !!args.config.promptFeatures?.includes('plan')
-    const proposalMode = !!args.config.promptFeatures?.includes('proposal')
+    const planningMode = isExecutionModeSelected('plan', args.config.promptFeatures ?? [])
+    const proposalMode = isExecutionModeSelected('proposal', args.config.promptFeatures ?? [])
     let runtime: ToolContext['runtime'] | undefined
     if (args.config.provider) {
       runtime = {
