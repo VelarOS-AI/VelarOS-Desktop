@@ -117,6 +117,21 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
 - **扩展宿主**：文件式扩展加载（对齐 `storage/skills/*.md` 先例）、resources_discover、热重载。
 - **权限策略模块**：standard-open 低风险自动放行等策略在此，机制在 Ring 0。
 
+**四通道一执行路（2026-07-23 用户裁决）**：工具接入通道有四——①内置包 ②能力 mod（ModManifest
+贡献轴）③**MCP 服务器**（外部工具经 MCP 适配器注册为标准工具描述符，进程外运行天然隔离，是
+用户按需自扩工具的近期主通道）④用户本地定义（local-dev 信任级，外部代码执行门控随成交稿 M5，
+不提前）。**四通道注册进内核后走同一条 Ring 0 执行路**：同一 ToolRegistry / ToolExecutor /
+ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第二类公民，没有旁路。**hooks
+命令面同等立住**：velaros-hooks 是 kernel-host 的一等命令面（随 kernel-host 批次并入协议传输
+绑定），hookCommands 是正式贡献轴（kind+schema+handler+gate），不是调试后门。
+
+**装配即注册（2026-07-23 用户裁决）**：工具合集与空间集合一律经**注册面**装配——工具包出
+manifest 声明（名字 / 分类 / 空间可见性 / 常驻性），空间由 descriptor 注册轴声明（browser 空间
+由浏览器能力包贡献）；**禁止硬编码合集清单与枚举硬分派**（`ToolCollections` 手工合集与
+`WorkspaceSpaceKind` 分派点是处决对象，`noEnumDispatchRegression` 棘轮护航）。注册语义按
+成交稿 v4：VS Code 式声明贡献点、discover→validate→resolve→activate、封闭轴集合官方演进——
+可注册 ≠ 运行时插件乱插。
+
 ### Ring 2 —— 卫星产品（独立生命周期）
 
 - **记忆库**（升格独立产品，"AI 应用的数据库"，见 §8）。
@@ -444,6 +459,11 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - **BYOK 免登录 + 登录解锁托管面混合制**：纯 BYOK 免登录会掏空托管定价权，故 BYOK 可免登录使用，
   托管模型额度 / 云能力需登录解锁。BYOK 明文 `settings.json` 从不进 safeStorage（headless 零新增债）。
 - **破坏性命令硬门化经 ApprovalPort 表达**：不在内核枚举 UI，机制在 Ring 0、策略在 Ring 1、UI 在 Ring 3。
+- **模型分配控制面收口**（2026-07-23）：辅助模型任务（tab 补全 / web 桥派发 / 召回重排 / 转交
+  简报等）**默认全部跟随主模型**（缺省配置 = follow main）；客户端设置 UI **不再暴露模型分配**，
+  只留功能启用开关；高级修改走**数据根 config 文件**（schema 有文档，改文件即生效）；server host
+  同一 config 机制（文件 / env），服务器部署方在此层做模型分配。控制面简化是产品承诺：
+  设置页面积只准降不准升。
 
 ---
 

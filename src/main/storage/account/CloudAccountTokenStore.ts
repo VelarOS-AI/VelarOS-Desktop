@@ -3,8 +3,6 @@ import { createHash } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import { promisify } from 'node:util'
 
-import electron from 'electron'
-
 import { isObject, isString,Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { CloudPasswordSession } from '@velaros/core/types'
@@ -12,6 +10,7 @@ import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'
 
 import type { CloudOfflineRuntimeCache } from '../../account/CloudOfflineRuntime'
 import { storagePathService } from '../core/PathService'
+import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'
 
 interface CloudAccountLocalState {
   readonly schemaVersion: 3
@@ -25,21 +24,12 @@ interface LegacyCloudAccountLocalState {
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
 }
 
-export interface CloudSecureStorageAdapter {
-  isEncryptionAvailable(): boolean
-  decryptString(encrypted: Buffer): string
-  encryptString(value: string): Buffer
-}
-
 export interface CloudAccountTokenStoreOptions {
   readonly onSecureStorageAccessRejected?: (error: AppError) => void
-  readonly secureStorage?: CloudSecureStorageAdapter
+  readonly secureStorage?: SecureStorageAdapter
   readonly statePath?: string
   readonly legacyInstallationIdentityPath?: string
 }
-
-const electronSafeStorage = (electron as unknown as { safeStorage: CloudSecureStorageAdapter })
-  .safeStorage
 
 const execFileAsync = promisify(execFile)
 
@@ -117,7 +107,7 @@ function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
 export class CloudAccountTokenStore {
   readonly #path: string
   readonly #legacyInstallationIdentityPath: string
-  readonly #secureStorage: CloudSecureStorageAdapter
+  readonly #secureStorage: SecureStorageAdapter
   #mutationTail: Promise<void> = Promise.resolve()
   #stateLoad: Nullable<Promise<CloudAccountLocalState>> = null
   #stateCache: Nullable<CloudAccountLocalState> = null
@@ -127,7 +117,7 @@ export class CloudAccountTokenStore {
     this.#legacyInstallationIdentityPath =
       options.legacyInstallationIdentityPath ??
       storagePathService.getCloudInstallationIdentityPath()
-    this.#secureStorage = options.secureStorage ?? electronSafeStorage
+    this.#secureStorage = options.secureStorage ?? electronSecureStorage
   }
 
   public async getDeviceId(): Promise<string> {

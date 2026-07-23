@@ -27,7 +27,7 @@ import type {
   ToolExecutionPlanUpdate,
 } from '@velaros/core/types'
 
-import { cloudSessionAccess } from '../../account/CloudSessionAccess'
+import type { AuthGatePort } from '../../account/AuthGatePort'
 import type { SubAgentGuidanceRelayService } from '../../agent/SubAgentGuidanceRelayService'
 import { storagePathService } from '../../storage/core/PathService'
 import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
@@ -41,6 +41,8 @@ import { ManagedExecutionRunner, type RunManagedExecutionParams } from './Manage
 import { createToolExecutionApi } from './ToolExecutionApiFactory'
 
 interface ExecutionServiceOptions {
+  /** 准入断言端口：托管执行启动前断言已授权（Desktop 注入 cloudSessionAccess）。 */
+  authGate: AuthGatePort
   store?: ExecutionStore
   guidanceRelayRegistry?: SubAgentGuidanceRelayRegistry
   guidanceRelayService?: SubAgentGuidanceRelayService
@@ -87,12 +89,15 @@ class ExecutionService {
   private readonly taskFacade: ExecutionTaskFacade
   /** 托管执行 lifecycle 模板，负责启动/收尾编排。 */
   private readonly managedRunner: ManagedExecutionRunner
+  /** 准入断言端口；托管执行启动前校验已授权。 */
+  private readonly authGate: AuthGatePort
 
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
-    options: ExecutionServiceOptions = {}
+    options: ExecutionServiceOptions
   ) {
+    this.authGate = options.authGate
     this.store =
       options.store ??
       new ExecutionStore({
@@ -170,7 +175,7 @@ class ExecutionService {
    * 绑定 stream listener、状态收尾、异常转换和清理 listener。
    */
   public async runManagedExecution(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
-    cloudSessionAccess.assertAuthenticated()
+    this.authGate.assertAuthenticated()
     return this.managedRunner.run(params)
   }
 

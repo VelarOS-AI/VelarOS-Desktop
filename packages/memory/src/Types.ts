@@ -40,9 +40,13 @@ import type {
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
-export interface MemoryDatabaseProvider {
-  getInstance: () => SQLiteDatabase
-}
+/**
+ * 数据库端口：返回宿主已打开的共享 SQLite 连接。
+ *
+ * 记忆库本代际不自开库——宿主（或将来 kernel-data）构造时注入连接解析器，包内不再
+ * 持有 `getInstance` 静态单例脐带。窄到只有「拿到连接」一件事，惰性调用保留原开库时机。
+ */
+export type MemoryDatabaseProvider = () => SQLiteDatabase
 
 export interface MemoryStoragePathProvider {
   getLanceDatabasePath: () => string

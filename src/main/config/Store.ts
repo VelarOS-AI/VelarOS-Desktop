@@ -5,6 +5,7 @@ import ElectronStoreImport from 'electron-store'
 
 import { Log } from '@velaros/core'
 
+import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
 import { storagePathService } from '../storage/core/PathService'
 
 import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'
@@ -84,6 +85,12 @@ class ConfigStore {
 
   /** 写入完整配置；写入前会转换成可持久化结构。 */
   public writeStore(store: ConfigStoreShape): void {
+    // schema 代际门拒写时，连 get store 的 normalization 隐性写回也要拦住：
+    // 数据根属于更新版本，任何窗口内写盘都会打碎新格式。跳过写盘，读仍返回归一化值。
+    if (!dataRootSchemaGuard.isWritable()) {
+      this.log.warn('data root schema gate blocked config write; skipping settings.json write')
+      return
+    }
     // 仅为副作用调用：确保配置目录存在；electron-store 自己不会创建多层父目录。
     storagePathService.getConfigDir()
     this.electronStore.store = this.normalizer.toPersistedStore(store)

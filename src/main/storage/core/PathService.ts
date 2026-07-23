@@ -15,6 +15,7 @@ import {
 
 import { env } from '../../EnvSchema'
 
+import { resolveDataRoot } from './DataRootResolver'
 import { Singleton } from './Singleton'
 
 const { app } = electron
@@ -34,6 +35,8 @@ const { app } = electron
  */
 class StoragePathService extends Singleton {
   private logInstance: Nullable<ReturnType<typeof logRuntime.tag>> = null
+  /** 数据根解析一次即缓存：解析次序（flag/env/平台默认）在进程内稳定。 */
+  private resolvedDataRootDir: Nullable<string> = null
 
   private get log(): ReturnType<typeof logRuntime.tag> {
     if (!this.logInstance) {
@@ -62,13 +65,24 @@ class StoragePathService extends Singleton {
     return env.NODE_ENV === 'development' || !app?.isPackaged
   }
 
-  /** 获取应用数据根目录。 */
+  /** 获取应用数据根目录，经 DataRootResolver 单源解析（flag > env > 平台默认）后缓存。 */
   private getBaseDataDir(): string {
-    const baseDir = this.isDevelopmentEnvironment()
+    if (this.resolvedDataRootDir) return this.resolvedDataRootDir
+
+    const resolved = resolveDataRoot({
+      argv: process.argv,
+      env: process.env,
+      platformDefault: this.getPlatformDefaultDataRoot(),
+    })
+    this.resolvedDataRootDir = this.ensureDir(resolved)
+    return this.resolvedDataRootDir
+  }
+
+  /** 平台默认数据根（Electron 专属值，作为 resolver 的默认注入）：prod=userData，dev=cwd/.data。 */
+  private getPlatformDefaultDataRoot(): string {
+    return this.isDevelopmentEnvironment()
       ? this.getDevelopmentBaseDataDir()
       : app.getPath('userData')
-
-    return this.ensureDir(baseDir)
   }
 
   /** 获取开发环境数据根。 */

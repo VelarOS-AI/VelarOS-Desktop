@@ -28,6 +28,7 @@ import { isScheduledTaskSessionId } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 import { KnowledgeContext } from '@velaros/memory'
 
+import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
@@ -335,6 +336,7 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceRootService,
     workspaceRuntime.workspaceAgentSignals,
     {
+      authGate: cloudSessionAccess,
       guidanceRelayRegistry,
       guidanceRelayService,
       workspaceCollaborationCoordinator: workspaceRuntime.workspaceCollaborationCoordinator,

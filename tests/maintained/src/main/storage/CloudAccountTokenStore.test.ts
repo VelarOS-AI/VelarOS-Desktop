@@ -6,12 +6,10 @@ import { describe, test } from 'node:test'
 
 import { AppError } from '@velaros/core/error'
 
-import {
-  CloudAccountTokenStore,
-  type CloudSecureStorageAdapter,
-} from '../../../../../src/main/storage/account/CloudAccountTokenStore'
+import { CloudAccountTokenStore } from '../../../../../src/main/storage/account/CloudAccountTokenStore'
+import type { SecureStorageAdapter } from '../../../../../src/main/storage/core/SecureStorage'
 
-class CountingSecureStorage implements CloudSecureStorageAdapter {
+class CountingSecureStorage implements SecureStorageAdapter {
   decryptCount = 0
   encryptCount = 0
 

@@ -3,6 +3,7 @@ import { app, dialog } from 'electron'
 import { Log } from '@velaros/core'
 
 import { dataRootLock } from '../storage/core/DataRootLock'
+import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
 
 import { resolveAppDisplayName } from './ApplicationIdentity'
 import { MainComposition } from './Composition'
@@ -88,6 +89,31 @@ class MainBootstrap {
     app.on('will-quit', () => dataRootLock.release())
     process.once('exit', () => dataRootLock.release())
 
+    // 数据根 schema 代际门：持锁后、触碰任何数据前评估。根代际高于本进程（或标记损坏）
+    // → 拒写并弹原生对话框退出，防旧版本进程打碎更新版本写下的数据格式。
+    const schemaAssessment = dataRootSchemaGuard.evaluate()
+    if (schemaAssessment.blocked) {
+      const detail =
+        schemaAssessment.reason === 'ahead'
+          ? [
+              '此数据目录由更新版本的 VelarOS 写入，当前版本无法安全读写，已取消启动以防数据损坏。',
+              '',
+              `数据格式代际：${schemaAssessment.rootGeneration}`,
+              `本版本支持代际：${schemaAssessment.supportedGeneration}`,
+              `写入方版本：${schemaAssessment.writerVersion}`,
+              '',
+              '请升级到最新版本的 VelarOS，或改用其他数据目录（VELAROS_DATA_ROOT / --data-root）。',
+            ]
+          : [
+              '数据目录的格式标记文件已损坏，无法确认数据格式版本，已取消启动以防数据损坏。',
+              '',
+              '请升级到最新版本的 VelarOS，或改用其他数据目录（VELAROS_DATA_ROOT / --data-root）。',
+            ]
+      dialog.showErrorBox('数据格式版本不兼容', detail.join('\n'))
+      app.exit(1)
+      return
+    }
+
     this.lifecycle.bind()
 
     try {
@@ -99,6 +125,8 @@ class MainBootstrap {
       this.windowManager.registerIpcHandlers()
       // TODO[主链路-02]: Electron ready 后进入后端正式入口；这里会创建 ExecutionRuntime/AgentRunner，并注册 chat:send 等 IPC handler。
       await this.initializeMainServices()
+      // 迁移在 warmup 内首开 DB 时已同步跑完：落定/升级数据根代际标记（fresh 初始化、旧代际升级）。
+      dataRootSchemaGuard.commit()
       await this.windowManager.createMainWindow()
     } catch (error) {
       this.log.caught('main bootstrap failed', error)

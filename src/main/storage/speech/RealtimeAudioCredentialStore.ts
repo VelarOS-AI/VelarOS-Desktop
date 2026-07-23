@@ -1,14 +1,12 @@
 import { readFile, rm } from 'node:fs/promises'
 
-import electron from 'electron'
-
 import { isBlank, isEmpty, isObject, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SystemDirectRealtimeAudioProviderId } from '@velaros/core/types'
 import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'
 
-import type { CloudSecureStorageAdapter } from '../account/CloudAccountTokenStore'
 import { storagePathService } from '../core/PathService'
+import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'
 
 interface RealtimeAudioCredentialStateV2 {
   schemaVersion: 2
@@ -16,12 +14,9 @@ interface RealtimeAudioCredentialStateV2 {
 }
 
 export interface RealtimeAudioCredentialStoreOptions {
-  secureStorage?: CloudSecureStorageAdapter
+  secureStorage?: SecureStorageAdapter
   statePath?: string
 }
-
-const electronSafeStorage = (electron as unknown as { safeStorage: CloudSecureStorageAdapter })
-  .safeStorage
 
 /**
  * 直连实时语音厂商的长期密钥存储。
@@ -31,13 +26,13 @@ const electronSafeStorage = (electron as unknown as { safeStorage: CloudSecureSt
  */
 export class RealtimeAudioCredentialStore {
   readonly #path: string
-  readonly #secureStorage: CloudSecureStorageAdapter
+  readonly #secureStorage: SecureStorageAdapter
   #cachedState: Nullable<RealtimeAudioCredentialStateV2> = null
   #mutationTail: Promise<void> = Promise.resolve()
 
   constructor(options: RealtimeAudioCredentialStoreOptions = {}) {
     this.#path = options.statePath ?? storagePathService.getRealtimeAudioCredentialPath()
-    this.#secureStorage = options.secureStorage ?? electronSafeStorage
+    this.#secureStorage = options.secureStorage ?? electronSecureStorage
   }
 
   public async loadAPIKey(provider: SystemDirectRealtimeAudioProviderId): Promise<string> {

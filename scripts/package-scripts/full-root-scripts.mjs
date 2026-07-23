@@ -80,7 +80,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
-  ['check:schemas', 'bun tools/agent-lab/check-schemas.mjs'],
+  [
+    'check:schemas',
+    'bun run --cwd packages/browser-tools generate:schema-bundle && bun run --cwd packages/system-tools generate:schema-bundle && bun run --cwd packages/kernel-protocol generate:schema-snapshot && bun tools/agent-lab/check-schemas.mjs',
+  ],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],

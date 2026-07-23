@@ -16,7 +16,7 @@ import {
   RealtimeAudioService,
   type VelarRealtimeAudioClient,
 } from '../../../../../src/main/realtimeAudio/Service'
-import type { CloudSecureStorageAdapter } from '../../../../../src/main/storage/account/CloudAccountTokenStore'
+import type { SecureStorageAdapter } from '../../../../../src/main/storage/core/SecureStorage'
 import { RealtimeAudioCredentialStore } from '../../../../../src/main/storage/speech/RealtimeAudioCredentialStore'
 import { isBlank } from '@velaros/core'
 
@@ -287,7 +287,7 @@ void describe('RealtimeAudioCredentialStore', () => {
     await Promise.all(tempPaths.splice(0).map((path) => rm(path, { recursive: true, force: true })))
   })
 
-  function createSecureStorage(): CloudSecureStorageAdapter {
+  function createSecureStorage(): SecureStorageAdapter {
     return {
       isEncryptionAvailable: () => true,
       encryptString: (value) => Buffer.from(`encrypted:${[...value].reverse().join('')}`),

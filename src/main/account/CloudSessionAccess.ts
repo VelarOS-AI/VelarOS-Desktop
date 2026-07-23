@@ -1,5 +1,7 @@
 import { AppError } from '@velaros/core/error'
 
+import type { AuthGatePort } from './AuthGatePort'
+
 type CloudSessionAccessListener = (authenticated: boolean) => void | Promise<void>
 
 export interface CloudSessionLease {
@@ -16,7 +18,7 @@ export interface CloudSessionLease {
  * 本地存在 refresh token 不等于会话有效；只有账户快照成功返回后才会开启能力，
  * 退出、401 或 refresh token 失效会立即关闭能力。
  */
-export class CloudSessionAccess {
+export class CloudSessionAccess implements AuthGatePort {
   readonly #listeners = new Set<CloudSessionAccessListener>()
   #authenticated = false
   #revision = 0

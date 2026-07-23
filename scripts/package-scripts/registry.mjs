@@ -359,6 +359,16 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '为 dist 消费路径或打包流程编译该 package。',
   },
+  'generate:schema-bundle': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '从源码生成该 package 工具集合的 dist/schema-bundle.json 契约产物，供 check:schemas 消费。',
+  },
+  'generate:schema-snapshot': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '从源码生成该 package 的 dist/schema-snapshot.json 协议快照产物，供 check:schemas 消费。',
+  },
   typecheck: {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,

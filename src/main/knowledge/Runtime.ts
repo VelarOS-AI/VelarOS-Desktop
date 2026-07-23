@@ -34,7 +34,7 @@ function createKnowledgeRuntime(
       isAnswerEmbeddingAllowed: () => embeddingChatProviderContext.isAnswerEmbeddingAllowed(),
     },
     httpClient,
-    databaseProvider: databaseManager,
+    databaseProvider: () => databaseManager.getInstance(),
     storagePathProvider: storagePathService,
     embeddingRequestFactory: modelAdapterRegistry,
     codeIntelligence: codeIntelligenceService,

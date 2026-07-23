@@ -55,8 +55,8 @@ class KnowledgeRepo {
   ) {}
 
   /** 获取主 SQLite 连接。 */
-  private get db(): ReturnType<MemoryDatabaseProvider['getInstance']> {
-    return this.databaseProvider.getInstance()
+  private get db(): ReturnType<MemoryDatabaseProvider> {
+    return this.databaseProvider()
   }
 
   /** 同步事务执行器，保证文档、FTS、chunk 表成组更新。 */

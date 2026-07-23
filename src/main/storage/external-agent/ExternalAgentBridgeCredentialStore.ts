@@ -1,7 +1,5 @@
 import { readFile, rm } from 'node:fs/promises'
 
-import electron from 'electron'
-
 import { isNonBlankString, isNumber, isObject, isPlainObject, isString, isUndefined, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -14,8 +12,8 @@ import {
 } from '@velaros/core/types'
 import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'
 
-import type { CloudSecureStorageAdapter } from '../account/CloudAccountTokenStore'
 import { storagePathService } from '../core/PathService'
+import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'
 
 export interface ExternalAgentBridgeCredential {
   schemaVersion: 1
@@ -30,12 +28,9 @@ export interface ExternalAgentBridgeCredentialStoreLike {
 }
 
 export interface ExternalAgentBridgeCredentialStoreOptions {
-  secureStorage?: CloudSecureStorageAdapter
+  secureStorage?: SecureStorageAdapter
   statePath?: string
 }
-
-const electronSafeStorage = (electron as unknown as { safeStorage: CloudSecureStorageAdapter })
-  .safeStorage
 
 const AppEditions = new Set<ExternalAgentBridgeAppEdition>([
   'development',
@@ -47,13 +42,13 @@ const AppEditions = new Set<ExternalAgentBridgeAppEdition>([
 /** 浏览器桥设备令牌始终由主进程持有，并以系统安全存储加密落盘。 */
 export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCredentialStoreLike {
   readonly #path: string
-  readonly #secureStorage: CloudSecureStorageAdapter
+  readonly #secureStorage: SecureStorageAdapter
   #cached: LooseOptional<ExternalAgentBridgeCredential>
   #mutationTail: Promise<void> = Promise.resolve()
 
   constructor(options: ExternalAgentBridgeCredentialStoreOptions = {}) {
     this.#path = options.statePath ?? storagePathService.getExternalAgentBridgeCredentialPath()
-    this.#secureStorage = options.secureStorage ?? electronSafeStorage
+    this.#secureStorage = options.secureStorage ?? electronSecureStorage
   }
 
   public async load(): Promise<Nullable<ExternalAgentBridgeCredential>> {

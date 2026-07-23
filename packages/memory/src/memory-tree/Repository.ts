@@ -7,6 +7,8 @@ import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { buildProjectMemoryScope } from '@velaros/core/memory/memoryScope'
 
+import type { MemoryDatabaseProvider } from '../Types'
+
 import { inferEvidenceScope } from './Sanitizer'
 import {
   applyTreeOps,
@@ -198,10 +200,6 @@ const RecallPredicateByCategory: Record<MemoryEvidenceRecord['category'], string
   artifact: 'produces_artifact',
 }
 
-export interface MemoryTreeRepositoryProvider {
-  getInstance: () => SQLiteDatabase
-}
-
 function parseJsonObject(value: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(value)
@@ -289,10 +287,10 @@ function mapSnapshot(row: SnapshotRow): MemoryTreeSnapshotRecord {
 }
 
 export class MemoryTreeRepository {
-  constructor(private readonly provider: MemoryTreeRepositoryProvider) {}
+  constructor(private readonly resolveDatabase: MemoryDatabaseProvider) {}
 
   private get db(): SQLiteDatabase {
-    return this.provider.getInstance()
+    return this.resolveDatabase()
   }
 
   public transaction<T>(callback: () => T): T {
