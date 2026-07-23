@@ -16,7 +16,7 @@ import { isBlank, isFunction, isPresent, optionalWhen, optionalWhenLazy, toOptio
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
-import { ToolResultSummaryList } from '@components/business/tool-result'
+import { ToolResultSummaryList, type ToolResultSummaryTone } from '@components/business/tool-result'
 import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
@@ -43,6 +43,24 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const cx = StyleUtils.bindCx(styles)
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
+
+/**
+ * 归并工具行的语气按成员真实结果聚合，而非写死 success：
+ * 任一成员仍在执行 → running；任一成员报错 → 全错 error / 部分错 warning；否则 success。
+ * （修复：归并汇总行此前恒显 success 绿，即使成员里有失败。）
+ */
+function resolveMergedToolGroupTone(
+  blocks: ReadonlyArray<Pick<ToolCallBlockType, 'isRunning' | 'error'>>
+): ToolResultSummaryTone {
+  if (blocks.some((block) => block.isRunning)) return 'running'
+
+  const failedCount = blocks.reduce(
+    (count, block) => (isPresent(block.error) && !isBlank(block.error) ? count + 1 : count),
+    0
+  )
+  if (failedCount === 0) return 'success'
+  return failedCount === blocks.length ? 'error' : 'warning'
+}
 const EmptyToolActivityBlocks: ToolCallBlockType[] = []
 
 type ToolCallBlockModule = {
@@ -357,7 +375,7 @@ function MergedToolCallRowInner({
         {
           id: group.representative.toolCallId,
           kind: inferToolLeadingKind(group.toolName),
-          tone: 'success',
+          tone: resolveMergedToolGroupTone(group.blocks),
           title,
           label: displayName,
           detail: optionalWhenLazy(detailText, () => (

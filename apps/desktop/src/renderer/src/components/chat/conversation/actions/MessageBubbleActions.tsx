@@ -188,11 +188,12 @@ export function MessageRewindButton({
 export function MessageTimestamp({
   timestamp,
   locale,
-  className,
+  variant = 'default',
 }: {
   timestamp: number
   locale: AppLocale
-  className?: string
+  /** 封闭外貌枚举，取代开放 className 逃生口（§12.9 形态封闭）。 */
+  variant?: 'default' | 'user'
 }): Nullable<ReactElement> {
   const date = new Date(timestamp)
 
@@ -203,7 +204,7 @@ export function MessageTimestamp({
 
   return (
     <time
-      className={StyleUtils.cn(cx('messageTimestamp'), className)}
+      className={cx('messageTimestamp', variant === 'user' && 'userMessageTimestamp')}
       data-chat-virtual-measure-overflow="true"
       dateTime={date.toISOString()}
       title={title}

@@ -201,11 +201,7 @@ function UserMessageBubbleInner({
             )}
           </div>
         </div>
-        <MessageTimestamp
-          timestamp={message.timestamp}
-          locale={locale}
-          className={styles.userMessageTimestamp}
-        />
+        <MessageTimestamp timestamp={message.timestamp} locale={locale} variant="user" />
         <ImagePreviewDialog
           items={previewItems}
           openIndex={previewOpenIndex}

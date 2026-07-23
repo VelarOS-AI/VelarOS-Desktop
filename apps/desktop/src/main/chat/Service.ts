@@ -78,6 +78,7 @@ import {
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 import type { MemoryRecallItem, MemoryRecallOptions } from '@velaros/memory'
+import type { MemoryEvidenceBridge, MemoryTurnRecallCoordinator } from '@velaros/memory-adapter-kernel'
 import {
   AgentModelResolver,
   type ModelRequestLanguageModel,
@@ -90,8 +91,6 @@ import { type ExecutionService } from '../execution/domain/ExecutionService'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { typedIpc } from '../ipc/TypedIpc'
-import type { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
-import type { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'

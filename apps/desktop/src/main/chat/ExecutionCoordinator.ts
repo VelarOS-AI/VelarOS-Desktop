@@ -27,13 +27,13 @@ import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros/core/utils/TurnContextFormat'
+import type { MemoryEvidenceBridge } from '@velaros/memory-adapter-kernel'
 
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
-import type { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 

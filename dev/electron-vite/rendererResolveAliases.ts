@@ -35,6 +35,14 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
       replacement: fromRoot('packages/browser-composition/src/index.ts'),
     },
     {
+      find: /^@velaros\/conversation-ui$/,
+      replacement: fromRoot('packages/conversation-ui/src/index.ts'),
+    },
+    {
+      find: /^@velaros\/conversation-ui\/(.+)$/,
+      replacement: fromRoot('packages/conversation-ui/src/$1'),
+    },
+    {
       find: /^@velaros\/core$/,
       replacement: fromRoot('packages/core/src/index.ts'),
     },

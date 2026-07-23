@@ -1,0 +1,47 @@
+# @velaros/conversation-ui
+
+聊天渲染门面包（批 5，绞杀者式抽取）。用户新 UI 的会话渲染件：消息块管线、工具卡族、
+`UserActionCard` / `AskUserCarousel`、`FileChangeSummaryList`、流式起搏（`ChatStreamPacer`
+屏显节奏唯一权威）、`ChatConversationPane` 组合层。底座（`CardKit` / `ActionCard` / 原语）
+留在 `@velaros/ui`，本包消费之。
+
+## Responsibility
+
+- 承载用户新 UI 的会话渲染半壁：流式起搏、消息块分发、工具卡族与组合层。
+- 定义窄注入契约（i18n / action / render-slot），把宿主能力反转进包，包本体零 IPC。
+- 作为聊天渲染件的唯一长期归属；desktop 只保留 store→props 投影与端口实现的胶水。
+- 已入包（步骤 1）：`ChatStreamPacer` 屏显节奏起搏器（React-free）+ `streamPaceBudget`
+  纯预算函数；`ConversationLocalizationProvider` 窄本地化 Provider。
+- 后续步骤按依赖方向迁入 tool-render / cards / blocks / shell 四原子。
+
+## Public Imports
+
+- `@velaros/conversation-ui` — 门面：流式起搏与本地化 Provider 的聚合导出。
+- `@velaros/conversation-ui/stream` — `ChatStreamPacer` 起搏器 + `streamPaceBudget` 纯预算函数；
+  思考增量去重经构造注入，起搏器不反依 desktop 状态半壁。
+- `@velaros/conversation-ui/i18n` — `ConversationLocalizationProvider` / `useConversationI18n`
+  窄本地化契约；具体文案实现由宿主注入。
+
+```ts
+import { ChatStreamPacer } from '@velaros/conversation-ui'
+import { ConversationLocalizationProvider, useConversationI18n } from '@velaros/conversation-ui/i18n'
+```
+
+## Boundary
+
+- 包内不得依赖 `src/renderer`、Desktop store、Desktop IPC 实例或 `react-router`。
+- 包内不得依赖 Desktop i18n；desktop 在 `I18nProvider` 注入现有 `useI18n()` 实现。
+- 宿主能力（openPath / IPC 动作 / 导航 / goal 生命周期）一律经 props 回调或注入端口进入。
+- 跨复用的无状态原语（`CardKit` / `ActionCard`）属于 `@velaros/ui`，不放入本包。
+- 门面收口：外部只准依赖 `.` / `./stream` / `./i18n`，内部原子是实现细节。
+
+## 包内 backlog（后续步骤，登记不合并、避免行为漂移）
+
+- **两套平行折叠卡机制**：`ToolDisclosureCard`（@velaros/ui）vs `RichToolOutputCard`
+  （tool-render 富卡壳）——本批不合并，随包走后作为包内 backlog。
+- **tool-render / cards / blocks / shell 四原子**待入包（抽取地图批 5 步骤 2–5）。阻塞点：
+  CSS module 从平行 `@/styles` 树 `git mv` 回组件同居；border-zone 纯 util 移入包并由 desktop
+  反向消费；`MessageContentBlock` / `AssistantMessageBubble` / `ChatConversationPane` 硬 import 的
+  黑名单件（`FlaggedTaskSuggestionCard` / `ScheduledTaskProposalCard` /
+  `CapabilityAutoApprovalNoticeCard` / `BrowserScreenshotGroup` / `WorkerThreadPanel`）改注入
+  render-slot。

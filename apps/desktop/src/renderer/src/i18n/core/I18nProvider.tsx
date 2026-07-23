@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo } from 'react'
 
+import { ConversationLocalizationProvider } from '@velaros/conversation-ui/i18n'
 import type { AppLocale } from '@velaros/core/types'
 import {
   type UiLocalizationMessages,
@@ -8,6 +9,7 @@ import {
 import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
+import { createDesktopConversationLocalization } from '@/runtime/conversation/createDesktopConversationLocalization'
 import { createDesktopWorkbenchLocalization } from '@/runtime/workbench/createDesktopWorkbenchLocalization'
 
 import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
@@ -73,12 +75,20 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
     () => createDesktopWorkbenchLocalization({ locale, setLocale, t }),
     [locale, setLocale, t]
   )
+  const conversationLocalization = useMemo(
+    () => createDesktopConversationLocalization({ locale, setLocale, t }),
+    [locale, setLocale, t]
+  )
   const uiLocalizationMessages = useMemo(() => createUiLocalizationMessages(locale, t), [locale, t])
 
   return (
     <I18nContext.Provider value={value}>
       <WorkbenchLocalizationProvider value={workbenchLocalization}>
-        <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
+        <ConversationLocalizationProvider value={conversationLocalization}>
+          <UiLocalizationProvider messages={uiLocalizationMessages}>
+            {children}
+          </UiLocalizationProvider>
+        </ConversationLocalizationProvider>
       </WorkbenchLocalizationProvider>
     </I18nContext.Provider>
   )
@@ -109,11 +119,19 @@ function StaticI18nProvider({
     }),
     [locale, t]
   )
+  const conversationLocalization = useMemo(
+    () => createDesktopConversationLocalization({ locale, setLocale: async () => undefined, t }),
+    [locale, t]
+  )
 
   return (
     <I18nContext.Provider value={value}>
       <WorkbenchLocalizationProvider value={workbenchLocalization}>
-        <UiLocalizationProvider messages={uiLocalizationMessages}>{children}</UiLocalizationProvider>
+        <ConversationLocalizationProvider value={conversationLocalization}>
+          <UiLocalizationProvider messages={uiLocalizationMessages}>
+            {children}
+          </UiLocalizationProvider>
+        </ConversationLocalizationProvider>
       </WorkbenchLocalizationProvider>
     </I18nContext.Provider>
   )

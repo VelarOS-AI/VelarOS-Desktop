@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react'
 
+import { ChatStreamPacer } from '@velaros/conversation-ui'
 import type { ChatStreamEvent } from '@velaros/core/types'
 
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { ChatStreamPacer } from '@hooks/chat/runtime/models/chatStreamPacer'
+import { getReasoningAppendText } from '@hooks/chat/state/stream/chatStreamTextState'
 
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
@@ -42,6 +43,7 @@ export function useChatStreamPacer({
         applyCachedEvent: applicator.applyCached.bind(applicator),
         appendImmediateText: typing.appendPendingText,
         isSessionStreaming: registry.isSessionStreaming,
+        getReasoningAppendText,
       }),
     [applicator, registry.isSessionStreaming, typing.applyTextChunk, typing.appendPendingText]
   )

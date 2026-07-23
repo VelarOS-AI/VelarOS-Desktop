@@ -49,16 +49,19 @@
         "@streamdown/math": "^1.0.2",
         "@velaros/agent-runtime": "workspace:*",
         "@velaros/browser-composition": "workspace:*",
+        "@velaros/browser-core": "workspace:*",
         "@velaros/browser-runtime": "workspace:*",
         "@velaros/browser-tools": "workspace:*",
         "@velaros/cli": "workspace:*",
         "@velaros/computer-runtime": "workspace:*",
         "@velaros/computer-tools": "workspace:*",
+        "@velaros/conversation-ui": "workspace:*",
         "@velaros/core": "workspace:*",
         "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#3531480b7da4230c0b50b675a9675dc7229ca419",
         "@velaros/ipc": "workspace:*",
         "@velaros/kernel-protocol": "workspace:*",
         "@velaros/memory": "workspace:*",
+        "@velaros/memory-adapter-kernel": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
         "@velaros/office-tools": "workspace:*",
         "@velaros/system-tools": "workspace:*",
@@ -183,10 +186,22 @@
         "react": "^19.0.0",
       },
     },
+    "packages/browser-core": {
+      "name": "@velaros/browser-core",
+      "version": "0.1.0",
+      "dependencies": {
+        "@velaros/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
     "packages/browser-runtime": {
       "name": "@velaros/browser-runtime",
       "version": "0.1.0",
       "dependencies": {
+        "@velaros/browser-core": "workspace:*",
         "@velaros/core": "workspace:*",
       },
       "devDependencies": {
@@ -202,7 +217,7 @@
         "velaros-browser": "./dist/cli.js",
       },
       "dependencies": {
-        "@velaros/browser-runtime": "workspace:*",
+        "@velaros/browser-core": "workspace:*",
         "@velaros/core": "workspace:*",
         "zod": "^4.3.6",
       },
@@ -254,6 +269,22 @@
         "typescript": "^5.7.0",
       },
     },
+    "packages/conversation-ui": {
+      "name": "@velaros/conversation-ui",
+      "version": "0.1.0",
+      "dependencies": {
+        "@phosphor-icons/react": "^2.1.10",
+        "@velaros/core": "workspace:*",
+        "@velaros/ui": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/react": "^19.0.0",
+        "typescript": "^5.7.0",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+    },
     "packages/core": {
       "name": "@velaros/core",
       "version": "0.1.0",
@@ -303,6 +334,18 @@
       },
       "devDependencies": {
         "@types/better-sqlite3": "^7.6.13",
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/memory-adapter-kernel": {
+      "name": "@velaros/memory-adapter-kernel",
+      "version": "0.1.0",
+      "dependencies": {
+        "@velaros/core": "workspace:*",
+        "@velaros/memory": "workspace:*",
+      },
+      "devDependencies": {
         "@types/node": "^22.19.17",
         "typescript": "^5.7.0",
       },
@@ -1150,6 +1193,8 @@
 
     "@velaros/browser-composition": ["@velaros/browser-composition@workspace:packages/browser-composition"],
 
+    "@velaros/browser-core": ["@velaros/browser-core@workspace:packages/browser-core"],
+
     "@velaros/browser-runtime": ["@velaros/browser-runtime@workspace:packages/browser-runtime"],
 
     "@velaros/browser-tools": ["@velaros/browser-tools@workspace:packages/browser-tools"],
@@ -1160,6 +1205,8 @@
 
     "@velaros/computer-tools": ["@velaros/computer-tools@workspace:packages/computer-tools"],
 
+    "@velaros/conversation-ui": ["@velaros/conversation-ui@workspace:packages/conversation-ui"],
+
     "@velaros/core": ["@velaros/core@workspace:packages/core"],
 
     "@velaros/html-artifacts": ["@velaros/html-artifacts@github:Error-Zhang/VelarOS-HTML-Artifacts#3531480", {}, "Error-Zhang-VelarOS-HTML-Artifacts-3531480", "sha512-EmVTD0R/8mKHeSYg7Z/h5R36LCEQEgwULeSR7DVMaaaKVIyWlvzZKYUq1ea1i7PTyqJLDsvmIqkN/kio6iyOSA=="],
@@ -1169,6 +1216,8 @@
     "@velaros/kernel-protocol": ["@velaros/kernel-protocol@workspace:packages/kernel-protocol"],
 
     "@velaros/memory": ["@velaros/memory@workspace:packages/memory"],
+
+    "@velaros/memory-adapter-kernel": ["@velaros/memory-adapter-kernel@workspace:packages/memory-adapter-kernel"],
 
     "@velaros/model-runtime": ["@velaros/model-runtime@workspace:packages/model-runtime"],
 

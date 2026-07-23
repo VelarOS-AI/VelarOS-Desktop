@@ -17,8 +17,6 @@ import { isEmpty, isPresent } from '@velaros/core'
 import type { ChatStreamEvent } from '@velaros/core/types'
 import type { TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { getReasoningAppendText } from '../../state/stream/chatStreamTextState'
-
 import { resolveStreamPaceBudget, type StreamPaceTuning } from './streamPaceBudget'
 
 const ImmediateStreamStateKinds = new Set([
@@ -102,6 +100,12 @@ interface ChatStreamPacerOptions {
   /** 直写正文：追加进 pending 缓冲并立即释放（awaiting 态用）。 */
   appendImmediateText: (sessionId: string, text: string) => void
   isSessionStreaming: (sessionId: string) => boolean
+  /**
+   * 思考增量去重：给定同 id 已登记原文与本次到达原文，返回需追加的增量文本。
+   * 由宿主注入（desktop 侧对应 state 层 `getReasoningAppendText`），使起搏器保持纯净、
+   * 不反依 desktop 状态半壁。
+   */
+  getReasoningAppendText: (previousRawText: string, incomingRawText: string) => string
 }
 
 function isToolEvent(
@@ -166,7 +170,7 @@ export class ChatStreamPacer {
       // 再并入队列（同 id 续接到末尾的思考块），消除"思考每 token 立即全量 apply"
       // 与被起搏的正文并发抢渲染导致的卡顿/闪现。
       const previousRaw = state.reasoningRawText.get(event.payload.id) ?? ''
-      const appendText = getReasoningAppendText(previousRaw, event.payload.text)
+      const appendText = this.options.getReasoningAppendText(previousRaw, event.payload.text)
       if (!appendText) return
 
       state.reasoningRawText.set(event.payload.id, previousRaw + appendText)

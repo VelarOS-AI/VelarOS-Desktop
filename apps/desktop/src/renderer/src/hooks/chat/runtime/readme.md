@@ -48,12 +48,14 @@ define shared DTOs, preload channels or main-process behavior.
   禁止再自行组合两个原始信号（`useChat()` 已直接返回 `interactionState`）。
 - `chatStreamingEventModel.ts` owns prompt feature extraction and snapshot recovery
   decisions (delegates terminal predicates to `ChatStreamProtocol`).
-- `chatStreamPacer.ts` owns the single-clock streaming pace: one rAF chain per
-  session drains pending text (by char budget) and structural events (by event
-  budget) in sequence order, finishing each block before the next; backlog scales
-  the per-tick budget and over the hard cap force-drains (bounded lag); terminal/
-  user-blocking events force a final text flush before applying. Budget math lives
-  in `streamPaceBudget.ts`.
+- `ChatStreamPacer`（已迁至 `@velaros/conversation-ui/stream`，由 `useChatStreamPacer`
+  消费）owns the single-clock streaming pace: one rAF chain per session drains
+  pending text (by char budget) and structural events (by event budget) in sequence
+  order, finishing each block before the next; backlog scales the per-tick budget and
+  over the hard cap force-drains (bounded lag); terminal/user-blocking events force a
+  final text flush before applying. Budget math lives alongside it in
+  `streamPaceBudget.ts`（同包）。思考增量去重 `getReasoningAppendText` 由 desktop 经
+  构造注入，起搏器不反依状态半壁。
 - `chatStreamingPendingState.ts` owns stream typing-buffer constants and pending
   state factory.
 - `chatStreamingStore.ts` owns the HMR-safe mutable stream store and per-session
