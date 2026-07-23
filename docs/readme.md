@@ -73,6 +73,7 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 | [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md)             | 工具结果截断根治：预算体系、数据保全与续读契约                   |
 | [office-tools-hardening.md](./office-tools-hardening.md)                                 | Office 工具族首次验收：三个致命 bug 根治与依赖清单               |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md)                                           | Velar 浅色业务表面约定                                           |
+| [ui-color-seeds.md](./ui-color-seeds.md)                                                 | 双色种子色彩体系：两个可配置种子 + 派生语义令牌 + 预置与配置形状 |
 | [harness/readme.md](./harness/readme.md)                                                 | AI 修改、验证与交接总协议                                        |
 | [harness/documentation-sync.md](./harness/documentation-sync.md)                         | 代码变化应同步哪份文档                                           |
 | [package-scripts.md](./package-scripts.md)                                               | 根命令与 package scripts                                         |

@@ -2,11 +2,11 @@
 
 ## 模块范围
 
-- Main workspace domain：`src/main/workspace/domain/**`
-- Main workspace storage：`src/main/workspace/storage/**`
-- Workbench backend：`src/main/workspace/workbench/**`
+- Main workspace domain：`apps/desktop/src/main/workspace/domain/**`
+- Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
+- Workbench backend：`apps/desktop/src/main/workspace/workbench/**`
 - Workspace kernel package：`packages/workspace/src/**`
-- Workspace tools package：`src/main/tools/collections/workspace/**`
+- Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`；main 侧装配壳 + code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 
 ## 职责
 
@@ -25,16 +25,16 @@
 
 ## 入口文件
 
-- `src/main/workspace/Runtime.ts`
-- `src/main/workspace/domain/Roots.ts`
-- `src/main/workspace/domain/Service.ts`
-- `src/main/workspace/domain/KernelRegistry.ts`
-- `src/main/workspace/domain/PreviewCache.ts`
-- `src/main/workspace/domain/Verification.ts`
-- `src/main/workspace/domain/signals/**`
-- `src/main/workspace/storage/**`
-- `src/main/workspace/workbench/Service.ts`
-- `src/main/tools/collections/workspace/Collection.ts`
+- `apps/desktop/src/main/workspace/Runtime.ts`
+- `apps/desktop/src/main/workspace/domain/Roots.ts`
+- `apps/desktop/src/main/workspace/domain/Service.ts`
+- `apps/desktop/src/main/workspace/domain/KernelRegistry.ts`
+- `apps/desktop/src/main/workspace/domain/PreviewCache.ts`
+- `apps/desktop/src/main/workspace/domain/Verification.ts`
+- `apps/desktop/src/main/workspace/domain/signals/**`
+- `apps/desktop/src/main/workspace/storage/**`
+- `apps/desktop/src/main/workspace/workbench/Service.ts`
+- `apps/desktop/src/main/tools/collections/workspace/Collection.ts`
 
 ## 主流程
 

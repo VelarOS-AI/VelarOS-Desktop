@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- 代码目录：`src/renderer/src/**`
+- 代码目录：`apps/desktop/src/renderer/src/**`
 - 上游：renderer IPC contract、shared contracts
 - 下游：用户界面、hooks、feature state
 - 规则文档：[../renderer-rules.md](../renderer-rules.md)
@@ -18,7 +18,7 @@
 
 ## 不负责
 
-- 不直接依赖 `src/main/**`。
+- 不直接依赖 `apps/desktop/src/main/**`。
 - 不推导 execution 业务状态。
 - 不绕过 preload 调 IPC。
 - 不把业务规则写进展示组件。
@@ -26,13 +26,13 @@
 
 ## 入口文件
 
-- `src/renderer/src/main.tsx`
-- `src/renderer/src/App.tsx`
-- `src/renderer/src/pages/**`
-- `src/renderer/src/hooks/**`
-- `src/renderer/src/features/**`
-- `src/renderer/src/components/**`
-- `src/renderer/src/styles/**`
+- `apps/desktop/src/renderer/src/main.tsx`
+- `apps/desktop/src/renderer/src/App.tsx`
+- `apps/desktop/src/renderer/src/pages/**`
+- `apps/desktop/src/renderer/src/hooks/**`
+- `apps/desktop/src/renderer/src/features/**`
+- `apps/desktop/src/renderer/src/components/**`
+- `apps/desktop/src/renderer/src/styles/**`
 
 ## 目标分层
 

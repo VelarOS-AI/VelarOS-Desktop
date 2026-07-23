@@ -2,10 +2,11 @@
 
 ## 模块范围
 
-- Main 注册与本地工具：`src/main/tools/**`
+- Main 注册与装配壳：`apps/desktop/src/main/tools/**`（collections 为装配壳 + 宿主专属工具）
+- Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent-runtime/src/tool-library/**`
 - 通用工具策略：`packages/agent-runtime/src/tools/**`
 - Browser 工具：`packages/browser-tools/src/**`
-- Workspace 工具：`src/main/tools/collections/workspace/**`
+- Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`（壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
 - System 工具：`packages/system-tools/src/**`
 - Memory / Knowledge 工具：`packages/memory/src/**`
 - Office 工具：`packages/office-tools/src/**`
@@ -19,11 +20,11 @@
 
 ## 入口文件
 
-- `src/main/tools/ToolBootstrap.ts`
-- `src/main/tools/ToolRegistry.ts`
-- `src/main/tools/ToolCollections.ts`
-- `src/main/tools/ToolTypes.ts`
-- `src/main/tools/ToolContextTypes.ts`
+- `apps/desktop/src/main/tools/ToolBootstrap.ts`
+- `apps/desktop/src/main/tools/ToolRegistry.ts`
+- `apps/desktop/src/main/tools/ToolCollections.ts`
+- `apps/desktop/src/main/tools/ToolTypes.ts`
+- `apps/desktop/src/main/tools/ToolContextTypes.ts`
 - `packages/core/src/constants/toolCategories.ts`
 - `packages/core/src/constants/toolMetadataCatalog.ts`
 - `packages/core/src/constants/promptFeatures.ts`
@@ -35,9 +36,9 @@
 
 | 分类                                    | 来源                                         |
 | --------------------------------------- | -------------------------------------------- |
-| general / widget / rich output          | `src/main/tools/collections/**`              |
+| general / widget / rich output          | `apps/desktop/src/main/tools/collections/**`              |
 | browser                                 | `packages/browser-tools/src/Collection.ts`   |
-| workspace inspect/edit/execute/refactor | `src/main/tools/collections/workspace/Collection.ts` |
+| workspace inspect/edit/execute/refactor | `apps/desktop/src/main/tools/collections/workspace/Collection.ts` |
 | system-control                          | `packages/system-tools/src/Collection.ts`    |
 | memory / knowledge / recall             | `packages/memory/src/tools/{memory,knowledge}/**` |
 | office                                  | `packages/office-tools/src/index.ts`         |
@@ -51,13 +52,13 @@
 - Prompt Feature manifest、Office 子 feature、feature -> category 映射、category -> 默认 feature 映射：`packages/core/src/constants/promptFeatures.ts`。
 - Workspace 工具名：`packages/core/src/constants/workspaceToolNames.ts`。
 
-`src/shared/constants/**` 只能作为 renderer 兼容出口或展示层派生，不再成为第二套配置事实。新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、用什么图标/卡片展示、受哪个 prompt feature gate 控制”，先维护 core metadata。
+`apps/desktop/src/shared/constants/**` 只能作为 renderer 兼容出口或展示层派生，不再成为第二套配置事实。新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、用什么图标/卡片展示、受哪个 prompt feature gate 控制”，先维护 core metadata。
 
 ## Capability Registry
 
 工具系统的后端能力目录由 `packages/agent-runtime/src/tools/capability-registry.ts` 维护。它是注册表之上的只读策略视图，负责把工具、类别、插件能力、可见性、驻留状态和不可用原因整理成统一 capability/page 数据。
 
-`src/main/tools/ToolRegistry.ts` 仍负责 provider 生命周期、override/restore 和 runtime tool lookup；模型可见性、类别概览和 Tool Space page 数据优先通过 Capability Registry 派生。
+`apps/desktop/src/main/tools/ToolRegistry.ts` 仍负责 provider 生命周期、override/restore 和 runtime tool lookup；模型可见性、类别概览和 Tool Space page 数据优先通过 Capability Registry 派生。
 
 ## 注册流程
 
@@ -159,7 +160,7 @@ ToolRegistry.toAiTools(ctx, allowList)
 - 新增工具：在对应 package 或 main collection 定义 schema/execute/permission，并加入 `ToolCollectionsByCategory`。
 - 新增分类：改 `packages/core/src/constants/toolCategories.ts`、必要的 `toolMetadataCatalog.ts`、`ToolCollections.ts`、角色策略和测试。
 - 新增工具展示/裁剪语义：优先改 `packages/core/src/constants/toolMetadataCatalog.ts`，不要在 renderer 或 runtime 再加硬编码名单。
-- 新增工具上下文能力：改 `src/main/agent/context/ToolContext.ts` 和对应 `*Tools.ts` helper。
+- 新增工具上下文能力：改 `apps/desktop/src/main/agent/context/ToolContext.ts` 和对应 `*Tools.ts` helper。
 
 ## 工具说明规范
 

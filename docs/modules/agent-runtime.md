@@ -2,10 +2,10 @@
 
 ## 模块范围
 
-- Main 宿主装配：`src/main/agent/**`
+- Main 宿主装配：`apps/desktop/src/main/agent/**`
 - 可独立包：`packages/agent-runtime/src/**`
-- 上游：`src/main/execution/**`、`src/main/chat/**`
-- 下游：`packages/model-runtime`、`src/main/tools`、各 domain/runtime facade
+- 上游：`apps/desktop/src/main/execution/**`、`apps/desktop/src/main/chat/**`
+- 下游：`packages/model-runtime`、`apps/desktop/src/main/tools`、各 domain/runtime facade
 
 ## 职责
 
@@ -24,12 +24,12 @@
 
 ## 入口文件
 
-- `src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
-- `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
-- `src/main/agent/context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
-- `src/main/agent/ModelRuntime.ts`：组合 model-runtime 与 agent-runtime event helper 的 main bridge。
-- `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
-- `src/main/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt。
+- `apps/desktop/src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
+- `apps/desktop/src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
+- `apps/desktop/src/main/agent/context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
+- `apps/desktop/src/main/agent/ModelRuntime.ts`：组合 model-runtime 与 agent-runtime event helper 的 main bridge。
+- `apps/desktop/src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
+- `packages/agent-runtime/src/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt（角色引擎已入包）；main 侧 role 桥接在 `apps/desktop/src/main/agent/AgentRoleEngine.ts`。
 - `packages/agent-runtime/src/agent/SoloLoop.ts`：solo stream loop。
 - `packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts`：把 `AgentRunPlan` 应用到 solo turn，集中处理工具暴露、bootstrap state 和 before-model reminders。
 - `packages/agent-runtime/src/agent/control-plane/**`：`AgentRunPlan`、intent/context/capability/recovery/prompt/verification planner 和 backend-only ledger。
@@ -128,7 +128,7 @@ ExecutionService / SubAgentDispatcher
 
 ### Auto-verification gate 与 abort 协作
 
-实现位置：`packages/agent-runtime/src/coding/AutoVerification.ts`、`src/main/workspace/domain/Verification.ts`。
+实现位置：`packages/agent-runtime/src/coding/AutoVerification.ts`、`apps/desktop/src/main/workspace/domain/Verification.ts`。
 
 - `runAutomaticVerification` 在入口先检查 `args.toolContext.abortSignal?.aborted`：用户在 turn 收尾后立刻取消时，gate 不再发起 verification plan，也不写 followupMessage。
 - `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。
@@ -149,11 +149,11 @@ ExecutionService / SubAgentDispatcher
 
 ## 扩展点
 
-- 新增角色：改 `src/main/agent/RoleRegistry.ts` 和 skill provider。
+- 新增角色：改 `packages/agent-runtime/src/agent/RoleRegistry.ts` 和 skill provider。
 - 新增 prompt 段：改 `packages/agent-runtime/src/prompts/**`。
 - 新增 runtime prompt facts：改 `packages/agent-runtime/src/agent/PromptState.ts`。
 - 新增工具能力：走 `ToolRegistry`、`ToolCollections` 和对应 tool package。
-- 新增工具上下文能力：改 `src/main/agent/context/*Tools.ts` 或 `ToolContext.ts`。
+- 新增工具上下文能力：改 `apps/desktop/src/main/agent/context/*Tools.ts` 或 `ToolContext.ts`。
 - 新增动态提醒：改 `packages/agent-runtime/src/reminders/**` 加 producer，loop 入口不需要再改。
 - 调整 reminder 触发矩阵：改 `tickLoopReminders` 内部 phase → trigger 映射，loop 体保持单点调用。
 - 新增或收紧 solo coding 阶段编排：先读 [../solo-coding-workflow-orchestrator-v3.md](../solo-coding-workflow-orchestrator-v3.md)，再改 `packages/agent-runtime/src/tools/**` 和 loop/turn 入口。

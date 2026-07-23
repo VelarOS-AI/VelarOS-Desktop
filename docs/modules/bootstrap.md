@@ -2,8 +2,8 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/bootstrap/**`
-- 入口：`src/main/index.ts`
+- 代码目录：`apps/desktop/src/main/bootstrap/**`
+- 入口：`apps/desktop/src/main/index.ts`
 
 ## 职责
 
@@ -31,7 +31,7 @@
 ## 主流程
 
 ```text
-src/main/index.ts
+apps/desktop/src/main/index.ts
   -> Bootstrap.start()
   -> Composition.createServiceBundle()
   -> createWorkspaceRuntime() / createSystemRuntime() / createExecutionRuntime()

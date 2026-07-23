@@ -4,7 +4,7 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/storage/core/**`、`src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
+- 代码目录：`apps/desktop/src/main/storage/core/**`、`apps/desktop/src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
 - 上游：domain、services、runtime factory
 - 下游：文件系统、SQLite、LanceDB、shell、平台命令
 
@@ -24,13 +24,13 @@
 
 ## 入口文件
 
-- `src/main/storage/core/**`
-- `src/main/storage/migrations/**`
-- `src/main/config/{Store,Schema,Normalizer}.ts`
-- `src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
-- `src/main/workspace/storage/**`
-- `src/main/system/storage/**`
-- `src/main/execution/devWorkbench/{RunStore,RuntimeWorkspace,TargetWorkspace}.ts`
+- `apps/desktop/src/main/storage/core/**`
+- `apps/desktop/src/main/storage/migrations/**`
+- `apps/desktop/src/main/config/{Store,Schema,Normalizer}.ts`
+- `apps/desktop/src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
+- `apps/desktop/src/main/workspace/storage/**`
+- `apps/desktop/src/main/system/storage/**`
+- `apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
 - `packages/memory/src/**`
 
 ## 主流程示例
@@ -73,9 +73,9 @@ ConfigService / runtime factories
 
 - 新增持久化表：schema、migration、repository、domain 顺序推进。
 - 新增 workspace 基础能力：优先判断属于 `@velaros/workspace` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
-- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `src/main/workspace/storage/git/**`。
+- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `apps/desktop/src/main/workspace/storage/git/**`。
 - 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
-- 新增 config 字段：先同步 `src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
+- 新增 config 字段：先同步 `apps/desktop/src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
 
 ## 验证锚点
 

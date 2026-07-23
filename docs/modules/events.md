@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/execution/Events.ts`
+- 代码目录：`packages/agent-runtime/src/kernel/execution/ExecutionEventBus.ts`
 - 上游：`AgentRunner`、`ToolExecutor`、`ExecutionService`、`SubAgentDispatcher`
 - 下游：chat stream bridge / renderer stream state
 

@@ -6,9 +6,9 @@
 
 - 记忆树内核：`packages/memory/src/memory-tree/**`
 - 记忆工具：`packages/memory/src/tools/memory/**`
-- Desktop 接入：`src/main/memory/**`
-- 数据 schema：`src/main/storage/schema/MemoryTreeSchema.ts`（由 v1 存储基线引用）
-- Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/knowledge/**`
+- Desktop 接入：`apps/desktop/src/main/memory/**`
+- 数据 schema：`packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（由 v1 存储基线引用）
+- Knowledge：`packages/memory/src/knowledge/**` 与 `apps/desktop/src/main/knowledge/**`
 
 记忆与 Knowledge 共用宿主数据库，但领域模型彼此独立。Knowledge 继续使用 `knowledgeEmbedding` 配置检索工作区文档、代码和配置；记忆第一版只使用 SQLite FTS 与树路径召回，不再依赖 embedding，也不再复用旧的扁平 `MemoryRecord`、memory vector store 或 curation pipeline。
 

@@ -2,11 +2,11 @@
 
 ## 模块范围
 
-- 后端：`src/main/workspace/workbench/**`
-- IPC：`src/main/workspace/Ipc.ts`
-- Renderer：`src/renderer/src/features/workbench/**`
+- 后端：`apps/desktop/src/main/workspace/workbench/**`
+- IPC：`apps/desktop/src/main/workspace/Ipc.ts`
+- Renderer：`apps/desktop/src/renderer/src/features/workbench/**`
 - 产品包：`packages/workbench/src/**`
-- Desktop 适配器：`src/renderer/src/runtime/workbench/**`
+- Desktop 适配器：`apps/desktop/src/renderer/src/runtime/workbench/**`
 - Browser composition：`packages/browser-composition/src/**`
 
 Workbench 的终局产品边界与分仓门槛见
@@ -40,21 +40,21 @@ Workbench 的终局产品边界与分仓门槛见
 
 ## 入口文件
 
-- `src/main/workspace/workbench/Service.ts`
-- `src/main/workspace/workbench/Parts.ts`
-- `src/main/workspace/workbench/PathResolver.ts`
-- `src/main/workspace/workbench/DirectoryListing.ts`
-- `src/main/workspace/workbench/FileOperations.ts`
-- `src/main/workspace/workbench/SearchIndex.ts`
-- `src/main/workspace/workbench/CommandRunner.ts`
-- `src/main/workspace/workbench/TerminalSessions.ts`
+- `apps/desktop/src/main/workspace/workbench/Service.ts`
+- `apps/desktop/src/main/workspace/workbench/Parts.ts`
+- `apps/desktop/src/main/workspace/workbench/PathResolver.ts`
+- `apps/desktop/src/main/workspace/workbench/DirectoryListing.ts`
+- `apps/desktop/src/main/workspace/workbench/FileOperations.ts`
+- `apps/desktop/src/main/workspace/workbench/SearchIndex.ts`
+- `apps/desktop/src/main/workspace/workbench/CommandRunner.ts`
+- `apps/desktop/src/main/workspace/workbench/TerminalSessions.ts`
 - `packages/workbench/src/host/WorkbenchHost.ts`
 - `packages/workbench/src/models/git/**`
 - `packages/workbench/src/composition/WorkbenchChatProvider.tsx`
 - `packages/workbench/src/components/chat/WorkbenchChatPanel.tsx`
-- `src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts`
-- `src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
-- `src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts`
+- `apps/desktop/src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts`
+- `apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
+- `apps/desktop/src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts`
 
 ## 主流程
 

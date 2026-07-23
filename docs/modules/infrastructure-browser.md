@@ -5,8 +5,8 @@
 - Browser runtime package：`packages/browser-runtime/src/**`
 - Browser tools package：`packages/browser-tools/src/**`
 - Browser renderer composition package：`packages/browser-composition/src/**`
-- Main auto snapshot bridge：`src/main/BrowserSnapshot.ts`
-- System browser façade：`src/main/system/service/SystemBrowserService.ts`
+- Main auto snapshot bridge：`apps/desktop/src/main/BrowserSnapshot.ts`
+- System browser façade：`apps/desktop/src/main/system/service/SystemBrowserService.ts`
 
 ## 职责
 
@@ -67,7 +67,7 @@
 - 不直接管理 workspace root 授权。
 - 不把 browser 工具注册进 ToolRegistry；注册由 main tools 完成。
 - Browser runtime 不拥有 React composition；Desktop renderer adapter 位于
-  `src/renderer/src/runtime/browser/**`。
+  `apps/desktop/src/renderer/src/runtime/browser/**`。
 
 ## 入口文件
 
@@ -81,13 +81,13 @@
 - `packages/browser-runtime/src/BrowserSessionManager.ts`
 - `packages/browser-runtime/src/BrowserPageWaiter.ts`
 - `packages/browser-core/src/BrowserWorkspaceArtifactManager.ts`
-- `src/main/agent/context/BrowserActionPolicy.ts`
+- `apps/desktop/src/main/agent/context/BrowserActionPolicy.ts`
 - `packages/browser-tools/src/Collection.ts`
-- `packages/browser-tools/src/RecipeTools.ts`
+- `packages/browser-tools/src/Recipe.tool.ts`
 - `packages/browser-composition/src/BrowserCompositionProvider.tsx`
-- `src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
-- `src/main/BrowserSnapshot.ts`
-- `src/main/system/service/SystemBrowserService.ts`
+- `apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
+- `apps/desktop/src/main/BrowserSnapshot.ts`
+- `apps/desktop/src/main/system/service/SystemBrowserService.ts`
 
 ## 验证锚点
 

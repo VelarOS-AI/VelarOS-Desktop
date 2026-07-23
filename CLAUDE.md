@@ -26,8 +26,16 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 **团队知识一律写 `docs/`(或工具目录内 README)并挂进 docs/readme.md 索引**。每个人/每个 AI 实例的 `.claude` 文件夹互不相通——私有记忆只能当个人工作缓存,任何别人可能需要的结论、坑、决策必须落仓库文档,否则等于没写。
 
+## 重生后的裁决依据(关键词:内核边界 / 分簇 / 提交纪律)
+
+代码分两半:Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 批 0b 平移而来,路径示例一律用 `apps/desktop/src/...`)与 host 无关的 `packages/**` 簇。九大装配件 + 32 工具实体已吸收进 `@velaros/agent-runtime`(loop / 执行三件套 / dispatch / tool-library)。改前先对齐现实:
+
+- **边界唯一裁决 = [docs/kernel-contract.md](docs/kernel-contract.md)**:某能力属内核还是产品、某接口可不可动,以它为准(四环分层 / §12 九条法 / 处决清单);它没覆盖的新判决须先并入本文再落地。纵向路线看 kernel-evolution-plan,仓库拓扑看 ecosystem-repo-topology。
+- **抽取即清扫**:有价值的代码重构成新包入库,跨界过九条法审查(脏代码进不了包);包外残留 = 污染区,随壳整体摘除,不投入清扫。抽取地图见 [docs/package-extraction-map.md](docs/package-extraction-map.md)。
+- **簇所有权门(提交纪律)**:[workstreams.json](workstreams.json) 对 `git diff --cached --name-only` 跑 arch-guard 机械拦截——一次提交的暂存文件只许落一个簇 + 共享白名单(docs/** 等),跨簇即红。这就是把并行实例(codex)WIP 暂存进 index 的坑变成机械红的门。
+
 ## Agent 链路开发约定
 
 - 新工具参数用宽容原语拼(`packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
 - 合并"看起来重复"的代码前读该文档的否决判决与坑清单(io:'input'/export-from 作用域/core dist 重建等)。
-- 可能有并行开发实例(codex)在同仓工作:提交前必查 `git diff --cached --name-only`(它会把 WIP 暂存进 index);共改文件用 hunk 级过滤 + `--no-verify`。
+- 可能有并行开发实例(codex)在同仓工作:提交前必查 `git diff --cached --name-only`(它会把 WIP 暂存进 index,簇所有权门会拦跨簇);共改文件用 hunk 级过滤 + `--no-verify`。
