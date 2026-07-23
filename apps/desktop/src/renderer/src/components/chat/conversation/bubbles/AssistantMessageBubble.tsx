@@ -5,6 +5,11 @@ import {
   type ChatInlineNoticeRuntimeSource,
   useConversationRenderSlots,
 } from '@velaros/conversation-ui'
+import {
+  buildToolRenderSegments,
+  isToolActivitySummaryExcludedToolCall,
+  type ToolActivitySummaryExclusionPredicate,
+} from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import type {
   ChatMessage,
@@ -52,11 +57,6 @@ import type {
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getLatestPlanToolCallId } from '@utils/tool/planToolBlock.utils'
-import {
-  buildToolRenderSegments,
-  isToolActivitySummaryExcludedToolCall,
-  type ToolActivitySummaryExclusionPredicate,
-} from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 

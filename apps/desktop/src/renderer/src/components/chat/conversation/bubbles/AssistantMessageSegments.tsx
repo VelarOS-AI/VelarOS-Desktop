@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react'
 
+import type { ToolRenderSegment } from '@velaros/conversation-ui'
 import { isBlank, isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   ChatMessage,
@@ -34,7 +35,6 @@ import {
   ToolCallGroup,
 } from '@components/chat/conversation/tools/MessageToolActivity'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 
 import styles from './MessageBubble.module.css'

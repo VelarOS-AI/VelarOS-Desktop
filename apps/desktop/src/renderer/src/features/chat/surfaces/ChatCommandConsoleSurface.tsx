@@ -21,6 +21,7 @@ import {
 import { isRecord } from '@utils'
 
 import { getToolDisplayName } from '@velaros/conversation-ui'
+import { truncateLocalizedCommandOutput } from '@velaros/conversation-ui'
 import { isBoolean, isEmpty,isNumber, isPresent, isString, optionalWhen, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -48,7 +49,6 @@ import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'
 import { useTimerScope } from '@hooks/generic'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import { rendererIpc } from '@/ipc'
 
 import { resolveChatCommandConsoleProjectRoot } from './chatCommandConsoleProjectRoot'

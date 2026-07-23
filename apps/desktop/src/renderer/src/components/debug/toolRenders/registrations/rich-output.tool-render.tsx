@@ -1,5 +1,7 @@
 import { lazy } from 'react'
 
+import { defineToolRenderRegistration } from '@velaros/conversation-ui'
+
 import {
   ArtifactRenderToolNames,
   GitCommitsRenderToolNames,
@@ -7,7 +9,6 @@ import {
   SearchResultRenderToolNames,
   WebReadRenderToolNames,
 } from '@shared/constants/toolRendering'
-import { defineToolRenderRegistration } from '@utils/tool/ToolRenderRegistry'
 
 // PERF GUARD: 注册文件会被 eager 扫描；每种 rich output 都要独立 lazy，不能恢复为一个
 // 静态聚合 renderer，否则任意一种结果都会把全部 artifact/search/memory 视图一起加载。

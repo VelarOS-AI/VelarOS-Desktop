@@ -38,7 +38,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { inferToolLeadingKind, type ToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
+import { inferToolLeadingKind, type ToolLeadingKind } from './inferToolLeadingKind'
 
 function iconSize(size: number): number {
   return size

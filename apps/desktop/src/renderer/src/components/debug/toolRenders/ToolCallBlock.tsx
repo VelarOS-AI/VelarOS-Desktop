@@ -1,12 +1,11 @@
 import React, { memo, Suspense } from 'react'
 
-import { isArray } from '@velaros/core'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
-
 import {
   type ToolRenderRegistration,
   ToolRenderRegistry,
-} from '@utils/tool/ToolRenderRegistry'
+} from '@velaros/conversation-ui'
+import { isArray } from '@velaros/core'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 import { DefaultToolRender } from './DefaultToolRender.section'
 

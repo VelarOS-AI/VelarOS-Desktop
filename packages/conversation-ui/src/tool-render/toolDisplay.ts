@@ -1,7 +1,7 @@
 import { isPresent, isString, Log, stringifyPretty } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
-import { translateMessage } from '@/i18n'
+import { conversationTranslate } from '../i18n/conversationTranslator'
 
 const log = Log.tag('tool-display-utils')
 
@@ -42,7 +42,7 @@ export function truncateLocalizedCommandOutput(
   return truncateForDisplay(
     text,
     maxChars,
-    translateMessage(locale, 'commandTool.truncated', {
+    conversationTranslate(locale, 'commandTool.truncated', {
       length: text.length,
     })
   )

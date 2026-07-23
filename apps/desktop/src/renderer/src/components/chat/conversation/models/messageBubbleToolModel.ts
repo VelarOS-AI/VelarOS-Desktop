@@ -1,5 +1,6 @@
 import { asRecord, readStringPreserveOuterWhitespace } from '@utils'
 
+import type { MergedToolCallGroup } from '@velaros/conversation-ui'
 import {
   getToolDetailItems,
   normalizeInline,
@@ -13,7 +14,6 @@ import {
   getPlanToolBlockSteps,
   type PlanToolStepPreview,
 } from '@utils/tool/planToolBlock.utils'
-import type { MergedToolCallGroup } from '@utils/tool/toolCallRenderGrouping.utils'
 
 function getCurrentPlanDetailStep(steps: PlanToolStepPreview[]): Nullable<PlanToolStepPreview> {
   return (

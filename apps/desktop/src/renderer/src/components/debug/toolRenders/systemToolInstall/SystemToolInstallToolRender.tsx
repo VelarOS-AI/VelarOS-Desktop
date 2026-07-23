@@ -3,6 +3,7 @@ import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@ph
 import { peekLooseBoolean, peekLooseString, readRecord } from '@utils'
 
 import { getToolStatusLabel } from '@velaros/conversation-ui'
+import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@velaros/conversation-ui'
 import { isFalse,isPresent, isString, toNullable } from '@velaros/core'
 import type { ToolCallBlock, WorkspaceCommandResult } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -12,7 +13,6 @@ import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { StyleUtils } from '@utils/style/style.utils'
-import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 

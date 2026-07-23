@@ -1,6 +1,7 @@
 import { SpinnerGapIcon, StopIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@velaros/conversation-ui'
 import { isBlank,isString } from '@velaros/core'
 import {
   type AppLocale,
@@ -13,7 +14,6 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { StyleUtils } from '@utils/style/style.utils'
-import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import type { MessageKey } from '@/i18n'
 import { translateMessage } from '@/i18n'
 

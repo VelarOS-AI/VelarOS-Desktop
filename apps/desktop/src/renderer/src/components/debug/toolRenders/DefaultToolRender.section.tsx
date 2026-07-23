@@ -10,6 +10,12 @@ import {
   humanizeToolName,
   normalizeInline,
 } from '@velaros/conversation-ui'
+import {
+  DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
+  formatUnknownPayload,
+  truncateForDisplay,
+} from '@velaros/conversation-ui'
+import { toolLeadingPhosphorIconForTool } from '@velaros/conversation-ui'
 import { isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -18,12 +24,6 @@ import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { StyleUtils } from '@utils/style/style.utils'
-import {
-  DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
-  formatUnknownPayload,
-  truncateForDisplay,
-} from '@utils/tool/toolDisplay.utils'
-import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/ToolCallBlock.module.css'
