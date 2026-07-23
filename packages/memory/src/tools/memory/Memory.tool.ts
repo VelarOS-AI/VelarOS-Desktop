@@ -29,7 +29,7 @@ const memoryCategorySchema = z.enum([
 
 type MemoryToolCategory = z.infer<typeof memoryCategorySchema>
 
-interface SaveMemoryInput extends Record<string, unknown> {
+export interface SaveMemoryInput extends Record<string, unknown> {
   kind: MemoryToolCategory
   title: string
   content: string
@@ -42,7 +42,7 @@ interface SaveMemoryInput extends Record<string, unknown> {
   privacyClass?: 'standard' | 'personal' | 'sensitive'
 }
 
-interface SearchMemoriesInput extends Record<string, unknown> {
+export interface SearchMemoriesInput extends Record<string, unknown> {
   query?: string
   mode?: 'search' | 'browse' | 'profile'
   limit?: number
@@ -51,11 +51,11 @@ interface SearchMemoriesInput extends Record<string, unknown> {
   categories?: MemoryToolCategory[]
 }
 
-interface GetMemoryInput extends Record<string, unknown> {
+export interface GetMemoryInput extends Record<string, unknown> {
   id: string
 }
 
-interface ForgetMemoryInput extends Record<string, unknown> {
+export interface ForgetMemoryInput extends Record<string, unknown> {
   id: string
   reason?: string
 }
