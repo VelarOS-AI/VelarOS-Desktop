@@ -1,35 +1,32 @@
 import { type ReactElement } from 'react'
-import {
-  DesktopIcon,
-  FolderOpenIcon,
-  type IconWeight,
-} from '@phosphor-icons/react'
+import { type IconWeight } from '@phosphor-icons/react'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros/ui'
 
 import { ChromeBrowserIcon } from '@components/brand'
 
-/**
- * 工作区分类图标的单一来源，与 workspaceSpaceDescriptors 配对；
- * 接入新工作区分类时在这里补一项即可。
- */
 interface WorkspaceSpaceIconProps {
   space: WorkspaceSpaceKind
   size?: number
   weight?: IconWeight
 }
 
+/**
+ * 应用侧品牌端口绑定：向通用 `@velaros/ui` `WorkspaceSpaceIcon` 注入宿主品牌图标
+ * `ChromeBrowserIcon`（组件库不承载具体产品品牌资产，browser 分类图标经此端口提供）。
+ */
 export function WorkspaceSpaceIcon({
   space,
-  size = 13,
+  size,
   weight,
 }: WorkspaceSpaceIconProps): ReactElement {
-  switch (space) {
-    case WorkspaceSpaceKind.System:
-      return <DesktopIcon size={size} weight={weight} />
-    case WorkspaceSpaceKind.Project:
-      return <FolderOpenIcon size={size} weight={weight} />
-    case WorkspaceSpaceKind.Browser:
-      return <ChromeBrowserIcon size={size} />
-  }
+  return (
+    <UiWorkspaceSpaceIcon
+      space={space}
+      size={size}
+      weight={weight}
+      renderBrowserIcon={({ size: iconSize }) => <ChromeBrowserIcon size={iconSize} />}
+    />
+  )
 }

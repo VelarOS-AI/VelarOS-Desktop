@@ -9,12 +9,9 @@ Use the business component entry:
 ```ts
 import {
   ModelProviderConfigCard,
-  ProviderModelSelectionControl,
   ModelSettingsStatusBlock,
-  ModelSelectionControl,
-  TeamModelMatrixCard,
 } from '@/components/business'
-import type { ModelProviderConfigCardControl, ModelSelectionOption } from '@/components/business'
+import type { ModelProviderConfigCardControl } from '@/components/business'
 ```
 
 Domain-specific imports are also allowed:
@@ -22,10 +19,7 @@ Domain-specific imports are also allowed:
 ```ts
 import {
   ModelProviderConfigCard,
-  ProviderModelSelectionControl,
   ModelSettingsStatusBlock,
-  ModelSelectionControl,
-  TeamModelMatrixCard,
 } from '@/components/business/model'
 ```
 
@@ -38,8 +32,6 @@ import {
 
 ## Components
 
-- `ModelSelectionControl`: compact model picker for chat, dev console and settings rows.
-- `ProviderModelSelectionControl`: provider → model picker for chat and debug composers.
 - `ModelProviderConfigCard`: provider credential, adapter and API key validation status for setup/settings surfaces.
 - `ModelSettingsStatusBlock`: compatibility note and persistence feedback for model settings.
 - `TeamModelMatrixCard`: team-mode worker routing matrix for provider, model and max-step controls.

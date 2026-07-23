@@ -1,16 +1,17 @@
 import { memo, type ReactElement } from 'react'
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, GearIcon } from '@phosphor-icons/react'
+import { useNavigate } from 'react-router-dom'
 
 import { type ContentBlock } from '@velaros/core/types'
-import { InteractionSuggestionCard } from '@velaros/ui'
+import { ActionCardIconButton, InteractionSuggestionCard } from '@velaros/ui'
 
-import { PermissionsSettingsActionButton } from '@components/business/chat'
 import { useI18n } from '@/i18n'
 
 function CapabilityAutoApprovalNoticeCardInner(_props: {
   block: Extract<ContentBlock, { type: 'capability-auto-approval' }>
 }): ReactElement {
   const { t } = useI18n()
+  const navigate = useNavigate()
 
   return (
     <InteractionSuggestionCard
@@ -19,7 +20,12 @@ function CapabilityAutoApprovalNoticeCardInner(_props: {
       title={t('capabilityAutoApproval.title')}
       description={t('capabilityAutoApproval.description')}
       actions={
-        <PermissionsSettingsActionButton label={t('capabilityAutoApproval.goToSettings')} />
+        <ActionCardIconButton
+          label={t('capabilityAutoApproval.goToSettings')}
+          onClick={() => void navigate('/settings?tab=permissions')}
+        >
+          <GearIcon size={15} weight="bold" />
+        </ActionCardIconButton>
       }
     />
   )

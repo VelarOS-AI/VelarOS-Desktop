@@ -3050,4 +3050,29 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'animated'"
     }
   ],
+  WorkspaceSpaceIcon: [
+    {
+      "name": "WorkspaceSpaceIcon.space",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "WorkspaceSpaceKind",
+      "recommended": "Required"
+    },
+    {
+      "name": "WorkspaceSpaceIcon.size",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number",
+      "defaultValue": "13"
+    },
+    {
+      "name": "WorkspaceSpaceIcon.weight",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "IconWeight"
+    },
+    {
+      "name": "WorkspaceSpaceIcon.renderBrowserIcon",
+      "description": "browser 分类的品牌图标注入点：由宿主提供，本库不直依产品品牌资产。",
+      "type": "(props: { size: number; }) => ReactElement",
+      "recommended": "Required"
+    }
+  ],
 }

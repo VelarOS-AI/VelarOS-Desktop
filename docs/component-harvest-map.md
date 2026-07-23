@@ -203,3 +203,12 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 - **三文不互相推翻**：包边界/抽序以 package-map 与宪章为准；本文只在**组件粒度**落地收割清单与解耦工单。
 - **收割推进纪律**：任一批进 main 合并点必过一次全量 `friction`（45min）；每批完成后更新
   [debt-census-2026-07.md](./debt-census-2026-07.md) §6 数字看板对应行（只准降），并把关掉的 §12.9 逃生口补成 arch-guard 棘轮。
+
+---
+
+## 实况修正（2026-07-24，H0-H2 执行后）
+
+- **已完成**：H0 全部（死代码 ×2 / PermissionsSettingsActionButton inline）；H2 之 WorkspaceSpaceIcon 入 @velaros/ui（品牌图标注入端口 + app 薄绑定壳，8 消费者零改动）；图鉴 90→91。
+- **地图作废 3 条**：WorkbenchProblemSeverityIcon（已被 workbench 批迁入 @velaros/workbench）；HistoryTimeline / WorkbenchContextMenu（唯一域消费者，按 §12.2 归 @velaros/workbench，转其簇自治 backlog）。
+- **改判 stay-provisional**：PrimaryColorPicker（react-colorful 不入依赖；唯一消费者在退场壳）。
+- **暂缓待专批**：ChatInteractionNotice(+presentation) / SessionStickyDock / SidebarSessionWorkspaceIcon(+MarqueeText) —— Tailwind `@apply` 与 ui 包 @velaros-no-tailwind 体制冲突，须"工具化展开 + 编译产物声明级 diff"验证的样式翻译批执行；RenderErrorBoundary 类含 staleModuleRecovery 耦合（地图"纯"判定证伪），需自愈端口化后迁。
