@@ -1,0 +1,205 @@
+# VelarOS 组件收割地图（Component Harvest Map）
+
+> **地位声明**：本文是「三区组件普查怎么汇成一张收割清单——每个可视组件归哪个包/面、纯 props 到没到、
+> 形态封闭合不合 §12.9、有没有跨域复用证据、按什么依赖与领地分批抽、哪些解耦后升包、哪些不抽随壳退场」
+> 的**组件级执行落地图**，由三区只读普查汇总而成：
+> ① `components/{business,shell}`（25 business + 15 shell，40 文件）
+> ② `features/**`（除 chat/componentLibrary）+ `components/settings`（14 条代表件，背后 ~9 settings section + ~55 workbench 域件）
+> ③ 聊天渲染子树 `{features/chat, components/chat, components/business/(chat|tool-result|session)}`（`conversation/**` 九子域 ~10247 行 / ~40+ tsx + 黑名单污染区）。
+>
+> **分工互引**：包边界与 intake 标准以 [package-extraction-map.md](./package-extraction-map.md) 为准（本文是它 §一 包清单 /
+> §二 批5 五步 / §四 胶水污染区在**组件粒度**上的落地，不新立包判决）；UI 形态法条（§12.9 形态封闭 / 能力层-外貌层分立 /
+> 无 className·style 逃生口 / tone 走 CSS 变量单源）以 [kernel-contract.md](./kernel-contract.md) 为准；本文与
+> `package-extraction-map.md §五 #22 聊天组件图鉴`（`features/componentLibrary/registry`）互为形态封闭审查的双向印证。
+> 三者冲突时，边界判决以宪章为准、抽序节奏以拓扑与包图为准，本文只做**组件级执行落地**。
+>
+> **归宿枚举（5 值）**：`conversation-ui`（→ `@velaros/conversation-ui` 渲染门面）· `ui-product`（→ `@velaros/ui` business 面，
+> 复用能力层 + 域外貌卡）· `ui-primitives`（→ `@velaros/ui` foundation/overlays/forms 基元面）· `stay-coupled`（解耦后有归宿的工单，
+> 见 §四）· `stay-provisional`（无归宿，随 apps/desktop 壳退场，零 intake，见 §五）。
+
+---
+
+## 一、总表：件数 × 归宿分布
+
+**统计口径**：件 = 去重后的收割/处置单元（跨区重叠已合并；`conversation/**` 按九子域**原子组**计而非逐文件，
+背后文件量级另注）。`components/business/(chat|tool-result|session)` 在区①与区③各出现一次，已合并为单条。
+
+| 归宿 | 收割/处置单元 | 背后文件量级 | 一句话 |
+|---|---|---|---|
+| **conversation-ui** | **10 原子** | ~40+ tsx / ~10247 行 `conversation/**` | 聊天渲染门面主体；批5 待收割件全在此，纯原子先切、blocks/IPC 卡等端口 |
+| **ui-product** | **4** | 4 文件（+1 tone-icon helper 随迁） | 业务语义 + 跨域复用的能力层卡；`business/*` 面 |
+| **ui-primitives** | **6** | 6 文件 | 零业务语义原子；填 @velaros/ui overlays/forms 真空 |
+| **stay-coupled** | **18** | 18+ 文件 | 5 解耦升包 + 2 注入面端口 + 10 壳残无归宿 + 1 inline/删（见 §四） |
+| **stay-provisional** | **34 条** | 100+ 文件 | 5 家族随迁 + 2 死代码清 + 2 归 @velaros/workbench + 25 随壳退场（含 6 黑名单组，见 §五） |
+| **合计** | **≈ 72 单元** | 260+ 文件 | 收割进包 20 单元；解耦工单 5 张；随壳退场 25 条 |
+
+**净收割面（可直接进包，去掉 stay-* 后）**：conversation-ui 10 + ui-product 4 + ui-primitives 6 = **20 收割单元**；
+其中 pureProps=yes 可**即刻切**的 = ui-primitives 4（HistoryTimeline / WorkbenchProblemSeverityIcon / RenderErrorBoundary class / SidebarMarqueeTitle*）+
+ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / artifacts+files / tool-render+ToolResultSummaryList / UserActionCard / shell）。
+
+### 跨区裁决（两区普查分歧，第一手判定）
+
+| 件 | 区① | 区③ | 裁决 | 依据 |
+|---|---|---|---|---|
+| **ChatInteractionNotice** | conversation-ui | ui-product | **ui-product** | 纯 tone/title/desc/actions，**无 conversation-ui 类型依赖**，catalog-active 跨 chat/debug/workbench；conversation-ui 的 ChatNoticeCard 消费它（合法边 conversation-ui→@velaros/ui，§12.9「消费方复用能力层」）。tone-icon helper `chatNoticePresentation` 随它迁 ui-product。 |
+| **ToolResultSummaryList** | conversation-ui | ui-product | **conversation-ui** | 键于 `@velaros/conversation-ui` 的 `ToolLeadingKind` + 唯一真实消费者是 tool-render 的 MessageToolActivity；归 ui-product 会形成 ui-product↔conversation-ui **import 环**。故落 package-map 批5 step2 tool-render 原子；catalog 登记的 business 面只是**活图鉴面**，非包家。 |
+| **GoalDockCard / WorkspaceAutoApprovalNoticeCard** | stay-provisional | ui-product（与 SessionStickyDock 同组） | **stay-provisional** | 各只 1 真实消费者（ChatConversationPane）+ 域语义（goal / auto-approval），catalog-active ≠ 真实跨域复用；随 chat 壳退场。SessionStickyDock 单独升 ui-product（通用抽屉/坞，注入 1 个 i18n label）。 |
+
+---
+
+## 二、按归宿分节清单
+
+> 列义：**件** = 组件/原子组；**来源** = 仓相对路径（canonical 路径已迁 `apps/desktop/src/renderer/src/`）；
+> **纯 props** = 纯展示 / 需注入端口 / store-耦合；**形态纪律** = §12.9 体检（closed-variants 达标 / has-escape-hatch 违规待关）；
+> **复用证据** = 真实消费者与跨域面。
+
+### A. conversation-ui（→ `@velaros/conversation-ui`，批5 主体，10 原子）
+
+| 件 | 来源 | 纯 props | 形态纪律 | 复用证据 |
+|---|---|---|---|---|
+| **cards/\*** ChatNoticeCard·ChatConfirmationCard·ChatAwaitingInputCard·ChatConversationSkeleton | `components/chat/conversation/cards/` | 纯 | closed-variants | conversation 域内（ChatConversationPane + chat-runtime-states.entry）；ChatNoticeCard 复用 ui-product ChatInteractionNotice(tone) |
+| **bubbles/\*** MessageBubble·User/Assistant·Segments·Footer·StatusMarker·InlineRuntimeNotice·UserAttachmentGallery | `.../conversation/bubbles/` | 需注入（i18n 解析器 + Pricing/Thinking render-slot 端口，见 §四 T5） | closed-variants | 单域（ChatTranscript/Pane + chat-message-bubble.entry） |
+| **markdown/\*** MessageContentBlock 466L·MessageMarkdownBlocks 801L | `.../conversation/markdown/` | 需注入（i18n 端口） | closed-variants | 单域；带 `@utils/markdown/*` 纯工具簇（streamdown/links/code-block）随迁 |
+| **artifacts/\* + files/\*** HtmlArtifactBlock 353L·HtmlArtifactSourceCode + MessageFileChangeSummary·FileChangeSummaryList 545L | `.../conversation/artifacts/` `.../files/` | 纯 | closed-variants | 单域；file-change 亦经 chat-file-change-summary.entry |
+| **tool-render 组件** MessageToolActivity·BrowserScreenshotGroup·AskUserCarousel·ToolModelImageGroup·AssistantProviderArtifactGroup·CapabilityAutoApprovalNoticeCard·SystemToolInstallSuggestionCard **+ ToolResultSummaryList** | `.../conversation/tools/` + `business/tool-result/ToolResultSummaryList.tsx` | 纯 | closed-variants（ToolResultSummaryList 有 className 透传，收割前关，见 §三 H0） | 单域 tool-call view-model 渲染；ToolResultSummaryList 键于 conversation-ui ToolLeadingKind + 组合 CompactToolRow（裁决落此避环） |
+| **UserActionCard** 726L（最大渲染件） | `.../conversation/tools/UserActionCard.tsx` | 纯 | closed-variants（className 为内部 helper 形参非 prop 逃生口） | conversation 域；复用 CardKit(OptionRow/ChoiceButton)；chat-user-action-cards.entry |
+| **shell** ChatTranscript·ChatScrollNavigator | `.../conversation/layout/` | 纯 | closed-variants | conversation shell 列表体 + 滚动坞纯展示 |
+| **actions/\*** MessageActionList·MessageActionRow·MessageBubbleActions | `.../conversation/actions/` | 需注入（thread action 端口） | closed-variants | 单域消息动作行 |
+| **FlaggedTaskSuggestionCard** | `.../conversation/tools/FlaggedTaskSuggestionCard.tsx` | 需注入（ConversationActionPort：`rendererIpc.app.openWorkbenchWindow` L87，见 §四 T4） | closed-variants | 归宿 conversation-ui，等 action 端口 |
+| **ScheduledTaskProposalCard** | `.../conversation/tools/ScheduledTaskProposalCard.tsx` | 需注入（ConversationActionPort：`rendererIpc.scheduler.createScheduledTask` L96，见 §四 T4） | closed-variants | 归宿 conversation-ui，等 action 端口 |
+
+> **收口件在 §四**：ChatConversationPane（844L，批5 step5 収口）与 worker-threads/\* 归宿同为 conversation-ui，
+> 但 IPC 集成点最密，列 stay-coupled 解耦工单（T4）。**形态体检**：conversation 子树零 store/react-router/useChat
+> 直 import（状态已是 props 投影），零 className/style prop 逃生口（grep 命中的 3 处均为内部 helper 形参），
+> variant/tone/kind 走闭集枚举 + `--action-card-accent` CSS 变量单源。
+
+### B. ui-product（→ `@velaros/ui` business 面，4 件 + 1 helper）
+
+| 件 | 来源 | 纯 props | 形态纪律 | 复用证据 |
+|---|---|---|---|---|
+| **WorkspaceSpaceIcon** | `business/workspace/WorkspaceSpaceIcon.tsx` | 需注入（brand `ChromeBrowserIcon` from `@components/brand`；`WorkspaceSpaceKind` 已在 @velaros/core） | closed-variants（space enum via `WorkspaceSpaceKind` switch） | **5 跨域消费**：ScheduledTaskComposerDialog·ChatSpaceSwitcher·TourOnboardingSetup·EmptyState·ArchivePage——**最强收割** |
+| **SidebarSessionWorkspaceIcon** | `shell/sidebar/SidebarSessionWorkspaceIcon.tsx` | 需注入（`Sidebar.module.css` 类随迁；裹 WorkspaceSpaceIcon） | closed-variants（tone default\|running\|paused） | 2 跨域（sidebar 行 + ScheduledTaskList）——与 WorkspaceSpaceIcon **配对升为 toned SpaceIcon** |
+| **ChatInteractionNotice**（+ `chatNoticePresentation` tone-icon helper） | `business/chat/ChatInteractionNotice.tsx` (+ `chatNoticePresentation.tsx`) | 纯（ReactNode slots；CSS module 随迁；明文禁绑 IPC/ChatRuntimeState） | closed-variants（tone running\|warning\|error） | catalog-active 跨 chat/debug/workbench；ChatNoticeCard + BusinessExamples + registry 消费（见跨区裁决） |
+| **SessionStickyDock** | `business/session/SessionStickyDock.tsx` | 需注入（1 个 aria label i18n；删 1 @deprecated prop） | closed-variants（variant default\|side） | 消费者 ChatConversationPane + showcase；headless collapse + 固定外貌通用抽屉/坞，注入 label 即升 |
+
+### C. ui-primitives（→ `@velaros/ui` foundation/overlays/forms 面，6 件）
+
+| 件 | 来源 | 纯 props | 形态纪律 | 复用证据 |
+|---|---|---|---|---|
+| **HistoryTimeline** | `features/workbench/components/editor/HistoryTimeline.tsx` | 纯 | closed-variants | 2 消费（FileHistoryView·ChangesPanelLogView），API 全通用（id/title/subtitle/meta/timestamp/special/badges）——**最干净**，仅 @velaros/ui Text 依赖 |
+| **WorkbenchContextMenu** | `features/workbench/components/chrome/WorkbenchContextMenu.tsx` | 需注入（并入 `useBlockWheelScroll` + `useDismissOnWindowInteract`） | closed-variants | 2 消费（FilePanel·CommitPanelChangeGroups）；**填 overlays 真空**（@velaros/ui 有 CascadingMenu 但无坐标锚定右键 ContextMenu）；不 import @velaros/workbench |
+| **PrimaryColorPicker** | `components/settings/sections/PrimaryColorPicker.tsx` | 需注入（并入 `usePrimaryColorPicker`；react-colorful 依赖） | closed-variants | 单用（SystemSettingsSection）但**填 forms 真空**（primitives/forms 无取色器）；label/value/onChange 域中立 |
+| **WorkbenchProblemSeverityIcon** | `features/workbench/components/editor/WorkbenchProblemSeverityIcon.tsx` | 纯 | closed-variants | 2 消费（EditorFileDiagnosticSummary·CodeInsightPanel）；error/warning/hint via `--status-*` 小展示原子——低优先 |
+| **SidebarMarqueeTitle** → 改名 MarqueeText/AutoScrollText | `shell/sidebar/SidebarMarqueeTitle.tsx` | 纯（ResizeObserver overflow 逻辑；仅 Sidebar.module.css 待抽） | ⚠ **has-escape-hatch**（className + textClassName，§12.9 违规，收割前关闭） | 现单用（sidebar）但完全通用——改名脱 Sidebar\* + 抬样式 + 关逃生口 |
+| **RenderErrorBoundary class**（仅 class，拆文件） | `shell/RenderErrorBoundary.tsx` | 纯（仅 @velaros/core Log） | closed-variants（fallback/resetKeys/scope/children） | app-shell + chat-message 两 scope；通用 React error boundary——**拆文件**：class 升 ui-primitives，两 fallback 留 app（§四） |
+
+---
+
+## 三、抽取批次建议（依赖 × 领地，标注 ui 前置线 / 投影层）
+
+**分批依据**：`ui 前置线`（= @velaros/ui 基元 + business 面落地）是 conversation-ui 渲染原子的地基必须先行；
+`投影层`（= host 端口 + store→props 投影装配器：ConversationActionPort / i18n 解析器端口 / Pricing·Thinking render-slot 端口 /
+`ChatConversationState` 契约冻结 / hook→port 移植）是 IPC/blocks/収口件的解锁前提。**收割批 H0–H6**，映射到 package-map §二
+批1（UI 域）/ 批5（conversation-ui 五步）/ 批9（workbench）；包级抽序仍以 package-map §二为权威，本表只在组件粒度按**端口就绪**重组。
+
+| 批 | 内容 | 依赖前置 | 领地 / 并行性 |
+|---|---|---|---|
+| **H0 · 清淤前置**（不抽包） | ① prune 死代码：ProviderModelSelectionControl（0 消费）· ModelSelectionControl（showcase 冗余 Select 包装，删或 inline）② inline PermissionsSettingsActionButton（§12.5 一行转发）③ 折叠 EmptyState 进 @velaros/ui Empty primitive ④ 关 §12.9 逃生口：SidebarMarqueeTitle(className+textClassName)·ToolResultSummaryList(className)·GlobalExternalAgentBridgeButton(inline-style→CSS var) | 无 | 全域；阻塞 H1–H5（脏件/死件不得进包） |
+| **H1 · ui-primitives 基元** | HistoryTimeline·WorkbenchProblemSeverityIcon·RenderErrorBoundary class·SidebarMarqueeTitle→MarqueeText·WorkbenchContextMenu（并 2 hook）·PrimaryColorPicker（并 hook + react-colorful） | **是 ui 前置线本身**（零上游）；per 件把 brand/hook 依赖挪进包或注入 | @velaros/ui；对应 package-map 批1 UI 域；可与 H6 并行 |
+| **H2 · ui-product 业务复用层** | WorkspaceSpaceIcon（挪 ChromeBrowserIcon 进包/注入）·SidebarSessionWorkspaceIcon（抬 Sidebar.module.css，配对 SpaceIcon）·ChatInteractionNotice（+helper，纯）·SessionStickyDock（注入 1 i18n label） | **等 ui 前置线**（H1 基元就位，组合 CardKit/primitives） | @velaros/ui business 面 |
+| **H3 · conversation-ui 纯渲染原子** | cards/\*·artifacts/\*+files/\*·tool-render 组件+ToolResultSummaryList·UserActionCard·shell（ChatTranscript/ScrollNavigator） | **等 ui 前置线**（H1+H2；ToolResultSummaryList 的 ToolLeadingKind 已在 conversation-ui）；**pureProps=yes 可先切,零投影层** | 对应 package-map 批5 step1-2；与 H6 并行 |
+| **H4 · conversation-ui blocks 原子** | bubbles/\*·markdown/\*·actions/\* | **等投影层**：i18n 解析器端口（解硬阻塞 `messageBubbleRenderModel.translateMessage`）+ Pricing/Thinking render-slot 端口（T5） | 对应 package-map 批5 step4；滞后 H3 |
+| **H5 · conversation-ui IPC 卡 + 収口** | FlaggedTaskSuggestionCard·ScheduledTaskProposalCard·worker-threads/\*·**ChatConversationPane（最后収口）** | **等投影层**：ConversationActionPort 落地 + `ChatConversationState` 契约冻结（T4） | 对应 package-map 批5 step3+step5；**串行收尾** |
+| **H6 · stay-coupled 解耦升 ui-product**（并行 track） | git 家族（+3 riders）·workspace 家族（+2 riders）·ScheduleDraftFields | **等投影层**：hook→port 移植（useGitCommitPanel+useWorkspaceGitSummaries / useWorkspaceSessionControlViewModel / scheduler.generateScheduleRule）（T1–T3） | 领地 = workbench + tasks；与 H3–H5 **完全并行**（不碰 chat 链路） |
+
+**并行图速览**：H0（清淤，阻塞）→ ｛H1 → H2｝→ H3 ∥ H6 → H4 → H5（収口）。UI 前置线 = H1+H2 必先于 H3–H5；
+投影层端口 = H4/H5/H6 各自的 gate。
+
+---
+
+## 四、stay-coupled 解耦工单清单
+
+> 每张工单标：**归宿**（解耦后升哪个包）· **解耦动作**（要移植/注入的端口）· **随迁子件**（跟家族走，不独立收割）· **领地**。
+> 端口本体留 apps/desktop 胶水（package-map §四.A「rendererIpc 绑定本体 / store→props 投影装配器」），包只声明端口。
+
+### T1 · git 家族 → ui-product
+- **主件**：WorkspaceGitCommitControl（2 消费 workbench/TopToolbar + FilePanel）。
+- **解耦**：移植 `useGitCommitPanel` + `useWorkspaceGitSummaries`（→ IPC）为**注入 ports/DTO**；去 IPC 直调。
+- **随迁子件（不独立收割）**：WorkspaceGitBranchMenu · WorkspaceGitCreateBranchDialog · GitChangeStats（均纯 UI 态，跟家族迁）。
+- **领地**：workbench。
+
+### T2 · workspace 家族 → ui-product
+- **主件**：WorkspaceSessionControl（工作区选择器；2 消费 chat/EmptyState + switcher；纯 showcase 孪生 `WorkspaceSessionControlPreview` 已存）。
+- **解耦**：移植 `useWorkspaceSessionControlViewModel`（→ IPC）为注入 view-model port；注入 `useI18n`。
+- **随迁子件**：WorkspaceSessionFlyout · WorkspaceSessionAddButton（组合 BusinessCascadingMenu/TopBarControlFrame，跟家族迁）。
+- **领地**：chat / workspace。
+
+### T3 · ScheduleDraftFields → ui-product
+- **主件**：ScheduleDraftFields（2 面：ScheduledTaskComposerDialog + chat confirm card，自证可复用控件组）。
+- **解耦**：`rendererIpc.scheduler.generateScheduleRule`（NL→RRULE）→ **注入 rule-generation port**；注入 `useI18n`；
+  `../models/scheduleFormat` 域模型随迁；抬 `TasksPage.module.css`。
+- **领地**：tasks。
+
+### T4 · ConversationActionPort（解锁 IPC 卡 + worker-threads + 収口 pane → conversation-ui）
+- **FlaggedTaskSuggestionCard**：`rendererIpc.app.openWorkbenchWindow`（L87）。
+- **ScheduledTaskProposalCard**：`rendererIpc.scheduler.createScheduledTask`（L96）。
+- **worker-threads/\***：`loadWorkerThreadDetail`（L103）· `abortSubAgentWorker`（L66）· `relaySubAgentGuidance`（L70）；
+  `*.pure.ts`（presentation/timeline/detail 模型）已纯，随迁干净。
+- **ChatConversationPane（844L，批5 step5 収口件，最后切）**：`getGoalLifecycle`（L344/L355）· `updateGoalLifecycle`（L383）·
+  `provideExecutionGuidance`（L412）；10 消费含 App.tsx / surfaces。**门 = `ChatConversationState` 契约冻结 + ConversationActionPort 落地。**
+- **统一端口**：host 提供 ConversationActionPort 实现（镜像 package-map §四.A），包只声明端口；共 5 rendererIpc 站点（批5 step3）+ pane 4 站点（step5）+ worker-threads 3 站点。
+
+### T5 · conversation-blocks 注入面（解锁 bubbles/markdown/actions → conversation-ui）
+- **硬阻塞**：`messageBubbleRenderModel.ts` 模块级 `import { translateMessage } from '@/i18n'`（L23，用于 L604+）→ **改注入 i18n 解析器**
+  （package-map §三债务热区点名 = 抽包硬阻塞）。
+- **第二注入点**：`ModelPricingContext` + `ChatThinkingVisibilityContext`（AssistantMessageFooter/Segments 读 `@/runtime/pricing` + `@hooks/chat`）→ **render-slot/provider 端口**，host 留实现。
+
+### 壳残 · 无归宿（不升包，随 apps/desktop 退场 / inline / 删；仅列卫生动作）
+> 这些 census 标 stay-coupled 是「当前 store/IPC/hook 耦合」态，但 disposition = package-map §四.A 胶水 / §四.B-2 壳残，**零 intake**。
+
+- **sidebar/topbar 壳**：Sidebar（orchestrator）· SidebarSessionList · SidebarSessionRow · SidebarSessionSearchDialog · SidebarAccountMenu ·
+  SidebarHeader · SidebarRemoteSessions · CloudSignInDialog · **TopBar**（可复用 frame `TopBarControlFrame/AppShell` 已入包，本体是具体 app bar）·
+  **GlobalExternalAgentBridgeButton**（卫生：pervasive inline-style → CSS var 单源，§12.9）。
+- **RenderErrorBoundary 两 app-fallback**：AppShellRenderFailureResult · ChatMessageRenderFailureAlert（耦 useI18n / useCloudAccount.submitFeedback /
+  staleModuleRecovery）——boundary class 抽走后**留 app**。
+- **PermissionsSettingsActionButton → inline**：§12.5 一行转发（注入 onClick；它是已入包 ActionCardIconButton 的薄包装），**不收割**。
+
+---
+
+## 五、stay-provisional：「不抽随壳退场」名单
+
+> disposition = 无归宿、零 intake、随 apps/desktop 参考产品整体退场（package-map §四.B-2）。**注意两处勘误**：
+> P-0 家族随迁**不是退场**（跟 T1/T2 迁 ui-product）；P-2 归 @velaros/workbench **不是退场**（迁工作台产品包）。
+
+- **P-0 家族随迁（勘误，非退场）**：WorkspaceGitBranchMenu · WorkspaceGitCreateBranchDialog · GitChangeStats · WorkspaceSessionFlyout ·
+  WorkspaceSessionAddButton —— census 标 stay-provisional，实为**随 T1/T2 家族迁 ui-product**，单独不收割。
+- **P-1 死代码（收割前 verify + prune）**：ProviderModelSelectionControl（**0 消费，dead**）· ModelSelectionControl（showcase-only，
+  冗余一行 Select 包装仅加 placeholder，§12.5 删或 inline）。
+- **P-2 归 @velaros/workbench 产品包（非 @velaros/ui，非退场）**：QuickOpen · WorkbenchConsoleOutputLine —— 代表 **~55 个 import
+  `@velaros/workbench` 的 workbench 域 .tsx**（editor/git/terminal/chrome/files/project/embedded/aiChanges）；家 = @velaros/workbench（package-map 批9）。
+- **P-3 设置域页内容（随设置壳退场）**：ModelProviderConfigCard · AuxiliaryModelSettingsCard · ModelSettingsStatusBlock · DefaultEditorSelectRow ·
+  SystemPromptAppendField · ProjectDiscoveryRootsPanel · PermissionToggleCard · ToolCatalogPanel · RealtimeAudioSettingsCard（**代表全部 9 个 settings section**）·
+  SettingsTabsFrame · **SettingsSectionSearchPopover**（⚠ §12.9 违规：5 个 className 逃生口，**明确不收割**，是 AnchoredPopover+IconButton+Input 的本地组合）
+  —— 均为 @velaros/ui/product/layout/Settings kit + 域 hook 的单面组合，parent 接线 store，太域专用 + 单用。
+- **P-4 chat/task 域临时卡（随 chat 壳退场）**：GoalDockCard（goal 域，1 消费 Pane）· WorkspaceAutoApprovalNoticeCard（1 真实消费 + showcase，子件 router-coupled）·
+  ScheduledTaskList（tasks 页单用）· ScheduledTaskComposerDialog（956L 域 composer）—— 见跨区裁决（取单真实消费者 + 域语义 → 退场）。
+- **P-5 sidebar/onboarding/pet 壳件**：SidebarNavigation · SidebarSessionHeader（sidebar 家族单用）· DynamicGuideOverlay（onboarding 域，§12.2 待
+  非-onboarding 消费者出现前 hold；共享 `bubbleGeometry.ts` 纯几何是未来 coach-mark 能力层候选）· PetWindowPage（pet 页容器）。
+- **P-6 §四.B-2 污染区黑名单（零 intake，随 apps/desktop 退场，6 组覆盖 100+ 文件）**：
+  - `components/chat/composer/*` 全族（**35 文件，输入域非渲染域**，重 chatStore/draft-queue/IPC）。
+  - `components/chat/browser/*`（chrome header 控件 / panels / workspace stage，绑 browser-runtime + rendererIpc）。
+  - `features/chat/surfaces/**`（~4000 行 host 编排：ChatConversationSurface / ChatSpaceSwitcher / ChatWorkspaceStageChrome / ChatTopBarControls；
+    是 conversation-ui 的 **props 喂养方**，`build-ChatConversationState` 投影装配器，**绝不入包**）。
+  - `features/chat/crew-debug/` + `remote-session/`。
+  - `components/chat/panes/*`（ChatDebugPane / ChatLandingPane / **EmptyState**）+ `ChatWindow.tsx`（**EmptyState 折叠进 @velaros/ui Empty primitive，不另抽**）。
+  - `ChatContextUsageIndicator` + `ChatLaunchUsageSummary` + `features/chat/models/*`（顶栏用量件绑 usage/pricing runtime）。
+
+---
+
+## 落仓与互引
+
+- 本文挂进 [docs/readme.md](./readme.md) 第 2 区块「技术与架构」，与 [package-extraction-map.md](./package-extraction-map.md)（包边界/批次/intake）、
+  [kernel-contract.md](./kernel-contract.md) §12.9（形态封闭 UI 法条）、`features/componentLibrary/registry`（#22 活图鉴）互引。
+- **三文不互相推翻**：包边界/抽序以 package-map 与宪章为准；本文只在**组件粒度**落地收割清单与解耦工单。
+- **收割推进纪律**：任一批进 main 合并点必过一次全量 `friction`（45min）；每批完成后更新
+  [debt-census-2026-07.md](./debt-census-2026-07.md) §6 数字看板对应行（只准降），并把关掉的 §12.9 逃生口补成 arch-guard 棘轮。
