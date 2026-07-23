@@ -2,15 +2,17 @@ import electron from 'electron'
 
 import {
   type BrowserPageDriver,
-  type BrowserPageDriverPointerListener,
-  type BrowserPageDriverState,
   type BrowserPageScriptBuilder,
+  type BrowserPointerPoint,
   type BrowserTargetRefStore,
+  CdpInteractionEngine,
+  clampInteger,
+  clampZoomFactor,
+  DEFAULT_BROWSER_VIEWPORT,
   normalizeBrowserPressKeyOptions,
 } from '@velaros/browser-core'
-import { isArray, isBoolean, isEmpty, isNumber, isPlainObject, isString, toNullable,toOptional } from '@velaros/core'
+import { toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
@@ -19,7 +21,6 @@ import type {
   BrowserElementTargetHint,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
-  BrowserPageInspection,
   BrowserPagePreviewPointerEvent,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
@@ -28,51 +29,43 @@ import type {
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserSiteContext,
-  BrowserTargetActionEffect,
-  BrowserTargetActionEffectSnapshot,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
-  BrowserTargetActionTextDiff,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
-  BrowserViewportOptions,
-  BrowserViewportResult,
 } from '@velaros/core/types'
 
 import type { BrowserPageWaiter } from './BrowserPageWaiter'
-import {
-  type BrowserRuntimeKernel,
-  type BrowserRuntimePageDriverSession,
-  clampInteger,
-  clampZoomFactor,
-  type ExternalBrowserPageSession,
+import type {
+  BrowserRuntimeKernel,
+  BrowserRuntimePageDriverSession,
 } from './BrowserRuntimeInternals'
-import { type BrowserSession, DEFAULT_BROWSER_VIEWPORT } from './BrowserRuntimeTypes'
-
-interface BrowserPointerPoint {
-  x: number
-  y: number
-}
-
-interface BrowserTargetActionInternalEffectSnapshot extends BrowserTargetActionEffectSnapshot {
-  textSampleLines: string[]
-  textSampleTruncated: boolean
-}
-
-type BrowserTargetActionClickMode = 'dom' | 'coordinate'
-
-const BrowserTargetActionEffectSampleLineLimit = 200
+import type { BrowserSession } from './BrowserRuntimeTypes'
 
 /**
- * 交互域执行体：target action 与自愈、键鼠输入合成、坐标点击与拖拽、
- * 虚拟指针动画、viewport 与页面缩放。
+ * 交互域执行体（Electron 宿主）：embedded 分支（WebContents 输入合成、虚拟指针浮层、
+ * 缩放 HUD、目标高亮）+ 委托 external 核（`CdpInteractionEngine`）。
  *
- * 方法默认在 runtime 的 actionQueue 内被调用。
+ * 每个 public 方法先探 external 会话：命中 → `super`（driver 路径）；否则跑 embedded 分支。
+ * DUAL 分支逻辑逐字节原样保留，只把 external 半迁进 core。方法默认在 runtime 的
+ * actionQueue 内被调用。
  */
-export class BrowserInteractionEngine {
-  private readonly log = logRuntime.tag('BrowserInteractionEngine')
+export class BrowserInteractionEngine extends CdpInteractionEngine {
   /** 记录每个 WebContents 的最新页面内指针位置，用于绘制连续轨迹。 */
   private readonly pointerPositions = new Map<number, BrowserPointerPoint>()
+
+  constructor(
+    private readonly electronKernel: BrowserRuntimeKernel,
+    scripts: BrowserPageScriptBuilder,
+    private readonly pageWaiter: BrowserPageWaiter,
+    targetRefs: BrowserTargetRefStore,
+    onPreviewPointer?: LooseOptional<(
+      sessionId: string,
+      pointer: BrowserPagePreviewPointerEvent
+    ) => void>
+  ) {
+    super(electronKernel, scripts, targetRefs, onPreviewPointer)
+  }
 
   /** 会话关闭时清理该 WebContents 的指针轨迹状态。 */
   public clearPointerState(webContentsId: number): void {
@@ -84,89 +77,34 @@ export class BrowserInteractionEngine {
     this.pointerPositions.clear()
   }
 
-  constructor(
-    private readonly kernel: BrowserRuntimeKernel,
-    private readonly scripts: BrowserPageScriptBuilder,
-    private readonly pageWaiter: BrowserPageWaiter,
-    private readonly targetRefs: BrowserTargetRefStore,
-    private readonly onPreviewPointer?: LooseOptional<(
-      sessionId: string,
-      pointer: BrowserPagePreviewPointerEvent
-    ) => void>
-  ) {}
-
-  // ---- kernel 桥接:保持搬入方法体零改写 ----
-  private getExternalPageSession(sessionId: string): Nullable<ExternalBrowserPageSession> {
-    return this.kernel.getExternalPageSession(sessionId)
-  }
-
+  // ---- webview 专属 kernel 桥接 ----
   private getLivePageSessionUnlocked(
     sessionId: string,
     abortSignal?: AbortSignal
   ): Promise<BrowserSession> {
-    return this.kernel.getLivePageSession(sessionId, abortSignal)
+    return this.electronKernel.getLivePageSession(sessionId, abortSignal)
   }
 
   private getLivePageDriverSessionUnlocked(
     sessionId: string,
     abortSignal?: AbortSignal
   ): Promise<BrowserRuntimePageDriverSession> {
-    return this.kernel.getLivePageDriverSession(sessionId, abortSignal)
-  }
-
-  private refreshPageDriverSessionState(
-    sessionId: string,
-    pageSession: BrowserRuntimePageDriverSession,
-    fallbackUrl: string
-  ): Promise<BrowserPageDriverState> {
-    return this.kernel.refreshPageDriverSessionState(sessionId, pageSession, fallbackUrl)
+    return this.electronKernel.getLivePageDriverSession(sessionId, abortSignal)
   }
 
   private getPageDriver(sessionId: string, session: BrowserSession): BrowserPageDriver {
-    return this.kernel.wrapPageDriver(sessionId, session)
+    return this.electronKernel.wrapPageDriver(sessionId, session)
   }
 
   private resolveCurrentPageUrl(session: BrowserSession, fallbackUrl: string): string {
-    return this.kernel.resolveCurrentPageUrl(session, fallbackUrl)
+    return this.electronKernel.resolveCurrentPageUrl(session, fallbackUrl)
   }
 
-  private refreshExternalPageState(
-    sessionId: string,
-    session: ExternalBrowserPageSession,
-    fallbackUrl: string
-  ): Promise<BrowserPageDriverState> {
-    return this.kernel.refreshExternalPageState(sessionId, session, fallbackUrl)
+  private syncSessionSiteContext(sessionId: string, url: string): void {
+    this.electronKernel.syncSessionSiteContext(sessionId, url)
   }
 
-  private updateExternalPageStateFromInspection(
-    sessionId: string,
-    session: ExternalBrowserPageSession,
-    inspection: BrowserPageInspection
-  ): void {
-    this.kernel.updateExternalPageStateFromInspection(sessionId, session, inspection)
-  }
-
-  private syncExternalPageStateFromScriptResult(
-    sessionId: string,
-    session: ExternalBrowserPageSession,
-    result: unknown,
-    fallbackUrl: string
-  ): void {
-    this.kernel.syncExternalPageStateFromScriptResult(sessionId, session, result, fallbackUrl)
-  }
-
-  private delay(ms: number): Promise<void> {
-    return this.kernel.delay(ms)
-  }
-
-  /** 页面 URL 变化后同步 session 站点上下文（sessionManager 桥）。 */
-  private readonly sessionManager = {
-    syncSessionSiteContext: (sessionId: string, url: string): void =>
-      this.kernel.syncSessionSiteContext(sessionId, url),
-  }
-
-
-  public async performTargetAction(
+  public override async performTargetAction(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTargetActionOptions,
@@ -174,55 +112,7 @@ export class BrowserInteractionEngine {
   ): Promise<BrowserTargetActionResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const hydratedOptions = this.targetRefs.hydrate(sessionId, options)
-      const clickMode = this.resolveTargetActionClickMode(externalSession.driver, hydratedOptions)
-      const beforeEffectSnapshot = await this.captureTargetActionEffectSnapshot(
-        externalSession.driver
-      )
-      const initialActionResult =
-        await externalSession.driver.executeJavaScript<BrowserTargetActionResult>(
-          this.scripts.buildTargetActionScript(hydratedOptions, { clickMode }),
-          true
-        )
-      const healedActionResult = await this.selfHealTargetActionAfterNotFound({
-        sessionId,
-        driver: externalSession.driver,
-        options: hydratedOptions,
-        result: initialActionResult,
-        clickMode,
-        externalSession,
-      })
-      const actionResult = await this.dispatchCoordinateTargetActionIfNeeded({
-        sessionId,
-        externalSession,
-        driver: externalSession.driver,
-        options: hydratedOptions,
-        result: healedActionResult,
-      })
-      const state = await this.refreshExternalPageState(
-        sessionId,
-        externalSession,
-        actionResult.url || context.url
-      )
-      const afterEffectSnapshot = actionResult.matched
-        ? await this.captureTargetActionEffectSnapshot(externalSession.driver)
-        : null
-      const effect = this.buildTargetActionEffect(
-        beforeEffectSnapshot,
-        afterEffectSnapshot
-      )
-      if (actionResult.matched && options.action === 'click') {
-        this.targetRefs.clear(sessionId)
-      }
-
-      return {
-        ...actionResult,
-        url: state.url || actionResult.url || context.url,
-        effect: toOptional(effect),
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.performTargetAction(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const hydratedOptions = this.targetRefs.hydrate(sessionId, options)
@@ -270,7 +160,7 @@ export class BrowserInteractionEngine {
     const effect = this.buildTargetActionEffect(beforeEffectSnapshot, afterEffectSnapshot)
     const finalUrl = driver.getURL() || actionResult.url || context.url
     session.url = finalUrl
-    this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
+    this.syncSessionSiteContext(sessionId, finalUrl)
 
     return {
       ...actionResult,
@@ -280,347 +170,7 @@ export class BrowserInteractionEngine {
     }
   }
 
-  private async inspectPageForTargetActionSelfHeal(input: {
-    sessionId: string
-    driver: BrowserPageDriver
-    externalSession?: LooseOptional<ExternalBrowserPageSession>
-  }): Promise<BrowserPageInspection> {
-    const inspection = await input.driver.executeJavaScript<BrowserPageInspection>(
-      this.scripts.buildInspectionScript({
-        includeHtml: false,
-        maxTextChars: 2_000,
-        maxHtmlChars: 1_000,
-        maxElements: 120,
-      }),
-      true
-    )
-    this.targetRefs.storeInspection(input.sessionId, inspection)
-    if (input.externalSession) {
-      this.updateExternalPageStateFromInspection(input.sessionId, input.externalSession, inspection)
-    }
-
-    return inspection
-  }
-
-  private async selfHealTargetActionAfterNotFound(input: {
-    sessionId: string
-    driver: BrowserPageDriver
-    options: BrowserTargetActionOptions
-    result: BrowserTargetActionResult
-    clickMode: BrowserTargetActionClickMode
-    externalSession?: LooseOptional<ExternalBrowserPageSession>
-  }): Promise<BrowserTargetActionResult> {
-    if (input.result.matched || input.result.failureReason !== 'not-found') return input.result
-
-    const inspection = await this.inspectPageForTargetActionSelfHeal({
-      sessionId: input.sessionId,
-      driver: input.driver,
-      externalSession: input.externalSession,
-    })
-    const healedTarget = this.findSelfHealingTarget(input.options, inspection)
-    if (!healedTarget) return input.result
-
-    return input.driver.executeJavaScript<BrowserTargetActionResult>(
-      this.scripts.buildTargetActionScript({
-        ...input.options,
-        target: healedTarget,
-      }, {
-        clickMode: input.clickMode,
-      }),
-      true
-    )
-  }
-
-  private findSelfHealingTarget(
-    options: BrowserTargetActionOptions,
-    inspection: BrowserPageInspection
-  ): Nullable<BrowserElementTargetHint> {
-    const candidates: Array<{
-      target: BrowserElementTargetHint
-      priority: number
-      index: number
-    }> = []
-    let index = 0
-    const addTarget = (
-      target: Nullable<BrowserElementTargetHint>,
-      priority: number
-    ): void => {
-      if (!target) return
-      candidates.push({ target, priority, index })
-      index += 1
-    }
-
-    inspection.formFields.forEach((entry) => addTarget(entry.target, options.action === 'fill' ? 5 : 1))
-    inspection.actions.forEach((entry) => addTarget(entry.target, options.action === 'click' ? 5 : 2))
-    inspection.links.forEach((entry) => addTarget(entry.target, options.action === 'click' ? 3 : 1))
-
-    const ranked = candidates
-      .map((candidate) => ({
-        ...candidate,
-        score: this.scoreSelfHealingTarget(options.target, candidate.target) + candidate.priority,
-      }))
-      .filter((candidate) => candidate.score >= 8)
-      .sort((left, right) => right.score - left.score || left.index - right.index)
-
-    const best = ranked[0]?.target
-    if (!best || this.isSameBrowserTargetSelector(options.target, best)) return null
-
-    return best
-  }
-
-  private scoreSelfHealingTarget(
-    staleTarget: BrowserElementTargetHint,
-    freshTarget: BrowserElementTargetHint
-  ): number {
-    let score = 0
-    const staleRole = this.normalizeTargetMatchText(staleTarget.role)
-    const freshRole = this.normalizeTargetMatchText(freshTarget.role)
-    const staleText = this.normalizeTargetMatchText(staleTarget.text)
-    const freshText = this.normalizeTargetMatchText(freshTarget.text)
-    const staleName = this.normalizeTargetMatchText(staleTarget.name)
-    const freshName = this.normalizeTargetMatchText(freshTarget.name)
-
-    if (staleRole && freshRole && staleRole === freshRole) score += 3
-    if (staleText && freshText) {
-      score += staleText === freshText || freshText.includes(staleText) ? 8 : 0
-    }
-    if (staleName && freshName) {
-      score += staleName === freshName || freshName.includes(staleName) ? 6 : 0
-    }
-
-    for (const [key, value] of Object.entries(staleTarget.attributes)) {
-      const staleValue = this.normalizeTargetMatchText(value)
-      const freshValue = this.normalizeTargetMatchText(freshTarget.attributes[key])
-      if (staleValue && freshValue && staleValue === freshValue) score += 2
-    }
-
-    return score
-  }
-
-  private normalizeTargetMatchText(value: LooseOptional<string>): string {
-    return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
-  }
-
-  private isSameBrowserTargetSelector(
-    staleTarget: BrowserElementTargetHint,
-    freshTarget: BrowserElementTargetHint
-  ): boolean {
-    const staleCss = this.normalizeTargetMatchText(staleTarget.css)
-    const freshCss = this.normalizeTargetMatchText(freshTarget.css)
-    if (staleCss && freshCss && staleCss !== freshCss) return false
-
-    const staleRef = this.targetRefs.normalizeRef(staleTarget.ref)
-    const freshRef = this.targetRefs.normalizeRef(freshTarget.ref)
-    if (staleRef && freshRef && staleRef !== freshRef) return false
-
-    return !!staleCss && staleCss === freshCss
-  }
-
-  private async captureTargetActionEffectSnapshot(
-    driver: BrowserPageDriver
-  ): Promise<Nullable<BrowserTargetActionInternalEffectSnapshot>> {
-    try {
-      const value = await driver.executeJavaScript<unknown>(
-        this.scripts.buildActionEffectSnapshotScript()
-      )
-
-      return this.normalizeTargetActionEffectSnapshot(value)
-    } catch (error) {
-      this.log.debug('读取浏览器动作效果指纹失败', {
-        error: AppError.from(error).message,
-      })
-      return null
-    }
-  }
-
-  private normalizeTargetActionEffectSnapshot(
-    value: unknown
-  ): Nullable<BrowserTargetActionInternalEffectSnapshot> {
-    if (!isPlainObject(value)) return null
-    if (!isString(value.url)) return null
-    if (!isString(value.title)) return null
-    if (!isString(value.textHash)) return null
-    if (!isNumber(value.textLength)) return null
-    const textSampleLines = isArray(value.textSampleLines)
-      ? value.textSampleLines.filter(isString).slice(0, BrowserTargetActionEffectSampleLineLimit)
-      : []
-
-    return {
-      url: value.url,
-      title: value.title,
-      textHash: value.textHash,
-      textLength: Math.max(0, Math.round(value.textLength)),
-      textSampleLines,
-      textSampleTruncated: isBoolean(value.textSampleTruncated) ? value.textSampleTruncated : false,
-    }
-  }
-
-  private buildTargetActionEffect(
-    before: Nullable<BrowserTargetActionInternalEffectSnapshot>,
-    after: Nullable<BrowserTargetActionInternalEffectSnapshot>
-  ): Nullable<BrowserTargetActionEffect> {
-    if (!before || !after) return null
-
-    const textDiff = this.diffTargetActionTextSamples(before, after)
-
-    return {
-      observed: true,
-      urlChanged: before.url !== after.url,
-      titleChanged: before.title !== after.title,
-      textChanged: before.textHash !== after.textHash || before.textLength !== after.textLength,
-      textDiff,
-      before: this.toPublicTargetActionEffectSnapshot(before),
-      after: this.toPublicTargetActionEffectSnapshot(after),
-    }
-  }
-
-  private toPublicTargetActionEffectSnapshot(
-    snapshot: BrowserTargetActionInternalEffectSnapshot
-  ): BrowserTargetActionEffectSnapshot {
-    return {
-      url: snapshot.url,
-      title: snapshot.title,
-      textHash: snapshot.textHash,
-      textLength: snapshot.textLength,
-    }
-  }
-
-  private diffTargetActionTextSamples(
-    before: BrowserTargetActionInternalEffectSnapshot,
-    after: BrowserTargetActionInternalEffectSnapshot
-  ): BrowserTargetActionTextDiff {
-    const unchanged = this.countLongestCommonSubsequence(
-      before.textSampleLines,
-      after.textSampleLines
-    )
-    const additions = Math.max(0, after.textSampleLines.length - unchanged)
-    const removals = Math.max(0, before.textSampleLines.length - unchanged)
-
-    return {
-      changed: additions > 0 || removals > 0,
-      additions,
-      removals,
-      unchanged,
-      truncated: before.textSampleTruncated || after.textSampleTruncated,
-    }
-  }
-
-  private countLongestCommonSubsequence(before: string[], after: string[]): number {
-    if (isEmpty(before) || isEmpty(after)) return 0
-
-    let previous = Array.from({ length: after.length + 1 }, () => 0)
-    for (const beforeLine of before) {
-      const current = Array.from({ length: after.length + 1 }, () => 0)
-      after.forEach((afterLine, afterIndex) => {
-        current[afterIndex + 1] = beforeLine === afterLine
-          ? previous[afterIndex] + 1
-          : Math.max(previous[afterIndex + 1], current[afterIndex])
-      })
-      previous = current
-    }
-
-    return previous[after.length] ?? 0
-  }
-
-  private resolveTargetActionClickMode(
-    driver: BrowserPageDriver,
-    options: BrowserTargetActionOptions
-  ): BrowserTargetActionClickMode {
-    if (options.action !== 'click') return 'dom'
-    if (!driver.clickCoordinates) return 'dom'
-
-    return 'coordinate'
-  }
-
-  private async dispatchCoordinateTargetActionIfNeeded(input: {
-    sessionId: string
-    externalSession?: LooseOptional<ExternalBrowserPageSession>
-    driver: BrowserPageDriver
-    options: BrowserTargetActionOptions
-    result: BrowserTargetActionResult
-  }): Promise<BrowserTargetActionResult> {
-    if (input.options.action === 'hover') return this.dispatchCoordinateTargetHoverIfNeeded(input)
-    if (input.options.action !== 'click') return input.result
-    if (!input.result.matched || input.result.clickMethod !== 'coordinate') return input.result
-
-    const clickPoint = this.readTargetActionClickPoint(input.result.clickPoint)
-    if (!clickPoint || !input.driver.clickCoordinates) return {
-        ...input.result,
-        matched: false,
-        failureReason: 'not-interactable',
-      }
-
-    try {
-      await input.driver.clickCoordinates({
-        x: clickPoint.x,
-        y: clickPoint.y,
-        button: 'left',
-        clickCount: 1,
-        waitForNavigation: false,
-        onPointerEvent: input.externalSession
-          ? this.createPreviewPointerListener(input.sessionId, input.externalSession, 'click')
-          : undefined,
-      })
-
-      return input.result
-    } catch (error) {
-      this.log.debug('坐标目标点击失败，回退 DOM click', {
-        error: AppError.from(error).message,
-      })
-
-      return input.driver.executeJavaScript<BrowserTargetActionResult>(
-        this.scripts.buildTargetActionScript(input.options, { clickMode: 'dom' }),
-        true
-      )
-    }
-  }
-
-  private async dispatchCoordinateTargetHoverIfNeeded(input: {
-    sessionId: string
-    externalSession?: LooseOptional<ExternalBrowserPageSession>
-    driver: BrowserPageDriver
-    result: BrowserTargetActionResult
-  }): Promise<BrowserTargetActionResult> {
-    if (!input.result.matched || input.result.clickMethod !== 'coordinate') return input.result
-
-    const hoverPoint = this.readTargetActionClickPoint(input.result.clickPoint)
-    if (!hoverPoint || !input.driver.moveMouse) return {
-        ...input.result,
-        matched: false,
-        failureReason: 'not-interactable',
-      }
-
-    await input.driver.moveMouse({
-      x: hoverPoint.x,
-      y: hoverPoint.y,
-      onPointerEvent: input.externalSession
-        ? this.createPreviewPointerListener(input.sessionId, input.externalSession, 'hover')
-        : undefined,
-    })
-
-    return input.result
-  }
-
-  private readTargetActionClickPoint(
-    value: BrowserTargetActionResult['clickPoint']
-  ): Nullable<{ x: number; y: number }> {
-    return this.readBrowserPointerPoint(value)
-  }
-
-  private readBrowserPointerPoint(
-    value: Nullable<{ x: number; y: number }> | undefined
-  ): Nullable<{ x: number; y: number }> {
-    if (!value) return null
-    if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null
-
-    return {
-      x: Math.round(value.x),
-      y: Math.round(value.y),
-    }
-  }
-
-
-  public async typeText(
+  public override async typeText(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTypeTextOptions,
@@ -628,18 +178,7 @@ export class BrowserInteractionEngine {
   ): Promise<BrowserTypeTextResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      if (!externalSession.driver.typeText) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持文本输入。')
-      }
-      await externalSession.driver.typeText(options)
-      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-      return {
-        url: state.url || context.url,
-        textLength: options.text.length,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.typeText(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -652,34 +191,17 @@ export class BrowserInteractionEngine {
     }
   }
 
-
-  public async pressKey(
+  public override async pressKey(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPressKeyOptions,
     abortSignal?: AbortSignal
   ): Promise<BrowserPressKeyResult> {
     abortSignal?.throwIfAborted()
-    const normalized = normalizeBrowserPressKeyOptions(options)
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      if (!externalSession.driver.pressKey) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持键盘输入。')
-      }
-      const repeat = clampInteger(normalized.repeat, 1, 50, 1)
-      await externalSession.driver.pressKey({
-        ...normalized,
-        repeat,
-      })
-      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-      return {
-        url: state.url || context.url,
-        key: options.key,
-        repeat,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.pressKey(sessionId, context, options, abortSignal)
 
+    const normalized = normalizeBrowserPressKeyOptions(options)
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const repeat = clampInteger(normalized.repeat, 1, 50, 1)
     const modifiers = normalized.modifiers ?? []
@@ -705,7 +227,7 @@ export class BrowserInteractionEngine {
 
     const finalUrl = this.resolveCurrentPageUrl(session, context.url)
     session.url = finalUrl
-    this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
+    this.syncSessionSiteContext(sessionId, finalUrl)
 
     return {
       url: finalUrl,
@@ -715,8 +237,7 @@ export class BrowserInteractionEngine {
     }
   }
 
-
-  public async clickCoordinates(
+  public override async clickCoordinates(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserClickCoordinatesOptions,
@@ -724,35 +245,7 @@ export class BrowserInteractionEngine {
   ): Promise<BrowserClickCoordinatesResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      if (!externalSession.driver.clickCoordinates) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持坐标点击。')
-      }
-      const point = this.clampExternalViewportPoint(options.x, options.y)
-      const button = options.button ?? 'left'
-      const clickCount = clampInteger(options.clickCount, 1, 5, 1)
-      await externalSession.driver.clickCoordinates({
-        ...options,
-        x: point.x,
-        y: point.y,
-        button,
-        clickCount,
-        onPointerEvent: this.createPreviewPointerListener(
-          sessionId,
-          externalSession,
-          'click'
-        ),
-      })
-      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-      return {
-        url: state.url || context.url,
-        x: point.x,
-        y: point.y,
-        button,
-        clickCount,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.clickCoordinates(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const point = await this.clampViewportPoint(session, options.x, options.y)
@@ -781,7 +274,7 @@ export class BrowserInteractionEngine {
 
     const finalUrl = this.resolveCurrentPageUrl(session, context.url)
     session.url = finalUrl
-    this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
+    this.syncSessionSiteContext(sessionId, finalUrl)
 
     return {
       url: finalUrl,
@@ -793,8 +286,7 @@ export class BrowserInteractionEngine {
     }
   }
 
-
-  public async dragTargets(
+  public override async dragTargets(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserDragOptions,
@@ -803,50 +295,22 @@ export class BrowserInteractionEngine {
     abortSignal?.throwIfAborted()
     const steps = clampInteger(options.steps, 1, 60, 10)
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) return this.dragTargetsWithDriver({
-        sessionId,
-        context,
-        driver: externalSession.driver,
-        options,
-        steps,
-        externalSession,
-      })
+    if (externalSession) return super.dragTargets(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const driver = this.getPageDriver(sessionId, session)
 
-    return this.dragTargetsWithDriver({
-      sessionId,
-      context,
-      driver,
-      options,
-      steps,
-      session,
-      abortSignal,
-    })
-  }
-
-  private async dragTargetsWithDriver(input: {
-    sessionId: string
-    context: BrowserSiteContext
-    driver: BrowserPageDriver
-    options: BrowserDragOptions
-    steps: number
-    session?: BrowserSession
-    externalSession?: ExternalBrowserPageSession
-    abortSignal?: AbortSignal
-  }): Promise<BrowserDragResult> {
-    if (!input.driver.dragCoordinates) {
+    if (!driver.dragCoordinates) {
       throw new AppError('VALIDATION', '当前浏览器 driver 不支持拖拽。')
     }
 
-    const resolved = await input.driver.executeJavaScript<BrowserDragResult>(
-      this.scripts.buildDragTargetScript(input.options),
+    const resolved = await driver.executeJavaScript<BrowserDragResult>(
+      this.scripts.buildDragTargetScript(options),
       true
     )
     if (!resolved.matched) return {
         ...resolved,
-        steps: input.steps,
+        steps,
         capturedAt: Date.now(),
       }
 
@@ -855,49 +319,33 @@ export class BrowserInteractionEngine {
     if (!sourcePoint || !targetPoint) return {
         ...resolved,
         matched: false,
-        startX: toNullable(sourcePoint?.x),
-        startY: toNullable(sourcePoint?.y),
-        endX: toNullable(targetPoint?.x),
-        endY: toNullable(targetPoint?.y),
-        steps: input.steps,
+        startX: sourcePoint ? sourcePoint.x : null,
+        startY: sourcePoint ? sourcePoint.y : null,
+        endX: targetPoint ? targetPoint.x : null,
+        endY: targetPoint ? targetPoint.y : null,
+        steps,
         failureReason: 'not-interactable',
         capturedAt: Date.now(),
       }
 
-    const source = input.session
-      ? await this.clampViewportPoint(input.session, sourcePoint.x, sourcePoint.y)
-      : this.clampExternalViewportPoint(sourcePoint.x, sourcePoint.y)
-    const target = input.session
-      ? await this.clampViewportPoint(input.session, targetPoint.x, targetPoint.y)
-      : this.clampExternalViewportPoint(targetPoint.x, targetPoint.y)
+    const source = await this.clampViewportPoint(session, sourcePoint.x, sourcePoint.y)
+    const target = await this.clampViewportPoint(session, targetPoint.x, targetPoint.y)
 
-    await input.driver.dragCoordinates({
+    await driver.dragCoordinates({
       startX: source.x,
       startY: source.y,
       endX: target.x,
       endY: target.y,
-      steps: input.steps,
-      onPointerEvent: input.externalSession
-        ? this.createPreviewPointerListener(input.sessionId, input.externalSession, 'drag')
-        : undefined,
+      steps,
     })
 
-    if (input.session && input.options.waitForNavigation) {
-      await this.pageWaiter.waitForTargetActionToSettle(input.session.webContents, input.abortSignal)
+    if (options.waitForNavigation) {
+      await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
     }
 
-    const state = input.externalSession
-      ? await this.refreshExternalPageState(
-        input.sessionId,
-        input.externalSession,
-        resolved.url || input.context.url
-      )
-      : null
-    const finalUrl = state?.url || input.driver.getURL() || resolved.url || input.context.url
-    if (input.session) {
-      input.session.url = finalUrl
-      this.sessionManager.syncSessionSiteContext(input.sessionId, finalUrl)
-    }
+    const finalUrl = driver.getURL() || resolved.url || context.url
+    session.url = finalUrl
+    this.syncSessionSiteContext(sessionId, finalUrl)
 
     return {
       ...resolved,
@@ -906,14 +354,13 @@ export class BrowserInteractionEngine {
       startY: source.y,
       endX: target.x,
       endY: target.y,
-      steps: input.steps,
+      steps,
       failureReason: null,
       capturedAt: Date.now(),
     }
   }
 
-
-  public async moveMouse(
+  public override async moveMouse(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserMoveMouseOptions,
@@ -921,27 +368,7 @@ export class BrowserInteractionEngine {
   ): Promise<BrowserMoveMouseResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      if (!externalSession.driver.moveMouse) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持鼠标移动。')
-      }
-      const point = this.clampExternalViewportPoint(options.x, options.y)
-      await externalSession.driver.moveMouse({
-        ...point,
-        onPointerEvent: this.createPreviewPointerListener(
-          sessionId,
-          externalSession,
-          'move'
-        ),
-      })
-      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-      return {
-        url: state.url || context.url,
-        x: point.x,
-        y: point.y,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.moveMouse(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const point = await this.clampViewportPoint(session, options.x, options.y)
@@ -995,38 +422,6 @@ export class BrowserInteractionEngine {
     return {
       x: clampInteger(x, 0, maxX, 0),
       y: clampInteger(y, 0, maxY, 0),
-    }
-  }
-
-  private clampExternalViewportPoint(x: number, y: number): BrowserPointerPoint {
-    return {
-      x: clampInteger(x, 0, 32_000, 0),
-      y: clampInteger(y, 0, 32_000, 0),
-    }
-  }
-
-  private createPreviewPointerListener(
-    sessionId: string,
-    externalSession: ExternalBrowserPageSession,
-    action: BrowserPagePreviewPointerEvent['action']
-  ): BrowserPageDriverPointerListener {
-    const viewport = externalSession.viewport ?? DEFAULT_BROWSER_VIEWPORT
-    const width = Math.max(1, viewport.width)
-    const height = Math.max(1, viewport.height)
-
-    return (event): void => {
-      const x = Math.max(0, Math.min(width - 1, Math.round(event.x)))
-      const y = Math.max(0, Math.min(height - 1, Math.round(event.y)))
-      this.onPreviewPointer?.(sessionId, {
-        x,
-        y,
-        xRatio: Math.min(1, Math.max(0, x / width)),
-        yRatio: Math.min(1, Math.max(0, y / height)),
-        action,
-        phase: event.phase,
-        button: toNullable(event.button),
-        capturedAt: Date.now(),
-      })
     }
   }
 
@@ -1257,34 +652,7 @@ export class BrowserInteractionEngine {
     }
   }
 
-
-  public async setViewport(
-    sessionId: string,
-    context: BrowserSiteContext,
-    options: BrowserViewportOptions,
-    abortSignal?: AbortSignal
-  ): Promise<BrowserViewportResult> {
-    abortSignal?.throwIfAborted()
-    const width = clampInteger(options.width, 320, 3840, DEFAULT_BROWSER_VIEWPORT.width)
-    const height = clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height)
-    const pageSession = await this.getLivePageDriverSessionUnlocked(sessionId, abortSignal)
-    if (!pageSession.driver.setViewport) {
-      throw new AppError('VALIDATION', '当前浏览器 driver 不支持 viewport 调整。')
-    }
-
-    await pageSession.driver.setViewport({ width, height })
-    const state = await this.refreshPageDriverSessionState(sessionId, pageSession, context.url)
-
-    return {
-      url: state.url || context.url,
-      width,
-      height,
-      capturedAt: Date.now(),
-    }
-  }
-
-
-  public async setPageZoom(
+  public override async setPageZoom(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageZoomOptions,
@@ -1337,33 +705,6 @@ export class BrowserInteractionEngine {
       })
       return fallback
     }
-  }
-
-  private resolvePageZoomFactor(
-    options: BrowserPageZoomOptions,
-    currentZoomFactor: number
-  ): number {
-    const step = this.clampZoomStep(options.step, 0.1)
-
-    switch (options.action) {
-      case 'in':
-        return clampZoomFactor(currentZoomFactor + step, 1)
-      case 'out':
-        return clampZoomFactor(currentZoomFactor - step, 1)
-      case 'reset':
-        return 1
-      case 'set':
-        return clampZoomFactor(options.zoomFactor, 1)
-      default:
-        return currentZoomFactor
-    }
-  }
-
-  private clampZoomStep(value: number | undefined, fallback: number): number {
-    if (!Number.isFinite(value)) return fallback
-
-    const normalized = Math.round((value as number) * 100) / 100
-    return Math.min(Math.max(normalized, 0.05), 0.5)
   }
 
   private async showPageZoomHud(session: BrowserSession, zoomFactor: number): Promise<void> {
@@ -1419,8 +760,7 @@ export class BrowserInteractionEngine {
 })()`
   }
 
-
-  public async scrollPage(
+  public override async scrollPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageScrollOptions = {},
@@ -1428,14 +768,7 @@ export class BrowserInteractionEngine {
   ): Promise<BrowserPageScrollResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<BrowserPageScrollResult>(
-        this.scripts.buildScrollScript(options),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-      return result
-    }
+    if (externalSession) return super.scrollPage(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -1445,5 +778,4 @@ export class BrowserInteractionEngine {
       true
     ) as Promise<BrowserPageScrollResult>
   }
-
 }

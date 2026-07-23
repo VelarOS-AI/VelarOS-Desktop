@@ -13,6 +13,12 @@ import type {
   BrowserPageDriverState,
 } from './BrowserPageDriver'
 
+/** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */
+export const DEFAULT_BROWSER_VIEWPORT = {
+  width: 1365,
+  height: 768,
+} as const
+
 /**
  * 浏览器运行时的 host 无关内部协作契约。
  *

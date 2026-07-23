@@ -42,6 +42,11 @@ export interface CdpExternalBrowserSession {
   dispose(): void
 }
 
+/** 启动/接入外部浏览器并返回 page-level CDP driver 的 host 无关 launcher 面。 */
+export interface BrowserExternalPageLauncher {
+  launch(options?: CdpExternalBrowserLaunchOptions): Promise<CdpExternalBrowserSession>
+}
+
 export interface CdpExternalBrowserLauncherDependencies {
   spawn?: LooseOptional<CdpExternalBrowserSpawn>
   existsSync?: LooseOptional<(path: string) => boolean>

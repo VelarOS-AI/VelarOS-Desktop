@@ -4,6 +4,7 @@ import type {
   CdpExternalBrowserLaunchOptions,
   CdpExternalBrowserSession,
 } from '@velaros/browser-core'
+import { DEFAULT_BROWSER_VIEWPORT } from '@velaros/browser-core'
 import type {
   BrowserNavigationHistoryRestore,
   BrowserPageDiagnosticEntry,
@@ -14,11 +15,7 @@ import type {
 
 import type { BrowserPageDriverFactory } from './ElectronWebContentsBrowserPageDriver'
 
-/** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */
-export const DEFAULT_BROWSER_VIEWPORT = {
-  width: 1365,
-  height: 768,
-} as const
+export { DEFAULT_BROWSER_VIEWPORT }
 
 /** 单个浏览器会话的主进程状态。 */
 export interface BrowserSession {

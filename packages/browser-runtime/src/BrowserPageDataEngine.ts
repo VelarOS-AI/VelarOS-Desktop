@@ -5,19 +5,18 @@ import electron from 'electron'
 
 import {
   type BrowserPageDriver,
-  type BrowserPageDriverCookie,
-  type BrowserPageDriverState,
   type BrowserPageScriptBuilder,
   type BrowserTargetRefStore,
+  CdpPageDataEngine,
+  clampInteger,
+  readFiniteNumber,
+  resolveWorkspaceFilePath,
 } from '@velaros/browser-core'
-import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNonBlankString, isNotNull, isNumber, isPlainObject, isString, isTrue, optionalWhen, toNullable,toOptional } from '@velaros/core'
+import { isFalse, isNumber, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserElementQueryOptions,
   BrowserElementQueryResult,
-  BrowserEmulationOptions,
-  BrowserEmulationResult,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserExportPagePdfOptions,
@@ -29,14 +28,6 @@ import type {
   BrowserListMediaSourcesResult,
   BrowserListPageResourcesOptions,
   BrowserListPageResourcesResult,
-  BrowserMediaSourceItem,
-  BrowserNetworkControlOptions,
-  BrowserNetworkControlResult,
-  BrowserNetworkRequestDetailsOptions,
-  BrowserNetworkRequestDetailsResult,
-  BrowserNetworkResponseBodyOptions,
-  BrowserNetworkResponseBodyResult,
-  BrowserOriginStorage,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
   BrowserPageInspection,
@@ -45,7 +36,6 @@ import type {
   BrowserPageWaitOptions,
   BrowserPageWaitResult,
   BrowserSiteContext,
-  BrowserStorageEntry,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
   BrowserWaitForSelectorOptions,
@@ -55,15 +45,7 @@ import type {
 import type { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import type { BrowserInteractionEngine } from './BrowserInteractionEngine'
 import type { BrowserPageWaiter } from './BrowserPageWaiter'
-import {
-  type BrowserRuntimeKernel,
-  clampInteger,
-  type ExternalBrowserPageSession,
-  readBoundedString,
-  readFiniteNumber,
-  resolveExternalPageUrl,
-  resolveWorkspaceFilePath,
-} from './BrowserRuntimeInternals'
+import type { BrowserRuntimeKernel } from './BrowserRuntimeInternals'
 import type { BrowserSession } from './BrowserRuntimeTypes'
 
 type ElectronNetFetchOptions = Parameters<typeof electron.net.fetch>[1] & {
@@ -72,73 +54,42 @@ type ElectronNetFetchOptions = Parameters<typeof electron.net.fetch>[1] & {
 
 const DefaultFetchResourceMaxBytes = 50 * 1024 * 1024
 
-const DefaultListMediaSourcesLimit = 80
-
 /**
- * 页面数据域执行体：页面检查与元素查询、脚本评估、存储/cookie 读取、
- * 网络数据与环境模拟、媒体与资源清单、诊断摘要、上传与 PDF 导出、页面等待。
+ * 页面数据域执行体（Electron 宿主）：embedded 分支（webContents 脚本执行、electron.net.fetch、
+ * webContents.debugger 上传、诊断合并、PDF 打印）+ 委托 external 核（`CdpPageDataEngine`）。
  *
+ * 每个 public 方法先探 external 会话：命中 → `super`（driver 路径）；否则跑 embedded 分支。
  * 方法默认在 runtime 的 actionQueue 内被调用。
  */
-export class BrowserPageDataEngine {
-  private readonly log = logRuntime.tag('BrowserPageDataEngine')
-
+export class BrowserPageDataEngine extends CdpPageDataEngine {
   constructor(
-    private readonly kernel: BrowserRuntimeKernel,
-    private readonly scripts: BrowserPageScriptBuilder,
+    private readonly electronKernel: BrowserRuntimeKernel,
+    scripts: BrowserPageScriptBuilder,
     private readonly pageWaiter: BrowserPageWaiter,
-    private readonly diagnostics: BrowserDiagnosticsRecorder,
-    private readonly targetRefs: BrowserTargetRefStore,
+    private readonly diagnosticsRecorder: BrowserDiagnosticsRecorder,
+    targetRefs: BrowserTargetRefStore,
     private readonly interaction: BrowserInteractionEngine
-  ) {}
-
-  // ---- kernel 桥接:保持搬入方法体零改写 ----
-  private getExternalPageSession(sessionId: string): Nullable<ExternalBrowserPageSession> {
-    return this.kernel.getExternalPageSession(sessionId)
+  ) {
+    super(electronKernel, scripts, targetRefs, diagnosticsRecorder)
   }
 
+  // ---- webview 专属 kernel 桥接 ----
   private getLivePageSessionUnlocked(
     sessionId: string,
     abortSignal?: AbortSignal
   ): Promise<BrowserSession> {
-    return this.kernel.getLivePageSession(sessionId, abortSignal)
+    return this.electronKernel.getLivePageSession(sessionId, abortSignal)
   }
 
   private getPageDriver(sessionId: string, session: BrowserSession): BrowserPageDriver {
-    return this.kernel.wrapPageDriver(sessionId, session)
+    return this.electronKernel.wrapPageDriver(sessionId, session)
   }
 
   private resolveCurrentPageUrl(session: BrowserSession, fallbackUrl: string): string {
-    return this.kernel.resolveCurrentPageUrl(session, fallbackUrl)
+    return this.electronKernel.resolveCurrentPageUrl(session, fallbackUrl)
   }
 
-  private refreshExternalPageState(
-    sessionId: string,
-    session: ExternalBrowserPageSession,
-    fallbackUrl: string
-  ): Promise<BrowserPageDriverState> {
-    return this.kernel.refreshExternalPageState(sessionId, session, fallbackUrl)
-  }
-
-  private updateExternalPageStateFromInspection(
-    sessionId: string,
-    session: ExternalBrowserPageSession,
-    inspection: BrowserPageInspection
-  ): void {
-    this.kernel.updateExternalPageStateFromInspection(sessionId, session, inspection)
-  }
-
-  private syncExternalPageStateFromScriptResult(
-    sessionId: string,
-    session: ExternalBrowserPageSession,
-    result: unknown,
-    fallbackUrl: string
-  ): void {
-    this.kernel.syncExternalPageStateFromScriptResult(sessionId, session, result, fallbackUrl)
-  }
-
-
-  public async inspectPage(
+  public override async inspectPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserInspectPageOptions = {},
@@ -146,21 +97,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserPageInspection> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const inspection = await externalSession.driver.executeJavaScript<BrowserPageInspection>(
-        this.scripts.buildInspectionScript({
-          includeHtml: !!options.includeHtml,
-          maxTextChars: options.maxTextChars ?? 20_000,
-          maxHtmlChars: options.maxHtmlChars ?? 30_000,
-          maxElements: options.maxElements ?? 80,
-          ignoreSelectors: options.ignoreSelectors,
-        }),
-        true
-      )
-      this.targetRefs.storeInspection(sessionId, inspection)
-      this.updateExternalPageStateFromInspection(sessionId, externalSession, inspection)
-      return inspection
-    }
+    if (externalSession) return super.inspectPage(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
@@ -190,8 +127,7 @@ export class BrowserPageDataEngine {
     return inspection
   }
 
-
-  public async queryElements(
+  public override async queryElements(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserElementQueryOptions,
@@ -199,14 +135,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserElementQueryResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<BrowserElementQueryResult>(
-        this.scripts.buildElementQueryScript(options),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-      return result
-    }
+    if (externalSession) return super.queryElements(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -233,8 +162,7 @@ export class BrowserPageDataEngine {
     return result
   }
 
-
-  public async evaluateScript(
+  public override async evaluateScript(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserEvaluateScriptOptions,
@@ -242,14 +170,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserEvaluateScriptResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<BrowserEvaluateScriptResult>(
-        this.scripts.buildEvaluateScript(options),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-      return result
-    }
+    if (externalSession) return super.evaluateScript(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -259,8 +180,7 @@ export class BrowserPageDataEngine {
     ) as Promise<BrowserEvaluateScriptResult>
   }
 
-
-  public async readPageStorage(
+  public override async readPageStorage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageStorageOptions = {},
@@ -268,30 +188,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserPageStorageResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<BrowserPageStorageResult>(
-        this.scripts.buildPageStorageScript(options),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-      const origins = await this.readExternalStorageOrigins(externalSession, options)
-      if (options.includeCookies && externalSession.driver.readCookies) {
-        const cookies = await this.readExternalBrowserCookies(
-          externalSession,
-          options,
-          result.cookies ?? []
-        )
-        return {
-          ...result,
-          origins: toOptional(origins),
-          cookies,
-        }
-      }
-      return {
-        ...result,
-        origins: toOptional(origins),
-      }
-    }
+    if (externalSession) return super.readPageStorage(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -301,117 +198,7 @@ export class BrowserPageDataEngine {
     ) as Promise<BrowserPageStorageResult>
   }
 
-  private async readExternalStorageOrigins(
-    externalSession: ExternalBrowserPageSession,
-    options: BrowserPageStorageOptions
-  ): Promise<Nullable<BrowserOriginStorage[]>> {
-    if (options.storageScope !== 'all-origins' || !externalSession.driver.readStorageOrigins) return null
-
-    try {
-      const limit = clampInteger(options.limit, 1, 300, 100)
-      const maxValueChars = clampInteger(options.maxValueChars, 1, 50_000, 4_000)
-      return await externalSession.driver.readStorageOrigins({
-        includeLocalStorage: options.includeLocalStorage ?? true,
-        includeSessionStorage: options.includeSessionStorage ?? true,
-        limit,
-        maxValueChars,
-      })
-    } catch (error) {
-      this.log.debug('读取外部浏览器跨 origin storage 失败，回退当前页面 storage', {
-        error: AppError.from(error).message,
-      })
-      return null
-    }
-  }
-
-  private async readExternalBrowserCookies(
-    externalSession: ExternalBrowserPageSession,
-    options: BrowserPageStorageOptions,
-    fallbackCookies: BrowserStorageEntry[]
-  ): Promise<BrowserStorageEntry[]> {
-    if (!externalSession.driver.readCookies) return fallbackCookies
-
-    try {
-      const limit = clampInteger(options.limit, 1, 300, 100)
-      const maxValueChars = clampInteger(options.maxValueChars, 1, 50_000, 4_000)
-      const cookies = await externalSession.driver.readCookies({
-        scope: options.cookieScope ?? 'current-url',
-      })
-      return cookies
-        .map((cookie) => this.mapExternalCookieToStorageEntry(cookie, maxValueChars))
-        .filter((entry): entry is BrowserStorageEntry => Boolean(entry))
-        .slice(0, limit)
-    } catch (error) {
-      this.log.debug('读取外部浏览器 cookie jar 失败，回退页面脚本 cookie', {
-        error: AppError.from(error).message,
-      })
-      return fallbackCookies
-    }
-  }
-
-  private mapExternalCookieToStorageEntry(
-    cookie: BrowserPageDriverCookie,
-    maxValueChars: number
-  ): Nullable<BrowserStorageEntry> {
-    const name = cookie.name.trim()
-    if (!name) return null
-
-    const value = String(cookie.value ?? '')
-    const details = this.buildExternalCookieDetails(cookie)
-    const detailKeys = Object.keys(details)
-    return {
-      name,
-      value: value.length > maxValueChars ? value.slice(0, maxValueChars) : value,
-      valueTruncated: value.length > maxValueChars,
-      ...(!isEmpty(detailKeys) ? { details } : {}),
-    }
-  }
-
-  private buildExternalCookieDetails(cookie: BrowserPageDriverCookie): Record<string, unknown> {
-    const details: Record<string, unknown> = {}
-    this.assignCookieStringDetail(details, 'domain', cookie.domain)
-    this.assignCookieStringDetail(details, 'path', cookie.path)
-    this.assignCookieNumberDetail(details, 'expires', cookie.expires)
-    this.assignCookieNumberDetail(details, 'size', cookie.size)
-    this.assignCookieBooleanDetail(details, 'httpOnly', cookie.httpOnly)
-    this.assignCookieBooleanDetail(details, 'secure', cookie.secure)
-    this.assignCookieBooleanDetail(details, 'session', cookie.session)
-    this.assignCookieStringDetail(details, 'sameSite', cookie.sameSite)
-    return details
-  }
-
-  private assignCookieStringDetail(
-    details: Record<string, unknown>,
-    key: string,
-    value: LooseOptional<string>
-  ): void {
-    if (isNonBlankString(value)) {
-      details[key] = value
-    }
-  }
-
-  private assignCookieNumberDetail(
-    details: Record<string, unknown>,
-    key: string,
-    value: LooseOptional<number>
-  ): void {
-    if (isFiniteNumber(value)) {
-      details[key] = value
-    }
-  }
-
-  private assignCookieBooleanDetail(
-    details: Record<string, unknown>,
-    key: string,
-    value: LooseOptional<boolean>
-  ): void {
-    if (isBoolean(value)) {
-      details[key] = value
-    }
-  }
-
-
-  public async fetchResource(
+  public override async fetchResource(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserFetchResourceOptions,
@@ -421,56 +208,7 @@ export class BrowserPageDataEngine {
     const externalSession = this.getExternalPageSession(sessionId)
     const targetUrl = this.normalizeFetchResourceUrl(options.url)
     const artifactPath = resolveWorkspaceFilePath(context.workspaceRoot, options.savePath)
-    if (externalSession) {
-      if (!externalSession.driver.fetchResource) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持资源抓取。')
-      }
-      const referer =
-        options.referer?.trim() || resolveExternalPageUrl(externalSession, context.url)
-      const response = await externalSession.driver.fetchResource({
-        url: targetUrl,
-        referer,
-      })
-      const status = response.status
-      if (!response.ok) {
-        throw new AppError('VALIDATION', `资源下载失败：HTTP ${status}`, undefined, {
-          url: targetUrl,
-          status,
-        })
-      }
-      if (
-        isFiniteNumber(response.contentLength) &&
-        response.contentLength > DefaultFetchResourceMaxBytes
-      ) {
-        throw new AppError(
-          'VALIDATION',
-          `资源过大（${response.contentLength} 字节），超过 ${DefaultFetchResourceMaxBytes} 字节上限。`,
-          undefined,
-          { url: targetUrl, bytes: response.contentLength }
-        )
-      }
-      if (response.bytes.byteLength > DefaultFetchResourceMaxBytes) {
-        throw new AppError(
-          'VALIDATION',
-          `资源过大（${response.bytes.byteLength} 字节），超过 ${DefaultFetchResourceMaxBytes} 字节上限。`,
-          undefined,
-          { url: targetUrl, bytes: response.bytes.byteLength }
-        )
-      }
-
-      await mkdir(dirname(artifactPath.path), { recursive: true })
-      await writeFile(artifactPath.path, response.bytes)
-
-      return {
-        url: targetUrl,
-        path: artifactPath.path,
-        relativePath: artifactPath.relativePath,
-        mimeType: response.mimeType,
-        bytes: response.bytes.byteLength,
-        status,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.fetchResource(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const referer =
@@ -529,30 +267,7 @@ export class BrowserPageDataEngine {
     }
   }
 
-  private normalizeFetchResourceUrl(rawUrl: string): string {
-    const trimmed = rawUrl.trim()
-    if (!trimmed) {
-      throw new AppError('VALIDATION', 'url 不能为空。')
-    }
-
-    let parsed: URL
-    try {
-      parsed = new URL(trimmed)
-    } catch (error) {
-      throw new AppError('VALIDATION', `无效的资源 URL：${rawUrl}`, error)
-    }
-
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new AppError('VALIDATION', '仅支持 http(s) 资源 URL。', undefined, {
-        protocol: parsed.protocol,
-      })
-    }
-
-    return parsed.toString()
-  }
-
-
-  public async listMediaSources(
+  public override async listMediaSources(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserListMediaSourcesOptions = {},
@@ -560,30 +275,10 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserListMediaSourcesResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    const limit = clampInteger(options.limit, 1, 200, DefaultListMediaSourcesLimit)
+    const limit = clampInteger(options.limit, 1, 200, 80)
     const includeDataUrls = !!options.includeDataUrls
     const includeBlobUrls = !!options.includeBlobUrls
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<{
-        items?: unknown
-        truncated?: boolean
-      }>(
-        this.scripts.buildListMediaSourcesScript({
-          limit,
-          includeDataUrls,
-          includeBlobUrls,
-        }),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-
-      return {
-        url: resolveExternalPageUrl(externalSession, context.url),
-        items: this.normalizeMediaSourceItems(result.items),
-        truncated: !!result.truncated,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.listMediaSources(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -604,37 +299,7 @@ export class BrowserPageDataEngine {
     }
   }
 
-  private normalizeMediaSourceItems(value: unknown): BrowserMediaSourceItem[] {
-    if (!isArray(value)) return []
-
-    return value
-      .map((item): Nullable<BrowserMediaSourceItem> => {
-        if (!isPlainObject(item) || !isString(item.url)) return null
-
-        const kind = item.kind
-        const normalizedKind =
-          kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'other'
-            ? kind
-            : 'other'
-
-        return {
-          kind: normalizedKind,
-          url: item.url,
-          fetchable: isTrue(item.fetchable),
-          tagName: readBoundedString(item.tagName, 32),
-          attribute: readBoundedString(item.attribute, 32),
-          alt: readBoundedString(item.alt, 240),
-          width: optionalWhen(isFiniteNumber, item.width) ? Math.round(item.width as number) : null,
-          height: optionalWhen(isFiniteNumber, item.height)
-            ? Math.round(item.height as number)
-            : null,
-        }
-      })
-      .filter((entry): entry is BrowserMediaSourceItem => !!entry)
-  }
-
-
-  public async listPageResources(
+  public override async listPageResources(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserListPageResourcesOptions = {},
@@ -644,26 +309,7 @@ export class BrowserPageDataEngine {
     const externalSession = this.getExternalPageSession(sessionId)
     const limit = clampInteger(options.limit, 1, 500, 120)
     const includeIframes = !isFalse(options.includeIframes)
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<{
-        links?: unknown
-        iframes?: unknown
-        resourceOrigins?: unknown
-        mediaCount?: unknown
-        truncated?: boolean
-      }>(this.scripts.buildPageResourcesScript({ limit, includeIframes }), true)
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-
-      return {
-        url: resolveExternalPageUrl(externalSession, context.url),
-        links: this.normalizePageResourceLinks(result.links),
-        iframes: this.normalizePageResourceIframes(result.iframes),
-        resourceOrigins: this.normalizePageResourceOrigins(result.resourceOrigins, context.url),
-        mediaCount: clampInteger(readFiniteNumber(result.mediaCount), 0, 100_000, 0),
-        truncated: !!result.truncated,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.listPageResources(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -689,81 +335,7 @@ export class BrowserPageDataEngine {
     }
   }
 
-  private normalizePageResourceLinks(value: unknown): BrowserListPageResourcesResult['links'] {
-    if (!isArray(value)) return []
-
-    return value
-      .map((item): Nullable<BrowserListPageResourcesResult['links'][number]> => {
-        if (!isPlainObject(item) || !isString(item.href)) return null
-        return {
-          text: readBoundedString(item.text, 240),
-          href: item.href,
-        }
-      })
-      .filter((entry): entry is BrowserListPageResourcesResult['links'][number] => !!entry)
-  }
-
-  private normalizePageResourceIframes(value: unknown): BrowserListPageResourcesResult['iframes'] {
-    if (!isArray(value)) return []
-
-    return value
-      .map((item): Nullable<BrowserListPageResourcesResult['iframes'][number]> => {
-        if (!isPlainObject(item)) return null
-        return {
-          src: readBoundedString(item.src, 4096),
-          title: readBoundedString(item.title, 240),
-          sandbox: readBoundedString(item.sandbox, 240),
-        }
-      })
-      .filter((entry): entry is BrowserListPageResourcesResult['iframes'][number] => !!entry)
-  }
-
-  private normalizePageResourceOrigins(
-    value: unknown,
-    fallbackUrl: string
-  ): BrowserListPageResourcesResult['resourceOrigins'] {
-    const pageOrigin = this.resolveOrigin(fallbackUrl)
-    if (!isPlainObject(value)) return {
-        pageOrigin,
-        sameOrigin: [],
-        crossOrigin: [],
-        totalUniqueOrigins: 0,
-      }
-
-    const sameOrigin = this.normalizeOriginList(value.sameOrigin)
-    const crossOrigin = this.normalizeOriginList(value.crossOrigin)
-    const uniqueOrigins = new Set([...sameOrigin, ...crossOrigin])
-
-    return {
-      pageOrigin: this.normalizeOriginValue(value.pageOrigin) ?? pageOrigin,
-      sameOrigin,
-      crossOrigin,
-      totalUniqueOrigins: Math.max(
-        uniqueOrigins.size,
-        Math.round(readFiniteNumber(value.totalUniqueOrigins) ?? uniqueOrigins.size)
-      ),
-    }
-  }
-
-  private normalizeOriginList(value: unknown): string[] {
-    if (!isArray(value)) return []
-
-    return [...new Set(value.map((origin) => this.normalizeOriginValue(origin)).filter(isString))]
-      .sort()
-  }
-
-  private normalizeOriginValue(value: unknown): Nullable<string> {
-    if (!isString(value) || !URL.canParse(value)) return null
-
-    return new URL(value).origin
-  }
-
-  private resolveOrigin(url: string): string {
-    return URL.canParse(url) ? new URL(url).origin : ''
-  }
-
-
-  public async getPageDiagnostics(
+  public override async getPageDiagnostics(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageDiagnosticsOptions = {},
@@ -771,27 +343,13 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserPageDiagnostics> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const limit = clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
-      const entries = externalSession.driver.readDiagnostics?.({
-        limit,
-        clear: options.clear,
-      }) ?? []
-      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-      return {
-        url: state.url || context.url,
-        title: state.title || null,
-        entries,
-        summary: this.summarizePageDiagnostics(entries),
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.getPageDiagnostics(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
-    const limit = clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
+    const limit = clampInteger(options.limit, 1, this.diagnosticsRecorder.maxEntries, 100)
     // 嵌入式:控制台诊断在 session.diagnostics,网络诊断在 driver 的网络采集缓冲(惰性建立)。
     // 两处按 capturedAt 合并再取窗口,list_network_events 才能拿到嵌入式的网络事件。
-    const driverSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
+    const driverSession = await this.electronKernel.getLivePageDriverSession(sessionId, abortSignal)
     const networkEntries =
       driverSession.driver.readDiagnostics?.({ limit, clear: options.clear }) ?? []
     const entries = [...session.diagnostics.slice(-limit), ...networkEntries]
@@ -812,75 +370,7 @@ export class BrowserPageDataEngine {
     }
   }
 
-  private summarizePageDiagnostics(
-    entries: BrowserPageDiagnostics['entries']
-  ): BrowserPageDiagnostics['summary'] {
-    const byLevel: Record<string, number> = {}
-    const byKind: Record<string, number> = {}
-    const byOrigin: Record<string, number> = {}
-    const byStatus: Record<string, number> = {}
-    const byResourceType: Record<string, number> = {}
-
-    for (const entry of entries) {
-      this.incrementCount(byLevel, entry.level)
-      this.incrementCount(byKind, entry.kind)
-
-      const origin = entry.url ? this.resolveOrigin(entry.url) : ''
-      if (origin) this.incrementCount(byOrigin, origin)
-
-      const status = this.readDiagnosticNetworkStatus(entry)
-      if (isNotNull(status)) this.incrementCount(byStatus, String(status))
-
-      const resourceType = this.readDiagnosticResourceType(entry)
-      if (resourceType) this.incrementCount(byResourceType, resourceType)
-    }
-
-    return {
-      total: entries.length,
-      byLevel: this.sortCountRecord(byLevel),
-      byKind: this.sortCountRecord(byKind),
-      byOrigin: this.sortCountRecord(byOrigin),
-      byStatus: this.sortCountRecord(byStatus),
-      byResourceType: this.sortCountRecord(byResourceType),
-    }
-  }
-
-  private incrementCount(record: Record<string, number>, key: string): void {
-    record[key] = (record[key] ?? 0) + 1
-  }
-
-  private sortCountRecord(record: Record<string, number>): Record<string, number> {
-    return Object.fromEntries(
-      Object.entries(record).sort(([left], [right]) => left.localeCompare(right))
-    )
-  }
-
-  private readDiagnosticNetworkStatus(
-    entry: BrowserPageDiagnostics['entries'][number]
-  ): Nullable<number> {
-    if (entry.kind !== 'network') return null
-
-    const detailStatus = isPlainObject(entry.details) ? entry.details.status : null
-    const status = isFiniteNumber(detailStatus) ? detailStatus : entry.code
-    if (!isFiniteNumber(status) || status <= 0) return null
-
-    return Math.round(status)
-  }
-
-  private readDiagnosticResourceType(
-    entry: BrowserPageDiagnostics['entries'][number]
-  ): Nullable<string> {
-    if (entry.kind !== 'network') return null
-    if (!isPlainObject(entry.details)) return null
-
-    const resourceType = entry.details.resourceType
-    if (!isString(resourceType)) return null
-
-    return resourceType.trim() || null
-  }
-
-
-  public async uploadFile(
+  public override async uploadFile(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserUploadFileOptions,
@@ -889,43 +379,7 @@ export class BrowserPageDataEngine {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
     const absolutePath = this.resolveUploadFilePath(context.workspaceRoot, options.filePath)
-    if (externalSession) {
-      if (!externalSession.driver.setFileInputFiles) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持文件上传。')
-      }
-      const locator = await externalSession.driver.executeJavaScript<{
-        matched: boolean
-        selector: Nullable<string>
-      }>(this.scripts.buildResolveFileInputScript(options.target), true)
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, locator, context.url)
-
-      if (!locator.matched || !locator.selector)
-        return {
-          matched: false,
-          selector: toNullable(locator.selector),
-          files: [],
-          capturedAt: Date.now(),
-        }
-
-      const matched = await externalSession.driver.setFileInputFiles({
-        selector: locator.selector,
-        files: [absolutePath],
-      })
-      if (!matched)
-        return {
-          matched: false,
-          selector: locator.selector,
-          files: [],
-          capturedAt: Date.now(),
-        }
-
-      return {
-        matched: true,
-        selector: locator.selector,
-        files: [absolutePath],
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.uploadFile(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -995,13 +449,7 @@ export class BrowserPageDataEngine {
     }
   }
 
-  private resolveUploadFilePath(workspaceRoot: string, requestedPath: string): string {
-    return resolveWorkspaceFilePath(workspaceRoot, requestedPath).path
-  }
-
-
-
-  public async exportPagePdf(
+  public override async exportPagePdf(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserExportPagePdfOptions = {},
@@ -1009,31 +457,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserExportPagePdfResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      if (!externalSession.driver.printToPdf) {
-        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 PDF 导出。')
-      }
-      const pdfBuffer = await externalSession.driver.printToPdf({
-        printBackground: !isFalse(options.printBackground),
-      })
-      const defaultPath = `artifacts/exports/page-${new Date().toISOString().replace(/[:.]/g, '-')}.pdf`
-      const artifactPath = resolveWorkspaceFilePath(
-        context.workspaceRoot,
-        options.savePath ?? defaultPath
-      )
-      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-
-      await mkdir(dirname(artifactPath.path), { recursive: true })
-      await writeFile(artifactPath.path, pdfBuffer)
-
-      return {
-        url: state.url || context.url,
-        path: artifactPath.path,
-        relativePath: artifactPath.relativePath,
-        bytes: pdfBuffer.byteLength,
-        capturedAt: Date.now(),
-      }
-    }
+    if (externalSession) return super.exportPagePdf(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     const pdfBuffer = await session.webContents.printToPDF({
@@ -1057,122 +481,7 @@ export class BrowserPageDataEngine {
     }
   }
 
-
-  public async configureNetwork(
-    sessionId: string,
-    context: BrowserSiteContext,
-    options: BrowserNetworkControlOptions,
-    abortSignal?: AbortSignal
-  ): Promise<BrowserNetworkControlResult> {
-    abortSignal?.throwIfAborted()
-    // 多态:嵌入式 webview 与外部 CDP 都经 webContents.debugger/WebSocket 走同一套网络控制。
-    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
-    if (!pageSession.driver.configureNetwork) {
-      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持网络控制。')
-    }
-
-    const networkState = await pageSession.driver.configureNetwork(options)
-    const state = await this.kernel.refreshPageDriverSessionState(sessionId, pageSession, context.url)
-    return {
-      url: state.url || context.url,
-      offline: networkState.offline,
-      extraHTTPHeaders: networkState.extraHTTPHeaders,
-      blockedURLPatterns: networkState.blockedURLPatterns,
-      blockedResourceTypes: networkState.blockedResourceTypes,
-      mockResponses: networkState.mockResponses,
-      capturedAt: Date.now(),
-    }
-  }
-
-
-  public async readNetworkResponseBody(
-    sessionId: string,
-    context: BrowserSiteContext,
-    options: BrowserNetworkResponseBodyOptions,
-    abortSignal?: AbortSignal
-  ): Promise<BrowserNetworkResponseBodyResult> {
-    abortSignal?.throwIfAborted()
-    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
-    if (!pageSession.driver.readNetworkResponseBody) {
-      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持网络响应体读取。')
-    }
-
-    const body = await pageSession.driver.readNetworkResponseBody(options)
-    const state = await this.kernel.refreshPageDriverSessionState(sessionId, pageSession, context.url)
-    return {
-      url: state.url || context.url,
-      requestId: body.requestId,
-      body: body.body,
-      base64Encoded: body.base64Encoded,
-      bodyLength: body.bodyLength,
-      returnedChars: body.returnedChars,
-      bodyTruncated: body.bodyTruncated,
-      capturedAt: Date.now(),
-    }
-  }
-
-
-  public async readNetworkRequestDetails(
-    sessionId: string,
-    context: BrowserSiteContext,
-    options: BrowserNetworkRequestDetailsOptions,
-    abortSignal?: AbortSignal
-  ): Promise<BrowserNetworkRequestDetailsResult> {
-    abortSignal?.throwIfAborted()
-    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
-    if (!pageSession.driver.readNetworkRequestDetails) {
-      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持网络请求详情读取。')
-    }
-
-    const details = await pageSession.driver.readNetworkRequestDetails(options)
-    const state = await this.kernel.refreshPageDriverSessionState(sessionId, pageSession, context.url)
-    return {
-      url: state.url || context.url,
-      requestId: details.requestId,
-      request: details.request,
-      response: details.response,
-      failure: details.failure,
-      durationMs: details.durationMs,
-      responseBody: details.responseBody,
-      capturedAt: Date.now(),
-    }
-  }
-
-
-  public async configureEmulation(
-    sessionId: string,
-    context: BrowserSiteContext,
-    options: BrowserEmulationOptions,
-    abortSignal?: AbortSignal
-  ): Promise<BrowserEmulationResult> {
-    abortSignal?.throwIfAborted()
-    // 多态:嵌入式 webview 与外部 CDP 都经 webContents.debugger/WebSocket 走 CDP Emulation。
-    const pageSession = await this.kernel.getLivePageDriverSession(sessionId, abortSignal)
-    if (!pageSession.driver.configureEmulation) {
-      throw new AppError('VALIDATION', '当前浏览器页面 driver 不支持环境模拟。')
-    }
-
-    const emulationState = await pageSession.driver.configureEmulation(options)
-    const pageState = await this.kernel.refreshPageDriverSessionState(
-      sessionId,
-      pageSession,
-      context.url
-    )
-    return {
-      url: pageState.url || context.url,
-      colorScheme: emulationState.colorScheme,
-      reducedMotion: emulationState.reducedMotion,
-      timezoneId: emulationState.timezoneId,
-      locale: emulationState.locale,
-      geolocation: emulationState.geolocation,
-      cpuThrottlingRate: emulationState.cpuThrottlingRate,
-      networkThrottling: emulationState.networkThrottling,
-      capturedAt: Date.now(),
-    }
-  }
-
-
-  public async waitForSelector(
+  public override async waitForSelector(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserWaitForSelectorOptions,
@@ -1180,14 +489,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserWaitForSelectorResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      const result = await externalSession.driver.executeJavaScript<BrowserWaitForSelectorResult>(
-        this.scripts.buildWaitForSelectorScript(options),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-      return result
-    }
+    if (externalSession) return super.waitForSelector(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
@@ -1197,8 +499,7 @@ export class BrowserPageDataEngine {
     ) as Promise<BrowserWaitForSelectorResult>
   }
 
-
-  public async waitForPage(
+  public override async waitForPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageWaitOptions,
@@ -1206,23 +507,7 @@ export class BrowserPageDataEngine {
   ): Promise<BrowserPageWaitResult> {
     abortSignal?.throwIfAborted()
     const externalSession = this.getExternalPageSession(sessionId)
-    if (externalSession) {
-      if (options.loadState === 'networkidle') {
-        if (!externalSession.driver.waitForNetworkIdle) {
-          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 networkidle 等待。')
-        }
-        await externalSession.driver.waitForNetworkIdle({
-          idleMs: 500,
-          timeoutMs: options.timeoutMs ?? 5000,
-        })
-      }
-      const result = await externalSession.driver.executeJavaScript<BrowserPageWaitResult>(
-        this.scripts.buildPageWaitScript(options),
-        true
-      )
-      this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
-      return result
-    }
+    if (externalSession) return super.waitForPage(sessionId, context, options, abortSignal)
 
     const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
     if (options.loadState === 'networkidle') {
@@ -1238,5 +523,4 @@ export class BrowserPageDataEngine {
       true
     ) as Promise<BrowserPageWaitResult>
   }
-
 }
