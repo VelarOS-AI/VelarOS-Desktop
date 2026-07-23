@@ -5,6 +5,7 @@ import { describe, test } from 'node:test'
 import type { LanguageModelV3 } from '@ai-sdk/provider'
 import {
   AgentTurnHistoryHelper,
+  ContextAttentionSessionRegistry,
   StreamTurn,
   type StreamTurnToolContext,
   type StreamTurnToolRegistry,
@@ -53,7 +54,12 @@ void describe('StreamTurn provider request cancellation', () => {
         return operation()
       },
     } as unknown as AgentConnectionRetryHelper
-    const streamTurn = new StreamTurn(toolRegistry, retryOnce, new AgentTurnHistoryHelper())
+    const streamTurn = new StreamTurn(
+      toolRegistry,
+      retryOnce,
+      new AgentTurnHistoryHelper(),
+      new ContextAttentionSessionRegistry()
+    )
 
     await assert.rejects(
       streamTurn.executeStreamTurn({
@@ -169,7 +175,12 @@ void describe('StreamTurn provider request cancellation', () => {
         return operation()
       },
     } as unknown as AgentConnectionRetryHelper
-    const streamTurn = new StreamTurn(toolRegistry, retryOnce, new AgentTurnHistoryHelper())
+    const streamTurn = new StreamTurn(
+      toolRegistry,
+      retryOnce,
+      new AgentTurnHistoryHelper(),
+      new ContextAttentionSessionRegistry()
+    )
     const history = [{ role: 'user' as const, content: 'Keep waiting.' }]
     let visibleText = ''
 

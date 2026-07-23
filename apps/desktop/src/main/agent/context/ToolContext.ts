@@ -6,7 +6,12 @@ import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpace
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
-import { type ApprovalPort, defaultDenyApprovalPort } from '@velaros/core/tool-contract'
+import {
+  type ApprovalPort,
+  defaultDenyApprovalPort,
+  defaultUnsupportedInteractionPort,
+  type InteractionPort,
+} from '@velaros/core/tool-contract'
 import type {
   ActiveContextGovernanceOptions,
   ActiveContextListOptions,
@@ -440,6 +445,10 @@ class ToolContextBuilder {
     // 机制（行为逐字节不变）；execution 为空的宿主（web 桥/无人值守）得到设计式 deny 端口，
     // 不再靠 `ctx.execution!` 撞 null 事故式拒绝。
     const approval: ApprovalPort = execution ?? defaultDenyApprovalPort
+    // 交互会话通道：Desktop 宿主直接复用 execution 的计划/任务/建议读写（行为逐字节不变）；
+    // execution 为空的宿主（web 桥/无人值守）得到设计式空降级端口，读计划的工具与提示词组装
+    // 不再靠 `ctx.execution!` 撞 null 事故式失败。
+    const interaction: InteractionPort = execution ?? defaultUnsupportedInteractionPort
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
@@ -777,6 +786,7 @@ class ToolContextBuilder {
       contextPayloadStore: this.contextPayloadStore,
       role,
       approval,
+      interaction,
       execution,
       evidenceLedger: args.sessionContext?.evidenceLedger,
       runtimeEvidence,

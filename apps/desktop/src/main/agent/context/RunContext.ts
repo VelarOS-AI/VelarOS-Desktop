@@ -128,7 +128,8 @@ class RunContext {
         : null
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
-      execution: toolContext.execution!,
+      // 计划/建议读取走非空交互会话端口：无 execution 的宿主降级为空计划，不再 `execution!` 撞 null。
+      execution: toolContext.interaction,
       canDispatchSubAgents:
         toolContext.agentSurfaceId !== 'workbench-ai' && !!toolContext.dispatchSubAgent,
     }
@@ -274,7 +275,8 @@ class RunContext {
         : null
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
-      execution: toolContext.execution!,
+      // 计划/建议读取走非空交互会话端口：无 execution 的宿主降级为空计划，不再 `execution!` 撞 null。
+      execution: toolContext.interaction,
       canDispatchSubAgents:
         toolContext.agentSurfaceId !== 'workbench-ai' && !!toolContext.dispatchSubAgent,
     }
