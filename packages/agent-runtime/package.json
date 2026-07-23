@@ -23,7 +23,9 @@
   },
   "dependencies": {
     "ai": "^6.0.168",
+    "@velaros/computer-runtime": "workspace:*",
     "@velaros/core": "workspace:*",
+    "@velaros/kernel-protocol": "workspace:*",
     "@velaros/model-runtime": "workspace:*",
     "typescript": "^5.7.0",
     "zod": "^4.3.6"

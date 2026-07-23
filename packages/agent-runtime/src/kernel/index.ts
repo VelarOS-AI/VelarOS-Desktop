@@ -1,4 +1,5 @@
 export * from './background-jobs'
+export * from './bridge'
 export * from './context-epoch'
 export * from './controller'
 export * from './final-readiness'

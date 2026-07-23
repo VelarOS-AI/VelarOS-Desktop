@@ -29,24 +29,26 @@ export interface KernelControllerAnswerInput extends KernelControllerTarget {
   answer: string
 }
 
-export interface KernelControllerApprovalInput extends KernelControllerTarget {
+// 审批载荷对内核控制器是不透明的：默认 unknown，宿主适配器（如 Desktop 的 confirmation
+// 卡片结果 UserActionCardResult[]）用类型参数声明其正式类型，消除派发点的强转。
+export interface KernelControllerApprovalInput<TApproval = unknown> extends KernelControllerTarget {
   approved: boolean
   rejectionMessage?: LooseOptional<string>
-  approvalPayload?: LooseOptional<unknown>
+  approvalPayload?: LooseOptional<TApproval>
 }
 
-export interface KernelSessionControllerAdapter {
+export interface KernelSessionControllerAdapter<TApproval = unknown> {
   admit(input: KernelControllerSendInput): Promise<KernelInputReceipt>
   wake(target: KernelControllerTarget): Promise<void>
   steer(input: KernelControllerSendInput): Promise<void>
   answer(input: KernelControllerAnswerInput): Promise<void>
-  approve(input: KernelControllerApprovalInput): Promise<void>
+  approve(input: KernelControllerApprovalInput<TApproval>): Promise<void>
   runtimeStatus(target: KernelControllerTarget): Promise<KernelRuntimeStatus>
   cancel(target: KernelControllerTarget): Promise<KernelCancelResult | void>
 }
 
-export class KernelSessionController {
-  constructor(private readonly adapter: KernelSessionControllerAdapter) {}
+export class KernelSessionController<TApproval = unknown> {
+  constructor(private readonly adapter: KernelSessionControllerAdapter<TApproval>) {}
 
   public async send(input: KernelControllerSendInput): Promise<KernelInputReceipt> {
     const receipt = await this.adapter.admit(input)
@@ -74,7 +76,7 @@ export class KernelSessionController {
     await this.adapter.answer(input)
   }
 
-  public async approve(input: KernelControllerApprovalInput): Promise<void> {
+  public async approve(input: KernelControllerApprovalInput<TApproval>): Promise<void> {
     await this.adapter.approve(input)
   }
 
