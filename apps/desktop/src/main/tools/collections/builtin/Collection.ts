@@ -1,13 +1,15 @@
-import { confirmationTools } from '@velaros/agent-runtime'
+import {
+  backgroundJobTools,
+  confirmationTools,
+  contextDistillTools,
+} from '@velaros/agent-runtime'
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { activeDirectiveTools } from './ActiveDirectives.tool'
 import { agentWorkflowTools } from './AgentWorkflow.tool'
-import { backgroundJobTools } from './BackgroundJobs.tool'
 import { categoriesTools } from './Categories.tool'
 import { cliConnectorTools } from './CliConnectors'
-import { contextDistillTools } from './ContextDistill.tool'
 import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
 import { flagTaskTools } from './FlagTask.tool'

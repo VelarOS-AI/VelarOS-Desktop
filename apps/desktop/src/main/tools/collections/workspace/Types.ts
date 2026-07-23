@@ -1,3 +1,4 @@
+import type { CodingVerificationFailure } from '@velaros/agent-runtime'
 import type {
   ApprovalPort,
   ToolContractRuntimeSpec,
@@ -29,7 +30,6 @@ import type {
 } from '@velaros/core/types'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
-import type { CodingVerificationFailure } from '../../context/CodingSessionTypes'
 import type { ToolWorkspaceSandboxApi } from '../../ToolContextTypes'
 
 export type { WorkspaceAuthorizationDecision }

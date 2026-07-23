@@ -1,86 +1,6 @@
-interface WorkspaceSandboxCreateInput {
-  sourceRoot: string
-  sessionId: string
-  ownerExecutionId: string
-  ownerAgentId?: LooseOptional<string>
-  ownerTaskId?: LooseOptional<string>
-  parentSandboxId?: LooseOptional<string>
-}
-
-interface WorkspaceSandboxBaseFingerprint {
-  sourceRoot: string
-  sourceHead: Nullable<string>
-  baseCommit: string
-  pathHashes: Record<string, string>
-  capturedAt: number
-}
-
-interface WorkspaceSandbox {
-  id: string
-  branchKey: string
-  root: string
-  sourceRoot: string
-  sourceBranch: Nullable<string>
-  sessionId: string
-  ownerExecutionId: string
-  ownerAgentId: Nullable<string>
-  ownerTaskId: Nullable<string>
-  parentSandboxId: Nullable<string>
-  baseCommit: string
-  baseFingerprint: WorkspaceSandboxBaseFingerprint
-  createdAt: number
-}
-
-interface WorkspaceSandboxChanges {
-  sandboxId: string
-  sandboxRoot: string
-  sourceRoot: string
-  baseCommit: string
-  changedPaths: string[]
-  diff: string
-  hasChanges: boolean
-}
-
-interface WorkspaceWritebackVerificationContext {
-  sourceRoot: string
-  sandbox: WorkspaceSandbox
-  changedPaths: string[]
-}
-
-interface WorkspaceWritebackVerificationResult {
-  passed: boolean
-  summary?: string
-  logs?: string[]
-}
-
-interface WorkspaceWritebackInput {
-  sandbox: WorkspaceSandbox
-  verify?: (
-    context: WorkspaceWritebackVerificationContext
-  ) => Promise<WorkspaceWritebackVerificationResult>
-}
-
-interface WorkspaceWritebackConflict {
-  path: string
-  baseHash: Nullable<string>
-  sourceHash: Nullable<string>
-  reason: 'source-changed-since-sandbox-base'
-}
-
-type WorkspaceWritebackStatus =
-  | 'applied'
-  | 'noop'
-  | 'conflict'
-  | 'apply_failed'
-  | 'verification_failed'
-
-interface WorkspaceWritebackResult {
-  status: WorkspaceWritebackStatus
-  changedPaths: string[]
-  conflicts: WorkspaceWritebackConflict[]
-  verification?: WorkspaceWritebackVerificationResult
-  errorMessage?: string
-}
+// 工作区沙箱事务契约的单一权威已上移到 @velaros/workspace（kernel 簇，一包一义：沙箱是工作区
+// 文件事务的作用域形态）。本文件保留为 desktop 宿主侧的稳定 re-export 缝——宿主实现（Service /
+// Git / WritebackCoordinator）继续从 '../sandbox' 消费这些类型，结构化满足契约、不重复定义。
 
 export type {
   WorkspaceSandbox,
@@ -93,4 +13,4 @@ export type {
   WorkspaceWritebackStatus,
   WorkspaceWritebackVerificationContext,
   WorkspaceWritebackVerificationResult,
-}
+} from '@velaros/workspace'
