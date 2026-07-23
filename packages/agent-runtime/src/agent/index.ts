@@ -206,6 +206,7 @@ export type {
   ResolveAgentRoleOptions,
   WorkflowType,
 } from './RoleTypes'
+export * from './run-context'
 export * from './runner'
 export {
   applyRunProfileToolExposure,

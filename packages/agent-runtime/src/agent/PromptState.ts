@@ -35,6 +35,7 @@ import type {
 } from '@velaros/core/types'
 import { getGoalLifecycleStatus, isGoalArtifact } from '@velaros/core/utils/goalLifecycle'
 
+import { isExecutionModeSelected } from '../execution-modes'
 import {
   createRuntimePromptSegments,
   type RuntimePromptSnapshot,
@@ -346,8 +347,8 @@ class PromptStateBuilder {
         messages,
         workflowType: roleResolution.workflowType,
       })
-    const userRequestedPlan = selectedPromptFeatureSet.has('plan')
-    const proposalMode = selectedPromptFeatureSet.has('proposal')
+    const userRequestedPlan = isExecutionModeSelected('plan', enabledPromptFeatures)
+    const proposalMode = isExecutionModeSelected('proposal', enabledPromptFeatures)
     const browserToolsLoaded =
       roleResolution.allowedTools.includes('enter_browser_site') &&
       toolContext.codingSession.hasToolCategoryAccess('browser')

@@ -28,6 +28,8 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
+import { getExecutionMode } from '../execution-modes'
+
 import { decideToolCategoryAccess } from './access-policy'
 import {
   buildExecutionFailureResult,
@@ -44,25 +46,10 @@ import {
 
 type ToolVisibleSurfaceProfileId = ToolSurfaceProfileId | 'base'
 
-const ProposalModeAllowedNonInspectToolNames = new Set([
-  'ask_user',
-  'proposal_review',
-  'produce_artifact',
-  'browser_files',
-  'dispatch_agent',
-  'run_agent_workflow',
-  'read_background_job_output',
-  'wait_background_jobs',
-  'cancel_background_job',
-  // 工具空间三件套都是只读/编排操作:tool_map 看目录、tool_read 读 schema、tool_replace 换页。
-  // 拦掉 map/read 会把方案模式的调研发现链路整个掐断(模型连有什么工具都查不了)。
-  'tool_map',
-  'tool_read',
-  'tool_replace',
-  'browser_navigate_page',
-  'browser_wait_for_page',
-  'browser_switch_page_target',
-])
+// 方案模式执行门白名单单源自模式描述符（`ExecutionModeDescriptor.toolProjection`）。
+const ProposalModeAllowedNonInspectToolNames = new Set(
+  getExecutionMode('proposal').toolProjection.executionGateAllowedNonInspectTools
+)
 
 /** 仅兼容曾暴露过的工具名；新工具面和提示词始终使用 canonical 名称。 */
 const LegacyToolNameAliases: Readonly<Record<string, string>> = {

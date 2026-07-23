@@ -19,6 +19,8 @@ import type {
   TurnPlanningTelemetryPayload,
 } from '@velaros/core/types'
 
+import { isExecutionModeSelected } from '../execution-modes'
+
 import {
   type AgentRunPlan,
   agentRunPlanComposer,
@@ -153,8 +155,6 @@ interface SoloTurnPlanningSnapshot {
   toolSchemaChars?: Readonly<Record<string, number>>
 }
 
-const PlanPromptFeatureId = 'plan' satisfies ChatPromptFeatureId
-const ProposalPromptFeatureId = 'proposal' satisfies ChatPromptFeatureId
 const PlanModeRequiredToolNames = ['update_plan', 'show_user_action_cards'] as const
 const ProposalModeRequiredToolNames = [
   'get_proposal',
@@ -227,7 +227,7 @@ function excludeProposalLifecycleToolsWhenDisabled<T extends readonly string[] |
   tools: T,
   promptFeatures?: readonly ChatPromptFeatureId[]
 ): T {
-  if (!tools || promptFeatures?.includes(ProposalPromptFeatureId)) return tools
+  if (!tools || isExecutionModeSelected('proposal', promptFeatures ?? [])) return tools
   return tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T
 }
 
@@ -300,12 +300,12 @@ function resolvePromptFeatureProtectedToolNames(input: {
 }): string[] {
   const toolNames = new Set(input.budgetOverrideToolNames)
 
-  if (input.promptFeatures?.includes(PlanPromptFeatureId)) {
+  if (isExecutionModeSelected('plan', input.promptFeatures ?? [])) {
     for (const toolName of PlanModeRequiredToolNames) {
       toolNames.add(toolName)
     }
   }
-  if (input.promptFeatures?.includes(ProposalPromptFeatureId)) {
+  if (isExecutionModeSelected('proposal', input.promptFeatures ?? [])) {
     for (const toolName of ProposalModeRequiredToolNames) {
       toolNames.add(toolName)
     }
@@ -652,7 +652,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   }
   const zoneAllocation = runPlan.context.zoneAllocation
   input.toolContext.codingSession.setUsableContextWindowTokens?.(zoneAllocation.usableContextWindow)
-  const proposalMode = !!input.promptFeatures?.includes(ProposalPromptFeatureId)
+  const proposalMode = isExecutionModeSelected('proposal', input.promptFeatures ?? [])
   const descriptorByName = new Map(
     runtimeToolCategories.flatMap((entry) => entry.tools.map((tool) => [tool.name, tool] as const))
   )

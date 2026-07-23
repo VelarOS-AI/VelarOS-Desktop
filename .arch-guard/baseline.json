@@ -305,13 +305,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "2c6a17baca9f19c4",
-      "message": "packages/agent-runtime/src/tools/ExecutionPolicy.ts:507: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/tools/ExecutionPolicy.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "30f96e9bb42d13f8",
       "message": "apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts:80: 值位 `ChatContextEvidenceRecord[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts"
