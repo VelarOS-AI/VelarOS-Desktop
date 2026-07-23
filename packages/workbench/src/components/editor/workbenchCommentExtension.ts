@@ -3,7 +3,8 @@ import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 
 import { isEmpty } from '@velaros/core'
-import { getWorkbenchComment } from '@velaros/workbench/models/comments/workbenchCommentStore'
+
+import { getWorkbenchComment } from '../../models/comments/workbenchCommentStore'
 
 /**
  * 工作台行内评论装饰扩展。

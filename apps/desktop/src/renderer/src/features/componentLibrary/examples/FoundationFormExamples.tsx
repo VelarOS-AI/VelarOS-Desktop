@@ -307,9 +307,9 @@ export const choiceRecommendations = [
     id: 'segmented-local-mode',
     title: '设置卡片内的策略切换',
     description:
-      '与 TeamModelMatrixCard 一致：标题旁放 SegmentedControl，搭配紧凑排版；不要当成应用级导航。',
+      '设置卡片模式：标题旁放 SegmentedControl 做策略切换，搭配紧凑排版；不要当成应用级导航。',
     preview: <ThinkingDepthSegmentPreview />,
-    code: `// components/business/model/TeamModelMatrixCard.tsx
+    code: `// 设置卡片头部的策略切换 SegmentedControl
 <SegmentedControl
   value={strategy}
   options={strategyOptions}

@@ -598,7 +598,7 @@ export const zhCNMessages = {
       checkboxDescription: 'ToolCatalogPanel 行尾 size="sm"',
       notifyAria: '通知',
       segmentedTitle: 'SegmentedControl',
-      segmentedDescription: 'TeamModelMatrixCard 策略头等',
+      segmentedDescription: '设置卡片头部策略切换',
       statePrefix: '当前：',
     },
   },

@@ -66,6 +66,13 @@ import { HammerIcon, PlayIcon } from '@phosphor-icons/react'
 
 import { isEmpty, isPresent, Log, toNullable, toOptional } from '@velaros/core'
 import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
+import {
+  addWorkbenchCommentAnchorEffect,
+  anchorFromLineRange,
+  createWorkbenchCommentExtension,
+  retainWorkbenchCommentAnchorsEffect,
+  setWorkbenchCommentAnchorsEffect,
+} from '@velaros/workbench/components/editor/workbenchCommentExtension'
 import { useWorkbenchAiCompletionEnabled } from '@velaros/workbench/hooks/useWorkbenchPreferences'
 import { workbenchHost } from '@velaros/workbench/host'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
@@ -151,13 +158,6 @@ import type { WorkbenchOpenEditorTab } from '@velaros/workbench/types/workbenchT
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useBlockWheelScroll } from '@hooks/ui/useBlockWheelScroll'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
-import {
-  addWorkbenchCommentAnchorEffect,
-  anchorFromLineRange,
-  createWorkbenchCommentExtension,
-  retainWorkbenchCommentAnchorsEffect,
-  setWorkbenchCommentAnchorsEffect,
-} from '@/features/workbench/components/editor/workbenchCommentExtension'
 import { workbenchEditorLanguageFeatureClasses } from '@/features/workbench/components/editor/workbenchEditorLanguageFeatureClasses'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

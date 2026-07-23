@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react'
 
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import type { WorkbenchChangesPanelGitProps } from '@velaros/workbench/components/git/workbenchGitPanelProps'
 import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
 import { ChangesPanelLogView } from '@/features/workbench/components/git/ChangesPanelLogView'
-import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useWorkbenchChangesPanel } from '@/features/workbench/hooks/useWorkbenchChangesPanel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

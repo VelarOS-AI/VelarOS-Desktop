@@ -3,13 +3,12 @@ import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 
 import type { WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { WorkbenchProblemSeverityIcon } from '@velaros/workbench/components/editor/WorkbenchProblemSeverityIcon'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   countWorkbenchFileDiagnostics,
   sortWorkbenchFileDiagnostics,
 } from '@velaros/workbench/models/editor/workbenchCodeInsightModel'
-
-import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

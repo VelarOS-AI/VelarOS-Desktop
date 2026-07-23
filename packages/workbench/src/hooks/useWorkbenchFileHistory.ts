@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppError } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { AppLocale } from '@velaros/core/types'
-import { workbenchHost } from '@velaros/workbench/host'
-import { formatWorkbenchGitCommitDate } from '@velaros/workbench/models/git/changesPanel.model'
+
+import { workbenchHost } from '../host'
+import { formatWorkbenchGitCommitDate } from '../models/git/changesPanel.model'
 
 export type WorkbenchFileHistoryMode = 'local' | 'git'
 

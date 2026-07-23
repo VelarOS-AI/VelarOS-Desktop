@@ -2,17 +2,18 @@ import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { WorkbenchRunCommandResult } from '@velaros/core/types'
-import { workbenchHost } from '@velaros/workbench/host'
+
+import { workbenchHost } from '../../host'
 import {
   readWorkbenchCommandHistory,
   type WorkbenchCommandHistoryItem,
-} from '@velaros/workbench/models/commands/workbenchCommandHistory'
+} from '../../models/commands/workbenchCommandHistory'
 import type {
   WorkbenchRunOutputLine,
   WorkbenchTerminalSessionView,
-} from '@velaros/workbench/models/commands/workbenchCommandLines'
-import type { WorkbenchCommandSuggestion } from '@velaros/workbench/models/commands/workbenchCommandSuggestions'
-import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
+} from '../../models/commands/workbenchCommandLines'
+import type { WorkbenchCommandSuggestion } from '../../models/commands/workbenchCommandSuggestions'
+import type { WorkbenchProject } from '../../models/project/workbenchProjects'
 
 interface UseWorkbenchCommandProjectBootstrapOptions {
   activeProjectId?: string

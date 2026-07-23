@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+.standalone-workbench-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 48px;
+  box-sizing: border-box;
+}
+
+.standalone-workbench-shell h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.standalone-workbench-shell p {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.standalone-workbench-shell__status {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  opacity: 0.6;
+}

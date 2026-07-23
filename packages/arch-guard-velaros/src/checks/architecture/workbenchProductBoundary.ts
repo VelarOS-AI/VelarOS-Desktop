@@ -19,6 +19,30 @@ const DirectDesktopProductRuntimePattern =
 const DesktopImplementationImportPattern =
   /(?:from\s+|import\s*\()\s*['"](?:@\/|@components\/|@features\/|@hooks\/|@pages\/|@styles\/|@velaros\/ipc|@business(?:\/|['"])|@utils(?:\/|['"]))/
 
+/**
+ * 迁移棘轮：Workbench 产品件在迁入 @velaros/workbench 前仍残留的 Desktop 实现耦合类别。
+ *
+ * IPC / i18n / chat-agent-browser 三类反向依赖已经清零（另有专门 pattern 硬拦）；本表覆盖阻塞物理
+ * 迁移的下一梯队——桌面 CSS Module、桌面通用 hooks、桌面 runtime 适配器、桌面组件 / utils / 页面。
+ * 每个仍耦合的文件记一条稳定 fingerprint（按文件名，不含行号）违规，存量进 baseline 逐条豁免；
+ * 新增耦合文件即红，文件迁出后 baseline 条目自然 stale。基线只减不增 = 残留趋零的机械保证。
+ */
+const WorkbenchResidualDesktopCouplings: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+  { label: 'CSS Module', pattern: /\.module\.css['"]/ },
+  { label: '@hooks', pattern: /(?:from\s+|import\s*\()\s*['"]@hooks\// },
+  { label: '@/runtime', pattern: /(?:from\s+|import\s*\()\s*['"]@\/runtime\// },
+  { label: '@components', pattern: /(?:from\s+|import\s*\()\s*['"]@components\// },
+  { label: '@utils', pattern: /(?:from\s+|import\s*\()\s*['"]@utils(?:\/|['"])/ },
+  { label: '@business', pattern: /(?:from\s+|import\s*\()\s*['"]@business(?:\/|['"])/ },
+  { label: '@pages', pattern: /(?:from\s+|import\s*\()\s*['"]@pages\// },
+]
+
+function collectWorkbenchResidualDesktopCoupling(source: string): string[] {
+  return WorkbenchResidualDesktopCouplings.filter(({ pattern }) => pattern.test(source)).map(
+    ({ label }) => label
+  )
+}
+
 const workbenchProductBoundary = defineCheck({
   id: 'velaros/workbench-product-boundary',
   title: 'Workbench Product Boundary',
@@ -60,6 +84,18 @@ const workbenchProductBoundary = defineCheck({
             `${relativeFile}:${index + 1}: Workbench 不得直接依赖 Desktop Chat/Agent/Browser 实现；请通过 composition contract。`
           )
         }
+      }
+
+      const residualCoupling = collectWorkbenchResidualDesktopCoupling(source)
+      if (residualCoupling.length > 0) {
+        section.add({
+          ruleId: 'residual-desktop-coupling',
+          file: relativeFile,
+          fingerprintInput: `workbench-residual-desktop-coupling::${relativeFile}`,
+          message: `${relativeFile}: Workbench 产品件仍耦合 Desktop 实现（${residualCoupling.join(
+            ' / '
+          )}）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。`,
+        })
       }
     }
 

@@ -1,0 +1,13 @@
+{
+  "name": "@velaros/workbench-app",
+  "version": "0.1.0",
+  "description": "VelarOS Workbench standalone application entry (Phase 3 skeleton).",
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview"
+  }
+}

@@ -15,6 +15,10 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import {
+  useWorkbenchFileHistory,
+  type WorkbenchFileHistoryMode,
+} from '@velaros/workbench/hooks/useWorkbenchFileHistory'
 import { useWorkbenchHistoryRecordContent } from '@velaros/workbench/hooks/useWorkbenchHistoryRecordContent'
 import { useWorkbenchHistorySearchIndex } from '@velaros/workbench/hooks/useWorkbenchHistorySearchIndex'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
@@ -27,10 +31,6 @@ import {
   WorkbenchUnifiedDiffRows,
   type WorkbenchUnifiedDiffRowsHandle,
 } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
-import {
-  useWorkbenchFileHistory,
-  type WorkbenchFileHistoryMode,
-} from '@/features/workbench/hooks/useWorkbenchFileHistory'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

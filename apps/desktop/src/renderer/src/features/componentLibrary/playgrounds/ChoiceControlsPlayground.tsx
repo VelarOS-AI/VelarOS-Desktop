@@ -17,7 +17,7 @@ const densityOptions = [
 ]
 
 export const choiceControlsPlaygroundCode = `
-// Switch + Checkbox + SegmentedControl — mirror PermissionToggleCard / TeamModelMatrixCard patterns.
+// Switch + Checkbox + SegmentedControl — mirror PermissionToggleCard 与设置卡头策略切换的组合模式。
 `.trim()
 
 export function ChoiceControlsPlayground(): ReactElement {

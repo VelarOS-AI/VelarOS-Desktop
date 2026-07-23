@@ -8,6 +8,8 @@ import { modelProviderBindings } from './modelProviderBindings'
 import { rendererStyles } from './rendererStyles'
 import { sharedCoreSingleSource } from './sharedCoreSingleSource'
 import { toolFileBoundaries } from './toolFileBoundaries'
+import { uiColorLiteralClosure } from './uiColorLiteralClosure'
+import { uiComponentFormClosure } from './uiComponentFormClosure'
 import { workbenchProductBoundary } from './workbenchProductBoundary'
 import { workstreamOwnership } from './workstreamOwnership'
 
@@ -20,6 +22,8 @@ const architectureChecks: readonly Check[] = [
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
+  uiColorLiteralClosure,
+  uiComponentFormClosure,
   workbenchProductBoundary,
   workstreamOwnership,
 ]
@@ -34,6 +38,8 @@ export {
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
+  uiColorLiteralClosure,
+  uiComponentFormClosure,
   workbenchProductBoundary,
   workstreamOwnership,
 }

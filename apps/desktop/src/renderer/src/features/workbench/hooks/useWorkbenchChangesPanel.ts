@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AppError,toNullable } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitLogResult } from '@velaros/core/types'
+import type { WorkbenchChangesPanelGitProps } from '@velaros/workbench/components/git/workbenchGitPanelProps'
 import { workbenchHost } from '@velaros/workbench/host'
 import { filterWorkbenchGitLogCommits } from '@velaros/workbench/models/git/changesPanel.model'
 import type {
@@ -16,7 +17,6 @@ import {
 import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
 
 import { useMonotonicAsyncRequest } from '@hooks/generic'
-import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
 import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 

@@ -97,7 +97,7 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
   },
   'choice-controls:segmented-local-mode': {
     title: '设置卡片内的策略切换',
-    description: '与 TeamModelMatrixCard 相同：卡片头部的 SegmentedControl，而非应用主导航。',
+    description: '设置卡片头部的 SegmentedControl 做策略/模式切换，而非应用主导航。',
   },
   'choice-controls:tool-catalog-checkbox': {
     title: '工具行复选框',
@@ -179,7 +179,7 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   'choice-controls': {
     domain: '主窗口',
     usage:
-      'PermissionToggleCard 的 SettingsRow+Switch、TeamModelMatrixCard 头部 SegmentedControl、ToolCatalogPanel 行内 Checkbox；这些业务文件是基元的参考组合，见本页示例与推荐用法，而非在业务分区重复开条目。',
+      'PermissionToggleCard 的 SettingsRow+Switch、设置卡片头部的 SegmentedControl 策略切换、ToolCatalogPanel 行内 Checkbox；这些业务文件是基元的参考组合，见本页示例与推荐用法，而非在业务分区重复开条目。',
     avoid: '不要用纯文字 Button 承载持久二元状态；不要用 Tabs 代替 SegmentedControl 做应用主导航。',
   },
   feedback: {

@@ -2,11 +2,11 @@ import { type ReactElement } from 'react'
 
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import type { WorkbenchGitPanelSessionProps } from '@velaros/workbench/components/git/workbenchGitPanelProps'
 import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
 
 import { CommitPanelActions } from '@/features/workbench/components/git/CommitPanelActions'
 import { CommitPanelChangeGroups } from '@/features/workbench/components/git/CommitPanelChangeGroups'
-import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useWorkbenchCommitPanel } from '@/features/workbench/hooks/useWorkbenchCommitPanel'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

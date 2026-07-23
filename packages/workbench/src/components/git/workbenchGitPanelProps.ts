@@ -1,5 +1,6 @@
 import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
-import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workbenchGitModel'
+
+import type { WorkbenchGitChangeItem } from '../../models/git/workbenchGitModel'
 
 /** 提交与变更工具窗口共享的版本控制会话快照和刷新接线。 */
 export interface WorkbenchGitPanelSessionProps {

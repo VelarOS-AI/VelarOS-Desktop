@@ -621,7 +621,7 @@ export const enUSMessages = {
       checkboxDescription: 'ToolCatalogPanel row, size="sm"',
       notifyAria: 'Notify',
       segmentedTitle: 'SegmentedControl',
-      segmentedDescription: 'TeamModelMatrixCard strategy header',
+      segmentedDescription: 'Card-header strategy switch',
       statePrefix: 'State: ',
     },
   },

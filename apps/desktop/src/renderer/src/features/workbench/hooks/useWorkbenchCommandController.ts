@@ -4,6 +4,9 @@ import { isPresent,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@velaros/core/types'
+import { useWorkbenchCommandIpcSubscriptions } from '@velaros/workbench/hooks/workbenchCommand/useWorkbenchCommandIpcSubscriptions'
+import { useWorkbenchCommandPackageSuggestions } from '@velaros/workbench/hooks/workbenchCommand/useWorkbenchCommandPackageSuggestions'
+import { useWorkbenchCommandProjectBootstrap } from '@velaros/workbench/hooks/workbenchCommand/useWorkbenchCommandProjectBootstrap'
 import { workbenchHost } from '@velaros/workbench/host'
 import {
   upsertWorkbenchCommandHistory,
@@ -26,9 +29,6 @@ import type { WorkbenchProject } from '@velaros/workbench/models/project/workben
 
 import {
   useLatest, useMemoizedFn, useUnmount } from '@hooks/generic'
-import { useWorkbenchCommandIpcSubscriptions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandIpcSubscriptions'
-import { useWorkbenchCommandPackageSuggestions } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandPackageSuggestions'
-import { useWorkbenchCommandProjectBootstrap } from '@/features/workbench/hooks/workbenchCommand/useWorkbenchCommandProjectBootstrap'
 import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 export type {

@@ -3,6 +3,7 @@ import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 import { isEmpty, isPresent, optionalWhen,toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
+import type { WorkbenchGitPanelSessionProps } from '@velaros/workbench/components/git/workbenchGitPanelProps'
 import { workbenchHost } from '@velaros/workbench/host'
 import {
   buildCommitPanelGroups,
@@ -23,7 +24,6 @@ import type { WorkbenchGitChangeItem } from '@velaros/workbench/models/git/workb
 import { buildWorkbenchGitCommitDraft } from '@velaros/workbench/models/git/workbenchGitModel'
 
 import { useLatest } from '@hooks/generic'
-import type { WorkbenchGitPanelSessionProps } from '@/features/workbench/components/git/workbenchGitPanelProps'
 import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
 
 export interface UseWorkbenchCommitPanelArgs {

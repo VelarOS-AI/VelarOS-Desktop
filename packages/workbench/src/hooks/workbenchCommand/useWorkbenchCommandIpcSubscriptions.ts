@@ -2,13 +2,14 @@ import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { WorkbenchTerminalOutputEvent } from '@velaros/core/types'
-import { workbenchHost } from '@velaros/workbench/host'
+
+import { workbenchHost } from '../../host'
 import {
   createRunOutputLine,
   createTerminalLine,
   type WorkbenchRunOutputLine,
   type WorkbenchTerminalSessionView,
-} from '@velaros/workbench/models/commands/workbenchCommandLines'
+} from '../../models/commands/workbenchCommandLines'
 
 function applyTerminalOutputEvent(
   sessions: WorkbenchTerminalSessionView[],

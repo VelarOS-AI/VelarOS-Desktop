@@ -6,6 +6,7 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { WorkbenchProblemSeverityIcon } from '@velaros/workbench/components/editor/WorkbenchProblemSeverityIcon'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   buildWorkbenchProblemLocations,
@@ -16,7 +17,6 @@ import {
   type WorkbenchProblemLocationSeverity,
 } from '@velaros/workbench/models/editor/workbenchCodeInsightModel'
 
-import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
 import type { WorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import type {
   WorkbenchCommandBundle,
