@@ -25,6 +25,13 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "18b259d594cf07e3",
+      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:318: `as unknown as …` double-cast bridge on \"event as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "1f568d8f6dcfe945",
       "message": "packages/core/src/utils/ForgivingSchema.ts:39: `as unknown as …` double-cast bridge on \"schema .optional() .transform((value) => (value === undefined || value === null…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/core/src/utils/ForgivingSchema.ts"
@@ -67,6 +74,13 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "374ce231b1798ed8",
+      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:410: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "45104c465daaa5fb",
       "message": "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts:92: `as unknown as …` double-cast bridge on \"filterCrewDebugSnapshotForWorkspaceRoot( snapshot as unknown as CrewDebugSnapsh…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts"
@@ -81,20 +95,6 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "4de0543947511247",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:432: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "4df0e8354f5d7755",
-      "message": "apps/desktop/src/main/execution/Solo.ts:137: `as unknown as …` double-cast bridge on \"this.agentRunner.cancelWorkspaceCrewInstance(sessionId, instanceId, reason) as …\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/execution/Solo.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "66bced12ce178e12",
       "message": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts:799: `as unknown as …` double-cast bridge on \"raw as unknown as ExtensionEvent\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts"
@@ -105,27 +105,6 @@
       "fingerprint": "6faf5dda118d8dff",
       "message": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts:720: `as unknown as …` double-cast bridge on \"body as unknown as ExtensionPairRequest\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "78b3335e62291ff3",
-      "message": "apps/desktop/src/main/execution/Solo.ts:147: `as unknown as …` double-cast bridge on \"this.agentRunner.retryWorkspaceCrewEnvelope( sessionId, envelopeId, reason ) as…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/execution/Solo.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "7eea46557ac31227",
-      "message": "apps/desktop/src/main/execution/Solo.ts:167: `as unknown as …` double-cast bridge on \"this.agentRunner.clearWorkspaceCrewSession(sessionId, reason) as unknown as Arr…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/execution/Solo.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "82aa79188ed2916b",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:315: `as unknown as …` double-cast bridge on \"event as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -147,13 +126,6 @@
       "fingerprint": "9a23f76716641a61",
       "message": "packages/agent-runtime/src/agent/LoopRuntime.ts:146: `as unknown as …` double-cast bridge on \"{ system: boundedSystem, } as unknown as Partial<TContext>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/LoopRuntime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "9cd13fcf1c7a67d9",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:437: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -193,6 +165,13 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "c740a56d8209b3c6",
+      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:435: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "c8b67eedfd1d6c34",
       "message": "apps/desktop/src/renderer/src/runtime/account/CloudAccountContext.tsx:72: `as unknown as …` double-cast bridge on \"window as unknown as CloudAccountBridgeWindow\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/runtime/account/CloudAccountContext.tsx"
@@ -221,16 +200,9 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "df11faf4ecffb202",
-      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:407: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "fingerprint": "e3c9075a21fb9533",
+      "message": "apps/desktop/src/main/chat/ExecutionCoordinator.ts:440: `as unknown as …` double-cast bridge on \"payload as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/main/chat/ExecutionCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "e31e1fc94e8b616a",
-      "message": "apps/desktop/src/main/execution/Solo.ts:158: `as unknown as …` double-cast bridge on \"this.agentRunner.reconcileWorkspaceCrewSession(sessionId, reason) as unknown as…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "apps/desktop/src/main/execution/Solo.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -847,13 +819,6 @@
       "fingerprint": "960378e0a4a81498",
       "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:783: 值位 `Record<string, any> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "9b267378d09fd061",
-      "message": "apps/desktop/src/renderer/src/components/business/model/TeamModelConfigImportCard.tsx:61: 值位 `File | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/components/business/model/TeamModelConfigImportCard.tsx"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",

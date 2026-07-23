@@ -1,10 +1,11 @@
+import { z } from 'zod'
+
 import type { ApprovalPort, ToolContractRuntimeSpec } from '@velaros/core/tool-contract'
 import type { ToolPermission } from '@velaros/core/types'
 import {
   renderParameterDescription as parameterDescription,
   renderToolDescription,
 } from '@velaros/core/utils/ToolDescription'
-import { z } from 'zod'
 
 /**
  * request_confirmation 的最小执行上下文：只需审批通道与取消信号。

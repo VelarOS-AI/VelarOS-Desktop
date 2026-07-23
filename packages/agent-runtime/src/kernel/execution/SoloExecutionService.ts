@@ -17,8 +17,8 @@ import type {
   WorkspaceEnvelopeResult,
 } from '../../workspace-crew'
 
-import type { ExecutionService } from './ExecutionService'
 import type { ExecutionEventBus } from './ExecutionEventBus'
+import type { ExecutionService } from './ExecutionService'
 
 /**
  * {@link SoloExecutionService} 需要的主 Agent 运行器端口。

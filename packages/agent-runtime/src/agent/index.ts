@@ -191,8 +191,10 @@ export {
   MaxConnectionRetryAttempts,
   AgentConnectionRetryHelper as RetryPolicy,
 } from './retry'
+export { AgentRoleEngine } from './RoleEngine'
 export type { AgentRoleToolCategoryResolver } from './RolePolicy'
 export { AgentRolePolicy } from './RolePolicy'
+export { AgentRoleRegistry, type AgentRoleToolBindings } from './RoleRegistry'
 export type { RoutedAgentRoleResult } from './RoleRouter'
 export { AgentRoleRouter } from './RoleRouter'
 export type {
