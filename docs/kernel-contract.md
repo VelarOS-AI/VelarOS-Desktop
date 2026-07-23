@@ -146,6 +146,14 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
 之后作第五原子入包。
 
+**可观测性重构（2026-07-24 用户裁决）**：agent 执行的可观测性收敛为 kernel observability 域——
+**脊柱 = 会话账本 + 执行账本**（append-only、全类型 entry，天生可审计重放）；散装机制收敛其上
+（context-replays / 注意力 outcome 回学 / StreamSnapshots→WS2 持久账本 / get_debug 钥匙 /
+agent-lab 全量归档）；span 模型覆盖 model/tool/memory/policy 四类 + token/cost/latency 指标；
+**数据契约走协议开放数据面**（观测 entry = custom entry 类型学，自带渲染）；消费面三个：
+get_debug / agent-lab / 未来 UI 执行时间线（新界面组装件）。对应 kernel-evolution-plan
+Phase 8 提前为主线，随 WS2-B 之后落。
+
 **执行模式能力化（2026-07-24 用户裁决）**：计划模式 / 目标模式 / 方案模式等执行模式做成**小的
 能力拓展**——一个模式 = ExecutionModeDescriptor 声明式捆绑（提示词段 + 工具面投影 + 会话粘性
 规则 + 完成语义，如方案模式"批准后自动退出"），经注册表装配；三个官方模式重表达为首批预制
@@ -510,6 +518,10 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 不删除、停止维护，冻结为**参考蓝本**——后续新产品各自以它为组装范本，用组件库
 （@velaros/ui 双色种子+形态封闭零件）+ conversation-ui（会话渲染件）+ kernel-protocol
 （数据面）**组装新界面**；蓝本零投入（不修 bug 不加功能），页面壳不迁移不清扫、随蓝本封存。
+**聊天页 = Desktop 核心资产（用户裁决，2026-07-24）**："整个 desktop 最核心的就是聊天页中的
+全部内容"——收割验收线：**聊天页整页可由包件重组**（会话面板 + 消息管线 + 全部卡片 + composer +
+侧边栏会话区 + worker 线程面板，全部经 conversation-ui/@velaros/ui 组装复原，蓝本页面只剩装配
+调用）。这是 conversation-ui 管线（四原子+composer+侧边栏行）的终点定义。
 **可移植大件清单（用户点名，2026-07-24）**：通用聊天框（composer，第五原子）与**通用侧边栏**
 ——侧边栏按能力/外貌两层切：列表骨架机器（文件夹分组/拖拽/键盘导航/搜索）归 @velaros/ui
 通用能力，行渲染经具名 item-renderer 注入（会话行归 conversation-ui/宿主）；随收割批执行。
