@@ -7,7 +7,7 @@ import {
   buildLightEditorTab,
   resolveOfficePreviewKind,
   saveLightEditorTab,
-} from '../../../../../../src/renderer/src/features/workbench/models/lightEditorModel'
+} from '../../../../../../packages/workbench/src/models/lightEditorModel'
 
 function createLocalFile(
   path: string,

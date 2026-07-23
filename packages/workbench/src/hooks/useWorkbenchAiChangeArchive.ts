@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
-import { workbenchHost } from '@velaros/workbench/host'
+
+import type { WorkbenchChatSessionGroup, WorkbenchChatSessionSnapshot } from '../composition'
+import { workbenchHost } from '../host'
+import { useWorkbenchI18n } from '../i18n'
 import {
   buildWorkbenchAiChangeArchive,
   findWorkbenchAiChangeArchiveEntry,
@@ -11,13 +14,9 @@ import {
   listWorkbenchAiChangeArchiveRounds,
   type WorkbenchAiChangeArchiveEntry,
   type WorkbenchAiChangeArchiveSelectionTarget,
-} from '@velaros/workbench/models/chat/workbenchAiChangeArchive'
+} from '../models/chat/workbenchAiChangeArchive'
 
-import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
-import { useLatest } from '@hooks/generic'
-import { useStableWorkbenchMessageTranslate } from '@/runtime/workbench/useStableWorkbenchMessaging'
+const WORKBENCH_CHAT_HISTORY_LOAD_CHUNK = 40
 
 export interface WorkbenchAiChangeArchiveSnapshot {
   entryId: string
@@ -37,9 +36,15 @@ export interface WorkbenchAiChangeArchivePendingApply {
 interface UseWorkbenchAiChangeArchiveOptions {
   active: boolean
   projectRoot: LooseOptional<string>
-  sessions: readonly ChatSession[]
+  sessions: readonly WorkbenchChatSessionSnapshot[]
+  sessionGroups: readonly WorkbenchChatSessionGroup[]
   isPathDirty: (path: string) => boolean
   onFilesChanged: () => Promise<void>
+  notify?: (notification: {
+    tone: 'error' | 'success' | 'warning'
+    title: string
+    description?: string
+  }) => void
 }
 
 export interface WorkbenchAiChangeArchiveState {
@@ -66,7 +71,15 @@ function getNormalizedRoot(root: LooseOptional<string>): string {
   return (root ?? '').trim().replaceAll('\\', '/').replace(/\/+$/u, '')
 }
 
-async function loadOlderSessionMessages(session: ChatSession): Promise<ChatMessage[]> {
+function useLatestValue<T>(value: T): { current: T } {
+  const ref = useRef(value)
+  ref.current = value
+  return ref
+}
+
+async function loadOlderSessionMessages(
+  session: WorkbenchChatSessionSnapshot
+): Promise<ChatMessage[]> {
   let beforeIndex = session.messagePaging?.loadedFromIndex ?? 0
   let olderMessages: ChatMessage[] = []
 
@@ -76,7 +89,7 @@ async function loadOlderSessionMessages(session: ChatSession): Promise<ChatMessa
         sessionId: session.id,
         branchId: session.activeBranchId,
         beforeIndex,
-        count: MESSAGE_LOAD_CHUNK,
+        count: WORKBENCH_CHAT_HISTORY_LOAD_CHUNK,
       })
     )
     olderMessages = [...page.messages, ...olderMessages]
@@ -114,11 +127,26 @@ export function useWorkbenchAiChangeArchive({
   active,
   projectRoot,
   sessions,
+  sessionGroups,
   isPathDirty,
   onFilesChanged,
+  notify,
 }: UseWorkbenchAiChangeArchiveOptions): WorkbenchAiChangeArchiveState {
-  const translate = useStableWorkbenchMessageTranslate()
-  const folders = useChatStore((state) => state.chat.folders)
+  const { t } = useWorkbenchI18n()
+  const tLatest = useLatestValue(t)
+  const notifyLatest = useLatestValue(notify)
+  const folders = useMemo(
+    () =>
+      sessionGroups.map((group) => ({
+        id: group.folderId,
+        title: group.title,
+        updatedAt: group.updatedAt,
+        archivedAt: group.archivedAt,
+        surfaceScope: group.surfaceScope,
+        memberSessionIds: group.memberSessionIds,
+      })),
+    [sessionGroups]
+  )
   const [olderMessagesBySession, setOlderMessagesBySession] = useState<
     ReadonlyMap<string, readonly ChatMessage[]>
   >(() => new Map())
@@ -195,8 +223,9 @@ export function useWorkbenchAiChangeArchive({
       .catch((error) => {
         if (historyGenerationRef.current !== generation) return
         Log.tag('workbench-ai-changes').warn('加载 AI 修改历史失败', error)
-        translate.messageLatest.current.error({
-          title: translate.tLatest.current('workbench.aiChangesHistoryLoadFailed'),
+        notifyLatest.current?.({
+          tone: 'error',
+          title: tLatest.current('workbench.aiChangesHistoryLoadFailed'),
         })
       })
       .finally(() => {
@@ -235,7 +264,7 @@ export function useWorkbenchAiChangeArchive({
         : 'before',
     [appliedModeByEntryId]
   )
-  const selectedEntryLatest = useLatest(selectedEntry)
+  const selectedEntryLatest = useLatestValue(selectedEntry)
   const selectedSnapshotRequestKey = getWorkbenchAiChangeSnapshotRequestKey(selectedEntry)
 
   useEffect(() => {
@@ -274,9 +303,7 @@ export function useWorkbenchAiChangeArchive({
     const lastRef = currentEntry.snapshotRefs.at(-1)
     if (!firstRef || !lastRef) {
       if (!currentEntry.workspaceDiff) {
-        setSelectedSnapshotError(
-          translate.tLatest.current('workbench.aiChangesSnapshotUnavailable')
-        )
+        setSelectedSnapshotError(tLatest.current('workbench.aiChangesSnapshotUnavailable'))
       }
       return
     }
@@ -294,9 +321,7 @@ export function useWorkbenchAiChangeArchive({
           (beforeRoot && beforeRoot !== normalizedProjectRoot) ||
           (afterRoot && afterRoot !== normalizedProjectRoot)
         ) {
-          setSelectedSnapshotError(
-            translate.tLatest.current('workbench.aiChangesSnapshotWrongProject')
-          )
+          setSelectedSnapshotError(tLatest.current('workbench.aiChangesSnapshotWrongProject'))
           return
         }
         setSelectedSnapshot({
@@ -310,9 +335,7 @@ export function useWorkbenchAiChangeArchive({
       .catch((error) => {
         if (snapshotGenerationRef.current !== generation) return
         Log.tag('workbench-ai-changes').warn('加载 AI 修改文件快照失败', error)
-        setSelectedSnapshotError(
-          translate.tLatest.current('workbench.aiChangesSnapshotUnavailable')
-        )
+        setSelectedSnapshotError(tLatest.current('workbench.aiChangesSnapshotUnavailable'))
       })
 
     return () => {
@@ -326,8 +349,9 @@ export function useWorkbenchAiChangeArchive({
       mode: WorkbenchAiChangeArchiveApplyMode
     ): Promise<void> => {
       if (isPathDirty(entry.path)) {
-        translate.messageLatest.current.warning({
-          title: translate.tLatest.current('workbench.aiChangesUnsavedBlocked'),
+        notifyLatest.current?.({
+          tone: 'warning',
+          title: tLatest.current('workbench.aiChangesUnsavedBlocked'),
         })
         return
       }
@@ -336,8 +360,9 @@ export function useWorkbenchAiChangeArchive({
         entry.snapshotRefs.isEmpty ||
         entry.snapshotRefs.some((ref) => isFalse(ref.preview?.revertAvailable))
       ) {
-        translate.messageLatest.current.warning({
-          title: translate.tLatest.current('workbench.aiChangesSnapshotUnavailable'),
+        notifyLatest.current?.({
+          tone: 'warning',
+          title: tLatest.current('workbench.aiChangesSnapshotUnavailable'),
         })
         return
       }
@@ -349,18 +374,27 @@ export function useWorkbenchAiChangeArchive({
         for (const ref of orderedRefs) {
           if (mode === 'before') {
             Result.unwrap(
-              await workbenchHost.kernel.workspace.rollbackFileChange(ref.sessionId, ref.changeId, ref.path)
+              await workbenchHost.kernel.workspace.rollbackFileChange(
+                ref.sessionId,
+                ref.changeId,
+                ref.path
+              )
             )
           } else {
             Result.unwrap(
-              await workbenchHost.kernel.workspace.restoreFileChange(ref.sessionId, ref.changeId, ref.path)
+              await workbenchHost.kernel.workspace.restoreFileChange(
+                ref.sessionId,
+                ref.changeId,
+                ref.path
+              )
             )
           }
         }
         setAppliedModeByEntryId((current) => new Map(current).set(entry.id, mode))
         await onFilesChanged()
-        translate.messageLatest.current.success({
-          title: translate.tLatest.current(
+        notifyLatest.current?.({
+          tone: 'success',
+          title: tLatest.current(
             mode === 'before'
               ? 'workbench.aiChangesRollbackSucceeded'
               : 'workbench.aiChangesRestoreSucceeded'
@@ -368,14 +402,15 @@ export function useWorkbenchAiChangeArchive({
         })
       } catch (error) {
         Log.tag('workbench-ai-changes').warn('应用 AI 修改文件存档失败', error)
-        translate.messageLatest.current.error({
-          title: translate.tLatest.current('workbench.aiChangesApplyFailed'),
+        notifyLatest.current?.({
+          tone: 'error',
+          title: tLatest.current('workbench.aiChangesApplyFailed'),
         })
       } finally {
         setPendingApply(null)
       }
     },
-    [isPathDirty, onFilesChanged, translate]
+    [isPathDirty, onFilesChanged]
   )
 
   const applyNext = useCallback(

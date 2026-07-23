@@ -14,6 +14,7 @@ import {
 } from '../../../../../../packages/workbench/src/models/project/workbenchProjects'
 import type { StorageLike } from '../../../../../../packages/workbench/src/persistence/localStorageJsonStore'
 import { createDesktopWorkbenchLocalization } from '../../../../../../src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization'
+import { resolveWorkbenchBrowserActivationToken } from '../../../../../../src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatProjection'
 
 function createMemoryStorage(): StorageLike {
   const values = new Map<string, string>()
@@ -128,6 +129,48 @@ describe('Workbench product boundary', () => {
       surface: 'workbench',
       projectRoot: '/workspace/velaros',
     })
+  })
+
+  test('Desktop adapter 把浏览器 workspace 工具协议投影为产品激活 token', () => {
+    expect(
+      resolveWorkbenchBrowserActivationToken([
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          timestamp: 1,
+          blocks: [
+            {
+              type: 'tool-call',
+              toolCallId: 'switch-browser-1',
+              toolName: 'workbench_switch_workspace',
+              args: {},
+              result: { activeSpace: 'browser' },
+              effects: { browserContextChanged: true },
+            },
+          ],
+        },
+      ] as Parameters<typeof resolveWorkbenchBrowserActivationToken>[0])
+    ).toBe('switch-browser-1')
+
+    expect(
+      resolveWorkbenchBrowserActivationToken([
+        {
+          id: 'assistant-2',
+          role: 'assistant',
+          timestamp: 2,
+          blocks: [
+            {
+              type: 'tool-call',
+              toolCallId: 'switch-project-1',
+              toolName: 'workbench_switch_workspace',
+              args: {},
+              result: { activeSpace: 'project' },
+              effects: { browserContextChanged: true },
+            },
+          ],
+        },
+      ] as Parameters<typeof resolveWorkbenchBrowserActivationToken>[0])
+    ).toBeNull()
   })
 
   test('快捷键冲突检测属于 Workbench 产品模型', () => {

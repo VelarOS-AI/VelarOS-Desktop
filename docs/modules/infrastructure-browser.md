@@ -4,6 +4,7 @@
 
 - Browser runtime package：`packages/browser-runtime/src/**`
 - Browser tools package：`packages/browser-tools/src/**`
+- Browser renderer composition package：`packages/browser-composition/src/**`
 - Main auto snapshot bridge：`src/main/BrowserSnapshot.ts`
 - System browser façade：`src/main/system/service/SystemBrowserService.ts`
 
@@ -45,6 +46,8 @@
 - `browser_get_network_request` 和 `browser_get_network_response_body` 基于已捕获的 CDP requestId 读取请求/响应详情和响应体，适合调试 API 返回、状态码、headers、postData 和截断后的 body；内嵌 WebView 当前不提供该能力。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
+- `@velaros/browser-composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
+  page 元数据和宿主 render boundary；它不拥有 Electron、WebView、CDP、IPC 或 Chat。
 
 ## 开源参考取舍
 
@@ -63,6 +66,8 @@
 - 不决定 agent 角色或 prompt。
 - 不直接管理 workspace root 授权。
 - 不把 browser 工具注册进 ToolRegistry；注册由 main tools 完成。
+- Browser runtime 不拥有 React composition；Desktop renderer adapter 位于
+  `src/renderer/src/runtime/browser/**`。
 
 ## 入口文件
 
@@ -78,6 +83,8 @@
 - `src/main/agent/context/BrowserActionPolicy.ts`
 - `packages/browser-tools/src/Collection.ts`
 - `packages/browser-tools/src/RecipeTools.ts`
+- `packages/browser-composition/src/BrowserCompositionProvider.tsx`
+- `src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
 - `src/main/BrowserSnapshot.ts`
 - `src/main/system/service/SystemBrowserService.ts`
 

@@ -31,6 +31,10 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     { find: '@', replacement: fromRoot('src/renderer/src') },
     { find: '@shared', replacement: fromRoot('src/shared') },
     {
+      find: /^@velaros\/browser-composition$/,
+      replacement: fromRoot('packages/browser-composition/src/index.ts'),
+    },
+    {
       find: /^@velaros\/core$/,
       replacement: fromRoot('packages/core/src/index.ts'),
     },

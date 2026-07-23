@@ -5,7 +5,9 @@
 - 后端：`src/main/workspace/workbench/**`
 - IPC：`src/main/workspace/Ipc.ts`
 - Renderer：`src/renderer/src/features/workbench/**`
+- 产品包：`packages/workbench/src/**`
 - Desktop 适配器：`src/renderer/src/runtime/workbench/**`
+- Browser composition：`packages/browser-composition/src/**`
 
 Workbench 的终局产品边界与分仓门槛见
 [Workbench 产品解耦架构](../workbench-product-architecture.md)。
@@ -48,6 +50,10 @@ Workbench 的终局产品边界与分仓门槛见
 - `src/main/workspace/workbench/TerminalSessions.ts`
 - `packages/workbench/src/host/WorkbenchHost.ts`
 - `packages/workbench/src/models/git/**`
+- `packages/workbench/src/composition/WorkbenchChatProvider.tsx`
+- `packages/workbench/src/components/chat/WorkbenchChatPanel.tsx`
+- `src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts`
+- `src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
 - `src/renderer/src/runtime/workbench/installDesktopWorkbenchHost.ts`
 
 ## 主流程
@@ -61,7 +67,8 @@ workspace/Ipc.ts
 Desktop renderer runtime
   -> installDesktopWorkbenchHost()
   -> @velaros/workbench/host
-  -> Workbench product feature
+  -> WorkbenchChatProvider / @velaros/browser-composition
+  -> @velaros/workbench product hooks and UI
 ```
 
 ## 验证锚点

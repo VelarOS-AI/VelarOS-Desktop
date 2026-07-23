@@ -1,25 +1,29 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { AgentDeveloperContext, AgentSurfaceId, ChatMessage } from '@velaros/core/types'
-import { buildWorkbenchActionRunResultEvidence } from '@velaros/workbench/models/actions/workbenchActionResultEvidence'
+
+import { buildWorkbenchActionRunResultEvidence } from '../models/actions/workbenchActionResultEvidence'
 import {
   markWorkbenchActionRunDispatched,
   markWorkbenchActionRunFinished,
-} from '@velaros/workbench/models/actions/workbenchActionRuns'
+} from '../models/actions/workbenchActionRuns'
 import {
   takeWorkbenchChatDraftHandoff,
   WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY,
   type WorkbenchChatDraftHandoff,
-} from '@velaros/workbench/models/actions/workbenchChatDraftHandoff'
+} from '../models/actions/workbenchChatDraftHandoff'
 
-import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
+interface WorkbenchChatActionRuntimeSnapshot {
+  status: string
+  lastError: Nullable<string>
+  lastRunFinishedAt: Nullable<number>
+}
 
 interface UseWorkbenchChatActionBridgeOptions {
   messages: ChatMessage[]
   onDraftHandoff: (prompt: string) => void
   onScopedDraftHandoff?: (handoff: WorkbenchChatDraftHandoff) => boolean
-  runtime: ChatRuntimeState
+  runtime: WorkbenchChatActionRuntimeSnapshot
   sessionId: string
 }
 
@@ -33,6 +37,12 @@ interface WorkbenchChatActionBridge {
   setPendingDeveloperContext: (developerContext: Nullable<AgentDeveloperContext>) => void
 }
 
+function useLatestValue<T>(value: T): { current: T } {
+  const ref = useRef(value)
+  ref.current = value
+  return ref
+}
+
 export function useWorkbenchChatActionBridge({
   messages,
   onDraftHandoff,
@@ -41,13 +51,12 @@ export function useWorkbenchChatActionBridge({
   sessionId,
 }: UseWorkbenchChatActionBridgeOptions): WorkbenchChatActionBridge {
   const [pendingActionRunId, setPendingActionRunId] = useState<Nullable<string>>(null)
-  const [pendingAgentSurfaceId, setPendingAgentSurfaceId] =
-    useState<Nullable<AgentSurfaceId>>(null)
+  const [pendingAgentSurfaceId, setPendingAgentSurfaceId] = useState<Nullable<AgentSurfaceId>>(null)
   const [pendingDeveloperContext, setPendingDeveloperContext] =
     useState<Nullable<AgentDeveloperContext>>(null)
   const [activeActionRunId, setActiveActionRunId] = useState<Nullable<string>>(null)
-  const onDraftHandoffLatest = useLatest(onDraftHandoff)
-  const onScopedDraftHandoffLatest = useLatest(onScopedDraftHandoff)
+  const onDraftHandoffLatest = useLatestValue(onDraftHandoff)
+  const onScopedDraftHandoffLatest = useLatestValue(onScopedDraftHandoff)
 
   const consumeDraftHandoff = useCallback((): void => {
     const handoff = takeWorkbenchChatDraftHandoff()
@@ -65,13 +74,15 @@ export function useWorkbenchChatActionBridge({
     consumeDraftHandoff()
   }, [consumeDraftHandoff])
 
-  const handleWorkbenchChatDraftStorage = useMemoizedFn((event: StorageEvent): void => {
-    if (event.key === WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY && event.newValue) {
-      consumeDraftHandoff()
+  useEffect(() => {
+    const handleWorkbenchChatDraftStorage = (event: StorageEvent): void => {
+      if (event.key === WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY && event.newValue) {
+        consumeDraftHandoff()
+      }
     }
-  })
-
-  useEventListener('storage', handleWorkbenchChatDraftStorage)
+    globalThis.addEventListener('storage', handleWorkbenchChatDraftStorage)
+    return () => globalThis.removeEventListener('storage', handleWorkbenchChatDraftStorage)
+  }, [consumeDraftHandoff])
 
   useEffect(() => {
     if (!activeActionRunId || !runtime.lastRunFinishedAt) return
@@ -95,18 +106,15 @@ export function useWorkbenchChatActionBridge({
       verificationEvidence: resultEvidence.verificationEvidence,
     })
     setActiveActionRunId(null)
-  }, [
-    activeActionRunId,
-    messages,
-    runtime.lastError,
-    runtime.lastRunFinishedAt,
-    runtime.status,
-  ])
+  }, [activeActionRunId, messages, runtime.lastError, runtime.lastRunFinishedAt, runtime.status])
 
-  const markActionRunDispatched = useCallback((actionRunId: string): void => {
-    markWorkbenchActionRunDispatched(actionRunId, sessionId)
-    setActiveActionRunId(actionRunId)
-  }, [sessionId])
+  const markActionRunDispatched = useCallback(
+    (actionRunId: string): void => {
+      markWorkbenchActionRunDispatched(actionRunId, sessionId)
+      setActiveActionRunId(actionRunId)
+    },
+    [sessionId]
+  )
 
   return {
     markActionRunDispatched,

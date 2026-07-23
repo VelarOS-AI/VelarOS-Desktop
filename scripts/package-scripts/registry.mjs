@@ -26,6 +26,7 @@ const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/agent-runtime': '与宿主无关的 Agent 循环、提示词、Team、执行和工具运行时。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
+  '@velaros/browser-composition': '受控浏览器的 renderer-neutral 产品组合协议。',
   '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
   '@velaros/browser-tools': '浏览器 Agent 工具集合。',
   '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/agent。',
@@ -36,6 +37,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
   '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和开发工作台工具。',
   '@velaros/ui': 'VelarOS UI — primitives + product shell, design tokens, `.velar-*` global CSS.',
+  '@velaros/workbench': '独立 Workbench 产品 contracts、模型、控制器与产品 UI。',
   '@velaros/workspace': '面向 AI Agent 的事务安全 workspace kernel。',
 }
 

@@ -12,6 +12,10 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import type {
+  WorkbenchAiChangeArchiveApplyMode,
+  WorkbenchAiChangeArchiveSnapshot,
+} from '@velaros/workbench/hooks/useWorkbenchAiChangeArchive'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import type { WorkbenchAiChangeArchiveEntry } from '@velaros/workbench/models/chat/workbenchAiChangeArchive'
 import {
@@ -24,10 +28,6 @@ import {
   WorkbenchUnifiedDiffRows,
   type WorkbenchUnifiedDiffRowsHandle,
 } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
-import type {
-  WorkbenchAiChangeArchiveApplyMode,
-  WorkbenchAiChangeArchiveSnapshot,
-} from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

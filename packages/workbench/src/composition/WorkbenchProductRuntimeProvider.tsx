@@ -31,6 +31,27 @@ export interface WorkbenchProductRuntimeValue {
     git: SystemGitConfig
     model: WorkbenchModelConfigurationPort
   }
+  ui: {
+    chatPanel: {
+      spinIcon: string
+      toolWindowPanel: string
+      workbenchChatBody: string
+      workbenchChatIconButton: string
+      workbenchChatLoading: string
+      workbenchChatPanel: string
+      workbenchChatSessionCurrentTitle: string
+      workbenchChatSessionMenuAnchor: string
+      workbenchChatSessionMenuButton: string
+      workbenchChatSessionMenuCheck: string
+      workbenchChatSessionMenuIcon: string
+      workbenchChatSessionMenuItem: string
+      workbenchChatSessionMenuList: string
+      workbenchChatSessionMenuPanel: string
+      workbenchChatSessionMenuText: string
+      workbenchChatSessionMenuTitle: string
+      workbenchChatTopBar: string
+    }
+  }
 }
 
 const WorkbenchProductRuntimeContext = createContext<Nullable<WorkbenchProductRuntimeValue>>(null)

@@ -18,6 +18,9 @@ import type {
   UserActionCardResult,
 } from '@velaros/core/types'
 import { createWorkbenchChatSurfaceScope } from '@velaros/workbench/composition'
+// PERF GUARD: 必须从 leaf 引入；@/features/workbench barrel 会把完整 Standalone Workbench、
+// editor 和全部 hooks 一起带进 Chat composer 的启动模块图。
+import { useWorkbenchChatActionBridge } from '@velaros/workbench/hooks/useWorkbenchChatActionBridge'
 import {
   normalizeWorkbenchChatHandoffProjectRoot,
   type WorkbenchChatDraftHandoff,
@@ -41,9 +44,6 @@ import {
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { consumePendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
-// PERF GUARD: 必须从 leaf 引入；@/features/workbench barrel 会把完整 Standalone Workbench、
-// editor 和全部 hooks 一起带进 Chat composer 的启动模块图。
-import { useWorkbenchChatActionBridge } from '@/features/workbench/hooks/useWorkbenchChatActionBridge'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'

@@ -13,7 +13,6 @@ import {
   EditorPanel,
   type WorkbenchEditorPanelAuxiliaryTab,
 } from '@/features/workbench/components/editor/EditorPanel'
-import { WorkbenchAgentBrowserPanel } from '@/features/workbench/components/editor/WorkbenchAgentBrowserPanel'
 import { WorkbenchWebviewDebugPanel } from '@/features/workbench/components/editor/WorkbenchWebviewDebugPanel'
 import type {
   WorkbenchEmbeddedKernelLeftMode,
@@ -121,12 +120,10 @@ export function WorkbenchEmbeddedKernel({
           className={styles.webviewDebugLayerItem}
           data-active={debug.agentBrowser.visible && debug.agentBrowser.active}
         >
-          <WorkbenchAgentBrowserPanel
-            browserSurface={debug.agentBrowser.browserSurface}
-            sessionId={debug.agentBrowser.sessionId}
-            onPicked={debug.agentBrowser.onPicked}
-            onClose={debug.agentBrowser.onClose}
-          />
+          {debug.agentBrowser.surface.render({
+            onElementPicked: debug.agentBrowser.onPicked,
+            onRequestClose: debug.agentBrowser.onClose,
+          })}
         </div>
       )}
     </div>

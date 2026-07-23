@@ -18,22 +18,22 @@
 
 ## 能力层
 
-| 模块               | 代码范围                                                                               | 文档                                                     |
-| ------------------ | -------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Execution          | `src/main/execution/**`、`packages/agent-runtime/src/execution/**`                     | [domain-execution.md](./domain-execution.md)             |
-| Workspace          | `src/main/workspace/domain/**`、`src/main/workspace/storage/**`、`packages/workspace*` | [domain-workspace.md](./domain-workspace.md)             |
-| Memory / Knowledge | `src/main/{memory,knowledge}/**`、`packages/memory/src/**`                             | [domain-memory.md](./domain-memory.md)                   |
-| System             | `src/main/system/**`、`packages/system-tools/src/**`                                   | [domain-system.md](./domain-system.md)                   |
-| Browser runtime    | `packages/browser-runtime/src/**`、`packages/browser-tools/src/**`                     | [infrastructure-browser.md](./infrastructure-browser.md) |
-| Storage            | `src/main/storage/**`、feature storage 子目录                                          | [storage.md](./storage.md)                               |
-| Shared contracts   | `src/shared/**`、`packages/core/src/**`                                                | [shared-contracts.md](./shared-contracts.md)             |
+| 模块               | 代码范围                                                                                                  | 文档                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Execution          | `src/main/execution/**`、`packages/agent-runtime/src/execution/**`                                        | [domain-execution.md](./domain-execution.md)             |
+| Workspace          | `src/main/workspace/domain/**`、`src/main/workspace/storage/**`、`packages/workspace*`                    | [domain-workspace.md](./domain-workspace.md)             |
+| Memory / Knowledge | `src/main/{memory,knowledge}/**`、`packages/memory/src/**`                                                | [domain-memory.md](./domain-memory.md)                   |
+| System             | `src/main/system/**`、`packages/system-tools/src/**`                                                      | [domain-system.md](./domain-system.md)                   |
+| Browser runtime    | `packages/browser-runtime/src/**`、`packages/browser-tools/src/**`、`packages/browser-composition/src/**` | [infrastructure-browser.md](./infrastructure-browser.md) |
+| Storage            | `src/main/storage/**`、feature storage 子目录                                                             | [storage.md](./storage.md)                               |
+| Shared contracts   | `src/shared/**`、`packages/core/src/**`                                                                   | [shared-contracts.md](./shared-contracts.md)             |
 
 ## 产品侧与验证
 
-| 模块      | 代码范围                                                                    | 文档                                                                                         |
-| --------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Renderer  | `src/renderer/src/**`                                                       | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
-| Workbench | `src/main/workspace/workbench/**`、`src/renderer/src/features/workbench/**` | [workbench.md](./workbench.md) · [产品解耦架构](../workbench-product-architecture.md)        |
+| 模块      | 代码范围                                                                                                | 文档                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Renderer  | `src/renderer/src/**`                                                                                   | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
+| Workbench | `packages/workbench/src/**`、`src/main/workspace/workbench/**`、`src/renderer/src/runtime/workbench/**` | [workbench.md](./workbench.md) · [产品解耦架构](../workbench-product-architecture.md)        |
 
 ## 使用规则
 

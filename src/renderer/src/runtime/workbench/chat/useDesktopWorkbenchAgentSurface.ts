@@ -15,12 +15,12 @@ import {
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { createWorkbenchMainSettingsLocationOpener } from '@/runtime/workbench/workbenchMainSettingsNavigation'
 
-interface UseWorkbenchAgentSurfaceParams {
+interface UseDesktopWorkbenchAgentSurfaceParams {
   projectRoot: string
   composerPlaceholder?: string
 }
 
-interface UseWorkbenchAgentSurfaceWorkspaceSyncParams {
+interface UseDesktopWorkbenchAgentSurfaceWorkspaceSyncParams {
   projectRoot: string
   workspace: ReturnType<typeof useSessionWorkspace>
   sessionId: string
@@ -54,11 +54,11 @@ function buildWorkbenchConversationWorkspaceRoots(
   ]
 }
 
-function useWorkbenchAgentSurfaceWorkspaceSync({
+function useDesktopWorkbenchAgentSurfaceWorkspaceSync({
   projectRoot,
   workspace,
   sessionId,
-}: UseWorkbenchAgentSurfaceWorkspaceSyncParams): void {
+}: UseDesktopWorkbenchAgentSurfaceWorkspaceSyncParams): void {
   const syncInFlightRef = useRef<string>(null)
 
   useEffect(() => {
@@ -129,10 +129,12 @@ function useWorkbenchAgentSurfaceWorkspaceSync({
   ])
 }
 
-export function useWorkbenchAgentSurface({
+export function useDesktopWorkbenchAgentSurface({
   projectRoot,
   composerPlaceholder,
-}: UseWorkbenchAgentSurfaceParams): ReturnType<typeof useAgentSurfaceSessionFromRuntimeContext> {
+}: UseDesktopWorkbenchAgentSurfaceParams): ReturnType<
+  typeof useAgentSurfaceSessionFromRuntimeContext
+> {
   const normalizedProjectRoot = projectRoot.trim()
   const surfaceScope = useMemo(
     () => createWorkbenchChatSurfaceScope(normalizedProjectRoot),
@@ -175,7 +177,7 @@ export function useWorkbenchAgentSurface({
     [normalizedProjectRoot, workspace.overview?.workspaceRoots]
   )
 
-  useWorkbenchAgentSurfaceWorkspaceSync({
+  useDesktopWorkbenchAgentSurfaceWorkspaceSync({
     projectRoot: normalizedProjectRoot,
     workspace,
     sessionId: runtimeContext.chatRuntime.currentSession.id,

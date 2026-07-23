@@ -221,6 +221,7 @@ export default velarosPlugin
 export { VelarosPaths, velarosPlugin }
 export {
   architectureChecks,
+  browserCompositionBoundary,
   centralizedRuntimeConfig,
   modelProviderBindings,
   rendererStyles,

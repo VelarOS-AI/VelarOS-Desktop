@@ -1,4 +1,7 @@
 export * from './composition'
+export * from './hooks/useWorkbenchAiChangeArchive'
+export * from './hooks/useWorkbenchChatActionBridge'
+export * from './hooks/useWorkbenchChatChangePreview'
 export * from './hooks/useWorkbenchKeyboardShortcuts'
 export * from './hooks/useWorkbenchKeymapController'
 export * from './hooks/useWorkbenchLayoutController'

@@ -3,9 +3,8 @@
  * 供 `StandaloneWorkbenchPagePresentation` 通过 context 消费。从 WorkbenchPage 抽出，逻辑逐字保留。
  */
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { asRecord, readStringScalar } from '@utils'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { useControlledBrowserSurface } from '@velaros/browser-composition'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -16,7 +15,14 @@ import type {
   WorkbenchReadFileResult,
 } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { useWorkbenchProductRuntime } from '@velaros/workbench/composition'
+import {
+  useWorkbenchChatProjectRuntime,
+  useWorkbenchProductRuntime,
+  type WorkbenchBrowserElementSelectionDelivery,
+  type WorkbenchChatFileChangeEntry,
+} from '@velaros/workbench/composition'
+import { useWorkbenchAiChangeArchive } from '@velaros/workbench/hooks/useWorkbenchAiChangeArchive'
+import { useWorkbenchChatChangePreview } from '@velaros/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchKeyboardShortcuts } from '@velaros/workbench/hooks/useWorkbenchKeyboardShortcuts'
 import { useWorkbenchKeymapController } from '@velaros/workbench/hooks/useWorkbenchKeymapController'
 import { useWorkbenchLayoutController } from '@velaros/workbench/hooks/useWorkbenchLayoutController'
@@ -54,17 +60,11 @@ import type { PersistedWorkbenchEditorCursor } from '@velaros/workbench/models/p
 import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { dispatchOnboardingWorkbenchCodeGraphDecision } from '@utils/onboarding/onboardingInteractionEvents'
-import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'
-import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
 import { useCodeGraphResourceAvailability } from '@/features/workbench/hooks/useCodeGraphResourceAvailability'
 import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
-import { useWorkbenchAiChangeArchive } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
-import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
 import { useWorkbenchController } from '@/features/workbench/hooks/useWorkbenchController'
 import { useWorkbenchEditorNavigationState } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
@@ -87,11 +87,7 @@ interface UseStandaloneWorkbenchPageModelOptions {
   surface?: 'standalone' | 'embedded'
 }
 
-export interface PendingWorkbenchBrowserElementSelection {
-  deliveryId: string
-  targetSessionId: string
-  selection: BrowserElementSelection
-}
+export type PendingWorkbenchBrowserElementSelection = WorkbenchBrowserElementSelectionDelivery
 
 function normalizeWorkspaceRoot(root: LooseOptional<string>): string {
   return (root ?? '').replace(/[\\/]+$/, '')
@@ -138,13 +134,13 @@ function getTextSize(content: string): number {
 }
 
 function getLatestFileChangePreview(
-  entry: FileChangeSummaryListEntry
+  entry: WorkbenchChatFileChangeEntry
 ): Nullable<SystemFileChangePreviewResult> {
   return toNullable(entry.previews?.at(-1))
 }
 
 function buildLightTabFromChangePreview(
-  entry: FileChangeSummaryListEntry,
+  entry: WorkbenchChatFileChangeEntry,
   projectRoot: string
 ): Nullable<WorkbenchLightEditorTab> {
   const preview = getLatestFileChangePreview(entry)
@@ -181,8 +177,8 @@ function findFileChangeReviewEntry({
   entries,
 }: {
   activeProjectRoot: string
-  entries: FileChangeSummaryListEntry[]
-}): Nullable<FileChangeSummaryListEntry> {
+  entries: readonly WorkbenchChatFileChangeEntry[]
+}): Nullable<WorkbenchChatFileChangeEntry> {
   const activeRoot = normalizeWorkspaceRoot(activeProjectRoot)
 
   for (let index = entries.length - 1; index >= 0; index -= 1) {
@@ -200,7 +196,7 @@ function findFileChangeReviewEntry({
   return toNullable(entries.at(-1))
 }
 
-function getFileChangeOpenPath(entry: FileChangeSummaryListEntry): string {
+function getFileChangeOpenPath(entry: WorkbenchChatFileChangeEntry): string {
   if (!entry.rootPath || platformCompatibility.isAbsolutePathText(entry.path)) return entry.path
 
   return platformCompatibility.joinPathText(entry.rootPath, entry.path)
@@ -257,30 +253,13 @@ export function useStandaloneWorkbenchPageModel(
     projectIndexEnabled: codeGraphResourceAvailable,
     sessionCursorByPathRef,
   })
-  const workbenchChatSurfaceScope = useMemo(
-    () =>
-      workbench.activeProject
-        ? {
-            surface: 'workbench' as const,
-            projectRoot: workbench.activeProject.rootPath,
-          }
-        : null,
-    [workbench.activeProject]
-  )
-  const { currentSession, conversationVersion, sessions } = useChat({
-    surfaceScope: workbenchChatSurfaceScope,
-  })
-  const agentBrowserWorkspace = useAgentSurfaceWorkspaceBrowser({
+  const chat = useWorkbenchChatProjectRuntime(toNullable(workbench.activeProject?.rootPath))
+  const { currentSession, conversationVersion, sessions } = chat
+  const agentBrowser = useControlledBrowserSurface({
     sessionId: currentSession.id,
-    workspaceRefreshKey: agentSurfaceWorkspaceRefreshKey(
-      currentSession.workspaceVersion,
-      conversationVersion
-    ),
+    workspaceRefreshKey: currentSession.workspaceVersion + conversationVersion,
+    activationToken: chat.browserActivationToken,
   })
-  const agentBrowser = {
-    ...agentBrowserWorkspace,
-    sessionId: currentSession.id,
-  }
   const surface = useWorkbenchSurfaceState()
   const layout = useWorkbenchLayoutController({
     commandPanelOpen: !surface.isCommandPanelCollapsed,
@@ -356,7 +335,7 @@ export function useStandaloneWorkbenchPageModel(
     runConfigurations: [...activePackageScriptRunConfigurations, ...workbench.runConfigurations],
     configuredCommand: projectRunSettings.settings.command,
     lastLaunchedCommand: workbench.lastLaunchedCommand,
-    isActiveRunning: activeRunSession?.isRunning ?? false,
+    isActiveRunning: !!activeRunSession?.isRunning,
     onOpenRunTool: () => surface.openBottomTool('run'),
     onLaunchCommand: (command, label) => void workbench.launchRunSession(command, label),
     onStopActiveRun: () => {
@@ -613,22 +592,7 @@ export function useStandaloneWorkbenchPageModel(
     window.addEventListener('keydown', blockAutomationKeydown, true)
     return () => window.removeEventListener('keydown', blockAutomationKeydown, true)
   }, [exitWorkbenchEditorAutomation, workbenchEditorAutomation])
-  const agentBrowserBindingSessionId = agentBrowser.browserSurface.browserContext
-    ? currentSession.id
-    : null
-  const agentBrowserActivationKey = useMemo(() => {
-    const activation = currentSession.messages
-      .flatMap((message) => message.blocks)
-      .findLast(
-        (block) =>
-          block.type === 'tool-call' &&
-          block.toolName === 'workbench_switch_workspace' &&
-          !block.error &&
-          !!block.effects?.browserContextChanged &&
-          readStringScalar(asRecord(block.result)?.['activeSpace']) === WorkspaceSpaceKind.Browser
-      )
-    return activation?.type === 'tool-call' ? activation.toolCallId : null
-  }, [currentSession.messages])
+  const agentBrowserBindingSessionId = agentBrowser.active ? currentSession.id : null
   useEffect(() => {
     if (agentBrowserBindingSessionId) {
       editorNavigation.debug.agentBrowser.open(agentBrowserBindingSessionId)
@@ -636,7 +600,7 @@ export function useStandaloneWorkbenchPageModel(
     }
 
     editorNavigation.debug.agentBrowser.close()
-  }, [agentBrowserActivationKey, agentBrowserBindingSessionId])
+  }, [agentBrowser.activationToken, agentBrowserBindingSessionId])
   useWorkbenchProjectSessionPersistence({
     enabled: shouldUseProjectSession,
     projectId: toNullable(workbench.activeProject?.id),
@@ -824,8 +788,14 @@ export function useStandaloneWorkbenchPageModel(
     active: surfaceMode === 'standalone' && surface.activeLeftTool === 'ai-changes',
     projectRoot: workbench.activeProject?.rootPath,
     sessions,
+    sessionGroups: chat.sessionList.archiveGroups,
     isPathDirty: isAiChangePathDirty,
     onFilesChanged: refreshAfterAiChangeApply,
+    notify: (notification) =>
+      translate.messageLatest.current[notification.tone]({
+        title: notification.title,
+        description: notification.description,
+      }),
   })
 
   async function handleRepositoryChanged(): Promise<void> {
@@ -867,7 +837,8 @@ export function useStandaloneWorkbenchPageModel(
     try {
       const saved = await saveLightEditorTab(tab, {
         saveWorkbenchFile: (request) => workbenchHost.kernel.project.saveWorkbenchFile(request),
-        writeLocalAttachmentFile: (request) => workbenchHost.kernel.sessions.writeLocalAttachmentFile(request),
+        writeLocalAttachmentFile: (request) =>
+          workbenchHost.kernel.sessions.writeLocalAttachmentFile(request),
       })
       editorNavigation.patchLightTabMetadata(saved)
       translate.messageLatest.current.success({
@@ -883,7 +854,7 @@ export function useStandaloneWorkbenchPageModel(
   }
 
   async function handleWorkbenchChatFileChangeOpen(
-    entry: FileChangeSummaryListEntry
+    entry: WorkbenchChatFileChangeEntry
   ): Promise<void> {
     const activeProject = workbench.activeProject
     if (!activeProject) return
@@ -922,7 +893,7 @@ export function useStandaloneWorkbenchPageModel(
     }
   }
 
-  function handleWorkbenchChatFileChangeArchiveOpen(entry: FileChangeSummaryListEntry): void {
+  function handleWorkbenchChatFileChangeArchiveOpen(entry: WorkbenchChatFileChangeEntry): void {
     surface.setActiveLeftTool('ai-changes')
     aiChangeArchive.selectLinkedEntry({
       sessionId: currentSession.id,
@@ -932,7 +903,7 @@ export function useStandaloneWorkbenchPageModel(
   }
 
   async function handleWorkbenchChatFileChangesReview(
-    entries: FileChangeSummaryListEntry[]
+    entries: readonly WorkbenchChatFileChangeEntry[]
   ): Promise<void> {
     const activeProject = workbench.activeProject
     if (!activeProject || entries.isEmpty) return
@@ -947,7 +918,10 @@ export function useStandaloneWorkbenchPageModel(
     if (defaultEditor !== SystemDefaultEditorLightId) {
       try {
         Result.unwrap(
-          await workbenchHost.kernel.workspace.openPath(gitState.sessionId, getFileChangeOpenPath(entry))
+          await workbenchHost.kernel.workspace.openPath(
+            gitState.sessionId,
+            getFileChangeOpenPath(entry)
+          )
         )
       } catch (error) {
         const appError = AppError.from(error)

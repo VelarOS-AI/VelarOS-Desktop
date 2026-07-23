@@ -48,6 +48,7 @@
         "@streamdown/code": "^1.1.1",
         "@streamdown/math": "^1.0.2",
         "@velaros/agent-runtime": "workspace:*",
+        "@velaros/browser-composition": "workspace:*",
         "@velaros/browser-runtime": "workspace:*",
         "@velaros/browser-tools": "workspace:*",
         "@velaros/cli": "workspace:*",
@@ -165,6 +166,20 @@
       "devDependencies": {
         "@types/node": "^22.19.17",
         "typescript": "^5.7.0",
+      },
+    },
+    "packages/browser-composition": {
+      "name": "@velaros/browser-composition",
+      "version": "0.1.0",
+      "dependencies": {
+        "@velaros/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/react": "^19.0.0",
+        "typescript": "^5.7.0",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
       },
     },
     "packages/browser-runtime": {
@@ -381,6 +396,7 @@
         "@lezer/common": "^1.5.2",
         "@lezer/highlight": "^1.2.3",
         "@lezer/lr": "^1.4.10",
+        "@phosphor-icons/react": "^2.1.10",
         "@velaros/core": "workspace:*",
         "@velaros/ui": "workspace:*",
         "diff": "^8.0.4",
@@ -1119,6 +1135,8 @@
     "@velaros/arch-guard": ["@velaros/arch-guard@github:Error-Zhang/VelarOS-Arch-Guard#a1912e6", { "dependencies": { "picomatch": "^4.0.3", "typescript": "^5.7.0" }, "bin": { "arch-guard": "./bin/arch-guard.mjs" } }, "Error-Zhang-VelarOS-Arch-Guard-a1912e6", "sha512-jRkQnHPXkH/6QaG1FG3YqXRq5cFCu063h9s4L1Z2VITu+2Lcbg2xc3jToarCcC+SY7ea6NI9x+EWktUXorkMqw=="],
 
     "@velaros/arch-guard-velaros": ["@velaros/arch-guard-velaros@workspace:packages/arch-guard-velaros"],
+
+    "@velaros/browser-composition": ["@velaros/browser-composition@workspace:packages/browser-composition"],
 
     "@velaros/browser-runtime": ["@velaros/browser-runtime@workspace:packages/browser-runtime"],
 

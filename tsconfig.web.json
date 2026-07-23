@@ -28,6 +28,7 @@
       "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
       "@shared/*": ["./src/shared/*"],
+      "@velaros/browser-composition": ["./packages/browser-composition/src/index.ts"],
       "@velaros/core": ["./packages/core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
@@ -41,6 +42,8 @@
   "include": [
     "src/renderer/src/**/*.ts",
     "src/renderer/src/**/*.tsx",
+    "packages/browser-composition/src/**/*.ts",
+    "packages/browser-composition/src/**/*.tsx",
     "packages/ui/src/**/*.ts",
     "packages/ui/src/**/*.tsx",
     "packages/workbench/src/**/*.ts",

@@ -27,6 +27,14 @@
       "types": "./dist/composition/*.d.ts",
       "import": "./dist/composition/*.js"
     },
+    "./components/*": {
+      "types": "./dist/components/*.d.ts",
+      "import": "./dist/components/*.js"
+    },
+    "./components/chat/*": {
+      "types": "./dist/components/chat/*.d.ts",
+      "import": "./dist/components/chat/*.js"
+    },
     "./i18n": {
       "types": "./dist/i18n/index.d.ts",
       "import": "./dist/i18n/index.js"
@@ -78,6 +86,7 @@
     "@lezer/common": "^1.5.2",
     "@lezer/highlight": "^1.2.3",
     "@lezer/lr": "^1.4.10",
+    "@phosphor-icons/react": "^2.1.10",
     "@velaros/core": "workspace:*",
     "@velaros/ui": "workspace:*",
     "diff": "^8.0.4",

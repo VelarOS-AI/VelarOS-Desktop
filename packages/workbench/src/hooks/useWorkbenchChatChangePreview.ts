@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ChatMessage } from '@velaros/core/types'
+import { extractMessageFileChangeDescriptors } from '@velaros/core/utils/messageFileChanges'
+
+import type { WorkbenchChatSessionSnapshot } from '../composition'
 import {
   getWorkbenchGitChangeItemKey,
   isSameWorkbenchGitChangeItem,
   type WorkbenchGitChangeItem,
-} from '@velaros/workbench/models/git/workbenchGitModel'
-
-import type { ChatSession } from '@hooks/chat'
-import { useLatest } from '@hooks/generic'
-import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
+} from '../models/git/workbenchGitModel'
 
 const SettledRunStatuses = new Set(['completed', 'failed', 'aborted'])
+
+function useLatestValue<T>(value: T): { current: T } {
+  const ref = useRef(value)
+  ref.current = value
+  return ref
+}
 
 interface UseWorkbenchChatChangePreviewOptions {
   activeDiffItem: Nullable<WorkbenchGitChangeItem>
@@ -21,7 +26,7 @@ interface UseWorkbenchChatChangePreviewOptions {
   onOpenDiff: (item: WorkbenchGitChangeItem) => void
   onRefreshWorkspace: () => Promise<void>
   onRefreshGit: () => Promise<void>
-  session: ChatSession
+  session: WorkbenchChatSessionSnapshot
 }
 
 export interface WorkbenchChatChangePreviewState {
@@ -91,10 +96,10 @@ export function useWorkbenchChatChangePreview({
   onRefreshGit,
   session,
 }: UseWorkbenchChatChangePreviewOptions): WorkbenchChatChangePreviewState {
-  const activeDiffItemLatest = useLatest(activeDiffItem)
-  const onOpenDiffLatest = useLatest(onOpenDiff)
-  const onRefreshWorkspaceLatest = useLatest(onRefreshWorkspace)
-  const onRefreshGitLatest = useLatest(onRefreshGit)
+  const activeDiffItemLatest = useLatestValue(activeDiffItem)
+  const onOpenDiffLatest = useLatestValue(onOpenDiff)
+  const onRefreshWorkspaceLatest = useLatestValue(onRefreshWorkspace)
+  const onRefreshGitLatest = useLatestValue(onRefreshGit)
   const handledWorkspaceRefreshKeyRef = useRef<string>(null)
   const handledFinishedRunKeyRef = useRef<string>(null)
   const handledAutoOpenKeyRef = useRef<string>(null)

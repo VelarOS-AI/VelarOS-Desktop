@@ -8,11 +8,11 @@ import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/Bro
 import { BrowserWorkspaceStage } from '@components/chat/browser/workspace/BrowserWorkspaceStage'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 
-interface WorkbenchAgentBrowserPanelProps {
+interface DesktopControlledBrowserSurfaceViewProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   sessionId: string
-  onPicked: (selection: BrowserElementSelection) => void
-  onClose: () => void
+  onElementPicked: (selection: BrowserElementSelection) => void
+  onRequestClose: () => void
 }
 
 /**
@@ -21,18 +21,18 @@ interface WorkbenchAgentBrowserPanelProps {
  * 它复用聊天页 Browser Runtime 的 attach/stage/picker 链路，和 Agent 浏览器工具操作
  * 同一个 WebContents；旁边已有的本地 debug webview 仍保持独立多标签预览用途。
  */
-export function WorkbenchAgentBrowserPanel({
+export function DesktopControlledBrowserSurfaceView({
   browserSurface,
   sessionId,
-  onPicked,
-  onClose,
-}: WorkbenchAgentBrowserPanelProps): ReactElement {
+  onElementPicked,
+  onRequestClose,
+}: DesktopControlledBrowserSurfaceViewProps): ReactElement {
   const stage = browserSurface.stage
   const [lastSelection, setLastSelection] = useState<Nullable<BrowserElementSelection>>(null)
 
   const handlePicked = (selection: BrowserElementSelection): void => {
     setLastSelection(selection)
-    onPicked(selection)
+    onElementPicked(selection)
   }
 
   const persistentAction = <BrowserElementPickerButton stage={stage} onPicked={handlePicked} />
@@ -46,7 +46,7 @@ export function WorkbenchAgentBrowserPanel({
       controller={stage}
       browserSiteUrls={browserSurface.browserSiteUrls}
       onSelectBrowserSite={browserSurface.selectBrowserSite}
-      onOpenBrowserHome={onClose}
+      onOpenBrowserHome={onRequestClose}
       onNavigateAddress={browserSurface.openBrowserLink}
       persistentAction={persistentAction}
       collapsibleActions={collapsibleActions}

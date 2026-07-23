@@ -13,8 +13,9 @@ import { VelarosPaths } from '../../paths'
 const SourceExtensions = new Set(['.ts', '.tsx'])
 const DirectDesktopTransportPattern =
   /(?:from\s+|import\s*\()\s*['"](?:@\/ipc|@velaros\/ipc|(?:\.\.\/)+ipc(?:\/index)?)['"]/
-const DirectDesktopLocalizationPattern =
-  /(?:from\s+|import\s*\()\s*['"]@\/i18n(?:\/[^'"]*)?['"]/
+const DirectDesktopLocalizationPattern = /(?:from\s+|import\s*\()\s*['"]@\/i18n(?:\/[^'"]*)?['"]/
+const DirectDesktopProductRuntimePattern =
+  /(?:from\s+|import\s*\()\s*['"](?:@hooks\/chat(?:\/[^'"]*)?|@\/features\/(?:agentSurface|chat)(?:\/[^'"]*)?|@components\/chat\/browser(?:\/[^'"]*)?)['"]/
 const DesktopImplementationImportPattern =
   /(?:from\s+|import\s*\()\s*['"](?:@\/|@components\/|@features\/|@hooks\/|@pages\/|@styles\/|@velaros\/ipc|@business(?:\/|['"])|@utils(?:\/|['"]))/
 
@@ -52,6 +53,11 @@ const workbenchProductBoundary = defineCheck({
         if (DirectDesktopLocalizationPattern.test(line)) {
           section.add(
             `${relativeFile}:${index + 1}: Workbench 不得直接依赖 Desktop i18n；请通过 @velaros/workbench/i18n。`
+          )
+        }
+        if (DirectDesktopProductRuntimePattern.test(line)) {
+          section.add(
+            `${relativeFile}:${index + 1}: Workbench 不得直接依赖 Desktop Chat/Agent/Browser 实现；请通过 composition contract。`
           )
         }
       }
@@ -95,10 +101,7 @@ const workbenchProductBoundary = defineCheck({
       )
     }
 
-    const localizationPortFile = resolve(
-      packageSourceDir,
-      'i18n/WorkbenchLocalizationProvider.tsx'
-    )
+    const localizationPortFile = resolve(packageSourceDir, 'i18n/WorkbenchLocalizationProvider.tsx')
     if (!existsSync(localizationPortFile)) {
       section.add(
         'packages/workbench/src/i18n/WorkbenchLocalizationProvider.tsx: 缺少 Workbench 产品本地化端口。'
@@ -112,6 +115,23 @@ const workbenchProductBoundary = defineCheck({
     if (!existsSync(desktopLocalizationAdapterFile)) {
       section.add(
         'src/renderer/src/runtime/workbench/createDesktopWorkbenchLocalization.ts: Desktop 必须在产品边界外适配 Workbench 本地化。'
+      )
+    }
+
+    const desktopChatAdapterFile = resolve(
+      context.rootDir,
+      'src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts'
+    )
+    if (!existsSync(desktopChatAdapterFile)) {
+      section.add(
+        'src/renderer/src/runtime/workbench/chat/desktopWorkbenchChatAdapter.ts: Desktop 必须投影 Workbench Chat Provider。'
+      )
+    }
+
+    const chatProviderFile = resolve(packageSourceDir, 'composition/WorkbenchChatProvider.tsx')
+    if (!existsSync(chatProviderFile)) {
+      section.add(
+        'packages/workbench/src/composition/WorkbenchChatProvider.tsx: 缺少 Workbench Chat composition contract。'
       )
     }
   },

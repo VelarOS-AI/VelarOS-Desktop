@@ -10,13 +10,12 @@ import {
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import type { WorkbenchAiChangeArchiveState } from '@velaros/workbench/hooks/useWorkbenchAiChangeArchive'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
 import {
   listWorkbenchAiChangeArchiveRounds,
   type WorkbenchAiChangeArchiveEntry,
 } from '@velaros/workbench/models/chat/workbenchAiChangeArchive'
-
-import type { WorkbenchAiChangeArchiveState } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

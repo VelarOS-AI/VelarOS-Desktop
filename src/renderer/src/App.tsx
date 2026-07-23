@@ -99,11 +99,13 @@ function App(): ReactElement {
 
   if (isStandaloneWorkbenchRoute(location.pathname, location.search))
     return (
-      <StandaloneWorkbenchApp
-        lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
-        lockedProjectRootPath={getStandaloneWorkbenchProjectRootPath(location.search)}
-        registerLockedProject={getStandaloneWorkbenchRegisterProject(location.search)}
-      />
+      <ChatProvider>
+        <StandaloneWorkbenchApp
+          lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
+          lockedProjectRootPath={getStandaloneWorkbenchProjectRootPath(location.search)}
+          registerLockedProject={getStandaloneWorkbenchRegisterProject(location.search)}
+        />
+      </ChatProvider>
     )
 
   return (

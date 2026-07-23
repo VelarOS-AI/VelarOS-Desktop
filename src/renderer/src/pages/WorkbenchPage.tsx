@@ -3,7 +3,6 @@
  */
 import { type ReactElement } from 'react'
 
-import { ChatProvider } from '@hooks/chat/runtime/hooks/useChat'
 import { WorkbenchTourContinuationHost } from '@/features/onboarding/components/WorkbenchTourContinuationHost'
 import {
   ProjectManager,
@@ -75,13 +74,11 @@ function StandaloneWorkbenchPage({
   'lockedProjectId' | 'lockedProjectRootPath' | 'registerLockedProject'
 >): ReactElement {
   return (
-    <ChatProvider>
-      <StandaloneWorkbenchPageContent
-        lockedProjectId={lockedProjectId}
-        lockedProjectRootPath={lockedProjectRootPath}
-        registerLockedProject={registerLockedProject}
-      />
-    </ChatProvider>
+    <StandaloneWorkbenchPageContent
+      lockedProjectId={lockedProjectId}
+      lockedProjectRootPath={lockedProjectRootPath}
+      registerLockedProject={registerLockedProject}
+    />
   )
 }
 

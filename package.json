@@ -105,6 +105,7 @@
     "@streamdown/code": "^1.1.1",
     "@streamdown/math": "^1.0.2",
     "@velaros/agent-runtime": "workspace:*",
+    "@velaros/browser-composition": "workspace:*",
     "@velaros/browser-runtime": "workspace:*",
     "@velaros/browser-tools": "workspace:*",
     "@velaros/cli": "workspace:*",

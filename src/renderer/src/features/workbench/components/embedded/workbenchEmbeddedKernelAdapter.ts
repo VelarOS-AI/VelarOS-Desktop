@@ -231,17 +231,17 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         onSelect: editorNavigation.debug.selectTab,
         onClose: editorNavigation.debug.closeTab,
         onNavigate: editorNavigation.debug.navigateTab,
-        agentBrowser: model.agentBrowser.browserSurface.browserContext
+        agentBrowser: model.agentBrowser.active
           ? {
               id:
                 editorNavigation.debug.agentBrowser.tabId ??
                 `agent-browser:${model.agentBrowser.sessionId}`,
               sessionId: model.agentBrowser.sessionId,
-              title: model.agentBrowser.browserSurface.stage.addressLabel,
+              title: model.agentBrowser.page.title,
               visible: !!editorNavigation.debug.agentBrowser.tabId,
               active:
                 editorNavigation.debug.activeTabId === editorNavigation.debug.agentBrowser.tabId,
-              browserSurface: model.agentBrowser.browserSurface,
+              surface: model.agentBrowser,
               onSelect: () =>
                 editorNavigation.debug.agentBrowser.open(model.agentBrowser.sessionId),
               onClose: editorNavigation.debug.agentBrowser.close,

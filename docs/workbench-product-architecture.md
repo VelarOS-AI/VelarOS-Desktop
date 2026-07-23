@@ -48,7 +48,11 @@ Workbench 不得分别直接打开同一份 Kernel 数据库，也不得复制�
   i18n，独立产品可以注入自己的语言包和偏好实现。
 - `WorkbenchProductRuntimeProvider`：承接 default editor、Git 和模型选择等响应式宿主配置投影；
   Desktop adapter 从自身 Context 注入，Workbench 产品不再直接 import Desktop config provider。
-- chat/browser 等高频响应式状态继续使用显式组合 Provider，不塞入 `WorkbenchHost` 全局单例。
+- `WorkbenchChatProvider`：把宿主 Chat runtime 投影为项目会话、会话列表、产品动作和宿主渲染的
+  Session Surface；Workbench 不读取 Desktop chat store、Agent Surface 或 Composer 私有类型。
+- `@velaros/browser-composition`：定义受控浏览器的 active/page/activation token 与宿主渲染协议；
+  Desktop stage、WebView 和 Browser controller 只存在于 `src/renderer/src/runtime/browser/**`。
+- chat/browser 等高频响应式状态使用显式组合 Provider，不塞入 `WorkbenchHost` 全局单例。
 - 新的 Workbench 功能不得绕过端口直接调用 Desktop main service、renderer store 或裸 IPC。
 
 ### 共用组件库
@@ -60,6 +64,8 @@ Workbench 不得分别直接打开同一份 Kernel 数据库，也不得复制�
   不互相 import 对方的页面或 feature 实现。
 - Agent 会话面板、权限确认、执行时间线等跨产品业务 UI，只有在状态模型改为 Kernel 合约且不依赖
   Desktop store 后，才上提为共享业务组件（例如未来的 `agent-ui` 层）。
+- Workbench Chat Panel 已进入 `@velaros/workbench/components/chat/**`；Desktop 只注入样式 contract、
+  通知宿主和 Session Surface。Browser stage 仍是宿主实现，不进入产品组件库。
 - Workbench 编辑器布局、项目树交互和自动写入视觉仍属于 Workbench 产品，不为复用而下沉。
 
 ## 迁移阶段
@@ -109,6 +115,12 @@ AI 修改归档与完整编辑器领域模型已经迁入独立包；main 与 re
 Desktop CSS Module。偏好、快捷键、布局、表面状态、历史读取和项目同步等 11 个 React 产品控制器
 已经迁入 `packages/workbench`；Workbench 对 Desktop config provider 的直接依赖也已清零，改由
 `WorkbenchProductRuntimeProvider` 注入。通用 `usePointerResize` 同时进入 `@velaros/ui`。
-当前剩余工作是迁移 renderer 产品 UI 与其余复合 hooks，并把 Desktop chat runtime 与浏览器 surface
-改为显式产品组合端口。
-这些依赖清零并建立独立应用入口后，才进入物理分仓与独立发行阶段。
+
+Desktop chat runtime 已经通过 `WorkbenchChatProvider` 投影，Workbench 私有会话、AI 修改归档、
+Chat change preview 和 Chat Panel 不再直接读取 Desktop chat hooks/store。受控浏览器已经通过独立
+`@velaros/browser-composition` 投影，Workbench model/UI 不再持有
+`ChatBrowserWorkspaceSurfaceModel`、Browser stage 或 Desktop browser components。架构守卫会阻止
+上述依赖重新进入产品层。
+
+当前剩余工作收缩为其余 renderer 产品 UI/复合 hooks 的物理迁移，以及独立 Workbench 应用入口；
+这些完成后才进入物理分仓与独立发行阶段。

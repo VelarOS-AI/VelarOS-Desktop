@@ -1,12 +1,13 @@
+import type { ControlledBrowserSurface } from '@velaros/browser-composition'
 import type {
   BrowserElementSelection,
   WorkbenchLanguageServiceDiagnostic,
 } from '@velaros/core/types'
+import type { WorkbenchAiChangeArchiveState } from '@velaros/workbench/hooks/useWorkbenchAiChangeArchive'
 import type { WorkbenchGitDecorationMap } from '@velaros/workbench/models/git/workbenchGitModel'
 import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 import type { WorkbenchThemeId } from '@velaros/workbench/models/settings/workbenchPreferences'
 
-import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
 import type {
   WorkbenchEditorPanelDiffProps,
@@ -20,7 +21,6 @@ import type {
   WorkbenchFilePanelTreeProps,
 } from '@/features/workbench/components/files/FilePanel'
 import type { CommitPanelProps } from '@/features/workbench/components/git/CommitPanel'
-import type { WorkbenchAiChangeArchiveState } from '@/features/workbench/hooks/useWorkbenchAiChangeArchive'
 import type { WorkbenchDebugTab } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import type {
   WorkbenchEditorProjectBundle,
@@ -80,7 +80,7 @@ export interface WorkbenchEmbeddedDebugTabsModel {
     title: string
     visible: boolean
     active: boolean
-    browserSurface: ChatBrowserWorkspaceSurfaceModel
+    surface: ControlledBrowserSurface
     onSelect: () => void
     onClose: () => void
     onPicked: (selection: BrowserElementSelection) => void
