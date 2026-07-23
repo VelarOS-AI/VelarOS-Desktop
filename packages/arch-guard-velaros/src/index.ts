@@ -224,6 +224,7 @@ export {
   browserCompositionBoundary,
   centralizedRuntimeConfig,
   kernelClusterBoundary,
+  memoryProductBoundary,
   modelProviderBindings,
   rendererStyles,
   sharedCoreSingleSource,

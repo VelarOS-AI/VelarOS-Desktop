@@ -24,6 +24,7 @@ import type {
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
+import { mountMemoryAdapter } from '@velaros/memory-adapter-kernel'
 import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../account/CloudAccountService'
@@ -66,10 +67,8 @@ import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { typedIpc } from '../ipc/TypedIpc'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
-import { MemoryEvidenceBridge } from '../memory/EvidenceBridge'
+import { createDesktopMemoryHostIdleSignal } from '../memory/HostIdleSignal'
 import { createMemoryRuntime } from '../memory/Runtime'
-import { MemoryService } from '../memory/Service'
-import { MemoryTurnRecallCoordinator } from '../memory/TurnRecallCoordinator'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import { ModelService } from '../model/Service'
 import { PetButlerService } from '../pet/PetButlerService'
@@ -294,7 +293,7 @@ class MainComposition {
       },
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
-    const memoryRuntime = createMemoryRuntime(configStore, httpClient)
+    const memoryRuntime = createMemoryRuntime()
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
     const activeContextStore = new ActiveContextStore()
     const chatPayloadStore = new ChatPayloadStore()
@@ -306,18 +305,31 @@ class MainComposition {
     )
     const sessionSearchService = new SessionSearchService(chatStateStore)
     const velarHookRuntime = new VelarHookRuntime()
-    // 回合开始记忆自动召回：发送后按 Claim/树路径异步检索，经模型专用上下文投递点注入。
-    const memoryTurnRecall = new MemoryTurnRecallCoordinator({
-      recall: (query, options) => memoryRuntime.memoryDomainService.recall(query, options),
-      isEnabled: () => configService.systemConfig.memory.enabled,
-      isAutomaticDeepRecallEnabled: () =>
-        configService.systemConfig.memory.automaticDeepRecallEnabled,
-      isBrowserModeActive: (sessionId) =>
-        workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
-      getBrowserSiteUrl: (sessionId) =>
-        toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
-      getActiveProjectRoot: (sessionId) =>
-        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+    // 记忆适配器唯一组装入口：三端口（capture 桥 / turn-context 源 memory.recall / Dream 调度门面）
+    // 在此一处接线。kernel 对 @velaros/memory 零 import——宿主只把领域服务 + 宿主空闲信号 + 配置/
+    // 工作区读数端口递进适配器，散在三处的策略服务 new 由此收敛为一次 mount 调用。
+    const memoryAdapter = mountMemoryAdapter({
+      domain: memoryRuntime.memoryDomainService,
+      idleSignal: createDesktopMemoryHostIdleSignal(),
+      config: {
+        isEnabled: () => configService.systemConfig.memory.enabled,
+        isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
+        allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
+        isAutomaticDeepRecallEnabled: () =>
+          configService.systemConfig.memory.automaticDeepRecallEnabled,
+        isChatCaptureEnabled: () => configService.systemConfig.memory.capture.chat,
+        isWorkspaceCaptureEnabled: () => configService.systemConfig.memory.capture.workspace,
+        isComputerUseCaptureEnabled: () => configService.systemConfig.memory.capture.computerUse,
+        isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
+      },
+      workspace: {
+        isBrowserModeActive: (sessionId) =>
+          workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+        getBrowserSiteUrl: (sessionId) =>
+          toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
+        getActiveProjectRoot: (sessionId) =>
+          workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+      },
     })
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
@@ -483,7 +495,7 @@ class MainComposition {
           executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
       })
     )
-    turnContextFanIn.register(memoryTurnRecall.createTurnContextSource())
+    turnContextFanIn.register(memoryAdapter.turnRecall.createTurnContextSource())
     // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
     const turnContextChangedTimers = new TimerScope({ name: 'TurnContextChangedBroadcast' })
     const turnContextChangedPendingSessions = new Set<string>()
@@ -505,18 +517,6 @@ class MainComposition {
       )
     })
 
-    const memoryEvidenceBridge = new MemoryEvidenceBridge(memoryRuntime.memoryDomainService, {
-      isEnabled: () => configService.systemConfig.memory.enabled,
-      isGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
-      isChatCaptureEnabled: () => configService.systemConfig.memory.capture.chat,
-      isWorkspaceCaptureEnabled: () => configService.systemConfig.memory.capture.workspace,
-      isComputerUseCaptureEnabled: () => configService.systemConfig.memory.capture.computerUse,
-      isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
-      getBrowserSiteUrl: (sessionId) =>
-        toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
-      getActiveProjectRoot: (sessionId) =>
-        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
-    })
     const chatExecutionCoordinator = new ChatExecutionCoordinator(
       executionRuntime.soloExecutionService,
       new PureChatExecutionService(executionRuntime.executionService, configService),
@@ -527,7 +527,7 @@ class MainComposition {
       workspaceRuntime.workspaceRootService,
       velarHookRuntime,
       turnContextFanIn,
-      memoryEvidenceBridge
+      memoryAdapter.evidenceBridge
     )
     const chatService = new ChatService(
       executionRuntime.executionService,
@@ -542,8 +542,8 @@ class MainComposition {
         backgroundJobManager: executionRuntime.backgroundJobManager,
         velarHookRuntime,
         turnContextFanIn,
-        memoryTurnRecall,
-        memoryEvidenceBridge,
+        memoryTurnRecall: memoryAdapter.turnRecall,
+        memoryEvidenceBridge: memoryAdapter.evidenceBridge,
         memorySuggestionSource: memoryRuntime.memoryDomainService,
       }
     )
@@ -633,11 +633,7 @@ class MainComposition {
         workspaceRuntime.workspaceCollaborationCoordinator
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
-      memoryService: new MemoryService(memoryRuntime.memoryDomainService, {
-        isAutoMemoryEnabled: () => configService.systemConfig.memory.enabled,
-        isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
-        allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
-      }),
+      memoryService: memoryAdapter.service,
       modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
       realtimeAudioService: new RealtimeAudioService(
         configService,

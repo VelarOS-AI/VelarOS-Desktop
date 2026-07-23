@@ -1,4 +1,4 @@
-import { MemoryTreeSchemaSql } from '../schema/MemoryTreeSchema'
+import { MemoryTreeSchemaSql } from '@velaros/memory'
 
 import type { StorageMigration } from './MigrationTypes'
 

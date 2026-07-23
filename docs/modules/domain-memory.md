@@ -97,15 +97,19 @@ Chat / Execution / Workspace / Computer Use / memory tool
 - `packages/memory/src/memory-tree/Repository.ts`
 - `packages/memory/src/memory-tree/Dream.ts`
 - `packages/memory/src/memory-tree/Recall.ts`
+- `packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（记忆树 DDL 单源，宿主迁移链内联本常量）
 - `packages/memory/src/runtime/Runtime.ts`
-- `src/main/memory/EvidenceBridge.ts`
-- `src/main/memory/DreamScheduler.ts`
-- `src/main/memory/TurnRecallCoordinator.ts`
-- `src/main/storage/schema/MemoryTreeSchema.ts`
+- `packages/memory-adapter-kernel/src/mount.ts`（三端口组装入口 `mountMemoryAdapter`）
+- `packages/memory-adapter-kernel/src/EvidenceBridge.ts`
+- `packages/memory-adapter-kernel/src/DreamScheduler.ts`
+- `packages/memory-adapter-kernel/src/TurnRecallCoordinator.ts`
+- `packages/memory-adapter-kernel/src/Service.ts`
+- `apps/desktop/src/main/memory/HostIdleSignal.ts`（Electron 空闲信号端口实现，宿主胶水）
 
 ## 验证锚点
 
 - `bun run typecheck`
 - `bun run --cwd packages/memory typecheck`
+- `bun run --cwd packages/memory-adapter-kernel typecheck`
 - `node scripts/package-scripts/run.mjs check:migrations`
-- `src/main/storage/schema/MemoryTreeSchema.test.ts`
+- `node scripts/package-scripts/run.mjs check:architecture`（`velaros/memory-product-boundary` 三棘轮）

@@ -16,7 +16,7 @@ import {
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
 
-import type { MemoryConfigStore, MemoryHttpClient } from '../../Types'
+import type { KnowledgeEmbeddingConfigStore, MemoryHttpClient } from '../../Types'
 
 import type { EmbeddingApi } from './EmbeddingApi'
 
@@ -54,7 +54,7 @@ class Embeddings {
 
   constructor(
     private readonly embeddingApi: EmbeddingApi,
-    private readonly configStore: MemoryConfigStore,
+    private readonly configStore: KnowledgeEmbeddingConfigStore,
     private readonly httpClient: MemoryHttpClient
   ) {}
 

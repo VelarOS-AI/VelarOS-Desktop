@@ -3,10 +3,9 @@ import type {
   MemoryTreeDreamRunSummary,
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
+import type { MemoryService } from '@velaros/memory-adapter-kernel'
 
 import { IpcEndpoint } from '../ipc/Base'
-
-import type { MemoryService } from './Service'
 
 /** 设置页对记忆树内核的最小治理入口；不重新暴露旧 Memory CRUD/UI 协议。 */
 class MemoryIpc extends IpcEndpoint {

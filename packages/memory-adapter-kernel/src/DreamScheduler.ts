@@ -1,9 +1,9 @@
-import { BrowserWindow, powerMonitor } from 'electron'
-
 import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { type TimerLease,TimerScope } from '@velaros/core/utils/TimerScope'
 import type { MemoryDomain, MemoryDreamRunResult } from '@velaros/memory'
+
+import type { HostIdleSignalPort } from './HostSignals'
 
 const DefaultTickIntervalMs = 60_000
 const DefaultIdleThresholdSeconds = 5 * 60
@@ -11,13 +11,12 @@ const DefaultIdleBatchSize = 400
 
 interface MemoryDreamSchedulerOptions {
   isEnabled: () => boolean
+  /** 空闲/电池/前台读数端口；Electron 实现由 Desktop 胶水注入，适配器本体不触碰 host API。 */
+  idleSignal: HostIdleSignalPort
   allowBatteryGrowth?: () => boolean
   tickIntervalMs?: number
   idleThresholdSeconds?: number
   idleBatchSize?: number
-  getIdleSeconds?: () => number
-  isOnBatteryPower?: () => boolean
-  isAppFocused?: () => boolean
   timers?: TimerScope
 }
 
@@ -30,6 +29,7 @@ interface MemoryDreamSchedulerOptions {
 export class MemoryDreamScheduler {
   private readonly log = Log.tag('MemoryDreamScheduler')
   private readonly timers: TimerScope
+  private readonly idleSignal: HostIdleSignalPort
   private readonly tickIntervalMs: number
   private readonly idleThresholdSeconds: number
   private readonly idleBatchSize: number
@@ -41,6 +41,7 @@ export class MemoryDreamScheduler {
     private readonly options: MemoryDreamSchedulerOptions
   ) {
     this.timers = options.timers ?? new TimerScope({ name: 'MemoryDreamScheduler' })
+    this.idleSignal = options.idleSignal
     this.tickIntervalMs = options.tickIntervalMs ?? DefaultTickIntervalMs
     this.idleThresholdSeconds = options.idleThresholdSeconds ?? DefaultIdleThresholdSeconds
     this.idleBatchSize = options.idleBatchSize ?? DefaultIdleBatchSize
@@ -70,11 +71,10 @@ export class MemoryDreamScheduler {
     if (this.running || !this.options.isEnabled()) return
 
     const idleSeconds = this.readIdleSeconds()
-    const appFocused = this.options.isAppFocused?.() ??
-      BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused())
+    const appFocused = this.idleSignal.isAppFocused()
     if (idleSeconds < this.idleThresholdSeconds || appFocused) return
 
-    const onBattery = this.options.isOnBatteryPower?.() ?? powerMonitor.isOnBatteryPower()
+    const onBattery = this.idleSignal.isOnBatteryPower()
     if (onBattery && !this.options.allowBatteryGrowth?.()) return
 
     this.running = true
@@ -95,7 +95,7 @@ export class MemoryDreamScheduler {
 
   private readIdleSeconds(): number {
     try {
-      return this.options.getIdleSeconds?.() ?? powerMonitor.getSystemIdleTime()
+      return this.idleSignal.getIdleSeconds()
     } catch (error) {
       this.log.debug('unable to read system idle time; skip memory dream tick', {
         error: AppError.getMessage(error),

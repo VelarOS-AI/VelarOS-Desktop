@@ -3,6 +3,7 @@ import type { Check } from '@velaros/arch-guard'
 import { browserCompositionBoundary } from './browserCompositionBoundary'
 import { centralizedRuntimeConfig } from './centralizedRuntimeConfig'
 import { kernelClusterBoundary } from './kernelClusterBoundary'
+import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
 import { rendererStyles } from './rendererStyles'
 import { sharedCoreSingleSource } from './sharedCoreSingleSource'
@@ -14,6 +15,7 @@ const architectureChecks: readonly Check[] = [
   browserCompositionBoundary,
   centralizedRuntimeConfig,
   kernelClusterBoundary,
+  memoryProductBoundary,
   modelProviderBindings,
   rendererStyles,
   sharedCoreSingleSource,
@@ -27,6 +29,7 @@ export {
   browserCompositionBoundary,
   centralizedRuntimeConfig,
   kernelClusterBoundary,
+  memoryProductBoundary,
   modelProviderBindings,
   rendererStyles,
   sharedCoreSingleSource,

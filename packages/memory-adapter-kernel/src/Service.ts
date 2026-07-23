@@ -15,8 +15,11 @@ import type {
 } from '@velaros/memory'
 
 import { MemoryDreamScheduler } from './DreamScheduler'
+import type { HostIdleSignalPort } from './HostSignals'
 
 interface MemoryServiceOptions {
+  /** 空闲/电池/前台读数端口；Dream 调度器判定后台整理时机时消费。 */
+  idleSignal: HostIdleSignalPort
   isAutoMemoryEnabled?: () => boolean
   isBackgroundGrowthEnabled?: () => boolean
   allowBatteryGrowth?: () => boolean
@@ -30,7 +33,7 @@ export class MemoryService {
 
   constructor(
     private readonly domain: MemoryDomain,
-    options: MemoryServiceOptions = {}
+    options: MemoryServiceOptions
   ) {
     const isAutoMemoryEnabled = options.isAutoMemoryEnabled ?? (() => true)
     const isBackgroundGrowthEnabled = options.isBackgroundGrowthEnabled ?? (() => true)
@@ -38,6 +41,7 @@ export class MemoryService {
     this.scheduler = new MemoryDreamScheduler(domain, {
       isEnabled: this.isGrowthEnabled,
       allowBatteryGrowth: options.allowBatteryGrowth,
+      idleSignal: options.idleSignal,
     })
   }
 

@@ -52,7 +52,15 @@ export interface MemoryStoragePathProvider {
   getLanceDatabasePath: () => string
 }
 
-export interface MemoryConfigStore {
+/**
+ * 知识/嵌入域配置端口。
+ *
+ * `knowledgeEmbedding` 与 `providerRuntimeConfigs` 形状是 embedding/knowledge 检索的需求
+ * （解析 embedding provider 的模型与 apiKey/baseURL）；**记忆树本体不消费任何配置**，只认
+ * databaseProvider。按域劈开后此契约归 knowledge 侧（本代际暂留原包），记忆树 runtime 不再被迫
+ * 携带这层 embedding 配置。
+ */
+export interface KnowledgeEmbeddingConfigStore {
   getEmbeddingChatProvider?: () => Nullable<ChatProviderId>
   isManualEmbeddingAllowed?: () => boolean
   isAnswerEmbeddingAllowed?: () => boolean
@@ -124,8 +132,24 @@ export interface KnowledgeCodeIntelligenceApi {
   getCodeForNode: (input: CodeNodeRequest) => Promise<Nullable<string>>
 }
 
-export interface MemoryRuntimeProviders {
-  configStore: MemoryConfigStore
+/**
+ * 记忆树 runtime 的注入端口——**只需要数据库解析器**。
+ *
+ * 记忆树写入/召回全部落在宿主打开的共享 SQLite 上，不碰 embedding、http 或存储路径；这个窄契约
+ * 把「记忆树本体不需要 knowledge 配置」写进类型面，宿主组装记忆树时不再被迫构造 embedding 配置。
+ */
+export interface MemoryTreeRuntimeProviders {
+  databaseProvider: MemoryDatabaseProvider
+}
+
+/**
+ * 知识 runtime 的注入端口——embedding 检索的完整依赖面。
+ *
+ * 知识域比记忆树多了 embedding 请求、http 出站、向量存储路径与工作区 ingestion，因此保留 fat 契约；
+ * 与 {@link MemoryTreeRuntimeProviders} 按域分立，避免两域共用一个 god providers 包。
+ */
+export interface KnowledgeRuntimeProviders {
+  configStore: KnowledgeEmbeddingConfigStore
   httpClient: MemoryHttpClient
   databaseProvider: MemoryDatabaseProvider
   storagePathProvider: MemoryStoragePathProvider

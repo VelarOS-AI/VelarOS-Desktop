@@ -2,35 +2,19 @@ import {
   createMemoryRuntime as createMemoryPackageRuntime,
   type MemoryRuntime,
 } from '@velaros/memory'
-import { modelAdapterRegistry } from '@velaros/model-runtime'
 
-import type { ConfigStore } from '../config/Store'
 import { databaseManager } from '../storage/core/Database'
-import type { HttpClient } from '../storage/core/HttpClient'
-import { storagePathService } from '../storage/core/PathService'
-
-import { embeddingChatProviderContext } from './EmbeddingChatProviderContext'
 
 /**
  * 创建记忆 runtime。
  *
  * 记忆运行时只暴露统一 MemoryTreeDomain：写入先进入 Evidence，再由 Dream 投影为
- * Concept / Episode / Claim / Relation 与版本化树。
+ * Concept / Episode / Claim / Relation 与版本化树。记忆树本体只需宿主打开的共享 SQLite
+ * 连接解析器——embedding / http / 存储路径是 knowledge 侧依赖，不在此层构造。
  */
-function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): MemoryRuntime {
+function createMemoryRuntime(): MemoryRuntime {
   return createMemoryPackageRuntime({
-    configStore: {
-      get store() {
-        return configStore.store
-      },
-      getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
-      isManualEmbeddingAllowed: () => embeddingChatProviderContext.isManualEmbeddingAllowed(),
-      isAnswerEmbeddingAllowed: () => embeddingChatProviderContext.isAnswerEmbeddingAllowed(),
-    },
-    httpClient,
     databaseProvider: () => databaseManager.getInstance(),
-    storagePathProvider: storagePathService,
-    embeddingRequestFactory: modelAdapterRegistry,
   })
 }
 

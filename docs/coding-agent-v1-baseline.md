@@ -73,7 +73,7 @@
 核心模块：
 
 - [memory](../apps/desktop/src/main/memory)
-- [MemoryService.ts](../apps/desktop/src/main/memory/Service.ts)
+- [MemoryService.ts](../packages/memory-adapter-kernel/src/Service.ts)
 
 ### 4. Strategy 与 Recovery 护栏
 

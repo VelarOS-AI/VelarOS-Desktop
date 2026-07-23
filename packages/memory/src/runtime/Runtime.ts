@@ -15,7 +15,7 @@ import {
 } from '../knowledge/storage'
 import { EmbeddingApi, Embeddings } from '../memory/storage'
 import { MemoryTreeDomain, MemoryTreeRepository } from '../memory-tree'
-import type { MemoryRuntimeProviders } from '../Types'
+import type { KnowledgeRuntimeProviders, MemoryTreeRuntimeProviders } from '../Types'
 
 interface MemoryRuntime {
   memoryDomainService: MemoryTreeDomain
@@ -26,7 +26,7 @@ interface KnowledgeRuntime {
   knowledgeVectors: KnowledgeVectors
 }
 
-function createEmbeddingService(providers: MemoryRuntimeProviders): Embeddings {
+function createEmbeddingService(providers: KnowledgeRuntimeProviders): Embeddings {
   return new Embeddings(
     new EmbeddingApi(providers.embeddingRequestFactory),
     providers.configStore,
@@ -34,13 +34,13 @@ function createEmbeddingService(providers: MemoryRuntimeProviders): Embeddings {
   )
 }
 
-function createMemoryRuntime(providers: MemoryRuntimeProviders): MemoryRuntime {
+function createMemoryRuntime(providers: MemoryTreeRuntimeProviders): MemoryRuntime {
   return {
     memoryDomainService: new MemoryTreeDomain(new MemoryTreeRepository(providers.databaseProvider)),
   }
 }
 
-function createKnowledgeRuntime(providers: MemoryRuntimeProviders): KnowledgeRuntime {
+function createKnowledgeRuntime(providers: KnowledgeRuntimeProviders): KnowledgeRuntime {
   const repositoryHelper = new KnowledgeRows()
   const vectorHelper = new KnowledgeVectorQuery()
   const embeddingService = createEmbeddingService(providers)
