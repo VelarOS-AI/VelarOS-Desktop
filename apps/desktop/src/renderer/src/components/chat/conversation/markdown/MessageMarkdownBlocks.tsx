@@ -56,7 +56,7 @@ import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdow
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '../bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'

@@ -6,6 +6,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import { useChatToolRenderCapabilities } from '@velaros/conversation-ui'
 import { AppError, optionalWhen } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { ToolCallBlock } from '@velaros/core/types'
@@ -23,7 +24,6 @@ import {
   readString,
 } from '@components/debug/toolRenders/richOutput/richOutputRenderModel'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
-import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'

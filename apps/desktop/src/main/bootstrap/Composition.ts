@@ -9,6 +9,7 @@ import {
   AgentPermissionPolicy,
   ChatMessageHelper,
   ContextAttentionSessionRegistry,
+  SkillMarketClient,
 } from '@velaros/agent-runtime'
 import { appResourceRuntime, isEmpty, isNonBlankString,isPresent, Log, toNullable, toOptional } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
@@ -34,9 +35,8 @@ import { createContextAttentionReplayRecorderFactory } from '../agent/context/Co
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
 import { FlaggedTaskService } from '../agent/FlaggedTaskService'
+import { skillFileStore } from '../agent/skills'
 import { migrateLegacyConfigSkills } from '../agent/skills/LegacySkillMigration'
-import { skillFileStore } from '../agent/skills/SkillFileStore'
-import { SkillMarketClient } from '../agent/skills/SkillMarketClient'
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
 import { PureChatExecutionService } from '../chat/PureChatExecutionService'

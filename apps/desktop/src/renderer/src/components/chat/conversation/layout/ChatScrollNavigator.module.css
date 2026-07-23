@@ -1,4 +1,4 @@
-@reference "../../../../../index.css";
+@reference "../../../../index.css";
 
 .root {
   @apply pointer-events-none absolute z-20 flex flex-col items-center gap-2;

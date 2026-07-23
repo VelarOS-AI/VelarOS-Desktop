@@ -12,7 +12,7 @@ import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCa
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/cards/ChatConfirmationCard.module.css'
+import styles from './ChatConfirmationCard.module.css'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

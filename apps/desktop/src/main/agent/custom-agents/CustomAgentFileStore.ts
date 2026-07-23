@@ -10,6 +10,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { parseFrontmatter } from '@velaros/agent-runtime'
 import { isEmpty } from '@velaros/core'
 import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
@@ -22,7 +23,6 @@ import type {
 } from '@velaros/core/types/subAgentTask'
 
 import { storagePathService } from '../../storage/core/PathService'
-import { parseFrontmatter } from '../skills/SkillFileStore'
 
 interface CustomAgentFileStoreDependencies {
   agentsDir?: () => string

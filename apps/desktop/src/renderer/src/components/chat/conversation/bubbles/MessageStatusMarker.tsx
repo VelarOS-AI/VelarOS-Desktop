@@ -12,7 +12,7 @@ import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

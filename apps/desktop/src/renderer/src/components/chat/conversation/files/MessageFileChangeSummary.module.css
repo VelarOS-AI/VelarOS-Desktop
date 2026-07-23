@@ -1,4 +1,4 @@
-@reference "../../../../../index.css";
+@reference "../../../../index.css";
 
 .root {
   @apply my-2 w-full min-w-0;

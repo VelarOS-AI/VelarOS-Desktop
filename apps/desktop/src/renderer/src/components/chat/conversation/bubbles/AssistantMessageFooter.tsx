@@ -10,7 +10,7 @@ import {
 } from '@components/chat/conversation/actions/MessageBubbleActions'
 import type { MessageCostEstimate as MessageCostEstimateValue } from '@utils/chat/messageCostEstimate.utils'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 function AssistantMessageFooterInner({
   message,

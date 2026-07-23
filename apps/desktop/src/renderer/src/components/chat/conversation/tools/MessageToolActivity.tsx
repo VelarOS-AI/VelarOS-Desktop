@@ -39,7 +39,7 @@ import {
 } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '../bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3

@@ -1,8 +1,9 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 
+import { emptyChatToolRenderCapabilities } from '@velaros/conversation-ui'
+import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
+
 import { AppConfigProvider } from '@hooks/app/provider/AppConfigProvider'
-import { emptyChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilities.shared'
-import { ChatToolRenderCapabilitiesProvider } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import { I18nProvider } from '@/i18n'
 import { ModelPricingProvider } from '@/runtime/pricing/ModelPricingContext'

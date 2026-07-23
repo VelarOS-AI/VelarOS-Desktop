@@ -17,7 +17,7 @@ import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
+import styles from './MessageFileChangeSummary.module.css'
 
 interface MessageFileChangeSummaryProps {
   message: ChatMessage

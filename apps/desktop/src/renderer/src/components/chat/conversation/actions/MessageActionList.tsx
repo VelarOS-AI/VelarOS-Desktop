@@ -3,7 +3,7 @@ import { memo, type ReactElement } from 'react'
 import { MessageActionRow } from '@components/chat/conversation/actions/MessageActionRow'
 import type { ChatMessageActionRowViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '../bubbles/MessageBubble.module.css'
 
 function MessageActionListInner({
   rows,

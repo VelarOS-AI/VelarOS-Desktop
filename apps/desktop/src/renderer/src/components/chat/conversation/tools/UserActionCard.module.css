@@ -1,4 +1,4 @@
-@reference "../../../../../index.css";
+@reference "../../../../index.css";
 
 .cardFrame {
   --dismiss-button-size: 20px;

@@ -1,4 +1,5 @@
-import type { ChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilities.shared'
+import type { ChatToolRenderCapabilities } from '@velaros/conversation-ui'
+
 import { rendererIpc } from '@/ipc'
 
 /** Electron 主应用：把 renderer IPC 表绑定为工具渲染可注入能力。 */

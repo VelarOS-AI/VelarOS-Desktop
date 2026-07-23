@@ -10,7 +10,7 @@ import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
 import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import styles from '@/styles/components/chat/conversation/actions/MessageActionRow.module.css'
+import styles from './MessageActionRow.module.css'
 
 interface MessageActionRowProps {
   item: ChatActionItem

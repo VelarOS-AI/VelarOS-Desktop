@@ -17,7 +17,7 @@ import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCa
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '../bubbles/MessageBubble.module.css'
 
 const InsertDraftEventName = 'velaros:insert-chat-draft'
 

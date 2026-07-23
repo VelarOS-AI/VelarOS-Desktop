@@ -1,12 +1,10 @@
-import type { AgentRoleDefinition } from '@velaros/agent-runtime'
+import type { AgentRoleDefinition, AgentSkillRepository } from '@velaros/agent-runtime'
 import { BuiltInRoleRouteGraph } from '@velaros/core/constants/agentRoles'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 
 import { builtinTools } from '../tools/collections/builtin/Collection'
 import { getToolNamesForCategories } from '../tools/ToolCollections'
-
-import type { AgentSkillRepository } from './skills'
 
 /** 根据工具分类和显式 include/exclude 构建角色工具名列表。 */
 function buildRoleToolNames(args: {

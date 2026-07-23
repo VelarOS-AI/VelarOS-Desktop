@@ -3,12 +3,17 @@ import { BrowserWindow, dialog } from 'electron'
 import {
   AgentHistoryHelper,
   AgentMemoryHelper,
+  AgentSkillRepository,
+  BuiltinRoleProvider,
+  BundledSkillProvider,
   CodingContextCoordinator,
   type ContextAttentionSessionRegistry,
   ContextBuilder,
+  FileSkillProvider,
   InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
+  ProjectSkillProvider,
   QueryLoop,
   SoloStreamLoop,
   SubAgentGuidanceRelayRegistry,
@@ -35,14 +40,7 @@ import { RunContext } from '../agent/context/RunContext'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import { ModelRuntime } from '../agent/ModelRuntime'
-import {
-  AgentSkillRepository,
-  BuiltinRoleProvider,
-  BundledSkillProvider,
-  FileSkillProvider,
-  ProjectSkillProvider,
-  skillFileStore,
-} from '../agent/skills'
+import { skillFileStore } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {

@@ -21,7 +21,7 @@ import {
 } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
+import styles from './ChatScrollNavigator.module.css'
 
 const SCROLL_EDGE_THRESHOLD = 8
 const SECTION_SNAP_THRESHOLD = 12

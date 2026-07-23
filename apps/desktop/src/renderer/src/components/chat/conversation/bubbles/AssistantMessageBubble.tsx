@@ -60,7 +60,7 @@ import {
 import { useI18n } from '@/i18n'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []

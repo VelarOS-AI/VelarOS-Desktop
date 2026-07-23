@@ -11,7 +11,7 @@ import {
   formatAttachmentSize,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 interface UserAttachmentGalleryModel {
   previewImages: Array<{

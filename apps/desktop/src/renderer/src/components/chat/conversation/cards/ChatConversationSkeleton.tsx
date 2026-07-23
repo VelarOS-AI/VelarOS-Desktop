@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/cards/ChatConversationSkeleton.module.css'
+import styles from './ChatConversationSkeleton.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

@@ -19,7 +19,7 @@ import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { useTimerScope } from '@hooks/generic'
 import { shouldUseLiveTextRenderer } from '@utils/chat/liveTextRendererMode.utils'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '../bubbles/MessageBubble.module.css'
 
 const LazyMessageMarkdownBlock = lazy(async () =>
   import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({

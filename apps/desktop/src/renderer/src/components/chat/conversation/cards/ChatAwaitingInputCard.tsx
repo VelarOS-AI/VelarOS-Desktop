@@ -17,7 +17,7 @@ import {
 } from '@utils/chat/chatComposerLimits'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/cards/ChatAwaitingInputCard.module.css'
+import styles from './ChatAwaitingInputCard.module.css'
 
 interface ChatAwaitingInputCardProps {
   question: Nullable<string>

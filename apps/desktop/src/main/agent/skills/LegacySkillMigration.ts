@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { SkillFileStore } from '@velaros/agent-runtime'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../../storage/core/PathService'
-
-import type { SkillFileStore } from './SkillFileStore'
 
 /**
  * 一次性迁移：旧「配置式 skill」（settings.json 里 system.skills.entries）→ 技能文件。

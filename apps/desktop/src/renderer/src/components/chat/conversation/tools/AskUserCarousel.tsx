@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n'
 
 import type { UserActionResolution } from './UserActionCard'
 
-import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
+import styles from './UserActionCard.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

@@ -34,7 +34,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
+import styles from './MessageFileChangeSummary.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

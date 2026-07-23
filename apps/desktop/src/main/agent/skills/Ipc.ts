@@ -1,5 +1,18 @@
 import { BrowserWindow, dialog, shell } from 'electron'
 
+import type {
+  BundledSkillCatalogEntry,
+  SkillFileRecord,
+  SkillFileStore,
+  SkillMarketClient,
+} from '@velaros/agent-runtime'
+import {
+  formatSkillDisplayMarkdown,
+  getBundledSkillSystemKind,
+  isOptionalEnhancementBundledSkill,
+  isSystemBoundBundledSkill,
+  parseFrontmatter,
+} from '@velaros/agent-runtime'
 import { isFalse, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type { SkillListRequest, SkillSummary } from '@velaros/core/types'
@@ -8,19 +21,6 @@ import { IpcChannel } from '@velaros/ipc'
 import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'
 
-import type { BundledSkillCatalogEntry } from './BundledSkillCatalog'
-import {
-  getBundledSkillSystemKind,
-  isOptionalEnhancementBundledSkill,
-  isSystemBoundBundledSkill,
-} from './BundledSkillCatalog'
-import {
-  formatSkillDisplayMarkdown,
-  parseFrontmatter,
-  type SkillFileRecord,
-  type SkillFileStore,
-} from './SkillFileStore'
-import type { SkillMarketClient } from './SkillMarketClient'
 
 type BundledSkillCatalogSource = () => readonly BundledSkillCatalogEntry[]
 

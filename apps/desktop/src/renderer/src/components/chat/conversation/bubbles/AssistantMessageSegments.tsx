@@ -37,7 +37,7 @@ import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 interface MessageSegmentSuffixState {
   hasStartedTextAfter: boolean

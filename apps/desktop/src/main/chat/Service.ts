@@ -1,6 +1,6 @@
 import { type BrowserWindow } from 'electron'
 
-import type { KernelBackgroundJobManager } from '@velaros/agent-runtime'
+import { ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros/agent-runtime'
 import { first,isArray, isBlank, isNonBlankString, isObject, isPlainObject, isPresent, isString, Log, toNullable, toOptional, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
@@ -110,7 +110,6 @@ import {
 } from './ChatSuggestions'
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
-import { ChatKernelSessionBridge } from './KernelSessionBridge'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
@@ -135,7 +134,7 @@ interface ChatServiceOptions {
   thinkingTranslationTimeoutMs?: number
   modelRequestService?: ModelRequestService
   streamText?: ModelRequestStreamText
-  kernelSessionBridge?: ChatKernelSessionBridge
+  kernelSessionBridge?: ChatKernelSessionBridge<BrowserWindow>
   backgroundJobManager?: KernelBackgroundJobManager
   velarHookRuntime?: VelarHookRuntime
   /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
@@ -180,7 +179,7 @@ class ChatService {
   private readonly pendingWrites = new Set<Promise<void>>()
   private readonly thinkingTranslationTimeoutMs: number
   private readonly modelRequestService: ModelRequestService
-  private readonly kernelSessionBridge: ChatKernelSessionBridge
+  private readonly kernelSessionBridge: ChatKernelSessionBridge<BrowserWindow>
   private readonly velarHookRuntime: Nullable<VelarHookRuntime>
   private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
   private readonly memoryTurnRecall: Nullable<
@@ -227,7 +226,7 @@ class ChatService {
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
-      new ChatKernelSessionBridge({
+      new ChatKernelSessionBridge<BrowserWindow>({
         executionService,
         executionCoordinator,
         backgroundJobManager: options.backgroundJobManager,

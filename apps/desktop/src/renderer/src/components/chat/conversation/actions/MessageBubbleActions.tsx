@@ -30,7 +30,7 @@ import {
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '../bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

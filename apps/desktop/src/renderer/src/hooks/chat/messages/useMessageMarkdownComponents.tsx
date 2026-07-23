@@ -35,7 +35,7 @@ import {
 } from '@utils/markdown/messageMarkdownLinks.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '@components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])

@@ -34,7 +34,7 @@ import { useFlaggedTaskRecord } from '@utils/chat/flaggedTaskStore'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import styles from '@/styles/components/chat/conversation/tools/FlaggedTaskSuggestionCard.module.css'
+import styles from './FlaggedTaskSuggestionCard.module.css'
 
 const ToneByStatus: Record<FlaggedTaskStatus, CardPillTone> = {
   pending: 'info',

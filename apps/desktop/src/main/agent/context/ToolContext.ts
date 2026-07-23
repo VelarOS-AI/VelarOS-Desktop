@@ -1,3 +1,4 @@
+import type { AgentSkillRepository } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros/core'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
@@ -51,7 +52,6 @@ import type {
   WorkspaceRootService,
 } from '../../workspace/domain'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
-import type { AgentSkillRepository } from '../skills'
 
 import { BrowserToolContext, type WorkspaceCrewBrowserLeaseToolGate } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'

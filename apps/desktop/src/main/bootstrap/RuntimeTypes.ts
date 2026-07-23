@@ -2,6 +2,8 @@ import type {
   CodingContextCoordinator,
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
+  SkillFileStore,
+  SkillMarketClient,
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
@@ -15,8 +17,6 @@ import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFil
 import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
 import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
-import type { SkillFileStore } from '../agent/skills/SkillFileStore'
-import type { SkillMarketClient } from '../agent/skills/SkillMarketClient'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
