@@ -160,7 +160,7 @@ async function requestMicrophonePermission(): Promise<MicrophonePermissionStatus
   }
 
   const settingsUrl = MicrophoneSettingsUrlByPlatform[process.platform]
-  if (settingsUrl) await shell.openExternal(settingsUrl).catch(() => undefined)
+  if (settingsUrl) await shell.openExternal(settingsUrl).catch(() => undefined /* arch-guard:silent-catch-ok 打开系统设置是尽力而为，失败不阻塞权限流程 */)
   return getMicrophonePermissionStatus()
 }
 
@@ -200,11 +200,11 @@ async function requestScreenRecordingPermission(): Promise<ScreenRecordingPermis
     // 触发系统一次性授权弹窗 / 登记应用；失败不阻塞后续打开设置面板。
     await desktopCapturer
       .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
-      .catch(() => undefined)
+      .catch(() => undefined /* arch-guard:silent-catch-ok 触发一次性授权弹窗是尽力而为，失败不阻塞后续设置面板 */)
   }
 
   const settingsUrl = ScreenRecordingSettingsUrlByPlatform[process.platform]
-  if (settingsUrl) await shell.openExternal(settingsUrl).catch(() => undefined)
+  if (settingsUrl) await shell.openExternal(settingsUrl).catch(() => undefined /* arch-guard:silent-catch-ok 打开系统设置是尽力而为，失败不阻塞权限流程 */)
 
   return getScreenRecordingPermissionStatus()
 }
@@ -231,7 +231,7 @@ async function requestAccessibilityPermission(): Promise<boolean> {
     if (!trusted) {
       await shell
         .openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility')
-        .catch(() => undefined)
+        .catch(() => undefined /* arch-guard:silent-catch-ok 打开辅助功能设置是尽力而为，失败不阻塞权限流程 */)
     }
     return trusted
   } catch {

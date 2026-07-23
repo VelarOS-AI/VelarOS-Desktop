@@ -159,7 +159,7 @@ class AppResourcePluginInstaller {
 
       this.clearState(id)
     } finally {
-      await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined)
+      await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理暂存目录，删除失败非致命 */)
     }
   }
 

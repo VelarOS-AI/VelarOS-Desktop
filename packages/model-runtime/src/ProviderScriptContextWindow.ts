@@ -1,7 +1,7 @@
 import { resolveProviderModelContextWindow } from '@velaros/core/constants/chat'
 import type { ChatProviderId } from '@velaros/core/types'
 
-import type { ProviderScriptRuntimeMetadata } from './ProviderScriptRegistry'
+import { type ProviderScriptRuntimeMetadata,toPositiveInteger } from './ProviderScriptRegistry'
 
 interface ProviderScriptContextWindowInput {
   providerId: ChatProviderId
@@ -12,12 +12,7 @@ interface ProviderScriptContextWindowInput {
 interface ConcreteProviderModelConfig {
   provider: string
   model: string
-  contextWindow?: number
-}
-
-function toPositiveInteger(value: unknown): number | undefined {
-  const number = Number(value)
-  return Number.isFinite(number) && number > 0 ? Math.floor(number) : undefined
+  contextWindow: Nullable<number>
 }
 
 function readConcreteProviderModelConfig(

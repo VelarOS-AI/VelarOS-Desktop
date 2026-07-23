@@ -57,7 +57,7 @@ class VelarHookRuntime {
       try {
         listener(snapshot)
       } catch {
-        // 单个订阅者(如已断开的 SSE 连接)异常不影响记录与其它订阅者。
+        // arch-guard:silent-catch-ok 单个订阅者(如已断开的 SSE 连接)异常不影响记录与其它订阅者。
       }
     }
     return snapshot

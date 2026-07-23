@@ -255,7 +255,7 @@ class ChatIpc extends IpcEndpoint {
         }
         this.browserPreviewStreamStops.set(senderId, stop)
         event.sender.once('destroyed', () => {
-          void this.stopBrowserPreviewStream(senderId).catch(() => undefined)
+          void this.stopBrowserPreviewStream(senderId).catch(() => undefined /* arch-guard:silent-catch-ok sender 已销毁，停止预览流是尽力而为 */)
         })
       }
     )

@@ -9,7 +9,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModel } from 'ai'
 
-import { isArray, isBlank, isBoolean, isEmpty,isFunction, isPlainObject, isString, optionalWhen, toNullable, toOptional, trimmedStringOrEmpty } from '@velaros/core'
+import { isArray, isBlank, isBoolean, isEmpty,isFunction, isPlainObject, isPresent, isString, optionalWhen, toNullable, toOptional, trimmedStringOrEmpty } from '@velaros/core'
 import { ModelProviderOperationalManifests } from '@velaros/core/constants/modelProviderManifest'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -473,28 +473,22 @@ class ProviderScriptRegistry {
     const candidate =
       isPlainObject(exported) && isPlainObject(exported.default) ? exported.default : exported
 
-    if (isFunction(candidate)) {
-      const generated = candidate({ helpers })
-      if (!isPlainObject(generated)) {
-        throw new AppError('VALIDATION', 'provider script factory 必须返回对象。')
-      }
-      return generated as unknown as ProviderScriptDefinition
-    }
+    if (isFunction(candidate)) return parseProviderScriptDefinition(
+        candidate({ helpers }),
+        'provider script factory 必须返回合法定义对象。'
+      )
 
     if (!isPlainObject(candidate)) {
       throw new AppError('VALIDATION', 'provider script 必须导出对象。')
     }
 
     const factory = (candidate as { createProviderScript?: unknown }).createProviderScript
-    if (isFunction(factory)) {
-      const generated = factory({ helpers })
-      if (!isPlainObject(generated)) {
-        throw new AppError('VALIDATION', 'createProviderScript 必须返回对象。')
-      }
-      return generated as unknown as ProviderScriptDefinition
-    }
+    if (isFunction(factory)) return parseProviderScriptDefinition(
+        factory({ helpers }),
+        'createProviderScript 必须返回合法定义对象。'
+      )
 
-    return candidate as unknown as ProviderScriptDefinition
+    return parseProviderScriptDefinition(candidate, 'provider script 必须导出合法定义对象。')
   }
 
   private createHelpers(input: {
@@ -663,6 +657,34 @@ function normalizeRuntimeMetadata(value: unknown): Nullable<ProviderScriptRuntim
   }
 }
 
+const ProviderScriptDefinitionOptionalMembers = [
+  'createLanguageModelFactory',
+  'createEmbeddingRequest',
+  'validate',
+  'listModels',
+  'resolveRuntimeMetadata',
+  'fetchTavily',
+] as const
+
+/**
+ * 模型脚本输出的结构守卫（§12.5 共享守卫）：断言导出为普通对象、且可选成员若存在必为函数。
+ * 函数签名无法运行时校验，manifest 交由 normalizeProviderScriptManifest 权威复核；本守卫替代
+ * 双重断言跳板，让消费方在边界解析一次即拿到受信定义（§12.5 正解）。
+ */
+function isProviderScriptDefinitionShape(value: unknown): value is ProviderScriptDefinition {
+  if (!isPlainObject(value)) return false
+  for (const key of ProviderScriptDefinitionOptionalMembers) {
+    const member = value[key]
+    if (isPresent(member) && !isFunction(member)) return false
+  }
+  return true
+}
+
+function parseProviderScriptDefinition(value: unknown, message: string): ProviderScriptDefinition {
+  if (!isProviderScriptDefinitionShape(value)) throw new AppError('VALIDATION', message)
+  return value
+}
+
 function normalizeInjectedProviderId(value: unknown): Nullable<ChatProviderId> {
   const providerId = trimmedStringOrEmpty(value)
   if (!/^[a-z][a-z0-9._-]{1,63}$/u.test(providerId)) return null
@@ -712,7 +734,8 @@ function optionalTrimmedString(value: unknown): string | undefined {
   return normalized || undefined
 }
 
-function toPositiveInteger(value: unknown): Nullable<number> {
+/** unknown→正整数（否则缺席）。model-runtime provider-script 域内 contextWindow 收敛的单源转换器。 */
+export function toPositiveInteger(value: unknown): Nullable<number> {
   const numericValue = Number(value)
   if (!Number.isFinite(numericValue) || numericValue <= 0) return null
 

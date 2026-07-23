@@ -229,19 +229,21 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 > **立门批次 · 2026-07-23**（`packages/arch-guard-velaros` 新增/改造，仅立门不清存量）：四个裸面已从「⚠ 无门」转「✅ 已立门」——`as unknown as`（error）、`?? undefined`（error）、`\| undefined`（warn 计数）、吞异常空 `catch`/`.catch()`（warn 计数）、一行转发（info→warn 提牙）。存量逐条冻结进共享 fingerprint 基线 `.arch-guard/baseline.json`（版本 1，316 条，只含这 5 个 check），新增即被拦（error 面硬红、warn 面 CI 日志可见）。看板基线数字为普查口径存量，各门实际冻结条数见对应行注解（口径差异因 AST 精确检测 vs 普查 grep 而略有出入）。
 
+> **卫生批 · 2026-07-24（#13/#14/#17 自由区切片，棘轮只降）**：自由区消除 9 处 `as unknown as`（`ExecutionCoordinator` 4→走 `asRecord` 边界守卫 / `ProviderScriptRegistry` 3→走新增 `isProviderScriptDefinitionShape` 结构守卫 / `ForgivingSchema` 2→zod 类型自洽直接删，非 kit 本质需要）；清 2 处 `toNullable(x) ?? undefined` 往返（`AgentModelResolver`，消费方收 `LooseOptional` 且下游 null/undefined 无别，统一到 null 缺席）；`normalizeText` 定义 8→6（hooks 版并入核心单源 `readStringScalar`、memory 版更名 `normalizeEvidenceText` 消同名异义；`browser-runtime`/`BrowserLoginDetection` 两处系页面 `evaluate` 字符串片段，跨 Node 边界不可收敛，保留）；`toPositiveInteger` model-runtime 双义收敛单源（`ProviderScriptRegistry` 导出，返回 `Nullable<number>`，`ContextWindow` 侧改引用）；34 处自由区静默吞错（6 空 `catch{}` + 28 空 `.catch(()=>{})`）补 `silent-catch-ok` 注解——全为 best-effort 清理 / 串行写队列链 / 通知失败路径，逐个判定无行为变化。（agent-runtime / tools / renderer 聊天子树 / conversation-ui / componentLibrary 为并行领地，未触碰。）
+
 | 指标 | 基线（2026-07-23） | 宪章 | 棘轮/门 | 波次 |
 |---|---:|---|---|---|
-| `as unknown as`（代码，剥字符串/注释） | 40 | §12.5 | ✅ 已立门 **error**（`velaros/code-style/forbid-double-cast-bridge`，AST 覆盖 `unknown`/`any` 两种跳板；fingerprint baseline 40 条，新增即红） | #13-W1 |
+| `as unknown as`（代码，剥字符串/注释） | 31 | §12.5 | ✅ 已立门 **error**（`velaros/code-style/forbid-double-cast-bridge`，AST 覆盖 `unknown`/`any` 两种跳板，新增即红；07-24 自由区批消 9→31，live baseline 随抽取工作流并行下探） | #13-W1 |
 | bare `as` 断言 | 1511 | §12.5 | ⚠ 无门 | #13-W3 |
 | 决策堆 `.role` 判定点 | 102 | §12.5 | 部分（`forbidRawRuntimeTypeGuards` 不覆盖 discriminant 链） | #13-W2 |
 | 决策堆 `.status` 判定点 | 305 | §12.5 | 同上 | #13-W2 |
 | 决策堆 `.type` 判定点 | 299 | §12.5 | 同上 | #13-W2 |
 | 决策堆 `.kind` 判定点 | 411 | §12.5 | 同上 | #13-W2 |
 | local 箭头转发盲区 | 29 | §12.5 | ✅ 已立门 **warn**（`forbidTrivialFunctionWrapper` 提牙 info→warn，覆盖面扩到 local const 箭头；现有守卫下 baseline 4 条，边界薄封装仍保守跳过） | #13-W4 |
-| 内联 `?? undefined` 真违规 | 25 | §12.6 | ✅ 已立门 **error**（`velaros/code-style/forbid-undefined-coalescing`，AST；baseline 24 条，新增即红。churn 的 warn nudge 并存不冲突） | #14-W3 |
+| 内联 `?? undefined` 真违规 | 23 | §12.6 | ✅ 已立门 **error**（`velaros/code-style/forbid-undefined-coalescing`，AST，新增即红；07-24 清 AgentModelResolver 2 处 `toNullable ?? undefined` 往返→23。churn 的 warn nudge 并存不冲突） | #14-W3 |
 | 值位 `\| undefined` 声明 | 134 | §12.6 | ✅ 已立门 **warn**（`velaros/code-style/forbid-explicit-undefined-union`，非可选 prop/param 声明位口径；baseline 155 条计数棘轮） | #14-W4 |
-| 重名转换器（≥2 定义） | 44 | §12.7 | 无 | #14-W2 |
-| `normalizeText` 定义数 | 8 | §12.7 | 无 | #14-W2 |
+| 重名转换器（≥2 定义） | 43 | §12.7 | 无（07-24 `toPositiveInteger` model-runtime 双义收敛单源→43） | #14-W2 |
+| `normalizeText` 定义数 | 6 | §12.7 | 无（07-24 hooks→`readStringScalar` 单源、memory→`normalizeEvidenceText` 更名，8→6；余 6 = agent-runtime×2 在飞 + workbench×1 批5 + 页面 eval 片段×2 不可收敛 + 兜底） | #14-W2 |
 | `toNullable` 调用总数 | 975 | §12.6 | 信号（约定分裂） | #14 |
 | `toOptional` 调用总数 | 174 | §12.6 | 信号 | #14 |
 | 形态名文件 | 35 | §12.7 | 无 | #14 |
@@ -258,7 +260,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 | ├ duplication/cross-file | 41 | §12.8 | warn | #15-W4 |
 | ├ 其余 6 规则（table-branching/raw-timers/is-present/canonical-coercion/single-property-spread…） | 88 | §12.8 | warn/info | #15 |
 | └ **object-assembly（大对象检测器）** | **0** | §12.8 | ⚠ fire 0 = 结构债对棘轮隐形 | #15-W3 人工 |
-| 吞异常点（catch + promise） | 312 | — | ✅ 已立门 **warn**（`velaros/code-style/forbid-swallowed-errors`：空 `catch {}` + 空 `.catch(() => {})`，补上 `require-error-logging` 不走 `.catch()` 的洞；复用 silent-catch-ok 豁免；baseline 93 条计数棘轮） | 未排 |
+| 吞异常点（catch + promise） | 278 | — | ✅ 已立门 **warn**（`velaros/code-style/forbid-swallowed-errors`：空 `catch {}` + 空 `.catch(() => {})`，补上 `require-error-logging` 不走 `.catch()` 的洞；复用 silent-catch-ok 豁免；07-24 自由区 34 处补注解 312→278） | 未排 |
 | 死导出候选 | 979（112 真死 + 867 过度） | — | 无 | 未排 |
 | 整文件死 | 6（5 确认） | — | 无 | 未排 |
 | 陈旧构建产物（tracked） | 134 | — | 无（应 gitignore） | #12 |

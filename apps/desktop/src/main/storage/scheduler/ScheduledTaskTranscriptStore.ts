@@ -83,7 +83,7 @@ export class ScheduledTaskTranscriptFileStore implements ScheduledTaskTranscript
         try {
           rmSync(storagePathService.getScheduledTaskRunTranscriptPath(runId), { force: true })
         } catch {
-          // 单个文件删除失败不影响其余清理。
+          // arch-guard:silent-catch-ok 单个文件删除失败不影响其余清理。
         }
       }
     } catch (error) {

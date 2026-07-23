@@ -198,7 +198,7 @@ class BrowserUserScriptService {
         await runSerializedBrowserUserScriptMutation(
           resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
           () => manager.recordRun(candidate.script.id, failure)
-        ).catch(() => undefined)
+        ).catch(() => undefined /* arch-guard:silent-catch-ok 记录运行结果是尽力而为的遥测，脚本真实错误已在 failure 中 */)
         this.log.warn('浏览器用户脚本注入异常已隔离', {
           sessionId,
           url,

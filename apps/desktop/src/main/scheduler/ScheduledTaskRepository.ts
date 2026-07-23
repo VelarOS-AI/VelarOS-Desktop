@@ -244,7 +244,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       if (parsed.kind === 'daily' && Number.isFinite(parsed.minuteOfDay)) return parsed
       if (parsed.kind === 'rrule' && !!parsed.rrule && !!parsed.timezone) return parsed
     } catch {
-      // fall through
+      // arch-guard:silent-catch-ok 历史/损坏调度数据回退到下方安全每日默认，避免单条坏记录拖垮整表读取。
     }
     return { kind: 'daily', minuteOfDay: 9 * 60 }
   }

@@ -158,7 +158,7 @@ class CommandHelper {
 
     if (keep && !outputLog.failed) return outputLog.path
 
-    await rm(outputLog.path, { force: true }).catch(() => undefined)
+    await rm(outputLog.path, { force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理输出日志文件，删除失败非致命 */)
     return null
   }
 

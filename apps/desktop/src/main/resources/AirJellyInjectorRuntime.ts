@@ -61,7 +61,7 @@ export class AirJellyInjectorRuntime {
 
   public synchronize(): Promise<void> {
     const operation = this.#transition.then(() => this.#synchronizeNow())
-    this.#transition = operation.catch(() => undefined)
+    this.#transition = operation.catch(() => undefined /* arch-guard:silent-catch-ok 真实 rejection 经 operation 返回给调用方，#transition 仅吞掉以免毒化下次同步 */)
     return operation
   }
 

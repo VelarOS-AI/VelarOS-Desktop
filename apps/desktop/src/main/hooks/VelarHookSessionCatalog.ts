@@ -1,4 +1,4 @@
-import { isArray, isBlank, isNumber, isString, Log, toNullable } from '@velaros/core'
+import { isArray, isNumber, Log, toNullable } from '@velaros/core'
 import type {
   ChatFolderRegistryEntry,
   ChatFolderRegistrySnapshot,
@@ -8,13 +8,9 @@ import type {
   VelarHookSessionFolderSummary,
   VelarHookSessionMemberSummary,
 } from '@velaros/core/types'
-import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 const log = Log.tag('VelarHookSessionCatalog')
-
-function normalizeText(value: unknown): Nullable<string> {
-  return isString(value) && !isBlank(value.trim()) ? value.trim() : null
-}
 
 function parseSession(entry: ChatSessionStateDiskEntry): Nullable<Record<string, unknown>> {
   try {
@@ -37,10 +33,10 @@ function createMemberSummary(
 ): VelarHookSessionMemberSummary {
   return {
     sessionId: entry.sessionId,
-    space: normalizeText(session.space),
+    space: readStringScalar(session.space),
     workspaceRoot:
-      normalizeText(session.rootPath) ?? normalizeText(session.workspaceSourceRoot),
-    title: normalizeText(session.title),
+      readStringScalar(session.rootPath) ?? readStringScalar(session.workspaceSourceRoot),
+    title: readStringScalar(session.title),
     messageCount: readMessageCount(session),
     updatedAt: isNumber(session.updatedAt) ? session.updatedAt : 0,
   }
@@ -70,7 +66,7 @@ function createFolderSummary(
   // registry 落盘可能滞后于成员会话落盘（hook 刚建的新成员跑完任务后，注册表指针
   // 仍指向旧成员），此时按成员 updatedAt 取最新，避免任务被投进陈旧会话。
   const freshestMember = toNullable(orderedMembers[0])
-  const registryPointer = normalizeText(registryFolder?.activeMemberSessionId)
+  const registryPointer = readStringScalar(registryFolder?.activeMemberSessionId)
   const registryIsFresh =
     (registryFolder?.updatedAt ?? 0) >= (freshestMember?.updatedAt ?? 0)
   const activeMemberSessionId =
@@ -81,7 +77,7 @@ function createFolderSummary(
     folderId,
     surface: surfaceScope ? 'workbench' : 'chat',
     projectRoot: toNullable(surfaceScope?.projectRoot),
-    title: toNullable(normalizeText(registryFolder?.title)),
+    title: toNullable(readStringScalar(registryFolder?.title)),
     activeMemberSessionId,
     updatedAt: Math.max(registryFolder?.updatedAt ?? 0, orderedMembers[0]?.updatedAt ?? 0),
     members: orderedMembers,
@@ -93,7 +89,7 @@ function matchesQuery(
   query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'>
 ): boolean {
   if (query.surface && folder.surface !== query.surface) return false
-  const projectRoot = normalizeText(query.projectRoot)
+  const projectRoot = readStringScalar(query.projectRoot)
   return !projectRoot || folder.projectRoot === projectRoot
 }
 
@@ -111,7 +107,7 @@ export function buildVelarHookSessionCatalog(
   for (const entry of entries) {
     const session = parseSession(entry)
     if (!session) continue
-    const folderId = normalizeText(session.folderId) ?? entry.sessionId
+    const folderId = readStringScalar(session.folderId) ?? entry.sessionId
     const members = membersByFolder.get(folderId) ?? []
     members.push(createMemberSummary(entry, session))
     membersByFolder.set(folderId, members)

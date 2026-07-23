@@ -22,12 +22,7 @@ import { isPlainObject, isString } from '../typeGuards'
 
 /** 铁律③:整数数量参数钳制。超界收敛到边界并可经 buildAppliedAdjustments 回显,永不硬拒。 */
 export function clampedInt(min: number, max: number): z.ZodType<number, number> {
-  return z
-    .number()
-    .transform((value) => Math.min(max, Math.max(min, Math.round(value)))) as unknown as z.ZodType<
-    number,
-    number
-  >
+  return z.number().transform((value) => Math.min(max, Math.max(min, Math.round(value))))
 }
 
 /** 铁律⑤:可选参数带缺省——比 zod .default 多一层语义:缺省值本身进 describe 提示。 */
@@ -39,7 +34,7 @@ export function withDefaultNote<T extends z.ZodType>(
   return schema
     .optional()
     .transform((value) => (value === undefined || value === null ? defaultValue : value))
-    .describe(note) as unknown as z.ZodType<NonNullable<z.output<T>>>
+    .describe(note)
 }
 
 /**

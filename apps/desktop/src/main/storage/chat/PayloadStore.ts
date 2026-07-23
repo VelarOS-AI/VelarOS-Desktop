@@ -153,10 +153,10 @@ class ChatPayloadStore {
     const current = new Promise<void>((resolvePromise) => {
       release = resolvePromise
     })
-    const queued = previous.catch(() => undefined).then(() => current)
+    const queued = previous.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */).then(() => current)
     this.sessionWriteQueues.set(key, queued)
 
-    await previous.catch(() => undefined)
+    await previous.catch(() => undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */)
     try {
       return await fn()
     } finally {
@@ -606,7 +606,7 @@ class ChatPayloadStore {
   }
 
   private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
-    await rmdir(storagePathService.getSessionArchivePath(sessionId)).catch(() => undefined)
+    await rmdir(storagePathService.getSessionArchivePath(sessionId)).catch(() => undefined /* arch-guard:silent-catch-ok 空会话归档目录不存在或非空时忽略 */)
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
@@ -733,7 +733,7 @@ class ChatPayloadStore {
         try {
           haystacks.push(JSON.stringify(payload.displayResult))
         } catch {
-          // displayResult 不可序列化时跳过——引用扫描是尽力而为的保底。
+          // arch-guard:silent-catch-ok displayResult 不可序列化时跳过——引用扫描是尽力而为的保底。
         }
       }
       for (const haystack of haystacks) {

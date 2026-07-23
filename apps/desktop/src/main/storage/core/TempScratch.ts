@@ -25,5 +25,5 @@ export async function createTempScratchDir(prefix: string): Promise<string> {
 }
 
 export async function removeTempScratchDir(dir: string): Promise<void> {
-  await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  await rm(dir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
 }

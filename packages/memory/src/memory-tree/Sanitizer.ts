@@ -47,7 +47,8 @@ const SecretPatterns: Array<{ pattern: RegExp; replacement: string }> = [
   },
 ]
 
-function normalizeText(value: string, maxChars: number): string {
+/** 记忆证据文本清洗（保留换行、剥空字节、CRLF→LF、裁剪至 maxChars）；memory 域专属，勿与 readStringScalar 混淆。 */
+function normalizeEvidenceText(value: string, maxChars: number): string {
   return value.replaceAll('\0', '').replace(/\r\n/g, '\n').trim().slice(0, maxChars)
 }
 
@@ -60,7 +61,7 @@ function redactSecrets(value: string): string {
 
 function sanitizeMetadataValue(value: unknown, depth: number = 0): unknown {
   if (depth > 5) return '[TRUNCATED_METADATA]'
-  if (isString(value)) return redactSecrets(normalizeText(value, 2_000))
+  if (isString(value)) return redactSecrets(normalizeEvidenceText(value, 2_000))
   if (isArray(value)) return value.slice(0, 100).map((item) => sanitizeMetadataValue(item, depth + 1))
   if (!isObject(value)) return value
   return Object.fromEntries(
@@ -71,7 +72,7 @@ function sanitizeMetadataValue(value: unknown, depth: number = 0): unknown {
 }
 
 export function sanitizeMemoryEvidenceInput(input: MemoryEvidenceInput): MemoryEvidenceInput {
-  const content = redactSecrets(normalizeText(input.content, MaxEvidenceContentChars))
+  const content = redactSecrets(normalizeEvidenceText(input.content, MaxEvidenceContentChars))
   if (isBlank(content)) throw new AppError('VALIDATION', '记忆证据内容不能为空。')
 
   return {
@@ -81,7 +82,7 @@ export function sanitizeMemoryEvidenceInput(input: MemoryEvidenceInput): MemoryE
     executionId: input.executionId?.trim(),
     workspaceRoot: input.workspaceRoot?.trim(),
     scopeId: input.scopeId?.trim(),
-    title: redactSecrets(normalizeText(input.title ?? '', MaxEvidenceTitleChars)),
+    title: redactSecrets(normalizeEvidenceText(input.title ?? '', MaxEvidenceTitleChars)),
     content,
     metadata: sanitizeMetadataValue(input.metadata ?? {}) as Record<string, unknown>,
   }

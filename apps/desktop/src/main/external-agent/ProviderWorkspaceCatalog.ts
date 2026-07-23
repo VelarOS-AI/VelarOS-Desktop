@@ -100,7 +100,7 @@ export async function bindProviderWorkspaceTarget(
   target: ProviderWorkspaceTarget
 ): Promise<void> {
   // provider-owned session 没有需要保留的 Desktop 对话状态；重绑前清掉旧授权根和站点。
-  await workspaceRootService.deleteSession(sessionId).catch(() => undefined)
+  await workspaceRootService.deleteSession(sessionId).catch(() => undefined /* arch-guard:silent-catch-ok 重绑前清旧授权根是尽力而为，缺失时忽略 */)
   if (target.space === WorkspaceSpaceKind.Project && target.rootPath) {
     workspaceRootService.addRoot(sessionId, target.rootPath, { activate: true })
     return

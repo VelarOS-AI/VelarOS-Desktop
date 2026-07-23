@@ -115,7 +115,7 @@ function emitTurnContextAppend(sessionId: string, sourceId: TurnContextSourceId)
     try {
       listener(sessionId, sourceId)
     } catch {
-      // 通知失败不影响账本写入。
+      // arch-guard:silent-catch-ok 通知失败不影响账本写入。
     }
   }
 }

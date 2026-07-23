@@ -339,7 +339,7 @@ function readPackageDependencyNames(packageJsonPaths: readonly string[]): string
         for (const dependencyName of Object.keys(dependencies)) dependencyNames.add(dependencyName)
       }
     } catch {
-      // 无效 package.json 由编辑器诊断负责；语言服务退化为项目内符号，不中断请求。
+      // arch-guard:silent-catch-ok 无效 package.json 由编辑器诊断负责；语言服务退化为项目内符号，不中断请求。
     }
   }
 

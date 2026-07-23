@@ -147,10 +147,10 @@ class WorkspaceWritebackCoordinator {
     const current = new Promise<void>((resolvePromise) => {
       release = resolvePromise
     })
-    const queued = previous.catch(() => undefined).then(() => current)
+    const queued = previous.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */).then(() => current)
     this.queues.set(key, queued)
 
-    await previous.catch(() => undefined)
+    await previous.catch(() => undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */)
     try {
       return await fn()
     } finally {

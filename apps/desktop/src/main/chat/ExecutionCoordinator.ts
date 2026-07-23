@@ -315,7 +315,7 @@ class ChatExecutionCoordinator {
   }
 
   private summarizeAgentEvent(event: AgentEvent): Record<string, unknown> {
-    const record = event as unknown as Record<string, unknown>
+    const record = asRecord(event)!
     const summary: Record<string, unknown> = {
       type: record.type,
     }
@@ -407,7 +407,7 @@ class ChatExecutionCoordinator {
         'awaiting-input',
       ].includes(payload.kind)
     ) return
-    const record = payload as unknown as Record<string, unknown>
+    const record = asRecord(payload)!
     const detail = trimmedStringOrEmpty(record.teamPhase) ||
       (isFiniteNumber(record.turn) ? String(record.turn) : '')
     const kind = detail ? `${payload.kind}:${detail}` : payload.kind
@@ -432,12 +432,12 @@ class ChatExecutionCoordinator {
   }
 
   private summarizeStatePayload(payload: StreamStatePayload): Record<string, unknown> {
-    const record = payload as unknown as Record<string, unknown>
+    const record = asRecord(payload)!
     return this.pickHookPayload(record, ['kind', 'phase', 'status', 'executionId', 'message'])
   }
 
   private summarizeDebugPayload(payload: StreamExecutionGraphPayload): Record<string, unknown> {
-    const record = payload as unknown as Record<string, unknown>
+    const record = asRecord(payload)!
     return this.pickHookPayload(record, [
       'kind',
       'executionId',

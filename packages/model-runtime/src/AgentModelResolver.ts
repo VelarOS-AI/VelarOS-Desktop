@@ -309,7 +309,7 @@ class AgentModelResolver {
         baseURL,
         adapter,
         thinkingDepth: effectiveThinkingDepth,
-        reasoningLevel: toNullable(reasoningLevel) ?? undefined,
+        reasoningLevel: toNullable(reasoningLevel),
         providerScriptRuntimeMetadata: providerScriptMetadata,
       }),
       providerId,
@@ -440,7 +440,7 @@ class AgentModelResolver {
           baseURL: input.baseURL,
           adapter: input.adapter,
           thinkingDepth: input.thinkingDepth,
-          reasoningLevel: toNullable(input.reasoningLevel) ?? undefined,
+          reasoningLevel: toNullable(input.reasoningLevel),
         },
         input.model
       )
