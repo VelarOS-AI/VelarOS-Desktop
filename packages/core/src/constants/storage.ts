@@ -17,6 +17,8 @@ export const StoragePaths = {
   CHAT_SESSIONS_DIR: 'sessions',
   /** folder 注册表文件（虚拟文件夹的唯一落盘形态）。 */
   CHAT_FOLDERS_FILE: 'folders.json',
+  /** WS2 阶段 B 会话账本影子分区（storage/chat/ledger/<sessionId>.jsonl）；与 sessions 分区物理隔离。 */
+  CHAT_LEDGER_DIR: 'ledger',
   /** 成员目录下 app 私有存档区（manifest/消息/载荷/索引），永远在模型执行根之外。 */
   CHAT_SESSION_ARCHIVE_DIR: 'archive',
   /** 成员目录下 system 空间执行根（模型可见 scratch）。 */

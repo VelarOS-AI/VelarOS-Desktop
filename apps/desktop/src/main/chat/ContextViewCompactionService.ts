@@ -13,7 +13,7 @@ import {
   type SemanticSummaryResult,
   summarizeOlderHistoryWithTitle,
 } from '@velaros/agent-runtime'
-import { isArray, isBlank, isEmpty, isPresent, isString, Log, toNullable, truncate } from '@velaros/core'
+import { isArray, isBlank, isEmpty, isNonBlankString, isPresent, isString, Log, toNullable, truncate } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatCompactContextRequest,
@@ -28,6 +28,8 @@ import { type EstimateContextUsageOptions } from '@velaros/core/utils/contextUsa
 import { AgentModelResolver } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
+
+import type { ChatCompactionLedgerSink } from './ledger'
 
 type ChatContextViewIdentityFields = Pick<
   ChatSessionContextView,
@@ -90,6 +92,8 @@ interface ContextViewSemanticResolution {
 interface ContextViewSemanticCompactionOutcome {
   result: Nullable<ContextViewCompactionResult>
   diagnostic: ContextViewSemanticSummaryDiagnostic
+  /** 规则摘要（语义摘要的种子/兜底）；语义失败回落本地压缩时用作 CompactionEntry summary。 */
+  ruleSummary: Nullable<string>
 }
 
 /** 可注入的语义摘要函数（测试或定制 summarizer 时使用）。 */
@@ -109,6 +113,8 @@ interface ContextViewCompactionResult {
   semanticSummaryApplied: boolean
   generatedTitle: Nullable<string>
   semanticSummaryDiagnostic: ContextViewSemanticSummaryDiagnostic
+  /** 本次压缩的摘要正文（语义 body 优先，回落规则摘要）——阶段 B 写进账本 CompactionEntry。 */
+  summaryText: Nullable<string>
 }
 
 const completedPipelineStages = [
@@ -151,7 +157,9 @@ class ContextViewCompactionService {
   constructor(
     private readonly messageHelper: ChatMessageHelper,
     private readonly configService: ConfigService,
-    private readonly contextSemanticSummarizer?: ContextViewSemanticSummarizeFn
+    private readonly contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
+    /** 影子镜像压缩产物入账本端口；缺省时（如纯聊天组合/测试）不写账本，旧 contextView 路径不变。 */
+    private readonly compactionLedgerSink?: ChatCompactionLedgerSink
   ) {}
 
   /**
@@ -332,6 +340,9 @@ class ContextViewCompactionService {
       generatedTitle: input.compaction.generatedTitle,
     } satisfies ChatContextViewArtifactFields
 
+    // 阶段 B 影子双写：压缩产物同步写成账本 CompactionEntry（旧 contextView 路径不变，双轨）。
+    this.recordCompactionEntry(request, input.compaction)
+
     return {
       compacted: true,
       view: {
@@ -342,6 +353,34 @@ class ContextViewCompactionService {
         ...artifactFields,
       } satisfies ChatSessionContextView,
       estimatedBefore: input.compaction.estimatedBefore,
+    }
+  }
+
+  /**
+   * 把压缩产物投影给影子镜像端口写成 CompactionEntry。
+   *
+   * `replacedSourceMessageIds` 取被折叠的 older 源消息前缀（`removedMessages` 个），与
+   * {@link buildDroppedRanges} 用 `removedMessages` 作源消息索引边界同一约定；镜像层再解析成账本 entry id。
+   * 端口缺省或调用抛错都不影响压缩响应（观察者不得影响生产路径）。
+   */
+  private recordCompactionEntry(
+    request: ChatCompactContextRequest,
+    compaction: ContextViewCompactionResult
+  ): void {
+    if (!this.compactionLedgerSink) return
+    const summary = compaction.summaryText ?? compaction.generatedTitle ?? ''
+    const replacedSourceMessageIds = request.messages
+      .slice(0, Math.max(0, compaction.removedMessages))
+      .map((message) => message.messageId)
+      .filter(isNonBlankString)
+    try {
+      this.compactionLedgerSink.recordCompaction({
+        sessionId: request.sessionId,
+        summary,
+        replacedSourceMessageIds,
+      })
+    } catch (error) {
+      this.log.warn('compaction ledger sink failed', { error, sessionId: request.sessionId })
     }
   }
 
@@ -372,6 +411,8 @@ class ContextViewCompactionService {
       semanticSummaryApplied: false,
       generatedTitle: null,
       semanticSummaryDiagnostic: semantic.diagnostic,
+      // 语义失败回落本地压缩：规则摘要是同批被折叠 older 轮次的忠实摘要，作 CompactionEntry summary。
+      summaryText: semantic.ruleSummary,
     }
   }
 
@@ -395,6 +436,7 @@ class ContextViewCompactionService {
     if (estimatedBefore.percent < input.triggerPercent)
       return {
         result: null,
+        ruleSummary: null,
         diagnostic: {
           status: 'not_attempted',
           reason: '当前上下文用量低于语义摘要触发阈值。',
@@ -411,6 +453,7 @@ class ContextViewCompactionService {
     if (!plan)
       return {
         result: null,
+        ruleSummary: null,
         diagnostic: {
           status: 'not_attempted',
           reason: '未生成可语义摘要的旧历史分区。',
@@ -427,6 +470,7 @@ class ContextViewCompactionService {
     if (!isPresent(summaryBody) || isBlank(summaryBody))
       return {
         result: null,
+        ruleSummary: plan.ruleSummary,
         diagnostic: semanticResolution.diagnostic,
       }
     const semanticValidation = this.historyHelper.validateSemanticSummary(
@@ -440,6 +484,7 @@ class ContextViewCompactionService {
       })
       return {
         result: null,
+        ruleSummary: plan.ruleSummary,
         diagnostic: {
           status: 'rejected',
           reason: '语义摘要缺失规则摘要中的关键锚点，已回落本地压缩。',
@@ -465,6 +510,7 @@ class ContextViewCompactionService {
     if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens)
       return {
         result: null,
+        ruleSummary: plan.ruleSummary,
         diagnostic: {
           status: 'not_smaller',
           reason: '语义摘要后的估算 token 不小于本地计划前用量，已回落本地压缩。',
@@ -491,7 +537,9 @@ class ContextViewCompactionService {
           status: 'applied',
           reason: '语义摘要已通过锚点校验并产生更小上下文视图。',
         },
+        summaryText: summaryBody,
       },
+      ruleSummary: plan.ruleSummary,
       diagnostic: {
         status: 'applied',
         reason: '语义摘要已通过锚点校验并产生更小上下文视图。',

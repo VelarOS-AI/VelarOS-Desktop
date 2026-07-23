@@ -1,13 +1,21 @@
-// 用途：SessionStore 树形账本引擎的**存储级验证 harness**（WS2 阶段 A 核心验收）。
-//       从开发数据根 .data/ 拷贝真实会话到 scratch，逐会话「转换→写账本→重读→buildContextEntries→逐字节
-//       对比」，外加 append 幂等重放 / branch 完整性 / 压缩边界替换 / 尾行损坏截断恢复四项属性电池，
-//       产出 N 会话通过/失败明细 + 形状缺口清单报告。纯验证、零生产接线。
+// 用途：SessionStore 树形账本引擎的**存储级验证 harness**（WS2 阶段 A）+ **影子双写对账**（阶段 B）。
+//       阶段 A（默认 / `verify`）：从 .data/ 拷贝真实会话，逐会话「转换→写账本→重读→buildContextEntries→
+//       逐字节对比」+ append 幂等/branch/压缩边界/尾行恢复四属性电池，产出通过率 + 形状缺口清单。
+//       阶段 B（`reconcile`）：对拷贝的真实数据回放对账「账本重建投影(经影子镜像代码路径) vs 现存快照直投」
+//       + harness 级驱动影子模式代码路径（构造 ChatService 级保存调用序列 + 压缩，喂真实 ChatLedgerMirror）。
+//       纯验证、零生产接线。
 //
-// 运行：bun tools/session-ledger-lab/run.mjs [maxSessions]
-import { appendFileSync,cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+// 运行：bun tools/session-ledger-lab/run.mjs [verify] [maxSessions]   # 阶段 A（默认）
+//       bun tools/session-ledger-lab/run.mjs reconcile [maxSessions]  # 阶段 B 影子双写对账
+import { appendFileSync,cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import {
+  ChatLedgerMirror,
+  chatSaveSnapshotToProjectionSource,
+} from '../../apps/desktop/src/main/chat/ledger/ChatLedgerMirror.ts'
+import { projectChatSessionToLedgerDrafts } from '../../apps/desktop/src/main/chat/ledger/chatSessionLedgerProjection.ts'
 import { canonicalJsonStringify, readLedgerFile,SessionStore } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
 
 import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
@@ -236,8 +244,7 @@ function aggregateGaps(sessionResults) {
   return [...agg.values()].sort((a, b) => b.occurrences - a.occurrences)
 }
 
-async function main() {
-  const maxSessions = Number(process.argv[2] ?? Infinity)
+async function runVerify(maxSessions) {
   mkdirp(SCRATCH_ROOT)
   const sourceRoot = join(SCRATCH_ROOT, 'source')
   const ledgerDir = join(SCRATCH_ROOT, 'ledgers')
@@ -310,6 +317,330 @@ async function main() {
   line(`总判定: ${report.overall}`)
   line('')
 
+  return overall
+}
+
+// ── 阶段 B：影子双写对账 ─────────────────────────────────────────────────────────
+//
+// 对账不改现有转换器/引擎一行；复用同一投影权威（legacy-converter → projectChatSessionToLedgerDrafts）
+// 与逐字节对比逻辑（canonicalJsonStringify）。两条支路：
+//   1) 真实数据回放对账：从磁盘存档重建 ChatSessionStateSaveSnapshot，喂**真实 ChatLedgerMirror** 的
+//      影子代码路径 → 账本重建投影；与「现存快照直投」（同一投影权威直接喂裸 SessionStore）逐字节对比。
+//   2) 影子模式代码路径 harness 驱动：构造 ChatService 级增量保存调用序列 + 压缩产物，喂镜像，断言去重、
+//      CompactionEntry 落盘、buildContextEntries 折叠——非 UI E2E。
+
+/** 影子镜像用的确定性端口（固定步进时钟 + 序号 id），让账本字节可复现、可与直投逐字节对比。 */
+function deterministicMirrorDeps(ledgerDir) {
+  let seq = 0
+  return {
+    locator: { resolveLedgerPath: (id) => join(ledgerDir, `${sanitize(id)}.jsonl`) },
+    now: () => 1_700_000_000_000 + seq,
+    nextEntryId: () => `e${(seq++).toString().padStart(6, '0')}`,
+  }
+}
+
+/** 从磁盘存档重建 renderer 保存快照（ChatSessionStateSaveSnapshot 形状）：只取 active spine。 */
+function reconstructSnapshotFromArchive(archiveDir, manifest) {
+  const activeTimelineKey =
+    typeof manifest.activeTimelineKey === 'string' && manifest.activeTimelineKey
+      ? manifest.activeTimelineKey
+      : 'branch:active'
+  // 让镜像 normalizer 计算出的 key（branch:${session.activeBranchId}）与本 timeline key 对齐。
+  const activeBranchId = activeTimelineKey.startsWith('branch:')
+    ? activeTimelineKey.slice('branch:'.length)
+    : 'active'
+  const { messages } = loadArchiveTimelineMessages(archiveDir, activeTimelineKey)
+  const session = { ...(manifest.session ?? {}), activeBranchId }
+  return {
+    version: 1,
+    session,
+    timelines: [{ key: activeTimelineKey, messages }],
+  }
+}
+
+/** 载入某 timeline 的消息（按 chunk.start 排序拼接）——对账支路自读磁盘，不复用转换器私有函数。 */
+function loadArchiveTimelineMessages(archiveDir, activeKey) {
+  const messagesDir = join(archiveDir, 'messages')
+  const chunks = []
+  for (const file of collectJsonFilesRecursive(messagesDir)) {
+    let chunk
+    try {
+      chunk = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      continue
+    }
+    const key = typeof chunk.timelineKey === 'string' ? chunk.timelineKey : ''
+    if (key === activeKey) chunks.push(chunk)
+  }
+  chunks.sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
+  const messages = []
+  for (const chunk of chunks) for (const m of chunk.messages ?? []) messages.push(m)
+  return { messages }
+}
+
+function collectJsonFilesRecursive(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) collectJsonFilesRecursive(full, out)
+    else if (entry.name.endsWith('.json')) out.push(full)
+  }
+  return out
+}
+
+/** 把一组 draft 喂进裸 SessionStore（确定性端口），返回 getEntries 的规范字节——「现存快照直投」基准。 */
+async function directProjectionBytes(sessionId, drafts, ledgerDir) {
+  const store = new SessionStore(deterministicMirrorDeps(ledgerDir))
+  const ledger = await store.create(sessionId)
+  for (const draft of drafts) await ledger.append(draft)
+  const bytes = canonicalJsonStringify(ledger.getEntries())
+  await ledger.close()
+  return bytes
+}
+
+/** 单会话对账：影子镜像账本 vs 现存快照直投，逐字节比较 + drift 分类。 */
+async function reconcileRealSession(sessionDir, mirrorRoot, expectedRoot) {
+  const id = sessionDir.split('/').filter(Boolean).pop()
+  const archiveDir = join(sessionDir, 'archive')
+  const manifestPath = join(archiveDir, 'manifest.json')
+  if (!existsSync(manifestPath)) return { sessionId: id, drift: 'skipped', detail: 'no manifest' }
+  let manifest
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    return { sessionId: id, drift: 'error', detail: `manifest parse: ${error?.message ?? error}` }
+  }
+  const sessionId = manifest.sessionId ?? id
+
+  // 现存快照直投基准：同一投影权威（经转换器）→ 裸 SessionStore。
+  const converted = convertSessionToLedgerDrafts(sessionDir)
+  const expectedLedgerDir = join(expectedRoot, sanitize(sessionId))
+  mkdirp(expectedLedgerDir)
+  let expectedBytes
+  try {
+    expectedBytes = await directProjectionBytes(sessionId, converted.drafts, expectedLedgerDir)
+  } catch (error) {
+    return { sessionId, drift: 'error', detail: `direct projection: ${error?.message ?? error}`, gaps: converted.gaps }
+  }
+
+  // 影子代码路径：重建快照 → 喂真实 ChatLedgerMirror → 读回账本字节。
+  const mirrorLedgerDir = join(mirrorRoot, sanitize(sessionId))
+  mkdirp(mirrorLedgerDir)
+  const mirrorDeps = deterministicMirrorDeps(mirrorLedgerDir)
+  const mirror = new ChatLedgerMirror(mirrorDeps)
+  let mirrorBytes
+  try {
+    const snapshot = reconstructSnapshotFromArchive(archiveDir, manifest)
+    await mirror.mirrorSnapshot(sessionId, snapshot)
+    await mirror.close()
+    const read = await readLedgerFile(mirrorDeps.locator.resolveLedgerPath(sessionId))
+    mirrorBytes = canonicalJsonStringify(read.entries)
+  } catch (error) {
+    return { sessionId, drift: 'error', detail: `shadow mirror: ${error?.message ?? error}`, gaps: converted.gaps }
+  }
+
+  if (mirrorBytes === expectedBytes)
+    return { sessionId, drift: 'none', draftCount: converted.drafts.length, gaps: converted.gaps }
+
+  return {
+    sessionId,
+    ...classifyDrift(mirrorBytes, expectedBytes),
+    gaps: converted.gaps,
+  }
+}
+
+/** drift 分类：条目数差异 / 内容差异（定位首个分歧条目）。 */
+function classifyDrift(mirrorBytes, expectedBytes) {
+  let mirrorEntries = []
+  let expectedEntries = []
+  try {
+    mirrorEntries = JSON.parse(mirrorBytes)
+    expectedEntries = JSON.parse(expectedBytes)
+  } catch {
+    return { drift: 'content', detail: 'unparseable ledger bytes' }
+  }
+  if (mirrorEntries.length !== expectedEntries.length)
+    return {
+      drift: 'entry-count',
+      detail: `mirror ${mirrorEntries.length} entries vs expected ${expectedEntries.length}`,
+    }
+  for (let i = 0; i < mirrorEntries.length; i += 1) {
+    if (canonicalJsonStringify(mirrorEntries[i]) !== canonicalJsonStringify(expectedEntries[i]))
+      return { drift: 'content', detail: `first divergent entry at index ${i}` }
+  }
+  return { drift: 'content', detail: 'byte mismatch without structural divergence' }
+}
+
+/** 影子模式代码路径 harness：构造 ChatService 级保存调用序列 + 压缩，喂真实镜像并断言。 */
+async function runShadowCodePathHarness(baseDir) {
+  const ledgerDir = join(baseDir, 'shadow-harness')
+  mkdirp(ledgerDir)
+  const deps = deterministicMirrorDeps(ledgerDir)
+  const mirror = new ChatLedgerMirror(deps)
+  const sessionId = 'shadow-harness'
+
+  const userMsg = (id, text) => ({ id, role: 'user', timestamp: 1, blocks: [{ type: 'text', text }] })
+  const toolMsg = (id, text, tool) => ({
+    id,
+    role: 'assistant',
+    timestamp: 1,
+    blocks: [
+      { type: 'text', text },
+      { type: 'tool-call', toolCallId: `${id}-c`, toolName: tool, args: {}, result: `${tool} done` },
+    ],
+  })
+  const snapshotOf = (messages) => ({
+    version: 1,
+    session: { activeBranchId: 'active' },
+    timelines: [{ key: 'branch:active', messages }],
+  })
+
+  const m0 = userMsg('m0', 'first user turn')
+  const m1 = toolMsg('m1', 'assistant with tool', 'ws_read')
+  const m2 = userMsg('m2', 'second user turn')
+  const m3 = toolMsg('m3', 'assistant again', 'ws_edit')
+
+  // 增量保存序列：每次全量快照，镜像按 id 去重只追加新消息（旁路追加、单调去重）。
+  await mirror.mirrorSnapshot(sessionId, snapshotOf([m0]))
+  await mirror.mirrorSnapshot(sessionId, snapshotOf([m0, m1]))
+  await mirror.mirrorSnapshot(sessionId, snapshotOf([m0, m1, m2, m3]))
+  // 重复喂同一快照——去重应零新增。
+  await mirror.mirrorSnapshot(sessionId, snapshotOf([m0, m1, m2, m3]))
+
+  // 压缩产物入账本：折叠 m0/m1，CompactionEntry 摘要落盘。
+  mirror.recordCompaction({
+    sessionId,
+    summary: 'SUMMARY-OF-M0-M1',
+    replacedSourceMessageIds: ['m0', 'm1'],
+  })
+  await mirror.flush()
+  await mirror.close()
+
+  // 读回账本，断言影子代码路径行为。
+  const read = await readLedgerFile(deps.locator.resolveLedgerPath(sessionId))
+  const entries = read.entries
+  const messageEntries = entries.filter((e) => e.type === 'message')
+  const toolResultEntries = messageEntries.filter(
+    (e) => Array.isArray(e.message?.content) && e.message.content.some((p) => p.type === 'tool-result')
+  )
+  const compactionEntries = entries.filter((e) => e.type === 'compaction')
+  const compaction = compactionEntries[0]
+
+  // 直投基准（同投影权威，无去重压力）：4 条消息应产 4 assistant/user 消息 + 2 tool-result 消息。
+  const source = chatSaveSnapshotToProjectionSource(sessionId, snapshotOf([m0, m1, m2, m3]))
+  const direct = projectChatSessionToLedgerDrafts(source)
+  const directMessageDrafts = direct.drafts.filter((d) => d.type === 'message').length
+
+  // buildContextEntries 折叠断言：需重开账本拿 handle。
+  const store = new SessionStore(deps)
+  const reopened = await store.open(sessionId)
+  const context = reopened.buildContextEntries()
+  await reopened.close()
+  const contextTypes = context.map((e) => e.type)
+  const contextHasSummary = context.some(
+    (e) => e.type === 'compaction' && e.summary === 'SUMMARY-OF-M0-M1'
+  )
+  // 被折叠的 m0（首条 user message entry）应从上下文剔除。
+  const m0EntryId = messageEntries[0]?.id
+  const m0FoldedOut = m0EntryId ? !context.some((e) => e.id === m0EntryId) : false
+
+  const checks = [
+    { name: 'dedup-no-duplicate-appends', pass: messageEntries.length === directMessageDrafts, detail: `messageEntries=${messageEntries.length} expected=${directMessageDrafts}` },
+    { name: 'tool-result-mirrored', pass: toolResultEntries.length === 2, detail: `toolResultEntries=${toolResultEntries.length}` },
+    { name: 'compaction-entry-persisted', pass: compactionEntries.length === 1 && compaction?.summary === 'SUMMARY-OF-M0-M1', detail: `compactionEntries=${compactionEntries.length} summary=${compaction?.summary ?? 'none'}` },
+    { name: 'compaction-replaced-ids-resolved', pass: Array.isArray(compaction?.replacedEntryIds) && compaction.replacedEntryIds.length >= 2, detail: `replacedEntryIds=${JSON.stringify(compaction?.replacedEntryIds ?? [])}` },
+    { name: 'context-folds-summary', pass: contextHasSummary && m0FoldedOut, detail: `hasSummary=${contextHasSummary} m0FoldedOut=${m0FoldedOut} contextTypes=[${contextTypes}]` },
+  ]
+  return { name: 'shadow-code-path-harness', checks, pass: checks.every((c) => c.pass), entryCount: entries.length }
+}
+
+async function runReconcile(maxSessions) {
+  mkdirp(SCRATCH_ROOT)
+  const mirrorRoot = join(SCRATCH_ROOT, 'reconcile-mirror')
+  const expectedRoot = join(SCRATCH_ROOT, 'reconcile-expected')
+  const harnessRoot = join(SCRATCH_ROOT, 'reconcile-harness')
+  mkdirp(mirrorRoot)
+  mkdirp(expectedRoot)
+  mkdirp(harnessRoot)
+
+  const realDirs = listRealSessionDirs().slice(0, maxSessions)
+  const results = []
+  for (const dir of realDirs) {
+    results.push(await reconcileRealSession(dir, mirrorRoot, expectedRoot))
+  }
+
+  const shadowHarness = await runShadowCodePathHarness(harnessRoot)
+
+  const driftBuckets = new Map()
+  for (const r of results) {
+    driftBuckets.set(r.drift, (driftBuckets.get(r.drift) ?? 0) + 1)
+  }
+  const gapAgg = aggregateGaps(results.filter((r) => Array.isArray(r.gaps)).map((r) => ({ gaps: r.gaps })))
+  const cleanCount = driftBuckets.get('none') ?? 0
+  const overall = cleanCount === results.filter((r) => r.drift !== 'skipped').length && shadowHarness.pass
+
+  const report = {
+    runId: RUN_ID,
+    mode: 'reconcile',
+    dataRoot: DATA_SESSIONS_DIR,
+    sessions: { total: results.length, drift: Object.fromEntries(driftBuckets) },
+    driftDetails: results
+      .filter((r) => r.drift !== 'none' && r.drift !== 'skipped')
+      .map((r) => ({ sessionId: r.sessionId, drift: r.drift, detail: r.detail })),
+    shadowCodePath: shadowHarness,
+    shapeGaps: gapAgg,
+    compactionSourceClosure:
+      'session:no-compaction-source 缺口由阶段 B 从源头堵上：ContextViewCompactionService 生成压缩视图时' +
+      '经影子镜像写 CompactionEntry（见 shadow-code-path-harness 的 compaction-entry-persisted 断言）；' +
+      '历史存档预于本改动，自然仍在本清单登记该缺口。',
+    overall: overall ? 'PASS' : 'FAIL',
+  }
+  writeFileSync(join(SCRATCH_ROOT, 'reconcile-report.json'), JSON.stringify(report, null, 2))
+
+  const line = (s) => process.stdout.write(`${s}\n`)
+  line('')
+  line('══ SessionStore 影子双写对账（阶段 B）══')
+  line(`run: ${RUN_ID}`)
+  line(`data root: ${DATA_SESSIONS_DIR}`)
+  line(`scratch: ${SCRATCH_ROOT}`)
+  line('')
+  line(`真实数据回放对账: ${results.length} 会话`)
+  for (const [drift, count] of [...driftBuckets.entries()].sort((a, b) => b[1] - a[1])) {
+    line(`  · drift=${drift}: ${count}`)
+  }
+  const drifted = results.filter((r) => r.drift !== 'none' && r.drift !== 'skipped')
+  if (drifted.length > 0) {
+    line('  drift 明细:')
+    for (const r of drifted.slice(0, 20)) line(`    ✗ ${r.sessionId} [${r.drift}] ${r.detail}`)
+  }
+  line('')
+  line('影子模式代码路径 harness:')
+  for (const c of shadowHarness.checks) line(`  ${c.pass ? '✓' : '✗'} ${c.name} — ${c.detail}`)
+  line('')
+  line('形状缺口清单（转换器同规则，非 wire 块归 CustomEntry）:')
+  for (const g of gapAgg) {
+    line(`  · ${g.kind}  [${g.sessions} 会话 / ${g.occurrences} 次]`)
+    line(`      ${g.detail}`)
+  }
+  line('')
+  line(`报告: ${join(SCRATCH_ROOT, 'reconcile-report.json')}`)
+  line(`总判定: ${report.overall}`)
+  line('')
+
+  return overall
+}
+
+/** 解析子命令：`reconcile [n]` / `verify [n]` / `[n]`（默认 verify）。 */
+function parseInvocation(argv) {
+  const [first, second] = argv
+  if (first === 'reconcile' || first === 'verify')
+    return { mode: first, maxSessions: Number(second ?? Infinity) }
+  return { mode: 'verify', maxSessions: Number(first ?? Infinity) }
+}
+
+async function main() {
+  const { mode, maxSessions } = parseInvocation(process.argv.slice(2))
+  const overall = mode === 'reconcile' ? await runReconcile(maxSessions) : await runVerify(maxSessions)
   process.exit(overall ? 0 : 1)
 }
 

@@ -43,6 +43,7 @@ import {
   ContextViewCompactionService,
   type ContextViewSemanticSummarizeFn,
 } from './ContextViewCompactionService'
+import type { ChatCompactionLedgerSink } from './ledger'
 import { type PureChatExecutionService } from './PureChatExecutionService'
 import { resolveChatRunPlan } from './RunPlan'
 import { ChatStreamBridge } from './StreamBridge'
@@ -93,12 +94,15 @@ class ChatExecutionCoordinator {
       | 'captureComputerUseObservation'
       | 'captureWorkspaceToolObservation'
       | 'captureExecutionObservation'
-    >
+    >,
+    /** 阶段 B 影子镜像压缩产物入账本端口；缺省时不写账本（旧 contextView 路径不变）。 */
+    compactionLedgerSink?: ChatCompactionLedgerSink
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
       configService,
-      contextSemanticSummarizer
+      contextSemanticSummarizer,
+      compactionLedgerSink
     )
   }
 

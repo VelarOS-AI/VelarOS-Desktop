@@ -274,6 +274,19 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_SESSIONS_DIR)
   }
 
+  /**
+   * WS2 阶段 B 会话账本影子分区里单会话账本文件路径（storage/chat/ledger/<sessionId>.jsonl）。
+   * 与 sessions 分区物理隔离；影子镜像单写者，SessionStore 自建父目录，此处仅拼路径不建目录。
+   */
+  public getChatLedgerPath(sessionId: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.CHAT_DIR,
+      StoragePaths.CHAT_LEDGER_DIR,
+      `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
+    )
+  }
+
   /** 成员会话目录名：直接用内部生成的 sessionId，仅做文件名安全清洗。 */
   private getMemberSessionDirectoryName(sessionId: string): string {
     return this.getSafeStorageSegment(sessionId, 'session')

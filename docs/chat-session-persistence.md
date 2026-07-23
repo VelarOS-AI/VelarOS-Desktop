@@ -58,3 +58,24 @@
 1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准。**
 2. **大字段走 workspace payload 文件**，减轻内存与序列化体积。
 3. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
+
+## WS2 阶段 B：会话账本影子镜像（双轨、非权威）
+
+> 权威仍是上文的 `manifest.json` + chunks；本节的账本是**旁路观察者**，为 WS2 会话权威搬迁（宪章 §14
+> WS2「影子双跑 diff 一致才切写」）铺路，**不切读路径、不改 renderer、不动三 store 写路径**。
+
+- **落点**：`ChatLedgerMirror`（`apps/desktop/src/main/chat/ledger/`）是主进程纯观察者。会话变更到达 main
+  的两条路——renderer 快照保存（`Chat_SaveSessionState` 一族 → `ChatService.handleSaveSessionState[Sync]`）
+  与 main 侧压缩产物（`ContextViewCompactionService` 生成压缩视图）——各加影子钩子，投影成 `SessionStore`
+  树形账本 entry 追加。账本落在**数据根隔离分区 `storage/chat/ledger/<sessionId>.jsonl`**，与 `sessions/`
+  分区物理隔离。
+- **失败隔离**：镜像失败**只 Log 绝不抛**（`mirrorSnapshot` 恒 resolve），观察者不得影响生产路径；**惰性
+  开档**（每会话首次触达才 `openOrCreate`）、**退出 flush**（`flushPendingWrites` 排空每会话写队列，每条
+  append 已 fsync）、按 `ChatMessage.id` **单调去重**（append-only 账本不回改既有 entry）。
+- **压缩摘要入账本**：`ContextViewCompactionService` 生成压缩视图时，经 `ChatCompactionLedgerSink` 端口把
+  summary 文本 + 被折叠的源消息交给镜像，写成 `CompactionEntry`（§6「治理产物即会话数据」）——堵上「压缩
+  摘要文本不持久化」的历史缺口；旧 `contextView` 机制一字不动（双轨）。
+- **投影权威单源**：磁盘转换器（`tools/session-ledger-lab/legacy-converter.mjs`）与影子镜像共用同一套
+  归位规则 `chatSessionLedgerProjection.ts`（§12.7 两个表示之间最多一个转换器）。
+- **对账**：`bun tools/session-ledger-lab/run.mjs reconcile` 逐会话「账本重建投影（经影子代码路径）vs 现存
+  快照直投」逐字节对账 + harness 级驱动影子模式代码路径（见 `tools/session-ledger-lab/README.md`）。

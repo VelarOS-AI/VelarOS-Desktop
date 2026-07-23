@@ -109,6 +109,7 @@ import {
   selectEligibleSuggestionMemories,
 } from './ChatSuggestions'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
+import type { ChatLedgerMirror } from './ledger'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
@@ -147,6 +148,8 @@ interface ChatServiceOptions {
   >
   /** 推荐只读记忆源：renderer 不得直接读取 Claim。 */
   memorySuggestionSource?: ChatSuggestionMemorySource
+  /** 阶段 B 会话账本影子镜像（纯观察者）：保存快照旁路投影成账本 entry，失败只 Log。 */
+  chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush'>
 }
 
 /**
@@ -191,6 +194,7 @@ class ChatService {
       'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
     >
   >
+  private readonly chatLedgerMirror: Nullable<Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush'>>
   private readonly knownHookSessionIds = new Set<string>()
 
   constructor(
@@ -223,6 +227,7 @@ class ChatService {
     this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
     this.memorySuggestionSource = toNullable(options.memorySuggestionSource)
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
+    this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge<BrowserWindow>({
@@ -995,6 +1000,8 @@ class ChatService {
       throw firstError
     }
     await this.memoryEvidenceBridge?.flush()
+    // 退出 flush：排空影子镜像每会话挂起的追加（每条 append 已 fsync，drain 即持久化）。
+    await this.chatLedgerMirror?.flush()
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
@@ -1008,6 +1015,8 @@ class ChatService {
       this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     })()
+    // 影子镜像旁路追加（观察者，恒不抛）：独立于主保存 promise，另行纳入 pendingWrites 供退出前 flush。
+    this.mirrorSessionSnapshot(payload)
     return this.trackPendingWrite(write)
   }
 
@@ -1030,6 +1039,19 @@ class ChatService {
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
     }
+    // 影子镜像是异步（SessionStore async）：sendSync 路径最佳努力调度，退出前 flush 保证落地。
+    this.mirrorSessionSnapshot(payload)
+  }
+
+  /**
+   * 影子镜像旁路投影：把保存快照喂给会话账本影子镜像（纯观察者）。
+   * 恒不抛（镜像内部 log-only）；返回的追加 promise 纳入 pendingWrites，退出前一并 flush。
+   */
+  private mirrorSessionSnapshot(payload: ChatSaveSessionStateRequest): void {
+    if (!this.chatLedgerMirror || !payload.snapshot) return
+    void this.trackPendingWrite(
+      this.chatLedgerMirror.mirrorSnapshot(payload.sessionId, payload.snapshot)
+    )
   }
 
   /** 异步整表保存 folder 注册表。 */

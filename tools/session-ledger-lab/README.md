@@ -1,15 +1,25 @@
-# session-ledger-lab — SessionStore 树形账本存储级验证 harness
+# session-ledger-lab — SessionStore 树形账本存储级验证 + 影子双写对账 harness
 
-WS2 阶段 A 的核心验收仪器。验证 `packages/agent-runtime/src/kernel/session-store/` 的 **SessionStore 树形
-账本引擎**在真实数据上的持久化保真度与树形/压缩/崩溃安全语义。**纯验证，零生产接线**——不改现有
-`storage/chat` 三 store 一行，不接线 ChatService / renderer / 任何生产消费者（那是阶段 B 影子双写的事）。
+WS2 的核心验收仪器：
+
+- **阶段 A（`verify`，默认）**：验证 `packages/agent-runtime/src/kernel/session-store/` 的 **SessionStore
+  树形账本引擎**在真实数据上的持久化保真度与树形/压缩/崩溃安全语义。
+- **阶段 B（`reconcile`）**：验证**影子镜像双写**——`apps/desktop/src/main/chat/ledger/` 的 `ChatLedgerMirror`
+  （主进程旁路观察者）把会话保存快照投影成账本 entry 后，与「现存快照直投」逐字节对账，输出每会话 drift
+  报告；再 harness 级驱动影子模式代码路径（构造 ChatService 级保存调用序列 + 压缩产物）断言去重/CompactionEntry
+  落盘/buildContextEntries 折叠。
+
+**纯验证，零生产权威切换**——不改 renderer 一行、不切任何读路径、不动 `storage/chat` 三 store 写路径；影子
+账本落在数据根隔离分区 `storage/chat/ledger/`。
 
 ## 跑
 
 ```bash
-bun run scripts:run session-ledger-lab      # 已登记进 full-root-scripts + registry
-bun tools/session-ledger-lab/run.mjs        # 等价直呼
-bun tools/session-ledger-lab/run.mjs 20     # 只验证前 20 个真实会话（冒烟）
+bun run scripts:run session-ledger-lab                # 阶段 A（已登记进 full-root-scripts + registry）
+bun tools/session-ledger-lab/run.mjs                  # 阶段 A 等价直呼
+bun tools/session-ledger-lab/run.mjs 20               # 阶段 A 只验证前 20 个真实会话（冒烟）
+bun tools/session-ledger-lab/run.mjs reconcile        # 阶段 B 影子双写对账（全量真实会话）
+bun tools/session-ledger-lab/run.mjs reconcile 20     # 阶段 B 只对账前 20 个（冒烟）
 ```
 
 前置:开发数据根 `.data/storage/chat/sessions/` 里有真实会话存档(日常 `bun run dev` 自然积累)。
@@ -36,3 +46,22 @@ bun tools/session-ledger-lab/run.mjs 20     # 只验证前 20 个真实会话（
 runId/turnId 元数据、多 timeline 分支、无持久化压缩摘要等)时,**如实登记**而非静默丢弃:非 wire 块投影成
 `CustomEntry`(落盘不进上下文),会话级形状登记为会话缺口。这份清单就是阶段 B 影子双写前要逐项裁决的
 形状账。
+
+## 阶段 B：影子双写对账（`reconcile`）做什么
+
+投影权威单源化:磁盘转换器 `legacy-converter.mjs` 只做 **disk → 归一化输入** 薄壳,归位规则(§6 entry 类型学)
+住在主进程与影子镜像**共用的唯一投影权威** `apps/desktop/src/main/chat/ledger/chatSessionLedgerProjection.ts`。
+镜像与转换器共用同一套规则,杜绝双投影漂移。
+
+1. **真实数据回放对账**:逐会话从磁盘存档重建 `ChatSessionStateSaveSnapshot` → 喂**真实 `ChatLedgerMirror`
+   的影子代码路径**(惰性开档 / 按 `ChatMessage.id` 去重 / 串行追加) → 读回账本 → 与「现存快照直投」(同一投影
+   权威直接喂裸 `SessionStore`)**逐字节对比**,drift 分类(`none` / `entry-count` / `content` / `error`)。
+2. **影子模式代码路径 harness**(非 UI E2E):构造 ChatService 级增量保存调用序列(每次全量快照,镜像按 id
+   去重只追加新消息)+ 压缩产物(`recordCompaction`),断言:去重零重复追加、tool-result 镜像、**CompactionEntry
+   摘要落盘**、`replacedEntryIds` 解析、`buildContextEntries` 折叠被替换 entry 并顶上摘要。
+3. **报告**:`runs/<runId>/reconcile-report.json` + 控制台摘要——每会话 drift 桶 + drift 明细 + 影子代码路径
+   断言 + 形状缺口清单(转换器同规则,非 wire 块归 `CustomEntry`)。
+
+**压缩摘要缺口从源头堵上**:`session:no-compaction-source`(阶段 A 95/95 命中)现由 `ContextViewCompactionService`
+生成压缩视图时经影子镜像端口写 `CompactionEntry` 关闭(见 harness `compaction-entry-persisted` 断言);历史存档
+预于本改动,自然仍在缺口清单登记该项。旧 `contextView` 机制一字不动(双轨)。

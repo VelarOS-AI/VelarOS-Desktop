@@ -6,6 +6,7 @@ import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
+import { ChatLedgerMirror } from '../../chat/ledger'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
 import { ChatService } from '../../chat/Service'
 import { type SessionSearchService } from '../../chat/SessionSearchService'
@@ -18,6 +19,7 @@ import { typedIpc } from '../../ipc/TypedIpc'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
+import { storagePathService } from '../../storage/core/PathService'
 import type { ExecutionRuntime, MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
 
 import type { DesktopMemoryAdapter } from './memory'
@@ -98,6 +100,14 @@ export function assembleChat(deps: {
     )
   })
 
+  // WS2 阶段 B 会话账本影子镜像：单写者 locator 指向数据根隔离分区 storage/chat/ledger/。
+  // 一个实例同时作为 ChatService 的保存快照观察者与 ContextViewCompaction 的压缩产物入账本端口。
+  const chatLedgerMirror = new ChatLedgerMirror({
+    locator: {
+      resolveLedgerPath: (sessionId) => storagePathService.getChatLedgerPath(sessionId),
+    },
+  })
+
   const chatExecutionCoordinator = new ChatExecutionCoordinator(
     executionRuntime.soloExecutionService,
     new PureChatExecutionService(executionRuntime.executionService, configService),
@@ -108,7 +118,8 @@ export function assembleChat(deps: {
     workspaceRuntime.workspaceRootService,
     velarHookRuntime,
     turnContextFanIn,
-    memoryAdapter.evidenceBridge
+    memoryAdapter.evidenceBridge,
+    chatLedgerMirror
   )
   const chatService = new ChatService(
     executionRuntime.executionService,
@@ -126,6 +137,7 @@ export function assembleChat(deps: {
       memoryTurnRecall: memoryAdapter.turnRecall,
       memoryEvidenceBridge: memoryAdapter.evidenceBridge,
       memorySuggestionSource: memoryRuntime.memoryDomainService,
+      chatLedgerMirror,
     }
   )
   return { chatService }
