@@ -1,11 +1,11 @@
 import { app, dialog } from 'electron'
 
+import { ExecutionEventBus } from '@velaros/agent-runtime'
 import { isPresent, Log, toNullable, toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { CloudAccountService } from '../../account/CloudAccountService'
 import type { ConfigService } from '../../config/Service'
-import { ExecutionEventBus } from '../../execution/Events'
 import { ExternalAgentBridgeService } from '../../external-agent/ExternalAgentBridgeService'
 import {
   bindProviderWorkspaceTarget,

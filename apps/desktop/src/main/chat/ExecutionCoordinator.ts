@@ -3,6 +3,8 @@ import type { BrowserWindow } from 'electron'
 
 import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
+import { ExecutionEventBus } from '@velaros/agent-runtime'
+import { type SoloExecutionService } from '@velaros/agent-runtime'
 import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isNumber, isObject,isPresent, isString, Log, toNullable, trimmedStringOrEmpty, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
@@ -30,8 +32,6 @@ import {
 import type { MemoryEvidenceBridge } from '@velaros/memory-adapter-kernel'
 
 import type { ConfigService } from '../config/Service'
-import { ExecutionEventBus } from '../execution/Events'
-import { type SoloExecutionService } from '../execution/Solo'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import type { ToolContext } from '../tools/ToolTypes'

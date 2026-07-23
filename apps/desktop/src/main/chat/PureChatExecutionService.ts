@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import type { ExecutionService } from '@velaros/agent-runtime'
+import type { ExecutionEventBus } from '@velaros/agent-runtime'
 import {
   createInlineReasoningTagSplitState,
   flushInlineReasoningTagTail,
@@ -26,8 +28,6 @@ import {
 } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
-import type { ExecutionService } from '../execution/domain/ExecutionService'
-import type { ExecutionEventBus } from '../execution/Events'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 
 import { buildPureChatSystemPrompt } from './pureChatSystemPrompt'

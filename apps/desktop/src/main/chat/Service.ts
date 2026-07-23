@@ -1,6 +1,7 @@
 import { type BrowserWindow } from 'electron'
 
-import { ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros/agent-runtime'
+import { type ChatContextRetrievalService, ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros/agent-runtime'
+import { type ExecutionService } from '@velaros/agent-runtime'
 import { first,isArray, isBlank, isNonBlankString, isObject, isPlainObject, isPresent, isString, Log, toNullable, toOptional, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
@@ -87,7 +88,6 @@ import {
 } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
-import { type ExecutionService } from '../execution/domain/ExecutionService'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -108,7 +108,6 @@ import {
   resolveChatSuggestionMemoryScope,
   selectEligibleSuggestionMemories,
 } from './ChatSuggestions'
-import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'

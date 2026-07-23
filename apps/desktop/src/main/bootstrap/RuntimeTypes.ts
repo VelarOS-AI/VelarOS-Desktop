@@ -6,6 +6,8 @@ import type {
   SkillMarketClient,
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
+import type { ExecutionService } from '@velaros/agent-runtime'
+import type { SoloExecutionService } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type { KnowledgeDomain, KnowledgeVectors, MemoryDomain } from '@velaros/memory'
 import type { MemoryService } from '@velaros/memory-adapter-kernel'
@@ -20,8 +22,6 @@ import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
-import type { ExecutionService } from '../execution/domain/ExecutionService'
-import type { SoloExecutionService } from '../execution/Solo'
 import type { ExternalAgentBridgeService } from '../external-agent/ExternalAgentBridgeService'
 import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'

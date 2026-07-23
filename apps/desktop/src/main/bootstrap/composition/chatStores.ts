@@ -1,8 +1,8 @@
-import type { ContextAttentionSessionRegistry } from '@velaros/agent-runtime'
+import { ChatContextRetrievalService, type ContextAttentionSessionRegistry } from '@velaros/agent-runtime'
 
-import { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import { SessionSearchService } from '../../chat/SessionSearchService'
 import { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
+import { ChatContextRetrievalIndexFileStore } from '../../storage/chat/ContextRetrievalIndexStore'
 import { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import { ChatStateStore } from '../../storage/chat/StateStore'
 
@@ -22,7 +22,8 @@ export function assembleChatStores(deps: {
   const contextRetrievalService = new ChatContextRetrievalService(
     chatPayloadStore,
     chatStateStore,
-    contextAttentionSessions
+    contextAttentionSessions,
+    new ChatContextRetrievalIndexFileStore()
   )
   const sessionSearchService = new SessionSearchService(chatStateStore)
   return {

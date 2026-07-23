@@ -2,6 +2,14 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import {
+  type ChatContextRetrievalIndexMessageEntry,
+  type ChatContextRetrievalIndexReferencedPath,
+  type ChatContextRetrievalIndexSnapshot,
+  type ChatContextRetrievalIndexStore,
+  type ChatContextRetrievalIndexToolPayloadEntry,
+  ChatContextRetrievalIndexVersion,
+} from '@velaros/agent-runtime'
 import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros/core'
 import type {
   ChatContextEvidenceRecord,
@@ -18,71 +26,9 @@ import { storagePathService } from '../core/PathService'
 import { PayloadRootDirectoryName } from './PayloadStore'
 import { ChatSessionStateFileName } from './StateStore'
 
-/** 索引 snapshot schema 版本；与 Builder 产出一致。 */
-const ChatContextRetrievalIndexVersion = 1
 /** 索引文件名（位于成员 archive/ 存档区，模型不可见，无需保留名前缀）。 */
 const ChatContextRetrievalIndexFileName = 'context-retrieval-index.json'
 const log = Log.tag('ChatContextRetrievalIndexStore')
-
-/**
- * 索引中一条可搜索消息的扁平条目（由 IndexBuilder 预计算 searchableText）。
- */
-interface ChatContextRetrievalIndexMessageEntry {
-  /** retrieve/search 用 handle，如 `message:3`。 */
-  handleId: string
-  messageId: string
-  messageIndex: number
-  role: SerializedMessage['role'] | ChatMessage['role']
-  timestamp: number
-  /** 可见正文摘要。 */
-  text: string
-  /** rankContextText 输入面。 */
-  searchableText: string
-  /** UI 列表用短摘要。 */
-  summary: string
-  toolNames: string[]
-}
-
-/** 工具 payload 引用的磁盘路径（日志/artifact）。 */
-interface ChatContextRetrievalIndexReferencedPath {
-  path: string
-  source: string
-}
-
-/**
- * 索引中一条工具 payload 的可搜索条目。
- */
-interface ChatContextRetrievalIndexToolPayloadEntry {
-  handleId: string
-  toolCallId: string
-  searchableText: string
-  logReferences: ChatContextRetrievalIndexReferencedPath[]
-  artifactReferences: ChatContextRetrievalIndexReferencedPath[]
-}
-
-/**
- * 完整检索索引快照（落盘 JSON + 内存 rebuild 产物）。
- * 由 {@link ContextRetrievalIndexBuilder.build} 生成。
- */
-interface ChatContextRetrievalIndexSnapshot {
-  version: typeof ChatContextRetrievalIndexVersion
-  sessionId: string
-  builtAt: number
-  /** 用于判断索引是否 stale；见 {@link ChatContextRetrievalIndexFileStore.readSourceFingerprint}。 */
-  sourceFingerprint: ChatContextRetrievalIndexSourceFingerprint
-  messages: ChatContextRetrievalIndexMessageEntry[]
-  toolPayloads: ChatContextRetrievalIndexToolPayloadEntry[]
-  evidence: ChatContextEvidenceRecord[]
-}
-
-/**
- * 索引存储抽象；默认实现 {@link ChatContextRetrievalIndexFileStore}。
- */
-interface ChatContextRetrievalIndexStore {
-  loadFresh(sessionId: string): Promise<Nullable<ChatContextRetrievalIndexSnapshot>>
-  save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void>
-  getDiagnostics?(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics>
-}
 
 function normalizeReferencedPath(value: any): Nullable<ChatContextRetrievalIndexReferencedPath> {
   const record = asRecord(value)
@@ -462,14 +408,4 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
   }
 }
 
-export {
-  type ChatContextRetrievalIndexDiagnostics,
-  ChatContextRetrievalIndexFileStore,
-  type ChatContextRetrievalIndexMessageEntry,
-  type ChatContextRetrievalIndexReferencedPath,
-  type ChatContextRetrievalIndexSnapshot,
-  type ChatContextRetrievalIndexSourceFingerprint,
-  type ChatContextRetrievalIndexStore,
-  type ChatContextRetrievalIndexToolPayloadEntry,
-  ChatContextRetrievalIndexVersion,
-}
+export { ChatContextRetrievalIndexFileStore }

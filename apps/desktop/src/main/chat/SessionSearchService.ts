@@ -1,3 +1,8 @@
+import {
+  chatSearchMessages,
+  chatSearchRanking,
+  type IndexedSessionMessage,
+} from '@velaros/agent-runtime'
 import { compact, isBlank, isFiniteNumber, truncate } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -12,8 +17,6 @@ import { normalizeSessionSearchText } from '@velaros/core/utils/sessionSearchTex
 
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
-import { chatSearchMessages, type IndexedSessionMessage } from './search/Messages'
-import { chatSearchRanking } from './search/Ranking'
 
 const log = logRuntime.tag('SessionSearchService')
 

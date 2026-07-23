@@ -1,11 +1,10 @@
 import { BrowserWindow } from 'electron'
 
-import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
+import { AgentPermissionPolicy, type ChatContextRetrievalService, ChatMessageHelper } from '@velaros/agent-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
-import { type ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
 import { ChatService } from '../../chat/Service'
