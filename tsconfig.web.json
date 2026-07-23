@@ -44,6 +44,8 @@
   "include": [
     "apps/desktop/src/renderer/src/**/*.ts",
     "apps/desktop/src/renderer/src/**/*.tsx",
+    "apps/workbench/src/renderer/src/**/*.ts",
+    "apps/workbench/src/renderer/src/**/*.tsx",
     "packages/browser-composition/src/**/*.ts",
     "packages/browser-composition/src/**/*.tsx",
     "packages/conversation-ui/src/**/*.ts",
