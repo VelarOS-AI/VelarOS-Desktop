@@ -109,7 +109,11 @@ import {
   selectEligibleSuggestionMemories,
 } from './ChatSuggestions'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
-import type { ChatLedgerMirror } from './ledger'
+import {
+  type ChatLedgerMirror,
+  chatSessionRecordToProjectionSnapshot,
+  type SessionLedgerReadAssembler,
+} from './ledger'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
@@ -150,6 +154,11 @@ interface ChatServiceOptions {
   memorySuggestionSource?: ChatSuggestionMemorySource
   /** 阶段 B 会话账本影子镜像（纯观察者）：保存快照旁路投影成账本 entry，失败只 Log。 */
   chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush'>
+  /** 阶段 C 会话账本读路径装配器（读时保险）：加载时读账本对比现存快照，drift 自动回落 + 记账。 */
+  sessionLedgerReadAssembler?: Pick<
+    SessionLedgerReadAssembler,
+    'verifyRead' | 'telemetrySnapshot'
+  >
 }
 
 /**
@@ -195,6 +204,9 @@ class ChatService {
     >
   >
   private readonly chatLedgerMirror: Nullable<Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush'>>
+  private readonly sessionLedgerReadAssembler: Nullable<
+    Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
+  >
   private readonly knownHookSessionIds = new Set<string>()
 
   constructor(
@@ -228,6 +240,7 @@ class ChatService {
     this.memorySuggestionSource = toNullable(options.memorySuggestionSource)
     this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
     this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
+    this.sessionLedgerReadAssembler = toNullable(options.sessionLedgerReadAssembler)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge<BrowserWindow>({
@@ -1054,6 +1067,27 @@ class ChatService {
     )
   }
 
+  /**
+   * 阶段 C 读时保险：对一次「现存快照读」做账本读对照（fire-and-forget，**绝不阻塞、绝不改动 serve 的
+   * 负载**）。verify 档只把 drift 记进遥测恒 serve 快照；authoritative 一致时把账本声明为权威源（渲染负载
+   * 切换属后续工作，本阶段 renderer 一行不动）；任何 drift / 异常由装配器内部自动回落快照 + Log.error。
+   */
+  private scheduleLedgerReadVerification(entry: ChatSessionStateDiskEntry): void {
+    const assembler = this.sessionLedgerReadAssembler
+    if (!assembler) return
+    let session: Record<string, unknown>
+    try {
+      const parsed = JSON.parse(entry.data) as unknown
+      if (!isObject(parsed)) return
+      session = parsed as Record<string, unknown>
+    } catch {
+      // arch-guard:silent-catch-ok 快照 JSON 解析失败非账本问题，交既有 load 路径告警体现，读对照静默跳过
+      return
+    }
+    const snapshot = chatSessionRecordToProjectionSnapshot(session)
+    void assembler.verifyRead(entry.sessionId, snapshot).catch(() => undefined)
+  }
+
   /** 异步整表保存 folder 注册表。 */
   public handleSaveFolderRegistry(payload: ChatSaveFolderRegistryRequest): Promise<void> {
     return this.trackPendingWrite(this.folderRegistryStore.save(payload.snapshot))
@@ -1078,6 +1112,8 @@ class ChatService {
     const entries = await this.sessionStateStore.loadAllSessions()
     for (const entry of entries) {
       this.recordSessionLoadedHookEvent(entry, 'load-all')
+      // 全量扫描是后台路径（PERF GUARD 已把重活归于此）：读时保险在此逐会话对照账本，fire-and-forget。
+      this.scheduleLedgerReadVerification(entry)
     }
     return entries
   }
@@ -1116,6 +1152,8 @@ class ChatService {
       // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
       turns: turns.slice(-limit).map((turn) => project(turn)),
       context: projectHookSessionContextState(session),
+      // 阶段 C 会话账本读对照遥测（drift 计数/分类可见面；正式 span 归 #37）。
+      ledgerRead: toNullable(this.sessionLedgerReadAssembler?.telemetrySnapshot()),
     }
   }
 
@@ -1159,6 +1197,8 @@ class ChatService {
     const response = await this.sessionStateStore.loadStartupSessionState(activeMemberSessionId)
     if (response.activeEntry) {
       this.recordSessionLoadedHookEvent(response.activeEntry, 'startup')
+      // 首屏活跃会话读时保险（fire-and-forget，不阻塞首帧 serve）。
+      this.scheduleLedgerReadVerification(response.activeEntry)
     }
     return response
   }

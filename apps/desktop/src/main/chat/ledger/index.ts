@@ -15,3 +15,14 @@ export {
   projectChatMessageToDrafts,
   projectChatSessionToLedgerDrafts,
 } from './chatSessionLedgerProjection'
+export {
+  chatSessionRecordToProjectionSnapshot,
+  SessionLedgerReadAssembler,
+  type SessionLedgerReadDecision,
+  type SessionLedgerReadDrift,
+  type SessionLedgerReadLog,
+  type SessionLedgerReadOutcome,
+  type SessionLedgerReadSource,
+  type SessionLedgerReadTelemetry,
+  type SessionLedgerSnapshot,
+} from './SessionLedgerReadAssembler'

@@ -219,6 +219,8 @@ export const PersistedChatConfigSchema = z.object({
 export const PersistedSystemConfigSchema = z.looseObject({
   thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
   autoTranslateThinking: z.boolean().optional(),
+  // WS2 阶段 C 会话账本读路径开关；宽容：非法值落 undefined 由 Normalizer 回落 verify，不卡配置加载。
+  sessionLedgerRead: z.enum(['off', 'verify', 'authoritative']).optional().catch(undefined),
   defaultEditor: z
     .enum(
       SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]

@@ -73,6 +73,11 @@ type PersistedProviderRuntimeConfigInput = NonNullable<
 >[number]
 type PersistedMcpServersConfigInput = NonNullable<PersistedSystemConfigInput>['mcpServers']
 
+/** WS2 阶段 C 账本读开关三态守卫（非法/缺省交由调用方回落默认 verify）。 */
+function isSessionLedgerReadMode(value: unknown): value is SystemConfig['sessionLedgerRead'] {
+  return value === 'off' || value === 'verify' || value === 'authoritative'
+}
+
 /** 主进程内部使用的完整配置形状。 */
 export interface ConfigStoreShape {
   [ConfigKey.CHAT]: ChatConfig
@@ -228,6 +233,10 @@ class ConfigNormalizer {
         input.defaultEditor !== SystemDefaultEditorSystemId
           ? input.defaultEditor
           : DefaultSystemConfig.defaultEditor,
+      // WS2 阶段 C：宽容回落 verify（缺省/非法都进默认，生产先积累对比遥测）。
+      sessionLedgerRead: isSessionLedgerReadMode(input?.sessionLedgerRead)
+        ? input.sessionLedgerRead
+        : DefaultSystemConfig.sessionLedgerRead,
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),

@@ -79,3 +79,35 @@
   归位规则 `chatSessionLedgerProjection.ts`（§12.7 两个表示之间最多一个转换器）。
 - **对账**：`bun tools/session-ledger-lab/run.mjs reconcile` 逐会话「账本重建投影（经影子代码路径）vs 现存
   快照直投」逐字节对账 + harness 级驱动影子模式代码路径（见 `tools/session-ledger-lab/README.md`）。
+
+## WS2 阶段 C：读路径切换（读时保险，零 E2E 安全切法）
+
+> 权威仍是 `manifest.json` + chunks；阶段 C 在 **main 侧会话加载路径**加**读时保险对照**——读账本重建投影
+> 与现存快照逐字节对比，**任何 drift / 异常自动无感回落快照（旧权威）**。**renderer 一行不动、写权威不切、
+> 不删任何旧路径**；数据完整性唯一不可妥协。
+
+- **读装配器**（`SessionLedgerReadAssembler`，`apps/desktop/src/main/chat/ledger/`）：`ChatService` 的会话加载
+  入口——`handleLoadAllSessionStates`（后台全量扫描，PERF GUARD 已把重活归此）与
+  `handleLoadStartupSessionState`（首屏活跃会话）——各挂一次**fire-and-forget** 读对照（`scheduleLedgerReadVerification`），
+  **绝不阻塞、绝不改动 serve 的负载**。对照 = 读账本 → 剔压缩 entry + 剥 `id/parentId/createdAt` 还原成 draft
+  → 与现存快照经**同一投影权威**（`chatSaveSnapshotToProjectionSource` → `projectChatSessionToLedgerDrafts`）直投
+  的 draft **尾对齐逐字节比**（现存快照常是活跃 timeline 尾窗，账本持全量转录，故取账本转录 draft 的尾 N 条
+  对齐同一段消息后缀）。装配器**零 fs**：只读读取隔在 storage 层 `sessionLedgerReadSource.ts`（`readLedgerFile`
+  纯读、`existsSync` 区分缺席，**不建档、不开 append handle**）。
+- **回落矩阵**（决策 × drift）：一致 → verify 档 `served-snapshot`（权威留快照，只记账）/ authoritative 档
+  `served-ledger`（把账本声明为该次读权威源，渲染负载切换属后续工作）；**drift**（`entry-count` 账本落后 /
+  `content` 逐字节分歧）→ `drift-fallback`（**无论开关**一律回落快照 + `Log.error` + drift 计数）；**异常** →
+  `error-fallback`（回落 + 记账）；**缺席账本**（老会话镜像未覆盖）→ `no-ledger`（直接快照路径，**不算 drift**）；
+  `off` 档 → `disabled`（零读、零开销）。
+- **开关**：`system.sessionLedgerRead: 'off' | 'verify' | 'authoritative'`（宽容 schema，非法值 Normalizer 回落
+  `verify`，不卡配置加载）。**默认 `verify`**——读账本对比但恒 serve 快照只记账，**生产先积累对比遥测**；切
+  `authoritative` 由后续依据遥测决定（authoritative 一致时装配器声明账本权威并暴露 `ledgerEntries` 供后续
+  kernel 读消费者接管，但本阶段 renderer 负载不切）。config 面见 `PersistedSystemConfigSchema.sessionLedgerRead`
+  / `DefaultSystemConfig.sessionLedgerRead` / `ConfigService.getSessionLedgerReadMode()`。
+- **对账遥测**：装配器持简单计数器（`totalReads` / `byDecision` / `byDrift` / `driftTotal` / 末次 drift 定位），
+  经 `ChatService.handleLoadSessionDebug` 的 `ledgerRead` 字段进 `get_debug` 可见面（正式 span 归 #37）。
+- **backfill**：`SessionLedgerReadAssembler` 的读对照只覆盖有账本的会话；存量老会话经**投影权威补写账本**
+  （幂等：账本已有非空 entry 即跳过）见 `session-ledger-lab` 的 `readpath` 门。
+- **验证**：`bun tools/session-ledger-lab/run.mjs readpath` 驱动 **真实装配器 verify 模式代码路径**——一致
+  serve / authoritative 声明权威 / **人工注入 drift 自动回落** / **缺席账本回退不算 drift** / off 零读 / 尾窗
+  对齐 / 遥测计数 / drift 必 `Log.error` + **backfill 幂等**（合成 + 真实会话两遍字节一致）。

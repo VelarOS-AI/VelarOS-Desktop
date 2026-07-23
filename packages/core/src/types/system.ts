@@ -541,11 +541,24 @@ export interface McpServerConfig {
   autoApprove: boolean | string[]
 }
 
+/**
+ * WS2 阶段 C 会话账本读路径开关（宪章 §14 WS2「影子双跑 diff 一致才切写」的读侧对照物）。
+ *
+ * - `off`：完全不碰账本读路径（零开销），只走现存快照。
+ * - `verify`（**默认**）：读账本→重建投影→与现存快照逐字节对比，但**恒 serve 快照**，只把 drift 记账进
+ *   遥测。生产先积累对比遥测，切 `authoritative` 由后续依据遥测决定。
+ * - `authoritative`：一致时把账本声明为该次读的权威源（drift 仍自动回落快照）。渲染层负载切换属后续
+ *   工作（本阶段 renderer 一行不动），此档只驱动装配器决策与遥测。
+ */
+export type SessionLedgerReadMode = 'off' | 'verify' | 'authoritative'
+
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
   reasoningLanguage: ReasoningLanguagePreference
   autoTranslateThinking: boolean
   defaultEditor: SystemDefaultEditorId
+  /** WS2 阶段 C 会话账本读路径开关（默认 `verify`，见 {@link SessionLedgerReadMode}）。 */
+  sessionLedgerRead: SessionLedgerReadMode
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
   projectDiscovery: SystemProjectDiscoveryConfig

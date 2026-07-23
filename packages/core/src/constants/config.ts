@@ -43,6 +43,8 @@ export const DefaultSystemConfig: SystemConfig = {
   reasoningLanguage: 'auto',
   autoTranslateThinking: false,
   defaultEditor: 'velaros-light',
+  // WS2 阶段 C：默认 verify——读账本对比但恒 serve 快照只记账，生产先积累对比遥测。
+  sessionLedgerRead: 'verify',
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
   projectDiscovery: {
@@ -128,6 +130,7 @@ export const DefaultSystemConfig: SystemConfig = {
     systemNotificationsPermissionStatus: 'unknown',
     permissionConfirmationMode: 'standard-open',
   },
+  mcpServers: [],
 }
 
 export const DefaultRendererPreferences: RendererPreferences = {

@@ -6,7 +6,7 @@ import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
-import { ChatLedgerMirror } from '../../chat/ledger'
+import { ChatLedgerMirror, SessionLedgerReadAssembler } from '../../chat/ledger'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
 import { ChatService } from '../../chat/Service'
 import { type SessionSearchService } from '../../chat/SessionSearchService'
@@ -18,6 +18,7 @@ import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
 import { typedIpc } from '../../ipc/TypedIpc'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
+import { createSessionLedgerReadSource } from '../../storage/chat/sessionLedgerReadSource'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
 import { storagePathService } from '../../storage/core/PathService'
 import type { ExecutionRuntime, MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
@@ -102,10 +103,17 @@ export function assembleChat(deps: {
 
   // WS2 阶段 B 会话账本影子镜像：单写者 locator 指向数据根隔离分区 storage/chat/ledger/。
   // 一个实例同时作为 ChatService 的保存快照观察者与 ContextViewCompaction 的压缩产物入账本端口。
-  const chatLedgerMirror = new ChatLedgerMirror({
-    locator: {
-      resolveLedgerPath: (sessionId) => storagePathService.getChatLedgerPath(sessionId),
-    },
+  const chatLedgerLocator = {
+    resolveLedgerPath: (sessionId: string) => storagePathService.getChatLedgerPath(sessionId),
+  }
+  const chatLedgerMirror = new ChatLedgerMirror({ locator: chatLedgerLocator })
+
+  // WS2 阶段 C 会话账本读路径装配器（读时保险）：与镜像共用同一 locator（经 storage 层只读读取源），
+  // 读加载路径对照现存快照。开关 system.sessionLedgerRead（默认 verify）每次读实时解析，可热改；
+  // drift 自动回落快照 + 记账。
+  const sessionLedgerReadAssembler = new SessionLedgerReadAssembler({
+    source: createSessionLedgerReadSource(chatLedgerLocator),
+    resolveMode: () => configService.getSessionLedgerReadMode(),
   })
 
   const chatExecutionCoordinator = new ChatExecutionCoordinator(
@@ -138,6 +146,7 @@ export function assembleChat(deps: {
       memoryEvidenceBridge: memoryAdapter.evidenceBridge,
       memorySuggestionSource: memoryRuntime.memoryDomainService,
       chatLedgerMirror,
+      sessionLedgerReadAssembler,
     }
   )
   return { chatService }

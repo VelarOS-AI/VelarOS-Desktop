@@ -79,6 +79,11 @@ class ConfigService {
     return this.systemConfig.appResourcePlugins.disabled
   }
 
+  /** WS2 阶段 C 会话账本读路径开关（默认 verify，见 {@link SessionLedgerReadMode}）。 */
+  public getSessionLedgerReadMode(): SystemConfig['sessionLedgerRead'] {
+    return this.systemConfig.sessionLedgerRead
+  }
+
   /** 持久化资源插件启停：enabled=false 加入停用集，enabled=true 移出。 */
   public setAppResourcePluginEnabled(
     id: SystemConfig['appResourcePlugins']['disabled'][number],

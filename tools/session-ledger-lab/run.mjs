@@ -16,6 +16,10 @@ import {
   chatSaveSnapshotToProjectionSource,
 } from '../../apps/desktop/src/main/chat/ledger/ChatLedgerMirror.ts'
 import { projectChatSessionToLedgerDrafts } from '../../apps/desktop/src/main/chat/ledger/chatSessionLedgerProjection.ts'
+import {
+  chatSessionRecordToProjectionSnapshot,
+  SessionLedgerReadAssembler,
+} from '../../apps/desktop/src/main/chat/ledger/SessionLedgerReadAssembler.ts'
 import { canonicalJsonStringify, readLedgerFile,SessionStore } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
 
 import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
@@ -554,6 +558,322 @@ async function runShadowCodePathHarness(baseDir) {
   return { name: 'shadow-code-path-harness', checks, pass: checks.every((c) => c.pass), entryCount: entries.length }
 }
 
+// ── 阶段 C：读路径装配器（读时保险）harness ──────────────────────────────────────
+//
+// 驱动**真实 SessionLedgerReadAssembler 的 verify 模式代码路径**：先经影子镜像写账本，再让装配器读账本
+// 重建投影 vs 现存快照逐字节对比，断言：一致 serve / authoritative 声明权威 / **人工注入 drift 自动回落** /
+// **缺席账本回退（不算 drift）** / off 零读 / 尾窗对齐 / 遥测计数 / drift 必 Log.error。附 backfill 幂等。
+
+/** 只用简单 user 消息（每条投影恰 1 draft），让尾对齐断言不受工具消息双 draft 组干扰。 */
+function userTurn(id, text) {
+  return { id, role: 'user', timestamp: 1, blocks: [{ type: 'text', text }] }
+}
+
+function readSnapshotOf(messages) {
+  return { version: 1, session: { activeBranchId: 'active' }, timelines: [{ key: 'branch:active', messages }] }
+}
+
+/** 用影子镜像把一组消息写成账本（确定性端口），供装配器读回。 */
+async function seedLedgerViaMirror(ledgerDir, sessionId, messages) {
+  const mirror = new ChatLedgerMirror(deterministicMirrorDeps(ledgerDir))
+  await mirror.mirrorSnapshot(sessionId, readSnapshotOf(messages))
+  await mirror.flush()
+  await mirror.close()
+}
+
+/** 账本只读读取源（harness 侧实现装配器注入端口；与镜像共用 ledgerDir）。 */
+function makeReadSource(ledgerDir) {
+  return {
+    async read(sessionId) {
+      const path = join(ledgerDir, `${sanitize(sessionId)}.jsonl`)
+      if (!existsSync(path)) return { present: false, entries: [] }
+      const read = await readLedgerFile(path)
+      return { present: true, entries: read.entries }
+    },
+  }
+}
+
+/** 建一个装配器：与镜像共用 ledgerDir，注入固定开关 + 捕获式 log（断言 drift 必 Log.error）。 */
+function makeAssembler(ledgerDir, mode, captured) {
+  return new SessionLedgerReadAssembler({
+    source: makeReadSource(ledgerDir),
+    resolveMode: () => mode,
+    log: { error: (message, detail) => captured.push({ message, detail }) },
+    now: () => 1_700_000_000_000,
+  })
+}
+
+async function runReadPathHarness(baseDir) {
+  const checks = []
+  const add = (name, pass, detail) => checks.push({ name, pass: !!pass, detail })
+
+  // 1) verify 一致：serve 快照、权威留快照、零 drift。
+  {
+    const dir = join(baseDir, 'verify-consistent')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
+    const asm = makeAssembler(dir, 'verify', captured)
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    const t = asm.telemetrySnapshot()
+    add(
+      'verify-consistent-serves-snapshot',
+      out.decision === 'served-snapshot' && out.drift === 'none' && out.authoritative === false &&
+        out.ledgerPresent === true && t.driftTotal === 0 && captured.length === 0,
+      `decision=${out.decision} drift=${out.drift} authoritative=${out.authoritative} driftTotal=${t.driftTotal} logs=${captured.length}`
+    )
+  }
+
+  // 2) authoritative 一致：把账本声明为权威源，ledgerEntries 非空。
+  {
+    const dir = join(baseDir, 'authoritative-consistent')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
+    const asm = makeAssembler(dir, 'authoritative', captured)
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    add(
+      'authoritative-consistent-serves-ledger',
+      out.decision === 'served-ledger' && out.authoritative === true && out.drift === 'none' &&
+        Array.isArray(out.ledgerEntries) && out.ledgerEntries.length === 2 && captured.length === 0,
+      `decision=${out.decision} authoritative=${out.authoritative} ledgerEntries=${out.ledgerEntries.length} logs=${captured.length}`
+    )
+  }
+
+  // 3) 人工注入 content drift（verify）：自动回落快照 + Log.error + 计数。
+  {
+    const dir = join(baseDir, 'drift-content')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
+    const asm = makeAssembler(dir, 'verify', captured)
+    // 同 id 但正文改动 → 逐字节内容 drift。
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'B-CHANGED')]))
+    const t = asm.telemetrySnapshot()
+    add(
+      'drift-content-falls-back',
+      out.decision === 'drift-fallback' && out.drift === 'content' && out.authoritative === false &&
+        t.driftTotal === 1 && t.byDrift.content === 1 && captured.length >= 1,
+      `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal} logs=${captured.length}`
+    )
+  }
+
+  // 4) 人工注入 entry-count drift（账本落后于快照）：自动回落 + 计数。
+  {
+    const dir = join(baseDir, 'drift-count')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a')])
+    const asm = makeAssembler(dir, 'verify', captured)
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    add(
+      'drift-entry-count-falls-back',
+      out.decision === 'drift-fallback' && out.drift === 'entry-count' && out.authoritative === false &&
+        captured.length >= 1,
+      `decision=${out.decision} drift=${out.drift} logs=${captured.length}`
+    )
+  }
+
+  // 5) authoritative 档遇 drift 仍强制回落快照（数据完整性 > 开关）。
+  {
+    const dir = join(baseDir, 'drift-authoritative')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
+    const asm = makeAssembler(dir, 'authoritative', captured)
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'B-CHANGED')]))
+    add(
+      'authoritative-drift-forces-snapshot',
+      out.decision === 'drift-fallback' && out.authoritative === false && out.drift === 'content',
+      `decision=${out.decision} authoritative=${out.authoritative} drift=${out.drift}`
+    )
+  }
+
+  // 6) 缺席账本回退：无账本文件 → no-ledger，**不算 drift**。
+  {
+    const dir = join(baseDir, 'absent')
+    mkdirp(dir)
+    const captured = []
+    const asm = makeAssembler(dir, 'verify', captured)
+    const out = await asm.verifyRead('never-mirrored', readSnapshotOf([userTurn('m0', 'a')]))
+    const t = asm.telemetrySnapshot()
+    add(
+      'absent-ledger-not-drift',
+      out.decision === 'no-ledger' && out.drift === 'none' && out.ledgerPresent === false &&
+        t.driftTotal === 0 && t.byDecision['no-ledger'] === 1 && captured.length === 0,
+      `decision=${out.decision} drift=${out.drift} present=${out.ledgerPresent} driftTotal=${t.driftTotal}`
+    )
+  }
+
+  // 7) off 档零读：即使账本与快照会 drift，也不读、不记 drift。
+  {
+    const dir = join(baseDir, 'off')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a')])
+    const asm = makeAssembler(dir, 'off', captured)
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b')]))
+    const t = asm.telemetrySnapshot()
+    add(
+      'off-mode-disabled-no-read',
+      out.decision === 'disabled' && out.drift === 'none' && out.ledgerPresent === false &&
+        t.driftTotal === 0 && captured.length === 0,
+      `decision=${out.decision} drift=${out.drift} driftTotal=${t.driftTotal}`
+    )
+  }
+
+  // 8) 尾窗对齐：账本持全量转录，现存快照只是活跃 timeline 尾窗 → 尾对齐仍判一致。
+  {
+    const dir = join(baseDir, 'tail-window')
+    mkdirp(dir)
+    const captured = []
+    const full = [userTurn('m0', 'a'), userTurn('m1', 'b'), userTurn('m2', 'c'), userTurn('m3', 'd')]
+    await seedLedgerViaMirror(dir, 's', full)
+    const asm = makeAssembler(dir, 'verify', captured)
+    // 快照仅尾窗 [m2, m3]（rehydrate 尾窗语义）。
+    const out = await asm.verifyRead('s', readSnapshotOf([userTurn('m2', 'c'), userTurn('m3', 'd')]))
+    add(
+      'tail-window-consistent',
+      out.decision === 'served-snapshot' && out.drift === 'none' && captured.length === 0,
+      `decision=${out.decision} drift=${out.drift} logs=${captured.length}`
+    )
+  }
+
+  // 9) 现存快照记录（rehydrate 形状）经 chatSessionRecordToProjectionSnapshot 归一化后一致。
+  {
+    const dir = join(baseDir, 'record-snapshot')
+    mkdirp(dir)
+    const captured = []
+    await seedLedgerViaMirror(dir, 's', [userTurn('m0', 'a'), userTurn('m1', 'b')])
+    const asm = makeAssembler(dir, 'verify', captured)
+    // 模拟 StateStore.rehydrateSessionForRenderer 的产物：扁平会话记录（activeBranchId + messages）。
+    const record = { id: 's', activeBranchId: 'active', messages: [userTurn('m0', 'a'), userTurn('m1', 'b')] }
+    const out = await asm.verifyRead('s', chatSessionRecordToProjectionSnapshot(record))
+    add(
+      'record-to-snapshot-consistent',
+      out.decision === 'served-snapshot' && out.drift === 'none',
+      `decision=${out.decision} drift=${out.drift}`
+    )
+  }
+
+  return { name: 'read-path-assembler-harness', checks, pass: checks.every((c) => c.pass) }
+}
+
+// ── backfill：把存量会话经投影权威补写账本（幂等）────────────────────────────────
+
+/**
+ * 幂等补写：账本已有非空 entry → 跳过（幂等 no-op）；否则经投影权威把 drafts 写成账本。
+ * 返回 { wrote, skipped }。存量会话补写用 legacy-converter 出 drafts；本函数只管写入纪律。
+ */
+async function backfillSessionLedger(ledgerDir, sessionId, drafts) {
+  const path = join(ledgerDir, `${sanitize(sessionId)}.jsonl`)
+  const existing = await readLedgerFile(path)
+  if (existing.entries.length > 0) return { wrote: 0, skipped: true }
+  const store = new SessionStore(deterministicMirrorDeps(ledgerDir))
+  const ledger = await store.create(sessionId)
+  for (const draft of drafts) await ledger.append(draft)
+  await ledger.close()
+  return { wrote: drafts.length, skipped: false }
+}
+
+async function runBackfillIdempotency(baseDir) {
+  const checks = []
+  const add = (name, pass, detail) => checks.push({ name, pass: !!pass, detail })
+
+  // 合成会话经投影权威出 drafts。
+  const dir = join(baseDir, 'backfill')
+  mkdirp(dir)
+  const sessionId = 'backfill-s'
+  const source = chatSaveSnapshotToProjectionSource(
+    sessionId,
+    readSnapshotOf([userTurn('m0', 'a'), userTurn('m1', 'b'), userTurn('m2', 'c')])
+  )
+  const drafts = projectChatSessionToLedgerDrafts(source).drafts
+
+  const first = await backfillSessionLedger(dir, sessionId, drafts)
+  const afterFirst = canonicalJsonStringify((await readLedgerFile(join(dir, `${sanitize(sessionId)}.jsonl`))).entries)
+  const second = await backfillSessionLedger(dir, sessionId, drafts)
+  const afterSecond = canonicalJsonStringify((await readLedgerFile(join(dir, `${sanitize(sessionId)}.jsonl`))).entries)
+
+  add(
+    'backfill-first-writes',
+    first.wrote === drafts.length && first.skipped === false,
+    `wrote=${first.wrote} skipped=${first.skipped}`
+  )
+  add(
+    'backfill-second-idempotent-noop',
+    second.wrote === 0 && second.skipped === true,
+    `wrote=${second.wrote} skipped=${second.skipped}`
+  )
+  add(
+    'backfill-bytes-identical-across-runs',
+    afterFirst === afterSecond && afterFirst.length > 0,
+    `identical=${afterFirst === afterSecond}`
+  )
+
+  // 真实会话补写幂等（存量数据存在时）：转换器出 drafts → 两遍补写字节一致。
+  const realDirs = listRealSessionDirs().slice(0, 5)
+  let realChecked = 0
+  let realIdempotent = 0
+  const realDir = join(baseDir, 'backfill-real')
+  mkdirp(realDir)
+  for (const sessionDir of realDirs) {
+    const converted = convertSessionToLedgerDrafts(sessionDir)
+    if (!converted.convertible || converted.drafts.length === 0) continue
+    realChecked += 1
+    await backfillSessionLedger(realDir, converted.sessionId, converted.drafts)
+    const a = canonicalJsonStringify((await readLedgerFile(join(realDir, `${sanitize(converted.sessionId)}.jsonl`))).entries)
+    const again = await backfillSessionLedger(realDir, converted.sessionId, converted.drafts)
+    const b = canonicalJsonStringify((await readLedgerFile(join(realDir, `${sanitize(converted.sessionId)}.jsonl`))).entries)
+    if (again.skipped && a === b) realIdempotent += 1
+  }
+  add(
+    'backfill-real-sessions-idempotent',
+    realChecked === realIdempotent,
+    `${realIdempotent}/${realChecked} real sessions idempotent`
+  )
+
+  return { name: 'backfill-idempotency', checks, pass: checks.every((c) => c.pass) }
+}
+
+async function runReadPath() {
+  mkdirp(SCRATCH_ROOT)
+  const harnessRoot = join(SCRATCH_ROOT, 'readpath')
+  mkdirp(harnessRoot)
+
+  const readPath = await runReadPathHarness(join(harnessRoot, 'assembler'))
+  const backfill = await runBackfillIdempotency(join(harnessRoot, 'backfill'))
+  const overall = readPath.pass && backfill.pass
+
+  const report = {
+    runId: RUN_ID,
+    mode: 'readpath',
+    dataRoot: DATA_SESSIONS_DIR,
+    readPathAssembler: readPath,
+    backfillIdempotency: backfill,
+    overall: overall ? 'PASS' : 'FAIL',
+  }
+  writeFileSync(join(SCRATCH_ROOT, 'readpath-report.json'), JSON.stringify(report, null, 2))
+
+  const line = (s) => process.stdout.write(`${s}\n`)
+  line('')
+  line('══ 会话账本读路径装配器 harness（阶段 C）══')
+  line(`run: ${RUN_ID}`)
+  line(`scratch: ${SCRATCH_ROOT}`)
+  line('')
+  line('读时保险装配器（verify 模式代码路径 + 回落矩阵）:')
+  for (const c of readPath.checks) line(`  ${c.pass ? '✓' : '✗'} ${c.name} — ${c.detail}`)
+  line('')
+  line('backfill 幂等:')
+  for (const c of backfill.checks) line(`  ${c.pass ? '✓' : '✗'} ${c.name} — ${c.detail}`)
+  line('')
+  line(`报告: ${join(SCRATCH_ROOT, 'readpath-report.json')}`)
+  line(`总判定: ${report.overall}`)
+  line('')
+
+  return overall
+}
+
 async function runReconcile(maxSessions) {
   mkdirp(SCRATCH_ROOT)
   const mirrorRoot = join(SCRATCH_ROOT, 'reconcile-mirror')
@@ -630,9 +950,10 @@ async function runReconcile(maxSessions) {
   return overall
 }
 
-/** 解析子命令：`reconcile [n]` / `verify [n]` / `[n]`（默认 verify）。 */
+/** 解析子命令：`reconcile [n]` / `readpath` / `verify [n]` / `[n]`（默认 verify）。 */
 function parseInvocation(argv) {
   const [first, second] = argv
+  if (first === 'readpath') return { mode: 'readpath', maxSessions: Infinity }
   if (first === 'reconcile' || first === 'verify')
     return { mode: first, maxSessions: Number(second ?? Infinity) }
   return { mode: 'verify', maxSessions: Number(first ?? Infinity) }
@@ -640,7 +961,10 @@ function parseInvocation(argv) {
 
 async function main() {
   const { mode, maxSessions } = parseInvocation(process.argv.slice(2))
-  const overall = mode === 'reconcile' ? await runReconcile(maxSessions) : await runVerify(maxSessions)
+  let overall
+  if (mode === 'readpath') overall = await runReadPath()
+  else if (mode === 'reconcile') overall = await runReconcile(maxSessions)
+  else overall = await runVerify(maxSessions)
   process.exit(overall ? 0 : 1)
 }
 

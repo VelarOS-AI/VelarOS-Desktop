@@ -8,6 +8,8 @@ WS2 的核心验收仪器：
   （主进程旁路观察者）把会话保存快照投影成账本 entry 后，与「现存快照直投」逐字节对账，输出每会话 drift
   报告；再 harness 级驱动影子模式代码路径（构造 ChatService 级保存调用序列 + 压缩产物）断言去重/CompactionEntry
   落盘/buildContextEntries 折叠。
+- **阶段 C（`readpath`）**：验证**读路径装配器**（读时保险）——`SessionLedgerReadAssembler` 读账本重建投影 vs
+  现存快照逐字节对比 + 开关驱动的**回落矩阵**（drift/异常/缺席自动回落快照），附 **backfill 幂等**。
 
 **纯验证，零生产权威切换**——不改 renderer 一行、不切任何读路径、不动 `storage/chat` 三 store 写路径；影子
 账本落在数据根隔离分区 `storage/chat/ledger/`。
@@ -20,6 +22,7 @@ bun tools/session-ledger-lab/run.mjs                  # 阶段 A 等价直呼
 bun tools/session-ledger-lab/run.mjs 20               # 阶段 A 只验证前 20 个真实会话（冒烟）
 bun tools/session-ledger-lab/run.mjs reconcile        # 阶段 B 影子双写对账（全量真实会话）
 bun tools/session-ledger-lab/run.mjs reconcile 20     # 阶段 B 只对账前 20 个（冒烟）
+bun tools/session-ledger-lab/run.mjs readpath         # 阶段 C 读路径装配器 harness + backfill 幂等
 ```
 
 前置:开发数据根 `.data/storage/chat/sessions/` 里有真实会话存档(日常 `bun run dev` 自然积累)。
@@ -65,3 +68,21 @@ runId/turnId 元数据、多 timeline 分支、无持久化压缩摘要等)时,*
 **压缩摘要缺口从源头堵上**:`session:no-compaction-source`(阶段 A 95/95 命中)现由 `ContextViewCompactionService`
 生成压缩视图时经影子镜像端口写 `CompactionEntry` 关闭(见 harness `compaction-entry-persisted` 断言);历史存档
 预于本改动,自然仍在缺口清单登记该项。旧 `contextView` 机制一字不动(双轨)。
+
+## 阶段 C：读路径装配器（`readpath`）做什么
+
+驱动**真实 `SessionLedgerReadAssembler` 的 verify 模式代码路径**（先经影子镜像写账本，再让装配器读账本重建
+投影 vs 现存快照逐字节对比），非 UI E2E。两块断言:
+
+1. **读时保险装配器 + 回落矩阵**:①verify 一致 → serve 快照(权威留快照、零 drift);②authoritative 一致 →
+   声明账本权威(`ledgerEntries` 非空);③**人工注入 `content` drift** → 自动回落快照 + `Log.error` + 计数;
+   ④**人工注入 `entry-count` drift**(账本落后于快照) → 回落 + 计数;⑤authoritative 档遇 drift 仍**强制回落
+   快照**(数据完整性 > 开关);⑥**缺席账本回退** → `no-ledger`,**不算 drift**;⑦`off` 档零读、零记账;
+   ⑧**尾窗对齐**(账本全量转录 vs 快照尾窗)判一致;⑨rehydrate 记录经 `chatSessionRecordToProjectionSnapshot`
+   归一化后一致。
+2. **backfill 幂等**:存量会话经投影权威补写账本——首遍写入、**次遍幂等 no-op**(账本已有非空 entry 即跳过)、
+   两遍字节一致;合成会话 + 前 5 个真实会话各跑一遍。
+
+**报告**:`runs/<runId>/readpath-report.json` + 控制台摘要。装配器**零 fs**(只读读取隔在 storage 层
+`sessionLedgerReadSource.ts`,harness 侧 `makeReadSource` 提供确定性等价实现),读路径对照只记遥测**恒不改动
+serve 的负载**(renderer 一行不动、写权威不切)。
