@@ -48,7 +48,7 @@ import { readGeneratedFilePayload, readSourcePayload } from './stream/generated-
 import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 import {
   compileProviderSendRequest,
-  ContextAttentionSessionRegistry,
+  type ContextAttentionSessionRegistry,
   type ContextPayloadStore,
   ProviderRequestCompiler,
 } from './context'
@@ -184,8 +184,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry<TToolContext>,
     private readonly turnHistoryHelper: AgentTurnHistoryHelper,
-    /** 注意力路由会话状态登记处（宿主级单实例，跨回合粘滞/回学/回放共享一份）。 */
-    private readonly contextAttentionSessions: ContextAttentionSessionRegistry = new ContextAttentionSessionRegistry(),
+    /** 注意力路由会话状态登记处（宿主级单实例，跨回合粘滞/回学/回放共享一份，必传）。 */
+    private readonly contextAttentionSessions: ContextAttentionSessionRegistry,
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)

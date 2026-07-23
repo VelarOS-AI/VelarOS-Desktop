@@ -35,7 +35,7 @@ import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
   compileProviderSendRequest,
-  ContextAttentionSessionRegistry,
+  type ContextAttentionSessionRegistry,
   type ContextPayloadStore,
   ProviderRequestCompiler,
 } from './context'
@@ -229,8 +229,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     private readonly connectionRetryHelper: AgentConnectionRetryHelper,
     /** assistant/tool 历史拼接工具。 */
     private readonly turnHistoryHelper: AgentTurnHistoryHelper,
-    /** 注意力路由会话状态登记处（宿主级单实例，跨回合粘滞/回学/回放共享一份）。 */
-    private readonly contextAttentionSessions: ContextAttentionSessionRegistry = new ContextAttentionSessionRegistry(),
+    /** 注意力路由会话状态登记处（宿主级单实例，跨回合粘滞/回学/回放共享一份，必传）。 */
+    private readonly contextAttentionSessions: ContextAttentionSessionRegistry,
     /** 后端统一模型请求层。 */
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {

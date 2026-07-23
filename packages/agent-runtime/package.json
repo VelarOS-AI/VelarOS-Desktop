@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "ai": "^6.0.168",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@velaros/computer-runtime": "workspace:*",
     "@velaros/core": "workspace:*",
     "@velaros/kernel-protocol": "workspace:*",

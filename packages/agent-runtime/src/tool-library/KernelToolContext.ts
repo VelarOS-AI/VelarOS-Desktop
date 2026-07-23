@@ -7,7 +7,7 @@ import type { ModelMessage } from 'ai'
 
 import type { Logger } from '@velaros/core/logger'
 import type { MemoryScopeId } from '@velaros/core/memory/memoryScope'
-import type { ApprovalPort } from '@velaros/core/tool-contract'
+import type { ApprovalPort, InteractionPort } from '@velaros/core/tool-contract'
 import type {
   AgentDelegationContract,
   AgentDeveloperContext,
@@ -297,6 +297,13 @@ export interface KernelToolContext {
    * 无审批通道的宿主（web 桥 / 无人值守构造路径）得到设计式 deny。
    */
   approval: ApprovalPort
+  /**
+   * 交互会话通道；类型上不可选——通道永远存在，差别只在实现：
+   * Desktop 宿主复用 execution 的计划 / 任务 / 推荐 / 建议读写（行为逐字节不变），
+   * 无 execution 的宿主（web 桥 / 无人值守构造路径）得到设计式空降级（计划空、任务与
+   * 建议 null），不再靠 `ctx.execution!` 撞 null 事故式失败。
+   */
+  interaction: InteractionPort
   /** 执行 API；后台查询场景可能为空。 */
   execution: Nullable<ToolExecutionApi>
   /** 列出工具：enabled=本轮可执行，all=当前运行态可用全集，catalog=注册目录全集。 */

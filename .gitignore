@@ -61,6 +61,7 @@ build/icon.png
 build/VelarOS_Developer_ID.provisionprofile
 tools/agent-lab/runs/
 tools/agent-lab/batteries/runs/
+tools/session-ledger-lab/runs/
 # 评分卡本机历史账本(基线 baseline.json 可提交,历史不提交)
 tools/agent-lab/scoreboard/history.jsonl
 

@@ -132,10 +132,10 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const execution = ctx.execution!
+    const interaction = ctx.interaction
 
     // 先读取旧计划，用于判断这次是否是初始计划。
-    const previousPlan = execution.getCurrentPlan()
+    const previousPlan = interaction.getCurrentPlan()
     const previousUserPlan = toUserPlanSteps(previousPlan)
 
     const hasPlan = !!input.plan?.length
@@ -181,7 +181,7 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       plan: effectivePlan,
     }
 
-    const plan = execution.updateCurrentPlan(updateWithPlan)
+    const plan = interaction.updateCurrentPlan(updateWithPlan)
     const lifecycle = resolvePlanLifecycle(updateWithPlan)
     const overview = ctx.system.getOverview()
     const workspaceRoot = ctx.hasWorkspaceRoot() ? toNullable(overview.activeWorkspaceRoot) : null
@@ -196,7 +196,7 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       content: formatActivePlanContent(toNullable(input.explanation), plan),
       metadata: {
         source: 'update_plan',
-        executionId: execution.executionId,
+        executionId: interaction.executionId,
         planStepCount: plan.length,
       },
     })
@@ -233,17 +233,17 @@ const getPlan = defineVelaTool<Record<string, never>>({
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
-    const execution = ctx.execution!
+    const interaction = ctx.interaction
 
     // 同时返回任务、推荐动作和执行建议，方便模型恢复当前执行上下文。
-    const currentPlan = execution.getCurrentPlan()
+    const currentPlan = interaction.getCurrentPlan()
     return {
       plan: currentPlan,
       // 显式可引用 ref(1-based 序号):complete_step 直接照 ref 传,别自造 id。
       steps: describePlanStepRefsForModel(currentPlan),
-      task: execution.getCurrentTask(),
-      recommendedAction: execution.getCurrentRecommendedAction(),
-      executionAdvice: execution.getCurrentExecutionAdvice(),
+      task: interaction.getCurrentTask(),
+      recommendedAction: interaction.getCurrentRecommendedAction(),
+      executionAdvice: interaction.getCurrentExecutionAdvice(),
     }
   },
 })
