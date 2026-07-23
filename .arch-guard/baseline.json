@@ -1558,13 +1558,6 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "8ce2786c57c439c1",
-      "message": "apps/desktop/src/main/chat/ContextRetrievalService.ts:651: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/main/chat/ContextRetrievalService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "9f74404aa4a4d7d3",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:990: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
