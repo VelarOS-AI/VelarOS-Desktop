@@ -239,7 +239,7 @@ async function runMarkItDownToFile(input: {
       commandResult,
     }
   } finally {
-    await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+    await rm(tempDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
   }
 }
 

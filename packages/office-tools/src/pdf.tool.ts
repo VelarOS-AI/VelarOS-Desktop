@@ -120,7 +120,7 @@ const convertWordToPdf = defineOfficeTool<ConvertWordToPdfInput>({
       })
       if (!normalizedWord.success) {
         if (normalizedWord.tempDir) {
-          await rm(normalizedWord.tempDir, { recursive: true, force: true }).catch(() => undefined)
+          await rm(normalizedWord.tempDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
         }
         return createCommandFailureResult({
           outputPath: output.path,
@@ -176,7 +176,7 @@ const convertWordToPdf = defineOfficeTool<ConvertWordToPdfInput>({
           commandResult,
         }
       } finally {
-        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
         await cleanupNormalizedWordInput(normalizedWord.input)
       }
     })
@@ -347,7 +347,7 @@ const createLatexPdf = defineOfficeTool<CreateLatexPdfInput>({
           commandResults,
         }
       } finally {
-        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
       }
     })
   },

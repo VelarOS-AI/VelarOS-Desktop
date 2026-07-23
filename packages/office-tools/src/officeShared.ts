@@ -577,7 +577,7 @@ export async function normalizeWordInputToDocx(input: {
 /** 清理 normalizeWordInputToDocx 为旧版 .doc 创建的临时目录。 */
 export async function cleanupNormalizedWordInput(input: NormalizedWordInput): Promise<void> {
   if (!input.tempDir) return
-  await rm(input.tempDir, { recursive: true, force: true }).catch(() => undefined)
+  await rm(input.tempDir, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
 }
 
 /** 外部命令失败时的统一返回结构。 */

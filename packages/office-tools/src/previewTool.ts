@@ -621,5 +621,5 @@ export function humanizeKey(key: string): string {
 }
 
 export async function cleanupTempDir(path: string): Promise<void> {
-  await rm(path, { recursive: true, force: true }).catch(() => undefined)
+  await rm(path, { recursive: true, force: true }).catch(() => undefined /* arch-guard:silent-catch-ok 尽力清理临时目录，删除失败非致命 */)
 }

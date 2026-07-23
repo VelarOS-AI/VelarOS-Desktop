@@ -641,13 +641,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "7859887850740d46",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/files/FileTreeRow.tsx:37: 值位 `CSSProperties | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/files/FileTreeRow.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "7a5b1aa43510c6b0",
       "message": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts:93: 值位 `OpenAIFetchInit | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/model-runtime/src/OpenAICompatibleModelAdapter.ts"
