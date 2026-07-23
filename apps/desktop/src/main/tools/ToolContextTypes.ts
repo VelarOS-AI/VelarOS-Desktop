@@ -268,12 +268,18 @@ export type {
 }
 
 /**
- * 工具执行上下文。
+ * 内核工具执行上下文（core face / 入包面）。
  *
- * 每次 Agent 执行都会构建一个 ToolContext。工具不直接依赖全局单例，
- * 而是通过这里拿到权限、session、workspace、browser、system、execution 等能力。
+ * KernelToolContext 是 generic 工具（可被 web 桥 / serve / 任意 host 消费的 tool-library）实际
+ * 读取的字段集，是 tool-library 迁进 `@velaros/kernel`（agent-runtime）时绑定的上下文切片。
+ * **铁律：零 memory / browser 类型引用**——记忆经三端口接入、kernel 对 `@velaros/memory` 零 import
+ * （宪章 §7 永久不变量 + memoryProductBoundary 棘轮）；浏览器是 Ring 2 卫星域。这两族契约留 desktop
+ * 扩展面（`DesktopToolContextExtensions`），generic 工具本就不消费它们。
+ *
+ * 每次 Agent 执行都会构建一个 ToolContext（= 本核心面 & 扩展面的完整交集）；工具不直接依赖全局单例，
+ * 而是通过这里拿到权限、session、workspace、system、execution 等能力。
  */
-export interface ToolContext {
+export interface KernelToolContext {
   /** 父执行的取消信号。 */
   abortSignal: AbortSignal
   /** 工具专用日志器。 */
@@ -310,10 +316,6 @@ export interface ToolContext {
   isToolSystemEnabled: (toolName: string) => boolean
   /** 代码会话状态跟踪。 */
   codingSession: ToolCodingSessionApi
-  /** 记忆 API。 */
-  memory: ToolMemoryApi
-  /** 知识 API。 */
-  knowledge: ToolKnowledgeApi
   /** 当前角色可见技能的只读 API。 */
   skills: ToolSkillsApi
   /** 工作区 API。 */
@@ -324,16 +326,8 @@ export interface ToolContext {
   workspaceSandbox?: ToolWorkspaceSandboxApi
   /** 当前任务级 host execution sandbox scope；系统命令未指定 cwd 时使用。 */
   hostSandbox?: ToolHostSandboxApi
-  /** 浏览器 API。 */
-  browser: ToolBrowserApi
   /** 系统 API。 */
   system: ToolSystemApi
-  /** 定时任务管理 API；后台/测试上下文未注入 scheduler 时为空。 */
-  scheduling?: ToolSchedulingApi
-  /** 桌面控制（Computer Use）API。 */
-  computer: ToolComputerApi
-  /** 委派治理 API。 */
-  governance: ToolGovernanceApi
   /** Crew Runtime 跨 workspace 委派入口；只有 principal/main agent 注入。 */
   workspaceCrew?: WorkspaceCrewToolContext
   /** 活跃上下文 API。 */
@@ -417,6 +411,37 @@ export interface ToolContext {
     reason: string
   ) => Promise<SubAgentToolCategoryRequestResult>
 }
+
+/**
+ * Desktop 宿主专属扩展面。
+ *
+ * 承载 kernel 核心面刻意排除的域槽位：记忆 / 知识（记忆产品域，kernel 零 import）、浏览器（Ring 2
+ * 卫星域）、以及只有 Desktop 产品工具消费的定时任务 / 桌面控制 / 委派治理面。desktop-product 工具
+ * 绑定完整 `ToolContext`（= 核心面 & 本扩展面）；memory / browser 各自包的工具本就绑自己的上下文
+ * 切片，不受本分层影响。
+ */
+export interface DesktopToolContextExtensions {
+  /** 记忆 API。 */
+  memory: ToolMemoryApi
+  /** 知识 API。 */
+  knowledge: ToolKnowledgeApi
+  /** 浏览器 API。 */
+  browser: ToolBrowserApi
+  /** 定时任务管理 API；后台/测试上下文未注入 scheduler 时为空。 */
+  scheduling?: ToolSchedulingApi
+  /** 桌面控制（Computer Use）API。 */
+  computer: ToolComputerApi
+  /** 委派治理 API。 */
+  governance: ToolGovernanceApi
+}
+
+/**
+ * 完整工具执行上下文（Desktop host 面）。
+ *
+ * 结构上等价于旧的扁平 ToolContext——核心面 `KernelToolContext` 与 desktop 扩展面的交集，
+ * 字段与类型逐一不变。ToolExecutor / ToolRegistry 及全部工具运行期仍拿到这一份完整上下文。
+ */
+export interface ToolContext extends KernelToolContext, DesktopToolContextExtensions {}
 
 /** 子 Agent 查询选项。 */
 export interface SubAgentOptions {
