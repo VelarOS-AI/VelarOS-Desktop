@@ -1,0 +1,68 @@
+import { BrowserWindow, Notification } from 'electron'
+
+import { ContextAttentionSessionRegistry } from '@velaros/agent-runtime'
+import { appResourceRuntime } from '@velaros/core'
+import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
+import { providerScriptRegistry } from '@velaros/model-runtime'
+
+import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
+import { ConfigService } from '../../config/Service'
+import { ConfigStore } from '../../config/Store'
+import { storagePathService } from '../../storage/core/PathService'
+import { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
+
+import { getVelarHookTargetWindow } from './windowTargeting'
+
+function createSystemNotificationService(configService: ConfigService): SystemNotificationService {
+  return new SystemNotificationService(configService, {
+    isAppFocused: () =>
+      BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()),
+    isNotificationSupported: () => Notification.isSupported(),
+    getPermissionStatus: () =>
+      configService.systemConfig.advancedRuntime.systemNotificationsPermissionStatus,
+    focusMainWindow: () => {
+      const window = getVelarHookTargetWindow()
+      if (!window) return
+      if (window.isMinimized()) window.restore()
+      if (!window.isVisible()) window.show()
+      window.focus()
+    },
+    createNotification: ({ title, body, onClick }) => {
+      const notification = new Notification({
+        title,
+        body,
+      })
+      if (onClick) notification.once('click', onClick)
+      return {
+        show: () => notification.show(),
+      }
+    },
+  })
+}
+
+/**
+ * Phase 0 基础装配：配置读写与运行时共享的横向单例。
+ *
+ * 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到；注意力会话注册处与系统通知
+ * 服务同在此基础阶段构造，供所有下游域共享同一份实例。
+ */
+export function assembleConfigFoundation() {
+  // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
+  registerProviderScriptManifests(providerScriptRegistry.listProviderManifests())
+  const configStore = new ConfigStore()
+  const configService = new ConfigService(configStore, {
+    isProviderScriptAvailable: (provider) => providerScriptRegistry.supportsProvider(provider),
+  })
+  const systemNotificationService = createSystemNotificationService(configService)
+  // 注意力路由内置常开；会话级粘滞/回学/回放状态收进本注册处实例（替代旧模块级全局 Map，
+  // 避免多宿主同进程装配串会话），由 ProviderRequestCompiler 与 ContextRetrievalService 共享同一份。
+  // 回放记录落盘给 context:replay / context:benchmark 用。
+  const contextAttentionSessions = new ContextAttentionSessionRegistry({
+    replayRecorderFactory: createContextAttentionReplayRecorderFactory(),
+  })
+  // 资源插件运行时状态先于任何 resolver 使用方注册：
+  // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
+  appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
+  appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
+  return { configStore, configService, contextAttentionSessions, systemNotificationService }
+}

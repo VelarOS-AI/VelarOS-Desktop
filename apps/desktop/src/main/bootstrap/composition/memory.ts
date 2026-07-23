@@ -1,0 +1,46 @@
+import { toNullable } from '@velaros/core'
+import { mountMemoryAdapter } from '@velaros/memory-adapter-kernel'
+
+import type { ConfigService } from '../../config/Service'
+import { createDesktopMemoryHostIdleSignal } from '../../memory/HostIdleSignal'
+import type { MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
+
+/** `mountMemoryAdapter` 的装配结果（capture 桥 / turn-context 源 / Dream 门面 / 记忆库服务）。 */
+export type DesktopMemoryAdapter = ReturnType<typeof mountMemoryAdapter>
+
+/**
+ * 记忆适配器唯一组装入口：三端口（capture 桥 / turn-context 源 memory.recall / Dream 调度门面）
+ * 在此一处接线。kernel 对 @velaros/memory 零 import——宿主只把领域服务 + 宿主空闲信号 + 配置/
+ * 工作区读数端口递进适配器，散在三处的策略服务 new 由此收敛为一次 mount 调用。
+ */
+export function assembleMemoryAdapter(deps: {
+  memoryRuntime: MemoryRuntime
+  configService: ConfigService
+  workspaceRuntime: WorkspaceRuntime
+}) {
+  const { memoryRuntime, configService, workspaceRuntime } = deps
+  const memoryAdapter = mountMemoryAdapter({
+    domain: memoryRuntime.memoryDomainService,
+    idleSignal: createDesktopMemoryHostIdleSignal(),
+    config: {
+      isEnabled: () => configService.systemConfig.memory.enabled,
+      isBackgroundGrowthEnabled: () => configService.systemConfig.memory.backgroundGrowthEnabled,
+      allowBatteryGrowth: () => configService.systemConfig.memory.allowBatteryGrowth,
+      isAutomaticDeepRecallEnabled: () =>
+        configService.systemConfig.memory.automaticDeepRecallEnabled,
+      isChatCaptureEnabled: () => configService.systemConfig.memory.capture.chat,
+      isWorkspaceCaptureEnabled: () => configService.systemConfig.memory.capture.workspace,
+      isComputerUseCaptureEnabled: () => configService.systemConfig.memory.capture.computerUse,
+      isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
+    },
+    workspace: {
+      isBrowserModeActive: (sessionId) =>
+        workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+      getBrowserSiteUrl: (sessionId) =>
+        toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
+      getActiveProjectRoot: (sessionId) =>
+        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+    },
+  })
+  return { memoryAdapter }
+}

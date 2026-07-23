@@ -1,0 +1,133 @@
+import { BrowserWindow } from 'electron'
+
+import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
+import { IpcChannel } from '@velaros/ipc'
+
+import { type ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
+import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
+import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
+import { ChatService } from '../../chat/Service'
+import { type SessionSearchService } from '../../chat/SessionSearchService'
+import { createBrowserCurrentPageSource } from '../../chat/turncontext/BrowserCurrentPageSource'
+import { ChatTurnContextFanIn } from '../../chat/turncontext/FanIn'
+import { createProjectRootsSource } from '../../chat/turncontext/ProjectRootsSource'
+import type { ConfigService } from '../../config/Service'
+import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
+import { typedIpc } from '../../ipc/TypedIpc'
+import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
+import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
+import type { ChatStateStore } from '../../storage/chat/StateStore'
+import type { ExecutionRuntime, MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
+
+import type { DesktopMemoryAdapter } from './memory'
+
+/**
+ * 聊天门面装配：环境回合上下文聚合 + 执行协调器 + ChatService。
+ *
+ * 环境回合上下文：唯一聚合权威。各领域 owner 自产 adapter；可见 source 走
+ * renderer pre-send chips / SoloLoop mid-run 双投递，模型专用 source 只走 mid-run。
+ */
+export function assembleChat(deps: {
+  executionRuntime: ExecutionRuntime
+  configService: ConfigService
+  workspaceRuntime: WorkspaceRuntime
+  velarHookRuntime: VelarHookRuntime
+  memoryAdapter: DesktopMemoryAdapter
+  memoryRuntime: MemoryRuntime
+  chatPayloadStore: ChatPayloadStore
+  chatStateStore: ChatStateStore
+  activeContextStore: ActiveContextStore
+  contextRetrievalService: ChatContextRetrievalService
+  sessionSearchService: SessionSearchService
+}) {
+  const {
+    executionRuntime,
+    configService,
+    workspaceRuntime,
+    velarHookRuntime,
+    memoryAdapter,
+    memoryRuntime,
+    chatPayloadStore,
+    chatStateStore,
+    activeContextStore,
+    contextRetrievalService,
+    sessionSearchService,
+  } = deps
+
+  const turnContextFanIn = new ChatTurnContextFanIn()
+  for (const source of workspaceRuntime.workspaceAgentSignals.createTurnContextSources()) {
+    turnContextFanIn.register(source)
+  }
+  turnContextFanIn.register(executionRuntime.backgroundJobManager.createTurnContextSource())
+  turnContextFanIn.register(executionRuntime.browserRuntime.createUserActivityTurnContextSource())
+  turnContextFanIn.register(
+    createProjectRootsSource({
+      hasActiveProjectRoot: (sessionId) =>
+        workspaceRuntime.workspaceRootService.hasActiveProjectRoot(sessionId),
+      listRoots: (sessionId) => workspaceRuntime.workspaceRootService.listRoots(sessionId),
+    })
+  )
+  turnContextFanIn.register(
+    createBrowserCurrentPageSource({
+      isBrowserModeActive: (sessionId) =>
+        workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+      getSnapshot: (sessionId) =>
+        executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
+    })
+  )
+  turnContextFanIn.register(memoryAdapter.turnRecall.createTurnContextSource())
+  // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
+  const turnContextChangedTimers = new TimerScope({ name: 'TurnContextChangedBroadcast' })
+  const turnContextChangedPendingSessions = new Set<string>()
+  onTurnContextAppend((sessionId) => {
+    if (turnContextChangedPendingSessions.has(sessionId)) return
+    turnContextChangedPendingSessions.add(sessionId)
+    turnContextChangedTimers.after(
+      300,
+      () => {
+        turnContextChangedPendingSessions.delete(sessionId)
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (window.isDestroyed()) continue
+          typedIpc.renderer.send(window.webContents, IpcChannel.Chat_TurnContextChanged, {
+            sessionId,
+          })
+        }
+      },
+      { label: sessionId, unref: true }
+    )
+  })
+
+  const chatExecutionCoordinator = new ChatExecutionCoordinator(
+    executionRuntime.soloExecutionService,
+    new PureChatExecutionService(executionRuntime.executionService, configService),
+    new ChatMessageHelper(),
+    new AgentPermissionPolicy(),
+    configService,
+    undefined,
+    workspaceRuntime.workspaceRootService,
+    velarHookRuntime,
+    turnContextFanIn,
+    memoryAdapter.evidenceBridge
+  )
+  const chatService = new ChatService(
+    executionRuntime.executionService,
+    chatExecutionCoordinator,
+    chatPayloadStore,
+    chatStateStore,
+    activeContextStore,
+    contextRetrievalService,
+    sessionSearchService,
+    configService,
+    {
+      backgroundJobManager: executionRuntime.backgroundJobManager,
+      velarHookRuntime,
+      turnContextFanIn,
+      memoryTurnRecall: memoryAdapter.turnRecall,
+      memoryEvidenceBridge: memoryAdapter.evidenceBridge,
+      memorySuggestionSource: memoryRuntime.memoryDomainService,
+    }
+  )
+  return { chatService }
+}
