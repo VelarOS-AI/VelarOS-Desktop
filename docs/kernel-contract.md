@@ -140,6 +140,13 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 会话模型落）②190 分派点改查表（noEnumDispatchRegression 棘轮分批）③注册轴开放（browser
 空间由浏览器能力包贡献，随 mod-loader 批）。
 
+**执行模式能力化（2026-07-24 用户裁决）**：计划模式 / 目标模式 / 方案模式等执行模式做成**小的
+能力拓展**——一个模式 = ExecutionModeDescriptor 声明式捆绑（提示词段 + 工具面投影 + 会话粘性
+规则 + 完成语义，如方案模式"批准后自动退出"），经注册表装配；三个官方模式重表达为首批预制
+descriptor（行为不变），新模式=纯声明零改码。抽取时顺带优化去重（模式逻辑现散在提示词构建 /
+工具门控 / promptFeatures 粘性三处）。实施乘 prompt-context-assembly 吸收单元（kernel 吸收的
+最后一块）同批。
+
 **装配即注册（2026-07-23 用户裁决）**：工具合集与空间集合一律经**注册面**装配——工具包出
 manifest 声明（名字 / 分类 / 空间可见性 / 常驻性），空间由 descriptor 注册轴声明（browser 空间
 由浏览器能力包贡献）；**禁止硬编码合集清单与枚举硬分派**（`ToolCollections` 手工合集与
