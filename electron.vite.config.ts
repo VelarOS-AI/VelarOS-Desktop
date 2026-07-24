@@ -76,8 +76,9 @@ export default defineConfig(({ mode }) => {
         reportCompressedSize: !isProduction,
         // vendor 的 DevTools trace 引擎 bundle 里有懒加载 worker 的变量拼接 import，
         // 运行时不会触发，跳过 dynamic-import-vars 插件的转换检查。
+        // browser 簇(2026-07-24 B2)拆至 sibling 仓 velaros-browser,vendor 随包走 sibling。
         dynamicImportVarsOptions: {
-          exclude: [resolve('packages/browser-core/vendor/**')],
+          exclude: [resolve('../velaros-browser/packages/browser-core/vendor/**')],
         },
         rollupOptions: {
           input: {
@@ -97,13 +98,13 @@ export default defineConfig(({ mode }) => {
         // workspace 源目录仍保留历史同名 .js 生成物；源码构建必须优先命中当前 .ts/.tsx。
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          // kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel,别名指 sibling src 保
-          // dev 即改即生效(solo 同机);第三方依赖经 externalizeDeps 仍从本仓 node_modules
-          // 运行时解析,不产生双实例。
+          // kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel,browser 簇(2026-07-24 B2)
+          // 拆至 velaros-browser:别名指 sibling src 保 dev 即改即生效(solo 同机);第三方依赖经
+          // externalizeDeps 仍从本仓 node_modules 运行时解析,不产生双实例。
           '@velaros/agent-runtime': resolve('../velaros-kernel/packages/agent-runtime/src'),
-          '@velaros/browser-core': resolve('packages/browser-core/src'),
-          '@velaros/browser-tools': resolve('packages/browser-tools/src'),
-          '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
+          '@velaros/browser-core': resolve('../velaros-browser/packages/browser-core/src'),
+          '@velaros/browser-tools': resolve('../velaros-browser/packages/browser-tools/src'),
+          '@velaros/browser-runtime': resolve('../velaros-browser/packages/browser-runtime/src'),
           '@velaros/computer-runtime': resolve('../velaros-kernel/packages/computer-runtime/src'),
           '@velaros/computer-tools': resolve('../velaros-kernel/packages/computer-tools/src'),
           '@velaros/core/types': resolve('../velaros-kernel/packages/core/src/types/index.ts'),
@@ -171,10 +172,15 @@ export default defineConfig(({ mode }) => {
         headers: {
           'Content-Security-Policy': rendererDevCsp,
         },
-        // kernel 簇拆至 sibling 仓后 renderer 别名会引用仓外源码；显式 allow 时默认工作区
-        // 根推断被替换，必须把本仓根一并列入。
+        // kernel/ui/browser 簇拆至 sibling 仓后 renderer 别名会引用仓外源码；显式 allow 时默认
+        // 工作区根推断被替换，必须把本仓根一并列入。
         fs: {
-          allow: [resolve('.'), resolve('../velaros-kernel')],
+          allow: [
+            resolve('.'),
+            resolve('../velaros-kernel'),
+            resolve('../velaros-ui'),
+            resolve('../velaros-browser'),
+          ],
         },
         port: 5200,
         // PERF GUARD: Chat 是默认右侧路由；提前转换这些冷启动瀑布入口，避免页面首屏后

@@ -196,8 +196,6 @@ export default [
       '**/*.config.cjs',
       'bun.lock',
       'apps/desktop/src/renderer/public/**',
-      // vendor 生成产物（DevTools trace 引擎 bundle）
-      'packages/browser-core/vendor/**',
       // agent-lab 跑分运行档案（含被测 agent 生成的临时工作区源码）
       'tools/agent-lab/runs/**',
       // dev userData / 退役测试层 / electron-vite 编译配置残留

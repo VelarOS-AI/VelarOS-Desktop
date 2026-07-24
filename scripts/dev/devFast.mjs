@@ -20,14 +20,15 @@ import {
 
 const require = createRequire(import.meta.url)
 
-// kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel:kernel 包别名指 sibling src 保
-// dev 即改即生效;tsconfig.node.json 已删 kernel src paths,esbuild 不再有兜底解析,
-// kernel 簇在 main 进程可达的包必须全部列在这里(否则 packages:'external' 会把 ESM dist
-// 外部化,CJS main 运行时 require 直接炸)。
+// kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel,browser 簇(2026-07-24 B2)拆至
+// velaros-browser:sibling 包别名指 sibling src 保 dev 即改即生效;tsconfig.node.json 已删
+// 对应 src paths,esbuild 不再有兜底解析,sibling 簇在 main 进程可达的包必须全部列在这里
+// (否则 packages:'external' 会把 ESM dist 外部化,CJS main 运行时 require 直接炸)。
 const WorkspaceAliases = {
   '@velaros/agent-runtime': '../velaros-kernel/packages/agent-runtime/src',
-  '@velaros/browser-tools': './packages/browser-tools/src',
-  '@velaros/browser-runtime': './packages/browser-runtime/src',
+  '@velaros/browser-core': '../velaros-browser/packages/browser-core/src',
+  '@velaros/browser-tools': '../velaros-browser/packages/browser-tools/src',
+  '@velaros/browser-runtime': '../velaros-browser/packages/browser-runtime/src',
   '@velaros/computer-runtime': '../velaros-kernel/packages/computer-runtime/src',
   '@velaros/computer-tools': '../velaros-kernel/packages/computer-tools/src',
   '@velaros/core': '../velaros-kernel/packages/core/src',

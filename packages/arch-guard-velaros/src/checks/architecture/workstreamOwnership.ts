@@ -27,7 +27,9 @@ type ManifestResult =
   | { readonly ok: false; readonly reason: string }
 
 const ManifestFileName = 'workstreams.json'
-const GitDiffArgs = ['diff', '--cached', '--name-only', '--no-renames', '-z'] as const
+// --name-status:拆仓批（K2/U2/B2）的 git rm 暂存删除不算并行 WIP 污染——本门要拦的是
+// 并行实例把「写入型」WIP 暂存进 index 的坑；status=D 的纯删除条目在读取层过滤掉。
+const GitDiffArgs = ['diff', '--cached', '--name-status', '--no-renames', '-z'] as const
 
 const workstreamOwnership = defineCheck({
   id: 'velaros/workstream-ownership',
@@ -155,7 +157,7 @@ function coerceManifest(value: unknown): WorkstreamManifest | null {
   }
 }
 
-/** 读取暂存文件清单；git 不可用时返回 null（门降级为静默通过）。 */
+/** 读取暂存文件清单（过滤纯删除条目）；git 不可用时返回 null（门降级为静默通过）。 */
 function readStagedFiles(rootDir: string): readonly string[] | null {
   try {
     const output = execFileSync('git', [...GitDiffArgs], {
@@ -163,7 +165,16 @@ function readStagedFiles(rootDir: string): readonly string[] | null {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     })
-    return output.split('\0').filter((entry) => entry.length > 0)
+    // -z 的 --name-status 输出形如 status\0path\0status\0path…（--no-renames 下无双路径条目）。
+    const tokens = output.split('\0').filter((entry) => entry.length > 0)
+    const files: string[] = []
+    for (let index = 0; index + 1 < tokens.length; index += 2) {
+      const status = tokens[index]!
+      const path = tokens[index + 1]!
+      if (status.startsWith('D')) continue
+      files.push(path)
+    }
+    return files
   } catch {
     return null
   }

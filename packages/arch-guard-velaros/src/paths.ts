@@ -26,7 +26,8 @@ const VelarosPaths = {
   rendererIndexCssFile: 'apps/desktop/src/renderer/src/index.css',
   rendererWorkbenchFeatureDir: 'apps/desktop/src/renderer/src/features/workbench',
   rendererWorkbenchStyleFile: 'apps/desktop/src/renderer/src/styles/features/workbench/WorkbenchPage.module.css',
-  uiFoundationDesignTokensFile: 'packages/ui/src/styles/tokens/design-tokens.css',
+  // ui 簇拆至 sibling 仓 velaros-ui（2026-07-24 U2）：设计令牌哨兵改读 sibling 源码（同 kernel 判例）。
+  uiFoundationDesignTokensFile: '../velaros-ui/packages/ui/src/styles/tokens/design-tokens.css',
   modulesDocsIndexFile: 'docs/modules/readme.md',
   modulesDocsDir: 'docs/modules',
 } as const

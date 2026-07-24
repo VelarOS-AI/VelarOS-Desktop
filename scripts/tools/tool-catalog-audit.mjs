@@ -3,14 +3,14 @@
 
 import { z } from 'zod'
 
-// kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径;
-// browser-tools/memory 仍留本仓,继续走 src。
+// kernel 簇拆仓(2026-07-24 K2)/browser 簇拆仓(2026-07-24 B2)后经 file: 安装的 dist
+// 门面导入,不再走仓内 src 深路径;memory 仍留本仓,继续走 src。
+import { runBrowserToolsCli } from '@velaros/browser-tools/cli'
 import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
 import { isStructuredToolDescription } from '@velaros/core/utils/ToolDescription'
 import { runOfficeToolsCli } from '@velaros/office-tools/cli'
 import { runSystemToolsCli } from '@velaros/system-tools/cli'
 import { runWorkspaceCli } from '@velaros/workspace/cli'
-import { runBrowserToolsCli } from '../../packages/browser-tools/src/cli.ts'
 import { runMemoryCli } from '../../packages/memory/src/cli.ts'
 import { ToolCollectionsByCategory } from '../../apps/desktop/src/main/tools/ToolCollections.ts'
 

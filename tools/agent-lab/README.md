@@ -22,8 +22,7 @@ client.mjs / analyze.mjs  核心基建(hook 通信/信号抽取)
 inspect.mjs               全量异常扫描器(磁盘面/内核面/注册表面;--all-sessions 离线横扫)
 scoreboard.mjs            评分卡(历史账本+基线回归对比)
 batteries/                旅程电池(单会话多轮编排,自包含可单独 bun 直跑)
-baselines/                check-schemas 的模型面基线
-clean.mjs                 会话垃圾清扫器 · check-schemas.mjs  schema 完整性检查(check 链)
+clean.mjs                 会话垃圾清扫器(schema 完整性检查已随拆仓归 velaros-kernel/velaros-browser 各仓自持)
 runs/ scoreboard/history.jsonl   输出归档与本机账本(gitignore)
 ```
 

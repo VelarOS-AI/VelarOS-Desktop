@@ -22,6 +22,11 @@ function kernelPkg(...segments: string[]): string {
   return resolve(repoRoot, '../velaros-kernel/packages', ...segments)
 }
 
+// ui 簇(2026-07-24 U2)拆至 sibling 仓 velaros-ui;@velaros/ui 走 sibling src。
+function uiPkg(...segments: string[]): string {
+  return resolve(repoRoot, '../velaros-ui/packages', ...segments)
+}
+
 export default defineConfig({
   main: {
     build: {
@@ -47,7 +52,11 @@ export default defineConfig({
     server: {
       // sibling 仓源码在 vite root 外,显式 allow 时默认工作区根推断被替换,须一并列入本仓根。
       fs: {
-        allow: [repoRoot, resolve(repoRoot, '../velaros-kernel')],
+        allow: [
+          repoRoot,
+          resolve(repoRoot, '../velaros-kernel'),
+          resolve(repoRoot, '../velaros-ui'),
+        ],
       },
     },
     resolve: {
@@ -56,8 +65,8 @@ export default defineConfig({
         { find: /^@velaros\/core\/types$/, replacement: kernelPkg('core/src/types/index.ts') },
         { find: /^@velaros\/core$/, replacement: kernelPkg('core/src/index.ts') },
         { find: /^@velaros\/core\/(.+)$/, replacement: kernelPkg('core/src/$1') },
-        { find: /^@velaros\/ui$/, replacement: pkg('ui/src/index.ts') },
-        { find: /^@velaros\/ui\/(.+)$/, replacement: pkg('ui/src/$1') },
+        { find: /^@velaros\/ui$/, replacement: uiPkg('ui/src/index.ts') },
+        { find: /^@velaros\/ui\/(.+)$/, replacement: uiPkg('ui/src/$1') },
         { find: /^@velaros\/workbench$/, replacement: pkg('workbench/src/index.ts') },
         { find: /^@velaros\/workbench\/(.+)$/, replacement: pkg('workbench/src/$1') },
       ],

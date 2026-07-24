@@ -13,14 +13,13 @@ const OUTPUT_PATH = resolve(
   'apps/desktop/src/renderer/src/features/componentLibrary/generated/componentApi.generated.ts'
 )
 const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/features/componentLibrary')
-const PUBLIC_INDEX_FILES = [
-  resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
-  resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
-]
+// ui 簇拆至 sibling 仓 velaros-ui(2026-07-24 U2):组件图鉴与本检查留 desktop 侧,
+// 公开组件面改读 sibling 源码(tsconfig.web 不再 include ui src,readProgram 显式补挂)。
+const UI_REPO_SRC = resolve(ROOT_DIR, '../velaros-ui/packages/ui/src')
+const PUBLIC_INDEX_FILES = [resolve(UI_REPO_SRC, 'index.ts')]
 const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
-  resolve(ROOT_DIR, 'packages/ui/src'),
-  resolve(ROOT_DIR, 'packages/ui/src'),
+  UI_REPO_SRC,
   resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/components/brand'),
 ]
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
@@ -92,7 +91,21 @@ function readProgram() {
   }
 
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT_DIR)
-  const program = ts.createProgram(parsed.fileNames, parsed.options)
+  // sibling 仓的 ui 源码不在 tsconfig.web include 内,显式补进 rootNames 才能提取组件 props。
+  // 且 ui 内部的 @velaros/ui 自引用必须钉回 sibling src(缺省会经 exports 落到 dist d.ts,
+  // 继承来的 props 声明点跑出 SCAN_ROOTS,行会被静默丢弃——只影响本分析 program,不影响门)。
+  const analysisOptions = {
+    ...parsed.options,
+    paths: {
+      ...parsed.options.paths,
+      '@velaros/ui': ['../velaros-ui/packages/ui/src/index.ts'],
+      '@velaros/ui/*': ['../velaros-ui/packages/ui/src/*'],
+    },
+  }
+  const program = ts.createProgram(
+    [...parsed.fileNames, ...SCAN_ROOTS.flatMap(collectSourceFiles)],
+    analysisOptions
+  )
 
   return { program, checker: program.getTypeChecker() }
 }

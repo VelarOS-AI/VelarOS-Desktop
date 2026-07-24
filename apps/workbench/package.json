@@ -9,5 +9,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview"
+  },
+  "dependencies": {
+    "execa": "^9.6.1"
   }
 }

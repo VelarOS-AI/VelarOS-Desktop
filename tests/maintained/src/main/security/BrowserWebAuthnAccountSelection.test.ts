@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { BrowserWebAuthnAccountSelectionRequest } from '../../../../../packages/browser-runtime/src/BrowserRuntimeTypes'
+// browser 簇拆仓(2026-07-24 B2)后经 file: 安装的包门面导入,不再走仓内 src 深路径。
+import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros/browser-runtime'
 import {
   type BrowserWebAuthnAccountDialogOptions,
   selectBrowserWebAuthnAccount,

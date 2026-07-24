@@ -71,8 +71,9 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['build', 'bun run check && electron-vite build'],
   ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
+    // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 velaros-browser,kernel 防线归 velaros-kernel。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   [
@@ -88,22 +89,32 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   // widget 沙箱经 @velaros/html-artifacts 渲染，随 renderer 收官 pass-2 入包后需按 externalized 契约解析。
   '@velaros/html-artifacts',
 ])
-// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2 单源硬切），本仓经 file: 协议消费。
-// 契约（exports 面）从 node_modules 安装副本解析；包源码纯度门归 kernel 仓自持，本仓不再扫其 src。
-const KERNEL_SIBLING_PACKAGE_NAMES = new Set([
-  '@velaros/agent-runtime',
-  '@velaros/cli',
-  '@velaros/computer-runtime',
-  '@velaros/computer-tools',
-  '@velaros/core',
-  '@velaros/kernel-protocol',
-  '@velaros/model-runtime',
-  '@velaros/office-tools',
-  '@velaros/system-tools',
-  '@velaros/workspace',
+// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2 单源硬切），ui 簇两包拆至
+// velaros-ui、browser 簇四包拆至 velaros-browser（2026-07-24 U2/B2 同判），本仓经 file: 协议消费。
+// 契约（exports 面）从 node_modules 安装副本解析；包源码纯度门归各 sibling 仓自持，本仓不再扫其 src。
+const SIBLING_PACKAGE_REPOS = new Map([
+  ['@velaros/agent-runtime', 'velaros-kernel'],
+  ['@velaros/cli', 'velaros-kernel'],
+  ['@velaros/computer-runtime', 'velaros-kernel'],
+  ['@velaros/computer-tools', 'velaros-kernel'],
+  ['@velaros/core', 'velaros-kernel'],
+  ['@velaros/kernel-protocol', 'velaros-kernel'],
+  ['@velaros/model-runtime', 'velaros-kernel'],
+  ['@velaros/office-tools', 'velaros-kernel'],
+  ['@velaros/system-tools', 'velaros-kernel'],
+  ['@velaros/workspace', 'velaros-kernel'],
+  ['@velaros/conversation-ui', 'velaros-ui'],
+  ['@velaros/ui', 'velaros-ui'],
+  ['@velaros/browser-composition', 'velaros-browser'],
+  ['@velaros/browser-core', 'velaros-browser'],
+  ['@velaros/browser-runtime', 'velaros-browser'],
+  ['@velaros/browser-tools', 'velaros-browser'],
 ])
-// file: 相对形态：根 manifest 用 ../velaros-kernel/…，workspace 成员 manifest 用 ../../../velaros-kernel/…。
-const KERNEL_SIBLING_FILE_SPECIFIER = /^file:(?:\.\.\/)+velaros-kernel\/packages\/[a-z-]+$/
+const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
+// file: 相对形态：根 manifest 用 ../<repo>/…，workspace 成员 manifest 用 ../../../<repo>/…。
+function siblingFileSpecifierPattern(repoName) {
+  return new RegExp(`^file:(?:\\.\\.\\/)+${repoName}\\/packages\\/[a-z-]+$`)
+}
 const IMMUTABLE_ARCH_GUARD_SPECIFIER =
   /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
 // 任意外部化 @velaros 公共制品包（arch-guard / html-artifacts …）：须钉到 40 位公共仓提交。
@@ -214,8 +225,8 @@ function readPackageManifests(report) {
     }
   }
 
-  // kernel sibling 包契约同样从 node_modules 安装副本解析（file: 安装为拷贝，含 dist+package.json）。
-  for (const packageName of KERNEL_SIBLING_PACKAGE_NAMES) {
+  // sibling 包契约同样从 node_modules 安装副本解析（file: 安装为拷贝，含 dist+package.json）。
+  for (const [packageName, repoName] of SIBLING_PACKAGE_REPOS) {
     const packageJsonFile = resolve(ROOT_DIR, 'node_modules', packageName, 'package.json')
     try {
       const packageManifest = JSON.parse(readFileSync(packageJsonFile, 'utf-8'))
@@ -227,7 +238,7 @@ function readPackageManifests(report) {
       })
     } catch (error) {
       manifestSection.add(
-        `${packageName}: kernel sibling package manifest is unavailable (run bun install; sibling repo expected at ../velaros-kernel): ${
+        `${packageName}: sibling package manifest is unavailable (run bun install; sibling repo expected at ../${repoName}): ${
           error instanceof Error ? error.message : String(error)
         }`
       )
@@ -350,14 +361,15 @@ function checkPackageManifestShape(packageContext, report) {
         }
         continue
       }
-      if (KERNEL_SIBLING_PACKAGE_NAMES.has(internalDependency)) {
+      if (SIBLING_PACKAGE_NAMES.has(internalDependency)) {
+        const repoName = SIBLING_PACKAGE_REPOS.get(internalDependency)
         const dependencySpecifier =
           packageManifest.dependencies?.[internalDependency] ??
           packageManifest.devDependencies?.[internalDependency] ??
           packageManifest.peerDependencies?.[internalDependency]
-        if (!KERNEL_SIBLING_FILE_SPECIFIER.test(dependencySpecifier ?? '')) {
+        if (!siblingFileSpecifierPattern(repoName).test(dependencySpecifier ?? '')) {
           manifestSection.add(
-            `${relativePackageJsonFile}: ${internalDependency} must be consumed via file:../velaros-kernel/packages/<name> (kernel 簇已拆仓).`
+            `${relativePackageJsonFile}: ${internalDependency} must be consumed via file:../${repoName}/packages/<name> (该簇已拆仓).`
           )
         }
         continue

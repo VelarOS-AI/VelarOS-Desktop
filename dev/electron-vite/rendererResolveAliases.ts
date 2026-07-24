@@ -8,10 +8,14 @@ import type { AliasOptions } from 'vite'
  */
 function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   const fromRoot = (...segments: string[]) => resolve(rootDir, ...segments)
-  // kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel;@velaros/core 别名指 sibling src
+  // kernel 簇(2026-07-24 K2)/ui 簇(U2)/browser 簇(B2)拆至 sibling 仓;各簇别名指 sibling src
   // 保 dev 即改即生效。dev server 侧需配套 fs.allow(见 electron.vite.config.ts renderer 段)。
   const fromKernelRepo = (...segments: string[]) =>
     resolve(rootDir, '../velaros-kernel/packages', ...segments)
+  const fromUiRepo = (...segments: string[]) =>
+    resolve(rootDir, '../velaros-ui/packages', ...segments)
+  const fromBrowserRepo = (...segments: string[]) =>
+    resolve(rootDir, '../velaros-browser/packages', ...segments)
 
   return [
     {
@@ -36,15 +40,15 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     { find: '@shared', replacement: fromRoot('apps/desktop/src/shared') },
     {
       find: /^@velaros\/browser-composition$/,
-      replacement: fromRoot('packages/browser-composition/src/index.ts'),
+      replacement: fromBrowserRepo('browser-composition/src/index.ts'),
     },
     {
       find: /^@velaros\/conversation-ui$/,
-      replacement: fromRoot('packages/conversation-ui/src/index.ts'),
+      replacement: fromUiRepo('conversation-ui/src/index.ts'),
     },
     {
       find: /^@velaros\/conversation-ui\/(.+)$/,
-      replacement: fromRoot('packages/conversation-ui/src/$1'),
+      replacement: fromUiRepo('conversation-ui/src/$1'),
     },
     {
       find: /^@velaros\/core$/,
@@ -68,11 +72,11 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     },
     {
       find: /^@velaros\/ui$/,
-      replacement: fromRoot('packages/ui/src/index.ts'),
+      replacement: fromUiRepo('ui/src/index.ts'),
     },
     {
       find: /^@velaros\/ui\/(.+)$/,
-      replacement: fromRoot('packages/ui/src/$1'),
+      replacement: fromUiRepo('ui/src/$1'),
     },
   ]
 }

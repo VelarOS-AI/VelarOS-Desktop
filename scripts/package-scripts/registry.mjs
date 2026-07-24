@@ -301,11 +301,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '验证数据库 migration 编号和命名。',
   },
-  'check:schemas': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '验证 Agent Lab 与运行时共用的 JSON schema 合同。',
-  },
   lint: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

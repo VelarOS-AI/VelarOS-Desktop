@@ -51,13 +51,15 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/component-library/generateComponentApi.mjs && node scripts/checks/componentLibraryDocsFreshness.mjs',
   ],
   [
+    // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 velaros-browser 仓
+    // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 velaros-kernel(K2)。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 已随 kernel 簇拆至 sibling 仓 velaros-kernel(2026-07-24 K2),该仓自持门禁。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && node scripts/package-scripts/run.mjs check:schemas && bun run arch-guard run --changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && bun run arch-guard run --changed --no-baseline && git diff --check',
   ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
@@ -83,11 +85,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
-  [
-    // system-tools/kernel-protocol 防线已随 kernel 簇拆至 sibling 仓 velaros-kernel(2026-07-24 K2)。
-    'check:schemas',
-    'bun run --cwd packages/browser-tools generate:schema-bundle && bun tools/agent-lab/check-schemas.mjs',
-  ],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],

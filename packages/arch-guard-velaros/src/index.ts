@@ -229,8 +229,6 @@ export {
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,
-  uiColorLiteralClosure,
-  uiComponentFormClosure,
   workbenchProductBoundary,
   workstreamOwnership,
 } from './checks/architecture'

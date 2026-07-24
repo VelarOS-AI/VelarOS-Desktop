@@ -125,10 +125,11 @@ const RENDERER_CHAT_INPUT_FILE = resolve(
   'components/chat/composer/ChatInput.tsx'
 )
 // pass-5：chatInputUtils 随 composer 组件树入包 @velaros/conversation-ui/composer；提示特性菜单选项
-// 必须走 core 单源清单的不变式仍在，只是文件搬了家。
+// 必须走 core 单源清单的不变式仍在，只是文件搬了家。ui 簇拆至 sibling 仓 velaros-ui
+// （2026-07-24 U2）后哨兵改读 sibling 源码（同 kernel 判例，监督权先留本仓）。
 const RENDERER_CHAT_INPUT_UTILS_FILE = resolve(
   ROOT_DIR,
-  'packages/conversation-ui/src/composer/chatInputUtils.tsx'
+  '../velaros-ui/packages/conversation-ui/src/composer/chatInputUtils.tsx'
 )
 const RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -147,7 +148,11 @@ const RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE = resolve(
   'components/chat/conversation/files/MessageFileChangeSummary.tsx'
 )
 // tool-render 原子已迁入 @velaros/conversation-ui：ToolCallBlock + 内建 registrations + renderer 住包内。
-const RENDERER_TOOL_RENDERS_DIR = resolve(PACKAGES_DIR, 'conversation-ui/src/tool-render')
+// ui 簇拆至 sibling 仓 velaros-ui（2026-07-24 U2）后哨兵改读 sibling 源码。
+const RENDERER_TOOL_RENDERS_DIR = resolve(
+  ROOT_DIR,
+  '../velaros-ui/packages/conversation-ui/src/tool-render'
+)
 const RENDERER_TOOL_RENDER_REGISTRATIONS_DIR = resolve(RENDERER_TOOL_RENDERS_DIR, 'registrations')
 const RENDERER_TOOL_CALL_BLOCK_FILE = resolve(RENDERER_TOOL_RENDERS_DIR, 'ToolCallBlock.tsx')
 const RENDERER_CHAT_STREAMING_FILE = resolve(
@@ -194,9 +199,10 @@ const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/model/Service.ts')
 
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/styles')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
+// ui 簇拆至 sibling 仓 velaros-ui（2026-07-24 U2）：设计令牌哨兵改读 sibling 源码。
 const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
   ROOT_DIR,
-  'packages/ui/src/styles/tokens/design-tokens.css'
+  '../velaros-ui/packages/ui/src/styles/tokens/design-tokens.css'
 )
 const RENDERER_WORKBENCH_STYLE_FILE = resolve(
   RENDERER_STYLES_DIR,

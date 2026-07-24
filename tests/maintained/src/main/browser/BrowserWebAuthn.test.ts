@@ -4,9 +4,12 @@ import { test } from 'node:test'
 
 import type electron from 'electron'
 
-import { BrowserDiagnosticsRecorder } from '../../../../../packages/browser-runtime/src/BrowserDiagnosticsRecorder'
-import { BrowserPageWaiter } from '../../../../../packages/browser-runtime/src/BrowserPageWaiter'
-import { BrowserSessionManager } from '../../../../../packages/browser-runtime/src/BrowserSessionManager'
+// browser 簇拆仓(2026-07-24 B2)后经 file: 安装的包门面导入,不再走仓内 src 深路径。
+import {
+  BrowserDiagnosticsRecorder,
+  BrowserPageWaiter,
+  BrowserSessionManager,
+} from '@velaros/browser-runtime'
 
 class FakeElectronSession extends EventEmitter {}
 

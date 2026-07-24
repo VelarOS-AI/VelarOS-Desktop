@@ -14,9 +14,6 @@ packages/*/src/**/*.js.map
 packages/*/src/**/*.d.ts.map
 packages/*/src/**/*.d.ts
 !packages/*/src/**/velaros-globals.d.ts
-!packages/conversation-ui/src/cssModules.d.ts
-!packages/conversation-ui/src/rawAssets.d.ts
-!packages/browser-core/src/gifenc.d.ts
 !packages/office-tools/src/pdfjs-dist.d.ts
 !packages/workbench/src/types/tinykeys.d.ts
 !packages/workspace/src/node-shims.d.ts

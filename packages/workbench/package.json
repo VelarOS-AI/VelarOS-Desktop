@@ -88,7 +88,7 @@
     "@lezer/lr": "^1.4.10",
     "@phosphor-icons/react": "^2.1.10",
     "@velaros/core": "file:../../../velaros-kernel/packages/core",
-    "@velaros/ui": "workspace:*",
+    "@velaros/ui": "file:../../../velaros-ui/packages/ui",
     "diff": "^8.0.4",
     "tinykeys": "3.0.0"
   },

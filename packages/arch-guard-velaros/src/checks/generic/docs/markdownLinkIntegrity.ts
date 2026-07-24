@@ -5,27 +5,35 @@ import { defineCheck } from '@velaros/arch-guard/plugin'
 import { collectFiles } from '@velaros/arch-guard/plugin'
 import { isAbsoluteLikePath, toRelativePosix } from '@velaros/arch-guard/plugin'
 
-// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2）。存量文档里指向
-// packages/<kernel>/… 的相对链接改判为「在 sibling 仓同路径存在即通过」——链接不失明
-// （目标真被删仍会红），全量文档改写为跨仓引用留待 docs 专项批。
-const KernelSiblingPackageDirs = new Set([
-  'agent-runtime',
-  'cli',
-  'computer-runtime',
-  'computer-tools',
-  'core',
-  'kernel-protocol',
-  'model-runtime',
-  'office-tools',
-  'system-tools',
-  'workspace',
+// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2），ui 簇两包拆至 velaros-ui、
+// browser 簇四包拆至 velaros-browser（2026-07-24 U2/B2）。存量文档里指向 packages/<拆走包>/…
+// 的相对链接改判为「在 sibling 仓同路径存在即通过」——链接不失明（目标真被删仍会红），
+// 全量文档改写为跨仓引用留待 docs 专项批。
+const SiblingPackageDirRepos = new Map([
+  ['agent-runtime', 'velaros-kernel'],
+  ['cli', 'velaros-kernel'],
+  ['computer-runtime', 'velaros-kernel'],
+  ['computer-tools', 'velaros-kernel'],
+  ['core', 'velaros-kernel'],
+  ['kernel-protocol', 'velaros-kernel'],
+  ['model-runtime', 'velaros-kernel'],
+  ['office-tools', 'velaros-kernel'],
+  ['system-tools', 'velaros-kernel'],
+  ['workspace', 'velaros-kernel'],
+  ['conversation-ui', 'velaros-ui'],
+  ['ui', 'velaros-ui'],
+  ['browser-composition', 'velaros-browser'],
+  ['browser-core', 'velaros-browser'],
+  ['browser-runtime', 'velaros-browser'],
+  ['browser-tools', 'velaros-browser'],
 ])
 
 function resolveKernelSiblingFallback(rootDir: string, resolved: string): string | null {
   const rel = relative(rootDir, resolved).split('\\').join('/')
   const match = rel.match(/^packages\/([^/]+)(\/.*)?$/)
-  if (!match || !KernelSiblingPackageDirs.has(match[1]!)) return null
-  return resolve(rootDir, '../velaros-kernel/packages', match[1]!, `.${match[2] ?? ''}`)
+  const repoName = match ? SiblingPackageDirRepos.get(match[1]!) : undefined
+  if (!match || !repoName) return null
+  return resolve(rootDir, `../${repoName}/packages`, match[1]!, `.${match[2] ?? ''}`)
 }
 
 /**

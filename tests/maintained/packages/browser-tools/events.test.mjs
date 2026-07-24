@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-const packagePath = new URL('../../../../packages/browser-tools/dist/index.js', import.meta.url)
+// browser 簇拆仓(2026-07-24 B2):包产物改从 file: 安装副本消费。
+const packagePath = new URL('../../../../node_modules/@velaros/browser-tools/dist/index.js', import.meta.url)
 
 function createContext(pendingEvents, options = {}) {
   return {

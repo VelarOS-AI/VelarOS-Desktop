@@ -57,7 +57,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "ActionCard.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"neutral\" | \"success\" | \"warning\" | \"error\" | \"info\" | null",
+      "type": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"error\" | null",
       "defaultValue": "'neutral'"
     },
     {
@@ -2017,7 +2017,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "InteractionSuggestionCard.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"neutral\" | \"success\" | \"warning\" | \"error\" | \"info\" | null"
+      "type": "\"neutral\" | \"info\" | \"success\" | \"warning\" | \"error\" | null"
     },
     {
       "name": "InteractionSuggestionCard.layout",
@@ -2051,7 +2051,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Link.variant",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"muted\" | \"danger\" | null",
+      "type": "\"default\" | \"danger\" | \"muted\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -2340,7 +2340,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Progress.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"primary\" | \"neutral\" | \"success\" | \"warning\" | \"error\" | null",
+      "type": "\"neutral\" | \"success\" | \"warning\" | \"error\" | \"primary\" | null",
       "defaultValue": "'primary'"
     }
   ],
@@ -2448,7 +2448,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Result.tone",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"success\" | \"warning\" | \"error\" | \"info\" | null",
+      "type": "\"info\" | \"success\" | \"warning\" | \"error\" | null",
       "defaultValue": "'info'"
     }
   ],
@@ -2838,7 +2838,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Tag.variant",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"outline\" | \"secondary\" | \"success\" | \"warning\" | \"error\" | \"info\" | null",
+      "type": "\"default\" | \"outline\" | \"secondary\" | \"info\" | \"success\" | \"warning\" | \"error\" | null",
       "defaultValue": "'default'"
     }
   ],

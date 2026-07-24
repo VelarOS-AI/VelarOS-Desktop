@@ -14,22 +14,21 @@
       "@styles/*": ["./apps/desktop/src/renderer/src/styles/*"],
       "@/*": ["./apps/desktop/src/renderer/src/*"],
       "@shared/*": ["./apps/desktop/src/shared/*"],
-      "@velaros/browser-composition": ["./packages/browser-composition/src/index.ts"],
-      "@velaros/browser-runtime": ["./packages/browser-runtime/src/index.ts"],
-      "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
-      "@velaros/conversation-ui": ["./packages/conversation-ui/src/index.ts"],
-      "@velaros/conversation-ui/*": ["./packages/conversation-ui/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       "@velaros/memory": ["./packages/memory/src/index.ts"],
       "@velaros/memory-adapter-kernel": ["./packages/memory-adapter-kernel/src/index.ts"],
-      "@velaros/ui": ["./packages/ui/src/index.ts"],
-      "@velaros/ui/*": ["./packages/ui/src/*"],
+      // ui 簇(velaros-ui)与 browser 簇(velaros-browser)已于 2026-07-24 U2/B2 拆至 sibling 仓,
+      // 与 kernel 簇同判:经 file: 安装走 node_modules dist+types 解析,不再映射 src。
       // kernel 簇(2026-07-24 K2 拆至 sibling 仓 velaros-kernel)经 file: 安装走 node_modules
-      // dist+types 解析,不再映射 src。下面两条是 kernel 仓 @velaros/core exports 面缺口
-      // (./types/* 与 ./appResourceRuntime 未列入 exports)的临时垫片,kernel 侧补 exports 后删。
-      "@velaros/core/types/*": ["./node_modules/@velaros/core/dist/types/*"],
-      "@velaros/core/appResourceRuntime": ["./node_modules/@velaros/core/dist/appResourceRuntime"]
+      // dist+types 解析,不再映射 src。@velaros/core 全量钉到本仓 node_modules 单实例:
+      // ①补 kernel 仓 exports 面缺口(./types/* 与 ./appResourceRuntime);②U2/B2 后 sibling 仓
+      // (velaros-ui/velaros-browser)的 dist d.ts 经 realpath 会把 @velaros/core 解析进各自
+      // .bun store 快照,品牌类型(unique symbol)identity 分裂炸 typecheck,paths 全局钉单源。
+      "@velaros/core": ["./node_modules/@velaros/core/dist/index.d.ts"],
+      "@velaros/core/*": ["./node_modules/@velaros/core/dist/*"],
+      // conversation-ui exports 面缺口垫片(见 tsconfig.web.json 同款注释)。
+      "@velaros/conversation-ui/*": ["./node_modules/@velaros/conversation-ui/dist/*"]
     }
   },
   "files": [],

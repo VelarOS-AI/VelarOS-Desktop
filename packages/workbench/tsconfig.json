@@ -10,10 +10,8 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
-      "@velaros/core": ["./packages/core/src/index.ts"],
-      "@velaros/core/*": ["./packages/core/src/*"],
-      "@velaros/ui": ["./packages/ui/src/index.ts"],
-      "@velaros/ui/*": ["./packages/ui/src/*"],
+      // @velaros/core(kernel 簇,K2)与 @velaros/ui(ui 簇,U2)已拆至 sibling 仓,
+      // 经 file: 安装走 node_modules dist+types 解析,不再映射 src。
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"]
     }
