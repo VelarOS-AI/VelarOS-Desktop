@@ -66,8 +66,8 @@ import {
   createSoloFinishingGateBlockTracker,
   resetSoloFinishingGateBlockTracker,
   runSoloFinishingGate,
-  type SoloGoalFinishingState,
 } from './SoloFinishingGate'
+import { SoloGoalLifecycle } from './SoloGoalLifecycle'
 import {
   buildSoloRunProfileTelemetry,
   buildSoloToolAllocatorTelemetry,
@@ -206,32 +206,16 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
-    recalledMemories: StreamTurnContextPayload['recalledMemories']
   }>
   buildTurnContextPayload(args: {
     turn: number
     roleResolution: AgentRoleResolution
-    roleRuntimeModel: LooseOptional<{
-      provider: ChatProviderId
-      model: string
-      providerModel?: LooseOptional<string>
-      contextWindow?: LooseOptional<number>
-      resolutionSource: 'provider-pool' | 'chat-config'
-      resolutionTrace: Array<{
-        provider: ChatProviderId
-        model: string
-        providerModel?: LooseOptional<string>
-        status: 'selected' | 'skipped'
-        reason?: LooseOptional<string>
-      }>
-      fallbackReason?: LooseOptional<string>
-    }>
+    roleRuntimeModel: StreamTurnContextPayload['roleRuntimeModel']
     systemPrompt: string
     devEnvironmentContext: Nullable<string>
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
-    recalledMemories?: StreamTurnContextPayload['recalledMemories']
     history: ModelMessage[]
     toolContext: TContext
     allowedTools: string[]
@@ -301,13 +285,6 @@ interface ExecuteSoloModeStreamLoopArgs<
 }
 
 type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 'error' }
-type SoloGoalLifecycleStatus =
-  | 'active'
-  | 'paused'
-  | 'complete'
-  | 'blocked'
-  | 'cancelled'
-  | 'removed'
 
 /**
  * 主 Agent 流式智能体循环。
@@ -345,6 +322,23 @@ function buildOversizedToolCallRecoveryGuidance(allowedTools: readonly string[])
   }
   lines.push('现在就用更小的分批方式重做这次操作。')
   return lines.join('\n')
+}
+
+/**
+ * 把当前会话 id 合并进模型请求的 runtimeContext（仅本次执行内有效，不转发给厂商）。
+ * 语义摘要器的主模型与 fallback 摘要模型两条取模路径共用此拼装，避免双份 runtimeContext 展开链。
+ */
+function withSessionRuntimeContext(
+  options: LooseOptional<ModelRequestOptions>,
+  sessionId?: string
+): ModelRequestOptions {
+  return {
+    ...(options ?? {}),
+    runtimeContext: {
+      ...(options?.runtimeContext ?? {}),
+      sessionId,
+    },
+  }
 }
 
 class SoloStreamLoop<
@@ -445,6 +439,8 @@ class SoloStreamLoop<
     // 超大工具调用被上游截断的反应式自纠计数；一旦有工具调用成功即清零（按"卡住的这一段"计，不累计全程）。
     let oversizedToolCallRecoveryAttempts = 0
     const finishingGateBlockTracker = createSoloFinishingGateBlockTracker()
+    // 目标生命周期：整个 solo 执行共享一个实例，收尾门同轮 inspect→record 复用单次取数。
+    const goalLifecycle = new SoloGoalLifecycle(args.toolContext.activeContext)
     // 观测：一次完整 solo 执行 = 一个 run span 根；缺省端口时为 null（全链 no-op）。
     // 每个 return 分支就近收敛（scope.end 失败隔离且幂等首闭为准，多次调用后续吞掉）。
     const runScope =
@@ -486,7 +482,6 @@ class SoloStreamLoop<
         hardCap: SoloLoopMaxTurnsHardCap,
         history: args.history,
         windDownInjected,
-        turnCapDisabled: resolveTurnCapDisabled(args.config),
         log: this.log,
       })
       windDownInjected = windDown.windDownInjected
@@ -589,7 +584,6 @@ class SoloStreamLoop<
         stableCutoff,
         promptSegments,
         skippedPromptSegments,
-        recalledMemories,
       } = await this.runContextHelper.buildPrimaryAgentSystemPrompt({
         chatConfig: args.chatConfig,
         systemConfig: args.systemConfig,
@@ -621,13 +615,13 @@ class SoloStreamLoop<
         summarizeOlderHistory({
           model: await resolveSummarizerLanguageModel({
             mainModel: () =>
-              roleRuntime.provider(roleRuntime.model, {
-                ...(roleRuntime.modelRequestOptions ?? {}),
-                runtimeContext: {
-                  ...(roleRuntime.modelRequestOptions?.runtimeContext ?? {}),
-                  sessionId: args.toolContext.sessionId,
-                },
-              }),
+              roleRuntime.provider(
+                roleRuntime.model,
+                withSessionRuntimeContext(
+                  roleRuntime.modelRequestOptions,
+                  args.toolContext.sessionId
+                )
+              ),
             summarizer: args.systemConfig.contextSummarizer,
             providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
             resolveConfigured: async (target) => {
@@ -637,13 +631,10 @@ class SoloStreamLoop<
               })
               return {
                 ...resolved,
-                modelRequestOptions: {
-                  ...(resolved.modelRequestOptions ?? {}),
-                  runtimeContext: {
-                    ...(resolved.modelRequestOptions?.runtimeContext ?? {}),
-                    sessionId: args.toolContext.sessionId,
-                  },
-                },
+                modelRequestOptions: withSessionRuntimeContext(
+                  resolved.modelRequestOptions,
+                  args.toolContext.sessionId
+                ),
               }
             },
             log: this.log,
@@ -704,7 +695,6 @@ class SoloStreamLoop<
         stableCutoff,
         promptSegments,
         skippedPromptSegments,
-        recalledMemories,
         history: args.history,
         toolContext: args.toolContext,
         allowedTools,
@@ -830,14 +820,15 @@ class SoloStreamLoop<
           costUsd: toNullable(turnResult.costUsd),
           requestFingerprint: toNullable(turnResult.requestFingerprint),
         })
-        // D3：本回合重内容（系统提示词全文/promptSegments/recalledMemories）落 prompt 审计侧信道，
-        // 靠 requestFingerprint 关联回本 model span（缺省无 sidecar 时 no-op；绝不进会话账本）。
+        // D3：本回合重内容（系统提示词全文/promptSegments）落 prompt 审计侧信道，靠 requestFingerprint
+        // 关联回本 model span（缺省无 sidecar 时 no-op；绝不进会话账本）。recalledMemories 恒空占位：
+        // 真实召回走 turn-context（MemoryTurnRecallCoordinator，第八源 memory.recall），从不经此路径。
         turnScope?.recordPromptAudit({
           requestFingerprint: toNullable(turnResult.requestFingerprint),
           systemPrompt,
           promptSegments,
           skippedPromptSegments,
-          recalledMemories: recalledMemories ?? [],
+          recalledMemories: [],
         })
         turnScope?.end({ status: 'ok' })
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
@@ -863,7 +854,6 @@ class SoloStreamLoop<
             windDownInjected,
             postWindDownTurns,
             hardCap: SoloLoopMaxTurnsHardCap,
-            turnCapDisabled: resolveTurnCapDisabled(args.config),
             events: args.events,
             log: this.log,
           })
@@ -903,11 +893,11 @@ class SoloStreamLoop<
           // 非 goal 普通任务没有目标时把 missing 视为无需门控，避免被强迫创建目标。
           goalMode: true,
           inspectGoalState: async () => {
-            const state = await inspectSoloGoalState(args.toolContext)
+            const state = await goalLifecycle.inspect()
             if (isTrue(args.config.goalMode) || state.exists) return state
             return { ...state, terminal: true }
           },
-          recordGoalCompletionAttempt: () => recordSoloGoalCompletionAttempt(args.toolContext),
+          recordGoalCompletionAttempt: () => goalLifecycle.recordCompletionAttempt(),
           finishingGateBlockTracker,
           log: this.log,
         })
@@ -915,7 +905,7 @@ class SoloStreamLoop<
           continue
         }
         if (finishingGate.status === 'error') {
-          await recordSoloGoalBlockedTerminal(args.toolContext)
+          await goalLifecycle.recordBlockedTerminal()
         }
         // 隐式等待：模型想收尾，但本会话还有后台子 agent 在跑 → 不结束对话，阻塞等它们完成再继续。
         // 下一轮 turn-start 由 consumeTurnContextNote 把完成结果注入历史，模型据此续作/收口。
@@ -982,7 +972,7 @@ class SoloStreamLoop<
           this.log
         )
         if (!args.abortController.signal.aborted) {
-          await recordSoloGoalBlockedTerminal(args.toolContext)
+          await goalLifecycle.recordBlockedTerminal()
         }
         // 错误分支也必须 emit turnEnd，否则 UI 上对应轮次会一直停在“进行中”，
         // ChatRuntime 的 turnStart/turnEnd 计数也无法收敛。
@@ -992,139 +982,6 @@ class SoloStreamLoop<
       }
     }
   }
-}
-
-function resolveTurnCapDisabled(_config: Pick<AgentConfig, 'goalMode'>): boolean {
-  return false
-}
-
-function isSoloGoalArtifact(artifact: ActiveContextArtifact): boolean {
-  return artifact.kind === 'requirement' && isTrue(artifact.metadata?.goal)
-}
-
-function readSoloGoalStatus(artifact: ActiveContextArtifact): SoloGoalLifecycleStatus {
-  const status = artifact.metadata?.goalStatus
-  if (
-    status === 'complete' ||
-    status === 'blocked' ||
-    status === 'active' ||
-    status === 'paused' ||
-    status === 'cancelled' ||
-    status === 'removed'
-  )
-    return status
-  if (artifact.status === 'archived') return 'removed'
-  return artifact.status === 'completed' ? 'complete' : 'active'
-}
-
-function readSoloGoalBlockedAuditTurns(artifact: ActiveContextArtifact): number {
-  const turns = artifact.metadata?.blockedAuditTurns
-  return Number.isFinite(turns) ? Math.max(0, Math.floor(Number(turns))) : 1
-}
-
-function findSoloCurrentGoalArtifact(
-  artifacts: readonly ActiveContextArtifact[]
-): Nullable<ActiveContextArtifact> {
-  const goals = artifacts
-    .filter(isSoloGoalArtifact)
-    .filter((artifact) => artifact.status !== 'archived')
-    .sort((left, right) => right.updatedAt - left.updatedAt)
-
-  return toNullable(
-    goals.find((artifact) => {
-      const status = readSoloGoalStatus(artifact)
-      return status === 'active' || status === 'paused'
-    }) ?? goals[0]
-  )
-}
-
-async function inspectSoloGoalState(
-  toolContext: Pick<SoloLoopToolContext, 'activeContext'>
-): Promise<SoloGoalFinishingState> {
-  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
-    status: 'all',
-    kinds: ['requirement'],
-  })
-  const goal = findSoloCurrentGoalArtifact(artifacts)
-  if (!goal)
-    return {
-      exists: false,
-      terminal: false,
-      status: 'missing',
-    }
-
-  const status = readSoloGoalStatus(goal)
-  return {
-    exists: true,
-    terminal:
-      status === 'complete' ||
-      status === 'blocked' ||
-      status === 'paused' ||
-      status === 'cancelled' ||
-      status === 'removed',
-    status:
-      status === 'paused' || status === 'cancelled' || status === 'removed' ? 'blocked' : status,
-    objective: goal.content,
-    blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal),
-  }
-}
-
-async function recordSoloGoalCompletionAttempt(
-  toolContext: Pick<SoloLoopToolContext, 'activeContext'>
-): Promise<void> {
-  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
-    status: 'all',
-    kinds: ['requirement'],
-  })
-  const goal = findSoloCurrentGoalArtifact(artifacts)
-  if (!goal || readSoloGoalStatus(goal) !== 'active') return
-
-  await toolContext.activeContext.upsertActiveContextArtifact({
-    id: goal.id,
-    kind: 'requirement',
-    scope: goal.scope,
-    status: 'active',
-    workspaceRoot: goal.workspaceRoot,
-    title: goal.title,
-    content: goal.content,
-    sourceMessageId: goal.sourceMessageId,
-    metadata: {
-      ...(goal.metadata ?? {}),
-      goal: true,
-      goalStatus: 'active',
-      blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal) + 1,
-    },
-  })
-}
-
-async function recordSoloGoalBlockedTerminal(
-  toolContext: Pick<SoloLoopToolContext, 'activeContext'>
-): Promise<void> {
-  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
-    status: 'all',
-    kinds: ['requirement'],
-  })
-  const goal = findSoloCurrentGoalArtifact(artifacts)
-  if (!goal || readSoloGoalStatus(goal) !== 'active') return
-
-  await toolContext.activeContext.upsertActiveContextArtifact({
-    id: goal.id,
-    kind: 'requirement',
-    scope: goal.scope,
-    status: 'completed',
-    workspaceRoot: goal.workspaceRoot,
-    title: goal.title,
-    content: goal.content,
-    sourceMessageId: goal.sourceMessageId,
-    metadata: {
-      ...(goal.metadata ?? {}),
-      goal: true,
-      goalStatus: 'blocked',
-      blockedAuditTurns: Math.max(3, readSoloGoalBlockedAuditTurns(goal)),
-      terminalAt: Date.now(),
-      blockedAt: Date.now(),
-    },
-  })
 }
 
 export { SoloStreamLoop }

@@ -25,7 +25,6 @@ interface BuildTurnContextPayloadArgs {
   stableCutoff: number
   promptSegments: PromptSegmentTrace[]
   skippedPromptSegments: SkippedPromptSegmentTrace[]
-  recalledMemories?: StreamTurnContextPayload['recalledMemories']
   history: ModelMessage[]
   toolContext: RunContextToolContext
   allowedTools?: string[]
@@ -52,7 +51,6 @@ class TurnPayload {
     stableCutoff,
     promptSegments,
     skippedPromptSegments,
-    recalledMemories,
     history,
     toolContext,
     allowedTools,
@@ -93,7 +91,9 @@ class TurnPayload {
       stableCutoff,
       promptSegments,
       skippedPromptSegments,
-      recalledMemories: recalledMemories ?? [],
+      // 恒空占位：真实召回走 turn-context（MemoryTurnRecallCoordinator，第八源 memory.recall），
+      // 从不经 RunContext/本载荷生产。字段本身为 StreamTurnContextPayload 必填，由核心类型面消费方保形。
+      recalledMemories: [],
       messages: this.serializeDebugMessages(history, turn),
       allowedTools: visibleTools,
       enabledToolCategories: visibleCategories,

@@ -1,12 +1,12 @@
 import type { ModelMessage } from 'ai'
 
+import { toNullable } from '@velaros/core'
 import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   AgentContextPhase,
   ChatConfig,
   ChatPromptFeatureId,
   PromptSegmentTrace,
-  RecalledMemoryTrace,
   RunProfileId,
   SkippedPromptSegmentTrace,
   SystemConfig,
@@ -19,6 +19,7 @@ import {
   createSelectedSkillPromptSegment,
   createSkillPromptSegment,
   createThinkingDepthPromptSegment,
+  type PromptSegmentDefinition,
 } from '../../prompts'
 import type { RuntimePromptFeaturePolicy } from '../../tools'
 import type { CodingContextSignals } from '../CodingContext'
@@ -66,6 +67,15 @@ interface BuildSystemPromptArgs {
     profile: RunProfileId
     maxChars: number
   }>
+}
+
+/** 系统提示词装配结果（常规/子智能体与主 Agent 两条入口共用的返回形状）。 */
+interface AssembledSystemPrompt {
+  systemPrompt: string
+  devEnvironmentContext: Nullable<string>
+  stableCutoff: number
+  promptSegments: PromptSegmentTrace[]
+  skippedPromptSegments: SkippedPromptSegmentTrace[]
 }
 
 /**
@@ -117,17 +127,140 @@ class RunContext {
     thinkingDepth,
     runProfile,
     promptBudget,
-  }: BuildSystemPromptArgs): Promise<{
-    systemPrompt: string
-    devEnvironmentContext: Nullable<string>
-    stableCutoff: number
-    promptSegments: PromptSegmentTrace[]
-    skippedPromptSegments: SkippedPromptSegmentTrace[]
-    recalledMemories: RecalledMemoryTrace[]
-  }> {
+  }: BuildSystemPromptArgs): Promise<AssembledSystemPrompt> {
+    const effectiveThinkingDepth = thinkingDepth ?? systemConfig.thinkingDepth
+    // 角色行为单一来源：只注入角色技能段（BuiltinRole 全文 + 命中 skill 指针），不再另发角色 systemPrompt。
+    // 常规/子智能体入口无阶段门控（contextPhase 缺省），编码召回只看空间根绑定。
+    return this.assembleSystemPrompt({
+      chatConfig,
+      systemConfig,
+      messages,
+      roleResolution,
+      toolContext,
+      codingSignals,
+      promptFeatures,
+      preparedToolCategories,
+      goalMode,
+      effectiveThinkingDepth,
+      runProfile,
+      promptBudget,
+      identity,
+      roleSegments: [
+        createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown),
+        createThinkingDepthPromptSegment(effectiveThinkingDepth),
+      ],
+    })
+  }
+
+  /** 构建统一主 Agent 系统提示词。 */
+  public async buildPrimaryAgentSystemPrompt({
+    chatConfig,
+    systemConfig,
+    messages,
+    roleResolution,
+    toolContext,
+    codingSignals,
+    promptFeatures,
+    preparedToolCategories,
+    goalMode,
+    thinkingDepth,
+    runProfile,
+    promptBudget,
+    contextPhase,
+  }: {
+    chatConfig: ChatConfig
+    systemConfig: SystemConfig
+    messages: ModelMessage[]
+    roleResolution: AgentRoleResolution
+    toolContext: RunContextToolContext
+    codingSignals?: LooseOptional<CodingContextSignals>
+    thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
+    promptFeatures?: ChatPromptFeatureId[]
+    preparedToolCategories?: PromptStatePreparedToolCategories
+    goalMode?: boolean
+    runProfile?: LooseOptional<RunProfileId>
+    contextPhase: AgentContextPhase
+    promptBudget?: LooseOptional<{
+      profile: RunProfileId
+      maxChars: number
+    }>
+  }): Promise<AssembledSystemPrompt> {
+    const effectiveThinkingDepth = thinkingDepth ?? systemConfig.thinkingDepth
+    // 主 Agent 没有角色 Skill；只在 operational 阶段注入本轮命中的能力 Skill 指针，编码召回也仅此阶段生效。
+    return this.assembleSystemPrompt({
+      chatConfig,
+      systemConfig,
+      messages,
+      roleResolution,
+      toolContext,
+      codingSignals,
+      promptFeatures,
+      preparedToolCategories,
+      goalMode,
+      effectiveThinkingDepth,
+      runProfile,
+      promptBudget,
+      contextPhase,
+      identity: BuiltInPromptCatalog.identities.primaryAgent,
+      roleSegments:
+        contextPhase === 'operational'
+          ? [
+              createSelectedSkillPromptSegment(roleResolution.skillMarkdown),
+              createThinkingDepthPromptSegment(effectiveThinkingDepth),
+            ]
+          : [],
+    })
+  }
+
+  /**
+   * 系统提示词装配单源：常规/子智能体与主 Agent 两条入口共用。差异只在装配前由调用方决定——
+   * `identity`、角色技能段 `roleSegments`、以及 `contextPhase`（缺省 = 常规入口，无阶段门控；
+   * 传入则按阶段门控编码召回并透传给 runtimeState）。其余装配步骤（工具上下文降级、runtimeState、
+   * 编码召回/策略/护栏分段、build 与追踪）完全一致。
+   */
+  private async assembleSystemPrompt({
+    chatConfig,
+    systemConfig,
+    messages,
+    roleResolution,
+    toolContext,
+    codingSignals,
+    promptFeatures,
+    preparedToolCategories,
+    goalMode,
+    effectiveThinkingDepth,
+    runProfile,
+    promptBudget,
+    contextPhase,
+    identity,
+    roleSegments,
+  }: {
+    chatConfig: ChatConfig
+    systemConfig: SystemConfig
+    messages: ModelMessage[]
+    roleResolution: AgentRoleResolution
+    toolContext: RunContextToolContext
+    codingSignals?: LooseOptional<CodingContextSignals>
+    promptFeatures?: ChatPromptFeatureId[]
+    preparedToolCategories?: PromptStatePreparedToolCategories
+    goalMode?: boolean
+    effectiveThinkingDepth: SystemConfig['thinkingDepth']
+    runProfile?: LooseOptional<RunProfileId>
+    promptBudget?: LooseOptional<{
+      profile: RunProfileId
+      maxChars: number
+    }>
+    contextPhase?: AgentContextPhase
+    identity?: string
+    roleSegments: PromptSegmentDefinition[]
+  }): Promise<AssembledSystemPrompt> {
+    // 编码召回门控：空间根绑定 + 阶段允许。缺省 contextPhase 回落 'operational'（与常规入口原行为、
+    // 与 runtimeState.build 的默认阶段一致），故常规入口恒放行、主 Agent 仅 operational 阶段放行。
+    const codingPhaseAllowed = (contextPhase ?? 'operational') === 'operational'
     const activeCodingSignals =
+      codingPhaseAllowed &&
       getSpaceDescriptor(toolContext.codingSession.getActiveWorkspaceSpace()).binding === 'root'
-        ? codingSignals
+        ? toNullable(codingSignals)
         : null
     const promptToolContext: PromptStateToolContext = {
       ...toolContext,
@@ -137,6 +270,7 @@ class RunContext {
         toolContext.agentSurfaceId !== 'workbench-ai' && !!toolContext.dispatchSubAgent,
     }
     // runtimeState 包含运行时事实、动态提示词片段和开发环境摘要。
+    // contextPhase 缺省时透传 undefined，runtimeState.build 内部默认回落 'operational'（与常规入口原行为一致）。
     const runtimeState = await this.runtimePromptStateBuilder.build({
       toolContext: promptToolContext,
       roleResolution,
@@ -144,17 +278,14 @@ class RunContext {
       selectedPromptFeatures: promptFeatures,
       preparedToolCategories,
       goalMode,
-      thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
+      thinkingDepth: effectiveThinkingDepth,
       runProfile,
+      contextPhase,
     })
-    // 角色行为单一来源：只注入角色技能段（BuiltinRole 全文 + 命中 skill 指针），不再另发角色 systemPrompt。
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
-    builder = builder.registerPromptSegment(
-      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
-    )
-    builder = builder.registerPromptSegment(
-      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-    )
+    for (const segment of roleSegments) {
+      builder = builder.registerPromptSegment(segment)
+    }
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
     }
@@ -226,154 +357,6 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: [],
-      devEnvironmentContext: runtimeState.devEnvironmentContext,
-    }
-  }
-
-  /** 构建统一主 Agent 系统提示词。 */
-  public async buildPrimaryAgentSystemPrompt({
-    chatConfig,
-    systemConfig,
-    messages,
-    roleResolution,
-    toolContext,
-    codingSignals,
-    promptFeatures,
-    preparedToolCategories,
-    goalMode,
-    thinkingDepth,
-    runProfile,
-    promptBudget,
-    contextPhase,
-  }: {
-    chatConfig: ChatConfig
-    systemConfig: SystemConfig
-    messages: ModelMessage[]
-    roleResolution: AgentRoleResolution
-    toolContext: RunContextToolContext
-    codingSignals?: LooseOptional<CodingContextSignals>
-    thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
-    promptFeatures?: ChatPromptFeatureId[]
-    preparedToolCategories?: PromptStatePreparedToolCategories
-    goalMode?: boolean
-    runProfile?: LooseOptional<RunProfileId>
-    contextPhase: AgentContextPhase
-    promptBudget?: LooseOptional<{
-      profile: RunProfileId
-      maxChars: number
-    }>
-  }): Promise<{
-    systemPrompt: string
-    devEnvironmentContext: Nullable<string>
-    stableCutoff: number
-    promptSegments: PromptSegmentTrace[]
-    skippedPromptSegments: SkippedPromptSegmentTrace[]
-    recalledMemories: RecalledMemoryTrace[]
-  }> {
-    const activeCodingSignals =
-      contextPhase === 'operational' &&
-      getSpaceDescriptor(toolContext.codingSession.getActiveWorkspaceSpace()).binding === 'root'
-        ? codingSignals
-        : null
-    const promptToolContext: PromptStateToolContext = {
-      ...toolContext,
-      // 计划/建议读取走非空交互会话端口：无 execution 的宿主降级为空计划，不再 `execution!` 撞 null。
-      execution: toolContext.interaction,
-      canDispatchSubAgents:
-        toolContext.agentSurfaceId !== 'workbench-ai' && !!toolContext.dispatchSubAgent,
-    }
-    const runtimeState = await this.runtimePromptStateBuilder.build({
-      toolContext: promptToolContext,
-      roleResolution,
-      messages,
-      selectedPromptFeatures: promptFeatures,
-      preparedToolCategories,
-      goalMode,
-      thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
-      runProfile,
-      contextPhase,
-    })
-    // 主 Agent 没有角色 Skill；这里只注入本轮命中的能力 Skill 指针。
-    let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.primaryAgent)
-    if (contextPhase === 'operational') {
-      builder = builder.registerPromptSegment(
-        createSelectedSkillPromptSegment(roleResolution.skillMarkdown)
-      )
-      builder = builder.registerPromptSegment(
-        createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-      )
-    }
-    for (const segment of runtimeState.segments) {
-      builder = builder.registerPromptSegment(segment)
-    }
-
-    const codingContext = activeCodingSignals
-      ? this.createCodingContext(messages, activeCodingSignals)
-      : null
-    const knowledgeContext = activeCodingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(activeCodingSignals.knowledgeHits)
-      : null
-    const codeRecallContext = activeCodingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(activeCodingSignals.codeKnowledgeHits)
-      : null
-    const recallContext = codingContext
-      ? this.memoryHelper.buildCodingRecallContext(codingContext)
-      : null
-    const strategyContext = codingContext
-      ? this.memoryHelper.buildCodingStrategyContext(codingContext)
-      : null
-    const executionGuardrail = codingContext
-      ? this.memoryHelper.buildCodingExecutionGuardrail(codingContext)
-      : null
-
-    if (knowledgeContext) {
-      builder = builder.registerPromptSegment(
-        createKnowledgePromptSegment('coding-knowledge', knowledgeContext)
-      )
-    }
-
-    if (codeRecallContext) {
-      builder = builder.registerPromptSegment(
-        createKnowledgePromptSegment('coding-code-rag', codeRecallContext)
-      )
-    }
-
-    if (recallContext) {
-      builder = builder.registerPromptSegment(
-        createMemoryPromptSegment('coding-memory', recallContext)
-      )
-    }
-
-    if (strategyContext) {
-      builder = builder.registerPromptSegment(
-        createMemoryPromptSegment('coding-strategy', strategyContext)
-      )
-    }
-
-    if (executionGuardrail) {
-      builder = builder.registerPromptSegment(
-        createMemoryPromptSegment('coding-guardrail', executionGuardrail)
-      )
-    }
-
-    const built = builder.build(
-      chatConfig,
-      {
-        facts: runtimeState.facts,
-        overrides: systemConfig.prompt.segmentOverrides,
-      },
-      {
-        promptBudget,
-      }
-    )
-
-    return {
-      systemPrompt: built.systemPrompt,
-      stableCutoff: built.stableCutoff,
-      promptSegments: built.segments,
-      skippedPromptSegments: built.skippedSegments,
-      recalledMemories: [],
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
