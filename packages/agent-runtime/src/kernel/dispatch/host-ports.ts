@@ -15,8 +15,10 @@ import type {
   AgentRoleId,
   ChatConfig,
   SubAgentStructuredOutputContract,
+  SubAgentUsage,
   SystemConfig,
   TeamModelRouteCategory,
+  ThinkingDepth,
   ToolCategoryId,
   ToolExecutionApi,
   WorkspaceVerificationStatus,
@@ -68,6 +70,8 @@ export interface SubAgentQueryOptions {
   workerAbortSignal?: AbortSignal
   structuredOutputContract?: SubAgentStructuredOutputContract
   onStructuredOutput?: (value: unknown) => void
+  /** 子 Agent 运行结束时回报本次 token/成本用量汇总（D9 usage 回传）。 */
+  onUsage?: (usage: SubAgentUsage) => void
 }
 
 /**
@@ -150,13 +154,15 @@ export interface SubAgentDispatchInput {
   readonly?: boolean
   /** 覆盖子 Agent 模型 id。 */
   model?: string
+  /** 覆盖子 Agent reasoning effort（思考力度档）；缺省继承会话 effort。 */
+  effort?: ThinkingDepth
   /** 覆盖团队模型路由分类。 */
   routeCategory?: TeamModelRouteCategory
   /** 附加到子 Agent 指令的上下文片段。 */
   attachments?: string[]
   /** 配合 threadId 中断正在运行的子 Agent。 */
   interrupt?: boolean
-  /** Workflow 内部结构化输出契约；dispatch_agent 模型参数暂不直接暴露。 */
+  /** 结构化输出契约：Workflow 内部使用，dispatch_agent 经 output_schema 参数开放（D3）。 */
   structuredOutputContract?: SubAgentStructuredOutputContract
 }
 

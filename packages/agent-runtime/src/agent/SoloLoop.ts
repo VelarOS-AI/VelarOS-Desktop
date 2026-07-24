@@ -47,7 +47,6 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveAgentContextPhase } from './ContextPhase'
-import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import { SessionToolAllocator, type ToolAllocatorRequest } from './control-plane'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
 import { createInternalFollowUpMessage } from './history'
@@ -59,6 +58,7 @@ import {
 } from './LoopHistory'
 import type { PromptStatePreparedToolCategories } from './PromptState'
 import type { AgentRoleResolution } from './RoleTypes'
+import { createSemanticHistorySummarizer } from './SemanticSummarizeBuilder'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
@@ -322,23 +322,6 @@ function buildOversizedToolCallRecoveryGuidance(allowedTools: readonly string[])
   }
   lines.push('现在就用更小的分批方式重做这次操作。')
   return lines.join('\n')
-}
-
-/**
- * 把当前会话 id 合并进模型请求的 runtimeContext（仅本次执行内有效，不转发给厂商）。
- * 语义摘要器的主模型与 fallback 摘要模型两条取模路径共用此拼装，避免双份 runtimeContext 展开链。
- */
-function withSessionRuntimeContext(
-  options: LooseOptional<ModelRequestOptions>,
-  sessionId?: string
-): ModelRequestOptions {
-  return {
-    ...(options ?? {}),
-    runtimeContext: {
-      ...(options?.runtimeContext ?? {}),
-      sessionId,
-    },
-  }
 }
 
 class SoloStreamLoop<
@@ -611,41 +594,19 @@ class SoloStreamLoop<
       )
 
       // 语义摘要器：默认复用主对话模型；设置页指定了可用的摘要模型时改用之，否则自动 fallback。
-      const semanticSummarize: SemanticHistorySummarizeFn = async (input) =>
-        summarizeOlderHistory({
-          model: await resolveSummarizerLanguageModel({
-            mainModel: () =>
-              roleRuntime.provider(
-                roleRuntime.model,
-                withSessionRuntimeContext(
-                  roleRuntime.modelRequestOptions,
-                  args.toolContext.sessionId
-                )
-              ),
-            summarizer: args.systemConfig.contextSummarizer,
+      // 解析链与 QueryLoop 共用 createSemanticHistorySummarizer（唯一差异 = resolveRoleRuntime 入参形态）。
+      const semanticSummarize: SemanticHistorySummarizeFn = createSemanticHistorySummarizer({
+        roleRuntime,
+        sessionId: args.toolContext.sessionId,
+        summarizer: args.systemConfig.contextSummarizer,
+        providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+        resolveConfiguredRuntime: (target) =>
+          this.runtimeHelper.resolveRoleRuntime(target, {
             providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-            resolveConfigured: async (target) => {
-              const resolved = await this.runtimeHelper.resolveRoleRuntime(target, {
-                providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-                openRouter: args.systemConfig.openRouter,
-              })
-              return {
-                ...resolved,
-                modelRequestOptions: withSessionRuntimeContext(
-                  resolved.modelRequestOptions,
-                  args.toolContext.sessionId
-                ),
-              }
-            },
-            log: this.log,
+            openRouter: args.systemConfig.openRouter,
           }),
-          olderMessages: input.olderMessages,
-          ruleSummary: input.ruleSummary,
-          summaryGuidance: input.summaryGuidance,
-          targetChars: input.targetChars,
-          signal: input.signal,
-          modelRequestOptions: roleRuntime.modelRequestOptions,
-        })
+        log: this.log,
+      })
 
       const { predictedInputTokens } = await prepareSoloPromptHistory({
         loopHistory: this.loopHistory,

@@ -16,7 +16,7 @@ import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import type { ToolCategoryId } from '@velaros/core/types'
+import type { ThinkingDepth, ToolCategoryId } from '@velaros/core/types'
 import type {
   CustomSubAgentDefinition,
   CustomSubAgentDescriptor,
@@ -56,12 +56,23 @@ function parseReadonly(raw: LooseOptional<string>): Nullable<boolean> {
   return null
 }
 
+const EffortValues = new Set<ThinkingDepth>(['fast', 'balanced', 'deep'])
+
+/** 解析 reasoning effort（思考力度档）；无效/缺省返回 null（继承会话 effort）。 */
+function parseEffort(raw: LooseOptional<string>): Nullable<ThinkingDepth> {
+  const normalized = raw?.trim().toLowerCase()
+  return normalized && EffortValues.has(normalized as ThinkingDepth)
+    ? (normalized as ThinkingDepth)
+    : null
+}
+
 /**
  * 文件式自定义子智能体仓库：`storage/agents/<slug>.md`。
  *
  * frontmatter：name（必填）、description（必填——它是主 Agent 判断"何时该派"的
  * 唯一依据，缺失即不生效，防止无边界的派发诱饵）、base（内置类型，缺省 general）、
- * tools（逗号分隔工具分类，覆盖 base 默认）、model、readonly。正文 = 子 Agent 提示词。
+ * tools（逗号分隔工具分类，覆盖 base 默认）、model、effort（fast/balanced/deep 思考力度）、
+ * readonly。正文 = 子 Agent 提示词。
  *
  * 与 SkillFileStore 同语义：文件在即已安装，删除即卸载；手动放文件同样生效。
  */
@@ -238,6 +249,7 @@ class CustomAgentFileStore {
         base: rawBase && isSubAgentTypeId(rawBase) ? rawBase : 'general',
         toolCategories: parseToolCategories(data.tools),
         model: data.model?.trim() || null,
+        effort: parseEffort(data.effort),
         readonly: parseReadonly(data.readonly),
         promptMarkdown: markdown,
         filePath,

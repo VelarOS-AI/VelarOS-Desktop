@@ -194,6 +194,24 @@ const dispatchAgentSchema = z.object({
         description: '可选：覆盖子 Agent 使用的模型 id。',
       })
     ),
+  effort: z
+    .enum(['fast', 'balanced', 'deep'])
+    .optional()
+    .describe(
+      parameterDescription({
+        description:
+          '可选：覆盖子 Agent 的 reasoning effort（思考力度）。fast=低、balanced=中、deep=高；省略时继承当前会话 effort。简单/机械子任务用 fast 更快省钱，深度分析/难题用 deep。',
+      })
+    ),
+  output_schema: z
+    .record(z.string().trim().min(1).max(120), z.unknown())
+    .optional()
+    .describe(
+      parameterDescription({
+        description:
+          '可选：要求子 Agent 返回符合该 JSON Schema 的结构化对象（有界 JSON Schema 子集：type/properties/required/items/enum 等）。设置后子 Agent 强制产出合规 JSON，校验不符会自动重试；结果在 <subagent-result> 的 structured_output 字段。父需要机器可读结果、免去二次解析散文时用。',
+      })
+    ),
   route_category: teamModelRouteCategorySchema.optional().describe(
     parameterDescription({
       description: '可选：覆盖团队模型路由分类（如 scout、writer、verifier）。',

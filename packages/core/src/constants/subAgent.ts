@@ -162,6 +162,7 @@ export type {
   SubAgentTaskResult,
   SubAgentTaskResultStatus,
   SubAgentToolScope,
+  SubAgentUsage,
   SubAgentWindDownReason,
   SubAgentWorkerOutcome,
 } from '../types/subAgentTask'

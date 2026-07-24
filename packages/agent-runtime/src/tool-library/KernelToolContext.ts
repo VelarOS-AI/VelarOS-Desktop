@@ -20,6 +20,7 @@ import type {
   ChatContextEvidenceRecord,
   SessionLineageContext,
   SubAgentStructuredOutputContract,
+  SubAgentUsage,
   ToolAvailabilityScope,
   ToolCategoryId,
   ToolCategoryOverview,
@@ -413,4 +414,6 @@ export interface SubAgentOptions {
   structuredOutputContract?: SubAgentStructuredOutputContract
   /** schema 校验成功后的内部回调，不进入模型工具面。 */
   onStructuredOutput?: (value: unknown) => void
+  /** 子 Agent 运行结束时回报本次 token/成本用量汇总（D9 usage 回传）。 */
+  onUsage?: (usage: SubAgentUsage) => void
 }

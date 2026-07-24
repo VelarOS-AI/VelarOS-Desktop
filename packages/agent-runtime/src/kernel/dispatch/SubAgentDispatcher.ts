@@ -29,9 +29,11 @@ import type {
   AgentEvent,
   ExecutionTaskStatus,
   SubAgentTaskResult,
+  SubAgentUsage,
   SystemConfig,
   TeamExecutionPhase,
   TeamModelRouteCategory,
+  ThinkingDepth,
   ToolCategoryId,
   UserActionCard,
 } from '@velaros/core/types'
@@ -109,12 +111,14 @@ interface DispatchPromptScope {
   priorFindingsBriefing: Nullable<string>
 }
 
-/** 派发控制分片：运行编排所需的事件面 / 重试 / 中继 / 模型覆盖。 */
+/** 派发控制分片：运行编排所需的事件面 / 重试 / 中继 / 模型覆盖 / effort 覆盖。 */
 interface DispatchControlScope {
   workerEvents: ExecutionEventBus
   retryState: SubAgentRetryState
   relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
   resolvedModelOverride: Nullable<string>
+  /** reasoning effort 覆盖（D7）；null 表示继承会话 effort（由模型路由填 systemConfig.thinkingDepth）。 */
+  resolvedEffortOverride: Nullable<ThinkingDepth>
   onTransientRetry?: (error: AppError, attempt: number) => void
 }
 
@@ -147,6 +151,7 @@ interface DispatchExecutionScope {
   softDeadlineAt: Nullable<number>
   initialHistory: ModelMessage[]
   onStructuredOutput: (value: unknown) => void
+  onUsage: (usage: SubAgentUsage) => void
   onHistoryUpdate: (history: ModelMessage[]) => void
 }
 
@@ -183,6 +188,7 @@ interface SubAgentRetryState {
 interface SubAgentWorkerExecutionOutput {
   text: string
   structuredOutput?: unknown
+  usage?: SubAgentUsage
 }
 
 interface SubAgentSandboxScope {
@@ -445,6 +451,9 @@ class SubAgentDispatcher {
     )
 
     const resolvedModel = dispatchRequest.input.model?.trim() || customAgent?.model || null
+    // reasoning effort 覆盖（D7）：显式请求优先，其次自定义 agent frontmatter，缺省 null=继承会话 effort。
+    const resolvedEffort: Nullable<ThinkingDepth> =
+      dispatchRequest.input.effort ?? toNullable(customAgent?.effort)
     const statusBase = {
       request: dispatchRequest,
       threadId,
@@ -535,6 +544,7 @@ class SubAgentDispatcher {
         isResume,
         readonlyMode,
         resolvedModel,
+        resolvedEffort,
         retryState,
         backgroundJobId,
         progressDigest,
@@ -566,6 +576,7 @@ class SubAgentDispatcher {
       isResume,
       readonlyMode,
       resolvedModel,
+      resolvedEffort,
       retryState,
       backgroundJobId,
       progressDigest,
@@ -587,6 +598,7 @@ class SubAgentDispatcher {
     isResume: boolean
     readonlyMode: boolean
     resolvedModel: Nullable<string>
+    resolvedEffort: Nullable<ThinkingDepth>
     retryState: SubAgentRetryState
     backgroundJobId: Nullable<string>
     progressDigest: SubAgentProgressDigestRecorder
@@ -640,6 +652,7 @@ class SubAgentDispatcher {
           retryState: args.retryState,
           relayHandle,
           resolvedModelOverride: args.resolvedModel,
+          resolvedEffortOverride: args.resolvedEffort,
           onTransientRetry: (error, attempt) => {
             this.emitWorkerStatus({
               ...args.statusBase,
@@ -660,6 +673,7 @@ class SubAgentDispatcher {
         text: decorated,
         status: 'completed',
         structuredOutput: workerOutput.structuredOutput,
+        usage: workerOutput.usage,
       })
       this.sessionStore.appendRunResult(args.threadId, taskResult)
       this.sessionStore.setStatus(args.threadId, 'completed')
@@ -997,6 +1011,25 @@ class SubAgentDispatcher {
   }
 
   /**
+   * reasoning effort 覆盖（D7）：把派发面指定的 effort 覆盖进 runtimeOverride.thinkingDepth，
+   * 该字段被 QueryLoop 用于 createAgentProvider / buildSystemPrompt。缺省（null/undefined）时
+   * 保留模型路由已填的 systemConfig.thinkingDepth（= 继承会话 effort），不改行为。
+   */
+  private applyEffortOverride(
+    route: TeamModelRouteResult,
+    effortOverride: LooseOptional<ThinkingDepth>
+  ): TeamModelRouteResult {
+    if (!effortOverride) return route
+    return {
+      ...route,
+      runtimeOverride: {
+        ...route.runtimeOverride,
+        thinkingDepth: effortOverride,
+      },
+    }
+  }
+
+  /**
    * 合并父线程与 worker 中断信号为一个复合信号。
    *
    * 用 `AbortSignal.any()`（Node 20.3+/Electron 已达，全仓首次引入）替代手写
@@ -1199,14 +1232,17 @@ class SubAgentDispatcher {
       prompt.priorFindingsBriefing,
       type.readonlyMode
     )
-    const route = this.applyModelOverride(
-      this.modelRouter.resolve(
-        typeConfig.workerType,
-        this.resolveRouteCategory(request, typeConfig),
-        chatConfig,
-        systemConfig
+    const route = this.applyEffortOverride(
+      this.applyModelOverride(
+        this.modelRouter.resolve(
+          typeConfig.workerType,
+          this.resolveRouteCategory(request, typeConfig),
+          chatConfig,
+          systemConfig
+        ),
+        control.resolvedModelOverride ?? request.input.model
       ),
-      control.resolvedModelOverride ?? request.input.model
+      control.resolvedEffortOverride ?? request.input.effort
     )
     const resolvedModel = route.runtimeOverride.model
     this.sessionStore.updateSession(threadId, {
@@ -1228,6 +1264,7 @@ class SubAgentDispatcher {
     )
     try {
       let structuredOutput: unknown
+      let usage: SubAgentUsage | undefined
       // 唯一转换器：把基础派发计划解析成 ResolvedDispatchPlan（附执行相位分片 + 沙箱作用域
       // 后的 parentCtx），executeWithRoute 直接消费——不再经 ExecuteWorkerRouteArgs 重装袋 /
       // ExecuteWithRouteArgs 摊平（S8）。
@@ -1243,6 +1280,9 @@ class SubAgentDispatcher {
           initialHistory,
           onStructuredOutput: (value) => {
             structuredOutput = value
+          },
+          onUsage: (value) => {
+            usage = value
           },
           onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
         },
@@ -1264,6 +1304,7 @@ class SubAgentDispatcher {
       return {
         text: rawText.trim() || '子智能体已完成，但没有返回文本。',
         structuredOutput,
+        usage,
       }
     } finally {
       if (sandboxScope.isolatedSandbox) {
@@ -1457,6 +1498,7 @@ class SubAgentDispatcher {
           workerAbortSignal,
           structuredOutputContract: request.input.structuredOutputContract,
           onStructuredOutput: execution.onStructuredOutput,
+          onUsage: execution.onUsage,
         })
 
       if (!typeConfig.writeScope) return runQuery()

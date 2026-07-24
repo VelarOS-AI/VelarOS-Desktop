@@ -3,6 +3,7 @@ import type {
   SubAgentTaskResult,
   SubAgentTaskResultStatus,
   SubAgentToolDigestEntry,
+  SubAgentUsage,
   SubAgentWindDownReason,
   TeamModelSelectionTrace,
 } from '@velaros/core/types'
@@ -18,6 +19,7 @@ interface BuildSubAgentTaskResultInput {
   modelTrace?: TeamModelSelectionTrace
   toolDigest?: SubAgentToolDigestEntry[]
   structuredOutput?: unknown
+  usage?: SubAgentUsage
 }
 
 function buildArtifactsFromSnapshot(
@@ -52,6 +54,7 @@ function buildSubAgentTaskResult(input: BuildSubAgentTaskResultInput): SubAgentT
     status: input.status,
     summary,
     structured_output: input.structuredOutput,
+    usage: input.usage,
     artifacts: buildArtifactsFromSnapshot(input.codingSnapshot),
     tool_digest: input.toolDigest,
     model_trace: input.modelTrace,

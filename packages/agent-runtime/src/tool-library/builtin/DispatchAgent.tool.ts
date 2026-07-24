@@ -37,6 +37,8 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
     'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
     'target 省略时使用当前 Project；target.kind=project 且传 workspace_id 时创建跨项目代理，侧边栏归属发起项目，不激活目标项目主线程。',
     'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',
+    'effort 覆盖子 Agent 思考力度（fast/balanced/deep），省略即继承会话档；机械子任务压 fast 省钱提速，难题给 deep。',
+    'output_schema 让子 Agent 强制回结构化 JSON（校验不符自动重试），结果在 structured_output 字段——需要机器可读结果时用，免去再解析散文。',
     'prompt 必须自洽：写清目标、已知事实、范围边界、成功标准和输出长度；不要把理解外包给子 Agent，主 Agent 负责综合与收口。description 用于 UI 展示。',
   ],
   examples: [
@@ -157,9 +159,12 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
       // 方案模式下评审 Agent 只能读取和找问题，不能借子 Agent 绕过宿主的禁止实施边界。
       readonly: ctx.proposalMode ? true : input.readonly,
       model: input.model,
+      effort: input.effort,
       routeCategory: input.route_category,
       attachments: input.attachments,
       interrupt: input.interrupt,
+      // output_schema 存在时开放结构化输出契约（校验 + 修复闭环复用 Workflow 既有基建）。
+      structuredOutputContract: input.output_schema ? { schema: input.output_schema } : undefined,
     })
   },
 })

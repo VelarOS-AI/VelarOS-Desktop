@@ -16,6 +16,7 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   SubAgentStructuredOutputContract,
+  SubAgentUsage,
   SystemConfig,
   ThinkingDepth,
   ToolCategoryId,
@@ -33,7 +34,6 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import { resolveContextDegradeAction } from './ContextDegradeLadder'
-import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
@@ -62,6 +62,7 @@ import type {
 } from './QueryTurn'
 import { isContextOverflowError } from './retry'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
+import { createSemanticHistorySummarizer } from './SemanticSummarizeBuilder'
 import { isReasoningOnlyEmptyResponseError } from './stream'
 
 const MaxQueryLoopReasoningOnlyVisibleAnswerRecoveryAttempts = 2
@@ -96,6 +97,8 @@ interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubA
   workerAbortSignal?: AbortSignal
   structuredOutputContract?: SubAgentStructuredOutputContract
   onStructuredOutput?: (value: unknown) => void
+  /** 子 Agent 运行结束时回报本次 token/成本用量汇总（D9 usage 回传）。 */
+  onUsage?: (usage: SubAgentUsage) => void
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -388,6 +391,25 @@ class QueryLoop<
     let windDownInjected = false
     let postWindDownToolTurns = 0
 
+    // D9 usage 回传：跨全部轮次累加供应方回报的 token/成本（每轮 model span 四字段的同源冒泡），
+    // 收尾时经 onUsage 回调冒泡到派发结果 envelope。缺字段的轮次不计入（保持 null 直到有回报）。
+    let usageInputTokens: Nullable<number> = null
+    let usageOutputTokens: Nullable<number> = null
+    let usageCostUsd: Nullable<number> = null
+    const reportUsage = (): void => {
+      if (usageInputTokens === null && usageOutputTokens === null && usageCostUsd === null) return
+      const totalTokens =
+        usageInputTokens === null && usageOutputTokens === null
+          ? null
+          : (usageInputTokens ?? 0) + (usageOutputTokens ?? 0)
+      args.opts.onUsage?.({
+        inputTokens: toOptional(usageInputTokens),
+        outputTokens: toOptional(usageOutputTokens),
+        totalTokens: toOptional(totalTokens),
+        costUsd: toOptional(usageCostUsd),
+      })
+    }
+
     // 观测（#37 阶段 C 片 2）：本次子 Agent 委派 = 一个独立顶层 run span，落父会话同一 span 账本、靠
     // sessionId 关联；带子 Agent 身份（identity/角色）与派发来源（父角色）标注，令同会话多 run 树可辨识。
     // 缺省端口时为 null（全链 no-op）。各终止分支就近收敛（scope.end 失败隔离、幂等首闭为准）。
@@ -448,47 +470,23 @@ class QueryLoop<
       )
 
       // 语义摘要器：默认复用子 Agent 模型；设置页指定可用摘要模型时改用之，否则自动 fallback。
-      const semanticSummarize: SemanticHistorySummarizeFn = async (input) =>
-        summarizeOlderHistory({
-          model: await resolveSummarizerLanguageModel({
-            mainModel: () =>
-              roleRuntime.provider(roleRuntime.model, {
-                ...(roleRuntime.modelRequestOptions ?? {}),
-                runtimeContext: {
-                  ...(roleRuntime.modelRequestOptions?.runtimeContext ?? {}),
-                  sessionId: args.parentCtx.sessionId,
-                },
-              }),
-            summarizer: args.systemConfig.contextSummarizer,
-            providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-            resolveConfigured: async (target) => {
-              const resolved = await this.runtimeHelper.resolveRoleRuntime(
-                { ...target, systemPromptAppend: '' },
-                {
-                  providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-                  openRouter: args.systemConfig.openRouter,
-                }
-              )
-              return {
-                ...resolved,
-                modelRequestOptions: {
-                  ...(resolved.modelRequestOptions ?? {}),
-                  runtimeContext: {
-                    ...(resolved.modelRequestOptions?.runtimeContext ?? {}),
-                    sessionId: args.parentCtx.sessionId,
-                  },
-                },
-              }
-            },
-            log: this.log,
-          }),
-          olderMessages: input.olderMessages,
-          ruleSummary: input.ruleSummary,
-          summaryGuidance: input.summaryGuidance,
-          targetChars: input.targetChars,
-          signal: input.signal,
-          modelRequestOptions: roleRuntime.modelRequestOptions,
-        })
+      // 解析链与 SoloLoop 共用 createSemanticHistorySummarizer（唯一差异 = resolveRoleRuntime 入参形态：
+      // 子 Agent 侧要补 systemPromptAppend:'' 满足 ChatConfig 入参）。
+      const semanticSummarize: SemanticHistorySummarizeFn = createSemanticHistorySummarizer({
+        roleRuntime,
+        sessionId: args.parentCtx.sessionId,
+        summarizer: args.systemConfig.contextSummarizer,
+        providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+        resolveConfiguredRuntime: (target) =>
+          this.runtimeHelper.resolveRoleRuntime(
+            { ...target, systemPromptAppend: '' },
+            {
+              providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+              openRouter: args.systemConfig.openRouter,
+            }
+          ),
+        log: this.log,
+      })
 
       // 子 Agent 也需要清洗/压缩 history，只是不一定有事件总线可通知 UI。
       const preparedHistory = this.loopHistory.prepareHistory({
@@ -705,6 +703,17 @@ class QueryLoop<
         toNullable(result.inputTokens)
       )
 
+      // D9 usage 累加：与 model span 同源（本确定 turn 的供应方回合）。
+      if (isPresent(result.inputTokens)) {
+        usageInputTokens = (usageInputTokens ?? 0) + result.inputTokens
+      }
+      if (isPresent(result.outputTokens)) {
+        usageOutputTokens = (usageOutputTokens ?? 0) + result.outputTokens
+      }
+      if (isPresent(result.costUsd)) {
+        usageCostUsd = (usageCostUsd ?? 0) + result.costUsd
+      }
+
       if (!result.hasToolUse) {
         // 收尾轮：模型停止工具调用，此时才允许注入 postEditReminder。
         // 这与 SoloStreamLoop 保持一致：不在每次 edit 后触发，只在模型真正停下来时才提醒。
@@ -762,6 +771,7 @@ class QueryLoop<
         })
         runScope?.end({ status: 'ok' })
         args.opts.onHistoryUpdate?.(history)
+        reportUsage()
         return result.text
       }
 
@@ -777,6 +787,7 @@ class QueryLoop<
           })
           runScope?.end({ status: 'ok' })
           args.opts.onHistoryUpdate?.(history)
+          reportUsage()
           return (
             result.text.trim() ||
             '子 Agent 已达运行软上限，带当前进展返回（模型未生成总结）。请检查工作区改动后决定是否续派或接手。'

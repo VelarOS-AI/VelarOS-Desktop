@@ -1,7 +1,7 @@
 import type { SubAgentTypeId } from '../constants/typedFieldAsserts'
 
 import type { RunProfileId } from './agent'
-import type { TeamModelRouteCategory, TeamModelSelectionTrace } from './team'
+import type { TeamModelRouteCategory, TeamModelSelectionTrace, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
 
 export type SubAgentTaskMode = 'sync' | 'async'
@@ -78,6 +78,8 @@ export interface CustomSubAgentDefinition {
   toolCategories: Nullable<ToolCategoryId[]>
   /** 覆盖模型 id；null 表示走团队路由。 */
   model: Nullable<string>
+  /** 覆盖 reasoning effort（思考力度档）；null 表示继承会话 effort。 */
+  effort: Nullable<ThinkingDepth>
   /** 覆盖只读默认值；null 表示沿用 base。 */
   readonly: Nullable<boolean>
   /** 正文 = 追加到子 Agent 指令的系统提示词。 */
@@ -113,12 +115,26 @@ export interface CustomAgentMarketCatalog {
   entries: CustomAgentMarketEntry[]
 }
 
+/**
+ * 子 Agent 一次运行的 token/成本用量汇总（跨全部轮次累加）。
+ * 由 QueryLoop 从每轮 model span 的四字段冒泡，经派发结果 envelope 回传父 Agent，
+ * 供父侧成本感知（不派/派便宜模型的调度依据）。缺字段表示该次运行未回报对应指标。
+ */
+export interface SubAgentUsage {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  costUsd?: number
+}
+
 export interface SubAgentTaskResult {
   thread_id: string
   status: SubAgentTaskResultStatus
   summary: string
   /** 调用方声明 output schema 时，经 QueryLoop 校验通过的规范化 JSON 值。 */
   structured_output?: LooseOptional<unknown>
+  /** 本次子 Agent 运行的 token/成本用量汇总（跨全部轮次累加）。 */
+  usage?: LooseOptional<SubAgentUsage>
   artifacts?: LooseOptional<SubAgentTaskArtifacts>
   tool_digest?: LooseOptional<SubAgentToolDigestEntry[]>
   model_trace?: LooseOptional<TeamModelSelectionTrace>

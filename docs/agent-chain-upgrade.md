@@ -20,8 +20,8 @@
 2. **三重死骨架**：五角色路由层（主链路已绕开）、`ExecutionService` 委派执行图（零生产者）、dispatch
    授权死桩（S3，**本批已删**）——都是上一代编排愿景的残留，与现役 `SubAgentDispatcher` 平行存在，
    持续误导后来者。
-3. **能力半暴露**：结构化输出只给 Workflow 不给 `dispatch_agent`；effort（thinkingDepth）管线存在但
-   派发面无参数；usage 已进 span 账本但不回传父结果。这些是薄层补齐。
+3. **能力半暴露**（**B2 本批已补齐**）：结构化输出只给 Workflow 不给 `dispatch_agent`；effort（thinkingDepth）
+   管线存在但派发面无参数；usage 已进 span 账本但不回传父结果——三项已薄层补齐，见 §3'/§5。
 
 升级主轴 = **删死骨架 → 合三态债 → 薄层补齐 → 单引擎统一**（最后一步压在 S1 流消费重写之后）。
 
@@ -34,20 +34,20 @@
 | 能力域 | 判 | 差距性质 |
 | --- | --- | --- |
 | agentType / model 覆盖 | ✅（model 双轴 + 健康度路由，超出标杆） | 对齐 |
-| reasoning effort 覆盖 | 🟡 管线已通（`QueryLoopSubAgentRuntimeOverride.thinkingDepth`），`DispatchAgent` schema 缺字段 | 薄层缺口（B2） |
+| reasoning effort 覆盖 | ✅（B2：`dispatch_agent.effort` + 自定义 agent frontmatter effort → `route.runtimeOverride.thinkingDepth`，缺省继承会话 effort） | 对齐 |
 | isolation | ✅⛔ writeScope 子 agent 自动进 isolated-child sandbox + 写回验证门（超出标杆 worktree） | 对齐且超出；不搬 git worktree |
 | 稳定 agentId | ✅ `subagent:<uuid>` + 代号兜底 | 对齐 |
 | 默认后台 | ⛔ 默认 sync（sync 也建 background job 供 UI 看进度） | 判不改（父 agent 是模型，防滥用铁律优先，D8） |
 | 完成通知（结构化） | ✅ 走 `task.lifecycle` turn-context 账本，双投递点恰好一次送达 | 对齐 |
-| usage 回传 | 🟡 span 账本已记，`<subagent-result>` envelope 不带 | 薄层（B2，D9） |
+| usage 回传 | ✅（B2：QueryLoop 跨轮累加 token/cost → `onUsage` 冒泡 → `SubAgentTaskResult.usage` 进 `<subagent-result>` envelope；web 同步随 envelope） | 对齐 |
 | 完成后按 id 续跑 resume | ✅ 全链（构建/校验/回灌/持久化回写） | 对齐 |
 | 运行中追加指令 relay / 中断 | ✅ relay 超标杆（标杆只能等完成后再发） | 对齐+超出 |
 | 续跑存活期 | ❌ `SubAgentSessionStore` 纯内存，`clearExecution` 即清 | 真差距（D2，随 WS2） |
 | 确定性编排（agent/parallel/pipeline） | ✅ 声明式 IR + 原生 TS 解释器（JS-in-vm 已被安全评审否决） | 对齐 |
 | 对抗验证 / 判官团 / loop-until-dry | ✅ majority_vote + repeat（no_new_items） | 对齐 |
-| 结构化输出 schema 验证+修复 | ✅ 有界 JSON Schema→zod→safeParse→修复≤2 次 | 对齐（暴露面 🟡，D3） |
+| 结构化输出 schema 验证+修复 | ✅ 有界 JSON Schema→zod→safeParse→修复≤2 次（B2：暴露面已开放 `dispatch_agent.output_schema`，复用同一闭环，web 投影仍剔除） | 对齐 |
 | 防滥用（不该派/并发帽/重复熔断/嵌套禁） | ✅ preCheck + 信号量 4 + 总量 32 + 同签名 3 次硬停 + 发现黑板 | 对齐+超出 |
-| 文件式自定义 agent | ✅ `storage/agents/<slug>.md` 热加载 | 对齐（frontmatter effort/项目级 🟡，B2/后续） |
+| 文件式自定义 agent | ✅ `storage/agents/<slug>.md` 热加载（B2：frontmatter `effort` 已加；项目级 `.velaros/agents` 🟡 后续） | 对齐 |
 
 ## 1'. 差距地图 B：扩权后全链路逐域
 
@@ -122,9 +122,9 @@
 ## 4. 采纳 / 不搬 / 已足够（汇总）
 
 **采纳（按性价比）**：
-1. effort 参数进 `dispatch_agent` + 自定义 agent frontmatter（薄，B2）。
-2. `output_schema` 进 `dispatch_agent`（薄，B2；per-host 投影白名单保持剔除）。
-3. usage 回传 `<subagent-result>` envelope（薄，B2）。
+1. effort 参数进 `dispatch_agent` + 自定义 agent frontmatter（薄，B2，**✅ 已落地**）。
+2. `output_schema` 进 `dispatch_agent`（薄，B2，**✅ 已落地**；per-host 投影白名单保持剔除）。
+3. usage 回传 `<subagent-result>` envelope（薄，B2，**✅ 已落地**）。
 4. 死骨架三删：S3 桩（**已删**）、ExecutionService 委派图死半（B3）、角色路由死枝（B4）。
 5. DispatchPlan 单对象（S8，**已改**）+ 自动放行上移（S9，**已改**）+ 信号 dispose（S5，**已修**）。
 6. 单引擎双面 loop 合并（B5，压 S1 后，最大重写）。
@@ -145,7 +145,7 @@
 | --- | --- | --- | --- | --- |
 | B0 文档先行 | `docs/**` | 本文入库 + 挂 readme 索引（口径：已完成面 vs 待办如实标注） | **✅ 完成（本文）** | 无 |
 | B1 dispatch 债根治 | `kernel/dispatch/**` + `core/tool-contract/approval.ts` | S3 删桩删机构；S5 `AbortSignal.any`；S8 `DispatchPlan` 贯穿；S9 自动放行上移 ApprovalPort 策略 | **✅ 完成**（check 三门绿 + 构造级探针全绿；中断/危险命令确认逐字不变） | 无（不触 QueryLoop） |
-| B2 薄层补齐 | dispatch + tool-library + custom-agents | effort 字段（schema+frontmatter+映射）；`output_schema` 开放 `dispatch_agent`；usage 进 envelope；web 投影白名单同步审 | 待办 | 无（QueryLoop 只透传既有 opts） |
+| B2 薄层补齐 | dispatch + tool-library + custom-agents + `agent/` 共享摘要器 | effort 字段（schema+frontmatter+映射）；`output_schema` 开放 `dispatch_agent`；usage 进 envelope；web 投影白名单剔除保持；semanticSummarize builder 抽 `SemanticSummarizeBuilder` 供 Solo/Query 共用 | **✅ 完成**（typecheck node+web / lint / check:schemas / arch verify 全绿 + 36 构造级探针全绿；semanticSummarize 字节等价） | 无（QueryLoop 只透传既有 opts） |
 | B3 死执行图清除 | `kernel/execution/**` | delegated-task / `validateDelegation` 链删除；`SoloExecutionService` 重复审计；root task+plan 不动 | 待办 | 无 |
 | B4 类型表化 | `sub-agent/**` + `core/constants` | `SubAgentTypeDescriptor` 单表（摊平三重分类学）；RoleRouter 死枝删除（保留 `roleEngine.resolve` 调用形状） | 待办 | 无 |
 | B5 单引擎合并 | `agent/**`（QueryLoop/SoloLoop） | 抽 `LoopGuardrails` → 统一断连恢复语义 → `AgentLoop` + `LoopSurface` 终态；`roleEngine.resolve` 收编进类型表 | 待办 | **强依赖 S1** |
@@ -164,3 +164,18 @@
   改 approval.ts 后须 `bun run build`（core）再 typecheck agent-runtime，否则新导出不可见。
 - S9 riskScope 单源在 approval.ts；三个产出方（`tool-library/workspace/Execute.tool.ts`、system-tools
   `Primitive.tool.ts` / `atomic/WorkspaceBoundary.ts`）仍发字面串，新增危险 riskScope 必须回 approval.ts 登记。
+- **B2 落地记（2026-07-24）**：
+  - **三薄层透传链**：`dispatch_agent.effort` → `SubAgentDispatchInput.effort` → 派发器 `applyEffortOverride`
+    覆盖 `route.runtimeOverride.thinkingDepth`（缺省保留路由填的会话 effort，不改行为）；`output_schema`
+    → `structuredOutputContract`（复用 QueryLoop 既有 compile→safeParse→repair≤2 闭环，未新造）；usage
+    走 QueryLoop 跨轮累加 → `onUsage` 回调（镜像 `onStructuredOutput` 捕获路径）→ `SubAgentTaskResult.usage`
+    → `<subagent-result>` envelope。web 投影白名单 `WebDispatchAgentInputNames` **不含** effort/output_schema
+    （D3 剔除保持）；usage 随 envelope 字符串天然同步，external-agent 无需改。
+  - **semanticSummarize 共享**：`withSessionRuntimeContext` + 整个 summarizer builder 从 SoloLoop/QueryLoop
+    抽到 `agent/SemanticSummarizeBuilder.ts`（`createSemanticHistorySummarizer`），两 loop 唯一差异
+    （QueryLoop 侧 `resolveConfiguredRuntime` 要补 `systemPromptAppend:''` 满足 ChatConfig 入参）由回调消化；
+    SoloLoop 本地 `withSessionRuntimeContext` 已删。字节等价（sessionId runtimeContext 注入 + 原始
+    modelRequestOptions 透传）已由构造级探针锁住。
+  - **core dist 重建**：新增 `SubAgentUsage` / `SubAgentTaskResult.usage` / `SubAgentTaskRequest`… 等 core 类型后，
+    agent-runtime 从 dist 解析 core，须先 `bun run --cwd packages/core build` 再 typecheck agent-runtime。
+  - effort **不进** resume identity/持久化（thin：非上下文形状定义项，resume 时按当次请求或 frontmatter 重解析）。
