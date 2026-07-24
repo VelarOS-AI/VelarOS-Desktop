@@ -5,7 +5,6 @@ import type {
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
   AppLocale,
-  AppOpenFileHistoryWindowRequest,
   AppResourcePluginCatalog,
   BackendLogNotificationEvent,
   BrowserCaptureScreenshotOptions,
@@ -262,7 +261,6 @@ export interface RendererIpcMethodTable {
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   openChatWindow: () => Promise<void>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
-  openFileHistoryWindow: (request: AppOpenFileHistoryWindowRequest) => Promise<void>
   openPetWindow: (request?: AppOpenPetWindowRequest) => Promise<void>
   petSetAuthenticationReady: (ready: boolean) => Promise<void>
   petDismiss: () => Promise<void>
@@ -285,14 +283,12 @@ export interface RendererIpcMethodTable {
   setPetOnboardingTourContext: (
     context: Nullable<PetOnboardingTourContext>
   ) => Promise<{ updated: boolean }>
-  getLightOpenFiles: () => Promise<string[]>
   toggleCrewBrowserPreviewWindow: (request: AppCrewBrowserPreviewWindowRequest) => Promise<boolean>
   getCrewBrowserPreviewWindows: () => Promise<AppCrewBrowserPreviewWindowIdentity[]>
   closeCrewBrowserPreviewWindow: () => Promise<void>
   setCrewBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
   activateCrewBrowserPreviewWindow: () => void
   moveCrewBrowserPreviewWindow: (position: AppCrewBrowserPreviewWindowMoveRequest) => void
-  onLightOpenFile: (listener: (path: string) => void) => () => void
   onCrewBrowserPreviewWindowsChanged: (
     listener: (windows: AppCrewBrowserPreviewWindowIdentity[]) => void
   ) => () => void
@@ -794,7 +790,6 @@ export interface RendererIpcApi {
     | 'onUpdateStateChanged'
     | 'openChatWindow'
     | 'openSettingsWindow'
-    | 'openFileHistoryWindow'
     | 'openPetWindow'
     | 'petSetAuthenticationReady'
     | 'petDismiss'
@@ -811,14 +806,12 @@ export interface RendererIpcApi {
     | 'onPetVoiceTourCommand'
     | 'petGetOnboardingTourContext'
     | 'setPetOnboardingTourContext'
-    | 'getLightOpenFiles'
     | 'toggleCrewBrowserPreviewWindow'
     | 'getCrewBrowserPreviewWindows'
     | 'closeCrewBrowserPreviewWindow'
     | 'setCrewBrowserPreviewAspectRatio'
     | 'activateCrewBrowserPreviewWindow'
     | 'moveCrewBrowserPreviewWindow'
-    | 'onLightOpenFile'
     | 'onCrewBrowserPreviewWindowsChanged'
     | 'onBackendLogNotification'
   > & {

@@ -34,13 +34,6 @@ export interface AppOpenWorkbenchWindowRequest {
   projectName?: LooseOptional<string>
 }
 
-export interface AppOpenFileHistoryWindowRequest {
-  sessionId?: LooseOptional<string>
-  projectRoot: string
-  path: string
-  mode: 'local' | 'git'
-}
-
 export type BuiltInChatProviderId =
   | 'velar'
   | 'openrouter'

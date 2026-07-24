@@ -7,7 +7,7 @@ import { toNullable } from '@velaros/core'
  * 取代旧的「解析 renderer URL hash 反推窗口类型」双份实现（windowTargeting + WindowManager
  * 各一份，曾产出宠物窗劫持坑）。选择逻辑抽成纯函数便于构造级探针验证。
  */
-type VelarWindowKind = 'main' | 'workbench' | 'light' | 'pet' | 'browser-preview' | 'file-history'
+type VelarWindowKind = 'main' | 'workbench' | 'pet' | 'browser-preview'
 
 interface VelarWindowIdentity {
   kind: VelarWindowKind

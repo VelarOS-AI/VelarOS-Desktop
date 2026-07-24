@@ -76,9 +76,7 @@ function createSystemRuntime(
   const systemPaths = new SystemPaths(workspaceRuntime.workspaceRootService)
   // 集成注册表是可扩展点：内置集成先注册，后续可挂更多系统工具集成。
   const integrations = new IntegrationRegistry().register(
-    new BuiltInIntegration(systemPaths, {
-      openLightPath: desktopActions.openLightPath,
-    })
+    new BuiltInIntegration(systemPaths)
   )
   // 系统命令复用 workspace command helper，但路径解析使用 SystemPaths。
   const systemCommands = new SystemCommands(

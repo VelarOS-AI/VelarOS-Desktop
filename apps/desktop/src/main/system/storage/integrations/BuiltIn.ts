@@ -27,10 +27,6 @@ import type { SystemPaths } from '../Path'
 
 import type { SystemIntegration } from './Registry'
 
-interface BuiltInIntegrationOptions {
-  openLightPath?: (path: string) => Promise<void>
-}
-
 /**
  * 内建系统集成。
  *
@@ -45,10 +41,7 @@ class BuiltInIntegration implements SystemIntegration {
     capabilities: ['open-path', 'reveal-path', 'open-application'],
   }
 
-  constructor(
-    private readonly systemPaths: SystemPaths,
-    private readonly options: BuiltInIntegrationOptions = {}
-  ) {}
+  constructor(private readonly systemPaths: SystemPaths) {}
 
   /**
    * 打开路径。

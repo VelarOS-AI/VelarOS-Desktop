@@ -76,7 +76,6 @@ export const rendererIpc = {
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
-    openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
     openPetWindow: (request?) => invokeIpc(IpcChannel.App_OpenPetWindow, request),
     petSetAuthenticationReady: (ready) => invokeIpc(IpcChannel.Pet_SetAuthenticationReady, ready),
     petDismiss: () => invokeIpc(IpcChannel.Pet_Dismiss),
@@ -95,7 +94,6 @@ export const rendererIpc = {
     petGetOnboardingTourContext: () => invokeIpc(IpcChannel.Pet_GetOnboardingTourContext),
     setPetOnboardingTourContext: (context) =>
       invokeIpc(IpcChannel.Onboarding_SetVoiceTourContext, context),
-    getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     toggleCrewBrowserPreviewWindow: (request) =>
       invokeIpc(IpcChannel.App_ToggleCrewBrowserPreviewWindow, request),
     getCrewBrowserPreviewWindows: () => invokeIpc(IpcChannel.App_GetCrewBrowserPreviewWindows),
@@ -106,7 +104,6 @@ export const rendererIpc = {
       sendIpc(IpcChannel.App_ActivateCrewBrowserPreviewWindow),
     moveCrewBrowserPreviewWindow: (position) =>
       sendIpc(IpcChannel.App_MoveCrewBrowserPreviewWindow, position),
-    onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
     onCrewBrowserPreviewWindowsChanged: (listener) =>
       onIpc(IpcChannel.App_CrewBrowserPreviewWindowsChanged, listener),
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),

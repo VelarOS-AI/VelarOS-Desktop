@@ -5,9 +5,6 @@ import { app, BrowserWindow, Menu, nativeImage, screen, shell } from 'electron'
 
 import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
-import type {
-  AppOpenFileHistoryWindowRequest,
-} from '@velaros/core/types'
 import { isScheduledTaskSessionId } from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -166,12 +163,8 @@ class MainWindowManager {
   private readonly log = Log.tag('MainWindow')
   /** 默认聊天/设置/Workbench 容器窗口。 */
   private mainWindow: Nullable<BrowserWindow> = null
-  /** 文件历史窗口按 项目根+文件路径 复用，避免同一文件打开多个历史窗口。 */
-  private fileHistoryWindows = new Map<string, BrowserWindow>()
   /** Browser 子 Agent 的只读观察窗；每条 lane 独立存在，允许错位叠放和自由切层。 */
   private crewBrowserPreviewWindows = new Map<string, CrewBrowserPreviewWindowRecord>()
-  /** 独立 Light 文件窗口；所有非 Workbench 文件打开都汇入这个窗口的 tab。 */
-  private lightWindow: Nullable<BrowserWindow> = null
   private petWindow: Nullable<BrowserWindow> = null
   private petWindowExpanded = false
   /** 主窗口发布的当前引导文案快照；宠物窗只能读取，不能注入或改写。 */
@@ -183,8 +176,6 @@ class MainWindowManager {
     join(app.getPath('userData'), 'pet-window.json')
   )
 
-  /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
-  private lightWindowFilePaths: Set<string> = new Set()
   /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
   private applicationIcon: Nullable<Electron.NativeImage> = null
 
@@ -194,8 +185,6 @@ class MainWindowManager {
   public registerIpcHandlers(): void {
     typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
     typedIpc.main.handle(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
-    typedIpc.main.handle(IpcChannel.App_OpenFileHistoryWindow, this.handleOpenFileHistoryWindow)
-    typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
     typedIpc.main.handle(IpcChannel.App_OpenPetWindow, this.handleOpenPetWindow)
     typedIpc.main.handle(
       IpcChannel.Pet_SetAuthenticationReady,
@@ -278,18 +267,6 @@ class MainWindowManager {
       },
       { useSystemSidebarMaterial: true }
     )
-  }
-
-  /** 系统 openPath 默认落到独立 Light 窗口；已存在则追加/激活同一窗口的 tab。 */
-  public readonly openLightPath = async (path: string): Promise<void> => {
-    this.lightWindowFilePaths.add(path)
-
-    const window = await this.getOrCreateLightWindow()
-    this.openWindow(window)
-
-    if (this.getAliveWindow(this.lightWindow) && !window.webContents.isLoadingMainFrame()) {
-      typedIpc.renderer.send(window.webContents, IpcChannel.App_LightOpenFile, path)
-    }
   }
 
   /** 创建带统一 Desktop 默认项的独立业务窗口。 */
@@ -468,30 +445,6 @@ class MainWindowManager {
       vibrancy: 'sidebar',
       visualEffectState: 'active',
       webContentsTransparent: true,
-    })
-  }
-
-  /** 创建独立 Light 文件窗口。 */
-  private async createLightWindow(): Promise<BrowserWindow> {
-    return this.createManagedWindow({
-      ...this.DEFAULT_AUX_WINDOW_SIZE,
-      minWidth: 720,
-      minHeight: 480,
-      title: 'VelarOS Light',
-      webPreferences: {
-        webviewTag: false,
-      },
-      rendererRoute: '/light',
-      onCreated: (window) => {
-        tagVelarWindow(window, 'light')
-        this.lightWindow = window
-      },
-      onClosed: (window) => {
-        if (this.lightWindow === window) {
-          this.lightWindow = null
-          this.lightWindowFilePaths.clear()
-        }
-      },
     })
   }
 
@@ -732,11 +685,6 @@ class MainWindowManager {
   /** 主窗口可能被用户关闭；需要跳转时先复用现有窗口，否则重新创建。 */
   private async getOrCreateMainWindow(): Promise<BrowserWindow> {
     return this.getOrCreateWindow(this.mainWindow, () => this.createMainWindow())
-  }
-
-  /** Light 文件窗口按应用维度复用，后续文件都追加为 tab。 */
-  private async getOrCreateLightWindow(): Promise<BrowserWindow> {
-    return this.getOrCreateWindow(this.lightWindow, () => this.createLightWindow())
   }
 
   /**
@@ -1296,9 +1244,6 @@ class MainWindowManager {
     }
   }
 
-  /** Light renderer 初次挂载时拉取主进程已收集的打开文件列表。 */
-  private readonly handleGetLightOpenFiles = (): string[] => [...this.lightWindowFilePaths]
-
   /** 侧边栏按钮按 lane 独立切换原生画中画窗口；多个 lane 可以同时存在。 */
   private readonly handleToggleCrewBrowserPreviewWindow = async (
     event: Electron.IpcMainInvokeEvent,
@@ -1419,73 +1364,6 @@ class MainWindowManager {
         request: request?.request ?? Date.now(),
       })
     )
-  }
-
-  /** 文件历史 hash 路由：携带 会话/项目根/文件路径/模式，让 renderer 直接进入目标视图。 */
-  private getFileHistoryRendererRoute(request: AppOpenFileHistoryWindowRequest): string {
-    const searchParams = new URLSearchParams({
-      projectRoot: request.projectRoot,
-      path: request.path,
-      mode: request.mode,
-    })
-    const sessionId = request.sessionId?.trim()
-    if (sessionId) searchParams.set('sessionId', sessionId)
-
-    return `/file-history?${searchParams.toString()}`
-  }
-
-  /** 为单个文件创建/复用独立的历史窗口；复用时切到新的 hash 路由并聚焦。 */
-  private async openFileHistoryWindowFor(request: AppOpenFileHistoryWindowRequest): Promise<void> {
-    const windowKey = `${request.projectRoot}\u0000${request.path}`
-    const rendererRoute = this.getFileHistoryRendererRoute(request)
-    const existing = this.getAliveWindow(this.fileHistoryWindows.get(windowKey))
-
-    if (existing) {
-      try {
-        await existing.webContents.executeJavaScript(
-          `window.location.hash = ${JSON.stringify(rendererRoute)}`,
-          true
-        )
-      } catch (error) {
-        this.log.caught('file history window navigation failed', error)
-      }
-      this.openWindow(existing)
-      return
-    }
-
-    const window = await this.createManagedWindow({
-      ...this.DEFAULT_AUX_WINDOW_SIZE,
-      minWidth: 720,
-      minHeight: 460,
-      title: 'VelarOS History',
-      rendererRoute,
-      onCreated: (created) => {
-        tagVelarWindow(created, 'file-history')
-        this.fileHistoryWindows.set(windowKey, created)
-      },
-      onClosed: (closed) => {
-        if (this.fileHistoryWindows.get(windowKey) === closed) {
-          this.fileHistoryWindows.delete(windowKey)
-        }
-      },
-    })
-    this.openWindow(window)
-  }
-  /** renderer 请求打开某个文件的历史：始终走独立、可自由拖拽的窗口。 */
-  private readonly handleOpenFileHistoryWindow = async (
-    _event: Electron.IpcMainInvokeEvent,
-    request: AppOpenFileHistoryWindowRequest
-  ): Promise<void> => {
-    const projectRoot = request?.projectRoot?.trim()
-    const path = request?.path?.trim()
-    if (!projectRoot || !path) return
-
-    await this.openFileHistoryWindowFor({
-      sessionId: request.sessionId,
-      projectRoot,
-      path,
-      mode: request.mode === 'git' ? 'git' : 'local',
-    })
   }
 }
 

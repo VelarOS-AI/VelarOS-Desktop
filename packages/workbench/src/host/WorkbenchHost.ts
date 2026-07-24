@@ -1,7 +1,6 @@
 import type { Result } from '@velaros/core/result'
 import type {
   AppLocale,
-  AppOpenFileHistoryWindowRequest,
   ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -333,11 +332,8 @@ export interface WorkbenchOpenSettingsWindowRequest {
 
 /** Workbench 仍需宿主提供的窗口和系统集成；这些能力不属于 Kernel core。 */
 export interface WorkbenchShellPort {
-  getLightOpenFiles(): Promise<string[]>
   openChatWindow(): Promise<void>
   openSettingsWindow(request?: WorkbenchOpenSettingsWindowRequest): Promise<void>
-  openFileHistoryWindow(request: AppOpenFileHistoryWindowRequest): Promise<void>
-  onLightOpenFile(listener: (path: string) => void): () => void
 }
 
 export interface WorkbenchHost {

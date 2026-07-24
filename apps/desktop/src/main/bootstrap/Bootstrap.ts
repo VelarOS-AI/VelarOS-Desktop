@@ -138,7 +138,6 @@ class MainBootstrap {
   private async initializeMainServices(): Promise<void> {
     const services = new MainServices(
       new MainComposition({
-        openLightPath: this.windowManager.openLightPath,
         focusMainWindowAtPagePath: this.windowManager.focusMainWindowAtPagePath,
         openPetWindow: this.windowManager.openPetWindow,
         closePetWindow: this.windowManager.closePetWindow,

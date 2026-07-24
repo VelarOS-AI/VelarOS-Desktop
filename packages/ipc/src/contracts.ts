@@ -12,7 +12,6 @@ import type {
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
   AppLocale,
-  AppOpenFileHistoryWindowRequest,
   AppResourcePluginCatalog,
   AppResourcePluginId,
   BackendLogNotificationEvent,
@@ -446,8 +445,6 @@ export type IpcRequestContracts = {
     AppOpenSettingsWindowRequest | undefined,
     void
   >
-  [IpcChannel.App_OpenFileHistoryWindow]: IpcRequestContract<AppOpenFileHistoryWindowRequest, void>
-  [IpcChannel.App_GetLightOpenFiles]: IpcRequestContract<void, string[]>
   [IpcChannel.App_ToggleCrewBrowserPreviewWindow]: IpcRequestContract<
     AppCrewBrowserPreviewWindowRequest,
     boolean
@@ -1115,7 +1112,6 @@ export type IpcRequestContracts = {
 }
 
 export type IpcEventContracts = {
-  [IpcChannel.App_LightOpenFile]: IpcEventContract<string>
   [IpcChannel.App_UpdateStateChanged]: IpcEventContract<DesktopUpdateState>
   [IpcChannel.App_CrewBrowserPreviewWindowsChanged]: IpcEventContract<
     AppCrewBrowserPreviewWindowIdentity[]

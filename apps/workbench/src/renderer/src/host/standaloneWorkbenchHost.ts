@@ -104,11 +104,8 @@ const standaloneWorkbenchHost: WorkbenchHost = {
     },
   },
   shell: {
-    getLightOpenFiles: (): Promise<string[]> => Promise.resolve([]),
     openChatWindow: (): Promise<void> => Promise.resolve(),
     openSettingsWindow: (): Promise<void> => Promise.resolve(),
-    openFileHistoryWindow: (): Promise<void> => Promise.resolve(),
-    onLightOpenFile: () => noopUnsubscribe,
   },
 }
 
