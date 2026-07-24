@@ -16,6 +16,7 @@ import {
   FileSkillProvider,
   InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
+  LedgerExecutionSpanScopeFactory,
   ModelRuntime,
   PrimaryAgentProfile,
   ProjectSkillProvider,
@@ -297,6 +298,12 @@ function createExecutionRuntime(
     backgroundJobManager,
     customAgentFileStore
   )
+  // 执行观测旁账本工厂（D6 端口纪律）：与会话账本并列的执行账本，数据根下 storage/chat/execution-spans/
+  // 平行分区，每会话一文件 append-only。注入主 Agent SoloStreamLoop → 产 run/turn/model/tool span；
+  // 缺省不注入时全链 no-op。观测发射纯旁路，失败经 scope 内部隔离不影响执行主路。
+  const executionSpanScopeFactory = new LedgerExecutionSpanScopeFactory({
+    resolveLedgerPath: (sessionId) => storagePathService.getExecutionSpanLedgerPath(sessionId),
+  })
   // 工具上下文构建器适配到运行器端口：运行器只经窄端口装配，宿主域服务（system/workspace 等）对
   // 运行器不透明。此薄适配层把端口入参（Desktop BuildToolContextArgs 的超集）单向收窄回具体入参，
   // 令运行器无需把 Desktop 具体服务类型拖进内核契约（glue 层允许单次 as 桥接）。
@@ -316,7 +323,8 @@ function createExecutionRuntime(
         turnHelper,
         historyHelper,
         runContextHelper,
-        toolRegistry
+        toolRegistry,
+        executionSpanScopeFactory
       ),
       queryLoop: new QueryLoop<ToolContext, ExecutionEventBus, CodingContextSignals>(
         runtimeHelper,
@@ -403,6 +411,8 @@ function createExecutionRuntime(
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       browserRuntime.dispose()
+      // 排空并关闭执行观测账本句柄（best-effort；每条 span 已 fsync 落盘，未关也不丢数据）。
+      void executionSpanScopeFactory.close()
     },
   }
 }

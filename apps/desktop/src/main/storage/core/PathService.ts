@@ -21,6 +21,14 @@ import { Singleton } from './Singleton'
 const { app } = electron
 
 /**
+ * 执行观测账本（旁账本）分区目录名，位于 chat 存储根下、与会话账本 ledger/ **平行**
+ * （storage/chat/execution-spans/<sessionId>.jsonl）。观测数据高频、可裁剪、非上下文权威，
+ * 走独立分区、不挤会话账本写路径（宪章 §14「脊柱 = 会话账本 + 执行账本」）。dir 名内联于本壳层
+ * 而不进 @velaros/core StoragePaths（那是簇外常量；此分区是 desktop 宿主装配决定）。
+ */
+const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
+
+/**
  * 存储路径服务。
  *
  * 集中生成配置、数据库、日志、向量库、执行记录、隐藏系统工作区和浏览器工作区路径。
@@ -283,6 +291,19 @@ class StoragePathService extends Singleton {
       this.getRootDir(),
       StoragePaths.CHAT_DIR,
       StoragePaths.CHAT_LEDGER_DIR,
+      `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
+    )
+  }
+
+  /**
+   * 单会话执行观测账本（旁账本）文件路径（storage/chat/execution-spans/<sessionId>.jsonl）。
+   * 与会话账本 ledger/ 分区物理平行；ExecutionSpanLedger 自建父目录，此处仅拼路径不建目录。
+   */
+  public getExecutionSpanLedgerPath(sessionId: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.CHAT_DIR,
+      EXECUTION_SPANS_LEDGER_DIR,
       `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
     )
   }
