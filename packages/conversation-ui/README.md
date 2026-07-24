@@ -16,7 +16,11 @@
   Provider/hook），reverse-shared 的能力端口从 desktop 迁入，宿主反向消费。
 - 步骤 2（CSS 平行树同居）已在 desktop 内完成：`chat/conversation` 的 CSS module 逐个与组件同居，
   为组件入包铺路。
-- 后续步骤按依赖方向迁入 cards / blocks / shell 三原子。
+- 已入包（pass-4，shell 収口）：会话壳三件 `ChatConversationPane`（844L 组合层）/ `ChatTranscript` /
+  `ChatScrollNavigator` + 其派生 hook 与纯 util（transcript 模型 / 窗口 / 滚动 / live-status /
+  awaiting-confirmation / 交互状态 / 派生索引 / 翻页哨兵 / rafSchedule / worker 线程时间轴）;
+  三处 IPC(goal 生命周期读写 / 执行指导)反转成注入端口 `ConversationActionPort`,宿主留 rendererIpc 实现。
+  至此聊天页整页可由包件重组,desktop 只剩 store→props 投影 + 端口/slot 实现胶水;仅通用 composer 待迁(pass-5)。
 
 ## Public Imports
 
@@ -45,6 +49,18 @@
   以及 blocks **hook 注入面** `ConversationBlockHooks`（`useMessageActionView` 反转宿主 message-action
   viewmodel；`useAutoTranslateThinkingEnabled` 反转宿主思考自动翻译开关）+ `ConversationBlockHooksProvider`。
   运行标记渲染切片走 `ConversationRunMarkerView` 投影，宿主完整 `ChatMessageRunMarker` 结构超型可赋值。
+- 根门面（`.`，pass-4 shell 収口）：会话壳 `ChatConversationPane`（+`ChatConversationPaneProps`）/
+  `ChatTranscript`（+导航句柄类型）/ `ChatScrollNavigator` + live-status hook `useQueuedLiveStatusText` +
+  worker 线程时间轴纯 util（`groupWorkerThreadsByTranscriptAnchor` 等）；4 个 pane 私有 hook
+  （transcript 模型 / 窗口 / 滚动 / awaiting）是实现细节不进门面。壳消费的运行态经 `ConversationView`
+  §12.8 窄投影穿过：`runtime`→`ConversationRuntimeView`、`messageRunMarkers`、`turnContexts`、
+  `pricingCatalog` 从 shell 边界穿过。**空间能力位下沉**：`ConversationView` 不透传原始 `WorkspaceSpaceKind`
+  枚举，改由宿主边界从 space 描述符投影 `supportsWorkspaceFiles`（文件变更汇总 / 回退选文件能力位），
+  包内壳按能力位分派,不散写枚举硬分派(no-enum-dispatch 门)。
+- 动作端口 `ConversationActionPort`（+`ConversationActionPortProvider` / `useConversationActionPort`）：
+  会话壳三处 IPC（`getGoalLifecycle` / `updateGoalLifecycle` / `provideExecutionGuidance`）反转成注入端口；
+  goal 生命周期读写返回 `{ok, goal}` 软失败语义（`ok:false` 保持当前不清空，IPC 抛错冒泡到壳 catch）。
+  desktop 在 `I18nProvider` 装配点绑定 `rendererIpc.chat.*` 实现。
 - `@velaros/conversation-ui/artifacts` — HTML 制品渲染件（`HtmlArtifactBlock` 沙箱预览 + 源码视图）；
   重件经此子路径按需 lazy 加载，不进根门面（避免任意 root import 预载沙箱）。
 - `@velaros/conversation-ui/html-preview` — 沙箱 iframe 预览簇（`HtmlPreviewFrame` / `HtmlPreviewToolbar` /
@@ -76,4 +92,7 @@ import { ConversationLocalizationProvider, useConversationI18n } from '@velaros/
   `ScheduledTaskProposalCard` / `CapabilityAutoApprovalNoticeCard` / `BrowserScreenshotGroup` /
   `WorkerThreadPanel` / `SystemToolInstallSuggestionCard` / `AskUserCarousel` / `UserActionCard` /
   `MessageFileChangeSummary`）已改注入 render-slot；过渡 slot `messageContentBlock` 已退役。
-  **待续**：shell 収口件 `ChatConversationPane` 走 ConversationActionPort（pass-4），通用 composer（pass-5）。
+- **shell 収口件 `ChatConversationPane`（+`ChatTranscript` / `ChatScrollNavigator`）已入包**（pass-4，
+  走 `ConversationActionPort`）；sticky-dock 异构内容收敛为单一判别式 slot `stickyDockItemContent`，
+  消息边界错误屏障走 `renderMessageBoundary` slot（宿主留 `RenderErrorBoundary` + 陈旧模块自愈耦合）。
+  **待续**：通用 composer（pass-5）——聊天页最后一块留在 desktop 的渲染件。

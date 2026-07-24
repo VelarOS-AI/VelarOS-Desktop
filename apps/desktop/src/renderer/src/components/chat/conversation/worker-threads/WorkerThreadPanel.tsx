@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { ToolActivityDisclosure } from '@velaros/conversation-ui'
+import { useQueuedLiveStatusText } from '@velaros/conversation-ui'
 import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -17,7 +18,6 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import type { ChatWorkerThread } from '@hooks/chat'
-import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'

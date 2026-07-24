@@ -7,10 +7,10 @@
  */
 import { useEffect, useState } from 'react'
 
+import type { ChatConversationPane } from '@velaros/conversation-ui'
 import { isFunction } from '@velaros/core'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import type { ChatConversationPane } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { resolveChatConversationPanePreloadTiming } from '@utils/chat/chatConversationPaneLazyLoad.utils'
 
@@ -23,13 +23,11 @@ const StartupIntroSelector = '.appStartupIntro'
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   if (loadedChatConversationPane) return Promise.resolve(loadedChatConversationPane)
 
-  chatConversationPanePreload ??= import('@components/chat/conversation/layout/ChatConversationPane').then(
-    (module) => {
-      loadedChatConversationPane = module.ChatConversationPane
-      globalThis.performance?.mark('velaros:chat-conversation-pane:module-loaded')
-      return module.ChatConversationPane
-    }
-  )
+  chatConversationPanePreload ??= import('@velaros/conversation-ui').then((module) => {
+    loadedChatConversationPane = module.ChatConversationPane
+    globalThis.performance?.mark('velaros:chat-conversation-pane:module-loaded')
+    return module.ChatConversationPane
+  })
 
   return chatConversationPanePreload
 }

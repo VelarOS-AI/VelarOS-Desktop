@@ -1,4 +1,8 @@
-import type { StreamTurnContextPayload } from '@velaros/core/types'
+import type {
+  StreamTurnContextPayload,
+  WorkspaceCheckpointDiffFailure,
+  WorkspaceCheckpointFileDiff,
+} from '@velaros/core/types'
 
 /**
  * `ConversationRunMarkerView` — 消息运行标记的**渲染切片投影**（MessageStatusMarker / 气泡状态角标消费）。
@@ -20,6 +24,23 @@ export interface ConversationRunMarkerView {
   detail: Nullable<string>
   turnCount: Nullable<number>
   turnKind: Nullable<ConversationRunMarkerTurnKind>
+}
+
+/**
+ * `ConversationMessageRunMarker` — 气泡渲染模型 + memo 相等比较 + transcript 派生所读的运行标记结构面
+ * （在 `ConversationRunMarkerView` 之上追加 memo/duration/文件变更卡真正读到的字段）。宿主
+ * `ChatMessageRunMarker` 结构可赋值（超型）。窄叶子视图仍是 `ConversationRunMarkerView`（状态角标 / slot）。
+ */
+export interface ConversationMessageRunMarker extends ConversationRunMarkerView {
+  messageId: string
+  goalMode?: boolean
+  workspaceCheckpointDiff?: {
+    capturedAt: number
+    changes: WorkspaceCheckpointFileDiff[]
+    failedRoots: WorkspaceCheckpointDiffFailure[]
+    error: Nullable<string>
+  }
+  timestamp: number
 }
 
 /**

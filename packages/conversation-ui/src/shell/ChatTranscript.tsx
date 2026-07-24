@@ -1,34 +1,33 @@
 import { Fragment, memo, type ReactElement, type ReactNode, useLayoutEffect } from 'react'
 
-import type {
-  ChatInlineNoticeMeta,
-  ChatInlineNoticeRuntimeSource,
-} from '@velaros/conversation-ui'
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
-import { type GoalCompletionActivitySummary, MessageBubble } from '@velaros/conversation-ui'
 import { toNullable } from '@velaros/core'
 import type {
   ChatMessage,
   ChatProviderId,
+  ModelPricingCatalog,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
-import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import {
-  ChatMessageRenderFailureAlert,
-  RenderErrorBoundary,
-  renderErrorSelfHealPort,
-} from '@components/shell/RenderErrorBoundary'
+import { MessageBubble } from '../blocks/MessageBubble'
+import { type GoalCompletionActivitySummary } from '../blocks/messageBubbleRenderModel'
+import type { FileChangeSummaryListEntry } from '../cards/FileChangeSummaryList'
 import type {
-  ChatMessageRunMarker,
-  ChatTurnContextSnapshot,
-} from '@hooks/chat/runtime/models/chatTypes'
-import type { SectionMetric } from '@utils/dom/scrollBehavior.utils'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+  ConversationMessageRunMarker,
+  ConversationTurnContextView,
+} from '../projection'
+import { type SectionMetric } from '../react-hooks/scrollBehavior'
+import {
+  type BrowserScreenshotDisplayMode,
+  useConversationRenderSlots,
+} from '../render-slots'
+import type {
+  ChatInlineNoticeMeta,
+  ChatInlineNoticeRuntimeSource,
+} from '../status/chatStatus'
 
-const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+const EmptyRuntimeCostContexts: ConversationTurnContextView[] = []
 
 function markFirstChatTranscriptCommit(): void {
   const performance = globalThis.performance
@@ -61,10 +60,11 @@ export interface ChatTranscriptProps {
   sessionId: string
   className?: string
   itemClassName?: string
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
   getQuestionMessage?: (message: ChatMessage) => Nullable<ChatMessage>
   getIsGuidedInput?: (message: ChatMessage) => boolean
   getIsStreaming?: (message: ChatMessage) => boolean
-  getRunMarker?: (message: ChatMessage) => Nullable<ChatMessageRunMarker>
+  getRunMarker?: (message: ChatMessage) => Nullable<ConversationMessageRunMarker>
   getInlineNotice?: (message: ChatMessage) => Nullable<ChatInlineNoticeMeta>
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
@@ -80,7 +80,7 @@ export interface ChatTranscriptProps {
     provider: ChatProviderId
     model: string
   }>
-  getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
+  getRuntimeCostContexts?: (message: ChatMessage) => ConversationTurnContextView[]
   getGoalCompletionSummary?: (message: ChatMessage) => Nullable<GoalCompletionActivitySummary>
   renderActivityLeadingElement?: (message: ChatMessage) => Nullable<ReactElement>
   renderBeforeMessage?: (message: ChatMessage) => Nullable<ReactNode>
@@ -108,6 +108,7 @@ function ChatTranscriptInner({
   sessionId,
   className,
   itemClassName,
+  pricingCatalog = null,
   getQuestionMessage,
   getIsGuidedInput,
   getIsStreaming,
@@ -141,8 +142,7 @@ function ChatTranscriptInner({
   canRewindToMessage,
   canChooseRewindFiles,
 }: ChatTranscriptProps): ReactElement {
-  // pricing 目录从 shell 边界经此穿过 MessageBubble（包件不直依宿主 ModelPricingContext）。
-  const { catalog: pricingCatalog } = useModelPricing()
+  const slots = useConversationRenderSlots()
 
   useLayoutEffect(() => {
     markFirstChatTranscriptCommit()
@@ -153,52 +153,48 @@ function ChatTranscriptInner({
 
     return (
       <div className={itemClassName} data-chat-message={message.id}>
-        {/* 消息级渲染兜底：模型生成内容渲染异常只牺牲该消息；message 引用变化自动重试。 */}
-        <RenderErrorBoundary
-          scope="chat-message"
-          resetKeys={[message]}
-          selfHeal={renderErrorSelfHealPort}
-          fallback={(error, reset) => (
-            <ChatMessageRenderFailureAlert error={error} onRetry={reset} />
-          )}
-        >
-          <MessageBubble
-            message={message}
-            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-            sessionId={sessionId}
-            questionMessage={toNullable(getQuestionMessage?.(message))}
-            isGuidedInput={!!getIsGuidedInput?.(message)}
-            isStreaming={!!getIsStreaming?.(message)}
-            runMarker={toNullable(getRunMarker?.(message))}
-            inlineNotice={inlineNotice}
-            inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
-            showToolDetails={showToolDetails}
-            hidePlanToolBlocks={hidePlanToolBlocks}
-            hiddenPlanToolCallId={hiddenPlanToolCallId}
-            hideGoalToolBlocks={hideGoalToolBlocks}
-            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
-            activeWorkspaceRoot={activeWorkspaceRoot}
-            workspaceRoots={workspaceRoots}
-            canShowFileChangeSummary={canShowFileChangeSummary}
-            billingModel={billingModel}
-            pricingCatalog={pricingCatalog}
-            runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
-            goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
-            activityLeadingElement={renderActivityLeadingElement?.(message)}
-            renderAfterToolCall={renderAfterToolCall}
-            onOpenBrowserLink={onOpenBrowserLink}
-            onOpenFileChange={onOpenFileChange}
-            onOpenWorkspacePath={onOpenWorkspacePath}
-            onReviewFileChanges={onReviewFileChanges}
-            activeUserActionCardIds={activeUserActionCardIds}
-            onResolveUserActionCard={onResolveUserActionCard}
-            onRewindToMessage={onRewindToMessage}
-            onTranslateThinkingBlock={onTranslateThinkingBlock}
-            canRewindToMessage={canRewindToMessage}
-            canChooseRewindFiles={canChooseRewindFiles}
-          />
-        </RenderErrorBoundary>
+        {/* 消息级渲染兜底经 renderMessageBoundary slot 注入宿主 RenderErrorBoundary（自愈耦合留宿主）。 */}
+        {slots.renderMessageBoundary({
+          message,
+          children: (
+            <MessageBubble
+              message={message}
+              browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+              sessionId={sessionId}
+              questionMessage={toNullable(getQuestionMessage?.(message))}
+              isGuidedInput={!!getIsGuidedInput?.(message)}
+              isStreaming={!!getIsStreaming?.(message)}
+              runMarker={toNullable(getRunMarker?.(message))}
+              inlineNotice={inlineNotice}
+              inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
+              showToolDetails={showToolDetails}
+              hidePlanToolBlocks={hidePlanToolBlocks}
+              hiddenPlanToolCallId={hiddenPlanToolCallId}
+              hideGoalToolBlocks={hideGoalToolBlocks}
+              planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+              latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+              activeWorkspaceRoot={activeWorkspaceRoot}
+              workspaceRoots={workspaceRoots}
+              canShowFileChangeSummary={canShowFileChangeSummary}
+              billingModel={billingModel}
+              pricingCatalog={pricingCatalog}
+              runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
+              goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
+              activityLeadingElement={renderActivityLeadingElement?.(message)}
+              renderAfterToolCall={renderAfterToolCall}
+              onOpenBrowserLink={onOpenBrowserLink}
+              onOpenFileChange={onOpenFileChange}
+              onOpenWorkspacePath={onOpenWorkspacePath}
+              onReviewFileChanges={onReviewFileChanges}
+              activeUserActionCardIds={activeUserActionCardIds}
+              onResolveUserActionCard={onResolveUserActionCard}
+              onRewindToMessage={onRewindToMessage}
+              onTranslateThinkingBlock={onTranslateThinkingBlock}
+              canRewindToMessage={canRewindToMessage}
+              canChooseRewindFiles={canChooseRewindFiles}
+            />
+          ),
+        })}
       </div>
     )
   }

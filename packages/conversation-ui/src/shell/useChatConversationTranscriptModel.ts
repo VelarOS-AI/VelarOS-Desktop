@@ -1,24 +1,30 @@
 import { useMemo } from 'react'
 
-import { estimateSessionCost, type GoalCompletionActivitySummary } from '@velaros/conversation-ui'
 import { isEmpty, isFiniteNumber, isNumber, isPositiveNumber, isPresent, isTrue } from '@velaros/core'
-import type { ChatMessage, ChatProviderId } from '@velaros/core/types'
+import type { ChatMessage, ChatProviderId, ModelPricingCatalog } from '@velaros/core/types'
 
-import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
-import { buildChatTranscriptDerivedIndexes } from '@utils/chat/chatTranscriptDerivedIndexes.utils'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+import type { GoalCompletionActivitySummary } from '../blocks/messageBubbleRenderModel'
+import { estimateSessionCost } from '../blocks/messageCostEstimate'
+import type {
+  ConversationMessageRunMarker,
+  ConversationRuntimeView,
+  ConversationTurnContextView,
+} from '../projection'
 
-type RuntimeUsageTelemetryEntry = ChatRuntimeState['usageTelemetry'][number]
+import { buildChatTranscriptDerivedIndexes } from './chatTranscriptDerivedIndexes'
+
+type RuntimeUsageTelemetry = ConversationRuntimeView['usageTelemetry']
+type RuntimeUsageTelemetryEntry = RuntimeUsageTelemetry[number]
 
 function isRuntimeTimestamp(value: LooseOptional<number>): value is number {
   return isFiniteNumber(value) && value >= 0
 }
 
 function filterUsageTelemetryByRunWindow(
-  entries: ChatRuntimeState['usageTelemetry'],
+  entries: RuntimeUsageTelemetry,
   startedAt: Nullable<number>,
   finishedAt: Nullable<number>
-): ChatRuntimeState['usageTelemetry'] {
+): RuntimeUsageTelemetry {
   if (!isRuntimeTimestamp(startedAt)) return entries
 
   return entries.filter((entry) => {
@@ -40,9 +46,7 @@ function readUsageEntryTotalTokens(entry: RuntimeUsageTelemetryEntry): Nullable<
   return Math.max(0, inputTokens ?? 0) + Math.max(0, outputTokens ?? 0)
 }
 
-function sumUsageTelemetryTotalTokens(
-  entries: ChatRuntimeState['usageTelemetry']
-): Nullable<number> {
+function sumUsageTelemetryTotalTokens(entries: RuntimeUsageTelemetry): Nullable<number> {
   let total = 0
   let hasTokenUsage = false
 
@@ -57,9 +61,7 @@ function sumUsageTelemetryTotalTokens(
   return hasTokenUsage ? total : null
 }
 
-function sumUsageTelemetryReportedCostUsd(
-  entries: ChatRuntimeState['usageTelemetry']
-): Nullable<number> {
+function sumUsageTelemetryReportedCostUsd(entries: RuntimeUsageTelemetry): Nullable<number> {
   let total = 0
   let hasReportedCost = false
 
@@ -74,9 +76,9 @@ function sumUsageTelemetryReportedCostUsd(
 }
 
 function getRuntimeCostContextsForTurn(
-  turnContexts: ChatTurnContextSnapshot[],
+  turnContexts: ConversationTurnContextView[],
   maxTurn: Nullable<number>
-): ChatTurnContextSnapshot[] {
+): ConversationTurnContextView[] {
   if (!isPresent(maxTurn)) return turnContexts
 
   for (let index = 0; index < turnContexts.length; index += 1) {
@@ -91,20 +93,29 @@ function getRuntimeCostContextsForTurn(
 interface UseChatConversationTranscriptModelOptions {
   messages: ChatMessage[]
   queuedMessages: ChatMessage[]
-  messageRunMarkers: ChatMessageRunMarker[]
-  turnContexts: ChatTurnContextSnapshot[]
-  runtime: ChatRuntimeState
+  messageRunMarkers: ConversationMessageRunMarker[]
+  turnContexts: ConversationTurnContextView[]
+  runtime: Pick<
+    ConversationRuntimeView,
+    | 'awaitingInputQuestion'
+    | 'completedTurns'
+    | 'activeTurn'
+    | 'lastRunStartedAt'
+    | 'lastRunFinishedAt'
+    | 'usageTelemetry'
+  >
   billingModel: LooseOptional<{
     provider: ChatProviderId
     model: string
   }>
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
   shouldRenderAwaitingInputCard: boolean
 }
 
 export interface UseChatConversationTranscriptModelReturn {
-  messageRunMarkerMap: Map<string, ChatMessageRunMarker>
+  messageRunMarkerMap: Map<string, ConversationMessageRunMarker>
   latestCompletedAssistantMessageId: Nullable<string>
-  runtimeCostContextMap: Map<string, ChatTurnContextSnapshot[]>
+  runtimeCostContextMap: Map<string, ConversationTurnContextView[]>
   planUpdateIndexByToolCallId: Map<string, number>
   latestPlanUpdateToolCallId: Nullable<string>
   assistantQuestionMap: Map<string, ChatMessage>
@@ -122,11 +133,11 @@ export function useChatConversationTranscriptModel({
   turnContexts,
   runtime,
   billingModel,
+  pricingCatalog,
   shouldRenderAwaitingInputCard,
 }: UseChatConversationTranscriptModelOptions): UseChatConversationTranscriptModelReturn {
-  const { catalog: pricingCatalog } = useModelPricing()
   const messageRunMarkerMap = useMemo(() => {
-    const nextMessageRunMarkerMap = new Map<string, ChatMessageRunMarker>()
+    const nextMessageRunMarkerMap = new Map<string, ConversationMessageRunMarker>()
 
     for (const marker of messageRunMarkers) {
       nextMessageRunMarkerMap.set(marker.messageId, marker)
@@ -154,7 +165,7 @@ export function useChatConversationTranscriptModel({
     [messageRunMarkerMap, messages, runtime.awaitingInputQuestion, shouldRenderAwaitingInputCard]
   )
   const runtimeCostContextMap = useMemo(() => {
-    const nextMap = new Map<string, ChatTurnContextSnapshot[]>()
+    const nextMap = new Map<string, ConversationTurnContextView[]>()
 
     if (!latestAssistantMessage || isEmpty(turnContexts)) return nextMap
 

@@ -10,16 +10,17 @@
  * 流式「在底部才跟随」由滚动钩子在页面节点层处理，这里不重复实现。
  */
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLatest } from 'ahooks'
 
 import { isEmpty, isNumber } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
-import type { ChatTranscriptNavigationHandle } from '@components/chat/conversation/layout/ChatTranscript'
-import { useLatest } from '@hooks/generic'
 import {
   resolveSectionNavigationTargetTop,
   type SectionMetric,
-} from '@utils/dom/scrollBehavior.utils'
+} from '../react-hooks/scrollBehavior'
+
+import type { ChatTranscriptNavigationHandle } from './ChatTranscript'
 
 /** 单窗口渲染的消息条数预算（按对话节边界向上取整，单个超大对话节仍整段渲染）。 */
 const WindowMessageBudget = 60

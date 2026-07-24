@@ -21,6 +21,11 @@ import {
 } from '@phosphor-icons/react'
 
 import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import {
+  findWorkerThreadReplacementForDispatchPlaceholder,
+  groupWorkerThreadsByTranscriptAnchor,
+  listWorkerThreadsFromTranscriptPlacement,
+} from '@velaros/conversation-ui'
 import { isEmpty, isFunction,optionalWhen, toNullable } from '@velaros/core'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 import { usePointerResize } from '@velaros/ui/hooks/usePointerResize'
@@ -30,11 +35,6 @@ import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
-import {
-  findWorkerThreadReplacementForDispatchPlaceholder,
-  groupWorkerThreadsByTranscriptAnchor,
-  listWorkerThreadsFromTranscriptPlacement,
-} from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'

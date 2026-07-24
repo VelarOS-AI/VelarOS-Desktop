@@ -12,81 +12,58 @@ import {
   useState,
 } from 'react'
 
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
-import { getChatInlineNoticeMeta, useConversationRenderSlots } from '@velaros/conversation-ui'
-import { isGoalToolBlockActive, isGoalToolStateToolName } from '@velaros/conversation-ui'
-import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@velaros/conversation-ui'
-import { ChatAwaitingInputCard } from '@velaros/conversation-ui'
-import { ChatConfirmationCard } from '@velaros/conversation-ui'
-import { MessageBubble } from '@velaros/conversation-ui'
-import { useChatThinkingVisibility } from '@velaros/conversation-ui'
-import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable,toOptional } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable, toOptional } from '@velaros/core'
 import type {
   ActiveContextArtifact,
-  ChatGoalLifecycleAction,
   ChatMessage,
-  ChatProviderId,
-  SerializedMessage,
   ToolCallBlock as ToolCallBlockType,
   UserActionCard as UserActionCardType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 import { buildGoalDockViewModel } from '@velaros/core/utils/goalLifecycle'
-import {
-  SessionStickyDock,
-  type SessionStickyDockItem,
-  StyleUtils,
-} from '@velaros/ui'
+import { SessionStickyDock, type SessionStickyDockItem, StyleUtils } from '@velaros/ui'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
-import { GoalDockCard, WorkspaceAutoApprovalNoticeCard } from '@components/business/session'
-import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
-import {
-  ChatTranscript,
-  type ChatTranscriptNavigationHandle,
-} from '@components/chat/conversation/layout/ChatTranscript'
-import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
-import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import {
-  UserActionCard,
-  type UserActionResolution,
-} from '@components/chat/conversation/tools/UserActionCard'
-import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
-import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
-import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
-import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
-import { useChatTranscriptWindow } from '@hooks/chat/conversation/useChatTranscriptWindow'
-import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
-import {
-  HandoffSuggestionCardIdPrefix,
-  type HandoffSuggestionResolveEventDetail,
-  HandoffSuggestionResolveEventName,
-} from '@hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
-import {
-  isChatInteractionRunActive,
-  resolveChatInteractionState,
-} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { useChatThinkingVisibility } from '../blocks/chatThinkingVisibility'
+import { MessageBubble } from '../blocks/MessageBubble'
+import { ChatAwaitingInputCard } from '../cards/ChatAwaitingInputCard'
+import { ChatConfirmationCard } from '../cards/ChatConfirmationCard'
+import type { FileChangeSummaryListEntry } from '../cards/FileChangeSummaryList'
+import { useConversationI18n } from '../i18n'
 import type {
-  ChatMessageRunMarker,
-  ChatRuntimeState,
-  ChatTurnContextSnapshot,
-  ChatWorkerThread,
-} from '@hooks/chat/runtime/models/chatTypes'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+  ConversationTurnContextView,
+  ConversationView,
+  ConversationWorkerThread,
+} from '../projection'
+import {
+  type BrowserScreenshotDisplayMode,
+  useConversationRenderSlots,
+} from '../render-slots'
+import { getChatInlineNoticeMeta } from '../status/chatStatus'
+import { isGoalToolBlockActive, isGoalToolStateToolName } from '../tool-render/goal/goalToolBlock'
+import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '../tool-render/plan/planToolBlock'
 
-import styles from '@/styles/components/chat/ChatWindow.module.css'
+import { isChatInteractionRunActive,resolveChatInteractionState } from './chatInteractionState'
+import { ChatScrollNavigator } from './ChatScrollNavigator'
+import { ChatTranscript, type ChatTranscriptNavigationHandle } from './ChatTranscript'
+import { useConversationActionPort } from './conversationActionPort'
+import { useAwaitingConfirmationUserActionCards } from './useAwaitingConfirmationUserActionCards'
+import { useChatConversationScroll } from './useChatConversationScroll'
+import { useChatConversationTranscriptModel } from './useChatConversationTranscriptModel'
+import { useChatTranscriptWindow } from './useChatTranscriptWindow'
+import { useQueuedLiveStatusText } from './useQueuedLiveStatusText'
+import { groupWorkerThreadsByTranscriptAnchor } from './workerThreadTimeline.pure'
+
+import styles from './ChatConversationPane.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('chat-conversation-pane')
 const EmptyQueuedMessages: ChatMessage[] = []
-const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
-const EmptyWorkerThreads: ChatWorkerThread[] = []
+const EmptyRuntimeCostContexts: ConversationTurnContextView[] = []
+const EmptyWorkerThreads: ConversationWorkerThread[] = []
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
 const RuntimeInlineNoticeMessage = {
   id: 'runtime-inline-notice',
@@ -95,56 +72,15 @@ const RuntimeInlineNoticeMessage = {
   timestamp: 0,
 } satisfies ChatMessage
 
-function buildGoalContinueGuidanceMessage(text: string): SerializedMessage {
-  const timestamp = Date.now()
-  return {
-    messageId: `goal-dock-continue:${timestamp}`,
-    timestamp,
-    role: 'user',
-    textBlocks: [text],
-    toolCalls: [],
-  }
-}
-
 const LazyPlanToolRender = lazy(async () =>
-  import('@velaros/conversation-ui/tool-render/plan/PlanToolRender').then((module) => ({
+  import('../tool-render/plan/PlanToolRender').then((module) => ({
     default: module.PlanToolRender,
   }))
 )
 
-export interface ChatConversationState {
-  sessionId: string
-  activeMemberSessionId: string
-  space: WorkspaceSpaceKind
-  messages: ChatMessage[]
-  queuedMessages?: ChatMessage[]
-  messageRunMarkers: ChatMessageRunMarker[]
-  turnContexts?: ChatTurnContextSnapshot[]
-  workerThreads?: ChatWorkerThread[]
-  runtime: ChatRuntimeState
-  isStreaming: boolean
-  streamingAssistantMessageId?: string
-  hasStreamingThinkingBlock: boolean
-  liveTraceSummary?: string
-  runningLabel: string
-  activeWorkspaceRoot?: LooseOptional<string>
-  workspaceSourceRoot?: LooseOptional<string>
-  workspaceRoots?: WorkspaceRootEntry[]
-  billingModel?: LooseOptional<{
-    provider: ChatProviderId
-    model: string
-  }>
-  /** 是否还有更早的消息可以加载（分页） */
-  hasOlderMessages?: boolean
-  /** 正在加载更早消息 */
-  isLoadingOlderMessages?: boolean
-  /** 触发向上翻页加载 */
-  onLoadOlderMessages?: () => void
-}
-
 export interface ChatConversationPaneProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
-  conversation: ChatConversationState
+  conversation: ConversationView
   /** 对话代际刷新键：仅用于 remount 消息区，避免连带卸载输入区（如分支面板）。 */
   conversationRefreshKey?: string | number
   composer: ReactNode
@@ -241,13 +177,11 @@ export function ChatConversationPane({
   onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
   const showThinkingProcess = useChatThinkingVisibility()
-  // pricing 目录经 shell 边界穿过内联提示 MessageBubble（包件不直依宿主 ModelPricingContext）。
-  const { catalog: pricingCatalog } = useModelPricing()
-  const { locale, t } = useI18n()
+  const { locale, t } = useConversationI18n()
   const slots = useConversationRenderSlots()
+  const actionPort = useConversationActionPort()
   const inputDockRef = useRef<HTMLElement>(null)
   const [inputDockHeight, setInputDockHeight] = useState(0)
-  const objectAssemblySource524 = conversation
   const {
     sessionId,
     messages,
@@ -259,18 +193,17 @@ export function ChatConversationPane({
     isStreaming,
     streamingAssistantMessageId,
     hasStreamingThinkingBlock,
-  } = objectAssemblySource524
-  const {
     liveTraceSummary,
     runningLabel,
-    space,
+    supportsWorkspaceFiles,
     activeWorkspaceRoot,
     workspaceRoots = EmptyWorkspaceRoots,
     billingModel = null,
+    pricingCatalog = null,
     hasOlderMessages = false,
     isLoadingOlderMessages = false,
     onLoadOlderMessages,
-  } = objectAssemblySource524
+  } = conversation
 
   // 单一交互状态：等待交互优先于流式标记（isStreaming 残留不再被当作运行中）。
   const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
@@ -343,22 +276,22 @@ export function ChatConversationPane({
 
   const refreshGoalLifecycle = useCallback(async (): Promise<void> => {
     try {
-      const result = await rendererIpc.chat.getGoalLifecycle({ sessionId })
+      const result = await actionPort.getGoalLifecycle(sessionId)
       if (result.ok) {
-        setGoalLifecycleArtifact(result.data.goal)
+        setGoalLifecycleArtifact(result.goal)
       }
     } catch (error) {
       log.warn('读取目标生命周期状态失败', { error, sessionId })
     }
-  }, [sessionId])
+  }, [actionPort, sessionId])
 
   useEffect(() => {
     let active = true
-    void rendererIpc.chat
-      .getGoalLifecycle({ sessionId })
+    void actionPort
+      .getGoalLifecycle(sessionId)
       .then((result) => {
         if (active && result.ok) {
-          setGoalLifecycleArtifact(result.data.goal)
+          setGoalLifecycleArtifact(result.goal)
         }
       })
       .catch((error) => {
@@ -370,7 +303,7 @@ export function ChatConversationPane({
     return () => {
       active = false
     }
-  }, [sessionId, messages.length, runtime.lastRunFinishedAt, runtime.status])
+  }, [actionPort, sessionId, messages.length, runtime.lastRunFinishedAt, runtime.status])
 
   const goalDockModel = useMemo(
     () => (goalLifecycleArtifact ? buildGoalDockViewModel(goalLifecycleArtifact) : null),
@@ -378,13 +311,13 @@ export function ChatConversationPane({
   )
 
   const handleGoalLifecycleAction = useCallback(
-    async (action: ChatGoalLifecycleAction): Promise<boolean> => {
+    async (action: Parameters<typeof actionPort.updateGoalLifecycle>[1]): Promise<boolean> => {
       if (goalLifecycleBusy) return false
       setGoalLifecycleBusy(true)
       try {
-        const result = await rendererIpc.chat.updateGoalLifecycle({ sessionId, action })
+        const result = await actionPort.updateGoalLifecycle(sessionId, action)
         if (result.ok) {
-          setGoalLifecycleArtifact(action === 'remove' ? null : result.data.goal)
+          setGoalLifecycleArtifact(action === 'remove' ? null : result.goal)
           return true
         }
         await refreshGoalLifecycle()
@@ -397,7 +330,7 @@ export function ChatConversationPane({
         setGoalLifecycleBusy(false)
       }
     },
-    [goalLifecycleBusy, refreshGoalLifecycle, sessionId]
+    [actionPort, goalLifecycleBusy, refreshGoalLifecycle, sessionId]
   )
 
   const handleContinueGoal = useCallback(async (): Promise<void> => {
@@ -411,15 +344,12 @@ export function ChatConversationPane({
     }
 
     try {
-      await rendererIpc.chat.provideExecutionGuidance({
-        sessionId,
-        message: buildGoalContinueGuidanceMessage(guidance),
-      })
+      await actionPort.provideExecutionGuidance(sessionId, guidance)
     } catch (error) {
       log.warn('发送目标继续引导失败', { error, sessionId })
       await refreshGoalLifecycle()
     }
-  }, [handleGoalLifecycleAction, isRunActive, onContinueGoal, refreshGoalLifecycle, sessionId, t])
+  }, [actionPort, handleGoalLifecycleAction, isRunActive, onContinueGoal, refreshGoalLifecycle, sessionId, t])
 
   const canRewindToMessage = interactionState === 'idle'
   const presentationRuntime = runtime
@@ -451,6 +381,7 @@ export function ChatConversationPane({
     turnContexts,
     runtime,
     billingModel,
+    pricingCatalog,
     shouldRenderAwaitingInputCard,
   })
   const isTranscriptRunActive = isRunActive
@@ -528,40 +459,18 @@ export function ChatConversationPane({
       )
 
       if (item.kind === 'user-action-card') {
-        const dockBlock = { type: 'user-action-card' as const, card: item.card }
-        // 转交建议卡是渲染层自有卡（非模型产出），点击经 CustomEvent 回传给 useChatHandoffSuggestion 解析。
-        const isHandoffCard = item.id.startsWith(HandoffSuggestionCardIdPrefix)
-        const onHandoffActionComplete = isHandoffCard
-          ? (resolution: UserActionResolution): void => {
-              window.dispatchEvent(
-                new CustomEvent<HandoffSuggestionResolveEventDetail>(
-                  HandoffSuggestionResolveEventName,
-                  {
-                    detail: {
-                      sessionId,
-                      cardId: item.card.id,
-                      approved: resolution.approved && resolution.actionKind === 'acknowledge',
-                    },
-                  }
-                )
-              )
-            }
-          : undefined
+        // wizard 分发 / handoff 事件 / onOpenArtifact 全在宿主 stickyDockItemContent slot 实现内处理。
         dockItems.push({
           id: item.id,
           createdAt: item.createdAt,
-          content:
-            item.card.form?.presentation === 'wizard' ? (
-              <AskUserCarousel block={dockBlock} sessionId={sessionId} onDismiss={onDismiss} />
-            ) : (
-              <UserActionCard
-                block={dockBlock}
-                sessionId={sessionId}
-                onActionComplete={onHandoffActionComplete}
-                onDismiss={onDismiss}
-                onOpenArtifact={onOpenWorkspacePath}
-              />
-            ),
+          content: slots.stickyDockItemContent({
+            kind: 'user-action-card',
+            itemId: item.id,
+            card: item.card,
+            sessionId,
+            onDismiss,
+            onOpenArtifact: onOpenWorkspacePath,
+          }),
         })
         continue
       }
@@ -570,7 +479,11 @@ export function ChatConversationPane({
         dockItems.push({
           id: item.id,
           createdAt: item.createdAt,
-          content: <WorkspaceAutoApprovalNoticeCard notice={item.notice} onDismiss={onDismiss} />,
+          content: slots.stickyDockItemContent({
+            kind: 'workspace-auto-approval',
+            notice: item.notice,
+            onDismiss,
+          }),
         })
       }
     }
@@ -579,19 +492,17 @@ export function ChatConversationPane({
       dockItems.push({
         id: preflightDockItemId,
         createdAt: preflightUserActionCard.createdAt,
-        content: (
-          <UserActionCard
-            block={{ type: 'user-action-card', card: preflightUserActionCard }}
-            sessionId={sessionId}
-            onActionComplete={(resolution) =>
-              onResolvePreflightUserActionCard?.({
-                cardId: preflightUserActionCard.id,
-                ...resolution,
-              })
-            }
-            onOpenArtifact={onOpenWorkspacePath}
-          />
-        ),
+        content: slots.stickyDockItemContent({
+          kind: 'preflight-action',
+          card: preflightUserActionCard,
+          sessionId,
+          onOpenArtifact: onOpenWorkspacePath,
+          onResolve: (resolution) =>
+            onResolvePreflightUserActionCard?.({
+              cardId: preflightUserActionCard.id,
+              ...resolution,
+            }),
+        }),
       })
     }
 
@@ -599,14 +510,13 @@ export function ChatConversationPane({
       dockItems.push({
         id: goalLifecycleDockItemId,
         createdAt: goalDockModel.updatedAt,
-        content: (
-          <GoalDockCard
-            model={goalDockModel}
-            busy={goalLifecycleBusy}
-            onAction={handleGoalLifecycleAction}
-            onContinue={handleContinueGoal}
-          />
-        ),
+        content: slots.stickyDockItemContent({
+          kind: 'goal-lifecycle',
+          model: goalDockModel,
+          busy: goalLifecycleBusy,
+          onAction: handleGoalLifecycleAction,
+          onContinue: handleContinueGoal,
+        }),
       })
     }
 
@@ -632,11 +542,13 @@ export function ChatConversationPane({
     handleContinueGoal,
     handleGoalLifecycleAction,
     onDismissStickyDockItem,
+    onOpenWorkspacePath,
     onResolvePreflightUserActionCard,
     preflightDockItemId,
     preflightUserActionCard,
     runtime.stickyDockItems,
     sessionId,
+    slots,
   ])
   const getTranscriptQuestionMessage = useCallback(
     (message: ChatMessage) => toNullable(assistantQuestionMap.get(message.id)),
@@ -671,7 +583,7 @@ export function ChatConversationPane({
     [visibleMessages, workerThreads]
   )
   const renderWorkerThreadPanel = useCallback(
-    (threads: ChatWorkerThread[]) =>
+    (threads: ConversationWorkerThread[]) =>
       slots.workerThreadPanel({
         threads,
         sessionId,
@@ -739,6 +651,7 @@ export function ChatConversationPane({
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
               className={styles.messageSequence}
+              pricingCatalog={pricingCatalog}
               getQuestionMessage={getTranscriptQuestionMessage}
               getIsGuidedInput={getTranscriptIsGuidedInput}
               getIsStreaming={getTranscriptIsStreaming}
@@ -752,7 +665,7 @@ export function ChatConversationPane({
               latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
               activeWorkspaceRoot={activeWorkspaceRoot}
               workspaceRoots={workspaceRoots}
-              canShowFileChangeSummary={space === WorkspaceSpaceKind.Project}
+              canShowFileChangeSummary={supportsWorkspaceFiles}
               billingModel={billingModel}
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
@@ -767,7 +680,7 @@ export function ChatConversationPane({
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}
-              canChooseRewindFiles={space === WorkspaceSpaceKind.Project}
+              canChooseRewindFiles={supportsWorkspaceFiles}
             />
             {!!streamSlot && <div className={styles.streamSlot}>{streamSlot}</div>}
             {!inlineNoticeMessageId && inlineNotice && (
@@ -784,7 +697,7 @@ export function ChatConversationPane({
                 latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
                 activeWorkspaceRoot={activeWorkspaceRoot}
                 workspaceRoots={workspaceRoots}
-                canShowFileChangeSummary={space === WorkspaceSpaceKind.Project}
+                canShowFileChangeSummary={supportsWorkspaceFiles}
                 billingModel={billingModel}
                 pricingCatalog={pricingCatalog}
                 runtimeCostContexts={EmptyRuntimeCostContexts}

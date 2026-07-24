@@ -1,7 +1,7 @@
 import { isArray, isEmpty, isRecord, isString, toNullable } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 
-import type { ChatWorkerThread } from '@hooks/chat'
+import type { ConversationWorkerThread } from '../projection'
 
 type ToolCallBlock = Extract<ChatMessage['blocks'][number], { type: 'tool-call' }>
 
@@ -21,7 +21,7 @@ interface WorkerThreadDispatchAnchor extends WorkerThreadTimestampAnchor {
 
 interface PendingDispatchPlaceholder {
   toolCallId: string
-  thread: ChatWorkerThread
+  thread: ConversationWorkerThread
 }
 
 interface WorkerThreadTranscriptAnchorIndex {
@@ -32,12 +32,14 @@ interface WorkerThreadTranscriptAnchorIndex {
 }
 
 export interface WorkerThreadTranscriptPlacement {
-  beforeTranscript: ChatWorkerThread[]
-  afterMessageId: Map<string, ChatWorkerThread[]>
-  afterToolCallId: Map<string, ChatWorkerThread[]>
+  beforeTranscript: ConversationWorkerThread[]
+  afterMessageId: Map<string, ConversationWorkerThread[]>
+  afterToolCallId: Map<string, ConversationWorkerThread[]>
 }
 
-function sortWorkerThreadsByStartTime(threads: readonly ChatWorkerThread[]): ChatWorkerThread[] {
+function sortWorkerThreadsByStartTime(
+  threads: readonly ConversationWorkerThread[]
+): ConversationWorkerThread[] {
   return [...threads].sort((left, right) => {
     const timestampDelta = left.startedAt - right.startedAt
 
@@ -67,14 +69,14 @@ function readDispatchArg(args: Record<string, unknown>, key: string): Nullable<s
   return readThreadId(args[key])
 }
 
-function readDispatchMode(value: unknown): Nullable<ChatWorkerThread['mode']> {
+function readDispatchMode(value: unknown): Nullable<ConversationWorkerThread['mode']> {
   return value === 'async' || value === 'sync' ? value : null
 }
 
 function createPendingWorkerThreadFromDispatchToolCall(
   message: ChatMessage,
   block: ToolCallBlock
-): Nullable<ChatWorkerThread> {
+): Nullable<ConversationWorkerThread> {
   if (block.toolName !== 'dispatch_agent' || !block.isRunning) return null
 
   const args = isRecord(block.args) ? block.args : {}
@@ -336,7 +338,7 @@ function createWorkerThreadTranscriptAnchorIndex(
 
 function findWorkerThreadAnchorToolCallId(
   anchorIndex: WorkerThreadTranscriptAnchorIndex,
-  thread: ChatWorkerThread
+  thread: ConversationWorkerThread
 ): Nullable<string> {
   const exactAnchor = findNearestTranscriptAnchor(
     anchorIndex.dispatchAnchorsByThreadId.get(thread.threadId) ?? [],
@@ -349,14 +351,14 @@ function findWorkerThreadAnchorToolCallId(
 
 function findWorkerThreadAnchorMessageId(
   anchorIndex: WorkerThreadTranscriptAnchorIndex,
-  thread: ChatWorkerThread
+  thread: ConversationWorkerThread
 ): Nullable<string> {
   return findAnchorAtOrBefore(anchorIndex.messageAnchors, thread.startedAt)?.messageId ?? null
 }
 
 function appendPendingDispatchAgentPlaceholders(
   pendingDispatchPlaceholders: readonly PendingDispatchPlaceholder[],
-  afterToolCallId: Map<string, ChatWorkerThread[]>
+  afterToolCallId: Map<string, ConversationWorkerThread[]>
 ): void {
   pendingDispatchPlaceholders.forEach(({ toolCallId, thread }) => {
     if (afterToolCallId.has(toolCallId)) return
@@ -367,11 +369,11 @@ function appendPendingDispatchAgentPlaceholders(
 
 export function groupWorkerThreadsByTranscriptAnchor(
   messages: readonly ChatMessage[],
-  threads: readonly ChatWorkerThread[]
+  threads: readonly ConversationWorkerThread[]
 ): WorkerThreadTranscriptPlacement {
-  const beforeTranscript: ChatWorkerThread[] = []
-  const afterMessageId = new Map<string, ChatWorkerThread[]>()
-  const afterToolCallId = new Map<string, ChatWorkerThread[]>()
+  const beforeTranscript: ConversationWorkerThread[] = []
+  const afterMessageId = new Map<string, ConversationWorkerThread[]>()
+  const afterToolCallId = new Map<string, ConversationWorkerThread[]>()
   const anchorIndex = createWorkerThreadTranscriptAnchorIndex(messages)
 
   sortWorkerThreadsByStartTime(threads).forEach((thread) => {
@@ -413,9 +415,9 @@ export function groupWorkerThreadsByTranscriptAnchor(
 
 export function listWorkerThreadsFromTranscriptPlacement(
   placement: WorkerThreadTranscriptPlacement
-): ChatWorkerThread[] {
-  const byThreadId = new Map<string, ChatWorkerThread>()
-  const appendThreads = (threads: readonly ChatWorkerThread[]): void => {
+): ConversationWorkerThread[] {
+  const byThreadId = new Map<string, ConversationWorkerThread>()
+  const appendThreads = (threads: readonly ConversationWorkerThread[]): void => {
     threads.forEach((thread) => {
       if (!byThreadId.has(thread.threadId)) {
         byThreadId.set(thread.threadId, thread)
@@ -433,7 +435,7 @@ export function listWorkerThreadsFromTranscriptPlacement(
 export function findWorkerThreadReplacementForDispatchPlaceholder(
   placement: WorkerThreadTranscriptPlacement,
   placeholderThreadId: string
-): Nullable<ChatWorkerThread> {
+): Nullable<ConversationWorkerThread> {
   if (!placeholderThreadId.startsWith('dispatch:')) return null
 
   const toolCallId = placeholderThreadId.slice('dispatch:'.length)
@@ -444,8 +446,8 @@ export function findWorkerThreadReplacementForDispatchPlaceholder(
 
 export function listWorkerThreadsForTranscriptStage(
   messages: readonly ChatMessage[],
-  threads: readonly ChatWorkerThread[]
-): ChatWorkerThread[] {
+  threads: readonly ConversationWorkerThread[]
+): ConversationWorkerThread[] {
   return listWorkerThreadsFromTranscriptPlacement(
     groupWorkerThreadsByTranscriptAnchor(messages, threads)
   )

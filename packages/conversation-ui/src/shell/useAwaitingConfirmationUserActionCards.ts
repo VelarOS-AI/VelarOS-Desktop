@@ -3,13 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isEmpty } from '@velaros/core'
 import type { UserActionCard as UserActionCardType, UserActionCardResult } from '@velaros/core/types'
 
-import type { ChatRuntimeState } from '@hooks/chat'
+import type { ConversationRuntimeView } from '../projection'
 
 const EmptyUserActionCards: UserActionCardType[] = []
 const EmptyUserActionCardIds: string[] = []
 
 interface UseAwaitingConfirmationUserActionCardsOptions {
-  runtime: ChatRuntimeState
+  runtime: Pick<
+    ConversationRuntimeView,
+    'awaitingConfirmationUserActionCards' | 'awaitingConfirmationExecutionId'
+  >
   isAwaitingConfirmation: boolean
   onResolveConfirmation?: (
     approved: boolean,

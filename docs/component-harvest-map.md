@@ -421,3 +421,46 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   （余 2 违规=空间实例未跟踪 main/chat/ledger/mirrorSidecar.ts node:fs,非本片)+ **baseline 未改** / electron-vite build 绿（18.6s）。
   纪律:零 stage / 文件移动 cp+rm / 只读 verify（禁 run;取违规详情用 `run --only … --no-baseline` 且校验 baseline md5 前后一致) / 不 commit。
 - **blocks 原子收官**：只剩 shell 収口（pass-4 ChatConversationPane→ConversationActionPort）+ composer（pass-5）。
+
+## 实况修正（2026-07-24，renderer 收官 pass-4：shell 収口——会话壳三件入包）
+
+- **会话壳三件入包 `shell/`**：`ChatConversationPane`（844L 组合层，最后収口件）/ `ChatTranscript`（+`ChatTranscriptNavigationHandle`）/
+  `ChatScrollNavigator`（+CSS module 同居）；+ 6 派生 hook（`useChatConversationTranscriptModel` / `useChatTranscriptWindow` /
+  `useChatConversationScroll` / `useAwaitingConfirmationUserActionCards` / `useQueuedLiveStatusText` / 复制入包的 `useRafSchedule`）
+  + 4 纯 util（`chatInteractionState` 交互状态窄复制、`chatTranscriptDerivedIndexes` 派生索引、`chatConversationScroll` 翻页哨兵、
+  `workerThreadTimeline.pure` worker 线程时间轴整文件 retype）。门面只出壳三件 + live-status hook + worker 时间轴 util + 动作端口；
+  4 个 pane 私有 hook 仅包内相对 import 不进门面。
+- **动作端口 `ConversationActionPort`（T4 落地，解锁最后収口）**：壳三处 IPC 反转成注入端口——`getGoalLifecycle`（原 L344/L355）/
+  `updateGoalLifecycle`（原 L383）/ `provideExecutionGuidance`（继续 goal）；goal 生命周期读写返回 `{ok, goal}` **软失败语义**
+  （`ok:false` 保持当前不清空，IPC 抛错冒泡到壳 catch，等价原就地 try/catch）。宿主 `desktopConversationActionPort` 绑 `rendererIpc.chat.*`
+  + `buildGoalContinueGuidanceMessage` 构造 SerializedMessage，`I18nProvider` / `StaticI18nProvider` 双装配点挂 `ConversationActionPortProvider`。
+- **ConversationView 运行态三字段补齐（§12.8 窄投影，非整桶透传）**：`runtime`→`ConversationRuntimeView`（`ChatStatusRuntime` 扩
+  stickyDockItems / awaitingConfirmation* / lastRunFinishedAt / usageTelemetry，壳实读切片）、`messageRunMarkers`→`ConversationMessageRunMarker[]`、
+  `turnContexts`→`ConversationTurnContextView[]`；`pricingCatalog` 从 shell 边界（surface 读 `useModelPricing`）穿过，包件不直依宿主 ModelPricingContext。
+  `ConversationMessageRunMarker` 上移至 projection 层（原 blocks 定义 → blocks 反 import projection 成环，改 projection 单源 + blocks re-export）。
+- **空间能力位下沉（no-enum-dispatch 门 + descriptor 模式，第一手裁决）**：`ConversationView` 原 `space: WorkspaceSpaceKind` 会让包件
+  写 `space === WorkspaceSpaceKind.Project`（3 处：canShowFileChangeSummary / canChooseRewindFiles）→ 触发 `no-enum-dispatch-regression`
+  棘轮（新增枚举硬分派文件）。**裁决**：投影不透传原始枚举，改由宿主边界从 space 描述符投影布尔能力位 `supportsWorkspaceFiles`——
+  `workspaceSpaceDescriptors.ts`（已在基线的 descriptor 单源）加 `supportsWorkspaceFiles` 字段（project=true / system·browser=false），
+  两个宿主 builder（`useChatConversationViewModel` + `RemoteChatSessionPane`）经 `getWorkspaceSpaceDescriptor(space).supportsWorkspaceFiles`
+  计算（函数调用+属性读，无枚举 token 不触门），包内壳读能力位分派。这是棘轮期望的 descriptor 收敛方向，非绕过。
+- **异构 sticky-dock 收敛单 slot**：dock 内容（workspace-auto-approval / plan-update / user-action-card）判别式并入单一 `stickyDockItemContent` slot
+  （`ConversationStickyDockContent` union）；handoff CustomEvent 检测（`HandoffSuggestion*` 前缀/事件名）整体留宿主 slot 实现，壳只传 itemId。
+  消息边界错误屏障走新 `renderMessageBoundary` slot（宿主留 `RenderErrorBoundary` + `staleModuleRecovery` 自愈耦合，默认实现 `<>{children}</>`）。
+- **宿主 repoint**：`chat/index` barrel + 6 surface/feeder（`RemoteChatSessionPane` / `ChatConversationSurface` / `ChatSessionPaneSurface` /
+  `useChatConversationViewModel`（retype ChatConversationState→ConversationView + `useModelPricing` 注 pricingCatalog）/ `useChatConversationPaneLazyLoad`
+  （动态 import 改 `@velaros/conversation-ui`）/ `ChatWorkspaceStageChrome`）+ `WorkerThreadThreadBody`（ChatTranscript）/ `WorkerThreadPanel`
+  （useQueuedLiveStatusText）全指向包；删 8 宿主件（layout/ 壳三件+CSS、worker-threads/workerThreadTimeline.pure、5 派生 hook、
+  chatTranscriptDerivedIndexes.utils、hooks/ui/useRafSchedule），layout/ 空目录移除。宿主 copy-pattern 保留（chatRuntimeLifecycle /
+  chatConversationScroll.utils / numberFormat.utils 多消费者）。
+- **顺手清理（用户令：不合理该删该重写；均记备审）**：`RemoteChatSessionPane` 原 `tool.finishedAt ?? undefined`（§12.6 禁绝的
+  `?? undefined` 字面量，基线宽限项）——import 插入使其行号 26→27 触发 `forbid-undefined-coalescing` 行号指纹棘轮；改用受祝的
+  `toOptional(tool.finishedAt)`（唯一字面量归宿 nullish.ts:15），字面量清除、门恢复绿。
+- **行为修正（表现层微差，归一化优先不还原，登记备审）**：壳三件逐字节搬运，CSS 从 god 样式表 `ChatWindow.module.css` **只抽 pane 用到的类**
+  与组件同居（`ChatConversationPane.module.css` / `ChatScrollNavigator.module.css` 走过渡 `@reference "@/index.css"` + `@apply`）；
+  滚动钉底/串行起搏语义（ChatStreamPacer 唯一权威）搬家不改。无新增可感知表现层差异。
+- **门全绿**：package typecheck 0（dist build）/ desktop web typecheck 0 / lint 我域 0 / component-library 绿（95）/ arch VERIFY **PASS（70 checks）**
+  + baseline 未改（no-enum-dispatch + forbid-undefined-coalescing 两门均清）/ electron-vite build 绿（25.1s）。
+  纪律：零 stage / 文件移动 cp+rm / 只读 verify（禁 run；取违规详情用 `run --only … --no-baseline` 且校验 baseline md5 前后一致）/ 不 commit。
+- **收官达成**：聊天页整页可由包件重组（气泡族/cards/tool-render/分发器/render-slots/block-hooks/shell 全入包）；desktop 只剩 store→props 投影
+  + 端口/slot 实现胶水。**只剩 composer（pass-5）** = 聊天页最后一块留在 desktop 的渲染件。

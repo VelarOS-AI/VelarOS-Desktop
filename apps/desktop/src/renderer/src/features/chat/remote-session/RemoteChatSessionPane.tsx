@@ -1,8 +1,10 @@
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 
+import type { ConversationView } from '@velaros/conversation-ui'
+import { toOptional } from '@velaros/core'
 import type { ChatMessage, ExternalAgentRemoteSession, ToolCallBlock } from '@velaros/core/types'
 
-import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
@@ -23,7 +25,7 @@ function remoteSessionMessages(session: ExternalAgentRemoteSession): ChatMessage
       args: tool.input,
       isRunning: tool.status === 'running',
       startedAt: tool.startedAt,
-      finishedAt: tool.finishedAt ?? undefined,
+      finishedAt: toOptional(tool.finishedAt),
       ...(tool.status === 'success' ? { result: tool.output } : {}),
       ...(tool.status === 'error' || tool.status === 'denied'
         ? { error: tool.error ?? '工具执行失败。' }
@@ -46,7 +48,7 @@ export function RemoteChatSessionPane({
 }): ReactElement {
   const scrollRef = useRef<Nullable<HTMLDivElement>>(null)
   const [followLocked, setFollowLocked] = useState(false)
-  const conversation = useMemo((): ChatConversationState => {
+  const conversation = useMemo((): ConversationView => {
     const runtime = createRuntimeState()
     runtime.status =
       session.phase === 'running' ? 'running' : session.phase === 'error' ? 'failed' : 'completed'
@@ -56,7 +58,8 @@ export function RemoteChatSessionPane({
     return {
       sessionId: session.id,
       activeMemberSessionId: session.id,
-      space: session.workspaceSpace,
+      supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(session.workspaceSpace)
+        .supportsWorkspaceFiles,
       messages: remoteSessionMessages(session),
       messageRunMarkers: [],
       runtime,

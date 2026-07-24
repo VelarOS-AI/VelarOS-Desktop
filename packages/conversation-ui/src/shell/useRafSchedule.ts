@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-
-import { useLatest, useMemoizedFn } from '@hooks/generic'
 
 /** 把快速连续调用合并到下一帧执行，并在卸载时取消待执行任务。 */
 export function useRafSchedule(callback: () => void): () => void {

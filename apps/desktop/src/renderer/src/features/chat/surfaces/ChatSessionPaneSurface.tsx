@@ -8,6 +8,10 @@
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 
 import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import type {
+  ChatConversationPaneProps,
+  ConversationView,
+} from '@velaros/conversation-ui'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
 import { ChatThinkingVisibilityProvider } from '@velaros/conversation-ui'
 import { optionalWhen } from '@velaros/core'
@@ -21,10 +25,6 @@ import type {
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
-import type {
-  ChatConversationPaneProps,
-  ChatConversationState,
-} from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
@@ -66,7 +66,7 @@ export interface ChatSessionPaneSurfaceProps {
   capabilities: ChatSessionPaneCapabilities
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
-  conversation: ChatConversationState
+  conversation: ConversationView
   followLocked: boolean
   isLanding: boolean
   landingWorkspaceControl?: Pick<

@@ -1,7 +1,11 @@
 
 import React, { createContext, useCallback, useContext, useMemo } from 'react'
 
-import { ConversationBlockHooksProvider, ConversationRenderSlotsProvider } from '@velaros/conversation-ui'
+import {
+  ConversationActionPortProvider,
+  ConversationBlockHooksProvider,
+  ConversationRenderSlotsProvider,
+} from '@velaros/conversation-ui'
 import { ConversationLocalizationProvider } from '@velaros/conversation-ui/i18n'
 import type { AppLocale } from '@velaros/core/types'
 import {
@@ -12,6 +16,7 @@ import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 import { createDesktopConversationLocalization } from '@/runtime/conversation/createDesktopConversationLocalization'
+import { desktopConversationActionPort } from '@/runtime/conversation/desktopConversationActionPort'
 import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
 import { createDesktopWorkbenchLocalization } from '@/runtime/workbench/createDesktopWorkbenchLocalization'
@@ -91,9 +96,11 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
         <ConversationLocalizationProvider value={conversationLocalization}>
           <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
             <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
-              <UiLocalizationProvider messages={uiLocalizationMessages}>
-                {children}
-              </UiLocalizationProvider>
+              <ConversationActionPortProvider value={desktopConversationActionPort}>
+                <UiLocalizationProvider messages={uiLocalizationMessages}>
+                  {children}
+                </UiLocalizationProvider>
+              </ConversationActionPortProvider>
             </ConversationBlockHooksProvider>
           </ConversationRenderSlotsProvider>
         </ConversationLocalizationProvider>
@@ -138,9 +145,11 @@ function StaticI18nProvider({
         <ConversationLocalizationProvider value={conversationLocalization}>
           <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
             <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
-              <UiLocalizationProvider messages={uiLocalizationMessages}>
-                {children}
-              </UiLocalizationProvider>
+              <ConversationActionPortProvider value={desktopConversationActionPort}>
+                <UiLocalizationProvider messages={uiLocalizationMessages}>
+                  {children}
+                </UiLocalizationProvider>
+              </ConversationActionPortProvider>
             </ConversationBlockHooksProvider>
           </ConversationRenderSlotsProvider>
         </ConversationLocalizationProvider>

@@ -7,12 +7,10 @@ import type {
   SerializedImageAttachment,
   TextBlock,
   ToolCallBlock as ToolCallBlockType,
-  WorkspaceCheckpointDiffFailure,
-  WorkspaceCheckpointFileDiff,
 } from '@velaros/core/types'
 
 import { conversationTranslate } from '../i18n/conversationTranslator'
-import type { ConversationRunMarkerView } from '../projection'
+import type { ConversationMessageRunMarker } from '../projection'
 import type { ChatInlineNoticeMeta } from '../status/chatStatus'
 import { isGoalToolStateToolName } from '../tool-render/goal/goalToolBlock'
 import {
@@ -26,25 +24,10 @@ import { formatMessageCostEstimate } from './messageCostEstimate'
 import { formatExactNumber } from './numberFormat'
 
 /**
- * `ConversationMessageRunMarker` — 消息气泡渲染模型 + memo 比较器读取的运行标记结构面。
- *
- * §12.8 渲染切片投影 `ConversationRunMarkerView`（status/detail/turnCount/turnKind）是叶子视图
- * （MessageStatusMarker / slot 面）；本处在其上追加气泡渲染 + 相等比较真正读到的运行态字段
- * （duration 读 `timestamp`；memo 相等比较读 `workspaceCheckpointDiff` 触发文件变更卡刷新，读
- * `goalMode`/`messageId` 保相等语义逐字节）。宿主 `ChatMessageRunMarker` 结构可赋值（超型），
- * 装配点无需转换即穿过。
+ * `ConversationMessageRunMarker` 现住投影层（`../projection`）——气泡渲染模型 + memo 比较器 + transcript
+ * 派生共用；此处再导出，既有 blocks 消费者继续从本模块引入不受影响。
  */
-export interface ConversationMessageRunMarker extends ConversationRunMarkerView {
-  messageId: string
-  goalMode?: boolean
-  workspaceCheckpointDiff?: {
-    capturedAt: number
-    changes: WorkspaceCheckpointFileDiff[]
-    failedRoots: WorkspaceCheckpointDiffFailure[]
-    error: Nullable<string>
-  }
-  timestamp: number
-}
+export type { ConversationMessageRunMarker } from '../projection'
 
 export type MessageRenderSegment =
   | {

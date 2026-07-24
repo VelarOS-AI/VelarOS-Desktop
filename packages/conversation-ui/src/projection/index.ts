@@ -6,11 +6,16 @@
  * 权威源接口，只动 desktop 边界映射，本层不动。
  */
 export type {
+  ConversationMessageRunMarker,
   ConversationRunMarkerStatus,
   ConversationRunMarkerTurnKind,
   ConversationRunMarkerView,
   ConversationTurnContextView,
 } from './conversationRunMarkerView'
+export type {
+  ConversationRuntimeView,
+  ConversationStickyDockItem,
+} from './conversationRuntimeView'
 export type { ConversationView } from './conversationView'
 export type { ConversationWorkerThread } from './conversationWorkerThread'
 export type {

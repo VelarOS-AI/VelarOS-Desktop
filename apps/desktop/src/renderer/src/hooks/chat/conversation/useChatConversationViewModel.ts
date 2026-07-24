@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useMemo } from 'react'
 
+import type { ConversationView } from '@velaros/conversation-ui'
 import { isBlank, isEmpty,last, optionalWhen } from '@velaros/core'
 import type {
   AppLocale,
@@ -8,7 +9,7 @@ import type {
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
-import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
 import { getThinkingStageLabel } from '@utils/chat/thinkingStageLabel.pure'
@@ -16,6 +17,7 @@ import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
 } from '@utils/workspace/workspacePath.utils'
+import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import { buildSessionLineageContext } from '../runtime/hooks/useChat/pure'
 import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
@@ -54,7 +56,7 @@ interface UseChatConversationViewModelOptions {
 }
 
 export interface UseChatConversationViewModelReturn {
-  conversationState: ChatConversationState
+  conversationState: ConversationView
   followLocked: boolean
   isLanding: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
@@ -98,6 +100,7 @@ export function useChatConversationViewModel({
   isLoadingOlderMessages,
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
+  const { catalog: pricingCatalog } = useModelPricing()
   const stableBillingModel = {
     provider: billingModel.provider,
     model: billingModel.model,
@@ -184,7 +187,7 @@ export function useChatConversationViewModel({
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
-    space: currentSession.space,
+    supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(currentSession.space).supportsWorkspaceFiles,
     sessionLineage: buildSessionLineageContext(currentSession),
   }
   const conversationMessageState = {
@@ -207,13 +210,14 @@ export function useChatConversationViewModel({
     workspaceSourceRoot: currentSession.workspaceSourceRoot,
     workspaceRoots: stableWorkspaceRoots,
     billingModel: stableBillingModel,
+    pricingCatalog,
   }
   const conversationPaginationState = {
     hasOlderMessages,
     isLoadingOlderMessages,
     onLoadOlderMessages,
   }
-  const conversationState: ChatConversationState = {
+  const conversationState: ConversationView = {
     ...conversationIdentityState,
     ...conversationMessageState,
     ...conversationRuntimeState,

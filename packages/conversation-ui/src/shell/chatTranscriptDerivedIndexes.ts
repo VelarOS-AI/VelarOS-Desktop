@@ -1,10 +1,10 @@
 import type { ChatMessage } from '@velaros/core/types'
 
-import type { ChatMessageRunMarker } from '@hooks/chat'
+import type { ConversationMessageRunMarker } from '../projection'
 
 export interface ChatTranscriptDerivedIndexesInput {
   messages: readonly ChatMessage[]
-  messageRunMarkerMap: ReadonlyMap<string, ChatMessageRunMarker>
+  messageRunMarkerMap: ReadonlyMap<string, ConversationMessageRunMarker>
   shouldRenderAwaitingInputCard: boolean
   awaitingInputQuestion?: LooseOptional<string>
 }

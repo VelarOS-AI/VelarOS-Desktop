@@ -6,20 +6,21 @@ import {
   CaretUpIcon,
   TargetIcon,
 } from '@phosphor-icons/react'
+import { useEventListener } from 'ahooks'
 
-import { isEmpty,isNumber } from '@velaros/core'
+import { isEmpty, isNumber } from '@velaros/core'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
-import type { ChatTranscriptNavigationHandle } from '@components/chat/conversation/layout/ChatTranscript'
-import { useEventListener } from '@hooks/generic'
-import { useRafSchedule } from '@hooks/ui/useRafSchedule'
+import { useConversationI18n } from '../i18n'
 import {
   findNextSectionTop,
   findPreviousSectionTop,
   resolveSectionNavigationTargetTop,
   type SectionMetric,
-} from '@utils/dom/scrollBehavior.utils'
-import { useI18n } from '@/i18n'
+} from '../react-hooks/scrollBehavior'
+
+import type { ChatTranscriptNavigationHandle } from './ChatTranscript'
+import { useRafSchedule } from './useRafSchedule'
 
 import styles from './ChatScrollNavigator.module.css'
 
@@ -132,7 +133,7 @@ function ChatScrollNavigatorInner({
   scrollRef,
   transcriptNavigationRef,
 }: ChatScrollNavigatorProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const [navState, setNavState] = useState<ScrollNavigatorState>(EMPTY_NAVIGATOR_STATE)
 
   const refreshState = useCallback((): void => {

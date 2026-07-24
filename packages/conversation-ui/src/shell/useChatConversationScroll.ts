@@ -1,7 +1,9 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLatest } from 'ahooks'
 
-import { useLatest, useTimerScope } from '@hooks/generic'
-import { shouldObserveOlderMessageSentinel } from '@utils/chat/chatConversationScroll.utils'
+import { useTimerScope } from '../react-hooks/useTimerScope'
+
+import { shouldObserveOlderMessageSentinel } from './chatConversationScroll'
 
 interface UseChatConversationScrollOptions {
   sessionId: string
