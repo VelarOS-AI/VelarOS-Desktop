@@ -405,6 +405,26 @@
                   "type": "null"
                 }
               ]
+            },
+            "agentName": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dispatchSource": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -418,7 +438,9 @@
             "status",
             "metrics",
             "category",
-            "rootInputId"
+            "rootInputId",
+            "agentName",
+            "dispatchSource"
           ],
           "additionalProperties": false
         },
@@ -2147,6 +2169,26 @@
               "type": "null"
             }
           ]
+        },
+        "agentName": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dispatchSource": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2160,7 +2202,9 @@
         "status",
         "metrics",
         "category",
-        "rootInputId"
+        "rootInputId",
+        "agentName",
+        "dispatchSource"
       ],
       "additionalProperties": false
     },
