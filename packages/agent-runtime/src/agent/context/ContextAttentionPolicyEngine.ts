@@ -67,12 +67,27 @@ export interface ContextAttentionActionCandidate {
   reason: string
 }
 
+/**
+ * 查询侧单遍抽取结果：tokenize / mention / path / symbol / bm25 词表只依赖 query，路由内对同一
+ * query 恒定。旧实现对 N 个 block 的每一个都在 resolveFeatures 里重算这五套词表；抽出到路由每轮
+ * 算一次、N 个 block 复用。内容侧词表仍按 block 逐个算（每块内容不同，无法复用）。
+ */
+export interface ContextAttentionQueryAnalysis {
+  tokens: Set<string>
+  mentions: string[]
+  paths: string[]
+  symbols: string[]
+  bm25Tokens: string[]
+}
+
 export interface ContextAttentionPolicyInput {
   block: ContextMemoryBlock
   message?: ModelMessage
   messageIndex: Nullable<number>
   latestUserIndex: number
   query: string
+  /** 路由每轮预算一次的查询侧词表；缺省时按 query 现算（等价，仅失去复用）。 */
+  queryAnalysis?: LooseOptional<ContextAttentionQueryAnalysis>
   messageCount: number
   evidenceGraph?: LooseOptional<ContextEvidenceGraph>
   queryEmbedding?: LooseOptional<readonly number[]>
@@ -192,17 +207,33 @@ function extractMentionCandidates(text: string): string[] {
     .filter((candidate) => candidate.includes('.') || candidate.includes('/') || candidate.includes(':'))
 }
 
-function extractPathCandidates(text: string): string[] {
-  return extractMentionCandidates(text).filter((candidate) => candidate.includes('/') || /\.[\w]+$/u.test(candidate))
-}
-
 function extractSymbolCandidates(text: string): string[] {
   const symbols = text.match(/\b[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\b/gu) ?? []
   return [...new Set(symbols.map((symbol) => symbol.toLowerCase()).filter((symbol) => symbol.length >= 3))]
 }
 
-function lexicalSimilarity(query: string, content: string): number {
-  const queryTokens = tokenize(query)
+/** 查询侧词表单遍预算：五套 query-only 词表算一次，路由内 N 个 block 复用。 */
+export function buildContextAttentionQueryAnalysis(query: string): ContextAttentionQueryAnalysis {
+  const mentions = extractMentionCandidates(query)
+  return {
+    tokens: tokenize(query),
+    mentions,
+    // = extractPathCandidates(query)：extractPathCandidates 本就是 mention 候选的过滤子集。
+    paths: mentions.filter((candidate) => candidate.includes('/') || /\.[\w]+$/u.test(candidate)),
+    symbols: extractSymbolCandidates(query),
+    bm25Tokens: [
+      ...new Set(tokenizeList(query).flatMap((token) => token.split(/[./:-]/u).concat(token))),
+    ]
+      .map((token) => token.trim())
+      .filter((token) => token.length >= 3),
+  }
+}
+
+function lexicalSimilarity(
+  queryTokens: Set<string>,
+  queryMentions: readonly string[],
+  content: string
+): number {
   if (queryTokens.size === 0) return 0
 
   const contentTokens = tokenize(content)
@@ -214,7 +245,6 @@ function lexicalSimilarity(query: string, content: string): number {
   })
 
   const tokenSimilarity = overlap / queryTokens.size
-  const queryMentions = extractMentionCandidates(query)
   if (isEmpty(queryMentions)) return tokenSimilarity
 
   const contentLower = content.toLowerCase()
@@ -224,8 +254,7 @@ function lexicalSimilarity(query: string, content: string): number {
   return Math.max(tokenSimilarity, mentionSimilarity)
 }
 
-function pathSimilarity(query: string, content: string): number {
-  const queryPaths = extractPathCandidates(query)
+function pathSimilarity(queryPaths: readonly string[], content: string): number {
   if (isEmpty(queryPaths)) return 0
 
   const contentLower = content.toLowerCase()
@@ -233,8 +262,7 @@ function pathSimilarity(query: string, content: string): number {
   return hits / queryPaths.length
 }
 
-function symbolSimilarity(query: string, content: string): number {
-  const querySymbols = extractSymbolCandidates(query)
+function symbolSimilarity(querySymbols: readonly string[], content: string): number {
   if (isEmpty(querySymbols)) return 0
 
   const contentSymbols = new Set(extractSymbolCandidates(content))
@@ -242,10 +270,7 @@ function symbolSimilarity(query: string, content: string): number {
   return hits / querySymbols.length
 }
 
-function bm25LikeSimilarity(query: string, content: string): number {
-  const queryTokens = [...new Set(tokenizeList(query).flatMap((token) => token.split(/[./:-]/u).concat(token)))]
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 3)
+function bm25LikeSimilarity(queryTokens: readonly string[], content: string): number {
   if (isEmpty(queryTokens)) return 0
 
   const contentTokens = tokenizeList(content)
@@ -313,13 +338,16 @@ function hybridSemanticSimilarity(input: {
   return Math.max(input.lexical, input.path, input.symbol, input.bm25, input.embedding ?? 0, weightedScore)
 }
 
-function hasExplicitMention(query: string, content: string): boolean {
+function hasExplicitMention(
+  queryMentions: readonly string[],
+  queryTokens: ReadonlySet<string>,
+  content: string
+): boolean {
   const contentLower = content.toLowerCase()
-  const mentionCandidates = extractMentionCandidates(query)
-  if (mentionCandidates.some((candidate) => contentLower.includes(candidate))) return true
+  if (queryMentions.some((candidate) => contentLower.includes(candidate))) return true
 
   const contentTokens = tokenize(content)
-  return [...tokenize(query)].some((token) => token.length >= 8 && contentTokens.has(token))
+  return [...queryTokens].some((token) => token.length >= 8 && contentTokens.has(token))
 }
 
 function hasToolFailureSignal(content: string): boolean {
@@ -350,14 +378,22 @@ function messageHasStatefulToolResult(message?: ModelMessage): boolean {
   })
 }
 
-function resolveFeatures(input: ContextAttentionPolicyInput): ContextAttentionFeatures {
-  const { block, message, messageIndex, latestUserIndex, query, messageCount } = input
-  const content = message ? readContextAttentionMessageText(message) : extractText(block.content)
+function resolveFeatures(
+  input: ContextAttentionPolicyInput,
+  queryAnalysis: ContextAttentionQueryAnalysis
+): ContextAttentionFeatures {
+  const { block, message, messageIndex, latestUserIndex, messageCount } = input
+  // 文本抽取单遍：message block 的正文在 classify 阶段已抽成 block.contentText，且
+  // extractBlockText(message.content) 与本处 readContextAttentionMessageText(message) 逐字节等价
+  // （同一抽取算法），直接复用免去每块一次全量 stringify；非 message block 仍按块内容抽取。
+  const content = message
+    ? block.contentText ?? readContextAttentionMessageText(message)
+    : extractText(block.content)
   const evidenceNode = input.evidenceGraph?.nodesByBlockId.get(block.id)
-  const lexical = roundScore(lexicalSimilarity(query, content))
-  const path = roundScore(pathSimilarity(query, content))
-  const symbol = roundScore(symbolSimilarity(query, content))
-  const bm25 = roundScore(bm25LikeSimilarity(query, content))
+  const lexical = roundScore(lexicalSimilarity(queryAnalysis.tokens, queryAnalysis.mentions, content))
+  const path = roundScore(pathSimilarity(queryAnalysis.paths, content))
+  const symbol = roundScore(symbolSimilarity(queryAnalysis.symbols, content))
+  const bm25 = roundScore(bm25LikeSimilarity(queryAnalysis.bm25Tokens, content))
   const embedding = cosineSimilarity(input.queryEmbedding, block.embedding)
   const semanticSimilarity = roundScore(
     hybridSemanticSimilarity({
@@ -396,7 +432,7 @@ function resolveFeatures(input: ContextAttentionPolicyInput): ContextAttentionFe
     symbolSimilarity: symbol,
     bm25Similarity: bm25,
     embeddingSimilarity: isNull(embedding) ? null : roundScore(embedding),
-    explicitlyMentioned: hasExplicitMention(query, content),
+    explicitlyMentioned: hasExplicitMention(queryAnalysis.mentions, queryAnalysis.tokens, content),
     currentTaskEvidence:
       Boolean(block.lifecycle?.activeTask) ||
       isNotNull(messageIndex) && messageIndex >= Math.max(0, latestUserIndex - 1),
@@ -549,7 +585,8 @@ export class ContextAttentionPolicyEngine {
   public decide(input: ContextAttentionPolicyInput): ContextAttentionDecision {
     const { block, message, messageIndex, latestUserIndex } = input
     const hardRetained = isHardRetainedBlock(block, messageIndex, latestUserIndex)
-    const features = resolveFeatures(input)
+    const queryAnalysis = input.queryAnalysis ?? buildContextAttentionQueryAnalysis(input.query)
+    const features = resolveFeatures(input, queryAnalysis)
     const routingScores = resolveRoutingScores(features, hardRetained)
     const { score, breakdown } = scoreFeatures(features, hardRetained, routingScores)
 

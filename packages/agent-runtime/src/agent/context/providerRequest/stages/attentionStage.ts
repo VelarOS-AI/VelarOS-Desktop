@@ -75,12 +75,15 @@ export function runAttentionStage(params: {
   router: ContextAttentionRouter
   sessions: ContextAttentionSessionRegistry
 }): Nullable<ContextAttentionRouterResult> {
+  // 证据图挪到 mode 判定之后：router off（mode null）时白建整图后又丢弃是纯浪费，
+  // 只对真正会路由的编译建图。图仅被 router.route 消费，mode null 分支从不触达，逐字节等价。
+  const attentionMode = resolveContextAttentionRouterMode(params.input)
+  if (!attentionMode) return null
+
   const evidenceGraph = new ContextEvidenceGraphBuilder().build({
     blocks: params.blocks,
     workspaceState: params.input.workspaceState,
   })
-  const attentionMode = resolveContextAttentionRouterMode(params.input)
-  if (!attentionMode) return null
 
   const route = params.router.route({
     messages: params.messages,

@@ -309,17 +309,29 @@ export class ProviderRequestCompiler {
     )
     assertProviderRequestInvariants(input, requestFingerprint, 'compile')
 
-    const classified = attentionRoute
-      ? this.memoryOS.classify({
-          systemPrompt: input.systemPrompt,
-          messages: providerMessages,
-          toolSchemaChars: input.toolSchemaChars,
-          retrievalHandles: input.retrievalHandles,
-          activeTask: input.activeTask,
-          pinnedEvidence: input.pinnedEvidence,
-          workspaceState: input.workspaceState,
-        })
-      : initialClassified
+    // 记忆分类单遍（classify 是喂 ②③⑥ 的隐形第七 stage，收敛复用而非盲跑两遍）：
+    // classify 是「消息序列 + 系统提示 + 工具面 + 记忆输入」的纯函数。当治理管线未真正改写消息
+    // （路由未折叠任一消息 && 无保留上下文注入 && 末处结构自愈无改动）时，providerMessages 与
+    // sanitizedMessages 逐字节相同，第二次 classify 必然产出与 initialClassified 逐字节相同的块，
+    // 直接复用首遍结果。只有消息真被改写（折叠/摘要/保留注入/自愈）时才需第二次 classify 以让
+    // 预算账本对齐改写后的块正文。attentionRoute 为 null（router off）沿用原有复用行为。
+    const providerMessagesUnchanged =
+      !!attentionRoute &&
+      attentionRoute.messages === sanitizedMessages &&
+      !providerVisibleMessages.retainedMessage &&
+      providerMessages === providerVisibleMessages.messages
+    const classified =
+      !attentionRoute || providerMessagesUnchanged
+        ? initialClassified
+        : this.memoryOS.classify({
+            systemPrompt: input.systemPrompt,
+            messages: providerMessages,
+            toolSchemaChars: input.toolSchemaChars,
+            retrievalHandles: input.retrievalHandles,
+            activeTask: input.activeTask,
+            pinnedEvidence: input.pinnedEvidence,
+            workspaceState: input.workspaceState,
+          })
 
     // stage ⑥：budget 钳制（估算 + 账本 + 分配 + 决策）。
     const budget = runBudgetStage({

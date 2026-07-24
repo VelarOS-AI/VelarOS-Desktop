@@ -12,6 +12,7 @@ import {
 import { buildStructuredExcerpt } from './ContextAttentionExcerpt'
 import type { ContextAttentionBlockOutcome } from './ContextAttentionOutcomeRecorder'
 import {
+  buildContextAttentionQueryAnalysis,
   type ContextAttentionDecision,
   ContextAttentionInlineExcerptChars,
   ContextAttentionPolicyEngine,
@@ -562,6 +563,8 @@ export class ContextAttentionRouter {
     const mode = input.mode ?? 'active'
     const latestUserIndex = resolveLatestUserIndex(input.messages)
     const query = resolveQuery(input.messages, latestUserIndex)
+    // 查询侧词表单遍：query 在整轮路由内恒定，五套 query-only 词表算一次，N 个 block 复用。
+    const queryAnalysis = buildContextAttentionQueryAnalysis(query)
     const decisions = input.blocks.map((block) => {
       const messageIndex = readContextAttentionMessageIndex(block.id)
       const message = isNull(messageIndex) ? undefined : input.messages[messageIndex]
@@ -571,6 +574,7 @@ export class ContextAttentionRouter {
         messageIndex,
         latestUserIndex,
         query,
+        queryAnalysis,
         messageCount: input.messages.length,
         evidenceGraph: input.evidenceGraph,
         queryEmbedding: input.queryEmbedding,
@@ -598,7 +602,14 @@ export class ContextAttentionRouter {
         }
     const codePruningByBlockId = new Map<string, ContextCodePruningTrace>()
 
+    // 代码裁剪（含 TS AST 解析）只对 action==='handle' 的 decision 跑：codePruning 的产物只被
+    // handle 的消息改写（rewriteToolMessageWithHandle→buildToolPayloadAttentionHandle）消费——
+    // summarize 的改写（rewriteLongMessageWithSummary）不读它，inline/retain/skip/drop 不改写消息。
+    // 旧实现对每个消息 decision 都跑 AST（含 inline/retain/summarize），产物对非 handle 只进
+    // 调试 trace.metadata.codePruning（非契约字段）。契约字段（messages/ledger/decision/指纹）
+    // 逐字节不变；非 handle 的 trace codePruning 元数据不再产出（调试面，非发送内容）。
     finalDecisions.forEach((decision) => {
+      if (decision.action !== 'handle') return
       if (isNull(decision.messageIndex)) return
 
       const pruningInput = readCodePruningInput(input.messages[decision.messageIndex])
