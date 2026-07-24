@@ -294,6 +294,12 @@ flowchart TD
 > 现在保留 2 个 recent turn 让"工具结果 → 模型基于结果做决策"这一对最少完整保留一组，显著降低 long-running coding session 中失忆型重做的概率。
 > 改这个常量需要同步 `src/test/main/agent/utils/AgentHistoryHelper.test.ts` 中的 `keptRecentTurns` 期望值与 summary 内容断言。
 
+### `keepRecentTurns = 0` 的活指令保护
+
+单 conversation 超压时，`minRecentConversationsToKeep` 会被逐级放宽到 `0`（规则路径与语义路径同）。此时 `olderTurns` 包含**当前 conversation**（含最新用户指令），而 `collectVerbatimUserAnchorMessages` 只挑首个短用户目标或显式约束（且要求 `≤1200` 字、`string` content）——超长或多 part 的活指令会只剩摘要预览。
+
+修复：`keepRecentTurns = 0` 路径**无条件逐字保留最后一条 user 消息**（全文不截、原始 content 形状），追加在摘要之后（语义路径放在 `recentMessages` 尾部）。最新用户指令是下一步执行的唯一准绳，不能因超压被折进有损摘要。实现见 `HistorySummary.collectMandatoryLastUserAnchorMessage` 与 `compaction.ts` 的 `collectMandatoryLastUserAnchors`（与已逐字保留的锚去重，避免重复注入）。
+
 ## 7. 空历史兜底
 
 压缩或清洗后，如果 history 意外变空，不会直接把空数组送给模型。
