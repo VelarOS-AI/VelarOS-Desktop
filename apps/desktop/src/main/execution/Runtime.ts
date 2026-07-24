@@ -39,6 +39,7 @@ import type {
   SystemWorkspaceRootsChangedEvent,
 } from '@velaros/core/types'
 import { isScheduledTaskSessionId } from '@velaros/core/types'
+import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 import { KnowledgeContext } from '@velaros/memory'
 
@@ -163,6 +164,7 @@ function createExecutionRuntime(
   contextRetrievalService: ChatContextRetrievalService,
   chatStateStore: ChatStateStore,
   contextAttentionSessions: ContextAttentionSessionRegistry,
+  turnContextAppendHub: TurnContextAppendHub,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
@@ -194,7 +196,7 @@ function createExecutionRuntime(
   const turnHelper = new TurnRunner(toolRegistry, contextAttentionSessions)
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new PrimaryAgentProfile(skillRepository, { getToolCategoryId })
-  const browserRuntime = new ElectronBrowserRuntime()
+  const browserRuntime = new ElectronBrowserRuntime(undefined, turnContextAppendHub)
   const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
@@ -276,6 +278,7 @@ function createExecutionRuntime(
   const backgroundJobManager = new KernelBackgroundJobManager({
     stalledAfterMs: KernelBackgroundJobStalledAfterMs,
     outputStore: new InMemoryKernelBackgroundJobOutputStore(),
+    turnContextAppendHub,
     onTerminal: (job) => {
       if (!systemNotificationService) return
       systemNotificationService.send({

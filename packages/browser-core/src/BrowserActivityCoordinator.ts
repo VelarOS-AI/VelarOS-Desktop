@@ -6,7 +6,7 @@ import type {
   TurnContextDeltaSource,
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { TurnContextSessionLedgers } from '@velaros/core/utils/TurnContextLedger'
+import { type TurnContextAppendHub, TurnContextSessionLedgers } from '@velaros/core/utils/TurnContextLedger'
 
 type BrowserUserActivityWaitState = 'waiting' | 'idle'
 
@@ -15,6 +15,8 @@ interface BrowserActivityCoordinatorOptions {
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   onWaitStateChange?: (sessionId: string, state: BrowserUserActivityWaitState) => void
+  /** 可见活动写入广播总线（每宿主一个实例，由宿主装配注入）；缺省则不通知 renderer。 */
+  turnContextAppendHub?: TurnContextAppendHub
 }
 
 interface BrowserUserActivityWaitResult {
@@ -48,15 +50,17 @@ class BrowserActivityCoordinator {
   private readonly sleep: (ms: number) => Promise<void>
   private readonly onWaitStateChange?: BrowserActivityCoordinatorOptions['onWaitStateChange']
   private readonly sessions = new Map<string, BrowserActivitySessionState>()
-  private readonly turnContextLedgers = new TurnContextSessionLedgers('browser.manual-activity', {
-    maxEntries: 60,
-  })
+  private readonly turnContextLedgers: TurnContextSessionLedgers
 
   constructor(options: BrowserActivityCoordinatorOptions = {}) {
     this.idleWindowMs = options.idleWindowMs ?? DefaultIdleWindowMs
     this.now = options.now ?? (() => Date.now())
     this.sleep = options.sleep ?? ((ms) => TimerScope.sleep(ms))
     this.onWaitStateChange = options.onWaitStateChange
+    this.turnContextLedgers = new TurnContextSessionLedgers('browser.manual-activity', {
+      maxEntries: 60,
+      appendHub: options.turnContextAppendHub,
+    })
   }
 
   public recordUserActivity(input: BrowserUserActivityEvent): void {

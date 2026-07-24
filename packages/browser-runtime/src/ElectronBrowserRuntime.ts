@@ -107,6 +107,7 @@ import {
   resolveBrowserSearchFallbackUrl,
 } from '@velaros/core/utils/BrowserAddressHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { BrowserInteractionEngine } from './BrowserInteractionEngine'
@@ -271,9 +272,15 @@ class ElectronBrowserRuntime {
     this.interaction
   )
   /** 用户与模型浏览器操作协调器。 */
-  private readonly activityCoordinator = new BrowserActivityCoordinator()
+  private readonly activityCoordinator: BrowserActivityCoordinator
 
-  constructor(options: ElectronBrowserRuntimeOptions = {}) {
+  constructor(
+    options: ElectronBrowserRuntimeOptions = {},
+    turnContextAppendHub?: TurnContextAppendHub
+  ) {
+    // 可见活动写入广播总线由宿主装配注入（每宿主一个实例）；不并入 options 回调袋，
+    // 避免经 setOptions/setCallbacks 反复重放这个构造期单例依赖。
+    this.activityCoordinator = new BrowserActivityCoordinator({ turnContextAppendHub })
     this.createPageDriver = options.createPageDriver ?? createElectronWebContentsBrowserPageDriver
     this.externalBrowserLauncher =
       options.externalBrowserLauncher ?? new CdpExternalBrowserLauncher()

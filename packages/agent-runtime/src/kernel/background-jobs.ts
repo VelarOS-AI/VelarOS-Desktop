@@ -3,7 +3,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { logRuntime } from '@velaros/core/logger'
 import type { TurnContextDeltaSource } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-import { TurnContextSessionLedgers } from '@velaros/core/utils/TurnContextLedger'
+import { type TurnContextAppendHub, TurnContextSessionLedgers } from '@velaros/core/utils/TurnContextLedger'
 
 export type KernelBackgroundJobStatus = 'running' | 'completed' | 'failed' | 'cancelled'
 
@@ -25,6 +25,8 @@ export interface KernelBackgroundJobManagerOptions {
   outputMaxChars?: number
   outputStore?: KernelBackgroundJobOutputStore
   onTerminal?: (job: KernelBackgroundJob) => void
+  /** task.lifecycle 可见 delta 的写入广播总线（每宿主一个实例，由宿主装配注入）；缺省则不通知 renderer。 */
+  turnContextAppendHub?: TurnContextAppendHub
 }
 
 export interface KernelBackgroundJob {
@@ -103,7 +105,7 @@ class KernelBackgroundJobManager {
   private readonly outputStoreErrorByJob = new Map<string, string>()
   private readonly outputStoreDisabledJobs = new Set<string>()
   private readonly cancelHandlerByJob = new Map<string, (job: KernelBackgroundJob) => void>()
-  private readonly turnContextLedgers = new TurnContextSessionLedgers('task.lifecycle')
+  private readonly turnContextLedgers: TurnContextSessionLedgers
   private readonly waiters = new Set<() => void>()
   private readonly timers = new TimerScope({ name: 'KernelBackgroundJobManager' })
   private readonly now: () => number
@@ -116,6 +118,9 @@ class KernelBackgroundJobManager {
   private nextId = 1
 
   constructor(options: KernelBackgroundJobManagerOptions = {}) {
+    this.turnContextLedgers = new TurnContextSessionLedgers('task.lifecycle', {
+      appendHub: options.turnContextAppendHub,
+    })
     this.now = options.now ?? (() => Date.now())
     this.stalledAfterMs = Math.max(0, Math.floor(options.stalledAfterMs ?? 0))
     this.terminalJobTtlMs = normalizeTerminalJobTtlMs(options.terminalJobTtlMs)

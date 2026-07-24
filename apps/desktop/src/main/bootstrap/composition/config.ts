@@ -3,6 +3,7 @@ import { BrowserWindow, Notification } from 'electron'
 import { ContextAttentionSessionRegistry } from '@velaros/agent-runtime'
 import { appResourceRuntime } from '@velaros/core'
 import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
+import { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
@@ -60,9 +61,19 @@ export function assembleConfigFoundation() {
   const contextAttentionSessions = new ContextAttentionSessionRegistry({
     replayRecorderFactory: createContextAttentionReplayRecorderFactory(),
   })
+  // 环境回合上下文可见写入广播总线：各领域账本（workspace/browser/task）经此实例广播 append，
+  // 聊天门面订阅后按会话防抖通知 renderer 重新 peek。状态收进实例（替代旧模块级全局 Set），
+  // 多宿主同进程装配各持一份、互不串会话/串宿主。
+  const turnContextAppendHub = new TurnContextAppendHub()
   // 资源插件运行时状态先于任何 resolver 使用方注册：
   // 用户安装根参与扫描、持久化的停用集立即生效（消费方走各 resolver 的 resolve() 收口）。
   appResourceRuntime.registerExtraResourceRoots([storagePathService.getPluginResourcesDir()])
   appResourceRuntime.setDisabledPlugins(configService.getDisabledAppResourcePlugins())
-  return { configStore, configService, contextAttentionSessions, systemNotificationService }
+  return {
+    configStore,
+    configService,
+    contextAttentionSessions,
+    turnContextAppendHub,
+    systemNotificationService,
+  }
 }

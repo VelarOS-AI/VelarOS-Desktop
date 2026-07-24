@@ -6,6 +6,7 @@ import type {
   TurnContextDeltaSource,
   WorkbenchReportAgentWorkspaceSignalsRequest,
 } from '@velaros/core/types'
+import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 
 import type { WorkspaceCollaborationCoordinator } from '../../collaboration'
 import type { WorkspaceRootService } from '../Roots'
@@ -25,7 +26,7 @@ import {
  * - 模型轮次排空触达到编码会话，并构建提示用线索。
  */
 class WorkspaceAgentSignalsCoordinator {
-  private readonly store = new WorkspaceAgentSignalsStore()
+  private readonly store: WorkspaceAgentSignalsStore
   private readonly watcher: WorkspaceFilesystemWatcher
 
   constructor(
@@ -33,7 +34,9 @@ class WorkspaceAgentSignalsCoordinator {
     trackNewFiles: TrackWorkspaceNewFiles,
     notifyFilesChanged: NotifyWorkspaceFilesChanged,
     private readonly collaborationCoordinator?: WorkspaceCollaborationCoordinator,
+    turnContextAppendHub?: TurnContextAppendHub,
   ) {
+    this.store = new WorkspaceAgentSignalsStore(turnContextAppendHub)
     this.watcher = new WorkspaceFilesystemWatcher(
       workspaceRootService,
       this.store,

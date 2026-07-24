@@ -2,7 +2,7 @@ import { BrowserWindow } from 'electron'
 
 import { AgentPermissionPolicy, type ChatContextRetrievalService, ChatMessageHelper } from '@velaros/agent-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { onTurnContextAppend } from '@velaros/core/utils/TurnContextLedger'
+import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
@@ -44,6 +44,7 @@ export function assembleChat(deps: {
   activeContextStore: ActiveContextStore
   contextRetrievalService: ChatContextRetrievalService
   sessionSearchService: SessionSearchService
+  turnContextAppendHub: TurnContextAppendHub
 }) {
   const {
     executionRuntime,
@@ -57,6 +58,7 @@ export function assembleChat(deps: {
     activeContextStore,
     contextRetrievalService,
     sessionSearchService,
+    turnContextAppendHub,
   } = deps
 
   const turnContextFanIn = new ChatTurnContextFanIn()
@@ -84,7 +86,7 @@ export function assembleChat(deps: {
   // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
   const turnContextChangedTimers = new TimerScope({ name: 'TurnContextChangedBroadcast' })
   const turnContextChangedPendingSessions = new Set<string>()
-  onTurnContextAppend((sessionId) => {
+  turnContextAppendHub.subscribe((sessionId) => {
     if (turnContextChangedPendingSessions.has(sessionId)) return
     turnContextChangedPendingSessions.add(sessionId)
     turnContextChangedTimers.after(

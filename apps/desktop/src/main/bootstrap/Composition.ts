@@ -72,8 +72,13 @@ class MainComposition {
     const deploymentConfiguration = this.deploymentConfiguration
 
     // Phase 0：配置与横向基础单例（配置服务 / 注意力会话注册处 / 系统通知）。
-    const { configStore, configService, contextAttentionSessions, systemNotificationService } =
-      assembleConfigFoundation()
+    const {
+      configStore,
+      configService,
+      contextAttentionSessions,
+      turnContextAppendHub,
+      systemNotificationService,
+    } = assembleConfigFoundation()
 
     // Phase 1：账号 + 云端 + 托管资源插件（共享可变绑定收进此域，惰性只读经 getter 暴露）。
     const account = assembleAccount({ configService, deploymentConfiguration })
@@ -93,6 +98,7 @@ class MainComposition {
           projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
         }
       },
+      turnContextAppendHub,
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
     const memoryRuntime = createMemoryRuntime()
@@ -130,6 +136,7 @@ class MainComposition {
       contextRetrievalService,
       chatStateStore,
       contextAttentionSessions,
+      turnContextAppendHub,
       systemNotificationService
     )
     executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
@@ -175,6 +182,7 @@ class MainComposition {
       activeContextStore,
       contextRetrievalService,
       sessionSearchService,
+      turnContextAppendHub,
     })
 
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。

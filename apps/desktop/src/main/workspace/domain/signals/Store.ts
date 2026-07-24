@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { isEmpty } from '@velaros/core'
 import type { TurnContextAnchor, TurnContextSourcePeekInput } from '@velaros/core/types'
 import {
+  type TurnContextAppendHub,
   type TurnContextLedgerPeekResult,
   TurnContextSessionLedgers,
 } from '@velaros/core/utils/TurnContextLedger'
@@ -45,13 +46,24 @@ class WorkspaceAgentSignalsStore {
   >()
 
   // ─── 环境回合上下文账本（delta 在写入点一次性定稿，peek 纯内存） ─────────────
-  private readonly turnContextLedgers: Record<WorkspaceTurnContextSourceId, TurnContextSessionLedgers> = {
-    'workspace.editor-focus': new TurnContextSessionLedgers('workspace.editor-focus'),
-    'workspace.editor-selection': new TurnContextSessionLedgers('workspace.editor-selection'),
-    'workspace.filesystem-touches': new TurnContextSessionLedgers('workspace.filesystem-touches'),
-  }
+  private readonly turnContextLedgers: Record<WorkspaceTurnContextSourceId, TurnContextSessionLedgers>
   /** 会话最近上报过编辑器信号的根，供 anchors 反查快照。 */
   private readonly lastEditorRootBySession = new Map<string, string>()
+
+  /** 可见写入广播总线由宿主装配注入（每宿主一个实例）；缺省则不通知 renderer。 */
+  constructor(turnContextAppendHub?: TurnContextAppendHub) {
+    this.turnContextLedgers = {
+      'workspace.editor-focus': new TurnContextSessionLedgers('workspace.editor-focus', {
+        appendHub: turnContextAppendHub,
+      }),
+      'workspace.editor-selection': new TurnContextSessionLedgers('workspace.editor-selection', {
+        appendHub: turnContextAppendHub,
+      }),
+      'workspace.filesystem-touches': new TurnContextSessionLedgers('workspace.filesystem-touches', {
+        appendHub: turnContextAppendHub,
+      }),
+    }
+  }
 
   private normalizeRoot(rootPath: string): string {
     return resolve(rootPath.trim())

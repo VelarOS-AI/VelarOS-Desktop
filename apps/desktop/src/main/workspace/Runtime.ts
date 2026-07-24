@@ -5,6 +5,7 @@ import { BrowserWindow } from 'electron'
 
 import { isObject, isString,Log } from '@velaros/core'
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
+import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
@@ -40,6 +41,8 @@ const log = Log.tag('createWorkspaceRuntime')
 
 interface CreateWorkspaceRuntimeOptions {
   onWorkspaceFilesChanged?: (event: SystemWorkspaceFilesChangedEvent) => void
+  /** 环境回合上下文可见写入广播总线（每宿主一个实例，由 composition 注入）。 */
+  turnContextAppendHub?: TurnContextAppendHub
 }
 
 type WorkspaceFilesChangedEventPayload = Omit<SystemWorkspaceFilesChangedEvent, 'kind'>
@@ -180,6 +183,7 @@ function createWorkspaceRuntime(
     async () => undefined,
     notifyWorkspaceFilesChanged,
     workspaceCollaborationCoordinator,
+    options.turnContextAppendHub,
   )
   workspaceAgentSignals.start()
 
