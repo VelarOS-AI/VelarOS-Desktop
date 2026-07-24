@@ -1,17 +1,18 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
+import { useInterval } from 'ahooks'
 
+import { isPresent, optionalWhenLazy } from '@velaros/core'
+import { renderChatNoticeToneIcon, StyleUtils } from '@velaros/ui'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
+import { useConversationI18n } from '../i18n'
 import {
   type ChatInlineNoticeMeta,
   type ChatInlineNoticeRuntimeSource,
   getChatInlineNoticeMeta,
-} from '@velaros/conversation-ui'
-import { isPresent,optionalWhenLazy } from '@velaros/core'
-import { renderChatNoticeToneIcon, StyleUtils } from '@velaros/ui'
-import { Text } from '@velaros/ui/primitives/display/Text'
+} from '../status/chatStatus'
 
-import { VelarSailMark } from '@components/brand'
-import { useInterval } from '@hooks/generic'
-import { useI18n } from '@/i18n'
+import { VelarSailMark } from './VelarSailMark'
 
 import styles from './MessageBubble.module.css'
 
@@ -24,7 +25,7 @@ function InlineRuntimeNoticeInner({
   notice: ChatInlineNoticeMeta
   runtimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
 }): ReactElement {
-  const { locale } = useI18n()
+  const { locale } = useConversationI18n()
   const [clock, setClock] = useState(() => Date.now())
   const shouldRefreshRunningNotice =
     notice.tone === 'running' && runtimeSource?.runtime.status === 'running'

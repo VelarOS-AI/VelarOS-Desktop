@@ -33,7 +33,15 @@
   `getChatNoticeMeta` / `getChatInlineNoticeMeta`）；接收 `locale` + 运行态窄投影 `ChatStatusRuntime`。
 - `@velaros/conversation-ui/render-slots` — 管线黑名单卡件的注入面 `ConversationRenderSlots`
   （§12.9 封闭有限具名集合）+ `ConversationRenderSlotsProvider` / `useConversationRenderSlots`；
-  宿主在装配点提供 desktop 卡件实现。
+  宿主在装配点提供 desktop 卡件实现。pass-3b1 追加两个 slot：`messageContentBlock`（**过渡件**，
+  AssistantMessageSegments 经它分发单块渲染到宿主 `MessageContentBlock`，3b2 分发器入包后退役）与
+  `messageFileChangeSummary`（**永久**，viewmodel 触达 rendererIpc 留宿主）。
+- 根门面（`.`）新增（pass-3b1）：气泡族 `MessageBubble`（+ User/Assistant 气泡、Segments、Footer、
+  StatusMarker、InlineRuntimeNotice、UserAttachmentGallery，内部件不进门面）、消息动作行、渲染模型
+  `messageBubbleRenderModel` / 成本估算 / 动作项 / 思考翻译 / live-text 纯 util、品牌帆标 `VelarSailMark`；
+  以及 blocks **hook 注入面** `ConversationBlockHooks`（`useMessageActionView` 把宿主 message-action
+  viewmodel 以 hook 形式反转进 AssistantMessageBubble）+ `ConversationBlockHooksProvider`。运行标记
+  渲染切片走 `ConversationRunMarkerView` 投影，宿主完整 `ChatMessageRunMarker` 结构超型可赋值。
 - `@velaros/conversation-ui/artifacts` — HTML 制品渲染件（`HtmlArtifactBlock` 沙箱预览 + 源码视图）；
   重件经此子路径按需 lazy 加载，不进根门面（避免任意 root import 预载沙箱）。
 - `@velaros/conversation-ui/html-preview` — 沙箱 iframe 预览簇（`HtmlPreviewFrame` / `HtmlPreviewToolbar` /
@@ -60,9 +68,9 @@ import { ConversationLocalizationProvider, useConversationI18n } from '@velaros/
 
 - **两套平行折叠卡机制**：`ToolDisclosureCard`（@velaros/ui）vs `RichToolOutputCard`
   （tool-render 富卡壳）——本批不合并，随包走后作为包内 backlog。
-- **tool-render / cards / blocks / shell 四原子**待入包（抽取地图批 5 步骤 2–5）。阻塞点：
-  CSS module 从平行 `@/styles` 树 `git mv` 回组件同居；border-zone 纯 util 移入包并由 desktop
-  反向消费；`MessageContentBlock` / `AssistantMessageBubble` / `ChatConversationPane` 硬 import 的
+- **tool-render / cards / blocks 三原子已入包**（tool-render pass-1/1.5/2/3a，气泡+动作+模型 pass-3b1）；
   黑名单件（`FlaggedTaskSuggestionCard` / `ScheduledTaskProposalCard` /
-  `CapabilityAutoApprovalNoticeCard` / `BrowserScreenshotGroup` / `WorkerThreadPanel`）改注入
-  render-slot。
+  `CapabilityAutoApprovalNoticeCard` / `BrowserScreenshotGroup` / `WorkerThreadPanel`）已改注入
+  render-slot。**待续（3b2）**：markdown 分发器 `MessageContentBlock` / `MessageMarkdownBlocks` 入包，
+  届时 `messageContentBlock` 过渡 slot 退役、auto-translate config 端口随之落地；shell 収口件
+  `ChatConversationPane` 走 ConversationActionPort。

@@ -18,6 +18,13 @@ import {
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import {
+  getStreamingThinkingDisplayText,
+  getThinkingBlockDisplayText,
+  getThinkingTranslationButtonKind,
+  MessageStatusMarker,
+  shouldAutoTranslateThinkingBlock,
+} from '@velaros/conversation-ui'
+import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
   getNextVisibleCodeBlockLines,
@@ -42,21 +49,14 @@ import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 
-import { MessageStatusMarker } from '@components/chat/conversation/bubbles/MessageStatusMarker'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageMarkdownComponents } from '@hooks/chat/messages/useMessageMarkdownComponents'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import {
-  getStreamingThinkingDisplayText,
-  getThinkingBlockDisplayText,
-  getThinkingTranslationButtonKind,
-  shouldAutoTranslateThinkingBlock,
-} from '@utils/chat/thinkingTranslation.utils'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'

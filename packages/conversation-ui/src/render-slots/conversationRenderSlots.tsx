@@ -1,7 +1,9 @@
 import { createContext, type ReactElement, type ReactNode, useContext } from 'react'
 
-import type { ContentBlock } from '@velaros/core/types'
+import type { ChatMessage, ContentBlock, UserActionCardResult } from '@velaros/core/types'
 
+import type { FileChangeSummaryListEntry } from '../cards/FileChangeSummaryList'
+import type { ConversationRunMarkerView } from '../projection'
 import type { ConversationWorkerThread } from '../projection/conversationWorkerThread'
 
 /**
@@ -37,6 +39,47 @@ export interface ConversationRenderSlots {
     selectedThreadId?: Nullable<string>
     onOpenThread?: (threadId: string) => void
   }) => Nullable<ReactElement>
+  /**
+   * 单块内容分发器（宿主 `MessageContentBlock`）——**过渡件**：blocks pass-3b1 让 AssistantMessageSegments
+   * 经此 slot 分发单块渲染，避免硬 import 宿主的 markdown/tool/卡片分发树。分发器本体（MessageContentBlock +
+   * MessageMarkdownBlocks）在 3b2 入包后本 slot 退役，届时 AssistantMessageSegments 直接消费包内分发器。
+   * runMarker 走窄投影 `ConversationRunMarkerView`；宿主 slot 实现内 cast 回全型（运行时对象是全的,安全）。
+   */
+  messageContentBlock: (props: {
+    block: ContentBlock
+    isStreaming: boolean
+    autoCollapseThinking?: boolean
+    animateStreamingText: boolean
+    sessionId: string
+    messageId: string
+    runMarker?: Nullable<ConversationRunMarkerView>
+    planUpdateIndex?: number
+    blockIndex?: number
+    formatPathForDisplay?: (path: string) => string
+    onOpenBrowserLink?: (url: string) => void | Promise<void>
+    onOpenWorkspacePath?: (path: string) => unknown
+    activeUserActionCardIds?: readonly string[]
+    onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
+    consumedScheduledTaskProposalIds?: ReadonlySet<string>
+    onScheduledTaskProposalConsumed?: (proposalId: string) => void
+    onTranslateThinkingBlock?: (request: {
+      messageId: string
+      blockIndex: number
+      text: string
+    }) => Promise<void>
+  }) => Nullable<ReactElement>
+  /**
+   * 消息文件变更汇总（宿主 `MessageFileChangeSummary`，**永久** slot）——viewmodel 触达 rendererIpc
+   * （文件预览/回滚）留宿主。runMarker 走窄投影，宿主实现内读全型 workspaceCheckpointDiff。
+   */
+  messageFileChangeSummary: (props: {
+    message: ChatMessage
+    runMarker?: Nullable<ConversationRunMarkerView>
+    sessionId: string
+    formatPathForDisplay?: (path: string) => string
+    onOpenEntry?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+    onReviewEntries?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  }) => Nullable<ReactElement>
 }
 
 /** 浏览器截图组展示模式（渲染侧单源，desktop 组件消费此定义）。 */
@@ -50,6 +93,8 @@ const defaultConversationRenderSlots: ConversationRenderSlots = {
   flaggedTaskSuggestion: () => null,
   browserScreenshotGroup: () => null,
   workerThreadPanel: () => null,
+  messageContentBlock: () => null,
+  messageFileChangeSummary: () => null,
 }
 
 const ConversationRenderSlotsContext = createContext<ConversationRenderSlots>(

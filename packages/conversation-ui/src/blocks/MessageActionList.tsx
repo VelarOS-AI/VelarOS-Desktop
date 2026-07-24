@@ -1,15 +1,16 @@
 import { memo, type ReactElement } from 'react'
 
-import { MessageActionRow } from '@components/chat/conversation/actions/MessageActionRow'
-import type { ChatMessageActionRowViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
+import type { ConversationMessageActionRow } from '../projection'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import { MessageActionRow } from './MessageActionRow'
+
+import styles from './MessageBubble.module.css'
 
 function MessageActionListInner({
   rows,
   revealLabel,
 }: {
-  rows: ChatMessageActionRowViewModel[]
+  rows: ConversationMessageActionRow[]
   revealLabel: string
 }): Nullable<ReactElement> {
   if (!rows.length) return null

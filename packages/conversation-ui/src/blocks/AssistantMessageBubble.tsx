@@ -1,43 +1,49 @@
 import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
-import {
-  type ChatInlineNoticeMeta,
-  type ChatInlineNoticeRuntimeSource,
-  useConversationRenderSlots,
-} from '@velaros/conversation-ui'
-import {
-  buildToolRenderSegments,
-  isToolActivitySummaryExcludedToolCall,
-  type ToolActivitySummaryExclusionPredicate,
-} from '@velaros/conversation-ui'
-import { getLatestPlanToolCallId } from '@velaros/conversation-ui'
-import {
-  AssistantProviderArtifactGroup,
-  hasVisibleAssistantProviderArtifacts,
-} from '@velaros/conversation-ui'
-import {
-  hasVisibleToolModelImages,
-  ToolModelImageGroup,
-} from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import type {
   ChatMessage,
   ChatProviderId,
   ContentBlock,
+  ModelPricingCatalog,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 import { StyleUtils } from '@velaros/ui'
 
-import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
-import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
-import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
-import { InlineRuntimeNotice } from '@components/chat/conversation/bubbles/InlineRuntimeNotice'
-import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
+import type { FileChangeSummaryListEntry } from '../cards/FileChangeSummaryList'
+import { useConversationI18n } from '../i18n'
+import type { ConversationTurnContextView } from '../projection'
+import {
+  type BrowserScreenshotDisplayMode,
+  useConversationRenderSlots,
+} from '../render-slots'
+import {
+  type ChatInlineNoticeMeta,
+  type ChatInlineNoticeRuntimeSource,
+} from '../status/chatStatus'
+import { getLatestPlanToolCallId } from '../tool-render/plan/planToolBlock'
+import {
+  buildToolRenderSegments,
+  isToolActivitySummaryExcludedToolCall,
+  type ToolActivitySummaryExclusionPredicate,
+} from '../tool-render/toolCallRenderGrouping'
+
+import { AssistantMessageFooter } from './AssistantMessageFooter'
+import { AssistantMessageSegments } from './AssistantMessageSegments'
+import {
+  AssistantProviderArtifactGroup,
+  hasVisibleAssistantProviderArtifacts,
+} from './AssistantProviderArtifactGroup'
+import { hasVisibleBrowserScreenshots } from './browserScreenshotPresence'
+import { useChatThinkingVisibility } from './chatThinkingVisibility'
+import { useConversationBlockHooks } from './conversationBlockHooks'
+import { InlineRuntimeNotice } from './InlineRuntimeNotice'
+import { MessageActionList } from './MessageActionList'
 import {
   buildMessageRenderSegments,
+  type ConversationMessageRunMarker,
   extractMessageText,
   getLastTextSegmentKey,
   getStreamingTextSegmentKey,
@@ -45,26 +51,18 @@ import {
   type GoalCompletionActivitySummary,
   hasVisibleSegmentContent,
   shouldShowAssistantGeneratedArtifacts,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
+} from './messageBubbleRenderModel'
+import { estimateAssistantMessageCost } from './messageCostEstimate'
 import {
-  type BrowserScreenshotDisplayMode,
-  hasVisibleBrowserScreenshots,
-} from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import { useChatThinkingVisibility } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
-import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
-import type {
-  ChatMessageRunMarker,
-  ChatTurnContextSnapshot,
-} from '@hooks/chat/runtime/models/chatTypes'
-import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
-import { useI18n } from '@/i18n'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+  hasVisibleToolModelImages,
+  ToolModelImageGroup,
+} from './ToolModelImageGroup'
 
 import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
-const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+const EmptyRuntimeCostContexts: ConversationTurnContextView[] = []
 
 function createPlanAwareToolActivityExclusionPredicate(
   latestMessagePlanToolCallId: Nullable<string>
@@ -99,6 +97,7 @@ export function AssistantMessageBubble({
   workspaceRoots = EmptyWorkspaceRoots,
   canShowFileChangeSummary = true,
   billingModel = null,
+  pricingCatalog = null,
   runtimeCostContexts = EmptyRuntimeCostContexts,
   goalCompletionSummary = null,
   activityLeadingElement = null,
@@ -116,7 +115,7 @@ export function AssistantMessageBubble({
   sessionId: string
   questionMessage?: LooseOptional<ChatMessage>
   isStreaming?: boolean
-  runMarker?: LooseOptional<ChatMessageRunMarker>
+  runMarker?: LooseOptional<ConversationMessageRunMarker>
   inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
@@ -132,7 +131,8 @@ export function AssistantMessageBubble({
     provider: ChatProviderId
     model: string
   }>
-  runtimeCostContexts?: ChatTurnContextSnapshot[]
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
+  runtimeCostContexts?: ConversationTurnContextView[]
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   activityLeadingElement?: LooseOptional<ReactElement>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
@@ -148,9 +148,9 @@ export function AssistantMessageBubble({
     text: string
   }) => Promise<void>
 }): Nullable<ReactElement> {
-  const { t, locale } = useI18n()
+  const { t, locale } = useConversationI18n()
   const showThinkingProcess = useChatThinkingVisibility()
-  const { catalog: pricingCatalog } = useModelPricing()
+  const { useMessageActionView } = useConversationBlockHooks()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const blockIndexByRef = useMemo(() => {
     const nextBlockIndexByRef = new Map<ContentBlock, number>()
@@ -196,7 +196,7 @@ export function AssistantMessageBubble({
     formatPathForDisplay: formatMessagePathForDisplay,
     hasActionItems,
     openPathInLight,
-  } = useChatMessageActionViewModel({
+  } = useMessageActionView({
     activeWorkspaceRoot,
     message,
     onOpenWorkspacePath,
@@ -343,16 +343,16 @@ export function AssistantMessageBubble({
             renderAfterToolCall={renderAfterToolCall}
           />
 
-          {canShowFileChangeSummary && showGeneratedArtifacts && (
-            <MessageFileChangeSummary
-              message={message}
-              runMarker={runMarker}
-              sessionId={sessionId}
-              formatPathForDisplay={formatMessagePathForDisplay}
-              onOpenEntry={onOpenFileChange}
-              onReviewEntries={onReviewFileChanges}
-            />
-          )}
+          {canShowFileChangeSummary &&
+            showGeneratedArtifacts &&
+            slots.messageFileChangeSummary({
+              message,
+              runMarker,
+              sessionId,
+              formatPathForDisplay: formatMessagePathForDisplay,
+              onOpenEntry: onOpenFileChange,
+              onReviewEntries: onReviewFileChanges,
+            })}
 
           {hasActionItems && showGeneratedArtifacts && (
             <MessageActionList rows={actionRows} revealLabel={t('chat.openContainingFolder')} />

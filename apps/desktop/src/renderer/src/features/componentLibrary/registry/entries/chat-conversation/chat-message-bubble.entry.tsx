@@ -12,8 +12,8 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Chat Conversation',
-    source: '@components/chat/conversation/bubbles/MessageBubble',
-    origin: 'components/chat/conversation',
+    source: '@velaros/conversation-ui',
+    origin: 'packages/conversation-ui/src/blocks',
     exampleMode: 'fixture',
     usage:
       'Use as the visible contract for user and assistant message states: attachments, tool activity, streaming and inline status.',

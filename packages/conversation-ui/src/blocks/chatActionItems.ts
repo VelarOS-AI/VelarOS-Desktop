@@ -1,26 +1,9 @@
-import { isBlank, isBoolean,isPlainObject, isString, isTrue, optionalWhen } from '@velaros/core'
+import { isBlank, isBoolean, isPlainObject, isString, isTrue, optionalWhen } from '@velaros/core'
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
-import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
-
-export interface ChatActionItem {
-  key: string
-  kind: 'file'
-  action:
-    | 'created'
-    | 'written'
-    | 'modified'
-    | 'deleted'
-    | 'moved'
-    | 'opened'
-    | 'revealed'
-    | 'log'
-    | 'file'
-  title: string
-  detail?: string
-  openPath?: string
-}
+import type { ConversationActionItem } from '../projection'
+import { isCommandToolName, isFileChangeToolName } from '../tool-render/toolActivityPredicates'
 
 function normalizePathCandidate(value: any): Nullable<string> {
   if (!isString(value)) return null
@@ -46,10 +29,10 @@ function readObjectValue(record: Record<string, any>, key: string): any {
 
 function buildFileActionItem(
   key: string,
-  action: ChatActionItem['action'],
+  action: ConversationActionItem['action'],
   path: string,
   openPath?: string
-): ChatActionItem {
+): ConversationActionItem {
   const title = getPathLabel(path)
 
   return {
@@ -62,15 +45,15 @@ function buildFileActionItem(
   }
 }
 
-function normalizeActionPathKey(item: ChatActionItem): string {
+function normalizeActionPathKey(item: ConversationActionItem): string {
   return platformCompatibility
     .normalizePathTextForComparison(item.openPath ?? item.detail ?? item.title)
     .toLowerCase()
 }
 
 function shouldPreferIncomingActionItem(
-  existing: ChatActionItem,
-  incoming: ChatActionItem
+  existing: ConversationActionItem,
+  incoming: ConversationActionItem
 ): boolean {
   if (existing.action === 'file' && incoming.action === 'opened') return false
 
@@ -80,8 +63,8 @@ function shouldPreferIncomingActionItem(
 }
 
 function shouldMergeActionItemsForSamePath(
-  existing: ChatActionItem,
-  incoming: ChatActionItem
+  existing: ConversationActionItem,
+  incoming: ConversationActionItem
 ): boolean {
   return (
     (existing.action === 'file' && incoming.action === 'opened') ||
@@ -90,9 +73,9 @@ function shouldMergeActionItemsForSamePath(
 }
 
 function mergeActionItemsForSamePath(
-  existing: ChatActionItem,
-  incoming: ChatActionItem
-): ChatActionItem {
+  existing: ConversationActionItem,
+  incoming: ConversationActionItem
+): ConversationActionItem {
   const preferred = shouldPreferIncomingActionItem(existing, incoming) ? incoming : existing
   const fallback = preferred === existing ? incoming : existing
 
@@ -102,7 +85,7 @@ function mergeActionItemsForSamePath(
   }
 }
 
-function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
+function extractActionItemsFromTool(block: ToolCallBlock): ConversationActionItem[] {
   if (!isPlainObject(block.result)) return []
 
   const result = block.result
@@ -166,8 +149,8 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
   }
 }
 
-export function extractChatActionItems(message: Pick<ChatMessage, 'blocks'>): ChatActionItem[] {
-  const items = new Map<string, ChatActionItem>()
+export function extractChatActionItems(message: Pick<ChatMessage, 'blocks'>): ConversationActionItem[] {
+  const items = new Map<string, ConversationActionItem>()
   const itemKeysByPath = new Map<string, string>()
 
   for (const block of message.blocks) {

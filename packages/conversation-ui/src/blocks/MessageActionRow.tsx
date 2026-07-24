@@ -1,33 +1,33 @@
 import { type KeyboardEvent, memo, type ReactElement } from 'react'
 import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 
-import { optionalWhen,optionalWhenLazy } from '@velaros/core'
+import { optionalWhen, optionalWhenLazy } from '@velaros/core'
 import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
 
-import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
+import type { ConversationActionItem } from '../projection'
 
 import styles from './MessageActionRow.module.css'
 
 interface MessageActionRowProps {
-  item: ChatActionItem
+  item: ConversationActionItem
   displayTitle?: string
-  onClick?: (item: ChatActionItem) => void
-  onReveal?: (item: ChatActionItem) => void
+  onClick?: (item: ConversationActionItem) => void
+  onReveal?: (item: ConversationActionItem) => void
   revealLabel?: string
 }
 
 const cx = StyleUtils.bindCx(styles)
 const ActionFileIconColor = 'var(--icon-fg)'
 
-function getActionFileName(item: ChatActionItem): string {
+function getActionFileName(item: ConversationActionItem): string {
   return item.openPath ?? item.detail ?? item.title
 }
 
-function getActionIcon(item: ChatActionItem): ReactElement {
+function getActionIcon(item: ConversationActionItem): ReactElement {
   return item.action === 'log' ? (
     <TerminalWindowIcon size={14} weight="duotone" />
   ) : (
@@ -40,7 +40,7 @@ function getActionIcon(item: ChatActionItem): ReactElement {
   )
 }
 
-function getFileKindClass(item: ChatActionItem): Nullable<keyof typeof styles> {
+function getFileKindClass(item: ConversationActionItem): Nullable<keyof typeof styles> {
   if (item.action === 'log') return null
 
   switch (getFilePresentationKind({ fileName: getActionFileName(item) })) {

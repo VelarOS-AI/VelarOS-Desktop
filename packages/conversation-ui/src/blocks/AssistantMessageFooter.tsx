@@ -7,8 +7,8 @@ import {
   MessageCopyButton,
   MessageCostEstimate,
   MessageTimestamp,
-} from '@components/chat/conversation/actions/MessageBubbleActions'
-import type { MessageCostEstimate as MessageCostEstimateValue } from '@utils/chat/messageCostEstimate.utils'
+} from './MessageBubbleActions'
+import type { MessageCostEstimate as MessageCostEstimateValue } from './messageCostEstimate'
 
 import styles from './MessageBubble.module.css'
 

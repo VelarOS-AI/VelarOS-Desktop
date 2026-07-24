@@ -20,6 +20,7 @@ import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactori
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import type { I18nContextValue } from '@/i18n'
 import { useI18n } from '@/i18n'
+import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 type Translate = I18nContextValue['t']
 
@@ -114,6 +115,9 @@ function buildStreamingAssistantMessage(t: Translate): ChatMessage {
 
 export function ChatConversationMessageStatesExample(): ReactElement {
   const { t } = useI18n()
+  // MessageBubble 的成本估算从 pricingCatalog prop 取（包件不直依宿主 ModelPricingContext）；
+  // 预览运行时已挂 ModelPricingProvider，展位保留完成态成本展示。
+  const { catalog: pricingCatalog } = useModelPricing()
   const userMessage = buildUserMessage(t)
   const completedAssistantMessage = buildCompletedAssistantMessage(t)
   const streamingAssistantMessage = buildStreamingAssistantMessage(t)
@@ -136,6 +140,7 @@ export function ChatConversationMessageStatesExample(): ReactElement {
             provider: 'openai',
             model: 'gpt-5.4',
           }}
+          pricingCatalog={pricingCatalog}
           runtimeCostContexts={[]}
         />
         <MessageBubble

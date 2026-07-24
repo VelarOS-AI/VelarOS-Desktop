@@ -2,7 +2,7 @@ import { type ReactElement } from 'react'
 
 import { StyleUtils } from '@velaros/ui'
 
-import { VelarSailMark } from '@components/brand/VelarSailMark'
+import { VelarSailMark } from '@components/brand'
 import { useI18n } from '@/i18n'
 
 export type StartupIntroProps = {

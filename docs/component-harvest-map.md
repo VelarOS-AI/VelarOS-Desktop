@@ -353,3 +353,41 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   ChatSkillPreviewPanel + useMessageMarkdownComponents + MessageMarkdownBlocks;`@utils/markdown` 死 barrel 行删;README 补 export。
 - **门全绿**:typecheck 双侧 0 / lint 我域 0 / arch VERIFY 我域 0（余 double-cast 2 空间实例 WIP）+ **baseline 未改** /
   component-library 绿 / electron-vite build 绿。纪律:零 stage / 只读 verify / 跑后 baseline 复原确认干净。
+
+## 实况修正（2026-07-24，renderer 收官 pass-3b1：blocks 主体——气泡族 + 动作 + 模型入包）
+
+- **缝地基前置**（前一实例 commit 32f0e14d9）：`ConversationRunMarkerView` / `ConversationTurnContextView` 两窄投影 +
+  `ConversationBlockHooks`（`useMessageActionView` 注入端口）+ `chatThinkingVisibility` 上下文入包。本 pass 落组件主体。
+- **11 组件 + 7 util + browserScreenshotPresence 入包 `blocks/`**：气泡 8（MessageBubble / Assistant·User 气泡 /
+  Segments / Footer / StatusMarker / InlineRuntimeNotice / UserAttachmentGallery）+ 动作 3（MessageActionList/Row/
+  MessageBubbleActions）;util = messageBubbleRenderModel（translateMessage → `conversationTranslate` seam）/ messageCostEstimate
+  （吃 `ConversationTurnContextView`）/ chatActionItems（→ `toolActivityPredicates`,返回 `ConversationActionItem` 单源）/
+  thinkingTranslation / liveTextRendererMode 纯搬 / VelarSailMark(+CSS) 入包宿主 brand 门面再导出 / numberFormat **复制** formatExactNumber
+  子集（避免耦合 debug/context-usage 到本包,宿主副本留退场）;browserScreenshotPresence = 从宿主 BrowserScreenshotGroup 端口化
+  `hasVisibleBrowserScreenshots`（slot 挂载门,只判存在）。CSS = blocks/MessageBubble.module.css 转正权威,宿主副本删+4 消费点
+  （MessageContentBlock/MessageMarkdownBlocks/BrowserScreenshotGroup/useMessageMarkdownComponents）repoint 到
+  `@velaros/conversation-ui/blocks/MessageBubble.module.css`;MessageActionRow.module.css 随迁。
+- **2 render-slot 追加**：`messageContentBlock`（过渡,AssistantMessageSegments 分发单块→宿主 MessageContentBlock,3b2 退役,
+  注释注明）+ `messageFileChangeSummary`（永久）。runMarker 走**结构超型模式**：slot 面窄投影 `ConversationRunMarkerView`,
+  宿主 slot 实现单步 `as` 回全型 `ChatMessageRunMarker`（运行时对象是全的,MessageContentBlock memo 比较器需读
+  timestamp/workspaceCheckpointDiff）。
+- **runMarker 类型接缝**：气泡族 runMarker prop 用包内 `ConversationMessageRunMarker`（= ConversationRunMarkerView 扩
+  messageId/goalMode/workspaceCheckpointDiff/timestamp,memo 比较器 + duration 逐字节保真所需;宿主 ChatMessageRunMarker
+  结构等价可赋值,装配点零转换穿过）。§12.8 窄投影不动,「整桶」需求局部化到渲染模型文件。
+- **缝应用**：i18n → `useConversationI18n`/`conversationTranslate`;pricing → `pricingCatalog` prop 从 shell 边界（ChatTranscript /
+  ChatConversationPane 读 `useModelPricing` + 图鉴示例)穿过 MessageBubble→AssistantMessageBubble(删内部 useModelPricing);
+  toast(MessageRewindButton) → `ChatToolRenderCapabilities.showNotice`;thinking → 包内 `useChatThinkingVisibility`;
+  block-hook → `ConversationBlockHooksProvider value={{useMessageActionView: useChatMessageActionViewModel}}` 挂 I18nProvider(+Static);
+  MessageFileChangeSummary/BrowserScreenshot 走 slot。
+- **desktop 接线**：desktopConversationRenderSlots 实现 2 新 slot;新增 desktopConversationBlockHooks;host ChatThinkingVisibilityContext
+  删 + 3 provider/consumer repoint 包;chat/index barrel + brand barrel + chat-message-bubble.entry 图鉴指包;utils/chat barrel 删 2 行。
+- **行为修正（单列,非搬运）**：MessageRewindButton 成功 toast 原 `messageLatest.success({duration:2600})` → `showNotice({tone:'success'})`
+  丢 `duration:2600`（seam 面不带 duration,按 plan 明确路由 showNotice;错误 toast 的 showClose:true 由 desktop 绑定默认兜住）。
+  这是 seam 面限制导致的**唯一可感知微差**（成功提示自动消失时长回落默认),登记备裁。
+- **宿主残留（留守 + 理由）**：MessageContentBlock / MessageMarkdownBlocks / MessageFileChangeSummary / BrowserScreenshotGroup
+  留宿主（分发器/viewmodel/IPC 密耦合,3b2 或永久 slot 实现);numberFormat.utils 宿主副本留（debug/用量/令牌页多域消费,随壳退场);
+  BrowserScreenshotGroup.hasVisibleBrowserScreenshots export 移动后成死 export（唯一消费者已迁,未删,随壳退场,登记清理点）。
+- **门全绿**：package typecheck 0 / desktop web typecheck 0 / lint 我域 0 warning / component-library 绿（95 entries）/
+  arch VERIFY PASS 70 + **baseline 未改** / electron-vite build 绿（22.8s）。纪律:零 git stage / 文件移动用 cp+rm / 只读 verify / 不 commit。
+- **3b2 就绪**：markdown 分发器（MessageContentBlock + MessageMarkdownBlocks）入包 → `messageContentBlock` 过渡 slot 退役 +
+  auto-translate config 端口落地;shell 収口 ChatConversationPane 走 ConversationActionPort。

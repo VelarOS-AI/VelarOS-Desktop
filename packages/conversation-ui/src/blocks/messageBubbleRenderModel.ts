@@ -1,12 +1,4 @@
-import type { ChatInlineNoticeMeta } from '@velaros/conversation-ui'
-import { formatToolDurationMs } from '@velaros/conversation-ui'
-import {
-  isToolActivitySummaryExcludedToolCall,
-  type ToolActivitySummaryExclusionPredicate,
-  type ToolRenderSegment,
-} from '@velaros/conversation-ui'
-import { isGoalToolStateToolName } from '@velaros/conversation-ui'
-import { isBlank, isEmpty, isFalse, isFiniteNumber, isPresent,optionalWhenLazy } from '@velaros/core'
+import { isBlank, isEmpty, isFalse, isFiniteNumber, isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -15,12 +7,44 @@ import type {
   SerializedImageAttachment,
   TextBlock,
   ToolCallBlock as ToolCallBlockType,
+  WorkspaceCheckpointDiffFailure,
+  WorkspaceCheckpointFileDiff,
 } from '@velaros/core/types'
 
-import type { ChatMessageRunMarker } from '@hooks/chat'
-import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
-import { formatExactNumber } from '@utils/format/numberFormat.utils'
-import { translateMessage } from '@/i18n'
+import { conversationTranslate } from '../i18n/conversationTranslator'
+import type { ConversationRunMarkerView } from '../projection'
+import type { ChatInlineNoticeMeta } from '../status/chatStatus'
+import { isGoalToolStateToolName } from '../tool-render/goal/goalToolBlock'
+import {
+  isToolActivitySummaryExcludedToolCall,
+  type ToolActivitySummaryExclusionPredicate,
+  type ToolRenderSegment,
+} from '../tool-render/toolCallRenderGrouping'
+import { formatToolDurationMs } from '../tool-render/toolCallSummary'
+
+import { formatMessageCostEstimate } from './messageCostEstimate'
+import { formatExactNumber } from './numberFormat'
+
+/**
+ * `ConversationMessageRunMarker` — 消息气泡渲染模型 + memo 比较器读取的运行标记结构面。
+ *
+ * §12.8 渲染切片投影 `ConversationRunMarkerView`（status/detail/turnCount/turnKind）是叶子视图
+ * （MessageStatusMarker / slot 面）；本处在其上追加气泡渲染 + 相等比较真正读到的运行态字段
+ * （duration 读 `timestamp`；memo 相等比较读 `workspaceCheckpointDiff` 触发文件变更卡刷新，读
+ * `goalMode`/`messageId` 保相等语义逐字节）。宿主 `ChatMessageRunMarker` 结构可赋值（超型），
+ * 装配点无需转换即穿过。
+ */
+export interface ConversationMessageRunMarker extends ConversationRunMarkerView {
+  messageId: string
+  goalMode?: boolean
+  workspaceCheckpointDiff?: {
+    capturedAt: number
+    changes: WorkspaceCheckpointFileDiff[]
+    failedRoots: WorkspaceCheckpointDiffFailure[]
+    error: Nullable<string>
+  }
+  timestamp: number
+}
 
 export type MessageRenderSegment =
   | {
@@ -64,7 +88,7 @@ export interface ProcessedActivitySummaryBoundaryOptions {
 
 export interface ProcessedActivitySummaryBoundarySignalOptions {
   isStreaming: boolean
-  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status' | 'turnKind'>>
+  runMarker?: LooseOptional<Pick<ConversationMessageRunMarker, 'status' | 'turnKind'>>
 }
 
 export interface ProcessedActivityDisclosurePlacementOptions {
@@ -79,7 +103,7 @@ export interface ProcessedActivitySummaryPartition {
 
 export interface AssistantGeneratedArtifactsVisibilityOptions {
   isStreaming: boolean
-  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
+  runMarker?: LooseOptional<Pick<ConversationMessageRunMarker, 'status'>>
 }
 
 export function shouldShowAssistantGeneratedArtifacts({
@@ -109,7 +133,7 @@ export function shouldUseProcessedActivitySummaryBoundary({
 
 export function getAssistantResponseDurationMs(options: {
   questionMessage?: LooseOptional<Pick<ChatMessage, 'timestamp'>>
-  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status' | 'timestamp'>>
+  runMarker?: LooseOptional<Pick<ConversationMessageRunMarker, 'status' | 'timestamp'>>
   isStreaming?: boolean
 }): Nullable<number> {
   if (options.isStreaming) return null
@@ -601,7 +625,7 @@ function formatGoalCompletionActivityLabel(
 
   if (isFiniteNumber(summary.durationMs)) {
     details.push(
-      translateMessage(locale, 'chat.goalCompletedDuration', {
+      conversationTranslate(locale, 'chat.goalCompletedDuration', {
         duration: formatToolDurationMs(summary.durationMs, locale),
       })
     )
@@ -609,7 +633,7 @@ function formatGoalCompletionActivityLabel(
 
   if (isFiniteNumber(summary.totalTokens)) {
     details.push(
-      translateMessage(locale, 'chat.goalCompletedTokens', {
+      conversationTranslate(locale, 'chat.goalCompletedTokens', {
         tokens: formatExactNumber(locale, Math.max(0, Math.round(summary.totalTokens))),
       })
     )
@@ -617,15 +641,15 @@ function formatGoalCompletionActivityLabel(
 
   if (isFiniteNumber(summary.costUsd)) {
     details.push(
-      translateMessage(locale, 'chat.goalCompletedCost', {
+      conversationTranslate(locale, 'chat.goalCompletedCost', {
         cost: formatMessageCostEstimate(locale, Math.max(0, summary.costUsd)),
       })
     )
   }
 
-  if (isEmpty(details)) return translateMessage(locale, 'chat.goalCompleted')
+  if (isEmpty(details)) return conversationTranslate(locale, 'chat.goalCompleted')
 
-  return translateMessage(locale, 'chat.goalCompletedWithDetails', {
+  return conversationTranslate(locale, 'chat.goalCompletedWithDetails', {
     details: details.join(' · '),
   })
 }
@@ -639,20 +663,20 @@ export function getProcessedActivityDisclosureLabel(
     return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
 
   const isRunning = options.isRunning || blocks.some((block) => block.isRunning)
-  if (isRunning) return translateMessage(locale, 'chat.processedActivity')
+  if (isRunning) return conversationTranslate(locale, 'chat.processedActivity')
 
   const responseDurationMs = options.responseDurationMs
   if (isPresent(responseDurationMs) && Math.max(0, Math.round(responseDurationMs)) > 0)
-    return translateMessage(locale, 'chat.processedActivityWithDuration', {
+    return conversationTranslate(locale, 'chat.processedActivityWithDuration', {
       duration: formatToolDurationMs(responseDurationMs, locale),
     })
 
-  return translateMessage(locale, 'chat.processedActivity')
+  return conversationTranslate(locale, 'chat.processedActivity')
 }
 
 export function areRunMarkersEqual(
-  prev: LooseOptional<ChatMessageRunMarker>,
-  next: LooseOptional<ChatMessageRunMarker>
+  prev: LooseOptional<ConversationMessageRunMarker>,
+  next: LooseOptional<ConversationMessageRunMarker>
 ): boolean {
   if (prev === next) return true
 

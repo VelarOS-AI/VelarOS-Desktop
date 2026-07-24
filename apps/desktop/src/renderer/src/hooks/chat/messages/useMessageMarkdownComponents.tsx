@@ -35,7 +35,7 @@ import { Link } from '@velaros/ui/primitives/display/Link'
 
 import { useI18n } from '@/i18n'
 
-import styles from '@components/chat/conversation/bubbles/MessageBubble.module.css'
+import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
 
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])

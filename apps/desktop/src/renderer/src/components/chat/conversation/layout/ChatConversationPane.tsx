@@ -18,6 +18,8 @@ import { isGoalToolBlockActive, isGoalToolStateToolName } from '@velaros/convers
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@velaros/conversation-ui'
 import { ChatAwaitingInputCard } from '@velaros/conversation-ui'
 import { ChatConfirmationCard } from '@velaros/conversation-ui'
+import { MessageBubble } from '@velaros/conversation-ui'
+import { useChatThinkingVisibility } from '@velaros/conversation-ui'
 import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable,toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -42,7 +44,6 @@ import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { GoalDockCard, WorkspaceAutoApprovalNoticeCard } from '@components/business/session'
-import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import {
   ChatTranscript,
@@ -55,7 +56,6 @@ import {
   type UserActionResolution,
 } from '@components/chat/conversation/tools/UserActionCard'
 import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
-import { useChatThinkingVisibility } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
 import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
@@ -78,6 +78,7 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
@@ -240,6 +241,8 @@ export function ChatConversationPane({
   onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
   const showThinkingProcess = useChatThinkingVisibility()
+  // pricing 目录经 shell 边界穿过内联提示 MessageBubble（包件不直依宿主 ModelPricingContext）。
+  const { catalog: pricingCatalog } = useModelPricing()
   const { locale, t } = useI18n()
   const slots = useConversationRenderSlots()
   const inputDockRef = useRef<HTMLElement>(null)
@@ -783,6 +786,7 @@ export function ChatConversationPane({
                 workspaceRoots={workspaceRoots}
                 canShowFileChangeSummary={space === WorkspaceSpaceKind.Project}
                 billingModel={billingModel}
+                pricingCatalog={pricingCatalog}
                 runtimeCostContexts={EmptyRuntimeCostContexts}
                 onOpenBrowserLink={onOpenBrowserLink}
                 onOpenFileChange={onOpenFileChange}

@@ -14,7 +14,7 @@ import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMe
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('browser-screenshot-group')

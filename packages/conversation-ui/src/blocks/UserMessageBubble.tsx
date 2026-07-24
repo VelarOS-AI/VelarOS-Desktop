@@ -1,7 +1,7 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CursorClickIcon, PulseIcon, SignpostIcon } from '@phosphor-icons/react'
 
-import { isBlank, isEmpty,isPresent, optionalWhenLazy } from '@velaros/core'
+import { isBlank, isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   ChatAttachmentMeta,
   ChatMessage,
@@ -12,18 +12,19 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
+import { useConversationI18n } from '../i18n'
+import { useImagePreviewDialogMessages } from '../react-hooks/useImagePreviewDialogMessages'
+
 import {
   MessageCopyButton,
   MessageRewindButton,
   MessageTimestamp,
-} from '@components/chat/conversation/actions/MessageBubbleActions'
-import { UserAttachmentGallery } from '@components/chat/conversation/bubbles/UserAttachmentGallery'
+} from './MessageBubbleActions'
 import {
   buildPreviewItems,
   extractMessageText,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
-import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { useI18n } from '@/i18n'
+} from './messageBubbleRenderModel'
+import { UserAttachmentGallery } from './UserAttachmentGallery'
 
 import styles from './MessageBubble.module.css'
 
@@ -64,7 +65,7 @@ function UserMessageBubbleInner({
   canRewindToMessage?: boolean
   canChooseRewindFiles?: boolean
 }): ReactElement {
-  const { t, locale } = useI18n()
+  const { t, locale } = useConversationI18n()
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const attachments = message.attachments ?? EmptyAttachments

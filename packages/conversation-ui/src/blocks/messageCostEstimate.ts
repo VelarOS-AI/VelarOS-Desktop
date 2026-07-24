@@ -10,7 +10,7 @@ import type {
 } from '@velaros/core/types'
 import { estimateContextUsage } from '@velaros/core/utils/contextUsage'
 
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ConversationTurnContextView } from '../projection'
 
 interface ModelTokenPrice {
   inputUsdPerMillion: number
@@ -197,7 +197,7 @@ function addCostEstimate(accumulator: SessionCostEstimate, estimate: MessageCost
 export function resolveLatestRuntimeCostModel(input: {
   provider: ChatProviderId
   model: string
-  turnContexts: ChatTurnContextSnapshot[]
+  turnContexts: ConversationTurnContextView[]
 }): Nullable<ResolvedCostModel> {
   let latest: Nullable<ResolvedCostModel & { timestamp: number; turn: number }> = null
 
@@ -261,7 +261,7 @@ function estimateRuntimeTelemetryCost(input: {
   model: string
   pricingCatalog?: LooseOptional<ModelPricingCatalog>
   usageTelemetry: StreamUsageTelemetryPayload[]
-  turnContexts?: LooseOptional<ChatTurnContextSnapshot[]>
+  turnContexts?: LooseOptional<ConversationTurnContextView[]>
 }): Nullable<SessionCostEstimate> {
   if (isEmpty(input.usageTelemetry)) return null
 
@@ -331,7 +331,7 @@ export function estimateAssistantMessageCost(input: {
   pricingCatalog?: LooseOptional<ModelPricingCatalog>
   question: string
   answer: string
-  turnContexts?: ChatTurnContextSnapshot[]
+  turnContexts?: ConversationTurnContextView[]
 }): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
   if (isBlank(answer)) return null
@@ -357,7 +357,7 @@ export function estimateSessionCost(input: {
   model: string
   messages: ChatMessage[]
   pricingCatalog?: LooseOptional<ModelPricingCatalog>
-  turnContexts?: ChatTurnContextSnapshot[]
+  turnContexts?: ConversationTurnContextView[]
   usageTelemetry?: StreamUsageTelemetryPayload[]
 }): Nullable<SessionCostEstimate> {
   const runtimeEstimate = estimateRuntimeTelemetryCost({

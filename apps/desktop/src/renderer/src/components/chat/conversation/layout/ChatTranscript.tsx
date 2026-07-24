@@ -5,6 +5,7 @@ import type {
   ChatInlineNoticeRuntimeSource,
 } from '@velaros/conversation-ui'
 import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import { type GoalCompletionActivitySummary, MessageBubble } from '@velaros/conversation-ui'
 import { toNullable } from '@velaros/core'
 import type {
   ChatMessage,
@@ -14,8 +15,6 @@ import type {
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
-import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
-import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import {
   ChatMessageRenderFailureAlert,
@@ -27,6 +26,7 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
 import type { SectionMetric } from '@utils/dom/scrollBehavior.utils'
+import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
@@ -141,6 +141,9 @@ function ChatTranscriptInner({
   canRewindToMessage,
   canChooseRewindFiles,
 }: ChatTranscriptProps): ReactElement {
+  // pricing 目录从 shell 边界经此穿过 MessageBubble（包件不直依宿主 ModelPricingContext）。
+  const { catalog: pricingCatalog } = useModelPricing()
+
   useLayoutEffect(() => {
     markFirstChatTranscriptCommit()
   }, [])
@@ -179,6 +182,7 @@ function ChatTranscriptInner({
             workspaceRoots={workspaceRoots}
             canShowFileChangeSummary={canShowFileChangeSummary}
             billingModel={billingModel}
+            pricingCatalog={pricingCatalog}
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
             goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
             activityLeadingElement={renderActivityLeadingElement?.(message)}

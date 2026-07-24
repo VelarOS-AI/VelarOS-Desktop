@@ -4,7 +4,7 @@ import { optionalWhenLazy } from '@velaros/core'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { StyleUtils } from '@velaros/ui'
 
-import styles from '@/styles/components/brand/VelarSailMark.module.css'
+import styles from './VelarSailMark.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

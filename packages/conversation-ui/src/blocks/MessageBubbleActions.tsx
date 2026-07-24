@@ -1,5 +1,6 @@
 import { type ReactElement, useState } from 'react'
 import { ClockCounterClockwiseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { useLatest, useLockFn } from 'ahooks'
 
 import { isBlank } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
@@ -18,19 +19,20 @@ import {
 } from '@velaros/ui/primitives/overlays/Dialog'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
+import { useConversationI18n } from '../i18n'
+import { useChatToolRenderCapabilities } from '../tool-render/chatToolRenderCapabilitiesContext'
+
 import {
   formatMessageDateTime,
   formatMessageTime,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
-import { useLatest, useLockFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+} from './messageBubbleRenderModel'
 import {
   formatMessageCostEstimate,
   type MessageCostEstimate as MessageCostEstimateValue,
-} from '@utils/chat/messageCostEstimate.utils'
-import { formatExactNumber } from '@utils/format/numberFormat.utils'
+} from './messageCostEstimate'
+import { formatExactNumber } from './numberFormat'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -68,11 +70,14 @@ export function MessageRewindButton({
   onRewind?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   canChooseRewindFiles?: boolean
 }): Nullable<ReactElement> {
-  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { t } = useConversationI18n()
+  const { showNotice } = useChatToolRenderCapabilities()
   const [open, setOpen] = useState(false)
   const [isRewinding, setIsRewinding] = useState(false)
   const [restoreFiles, setRestoreFiles] = useState(false)
   const onRewindLatest = useLatest(onRewind)
+  const tLatest = useLatest(t)
+  const showNoticeLatest = useLatest(showNotice)
 
   const handleConfirm = useLockFn(async (): Promise<void> => {
     const rewind = onRewindLatest.current
@@ -86,18 +91,17 @@ export function MessageRewindButton({
       })
       setOpen(false)
       setRestoreFiles(false)
-      messageLatest.current.success({
+      showNoticeLatest.current?.({
         title: tLatest.current('chat.rewindSuccessTitle'),
         description: tLatest.current('chat.rewindSuccessDescription'),
-        duration: 2600,
+        tone: 'success',
       })
     } catch (error) {
       const appError = AppError.from(error)
-      messageLatest.current.open({
+      showNoticeLatest.current?.({
         title: tLatest.current('chat.rewindErrorTitle'),
         description: appError.message.trim() || tLatest.current('chat.rewindErrorFallback'),
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
-        showClose: true,
       })
     } finally {
       setIsRewinding(false)

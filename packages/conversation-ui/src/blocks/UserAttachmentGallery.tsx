@@ -9,7 +9,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import {
   buildImageAttachmentSrc,
   formatAttachmentSize,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
+} from './messageBubbleRenderModel'
 
 import styles from './MessageBubble.module.css'
 

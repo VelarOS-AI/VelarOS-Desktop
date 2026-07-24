@@ -9,16 +9,16 @@ import {
 import { StyleUtils } from '@velaros/ui'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
-import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import { useI18n } from '@/i18n'
+import { useConversationI18n } from '../i18n'
+import type { ConversationRunMarkerView } from '../projection'
 
 import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
 function getRunMarkerMeta(
-  marker: ChatMessageRunMarker,
-  t: ReturnType<typeof useI18n>['t']
+  marker: ConversationRunMarkerView,
+  t: ReturnType<typeof useConversationI18n>['t']
 ): {
   label: string
   turnLabel: Nullable<string>
@@ -77,8 +77,8 @@ function getRunMarkerMeta(
   }
 }
 
-function MessageStatusMarkerInner({ marker }: { marker: ChatMessageRunMarker }): ReactElement {
-  const { t } = useI18n()
+function MessageStatusMarkerInner({ marker }: { marker: ConversationRunMarkerView }): ReactElement {
+  const { t } = useConversationI18n()
   const meta = getRunMarkerMeta(marker, t)
   const tooltip = meta.turnLabel ? `${meta.label}\n${meta.turnLabel}` : meta.label
 

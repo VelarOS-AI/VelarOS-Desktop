@@ -1,11 +1,14 @@
 import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
 import { type ConversationRenderSlots, useConversationRenderSlots } from '@velaros/conversation-ui'
-import { shouldRenderToolBlockCompact } from '@velaros/conversation-ui'
+import {
+  areRunMarkersEqual,
+  shouldRenderToolBlockCompact,
+  shouldUseLiveTextRenderer,
+} from '@velaros/conversation-ui'
 import { isBlank,optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
-import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import {
@@ -15,9 +18,8 @@ import {
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { useTimerScope } from '@hooks/generic'
-import { shouldUseLiveTextRenderer } from '@utils/chat/liveTextRendererMode.utils'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
 
 const LazyMessageMarkdownBlock = lazy(async () =>
   import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({

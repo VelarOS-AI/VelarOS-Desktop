@@ -3121,44 +3121,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "recommended": "Required"
     }
   ],
-  VelarSailMark: [
-    {
-      "name": "VelarSailMark.animated",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
-    },
-    {
-      "name": "VelarSailMark.decorative",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
-    },
-    {
-      "name": "VelarSailMark.motion",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "VelarSailMarkMotion",
-      "defaultValue": "'intro'"
-    },
-    {
-      "name": "VelarSailMark.showWindLines",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
-    },
-    {
-      "name": "VelarSailMark.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "VelarSailMarkSize",
-      "defaultValue": "'large'"
-    },
-    {
-      "name": "VelarSailMark.windLineMotion",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "VelarSailMarkWindLineMotion",
-      "defaultValue": "'animated'"
-    }
-  ],
   WorkspaceSpaceIcon: [
     {
       "name": "WorkspaceSpaceIcon.space",

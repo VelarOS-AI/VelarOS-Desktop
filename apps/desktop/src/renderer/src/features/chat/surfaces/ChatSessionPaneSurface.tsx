@@ -9,6 +9,7 @@ import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'reac
 
 import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
+import { ChatThinkingVisibilityProvider } from '@velaros/conversation-ui'
 import { optionalWhen } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -25,7 +26,6 @@ import type {
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import { ChatThinkingVisibilityProvider } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'

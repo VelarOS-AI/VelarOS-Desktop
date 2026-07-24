@@ -1,32 +1,32 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 
-import type {
-  ChatInlineNoticeMeta,
-  ChatInlineNoticeRuntimeSource,
-} from '@velaros/conversation-ui'
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
-import { isGoalToolStateToolName } from '@velaros/conversation-ui'
 import { isPresent } from '@velaros/core'
 import type {
   ChatMessage,
   ChatProviderId,
+  ModelPricingCatalog,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
-import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
-import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
+import type { FileChangeSummaryListEntry } from '../cards/FileChangeSummaryList'
+import type { ConversationTurnContextView } from '../projection'
+import type { BrowserScreenshotDisplayMode } from '../render-slots'
+import type {
+  ChatInlineNoticeMeta,
+  ChatInlineNoticeRuntimeSource,
+} from '../status/chatStatus'
+import { isGoalToolStateToolName } from '../tool-render/goal/goalToolBlock'
+
+import { AssistantMessageBubble } from './AssistantMessageBubble'
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,
+  type ConversationMessageRunMarker,
   type GoalCompletionActivitySummary,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
-import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import type {
-  ChatMessageRunMarker,
-  ChatTurnContextSnapshot,
-} from '@hooks/chat/runtime/models/chatTypes'
+} from './messageBubbleRenderModel'
+import { UserMessageBubble } from './UserMessageBubble'
 
 interface MessageBubbleProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
@@ -35,7 +35,7 @@ interface MessageBubbleProps {
   questionMessage?: LooseOptional<ChatMessage>
   isGuidedInput?: boolean
   isStreaming?: boolean
-  runMarker?: LooseOptional<ChatMessageRunMarker>
+  runMarker?: LooseOptional<ConversationMessageRunMarker>
   inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
@@ -51,7 +51,8 @@ interface MessageBubbleProps {
     provider: ChatProviderId
     model: string
   }>
-  runtimeCostContexts?: ChatTurnContextSnapshot[]
+  pricingCatalog?: LooseOptional<ModelPricingCatalog>
+  runtimeCostContexts?: ConversationTurnContextView[]
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   activityLeadingElement?: LooseOptional<ReactElement>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
@@ -223,6 +224,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       workspaceRoots={props.workspaceRoots}
       canShowFileChangeSummary={props.canShowFileChangeSummary}
       billingModel={props.billingModel}
+      pricingCatalog={props.pricingCatalog}
       runtimeCostContexts={props.runtimeCostContexts}
       goalCompletionSummary={props.goalCompletionSummary}
       activityLeadingElement={props.activityLeadingElement}
@@ -258,6 +260,7 @@ function areMessageBubblePropsEqual(
     prev.canShowFileChangeSummary === next.canShowFileChangeSummary &&
     prev.billingModel?.provider === next.billingModel?.provider &&
     prev.billingModel?.model === next.billingModel?.model &&
+    prev.pricingCatalog === next.pricingCatalog &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
     prev.goalCompletionSummary === next.goalCompletionSummary &&
     prev.activityLeadingElement === next.activityLeadingElement &&

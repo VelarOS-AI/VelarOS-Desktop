@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
+import { type ConversationActionItem, extractChatActionItems } from '@velaros/conversation-ui'
 import { isFalse, Log, optionalWhen } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -7,20 +8,16 @@ import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import {
-  type ChatActionItem,
-  extractChatActionItems,
-} from '@utils/chat/chatActionItems.utils'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-message-action-view-model')
 
 export interface ChatMessageActionRowViewModel {
-  item: ChatActionItem
+  item: ConversationActionItem
   displayTitle: string
-  onClick?: (item: ChatActionItem) => void
-  onReveal?: (item: ChatActionItem) => void
+  onClick?: (item: ConversationActionItem) => void
+  onReveal?: (item: ConversationActionItem) => void
 }
 
 interface UseChatMessageActionViewModelOptions {
@@ -32,7 +29,7 @@ interface UseChatMessageActionViewModelOptions {
 }
 
 export interface UseChatMessageActionViewModelReturn {
-  actionItems: ChatActionItem[]
+  actionItems: ConversationActionItem[]
   actionRows: ChatMessageActionRowViewModel[]
   formatPathForDisplay: (path: string) => string
   hasActionItems: boolean
@@ -139,7 +136,7 @@ export function useChatMessageActionViewModel({
     [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
   const handleOpenAction = useCallback(
-    (item: ChatActionItem): void => {
+    (item: ConversationActionItem): void => {
       if (item.openPath) {
         void openWorkspaceStageOrMessagePath(item.openPath)
       }
@@ -147,7 +144,7 @@ export function useChatMessageActionViewModel({
     [openWorkspaceStageOrMessagePath]
   )
   const handleRevealAction = useCallback(
-    (item: ChatActionItem): void => {
+    (item: ConversationActionItem): void => {
       if (item.openPath) {
         void revealMessagePath(item.openPath)
       }

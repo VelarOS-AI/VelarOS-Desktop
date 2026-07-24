@@ -9,13 +9,6 @@ import React, {
   useState,
 } from 'react'
 
-import type { ToolRenderSegment } from '@velaros/conversation-ui'
-import {
-  MergedToolCallRow,
-  preloadToolActivityRenderer,
-  ToolActivityDisclosure,
-  ToolCallGroup,
-} from '@velaros/conversation-ui'
 import { isBlank, isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   ChatMessage,
@@ -24,8 +17,12 @@ import type {
   UserActionCardResult,
 } from '@velaros/core/types'
 
-import { MessageContentBlock } from '@components/chat/conversation/markdown/MessageContentBlock'
+import { useConversationI18n } from '../i18n'
+import { useConversationRenderSlots } from '../render-slots'
+import type { ToolRenderSegment } from '../tool-render/toolCallRenderGrouping'
+
 import {
+  type ConversationMessageRunMarker,
   getAssistantResponseDurationMs,
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
@@ -33,9 +30,13 @@ import {
   type MessageRenderSegment,
   partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
-} from '@components/chat/conversation/models/messageBubbleRenderModel'
-import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import { useI18n } from '@/i18n'
+} from './messageBubbleRenderModel'
+import {
+  MergedToolCallRow,
+  preloadToolActivityRenderer,
+  ToolActivityDisclosure,
+  ToolCallGroup,
+} from './MessageToolActivity'
 
 import styles from './MessageBubble.module.css'
 
@@ -164,7 +165,7 @@ function AssistantMessageSegmentsInner({
   lastTextSegmentKey?: string
   streamingTextSegmentKey?: LooseOptional<string>
   sessionId: string
-  runMarker?: LooseOptional<ChatMessageRunMarker>
+  runMarker?: LooseOptional<ConversationMessageRunMarker>
   questionMessage?: LooseOptional<ChatMessage>
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   getBlockIndex?: (block: ContentBlock) => number | undefined
@@ -183,7 +184,8 @@ function AssistantMessageSegmentsInner({
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
 }): ReactElement {
-  const { locale } = useI18n()
+  const { locale } = useConversationI18n()
+  const slots = useConversationRenderSlots()
   const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
   const [consumedScheduledTaskProposalIds, setConsumedScheduledTaskProposalIds] = useState<
     ReadonlySet<string>
@@ -319,29 +321,27 @@ function AssistantMessageSegmentsInner({
 
     return (
       <React.Fragment key={segment.key}>
-        <MessageContentBlock
-          block={segment.block}
-          isStreaming={isStreaming}
-          autoCollapseThinking={options.autoCollapseThinking}
-          animateStreamingText={
-            shouldRevealStreamingText && segment.key === streamingTextSegmentKey
-          }
-          sessionId={sessionId}
-          messageId={messageId}
-          runMarker={
-            !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null
-          }
-          planUpdateIndex={planUpdateIndex}
-          blockIndex={getBlockIndex?.(segment.block)}
-          formatPathForDisplay={formatPathForDisplay}
-          onOpenBrowserLink={onOpenBrowserLink}
-          onOpenWorkspacePath={onOpenWorkspacePath}
-          activeUserActionCardIds={activeUserActionCardIds}
-          onResolveUserActionCard={onResolveUserActionCard}
-          consumedScheduledTaskProposalIds={consumedScheduledTaskProposalIds}
-          onScheduledTaskProposalConsumed={onScheduledTaskProposalConsumed}
-          onTranslateThinkingBlock={onTranslateThinkingBlock}
-        />
+        {slots.messageContentBlock({
+          block: segment.block,
+          isStreaming,
+          autoCollapseThinking: options.autoCollapseThinking,
+          animateStreamingText:
+            shouldRevealStreamingText && segment.key === streamingTextSegmentKey,
+          sessionId,
+          messageId,
+          runMarker:
+            !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null,
+          planUpdateIndex,
+          blockIndex: getBlockIndex?.(segment.block),
+          formatPathForDisplay,
+          onOpenBrowserLink,
+          onOpenWorkspacePath,
+          activeUserActionCardIds,
+          onResolveUserActionCard,
+          consumedScheduledTaskProposalIds,
+          onScheduledTaskProposalConsumed,
+          onTranslateThinkingBlock,
+        })}
       </React.Fragment>
     )
   }
