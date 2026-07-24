@@ -5,6 +5,7 @@ import { app, BrowserWindow } from 'electron'
 import { WorkbenchProjectHub } from './projects/ProjectHub'
 import { registerProjectHubIpc } from './projects/ProjectHubIpc'
 import { installProjectHubMenu } from './projects/ProjectHubMenu'
+import { createWorkbenchAppParts } from './workspace/Parts'
 import { registerWorkbenchFsIpc } from './workspace/WorkbenchFsIpc'
 import { WorkbenchProjectFileSystem } from './workspace/WorkbenchProjectFileSystem'
 
@@ -73,9 +74,10 @@ function createWorkbenchWindow(hub: WorkbenchProjectHub): void {
 }
 
 void app.whenReady().then(() => {
-  const hub = new WorkbenchProjectHub(resolveWorkbenchDataRootDir())
+  const dataRootDir = resolveWorkbenchDataRootDir()
+  const hub = new WorkbenchProjectHub(dataRootDir)
   registerProjectHubIpc(hub)
-  registerWorkbenchFsIpc(new WorkbenchProjectFileSystem())
+  registerWorkbenchFsIpc(new WorkbenchProjectFileSystem(), createWorkbenchAppParts(dataRootDir))
   installProjectHubMenu(hub)
   createWorkbenchWindow(hub)
 

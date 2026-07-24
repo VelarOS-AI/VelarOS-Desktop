@@ -31,6 +31,22 @@ const projectHubBridge: WorkbenchProjectHubBridge = {
 const fsBridge: WorkbenchFsBridge = {
   listDirectory: (request) => ipcRenderer.invoke(WorkbenchFsChannels.listDirectory, request),
   readFile: (request) => ipcRenderer.invoke(WorkbenchFsChannels.readFile, request),
+  saveFile: (request) => ipcRenderer.invoke(WorkbenchFsChannels.saveFile, request),
+  // beforeunload 兜底：同步落盘，走 sendSync（main 侧 event.returnValue 信封）。
+  saveFileSync: (request) => ipcRenderer.sendSync(WorkbenchFsChannels.saveFileSync, request),
+  createEntry: (request) => ipcRenderer.invoke(WorkbenchFsChannels.createEntry, request),
+  renameEntry: (request) => ipcRenderer.invoke(WorkbenchFsChannels.renameEntry, request),
+  moveEntry: (request) => ipcRenderer.invoke(WorkbenchFsChannels.moveEntry, request),
+  deleteEntry: (request) => ipcRenderer.invoke(WorkbenchFsChannels.deleteEntry, request),
+  restoreDeletedEntry: (request) =>
+    ipcRenderer.invoke(WorkbenchFsChannels.restoreDeletedEntry, request),
+  listLocalHistory: (request) => ipcRenderer.invoke(WorkbenchFsChannels.listLocalHistory, request),
+  readLocalHistorySnapshot: (request) =>
+    ipcRenderer.invoke(WorkbenchFsChannels.readLocalHistorySnapshot, request),
+  searchEntries: (request) => ipcRenderer.invoke(WorkbenchFsChannels.searchEntries, request),
+  searchContent: (request) => ipcRenderer.invoke(WorkbenchFsChannels.searchContent, request),
+  runCommand: (request) => ipcRenderer.invoke(WorkbenchFsChannels.runCommand, request),
+  onRunCommandOutput: (listener) => subscribe(WorkbenchFsChannels.runCommandOutput, listener),
 }
 
 contextBridge.exposeInMainWorld('velarosWorkbenchProjectHub', projectHubBridge)

@@ -8,9 +8,10 @@ import type { WorkbenchFsCallResult } from '../../../shared/workbenchFs'
  * 独立 Workbench 应用的宿主适配器（逐动词实装中）。
  *
  * Desktop 用 `installDesktopWorkbenchHost` 把 Workbench 产品端口接到 renderer IPC；独立应用
- * 逐动词把端口接到自建 main 服务（当前已实装：目录列表 / 读文件，经
- * `window.velarosWorkbenchFs` 桥）。其余 Kernel 调用仍返回「尚未连接」错误、事件订阅为
- * no-op；kernel 依赖动词（AI 补全 / chat / flagged tasks）待 kernel-protocol 客户端接入。
+ * 逐动词把端口接到自建 main 服务（经 `window.velarosWorkbenchFs` 桥）。已实装：目录列表 /
+ * 读文件（片0）+ 写族七动词 / 双搜索 / 一次性命令运行（含流式输出订阅）/ 本地历史读
+ * （片1）。其余 Kernel 调用仍返回「尚未连接」错误、事件订阅为 no-op；kernel 依赖动词
+ * （AI 补全 / AI 索引 / chat / flagged tasks）待 kernel-protocol 客户端接入。
  */
 const StandaloneKernelNotConnectedMessage =
   'Standalone Workbench kernel is not connected yet (Phase 3 stub host).'
@@ -19,13 +20,11 @@ function notConnected<T>(): Promise<ResultType<T>> {
   return Promise.resolve(Result.fail(new AppError('UNKNOWN', StandaloneKernelNotConnectedMessage)))
 }
 
-/** main 侧错误信封 → 产品端口 Result：跨进程边界的一次性升格点。 */
+/** main 侧错误信封 → 产品端口 Result：跨进程边界的一次性升格点（保留 AppError 语义码）。 */
 function toHostResult<T>(envelope: WorkbenchFsCallResult<T>): ResultType<T> {
-  return envelope.ok ? Result.ok(envelope.value) : Result.fail(new AppError('UNKNOWN', envelope.message))
-}
-
-function notConnectedSync<T>(): ResultType<T> {
-  return Result.fail(new AppError('UNKNOWN', StandaloneKernelNotConnectedMessage))
+  return envelope.ok
+    ? Result.ok(envelope.value)
+    : Result.fail(new AppError(envelope.code ?? 'UNKNOWN', envelope.message))
 }
 
 function noopUnsubscribe(): void {}
@@ -42,17 +41,28 @@ const standaloneWorkbenchHost: WorkbenchHost = {
       getWorkbenchProjectAiIndexStatus: () => notConnected(),
       getWorkbenchProjectAiRules: () => notConnected(),
       getWorkbenchCodeGraph: () => notConnected(),
-      saveWorkbenchFile: () => notConnected(),
-      saveWorkbenchFileSync: () => notConnectedSync(),
-      listWorkbenchLocalHistory: () => notConnected(),
-      readWorkbenchLocalHistorySnapshot: () => notConnected(),
-      createWorkbenchEntry: () => notConnected(),
-      renameWorkbenchEntry: () => notConnected(),
-      moveWorkbenchEntry: () => notConnected(),
-      deleteWorkbenchEntry: () => notConnected(),
-      restoreDeletedWorkbenchEntry: () => notConnected(),
-      searchWorkbenchEntries: () => notConnected(),
-      searchWorkbenchContent: () => notConnected(),
+      saveWorkbenchFile: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.saveFile(request)),
+      saveWorkbenchFileSync: (request) =>
+        toHostResult(window.velarosWorkbenchFs.saveFileSync(request)),
+      listWorkbenchLocalHistory: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.listLocalHistory(request)),
+      readWorkbenchLocalHistorySnapshot: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.readLocalHistorySnapshot(request)),
+      createWorkbenchEntry: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.createEntry(request)),
+      renameWorkbenchEntry: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.renameEntry(request)),
+      moveWorkbenchEntry: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.moveEntry(request)),
+      deleteWorkbenchEntry: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.deleteEntry(request)),
+      restoreDeletedWorkbenchEntry: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.restoreDeletedEntry(request)),
+      searchWorkbenchEntries: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.searchEntries(request)),
+      searchWorkbenchContent: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.searchContent(request)),
       getWorkbenchLanguageServiceDefinition: () => notConnected(),
       getWorkbenchLanguageServiceCompletions: () => notConnected(),
       getWorkbenchLanguageServiceDiagnostics: () => notConnected(),
@@ -64,8 +74,10 @@ const standaloneWorkbenchHost: WorkbenchHost = {
       getWorkbenchLanguageServiceDocumentSymbols: () => notConnected(),
       getWorkbenchLanguageServiceDocumentHighlights: () => notConnected(),
       getWorkbenchLanguageServiceInlayHints: () => notConnected(),
-      runWorkbenchCommand: () => notConnected(),
-      onWorkbenchRunCommandOutput: () => noopUnsubscribe,
+      runWorkbenchCommand: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.runCommand(request)),
+      onWorkbenchRunCommandOutput: (listener) =>
+        window.velarosWorkbenchFs.onRunCommandOutput(listener),
       startWorkbenchTerminalSession: () => notConnected(),
       writeWorkbenchTerminalInput: () => notConnected(),
       stopWorkbenchTerminalSession: () => notConnected(),
