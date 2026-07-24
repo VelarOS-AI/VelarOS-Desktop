@@ -322,7 +322,7 @@ const bash = defineSystemTool<{
     }
 
     if (plan.shouldRequestConfirmation) {
-      await ctx.execution!.awaitConfirmation(
+      await ctx.approval.awaitConfirmation(
         buildBackgroundCommandConfirmationMessage(
           command,
           plan,

@@ -128,13 +128,11 @@ export async function confirmSensitiveSystemMutation(
 ): Promise<void> {
   if (!isSensitiveSystemMutationPath(resolvedPath)) return
 
-  // 权限模型：只有交互式（有确认通道的）上下文才弹确认；无确认通道说明是后台/子 Agent 等
-  // 无人值守场景——此时按"尽量不卡住 agent"的宗旨直接放行，不抛错也不阻塞。子 Agent 的
-  // autonomous execution 与后台的 never-ask 会自动批准本确认，不会触达这里阻塞。
-  if (!ctx.execution) return
-
+  // 审批统一走 ApprovalPort（宪章 §4）：Desktop 复用确认卡 / standard-open 自动放行 / 子 Agent
+  // autonomous 与后台 never-ask 的自动批准；execution 为空的宿主（web 桥/无人值守）得到设计式
+  // deny——敏感路径写入按「无审批通道即拒绝」处理，不再对 ~/.ssh、/etc、LaunchAgents 等 fail-open。
   const verb = action === 'write' ? '写入/覆盖' : '修改'
-  await ctx.execution.awaitConfirmation(
+  await ctx.approval.awaitConfirmation(
     `即将${verb}系统敏感路径：\n${resolvedPath}\n\n该路径位于系统目录或主目录的配置/凭证区（如 ~/.ssh、shell 启动文件、/etc 等），可能影响登录、凭证或系统行为。确认继续？`,
     ctx.abortSignal,
     { approvalRisk: 'high', riskScope: 'system-mutation:sensitive-path' }

@@ -7,6 +7,7 @@ import {
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
 } from '@velaros/core/cli'
+import { defaultDenyApprovalPort } from '@velaros/core/tool-contract'
 
 import { createLocalSystemKernel } from './kernel/LocalSystemKernel'
 import { systemTools } from './Collection'
@@ -48,6 +49,8 @@ function createLocalSystemToolContext(cwd: string): SystemToolContext {
       enableToolCategories: (categories) => categories,
       getEnabledToolCategories: () => ['system-control'],
     },
+    // CLI 宿主无确认 UI:审批走设计式 deny 端口,需审批的敏感操作按宪章 §4 拒绝。
+    approval: defaultDenyApprovalPort,
     execution: null,
     system,
   }

@@ -1,4 +1,5 @@
 import {
+  type ApprovalPort,
   defineToolRuntimeSpec,
   type DefineToolRuntimeSpecInput,
   type ToolContractRuntimeSpec,
@@ -193,6 +194,10 @@ export interface SystemToolContext {
   workspaceSandbox?: SystemToolWorkspaceSandboxApi
   workspace: SystemToolWorkspaceApi
   system: SystemToolSystemApi
+  // 审批通道:类型上永远存在(由 provider 注入)。Desktop 复用 execution 确认机制;
+  // execution 为空的宿主(web 桥/无人值守)得到设计式 deny 端口(defaultDenyApprovalPort),
+  // 需审批的敏感操作按宪章 §4「无通道即拒绝」处理,不再靠 `ctx.execution!` 撞 null。
+  approval: ApprovalPort
   execution: Nullable<ToolExecutionApi>
 }
 
