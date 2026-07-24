@@ -5,8 +5,7 @@
 // harness 共用。**孤儿容忍**：活读时父 span（如尚未收敛的 run）可能还没落盘，其子 span 暂列 orphanIds
 // 而非丢弃，让消费面拿到尽力而为的部分树而非崩溃。
 import { isNotNull, isNull } from '@velaros/core'
-
-import type { ExecutionSpan } from './execution-span'
+import type { ExecutionSpan } from '@velaros/kernel-protocol'
 
 /** 树节点：一条 span + 其子 span id（按 startedAt 升序，tie-break spanId）。 */
 export interface ExecutionSpanTreeNode {

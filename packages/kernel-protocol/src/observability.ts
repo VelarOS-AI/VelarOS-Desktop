@@ -1,17 +1,18 @@
-// 域：执行观测 span 模型（宪章 §11「可观测性重构」：span 模型覆盖 run/turn/model/tool/memory/policy
-//     + token/cost/latency 指标；观测 entry = 开放数据面类型学，自带渲染）。
+// 域：执行观测 span 数据契约（宪章 §11「可观测性重构」+ §14「脊柱 = 会话账本 + 执行账本」）。
 //
-// 这是 **kernel-protocol 提案的本地原型**（#37 阶段 A 存在证明）：span 形状先在本域立住并跑通往返，
-// 裁决后才作为 **独立 schema 追加** 进 `@velaros/kernel-protocol`（与 SessionEntrySchema 并列、不改它）。
-// 与会话树 entry 同构：判别字段（这里是 `category`）+ 树形指针（`parentSpanId`），一条 span = 一个可
-// 审计可重放的执行节点；引擎只追加**已完成** span（进行中 span 驻留 recorder 内存，不落盘）。
+// span 模型是**与 `SessionEntrySchema` 并列的独立判别联合**——不是给会话树 entry 加变体（那会把高频、
+// 可裁剪、非上下文权威的观测数据挤进会话树），而是执行账本（旁账本）的行契约。判别字段 `category`
+// 贴 `SessionEntrySchema` 的 `type` 惯例，树形指针 `parentSpanId` 与会话树 `parentId` 同构。
+//
+// **开放追加，不开放修改**（宪章 §6）：新增观测类别 = 追加一个 span 变体，已发布变体字段在同 major
+// 内不改。协议面一律 `z.strictObject`（§6 wire 裁决 ⑥：Forgiving 是模型输入边界的宽容，协议是版本化契约）。
 import { z } from 'zod'
 
-/** span 类别（宪章 §11 四类观测面 + run/turn 两个结构容器）。判别字段。 */
+/** span 类别（宪章 §11 四类观测面 model/tool/memory/policy + run/turn 两个结构容器）。判别字段。 */
 export const ExecutionSpanCategorySchema = z.enum(['run', 'turn', 'model', 'tool', 'memory', 'policy'])
 export type ExecutionSpanCategory = z.infer<typeof ExecutionSpanCategorySchema>
 
-/** span 收敛态：成功 / 出错 / 中止。进行中 span 不落盘故无 in-progress 态。 */
+/** span 收敛态：成功 / 出错 / 中止。只落已完成 span，故无 in-progress 态。 */
 export const ExecutionSpanStatusSchema = z.enum(['ok', 'error', 'aborted'])
 export type ExecutionSpanStatus = z.infer<typeof ExecutionSpanStatusSchema>
 
@@ -34,7 +35,7 @@ const executionSpanBaseFields = {
   spanId: z.string(),
   /** 树形指针（宪章 §6 同构）；根 span（run）无父，用 Nullable 表达缺席。 */
   parentSpanId: z.string().nullable(),
-  /** 所属执行 run 的 id（同一次 agent 执行的全部 span 共享）。 */
+  /** 所属执行 run 的 id（同一次 agent 执行的全部 span 共享；账本按 runId 分组而非按文件切分）。 */
   runId: z.string(),
   sessionId: z.string(),
   /** 人读名（工具名 / 'provider-request' / 'recall_context' 等）。 */
@@ -55,7 +56,7 @@ export const RunSpanSchema = z.strictObject({
 })
 export type RunSpan = z.infer<typeof RunSpanSchema>
 
-/** turn span：run 内一次 provider 生成回合的结构容器。 */
+/** turn span：run 内一次 provider 生成回合的结构容器（D5：usage 挂在此确定 turn 的 model 子 span 上）。 */
 export const TurnSpanSchema = z.strictObject({
   ...executionSpanBaseFields,
   category: z.literal('turn'),
@@ -111,9 +112,10 @@ export const PolicySpanSchema = z.strictObject({
 export type PolicySpan = z.infer<typeof PolicySpanSchema>
 
 /**
- * 执行 span 判别联合（判别字段 `category`，贴 SessionEntrySchema 的 `type` 判别惯例）。
+ * 执行 span 判别联合（判别字段 `category`）。
  *
- * **开放追加，不开放修改**（宪章 §6）：新增观测类别 = 追加一个 span 变体，已发布变体字段在同 major 内不改。
+ * 与 `SessionEntrySchema` 并列的独立契约：会话树 = 上下文权威，执行 span 树 = 可观测视图，两棵树同构
+ * 不同域，靠 `requestFingerprint` + `sessionId` + `turn` 横向关联而不复制转录内容。
  */
 export const ExecutionSpanSchema = z.discriminatedUnion('category', [
   RunSpanSchema,

@@ -8,10 +8,11 @@ import { existsSync } from 'node:fs'
 import { type FileHandle, mkdir, open, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import type { ExecutionSpan } from '@velaros/kernel-protocol'
+
 import { SerialWriteQueue } from '../session-store'
 
 import { readSpanLedgerFile, serializeSpanLine } from './execution-ledger-file'
-import type { ExecutionSpan } from './execution-span'
 
 /** 非致命恢复事件回落（尾行截断 / 开档修复等）。缺省时事件仅进账本 handle 的内存 warnings。 */
 export type SpanLedgerWarn = (message: string, detail: Record<string, unknown>) => void

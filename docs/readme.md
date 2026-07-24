@@ -28,6 +28,7 @@
 | 文档                                                                               | 用途                                               |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
 | [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/两面/冻结清单）   |
+| [kernel-observability.md](./kernel-observability.md)                               | 执行 span 账本：可观测性收敛（旁账本/六裁决/阶段） |
 | [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：孵化簇布局、拆仓触发条件、并行工作流 |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（成交稿 v4）                 |
 | [debt-census-2026-07.md](./debt-census-2026-07.md)                                 | 存量债务地图与数字看板（卫生波每批更新，只准降）   |

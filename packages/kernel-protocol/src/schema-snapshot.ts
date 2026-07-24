@@ -23,6 +23,16 @@ import {
 } from './lease'
 import { ModelMessagePartSchema, ModelMessageSchema } from './message'
 import {
+  ExecutionSpanMetricsSchema,
+  ExecutionSpanSchema,
+  MemorySpanSchema,
+  ModelSpanSchema,
+  PolicySpanSchema,
+  RunSpanSchema,
+  ToolSpanSchema,
+  TurnSpanSchema,
+} from './observability'
+import {
   AdmitReceiptSchema,
   AdmitRequestSchema,
   AnswerRequestSchema,
@@ -71,6 +81,18 @@ const executionWireSchemas = {
   RunTurnResponse: RunTurnResponseSchema,
 }
 
+// 执行观测域的 schema 分片（span 判别联合 + 各类别变体 + 度量四元组；与会话 entry 类型学并列独立）。
+const observabilityWireSchemas = {
+  ExecutionSpan: ExecutionSpanSchema,
+  ExecutionSpanMetrics: ExecutionSpanMetricsSchema,
+  RunSpan: RunSpanSchema,
+  TurnSpan: TurnSpanSchema,
+  ModelSpan: ModelSpanSchema,
+  ToolSpan: ToolSpanSchema,
+  MemorySpan: MemorySpanSchema,
+  PolicySpan: PolicySpanSchema,
+}
+
 // 会话层域的 schema 分片（entry 类型学 + 六动词 + subscribe 信封）。
 const sessionWireSchemas = {
   SessionEntry: SessionEntrySchema,
@@ -95,5 +117,6 @@ export const KernelProtocolWireSchemas = {
   ...messageWireSchemas,
   ...leaseWireSchemas,
   ...executionWireSchemas,
+  ...observabilityWireSchemas,
   ...sessionWireSchemas,
 }

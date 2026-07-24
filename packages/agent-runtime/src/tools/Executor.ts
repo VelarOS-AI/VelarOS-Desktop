@@ -18,12 +18,15 @@ import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import {
   completeProviderTurnSnapshot,
   ContextPayloadKernelToolOutputStore,
+  type ExecutionSpanStatus,
   isKernelWriteLikeTool,
   KernelToolLoopGuard,
   type KernelToolOutputStore,
   KernelToolResultMaterializer,
   type ProviderTurnEventReducer,
   type ProviderTurnSnapshot,
+  type ToolSpanHandle,
+  type ToolSpanOpener,
 } from '../kernel'
 
 import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserToolResultEnhancer'
@@ -78,6 +81,12 @@ export interface PendingTool {
   status: 'queued' | 'executing' | 'done'
   promise?: Promise<ToolResult>
   result?: ToolResult
+  /**
+   * 本工具的观测 tool span handle（可选端口装配时才有；缺省 = 不产 span）。
+   * 在 {@link ToolExecutor.runOne} 开工时开启，在 {@link ToolExecutor.finalizeResult}（唯一终结点）
+   * 收敛后置空——单开单闭、纯旁路，span 失败不冒泡进执行主路。
+   */
+  spanHandle?: Nullable<ToolSpanHandle>
 }
 
 export interface ToolResult {
@@ -123,6 +132,11 @@ export class ToolExecutor {
   private providerTurnReducer: LooseOptional<ProviderTurnEventReducer>
   private onProviderTurnSnapshot: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
   private providerTurnSnapshotEmitted = false
+  /**
+   * 可选观测 span 开启器（D6 端口纪律）——注入时每次 {@link runOne} 开一条 tool span，
+   * 缺省 no-op（web 桥/子 Agent 零观测零付费）。span 发射是纯旁路，端口内部已隔离失败。
+   */
+  private readonly toolSpanOpener: LooseOptional<ToolSpanOpener>
 
   constructor(
     ctx: ToolExecutionPolicyContext,
@@ -132,11 +146,13 @@ export class ToolExecutor {
       providerTurnReducer?: LooseOptional<ProviderTurnEventReducer>
       onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
       outputStore?: LooseOptional<KernelToolOutputStore>
+      toolSpanOpener?: LooseOptional<ToolSpanOpener>
     } = {}
   ) {
     this.ctx = ctx
     this.events = events
     this.executionPolicy = executionPolicy
+    this.toolSpanOpener = toNullable(options.toolSpanOpener)
     this.browserToolResultEnhancer = new BrowserToolResultEnhancer({
       ctx: this.ctx,
       events: this.events,
@@ -352,6 +368,15 @@ export class ToolExecutor {
 
     const startedAt = Date.now()
     log.info('tool execute start', { name: tool.toolName, id: tool.toolCallId })
+
+    // 观测接缝：本工具真正进入执行时开一条 tool span（收敛在唯一终结点 finalizeResult）。
+    // 端口缺省 → null → 全链 no-op；toolCategoryId 暂置 null（分类富化随阶段 C）。
+    tool.spanHandle =
+      this.toolSpanOpener?.beginToolSpan({
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        toolCategoryId: null,
+      }) ?? null
 
     // 每个工具独立的 AbortController（可被 sibling cancel）
     const toolAbort = new AbortController()
@@ -729,6 +754,10 @@ export class ToolExecutor {
       this.ctx.runtimeEvidence?.record(evidence)
     }
     tool.result = finalResult
+    // 唯一终结点收敛 tool span：所有终结路径（sibling/abort/blocked/loop-guard/正常/异常）都汇到此。
+    // 用未物化的原始 result 派生状态/错误码（结构化失败码在 result.result.error），收敛后置空 handle，
+    // 纵使某路径二次 finalize 也不会双闭（防双计时/双落盘）。
+    this.endToolSpan(tool, result)
     this.settleProviderTurnTool(finalResult)
 
     this.events.emitToolDone({
@@ -745,6 +774,27 @@ export class ToolExecutor {
         : undefined,
     })
     return finalResult
+  }
+
+  /** 收敛一条 tool span（唯一终结点调用；无 handle 直接跳过，端口内部已隔离失败）。 */
+  private endToolSpan(tool: PendingTool, result: ToolResult): void {
+    const handle = tool.spanHandle
+    if (!handle) return
+    tool.spanHandle = null
+    const errorCode = this.readToolSpanErrorCode(result)
+    const status: ExecutionSpanStatus = !result.error
+      ? 'ok'
+      : errorCode === 'tool_cancelled'
+        ? 'aborted'
+        : 'error'
+    handle.end({ status, errorCode })
+  }
+
+  /** 从结果派生 tool span 结构化错误码（成功 null；取结构化失败的 error 码，否则兜 'ERROR'）。 */
+  private readToolSpanErrorCode(result: ToolResult): Nullable<string> {
+    if (!result.error) return null
+    const structured = isPlainObject(result.result) ? result.result : null
+    return isString(structured?.error) ? structured.error : 'ERROR'
   }
 
   private createContextPayloadOutputStore(): Nullable<KernelToolOutputStore> {

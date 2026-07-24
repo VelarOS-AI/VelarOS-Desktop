@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { ModelMessage } from 'ai'
 
 import { isTrue,toNullable, toOptional } from '@velaros/core'
@@ -34,6 +36,7 @@ import {
   runAutomaticVerification,
   tickLoopReminders,
 } from '../coding'
+import type { ExecutionSpanScopeFactory, ModelSpanHandle, TurnSpanScope } from '../kernel'
 import {
   ToolExecutionPolicy,
   type ToolExecutionPolicyContext,
@@ -368,7 +371,13 @@ class SoloStreamLoop<
     /** 构建 system prompt、turn context payload 和上下文片段。 */
     private readonly runContextHelper: SoloLoopRunContext<TContext>,
     /** 用于估算工具 schema 占用并生成 AI SDK tool set。 */
-    private readonly toolRegistry: SoloLoopToolRegistry<TContext>
+    private readonly toolRegistry: SoloLoopToolRegistry<TContext>,
+    /**
+     * 可选执行观测 span 端口（D6 端口纪律）。缺省 no-op——无宿主账本装配（headless / web 桥 /
+     * 子 Agent QueryLoop）时零观测零付费；装配时本 loop 产 run/turn/model span，并把 turn scope
+     * 作 tool span 开启器注入每轮 ToolExecutor。
+     */
+    private readonly spanScopeFactory: LooseOptional<ExecutionSpanScopeFactory> = null
   ) {
     this.loopHistory = new AgentLoopHistoryManager(
       historyHelper,
@@ -436,10 +445,19 @@ class SoloStreamLoop<
     // 超大工具调用被上游截断的反应式自纠计数；一旦有工具调用成功即清零（按"卡住的这一段"计，不累计全程）。
     let oversizedToolCallRecoveryAttempts = 0
     const finishingGateBlockTracker = createSoloFinishingGateBlockTracker()
+    // 观测：一次完整 solo 执行 = 一个 run span 根；缺省端口时为 null（全链 no-op）。
+    // 每个 return 分支就近收敛（scope.end 失败隔离且幂等首闭为准，多次调用后续吞掉）。
+    const runScope =
+      this.spanScopeFactory?.beginRun({
+        runId: randomUUID(),
+        sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+        rootInputId: null,
+      }) ?? null
     for (let turn = 1; ; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
         this.runtimeHelper.emitAbort(args.events)
+        runScope?.end({ status: 'aborted' })
         return { status: 'aborted' }
       }
 
@@ -723,9 +741,22 @@ class SoloStreamLoop<
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
       this.log.debug('turn start', { turn })
 
+      // 观测：本轮 = turn span（run 的子）；provider 请求 = model span（turn 的子，usage 收敛在此 —— D5
+      // 确定 turn，无 null turn）。turn scope 兼作 tool span 开启器注入本轮 ToolExecutor（缺省 no-op）。
+      const turnScope: Nullable<TurnSpanScope> =
+        runScope?.beginTurn({ turn, roleId: args.resolution.id, model: roleRuntime.model }) ?? null
+      const modelSpan: Nullable<ModelSpanHandle> =
+        turnScope?.beginModelSpan({
+          provider: roleRuntime.providerId,
+          model: roleRuntime.model,
+          requestFingerprint: null,
+        }) ?? null
+
       // ToolExecutor 在单轮内收集并执行 tool calls；每轮新建，避免跨轮状态污染。
       // 注入 loop 级共享的 ExecutionPolicy，避免每轮多 new 一个无状态策略对象。
-      let executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
+      let executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy, {
+        toolSpanOpener: toOptional(turnScope),
+      })
       try {
         const recoveredTurn = await executeSoloStreamTurnWithContextRecovery({
           turn,
@@ -733,7 +764,9 @@ class SoloStreamLoop<
           abortSignal: args.abortController.signal,
           initialExecutor: executor,
           createExecutor: () =>
-            new ToolExecutor(args.toolContext, args.events, this.executionPolicy),
+            new ToolExecutor(args.toolContext, args.events, this.executionPolicy, {
+              toolSpanOpener: toOptional(turnScope),
+            }),
           executeStreamTurn: ({ executor: turnExecutor }) =>
             // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会通过统一请求层发起请求。
             // 缺页兜底由 executeSoloStreamTurnWithContextRecovery 负责，不计入对外步数。
@@ -783,6 +816,16 @@ class SoloStreamLoop<
         })
         const turnResult = recoveredTurn.turnResult
         executor = recoveredTurn.executor
+        // 观测：provider 回合收敛 —— usage 挂在本确定 turn 的 model span（D5，消 C2 的 turn:null）。
+        // 供应方仅回传 inputTokens；outputTokens/cost/finishReason 富化随阶段 C（源 ProviderTurnSnapshot）。
+        modelSpan?.end({
+          status: 'ok',
+          finishReason: null,
+          tokensIn: toNullable(turnResult.inputTokens),
+          tokensOut: null,
+          costUsd: null,
+        })
+        turnScope?.end({ status: 'ok' })
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
         this.loopHistory.recordActualUsage(
           roleRuntime.model,
@@ -811,7 +854,10 @@ class SoloStreamLoop<
             log: this.log,
           })
           postWindDownTurns = toolUseContinuation.postWindDownTurns
-          if (toolUseContinuation.status === 'completed') return { status: 'completed' }
+          if (toolUseContinuation.status === 'completed') {
+            runScope?.end({ status: 'ok' })
+            return { status: 'completed' }
+          }
           continue
         }
 
@@ -868,8 +914,25 @@ class SoloStreamLoop<
             continue
           }
         }
+        runScope?.end({
+          status:
+            finishingGate.status === 'completed'
+              ? 'ok'
+              : finishingGate.status === 'aborted'
+                ? 'aborted'
+                : 'error',
+        })
         return { status: finishingGate.status }
       } catch (error) {
+        // 观测：本轮 provider 回合出错收敛（幂等——try 内已 ok 收敛则此处吞掉）。
+        modelSpan?.end({
+          status: 'error',
+          finishReason: null,
+          tokensIn: null,
+          tokensOut: null,
+          costUsd: null,
+        })
+        turnScope?.end({ status: 'error' })
         // 反应式自纠：超大工具调用输出被上游 serving 层截断（MODEL_STREAM_INTERRUPTED）时，
         // 不把整条消息判死——注入一条纠正提示引导模型改用定点/分批编辑，continue 重试本轮。
         // 有限次兜底避免上游持续抽风时死循环；仍在中止信号下则不重试。
@@ -908,6 +971,7 @@ class SoloStreamLoop<
         // 错误分支也必须 emit turnEnd，否则 UI 上对应轮次会一直停在“进行中”，
         // ChatRuntime 的 turnStart/turnEnd 计数也无法收敛。
         args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+        runScope?.end({ status: 'error' })
         return { status: 'error' }
       }
     }

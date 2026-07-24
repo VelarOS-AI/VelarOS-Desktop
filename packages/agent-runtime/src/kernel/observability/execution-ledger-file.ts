@@ -7,10 +7,9 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
 import { isEmpty } from '@velaros/core'
+import { type ExecutionSpan, ExecutionSpanSchema } from '@velaros/kernel-protocol'
 
 import { canonicalJsonStringify } from '../session-store'
-
-import { type ExecutionSpan, ExecutionSpanSchema } from './execution-span'
 
 /** 账本行分隔符：始终以 `\n` 结尾写入，便于崩溃时区分「完整行」与「半截尾行」。 */
 export const SPAN_LEDGER_LINE_SEPARATOR = '\n'
