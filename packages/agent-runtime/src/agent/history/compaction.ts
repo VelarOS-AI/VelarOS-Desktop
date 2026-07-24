@@ -487,10 +487,18 @@ class HistoryHelper {
     }
     preservedMessages.push(...verbatimUserAnchors)
 
+    const recentMessages = recentTurns.flatMap((turn) => turn.messages)
+    // minKeep=0 时全部 turn 进 olderTurns,最新用户指令可能只在语义摘要里留预览(还会被 LLM 改写)。
+    // 无条件逐字保留最后一条 user 消息(全文不截),放在 recentMessages 尾部(摘要之后的最新位)。
+    const mandatoryLastUserAnchors =
+      minKeep === 0
+        ? this.collectMandatoryLastUserAnchors(turns, [...verbatimUserAnchors, ...recentMessages])
+        : []
+
     return {
       olderMessages,
       preservedMessages,
-      recentMessages: recentTurns.flatMap((turn) => turn.messages),
+      recentMessages: [...recentMessages, ...mandatoryLastUserAnchors],
       ruleSummary: this.summaryHelper.buildFreshCompactionSummary(olderTurns),
       keptRecentTurns: minKeep,
       estimatedBefore: this.estimateContextUsage(model, systemPrompt, history, options),
@@ -618,6 +626,24 @@ class HistoryHelper {
     return message.role === 'user' && !isInternalFollowUpMessage(message)
   }
 
+  /**
+   * keepRecentTurns=0（含语义路径 minKeep=0）的超压路径强制活指令锚：逐字取回最后一条 user
+   * 消息（全文不截），与已逐字保留的锚去重，避免同一 user 消息被重复注入。
+   */
+  private collectMandatoryLastUserAnchors(
+    turns: AgentHistoryTurn[],
+    alreadyIncluded: ModelMessage[],
+  ): ModelMessage[] {
+    const lastUser = this.summaryHelper.collectMandatoryLastUserAnchorMessage(turns)
+    if (!lastUser) return []
+
+    const lastUserContent = JSON.stringify(lastUser.content)
+    const duplicate = alreadyIncluded.some(
+      (message) => JSON.stringify(message.content) === lastUserContent,
+    )
+    return duplicate ? [] : [lastUser]
+  }
+
   private resolveCompactionCandidate(
     model: string,
     systemPrompt: string,
@@ -708,6 +734,12 @@ class HistoryHelper {
       const recentTurns = keepRecentTurns === 0 ? [] : turns.slice(-keepRecentTurns)
       const verbatimUserAnchors =
         this.summaryHelper.collectVerbatimUserAnchorMessages(olderTurns)
+      // keepRecentTurns=0 时全部 turn(含当前对话)进 olderTurns,最新用户指令可能只在摘要里留预览。
+      // 无条件逐字保留最后一条 user 消息(全文不截),避免活指令被折进摘要。
+      const mandatoryLastUserAnchors =
+        keepRecentTurns === 0
+          ? this.collectMandatoryLastUserAnchors(turns, verbatimUserAnchors)
+          : []
       const summary = this.summaryHelper.buildCompactionSummary(
         existingSummarySections,
         olderTurns,
@@ -722,6 +754,7 @@ class HistoryHelper {
           content: summary,
         },
         ...verbatimUserAnchors,
+        ...mandatoryLastUserAnchors,
         ...recentTurns.flatMap((turn) => turn.messages),
       ]
       const estimatedAfter = this.estimateContextUsage(

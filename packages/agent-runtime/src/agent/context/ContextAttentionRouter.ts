@@ -135,7 +135,7 @@ function buildToolPayloadAttentionHandle(input: {
   reason: string
   codePruning?: ContextCodePruningTrace
 }): string {
-  // B2:统一信封。ref 必须保持 toolCallId(回学归因 blockIdsByRecallRef 按它对块,
+  // B2:统一信封。ref 必须保持 toolCallId(回学归因 recallSigByRef 按它映射到内容指纹,
   // 改成 ctx-payload:* 会让 recalled/missing 信号全部失联——红旗项)。
   const attentionRetrieval = {
     tool: 'recall_context' as const,
@@ -303,7 +303,7 @@ function rewriteLongMessageWithSummary(
   return {
     ...message,
     // B3:判别键统一为 __contextRef(旧键 __contextSummary 由 isFoldStubText 永久兼容识别);
-    // ref 保持 blockId(回学归因 blockIdsByRecallRef 依赖它,红旗项)。
+    // ref 保持 blockId(回学归因 recallSigByRef 依赖它映射到内容指纹,红旗项)。
     content: JSON.stringify(
       buildContextRefEnvelope({
         __contextRef: 'attention-grounded-summary',

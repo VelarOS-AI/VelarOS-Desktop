@@ -123,6 +123,28 @@ class HistorySummary {
     return anchors
   }
 
+  /**
+   * 无条件逐字返回最后一条 user 消息（全文不截，克隆）。
+   *
+   * keepRecentTurns=0 的超压路径会把含当前对话的全部 turn 折进摘要，而
+   * {@link collectVerbatimUserAnchorMessages} 只挑首个短用户目标/显式约束（≤1200 字且 string
+   * content）——超长或多 part 的活指令会只剩预览。最新用户指令是下一步执行的唯一准绳，必须原文
+   * 送达，故此路径无条件逐字保留它。
+   */
+  public collectMandatoryLastUserAnchorMessage(
+    turns: AgentHistoryTurn[],
+  ): Nullable<ModelMessage> {
+    for (let turnIndex = turns.length - 1; turnIndex >= 0; turnIndex -= 1) {
+      const messages = turns[turnIndex]?.messages ?? []
+      for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
+        const message = messages[messageIndex]
+        if (message?.role === 'user') return { ...message }
+      }
+    }
+
+    return null
+  }
+
   /** 从模型历史中提取已有压缩摘要，并合并成结构化分段。 */
   public extractExistingCompactionSummarySections(history: ModelMessage[]): SummarySections {
     const sections = this.sectionHelper.createEmptySummarySections()

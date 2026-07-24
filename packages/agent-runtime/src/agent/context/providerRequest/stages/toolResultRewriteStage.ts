@@ -9,6 +9,7 @@ import type { ModelMessage } from 'ai'
 
 import { isArray, isEmpty, isString } from '@velaros/core'
 
+import { isFailureLikeToolResultValue } from '../../../history/microCompaction'
 import { type ContextLedgerEntry, estimateBlockTokens } from '../../ContextLedger'
 import { buildContextRefEnvelope } from '../../contextRefEnvelope'
 import type { ProviderHistoryRewriteSignal } from '../../ProviderRequestCompiler'
@@ -199,6 +200,7 @@ export function dedupeToolResultMessages(
 
       const hash = sha256(payload.value)
       const payloadRef = resolveToolPayloadRef(options, payload, messageIndex, partIndex)
+      const isCurrentTurnResult = messageIndex > lastAssistantIndex
       const seen = seenByHash.get(hash)
       if (!seen) {
         seenByHash.set(hash, {
@@ -207,8 +209,14 @@ export function dedupeToolResultMessages(
           payloadRef,
         })
 
-        const isCurrentTurnResult = messageIndex > lastAssistantIndex
-        if (isCurrentTurnResult || !payloadRef || payload.value.length <= options.referenceBudgetChars)
+        // 失败门(与其余三层折叠一致):失败/阻断类结果永不折成零预览句柄——错误正文
+        // 是模型下一步纠错的唯一依据,折掉会逼一次空转召回才拿到 error。
+        if (
+          isCurrentTurnResult ||
+          !payloadRef ||
+          isFailureLikeToolResultValue(payload.value) ||
+          payload.value.length <= options.referenceBudgetChars
+        )
           return part
 
         const referenceValue = buildToolPayloadReference(payload, hash, payloadRef)
@@ -235,6 +243,10 @@ export function dedupeToolResultMessages(
           },
         }
       }
+
+      // 当轮免裁窗口对去重同样成立:本轮刚跑完的重复结果换成去重句柄会立刻逼一次
+      // recall 空转(与文件头自述契约一致)。当轮原样内联,下一轮它落到历史更早处再自然去重。
+      if (isCurrentTurnResult) return part
 
       const duplicatePayloadRef = seen.payloadRef ?? payloadRef ?? `tool:${seen.toolCallId}`
       const referenceValue = buildDuplicateToolResultReference(payload, hash, {

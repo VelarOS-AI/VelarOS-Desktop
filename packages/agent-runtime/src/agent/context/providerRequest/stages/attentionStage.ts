@@ -88,8 +88,11 @@ export function runAttentionStage(params: {
     mode: attentionMode,
     budgetTokens: toNullable(params.input.contextWindow),
     evidenceGraph,
-    previousActionsByBlockId: params.sessions.readSessionActions(params.input.sessionId),
-    blockOutcomes: params.sessions.readSessionOutcomes(params.input.sessionId),
+    previousActionsByBlockId: params.sessions.readSessionActions(
+      params.input.sessionId,
+      params.blocks
+    ),
+    blockOutcomes: params.sessions.readSessionOutcomes(params.input.sessionId, params.blocks),
   })
   params.sessions.writeSessionActions(params.input.sessionId, route, params.blocks)
   return route

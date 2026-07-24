@@ -77,12 +77,29 @@ export interface ParsedContextOSGeneratedMessage {
   handlesSegment: Nullable<string>
 }
 
+/**
+ * 标记是否出现在**行首**（内容起始或紧跟换行）。
+ *
+ * 合成消息的每一段都以自己的标记作为该段首行（{@link buildContextOSGeneratedAssistantMessage}
+ * 用 `\n\n` 拼段、`wrapSemanticSummary` 把标记放在首行），故标记恒在行首。收紧成行首判定后，
+ * 用户粘贴的转录里偶然出现的行内标记字面量不再被误当成合成消息剥除（旧 `includes` 嗅探误伤）。
+ */
+function contextOSMarkerAtLineStart(content: string, marker: string): boolean {
+  let from = 0
+  for (;;) {
+    const index = content.indexOf(marker, from)
+    if (index < 0) return false
+    if (index === 0 || content[index - 1] === '\n') return true
+    from = index + 1
+  }
+}
+
 /** 判断一条 ModelMessage 是否是压缩流水线产出的合成消息。 */
 export function isContextOSGeneratedAssistantMessage(message: ModelMessage): boolean {
   if (message.role !== 'assistant') return false
   const content = message.content
   if (!isString(content)) return false
-  return ContextOSBlockMarkers.some((marker) => content.includes(marker))
+  return ContextOSBlockMarkers.some((marker) => contextOSMarkerAtLineStart(content, marker))
 }
 
 /**

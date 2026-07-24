@@ -22,6 +22,14 @@ export interface ProviderRequestReclaimState {
   maxUserMessageInlineChars: number
   stripRetrievalIndex: boolean
   stripSemanticSummary: boolean
+  /**
+   * 已应用的回收阶梯档位游标；-1 = 仅基态未进阶。
+   *
+   * 显式携带游标取代旧的「按字段等值反查档位」——阶梯步是稀疏 partial（未设字段为 undefined），
+   * 对全字段合并后的 current 做等值 findIndex 恒 -1 → nextIndex 恒 0 → 永远返回「合并第 0 级」的
+   * 同一状态,回收永不前进。诊断驱动的微调不推进游标（它们与阶梯正交）。
+   */
+  ladderCursor: number
 }
 
 export const DefaultProviderRequestReclaimState: ProviderRequestReclaimState = {
@@ -30,6 +38,7 @@ export const DefaultProviderRequestReclaimState: ProviderRequestReclaimState = {
   maxUserMessageInlineChars: 48_000,
   stripRetrievalIndex: false,
   stripSemanticSummary: false,
+  ladderCursor: -1,
 }
 
 const ReclaimLadder: Array<Partial<ProviderRequestReclaimState>> = [
@@ -63,7 +72,54 @@ function mergeReclaimState(
     maxUserMessageInlineChars: patch.maxUserMessageInlineChars ?? base.maxUserMessageInlineChars,
     stripRetrievalIndex: patch.stripRetrievalIndex ?? base.stripRetrievalIndex,
     stripSemanticSummary: patch.stripSemanticSummary ?? base.stripSemanticSummary,
+    ladderCursor: patch.ladderCursor ?? base.ladderCursor,
   }
+}
+
+/** 两个回收态的**策略面**是否等值（游标是控制元数据，不参与等值——回收进展看策略字段）。 */
+export function reclaimPolicyEquals(
+  left: ProviderRequestReclaimState,
+  right: ProviderRequestReclaimState
+): boolean {
+  return (
+    left.referenceBudgetChars === right.referenceBudgetChars &&
+    left.recentToolResultsPerConversation === right.recentToolResultsPerConversation &&
+    left.maxUserMessageInlineChars === right.maxUserMessageInlineChars &&
+    left.stripRetrievalIndex === right.stripRetrievalIndex &&
+    left.stripSemanticSummary === right.stripSemanticSummary
+  )
+}
+
+/**
+ * 按游标沿阶梯前进一档，跳过对当前态无收紧效果的空档（合并只单调收紧：字符预算取 min、
+ * strip 标记取 OR），保证每次返回都是策略真前进的态；阶梯耗尽返回 null。
+ */
+function advanceReclaimLadder(
+  current: ProviderRequestReclaimState
+): Nullable<ProviderRequestReclaimState> {
+  for (let index = current.ladderCursor + 1; index < ReclaimLadder.length; index += 1) {
+    const step = ReclaimLadder[index]!
+    const next: ProviderRequestReclaimState = {
+      referenceBudgetChars: Math.min(
+        current.referenceBudgetChars,
+        step.referenceBudgetChars ?? current.referenceBudgetChars
+      ),
+      recentToolResultsPerConversation: Math.min(
+        current.recentToolResultsPerConversation,
+        step.recentToolResultsPerConversation ?? current.recentToolResultsPerConversation
+      ),
+      maxUserMessageInlineChars: Math.min(
+        current.maxUserMessageInlineChars,
+        step.maxUserMessageInlineChars ?? current.maxUserMessageInlineChars
+      ),
+      stripRetrievalIndex: current.stripRetrievalIndex || Boolean(step.stripRetrievalIndex),
+      stripSemanticSummary: current.stripSemanticSummary || Boolean(step.stripSemanticSummary),
+      ladderCursor: index,
+    }
+    if (!reclaimPolicyEquals(next, current)) return next
+  }
+
+  return null
 }
 
 function stripContextOSBlocks(
@@ -155,20 +211,7 @@ export function resolveNextReclaimState(
   current: ProviderRequestReclaimState,
   zoneDiagnostics: readonly ProviderRequestZoneDiagnostic[]
 ): Nullable<ProviderRequestReclaimState> {
-  if (!zoneDiagnostics.length) {
-    const ladderIndex = ReclaimLadder.findIndex(
-      (step) =>
-        step.referenceBudgetChars === current.referenceBudgetChars &&
-        step.recentToolResultsPerConversation === current.recentToolResultsPerConversation &&
-        step.maxUserMessageInlineChars === current.maxUserMessageInlineChars &&
-        !!step.stripRetrievalIndex === current.stripRetrievalIndex &&
-        !!step.stripSemanticSummary === current.stripSemanticSummary
-    )
-    const nextIndex = ladderIndex >= 0 ? ladderIndex + 1 : 0
-    return nextIndex < ReclaimLadder.length
-      ? mergeReclaimState(current, ReclaimLadder[nextIndex]!)
-      : null
-  }
+  if (!zoneDiagnostics.length) return advanceReclaimLadder(current)
 
   for (const diagnostic of zoneDiagnostics) {
     for (const action of diagnostic.reclaimOrder) {
@@ -206,11 +249,8 @@ export function resolveNextReclaimState(
     }
   }
 
-  const ladderIndex = ReclaimLadder.findIndex(
-    (step) => step.referenceBudgetChars === current.referenceBudgetChars
-  )
-  const nextIndex = ladderIndex >= 0 ? ladderIndex + 1 : 0
-  return nextIndex < ReclaimLadder.length ? mergeReclaimState(current, ReclaimLadder[nextIndex]!) : null
+  // 诊断存在但各 zone 的 reclaimOrder 已到底（微调全部被守卫挡下）→ 继续沿阶梯前进。
+  return advanceReclaimLadder(current)
 }
 
 export function buildInitialReclaimState(

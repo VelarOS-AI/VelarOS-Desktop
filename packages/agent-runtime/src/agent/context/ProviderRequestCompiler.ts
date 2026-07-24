@@ -70,6 +70,7 @@ import type {
 import {
   buildInitialReclaimState,
   type ProviderRequestReclaimState,
+  reclaimPolicyEquals,
   resolveNextReclaimState,
 } from './ProviderRequestReclaim'
 
@@ -153,7 +154,12 @@ export class ProviderRequestCompiler {
   constructor(private readonly contextAttentionSessions: ContextAttentionSessionRegistry) {}
 
   public compile(input: CompileProviderRequestInput): CompiledProviderRequest {
-    return this.compileInternal(input, buildInitialReclaimState(input.toolPayloadReferenceBudgetChars))
+    const result = this.compileInternal(
+      input,
+      buildInitialReclaimState(input.toolPayloadReferenceBudgetChars)
+    )
+    this.persistReplayRecord(input, result)
+    return result
   }
 
   /**
@@ -174,7 +180,9 @@ export class ProviderRequestCompiler {
 
     while (!result.decision.okToSend && reclaimAttempts < maxReclaimAttempts) {
       const nextState = resolveNextReclaimState(reclaimState, result.decision.zoneDiagnostics)
-      if (!nextState) break
+      // 状态不动点早停：解析器已无更紧档位（返回 null 或策略等值）→ 再压是逐字节相同的全量
+      // 编译，直接停在当前结果（原实现只判 nextState 非 null，最缺预算时会做多至 7 次相同编译）。
+      if (!nextState || reclaimPolicyEquals(nextState, reclaimState)) break
 
       reclaimState = nextState
       reclaimAttempts += 1
@@ -197,9 +205,38 @@ export class ProviderRequestCompiler {
       )
     }
 
+    // 只落最终 attempt 的回放记录：中间 reclaim pass 都不出核，落盘只应记真正发送的那次请求。
+    this.persistReplayRecord(input, result)
     return {
       ...result,
       reclaimAttempts,
+    }
+  }
+
+  /**
+   * 把最终编译结果的注意力回放记录落盘（异步缓冲，非编译热路径）。只在 compile / compileWithReclaim
+   * 收敛后各调用一次——中间 reclaim pass 不落盘，避免每 pass 一次冗余磁盘写。
+   */
+  private persistReplayRecord(
+    input: CompileProviderRequestInput,
+    result: CompiledProviderRequest
+  ): void {
+    if (!result.attentionReplayRecord) return
+
+    const recorder =
+      input.contextAttentionReplayRecorder ??
+      this.contextAttentionSessions.resolveReplayRecorder(input.sessionId)
+    if (!recorder) return
+
+    try {
+      recorder.record({
+        ...result.attentionReplayRecord,
+        requestFingerprint: result.requestFingerprint,
+      })
+    } catch (error) {
+      log.warn('context attention replay record failed; continuing without persistence', {
+        error: String(error),
+      })
     }
   }
 
@@ -272,21 +309,6 @@ export class ProviderRequestCompiler {
     )
     assertProviderRequestInvariants(input, requestFingerprint, 'compile')
 
-    const attentionReplayRecorder =
-      input.contextAttentionReplayRecorder ??
-      this.contextAttentionSessions.resolveReplayRecorder(input.sessionId)
-    if (attentionRoute && attentionReplayRecorder) {
-      try {
-        attentionReplayRecorder.record({
-          ...attentionRoute.replayRecord,
-          requestFingerprint,
-        })
-      } catch (error) {
-        log.warn('context attention replay record failed; continuing without persistence', {
-          error: String(error),
-        })
-      }
-    }
     const classified = attentionRoute
       ? this.memoryOS.classify({
           systemPrompt: input.systemPrompt,
@@ -305,7 +327,6 @@ export class ProviderRequestCompiler {
       providerMessages,
       classifiedBlocks: classified.blocks,
       attentionRoute,
-      messageIndexOffset: providerVisibleMessages.messageIndexOffset,
       dedupeLedger: toolResultDedupe.ledger,
     })
 

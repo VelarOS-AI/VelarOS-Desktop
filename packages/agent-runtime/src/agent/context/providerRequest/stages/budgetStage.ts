@@ -32,8 +32,6 @@ import type {
 } from '../../ProviderRequestCompiler'
 import { sumPositive } from '../messageScan'
 
-import { remapMessageBlockId } from './retainedContextStage'
-
 /** 区分令牌压力与工具 schema 压力，混合两者为 mixed。 */
 export function resolvePressureKind(
   estimate: ContextUsageEstimate,
@@ -87,7 +85,6 @@ export function runBudgetStage(params: {
   providerMessages: ModelMessage[]
   classifiedBlocks: readonly ContextMemoryBlock[]
   attentionRoute: Nullable<ContextAttentionRouterResult>
-  messageIndexOffset: number
   dedupeLedger: readonly ContextLedgerEntry[]
 }): {
   estimate: ContextUsageEstimate
@@ -115,19 +112,18 @@ export function runBudgetStage(params: {
     }
   )
   const ledger: ContextLedgerEntry[] = [
+    // 保留上下文追加在尾部（不移动既有 message:<index>），故块 id 直接对齐注意力账目——
+    // 追加块拿到全新尾部编号，注意力路由（跑在注入前的消息上）无其账目，自然默认 inline。
     ...params.classifiedBlocks.map((block) => ({
       id: block.id,
       zone: block.zone,
       chars: block.chars,
       estimatedTokens: block.estimatedTokens,
       action:
-        params.attentionRoute?.ledgerActionsByBlockId.get(
-          remapMessageBlockId(block.id, params.messageIndexOffset)
-        )?.action ?? ('inline' as const),
+        params.attentionRoute?.ledgerActionsByBlockId.get(block.id)?.action ??
+        ('inline' as const),
       reason:
-        params.attentionRoute?.ledgerActionsByBlockId.get(
-          remapMessageBlockId(block.id, params.messageIndexOffset)
-        )?.reason ??
+        params.attentionRoute?.ledgerActionsByBlockId.get(block.id)?.reason ??
         'compiler preserves provider payload block',
       hash: block.hash,
       ref: block.payloadRef,

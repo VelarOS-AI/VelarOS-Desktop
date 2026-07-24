@@ -1,6 +1,8 @@
 import { isEmpty,toNullable } from '@velaros/core'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
+import { shortHash } from './providerRequest/contentHash'
+import { ContextRetrievalBoundedRecentMap } from './retrieval/BoundedRecentMap'
 import {
   type ContextAttentionBlockOutcome,
   ContextAttentionOutcomeRecorder,
@@ -18,11 +20,24 @@ import type { ContextMemoryBlock } from './ContextLedger'
  * 3. 汇集 recall_context 的结果信号（召回成功/引用失效）到 OutcomeRecorder，
  *    反馈给下一轮路由：反复召回的块提升为 inline，召回失败的块永不再降级。
  *
+ * **块身份内容寻址（跨回合正确性）**：块的位置键 `message:<index>` 只在单次编译内有效——
+ * compactHistory 折叠旧 turns 后 index 整体平移，用位置键存粘滞/outcome 会把上轮 `message:12`
+ * 的降级与召回计数错套到本轮位于 12 的另一条消息上。故跨回合状态一律按**内容指纹**（块正文
+ * 的 shortHash）寻址，读时用本轮真实块重建位置键映射：内容漂移到新位置的块仍继承其状态，
+ * 落到旧位置的新块不会误继承。召回引用→指纹映射有界（LRU），不再只增不清无界增长。
+ *
  * agent-runtime 不感知存储路径；宿主（桌面主进程）在组装时通过构造参数 `replayRecorderFactory`
  * 注入落盘实现。状态收进实例后，多宿主同进程装配各持一份、互不串会话。
  */
 
 const DefaultMaxTrackedSessions = 128
+/** 单会话召回引用→内容指纹映射的上限（有界，防止折叠句柄只增不清无界增长）。 */
+const MaxRecallRefsPerSession = 512
+
+/** 块的内容指纹：跨回合稳定的身份键（位置键 `message:<index>` 压缩后会漂移，不可跨回合用）。 */
+function contextAttentionBlockSignature(block: ContextMemoryBlock): string {
+  return shortHash(block.contentText ?? '')
+}
 
 export type ContextAttentionReplayRecorderFactory = (
   sessionId: string
@@ -55,9 +70,11 @@ export interface ContextAttentionSessionRegistryOptions {
 }
 
 interface ContextAttentionSessionState {
-  actionsByBlockId: Map<string, ChatContextDebugTraceEntry['action']>
-  /** 召回引用 → blockId 归因：折叠句柄指引模型用 toolCallId 或 blockId 召回。 */
-  blockIdsByRecallRef: Map<string, string>
+  /** 上一次已应用路由的降级动作，按**内容指纹**寻址（跨回合稳定，压缩位移后不漂移）。 */
+  downgradesByContentSig: Map<string, ChatContextDebugTraceEntry['action']>
+  /** 召回引用 → 内容指纹归因：折叠句柄指引模型用 toolCallId 或 blockId 召回；有界 LRU。 */
+  recallSigByRef: ContextRetrievalBoundedRecentMap<string>
+  /** outcome 按内容指纹入账（OutcomeRecorder 的 blockId 槽承载指纹，对其透明）。 */
   outcomeRecorder: ContextAttentionOutcomeRecorder
   updatedAt: number
 }
@@ -83,13 +100,29 @@ export class ContextAttentionSessionRegistry {
     this.outcomeMirror = mirror
   }
 
-  /** 读取会话上一次已应用路由的降级动作；无记录返回 null。 */
+  /**
+   * 读取会话上一次已应用路由的降级动作，按**本轮真实块**重建位置键 → 动作映射；无记录返回 null。
+   *
+   * 存储按内容指纹寻址：这里对每个当前块算指纹，命中上轮降级则以该块**本轮的** blockId 为键
+   * 回填。压缩位移后，内容仍在的块继承其粘滞、落到旧位置的新块不误继承。
+   */
   public readSessionActions(
-    sessionId: LooseOptional<string>
+    sessionId: LooseOptional<string>,
+    blocks: readonly ContextMemoryBlock[]
   ): Nullable<ReadonlyMap<string, ChatContextDebugTraceEntry['action']>> {
     const key = sessionId?.trim()
     if (!key) return null
-    return toNullable(this.sessionStates.get(key)?.actionsByBlockId)
+
+    const state = this.sessionStates.get(key)
+    if (!state || state.downgradesByContentSig.size === 0) return null
+
+    const actionsByBlockId = new Map<string, ChatContextDebugTraceEntry['action']>()
+    for (const block of blocks) {
+      const action = state.downgradesByContentSig.get(contextAttentionBlockSignature(block))
+      if (action) actionsByBlockId.set(block.id, action)
+    }
+
+    return actionsByBlockId.size > 0 ? actionsByBlockId : null
   }
 
   /**
@@ -110,22 +143,26 @@ export class ContextAttentionSessionRegistry {
     if (!key || route.ledgerActionsByBlockId.size === 0) return
 
     const state = this.resolveSessionState(key)
-    state.actionsByBlockId = new Map()
-    for (const entry of route.trace) {
-      if (entry.action === 'handle' || entry.action === 'summarize') {
-        state.actionsByBlockId.set(entry.target, entry.action)
-      }
-    }
+    const blockById = new Map((blocks ?? []).map((block) => [block.id, block]))
+    state.downgradesByContentSig = new Map()
 
-    for (const blockId of state.actionsByBlockId.keys()) {
-      state.blockIdsByRecallRef.set(blockId, blockId)
-    }
-    for (const block of blocks ?? []) {
-      if (!state.actionsByBlockId.has(block.id)) continue
+    for (const entry of route.trace) {
+      if (entry.action !== 'handle' && entry.action !== 'summarize') continue
+
+      const block = blockById.get(entry.target)
+      if (!block) continue
+
+      const sig = contextAttentionBlockSignature(block)
+      state.downgradesByContentSig.set(sig, entry.action)
+
+      // 召回引用 → 内容指纹：折叠句柄让模型用 blockId（context-handle 摘要）或
+      // toolCallId（tool-payload）召回，两种 ref 都指向同一内容指纹。
+      state.recallSigByRef.set(block.id, sig)
       const toolCallId = block.provenance?.toolCallId?.trim()
-      if (!toolCallId) continue
-      state.blockIdsByRecallRef.set(toolCallId, block.id)
-      state.blockIdsByRecallRef.set(`tool:${toolCallId}`, block.id)
+      if (toolCallId) {
+        state.recallSigByRef.set(toolCallId, sig)
+        state.recallSigByRef.set(`tool:${toolCallId}`, sig)
+      }
     }
 
     state.updatedAt = Date.now()
@@ -148,20 +185,20 @@ export class ContextAttentionSessionRegistry {
     const state = this.sessionStates.get(key)
     if (!state) return null
 
-    const blockId = state.blockIdsByRecallRef.get(ref)
-    if (!blockId) return null
+    const contentSig = state.recallSigByRef.get(ref)
+    if (!contentSig) return null
 
     state.updatedAt = Date.now()
     const outcome = state.outcomeRecorder.record({
-      blockId,
-      action: state.actionsByBlockId.get(blockId) ?? 'inline',
+      blockId: contentSig,
+      action: state.downgradesByContentSig.get(contentSig) ?? 'inline',
       signal: input.found ? 'recalled' : 'missing-context',
     })
     // D4：旁路镜像成 memory span（只写不读，失败隔离——绝不伤回学热路径）。
     if (this.outcomeMirror) {
       try {
         this.outcomeMirror.recordAttentionOutcomeMirror(key, {
-          blockId,
+          blockId: contentSig,
           found: input.found,
           retainedUtility: outcome.retainedUtility,
         })
@@ -172,9 +209,15 @@ export class ContextAttentionSessionRegistry {
     return outcome
   }
 
-  /** 读取会话累计的块级结果信号；无记录返回 null。 */
+  /**
+   * 读取会话累计的块级结果信号，按**本轮真实块**重建位置键 → outcome 映射；无记录返回 null。
+   *
+   * outcome 按内容指纹入账，这里对每个当前块算指纹并回填其**本轮的** blockId，压缩位移后
+   * 召回/失败计数仍准确归到内容对应的块，不错套。
+   */
   public readSessionOutcomes(
-    sessionId: LooseOptional<string>
+    sessionId: LooseOptional<string>,
+    blocks: readonly ContextMemoryBlock[]
   ): Nullable<ReadonlyMap<string, ContextAttentionBlockOutcome>> {
     const key = sessionId?.trim()
     if (!key) return null
@@ -184,7 +227,15 @@ export class ContextAttentionSessionRegistry {
 
     const snapshot = state.outcomeRecorder.snapshot()
     if (isEmpty(snapshot.blocks)) return null
-    return new Map(snapshot.blocks.map((outcome) => [outcome.blockId, outcome]))
+
+    const outcomeBySig = new Map(snapshot.blocks.map((outcome) => [outcome.blockId, outcome]))
+    const outcomesByBlockId = new Map<string, ContextAttentionBlockOutcome>()
+    for (const block of blocks) {
+      const outcome = outcomeBySig.get(contextAttentionBlockSignature(block))
+      if (outcome) outcomesByBlockId.set(block.id, outcome)
+    }
+
+    return outcomesByBlockId.size > 0 ? outcomesByBlockId : null
   }
 
   /** 按会话解析（并缓存）回放记录器；未注入工厂时返回 null。 */
@@ -202,13 +253,26 @@ export class ContextAttentionSessionRegistry {
     return recorder
   }
 
+  /**
+   * 失效通道：丢弃某会话的全部跨回合注意力状态（粘滞/召回归因/outcome）。
+   *
+   * 内容寻址已让压缩位移自愈（漂移块的旧指纹自然不再命中），此 API 供宿主在硬上下文事件
+   * （会话重置 / handoff / 清空）时显式清场，避免陈旧指纹长尾滞留。
+   */
+  public invalidateSession(sessionId: LooseOptional<string>): void {
+    const key = sessionId?.trim()
+    if (!key) return
+    this.sessionStates.delete(key)
+    this.replayRecordersBySessionId.delete(key)
+  }
+
   private resolveSessionState(key: string): ContextAttentionSessionState {
     const existing = this.sessionStates.get(key)
     if (existing) return existing
 
     const created: ContextAttentionSessionState = {
-      actionsByBlockId: new Map(),
-      blockIdsByRecallRef: new Map(),
+      downgradesByContentSig: new Map(),
+      recallSigByRef: new ContextRetrievalBoundedRecentMap<string>(MaxRecallRefsPerSession),
       outcomeRecorder: new ContextAttentionOutcomeRecorder(),
       updatedAt: Date.now(),
     }

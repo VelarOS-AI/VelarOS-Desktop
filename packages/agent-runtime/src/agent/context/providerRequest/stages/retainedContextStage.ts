@@ -1,9 +1,14 @@
 /**
  * Ring 1 stage ③——retained-context（ContextMemoryOS 的 provider-visible blocks）。
  *
- * active-task 与 pinned-evidence 区的块作为「硬保留上下文」前插一条 user 消息：它们是上下文，
- * 不替代最新用户指令。前插会把后续块的 `message:<index>` 号整体后移，故导出 remapMessageBlockId
- * 供预算 stage 回映注意力账目。
+ * active-task 与 pinned-evidence 区的块作为「硬保留上下文」**追加**在消息序列尾部一条 user 消息：
+ * 它们是上下文，不替代最新用户指令。
+ *
+ * 为什么追加而非前插：保留块按 updatedAt 排序、内容易变，前插 message[0] 会让任一 artifact 触碰
+ * 即击穿整段消息前缀缓存——与注意力粘滞「稳定前缀」目标自相矛盾。追加在尾部把易变内容留在
+ * prompt-cache 断点之后（与 turn-context 同侧），既有 `message:<index>` 号一律不动（offset=0），
+ * 顺带消除旧 `remapMessageBlockId` 前插重映射的档位碰撞（注入块与原 message[0] 都映射到
+ * `message:0`）。
  */
 import type { ModelMessage } from 'ai'
 
@@ -44,46 +49,37 @@ function buildProviderVisibleRetainedContextMessage(
   }
 }
 
-/** 前插保留上下文消息；无保留块则原样返回并记 offset=0。 */
+export interface ProviderVisibleRetainedContextResult {
+  messages: ModelMessage[]
+  /** 追加的保留上下文消息；无保留块则 null。追加不移动既有 `message:<index>`，故无需 offset。 */
+  retainedMessage: Nullable<ModelMessage>
+}
+
+/** 在尾部追加保留上下文消息；无保留块则原样返回。 */
 export function withProviderVisibleRetainedContext(
   messages: readonly ModelMessage[],
   blocks: readonly ContextMemoryBlock[]
-): { messages: ModelMessage[]; messageIndexOffset: number } {
+): ProviderVisibleRetainedContextResult {
   const retainedContextMessage = buildProviderVisibleRetainedContextMessage(blocks)
-  if (!retainedContextMessage) return { messages: [...messages], messageIndexOffset: 0 }
+  if (!retainedContextMessage) return { messages: [...messages], retainedMessage: null }
 
   return {
-    messages: [retainedContextMessage, ...messages],
-    messageIndexOffset: 1,
+    messages: [...messages, retainedContextMessage],
+    retainedMessage: retainedContextMessage,
   }
 }
 
-/** 把注入偏移后的 `message:<index>` 块 id 回映到偏移前编号，供账目对齐注意力动作。 */
-export function remapMessageBlockId(blockId: string, offset: number): string {
-  if (offset <= 0) return blockId
+/** 保留上下文注入投影成历史改写签名；未注入则无签名。 */
+export function buildRetainedContextRewriteSignals(
+  input: ProviderVisibleRetainedContextResult
+): ProviderHistoryRewriteSignal[] {
+  if (!input.retainedMessage) return []
 
-  const match = /^message:(\d+)$/u.exec(blockId)
-  if (!match) return blockId
-
-  const index = Number(match[1])
-  if (!Number.isInteger(index) || index < offset) return blockId
-
-  return `message:${index - offset}`
-}
-
-/** 保留上下文注入投影成历史改写签名；未注入（offset<=0）则无签名。 */
-export function buildRetainedContextRewriteSignals(input: {
-  messageIndexOffset: number
-  messages: readonly ModelMessage[]
-}): ProviderHistoryRewriteSignal[] {
-  if (input.messageIndexOffset <= 0) return []
-
-  const retainedMessage = input.messages[0]
   return [
     {
       kind: 'retained-context-injection',
       details: {
-        messageHash: shortHash(JSON.stringify(retainedMessage?.content ?? '')),
+        messageHash: shortHash(JSON.stringify(input.retainedMessage.content ?? '')),
       },
     },
   ]
