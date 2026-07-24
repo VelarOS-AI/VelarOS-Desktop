@@ -1,9 +1,9 @@
 import { createContext, type ReactElement, type ReactNode, useContext } from 'react'
 
-import type { ChatMessage, ContentBlock, UserActionCardResult } from '@velaros/core/types'
+import type { ChatMessage, ContentBlock } from '@velaros/core/types'
 
 import type { FileChangeSummaryListEntry } from '../cards/FileChangeSummaryList'
-import type { ConversationRunMarkerView } from '../projection'
+import type { ConversationRunMarkerView, UserActionResolution } from '../projection'
 import type { ConversationWorkerThread } from '../projection/conversationWorkerThread'
 
 /**
@@ -40,33 +40,33 @@ export interface ConversationRenderSlots {
     onOpenThread?: (threadId: string) => void
   }) => Nullable<ReactElement>
   /**
-   * 单块内容分发器（宿主 `MessageContentBlock`）——**过渡件**：blocks pass-3b1 让 AssistantMessageSegments
-   * 经此 slot 分发单块渲染，避免硬 import 宿主的 markdown/tool/卡片分发树。分发器本体（MessageContentBlock +
-   * MessageMarkdownBlocks）在 3b2 入包后本 slot 退役，届时 AssistantMessageSegments 直接消费包内分发器。
-   * runMarker 走窄投影 `ConversationRunMarkerView`；宿主 slot 实现内 cast 回全型（运行时对象是全的,安全）。
+   * 系统工具安装建议卡（宿主 `SystemToolInstallSuggestionCard` 薄容器，**永久** slot）——viewmodel 触达
+   * rendererIpc.settings.installSystemTool + 全局提示留宿主。block-dispatch：MessageContentBlock 经此分发。
    */
-  messageContentBlock: (props: {
-    block: ContentBlock
-    isStreaming: boolean
-    autoCollapseThinking?: boolean
-    animateStreamingText: boolean
+  systemToolInstall: (props: {
+    block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
+  }) => Nullable<ReactElement>
+  /**
+   * 提问卡（wizard，宿主 `AskUserCarousel` 薄容器，**永久** slot）——有状态 viewmodel（表单/超时/localStorage）
+   * 留宿主。dispatch 决策（wizard 判定 + onActionComplete 构造）在包内 MessageContentBlock，本 slot 只渲染容器。
+   */
+  askUser: (props: {
+    block: Extract<ContentBlock, { type: 'user-action-card' }>
     sessionId: string
-    messageId: string
-    runMarker?: Nullable<ConversationRunMarkerView>
-    planUpdateIndex?: number
-    blockIndex?: number
-    formatPathForDisplay?: (path: string) => string
-    onOpenBrowserLink?: (url: string) => void | Promise<void>
-    onOpenWorkspacePath?: (path: string) => unknown
+    disabled: boolean
+    onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
+  }) => Nullable<ReactElement>
+  /**
+   * 用户动作卡（非 wizard，宿主 `UserActionCard` 薄容器，**永久** slot）——有状态 viewmodel 留宿主；
+   * 可见性谓词 `shouldRenderUserActionCard`（localStorage 已消费/超时判定）在宿主 slot 实现内应用（不可见回 null）。
+   */
+  userActionCard: (props: {
+    block: Extract<ContentBlock, { type: 'user-action-card' }>
+    sessionId: string
+    disabled: boolean
     activeUserActionCardIds?: readonly string[]
-    onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
-    consumedScheduledTaskProposalIds?: ReadonlySet<string>
-    onScheduledTaskProposalConsumed?: (proposalId: string) => void
-    onTranslateThinkingBlock?: (request: {
-      messageId: string
-      blockIndex: number
-      text: string
-    }) => Promise<void>
+    onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
+    onOpenArtifact?: (path: string) => unknown
   }) => Nullable<ReactElement>
   /**
    * 消息文件变更汇总（宿主 `MessageFileChangeSummary`，**永久** slot）——viewmodel 触达 rendererIpc
@@ -93,7 +93,9 @@ const defaultConversationRenderSlots: ConversationRenderSlots = {
   flaggedTaskSuggestion: () => null,
   browserScreenshotGroup: () => null,
   workerThreadPanel: () => null,
-  messageContentBlock: () => null,
+  systemToolInstall: () => null,
+  askUser: () => null,
+  userActionCard: () => null,
   messageFileChangeSummary: () => null,
 }
 

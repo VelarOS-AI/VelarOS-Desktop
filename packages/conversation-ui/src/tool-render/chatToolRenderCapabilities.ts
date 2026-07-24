@@ -24,6 +24,10 @@ export interface ChatToolRenderNotice {
   title: string
   description?: string
   tone?: ChatToolRenderNoticeTone
+  /** 自动消失时长（ms）；缺省走宿主 toast 默认。 */
+  duration?: number
+  /** 是否展示关闭按钮；缺省宿主默认 true。 */
+  showClose?: boolean
 }
 
 /** 工具渲染 / 消息块组件所需的可注入能力；由 feature 层绑定 IPC，组件库留空。 */

@@ -95,6 +95,7 @@ export function MessageRewindButton({
         title: tLatest.current('chat.rewindSuccessTitle'),
         description: tLatest.current('chat.rewindSuccessDescription'),
         tone: 'success',
+        duration: 2600,
       })
     } catch (error) {
       const appError = AppError.from(error)
@@ -102,6 +103,7 @@ export function MessageRewindButton({
         title: tLatest.current('chat.rewindErrorTitle'),
         description: appError.message.trim() || tLatest.current('chat.rewindErrorFallback'),
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
+        showClose: true,
       })
     } finally {
       setIsRewinding(false)

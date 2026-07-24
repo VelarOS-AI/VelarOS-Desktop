@@ -18,7 +18,6 @@ import type {
 } from '@velaros/core/types'
 
 import { useConversationI18n } from '../i18n'
-import { useConversationRenderSlots } from '../render-slots'
 import type { ToolRenderSegment } from '../tool-render/toolCallRenderGrouping'
 
 import {
@@ -31,6 +30,7 @@ import {
   partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
 } from './messageBubbleRenderModel'
+import { MessageContentBlock } from './MessageContentBlock'
 import {
   MergedToolCallRow,
   preloadToolActivityRenderer,
@@ -185,7 +185,6 @@ function AssistantMessageSegmentsInner({
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
 }): ReactElement {
   const { locale } = useConversationI18n()
-  const slots = useConversationRenderSlots()
   const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
   const [consumedScheduledTaskProposalIds, setConsumedScheduledTaskProposalIds] = useState<
     ReadonlySet<string>
@@ -320,29 +319,28 @@ function AssistantMessageSegmentsInner({
     )
 
     return (
-      <React.Fragment key={segment.key}>
-        {slots.messageContentBlock({
-          block: segment.block,
-          isStreaming,
-          autoCollapseThinking: options.autoCollapseThinking,
-          animateStreamingText:
-            shouldRevealStreamingText && segment.key === streamingTextSegmentKey,
-          sessionId,
-          messageId,
-          runMarker:
-            !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null,
-          planUpdateIndex,
-          blockIndex: getBlockIndex?.(segment.block),
-          formatPathForDisplay,
-          onOpenBrowserLink,
-          onOpenWorkspacePath,
-          activeUserActionCardIds,
-          onResolveUserActionCard,
-          consumedScheduledTaskProposalIds,
-          onScheduledTaskProposalConsumed,
-          onTranslateThinkingBlock,
-        })}
-      </React.Fragment>
+      <MessageContentBlock
+        key={segment.key}
+        block={segment.block}
+        isStreaming={isStreaming}
+        autoCollapseThinking={options.autoCollapseThinking}
+        animateStreamingText={shouldRevealStreamingText && segment.key === streamingTextSegmentKey}
+        sessionId={sessionId}
+        messageId={messageId}
+        runMarker={
+          !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null
+        }
+        planUpdateIndex={planUpdateIndex}
+        blockIndex={getBlockIndex?.(segment.block)}
+        formatPathForDisplay={formatPathForDisplay}
+        onOpenBrowserLink={onOpenBrowserLink}
+        onOpenWorkspacePath={onOpenWorkspacePath}
+        activeUserActionCardIds={activeUserActionCardIds}
+        onResolveUserActionCard={onResolveUserActionCard}
+        consumedScheduledTaskProposalIds={consumedScheduledTaskProposalIds}
+        onScheduledTaskProposalConsumed={onScheduledTaskProposalConsumed}
+        onTranslateThinkingBlock={onTranslateThinkingBlock}
+      />
     )
   }
 

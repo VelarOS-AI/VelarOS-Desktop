@@ -1,6 +1,12 @@
 import type { ConversationBlockHooks } from '@velaros/conversation-ui'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
+
+/** 思考块自动翻译开关（AppConfigProvider 配置）注入 hook；包内 ThinkingBlock 经端口读取。 */
+function useAutoTranslateThinkingEnabled(): boolean {
+  return useSystemConfig().modelProvider.thinking.autoTranslateThinking
+}
 
 /**
  * desktop 侧的会话 blocks hook 注入面：把宿主专属、按消息派生的 message-action viewmodel（触达
@@ -10,4 +16,5 @@ import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessa
  */
 export const desktopConversationBlockHooks: ConversationBlockHooks = {
   useMessageActionView: useChatMessageActionViewModel,
+  useAutoTranslateThinkingEnabled,
 }

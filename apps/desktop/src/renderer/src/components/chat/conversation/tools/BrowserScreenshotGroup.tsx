@@ -236,15 +236,6 @@ function collectBrowserScreenshots(blocks: ContentBlock[]): BrowserScreenshot[] 
   return screenshots
 }
 
-export function hasVisibleBrowserScreenshots(blocks: ContentBlock[]): boolean {
-  for (const block of blocks) {
-    if (block.type !== 'tool-call') continue
-    if (readBrowserScreenshot(block)) return true
-  }
-
-  return false
-}
-
 interface BrowserScreenshotCardProps {
   displayImage: BrowserScreenshotDisplayImage
   index: number

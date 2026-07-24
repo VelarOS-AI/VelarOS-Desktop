@@ -11,6 +11,10 @@ import type { MessageActionView } from '../projection'
  * message-action viewmodel（open/reveal 路径经 rendererIpc + 工作区路径格式化）住宿主 hook
  * `useChatMessageActionViewModel`；包内 `AssistantMessageBubble` / `MessageActionList` 经此端口调用注入的
  * 稳定 hook（IPC 面全留宿主，包侧只吃 `MessageActionView` 投影 + 回调）。desktop 在装配点注入实现。
+ *
+ * `useAutoTranslateThinkingEnabled`（pass-3b2）：思考块自动翻译开关来自宿主 AppConfigProvider
+ * （`useSystemConfig().modelProvider.thinking.autoTranslateThinking`）——包内 `ThinkingBlock` 经此 hook 读取，
+ * 不直依宿主配置上下文。
  */
 export interface ConversationMessageActionOptions {
   activeWorkspaceRoot: Nullable<string>
@@ -22,6 +26,7 @@ export interface ConversationMessageActionOptions {
 
 export interface ConversationBlockHooks {
   useMessageActionView: (options: ConversationMessageActionOptions) => MessageActionView
+  useAutoTranslateThinkingEnabled: () => boolean
 }
 
 const ConversationBlockHooksContext = createContext<Nullable<ConversationBlockHooks>>(null)

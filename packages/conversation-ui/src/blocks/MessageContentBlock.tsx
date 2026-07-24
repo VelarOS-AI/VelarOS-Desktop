@@ -1,52 +1,44 @@
 import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
-import { type ConversationRenderSlots, useConversationRenderSlots } from '@velaros/conversation-ui'
-import {
-  areRunMarkersEqual,
-  shouldRenderToolBlockCompact,
-  shouldUseLiveTextRenderer,
-} from '@velaros/conversation-ui'
-import { isBlank,optionalWhenLazy, toNullable } from '@velaros/core'
+import { isBlank, optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
-import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
-import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
-import {
-  UserActionCard,
-  type UserActionResolution,
-} from '@components/chat/conversation/tools/UserActionCard'
-import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
-import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import { useTimerScope } from '@hooks/generic'
+import type { UserActionResolution } from '../projection'
+import { useTimerScope } from '../react-hooks/useTimerScope'
+import { type ConversationRenderSlots,useConversationRenderSlots } from '../render-slots'
+import { shouldRenderToolBlockCompact } from '../tool-render/messageBubbleToolModel'
 
-import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
+import { shouldUseLiveTextRenderer } from './liveTextRendererMode'
+import { areRunMarkersEqual, type ConversationMessageRunMarker } from './messageBubbleRenderModel'
+
+import styles from './MessageBubble.module.css'
 
 const LazyMessageMarkdownBlock = lazy(async () =>
-  import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({
+  import('./MessageMarkdownBlocks').then((module) => ({
     default: module.MessageMarkdownBlock,
   }))
 )
 
 const LazyStreamingTextBlock = lazy(async () =>
-  import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({
+  import('./MessageMarkdownBlocks').then((module) => ({
     default: module.StreamingTextBlock,
   }))
 )
 
 const LazyThinkingBlock = lazy(async () =>
-  import('@components/chat/conversation/markdown/MessageMarkdownBlocks').then((module) => ({
+  import('./MessageMarkdownBlocks').then((module) => ({
     default: module.ThinkingBlock,
   }))
 )
 
 const LazyToolCallBlock = lazy(async () =>
-  import('@velaros/conversation-ui/tool-render/ToolCallBlock').then((module) => ({
+  import('../tool-render/ToolCallBlock').then((module) => ({
     default: module.ToolCallBlock,
   }))
 )
 
 const LazyHtmlArtifactBlock = lazy(async () =>
-  import('@velaros/conversation-ui/artifacts/HtmlArtifactBlock').then((module) => ({
+  import('../artifacts/HtmlArtifactBlock').then((module) => ({
     default: module.HtmlArtifactBlock,
   }))
 )
@@ -56,7 +48,7 @@ type MessageContentBlockRenderContext = {
   autoCollapseThinking: boolean
   sessionId: string
   messageId: string
-  runMarker: LooseOptional<ChatMessageRunMarker>
+  runMarker: LooseOptional<ConversationMessageRunMarker>
   planUpdateIndex?: number
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
@@ -71,7 +63,7 @@ type MessageContentBlockRenderContext = {
     blockIndex: number
     text: string
   }) => Promise<void>
-  /** 宿主专属黑名单卡件的注入 render-slot（§12.9 封闭具名集合）。 */
+  /** 宿主专属黑名单卡件 / viewmodel 容器的注入 render-slot（§12.9 封闭具名集合）。 */
   slots: ConversationRenderSlots
 }
 
@@ -87,7 +79,7 @@ interface MessageContentBlockProps {
   animateStreamingText: boolean
   sessionId: string
   messageId: string
-  runMarker?: LooseOptional<ChatMessageRunMarker>
+  runMarker?: LooseOptional<ConversationMessageRunMarker>
   planUpdateIndex?: number
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
@@ -135,11 +127,10 @@ const STRUCTURED_BLOCK_RENDERERS = {
       <LazyHtmlArtifactBlock block={block as Extract<ContentBlock, { type: 'html-artifact' }>} />
     </Suspense>
   ),
-  'system-tool-install-suggestion': (block) => (
-    <SystemToolInstallSuggestionCard
-      block={block as Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>}
-    />
-  ),
+  'system-tool-install-suggestion': (block, ctx) =>
+    ctx.slots.systemToolInstall({
+      block: block as Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>,
+    }),
   'capability-auto-approval': (block, ctx) =>
     ctx.slots.capabilityAutoApprovalNotice({
       block: block as Extract<ContentBlock, { type: 'capability-auto-approval' }>,
@@ -149,12 +140,8 @@ const STRUCTURED_BLOCK_RENDERERS = {
     const card = userActionBlock.card
     const isActiveBlockingCard = card.blocking && !!ctx.activeUserActionCardIds?.includes(card.id)
     // 提问卡（wizard）作答后不消失、只禁用：跳过"已消费即隐藏"的全局规则，保持挂载并展示用户所选。
+    // 非 wizard 的可见性（已消费/超时）谓词在宿主 userActionCard slot 实现内应用（不可见回 null）。
     const isWizardCard = card.form?.presentation === 'wizard'
-    if (
-      !isWizardCard &&
-      !shouldRenderUserActionCard(card, ctx.sessionId, ctx.activeUserActionCardIds)
-    )
-      return null
 
     const onActionComplete = optionalWhenLazy(
       isActiveBlockingCard,
@@ -169,25 +156,22 @@ const STRUCTURED_BLOCK_RENDERERS = {
         })
     )
 
-    if (card.form?.presentation === 'wizard')
-      return (
-        <AskUserCarousel
-          block={userActionBlock}
-          sessionId={ctx.sessionId}
-          disabled={card.blocking && !isActiveBlockingCard}
-          onActionComplete={onActionComplete}
-        />
-      )
+    if (isWizardCard)
+      return ctx.slots.askUser({
+        block: userActionBlock,
+        sessionId: ctx.sessionId,
+        disabled: card.blocking && !isActiveBlockingCard,
+        onActionComplete,
+      })
 
-    return (
-      <UserActionCard
-        block={userActionBlock}
-        sessionId={ctx.sessionId}
-        disabled={card.blocking && !isActiveBlockingCard}
-        onActionComplete={onActionComplete}
-        onOpenArtifact={ctx.onOpenWorkspacePath}
-      />
-    )
+    return ctx.slots.userActionCard({
+      block: userActionBlock,
+      sessionId: ctx.sessionId,
+      disabled: card.blocking && !isActiveBlockingCard,
+      activeUserActionCardIds: ctx.activeUserActionCardIds,
+      onActionComplete,
+      onOpenArtifact: ctx.onOpenWorkspacePath,
+    })
   },
   'workspace-auto-approval': () => null,
   'assistant-generated-file': () => null,
@@ -259,7 +243,7 @@ function DeferredMessageMarkdownBlock({
   onOpenWorkspacePath,
 }: {
   block: TextBlock
-  tailMarker?: LooseOptional<ChatMessageRunMarker>
+  tailMarker?: LooseOptional<ConversationMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown

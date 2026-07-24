@@ -594,29 +594,6 @@ function hasLaterMessageSegment(
   return false
 }
 
-export function shouldAutoCollapseThinkingSegment(
-  segments: MessageRenderSegment[],
-  index: number,
-  _isStreaming: boolean
-): boolean {
-  const segment = segments[index]
-  if (!segment || !messageSegmentIsThinking(segment)) return false
-
-  return false
-}
-
-export function shouldCollapseActivityGroupSegment(
-  segments: MessageRenderSegment[],
-  index: number,
-  _isStreaming: boolean,
-  _latestPlanUpdateToolCallId?: LooseOptional<string>
-): boolean {
-  const segment = segments[index]
-  if (!segment || segment.kind !== 'activity-group' || isEmpty(segment.blocks)) return false
-
-  return false
-}
-
 function formatGoalCompletionActivityLabel(
   summary: GoalCompletionActivitySummary,
   locale: AppLocale

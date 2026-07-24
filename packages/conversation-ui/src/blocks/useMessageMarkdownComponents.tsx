@@ -17,25 +17,25 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents } from 'streamdown'
 
+import { isString } from '@velaros/core'
+import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Link } from '@velaros/ui/primitives/display/Link'
+
+import { useConversationI18n } from '../i18n'
 import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
   getNextVisibleCodeBlockLines,
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
-} from '@velaros/conversation-ui/markdown/expandableCodeBlock.utils'
+} from '../markdown/expandableCodeBlock.utils'
 import {
   normalizeMessageMarkdownFileReference,
   resolveMessageMarkdownHrefTarget,
-} from '@velaros/conversation-ui/markdown/messageMarkdownLinks.utils'
-import { isString } from '@velaros/core'
-import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Link } from '@velaros/ui/primitives/display/Link'
+} from '../markdown/messageMarkdownLinks.utils'
 
-import { useI18n } from '@/i18n'
-
-import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
@@ -44,7 +44,7 @@ const TailMarkerCandidateTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 // PERF GUARD: 不要静态导入 HtmlArtifactBlock；它会继续拉入 HtmlPreviewFrame 和源码预览，
 // 导致普通 markdown 消息也为从未打开的 HTML 预览支付首屏成本。
 const LazyHtmlArtifactBlock = lazy(async () =>
-  import('@velaros/conversation-ui/artifacts/HtmlArtifactBlock').then((module) => ({
+  import('../artifacts/HtmlArtifactBlock').then((module) => ({
     default: module.HtmlArtifactBlock,
   }))
 )
@@ -124,7 +124,7 @@ function RenderableHtmlCodeBlockFrame({
   code: string
   isStreaming: boolean
 }): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const reactId = useId()
   const [showHtmlPreview, setShowHtmlPreview] = useState(false)
   const artifactId = useMemo(
@@ -185,7 +185,7 @@ function ExpandableCodeBlockFrame({
   code: string
   isStreaming?: boolean
 }): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const codeBlockRef = useRef<HTMLDivElement>(null)
   const [expansionState, setExpansionState] = useState<ExpandableCodeBlockState>(() => ({
     code,

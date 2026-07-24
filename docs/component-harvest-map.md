@@ -391,3 +391,33 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   arch VERIFY PASS 70 + **baseline 未改** / electron-vite build 绿（22.8s）。纪律:零 git stage / 文件移动用 cp+rm / 只读 verify / 不 commit。
 - **3b2 就绪**：markdown 分发器（MessageContentBlock + MessageMarkdownBlocks）入包 → `messageContentBlock` 过渡 slot 退役 +
   auto-translate config 端口落地;shell 収口 ChatConversationPane 走 ConversationActionPort。
+
+## 实况修正（2026-07-24，renderer 收官 pass-3b2：markdown 分发器入包——blocks 原子收官）
+
+- **3 件入包 `blocks/`**：`MessageContentBlock`（单块分发器）/ `MessageMarkdownBlocks`（ThinkingBlock + MessageMarkdownBlock +
+  StreamingTextBlock + MessageStreamdown）/ `useMessageMarkdownComponents`（streamdown components 组装,window-only 无 IPC）——
+  全包内相对消费,不进门面。`AssistantMessageSegments` 改直接 import 包内 `MessageContentBlock`,过渡 slot `messageContentBlock` **退役**。
+- **过渡 slot 退役 + 3 永久 block-dispatch slot 落地**：删 `messageContentBlock`;加 `systemToolInstall` / `askUser` / `userActionCard`
+  ——包内 MessageContentBlock 保留 dispatch 决策树（wizard 判定 + onActionComplete 构造 + isActiveBlockingCard),宿主薄容器
+  （SystemToolInstallSuggestionCard / AskUserCarousel / UserActionCard）经 slot 接入;localStorage 可见性谓词
+  `shouldRenderUserActionCard` 折叠进宿主 `userActionCard` slot 实现（不可见回 null,等价原「gate 后 return null」）。
+- **两个注入端口**：auto-translate config → `ConversationBlockHooks.useAutoTranslateThinkingEnabled`（宿主
+  `useSystemConfig().modelProvider.thinking.autoTranslateThinking`,ThinkingBlock 经端口读);runMarker 分发走 3b1 已定
+  `ConversationMessageRunMarker`（tailMarker/memo 用）。
+- **toast seam 补全**（用户令:归一化优先,能力面完整顺手就做）：`ChatToolRenderNotice` 加 `duration?`/`showClose?` 可选字段,
+  MessageRewindButton 成功 toast 还原 `duration:2600`、错误 toast `showClose:true`;desktop 绑定 `globalMessage.open(notice)`
+  透传（GlobalMessageOptions 本就带这两字段）——3b1 登记的 toast 微差**清零**。
+- **死代码清理**（3b1 登记疑点,确认零消费后删,记行为修正）：① `messageBubbleRenderModel` 的休眠折叠函数
+  `shouldAutoCollapseThinkingSegment` / `shouldCollapseActivityGroupSegment`（恒返回 false,无消费者）删;② 宿主
+  `BrowserScreenshotGroup.hasVisibleBrowserScreenshots` 死 export（唯一消费者已迁包,包内有自己的 browserScreenshotPresence）删;
+  ③ `MessageMarkdownBlocks` 里 `eslint-disable unused-imports` 标注的死重复 `useBaseMarkdownComponents`（~320 行,含 ExpandableCodeBlockFrame
+  / MarkdownPreWithExpandableCode 等仅它引用的私有 helper,真实组装在 useMessageMarkdownComponents）迁包时**整块不搬**。
+- **行为修正（表现层微差,归一化优先不还原,登记备审）**：3b2 组件均逐字节搬运,未引入新表现层差异;唯一保留登记 = 3b1 toast 微差
+  已在本片清零(见上)。
+- **desktop 接线**：desktopConversationRenderSlots 删 messageContentBlock slot、加 3 新 slot;desktopConversationBlockHooks 加
+  useAutoTranslateThinkingEnabled;删 3 宿主件（markdown/MessageContentBlock、markdown/MessageMarkdownBlocks、
+  messages/useMessageMarkdownComponents,markdown/ 空目录移除);userActionCardVisibility 留宿主（localStorage 耦合,被 slot 实现消费)。
+- **门全绿**：package typecheck 0 / desktop web typecheck 0 / lint 我域 0 / component-library 绿（95）/ arch VERIFY 我域 0 违规
+  （余 2 违规=空间实例未跟踪 main/chat/ledger/mirrorSidecar.ts node:fs,非本片)+ **baseline 未改** / electron-vite build 绿（18.6s）。
+  纪律:零 stage / 文件移动 cp+rm / 只读 verify（禁 run;取违规详情用 `run --only … --no-baseline` 且校验 baseline md5 前后一致) / 不 commit。
+- **blocks 原子收官**：只剩 shell 収口（pass-4 ChatConversationPane→ConversationActionPort）+ composer（pass-5）。

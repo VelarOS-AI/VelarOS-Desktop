@@ -33,15 +33,18 @@
   `getChatNoticeMeta` / `getChatInlineNoticeMeta`）；接收 `locale` + 运行态窄投影 `ChatStatusRuntime`。
 - `@velaros/conversation-ui/render-slots` — 管线黑名单卡件的注入面 `ConversationRenderSlots`
   （§12.9 封闭有限具名集合）+ `ConversationRenderSlotsProvider` / `useConversationRenderSlots`；
-  宿主在装配点提供 desktop 卡件实现。pass-3b1 追加两个 slot：`messageContentBlock`（**过渡件**，
-  AssistantMessageSegments 经它分发单块渲染到宿主 `MessageContentBlock`，3b2 分发器入包后退役）与
-  `messageFileChangeSummary`（**永久**，viewmodel 触达 rendererIpc 留宿主）。
-- 根门面（`.`）新增（pass-3b1）：气泡族 `MessageBubble`（+ User/Assistant 气泡、Segments、Footer、
-  StatusMarker、InlineRuntimeNotice、UserAttachmentGallery，内部件不进门面）、消息动作行、渲染模型
-  `messageBubbleRenderModel` / 成本估算 / 动作项 / 思考翻译 / live-text 纯 util、品牌帆标 `VelarSailMark`；
-  以及 blocks **hook 注入面** `ConversationBlockHooks`（`useMessageActionView` 把宿主 message-action
-  viewmodel 以 hook 形式反转进 AssistantMessageBubble）+ `ConversationBlockHooksProvider`。运行标记
-  渲染切片走 `ConversationRunMarkerView` 投影，宿主完整 `ChatMessageRunMarker` 结构超型可赋值。
+  宿主在装配点提供 desktop 卡件实现。pass-3b2 分发器（`MessageContentBlock` + `MessageMarkdownBlocks`）
+  入包后，过渡 slot `messageContentBlock` 退役；slot 面为**全永久**：黑名单卡（能力批准 / 定时任务提案 /
+  旗标任务 / 浏览器截图组 / worker 线程面板）+ **block-dispatch viewmodel 容器**（`systemToolInstall` /
+  `askUser` / `userActionCard`——包内 MessageContentBlock 分发到宿主薄容器，wizard 判定 + onActionComplete
+  构造在包内，localStorage 可见性谓词在宿主 `userActionCard` slot 实现内应用）+ `messageFileChangeSummary`。
+- 根门面（`.`）：气泡族 `MessageBubble`（+ User/Assistant 气泡、Segments、Footer、StatusMarker、
+  InlineRuntimeNotice、UserAttachmentGallery，pass-3b1）+ 单块分发器 `MessageContentBlock` /
+  `MessageMarkdownBlocks` / `useMessageMarkdownComponents`（pass-3b2，包内相对消费，不进门面）+ 消息动作行、
+  渲染模型 `messageBubbleRenderModel` / 成本估算 / 动作项 / 思考翻译 / live-text 纯 util、品牌帆标 `VelarSailMark`；
+  以及 blocks **hook 注入面** `ConversationBlockHooks`（`useMessageActionView` 反转宿主 message-action
+  viewmodel；`useAutoTranslateThinkingEnabled` 反转宿主思考自动翻译开关）+ `ConversationBlockHooksProvider`。
+  运行标记渲染切片走 `ConversationRunMarkerView` 投影，宿主完整 `ChatMessageRunMarker` 结构超型可赋值。
 - `@velaros/conversation-ui/artifacts` — HTML 制品渲染件（`HtmlArtifactBlock` 沙箱预览 + 源码视图）；
   重件经此子路径按需 lazy 加载，不进根门面（避免任意 root import 预载沙箱）。
 - `@velaros/conversation-ui/html-preview` — 沙箱 iframe 预览簇（`HtmlPreviewFrame` / `HtmlPreviewToolbar` /
@@ -68,9 +71,9 @@ import { ConversationLocalizationProvider, useConversationI18n } from '@velaros/
 
 - **两套平行折叠卡机制**：`ToolDisclosureCard`（@velaros/ui）vs `RichToolOutputCard`
   （tool-render 富卡壳）——本批不合并，随包走后作为包内 backlog。
-- **tool-render / cards / blocks 三原子已入包**（tool-render pass-1/1.5/2/3a，气泡+动作+模型 pass-3b1）；
-  黑名单件（`FlaggedTaskSuggestionCard` / `ScheduledTaskProposalCard` /
-  `CapabilityAutoApprovalNoticeCard` / `BrowserScreenshotGroup` / `WorkerThreadPanel`）已改注入
-  render-slot。**待续（3b2）**：markdown 分发器 `MessageContentBlock` / `MessageMarkdownBlocks` 入包，
-  届时 `messageContentBlock` 过渡 slot 退役、auto-translate config 端口随之落地；shell 収口件
-  `ChatConversationPane` 走 ConversationActionPort。
+- **tool-render / cards / blocks 三原子全部入包**（tool-render pass-1/1.5/2/3a，气泡+动作+模型 pass-3b1，
+  markdown 分发器 pass-3b2）；黑名单件与 viewmodel 容器（`FlaggedTaskSuggestionCard` /
+  `ScheduledTaskProposalCard` / `CapabilityAutoApprovalNoticeCard` / `BrowserScreenshotGroup` /
+  `WorkerThreadPanel` / `SystemToolInstallSuggestionCard` / `AskUserCarousel` / `UserActionCard` /
+  `MessageFileChangeSummary`）已改注入 render-slot；过渡 slot `messageContentBlock` 已退役。
+  **待续**：shell 収口件 `ChatConversationPane` 走 ConversationActionPort（pass-4），通用 composer（pass-5）。

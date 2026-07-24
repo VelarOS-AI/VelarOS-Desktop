@@ -8,68 +8,42 @@ import React, {
   useRef,
   useState,
 } from 'react'
-import {
-  ArrowSquareOutIcon,
-  CaretDoubleDownIcon,
-  CaretDoubleUpIcon,
-  CaretRightIcon,
-  GlobeHemisphereWestIcon,
-} from '@phosphor-icons/react'
+import { CaretRightIcon, GlobeHemisphereWestIcon } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
-import {
-  getStreamingThinkingDisplayText,
-  getThinkingBlockDisplayText,
-  getThinkingTranslationButtonKind,
-  MessageStatusMarker,
-  shouldAutoTranslateThinkingBlock,
-} from '@velaros/conversation-ui'
-import {
-  countCodeBlockLines,
-  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
-  getNextVisibleCodeBlockLines,
-  shouldCollapseCodeBlock,
-  shouldShowCodeBlockCollapseButton,
-} from '@velaros/conversation-ui/markdown/expandableCodeBlock.utils'
-import { activateMarkdownTailMarker } from '@velaros/conversation-ui/markdown/markdownTailMarker.utils'
-import {
-  normalizeMessageMarkdownFileReference,
-  resolveMessageMarkdownHrefTarget,
-} from '@velaros/conversation-ui/markdown/messageMarkdownLinks.utils'
+import { isBlank, isPresent, isString } from '@velaros/core'
+import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
+import { StyleUtils } from '@velaros/ui'
+
+import { useConversationI18n } from '../i18n'
+import { activateMarkdownTailMarker } from '../markdown/markdownTailMarker.utils'
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
-import { prepareStreamdownMarkdownText } from '@velaros/conversation-ui/markdown/streamdownMarkdownSource.utils'
-import { isBlank,isPresent, isString } from '@velaros/core'
-import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Link } from '@velaros/ui/primitives/display/Link'
+} from '../markdown/streamdownMarkdown.config'
+import { prepareStreamdownMarkdownText } from '../markdown/streamdownMarkdownSource.utils'
+import { AutoScrollSuspendEventName } from '../react-hooks/scrollBehavior'
+import { useDisclosurePresence } from '../react-hooks/useDisclosurePresence'
 
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import type { ChatMessageRunMarker } from '@hooks/chat'
-import { useMessageMarkdownComponents } from '@hooks/chat/messages/useMessageMarkdownComponents'
-import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { useI18n } from '@/i18n'
+import { useConversationBlockHooks } from './conversationBlockHooks'
+import type { ConversationMessageRunMarker } from './messageBubbleRenderModel'
+import { MessageStatusMarker } from './MessageStatusMarker'
+import {
+  getStreamingThinkingDisplayText,
+  getThinkingBlockDisplayText,
+  getThinkingTranslationButtonKind,
+  shouldAutoTranslateThinkingBlock,
+} from './thinkingTranslation'
+import { useMessageMarkdownComponents } from './useMessageMarkdownComponents'
 
-import styles from '@velaros/conversation-ui/blocks/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
-const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
-const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 const MaxThinkingAnimatedTextKeys = 500
 const ThinkingAnimatedTextLengthByKey = new Map<string, number>()
-
-interface ExpandableCodeBlockState {
-  code: string
-  visibleLines: number
-  measuredTotalLines: Nullable<number>
-}
 
 function countDisplayCharacters(text: string): number {
   return Array.from(text).length
@@ -170,8 +144,9 @@ function ThinkingBlockInner({
     text: string
   }) => Promise<void>
 }): Nullable<ReactElement> {
-  const { t, locale } = useI18n()
-  const { autoTranslateThinking } = useSystemConfig().modelProvider.thinking
+  const { t, locale } = useConversationI18n()
+  const { useAutoTranslateThinkingEnabled } = useConversationBlockHooks()
+  const autoTranslateThinking = useAutoTranslateThinkingEnabled()
   const [expanded, setExpanded] = useState(() => isStreaming && !autoCollapse)
   const [isTranslating, setIsTranslating] = useState(false)
   const [translateError, setTranslateError] = useState<Nullable<string>>(null)
@@ -327,327 +302,6 @@ function ThinkingBlockInner({
 export const ThinkingBlock = memo(ThinkingBlockInner)
 ThinkingBlock.displayName = 'ThinkingBlock'
 
-function readCodeLanguage(className: unknown): string {
-  if (!isString(className)) return ''
-
-  return className.match(CodeLanguageClassPattern)?.[1]?.toLowerCase() ?? ''
-}
-
-function readCodeText(children: unknown): string {
-  return isString(children) ? children : ''
-}
-
-function openUrlInExternalBrowser(url: string): void {
-  window.open(url, '_blank', 'noopener,noreferrer')
-}
-
-function isPrimaryPointerClick(event: React.MouseEvent<HTMLElement>): boolean {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-}
-
-function MarkdownExternalOpenButton({ label, url }: { label: string; url: string }): ReactElement {
-  return (
-    <IconButton
-      label={label}
-      size={16}
-      className={styles.markdownExternalOpenButton}
-      onClick={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        openUrlInExternalBrowser(url)
-      }}
-    >
-      <ArrowSquareOutIcon className={styles.markdownExternalOpenIcon} aria-hidden />
-    </IconButton>
-  )
-}
-
-function readCssPixelValue(value: string): number {
-  const parsed = Number.parseFloat(value)
-
-  return Number.isFinite(parsed) ? parsed : 0
-}
-
-function measureRenderedCodeBlockLines(container: Nullable<HTMLDivElement>): Nullable<number> {
-  const body = container?.querySelector<HTMLElement>('[data-streamdown="code-block-body"]')
-  if (!body || body.scrollHeight <= 0) return null
-
-  const computedStyle = window.getComputedStyle(body)
-  const lineHeight = readCssPixelValue(computedStyle.lineHeight)
-  const fontSize = readCssPixelValue(computedStyle.fontSize)
-  const effectiveLineHeight = lineHeight > 0 ? lineHeight : Math.max(fontSize * 1.62, 1)
-  const verticalPadding =
-    readCssPixelValue(computedStyle.paddingTop) + readCssPixelValue(computedStyle.paddingBottom)
-  const contentHeight = Math.max(0, body.scrollHeight - verticalPadding)
-
-  return Math.max(1, Math.ceil(contentHeight / effectiveLineHeight))
-}
-
-function ExpandableCodeBlockFrame({
-  children,
-  code,
-}: {
-  children: ReactElement
-  code: string
-}): ReactElement {
-  const { t } = useI18n()
-  const codeBlockRef = useRef<HTMLDivElement>(null)
-  const [expansionState, setExpansionState] = useState<ExpandableCodeBlockState>(() => ({
-    code,
-    visibleLines: EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
-    measuredTotalLines: null,
-  }))
-  const totalLines = useMemo(() => countCodeBlockLines(code), [code])
-  const stateMatchesCode = expansionState.code === code
-  const visibleLines = stateMatchesCode
-    ? expansionState.visibleLines
-    : EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES
-  const measuredTotalLines = stateMatchesCode ? expansionState.measuredTotalLines : null
-
-  useLayoutEffect(() => {
-    const nextMeasuredTotalLines = measureRenderedCodeBlockLines(codeBlockRef.current)
-    setExpansionState((current) => {
-      const currentMatchesCode = current.code === code
-      const currentVisibleLines = currentMatchesCode
-        ? current.visibleLines
-        : EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES
-      const currentMeasuredTotalLines = currentMatchesCode ? current.measuredTotalLines : null
-      if (
-        currentMatchesCode &&
-        currentVisibleLines === visibleLines &&
-        currentMeasuredTotalLines === nextMeasuredTotalLines
-      )
-        return current
-
-      return {
-        code,
-        visibleLines,
-        measuredTotalLines: nextMeasuredTotalLines,
-      }
-    })
-  }, [code, visibleLines])
-  const setVisibleLines = useCallback(
-    (nextVisibleLines: number): void => {
-      setExpansionState((current) => ({
-        code,
-        visibleLines: nextVisibleLines,
-        measuredTotalLines: current.code === code ? current.measuredTotalLines : null,
-      }))
-    },
-    [code]
-  )
-
-  const collapsed = shouldCollapseCodeBlock({ measuredTotalLines, totalLines, visibleLines })
-  const showCollapseButton = shouldShowCodeBlockCollapseButton({
-    measuredTotalLines,
-    totalLines,
-    visibleLines,
-  })
-  const nextVisibleLines = getNextVisibleCodeBlockLines({
-    measuredTotalLines,
-    totalLines,
-    visibleLines,
-  })
-  const style = {
-    '--chat-code-block-visible-height': `${visibleLines * 1.62 + 1.4}em`,
-  } as React.CSSProperties & Record<'--chat-code-block-visible-height', string>
-
-  return (
-    <div
-      ref={codeBlockRef}
-      className={styles.expandableCodeBlock}
-      data-collapsed={collapsed}
-      style={style}
-    >
-      {children}
-      {collapsed && (
-        <button
-          type="button"
-          className={styles.expandableCodeBlockOverlay}
-          aria-expanded="false"
-          aria-label={t('chat.codeBlockExpand')}
-          title={t('chat.codeBlockExpand')}
-          onClick={() => setVisibleLines(nextVisibleLines)}
-        >
-          <span className={styles.expandableCodeBlockButton} aria-hidden="true">
-            <CaretDoubleDownIcon size={18} weight="bold" />
-          </span>
-        </button>
-      )}
-      {showCollapseButton && (
-        <div className={styles.expandableCodeBlockCollapseSlot}>
-          <button
-            type="button"
-            className={styles.expandableCodeBlockCollapseButton}
-            aria-expanded="true"
-            aria-label={t('chat.codeBlockCollapse')}
-            title={t('chat.codeBlockCollapse')}
-            onClick={() => setVisibleLines(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES)}
-          >
-            <CaretDoubleUpIcon size={18} weight="bold" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function MarkdownPreWithExpandableCode({
-  children,
-}: React.ComponentPropsWithoutRef<'pre'>): ReactElement {
-  if (!React.isValidElement(children)) return <>{children}</>
-
-  const childElement = children as React.ReactElement<Record<string, unknown>>
-  const childProps = children.props as {
-    children?: unknown
-    className?: unknown
-  }
-  const language = readCodeLanguage(childProps.className)
-  const blockChild = React.cloneElement(childElement, {
-    'data-block': 'true',
-  })
-
-  if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
-
-  return (
-    <ExpandableCodeBlockFrame code={readCodeText(childProps.children)}>
-      {blockChild}
-    </ExpandableCodeBlockFrame>
-  )
-}
-
-// eslint-disable-next-line unused-imports/no-unused-vars -- kept as a local fallback while markdown components migrate to hook-owned assembly.
-function useBaseMarkdownComponents({
-  onOpenBrowserLink,
-  onOpenWorkspacePath,
-  externalOpenLabel = 'Open in external browser',
-}: {
-  onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => unknown
-  externalOpenLabel?: string
-}): StreamdownComponents {
-  return useMemo(() => {
-    const baseMarkdownComponents: StreamdownComponents = {}
-    baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
-    baseMarkdownComponents.code = (({
-      children,
-      className,
-      ...props
-    }: React.ComponentPropsWithoutRef<'code'>): ReactElement => {
-      const language = readCodeLanguage(className)
-      const filePath = !language
-        ? normalizeMessageMarkdownFileReference(readCodeText(children))
-        : null
-      const codeProps = props as React.ComponentPropsWithoutRef<'code'> & {
-        'data-block'?: unknown
-      }
-      const renderCode = (content: React.ReactNode): ReactElement => (
-        <code className={className} {...props}>
-          {content}
-        </code>
-      )
-
-      if (codeProps['data-block'] || !filePath || !onOpenWorkspacePath) return renderCode(children)
-
-      return renderCode(
-        <Link
-          href={filePath}
-          className={styles.markdownFileLink}
-          data-tour-id="chat-result-link"
-          onClick={(event) => {
-            if (!isPrimaryPointerClick(event)) return
-
-            event.preventDefault()
-            void onOpenWorkspacePath(filePath)
-          }}
-        >
-          {children}
-        </Link>
-      )
-    }) as StreamdownComponents['code']
-
-    if (onOpenBrowserLink || onOpenWorkspacePath) {
-      baseMarkdownComponents.a = (({
-        href,
-        onClick,
-        rel,
-        target,
-        ...props
-      }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
-        const link = isString(href) ? href : ''
-        const linkTarget = resolveMessageMarkdownHrefTarget(link)
-        const shouldOpenInBrowser = linkTarget.kind === 'web' && !!onOpenBrowserLink
-        const shouldOpenExternally = linkTarget.kind === 'external-protocol'
-
-        if (linkTarget.kind === 'workspace-file' && onOpenWorkspacePath)
-          return (
-            <Link
-              href={href}
-              className={styles.markdownFileLink}
-              data-tour-id="chat-result-link"
-              {...props}
-              onClick={(event) => {
-                onClick?.(event)
-                if (event.defaultPrevented || !isPrimaryPointerClick(event)) return
-
-                event.preventDefault()
-                void onOpenWorkspacePath(linkTarget.path)
-              }}
-            />
-          )
-
-        if (linkTarget.kind === 'web')
-          return (
-            <span className={styles.markdownWebLinkGroup}>
-              <Link
-                href={href}
-                className={styles.markdownWebLink}
-                data-tour-id="chat-result-link"
-                {...props}
-                rel={rel}
-                target={target}
-                onClick={(event) => {
-                  onClick?.(event)
-                  if (
-                    event.defaultPrevented ||
-                    !shouldOpenInBrowser ||
-                    !isPrimaryPointerClick(event)
-                  )
-                    return
-
-                  event.preventDefault()
-                  void onOpenBrowserLink?.(linkTarget.url)
-                }}
-              />
-              <MarkdownExternalOpenButton label={externalOpenLabel} url={linkTarget.url} />
-            </span>
-          )
-
-        return (
-          <Link
-            href={href}
-            className={styles.markdownWebLink}
-            data-tour-id="chat-result-link"
-            external={shouldOpenExternally}
-            {...props}
-            {...(shouldOpenExternally ? {} : { rel, target })}
-            onClick={(event) => {
-              onClick?.(event)
-              if (event.defaultPrevented || !shouldOpenInBrowser || !isPrimaryPointerClick(event))
-                return
-
-              event.preventDefault()
-              void onOpenBrowserLink?.(link)
-            }}
-          />
-        )
-      }) as StreamdownComponents['a']
-    }
-
-    return baseMarkdownComponents
-  }, [externalOpenLabel, onOpenBrowserLink, onOpenWorkspacePath])
-}
-
 function MessageStreamdownInner({
   text,
   isStreaming,
@@ -683,12 +337,12 @@ function MessageMarkdownBlockInner({
   onOpenWorkspacePath,
 }: {
   block: TextBlock
-  tailMarker?: LooseOptional<ChatMessageRunMarker>
+  tailMarker?: LooseOptional<ConversationMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const markdownContentRef = useRef<HTMLDivElement>(null)
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
   const tailMarkerNode = useMemo(
@@ -743,12 +397,12 @@ function StreamingTextBlockInner({
   block: TextBlock
   animateText: boolean
   isMessageStreaming: boolean
-  tailMarker?: LooseOptional<ChatMessageRunMarker>
+  tailMarker?: LooseOptional<ConversationMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const markdownContentRef = useRef<HTMLDivElement>(null)
   // 直接渲染状态层文本:打字节奏由 ChatStreamPacer 单点起搏,组件不再叠加第二层揭示动画。
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
