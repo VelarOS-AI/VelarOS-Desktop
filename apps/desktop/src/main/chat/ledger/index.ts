@@ -2,6 +2,7 @@
 export {
   type ChatCompactionLedgerSink,
   ChatLedgerMirror,
+  type ChatLedgerMirrorTelemetry,
   chatSaveSnapshotToProjectionSource,
 } from './ChatLedgerMirror'
 export {
@@ -15,6 +16,14 @@ export {
   projectChatMessageToDrafts,
   projectChatSessionToLedgerDrafts,
 } from './chatSessionLedgerProjection'
+export {
+  deriveSidecarPath,
+  type MirrorSidecarMessage,
+  type MirrorSidecarSnapshot,
+  type MirrorSidecarStore,
+  MutableMirrorSidecar,
+  parseSidecarSnapshot,
+} from './mirrorSidecar'
 export {
   chatSessionRecordToProjectionSnapshot,
   SessionLedgerReadAssembler,

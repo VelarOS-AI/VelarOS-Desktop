@@ -7,7 +7,7 @@
 //
 // 运行：bun tools/session-ledger-lab/run.mjs [verify] [maxSessions]   # 阶段 A（默认）
 //       bun tools/session-ledger-lab/run.mjs reconcile [maxSessions]  # 阶段 B 影子双写对账
-import { appendFileSync,cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync,cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,11 +16,13 @@ import {
   chatSaveSnapshotToProjectionSource,
 } from '../../apps/desktop/src/main/chat/ledger/ChatLedgerMirror.ts'
 import { projectChatSessionToLedgerDrafts } from '../../apps/desktop/src/main/chat/ledger/chatSessionLedgerProjection.ts'
+import { deriveSidecarPath } from '../../apps/desktop/src/main/chat/ledger/mirrorSidecar.ts'
 import {
   chatSessionRecordToProjectionSnapshot,
   SessionLedgerReadAssembler,
 } from '../../apps/desktop/src/main/chat/ledger/SessionLedgerReadAssembler.ts'
-import { canonicalJsonStringify, readLedgerFile,SessionStore } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
+import { createMirrorSidecarStore } from '../../apps/desktop/src/main/storage/chat/sessionLedgerSidecarStore.ts'
+import { canonicalJsonStringify, completeLineByteLength, isSnapshotComparableEntry, readLedgerFile,SessionStore, truncateLedgerToEntryCount } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
 
 import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
 
@@ -150,14 +152,14 @@ async function propBranchIntegrity(baseDir) {
   const a = await led.append({ type: 'message', message: { role: 'user', content: 'A' } })
   const b = await led.append({ type: 'message', message: { role: 'assistant', content: 'B' } })
   const c = await led.append({ type: 'message', message: { role: 'user', content: 'C' } })
-  led.branch(a.id)
+  await led.branch(a.id) // branch 现入写队列（P1-10），必须 await 以在读 currentLeaf 前生效
   const d = await led.append({ type: 'message', message: { role: 'assistant', content: 'D' } })
   const e = await led.append({ type: 'message', message: { role: 'user', content: 'E' } })
   const leaves = new Set(led.getTree().leafIds)
   const eLineage = led.buildContextEntries().map((x) => x.id)
-  led.branch(c.id)
+  await led.branch(c.id)
   const cLineage = led.buildContextEntries().map((x) => x.id)
-  led.branch(e.id)
+  await led.branch(e.id)
   const forked = await led.fork('branch-fork')
   const forkLineage = forked.getEntries().map((x) => x.id)
   await forked.close()
@@ -333,13 +335,15 @@ async function runVerify(maxSessions) {
 //   2) 影子模式代码路径 harness 驱动：构造 ChatService 级增量保存调用序列 + 压缩产物，喂镜像，断言去重、
 //      CompactionEntry 落盘、buildContextEntries 折叠——非 UI E2E。
 
-/** 影子镜像用的确定性端口（固定步进时钟 + 序号 id），让账本字节可复现、可与直投逐字节对比。 */
+/** 影子镜像用的确定性端口（固定步进时钟 + 序号 id + 真实 fs sidecar store），让账本字节可复现、可与直投逐字节对比。 */
 function deterministicMirrorDeps(ledgerDir) {
   let seq = 0
+  const locator = { resolveLedgerPath: (id) => join(ledgerDir, `${sanitize(id)}.jsonl`) }
   return {
-    locator: { resolveLedgerPath: (id) => join(ledgerDir, `${sanitize(id)}.jsonl`) },
+    locator,
     now: () => 1_700_000_000_000 + seq,
     nextEntryId: () => `e${(seq++).toString().padStart(6, '0')}`,
+    sidecarStore: createMirrorSidecarStore(locator),
   }
 }
 
@@ -392,12 +396,29 @@ function collectJsonFilesRecursive(dir, out = []) {
   return out
 }
 
-/** 把一组 draft 喂进裸 SessionStore（确定性端口），返回 getEntries 的规范字节——「现存快照直投」基准。 */
+/**
+ * 对账两侧对称归一（P1-5 分类单源）：
+ *   - 只留「快照投影可对照」的 entry（排除账本独有的 session-info 头 / governance 产物）；
+ *   - 剥 engine 分配字段（id/parentId/createdAt）——镜像写 session-info 头会把下游 entry 的 id/parentId
+ *     整体偏移一位，对照转录**内容**而非 engine 身份，与读装配器 stripEngineFields 同规则。
+ */
+function comparableBytes(entries) {
+  const drafts = entries.filter(isSnapshotComparableEntry).map((entry) => {
+    const draft = { ...entry }
+    delete draft.id
+    delete draft.parentId
+    delete draft.createdAt
+    return draft
+  })
+  return canonicalJsonStringify(drafts)
+}
+
+/** 把一组 draft 喂进裸 SessionStore（确定性端口），返回 getEntries 的可对照规范字节——「现存快照直投」基准。 */
 async function directProjectionBytes(sessionId, drafts, ledgerDir) {
   const store = new SessionStore(deterministicMirrorDeps(ledgerDir))
   const ledger = await store.create(sessionId)
   for (const draft of drafts) await ledger.append(draft)
-  const bytes = canonicalJsonStringify(ledger.getEntries())
+  const bytes = comparableBytes(ledger.getEntries())
   await ledger.close()
   return bytes
 }
@@ -438,7 +459,8 @@ async function reconcileRealSession(sessionDir, mirrorRoot, expectedRoot) {
     await mirror.mirrorSnapshot(sessionId, snapshot)
     await mirror.close()
     const read = await readLedgerFile(mirrorDeps.locator.resolveLedgerPath(sessionId))
-    mirrorBytes = canonicalJsonStringify(read.entries)
+    // 与直投基准对称过滤（P1-5）：镜像会写 session-info 头 entry，直投不写；对照只比转录可对照段。
+    mirrorBytes = comparableBytes(read.entries)
   } catch (error) {
     return { sessionId, drift: 'error', detail: `shadow mirror: ${error?.message ?? error}`, gaps: converted.gaps }
   }
@@ -586,9 +608,9 @@ function makeReadSource(ledgerDir) {
   return {
     async read(sessionId) {
       const path = join(ledgerDir, `${sanitize(sessionId)}.jsonl`)
-      if (!existsSync(path)) return { present: false, entries: [] }
+      if (!existsSync(path)) return { present: false, entries: [], truncatedTail: false }
       const read = await readLedgerFile(path)
-      return { present: true, entries: read.entries }
+      return { present: true, entries: read.entries, truncatedTail: read.truncatedTail }
     },
   }
 }
@@ -950,10 +972,294 @@ async function runReconcile(maxSessions) {
   return overall
 }
 
-/** 解析子命令：`reconcile [n]` / `readpath` / `verify [n]` / `[n]`（默认 verify）。 */
+// ── 阶段 D：跨实例重启 + 终态门 + 分页盲区 + 崩溃对账电池（`restart`）──────────────────
+//
+// 全部真文件驱动（确定性端口 + 默认 fs sidecar，从 locator 推导 `<id>.mirror.json`）。断言 P0-1/P0-2 根因修复：
+// 重启零重复追加、mid-run 半成品终态演化不丢工具结果、分页乱序不追加尾部、crash residue/ sidecar 缺失自愈、
+// ftruncate 字节级尾行修复。
+
+function ledgerPathOf(dir, sessionId) {
+  return join(dir, `${sanitize(sessionId)}.jsonl`)
+}
+
+async function readLedgerEntries(dir, sessionId) {
+  return (await readLedgerFile(ledgerPathOf(dir, sessionId))).entries
+}
+
+/** user 消息（每条投影 1 draft），可标注 isStreaming 由外层 session 决定终态。 */
+function uTurn(id, text) {
+  return { id, role: 'user', timestamp: 1, blocks: [{ type: 'text', text }] }
+}
+
+/** assistant + tool-call；pending=true 时工具无结果（mid-run），否则带 result（终态）。 */
+function aToolTurn(id, text, tool, pending) {
+  const call = { type: 'tool-call', toolCallId: `${id}-c`, toolName: tool, args: {} }
+  if (pending) call.isRunning = true
+  else call.result = `${tool} done`
+  return { id, role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text }, call] }
+}
+
+function snapOf(messages, isStreaming) {
+  return {
+    version: 1,
+    session: { activeBranchId: 'active', isStreaming: !!isStreaming },
+    timelines: [{ key: 'branch:active', messages }],
+  }
+}
+
+/** B1：进程 A 镜像 N 条 → 关 → 进程 B 重开同快照再喂 → 零重复追加、entry 数不变（P0-1 核心）。 */
+async function restartNoDuplicate(baseDir) {
+  const dir = join(baseDir, 'b1-restart')
+  mkdirp(dir)
+  const sessionId = 's-restart'
+  const messages = Array.from({ length: 60 }, (_, i) => uTurn(`m${i}`, `turn ${i}`))
+
+  const a = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await a.mirrorSnapshot(sessionId, snapOf(messages, false))
+  await a.flush()
+  await a.close()
+  const afterA = (await readLedgerEntries(dir, sessionId)).length
+
+  // 进程 B：全新镜像实例、同一 ledger 目录（含 sidecar），重放同一尾窗快照。
+  const b = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await b.mirrorSnapshot(sessionId, snapOf(messages, false))
+  await b.flush()
+  // 再喂第三遍（同实例内去重）+ 追加一条新消息，验证锚点续接。
+  await b.mirrorSnapshot(sessionId, snapOf([...messages, uTurn('m60', 'turn 60')], false))
+  await b.flush()
+  await b.close()
+  const afterB = (await readLedgerEntries(dir, sessionId)).length
+
+  const pass = afterA === 60 && afterB === 61
+  return {
+    name: 'restart-no-duplicate-reappend',
+    pass,
+    detail: `afterA=${afterA} (want 60) afterB=${afterB} (want 61, +1 new only)`,
+  }
+}
+
+/** B2：mid-run 半成品（工具无结果、流式）不镜像 → 终态演化后镜像且**工具结果不缺失**（P0-2 核心）。 */
+async function restartMidRunEvolution(baseDir) {
+  const dir = join(baseDir, 'b2-midrun')
+  mkdirp(dir)
+  const sessionId = 's-midrun'
+  const m = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+
+  // 快照1：流式中，assistant 带 pending 工具调用 → 该 assistant 非终态，不镜像；user m0 镜像。
+  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'ws_read', true)], true))
+  await m.flush()
+  const afterMidRun = await readLedgerEntries(dir, sessionId)
+
+  // 快照2：流结束，工具有结果 → m1 终态，镜像 assistant + tool-result 两条 entry。
+  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'ask'), aToolTurn('m1', 'working', 'ws_read', false)], false))
+  await m.flush()
+  await m.close()
+  const afterDone = await readLedgerEntries(dir, sessionId)
+
+  const midRunFrozeHalfBaked = afterMidRun.some(
+    (e) => e.type === 'message' && e.message?.role === 'assistant'
+  )
+  const toolResultPresent = afterDone.some(
+    (e) =>
+      e.type === 'message' &&
+      Array.isArray(e.message?.content) &&
+      e.message.content.some((p) => p.type === 'tool-result')
+  )
+  const pass = afterMidRun.length === 1 && !midRunFrozeHalfBaked && toolResultPresent
+  return {
+    name: 'midrun-terminal-evolution-keeps-tool-result',
+    pass,
+    detail: `afterMidRun=${afterMidRun.length}(want 1,no assistant frozen=${!midRunFrozeHalfBaked}) toolResultPresent=${toolResultPresent}`,
+  }
+}
+
+/** B3：分页载入的窗口外旧消息（sidecar 缺失、位于已见消息之前）记盲区、绝不乱序追加尾部（P0-1 派生）。 */
+async function restartPagingOutOfOrder(baseDir) {
+  const dir = join(baseDir, 'b3-paging')
+  mkdirp(dir)
+  const sessionId = 's-paging'
+  const m = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m1', 'b'), uTurn('m2', 'c'), uTurn('m3', 'd')], false))
+  await m.flush()
+  const before = (await readLedgerEntries(dir, sessionId)).length
+  const blindBefore = m.telemetrySnapshot().blindSpotSkips
+
+  // 分页翻上去：窗口 [m0(新、旧位), m1(已见), m2(已见)] —— m0 在已见消息之前 → 盲区、不追加。
+  await m.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b'), uTurn('m2', 'c')], false))
+  await m.flush()
+  await m.close()
+  const after = (await readLedgerEntries(dir, sessionId)).length
+  const blindAfter = m.telemetrySnapshot().blindSpotSkips
+
+  const pass = before === 3 && after === 3 && blindAfter > blindBefore
+  return {
+    name: 'paging-out-of-order-blind-spot',
+    pass,
+    detail: `before=${before} after=${after}(want 3, no tail append) blindSpotSkips ${blindBefore}→${blindAfter}`,
+  }
+}
+
+/** B4：crash residue（账本领先 sidecar：崩溃后多出一条已 fsync 完整行、sidecar 未持久）→ 重开截回、无重复。 */
+async function restartCrashResidue(baseDir) {
+  const dir = join(baseDir, 'b4-residue')
+  mkdirp(dir)
+  const sessionId = 's-residue'
+  const a = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await a.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b')], false))
+  await a.flush()
+  await a.close()
+
+  // 模拟崩溃：直接往 .jsonl 追一条完整合法 entry 行（sidecar 仍停在 ledgerEntryCount=2）。
+  const residue = {
+    type: 'message',
+    id: 'residue-entry',
+    parentId: null,
+    createdAt: 9,
+    message: { role: 'user', content: [{ type: 'text', text: 'RESIDUE' }] },
+  }
+  appendFileSync(ledgerPathOf(dir, sessionId), `${JSON.stringify(residue)}\n`)
+  const beforeReopen = (await readLedgerEntries(dir, sessionId)).length // 3（含 residue）
+
+  // 重开：对账应把 residue 截回 sidecar 已确认的 2 条，再喂 m2 干净追加。
+  const b = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await b.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b'), uTurn('m2', 'c')], false))
+  await b.flush()
+  await b.close()
+  const entries = await readLedgerEntries(dir, sessionId)
+  const hasResidue = entries.some(
+    (e) => e.type === 'message' && JSON.stringify(e.message).includes('RESIDUE')
+  )
+  const pass = beforeReopen === 3 && entries.length === 3 && !hasResidue
+  return {
+    name: 'crash-residue-truncated-on-reopen',
+    pass,
+    detail: `beforeReopen=${beforeReopen}(with residue) afterReopen=${entries.length}(want 3, residue removed=${!hasResidue})`,
+  }
+}
+
+/** B5：sidecar 缺失迁移（存量老账本无 sidecar）→ 截空重镜像，重放同快照零重复。 */
+async function restartSidecarLessMigration(baseDir) {
+  const dir = join(baseDir, 'b5-migration')
+  mkdirp(dir)
+  const sessionId = 's-migration'
+  const a = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await a.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b')], false))
+  await a.flush()
+  await a.close()
+
+  // 删掉 sidecar，模拟存量账本（本改动之前写入的，无 sidecar）。
+  const sidecarPath = deriveSidecarPath(ledgerPathOf(dir, sessionId))
+  if (existsSync(sidecarPath)) rmSync(sidecarPath)
+
+  const b = new ChatLedgerMirror(deterministicMirrorDeps(dir))
+  await b.mirrorSnapshot(sessionId, snapOf([uTurn('m0', 'a'), uTurn('m1', 'b')], false))
+  await b.flush()
+  await b.close()
+  const entries = await readLedgerEntries(dir, sessionId)
+
+  const pass = entries.length === 2 && existsSync(sidecarPath)
+  return {
+    name: 'sidecar-less-migration-resets-and-remirrors',
+    pass,
+    detail: `entries=${entries.length}(want 2, no duplicate) sidecarRebuilt=${existsSync(sidecarPath)}`,
+  }
+}
+
+/** B6：ftruncate 字节级尾行修复——多字节 UTF-8 + 半截尾行，只缩短、不触已提交前缀字节（P1-3）。 */
+async function restartFtruncateByteAccurate(baseDir) {
+  const dir = join(baseDir, 'b6-ftruncate')
+  mkdirp(dir)
+  const store = new SessionStore(deterministicPorts(dir))
+  const led = await store.create('utf8')
+  for (const t of ['一段中文', 'emoji 🚀🔥', 'ascii-line']) {
+    await led.append({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: t }] } })
+  }
+  await led.close()
+  const path = join(dir, 'utf8.jsonl')
+  const goodBuffer = readFileSync(path) // 修复前的完整前缀字节
+  const goodBytesForThree = completeLineByteLength(goodBuffer, 3)
+
+  // 崩溃在 write 中途：追加多字节半截尾行（无换行）。
+  appendFileSync(path, '{"type":"message","message":{"role":"user","content":[{"type":"text","text":"半截 🚀 no-new')
+
+  const reopened = await store.open('utf8')
+  const recovered = reopened.getEntries().length
+  const warned = reopened.warnings.length > 0
+  await reopened.append({ type: 'message', message: { role: 'assistant', content: 'after-repair' } })
+  await reopened.close()
+
+  const repairedBuffer = readFileSync(path)
+  const prefixByteIdentical =
+    goodBytesForThree !== null &&
+    Buffer.compare(repairedBuffer.subarray(0, goodBytesForThree), goodBuffer.subarray(0, goodBytesForThree)) === 0
+  const finalRead = await readLedgerFile(path)
+  const pass =
+    recovered === 3 && warned && !finalRead.truncatedTail && finalRead.entries.length === 4 && prefixByteIdentical
+  return {
+    name: 'ftruncate-byte-accurate-utf8-tail-repair',
+    pass,
+    detail: `recovered=${recovered}/3 warned=${warned} afterAppend=${finalRead.entries.length}/4 prefixBytesIdentical=${prefixByteIdentical}`,
+  }
+}
+
+/** B7：直接对 truncateLedgerToEntryCount 的原语断言（截空 / 截到 N / 已对齐 no-op）。 */
+async function restartTruncatePrimitive(baseDir) {
+  const dir = join(baseDir, 'b7-primitive')
+  mkdirp(dir)
+  const path = join(dir, 'prim.jsonl')
+  const line = (t) => `${JSON.stringify({ type: 'message', id: t, parentId: null, createdAt: 1, message: { role: 'user', content: [{ type: 'text', text: t }] } })}\n`
+  writeFileSync(path, line('l0') + line('l1') + line('l2'))
+  const truncTo2 = await truncateLedgerToEntryCount(path, 2)
+  const after2 = (await readLedgerFile(path)).entries.length
+  const noop = await truncateLedgerToEntryCount(path, 2) // 已对齐 → no-op
+  const truncTo0 = await truncateLedgerToEntryCount(path, 0)
+  const after0 = readFileSync(path).length
+  const pass = truncTo2 === true && after2 === 2 && noop === false && truncTo0 === true && after0 === 0
+  return {
+    name: 'truncate-primitive-count-and-empty',
+    pass,
+    detail: `truncTo2=${truncTo2} after2=${after2} noop=${noop} truncTo0=${truncTo0} bytesAfter0=${after0}`,
+  }
+}
+
+async function runRestart() {
+  mkdirp(SCRATCH_ROOT)
+  const root = join(SCRATCH_ROOT, 'restart')
+  mkdirp(root)
+
+  const batteries = [
+    await restartNoDuplicate(root),
+    await restartMidRunEvolution(root),
+    await restartPagingOutOfOrder(root),
+    await restartCrashResidue(root),
+    await restartSidecarLessMigration(root),
+    await restartFtruncateByteAccurate(root),
+    await restartTruncatePrimitive(root),
+  ]
+  const overall = batteries.every((b) => b.pass)
+
+  const report = { runId: RUN_ID, mode: 'restart', batteries, overall: overall ? 'PASS' : 'FAIL' }
+  writeFileSync(join(SCRATCH_ROOT, 'restart-report.json'), JSON.stringify(report, null, 2))
+
+  const line = (s) => process.stdout.write(`${s}\n`)
+  line('')
+  line('══ 跨实例重启 + 终态门 + 崩溃对账电池（阶段 D）══')
+  line(`run: ${RUN_ID}`)
+  line(`scratch: ${SCRATCH_ROOT}`)
+  line('')
+  for (const b of batteries) line(`  ${b.pass ? '✓' : '✗'} ${b.name} — ${b.detail}`)
+  line('')
+  line(`报告: ${join(SCRATCH_ROOT, 'restart-report.json')}`)
+  line(`总判定: ${report.overall}`)
+  line('')
+  return overall
+}
+
+/** 解析子命令：`reconcile [n]` / `readpath` / `restart` / `verify [n]` / `[n]`（默认 verify）。 */
 function parseInvocation(argv) {
   const [first, second] = argv
   if (first === 'readpath') return { mode: 'readpath', maxSessions: Infinity }
+  if (first === 'restart') return { mode: 'restart', maxSessions: Infinity }
   if (first === 'reconcile' || first === 'verify')
     return { mode: first, maxSessions: Number(second ?? Infinity) }
   return { mode: 'verify', maxSessions: Number(first ?? Infinity) }
@@ -963,6 +1269,7 @@ async function main() {
   const { mode, maxSessions } = parseInvocation(process.argv.slice(2))
   let overall
   if (mode === 'readpath') overall = await runReadPath()
+  else if (mode === 'restart') overall = await runRestart()
   else if (mode === 'reconcile') overall = await runReconcile(maxSessions)
   else overall = await runVerify(maxSessions)
   process.exit(overall ? 0 : 1)

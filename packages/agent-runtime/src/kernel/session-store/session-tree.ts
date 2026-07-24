@@ -5,6 +5,57 @@
 import { isEmpty, isNotNull, isNull } from '@velaros/core'
 import type { CompactionEntry, SessionEntry } from '@velaros/kernel-protocol'
 
+/**
+ * entry 分类（宪章 §6 entry 类型学的**语义单源**，P1-5）。三类派生出全仓所有「entry 该不该进某序列」的判定：
+ *   - `transcript`：真实对话转录（message / custom-message），进 provider 上下文、是 renderer 快照投影的产物；
+ *   - `governance`：治理产物（compaction / branch-summary），在 provider 上下文里**顶替**被折叠的转录段；
+ *   - `metadata`：会话级元数据（session-info / model-change）与开放数据面 custom——**落盘不进上下文**。
+ *
+ * 单源杜绝散落的 `type !== 'compaction' && type !== 'session-info'` 硬编码副本（曾让 session-info 头 entry
+ * 漏进 provider 序列 / 让镜像与直投对账假 drift）。buildContextEntries / ReadAssembler 影子 diff / lab 过滤全部派生此表。
+ */
+export type SessionEntryClass = 'transcript' | 'governance' | 'metadata'
+
+/** entry → 分类（判别联合穷举，新增 entry 类型时此处编译期强制补分类）。 */
+export function classifySessionEntry(entry: SessionEntry): SessionEntryClass {
+  switch (entry.type) {
+    case 'message':
+    case 'custom-message':
+      return 'transcript'
+    case 'compaction':
+    case 'branch-summary':
+      return 'governance'
+    case 'session-info':
+    case 'model-change':
+    case 'custom':
+      return 'metadata'
+  }
+}
+
+/**
+ * 是否进 provider 上下文序列（transcript + governance）。
+ *
+ * governance 走 buildContextEntries 的折叠/顶替逻辑；metadata（session-info / model-change / custom）一律不进。
+ */
+export function isProviderContextEntry(entry: SessionEntry): boolean {
+  return classifySessionEntry(entry) !== 'metadata'
+}
+
+/**
+ * 是否参与「与 renderer 快照直投的逐字节对照」（= 快照投影能产出的形状）。
+ *
+ * 快照投影只产 transcript（message）与 custom（非 wire 块，归 metadata 类里的 custom）——即**非 governance**：
+ * 排除 compaction/branch-summary（账本对快照的超集增补）与 session-info/model-change（账本独有的会话头/元数据）。
+ * 剩 message / custom-message / custom 与快照投影产物同集，可对齐比较。
+ */
+export function isSnapshotComparableEntry(entry: SessionEntry): boolean {
+  const cls = classifySessionEntry(entry)
+  if (cls === 'governance') return false
+  // metadata 里只有 custom 是快照投影会产出的（thinking/html-artifact 等非 wire 块）；session-info/model-change 是账本独有。
+  if (cls === 'metadata') return entry.type === 'custom'
+  return true
+}
+
 /** 树节点：一条 entry + 其子 entry id（按追加序）。 */
 export interface SessionTreeNode {
   entry: SessionEntry
@@ -108,6 +159,9 @@ export function buildContextEntries(
       emittedCompactionIds.add(entry.id)
       continue
     }
+    // 分类单源（P1-5）：metadata（session-info 头 / model-change / custom）不进 provider 上下文——
+    // 堵住 session-info 头 entry 漏进转录序列的洞。transcript + 其余 governance 照进。
+    if (!isProviderContextEntry(entry)) continue
     context.push(entry)
   }
   return context

@@ -13,7 +13,7 @@ import { dirname } from 'node:path'
 import { isEmpty } from '@velaros/core'
 import { type SessionEntry, SessionEntrySchema } from '@velaros/kernel-protocol'
 
-import { readLedgerFile, serializeLedgerLine } from './ledger-file'
+import { readLedgerFile, serializeLedgerLine, truncateLedgerToEntryCount } from './ledger-file'
 import type { SessionEntryDraft, SessionLedgerLocator, SessionLedgerWarn, SessionStoreDeps } from './ports'
 import {
   buildContextEntries,
@@ -37,6 +37,8 @@ interface SessionLedgerContext {
   nextEntryId: () => string
   warn: SessionLedgerWarn
   forkFactory: ForkFactory
+  /** 关闭 handle 时回落给工厂，撤销该 path 的「已开档」登记（双开断言用，P1-10）。 */
+  releaseHandle: () => void
 }
 
 /**
@@ -49,6 +51,8 @@ export class SessionStore {
   private readonly now: () => number
   private readonly nextEntryId: () => string
   private readonly warn: SessionLedgerWarn
+  /** 当前持有 append handle 的账本文件路径集合（双开断言，P1-10）：同一文件不得同时开两个 append handle。 */
+  private readonly openLedgerPaths = new Set<string>()
 
   constructor(deps: SessionStoreDeps) {
     this.locator = deps.locator
@@ -87,8 +91,9 @@ export class SessionStore {
     const read = await readLedgerFile(path)
     const warnings: string[] = []
     if (read.truncatedTail) {
-      // 回写修复：把半截尾行截掉，只留完整 entry，后续 append 才安全（append 前校验的开档落地）。
-      await writeFile(path, read.entries.map(serializeLedgerLine).join(''))
+      // 尾行修复（P1-3）：ftruncate 到最后一条完整行的字节偏移 + fsync——**只缩短文件、不触已提交字节**。
+      // 旧实现是「读全量 → writeFile 整文件重写」，崩在重写中途会抹掉已 fsync 的完整后缀；ftruncate O(1) 无此风险。
+      await truncateLedgerToEntryCount(path, read.entries.length)
       const message = 'session ledger tail truncated and repaired on open'
       warnings.push(message)
       this.warn(message, { sessionId, path, recoveredEntries: read.entries.length })
@@ -104,6 +109,11 @@ export class SessionStore {
   ): Promise<SessionLedger> {
     await mkdir(dirname(path), { recursive: true })
     if (!existsSync(path)) await writeFile(path, '')
+    // 双开断言（P1-10）：同一账本文件已持有 append handle 时拒绝再开——两个 'a' 模式 handle 并发写会交错撕裂行。
+    if (this.openLedgerPaths.has(path)) {
+      throw new Error(`session ledger already has an open append handle: ${sessionId} (${path})`)
+    }
+    this.openLedgerPaths.add(path)
     const context: SessionLedgerContext = {
       sessionId,
       path,
@@ -113,8 +123,14 @@ export class SessionStore {
       nextEntryId: this.nextEntryId,
       warn: this.warn,
       forkFactory: (newSessionId, lineage) => this.forkInto(newSessionId, lineage),
+      releaseHandle: () => this.openLedgerPaths.delete(path),
     }
-    return SessionLedger.openHandle(context)
+    try {
+      return await SessionLedger.openHandle(context)
+    } catch (error) {
+      this.openLedgerPaths.delete(path) // 开档失败要回滚登记，否则该 path 被永久判为「已开」
+      throw error
+    }
   }
 
   private async forkInto(
@@ -190,20 +206,33 @@ export class SessionLedger {
     })
   }
 
-  /** 把当前位置移到既有 entry 上，后续 append 就此分叉出旁支；entry 不存在时抛错。 */
-  public branch(entryId: string): void {
+  /**
+   * 把当前位置移到既有 entry 上，后续 append 就此分叉出旁支；entry 不存在时抛错。
+   *
+   * **入写队列**（P1-10）：branch 改的 `currentLeaf` 正是 append 取父的字段。若 branch 同步执行、append 排队，
+   * 二者时序反转会让排队中的 append 挂到 branch 后的叶子上（分叉错位）。入队保证「append/branch 按提交序生效」。
+   */
+  public branch(entryId: string): Promise<void> {
     this.assertOpen()
-    if (!this.entries.some((entry) => entry.id === entryId)) {
-      throw new Error(`cannot branch: entry ${entryId} not found in session ${this.ctx.sessionId}`)
-    }
-    this.currentLeaf = entryId
+    return this.writeQueue.enqueue(async () => {
+      if (!this.entries.some((entry) => entry.id === entryId)) {
+        throw new Error(`cannot branch: entry ${entryId} not found in session ${this.ctx.sessionId}`)
+      }
+      this.currentLeaf = entryId
+    })
   }
 
-  /** 把当前叶子的谱系（根→当前叶）复制成一个新会话账本并打开其 handle。 */
+  /**
+   * 把当前叶子的谱系（根→当前叶）复制成一个新会话账本并打开其 handle。
+   *
+   * 谱系快照在写队列内捕获（P1-10）：与在途 append/branch 不交错，fork 出的历史与提交序一致。
+   */
   public fork(newSessionId: string): Promise<SessionLedger> {
     this.assertOpen()
-    const lineage = pathRootToLeaf(this.entries, this.currentLeaf)
-    return this.ctx.forkFactory(newSessionId, lineage)
+    return this.writeQueue.enqueue(() => {
+      const lineage = pathRootToLeaf(this.entries, this.currentLeaf)
+      return this.ctx.forkFactory(newSessionId, lineage)
+    })
   }
 
   /** 整棵会话树投影（根 / 按 id 节点 / 叶子集合）。 */
@@ -221,7 +250,7 @@ export class SessionLedger {
     return buildContextEntries(this.entries, this.currentLeaf)
   }
 
-  /** 排空写队列并关闭 FileHandle；幂等。 */
+  /** 排空写队列并关闭 FileHandle；幂等。关闭后撤销该 path 的开档登记（双开断言，P1-10）。 */
   public async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
@@ -230,6 +259,7 @@ export class SessionLedger {
       await this.appendHandle.close()
       this.appendHandle = null
     }
+    this.ctx.releaseHandle()
   }
 
   private materializeEntry(draft: SessionEntryDraft): SessionEntry {

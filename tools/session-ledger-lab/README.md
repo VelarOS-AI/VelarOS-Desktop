@@ -10,6 +10,8 @@ WS2 的核心验收仪器：
   落盘/buildContextEntries 折叠。
 - **阶段 C（`readpath`）**：验证**读路径装配器**（读时保险）——`SessionLedgerReadAssembler` 读账本重建投影 vs
   现存快照逐字节对比 + 开关驱动的**回落矩阵**（drift/异常/缺席自动回落快照），附 **backfill 幂等**。
+- **阶段 D（`restart`）**：验证 **P0 修复批**（镜像身份 sidecar + 终态门 + 崩溃对账 + `ftruncate`）——跨实例重启零重复追加、
+  mid-run 半成品终态演化不丢工具结果、分页乱序盲区不追加、crash residue 截回、sidecar 缺失迁移、`ftruncate` 多字节尾行字节级修复。
 
 **纯验证，零生产权威切换**——不改 renderer 一行、不切任何读路径、不动 `storage/chat` 三 store 写路径；影子
 账本落在数据根隔离分区 `storage/chat/ledger/`。
@@ -23,6 +25,7 @@ bun tools/session-ledger-lab/run.mjs 20               # 阶段 A 只验证前 20
 bun tools/session-ledger-lab/run.mjs reconcile        # 阶段 B 影子双写对账（全量真实会话）
 bun tools/session-ledger-lab/run.mjs reconcile 20     # 阶段 B 只对账前 20 个（冒烟）
 bun tools/session-ledger-lab/run.mjs readpath         # 阶段 C 读路径装配器 harness + backfill 幂等
+bun tools/session-ledger-lab/run.mjs restart          # 阶段 D 跨实例重启 + 终态门 + 崩溃对账电池
 ```
 
 前置:开发数据根 `.data/storage/chat/sessions/` 里有真实会话存档(日常 `bun run dev` 自然积累)。
@@ -57,8 +60,10 @@ runId/turnId 元数据、多 timeline 分支、无持久化压缩摘要等)时,*
 镜像与转换器共用同一套规则,杜绝双投影漂移。
 
 1. **真实数据回放对账**:逐会话从磁盘存档重建 `ChatSessionStateSaveSnapshot` → 喂**真实 `ChatLedgerMirror`
-   的影子代码路径**(惰性开档 / 按 `ChatMessage.id` 去重 / 串行追加) → 读回账本 → 与「现存快照直投」(同一投影
-   权威直接喂裸 `SessionStore`)**逐字节对比**,drift 分类(`none` / `entry-count` / `content` / `error`)。
+   的影子代码路径**(惰性开档 + sidecar 身份 / 按 `ChatMessage.id` 去重 / 串行追加) → 读回账本 → 与「现存快照直投」
+   (同一投影权威直接喂裸 `SessionStore`)**逐字节对比**,drift 分类(`none` / `entry-count` / `content` / `error`)。
+   对比两侧经 `comparableBytes` **对称归一**(`isSnapshotComparableEntry` 分类过滤 + 剥 engine 分配字段)——镜像会写
+   session-info 头 entry、其把下游 entry 的 id/parentId 整体偏移一位,不对称就会假 drift。
 2. **影子模式代码路径 harness**(非 UI E2E):构造 ChatService 级增量保存调用序列(每次全量快照,镜像按 id
    去重只追加新消息)+ 压缩产物(`recordCompaction`),断言:去重零重复追加、tool-result 镜像、**CompactionEntry
    摘要落盘**、`replacedEntryIds` 解析、`buildContextEntries` 折叠被替换 entry 并顶上摘要。

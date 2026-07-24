@@ -15,9 +15,10 @@ export function createSessionLedgerReadSource(locator: SessionLedgerLocator): Se
     async read(sessionId) {
       const path = locator.resolveLedgerPath(sessionId)
       // 缺席 → 直接快照路径（非 drift）；存在才读回 entry 与快照对照。
-      if (!existsSync(path)) return { present: false, entries: [] }
+      if (!existsSync(path)) return { present: false, entries: [], truncatedTail: false }
       const read = await readLedgerFile(path)
-      return { present: true, entries: read.entries }
+      // P1-6：如实透出尾行截断标志（尾行截断 ≠ content drift），不再丢弃。
+      return { present: true, entries: read.entries, truncatedTail: read.truncatedTail }
     },
   }
 }

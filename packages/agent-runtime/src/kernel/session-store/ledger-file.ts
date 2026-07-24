@@ -5,13 +5,16 @@
 //   - 规范序列化（键序稳定）——让「写盘→重读」逐字节可比，是存储级验证 harness 的地基；
 //   - 尾行损坏容忍——最后一行半截（崩溃在 write 中途）时截断到最后完整行并告警；中段损坏不容忍（抛错）。
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
 
-import { isArray, isEmpty, isRecord } from '@velaros/core'
+import { isArray, isEmpty, isNull, isRecord } from '@velaros/core'
 import { type SessionEntry, SessionEntrySchema } from '@velaros/kernel-protocol'
 
 /** 账本行分隔符：始终以 `\n` 结尾写入，便于崩溃时区分「完整行」与「半截尾行」。 */
 export const LEDGER_LINE_SEPARATOR = '\n'
+
+/** 账本行分隔符的字节值（`\n` = 0x0A）；用于字节级偏移计算（canonical JSON 内部的换行已转义成 `\\n`，不会撞到）。 */
+const LINE_FEED_BYTE = 0x0a
 
 /** 读取账本的结果：解析出的 entry 序列 + 是否发生过尾行截断修复。 */
 export interface LedgerReadResult {
@@ -75,6 +78,52 @@ function tryParseEntryLine(line: string): Nullable<SessionEntry> {
   }
   const parsed = SessionEntrySchema.safeParse(json)
   return parsed.success ? parsed.data : null
+}
+
+/**
+ * 「前 N 条完整行」的字节长度：扫描第 N 个 `\n` 字节所在位置 + 1（含该换行符）。
+ *
+ * N ≤ 0 返回 0（截空）；完整行不足 N 条返回 null（无法定位，调用方按需回落）。字节级扫描保证多字节 UTF-8
+ * 内容也能算出**精确截断偏移**（entry 内部的换行在 canonical JSON 里已转义成 `\\n`，不会误计）。
+ */
+export function completeLineByteLength(buffer: Buffer, lineCount: number): Nullable<number> {
+  if (lineCount <= 0) return 0
+  let seen = 0
+  for (let i = 0; i < buffer.length; i += 1) {
+    if (buffer[i] !== LINE_FEED_BYTE) continue
+    seen += 1
+    if (seen === lineCount) return i + 1
+  }
+  return null
+}
+
+/**
+ * 把账本文件截断到「前 `entryCount` 条完整行」的字节边界（`ftruncate` + `fsync`）。
+ *
+ * 崩溃安全的尾部修复原语（宪章 §1 数据根单写者 + 任务 P1-3）：**只缩短文件、绝不重写已提交的前缀字节**——
+ * 与「读全量 → `writeFile` 整文件重写」相反，后者崩在重写中途会抹掉已 fsync 的完整后缀。用途三处同源：
+ *   - `SessionLedger` 开档尾行修复（截掉半截尾行）；
+ *   - 影子镜像 crash residue 回收（账本领先 sidecar 时截回 sidecar 已确认的条数）；
+ *   - 影子镜像 sidecar 缺失迁移（`entryCount=0` 截空后从头重镜像）。
+ *
+ * 文件不存在、或完整行不足 `entryCount` 条(目标偏移 = 文件长度或更长)时为 no-op；仅当存在**多余字节**
+ * (残留完整行 / 半截尾行)时才 truncate。返回是否真的截断过。
+ */
+export async function truncateLedgerToEntryCount(path: string, entryCount: number): Promise<boolean> {
+  if (!existsSync(path)) return false
+  const buffer = await readFile(path)
+  const offset = completeLineByteLength(buffer, entryCount)
+  // 完整行不足 entryCount（offset=null）：无法把文件"补长"，留给上层按 sidecar>ledger 分支处理。
+  if (isNull(offset)) return false
+  if (offset >= buffer.length) return false // 已恰好对齐（含末尾换行），无多余字节
+  const handle = await open(path, 'r+')
+  try {
+    await handle.truncate(offset)
+    await handle.sync() // fsync：截断落盘，崩溃安全
+  } finally {
+    await handle.close()
+  }
+  return true
 }
 
 /** 递归排序对象键，数组保序，标量原样返回。 */

@@ -13,8 +13,12 @@
 //     账本对快照的**超集增补**（快照无压缩来源），不参与对比、不算 drift。
 //   - **尾对齐**：现存快照通常只是活跃 timeline 的**尾窗**（≤80 或尾 60 条），账本持全量转录；比较取账本
 //     转录 draft 的**尾 N 条**（N = 快照直投 draft 数）对齐同一段消息后缀——按整条消息投影、保序，尾切不裂组。
-import { canonicalJsonStringify, type SessionEntryDraft } from '@velaros/agent-runtime'
-import { isArray, isNonBlankString, Log } from '@velaros/core'
+import {
+  canonicalJsonStringify,
+  isSnapshotComparableEntry,
+  type SessionEntryDraft,
+} from '@velaros/agent-runtime'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID, isArray, isNonBlankString, Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatMessage,
@@ -26,11 +30,13 @@ import type { SessionEntry } from '@velaros/kernel-protocol'
 import { chatSaveSnapshotToProjectionSource } from './ChatLedgerMirror'
 import { projectChatSessionToLedgerDrafts } from './chatSessionLedgerProjection'
 
-/** 一次账本只读读取结果：文件是否存在 + 全量 entry（追加序）。 */
+/** 一次账本只读读取结果：文件是否存在 + 全量 entry（追加序）+ 是否检出半截尾行。 */
 export interface SessionLedgerSnapshot {
   /** 账本文件是否存在（缺席 → 快照路径，非 drift）。 */
   present: boolean
   entries: readonly SessionEntry[]
+  /** 读取时检出半截尾行（崩溃在 write 中途）——**非 content drift**，如实入 outcome 供遥测区分（P1-6）。 */
+  truncatedTail: boolean
 }
 
 /**
@@ -72,6 +78,8 @@ export interface SessionLedgerReadOutcome {
   authoritative: boolean
   /** 账本全量 entry（含压缩，追加序）；authoritative 权威源，供后续 kernel 读消费者接管，本阶段仅记账。 */
   ledgerEntries: SessionEntry[]
+  /** 读取时检出半截尾行（尾行截断 ≠ content drift，P1-6）：如实记录供遥测区分，不影响 decision/drift。 */
+  ledgerTruncatedTail: boolean
   /** 人读说明（drift 定位 / 错误信息），一致或缺席时为 null。 */
   detail: Nullable<string>
 }
@@ -113,6 +121,7 @@ const DRIFTS: readonly SessionLedgerReadDrift[] = ['none', 'entry-count', 'conte
 export class SessionLedgerReadAssembler {
   private readonly source: SessionLedgerReadSource
   private readonly resolveMode: () => SessionLedgerReadMode
+  private readonly quiesce: Nullable<(sessionId: string) => Promise<void>>
   private readonly log: SessionLedgerReadLog
   private readonly now: () => number
   private readonly telemetry: SessionLedgerReadTelemetry = {
@@ -129,11 +138,17 @@ export class SessionLedgerReadAssembler {
     source: SessionLedgerReadSource
     /** 每次读实时解析开关（ConfigService 可热改），不缓存。 */
     resolveMode: () => SessionLedgerReadMode
+    /**
+     * 读对照前等待该会话在途镜像 op 排空（P1-6）：账本半写（append 落了一半）时对照会读到不完整账本
+     * → 假 drift。await quiesce 让镜像写队列排空后再读。缺省（harness/无镜像 host）跳过。
+     */
+    quiesce?: (sessionId: string) => Promise<void>
     log?: SessionLedgerReadLog
     now?: () => number
   }) {
     this.source = deps.source
     this.resolveMode = deps.resolveMode
+    this.quiesce = toNullable(deps.quiesce)
     this.log = deps.log ?? defaultLog
     this.now = deps.now ?? (() => Date.now())
   }
@@ -149,32 +164,38 @@ export class SessionLedgerReadAssembler {
     snapshot: Nullable<ChatSessionStateSaveSnapshot>
   ): Promise<SessionLedgerReadOutcome> {
     const mode = this.resolveMode()
-    if (mode === 'off') return this.record(base(sessionId, mode, 'disabled', 'none', false, false, [], null))
-    if (!isNonBlankString(sessionId) || !snapshot) return this.record(base(sessionId, mode, 'no-ledger', 'none', false, false, [], null))
+    if (mode === 'off') return this.record(base(sessionId, mode, 'disabled', 'none', false, false, [], false, null))
+    if (!isNonBlankString(sessionId) || !snapshot) return this.record(base(sessionId, mode, 'no-ledger', 'none', false, false, [], false, null))
 
     try {
+      // P1-6：读对照前排空该会话在途镜像 op，避免读到半写账本出假 drift（缺省 host 无此端口时直接读）。
+      if (this.quiesce) await this.quiesce(sessionId)
       const ledger = await this.source.read(sessionId)
       if (!ledger.present) {
         // 缺席账本（镜像只覆盖新写入）→ 直接快照路径，不算 drift。
-        return this.record(base(sessionId, mode, 'no-ledger', 'none', false, false, [], null))
+        return this.record(base(sessionId, mode, 'no-ledger', 'none', false, false, [], false, null))
       }
 
       const entries = [...ledger.entries]
+      const truncatedTail = ledger.truncatedTail
       const comparison = compareLedgerAgainstSnapshot(sessionId, entries, snapshot)
-      if (comparison.drift !== 'none') return this.recordDrift(sessionId, mode, entries, comparison)
+      if (comparison.drift !== 'none') return this.recordDrift(sessionId, mode, entries, truncatedTail, comparison)
 
-      // 逐字节一致：verify 记账仍 serve 快照；authoritative 才把账本声明为权威源。
+      // 逐字节一致：verify 记账仍 serve 快照；authoritative 才把账本声明为权威源。尾行截断如实记录但不算 drift。
       const decision: SessionLedgerReadDecision =
         mode === 'authoritative' ? 'served-ledger' : 'served-snapshot'
       const authoritative = mode === 'authoritative'
-      return this.record(base(sessionId, mode, decision, 'none', true, authoritative, entries, null))
+      if (truncatedTail) {
+        this.log.error('session ledger read saw truncated tail (not content drift)', { sessionId })
+      }
+      return this.record(base(sessionId, mode, decision, 'none', true, authoritative, entries, truncatedTail, null))
     } catch (error) {
       const detail = AppError.from(error).message
       this.log.error('session ledger read comparison threw; falling back to snapshot', {
         sessionId,
         detail,
       })
-      return this.record(base(sessionId, mode, 'error-fallback', 'error', true, false, [], detail))
+      return this.record(base(sessionId, mode, 'error-fallback', 'error', true, false, [], false, detail))
     }
   }
 
@@ -195,6 +216,7 @@ export class SessionLedgerReadAssembler {
     sessionId: string,
     mode: SessionLedgerReadMode,
     ledgerEntries: SessionEntry[],
+    truncatedTail: boolean,
     comparison: LedgerComparison
   ): SessionLedgerReadOutcome {
     // 数据完整性唯一不可妥协：任何 drift 一律回落快照（旧权威），无论开关。
@@ -205,7 +227,7 @@ export class SessionLedgerReadAssembler {
       mode,
     })
     return this.record(
-      base(sessionId, mode, 'drift-fallback', comparison.drift, true, false, ledgerEntries, comparison.detail)
+      base(sessionId, mode, 'drift-fallback', comparison.drift, true, false, ledgerEntries, truncatedTail, comparison.detail)
     )
   }
 
@@ -228,13 +250,15 @@ export class SessionLedgerReadAssembler {
 export function chatSessionRecordToProjectionSnapshot(
   session: Record<string, unknown>
 ): ChatSessionStateSaveSnapshot {
-  const activeBranchId = isNonBlankString(session.activeBranchId) ? session.activeBranchId : 'active'
+  const activeBranchId = isNonBlankString(session.activeBranchId)
+    ? session.activeBranchId
+    : DEFAULT_ACTIVE_BRANCH_ID
   // 投影只读结构子集（toProjectableMessages 防御非 record 元素），运行期形状已是 ChatMessage。
   const messages = isArray(session.messages) ? (session.messages as ChatMessage[]) : []
   return {
     version: 1,
     session,
-    timelines: [{ key: `branch:${activeBranchId}`, messages }],
+    timelines: [{ key: branchTimelineKey(activeBranchId), messages }],
   }
 }
 
@@ -251,10 +275,9 @@ function compareLedgerAgainstSnapshot(
   ledgerEntries: readonly SessionEntry[],
   snapshot: ChatSessionStateSaveSnapshot
 ): LedgerComparison {
-  // 账本转录 draft：剔除压缩 / 会话信息头 entry（快照无对应来源，均是账本超集增补），其余剥 engine 分配字段还原成 draft。
-  const ledgerDrafts = ledgerEntries
-    .filter((entry) => entry.type !== 'compaction' && entry.type !== 'session-info')
-    .map(stripEngineFields)
+  // 账本转录 draft（P1-5 分类单源）：只留「快照投影能产出的形状」（isSnapshotComparableEntry：排除
+  // governance 压缩/branch-summary + session-info/model-change 等账本独有 metadata），其余剥 engine 分配字段还原成 draft。
+  const ledgerDrafts = ledgerEntries.filter(isSnapshotComparableEntry).map(stripEngineFields)
 
   // 现存快照直投 draft（同一投影权威）。projectChatSessionToLedgerDrafts 不产压缩 draft。
   const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
@@ -301,9 +324,10 @@ function base(
   ledgerPresent: boolean,
   authoritative: boolean,
   ledgerEntries: SessionEntry[],
+  ledgerTruncatedTail: boolean,
   detail: Nullable<string>
 ): SessionLedgerReadOutcome {
-  return { sessionId, mode, decision, drift, ledgerPresent, authoritative, ledgerEntries, detail }
+  return { sessionId, mode, decision, drift, ledgerPresent, authoritative, ledgerEntries, ledgerTruncatedTail, detail }
 }
 
 const defaultLog: SessionLedgerReadLog = {

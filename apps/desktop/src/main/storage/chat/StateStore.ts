@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isArray, isBlank, isEmpty, isNumber,isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros/core'
+import { branchTimelineKey as branchTimelineKeyOf, DEFAULT_ACTIVE_BRANCH_ID, isArray, isBlank, isEmpty, isNumber,isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros/core'
 import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros/core/constants/chatStorage'
 import { StoragePaths } from '@velaros/core/constants/storage'
 import type {
@@ -1506,11 +1506,11 @@ class ChatStateStore {
     return String(start).padStart(8, '0')
   }
 
-  /** 从 session.activeBranchId 推断线性主线 id，默认 `active`。 */
+  /** 从 session.activeBranchId 推断线性主线 id，缺席回落 {@link DEFAULT_ACTIVE_BRANCH_ID}（timeline key 单源，P3-11）。 */
   private resolveActiveBranchId(session: Record<string, any>): string {
     const activeBranchId = readStringScalar(session.activeBranchId)
     if (activeBranchId) return activeBranchId
-    return 'active'
+    return DEFAULT_ACTIVE_BRANCH_ID
   }
 
   /**
@@ -1537,9 +1537,9 @@ class ChatStateStore {
     return toNullable(manifest.timelines.find((timeline) => timeline.key === key))
   }
 
-  /** 线性主线 timeline 使用 `branch:` 前缀。 */
+  /** 线性主线 timeline 使用 `branch:` 前缀（派生自 core 单源，P3-11）。 */
   private branchTimelineKey(branchId: string): string {
-    return `branch:${branchId}`
+    return branchTimelineKeyOf(branchId)
   }
 
   /** timeline key 哈希后作为 messages/ 下子目录名，避免非法字符。 */

@@ -154,7 +154,7 @@ interface ChatServiceOptions {
   /** 推荐只读记忆源：renderer 不得直接读取 Claim。 */
   memorySuggestionSource?: ChatSuggestionMemorySource
   /** 阶段 B 会话账本影子镜像（纯观察者）：保存快照旁路投影成账本 entry，失败只 Log。 */
-  chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush'>
+  chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>
   /** 阶段 C 会话账本读路径装配器（读时保险）：加载时读账本对比现存快照，drift 自动回落 + 记账。 */
   sessionLedgerReadAssembler?: Pick<
     SessionLedgerReadAssembler,
@@ -204,7 +204,7 @@ class ChatService {
       'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
     >
   >
-  private readonly chatLedgerMirror: Nullable<Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush'>>
+  private readonly chatLedgerMirror: Nullable<Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>>
   private readonly sessionLedgerReadAssembler: Nullable<
     Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
   >
@@ -1014,8 +1014,10 @@ class ChatService {
       throw firstError
     }
     await this.memoryEvidenceBridge?.flush()
-    // 退出 flush：排空影子镜像每会话挂起的追加（每条 append 已 fsync，drain 即持久化）。
+    // 退出 flush：排空影子镜像每会话挂起的追加（每条 append 已 fsync，drain 即持久化），再关闭全部账本
+    // handle + 持久化 sidecar（P2-7：mirror.close 挂进 shutdown 链，句柄生命周期不泄漏）。
     await this.chatLedgerMirror?.flush()
+    await this.chatLedgerMirror?.close()
   }
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
