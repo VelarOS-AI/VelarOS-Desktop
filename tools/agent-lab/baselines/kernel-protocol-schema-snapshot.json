@@ -53,13 +53,119 @@
         },
         "content": {
           "type": "string"
+        },
+        "delivery": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "queue",
+                "steer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "tool-call"
+                  },
+                  "toolCallId": {
+                    "type": "string"
+                  },
+                  "toolName": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "toolCallId",
+                  "toolName",
+                  "input"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "tool-result"
+                  },
+                  "toolCallId": {
+                    "type": "string"
+                  },
+                  "toolName": {
+                    "type": "string"
+                  },
+                  "output": {}
+                },
+                "required": [
+                  "type",
+                  "toolCallId",
+                  "toolName",
+                  "output"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
         }
       },
       "required": [
         "sessionId",
         "inputId",
         "role",
-        "content"
+        "content",
+        "delivery",
+        "metadata"
       ],
       "additionalProperties": false
     },
@@ -124,13 +230,22 @@
               "type": "null"
             }
           ]
+        },
+        "approvalPayload": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "sessionId",
         "seq",
         "approved",
-        "rejectionMessage"
+        "rejectionMessage",
+        "approvalPayload"
       ],
       "additionalProperties": false
     },
@@ -210,26 +325,27 @@
         "catalogRevision": {
           "type": "string"
         },
-        "renewedAt": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-        },
-        "turnsSinceRefresh": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-        },
         "needsRefresh": {
           "type": "boolean"
+        },
+        "expiresInMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "contractId",
         "catalogRevision",
-        "renewedAt",
-        "turnsSinceRefresh",
-        "needsRefresh"
+        "needsRefresh",
+        "expiresInMs"
       ],
       "additionalProperties": false
     },
@@ -310,7 +426,14 @@
               ]
             },
             "runId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "sessionId": {
               "type": "string"
@@ -461,7 +584,14 @@
               ]
             },
             "runId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "sessionId": {
               "type": "string"
@@ -607,7 +737,14 @@
               ]
             },
             "runId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "sessionId": {
               "type": "string"
@@ -755,7 +892,14 @@
               ]
             },
             "runId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "sessionId": {
               "type": "string"
@@ -903,7 +1047,14 @@
               ]
             },
             "runId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "sessionId": {
               "type": "string"
@@ -1062,7 +1213,14 @@
               ]
             },
             "runId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "sessionId": {
               "type": "string"
@@ -1280,8 +1438,9 @@
       "type": "object",
       "properties": {
         "protocolVersion": {
-          "type": "number",
-          "const": 1
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
         },
         "kernelVersion": {
           "type": "string"
@@ -1329,7 +1488,7 @@
         },
         "status": {
           "type": "string",
-          "const": "denied"
+          "const": "lease-denied"
         },
         "reason": {
           "type": "string",
@@ -1382,7 +1541,14 @@
           ]
         },
         "runId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sessionId": {
           "type": "string"
@@ -1719,7 +1885,14 @@
           ]
         },
         "runId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sessionId": {
           "type": "string"
@@ -1868,7 +2041,14 @@
           ]
         },
         "runId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sessionId": {
           "type": "string"
@@ -2031,53 +2211,6 @@
       ],
       "additionalProperties": false
     },
-    "ResolveCatalogResponse": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "tools": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string"
-              },
-              "inputSchema": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              },
-              "category": {
-                "type": "string"
-              },
-              "readOnly": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "name",
-              "description",
-              "inputSchema"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "catalogRevision": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "tools",
-        "catalogRevision"
-      ],
-      "additionalProperties": false
-    },
     "RunSpan": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2096,7 +2229,14 @@
           ]
         },
         "runId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sessionId": {
           "type": "string"
@@ -2566,6 +2706,51 @@
       "required": [
         "messages",
         "toolResults"
+      ],
+      "additionalProperties": false
+    },
+    "RuntimeStatusResponse": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "hasPendingConfirmation": {
+          "type": "boolean"
+        },
+        "hasPendingInput": {
+          "type": "boolean"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "pendingPrompt": {
+          "type": "boolean"
+        },
+        "cancelRequested": {
+          "type": "boolean"
+        },
+        "cancellable": {
+          "type": "boolean"
+        },
+        "queuedInputs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "backgroundJobs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "hasPendingConfirmation",
+        "hasPendingInput",
+        "running",
+        "pendingPrompt",
+        "cancelRequested",
+        "cancellable",
+        "queuedInputs",
+        "backgroundJobs"
       ],
       "additionalProperties": false
     },
@@ -3205,6 +3390,22 @@
         "inputId": {
           "type": "string"
         },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "system",
+                "user",
+                "assistant",
+                "tool"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "content": {
           "type": "string"
         }
@@ -3212,6 +3413,7 @@
       "required": [
         "sessionId",
         "inputId",
+        "role",
         "content"
       ],
       "additionalProperties": false
@@ -3317,7 +3519,14 @@
           ]
         },
         "runId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sessionId": {
           "type": "string"
@@ -3466,7 +3675,14 @@
           ]
         },
         "runId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "sessionId": {
           "type": "string"

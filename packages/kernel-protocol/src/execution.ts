@@ -20,18 +20,17 @@ export const HostProjectionSchema = z.strictObject({
 })
 export type HostProjection = z.infer<typeof HostProjectionSchema>
 
-/** `resolveCatalog(hostProjection)` 请求。 */
+/**
+ * `resolveCatalog(hostProjection)` 请求。
+ *
+ * 响应即 {@link ToolCatalogSnapshot}（lease.ts）——目录一经解析就被对端缓存、其 `catalogRevision` 跨多轮
+ * 被信封引用，是**独立流转/持久化的帧**（带 protocolVersion 章），故不另立 `{tools, catalogRevision}` 的
+ * 无章 RPC 响应型（消一物两名）。
+ */
 export const ResolveCatalogRequestSchema = z.strictObject({
   hostProjection: HostProjectionSchema,
 })
 export type ResolveCatalogRequest = z.infer<typeof ResolveCatalogRequestSchema>
-
-/** `resolveCatalog` 响应：投影后的可见工具集 + 目录修订号。 */
-export const ResolveCatalogResponseSchema = z.strictObject({
-  tools: z.array(ToolDescriptorSchema),
-  catalogRevision: z.string(),
-})
-export type ResolveCatalogResponse = z.infer<typeof ResolveCatalogResponseSchema>
 
 /** `describeToolSchema(name)` 请求。 */
 export const DescribeToolSchemaRequestSchema = z.strictObject({

@@ -7,7 +7,6 @@ import {
   DescribeToolSchemaResponseSchema,
   HostProjectionSchema,
   ResolveCatalogRequestSchema,
-  ResolveCatalogResponseSchema,
   RunTurnOptionsSchema,
   RunTurnRequestSchema,
   RunTurnResponseSchema,
@@ -38,6 +37,7 @@ import {
   AnswerRequestSchema,
   ApproveRequestSchema,
   CancelResultSchema,
+  RuntimeStatusResponseSchema,
   SessionEntrySchema,
   SessionEventEnvelopeSchema,
   SessionEventPayloadSchema,
@@ -67,11 +67,10 @@ const leaseWireSchemas = {
   LeaseDeniedResponse: LeaseDeniedResponseSchema,
 }
 
-// 执行层动词域的 schema 分片。
+// 执行层动词域的 schema 分片（`resolveCatalog` 响应 = ToolCatalogSnapshot，见 lease 分片，不另立 RPC 响应型）。
 const executionWireSchemas = {
   HostProjection: HostProjectionSchema,
   ResolveCatalogRequest: ResolveCatalogRequestSchema,
-  ResolveCatalogResponse: ResolveCatalogResponseSchema,
   DescribeToolSchemaRequest: DescribeToolSchemaRequestSchema,
   DescribeToolSchemaResponse: DescribeToolSchemaResponseSchema,
   BindWorkspaceRequest: BindWorkspaceRequestSchema,
@@ -93,7 +92,8 @@ const observabilityWireSchemas = {
   PolicySpan: PolicySpanSchema,
 }
 
-// 会话层域的 schema 分片（entry 类型学 + 六动词 + subscribe 信封）。
+// 会话层域的 schema 分片（entry 类型学 + 六动词 + runtimeStatus 读动词响应 + subscribe 信封）。
+// runtimeStatus 请求 = SessionTarget（贴 wake/cancel 复用 target 惯例，不另列）。
 const sessionWireSchemas = {
   SessionEntry: SessionEntrySchema,
   SessionTarget: SessionTargetSchema,
@@ -103,6 +103,7 @@ const sessionWireSchemas = {
   AnswerRequest: AnswerRequestSchema,
   ApproveRequest: ApproveRequestSchema,
   CancelResult: CancelResultSchema,
+  RuntimeStatusResponse: RuntimeStatusResponseSchema,
   SessionEventPayload: SessionEventPayloadSchema,
   SessionEventEnvelope: SessionEventEnvelopeSchema,
 }

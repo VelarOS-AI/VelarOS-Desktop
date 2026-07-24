@@ -9,11 +9,11 @@ import { getDefaultToolCategoriesForSpace } from '@velaros/core/constants/toolSp
 import { AppError } from '@velaros/core/error'
 import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import {
-  type VelarToolCallEnvelope,
-  type VelarToolCatalogSnapshot,
-  type VelarToolResultEnvelope,
   type WebConversationBinding,
   WebConversationProtocolVersion,
+  type WebWireToolCallEnvelope,
+  type WebWireToolCatalogSnapshot,
+  type WebWireToolResultEnvelope,
 } from '@velaros/core/types'
 import {
   type HostProjection,
@@ -89,7 +89,7 @@ interface ExecuteWebConversationToolOptions {
   sessionId: string
   workspaceSpace: WebConversationBinding['workspaceSpace']
   readOnly?: boolean
-  call: VelarToolCallEnvelope
+  call: WebWireToolCallEnvelope
   onProgress?: (text: string) => void
 }
 
@@ -167,13 +167,13 @@ export class WebConversationToolService {
     sessionId: string,
     workspaceSpace: WebConversationBinding['workspaceSpace'],
     readOnly = false
-  ): VelarToolCatalogSnapshot {
+  ): WebWireToolCatalogSnapshot {
     const runtime = this.resolveRuntime(sessionId, workspaceSpace)
     const { tools, catalogRevision } = this.facade.resolveCatalog(runtime.binding, { readOnly })
     return this.toWireCatalog(tools, catalogRevision)
   }
 
-  public async execute(input: ExecuteWebConversationToolOptions): Promise<VelarToolResultEnvelope> {
+  public async execute(input: ExecuteWebConversationToolOptions): Promise<WebWireToolResultEnvelope> {
     const runtime = this.resolveRuntime(input.sessionId, input.workspaceSpace)
     const outcome = await this.facade.executeTool(runtime.binding, input.call, {
       readOnly: isTrue(input.readOnly),
@@ -304,15 +304,17 @@ export class WebConversationToolService {
   }
 
   // 对外快照仍用 `revision` 字段名（映射门面的 catalogRevision），不破坏已部署插件。
-  private toWireCatalog(tools: ToolDescriptor[], catalogRevision: string): VelarToolCatalogSnapshot {
+  private toWireCatalog(tools: ToolDescriptor[], catalogRevision: string): WebWireToolCatalogSnapshot {
     return { protocolVersion: WebConversationProtocolVersion, revision: catalogRevision, tools }
   }
 
   private toWireResult(
-    outcome: VelarToolResultEnvelope | LeaseDeniedResponse,
-    call: VelarToolCallEnvelope
-  ): VelarToolResultEnvelope {
-    if ('reason' in outcome) return this.flattenLeaseDenied(outcome, call)
+    outcome: WebWireToolResultEnvelope | LeaseDeniedResponse,
+    call: WebWireToolCallEnvelope
+  ): WebWireToolResultEnvelope {
+    // 判别字段区分两种 denied：租约层 `'lease-denied'`（执行前，压平成对外结果信封）vs 结果信封
+    // 权限 `'denied'`（执行后，直通）。取代旧的 `'reason' in outcome` 结构嗅探。
+    if (outcome.status === 'lease-denied') return this.flattenLeaseDenied(outcome, call)
     if (outcome.toolName === ToolCatalogDiscoveryToolName && outcome.status === 'success')
       return { ...outcome, output: this.toWireCatalogOutput(outcome.output) }
     return outcome
@@ -322,8 +324,8 @@ export class WebConversationToolService {
   // denied 语义（携最新 revision + currentCatalogRevision），逐字节对齐已部署插件。
   private flattenLeaseDenied(
     denied: LeaseDeniedResponse,
-    call: VelarToolCallEnvelope
-  ): VelarToolResultEnvelope {
+    call: WebWireToolCallEnvelope
+  ): WebWireToolResultEnvelope {
     return {
       protocolVersion: WebConversationProtocolVersion,
       contractId: call.contractId,
@@ -336,7 +338,7 @@ export class WebConversationToolService {
     }
   }
 
-  private toWireCatalogOutput(output: unknown): VelarToolCatalogSnapshot {
+  private toWireCatalogOutput(output: unknown): WebWireToolCatalogSnapshot {
     const snapshot = ToolCatalogSnapshotSchema.parse(output)
     return this.toWireCatalog(snapshot.tools, snapshot.catalogRevision)
   }

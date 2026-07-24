@@ -1,6 +1,6 @@
 import { isNonBlankString, isPlainObject } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
-import { type VelarToolCallEnvelope, WebConversationProtocolVersion } from '@velaros/core/types'
+import { WebConversationProtocolVersion,type WebWireToolCallEnvelope } from '@velaros/core/types'
 
 function requiredString(value: unknown, field: string): string {
   if (!isNonBlankString(value)) throw new AppError('VALIDATION', `网页会话工具调用缺少 ${field}。`)
@@ -8,7 +8,7 @@ function requiredString(value: unknown, field: string): string {
 }
 
 /** 唯一官网工具协议的主进程边界校验。 */
-export function normalizeVelarToolCallEnvelope(value: unknown): VelarToolCallEnvelope {
+export function normalizeWebWireToolCallEnvelope(value: unknown): WebWireToolCallEnvelope {
   if (!isPlainObject(value) || !isPlainObject(value.input))
     throw new AppError('VALIDATION', '网页会话工具调用格式无效。')
   return {

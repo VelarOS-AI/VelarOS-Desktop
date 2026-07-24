@@ -1,7 +1,16 @@
 // 域：会话层（宪章 §3 会话层六动词 + §6 会话树 entry 类型学；实现不进核，只锁数据形状）。
 import { z } from 'zod'
 
-import { ModelMessageRoleSchema, ModelMessageSchema } from './message'
+import { ModelMessagePartSchema, ModelMessageRoleSchema, ModelMessageSchema } from './message'
+
+/**
+ * 输入投递方式：入队（当前回合收敛后消费）或引导（运行中插入，见 §3 steer 动词）。
+ *
+ * 对齐控制器 `KernelInputDelivery`（`'queue' | 'steer'`）。子字段枚举不单列进快照注册表
+ * （贴 `ModelMessageRole` / `LeaseDenialReason` 惯例——sub-field 枚举随载它的帧一起序列化）。
+ */
+export const SessionInputDeliverySchema = z.enum(['queue', 'steer'])
+export type SessionInputDelivery = z.infer<typeof SessionInputDeliverySchema>
 
 /**
  * 会话树 entry 公共字段。
@@ -111,12 +120,24 @@ export const SessionTargetSchema = z.strictObject({
 })
 export type SessionTarget = z.infer<typeof SessionTargetSchema>
 
-/** 动词 `admit`：接纳一条输入进会话（六动词之一）。 */
+/**
+ * 动词 `admit`：接纳一条输入进会话（六动词之一）。
+ *
+ * 对齐控制器 `KernelControllerSendInput`（`admit` 的真入参）：`role` / `delivery` / `metadata` 缺席用
+ * 值缺席（§12.6 Nullable）；`content` 是当前权威载荷（纯文本）。`parts` 为多段输入预留（文本 + 附件等），
+ * **纯可选**、当前未启用——启用前一律以 `content` 为准，reader 无需分支即可读到完整字符串。
+ */
 export const AdmitRequestSchema = z.strictObject({
   sessionId: z.string(),
   inputId: z.string(),
   role: ModelMessageRoleSchema.nullable(),
   content: z.string(),
+  /** 投递方式（缺席按控制器默认 `queue`）。 */
+  delivery: SessionInputDeliverySchema.nullable(),
+  /** 宿主透传的输入元数据（不透明信封，内核不枚举用途；缺席用 null）。 */
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  /** 多段输入预留（forward-compat，纯可选）；当前 `content` 为权威载荷。 */
+  parts: z.array(ModelMessagePartSchema).optional(),
 })
 export type AdmitRequest = z.infer<typeof AdmitRequestSchema>
 
@@ -132,10 +153,16 @@ export type AdmitReceipt = z.infer<typeof AdmitReceiptSchema>
 export const WakeRequestSchema = SessionTargetSchema
 export type WakeRequest = z.infer<typeof WakeRequestSchema>
 
-/** 动词 `steer`：会话运行中插入引导输入（六动词之一）。 */
+/**
+ * 动词 `steer`：会话运行中插入引导输入（六动词之一）。
+ *
+ * 对齐控制器 `steer`（复用 `KernelControllerSendInput`，`delivery` 固定 `steer`）：补 `role` 令引导输入
+ * 可标注来源角色（缺席用 null，贴 `AdmitRequest.role` 口径）。
+ */
 export const SteerRequestSchema = z.strictObject({
   sessionId: z.string(),
   inputId: z.string(),
+  role: ModelMessageRoleSchema.nullable(),
   content: z.string(),
 })
 export type SteerRequest = z.infer<typeof SteerRequestSchema>
@@ -148,12 +175,19 @@ export const AnswerRequestSchema = z.strictObject({
 })
 export type AnswerRequest = z.infer<typeof AnswerRequestSchema>
 
-/** 动词 `approve`：审批一次待确认动作，批准或带理由拒绝（六动词之一，经 ApprovalPort）。 */
+/**
+ * 动词 `approve`：审批一次待确认动作，批准或带理由拒绝（六动词之一，经 ApprovalPort）。
+ *
+ * 对齐控制器 `KernelControllerApprovalInput.approvalPayload`：审批载荷对内核不透明（宿主适配器声明其
+ * 正式类型，如 Desktop 的 confirmation 卡片结果 `UserActionCardResult[]`——hooks cardResults 已上线的
+ * 通道）。协议面按不透明信封 `z.unknown()` 承载，缺席用 null（§12.6）。
+ */
 export const ApproveRequestSchema = z.strictObject({
   sessionId: z.string(),
   seq: z.number().int().nullable(),
   approved: z.boolean(),
   rejectionMessage: z.string().nullable(),
+  approvalPayload: z.unknown().nullable(),
 })
 export type ApproveRequest = z.infer<typeof ApproveRequestSchema>
 
@@ -166,6 +200,35 @@ export const CancelResultSchema = z.strictObject({
   aborted: z.boolean(),
 })
 export type CancelResult = z.infer<typeof CancelResultSchema>
+
+/**
+ * 读动词 `runtimeStatus` 请求：读取会话运行态（对齐控制器 `runtimeStatus(target)`）。
+ *
+ * 请求形状 = {@link SessionTarget}（贴 `wake` / `cancel` 复用 target 的惯例，不单列进快照注册表）。
+ */
+export const RuntimeStatusRequestSchema = SessionTargetSchema
+export type RuntimeStatusRequest = z.infer<typeof RuntimeStatusRequestSchema>
+
+/**
+ * 读动词 `runtimeStatus` 响应：会话运行态快照（对齐控制器 `KernelRuntimeStatus`，协议侧独立再声明）。
+ *
+ * RPC 配对形（读动词的请求/响应），**不带 protocolVersion 章**——版本已在握手协商，配对帧无需逐帧盖章
+ * （见 README「protocolVersion 钉章规则」）。派生量 `pendingPrompt` / `cancellable` 由签发方算好带出，
+ * 消费面零推导。
+ */
+export const RuntimeStatusResponseSchema = z.strictObject({
+  hasPendingConfirmation: z.boolean(),
+  hasPendingInput: z.boolean(),
+  running: z.boolean(),
+  /** 派生量：有待确认或待处理输入（`hasPendingConfirmation || hasPendingInput`）。 */
+  pendingPrompt: z.boolean(),
+  cancelRequested: z.boolean(),
+  /** 派生量：当前是否可中止（运行中 / 待处理 / 有排队输入 / 有后台任务）。 */
+  cancellable: z.boolean(),
+  queuedInputs: z.number().int(),
+  backgroundJobs: z.number().int(),
+})
+export type RuntimeStatusResponse = z.infer<typeof RuntimeStatusResponseSchema>
 
 /**
  * 会话事件占位负载联合（判别字段 `kind`）。

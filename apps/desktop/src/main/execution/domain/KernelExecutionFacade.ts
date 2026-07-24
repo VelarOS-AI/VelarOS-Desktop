@@ -332,7 +332,7 @@ export class KernelExecutionFacade {
   ): LeaseDeniedResponse {
     return {
       protocolVersion: KernelProtocolVersion,
-      status: 'denied',
+      status: 'lease-denied',
       reason,
       contractId,
       latestCatalogRevision,

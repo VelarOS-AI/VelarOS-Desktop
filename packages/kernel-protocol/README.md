@@ -8,22 +8,47 @@ constants — zero runtime logic, zero implementation. Everything here is data t
 kernel boundary must agree on:
 
 - **Protocol version & capability negotiation** — `KernelProtocolVersion` and the handshake shape
-  `{ protocolVersion, kernelVersion, capabilities }`.
+  `{ protocolVersion, kernelVersion, capabilities }`. The handshake's `protocolVersion` is validated
+  as `z.number().int().positive()` (**not** `z.literal`) so an off-version peer's handshake still
+  *parses* and its advertised version can be read; the accept/reject decision (sliding window N±1
+  with upgrade guidance) is logic and lives in the runtime layer (`negotiateKernelProtocol`,
+  `@velaros/agent-runtime`), not here. The `z.literal(KernelProtocolVersion)` pin stays only on the
+  post-negotiation payload frames (see stamp rule below).
 - **Contract lease** — the `contractId` / `catalogRevision` semantics, the symmetric tool-call /
   tool-result envelopes (both directions carry `contractId` + `catalogRevision`), the calibrated
-  renewal constants (10 min / 6 turns), the revision-mismatch `denied` response that returns the
-  latest revision, and the two discovery tool names (`velaros_tool_catalog` / `velaros_tool_schema`).
+  renewal constants (10 min / 6 turns), the two discovery tool names (`velaros_tool_catalog` /
+  `velaros_tool_schema`), and the revision-mismatch lease-denied response. That response is
+  discriminated by `status: 'lease-denied'` — a **distinct literal** from the result envelope's
+  permission `status: 'denied'`, so consumers tell the two deniers apart by the discriminant field
+  rather than a structural `'reason' in outcome` sniff. `ContractLease` on the wire carries only the
+  cross-boundary essentials `{ contractId, catalogRevision, needsRefresh, expiresInMs }` (issuer-
+  computed relative TTL; the peer cannot compare the issuer's absolute clock); the renewal bookkeeping
+  (`renewedAt` / `turnsSinceRefresh`) stays in the issuer's internal form.
 - **Execution-layer verbs** (kernel-contract §3) — request/response type pairs for `resolveCatalog`,
-  `describeToolSchema`, `executeTool`, `bindWorkspace`, `runTurn`.
+  `describeToolSchema`, `executeTool`, `bindWorkspace`, `runTurn`. `resolveCatalog`'s response **is**
+  `ToolCatalogSnapshot` (the stamped, independently-cached catalog frame) — there is no separate
+  `{ tools, catalogRevision }` RPC-response type (one thing, one name).
 - **Session tree entry typology** (kernel-contract §6) — the `SessionEntry` discriminated union
-  (`message` / `compaction` / `custom` / `custom-message` / `model-change` / `branch-summary`),
-  every entry carrying a `parentId` tree pointer. The entry type set is **append-only, not
-  modify-open**: new governance products are added as new entry types; published types keep their
-  fields frozen within a major.
-- **Session-layer verbs & events** — the six verbs (`admit` / `wake` / `steer` / `answer` /
-  `approve` / `cancel`) plus the `subscribe` event envelope `{ sessionId, sequence, event }`.
-- **Schema snapshot** — every schema is serialized to `dist/schema-snapshot.json` at build time as
-  the carrier for the future cross-repo contract lock (not wired into the check chain in this batch).
+  (`session-info` / `message` / `compaction` / `custom` / `custom-message` / `model-change` /
+  `branch-summary`), every entry carrying a `parentId` tree pointer. The entry type set is
+  **append-only, not modify-open**: new governance products are added as new entry types; published
+  types keep their fields frozen within a major.
+- **Session-layer verbs & events** — the six mutating verbs (`admit` / `wake` / `steer` / `answer` /
+  `approve` / `cancel`) plus the `runtimeStatus` read verb, all aligned to the real controller shape:
+  `admit` carries `delivery` / `metadata` (+ reserved optional `parts`), `steer` carries `role`,
+  `approve` carries an opaque `approvalPayload` (the hooks cardResults channel). Events flow through
+  the `subscribe` envelope `{ sessionId, sequence, event }`.
+- **Schema snapshot** — every schema is serialized to `dist/schema-snapshot.json` at build time and
+  locked against `tools/agent-lab/baselines/kernel-protocol-schema-snapshot.json` by `check:schemas`
+  (regenerate with `SCHEMA_BASELINE_UPDATE=1` and explain the diff in the commit).
+
+### `protocolVersion` stamp rule
+
+A frame carries the `z.literal(KernelProtocolVersion)` stamp **iff it flows independently across the
+transport** — envelopes, catalog snapshots and the lease-denied response are cached/forwarded on their
+own, so each must self-declare its version. **RPC paired forms do not stamp**: request/response pairs
+(`admit` receipt, `cancel` result, `runtimeStatus` response, `describeToolSchema` response, …) travel
+inside a connection whose version was already settled at handshake, so re-stamping every reply is noise.
 
 This package is the *shape*; [`docs/kernel-contract.md`](../../docs/kernel-contract.md) is the
 *verdict*. The two are mirrors: the doc adjudicates what belongs in the kernel; this package encodes

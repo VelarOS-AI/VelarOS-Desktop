@@ -52,8 +52,11 @@ export interface ExecutionSpanDebugPolicy {
  * 执行指标（token/cost/finishReason/指纹/延迟）。full=false 略去 tools/memory/policy 明细。
  */
 export interface ExecutionSpanDebugTurn {
-  /** 所属 run 的 id——令摊平后的逐轮记录可归属回 run（区分父/子 Agent run，#37 阶段 C 片 2）。 */
-  runId: string
+  /**
+   * 所属 run 的 id——令摊平后的逐轮记录可归属回 run（区分父/子 Agent run，#37 阶段 C 片 2）。
+   * span 契约的 runId 已放宽 nullable（会话级非 run 记录），故投影如实带 Nullable；turn 行恒有真实 runId。
+   */
+  runId: Nullable<string>
   /** 与 legacy turn 对齐：轮序号。 */
   turn: Nullable<number>
   /** 与 legacy turn 对齐：角色 id（span 无 roleLabel，故只投 roleId 口径）。 */
@@ -105,7 +108,8 @@ export interface ExecutionSpanDebugOutcome {
 
 /** 一次 run 的调试投影（按 runId 分组，与 §2.3「一会话多次 run 追加同文件」对齐）。 */
 export interface ExecutionSpanDebugRun {
-  runId: string
+  /** run 的 id；span 契约放宽 nullable 后投影如实带 Nullable，run 行恒有真实 runId。 */
+  runId: Nullable<string>
   status: ExecutionSpanStatus
   startedAt: number
   endedAt: number

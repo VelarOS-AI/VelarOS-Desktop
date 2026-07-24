@@ -16,9 +16,6 @@ import { PromptAuditLedger, type PromptAuditRecord } from './prompt-audit'
 
 const log = logRuntime.tag('ExecutionSpanScope')
 
-/** D4 outcome 镜像 memory span 的稳定伪 runId（会话级审计，非某次 agent run）。 */
-const OUTCOME_MIRROR_RUN_ID = 'attention-outcome'
-
 /**
  * D4：注意力 outcome 回学的旁路镜像端口（宿主把回学信号镜像成 memory span 求持久可审计）。
  * 与 {@link ExecutionSpanScopeFactory}（runner 侧）分离——本端口的消费者是上下文注意力 registry。
@@ -224,7 +221,8 @@ export class LedgerExecutionSpanScopeFactory
   /**
    * D4：注意力 outcome 回学的旁路镜像——把一条 block outcome 只写成 memory span 落同一会话执行账本
    * （**只写不读**：运行时 LRU registry 保持权威，本镜像仅求持久可审计）。会话级审计，`parentSpanId:null`、
-   * 稳定伪 runId `attention-outcome`；失败隔离（吞异常不伤回学热路径）。
+   * `runId:null`（会话级记录不隶属某次 agent run，用值缺席诚实表达，取代旧伪 runId 魔法哨兵）；失败隔离
+   * （吞异常不伤回学热路径）。
    */
   public recordAttentionOutcomeMirror(
     sessionId: string,
@@ -246,7 +244,7 @@ export class LedgerExecutionSpanScopeFactory
         {
           category: 'memory',
           parentSpanId: null,
-          runId: OUTCOME_MIRROR_RUN_ID,
+          runId: null,
           sessionId,
           name: 'attention-outcome',
           operation: 'recall',

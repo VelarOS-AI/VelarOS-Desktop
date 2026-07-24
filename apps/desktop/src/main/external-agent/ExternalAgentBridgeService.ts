@@ -15,12 +15,12 @@ import type {
   ExternalAgentRemoteSession,
   ExternalAgentRemoteSessionPhase,
   ExternalAgentRemoteToolActivity,
-  VelarToolCallEnvelope,
-  VelarToolCatalogSnapshot,
-  VelarToolResultEnvelope,
   WebConversationBinding,
   WebConversationProviderSnapshot,
   WebConversationWorkspaceCatalog,
+  WebWireToolCallEnvelope,
+  WebWireToolCatalogSnapshot,
+  WebWireToolResultEnvelope,
 } from '@velaros/core/types'
 import {
   createWebConversationBinding,
@@ -36,7 +36,7 @@ import type {
 } from '../storage/external-agent/ExternalAgentBridgeCredentialStore'
 
 import type { ProviderWorkspaceTarget } from './ProviderWorkspaceCatalog'
-import { normalizeVelarToolCallEnvelope } from './WebConversationProtocol'
+import { normalizeWebWireToolCallEnvelope } from './WebConversationProtocol'
 
 const BridgeHost = '127.0.0.1'
 const BridgePortStart = 43_137
@@ -244,14 +244,14 @@ export class ExternalAgentBridgeService {
         sessionId: string
         workspaceSpace: WebConversationBinding['workspaceSpace']
         readOnly: boolean
-      }) => Promise<VelarToolCatalogSnapshot>
+      }) => Promise<WebWireToolCatalogSnapshot>
       executeWebConversationTool?: (input: {
         sessionId: string
         workspaceSpace: WebConversationBinding['workspaceSpace']
         readOnly: boolean
-        call: VelarToolCallEnvelope
+        call: WebWireToolCallEnvelope
         onProgress: (text: string) => void
-      }) => Promise<VelarToolResultEnvelope>
+      }) => Promise<WebWireToolResultEnvelope>
       disposeWebConversationToolSession?: (sessionId: string) => void
       disposeWebConversationTools?: () => void
       resolveProviderWorkspaceTargets?: () =>
@@ -417,8 +417,8 @@ export class ExternalAgentBridgeService {
     device: BridgeDeviceRuntime,
     sessionId: string,
     binding: WebConversationBinding,
-    toolCatalog: VelarToolCatalogSnapshot
-  ): { binding: WebConversationBinding; toolCatalog?: VelarToolCatalogSnapshot } {
+    toolCatalog: WebWireToolCatalogSnapshot
+  ): { binding: WebConversationBinding; toolCatalog?: WebWireToolCatalogSnapshot } {
     const current = binding.toolContract
     const now = Date.now()
     const catalogMatches = current?.catalogRevision === toolCatalog.revision
@@ -1068,7 +1068,7 @@ export class ExternalAgentBridgeService {
         readOnly: false,
       })
       let binding = runtime.binding
-      let toolCatalog: VelarToolCatalogSnapshot | undefined
+      let toolCatalog: WebWireToolCatalogSnapshot | undefined
       if (catalog) {
         const prepared = this.attachToolContract(device, runtime.kernelSessionId, binding, catalog)
         binding = prepared.binding
@@ -1150,7 +1150,7 @@ export class ExternalAgentBridgeService {
 
   private startRemoteToolActivity(
     runtime: ProviderOwnedSurfaceRuntime,
-    call: VelarToolCallEnvelope
+    call: WebWireToolCallEnvelope
   ): void {
     const now = Date.now()
     const activity: ExternalAgentRemoteToolActivity = {
@@ -1175,7 +1175,7 @@ export class ExternalAgentBridgeService {
 
   private finishRemoteToolActivity(
     runtime: ProviderOwnedSurfaceRuntime,
-    result: VelarToolResultEnvelope
+    result: WebWireToolResultEnvelope
   ): void {
     const activity = runtime.tools.find((entry) => entry.toolCallId === result.toolCallId)
     if (!activity) return
@@ -1192,10 +1192,10 @@ export class ExternalAgentBridgeService {
   ): Promise<void> {
     const correlationId = requireBridgeString(event.correlationId, 'correlationId', 128)
     const surfaceId = requireBridgeString(event.surfaceId, 'surfaceId')
-    const call = normalizeVelarToolCallEnvelope(event.call)
+    const call = normalizeWebWireToolCallEnvelope(event.call)
     const runtime = device.providerOwnedSurfaces.get(surfaceId)
     const contract = runtime?.binding.toolContract
-    let result: VelarToolResultEnvelope
+    let result: WebWireToolResultEnvelope
 
     if (runtime) {
       this.startRemoteToolActivity(runtime, call)

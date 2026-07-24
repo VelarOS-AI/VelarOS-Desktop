@@ -264,7 +264,10 @@ export function createWebConversationBinding(
   }
 }
 
-export interface VelarToolDescriptor {
+// 官网插件 wire 面（旧「Velar*」前缀改「WebWire*」消同名异义）：这些是 web 桥对外的 wire 形状，与
+// @velaros/kernel-protocol 的同职能协议类型（`VelarToolCallEnvelope` 等）**同名异义**——前者是插件面
+// 兼容 wire、后者是内核跨边界协议契约。改前缀让两者在同一 import 图里一眼可辨，web 桥内做形状映射。
+export interface WebWireToolDescriptor {
   name: string
   description: string
   inputSchema: Record<string, unknown>
@@ -272,13 +275,13 @@ export interface VelarToolDescriptor {
   readOnly?: boolean
 }
 
-export interface VelarToolCatalogSnapshot {
+export interface WebWireToolCatalogSnapshot {
   protocolVersion: typeof WebConversationProtocolVersion
   revision: string
-  tools: VelarToolDescriptor[]
+  tools: WebWireToolDescriptor[]
 }
 
-export interface VelarToolCallEnvelope {
+export interface WebWireToolCallEnvelope {
   protocolVersion: typeof WebConversationProtocolVersion
   contractId: string
   catalogRevision: string
@@ -287,7 +290,7 @@ export interface VelarToolCallEnvelope {
   input: Record<string, unknown>
 }
 
-export interface VelarToolResultEnvelope {
+export interface WebWireToolResultEnvelope {
   protocolVersion: typeof WebConversationProtocolVersion
   contractId: string
   catalogRevision: string

@@ -8,7 +8,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
   WebConversationProtocolVersion,
   type ExternalAgentBridgeBinding,
-  type VelarToolCatalogSnapshot,
+  type WebWireToolCatalogSnapshot,
 } from '@velaros/core/types'
 
 import { ExternalAgentBridgeService } from '../../../../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService'
@@ -152,7 +152,7 @@ async function sendSocketEvent(
 
 void describe('ExternalAgentBridgeService conversation transport', () => {
   void test('executes provider-owned tools in a headless System Kernel session', async () => {
-    const catalog: VelarToolCatalogSnapshot = {
+    const catalog: WebWireToolCatalogSnapshot = {
       protocolVersion: WebConversationProtocolVersion,
       revision: 'catalog-system-v1',
       tools: [

@@ -35,8 +35,14 @@ const executionSpanBaseFields = {
   spanId: z.string(),
   /** 树形指针（宪章 §6 同构）；根 span（run）无父，用 Nullable 表达缺席。 */
   parentSpanId: z.string().nullable(),
-  /** 所属执行 run 的 id（同一次 agent 执行的全部 span 共享；账本按 runId 分组而非按文件切分）。 */
-  runId: z.string(),
+  /**
+   * 所属执行 run 的 id（同一次 agent 执行的全部 span 共享；账本按 runId 分组而非按文件切分）。
+   *
+   * **会话级记录无 run，用 null 表达缺席**（§12.6，贴 `parentSpanId` 口径）：注意力 outcome 回学镜像是只写
+   * 会话级审计、不隶属某次 agent run，故其 runId 为 null，取代旧的伪 runId 魔法哨兵 `'attention-outcome'`。
+   * run/turn/model/tool/policy span 恒有真实 runId。
+   */
+  runId: z.string().nullable(),
   sessionId: z.string(),
   /** 人读名（工具名 / 'provider-request' / 'recall_context' 等）。 */
   name: z.string(),
