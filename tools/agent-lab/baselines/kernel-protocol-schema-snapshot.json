@@ -1015,6 +1015,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "retainedUtility": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1030,7 +1040,8 @@
             "category",
             "operation",
             "ref",
-            "found"
+            "found",
+            "retainedUtility"
           ],
           "additionalProperties": false
         },
@@ -1483,6 +1494,16 @@
               "type": "null"
             }
           ]
+        },
+        "retainedUtility": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1498,7 +1519,8 @@
         "category",
         "operation",
         "ref",
-        "found"
+        "found",
+        "retainedUtility"
       ],
       "additionalProperties": false
     },
