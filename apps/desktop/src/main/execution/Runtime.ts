@@ -333,7 +333,9 @@ function createExecutionRuntime(
         runContextHelper,
         roleEngine,
         toolRegistry,
-        getToolNamesForCategories
+        getToolNamesForCategories,
+        // 观测（#37 阶段 C 片 2）：子 Agent 委派产独立顶层 run span，落父会话同一执行 span 账本。
+        executionSpanScopeFactory
       ),
       primaryAgentProfile,
       subAgentDispatcher,
