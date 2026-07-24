@@ -87,6 +87,14 @@ Agent Lab 负责可重复的场景与回归门；Hooks 负责在明确会话、�
 | `@velaros/conversation-ui`      | ui                  | 会话渲染门面（tool-render / stream / status / render-slots / i18n）              |
 | `@velaros/ipc`                  | desktop             | IPC channel 定义与 transport 适配                                                 |
 
+**簇拆仓现状**（2026-07 单源硬切）：`kernel` 簇（agent-runtime / kernel-protocol / model-runtime / workspace / system-tools /
+office-tools / computer-tools / computer-runtime / cli / core）与 `browser` 簇（browser-runtime / browser-core /
+browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已整体迁出**，物理代码分别位于 sibling 仓
+`../velaros-kernel/packages/<pkg>`、`../velaros-browser/packages/<pkg>`、`../velaros-ui/packages/<pkg>`，本仓经
+`file:` 依赖 + `package.json` `overrides` 消费，`packages/` 目录下已不存在这些包源码。本文下方沿用 `packages/agent-runtime/**`
+等相对路径描述这些包的内部结构，读到时按上表换算实际仓位置。`memory` / `memory-adapter-kernel` / `workbench` / `ipc` /
+`arch-guard(-velaros)` 仍在本仓 `packages/` 下。
+
 开发模式通过 vite alias 走 package 源码；测试通过根 `tsconfig.json` paths 走 package 源码。跨簇消费只走 dist 产物 + 协议包版本，禁 src 深路径 import（arch-guard 方向棘轮护航）。
 
 ## Tools

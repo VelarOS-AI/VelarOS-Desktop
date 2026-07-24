@@ -39,7 +39,8 @@ This makes it clear which source systems contributed to a derived model view. It
 
 ## Pipeline Factory
 
-`packages/agent-runtime/src/agent/ContextPipelineFactory.ts` defines the stable extension point:
+`packages/agent-runtime/src/agent/ContextPipelineFactory.ts` defines the stable extension point
+(`@velaros/agent-runtime` has moved to the kernel repo, `../velaros-kernel/packages/agent-runtime`):
 
 - `pre-send-discovery`
 - `post-run-cleanup`

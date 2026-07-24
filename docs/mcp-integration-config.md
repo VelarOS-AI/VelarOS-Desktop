@@ -5,6 +5,9 @@
 近期主通道）。给出数据根 config 文件里 MCP 服务器声明的 schema、改文件即生效语义、审批策略，
 以及适配器结构。**客户端设置 UI 不暴露 MCP**（控制面收口，后续 mod 化走插件市场 / 设置贡献轴）。
 
+> 包位置提醒：下文 `packages/core/**`、`packages/agent-runtime/**` 已随拆仓迁出至 kernel 仓
+> `../velaros-kernel/packages/<pkg>`。
+
 ## 一句话
 
 - 在数据根 config 文件里声明一组 stdio MCP 服务器；启动时逐个连接、列出工具、翻译成标准

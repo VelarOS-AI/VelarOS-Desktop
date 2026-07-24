@@ -2,6 +2,10 @@
 
 ## 当前架构状态
 
+> 包位置提醒：`packages/agent-runtime`、`packages/model-runtime`、`packages/browser-runtime`、
+> `packages/*-tools` 已随拆仓迁出至 kernel 仓 / browser 仓（`../velaros-kernel/packages/<pkg>` /
+> `../velaros-browser/packages/<pkg>`）；`packages/memory` 仍在本仓。
+
 main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文件，收敛为按能力聚合的 `src/main/*` 加可独立安装的 `packages/*`：
 
 - Agent loop / history / prompt / tool executor / team helpers：`packages/agent-runtime`
@@ -50,8 +54,8 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 ## 最近验证
 
 - `bun run scripts:run typecheck:node`
-- `bun run --cwd packages/agent-runtime typecheck`
-- `bun run --cwd packages/model-runtime typecheck`
+- `bun run --cwd ../velaros-kernel/packages/agent-runtime typecheck`
+- `bun run --cwd ../velaros-kernel/packages/model-runtime typecheck`
 - `bun run scripts:run check:architecture`
 - 目标测试：ToolExecutor、team、workbench、tool collections/schema 等。
 

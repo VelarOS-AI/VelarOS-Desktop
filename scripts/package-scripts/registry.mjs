@@ -22,27 +22,20 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
+// 注：kernel/browser/ui 簇的包（agent-runtime、core、model-runtime、workspace、system-tools、
+// office-tools、computer-tools、computer-runtime、cli、kernel-protocol、browser-runtime、
+// browser-core、browser-tools、browser-composition、ui、conversation-ui）已随拆仓单源硬切迁出至
+// sibling 仓 velaros-kernel / velaros-browser / velaros-ui（package.json 的 file: 依赖 + overrides
+// 可查实际映射）。本仓 packages/ 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
+// 不会再枚举到它们，故此处不再登记对应角色说明——登记了也是死条目。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
-  '@velaros/agent-runtime': '与宿主无关的 Agent 循环、提示词、Team、执行和工具运行时。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
-  '@velaros/browser-composition': '受控浏览器的 renderer-neutral 产品组合协议。',
-  '@velaros/browser-core': 'host 无关的 CDP 浏览器自动化核心：页面 driver 契约、CDP driver/launcher、脚本构建器与 CdpBrowserRuntime 装配体。',
-  '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
-  '@velaros/browser-tools': '浏览器 Agent 工具集合。',
-  '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/agent。',
-  '@velaros/core': '共享契约、错误、常量和运行时工具。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
-  '@velaros/kernel-protocol': 'kernel 契约单源包：协议版本/能力协商/契约租约/两层栈动词/会话树 entry 的 types + zod wire schema。',
   '@velaros/memory': '记忆、知识召回和上下文工具集合。',
   '@velaros/memory-adapter-kernel':
     'kernel↔memory 三端口胶水：turn-context 源、capture 桥、Dream 调度；宿主经 mount 一处接线。',
-  '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
-  '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
-  '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和开发工作台工具。',
-  '@velaros/ui': 'VelarOS UI — primitives + product shell, design tokens, `.velar-*` global CSS.',
   '@velaros/workbench': '独立 Workbench 产品 contracts、模型、控制器与产品 UI。',
-  '@velaros/workspace': '面向 AI Agent 的事务安全 workspace kernel。',
 }
 
 const ROOT_SCRIPT_METADATA = {
@@ -301,6 +294,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '验证数据库 migration 编号和命名。',
   },
+  'check:memory-anchors': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '记忆树 v2 canonical/双哈希逐字节回归门：复跑冻结 fixture 的 46 断言。',
+  },
   lint: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
@@ -369,16 +367,6 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '为 dist 消费路径或打包流程编译该 package。',
   },
-  'generate:schema-bundle': {
-    category: CATEGORY_LABELS.build,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '从源码生成该 package 工具集合的 dist/schema-bundle.json 契约产物，供 check:schemas 消费。',
-  },
-  'generate:schema-snapshot': {
-    category: CATEGORY_LABELS.build,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '从源码生成该 package 的 dist/schema-snapshot.json 协议快照产物，供 check:schemas 消费。',
-  },
   typecheck: {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
@@ -416,52 +404,9 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
   },
 }
 
+// 注：`@velaros/workspace`、`@velaros/ui` 已随拆仓迁出至 sibling 仓（同上），本仓不再枚举其
+// package.json，原有的 override 条目已是死代码，随迁出一并删除。
 const PACKAGE_SCRIPT_OVERRIDES = {
-  '@velaros/workspace': {
-    clean: {
-      category: CATEGORY_LABELS.build,
-      audience: AUDIENCE_LABELS.packageMaintainer,
-      summary: '删除 dist、临时文件和本地 workspace tarball。',
-    },
-    build: {
-      category: CATEGORY_LABELS.build,
-      audience: AUDIENCE_LABELS.release,
-      summary: '编译 workspace CLI/kernel package，并设置 CLI 可执行权限。',
-    },
-    test: {
-      category: CATEGORY_LABELS.test,
-      audience: AUDIENCE_LABELS.packageMaintainer,
-      summary: '先构建 workspace package，再运行 Node 测试。',
-    },
-    'test:eval': {
-      category: CATEGORY_LABELS.test,
-      audience: AUDIENCE_LABELS.packageMaintainer,
-      summary: '先构建 workspace package，再运行评估测试。',
-    },
-    preflight: {
-      category: CATEGORY_LABELS.quality,
-      audience: AUDIENCE_LABELS.release,
-      summary: '运行 build、package 测试和评估测试，验证 workspace 发布就绪状态。',
-    },
-    'preflight:1.0': {
-      category: CATEGORY_LABELS.quality,
-      audience: AUDIENCE_LABELS.release,
-      summary:
-        '运行 workspace 1.0 发布门禁：包测试、eval、schema 契约预算、工具文件架构检查和 diff 空白检查。',
-    },
-  },
-  '@velaros/ui': {
-    dev: {
-      category: CATEGORY_LABELS.componentLibrary,
-      audience: AUDIENCE_LABELS.packageMaintainer,
-      summary: '启动独立网页版组件库（不经 Electron 主应用）。',
-    },
-    build: {
-      category: CATEGORY_LABELS.build,
-      audience: AUDIENCE_LABELS.release,
-      summary: '编译 VelarOS UI surfaces，并把发布用 CSS 复制到 dist。',
-    },
-  },
   '@velaros/arch-guard-velaros': {
     build: {
       category: CATEGORY_LABELS.build,

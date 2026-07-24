@@ -2,6 +2,11 @@
 
 ## 边界速查
 
+> 包位置提醒：下表 `packages/core/**`、`packages/agent-runtime/**`、`packages/model-runtime/**`、
+> `packages/*-tools/**`、`packages/workspace*` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`；
+> `packages/browser-runtime/**` 已迁出至 browser 仓 `../velaros-browser/packages/browser-runtime`；
+> `packages/memory` 仍在本仓。
+
 | 问题 | 代码位置 |
 | --- | --- |
 | 跨端协议、事件、常量 | `apps/desktop/src/shared/**`、`packages/core/**` |

@@ -3,6 +3,9 @@
 > 状态：Phase 0-3 已实现并完成定向真机验证；Phase 4 为后续增强。
 > 目标：让主 Agent 用确定性控制流组织一级子 Agent，并对结构化结果执行
 > `filter`、`dedupe`、多数票和有界循环；编排层不得获得新的执行权限。
+>
+> 包位置提醒：下文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
+> `../velaros-kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
 
 ## 1. 设计结论
 

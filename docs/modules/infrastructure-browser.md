@@ -2,6 +2,9 @@
 
 ## 模块范围
 
+> 包位置提醒：本页 `packages/browser-*` 全部已随拆仓迁出至 browser 仓 `../velaros-browser/packages/<pkg>`；
+> `packages/agent-runtime/**` 已迁出至 kernel 仓 `../velaros-kernel/packages/agent-runtime`。
+
 - Browser runtime package：`packages/browser-runtime/src/**`
 - Browser tools package：`packages/browser-tools/src/**`
 - Browser renderer composition package：`packages/browser-composition/src/**`

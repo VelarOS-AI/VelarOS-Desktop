@@ -21,6 +21,9 @@
 
 ## 入口
 
+> 包位置提醒：本文下方 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
+> `../velaros-kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+
 压缩流程的主入口有两处：
 
 - `packages/agent-runtime/src/agent/QueryLoop.ts`

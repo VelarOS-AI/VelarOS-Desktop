@@ -2,6 +2,9 @@
 
 ## 模块范围
 
+> 包位置提醒：`@velaros/model-runtime` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/model-runtime`，下文
+> `packages/model-runtime/**` 路径均指该仓内结构。
+
 - 可独立包：`packages/model-runtime/src/**`
 - Main façade：`apps/desktop/src/main/model/Service.ts`、`apps/desktop/src/main/model/Ipc.ts`
 - Backend auxiliary request boundary：`packages/model-runtime/src/ModelRequestService.ts`

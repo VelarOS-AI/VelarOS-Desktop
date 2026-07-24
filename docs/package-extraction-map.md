@@ -21,7 +21,8 @@
 
 **决定性结构判断**（普查一实锤）：`apps/desktop/src/main` 三大执行目录**不是「待抽取的核」**——核（执行原语：ExecutionStore /
 Records / Interactions / StateMachine / KernelSessionController / StreamLoop / ToolRegistryHelper /
-SubAgentSessionStore / ContextAttentionSessionRegistry）**已在 `packages/agent-runtime`（零 Electron，215 文件已验证）**。
+SubAgentSessionStore / ContextAttentionSessionRegistry）**已在 `@velaros/agent-runtime`（零 Electron，215 文件已验证；
+该包已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/agent-runtime`）**。
 `apps/desktop/src/main` 的 agent/ + execution/ + tools/ + chat 协调件是**宿主组装层**——把 kernel 原语接到 Desktop 具体服务。
 因此约九成价值单元的归宿 = **并入 `@velaros/kernel`（agent-runtime 改名）的 Ring 1 官方模块**，而非从零起净新包；
 真正的净新包集中在协议 / 数据基座 / host 命令面 / 工具库 / 渲染门面 / 记忆派生层。
@@ -36,7 +37,7 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 | **`@velaros/kernel`** | agent 循环 + 六动词会话控制 + 执行三件套 + 上下文治理，多 host 消费的执行/会话两层栈组合包 | `agent-runtime` **改名** + 吸收 apps/desktop/src/main 执行心脏九装配件 | core / model-runtime / kernel-protocol / workspace / memory(仅三端口) | 无 | 既有·改名+吸收 |
 | **`@velaros/kernel-protocol`** | transport 无关的版本化协议形状（执行信封/租约/握手/会话 entry/message/schema-snapshot），只承载协议形状 | 新架构包（WS1 #6 在飞，dir 已建） | zod | 无 | 净新·门面 |
 | **`@velaros/kernel-data`** | host 无关持久化基座：SQLite 单连接 + schema 迁移 + 数据根 resolver + 单写者锁 + config 归一化 + session-store 落盘底座 | `storage/core` + `storage/migrations` + `config/` + `storage/chat` 三 store | core / better-sqlite3 / DataRootResolver 端口 | 可注入（app.getPath→端口） | 净新·原子 |
-| **`@velaros/kernel-host`** | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装 | `hooks/` HTTP 面 + `packages/cli` **并入** | core / kernel / AuthGatePort | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli） |
+| **`@velaros/kernel-host`** | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装 | `hooks/` HTTP 面 + `@velaros/cli`（已迁出至 kernel 仓 `../velaros-kernel/packages/cli`）**并入** | core / kernel / AuthGatePort | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli） |
 | **`@velaros/cli-connectors`** | 声明式外部 CLI（gh/lark-cli/gog）接入：argv 直传 + 真实 PATH + 执行期探针自愈，每 CLI→native 工具 merge builtin | `agent/connectors/cli/` 全套 | core / kernel 工具契约入口 | 无 | 净新·原子（Ring2/mod 候选） |
 | **`@velaros/core`** | 全簇共享原语（ForgivingSchema 七原语 / tool-contract / logger / chat-stream / 边界守卫） | 既有 | zod | 无 | 既有·达标（内部拆 system.ts） |
 | **`@velaros/model-runtime`** | ModelProvider 适配器族（Anthropic/DeepSeek/Google/AI-SDK + 解析/请求策略），ModelPort 姊妹库 | 既有 | core / ai-sdk | 无 | 既有·达标 |

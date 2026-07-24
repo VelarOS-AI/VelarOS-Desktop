@@ -88,11 +88,13 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
    loop 属于核，但执行层消费者可以不触发它（web 桥只停在执行层、不用 loop，不矛盾）。
 2. **工具派发三件套 + 单信封 + ForgivingSchema**：ToolRegistry（注册 / 签名 / schema 描述）+
    ToolExecutor（enqueue / collectAll / 并发解析）+ ToolExecutionPolicy + 工具结果**单信封** +
-   ForgivingSchema 七原语（`packages/core/src/utils/ForgivingSchema.ts` 平移）。这是唯一被**两个面
+   ForgivingSchema 七原语（`@velaros/core` 的 `src/utils/ForgivingSchema.ts`，已迁出至 kernel 仓
+   `../velaros-kernel/packages/core/src/utils/ForgivingSchema.ts` 平移）。这是唯一被**两个面
    共同消费**的器官，web 桥实证它单独成立。
 3. **事件流**：统一 `AgentSessionEvent` 订阅（pi subscribe 模型），所有前端都是事件客户端。
 4. **六动词**：`KernelSessionController` 的 admit / wake / steer / answer / approve / cancel
-   （`packages/agent-runtime/src/kernel/controller.ts` 现有 88 行接口，已经干净，直接当会话层骨架）。
+   （`@velaros/agent-runtime` 的 `src/kernel/controller.ts`，已迁出至 kernel 仓
+   `../velaros-kernel/packages/agent-runtime/src/kernel/controller.ts`，现有 88 行接口，已经干净，直接当会话层骨架）。
 5. **约 15 个钩子派发点**（拦截 seam，见 §6）：派发点在 Ring 0（否则权限门可被旁路），
    扩展的**加载器 / 发现 / 热重载**在 Ring 1。
 6. **ApprovalPort**（默认 deny）+ 破坏性工具决定检查（见 §5）。
@@ -274,7 +276,8 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 三层分立，机制不可旁路：
 
 - **机制（Ring 0，不可旁路）**：工具定义声明 `riskClass`；**destructive 工具无已解析 approval
-  decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`packages/core/src/tool-contract/approval.ts`）：
+  decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`@velaros/core` 的 `src/tool-contract/approval.ts`，
+已迁出至 kernel 仓 `../velaros-kernel/packages/core/src/tool-contract/approval.ts`）：
   两动词 `awaitConfirmationDecision(message, abortSignal?, options) → ApprovalDecision` +
   终止型 `awaitConfirmation(…) → void`（拒绝抛 PERMISSION）；风险分类复用
   `ToolConfirmationDecisionOptions`（approvalRisk / riskScope / requireManualApproval），未造平行
@@ -289,8 +292,9 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 **默认实现 = deny。** 与 pi 不矛盾：核不内置权限**策略**（学 pi），但内置不可拆的**决定检查点**
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
-**现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `packages/workspace`
-的 `approval-context.ts` `withApprovalContext` 的 AsyncLocalStorage null 陷阱。迁移期须审计所有
+**现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros/workspace`
+（已迁出至 kernel 仓 `../velaros-kernel/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
+AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
 上线即摩擦电池全红。
 

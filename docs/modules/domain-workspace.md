@@ -5,8 +5,10 @@
 - Main workspace domain：`apps/desktop/src/main/workspace/domain/**`
 - Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
 - Workbench backend：`apps/desktop/src/main/workspace/workbench/**`
-- Workspace kernel package：`packages/workspace/src/**`
-- Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`；main 侧装配壳 + code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
+- Workspace kernel package：`packages/workspace/src/**`（`@velaros/workspace` 已迁出至 kernel 仓
+  `../velaros-kernel/packages/workspace`）
+- Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`（同随 `@velaros/agent-runtime` 迁出至
+  kernel 仓 `../velaros-kernel/packages/agent-runtime`）；main 侧装配壳 + code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 
 ## 职责
 

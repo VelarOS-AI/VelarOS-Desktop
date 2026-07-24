@@ -1,6 +1,15 @@
 # 模块文档索引
 
 > 本目录记录当前真实模块边界。重生批次后代码分成 Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 平移而来)与 host 无关的 `packages/**` 簇;旧的 services/domain/infrastructure 目录模型早已收敛为按能力聚合的 `apps/desktop/src/main/*`。
+>
+> **包位置提醒**：下表与各模块文档里的 `packages/agent-runtime/**`、`packages/model-runtime/**`、`packages/core/**`、
+> `packages/workspace/**`、`packages/system-tools/**`、`packages/office-tools/**`、`packages/browser-*/**` 等路径，
+> 对应的包已随拆仓单源硬切迁出本仓：kernel 簇（agent-runtime / model-runtime / core / workspace / system-tools /
+> office-tools / computer-tools / computer-runtime / cli / kernel-protocol）位于 sibling 仓
+> `../velaros-kernel/packages/<pkg>`；browser 簇（browser-runtime / browser-core / browser-tools /
+> browser-composition）位于 `../velaros-browser/packages/<pkg>`。下文路径按这些包内部原有相对结构书写，本仓
+> `packages/` 下已不含其源码；仍在本仓的是 `packages/memory`、`packages/memory-adapter-kernel`、`packages/workbench`、
+> `packages/ipc`。详见 [../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)。
 
 ## 核心运行时
 

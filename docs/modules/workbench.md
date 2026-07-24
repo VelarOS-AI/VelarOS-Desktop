@@ -4,8 +4,9 @@
 
 - 后端（desktop 收窄面）：`apps/desktop/src/main/workspace/workbench/**`
 - IPC：`apps/desktop/src/main/workspace/Ipc.ts`
-- 产品包：`packages/workbench/src/**`（独立 IDE 产品,宿主为 `apps/workbench`）
-- Browser composition：`packages/browser-composition/src/**`
+- 产品包：`packages/workbench/src/**`（独立 IDE 产品,宿主为 `apps/workbench`，仍在本仓）
+- Browser composition：`packages/browser-composition/src/**`（`@velaros/browser-composition` 已迁出至 browser 仓
+  `../velaros-browser/packages/browser-composition`）
 
 Workbench 的终局产品边界与分仓门槛见
 [Workbench 产品解耦架构](../workbench-product-architecture.md)。

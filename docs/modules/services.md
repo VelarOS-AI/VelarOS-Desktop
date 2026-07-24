@@ -8,11 +8,11 @@
 - Config：`apps/desktop/src/main/config/Service.ts`
 - Knowledge：`apps/desktop/src/main/knowledge/Service.ts`
 - Memory：`packages/memory/src/**`（记忆域本体，含 `memory-tree/Service.ts`、`memory/curation/**`）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
-- Model：`apps/desktop/src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`
+- Model：`apps/desktop/src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`（`@velaros/model-runtime` 已迁出至 kernel 仓 `../velaros-kernel/packages/model-runtime`）
 - System：`apps/desktop/src/main/system/service/**`
 - Tools：`apps/desktop/src/main/tools/Service.ts`
 - Workbench：`apps/desktop/src/main/workspace/workbench/Service.ts`
-- Solo/sub-agent execution：`packages/agent-runtime/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
+- Solo/sub-agent execution：`packages/agent-runtime/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros/agent-runtime` 已迁出至 kernel 仓 `../velaros-kernel/packages/agent-runtime`）、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
 
 ## 职责
 

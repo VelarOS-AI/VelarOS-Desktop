@@ -7,7 +7,8 @@
 
 ## 曾经的缺陷链（全部 file:line 实证）
 
-1. **写入即销毁**：`packages/core/src/utils/toolResultSerialization.ts` 的
+1. **写入即销毁**：`packages/core/src/utils/toolResultSerialization.ts`（`@velaros/core` 已随拆仓迁出至
+   kernel 仓 `../velaros-kernel/packages/core`）的
    `ModelToolResultLimits`（曾 50 条/8000 字符,写死、不看压力）在历史写入时裁剪,
    而渲染层持久化的 `serializedResult` 就是这份裁剪产物——**≤12K 的结果,第 51 条起
    在所有存储中不存在**,`recall_context` 只能回放毒化副本。`nextOffset` 标记无任何

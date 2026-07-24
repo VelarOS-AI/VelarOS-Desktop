@@ -10,8 +10,8 @@
 velaros help
 velaros agent manifest --json
 bun run scripts:help
-bun run scripts:help -- --package @velaros/core
-bun run scripts:help -- --package packages/core
+bun run scripts:help -- --package @velaros/memory
+bun run scripts:help -- --package packages/memory
 bun run scripts:help -- --category quality
 bun run scripts:help -- --audience ai
 bun run scripts:help -- --full
@@ -60,7 +60,8 @@ Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench �
 
 绝大多数 `packages/*/package.json` 里的脚本是固定生命周期；`@velaros/ui` 额外提供组件库开发入口：
 
-- `bun run --cwd packages/ui dev`：启动独立网页版组件库；自动化验证可追加 `-- --no-open`。
+- `bun run --cwd ../velaros-ui/packages/ui dev`：启动独立网页版组件库（`@velaros/ui` 已随拆仓迁出至 ui 仓
+  `../velaros-ui/packages/ui`）；自动化验证可追加 `-- --no-open`。
 
 | 脚本         | 何时使用                       | 说明                                                       |
 | ------------ | ------------------------------ | ---------------------------------------------------------- |

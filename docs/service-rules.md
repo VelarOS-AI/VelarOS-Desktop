@@ -1,6 +1,11 @@
 # VelarOS Desktop 服务层规则
 
 > 本文件约束 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC 和共享协议边界。模块职责见 [modules/readme.md](./modules/readme.md)。
+>
+> 包位置提醒：下表 `packages/agent-runtime/**`、`packages/model-runtime/**`、`packages/core/**`、
+> `packages/browser-runtime/**`、`packages/*-tools/**` 已随拆仓迁出至 kernel 仓 / browser 仓
+> （`../velaros-kernel/packages/<pkg>` / `../velaros-browser/packages/<pkg>`）；`packages/memory`、
+> `packages/ipc` 仍在本仓。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ## 命名与文件名
 

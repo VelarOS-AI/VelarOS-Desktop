@@ -5,6 +5,9 @@
 派生令牌表、官方预置组合、用户配置接口形状（改文件即生效，对齐
 [model-assignment-config.md](./model-assignment-config.md) 的机制），以及守卫说明。
 
+> 包位置提醒：`@velaros/ui` 已随拆仓迁出至 ui 仓 `../velaros-ui/packages/ui`，下文 `packages/ui/**` 路径
+> 均指该仓内结构，本仓 `packages/` 下已不含其源码。
+
 ## 一句话政策
 
 - **两个种子**：`--velar-primary`（主题色）+ `--velar-accent`（副色）是仅有的两个手设品牌色值。

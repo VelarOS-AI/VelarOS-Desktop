@@ -199,7 +199,8 @@ T1-T3 全完成后,根仓即 desktop 仓,无触发条件,改名收尾。
    `resolveCatalog` 的续租动词(现为 10min / 6 轮强制续租)。
 3. **滑动窗口**:kernel N 支持 pack N±1,**窗外拒载**给升级指引。同 major 内 kernel-protocol 只增不改;
    老包配新 kernel 必须能跑(协商降能力);新包配老 kernel 必须拒载。不可变的是 `BrowserPageDriver` 契约与
-   `BrowserToolContext.browser`(`packages/browser-tools/src/Types.ts` 全仓唯一权威定义)——改它们 = protocol major。
+   `BrowserToolContext.browser`(`@velaros/browser-tools` 的 `src/Types.ts`——该包已随拆仓迁出至 browser 仓
+   `../velaros-browser/packages/browser-tools/src/Types.ts`,是该契约的唯一权威定义)——改它们 = protocol major。
 
 **登录态两界永不互通是物理不是 bug。** Electron `persist:velaros-browser` partition 与 CDP profile 是两套独立加密
 存储,用户在 Desktop 登录的站点在 headless 浏览器包里就是未登录。任何"桥接"尝试都是死路,这是产品事实写进文档。

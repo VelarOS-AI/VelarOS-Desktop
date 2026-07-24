@@ -26,7 +26,8 @@
 格式版本、字段与「哪些消息会把 `serialized` / 工具结果卸到文件」仍由以下模块定义：
 
 - `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
-- `packages/core/src/constants/workspaceVisibility.ts`
+- `packages/core/src/constants/workspaceVisibility.ts`（`@velaros/core` 已随拆仓迁出至 kernel 仓
+  `../velaros-kernel/packages/core`）
 - `apps/desktop/src/main/storage/chat/PayloadStore.ts`
 
 当前 JSON 形状以文件内实现为准。
@@ -136,7 +137,8 @@
 
 ## 会话账本引擎硬化（P1/P3 修复批）
 
-`SessionStore`/`SessionLedger`（`packages/agent-runtime/src/kernel/session-store/`）随 P0 批一并硬化：
+`SessionStore`/`SessionLedger`（`@velaros/agent-runtime` 的 `src/kernel/session-store/`，已随拆仓迁出至 kernel 仓
+`../velaros-kernel/packages/agent-runtime/src/kernel/session-store/`）随 P0 批一并硬化：
 
 - **尾行修复改 `ftruncate`（P1-3）**：开档检出半截尾行时，改 `truncateLedgerToEntryCount`（`completeLineByteLength` 字节级
   定位最后完整行 + `ftruncate` + `fsync`）——**只缩短文件、不触已提交字节**。旧「读全量 → `writeFile` 整文件重写」崩在

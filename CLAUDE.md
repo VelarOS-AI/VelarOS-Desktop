@@ -36,6 +36,7 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 ## Agent 链路开发约定
 
-- 新工具参数用宽容原语拼(`packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
+- 新工具参数用宽容原语拼(`@velaros/core` 的 `src/utils/ForgivingSchema.ts`,该包已迁出至 kernel 仓
+  `../velaros-kernel/packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
 - 合并"看起来重复"的代码前读该文档的否决判决与坑清单(io:'input'/export-from 作用域/core dist 重建等)。
 - 可能有并行开发实例(codex)在同仓工作:提交前必查 `git diff --cached --name-only`(它会把 WIP 暂存进 index,簇所有权门会拦跨簇);共改文件用 hunk 级过滤 + `--no-verify`。

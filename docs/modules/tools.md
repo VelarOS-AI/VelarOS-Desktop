@@ -2,6 +2,10 @@
 
 ## 模块范围
 
+> 包位置提醒：`@velaros/agent-runtime`、`@velaros/system-tools`、`@velaros/office-tools`、`@velaros/core` 已随拆仓
+> 迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`；`@velaros/browser-tools` 已迁出至 browser 仓
+> `../velaros-browser/packages/browser-tools`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
+
 - Main 注册与装配壳：`apps/desktop/src/main/tools/**`（collections 为装配壳 + 宿主专属工具）
 - Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent-runtime/src/tool-library/**`
 - 通用工具策略：`packages/agent-runtime/src/tools/**`

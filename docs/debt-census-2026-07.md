@@ -4,6 +4,14 @@
 > 范围：`src/` + `packages/*/src`，排除 `dist/` / `node_modules/` / 生成物 / i18n 数据 / arch-guard 自身检查源。
 > 方法：五路独立只读普查，按宪章 §12（命名与包组织原则，八条法，2026-07-23 裁决）逐条比对代码。所有数字经 `wc -l` / `grep -c` / AST-lite 括号匹配定量；热区按文件级密度排序；行号基于当前工作树快照。
 > 口径铁律：本文只记**存量**。新代码由宪章 §12 八条法 + arch-guard 棘轮 + 规格红线拦截（见 §7 免疫声明）。五路均为只读普查，未编辑任何文件，工作树 1000+ 未提交改动未触碰。
+>
+> **包位置提醒**（2026-07-24 拆仓单源硬切后追记）：本文数字与 `file:line` 定位基于 2026-07-23 快照时的
+> monorepo 布局。此后 `packages/agent-runtime`、`packages/core`、`packages/model-runtime`、`packages/workspace`、
+> `packages/system-tools`、`packages/office-tools`、`packages/computer-tools`、`packages/computer-runtime`、
+> `packages/cli`、`packages/kernel-protocol` 已整体迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`；
+> `packages/browser-runtime`、`packages/browser-core`、`packages/browser-tools`、`packages/browser-composition`
+> 已迁出至 browser 仓 `../velaros-browser/packages/<pkg>`。下文这些包内的 `file:line` 引用已不在本仓可达，
+> 现由各自 sibling 仓自持后续卫生波；本文数字本身未重新核算，只做位置说明，不代表这些债务已清。
 
 ---
 

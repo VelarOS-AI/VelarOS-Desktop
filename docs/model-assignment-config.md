@@ -5,6 +5,8 @@
 config 文件。这里给出 config 文件里模型分配相关字段的 schema、改文件即生效的机制，以及
 server host 复用同一 config 机制的说明。
 
+> 包位置提醒：下文 `packages/core/**` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/core`。
+
 ## 一句话政策
 
 - **缺省 = follow main**：没有显式配置时，所有辅助模型任务(tab 补全 / web 桥派发 / 上下文

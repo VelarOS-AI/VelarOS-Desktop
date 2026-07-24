@@ -60,10 +60,11 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
   （宪章 §11 四指标，缺席一律 `null`，宪章 §12.6）。
 - **只落已完成 span**：进行中 span 驻 recorder 内存，收敛才组装 + `ExecutionSpanSchema.parse` + 落盘。读侧无半态。
 
-契约定义在 `packages/kernel-protocol/src/observability.ts`（`z.strictObject` + `z.discriminatedUnion('category')`，
+契约定义在 `@velaros/kernel-protocol` 的 `src/observability.ts`（已随拆仓迁出至 kernel 仓
+`../velaros-kernel/packages/kernel-protocol/src/observability.ts`；`z.strictObject` + `z.discriminatedUnion('category')`，
 与 `session.ts` 的 `SessionEntrySchema` **并列独立、纯追加**）；实现域 `packages/agent-runtime/src/kernel/observability/`
-的装配件直引其门面，不本地再定义（单源契约）。协议快照锁 `check:schemas` 防线④，基线
-`tools/agent-lab/baselines/kernel-protocol-schema-snapshot.json`。
+（`@velaros/agent-runtime` 同已迁出至 kernel 仓）的装配件直引其门面，不本地再定义（单源契约）。协议快照锁
+原 `check:schemas` 防线④已随拆仓退役（2026-07-24 B2），改由 kernel 仓自持基线。
 
 ### 2.2 execution span 树 vs 会话 entry 树
 
@@ -118,7 +119,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 ## 4. 阶段规划与完成面
 
 ### 阶段 A（已完成）—— 薄垂直切片存在证明
-`packages/agent-runtime/src/kernel/observability/` 立住 span 模型 + recorder + 旁账本写入器 + 树投影，证明
+`packages/agent-runtime/src/kernel/observability/`（kernel 仓）立住 span 模型 + recorder + 旁账本写入器 + 树投影，证明
 「工具调用 span 从执行侧发出 → 旁账本落盘 → 读回装配 span 树」链路可行（往返字节保真 / 崩溃尾行容忍 /
 孤儿容忍 / 双收敛守卫）。
 
