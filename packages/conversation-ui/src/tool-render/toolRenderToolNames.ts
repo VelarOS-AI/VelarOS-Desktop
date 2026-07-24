@@ -33,3 +33,7 @@ export const GitCommitsRenderToolNames = getToolNamesByRenderKind('git').filter(
 export const SystemToolInstallToolNames = getToolNamesByRenderKind('install').filter(
   hasDedicatedToolRender
 )
+
+export const WidgetRenderToolNames = getToolNamesByRenderKind('widget').filter(
+  hasDedicatedToolRender
+)

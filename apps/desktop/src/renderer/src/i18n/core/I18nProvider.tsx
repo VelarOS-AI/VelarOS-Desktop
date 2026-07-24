@@ -1,4 +1,3 @@
-import '@/runtime/conversation/desktopToolRenderRegistrations'
 
 import React, { createContext, useCallback, useContext, useMemo } from 'react'
 

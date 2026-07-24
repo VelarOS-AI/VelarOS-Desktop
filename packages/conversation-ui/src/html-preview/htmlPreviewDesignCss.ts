@@ -1,5 +1,5 @@
-import htmlPreviewSandboxDesignCss from '@/styles/components/htmlPreview/htmlPreviewSandboxDesign.css?raw'
-import htmlPreviewSvgFitSandboxCss from '@/styles/components/htmlPreview/htmlPreviewSvgFitSandbox.css?raw'
+import htmlPreviewSandboxDesignCss from './htmlPreviewSandboxDesign.css?raw'
+import htmlPreviewSvgFitSandboxCss from './htmlPreviewSvgFitSandbox.css?raw'
 
 /** 注入 HTML 预览沙箱的设计令牌和基础控件样式。 */
 export const HTML_PREVIEW_DESIGN_CSS = htmlPreviewSandboxDesignCss

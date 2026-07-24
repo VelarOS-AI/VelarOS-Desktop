@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { tokenizeHtmlArtifactSource } from './htmlArtifactCodeTokenizer'
 
-import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
+import styles from '../html-preview/HtmlPreview.module.css'
 
 function HtmlArtifactSourceCode({ source }: { source: string }): React.ReactElement {
   const codeTokens = useMemo(() => tokenizeHtmlArtifactSource(source), [source])

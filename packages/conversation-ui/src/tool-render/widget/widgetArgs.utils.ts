@@ -1,11 +1,10 @@
+import { isNumber,toNullable } from '@velaros/core'
+import type { AppLocale } from '@velaros/core/types'
 import {
   readNumberScalar as readNumber,
   readRecord,
   readStringScalar as readString,
-} from '@utils'
-
-import { isNumber,toNullable } from '@velaros/core'
-import type { AppLocale } from '@velaros/core/types'
+} from '@velaros/core/utils/unknownJsonRecord'
 
 import { MAX_WIDGET_HEIGHT, MIN_WIDGET_HEIGHT } from './widgetToolConstants'
 

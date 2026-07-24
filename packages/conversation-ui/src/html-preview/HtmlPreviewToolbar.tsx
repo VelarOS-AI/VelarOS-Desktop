@@ -11,7 +11,7 @@ import {
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
-import { useTimerScope } from '@hooks/generic'
+import { useTimerScope } from '../react-hooks/useTimerScope'
 
 const HtmlPreviewCopyResetDelayMs = 1600
 

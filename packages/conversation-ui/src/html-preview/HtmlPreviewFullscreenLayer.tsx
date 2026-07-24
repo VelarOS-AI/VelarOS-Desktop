@@ -11,9 +11,9 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
-import { useI18n } from '@/i18n'
+import { useConversationI18n } from '../i18n'
 
-import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
+import styles from './HtmlPreview.module.css'
 
 /**
  * Widget 与 HTML Artifact 通过中立预览适配层共用的全屏层:不透明应用背景全屏融入、
@@ -34,7 +34,7 @@ export function HtmlPreviewFullscreenLayer({
   statusText?: LooseOptional<string>
   children: React.ReactNode
 }): React.ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

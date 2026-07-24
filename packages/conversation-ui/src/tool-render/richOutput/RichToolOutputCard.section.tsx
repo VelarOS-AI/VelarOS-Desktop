@@ -4,11 +4,11 @@ import type { ToolCallBlock } from '@velaros/core/types'
 import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 
 import { useConversationI18n } from '../../i18n'
+import { useIntersectionObserver } from '../../react-hooks/useIntersectionObserver'
 import { getToolStatusLabel } from '../toolCallSummary'
 
 import type { RichCardCollapsibleTone } from './RichCardCollapsibleShell.section'
 import { RichCardCollapsibleShell } from './RichCardCollapsibleShell.section'
-import { useIntersectionObserver } from './useIntersectionObserver'
 
 export interface RichToolOutputCardProps {
   icon: React.ReactNode

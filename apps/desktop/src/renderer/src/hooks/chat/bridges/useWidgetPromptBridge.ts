@@ -1,7 +1,7 @@
+import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros/conversation-ui/html-preview/htmlPreviewConstants'
 import { isString } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
-import { HTML_PREVIEW_PROMPT_EVENT } from '@components/htmlPreview/htmlPreviewConstants'
 import {
   useEventListener,
   useLatest,

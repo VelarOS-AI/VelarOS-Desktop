@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react'
+import { useEventListener } from 'ahooks'
 
 import { isObject } from '@velaros/core'
 import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
@@ -14,18 +15,18 @@ import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
+import { downloadTextFile } from '../html-preview/download'
 import {
   DEFAULT_HTML_PREVIEW_HEIGHT,
   HTML_PREVIEW_ERROR_EVENT,
-} from '@components/htmlPreview/htmlPreviewConstants'
-import { buildPortableHtmlDocument } from '@components/htmlPreview/htmlPreviewDocument'
-import { HtmlPreviewFrame } from '@components/htmlPreview/HtmlPreviewFrame'
-import { HtmlPreviewFullscreenLayer } from '@components/htmlPreview/HtmlPreviewFullscreenLayer'
-import { HtmlPreviewToolbar } from '@components/htmlPreview/HtmlPreviewToolbar'
-import { useEventListener, useTimerScope } from '@hooks/generic'
-import { downloadTextFile } from '@utils/dom/download.utils'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { useI18n } from '@/i18n'
+} from '../html-preview/htmlPreviewConstants'
+import { buildPortableHtmlDocument } from '../html-preview/htmlPreviewDocument'
+import { HtmlPreviewFrame } from '../html-preview/HtmlPreviewFrame'
+import { HtmlPreviewFullscreenLayer } from '../html-preview/HtmlPreviewFullscreenLayer'
+import { HtmlPreviewToolbar } from '../html-preview/HtmlPreviewToolbar'
+import { useConversationI18n } from '../i18n'
+import { AutoScrollSuspendEventName } from '../react-hooks/scrollBehavior'
+import { useTimerScope } from '../react-hooks/useTimerScope'
 
 import {
   dismissHtmlArtifactGenerationLayer,
@@ -36,7 +37,7 @@ import {
 } from './htmlArtifactPresentation'
 import { HtmlArtifactSourceCode } from './HtmlArtifactSourceCode'
 
-import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
+import styles from '../html-preview/HtmlPreview.module.css'
 
 interface HtmlArtifactScrollAnchor {
   container: HTMLElement | Window
@@ -104,7 +105,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
 }: {
   block: HtmlArtifactContentBlock
 }): React.ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const timers = useTimerScope('HtmlArtifactBlock')
   const [showCode, setShowCode] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)

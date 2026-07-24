@@ -44,7 +44,7 @@ const LazyToolCallBlock = lazy(async () =>
 )
 
 const LazyHtmlArtifactBlock = lazy(async () =>
-  import('@components/chat/conversation/artifacts/HtmlArtifactBlock').then((module) => ({
+  import('@velaros/conversation-ui/artifacts/HtmlArtifactBlock').then((module) => ({
     default: module.HtmlArtifactBlock,
   }))
 )

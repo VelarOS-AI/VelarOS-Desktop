@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { readStringScalar as readString } from '@utils'
+import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
 import { isEmpty, isNull, isNumber, isObject, isPresent, isTrue, numberOrNull, toOptional } from '@velaros/core'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import { readStringScalar as readString } from '@velaros/core/utils/unknownJsonRecord'
 import type { HtmlArtifactRenderPatch } from '@velaros/html-artifacts/protocol'
 import {
   HTML_ARTIFACT_WHEEL_MESSAGE_TYPE,
@@ -12,8 +13,8 @@ import {
 } from '@velaros/html-artifacts/sandbox'
 import { StyleUtils } from '@velaros/ui'
 
-import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
-import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
+import { useIntersectionObserver } from '../react-hooks/useIntersectionObserver'
+import { useTimerScope } from '../react-hooks/useTimerScope'
 
 import {
   HTML_PREVIEW_ERROR_EVENT,
@@ -28,7 +29,7 @@ import {
 } from './htmlPreviewConstants'
 import { buildHtmlPreviewFrameShell } from './htmlPreviewDocument'
 
-import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
+import styles from './HtmlPreview.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

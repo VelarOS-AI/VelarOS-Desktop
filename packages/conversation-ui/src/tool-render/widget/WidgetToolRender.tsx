@@ -5,19 +5,19 @@ import type { ToolCallBlock } from '@velaros/core/types'
 import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
-import { HtmlArtifactSourceCode } from '@components/chat/conversation/artifacts/HtmlArtifactSourceCode'
-import { buildPortableHtmlDocument } from '@components/htmlPreview/htmlPreviewDocument'
-import { HtmlPreviewFrame } from '@components/htmlPreview/HtmlPreviewFrame'
-import { HtmlPreviewFullscreenLayer } from '@components/htmlPreview/HtmlPreviewFullscreenLayer'
-import { HtmlPreviewToolbar } from '@components/htmlPreview/HtmlPreviewToolbar'
-import { downloadTextFile } from '@utils/dom/download.utils'
-import { useI18n } from '@/i18n'
+import { HtmlArtifactSourceCode } from '../../artifacts/HtmlArtifactSourceCode'
+import { downloadTextFile } from '../../html-preview/download'
+import { buildPortableHtmlDocument } from '../../html-preview/htmlPreviewDocument'
+import { HtmlPreviewFrame } from '../../html-preview/HtmlPreviewFrame'
+import { HtmlPreviewFullscreenLayer } from '../../html-preview/HtmlPreviewFullscreenLayer'
+import { HtmlPreviewToolbar } from '../../html-preview/HtmlPreviewToolbar'
+import { useConversationI18n } from '../../i18n'
 
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
 import { WidgetToolShell } from './WidgetToolShell'
 
-import styles from '@/styles/components/htmlPreview/HtmlPreview.module.css'
+import styles from '../../html-preview/HtmlPreview.module.css'
 
 function buildWidgetDownloadFilename(title: string): string {
   const baseName = title
@@ -36,7 +36,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
   compact?: boolean
   sessionId?: string
 }): React.ReactElement {
-  const { locale, t } = useI18n()
+  const { locale, t } = useConversationI18n()
   const [showCode, setShowCode] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)

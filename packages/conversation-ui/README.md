@@ -34,6 +34,10 @@
 - `@velaros/conversation-ui/render-slots` — 管线黑名单卡件的注入面 `ConversationRenderSlots`
   （§12.9 封闭有限具名集合）+ `ConversationRenderSlotsProvider` / `useConversationRenderSlots`；
   宿主在装配点提供 desktop 卡件实现。
+- `@velaros/conversation-ui/artifacts` — HTML 制品渲染件（`HtmlArtifactBlock` 沙箱预览 + 源码视图）；
+  重件经此子路径按需 lazy 加载，不进根门面（避免任意 root import 预载沙箱）。
+- `@velaros/conversation-ui/html-preview` — 沙箱 iframe 预览簇（`HtmlPreviewFrame` / `HtmlPreviewToolbar` /
+  便携文档构建 `buildHtmlPreviewDocument`）；经 `@velaros/html-artifacts` 渲染，同样重件按需加载。
 - `@velaros/conversation-ui/i18n`（含纯函数 translator）：`configureConversationTranslator` /
   `conversationTranslate` / `conversationLookupMessage`——纯 util 侧翻译注入点，与 React 侧
   `useConversationI18n` 同源，缺注入报可读错误。

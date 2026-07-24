@@ -82,9 +82,17 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['format', 'prettier --write .'],
 ])
 
-const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set(['@velaros/arch-guard'])
+const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
+  '@velaros/arch-guard',
+  // 外部 github 制品包（非 workspace 成员，但有自持 exports 契约）：conversation-ui 的 artifacts/
+  // widget 沙箱经 @velaros/html-artifacts 渲染，随 renderer 收官 pass-2 入包后需按 externalized 契约解析。
+  '@velaros/html-artifacts',
+])
 const IMMUTABLE_ARCH_GUARD_SPECIFIER =
   /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
+// 任意外部化 @velaros 公共制品包（arch-guard / html-artifacts …）：须钉到 40 位公共仓提交。
+const IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER =
+  /^github:Error-Zhang\/VelarOS-[A-Za-z-]+#[0-9a-f]{40}$/
 
 const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
   'scripts/checkArchitecture.mjs',
@@ -299,7 +307,7 @@ function checkPackageManifestShape(packageContext, report) {
           packageManifest.dependencies?.[internalDependency] ??
           packageManifest.devDependencies?.[internalDependency] ??
           packageManifest.peerDependencies?.[internalDependency]
-        if (!IMMUTABLE_ARCH_GUARD_SPECIFIER.test(dependencySpecifier ?? '')) {
+        if (!IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER.test(dependencySpecifier ?? '')) {
           manifestSection.add(
             `${relativePackageJsonFile}: ${internalDependency} must be pinned to a 40-character public repository commit.`
           )

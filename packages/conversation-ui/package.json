@@ -11,25 +11,33 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./stream": {
-      "types": "./dist/stream/index.d.ts",
-      "import": "./dist/stream/index.js"
+    "./artifacts": {
+      "types": "./dist/artifacts/index.d.ts",
+      "import": "./dist/artifacts/index.js"
+    },
+    "./html-preview": {
+      "types": "./dist/html-preview/index.d.ts",
+      "import": "./dist/html-preview/index.js"
     },
     "./i18n": {
       "types": "./dist/i18n/index.d.ts",
       "import": "./dist/i18n/index.js"
     },
-    "./tool-render": {
-      "types": "./dist/tool-render/index.d.ts",
-      "import": "./dist/tool-render/index.js"
+    "./render-slots": {
+      "types": "./dist/render-slots/index.d.ts",
+      "import": "./dist/render-slots/index.js"
     },
     "./status": {
       "types": "./dist/status/index.d.ts",
       "import": "./dist/status/index.js"
     },
-    "./render-slots": {
-      "types": "./dist/render-slots/index.d.ts",
-      "import": "./dist/render-slots/index.js"
+    "./stream": {
+      "types": "./dist/stream/index.d.ts",
+      "import": "./dist/stream/index.js"
+    },
+    "./tool-render": {
+      "types": "./dist/tool-render/index.d.ts",
+      "import": "./dist/tool-render/index.js"
     }
   },
   "files": [
@@ -45,6 +53,7 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@velaros/core": "workspace:*",
+    "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#3531480b7da4230c0b50b675a9675dc7229ca419",
     "@velaros/ui": "workspace:*",
     "ahooks": "^3.9.7"
   },

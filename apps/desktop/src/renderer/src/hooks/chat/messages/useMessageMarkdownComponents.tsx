@@ -44,7 +44,7 @@ const TailMarkerCandidateTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 // PERF GUARD: 不要静态导入 HtmlArtifactBlock；它会继续拉入 HtmlPreviewFrame 和源码预览，
 // 导致普通 markdown 消息也为从未打开的 HTML 预览支付首屏成本。
 const LazyHtmlArtifactBlock = lazy(async () =>
-  import('@components/chat/conversation/artifacts/HtmlArtifactBlock').then((module) => ({
+  import('@velaros/conversation-ui/artifacts/HtmlArtifactBlock').then((module) => ({
     default: module.HtmlArtifactBlock,
   }))
 )

@@ -316,3 +316,27 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   Presentation;硬依赖 `@components/htmlPreview/*`（5 件,即 片-1 挡住 widget renderer 的同一簇——迁它顺带解 widget
   backlog）+ `@velaros/html-artifacts`(npm) + `@utils/dom/download.utils` + scrollBehavior（已在 react-hooks/）+
   i18n seam;消费者=MessageContentBlock(pass-3)/useMessageMarkdownComponents。
+
+## 实况修正（2026-07-24，renderer 收官五段·pass-2：artifacts 原子 + widget 闭环）
+
+- **入包**：`artifacts/`（HtmlArtifactBlock/HtmlArtifactSourceCode/htmlArtifactCodeTokenizer/Presentation）+
+  `html-preview/` 六件簇（htmlPreviewDocument/Constants/Toolbar/FullscreenLayer/Frame/DesignCss + 3 CSS,含 2 个
+  `?raw` 沙箱设计 CSS）+ `tool-render/widget/`（WidgetToolRender/Shell/widgetArgs/Constants）。`@velaros/html-artifacts`
+  加包依赖（github 钉版）;download.utils 复制入 html-preview/（5 消费者非单一）;useIntersectionObserver 归并到
+  react-hooks/（单源,repoint richOutput）;i18n 走 seam。
+- **widget 渲染器闭环（片 1 欠账）**：htmlPreview/artifacts 入包后 widget 依赖尽在包内,widget 迁入 tool-render/widget/,
+  registration 并入 ToolCallBlock 静态表,**宿主 desktopToolRenderRegistrations 追加注册链路整体退役**（文件删 +
+  I18nProvider 副作用 import 删）。
+- **重件不进根门面**：artifacts/html-preview 经 `./artifacts` `./html-preview` **子路径 export** 按需 lazy（避免任意
+  root import 预载沙箱/html-artifacts）;widget 经 tool-render 静态表的 React.lazy 延后。消费点最小扰动 repoint:
+  MessageContentBlock/useMessageMarkdownComponents lazy 指 `.../artifacts/HtmlArtifactBlock`;chatSessionWidgetArtifacts/
+  useWidgetPromptBridge 指 `.../html-preview/*`。
+- **publishable-package-boundaries 门（dist 级检查暴露的连锁）**：新增两 export 需真 dist——重建 conversation-ui dist
+  时撞 `@velaros/ui` dist 陈旧（ChatInteractionNotice 未构建,片 1.5 潜伏)与 `@velaros/core` dist 陈旧
+  （spaceDescriptors,空间实例 WIP);刷新 gitignored dist 后 conversation-ui dist 成。检查另抓 `@velaros/html-artifacts`
+  为外部 github 包无 workspace 契约——按既有 `@velaros/arch-guard` 先例加入 arch-guard `EXTERNALIZED_PUBLIC_PACKAGE_NAMES`
+  白名单 + 泛化外部化钉版正则（arch-guard 专用正则保留);README 补两 export 文档。**必要的检查维护,非 my-domain
+  越界**（同片 1 renderer-registries）。
+- **门全绿**：typecheck 双侧 0 / lint 我域 0 / **arch VERIFY** 我域 0（余 forbid-double-cast 2 全在空间实例
+  agent-runtime/main WIP,记录不追）/ component-library 绿 / electron-vite build 绿。纪律：零 git stage / 禁 arch-guard
+  run（只 verify）。
