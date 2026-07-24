@@ -1,9 +1,32 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 
 import { defineCheck } from '@velaros/arch-guard/plugin'
 import { collectFiles } from '@velaros/arch-guard/plugin'
 import { isAbsoluteLikePath, toRelativePosix } from '@velaros/arch-guard/plugin'
+
+// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2）。存量文档里指向
+// packages/<kernel>/… 的相对链接改判为「在 sibling 仓同路径存在即通过」——链接不失明
+// （目标真被删仍会红），全量文档改写为跨仓引用留待 docs 专项批。
+const KernelSiblingPackageDirs = new Set([
+  'agent-runtime',
+  'cli',
+  'computer-runtime',
+  'computer-tools',
+  'core',
+  'kernel-protocol',
+  'model-runtime',
+  'office-tools',
+  'system-tools',
+  'workspace',
+])
+
+function resolveKernelSiblingFallback(rootDir: string, resolved: string): string | null {
+  const rel = relative(rootDir, resolved).split('\\').join('/')
+  const match = rel.match(/^packages\/([^/]+)(\/.*)?$/)
+  if (!match || !KernelSiblingPackageDirs.has(match[1]!)) return null
+  return resolve(rootDir, '../velaros-kernel/packages', match[1]!, `.${match[2] ?? ''}`)
+}
 
 /**
  * 通用规则：Markdown 内部链接必须可解析到真实文件。
@@ -56,6 +79,10 @@ const markdownLinkIntegrity = defineCheck({
             continue
           }
           const resolved = resolve(dirname(file), targetPath)
+          const kernelSiblingTarget = existsSync(resolved)
+            ? null
+            : resolveKernelSiblingFallback(context.rootDir, resolved)
+          if (kernelSiblingTarget && existsSync(kernelSiblingTarget)) continue
           if (!existsSync(resolved)) {
             section.add({
               ruleId: 'broken-link',

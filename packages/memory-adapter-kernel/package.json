@@ -22,7 +22,7 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/memory-adapter-kernel"
   },
   "dependencies": {
-    "@velaros/core": "workspace:*",
+    "@velaros/core": "file:../../../velaros-kernel/packages/core",
     "@velaros/memory": "workspace:*"
   },
   "devDependencies": {

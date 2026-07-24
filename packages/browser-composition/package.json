@@ -23,7 +23,7 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/browser-composition"
   },
   "dependencies": {
-    "@velaros/core": "workspace:*"
+    "@velaros/core": "file:../../../velaros-kernel/packages/core"
   },
   "peerDependencies": {
     "react": "^19.0.0"

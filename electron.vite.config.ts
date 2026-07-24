@@ -97,21 +97,25 @@ export default defineConfig(({ mode }) => {
         // workspace 源目录仍保留历史同名 .js 生成物；源码构建必须优先命中当前 .ts/.tsx。
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          '@velaros/agent-runtime': resolve('packages/agent-runtime/src'),
+          // kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel,别名指 sibling src 保
+          // dev 即改即生效(solo 同机);第三方依赖经 externalizeDeps 仍从本仓 node_modules
+          // 运行时解析,不产生双实例。
+          '@velaros/agent-runtime': resolve('../velaros-kernel/packages/agent-runtime/src'),
           '@velaros/browser-core': resolve('packages/browser-core/src'),
           '@velaros/browser-tools': resolve('packages/browser-tools/src'),
           '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
-          '@velaros/computer-runtime': resolve('packages/computer-runtime/src'),
-          '@velaros/computer-tools': resolve('packages/computer-tools/src'),
-          '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
-          '@velaros/core': resolve('packages/core/src'),
+          '@velaros/computer-runtime': resolve('../velaros-kernel/packages/computer-runtime/src'),
+          '@velaros/computer-tools': resolve('../velaros-kernel/packages/computer-tools/src'),
+          '@velaros/core/types': resolve('../velaros-kernel/packages/core/src/types/index.ts'),
+          '@velaros/core': resolve('../velaros-kernel/packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@velaros/model-runtime': resolve('packages/model-runtime/src'),
+          '@velaros/kernel-protocol': resolve('../velaros-kernel/packages/kernel-protocol/src'),
+          '@velaros/model-runtime': resolve('../velaros-kernel/packages/model-runtime/src'),
           '@velaros/memory-adapter-kernel': resolve('packages/memory-adapter-kernel/src'),
           '@velaros/memory': resolve('packages/memory/src'),
-          '@velaros/office-tools': resolve('packages/office-tools/src'),
-          '@velaros/system-tools': resolve('packages/system-tools/src'),
-          '@velaros/workspace': resolve('packages/workspace/src'),
+          '@velaros/office-tools': resolve('../velaros-kernel/packages/office-tools/src'),
+          '@velaros/system-tools': resolve('../velaros-kernel/packages/system-tools/src'),
+          '@velaros/workspace': resolve('../velaros-kernel/packages/workspace/src'),
           '@shared': resolve('apps/desktop/src/shared'),
         },
       },
@@ -133,8 +137,8 @@ export default defineConfig(({ mode }) => {
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
-          '@velaros/core': resolve('packages/core/src'),
+          '@velaros/core/types': resolve('../velaros-kernel/packages/core/src/types/index.ts'),
+          '@velaros/core': resolve('../velaros-kernel/packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@shared': resolve('apps/desktop/src/shared'),
         },
@@ -166,6 +170,11 @@ export default defineConfig(({ mode }) => {
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,
+        },
+        // kernel 簇拆至 sibling 仓后 renderer 别名会引用仓外源码；显式 allow 时默认工作区
+        // 根推断被替换，必须把本仓根一并列入。
+        fs: {
+          allow: [resolve('.'), resolve('../velaros-kernel')],
         },
         port: 5200,
         // PERF GUARD: Chat 是默认右侧路由；提前转换这些冷启动瀑布入口，避免页面首屏后

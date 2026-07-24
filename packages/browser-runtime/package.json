@@ -28,6 +28,6 @@
   },
   "dependencies": {
     "@velaros/browser-core": "workspace:*",
-    "@velaros/core": "workspace:*"
+    "@velaros/core": "file:../../../velaros-kernel/packages/core"
   }
 }

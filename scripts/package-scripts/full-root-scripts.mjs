@@ -55,8 +55,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',
   ],
   [
+    // workspace preflight 已随 kernel 簇拆至 sibling 仓 velaros-kernel(2026-07-24 K2),该仓自持门禁。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && node scripts/package-scripts/run.mjs check:schemas && bun run arch-guard run --changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && node scripts/package-scripts/run.mjs check:schemas && bun run arch-guard run --changed --no-baseline && git diff --check',
   ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
@@ -83,8 +84,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   [
+    // system-tools/kernel-protocol 防线已随 kernel 簇拆至 sibling 仓 velaros-kernel(2026-07-24 K2)。
     'check:schemas',
-    'bun run --cwd packages/browser-tools generate:schema-bundle && bun run --cwd packages/system-tools generate:schema-bundle && bun run --cwd packages/kernel-protocol generate:schema-snapshot && bun tools/agent-lab/check-schemas.mjs',
+    'bun run --cwd packages/browser-tools generate:schema-bundle && bun tools/agent-lab/check-schemas.mjs',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],

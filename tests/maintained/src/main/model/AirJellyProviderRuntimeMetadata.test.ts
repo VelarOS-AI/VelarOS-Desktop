@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import type { ChatProviderId } from '@velaros/core/types'
 import { ProviderScriptRegistry } from '@velaros/model-runtime'
 
-import { resolveProviderScriptContextWindow } from '../../../../../packages/model-runtime/src/ProviderScriptContextWindow'
+import { resolveProviderScriptContextWindow } from '@velaros/model-runtime/ProviderScriptContextWindow'
 
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 

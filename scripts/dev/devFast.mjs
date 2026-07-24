@@ -20,18 +20,25 @@ import {
 
 const require = createRequire(import.meta.url)
 
+// kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel:kernel 包别名指 sibling src 保
+// dev 即改即生效;tsconfig.node.json 已删 kernel src paths,esbuild 不再有兜底解析,
+// kernel 簇在 main 进程可达的包必须全部列在这里(否则 packages:'external' 会把 ESM dist
+// 外部化,CJS main 运行时 require 直接炸)。
 const WorkspaceAliases = {
-  '@velaros/agent-runtime': './packages/agent-runtime/src',
+  '@velaros/agent-runtime': '../velaros-kernel/packages/agent-runtime/src',
   '@velaros/browser-tools': './packages/browser-tools/src',
   '@velaros/browser-runtime': './packages/browser-runtime/src',
-  '@velaros/core': './packages/core/src',
+  '@velaros/computer-runtime': '../velaros-kernel/packages/computer-runtime/src',
+  '@velaros/computer-tools': '../velaros-kernel/packages/computer-tools/src',
+  '@velaros/core': '../velaros-kernel/packages/core/src',
   '@velaros/ipc': './packages/ipc/src',
-  '@velaros/model-runtime': './packages/model-runtime/src',
+  '@velaros/kernel-protocol': '../velaros-kernel/packages/kernel-protocol/src',
+  '@velaros/model-runtime': '../velaros-kernel/packages/model-runtime/src',
   '@velaros/memory': './packages/memory/src',
-  '@velaros/office-tools': './packages/office-tools/src',
-  '@velaros/system-tools': './packages/system-tools/src',
+  '@velaros/office-tools': '../velaros-kernel/packages/office-tools/src',
+  '@velaros/system-tools': '../velaros-kernel/packages/system-tools/src',
   '@velaros/workbench': './packages/workbench/src',
-  '@velaros/workspace': './packages/workspace/src',
+  '@velaros/workspace': '../velaros-kernel/packages/workspace/src',
   '@shared': './apps/desktop/src/shared',
 }
 
@@ -331,16 +338,9 @@ async function buildElectronEntrypoints(options) {
       outfile: join(outDir, 'main/index.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
-    // Workbench 语言服务跑在 worker 线程里；LanguageServiceWorkerClient 通过
-    // `new Worker(__dirname/workbench-language-worker.js)` 加载它。electron.vite.config.ts
-    // 的 rollup 入口里已声明该产物，快速 dev 构建必须同样产出，否则 worker 起不来会让
-    // 诊断/补全/悬浮等全部语言服务请求静默失败（编辑器不再显示语法错误）。
-    esbuild({
-      ...common,
-      entryPoints: ['apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts'],
-      outfile: join(outDir, 'main/workbench-language-worker.js'),
-      plugins: [createAssetPlugin(outDir)],
-    }),
+    // 内嵌 workbench 语言服务已随「项目区终形」批整体摘除（cf62413e4 删 LanguageServiceWorker），
+    // 原 workbench-language-worker.js 产物入口一并退役——electron.vite.config.ts 的 rollup
+    // 入口也只剩 index。
     esbuild({
       ...common,
       entryPoints: ['apps/desktop/src/preload/index.ts'],

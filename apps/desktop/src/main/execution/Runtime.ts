@@ -308,7 +308,11 @@ function createExecutionRuntime(
         args as Parameters<ToolContextBuilder['buildToolContext']>[0]
       ),
   }
-  const agentRunner = new AgentRunner(
+  // K2 拆仓现形(2026-07-24):@velaros/agent-runtime 改经 dist d.ts 消费后,此处泛型推断
+  // 会退化坍缩到约束默认 RunnerToolContext(src 直连时代推断为 ToolContext),连带
+  // subAgentDispatcher/bindAgentRunner 两处误报不兼容。显式钉死 TToolContext=ToolContext
+  // (即 src 时代的推断结果),类型语义与行为零变。
+  const agentRunner = new AgentRunner<ToolContext>(
     {
       runtimeHelper,
       contextHelper: runnerContextHelper,

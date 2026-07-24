@@ -31,8 +31,11 @@
       "@velaros/browser-composition": ["./packages/browser-composition/src/index.ts"],
       "@velaros/conversation-ui": ["./packages/conversation-ui/src/index.ts"],
       "@velaros/conversation-ui/*": ["./packages/conversation-ui/src/*"],
-      "@velaros/core": ["./packages/core/src/index.ts"],
-      "@velaros/core/*": ["./packages/core/src/*"],
+      // kernel 簇(2026-07-24 K2 拆至 sibling 仓 velaros-kernel)经 file: 安装走 node_modules
+      // dist+types 解析,不再映射 src。下面两条是 kernel 仓 @velaros/core exports 面缺口
+      // (./types/* 与 ./appResourceRuntime 未列入 exports)的临时垫片,kernel 侧补 exports 后删。
+      "@velaros/core/types/*": ["./node_modules/@velaros/core/dist/types/*"],
+      "@velaros/core/appResourceRuntime": ["./node_modules/@velaros/core/dist/appResourceRuntime"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       "@velaros/ui": ["./packages/ui/src/index.ts"],
@@ -57,7 +60,6 @@
     "packages/ui/src/**/*.tsx",
     "packages/workbench/src/**/*.ts",
     "packages/workbench/src/**/*.tsx",
-    "packages/core/src/**/*.ts",
     "packages/ipc/src/**/*.ts",
     "apps/desktop/src/preload/index.d.ts",
     "apps/desktop/src/shared/**/*.ts",

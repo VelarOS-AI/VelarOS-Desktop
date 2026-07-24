@@ -27,6 +27,6 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
-    "@velaros/core": "workspace:*"
+    "@velaros/core": "file:../../../velaros-kernel/packages/core"
   }
 }

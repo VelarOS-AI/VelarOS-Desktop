@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '../../../../../packages/core/src/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { MemoryRecallItem } from '../../../../../packages/memory/src/memory-tree/Types'
 import {
   resolveChatSuggestionMemoryScope,

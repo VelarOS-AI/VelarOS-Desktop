@@ -31,7 +31,7 @@
   },
   "dependencies": {
     "@lancedb/lancedb": "^0.27.2",
-    "@velaros/core": "workspace:*",
+    "@velaros/core": "file:../../../velaros-kernel/packages/core",
     "apache-arrow": "^18.1.0",
     "better-sqlite3": "^12.9.0",
     "zod": "^4.3.6"

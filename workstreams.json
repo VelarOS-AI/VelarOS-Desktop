@@ -19,25 +19,10 @@
   },
   "clusters": {
     "kernel": {
-      "description": "终局 velaros-kernel 仓：agent 循环 + 会话控制 + 执行三件套 + 上下文治理 + 协议 + 模型/工作区/系统/办公/桌控工具库。全部 host 无关、零 Electron。",
-      "futureRepo": "velaros-kernel",
+      "description": "已拆至 sibling 独立仓 velaros-kernel(2026-07-24 K1/K2 单源硬切):agent-runtime/kernel-protocol/core/model-runtime/workspace/system-tools/office-tools/computer-tools/computer-runtime/cli 十包只存在于该仓,本仓经 file: 协议消费。kernel 代码改动去 /Users/mac/WebstormProjects/velaros-kernel,过该仓自己的门;本簇 globs 清空仅留档。",
+      "futureRepo": "velaros-kernel（已建仓）",
       "owner": "",
-      "globs": [
-        "packages/agent-runtime/**",
-        "packages/kernel-protocol/**",
-        "packages/core/**",
-        "packages/model-runtime/**",
-        "packages/workspace/**",
-        "packages/system-tools/**",
-        "packages/office-tools/**",
-        "packages/computer-tools/**",
-        "packages/computer-runtime/**",
-        "packages/cli/**",
-        "packages/kernel-data/**",
-        "packages/kernel-host/**",
-        "packages/cli-connectors/**",
-        "packages/knowledge/**"
-      ]
+      "globs": []
     },
     "memory": {
       "description": "终局 velaros-memory 仓：记忆树引擎（Evidence / Dream / TreeDiff 三端口）。当前随 kernel 发行、对 kernel 零 import，但拓扑 §一/§七将其列为独立并行工作流 WS3（独立性最高、天然可异步），故单列一簇以最大化防踩踏隔离。重构 landing 前禁拆仓。",

@@ -198,9 +198,6 @@ export default [
       'apps/desktop/src/renderer/public/**',
       // vendor 生成产物（DevTools trace 引擎 bundle）
       'packages/browser-core/vendor/**',
-      // core dist-in-src：.js/.d.ts 是 tsc 编译产物（与 .ts 源同目录提交），不是源码
-      'packages/core/src/**/*.js',
-      'packages/core/src/**/*.d.ts',
       // agent-lab 跑分运行档案（含被测 agent 生成的临时工作区源码）
       'tools/agent-lab/runs/**',
       // dev userData / 退役测试层 / electron-vite 编译配置残留
@@ -331,18 +328,10 @@ export default [
   {
     files: [
       'scripts/**/*.{js,mjs,cjs}',
-      'packages/workspace/src/cli.ts',
-      'packages/core/src/logger/**/*.{ts,tsx}',
       'apps/desktop/src/renderer/src/utils/debug/**/*.{ts,tsx}',
     ],
     rules: {
       'no-console': 'off',
-    },
-  },
-  {
-    files: ['packages/model-runtime/src/UserJsModelAdapter.ts'],
-    rules: {
-      '@typescript-eslint/no-implied-eval': 'off',
     },
   },
   {

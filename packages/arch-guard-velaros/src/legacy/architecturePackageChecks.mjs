@@ -88,6 +88,22 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   // widget 沙箱经 @velaros/html-artifacts 渲染，随 renderer 收官 pass-2 入包后需按 externalized 契约解析。
   '@velaros/html-artifacts',
 ])
+// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2 单源硬切），本仓经 file: 协议消费。
+// 契约（exports 面）从 node_modules 安装副本解析；包源码纯度门归 kernel 仓自持，本仓不再扫其 src。
+const KERNEL_SIBLING_PACKAGE_NAMES = new Set([
+  '@velaros/agent-runtime',
+  '@velaros/cli',
+  '@velaros/computer-runtime',
+  '@velaros/computer-tools',
+  '@velaros/core',
+  '@velaros/kernel-protocol',
+  '@velaros/model-runtime',
+  '@velaros/office-tools',
+  '@velaros/system-tools',
+  '@velaros/workspace',
+])
+// file: 相对形态：根 manifest 用 ../velaros-kernel/…，workspace 成员 manifest 用 ../../../velaros-kernel/…。
+const KERNEL_SIBLING_FILE_SPECIFIER = /^file:(?:\.\.\/)+velaros-kernel\/packages\/[a-z-]+$/
 const IMMUTABLE_ARCH_GUARD_SPECIFIER =
   /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
 // 任意外部化 @velaros 公共制品包（arch-guard / html-artifacts …）：须钉到 40 位公共仓提交。
@@ -192,6 +208,26 @@ function readPackageManifests(report) {
     } catch (error) {
       manifestSection.add(
         `${packageName}: externalized public package manifest is unavailable: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
+  }
+
+  // kernel sibling 包契约同样从 node_modules 安装副本解析（file: 安装为拷贝，含 dist+package.json）。
+  for (const packageName of KERNEL_SIBLING_PACKAGE_NAMES) {
+    const packageJsonFile = resolve(ROOT_DIR, 'node_modules', packageName, 'package.json')
+    try {
+      const packageManifest = JSON.parse(readFileSync(packageJsonFile, 'utf-8'))
+      externalPackageManifestsByName.set(packageName, {
+        directory: dirname(packageJsonFile),
+        packageJsonFile,
+        packageManifest,
+        packageName,
+      })
+    } catch (error) {
+      manifestSection.add(
+        `${packageName}: kernel sibling package manifest is unavailable (run bun install; sibling repo expected at ../velaros-kernel): ${
           error instanceof Error ? error.message : String(error)
         }`
       )
@@ -310,6 +346,18 @@ function checkPackageManifestShape(packageContext, report) {
         if (!IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER.test(dependencySpecifier ?? '')) {
           manifestSection.add(
             `${relativePackageJsonFile}: ${internalDependency} must be pinned to a 40-character public repository commit.`
+          )
+        }
+        continue
+      }
+      if (KERNEL_SIBLING_PACKAGE_NAMES.has(internalDependency)) {
+        const dependencySpecifier =
+          packageManifest.dependencies?.[internalDependency] ??
+          packageManifest.devDependencies?.[internalDependency] ??
+          packageManifest.peerDependencies?.[internalDependency]
+        if (!KERNEL_SIBLING_FILE_SPECIFIER.test(dependencySpecifier ?? '')) {
+          manifestSection.add(
+            `${relativePackageJsonFile}: ${internalDependency} must be consumed via file:../velaros-kernel/packages/<name> (kernel 簇已拆仓).`
           )
         }
         continue
@@ -541,18 +589,25 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       packageName: packageEntry.packageName,
     }))
     .filter((packageRoot) => existsSync(packageRoot.directory))
-  const corePackageSource = readFileSync(CORE_PACKAGE_JSON_FILE, 'utf-8')
-  const coreIndexSource = stripCodeComments(readFileSync(CORE_INDEX_FILE, 'utf-8'))
+  // kernel 簇拆至 sibling 仓后 core 源码哨兵改读 sibling（路径常量已指 ../velaros-kernel）；
+  // sibling 缺席时不硬崩——file: 安装本身已在 bun install 阶段拦截。
+  const corePackageSource = existsSync(CORE_PACKAGE_JSON_FILE)
+    ? readFileSync(CORE_PACKAGE_JSON_FILE, 'utf-8')
+    : ''
+  const coreIndexSource = existsSync(CORE_INDEX_FILE)
+    ? stripCodeComments(readFileSync(CORE_INDEX_FILE, 'utf-8'))
+    : ''
+  const KERNEL_CORE_SRC = resolve(ROOT_DIR, '../velaros-kernel/packages/core/src')
   const coreIpcSourceFiles = [
-    resolve(ROOT_DIR, 'packages/core/src/constants/ipc.ts'),
-    resolve(ROOT_DIR, 'packages/core/src/ipc-contracts.ts'),
+    resolve(KERNEL_CORE_SRC, 'constants/ipc.ts'),
+    resolve(KERNEL_CORE_SRC, 'ipc-contracts.ts'),
   ]
   const coreAppPrivateSourceFiles = [
-    resolve(ROOT_DIR, 'packages/core/src/constants/brandIcon.ts'),
-    resolve(ROOT_DIR, 'packages/core/src/constants/defaultEditor.ts'),
-    resolve(ROOT_DIR, 'packages/core/src/constants/toolRendering.ts'),
-    resolve(ROOT_DIR, 'packages/core/src/constants/workspaceAgentSignals.ts'),
-    resolve(ROOT_DIR, 'packages/core/src/workbenchLanguageServices.ts'),
+    resolve(KERNEL_CORE_SRC, 'constants/brandIcon.ts'),
+    resolve(KERNEL_CORE_SRC, 'constants/defaultEditor.ts'),
+    resolve(KERNEL_CORE_SRC, 'constants/toolRendering.ts'),
+    resolve(KERNEL_CORE_SRC, 'constants/workspaceAgentSignals.ts'),
+    resolve(KERNEL_CORE_SRC, 'workbenchLanguageServices.ts'),
   ]
 
   for (const filePath of coreIpcSourceFiles) {

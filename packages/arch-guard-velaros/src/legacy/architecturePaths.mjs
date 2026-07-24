@@ -29,7 +29,8 @@ const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
 const PRELOAD_BRIDGE_FILE = resolve(SRC_DIR, 'preload/IpcBridge.ts')
 const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 
-const AGENT_RUNTIME_SOURCE_DIR = resolve(ROOT_DIR, 'packages/agent-runtime/src')
+// kernel 簇拆至 sibling 仓 velaros-kernel（2026-07-24 K2）：agent-runtime 源码哨兵改读 sibling。
+const AGENT_RUNTIME_SOURCE_DIR = resolve(ROOT_DIR, '../velaros-kernel/packages/agent-runtime/src')
 const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
   AGENT_RUNTIME_SOURCE_DIR,
   'tools/prompt-feature-policy.ts'
@@ -176,12 +177,14 @@ const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
 
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'apps/desktop/src/shared')
 
-const CORE_CHAT_FILE = resolve(ROOT_DIR, 'packages/core/src/constants/chat.ts')
-const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, 'packages/core/package.json')
-const CORE_INDEX_FILE = resolve(ROOT_DIR, 'packages/core/src/index.ts')
+// kernel 簇拆至 sibling 仓 velaros-kernel（2026-07-24 K2）后，core 纯度/绑定哨兵改读 sibling 源码
+// （kernel 仓暂无 arch-guard，监督权先留本仓；arch-guard 分发到 kernel 仓后这些哨兵随之迁移）。
+const CORE_CHAT_FILE = resolve(ROOT_DIR, '../velaros-kernel/packages/core/src/constants/chat.ts')
+const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, '../velaros-kernel/packages/core/package.json')
+const CORE_INDEX_FILE = resolve(ROOT_DIR, '../velaros-kernel/packages/core/src/index.ts')
 const CORE_MODEL_PROVIDER_MANIFEST_FILE = resolve(
   ROOT_DIR,
-  'packages/core/src/constants/modelProviderManifest.ts'
+  '../velaros-kernel/packages/core/src/constants/modelProviderManifest.ts'
 )
 const MODEL_ADAPTER_REGISTRY_FILE = resolve(
   ROOT_DIR,

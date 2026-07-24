@@ -12,11 +12,13 @@ const VelarosPaths = {
   rendererAliasDir: 'apps/desktop/src/renderer/src',
   rendererComponentLibraryDir: 'apps/desktop/src/renderer/src/features/componentLibrary',
   sharedAliasDir: 'apps/desktop/src/shared',
-  coreChatFile: 'packages/core/src/constants/chat.ts',
-  coreModelProviderManifestFile: 'packages/core/src/constants/modelProviderManifest.ts',
+  // kernel 簇拆至 sibling 仓 velaros-kernel（2026-07-24 K2）：core/model-runtime 哨兵文件改读
+  // sibling 源码（kernel 仓暂无 arch-guard，监督权先留本仓）。
+  coreChatFile: '../velaros-kernel/packages/core/src/constants/chat.ts',
+  coreModelProviderManifestFile: '../velaros-kernel/packages/core/src/constants/modelProviderManifest.ts',
   mainAppRuntimeConfigFile: 'apps/desktop/src/main/config/AppRuntimeConfig.ts',
   mainModelServiceFile: 'apps/desktop/src/main/model/Service.ts',
-  modelAdapterRegistryFile: 'packages/model-runtime/src/ModelAdapterRegistry.ts',
+  modelAdapterRegistryFile: '../velaros-kernel/packages/model-runtime/src/ModelAdapterRegistry.ts',
   rendererI18nMessagesDir: 'apps/desktop/src/renderer/src/i18n/messages',
   rendererChatRuntimeReadmeFile: 'apps/desktop/src/renderer/src/hooks/chat/runtime/readme.md',
   mainProcessBootstrapFile: 'apps/desktop/src/main/bootstrap/Bootstrap.ts',

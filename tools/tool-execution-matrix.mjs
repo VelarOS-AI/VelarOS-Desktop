@@ -573,9 +573,10 @@ async function main() {
     { runWorkspaceCli },
   ] = await Promise.all([
     import('../packages/memory/src/cli.ts'),
-    import('../packages/office-tools/src/cli.ts'),
-    import('../packages/system-tools/src/cli.ts'),
-    import('../packages/workspace/src/cli/runner.ts'),
+    // kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径。
+    import('@velaros/office-tools/cli'),
+    import('@velaros/system-tools/cli'),
+    import('@velaros/workspace/cli'),
   ])
   const runners = {
     memory: runMemoryCli,

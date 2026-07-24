@@ -8,6 +8,10 @@ import type { AliasOptions } from 'vite'
  */
 function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   const fromRoot = (...segments: string[]) => resolve(rootDir, ...segments)
+  // kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel;@velaros/core 别名指 sibling src
+  // 保 dev 即改即生效。dev server 侧需配套 fs.allow(见 electron.vite.config.ts renderer 段)。
+  const fromKernelRepo = (...segments: string[]) =>
+    resolve(rootDir, '../velaros-kernel/packages', ...segments)
 
   return [
     {
@@ -44,15 +48,15 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     },
     {
       find: /^@velaros\/core$/,
-      replacement: fromRoot('packages/core/src/index.ts'),
+      replacement: fromKernelRepo('core/src/index.ts'),
     },
     {
       find: /^@velaros\/core\/types$/,
-      replacement: fromRoot('packages/core/src/types/index.ts'),
+      replacement: fromKernelRepo('core/src/types/index.ts'),
     },
     {
       find: /^@velaros\/core\/(.+)$/,
-      replacement: fromRoot('packages/core/src/$1'),
+      replacement: fromKernelRepo('core/src/$1'),
     },
     {
       find: /^@velaros\/ipc$/,

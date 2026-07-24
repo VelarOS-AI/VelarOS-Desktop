@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@velaros/browser-core": "workspace:*",
-    "@velaros/core": "workspace:*",
+    "@velaros/core": "file:../../../velaros-kernel/packages/core",
     "zod": "^4.3.6"
   },
   "devDependencies": {

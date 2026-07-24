@@ -11,6 +11,9 @@ import { appendFileSync,cpSync, existsSync, mkdirSync, readdirSync, readFileSync
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径。
+import { canonicalJsonStringify, completeLineByteLength, isSnapshotComparableEntry, readLedgerFile, SessionStore, truncateLedgerToEntryCount } from '@velaros/agent-runtime'
+
 import {
   ChatLedgerMirror,
   chatSaveSnapshotToProjectionSource,
@@ -22,8 +25,6 @@ import {
   SessionLedgerReadAssembler,
 } from '../../apps/desktop/src/main/chat/ledger/SessionLedgerReadAssembler.ts'
 import { createMirrorSidecarStore } from '../../apps/desktop/src/main/storage/chat/sessionLedgerSidecarStore.ts'
-import { completeLineByteLength } from '../../packages/agent-runtime/src/kernel/jsonl-file.ts'
-import { canonicalJsonStringify, isSnapshotComparableEntry, readLedgerFile,SessionStore, truncateLedgerToEntryCount } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
 
 import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
 

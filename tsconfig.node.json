@@ -14,34 +14,23 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
-      "@velaros/agent-runtime": ["./packages/agent-runtime/src/index.ts"],
       "@velaros/browser-core": ["./packages/browser-core/src/index.ts"],
       "@velaros/browser-runtime": ["./packages/browser-runtime/src/index.ts"],
       "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
-      "@velaros/cli": ["./packages/cli/src/index.ts"],
-      "@velaros/cli/*": ["./packages/cli/src/*"],
-      "@velaros/computer-runtime": ["./packages/computer-runtime/src/index.ts"],
-      "@velaros/computer-tools": ["./packages/computer-tools/src/index.ts"],
-      "@velaros/core": ["./packages/core/src/index.ts"],
-      "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      "@velaros/kernel-protocol": ["./packages/kernel-protocol/src/index.ts"],
-      "@velaros/kernel-protocol/*": ["./packages/kernel-protocol/src/*"],
-      "@velaros/model-runtime": ["./packages/model-runtime/src/index.ts"],
       "@velaros/memory": ["./packages/memory/src/index.ts"],
       "@velaros/memory-adapter-kernel": ["./packages/memory-adapter-kernel/src/index.ts"],
-      "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
-      "@velaros/system-tools": ["./packages/system-tools/src/index.ts"],
       "@velaros/workbench": ["./packages/workbench/src/index.ts"],
       "@velaros/workbench/*": ["./packages/workbench/src/*"],
-      "@velaros/workspace": ["./packages/workspace/src/index.ts"],
-      "@velaros/workspace/agent-tools": ["./packages/workspace/src/agent-tools.ts"],
-      "@velaros/workspace/plugins": ["./packages/workspace/src/plugins/index.ts"],
-      "@velaros/workspace/plugins/*": ["./packages/workspace/src/plugins/*.ts"],
-      "@velaros/workspace/providers": ["./packages/workspace/src/providers/index.ts"],
-      "@velaros/workspace/velaros": ["./packages/workspace/src/velaros/index.ts"],
-      "@velaros/workspace/result": ["./packages/workspace/src/result.ts"],
+      // kernel 簇(2026-07-24 K2 拆至 sibling 仓 velaros-kernel)经 file: 安装走 node_modules
+      // dist+types 解析,不再映射 src。下面两条是 kernel 仓 @velaros/core exports 面缺口
+      // (./types/* 与 ./appResourceRuntime 未列入 exports)的临时垫片,kernel 侧补 exports 后删。
+      "@velaros/core/types/*": ["./node_modules/@velaros/core/dist/types/*"],
+      "@velaros/core/appResourceRuntime": ["./node_modules/@velaros/core/dist/appResourceRuntime"],
+      "@velaros/model-runtime/ProviderScriptContextWindow": [
+        "./node_modules/@velaros/model-runtime/dist/ProviderScriptContextWindow"
+      ],
       "@shared/*": ["./apps/desktop/src/shared/*"]
     }
   },
@@ -59,7 +48,6 @@
     "tests/maintained/src/**/*.ts",
     "tests/maintained/setup.ts",
     "dev/**/*.ts",
-    "packages/kernel-protocol/src/**/*.ts",
     "electron.vite.config.ts"
   ],
   "exclude": [
