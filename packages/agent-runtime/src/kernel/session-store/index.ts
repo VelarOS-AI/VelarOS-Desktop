@@ -1,7 +1,6 @@
 // 门面：SessionStore 树形账本引擎子域（宪章 §2 Ring1 / §6 会话树 entry 类型学）。经 kernel/index 挂出。
 export {
   canonicalJsonStringify,
-  completeLineByteLength,
   LEDGER_LINE_SEPARATOR,
   type LedgerReadResult,
   parseLedgerText,

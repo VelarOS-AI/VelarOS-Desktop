@@ -21,6 +21,7 @@ import { dirname } from 'node:path'
 
 import { isEmpty } from '@velaros/core'
 
+import { truncateJsonlToLineCount } from '../jsonl-file'
 import { canonicalJsonStringify, SerialWriteQueue } from '../session-store'
 
 import type { SpanLedgerWarn } from './ExecutionSpanLedger'
@@ -137,7 +138,8 @@ export class PromptAuditLedger {
     if (existsSync(path)) {
       const read = await readPromptAuditFile(path)
       if (read.truncatedTail) {
-        await writeFile(path, read.records.map(serializePromptAuditLine).join(''))
+        // 尾行修复：ftruncate 到最后完整记录的字节边界（只缩短、不重写已提交前缀），后续 append 才安全。
+        await truncateJsonlToLineCount(path, read.records.length)
         ledger.warn('prompt audit ledger tail truncated and repaired on open', {
           path,
           recoveredRecords: read.records.length,

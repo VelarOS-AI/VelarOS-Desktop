@@ -10,6 +10,7 @@ import { dirname } from 'node:path'
 
 import type { ExecutionSpan } from '@velaros/kernel-protocol'
 
+import { truncateJsonlToLineCount } from '../jsonl-file'
 import { SerialWriteQueue } from '../session-store'
 
 import { readSpanLedgerFile, serializeSpanLine } from './execution-ledger-file'
@@ -42,8 +43,8 @@ export class ExecutionSpanLedger {
     if (existsSync(path)) {
       const read = await readSpanLedgerFile(path)
       if (read.truncatedTail) {
-        // 回写修复：只留完整 span，后续 append 才安全。
-        await writeFile(path, read.spans.map(serializeSpanLine).join(''))
+        // 尾行修复：ftruncate 到最后完整 span 的字节边界（只缩短、不重写已提交前缀），后续 append 才安全。
+        await truncateJsonlToLineCount(path, read.spans.length)
         const message = 'execution span ledger tail truncated and repaired on open'
         ledger.warningsList.push(message)
         ledger.warn(message, { path, recoveredSpans: read.spans.length })

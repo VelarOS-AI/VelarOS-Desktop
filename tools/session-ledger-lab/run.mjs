@@ -22,7 +22,8 @@ import {
   SessionLedgerReadAssembler,
 } from '../../apps/desktop/src/main/chat/ledger/SessionLedgerReadAssembler.ts'
 import { createMirrorSidecarStore } from '../../apps/desktop/src/main/storage/chat/sessionLedgerSidecarStore.ts'
-import { canonicalJsonStringify, completeLineByteLength, isSnapshotComparableEntry, readLedgerFile,SessionStore, truncateLedgerToEntryCount } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
+import { completeLineByteLength } from '../../packages/agent-runtime/src/kernel/jsonl-file.ts'
+import { canonicalJsonStringify, isSnapshotComparableEntry, readLedgerFile,SessionStore, truncateLedgerToEntryCount } from '../../packages/agent-runtime/src/kernel/session-store/index.ts'
 
 import { convertSessionToLedgerDrafts } from './legacy-converter.mjs'
 
