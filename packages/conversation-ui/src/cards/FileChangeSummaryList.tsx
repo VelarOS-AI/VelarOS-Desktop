@@ -16,6 +16,7 @@ import {
   CaretRightIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+import { useEventListener } from 'ahooks'
 
 import { isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type { SystemFileChangePreviewResult } from '@velaros/core/types'
@@ -24,17 +25,18 @@ import { StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
-import { useEventListener, useTimerScope } from '@hooks/generic'
+import { useConversationI18n } from '../i18n'
+
+import type { FileDiffRow, FileDiffSummary } from './fileChangeDiff'
 import {
   type DiffCodeLanguage,
   type DiffCodeTokenKind,
   inferDiffCodeLanguageFromPath,
   tokenizeDiffCodeLine,
-} from '@utils/chat/fileChangeDiffHighlight.utils'
-import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
-import { useI18n } from '@/i18n'
+} from './fileChangeDiffHighlight'
+import { useTimerScope } from './useTimerScope'
 
-import styles from './MessageFileChangeSummary.module.css'
+import styles from './FileChangeSummaryList.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -97,7 +99,7 @@ type VirtualDiffItem =
       row: FileDiffRow
     }
 
-type Translate = ReturnType<typeof useI18n>['t']
+type Translate = ReturnType<typeof useConversationI18n>['t']
 
 const DiffCodeText = memo(({ text, language }: { text: string; language: DiffCodeLanguage }): ReactElement => {
   const tokens = useMemo(() => tokenizeDiffCodeLine(text, language), [language, text])
@@ -276,7 +278,7 @@ function DiffTable({
   summaries: readonly FileDiffSummary[]
   path: string
 }): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const language = useMemo(() => inferDiffCodeLanguageFromPath(path), [path])
   const tableRef = useRef<HTMLDivElement>(null)
   const timers = useTimerScope('FileChangeSummaryList')
@@ -432,7 +434,7 @@ function FileChangeSummaryRow({
   onToggleChanges?: () => void
   formatPathForDisplay?: (path: string) => string
 }): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const displayPath = formatPathForDisplay ? formatPathForDisplay(entry.path) : entry.path
   const disabled = !!entry.disabled
   const canToggleChanges = !!onToggleChanges && (entry.changeIds?.length ?? 0) > 0

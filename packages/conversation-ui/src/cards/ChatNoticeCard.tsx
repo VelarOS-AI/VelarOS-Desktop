@@ -1,14 +1,12 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 
-import type { ChatNoticeMeta } from '@velaros/conversation-ui'
-import { getChatNoticeMeta } from '@velaros/conversation-ui'
 import { ChatInteractionNotice } from '@velaros/ui'
 
-import { type ChatRuntimeState } from '@hooks/chat'
-import { useI18n } from '@/i18n'
+import { useConversationI18n } from '../i18n'
+import { type ChatNoticeMeta, type ChatStatusRuntime, getChatNoticeMeta } from '../status/chatStatus'
 
 interface ChatNoticeCardProps {
-  runtime: ChatRuntimeState
+  runtime: ChatStatusRuntime
   notice?: LooseOptional<ChatNoticeMeta>
   actions?: ReactNode
 }
@@ -18,7 +16,7 @@ function ChatNoticeCardInner({
   notice: overrideNotice,
   actions,
 }: ChatNoticeCardProps): Nullable<ReactElement> {
-  const { locale } = useI18n()
+  const { locale } = useConversationI18n()
   const notice = overrideNotice ?? getChatNoticeMeta(runtime, locale)
 
   if (!notice) return null

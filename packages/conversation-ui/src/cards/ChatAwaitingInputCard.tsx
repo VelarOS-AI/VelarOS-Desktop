@@ -1,5 +1,6 @@
 import { type KeyboardEvent, memo, type ReactElement, useEffect, useRef, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
+import { useLatest } from 'ahooks'
 
 import { isBlank, optionalWhenLazy } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -7,15 +8,15 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
-import { useLatest } from '@hooks/generic'
-import { useAutoFocus } from '@hooks/ui/useAutoFocus'
-import { useAutoResize } from '@hooks/ui/useAutoResize'
+import { useConversationI18n } from '../i18n'
+
 import {
   ChatComposerInputMaxChars,
   ChatComposerInputWarningChars,
   clampChatComposerInput,
-} from '@utils/chat/chatComposerLimits'
-import { useI18n } from '@/i18n'
+} from './chatComposerLimits'
+import { useAutoFocus } from './useAutoFocus'
+import { useAutoResize } from './useAutoResize'
 
 import styles from './ChatAwaitingInputCard.module.css'
 
@@ -30,7 +31,7 @@ function ChatAwaitingInputCardInner({
   question,
   onSubmit,
 }: ChatAwaitingInputCardProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const onSubmitLatest = useLatest(onSubmit)
   const [answer, setAnswer] = useState('')
   const [limitError, setLimitError] = useState<Nullable<string>>(null)

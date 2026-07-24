@@ -3,8 +3,8 @@ import { type ReactElement, useState } from 'react'
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
-} from '@components/chat/conversation/files/FileChangeSummaryList'
-import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
+} from '@velaros/conversation-ui'
+import { buildFileDiffSummary } from '@velaros/conversation-ui'
 
 const GREETER_BEFORE = `export function greet(name) {
   return 'Hi ' + name

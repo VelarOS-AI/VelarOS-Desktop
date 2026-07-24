@@ -8,9 +8,8 @@ export {
   type MessageFileChangeDescriptor,
 } from '@velaros/core/utils/messageFileChanges'
 
+import { buildFileDiffSummary, type FileDiffSummary } from '@velaros/conversation-ui'
 import { isEmpty,isFalse, isUndefined, toNullable } from '@velaros/core'
-
-import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
 export interface MessageFileChangeSummaryEntry {
   key: string

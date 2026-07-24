@@ -9,7 +9,7 @@ import {
   UserCircleIcon,
 } from '@phosphor-icons/react'
 
-import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
+import { ChatConversationSkeleton } from '@velaros/conversation-ui'
 
 import TasksPage from '../TasksPage'
 

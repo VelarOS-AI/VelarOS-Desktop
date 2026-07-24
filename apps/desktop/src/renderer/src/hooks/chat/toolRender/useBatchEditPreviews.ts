@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { useChatToolRenderCapabilities } from '@velaros/conversation-ui'
 import { isEmpty,isPresent, Log } from '@velaros/core'
 import { Result } from '@velaros/core/result'
 import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { visitFileChangeIdsInToggleOrder } from '@utils/chat/messageFileChangeSummary.utils'

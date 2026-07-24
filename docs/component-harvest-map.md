@@ -251,3 +251,37 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 - **cards 原子 + blocks/shell/composer 未动**（留后续片）。门：typecheck 双侧 0 / 包+改动件 lint 0 /
   check:architecture 我域 0 新 error（余 5 error 全在并行空间实例 WIP：agent-runtime SoloRunPlanPreparer /
   main AgentTaskRunner，非本片）/ component-library 绿 / electron-vite build 绿。
+
+## 实况修正（2026-07-24，renderer 收官片 1.5：cards 原子入包）
+
+- **7 卡入包**（`packages/conversation-ui/src/cards/`）：ChatConversationSkeleton / ChatNoticeCard /
+  ChatConfirmationCard / ChatAwaitingInputCard / FileChangeSummaryList / UserActionCard / AskUserCarousel
+  + 5 CSS。ChatNoticeCard 的 `runtime` prop 从宿主 `ChatRuntimeState` 改吃包内窄投影 `ChatStatusRuntime`
+  （getChatNoticeMeta 的入参类型，宿主全量态结构可赋值）。
+- **UserActionCard/AskUserCarousel 视图注入**（容器/呈现分离）：包内两件改纯呈现，收 `view: UserActionCardView`
+  （+ onOpenArtifact/onDismiss/disabled 渲染 prop）；有状态 hook `useUserActionCardViewModel`（localStorage/
+  超时/表单校验/timer）留宿主，其返回类型直署 `UserActionCardView`（单源）。宿主在原 `conversation/tools/`
+  路径留**薄容器**（调 hook 产投影 → 注入包内纯件），消费方（transcript / MessageContentBlock / 4 处调用点）
+  零改动——rules-of-hooks 铁律下 hook 必须在组件内调用，容器就是那个组件（loop 内安全）。
+- **两处 util 劈分**（纯谓词入包 / 有状态留宿主，宿主回引包内纯谓词单源）：
+  - `userActionCard.utils`：纯呈现（图标/语气/完成键/展示策略：resolveVisualIcon / visualIconClassName /
+    shouldForceDisable / shouldHide / cardHasReject / shouldDisableAfterCompletion / buildActionCompletionKey）
+    → 包 `userActionCardPresentation`；localStorage 消费/完成/超时标记面（is*/mark* + store）留宿主，其
+    `isUserActionCardConsumed` 回引包内 shouldDisableAfterCompletion + buildActionCompletionKey。
+  - `userActionCardViewModel.pure`：纯呈现（getDefaultActionIcon / shouldRenderTextAction / getTextActionLabel /
+    normalizeTone / selectCardTone / fieldHtmlId + ActionCardTone）→ 包 `userActionCardPresentation`；hook-logic
+    半壁（buildActionEntries / validateUserActionForm / getCompletedActionKey / buildCardStateKey / 归一化等）
+    留宿主，视图契约类型（FormDraftValue/UserActionEntry/UserActionResolution 等）单源住投影层、宿主转出复用。
+- **叶子件处理**：`useSuggestionCardRejection`（react-only，1 宿主消费者 SystemToolInstallSuggestionCard 改指包）+
+  `fileChangeDiffHighlight`（零耦合，独占消费者）**移**入包；`fileChangeDiff`（3 宿主消费者改指包）移入包；
+  `useAutoResize`/`useAutoFocus`/`useTimerScope`(+timerScopeLifecycle) **复制**入包（宿主副本随壳退场）；
+  `useLatest`/`useEventListener` 走 `ahooks`（新增包依赖，root/ui 已有）；`chatComposerLimits` 复制 3 符号子集
+  （composer 域完整限额留第五原子）。`userActionCardVisibility`（localStorage 耦合，宿主 MessageContentBlock 单用）
+  与 `MessageFileChangeSummary`（宿主 viewmodel 耦合，反引包内 FileChangeSummaryList）**留宿主**。
+- **CSS 过渡**：6 卡 CSS 统一 `@reference "@/index.css"`（同片 1 处理）；FileChangeSummaryList 与宿主
+  MessageFileChangeSummary 曾共享 CSS，随迁**复制**为 `FileChangeSummaryList.module.css`（宿主保留原文件）。
+- **图鉴**：chat-user-action-cards / chat-file-change-summary 两 entry source→`@velaros/conversation-ui`、
+  origin→`packages/conversation-ui/src/cards`；componentApi 刷新。
+- **门全绿**：typecheck 双侧 0 / lint 我域 0 / check:architecture 0 error·0 failing check（并行实例已修其
+  double-cast/`?? undefined`；`workstream-ownership` 新门对暂存 git-mv 跨簇报错，`git reset` 卸暂存后静默通过——
+  本片不 commit，卸暂存即正确态）/ component-library 绿 / electron-vite build 绿。

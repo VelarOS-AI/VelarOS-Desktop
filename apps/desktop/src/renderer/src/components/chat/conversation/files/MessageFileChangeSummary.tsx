@@ -6,13 +6,13 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import { FileChangeSummaryList } from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import type { ChatMessage } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n'

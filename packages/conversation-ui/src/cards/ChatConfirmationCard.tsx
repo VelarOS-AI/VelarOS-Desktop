@@ -8,13 +8,14 @@ import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { ActionCard } from '@velaros/ui/product/layout/ActionCard'
 
-import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
-import type { MessageKey } from '@/i18n'
-import { useI18n } from '@/i18n'
+import type { ConversationMessageKey } from '../i18n'
+import { useConversationI18n } from '../i18n'
+
+import { useSuggestionCardRejection } from './useSuggestionCardRejection'
 
 import styles from './ChatConfirmationCard.module.css'
 
-type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+type Translate = (key: ConversationMessageKey, params?: Record<string, string | number>) => string
 
 interface ChatConfirmationCardProps {
   message: Nullable<string>
@@ -127,7 +128,7 @@ function ChatConfirmationCardInner({
   onApprove,
   onReject,
 }: ChatConfirmationCardProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const {
     isRejecting,
     rejectionText: rejectionMessage,

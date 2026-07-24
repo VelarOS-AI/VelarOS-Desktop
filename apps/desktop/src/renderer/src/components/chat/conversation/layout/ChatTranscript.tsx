@@ -4,6 +4,7 @@ import type {
   ChatInlineNoticeMeta,
   ChatInlineNoticeRuntimeSource,
 } from '@velaros/conversation-ui'
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { toNullable } from '@velaros/core'
 import type {
   ChatMessage,
@@ -14,7 +15,6 @@ import type {
 } from '@velaros/core/types'
 
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import {

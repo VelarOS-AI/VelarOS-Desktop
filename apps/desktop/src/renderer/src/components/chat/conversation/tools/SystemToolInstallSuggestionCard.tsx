@@ -9,12 +9,12 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { useSuggestionCardRejection } from '@velaros/conversation-ui'
 import type { ContentBlock } from '@velaros/core/types'
 import { InteractionSuggestionCard } from '@velaros/ui'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
 import { ActionCardIconButton } from '@components/business/chat'
-import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'
 

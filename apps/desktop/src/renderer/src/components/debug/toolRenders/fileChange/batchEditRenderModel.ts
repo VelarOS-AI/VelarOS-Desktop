@@ -7,12 +7,12 @@ import {
   readStringPreserveOuterWhitespace,
 } from '@utils'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import { buildFileDiffSummary, type FileDiffSummary } from '@velaros/conversation-ui'
 import { isBlank, isObject, isPresent, isString, optionalWhenLazy,toOptional } from '@velaros/core'
 import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 import type { MessageKey } from '@/i18n'
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string

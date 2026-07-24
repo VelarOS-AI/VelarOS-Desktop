@@ -45,7 +45,8 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@velaros/core": "workspace:*",
-    "@velaros/ui": "workspace:*"
+    "@velaros/ui": "workspace:*",
+    "ahooks": "^3.9.7"
   },
   "peerDependencies": {
     "react": "^19.0.0"

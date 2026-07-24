@@ -1,5 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import { resolveWorkbenchChatWorkspacePath } from '@velaros/workbench/models/chat/workbenchChatWorkspacePath'
 import { resolveWorkbenchProjectForRootPath } from '@velaros/workbench/models/project/workbenchProjectResolution'
@@ -8,7 +9,6 @@ import {
   type WorkbenchProject,
 } from '@velaros/workbench/models/project/workbenchProjects'
 
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   type ChatWorkspaceStageFileActions,

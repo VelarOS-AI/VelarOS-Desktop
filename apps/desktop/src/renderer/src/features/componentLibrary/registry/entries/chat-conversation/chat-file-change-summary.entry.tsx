@@ -15,8 +15,8 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Chat Conversation',
-    source: '@components/chat/conversation/files',
-    origin: 'components/chat/conversation/files',
+    source: '@velaros/conversation-ui',
+    origin: 'packages/conversation-ui/src/cards',
     exampleMode: 'fixture',
     usage:
       '助手消息尾部的文件变更汇总:多文件行 + 点开显示行级 diff。纯 props 驱动(entries / expandedKeys / onToggleEntry),diff 由 buildFileDiffSummary 生成。',

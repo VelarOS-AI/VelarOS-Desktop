@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import {
+  cardHasRejectAction as hasRejectActionEntry,
+  shouldDisableAfterCompletion,
+  shouldForceDisableConsumedUserActionCard,
+  shouldHideConsumedUserActionCard,
+  type UserActionCardView,
+} from '@velaros/conversation-ui'
 import { isBlank,isEmpty, isNotNull, isUndefined, optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock } from '@velaros/core/types'
 
 import { useTimerScope } from '@hooks/generic'
 import {
-  cardHasRejectAction as hasRejectActionEntry,
   isUserActionCardConsumed,
   isUserActionCardTimedOut,
   markActionCompleted,
   markUserActionCardConsumed,
   markUserActionCardTimedOut,
-  shouldDisableAfterCompletion,
-  shouldForceDisableConsumedUserActionCard,
-  shouldHideConsumedUserActionCard,
 } from '@utils/chat/userActionCard.utils'
 import { useI18n } from '@/i18n'
 
@@ -45,37 +48,8 @@ interface UseUserActionCardViewModelOptions {
   onDismiss?: () => void
 }
 
-export interface UseUserActionCardViewModelReturn {
-  card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
-  isHidden: boolean
-  isConsumed: boolean
-  isTimedOut: boolean
-  interactionDisabled: boolean
-  formFields: ReturnType<typeof getFormFields>
-  actionEntries: UserActionEntry[]
-  completedActionKey: Nullable<string>
-  pendingActionKey: Nullable<string>
-  settled: boolean
-  formValues: FormDraftValues
-  formErrors: FormErrors
-  inputValue: string
-  timeoutPaused: boolean
-  effectiveTimeoutMs: Nullable<number>
-  activeInputEntry: Nullable<UserActionEntry>
-  completedEntry: Nullable<UserActionEntry>
-  shouldShowCardActions: boolean
-  shouldShowSkipButton: boolean
-  setInputValue: (value: string) => void
-  setTimeoutPaused: (paused: boolean) => void
-  handleFormFieldChange: (fieldId: string, value: FormDraftValue) => void
-  submitAction: (entry: UserActionEntry, message?: string) => void
-  skipCard: () => void
-  cancelInput: () => void
-  isInputSubmitDisabled: (entry: UserActionEntry) => boolean
-  isActionButtonDisabled: (entry: UserActionEntry) => boolean
-  isFormDisabled: boolean
-  isInputPanelDisabled: boolean
-}
+/** 宿主 hook 的输出即投影层 `UserActionCardView`（单源）；渲染件收 `view` prop 消费此形状。 */
+export type UseUserActionCardViewModelReturn = UserActionCardView
 
 export function useUserActionCardViewModel({
   block,

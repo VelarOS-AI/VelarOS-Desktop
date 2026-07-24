@@ -1,5 +1,7 @@
 import { type ReactElement, useState } from 'react'
 
+import { ChatAwaitingInputCard } from '@velaros/conversation-ui'
+import { ChatConfirmationCard } from '@velaros/conversation-ui'
 import type { ChatMessage } from '@velaros/core/types'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
@@ -13,8 +15,6 @@ import {
   MessageBubble,
 } from '@components/chat'
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
-import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
-import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
@@ -300,7 +300,6 @@ export function ChatConversationRuntimeStatesExample(): ReactElement {
           runtime={{
             ...emptyRuntime,
             status: 'awaiting-input',
-            awaitingInputExecutionId: 'execution-awaiting-input',
             awaitingInputQuestion: t('componentLibrary.chatExample.awaitingInputQuestion'),
           }}
         />

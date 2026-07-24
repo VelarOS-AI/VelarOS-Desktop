@@ -20,12 +20,12 @@ import {
   WrenchIcon,
 } from '@phosphor-icons/react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { isEmpty, isFunction,optionalWhen, toNullable } from '@velaros/core'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 import { usePointerResize } from '@velaros/ui/hooks/usePointerResize'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,

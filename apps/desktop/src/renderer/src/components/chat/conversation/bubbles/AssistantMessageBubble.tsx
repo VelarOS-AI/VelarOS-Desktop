@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import {
   type ChatInlineNoticeMeta,
   type ChatInlineNoticeRuntimeSource,
@@ -26,7 +27,6 @@ import { MessageActionList } from '@components/chat/conversation/actions/Message
 import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
 import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
 import { InlineRuntimeNotice } from '@components/chat/conversation/bubbles/InlineRuntimeNotice'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
 import {
   buildMessageRenderSegments,

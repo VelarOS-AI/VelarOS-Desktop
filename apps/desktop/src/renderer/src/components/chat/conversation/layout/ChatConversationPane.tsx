@@ -12,9 +12,12 @@ import {
   useState,
 } from 'react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { getChatInlineNoticeMeta, useConversationRenderSlots } from '@velaros/conversation-ui'
 import { isGoalToolBlockActive, isGoalToolStateToolName } from '@velaros/conversation-ui'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@velaros/conversation-ui'
+import { ChatAwaitingInputCard } from '@velaros/conversation-ui'
+import { ChatConfirmationCard } from '@velaros/conversation-ui'
 import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable,toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -40,9 +43,6 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { GoalDockCard, WorkspaceAutoApprovalNoticeCard } from '@components/business/session'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
-import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
-import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import {
   ChatTranscript,

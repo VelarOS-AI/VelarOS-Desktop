@@ -4,6 +4,7 @@ import type {
   ChatInlineNoticeMeta,
   ChatInlineNoticeRuntimeSource,
 } from '@velaros/conversation-ui'
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { isGoalToolStateToolName } from '@velaros/conversation-ui'
 import { isPresent } from '@velaros/core'
 import type {
@@ -16,7 +17,6 @@ import type {
 
 import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
 import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,

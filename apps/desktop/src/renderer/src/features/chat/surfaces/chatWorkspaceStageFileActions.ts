@@ -1,4 +1,4 @@
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 
 export interface ChatWorkspaceStageFileActions {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>

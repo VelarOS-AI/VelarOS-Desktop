@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 
 import { StyleUtils } from '@velaros/ui'
 
-import { useI18n } from '@/i18n'
+import { useConversationI18n } from '../i18n'
 
 import styles from './ChatConversationSkeleton.module.css'
 
@@ -21,7 +21,7 @@ function ChatConversationSkeleton({
   variant = 'default',
   composer,
 }: ChatConversationSkeletonProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const isSide = variant === 'side'
 
   return (

@@ -1,8 +1,7 @@
+import { shouldHideConsumedUserActionCard } from '@velaros/conversation-ui'
 import type { UserActionCard } from '@velaros/core/types'
 
-import { isUserActionCardTimedOut } from '@utils/chat/userActionCard.utils'
-import { shouldHideConsumedUserActionCard } from '@utils/chat/userActionCard.utils'
-import { isUserActionCardConsumed } from '@utils/chat/userActionCard.utils'
+import { isUserActionCardConsumed, isUserActionCardTimedOut } from '@utils/chat/userActionCard.utils'
 
 function shouldRenderUserActionCard(
   card: UserActionCard,

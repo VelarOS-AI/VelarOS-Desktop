@@ -16,11 +16,11 @@ import {
   useEffect,
 } from 'react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import { ChatConversationSkeleton } from '@velaros/conversation-ui'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 
-import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
   ChatConversationPaneProps,
   ChatConversationState,

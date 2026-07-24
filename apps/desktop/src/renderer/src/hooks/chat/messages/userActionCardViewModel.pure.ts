@@ -1,3 +1,12 @@
+import type {
+  FormDraftValue,
+  FormDraftValues,
+  FormErrors,
+  UserActionCardTimeoutHandlers,
+  UserActionEntry,
+  UserActionResolution,
+} from '@velaros/conversation-ui'
+import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros/conversation-ui'
 import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros/core'
 import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
@@ -5,48 +14,30 @@ import type {
   ContentBlock,
   UserActionCardAction,
   UserActionCardActionIcon,
-  UserActionCardIcon,
   UserActionCardTextInput,
-  UserActionCardTone,
   UserActionForm,
   UserActionFormField,
   UserActionFormFieldType,
   UserActionFormValue,
 } from '@velaros/core/types'
 
-import {
-  buildActionCompletionKey,
-  isActionCompleted,
-  shouldDisableAfterCompletion,
-} from '@utils/chat/userActionCard.utils'
+import { isActionCompleted } from '@utils/chat/userActionCard.utils'
 import type { MessageKey, TranslateParams } from '@/i18n'
+
+// 视图契约类型单源住投影层，本 hook-logic 模型消费并转出供宿主消费者复用。
+export type {
+  FormDraftValue,
+  FormDraftValues,
+  FormErrors,
+  UserActionCardTimeoutHandlers,
+  UserActionEntry,
+  UserActionResolution,
+}
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 export const DefaultNonBlockingCardTimeoutMs = 20_000
 
-export type ActionCardTone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
-export type FormDraftValue = string | boolean | string[]
-export type FormDraftValues = Record<string, FormDraftValue>
-export type FormErrors = Record<string, string>
 export type Translate = (key: MessageKey, params?: TranslateParams) => string
-
-export interface UserActionEntry {
-  action: UserActionCardAction
-  key: string
-}
-
-export interface UserActionCardTimeoutHandlers {
-  onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
-  onDismiss?: () => void
-}
-
-export type UserActionResolution = {
-  actionKind: UserActionCardAction['kind'] | 'timeout' | 'skip'
-  approved: boolean
-  message?: string
-  values?: Record<string, UserActionFormValue>
-  timedOut?: boolean
-}
 
 const UserActionFormFieldTypes = new Set<UserActionFormFieldType>([
   'text',
@@ -196,56 +187,6 @@ export function validateUserActionForm(
 
 export function normalizePromptFeatures(features: readonly string[]): ChatPromptFeatureId[] {
   return normalizeKnownPromptFeatures(features as readonly ChatPromptFeatureId[])
-}
-
-export function getDefaultActionIcon(action: UserActionCardAction): UserActionCardActionIcon {
-  switch (action.kind) {
-    case 'enable_prompt_features':
-      return 'plugin'
-    case 'reject':
-      return 'reject'
-    case 'submit_input':
-      return 'input'
-    case 'submit_form':
-      return 'send'
-    case 'acknowledge':
-    default:
-      return 'confirm'
-  }
-}
-
-export function shouldRenderTextAction(action: UserActionCardAction): boolean {
-  return (
-    action.kind === 'acknowledge' ||
-    action.kind === 'enable_prompt_features' ||
-    action.kind === 'reject' ||
-    action.kind === 'submit_form'
-  )
-}
-
-export function getTextActionLabel(action: UserActionCardAction, t: Translate): string {
-  if (action.label.trim()) return action.label
-
-  switch (action.kind) {
-    case 'acknowledge':
-    case 'enable_prompt_features':
-      return t('common.approve')
-    case 'reject':
-      return t('common.reject')
-    default:
-      return action.label
-  }
-}
-
-export function normalizeTone(tone: UserActionCardTone): ActionCardTone {
-  return tone === 'danger' ? 'error' : tone
-}
-
-export function selectCardTone(card: {
-  icon: UserActionCardIcon
-  tone: UserActionCardTone
-}): ActionCardTone {
-  return card.icon === 'plugin' ? 'warning' : normalizeTone(card.tone)
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {
@@ -446,10 +387,6 @@ export function buildCardStateKey({
         }
       : null,
   })
-}
-
-export function fieldHtmlId(cardId: string, fieldId: string): string {
-  return `user-action-form-${cardId}-${fieldId}`
 }
 
 export function resolveEffectiveTimeoutMs(

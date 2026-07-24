@@ -1,4 +1,4 @@
-@reference "../../../../index.css";
+@reference "@/index.css";
 
 .root {
   @apply flex w-full min-w-0 items-center gap-3;

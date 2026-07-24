@@ -7,6 +7,7 @@
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 
+import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
 import { optionalWhen } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -19,7 +20,6 @@ import type {
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
   ChatConversationPaneProps,
   ChatConversationState,
