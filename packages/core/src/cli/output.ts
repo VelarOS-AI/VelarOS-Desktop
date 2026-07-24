@@ -1,5 +1,3 @@
-import '../extensions.js'
-
 import { stringifyPretty } from '../utils/json.js'
 
 import {

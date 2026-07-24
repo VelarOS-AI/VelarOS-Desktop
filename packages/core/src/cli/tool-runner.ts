@@ -1,5 +1,3 @@
-import '../extensions.js'
-
 import { z } from 'zod'
 
 import { Log } from '../logger/index.js'
