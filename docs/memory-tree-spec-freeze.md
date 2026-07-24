@@ -2,8 +2,8 @@
 
 > 状态：**现行规范**。S1–S8 全部实施片以本文为准；本文与 [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) 冲突时，以本文为准（本文只收窄、不推翻架构文档的产品裁决）。
 > 日期：2026-07-24。冻结档：F5（密码学 / 序列化核心）。
-> 参考实现：`packages/memory/src/memory-tree/v2/DiffChain.ts`（代码 = 规范；探针 32+ 断言含附录 A fixture 逐字节校验）。
-> 修改纪律：本文任何条目的变更 = 规范版本变更（`.v2` → `.v3` 域字符串整体推进 + 重灌级迁移），不存在"小改"。
+> 参考实现：`packages/memory/src/memory-tree/v2/DiffChain.ts`。逐字节回归探针：`packages/memory/src/memory-tree/v2/treediff-v2-probe.ts`（附录 A fixture + **46 断言**），由 `bun run check` 链的 `check:memory-anchors`（`scripts/checks/memoryTreeDiffProbe.mjs`）机械复跑——**代码 = 规范 = 探针**，三者任一失配即判退。此门替补已退役的 `check:schemas` 在记忆树冻结面的锁位，专拦 D1 类排序/canonical 漂移悄改哈希。附录 A.2 的锚点全字段 fixture 可**纯从本文档复算**。
+> 修改纪律：本文任何**冻结语义**（§1/§2 canonical 与哈希公式、§0 域字符串、§3–§5 构造配方）的变更 = 规范版本变更（`.v2` → `.v3` 域字符串整体推进 + 重灌级迁移），不存在"小改"。附录 A.2 锚点是这些语义的逐字节金标：改锚点值必须是语义变更的**结果**，不得反向为迁就代码漂移原地改常数。
 
 ## 冻结范围与编号映射
 
@@ -269,6 +269,10 @@ NFKC → toLowerCase()（Unicode 默认，禁 toLocaleLowerCase）
 
 **键规则变更即身份变更**。Evidence 重灌（迁移 C 案，已拍板）时全部 stable_key 经新链**从头计算**；v1 键与 v2 键之间**没有任何映射、翻译或兼容承诺**——v1 键是明文派生哈希，把它带进 v2 等于把明文指纹背进新库。本节配方 + §5.3 归一化 + `K_identity` 三者共同构成键身份；未来任何一处变更 = 重灌级迁移，不存在原位换键。
 
+- **"从头计算"的定义域 = 存活（非 erased）行**。已 crypto-shred 的 erased 墓碑**不参与重算**：其明文内容已销毁，§5.2 claim 配方内层 `sha256hex(normalizeIdentityTextV2(content))` 物理上算不出键；erased 行以**墓碑原样转录**（保留结构位与 redacted 占位，不重派生键）。把 erased 纳入"全部从头计算"是自相矛盾的（对抗校验批 A 分支 B 实锤）。
+- **重灌必须携带擦除 deny-set（crypto-shred 不变量的跨库延续）**。架构第 842 行"擦除 Claim 时默认不反向擦除仍支撑其他 Claim 的 Evidence"⇒ 被擦内容的来源证据可存活；若重灌对存活证据重跑 curation 而不设防，会以新键新内容**再生成已擦结论**，击穿"erased 永不再现"的立系不变量（批 A 分支 A）。因此：重灌把擦除闭包的 normalized identity targets 与单调 `deny_generation`（架构 §擦除 deny 不变量、第 1491 行）**一并迁入新库**，候选写回经该 deny-set 过滤（与 §6.3 I5 同一机制的跨库版）；命中 deny-set 的再生成候选被压制，不得落库。新库首个 `deny_generation` ≥ 迁入闭包的代号。
+- 一句话：重灌重算的是**活证据的键**，携带的是**死内容的墓碑与 deny-set**；两者不混。此条是 S6（Erasure Saga 完整状态机）与 C 案重灌的接缝约束，S7 消费时不得另设第二套语义。
+
 ## §6 ingest_sequence / frontier 语义（#15，终稿）
 
 ### §6.1 ingest_sequence 单调性
@@ -282,16 +286,21 @@ NFKC → toLowerCase()（Unicode 默认，禁 toLocaleLowerCase）
 ### §6.2 frontier：已消化前缀水位
 
 - `dream_frontier`（meta 键，沿 v1 命名）= 单值水位 S：**seq ≤ S 的全部 Evidence 已被整理管线"考虑过"**。
-- "考虑过" ≠ "产出过"：eligibility 不合格（`excluded` / `source_deleted` / `erased`）的行被跳过但**照常计入水位**。理由：否则一条被擦证据永久卡死 frontier；擦除态是终态（`erased` 无 reactivate），跳过无回补义务。
+- "考虑过" ≠ "产出过"：eligibility 不合格（`excluded` / `source_deleted` / `erased`）的行被跳过但**照常计入水位**。理由：否则一条不合格证据永久卡死 frontier（无空洞前缀性不允许跳号），frontier 再不推进。
+- **但"跳过即无回补义务"只对终态成立，三态不可一刀切**（对抗校验批 A 序列层缺口整改）：
+  - `erased` 是**内在终态**（彻底清除墓碑，无 reactivate），其被跳过后确无回补义务——原论证只覆盖此态。
+  - `excluded`（用户排除，可撤销的产品开关）与 `source_deleted`（来源已删，来源恢复即可逆）**不是终态**。若其 `seq=N` 被跳过、frontier 越过 N 之后来源被重新纳入，naive 地"原地翻回 active"会因 §6.3 I2（只进不退）使 N 永在水位之下 = **永久漏整理（静默数据丢失）**。
+- **复活即再采集（frontier 之下不原地复活）**：`excluded` / `source_deleted` 的撤销**不得**把水位之下的旧行原地翻回 active 供整理；撤销走**再采集**——为该证据分配**新的 `ingest_sequence`（严格高于当前 frontier，§6.1 永不复用序号）**，以新行重入未来批次。旧行保留其序号与不合格态（① 类审计位）。§5 的 keyed 确定性键 + I4 幂等使再采集经 `ON CONFLICT` 收敛到同一组实体，不产生重复。此条冻结为 §6.3 的 **I6**，是水位"跳过无回补"对可逆态成立的充要前提。
 - 批次读取 = `seq ∈ (frontier, frontier + batchSize]` 按序号升序；缩批退避只缩 `batchSize`，不改变语义。空批（无新证据）不产生 run、不动水位。
 
-### §6.3 推进规则与孤儿回收（与 S4 CAS 的关系，冻结为五条不变量）
+### §6.3 推进规则与孤儿回收（与 S4 CAS 的关系，冻结为六条不变量）
 
 - **I1 原子推进**：frontier 推进、树版本推进（diff + snapshot 落库）、run 状态翻转为 `committed`，**同一 SQLite 事务**。任何失败路径三者全不动。
 - **I2 只进不退**：`frontier_after = max(frontier_before, 本批末序号)`；frontier 在任何恢复 / 回收 / 重算路径上不允许回退。
 - **I3 孤儿回收零副作用**：启动扫描把 `running` / `validating` 孤儿 run 标 `failed`——**只翻 run 状态**，不动 frontier、不动树版本、不动链（由 I1，孤儿必然没提交过任何一项）。物化视图哈希自检失配时从 diff 链重放重建（架构既定）。
 - **I4 幂等重试**：同一 frontier 区间 + 同证据集 + 同模型档 + 同管线版本 ⇒ 同 `input_fingerprint`（§6.4）；已存在 `committed` 同指纹 run ⇒ 直接 skip（沿 v1）；重算经 §5 的 keyed 确定性键收敛到同一组对象，不产生重复实体。
 - **I5 与擦除的会合**：redact 是推进树版本的结构事件（架构既定）⇒ 进行中 run 的版本 CAS 必然失败 ⇒ 重算 / 受限 rebase 走 deny 过滤，被擦内容无法经候选写回。frontier 不参与该闭环（被擦证据已按 §6.2 计入水位且不再可整理）。
+- **I6 复活即再采集（水位之下不原地复活）**：`excluded` / `source_deleted` 是可逆态；其撤销**不得**把 frontier 之下的旧行原地翻回 `active` 供整理，必须**再采集**——分配严格高于当前 frontier 的新 `ingest_sequence`，以新行重入未来批次（详见 §6.2）。旧行保留原序号与不合格态。此不变量是 §6.2"跳过无回补"对**非终态**（`erased` 之外）成立的充要前提；缺它则一条可逆态证据在水位之下被静默永久漏整理。`erased` 是内在终态，不适用本条。
 
 ### §6.4 input_fingerprint（公式冻结）
 
@@ -363,7 +372,9 @@ input_fingerprint = "f2:" + hex( SHA256( UTF8( canonical({
 3. 新增导出 `TreeDiffGenesisEventHashV2`（D3）。
 4. `hashTreeEventV2` 签名纳入 `baseVersion` 与可选 `identityChange`（恒序列化，缺省 `null`）（D4）。
 
-v2 层零接线、零落库数据，修订无迁移面。探针（32 断言基线 + 冻结新增断言）复跑记录见交付报告。
+v2 层零接线、零落库数据，修订无迁移面。
+
+**回归门兑现物**（返修批 A：原冻结以现在时声称的探针不在库，此次补齐）：逐字节探针 `packages/memory/src/memory-tree/v2/treediff-v2-probe.ts` 固化附录 A fixture + 双锚点，**46 断言基线**（§1.1 值域拒绝 12 + 错误可分类 1 + §1.2/§1.3 canonical 向量 9 + 量化 3 + 创世哨兵 2 + §2.1 tree_hash 5 + §2.2 event_hash 7 + §3/§8 正逆重放·redact 7）。由 `bun run check` 链的 `check:memory-anchors`（`scripts/checks/memoryTreeDiffProbe.mjs`，走 `bun --conditions=source` 吃 TS 源）机械复跑，锚点/canonical 失配即判退——替补退役的 `check:schemas` 对本冻结面的锁位。附录 A.2 锚点为由本参考实现复算的当前金标（原冻结的 `9e1d…`/`da8f…` 是字段值未提交、不可复算的占位，已更正）。
 
 ## 附录 A：跨版本 fixture（探针逐字节断言）
 
@@ -379,16 +390,51 @@ v2 层零接线、零落库数据，修订无迁移面。探针（32 断言基�
 
 （`Z` 排在 `a` 前 = 码元序而非字典序 / locale 序的可见证据；`-0` → `0`。）
 
-**A.2 状态与事件哈希向量**
+**A.2 状态与事件哈希向量（全字段 fixture，可纯从本文档复算）**
 
-固定双节点树（root 节点 + leaf 节点，字段值见探针 `treediff-v2-probe.ts` fixture 段；leaf `stableKey` = `concept:k2:00ff00ff00ff00ff00ff00ff00ff00ff`，commitment = `c2:` + `ab`×32）：
+固定双节点树（root + leaf），全 14 字段冻结如下；本 fixture 与探针 `treediff-v2-probe.ts` 的 `TreeDiffV2ProbeFixture` 同源。锚点 = 下列 canonical 字节的 UTF-8 `SHA256`（小写 hex），可脱离代码手工复算（对抗校验批 A 的 D1 缺口整改：原冻结只给 leaf 两字段、其余 11 字段委托给不在库的探针，无法复算）。
 
+| 字段 | root 节点 | leaf 节点 |
+| --- | --- | --- |
+| `stableKey` | `root` | `concept:k2:00ff00ff00ff00ff00ff00ff00ff00ff` |
+| `parentKey` | `null` | `root` |
+| `nodeType` | `root` | `concept` |
+| `namespace` | `root` | `concept` |
+| `subjectType` | `root` | `concept` |
+| `subjectId` | `root` | `k2:00ff00ff00ff00ff00ff00ff00ff00ff` |
+| `content.blobRef` | `null` | `0011223344556677889900aabbccddee` |
+| `content.commitment` | `c2:` + `00`×32 | `c2:` + `ab`×32 |
+| `content.redacted` | `false` | `false` |
+| `mainlineScore` | `1` | `0.5` |
+| `confidence` | `1` | `0.75` |
+| `activation` | `1` | `0.25` |
+| `firstSeenAt` | `1700000000000` | `1700000000000` |
+| `lastActiveAt` | `1700000000000` | `1700000000000` |
+| `visibilityState` | `active` | `active` |
+
+事件：`previousEventHash` = 创世哨兵（64 个 `0`），`version` 1，`baseVersion` 0，`identityChange` 缺省（恒序列化为 `null`），`ops` = `[add root, add leaf]`（保序；各 op 为 `{type:"add", before:[], after:[<节点>]}`）。
+
+**tree_hash（§2.1）**——`hashTreeStateV2` 先按 `stableKey` 码元序排序节点（`concept:…` < `root` ⇒ leaf 在前），再取域文档 canonical。被哈希 UTF-8 字节：
+
+```text
+{"domain":"velaros.memory.tree-state.v2","nodes":[{"activation":0.25,"confidence":0.75,"content":{"blobRef":"0011223344556677889900aabbccddee","commitment":"c2:abababababababababababababababababababababababababababababababab","redacted":false},"firstSeenAt":1700000000000,"lastActiveAt":1700000000000,"mainlineScore":0.5,"namespace":"concept","nodeType":"concept","parentKey":"root","stableKey":"concept:k2:00ff00ff00ff00ff00ff00ff00ff00ff","subjectId":"k2:00ff00ff00ff00ff00ff00ff00ff00ff","subjectType":"concept","visibilityState":"active"},{"activation":1,"confidence":1,"content":{"blobRef":null,"commitment":"c2:0000000000000000000000000000000000000000000000000000000000000000","redacted":false},"firstSeenAt":1700000000000,"lastActiveAt":1700000000000,"mainlineScore":1,"namespace":"root","nodeType":"root","parentKey":null,"stableKey":"root","subjectId":"root","subjectType":"root","visibilityState":"active"}]}
 ```
-tree_hash  = 9e1d6f79e331671974b64bc9fec6a195bdf27ad2ed769b9a31cd913b241e078c
-event_hash = da8f08f9f9613120632fb6b368e6812a13c847629114d18669f9f165996e2c08
-             （previousEventHash = 创世哨兵，version 1，baseVersion 0，identityChange 缺省，
-               ops = [add root, add leaf]）
+
+```text
+tree_hash = 560d5c3c9fc1be42df6366f68ca3cd45ea3536a77789c4d021dd6bfe89bab988
 ```
+
+**event_hash（§2.2）**——`ops` 保提交序（不排序）。被哈希 UTF-8 字节：
+
+```text
+{"baseVersion":0,"domain":"velaros.memory.tree-diff.v2","identityChange":null,"ops":[{"after":[{"activation":1,"confidence":1,"content":{"blobRef":null,"commitment":"c2:0000000000000000000000000000000000000000000000000000000000000000","redacted":false},"firstSeenAt":1700000000000,"lastActiveAt":1700000000000,"mainlineScore":1,"namespace":"root","nodeType":"root","parentKey":null,"stableKey":"root","subjectId":"root","subjectType":"root","visibilityState":"active"}],"before":[],"type":"add"},{"after":[{"activation":0.25,"confidence":0.75,"content":{"blobRef":"0011223344556677889900aabbccddee","commitment":"c2:abababababababababababababababababababababababababababababababab","redacted":false},"firstSeenAt":1700000000000,"lastActiveAt":1700000000000,"mainlineScore":0.5,"namespace":"concept","nodeType":"concept","parentKey":"root","stableKey":"concept:k2:00ff00ff00ff00ff00ff00ff00ff00ff","subjectId":"k2:00ff00ff00ff00ff00ff00ff00ff00ff","subjectType":"concept","visibilityState":"active"}],"before":[],"type":"add"}],"previousEventHash":"0000000000000000000000000000000000000000000000000000000000000000","version":1}
+```
+
+```text
+event_hash = db13996682f4b41248df3e3bb7b34d9cc6f3a676ce6c10b8bc58432ac89a9d1e
+```
+
+（更正记录：原冻结的 `9e1d6f79…` / `da8f08f9…` 由字段值从未提交的 fixture 得出，不可复算，本次返修作废；上列为参考实现 `DiffChain.ts` 的真实复算值，`check:memory-anchors` 门逐字节锁定。此更正仅恢复文档—代码—探针一致，**不改任何域字符串或被哈希字节布局，非 `.v2`→`.v3` 语义变更**。）
 
 ## 附录 B：诚实边界备忘（对抗校验批 A 的自认清单）
 
@@ -397,3 +443,13 @@ event_hash = da8f08f9f9613120632fb6b368e6812a13c847629114d18669f9f165996e2c08
 3. **`K_identity` / `K_match_root` 单点不可轮换**：keyring 全损时身份派生与盲索引查询能力同死——但同一事件中 DEK 亦全死（正文全失），键能力损失不是新增的失败模式；降级路径 = 全库擦除 + 重灌。
 4. **逆向重建的 `validateOps:false` 通道**：只豁免语义词表校验，strict 逐字节现场核对不豁免，且逆放产物永不落库——不构成绕过词表约束写入的口子。
 5. **单写者前提**：§6 的无空洞前缀性以数据根单写者为前提（kernel 判决既定）；该前提失效的场景（多进程）在 v2 显式出界。
+
+### 批 A blocker/major 返修处置账（2026-07-24 二轮）
+
+对抗校验批 A 五条 major 全部成立，已在正文闭合，此处留账（不是遗留缺口，是"改了什么/改在哪"的索引）：
+
+- **B-A①③ 探针不在库 + 锚点不可复算（crypto/consistency）**：原冻结以现在时声称的 `treediff-v2-probe.ts` 与"32+ 断言复跑"在库/git 全历史中从不存在，锚点 `9e1d…`/`da8f…` 的 11 个节点字段值未提交、无法复算，且所引 `check:schemas` 已同日退役 ⇒ D1 类漂移无门可拦。**处置**：① 落地探针 `treediff-v2-probe.ts`（46 断言，附录 A fixture 同源）；② 附录 A.2 补全 14 字段 fixture + 被哈希 canonical 字节，锚点更正为真实复算值 `560d…`/`db13…`，可脱离代码手工 `SHA256` 复算；③ 新增 `check:memory-anchors` 门编入 `bun run check` 链，替补 `check:schemas` 在本冻结面的锁位。密码学构造本身经批 A 独立验证健全，本组是落地/完整性缺口，非构造缺陷。
+- **B-A②④ frontier 终态前提三态一刀切（crypto/lifecycle）**：§6.2"跳过即计水位、无回补"的终态论证只覆盖 `erased`；`excluded`/`source_deleted` 是可逆态，其水位之下的复活在 I2 只进不退下永久漏整理。**处置**：§6.2 拆分三态（仅 `erased` 内在终态），冻结"复活即再采集"——可逆态撤销走再采集（新 `ingest_sequence` 高于 frontier），并升格为 §6.3 **I6** 不变量。
+- **B-A⑤ C 案重灌不携带擦除态（lifecycle）**：§5.5"全部 stable_key 从头计算"对 erased 行两个分支都不成立（存活证据重导致擦除内容复活 / 无内容行算不出键）。**处置**：§5.5 补三条——"从头计算"定义域收窄为存活行；erased 以墓碑原样转录不重派生键；重灌携带擦除 deny-set（跨库延续 crypto-shred 不变量，与 I5 同机制）压制再生成。
+
+> 上述三组更正均**不动**任何 `.v2` 域字符串或被哈希字节布局：①是文档—代码—探针一致性补齐，②④是 §6 序列层正确性补漏，⑤是 §5.5/§6.1 迁移—擦除接缝补漏。故不触发 `.v2`→`.v3` 语义版本推进。

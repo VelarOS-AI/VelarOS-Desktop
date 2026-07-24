@@ -876,7 +876,7 @@ transient
 保存具有稳定身份的长期概念：
 
 - `id`
-- `stable_key`（不可逆随机标识，不由名称派生明文）
+- `stable_key`（keyed 派生标识：HMAC(K_identity, 身份段)，确定性、由归一化身份段派生；无 K_identity 时不可逆、不可字典枚举——禁的是「明文派生哈希」而非确定性本身。配方与裁决以 docs/memory-tree-spec-freeze.md §5.1 为准，批 A 裁决见该文附录 B）
 - `concept_type`
 - `name_blob_ref` / `name_commitment` / `name_match_key`（名称密文引用、随机化承诺与等值匹配盲索引）
 - `description_blob_ref` / `description_commitment`
@@ -1173,7 +1173,7 @@ Erasure Saga 状态机与审计闭包：
 
 | 类别 | 定义 | 明文存储 | 进入备份 | 例 |
 | --- | --- | --- | --- | --- |
-| ① 纯结构 | id、时间、枚举、评分、版本、外键、不可逆随机标识 | 是 | 是 | `id`、`concept_type`、`confidence`、`stable_key`、`trust_level` |
+| ① 纯结构 | id、时间、枚举、评分、版本、外键、不可逆标识（随机或 keyed 派生，无密钥不可字典枚举） | 是 | 是 | `id`、`concept_type`、`confidence`、`stable_key`（keyed 派生，见 spec-freeze §5.1）、`trust_level` |
 | ② 等值匹配盲索引 | 密钥化不可逆哈希（HMAC，匹配密钥在 keyring），只支持等值查找，无法还原原文 | 是（不可逆） | 是 | `name_match_key`、`alias_match_key`、`scope_match_key` |
 | ③ 语义正文 | 一切可能承载用户内容的文本与结构化值：blob 密文引用 + 随机化承诺 | 否 | 密文随 blobs 进备份 | `*_blob_ref` / `*_commitment`（名称、描述、别名、标题、摘要、value、身份陈述、主线） |
 | ④ 派生投影 | 从 ①②③ 可完整重建的索引与视图 | 是（在加密的 index generation 内） | 否 | FTS、向量行、`memory_tree_nodes` 展示文本、checkpoint cache |

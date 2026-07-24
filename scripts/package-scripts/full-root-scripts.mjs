@@ -54,7 +54,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 velaros-browser 仓
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 velaros-kernel(K2)。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:memory-anchors && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 已随 kernel 簇拆至 sibling 仓 velaros-kernel(2026-07-24 K2),该仓自持门禁。
@@ -85,6 +85,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
+  // 记忆树 v2 canonical/双哈希逐字节回归门(替补退役的 check:schemas 对记忆树冻结面的锁):
+  // 复跑 treediff-v2-probe.ts 的 46 断言,锚点/canonical 失配即判退。走 bun 吃 TS 源
+  // (DiffChain.ts 依赖 @velaros/core 源条件解析)。规范 docs/memory-tree-spec-freeze.md 附录 A。
+  ['check:memory-anchors', 'bun --conditions=source scripts/checks/memoryTreeDiffProbe.mjs'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],
