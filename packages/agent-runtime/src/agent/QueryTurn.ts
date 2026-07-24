@@ -1,10 +1,11 @@
-import type { LanguageModel, ModelMessage, TextStreamPart, ToolSet } from 'ai'
+import type { LanguageModel, ModelMessage, ToolSet } from 'ai'
 
-import { isEmpty, isNotNull, isNull,isPresent, toNullable } from '@velaros/core'
+import { isEmpty, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentEvent,
+  AppLocale,
   ChatRuntimeEvent,
   ModelRequestOptions,
   ReasoningLanguagePreference,
@@ -28,12 +29,11 @@ import {
 import {
   buildKernelContextEpoch,
   buildKernelPrefixShape,
-  completeProviderTurnSnapshot,
+  emitCompletedProviderTurnSnapshot,
   type KernelContextEpochGuardLike,
   KernelPrefixShapeTracker,
   ProviderTurnEventReducer,
   type ProviderTurnSnapshot,
-  type ProviderTurnUsage,
   recordKernelContextEpochDiagnostic,
   recordKernelPrefixShapeDiagnostic,
   type ToolSpanOpener,
@@ -45,8 +45,6 @@ import {
 } from '../tools'
 import { ToolExecutor, type ToolExecutorEvents } from '../tools'
 
-import { readGeneratedFilePayload, readSourcePayload } from './stream/generated-artifacts'
-import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 import {
   compileProviderSendRequest,
   type ContextAttentionSessionRegistry,
@@ -56,24 +54,17 @@ import {
 import {
   type AgentHistoryToolContext,
   type AgentTurnHistoryHelper,
-  type AssistantContentPart,
   createInternalFollowUpMessage,
 } from './history'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
 import {
-  AgentStreamDiagnosticHelper,
-  applyProviderToolInputStreamPart,
-  buildEmptyAssistantStreamError,
-  buildToolInputReadyMetadata,
-  parseRecoverableProviderToolInputDraft,
-  type ProviderToolInputDraft,
-  readNextStreamPartWithIdleTimeout,
-  returnStreamIteratorQuietly,
-  shouldRecoverEmptyStreamAsContextPressure,
-  type StreamDiagnostics,
-  summarizeProviderToolInputDraft,
-  takeProviderToolInputDraftForFinalCall,
+  buildOutputTruncationContinuationPrompt,
+  type InterruptedStreamPartial,
+  isOutputTruncationError,
+  StreamConsumer,
+  type StreamConsumerEvents,
+  type StreamConsumerTurnState,
 } from './stream'
 
 type QueryTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
@@ -82,6 +73,8 @@ type QueryTurnToolContext = ToolExecutionPolicyContext &
   AgentHistoryToolContext & {
     abortSignal: AbortSignal
     sessionId?: string
+    /** 非可展示响应兜底文案的语言；缺省时 StreamConsumer 回落 zh-CN。 */
+    locale?: AppLocale
     contextPayloadStore?: ContextPayloadStore
   }
 
@@ -168,12 +161,8 @@ export interface QueryTurnResult {
   requestFingerprint?: LooseOptional<string>
 }
 
-interface QueryInterruptedStreamPartial {
-  assistantContent: AssistantContentPart[]
-  hasPendingToolCalls: boolean
-}
-
 const MaxQueryStreamContinuationRecoveryAttempts = 1
+const MaxQueryOutputTruncationRecoveryAttempts = 2
 
 /**
  * 子智能体和团队执行单元使用的非交互式单轮调用工具。
@@ -185,11 +174,17 @@ const MaxQueryStreamContinuationRecoveryAttempts = 1
  *   2. 工具结果直接在本轮内追加进历史，调用方不需要再单独追加工具结果。
  *
  * 用量遥测里 `turn: null` 也是这个原因：子智能体没有面向界面的轮次计数轴。
+ *
+ * 流消费单脑化（S1）：本类**不再自带流消费状态机**——那份内联复制曾漂移出 4 处缺陷侧行为
+ * （不过滤 DSML 泄漏标记 / 不抽内联 <think> / 工具入参硬 cast 放行 / locale 写死 zh-CN）。
+ * 现统一走 {@link StreamConsumer}（全内核唯一流消费引擎），本类只保留子 Agent 独有的装配：
+ * turn:null 轴语义、UI 投影按 events 装配面收敛、空流来源标签 'query'。
  */
 class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext> {
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private readonly executionPolicy: ToolExecutionPolicy
-  private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
+  /** 逐块消费 fullStream 的唯一引擎（与 StreamTurn 共用同一实现）。 */
+  private readonly streamConsumerHelper: StreamConsumer
   private readonly requestCompiler: ProviderRequestCompiler
   private readonly log = logRuntime.tag('QueryTurn')
   private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'query')
@@ -203,27 +198,28 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
+    this.streamConsumerHelper = new StreamConsumer(toolRegistry)
     this.requestCompiler = new ProviderRequestCompiler(this.contextAttentionSessions)
   }
 
   public async executeQueryTurn(
     args: ExecuteQueryTurnArgs<TToolContext>
   ): Promise<QueryTurnResult> {
-    const turnState = {
-      hasVisibleOutput: false,
-      hasToolUse: false,
-    }
-    let continuationRecoveries = 0
+    // turnState 每次尝试整体新建（同 StreamTurn S7 纪律）：连接重试/续写恢复后不带失败尝试的
+    // usage 残留；hasVisibleOutput/hasToolUse 由 activeTurnState 指针实时反映当前尝试。
+    let activeTurnState: Nullable<StreamConsumerTurnState> = null
+    let connectionContinuationRecoveries = 0
+    let outputTruncationRecoveries = 0
     let preservedText = ''
 
     while (true) {
-      const interrupted = { partial: null as Nullable<QueryInterruptedStreamPartial> }
+      const interrupted = { partial: null as Nullable<InterruptedStreamPartial> }
       try {
         const result = await this.connectionRetryHelper.runWithConnectionRetry(
           () => {
-            turnState.hasVisibleOutput = false
-            turnState.hasToolUse = false
             interrupted.partial = null
+            const turnState = this.createTurnState(args)
+            activeTurnState = turnState
             return this.executeStreamingQueryTurn(args, turnState, (partial) => {
               interrupted.partial = partial
             })
@@ -232,8 +228,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             phase: 'query',
             turn: null,
             abortSignal: args.toolContext.abortSignal,
-            hasVisibleOutput: () => turnState.hasVisibleOutput,
-            hasToolUse: () => turnState.hasToolUse,
+            hasVisibleOutput: () => !!activeTurnState?.hasVisibleOutput,
+            hasToolUse: () => !!activeTurnState?.hasToolUse,
             onRetry: (_error, attempt) => {
               args.events?.emitRuntime(
                 ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
@@ -244,22 +240,36 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         return preservedText ? { ...result, text: `${preservedText}${result.text}` } : result
       } catch (error) {
         const partial = interrupted.partial
+        const appError = AppError.from(error)
+        const outputWasTruncated = isOutputTruncationError(appError)
+        const recoveryAttempts = outputWasTruncated
+          ? outputTruncationRecoveries
+          : connectionContinuationRecoveries
         if (
           !this.shouldRecoverInterruptedStream(
             error,
             args,
-            turnState,
+            activeTurnState,
             partial,
-            continuationRecoveries
+            recoveryAttempts,
+            outputWasTruncated
           )
         ) {
           throw error
         }
 
-        continuationRecoveries += 1
+        if (outputWasTruncated) {
+          outputTruncationRecoveries += 1
+        } else {
+          connectionContinuationRecoveries += 1
+        }
+        const maxAttempts = outputWasTruncated
+          ? MaxQueryOutputTruncationRecoveryAttempts
+          : MaxQueryStreamContinuationRecoveryAttempts
         const appendedAssistant = this.appendInterruptedStreamRecoveryMessages(
           args.history,
-          partial
+          partial,
+          outputWasTruncated ? 'output-truncation' : 'connection'
         )
         preservedText += partial.assistantContent
           .filter((part) => part.type === 'text')
@@ -267,20 +277,24 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           .join('')
         args.events?.emitRuntime(
           ChatRuntimeEvents.reconnecting(
-            continuationRecoveries,
-            MaxQueryStreamContinuationRecoveryAttempts
+            outputWasTruncated ? outputTruncationRecoveries : connectionContinuationRecoveries,
+            maxAttempts
           )
         )
         this.log.warn(
-          'model query stream interrupted after partial output, requesting continuation',
+          outputWasTruncated
+            ? 'sub-agent model output truncated after partial output, requesting continuation'
+            : 'model query stream interrupted after partial output, requesting continuation',
           {
             turn: toNullable(args.turn),
             model: args.model,
-            recoveryAttempt: continuationRecoveries,
+            recoveryAttempt: outputWasTruncated
+              ? outputTruncationRecoveries
+              : connectionContinuationRecoveries,
             assistantContentParts: partial.assistantContent.length,
             appendedAssistant,
             hasPendingToolCalls: partial.hasPendingToolCalls,
-            code: AppError.from(error).code,
+            code: appError.code,
           }
         )
       }
@@ -289,11 +303,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
 
   private async executeStreamingQueryTurn(
     args: ExecuteQueryTurnArgs<TToolContext>,
-    turnState: {
-      hasVisibleOutput: boolean
-      hasToolUse: boolean
-    },
-    onInterruptedPartial?: (partial: QueryInterruptedStreamPartial) => void
+    turnState: StreamConsumerTurnState,
+    onInterruptedPartial?: (partial: InterruptedStreamPartial) => void
   ): Promise<QueryTurnResult> {
     const startedAt = Date.now()
     let didLogTurnEnd = false
@@ -413,8 +424,6 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         current: contextEpochClaim ? true : undefined,
       })
       if (contextEpochClaim) args.contextEpochGuard?.assertCurrent(contextEpochClaim)
-      const activeProviderTurnReducer = providerTurnReducer
-      const allocateToolCallId = createProviderTurnToolCallIdAllocator()
       const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>(
         applyModelRequestPolicy(
           {
@@ -457,286 +466,33 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           toolSpanOpener: args.toolSpanOpener,
         }
       )
-      const assistantContent: AssistantContentPart[] = []
-      let currentText = ''
-      let accumulatedText = ''
-      let pendingRawTextFallback = ''
-      let hasTextOutput = false
-      const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
-      const pendingToolInputDrafts = new Map<string, ProviderToolInputDraft>()
-      const appendQueryText = (text: string): void => {
-        if (!text) return
 
-        currentText += text
-        accumulatedText += text
-        turnState.hasVisibleOutput = true
-        activeProviderTurnReducer.apply({ type: 'assistant-text-delta', text })
-        if (args.streamTextDeltas) {
-          args.events?.emitTextDelta?.(text)
+      // 流消费单脑化：整段 fullStream 消费交给唯一引擎 StreamConsumer。DSML 泄漏标记过滤、
+      // 内联 <think> 抽取、工具入参校验（非法入参拒绝而非硬 cast 放行）、非可展示兜底 locale、
+      // 空流/截断续写抗体全在引擎里，与主 Agent 逐字一致。子 Agent 装配面差异只有三点：
+      // turn:null（consumer turnState）、UI 投影经 events 装配面收敛、空流来源标签 'query'。
+      const assistantContent = await this.streamConsumerHelper.consumeAssistantStream(
+        stream.fullStream,
+        turnState,
+        {
+          abortSignal: args.toolContext.abortSignal,
+          executor,
+          events: this.createStreamConsumerEvents(args),
+          idleStallTimeoutMs: toOptional(args.idleStallTimeoutMs),
+          model: args.model,
+          contextPressure: {
+            percent: compiledRequest.estimate.percent,
+            usableContextWindow: compiledRequest.estimate.usableContextWindow,
+          },
+          requestFingerprint: compiledRequest.requestFingerprint,
+          contextEpochClaim,
+          contextEpochGuard: args.contextEpochGuard,
+          providerTurnReducer,
+          toolContext: { locale: toOptional(args.toolContext.locale) },
+          emptyStreamSource: 'query',
+          onInterruptedPartial,
         }
-      }
-      const flushPendingRawTextFallback = (): void => {
-        if (hasTextOutput || !pendingRawTextFallback) return
-
-        hasTextOutput = true
-        appendQueryText(pendingRawTextFallback)
-        pendingRawTextFallback = ''
-      }
-      const recoverStreamedToolInputDrafts = (): void => {
-        if (pendingToolInputDrafts.size === 0) return
-
-        for (const draft of [...pendingToolInputDrafts.values()]) {
-          const input = parseRecoverableProviderToolInputDraft(draft, {
-            model: args.model,
-            turn: args.turn,
-          })
-          if (!input) continue
-
-          flushPendingRawTextFallback()
-          if (currentText) {
-            assistantContent.push({ type: 'text', text: currentText })
-            currentText = ''
-          }
-
-          pendingToolInputDrafts.delete(draft.id)
-          turnState.hasVisibleOutput = true
-          turnState.hasToolUse = true
-          assistantContent.push({
-            type: 'tool-call',
-            toolCallId: draft.id,
-            toolName: draft.toolName,
-            input,
-          })
-          activeProviderTurnReducer.apply({
-            type: 'tool-started',
-            toolCallId: draft.id,
-            toolName: draft.toolName,
-            args: input,
-          })
-          args.events?.emitToolStart?.({
-            toolCallId: draft.id,
-            toolName: draft.toolName,
-            args: input,
-            categoryId: this.executionPolicy.getToolCategoryId(draft.toolName) || undefined,
-          })
-          args.events?.emitToolMetadata?.({
-            toolCallId: draft.id,
-            metadata: buildToolInputReadyMetadata(draft.inputText),
-            timestamp: Date.now(),
-          })
-          executor.enqueue(
-            draft.id,
-            draft.toolName,
-            input,
-            this.executionPolicy.resolveConcurrencySafe(draft.toolName, input)
-          )
-        }
-      }
-
-      const streamIterator = stream.fullStream[Symbol.asyncIterator]()
-      let shouldReturnStreamIterator = false
-      try {
-        while (true) {
-          const next = await this.readNextStreamPart(
-            streamIterator,
-            args,
-            compiledRequest.requestFingerprint
-          )
-          if (next.done) {
-            shouldReturnStreamIterator =
-              args.toolContext.abortSignal.aborted && shouldReturnStreamIterator
-            break
-          }
-
-          shouldReturnStreamIterator = true
-          const chunk = next.value
-          if (args.toolContext.abortSignal.aborted) {
-            break
-          }
-
-          if (contextEpochClaim) args.contextEpochGuard?.assertCurrent(contextEpochClaim)
-          const part = chunk
-          this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
-
-          if (part.type === 'text-delta') {
-            hasTextOutput = !!part.text || hasTextOutput
-            appendQueryText(part.text)
-            continue
-          }
-
-          if (part.type === 'reasoning-delta') {
-            // thinking model 的推理 delta：按 listener 是否注册决定是否投影到 UI/调试面板，
-            // 但要无条件累积进 assistantContent，否则 history 里只有最终答案、
-            // 失败重放/审计时无法复盘"模型当时是怎么想的"。
-            assistantContent.push({ type: 'reasoning', text: part.text })
-            providerTurnReducer.apply({
-              type: 'assistant-reasoning-delta',
-              text: part.text,
-            })
-            args.events?.emitReasoningDelta?.({
-              id: part.id,
-              text: part.text,
-            })
-            continue
-          }
-
-          const generatedFile = readGeneratedFilePayload(part)
-          if (generatedFile) {
-            turnState.hasVisibleOutput = true
-            args.events?.emitGeneratedFile?.(generatedFile)
-            continue
-          }
-
-          const source = readSourcePayload(part)
-          if (source) {
-            args.events?.emitSource?.(source)
-            continue
-          }
-
-          if (part.type === 'raw') {
-            const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
-              part.rawValue
-            )
-            if (reasoningText) {
-              diagnostics.rawReasoningChars += reasoningText.length
-              assistantContent.push({ type: 'reasoning', text: reasoningText })
-              providerTurnReducer.apply({
-                type: 'assistant-reasoning-delta',
-                text: reasoningText,
-              })
-              args.events?.emitReasoningDelta?.({
-                id: 'query-raw-reasoning',
-                text: reasoningText,
-              })
-            }
-            const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
-              part.rawValue
-            )
-            diagnostics.rawVisibleChars += visibleText.length
-            pendingRawTextFallback += visibleText
-            continue
-          }
-
-          if (part.type === 'error') {
-            throw AppError.from(part.error)
-          }
-
-          if (part.type === 'abort') {
-            throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
-          }
-
-          if (
-            applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
-              model: args.model,
-              turn: args.turn,
-              markVisibleOutput: () => {
-                turnState.hasVisibleOutput = true
-              },
-              resolveToolName: (toolName) =>
-                this.executionPolicy.resolveCanonicalToolName(toolName),
-            })
-          ) {
-            continue
-          }
-
-          if (part.type !== 'tool-call') {
-            continue
-          }
-
-          flushPendingRawTextFallback()
-
-          if (currentText) {
-            assistantContent.push({ type: 'text', text: currentText })
-            currentText = ''
-          }
-
-          const input = (part.input ?? {}) as Record<string, unknown>
-          const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
-          const toolCallId = allocateToolCallId(part.toolCallId)
-          const streamedInput = takeProviderToolInputDraftForFinalCall(pendingToolInputDrafts, {
-            toolCallId: part.toolCallId,
-            toolName,
-            model: args.model,
-            turn: args.turn,
-          })
-          turnState.hasVisibleOutput = true
-          turnState.hasToolUse = true
-          assistantContent.push({
-            type: 'tool-call',
-            toolCallId,
-            toolName,
-            input,
-          })
-          providerTurnReducer.apply({
-            type: 'tool-started',
-            toolCallId,
-            toolName,
-            args: input,
-          })
-          args.events?.emitToolStart?.({
-            toolCallId,
-            toolName,
-            args: input,
-            categoryId: this.executionPolicy.getToolCategoryId(toolName) || undefined,
-          })
-          if (streamedInput) {
-            args.events?.emitToolMetadata?.({
-              toolCallId,
-              metadata: buildToolInputReadyMetadata(streamedInput.inputText),
-              timestamp: Date.now(),
-            })
-          }
-          executor.enqueue(
-            toolCallId,
-            toolName,
-            input,
-            this.executionPolicy.resolveConcurrencySafe(toolName, input)
-          )
-        }
-      } catch (error) {
-        flushPendingRawTextFallback()
-        if (currentText) {
-          assistantContent.push({ type: 'text', text: currentText })
-          currentText = ''
-        }
-        const hasPendingToolCalls = pendingToolInputDrafts.size > 0
-        if (!isEmpty(assistantContent) || hasPendingToolCalls) {
-          onInterruptedPartial?.({
-            assistantContent: assistantContent.map((part) => ({ ...part })),
-            hasPendingToolCalls,
-          })
-        }
-        throw error
-      } finally {
-        if (shouldReturnStreamIterator) {
-          await returnStreamIteratorQuietly(streamIterator, 'query-stream')
-        }
-      }
-
-      flushPendingRawTextFallback()
-
-      if (currentText) {
-        assistantContent.push({ type: 'text', text: currentText })
-        currentText = ''
-      }
-
-      recoverStreamedToolInputDrafts()
-
-      if (pendingToolInputDrafts.size > 0) {
-        throw new AppError(
-          'MODEL_STREAM_INTERRUPTED',
-          '模型流在工具参数生成完成后、工具调用可执行前结束，已中止本轮请求。',
-          undefined,
-          {
-            source: 'stream-tool-input',
-            turn: toNullable(args.turn),
-            model: args.model,
-            pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) =>
-              summarizeProviderToolInputDraft(draft)
-            ),
-          }
-        )
-      }
+      )
 
       // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
       if (args.toolContext.abortSignal.aborted) {
@@ -750,71 +506,6 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         return { hasToolUse: false, text: '' }
       }
 
-      if (!turnState.hasVisibleOutput && !turnState.hasToolUse) {
-        if (diagnostics.totalChunks > 0) {
-          if (
-            shouldRecoverEmptyStreamAsContextPressure(diagnostics, {
-              percent: compiledRequest.estimate.percent,
-              usableContextWindow: compiledRequest.estimate.usableContextWindow,
-            })
-          ) {
-            this.log.warn('query stream empty under high context pressure', {
-              turn: toNullable(args.turn),
-              model: args.model,
-              diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
-              contextPressure: {
-                percent: compiledRequest.estimate.percent,
-                usableContextWindow: compiledRequest.estimate.usableContextWindow,
-              },
-            })
-            this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
-            throw buildEmptyAssistantStreamError({
-              diagnostics,
-              contextPressure: {
-                percent: compiledRequest.estimate.percent,
-                usableContextWindow: compiledRequest.estimate.usableContextWindow,
-              },
-              requestFingerprint: compiledRequest.requestFingerprint,
-              source: 'query',
-              turn: toNullable(args.turn),
-            })
-          }
-
-          const fallbackText = this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
-            diagnostics,
-            'zh-CN'
-          )
-          this.log.warn('query stream completed without displayable output', {
-            turn: toNullable(args.turn),
-            model: args.model,
-            diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
-          })
-          this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
-          throw buildEmptyAssistantStreamError({
-            diagnostics,
-            contextPressure: {
-              percent: compiledRequest.estimate.percent,
-              usableContextWindow: compiledRequest.estimate.usableContextWindow,
-            },
-            fallbackText,
-            requestFingerprint: compiledRequest.requestFingerprint,
-            source: 'query',
-            turn: toNullable(args.turn),
-          })
-        }
-
-        throw buildEmptyAssistantStreamError({
-          diagnostics,
-          contextPressure: {
-            percent: compiledRequest.estimate.percent,
-            usableContextWindow: compiledRequest.estimate.usableContextWindow,
-          },
-          requestFingerprint: compiledRequest.requestFingerprint,
-          source: 'query',
-          turn: toNullable(args.turn),
-        })
-      }
-
       this.log.info('model query turn end', {
         turn: toNullable(args.turn),
         status: 'completed',
@@ -826,23 +517,20 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
 
       if (turnState.hasToolUse) {
         await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
-      }
-
-      this.recordAbnormalFinishReasonDiagnostic(diagnostics, providerTurnReducer)
-      this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
-      if (!turnState.hasToolUse) {
+      } else {
         this.emitProviderTurnSnapshot(args, providerTurnReducer)
       }
 
       return {
         hasToolUse: turnState.hasToolUse,
-        text: accumulatedText,
-        inputTokens: diagnostics.inputTokens,
-        // 观测富化（#37 阶段 C 片 2）：与 StreamTurnResult 同款，从 stream diagnostics + 请求指纹取。
-        outputTokens: diagnostics.outputTokens,
-        costUsd: diagnostics.costUsd,
-        finishReason: toNullable(diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0]),
-        requestFingerprint: toNullable(compiledRequest.requestFingerprint.id),
+        text: turnState.accumulatedText,
+        inputTokens: toNullable(turnState.inputTokens),
+        // 观测富化（#37 阶段 C 片 2）：与 StreamTurnResult 同款，StreamConsumer 从 stream
+        // diagnostics + 请求指纹写入 turnState，此处原样回传。
+        outputTokens: toNullable(turnState.outputTokens),
+        costUsd: toNullable(turnState.costUsd),
+        finishReason: toNullable(turnState.finishReason),
+        requestFingerprint: toNullable(turnState.requestFingerprint),
       }
     } catch (error) {
       if (!didLogTurnEnd) {
@@ -857,28 +545,48 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     }
   }
 
+  private createTurnState(args: ExecuteQueryTurnArgs<TToolContext>): StreamConsumerTurnState {
+    return {
+      turn: toNullable(args.turn),
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    }
+  }
+
   private shouldRecoverInterruptedStream(
     error: unknown,
     args: ExecuteQueryTurnArgs<TToolContext>,
-    turnState: { hasVisibleOutput: boolean; hasToolUse: boolean },
-    partial: Nullable<QueryInterruptedStreamPartial>,
-    recoveryAttempts: number
-  ): partial is QueryInterruptedStreamPartial {
+    turnState: Nullable<StreamConsumerTurnState>,
+    partial: Nullable<InterruptedStreamPartial>,
+    recoveryAttempts: number,
+    outputWasTruncated: boolean
+  ): partial is InterruptedStreamPartial {
     if (!partial || args.toolContext.abortSignal.aborted) return false
-    if (recoveryAttempts >= MaxQueryStreamContinuationRecoveryAttempts) return false
     // 已接受的 tool call 可能已经产生副作用且没有完整 tool-result，不能自动重放。
-    if (turnState.hasToolUse) return false
+    if (turnState?.hasToolUse) return false
     if (isEmpty(partial.assistantContent) && !partial.hasPendingToolCalls) return false
+    if (outputWasTruncated) return recoveryAttempts < MaxQueryOutputTruncationRecoveryAttempts
+    if (recoveryAttempts >= MaxQueryStreamContinuationRecoveryAttempts) return false
     return this.connectionRetryHelper.isTransientConnectionError(AppError.from(error))
   }
 
   private appendInterruptedStreamRecoveryMessages(
     history: ModelMessage[],
-    partial: QueryInterruptedStreamPartial
+    partial: InterruptedStreamPartial,
+    reason: 'connection' | 'output-truncation'
   ): boolean {
     const beforeLength = history.length
     this.turnHistoryHelper.appendAssistantMessage(history, partial.assistantContent)
     const appendedAssistant = history.length > beforeLength
+
+    if (reason === 'output-truncation') {
+      history.push(
+        createInternalFollowUpMessage(buildOutputTruncationContinuationPrompt(appendedAssistant))
+      )
+      return appendedAssistant
+    }
+
     const lines = [
       'The previous sub-agent response stream was interrupted by a transient provider connection failure.',
     ]
@@ -897,85 +605,6 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     return appendedAssistant
   }
 
-  private emitUsageTelemetry(
-    diagnostics: StreamDiagnostics,
-    args: ExecuteQueryTurnArgs<TToolContext>,
-    providerTurnReducer?: ProviderTurnEventReducer
-  ): void {
-    const hasProviderUsage =
-      isNotNull(diagnostics.inputTokens) ||
-      isNotNull(diagnostics.outputTokens) ||
-      isNotNull(diagnostics.totalTokens) ||
-      isNotNull(diagnostics.reasoningTokens) ||
-      isNotNull(toNullable(diagnostics.cacheReadInputTokens)) ||
-      isNotNull(toNullable(diagnostics.cacheWriteInputTokens)) ||
-      isNotNull(diagnostics.costUsd)
-
-    if (!hasProviderUsage) return
-
-    const usage: ProviderTurnUsage = {}
-    if (isPresent(diagnostics.inputTokens)) {
-      usage.inputTokens = diagnostics.inputTokens
-    }
-    if (isPresent(diagnostics.outputTokens)) {
-      usage.outputTokens = diagnostics.outputTokens
-    }
-    if (isPresent(diagnostics.totalTokens)) {
-      usage.totalTokens = diagnostics.totalTokens
-    }
-    providerTurnReducer?.apply({
-      type: 'usage',
-      ...usage,
-    })
-
-    args.events?.emitRuntime(
-      ChatRuntimeEvents.usageTelemetry({
-        turn: null,
-        model: args.model,
-        inputTokens: diagnostics.inputTokens,
-        outputTokens: diagnostics.outputTokens,
-        visibleOutputTokens: diagnostics.visibleOutputTokens,
-        totalTokens: diagnostics.totalTokens,
-        reasoningTokens: diagnostics.reasoningTokens,
-        cachedInputTokens: diagnostics.cachedInputTokens,
-        cacheReadInputTokens: diagnostics.cacheReadInputTokens,
-        cacheWriteInputTokens: diagnostics.cacheWriteInputTokens,
-        costUsd: diagnostics.costUsd,
-        source: isNull(diagnostics.costUsd) ? 'provider' : 'gateway-cost',
-        confidence: 'high',
-      })
-    )
-  }
-
-  private recordAbnormalFinishReasonDiagnostic(
-    diagnostics: StreamDiagnostics,
-    providerTurnReducer?: ProviderTurnEventReducer
-  ): void {
-    const diagnostic = this.streamDiagnosticHelper.buildAbnormalFinishReasonDiagnostic(diagnostics)
-    if (!diagnostic) return
-
-    providerTurnReducer?.apply({
-      type: 'diagnostic',
-      ...diagnostic,
-    })
-  }
-
-  private readNextStreamPart(
-    iterator: AsyncIterator<TextStreamPart<ToolSet>>,
-    args: ExecuteQueryTurnArgs<TToolContext>,
-    requestFingerprint: unknown
-  ): Promise<IteratorResult<TextStreamPart<ToolSet>>> {
-    return readNextStreamPartWithIdleTimeout(iterator, {
-      abortSignal: args.toolContext.abortSignal,
-      idleStallTimeoutMs: args.idleStallTimeoutMs,
-      model: args.model,
-      requestFingerprint,
-      source: 'query-idle-stall',
-      timerName: 'QueryTurn.idleStall',
-      turn: toNullable(args.turn),
-    })
-  }
-
   private createToolExecutorEvents(args: ExecuteQueryTurnArgs<TToolContext>): ToolExecutorEvents {
     return {
       emitRuntime: (event) => args.events?.emitRuntime?.(event),
@@ -984,6 +613,28 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       emitToolProgress: (payload) => args.events?.emitToolProgress?.(payload),
       emitToolMetadata: (payload) => args.events?.emitToolMetadata?.(payload),
       emitToolDone: (payload) => args.events?.emitToolDone?.(payload),
+    }
+  }
+
+  /**
+   * 把子 Agent 的 {@link QueryTurnEvents} 装配成 StreamConsumer 的 {@link StreamConsumerEvents}。
+   * 这一层就是「是否投影 UI」的装配面：文本增量只在 streamTextDeltas 打开时才投影（其余转发到
+   * 可选监听器，缺省 no-op）；reducer 累积与 turnState 更新在引擎内无条件发生，不受投影开关影响。
+   */
+  private createStreamConsumerEvents(
+    args: ExecuteQueryTurnArgs<TToolContext>
+  ): StreamConsumerEvents {
+    const events = args.events
+    return {
+      emitRuntime: (event) => events?.emitRuntime?.(event),
+      emitReasoningDelta: (payload) => events?.emitReasoningDelta?.(payload),
+      emitTextDelta: (text) => {
+        if (args.streamTextDeltas) events?.emitTextDelta?.(text)
+      },
+      emitGeneratedFile: (payload) => events?.emitGeneratedFile?.(payload),
+      emitSource: (payload) => events?.emitSource?.(payload),
+      emitToolStart: (payload) => events?.emitToolStart?.(payload),
+      emitToolMetadata: (payload) => events?.emitToolMetadata?.(payload),
     }
   }
 
@@ -1001,27 +652,12 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     reducer?: ProviderTurnEventReducer,
     options: { requirePendingTools?: boolean } = {}
   ): void {
-    if (!reducer || !args.onProviderTurnSnapshot) return
-    if (
-      options.requirePendingTools &&
-      isEmpty(reducer.pendingToolCallIds()) &&
-      !reducer.hasDiagnostics()
-    )
-      return
-
-    try {
-      const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
-      if (!isEmpty(completion.interruptedToolCallIds)) {
-        this.log.warn('provider turn snapshot interrupted pending tools', {
-          toolCallIds: completion.interruptedToolCallIds,
-        })
-      }
-      args.onProviderTurnSnapshot(completion.snapshot)
-    } catch (error) {
-      this.log.warn('provider turn snapshot completion failed', {
-        error: AppError.getMessage(error),
-      })
-    }
+    emitCompletedProviderTurnSnapshot({
+      reducer,
+      onSnapshot: args.onProviderTurnSnapshot,
+      requirePendingTools: options.requirePendingTools,
+      log: this.log,
+    })
   }
 }
 

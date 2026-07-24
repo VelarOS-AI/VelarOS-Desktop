@@ -1,4 +1,5 @@
 import { isEmpty,isPresent, toNullable } from '@velaros/core'
+import { AppError } from '@velaros/core/error'
 export type ProviderTurnStatus = 'pending' | 'completed'
 export type ProviderTurnToolStatus = 'pending' | 'succeeded' | 'failed'
 
@@ -350,5 +351,53 @@ export function completeProviderTurnSnapshot(
       snapshot: reducer.completeWithInterruptedPendingTools(options.interruptedToolError),
       interruptedToolCallIds,
     }
+  }
+}
+
+export interface EmitCompletedProviderTurnSnapshotInput {
+  reducer: LooseOptional<ProviderTurnEventReducer>
+  onSnapshot: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
+  /**
+   * 仅当回合有未收敛工具或诊断时才发（错误/中止分支用）；缺省无条件发（正常收敛分支用）。
+   */
+  requirePendingTools?: boolean
+  /** 调用方的作用域日志（StreamTurn / QueryTurn 各带自己的 tag）。 */
+  log: ProviderTurnSnapshotLog
+}
+
+interface ProviderTurnSnapshotLog {
+  warn(message: string, data?: Record<string, unknown>): void
+}
+
+/**
+ * provider 回合快照的**单源发射器**：把 reducer 收敛成 {@link ProviderTurnSnapshot} 并交给 onSnapshot。
+ * 此前 StreamTurn / QueryTurn 各抄一份逐字相同的收敛+发射+吞错逻辑（三胞胎之二），此处收口——
+ * pending-tools 中断诊断与快照失败隔离（快照 bug 绝不冒泡进回合主路）一处表达，连告警文案也收敛为
+ * 单源。返回是否真的发出了快照。
+ */
+export function emitCompletedProviderTurnSnapshot(
+  input: EmitCompletedProviderTurnSnapshotInput
+): boolean {
+  const { reducer, onSnapshot, log } = input
+  if (!reducer || !onSnapshot) return false
+  if (
+    input.requirePendingTools &&
+    isEmpty(reducer.pendingToolCallIds()) &&
+    !reducer.hasDiagnostics()
+  )
+    return false
+
+  try {
+    const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
+    if (!isEmpty(completion.interruptedToolCallIds)) {
+      log.warn('provider turn snapshot interrupted pending tools', {
+        toolCallIds: completion.interruptedToolCallIds,
+      })
+    }
+    onSnapshot(completion.snapshot)
+    return true
+  } catch (error) {
+    log.warn('provider turn snapshot completion failed', { error: AppError.getMessage(error) })
+    return false
   }
 }

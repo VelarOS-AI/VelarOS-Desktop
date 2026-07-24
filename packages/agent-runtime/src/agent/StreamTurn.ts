@@ -23,7 +23,7 @@ import {
 import {
   buildKernelContextEpoch,
   buildKernelPrefixShape,
-  completeProviderTurnSnapshot,
+  emitCompletedProviderTurnSnapshot,
   type KernelContextEpochGuardLike,
   KernelPrefixShapeTracker,
   ProviderTurnEventReducer,
@@ -250,7 +250,11 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   public async executeStreamTurn(
     args: ExecuteStreamTurnArgs<TToolContext>
   ): Promise<StreamTurnResult> {
-    const turnState = this.createTurnState(args.turn)
+    // S7：turnState 每次尝试**整体新建**。旧实现只重置 8 个字段中的 3 个（hasToolUse /
+    // accumulatedText / hasVisibleOutput），连接重试后一次失败尝试残留的 inputTokens /
+    // outputTokens / costUsd / finishReason / requestFingerprint 会污染成功尝试的 span 记账
+    // （usage 门在无 provider usage 时提前返回、不清残留）。整体新建 = 零残留。
+    let turnState = this.createTurnState(args.turn)
     const startedAt = Date.now()
     let didLogTurnEnd = false
     let providerTurnReducer: LooseOptional<ProviderTurnEventReducer> = null
@@ -270,7 +274,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
             async () => {
               const requestAbortScope = createLinkedAbortScope(args.abortSignal)
-              this.resetTurnState(turnState)
+              // 每次尝试整体新建 turnState（S7），彻底消除失败尝试的 usage 残留。
+              turnState = this.createTurnState(args.turn)
               try {
                 requestAbortScope.signal.throwIfAborted()
                 // TODO[主链路-41]: 本轮真正发起 LLM 流式请求；system/history/tools/model 都在这里交给统一请求层，重试边界由 AgentConnectionRetryHelper 控制。
@@ -633,13 +638,6 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     }
   }
 
-  /** retry 前重置本轮累积状态。 */
-  private resetTurnState(turnState: StreamConsumerTurnState): void {
-    turnState.hasToolUse = false
-    turnState.accumulatedText = ''
-    turnState.hasVisibleOutput = false
-  }
-
   private shouldRecoverReasoningOnlyEmptyResponse(
     error: unknown,
     args: ExecuteStreamTurnArgs<TToolContext>,
@@ -760,27 +758,12 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     reducer: LooseOptional<ProviderTurnEventReducer>,
     options: { requirePendingTools?: boolean } = {}
   ): void {
-    if (!reducer || !args.onProviderTurnSnapshot) return
-    if (
-      options.requirePendingTools &&
-      isEmpty(reducer.pendingToolCallIds()) &&
-      !reducer.hasDiagnostics()
-    )
-      return
-
-    try {
-      const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
-      if (!isEmpty(completion.interruptedToolCallIds)) {
-        this.log.warn('provider turn snapshot interrupted pending tools', {
-          toolCallIds: completion.interruptedToolCallIds,
-        })
-      }
-      args.onProviderTurnSnapshot(completion.snapshot)
-    } catch (error) {
-      this.log.warn('provider turn snapshot completion failed', {
-        error: AppError.getMessage(error),
-      })
-    }
+    emitCompletedProviderTurnSnapshot({
+      reducer,
+      onSnapshot: args.onProviderTurnSnapshot,
+      requirePendingTools: options.requirePendingTools,
+      log: this.log,
+    })
   }
 }
 

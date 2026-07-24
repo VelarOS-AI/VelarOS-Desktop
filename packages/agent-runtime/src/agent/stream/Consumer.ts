@@ -67,7 +67,11 @@ const StreamIdleReconnectNoticeDelayMs = 15_000
 const InlineReasoningTagStreamId = 'inline-think'
 
 interface StreamConsumerTurnState {
-  turn: number
+  /**
+   * 面向界面的轮次计数轴；主 Agent 是确定 turn（number），子 Agent（QueryTurn 装配）没有 UI 轮次轴，
+   * 传 null——telemetry / 日志 / 错误上下文一路容忍 nullable turn。
+   */
+  turn: Nullable<number>
   hasToolUse: boolean
   accumulatedText: string
   hasVisibleOutput: boolean
@@ -131,6 +135,12 @@ interface ConsumeAssistantStreamArgs {
   toolContext?: {
     locale?: AppLocale
   }
+  /**
+   * 空流恢复错误的来源标签（装配面差异）：主 Agent 流 = 'stream'，子 Agent 装配 = 'query'。
+   * 它决定 reasoning-only 空响应的 `context.source`，QueryLoop 的 reasoning-only 恢复靠这个标签匹配，
+   * 不能一律写死 'stream'，否则子 Agent 丢掉 reasoning-only 空流恢复抗体。缺省 'stream'。
+   */
+  emptyStreamSource?: 'stream' | 'query'
   onInterruptedPartial?: (partial: InterruptedStreamPartial) => void
 }
 
@@ -576,7 +586,7 @@ class StreamConsumer {
             diagnostics,
             contextPressure: args.contextPressure,
             requestFingerprint: args.requestFingerprint,
-            source: 'stream',
+            source: args.emptyStreamSource ?? 'stream',
             turn: turnState.turn,
           })
         }
@@ -595,7 +605,7 @@ class StreamConsumer {
           contextPressure: args.contextPressure,
           fallbackText,
           requestFingerprint: args.requestFingerprint,
-          source: 'stream',
+          source: args.emptyStreamSource ?? 'stream',
           turn: turnState.turn,
         })
       }
@@ -604,7 +614,7 @@ class StreamConsumer {
         diagnostics,
         contextPressure: args.contextPressure,
         requestFingerprint: args.requestFingerprint,
-        source: 'stream',
+        source: args.emptyStreamSource ?? 'stream',
         turn: turnState.turn,
       })
     }
