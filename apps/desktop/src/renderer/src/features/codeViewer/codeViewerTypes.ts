@@ -2,8 +2,10 @@
  * 轻量代码查看器的公共类型。
  *
  * 这是 desktop 项目区终形（kernel-contract「Desktop 项目区收窄为纯粹面」）的查看层：
- * 纯读文件树 + 只读代码视图 + 轻量 diff。禁止引入 @velaros/workbench——查看器只允许
- * 依赖 @velaros/ui 零件与 CodeMirror 只读基础包。
+ * 纯读文件树 + 只读代码视图 + 轻量 diff + 预览渲染器拓展面（注册表声明式注入,
+ * 见 codeViewerPreviewRegistry）。禁止引入 @velaros/workbench——查看器内核只允许
+ * 依赖 @velaros/ui 零件与 CodeMirror 只读基础包,具体预览格式(office 等)由注册的
+ * 拓展渲染器承载,内核只认注册表不认格式。
  */
 import type { ReactNode } from 'react'
 
@@ -44,7 +46,34 @@ export interface CodeViewerDiffTab {
   afterContent: string
 }
 
-export type CodeViewerContentTab = CodeViewerFileTab | CodeViewerDiffTab
+/** 预览渲染器拿到的文件负载：二进制字节 + 元数据（由宿主 stage 经读取通道取得）。 */
+export interface CodeViewerPreviewFile {
+  /** 绝对路径（降级「系统默认应用打开」用）。 */
+  path: string
+  label: string
+  size: number
+  mediaType: string
+  data: Uint8Array
+}
+
+/** 二进制预览选项卡：内容交给注册表命中的拓展渲染器（office 等）呈现。 */
+export interface CodeViewerPreviewTab {
+  kind: 'preview'
+  id: string
+  /** 展示路径（工作区相对或绝对,文件树选中态用）。 */
+  path: string
+  label: string
+  /** 注册表命中的渲染器 id。 */
+  rendererId: string
+  /** 读取成功的文件负载;读取失败时为 null,pane 走降级卡（提示 + 系统默认应用打开）。 */
+  file: Nullable<CodeViewerPreviewFile>
+  /** 读取失败原因（file 为 null 时展示）。 */
+  loadError?: string
+  /** 降级外开用的绝对路径。 */
+  absolutePath: string
+}
+
+export type CodeViewerContentTab = CodeViewerFileTab | CodeViewerDiffTab | CodeViewerPreviewTab
 
 export type CodeViewerGitStatusKind = 'added' | 'deleted' | 'modified'
 

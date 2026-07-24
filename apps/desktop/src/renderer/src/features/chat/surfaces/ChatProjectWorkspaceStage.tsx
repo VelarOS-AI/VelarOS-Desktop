@@ -1,8 +1,10 @@
 /**
  * 项目工作区舞台：轻量代码查看侧边栏（desktop 项目区终形）。
  *
- * 只有文件树 + 只读代码查看 + 轻量 diff,纯读 IPC 四通道
- * （Workbench_ListDirectory / ReadFile / SearchEntries / SearchContent）+ workspace git 摘要。
+ * 只有文件树 + 只读代码查看 + 轻量 diff + 预览拓展面,纯读 IPC 四通道
+ * （Workbench_ListDirectory / ReadFile / SearchEntries / SearchContent）+ workspace git 摘要;
+ * 预览拓展面（office 等二进制内嵌预览）走 System_ReadLocalAttachmentFile 拿字节,
+ * 降级链兜底 System_OpenPath 系统默认应用打开。
  * 禁止 import @velaros/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归 workbench 独立产品。
  */
 import {
@@ -20,6 +22,7 @@ import { isEmpty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemFileChangePreviewResult } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
@@ -37,6 +40,8 @@ import {
   normalizeWorkspaceRootPath,
   resolveWorkspaceRelativePath,
 } from '@/features/codeViewer/codeViewerPaths'
+import { CodeViewerPreviewPane } from '@/features/codeViewer/CodeViewerPreviewPane'
+import { CodeViewerPreviewRendererRegistry } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
 import {
   type CodeViewerAuxiliaryTab,
@@ -44,8 +49,10 @@ import {
   type CodeViewerDiffTab,
   type CodeViewerGitDecorations,
   type CodeViewerGitStatusKind,
+  type CodeViewerPreviewTab,
   EMPTY_CODE_VIEWER_GIT_DECORATIONS,
 } from '@/features/codeViewer/codeViewerTypes'
+import { registerDesktopCodeViewerPreviewRenderers } from '@/features/codeViewer/renderers'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -53,6 +60,9 @@ import chatStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.c
 import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
 
 const FileReadMaxChars = 1_500_000
+
+// 预览渲染器拓展面装配（office 等;注册表按 id 幂等,模块重复装载无副作用）。
+registerDesktopCodeViewerPreviewRenderers()
 
 interface ChatProjectWorkspaceStageProps {
   activeWorkspacePath?: LooseOptional<string>
@@ -175,12 +185,68 @@ export function ChatProjectWorkspaceStage({
     onStageAuxiliaryTabsInactive?.()
   })
 
+  /** 注册表命中的二进制预览文件：走附件读取通道拿字节,读取失败也建 preview 选项卡（降级卡外开）。 */
+  const openWorkspacePreviewFile = useMemoizedFn(
+    async (
+      path: string,
+      previewRendererId: string,
+      options: { focus?: boolean; projectRoot?: string } = {}
+    ): Promise<boolean> => {
+      const projectRoot = options.projectRoot ?? workspaceRootPath
+      const absolutePath = platformCompatibility.joinPathText(projectRoot, path)
+      const label = fileNameOfPath(path)
+      const baseTab = {
+        kind: 'preview',
+        id: `binary-preview:${projectRoot}:${path}`,
+        path,
+        label,
+        rendererId: previewRendererId,
+        absolutePath,
+      } satisfies Omit<CodeViewerPreviewTab, 'file'>
+
+      try {
+        const file = Result.unwrap(
+          await rendererIpc.chat.readLocalAttachmentFile({ sessionId, path: absolutePath })
+        )
+        setOpenError(null)
+        upsertContentTab(
+          {
+            ...baseTab,
+            file: {
+              path: file.path,
+              label,
+              size: file.size,
+              mediaType: file.mediaType,
+              data: file.data,
+            },
+          },
+          { focus: options.focus }
+        )
+      } catch (error) {
+        // 读取失败（超大/不可读）按降级链落 preview 卡:提示 + 系统默认应用打开。
+        setOpenError(null)
+        upsertContentTab(
+          { ...baseTab, file: null, loadError: AppError.from(error).message },
+          { focus: options.focus }
+        )
+      }
+      return true
+    }
+  )
+
   const openWorkspaceFile = useMemoizedFn(
     async (
       path: string,
       options: { focus?: boolean; focusLine?: number; projectRoot?: string } = {}
     ): Promise<boolean> => {
       const projectRoot = options.projectRoot ?? workspaceRootPath
+      const previewRenderer = CodeViewerPreviewRendererRegistry.resolve(path)
+      if (previewRenderer)
+        return openWorkspacePreviewFile(path, previewRenderer.id, {
+          focus: options.focus,
+          projectRoot,
+        })
+
       try {
         const file = Result.unwrap(
           await rendererIpc.workbench.readWorkbenchFile({
@@ -383,7 +449,11 @@ export function ChatProjectWorkspaceStage({
   }, [activeContentTabIdLatest, contentTabsLatest, filesChangedCount, openWorkspaceFile])
 
   const selectedTreePath =
-    activeContentTab?.kind === 'file' && !activeContentTab.virtual ? activeContentTab.path : null
+    activeContentTab?.kind === 'file' && !activeContentTab.virtual
+      ? activeContentTab.path
+      : activeContentTab?.kind === 'preview'
+        ? activeContentTab.path
+        : null
 
   return (
     <div
@@ -447,6 +517,13 @@ export function ChatProjectWorkspaceStage({
                   focusLine={activeContentTab.focusLine}
                 />
               </div>
+            ) : activeContentTab.kind === 'preview' ? (
+              <CodeViewerPreviewPane
+                tab={activeContentTab}
+                onOpenExternally={() => {
+                  void rendererIpc.workspace.openPath(sessionId, activeContentTab.absolutePath)
+                }}
+              />
             ) : (
               <CodeViewerDiffPane
                 beforeContent={activeContentTab.beforeContent}

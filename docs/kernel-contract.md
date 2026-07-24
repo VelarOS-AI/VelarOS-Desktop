@@ -180,7 +180,16 @@ IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros/workbench 的 UI 
 **落地（2026-07-24 执行片 2）**：内嵌闭包 + `/light`/`/file-history` + `runtime/workbench`
 适配层整体删除；新查看器 = `features/codeViewer/**`（纯读四通道 + workspace git 装饰,零
 @velaros/workbench import）；desktop `package.json` 依赖已清零；main 侧 Workbench_* 通道收窄为
-纯读四条 + RunCommand(聊天控制台) + StartProjectAiIndex(codegraph 同步)。composer 做成 conversation-ui 的可移植原子——功能全面
+纯读四条 + RunCommand(聊天控制台) + StartProjectAiIndex(codegraph 同步)。
+**修订（2026-07-24 用户裁决,撤销片 2 行为修正 5）**：office 内嵌预览（docx/xlsx/pptx）**保留
+在 desktop**——但不硬编进查看器内核,以**预览渲染器拓展面**承载：codeViewer 增
+`CodeViewerPreviewRendererRegistry` 声明式注入点（§12.9 封闭形态 + ToolRenderRegistry 同款
+静态注册表,按扩展名/mediaType 匹配 pane 渲染器）,office 预览 = 首个注册的拓展渲染器
+（desktop 装配点注册,lazy 引中立包 `@file-viewer/*`,字节走 System_ReadLocalAttachmentFile）;
+未命中注册器走既有降级链（文本/二进制提示）,命中后渲染失败/超大降级系统默认应用打开
+（System_OpenPath）。拓展面未来可注册更多预览器（pdf/notebook 等）,其他宿主可不装或另装——
+与「宿主×空间按需注入」「拓展=装包不改宿主」铁律同构。agent office 工具族
+（@velaros/office-tools）与此无关,一直零损保留。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
