@@ -49,15 +49,14 @@
       ]
     },
     "browser": {
-      "description": "终局 velaros-browser 仓：CDP 半壁 + CdpBrowserRuntime + 浏览器工具族 + renderer-neutral 组合协议 + 网页 agent 扩展。以能力包 mod 形态分发。",
+      "description": "终局 velaros-browser 仓：CDP 半壁 + CdpBrowserRuntime + 浏览器工具族 + renderer-neutral 组合协议 + 网页 agent 扩展。以能力包 mod 形态分发。 网页 agent 扩展已拆至独立仓 velaros-extension(2026-07-25)。",
       "futureRepo": "velaros-browser",
       "owner": "",
       "globs": [
         "packages/browser-runtime/**",
         "packages/browser-tools/**",
         "packages/browser-composition/**",
-        "packages/browser-core/**",
-        "extensions/**"
+        "packages/browser-core/**"
       ]
     },
     "workbench": {

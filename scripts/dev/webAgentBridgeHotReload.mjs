@@ -5,7 +5,9 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const WebAgentBridgeSourceDir = join('extensions', 'velaros-web-agent')
+// 拆仓过渡(2026-07-25):扩展源码已拆至 sibling 仓 velaros-extension,暂经同机相对路径消费;
+// 待该仓建立 Releases 产物链后改为产物消费。
+export const WebAgentBridgeSourceDir = join('..', 'velaros-extension')
 
 const DevGenerationFile = join(
   'out',
