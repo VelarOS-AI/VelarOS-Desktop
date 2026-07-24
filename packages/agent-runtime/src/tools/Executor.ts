@@ -370,12 +370,12 @@ export class ToolExecutor {
     log.info('tool execute start', { name: tool.toolName, id: tool.toolCallId })
 
     // 观测接缝：本工具真正进入执行时开一条 tool span（收敛在唯一终结点 finalizeResult）。
-    // 端口缺省 → null → 全链 no-op；toolCategoryId 暂置 null（分类富化随阶段 C）。
+    // 端口缺省 → null → 全链 no-op；toolCategoryId 从执行策略注册表查（#37 阶段 C 片 1，未知用 null）。
     tool.spanHandle =
       this.toolSpanOpener?.beginToolSpan({
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
-        toolCategoryId: null,
+        toolCategoryId: toNullable(this.executionPolicy.getToolCategoryId(tool.toolName)),
       }) ?? null
 
     // 每个工具独立的 AbortController（可被 sibling cancel）

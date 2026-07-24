@@ -1,0 +1,206 @@
+// 域：执行 span 树 → get_debug 观测面的投影适配（宪章 §11 span 模型的读侧消费面之一）。
+//
+// get_debug 的「执行观测段」终局改读执行旁账本（span 树）而非 renderer 侧的 `session.turnContexts`
+// 环形缓冲（#37 阶段 C）。本文件是**纯投影**：把一串已完成 span 装配成执行树，再摊平成与 get_debug
+// 现有 turns 形状**字段对齐**的逐轮记录（run→turn→{model,tool,memory,policy}），供 hook / agent-lab
+// 装配层零改消费。
+//
+// **只投指标/结构，不投转录**（§2.2 交叉引用不合并）：span 账本刻意不复制 provider 转录（messages /
+// systemPrompt / promptSegments 那些内容态属会话账本 + D3 prompt 审计侧信道，非本账本）。故本投影里
+// 与转录相关的 legacy 字段（rawRequest/rawResponse/systemPromptChars 等）不出现，出现的都是 span
+// 能确证的执行事实：token/cost/finishReason/指纹/工具分类与错误码/延迟。调用方据此把它与 legacy 转录
+// 段并列（片 1 加数据源标注双源核对），完整替换随 D3 prompt 审计侧信道落地（片 2+）。
+import { isEmpty, isTrue, toNullable } from '@velaros/core'
+import type { ExecutionSpan, ExecutionSpanStatus, ModelSpan, ToolSpan } from '@velaros/kernel-protocol'
+
+import { buildExecutionSpanTree } from './execution-span-tree'
+
+/** 一条 tool span 的调试投影（结构化错误码 / 分类 / 延迟）。 */
+export interface ExecutionSpanDebugTool {
+  toolCallId: string
+  toolName: string
+  toolCategoryId: Nullable<string>
+  status: ExecutionSpanStatus
+  errorCode: Nullable<string>
+  latencyMs: Nullable<number>
+}
+
+/** 一条 memory span 的调试投影。 */
+export interface ExecutionSpanDebugMemory {
+  operation: 'recall' | 'capture'
+  ref: Nullable<string>
+  found: Nullable<boolean>
+  latencyMs: Nullable<number>
+}
+
+/** 一条 policy span 的调试投影（收编 control-plane 决策）。 */
+export interface ExecutionSpanDebugPolicy {
+  source: string
+  action: string
+  reason: string
+}
+
+/**
+ * 逐轮执行观测投影，与 get_debug turns 形状字段对齐（turn/role/model 同名同义），另附 span 独有的
+ * 执行指标（token/cost/finishReason/指纹/延迟）。full=false 略去 tools/memory/policy 明细。
+ */
+export interface ExecutionSpanDebugTurn {
+  /** 与 legacy turn 对齐：轮序号。 */
+  turn: Nullable<number>
+  /** 与 legacy turn 对齐：角色 id（span 无 roleLabel，故只投 roleId 口径）。 */
+  role: Nullable<string>
+  /** 与 legacy turn 对齐：模型 id（span 为字符串口径，legacy 为 roleRuntimeModel 对象）。 */
+  model: Nullable<string>
+  provider: Nullable<string>
+  status: ExecutionSpanStatus
+  latencyMs: Nullable<number>
+  tokensIn: Nullable<number>
+  tokensOut: Nullable<number>
+  costUsd: Nullable<number>
+  finishReason: Nullable<string>
+  requestFingerprint: Nullable<string>
+  toolCount: number
+  toolErrorCount: number
+  /** full-only：本轮工具 span 明细。 */
+  tools?: ExecutionSpanDebugTool[]
+  /** full-only：本轮记忆 span 明细。 */
+  memory?: ExecutionSpanDebugMemory[]
+  /** full-only：本轮控制/审批 span 明细。 */
+  policy?: ExecutionSpanDebugPolicy[]
+}
+
+/** 一次 run 的调试投影（按 runId 分组，与 §2.3「一会话多次 run 追加同文件」对齐）。 */
+export interface ExecutionSpanDebugRun {
+  runId: string
+  status: ExecutionSpanStatus
+  startedAt: number
+  endedAt: number
+  latencyMs: Nullable<number>
+  turnCount: number
+}
+
+/** 执行 span 调试投影：run 分组 + 摊平后的逐轮记录（供 turns 对齐消费）。 */
+export interface ExecutionSpanDebugProjection {
+  runCount: number
+  turnCount: number
+  runs: ExecutionSpanDebugRun[]
+  /** 跨 run 摊平的逐轮观测，按 startedAt 升序；调用方可 slice(-limit) 取尾窗。 */
+  turns: ExecutionSpanDebugTurn[]
+}
+
+interface ProjectExecutionSpanDebugOptions {
+  /** full=true 附带 tools/memory/policy 明细；否则只投逐轮指标摘要。 */
+  full?: boolean
+  /** 仅保留最近 limit 轮（对齐 legacy turns.slice(-limit)）；缺省全保留。 */
+  limit?: number
+}
+
+/** 从 span 序列投影出 get_debug 执行观测段（纯函数，无 IO）。 */
+export function projectExecutionSpanDebug(
+  spans: readonly ExecutionSpan[],
+  options: ProjectExecutionSpanDebugOptions = {}
+): ExecutionSpanDebugProjection {
+  const full = isTrue(options.full)
+  const tree = buildExecutionSpanTree(spans)
+  const childSpans = (spanId: string): ExecutionSpan[] =>
+    (tree.nodesById[spanId]?.childIds ?? []).map((id) => tree.nodesById[id].span)
+
+  // turn span 是执行观测的逐轮锚：其父可能是 run span，也可能因活读父未落盘而成孤儿——两者都投。
+  const turnSpans = spans
+    .filter((span): span is Extract<ExecutionSpan, { category: 'turn' }> => span.category === 'turn')
+    .sort((a, b) => (a.startedAt !== b.startedAt ? a.startedAt - b.startedAt : compareId(a.spanId, b.spanId)))
+
+  const turns: ExecutionSpanDebugTurn[] = turnSpans.map((turnSpan) =>
+    projectTurn(turnSpan, childSpans(turnSpan.spanId), full)
+  )
+
+  const runs = spans
+    .filter((span): span is Extract<ExecutionSpan, { category: 'run' }> => span.category === 'run')
+    .sort((a, b) => (a.startedAt !== b.startedAt ? a.startedAt - b.startedAt : compareId(a.spanId, b.spanId)))
+    .map(
+      (runSpan): ExecutionSpanDebugRun => ({
+        runId: runSpan.runId,
+        status: runSpan.status,
+        startedAt: runSpan.startedAt,
+        endedAt: runSpan.endedAt,
+        latencyMs: runSpan.metrics.latencyMs,
+        turnCount: turnSpans.filter((turnSpan) => turnSpan.runId === runSpan.runId).length,
+      })
+    )
+
+  const limitedTurns =
+    options.limit && options.limit > 0 ? turns.slice(-options.limit) : turns
+
+  return {
+    runCount: runs.length,
+    turnCount: turns.length,
+    runs,
+    turns: limitedTurns,
+  }
+}
+
+function projectTurn(
+  turnSpan: Extract<ExecutionSpan, { category: 'turn' }>,
+  children: ExecutionSpan[],
+  full: boolean
+): ExecutionSpanDebugTurn {
+  const modelSpan = pickModelSpan(children)
+  const toolSpans = children.filter((span): span is ToolSpan => span.category === 'tool')
+  const memorySpans = children.filter(
+    (span): span is Extract<ExecutionSpan, { category: 'memory' }> => span.category === 'memory'
+  )
+  const policySpans = children.filter(
+    (span): span is Extract<ExecutionSpan, { category: 'policy' }> => span.category === 'policy'
+  )
+
+  const projection: ExecutionSpanDebugTurn = {
+    turn: turnSpan.turn,
+    role: turnSpan.roleId,
+    model: modelSpan?.model ?? turnSpan.model,
+    provider: toNullable(modelSpan?.provider),
+    status: turnSpan.status,
+    latencyMs: modelSpan?.metrics.latencyMs ?? turnSpan.metrics.latencyMs,
+    tokensIn: toNullable(modelSpan?.metrics.tokensIn),
+    tokensOut: toNullable(modelSpan?.metrics.tokensOut),
+    costUsd: toNullable(modelSpan?.metrics.costUsd),
+    finishReason: toNullable(modelSpan?.finishReason),
+    requestFingerprint: toNullable(modelSpan?.requestFingerprint),
+    toolCount: toolSpans.length,
+    toolErrorCount: toolSpans.filter((span) => span.status === 'error').length,
+  }
+  if (!full) return projection
+
+  projection.tools = toolSpans.map((span) => ({
+    toolCallId: span.toolCallId,
+    toolName: span.toolName,
+    toolCategoryId: span.toolCategoryId,
+    status: span.status,
+    errorCode: span.errorCode,
+    latencyMs: span.metrics.latencyMs,
+  }))
+  projection.memory = memorySpans.map((span) => ({
+    operation: span.operation,
+    ref: span.ref,
+    found: span.found,
+    latencyMs: span.metrics.latencyMs,
+  }))
+  projection.policy = policySpans.map((span) => ({
+    source: span.source,
+    action: span.action,
+    reason: span.reason,
+  }))
+  return projection
+}
+
+/** 一轮一个 model span（SoloLoop 每轮 turn-start 开一条）；防御性取最后开启的那条。 */
+function pickModelSpan(children: readonly ExecutionSpan[]): Nullable<ModelSpan> {
+  const modelSpans = children.filter((span): span is ModelSpan => span.category === 'model')
+  if (isEmpty(modelSpans)) return null
+  return modelSpans.reduce((latest, span) =>
+    span.startedAt >= latest.startedAt ? span : latest
+  )
+}
+
+function compareId(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}

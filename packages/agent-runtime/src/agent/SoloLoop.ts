@@ -817,13 +817,15 @@ class SoloStreamLoop<
         const turnResult = recoveredTurn.turnResult
         executor = recoveredTurn.executor
         // 观测：provider 回合收敛 —— usage 挂在本确定 turn 的 model span（D5，消 C2 的 turn:null）。
-        // 供应方仅回传 inputTokens；outputTokens/cost/finishReason 富化随阶段 C（源 ProviderTurnSnapshot）。
+        // 富化字段（outputTokens/costUsd/finishReason/requestFingerprint）由 StreamTurnResult 从供应方
+        // 回合的 stream diagnostics + 请求指纹回传（#37 阶段 C 片 1，与 inputTokens 同源同通道）。
         modelSpan?.end({
           status: 'ok',
-          finishReason: null,
+          finishReason: toNullable(turnResult.finishReason),
           tokensIn: toNullable(turnResult.inputTokens),
-          tokensOut: null,
-          costUsd: null,
+          tokensOut: toNullable(turnResult.outputTokens),
+          costUsd: toNullable(turnResult.costUsd),
+          requestFingerprint: toNullable(turnResult.requestFingerprint),
         })
         turnScope?.end({ status: 'ok' })
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
@@ -925,12 +927,14 @@ class SoloStreamLoop<
         return { status: finishingGate.status }
       } catch (error) {
         // 观测：本轮 provider 回合出错收敛（幂等——try 内已 ok 收敛则此处吞掉）。
+        // 出错路径无 turnResult 富化，指标一律 null（§12.6 缺席值单一）。
         modelSpan?.end({
           status: 'error',
           finishReason: null,
           tokensIn: null,
           tokensOut: null,
           costUsd: null,
+          requestFingerprint: null,
         })
         turnScope?.end({ status: 'error' })
         // 反应式自纠：超大工具调用输出被上游 serving 层截断（MODEL_STREAM_INTERRUPTED）时，

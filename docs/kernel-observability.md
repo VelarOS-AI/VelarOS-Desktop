@@ -154,17 +154,50 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
    数据根下 `storage/chat/execution-spans/` 与会话账本 `ledger/` 平行分区），注入 `SoloStreamLoop`；dispose 时
    `close()` 排空句柄。`ChatLedgerMirror` 不动。
 
-### 阶段 C（未做，剩余清单）
+### 阶段 C·片 1（已完成）—— span 富化 + get_debug 观测面重定向
 
-- **get_debug 重定向**：`handleLoadSessionDebug` 从读 `session.turnContexts` 改读 span 账本 → `buildExecutionSpanTree`
-  → 投影 compact/full；agent-lab 消费者零改随之受益。
-- **旧持久化家退役**：拆除 `session.turnContexts` / `session.runtime.usageTelemetry` 环形缓冲、C4 载荷搭车、
-  C10 临时计数器；renderer 降级为 span 事件订阅客户端。红队实证的重复算（`systemPromptChars`×2、tool-schema
-  token×4、成本两算）一并单源化。
+1. **model/tool span 富化**：主 Agent 的 model span 收敛点补齐 `tokensOut`/`costUsd`/`finishReason`/
+   `requestFingerprint` 四字段，tool span 补 `toolCategoryId`。**均无协议 schema 追加**——阶段 B 已在
+   `ModelSpanSchema`（finishReason/requestFingerprint + metrics.tokensOut/costUsd）与 `ToolSpanSchema`
+   （toolCategoryId）里预置了字段位，本片只是把值填上（`check:schemas` protocol v1 不变，基线零动）。
+   - **来源与回传通道**：四个 model 富化字段在 provider 回合收敛时从 `StreamConsumer` 的 stream
+     diagnostics（outputTokens/costUsd/finishReasons）+ 请求指纹（`ProviderRequestFingerprint.id`）取出，
+     经 `StreamConsumerTurnState` → `StreamTurnResult` 交回 SoloLoop，与既有 `inputTokens` **同源同通道**
+     挂到确定 turn 的 model span（D5）。`ModelSpanOutcome` 增 `requestFingerprint`（指纹回合后才可知，
+     open 置 null、收敛 patch 补上）。**实现取舍**：蓝图原写「从 `ProviderTurnSnapshot` 取」，实测
+     snapshot 只带 outputTokens+fingerprint、不带 cost/finishReason，且其发射时序在工具轮由 executor 收口
+     较绕；改走 `StreamTurnResult`（既有 inputTokens 的同一收敛载体，四字段全在 diagnostics 单源），更贴
+     「code like one author」。语义等价（都是该 provider 回合的结果摘要）。
+   - **tool span `toolCategoryId`**：`ToolExecutor.runOne` 开 span 时经 `executionPolicy.getToolCategoryId`
+     查注册表（未知 null）。
+2. **get_debug 重定向（片 1 形态：additive + 数据源标注 + legacy fallback）**：新增纯投影
+   `projectExecutionSpanDebug`（observability 域，span 树 → 与 get_debug turns **形状字段对齐**的逐轮记录，
+   附 span 独有执行指标；full 带 tools/memory/policy 明细）。`handleLoadSessionDebug` 读执行 span 旁账本
+   （`getExecutionSpanLedgerPath` → `readSpanLedgerFile`），账本非空则挂 `executionSpans` 投影并标
+   `source:'spans'`；账本缺失/空/损坏回落 legacy 通道标 `source:'legacy'`（best-effort try/catch，只读调试
+   面绝不因观测账本异常崩）。**为何 additive 而非整段替换 `turns`**：span 账本刻意不复制 provider 转录
+   （§2.2），而 agent-lab/hooks 现读 `turns[].messages[]` 逐工具调用（转录内容）——直接把 `turns` 改读
+   span 会丢转录、违「消费者零改」。故片 1 保 legacy `turns` 作转录权威 + 数据源标注供真机双源核对；
+   `turns` 整段迁到 span（转录移 D3 prompt 审计侧信道）是**片 2+**。
+3. **验证仪器**：`scratchpad/verify-span-enrichment.mjs`（31/31）——真实 `LedgerExecutionSpanScopeFactory`
+   经精确 verb 序列驱动 → 富化字段落盘读回字节保真 + `projectExecutionSpanDebug` 构造级驱动断言与 legacy
+   形状字段对齐、富化指标承载、full 明细、limit 尾窗、legacy fallback 语义。
+
+### 阶段 C·片 2+（未做，剩余清单）
+
+- **子 Agent（QueryLoop）与嵌套控制工具的 span 接线**：**待裁决点**——本设计文档未裁子 Agent「无界面
+  轮次轴」的 span run/turn 语义。QueryLoop 现不注入 span 端口、跑在父会话 sessionId 下、用非流式 QueryTurn
+  （`turn:null` 既有语义）。**推荐**：给每个子 Agent 一个**独立顶层 run span**（新 runId，`parentSpanId:null`，
+  落**同一会话** span 账本，靠 sessionId 与父关联；复用现 run/turn/model/tool 模型逐字节，不新增语义，
+  与 §2.3「一会话多次 run 追加同文件」天然吻合），而非嵌进父 dispatch tool span（那需 scope 穿过
+  dispatcher，耦合更重）。实现需把 `ExecutionSpanScopeFactory` 注入 QueryLoop 构造 + QueryTurn（非流式）
+  的 usage/收敛接线 + QueryTurn 的 ToolExecutor 收 `toolSpanOpener`——量偏大且语义未签字，故片 1 不落地，
+  待批准后片 2 接。
+- **`turns` 整段迁 span + 旧持久化家退役**：`turns` 从 legacy `session.turnContexts` 整段改读 span 投影
+  （依赖 D3 prompt 审计侧信道补转录，才能保「消费者零改」）；拆除 `session.turnContexts` /
+  `session.runtime.usageTelemetry` 环形缓冲、C4 载荷搭车、C10 临时计数器；renderer 降级为 span 事件订阅
+  客户端。红队实证的重复算（`systemPromptChars`×2、tool-schema token×4、成本两算）一并单源化。
 - **legacy usageTelemetry 通道退役**：随 renderer 会话权威搬迁（WS2）拆除双通道，客户端成本重算降级为兜底。
-- **富化 model/tool span**：outputTokens/costUsd/finishReason/requestFingerprint 从 `ProviderTurnSnapshot` 源接
-  （现 SoloLoop 仅拿到 `inputTokens`）；tool span `toolCategoryId` 从注册表补；子 Agent（QueryLoop）与嵌套控制工具
-  的 span 接线。
 - **D3 prompt 审计侧信道**：系统提示词全文 / promptSegments 落独立 prompt-audit 文件，span 用 fingerprint 关联。
 - **D4 outcome 回学镜像**：旁路镜像 memory span（只写不读）。
 - **C5 replay 离线 CLI 改读账本投影**；**C7 StreamSnapshots 持久重放侧靠账本补位**。
@@ -180,5 +213,9 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
   → 断言 tool/turn/model span 父子关联正确、model span 挂确定 turn 带 usage、失败 tool span 带 errorCode、
   同会话多 run 追加同文件按 runId 切分、no-op 端口零写盘。
 - **阶段 A 切片**（`scratchpad/verify-span-slice.mjs`，21/21）：recorder/ledger/tree 往返 + 崩溃安全 + 孤儿容忍。
+- **阶段 C 片 1 富化 + get_debug 适配**（`scratchpad/verify-span-enrichment.mjs`，31/31）：富化四字段 +
+  toolCategoryId 落盘读回字节保真；`projectExecutionSpanDebug` 与 legacy turns 形状字段对齐、富化指标承载、
+  full 明细、limit 尾窗、legacy fallback。
 - **协议快照锁**：`check:schemas` 防线④ 对 `baselines/kernel-protocol-schema-snapshot.json` 保形。
-- span 账本消费面的行为门（friction / agent-lab）在 get_debug 重定向（阶段 C）完成后接入。
+- span 账本消费面的行为门（friction / agent-lab）在 get_debug `turns` 整段迁 span（片 2+，需 D3 补转录）
+  完成后接入；片 1 的 additive `executionSpans` 段已随 get_debug 归档自动被 agent-lab 捕获，可先做双源核对。

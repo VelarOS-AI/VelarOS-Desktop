@@ -50,6 +50,11 @@ export interface ModelSpanOutcome {
   tokensIn: Nullable<number>
   tokensOut: Nullable<number>
   costUsd: Nullable<number>
+  /**
+   * 请求指纹（Ring0 `ProviderRequestFingerprint.id`，与 context-replays 对齐）。仅在回合收敛后才可知
+   * （拼装期计算），故 open 时置 null、收敛时 patch 补上。缺席用 null。
+   */
+  requestFingerprint: Nullable<string>
 }
 
 /** 一条进行中 model span 的 handle。`end` 契约上绝不抛出。 */
@@ -285,7 +290,10 @@ class LedgerTurnSpanScope implements TurnSpanScope {
                 tokensOut: outcome.tokensOut,
                 costUsd: outcome.costUsd,
               },
-              patch: { finishReason: outcome.finishReason } satisfies Partial<ModelSpan>,
+              patch: {
+                finishReason: outcome.finishReason,
+                requestFingerprint: outcome.requestFingerprint,
+              } satisfies Partial<ModelSpan>,
             }),
           'end model span'
         ),

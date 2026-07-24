@@ -206,6 +206,14 @@ export interface StreamTurnResult {
   hasToolUse: boolean
   /** 供应方返回的真实输入 token 数（若有）；用于 MMU 用量校准反馈。 */
   inputTokens?: LooseOptional<number>
+  /**
+   * 供应方回合收敛后的执行观测富化（#37 阶段 C 片 1）：输出 token / 成本 / 结束原因 / 请求指纹。
+   * 与 inputTokens 走同一回传通道，交由 SoloLoop 挂到本确定 turn 的 model span（D5）。缺席用 null。
+   */
+  outputTokens?: LooseOptional<number>
+  costUsd?: LooseOptional<number>
+  finishReason?: LooseOptional<string>
+  requestFingerprint?: LooseOptional<string>
 }
 
 /**
@@ -582,7 +590,14 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
         turn: args.turn,
         content: this.turnHistoryHelper.toAssistantRawContent(assistantContent),
       })
-      return { hasToolUse: turnState.hasToolUse, inputTokens: toNullable(turnState.inputTokens) }
+      return {
+        hasToolUse: turnState.hasToolUse,
+        inputTokens: toNullable(turnState.inputTokens),
+        outputTokens: toNullable(turnState.outputTokens),
+        costUsd: toNullable(turnState.costUsd),
+        finishReason: toNullable(turnState.finishReason),
+        requestFingerprint: toNullable(turnState.requestFingerprint),
+      }
     } catch (error) {
       if (isContextOverflowError(error) && (turnState.hasVisibleOutput || turnState.hasToolUse)) {
         markContextOverflowReplayUnsafe(error, {

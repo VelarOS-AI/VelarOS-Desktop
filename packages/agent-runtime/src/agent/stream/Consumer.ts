@@ -1,6 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 
-import { isEmpty, isNotNull, isNull,isPresent, toNullable } from '@velaros/core'
+import { isEmpty, isNotNull, isNull, isObject, isPresent, isString, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -73,6 +73,15 @@ interface StreamConsumerTurnState {
   hasVisibleOutput: boolean
   /** 供应方返回的真实输入 token 数（若有）；用于 MMU 用量校准反馈。 */
   inputTokens?: LooseOptional<number>
+  /**
+   * 本回合的执行观测富化字段（#37 阶段 C 片 1）。供应方回合收敛时从 stream diagnostics /
+   * 请求指纹取出，随 {@link StreamTurnResult} 交回 SoloLoop 挂到确定 turn 的 model span（D5），
+   * 与既有 inputTokens 走同一条回传通道。缺席一律 null。
+   */
+  outputTokens?: LooseOptional<number>
+  costUsd?: LooseOptional<number>
+  finishReason?: LooseOptional<string>
+  requestFingerprint?: LooseOptional<string>
 }
 
 interface StreamConsumerToolExecutor {
@@ -649,6 +658,13 @@ class StreamConsumer {
     turnState: StreamConsumerTurnState,
     args: ConsumeAssistantStreamArgs
   ): void {
+    // 观测富化（#37 阶段 C 片 1）：finishReason / 请求指纹与 usage 无关，先于 usage 门捕获，
+    // 供 SoloLoop 挂 model span（即便供应方未回 token，收敛态仍应带 finishReason/fingerprint）。
+    turnState.finishReason = toNullable(
+      diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0]
+    )
+    turnState.requestFingerprint = readRequestFingerprintId(args.requestFingerprint)
+
     const hasProviderUsage =
       isNotNull(diagnostics.inputTokens) ||
       isNotNull(diagnostics.outputTokens) ||
@@ -662,6 +678,9 @@ class StreamConsumer {
 
     // 把真实输入 token 暴露给上层 turn helper，用于 MMU 用量校准反馈。
     turnState.inputTokens = diagnostics.inputTokens
+    // 观测富化：outputTokens / costUsd 与 inputTokens 同源同回传通道（#37 阶段 C 片 1）。
+    turnState.outputTokens = diagnostics.outputTokens
+    turnState.costUsd = diagnostics.costUsd
     const usage: ProviderTurnUsage = {}
     if (isPresent(diagnostics.inputTokens)) {
       usage.inputTokens = diagnostics.inputTokens
@@ -797,6 +816,16 @@ class StreamConsumer {
   private isToolConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
     return this.executionPolicy.resolveConcurrencySafe(toolName, input)
   }
+}
+
+/**
+ * 从传入的请求指纹取稳定 id 字符串（{@link ProviderRequestFingerprint} 的 `id`），供 model span
+ * 的 `requestFingerprint` 字段（与 context-replays 对齐）。类型是 `unknown`，非对象/无 id 返回 null。
+ */
+function readRequestFingerprintId(fingerprint: unknown): Nullable<string> {
+  if (!isObject(fingerprint)) return null
+  const id = (fingerprint as { id?: unknown }).id
+  return isString(id) ? id : null
 }
 
 export { StreamConsumer }
