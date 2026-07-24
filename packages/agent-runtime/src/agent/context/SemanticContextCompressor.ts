@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { isArray, isEmpty,isPlainObject, isString, Log } from '@velaros/core'
+import { isArray, isEmpty,isRecord, isString, Log } from '@velaros/core'
 
 export interface SemanticCompressionPayloadManifest {
   handleId: string
@@ -69,10 +69,6 @@ interface ParsedCompressionJson {
   risks: string[]
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && isPlainObject(value)
-}
-
 function readStringArray(record: Record<string, unknown>, key: keyof ParsedCompressionJson): string[] {
   const value = record[key]
 
@@ -91,7 +87,7 @@ function parseCompressionJson(text: string): Nullable<ParsedCompressionJson> {
     return null
   }
 
-  if (!isPlainRecord(parsed) || !isString(parsed.summary)) return null
+  if (!isRecord(parsed) || !isString(parsed.summary)) return null
 
   return {
     summary: parsed.summary.trim(),

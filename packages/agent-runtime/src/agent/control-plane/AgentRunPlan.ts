@@ -11,7 +11,7 @@ import type {
   ToolDescriptor,
 } from '@velaros/core/types'
 
-import type { ContextMemoryBudgetAllocation, ProviderRequestPressureKind } from '../context'
+import type { ContextWorkingSetBudgetAllocation, ProviderRequestPressureKind } from '../context'
 import type { ContextDegradeAction } from '../ContextDegradeLadder'
 import type { ToolSpaceBootstrapState } from '../ToolSpaceBootstrapPlanner'
 
@@ -68,7 +68,7 @@ export interface CapabilityRunPlan {
 export interface ContextRunPlan {
   contextWindow: number
   usableContextWindow: number
-  zoneAllocation: ContextMemoryBudgetAllocation
+  zoneAllocation: ContextWorkingSetBudgetAllocation
   toolSchemaCharBudget: number
   toolSchemaBudgetScale: number
   expectedInputTokens?: number

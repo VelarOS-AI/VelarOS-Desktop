@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
-import { isArray, isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, optionalWhenLazy,toNullable } from '@velaros/core'
+import { isArray, isBlank, isEmpty, isNonBlankString, isNumber, isPresent, isString, optionalWhenLazy,toNullable, toOptional } from '@velaros/core'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import { logRuntime } from '@velaros/core/logger'
 import {
@@ -533,8 +533,14 @@ function backfillAssistantToolCallNamesFromResults(
   }
 }
 
-function stripProviderSpecificMetadataRecord(record: Record<string, unknown>): {
-  record: Record<string, unknown>
+/** provider 运行时会在消息/片段上私挂的未声明键;泛型剥离用的解析后桥接形状(§12.5)。 */
+interface ProviderSpecificMetadataCarrier {
+  providerMetadata?: unknown
+  callProviderMetadata?: unknown
+}
+
+function stripProviderSpecificMetadataRecord<T extends object>(record: T): {
+  record: T
   changed: boolean
 } {
   const hasProviderMetadata = Object.prototype.hasOwnProperty.call(record, 'providerMetadata')
@@ -544,10 +550,12 @@ function stripProviderSpecificMetadataRecord(record: Record<string, unknown>): {
   )
   if (!hasProviderMetadata && !hasCallProviderMetadata) return { record, changed: false }
 
-  const next = { ...record }
-  delete next.providerMetadata
-  delete next.callProviderMetadata
-  return { record: next, changed: true }
+  const {
+    providerMetadata: _providerMetadata,
+    callProviderMetadata: _callProviderMetadata,
+    ...next
+  } = record as T & ProviderSpecificMetadataCarrier
+  return { record: next as T, changed: true }
 }
 
 function readProviderSpecificReasoningText(record: Record<string, unknown>): Nullable<string> {
@@ -571,10 +579,9 @@ function stripProviderSpecificMetadataFromMessage(
 ): ModelMessageSanitizationResult {
   let changed = false
   let nextMessage = message
-  const messageRecord = message as unknown as Record<string, unknown>
-  const strippedMessage = stripProviderSpecificMetadataRecord(messageRecord)
+  const strippedMessage = stripProviderSpecificMetadataRecord(message)
   if (strippedMessage.changed) {
-    nextMessage = strippedMessage.record as unknown as ModelMessage
+    nextMessage = strippedMessage.record
     changed = true
   }
 
@@ -1113,7 +1120,7 @@ function buildHistoryBudgetToolResultSummary(reference: ToolResultReference): st
         __contextRef: 'history-budget-truncated',
         ref: reference.toolCallId,
         toolCallId: reference.toolCallId,
-        toolName: reference.toolName ?? undefined,
+        toolName: toOptional(reference.toolName),
         excerpt: reference.value.slice(0, 200),
         excerptKind: 'head',
         excerptTruncated: true,
@@ -1147,8 +1154,8 @@ function buildHistoryBudgetToolPayloadReference(
   return JSON.stringify(buildContextRefEnvelope({
     __contextRef: 'tool-payload-ref',
     ref: payloadRef,
-    toolCallId: reference.toolCallId ?? undefined,
-    toolName: reference.toolName ?? undefined,
+    toolCallId: toOptional(reference.toolCallId),
+    toolName: toOptional(reference.toolName),
     payloadRef,
     payloadHash: hashToolResultPayload(reference.value),
     originalLength: reference.value.length,

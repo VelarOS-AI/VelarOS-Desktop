@@ -6,7 +6,6 @@ import {
   normalizePromptFeatures,
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
-import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import {
   expandToolSpaceCategoryList,
@@ -744,7 +743,6 @@ function schemaPolicyFromCapabilityPage(page: ToolCapabilityPage): ToolSpaceSche
 
 function buildToolSpacePagesFromCapabilities(pages: ToolCapabilityPage[]): ToolSpacePage[] {
   return pages
-    .filter((page) => !isHiddenToolSpaceToolName(page.name))
     .map((page) => {
       const descriptor = page.descriptor
       const descriptionParts = parseStructuredToolDescription(descriptor.description)
@@ -863,7 +861,6 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
     }
     if (!capabilityPages) {
       for (const tool of entry.tools) {
-        if (isHiddenToolSpaceToolName(tool.name)) continue
         cards.push(
           createToolPage({
             tool,

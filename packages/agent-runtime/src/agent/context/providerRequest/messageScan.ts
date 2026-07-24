@@ -5,8 +5,9 @@
  */
 import type { ModelMessage } from 'ai'
 
-import { isArray, isObject, isPlainObject, isString } from '@velaros/core'
+import { isArray, isObject, isString } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
+import { isRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 const log = logRuntime.tag('ProviderRequestMessageScan')
 
@@ -36,18 +37,13 @@ export function sortedStrings(values: Iterable<string>): string[] {
   )
 }
 
-/** 纯记录守卫：仅接受 plain object，排除 null/数组/类实例。 */
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && isPlainObject(value)
-}
-
-/** 读取记录里的非空字符串字段；缺失/空白返回 null。 */
-export function readStringField(record: Record<string, unknown>, key: string): Nullable<string> {
-  const value = record[key]
-  if (!isString(value)) return null
-
-  const trimmed = value.trim()
-  return trimmed || null
+/**
+ * 消息片段字符串叶子的**保真**读取：string 原样返回（不 trim、空白也保留），非 string → null。
+ * 不 trim 是域语义——工具输出/消息正文内容不许被读取路径篡改；
+ * 与 core `readString`（trim + 空白归 null，适合 id/名字类字段）互补，勿混用。
+ */
+export function readVerbatimString(value: unknown): Nullable<string> {
+  return isString(value) ? value : null
 }
 
 export function isSerializedContextRefCandidateText(value: string): boolean {
@@ -114,11 +110,11 @@ export function scanProviderMessages(messages: readonly ModelMessage[]): ToolRef
 
     const content: unknown[] = message.content
     content.forEach((part) => {
-      if (!isPlainRecord(part)) return
+      if (!isRecord(part)) return
 
       if (part.type === 'tool-call') {
-        const toolName = readStringField(part, 'toolName')
-        const toolCallId = readStringField(part, 'toolCallId')
+        const toolName = readString(part, 'toolName')
+        const toolCallId = readString(part, 'toolCallId')
         if (toolName) scan.toolNames.add(toolName)
         if (toolCallId) scan.toolCallIds.add(toolCallId)
         return
@@ -126,8 +122,8 @@ export function scanProviderMessages(messages: readonly ModelMessage[]): ToolRef
 
       if (part.type !== 'tool-result') return
 
-      const toolName = readStringField(part, 'toolName')
-      const toolCallId = readStringField(part, 'toolCallId')
+      const toolName = readString(part, 'toolName')
+      const toolCallId = readString(part, 'toolCallId')
       if (toolName) scan.toolNames.add(toolName)
       if (toolCallId) scan.toolResultIds.add(toolCallId)
     })

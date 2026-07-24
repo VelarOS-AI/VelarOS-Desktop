@@ -1,7 +1,7 @@
 import { toNullable, toOptional } from '@velaros/core'
 
-import type { ContextMemoryBlock } from './ContextLedger'
-import type { ContextWorkspaceStateInput } from './ContextMemoryOS'
+import type { ContextWorkingSetBlock } from './ContextLedger'
+import type { ContextWorkspaceStateInput } from './ContextWorkingSetOS'
 
 export interface ContextEvidenceGraphNode {
   blockId: string
@@ -18,7 +18,7 @@ export interface ContextEvidenceGraph {
 }
 
 export interface ContextEvidenceGraphBuilderInput {
-  blocks: readonly ContextMemoryBlock[]
+  blocks: readonly ContextWorkingSetBlock[]
   workspaceState?: LooseOptional<ContextWorkspaceStateInput>
 }
 
@@ -38,7 +38,7 @@ function extractFilePathsFromText(text: string): string[] {
   return unique(paths)
 }
 
-function resolveBlockFilePaths(block: ContextMemoryBlock): string[] {
+function resolveBlockFilePaths(block: ContextWorkingSetBlock): string[] {
   return unique([
     block.provenance?.filePath ?? '',
     ...extractFilePathsFromText(block.contentText ?? ''),

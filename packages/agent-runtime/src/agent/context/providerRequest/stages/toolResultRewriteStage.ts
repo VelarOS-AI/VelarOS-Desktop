@@ -7,7 +7,7 @@
  */
 import type { ModelMessage } from 'ai'
 
-import { isArray, isEmpty, isString } from '@velaros/core'
+import { isArray, isEmpty, isRecord, isString } from '@velaros/core'
 
 import { isFailureLikeToolResultValue } from '../../../history/microCompaction'
 import { type ContextLedgerEntry, estimateBlockTokens } from '../../ContextLedger'
@@ -16,7 +16,6 @@ import type { ProviderHistoryRewriteSignal } from '../../ProviderRequestCompiler
 import { isStatefulToolResultName } from '../../StatefulToolResults'
 import { buildToolPayloadRefOccurrenceKey } from '../../ToolPayloadReferencePlanner'
 import { sha256 } from '../contentHash'
-import { isPlainRecord } from '../messageScan'
 
 interface ToolResultPayloadIdentity {
   toolCallId: string
@@ -67,9 +66,9 @@ export function buildToolResultRewriteSignals(
 }
 
 function readToolResultPayload(part: unknown): Nullable<ToolResultPayloadIdentity> {
-  if (!isPlainRecord(part) || part.type !== 'tool-result') return null
+  if (!isRecord(part) || part.type !== 'tool-result') return null
 
-  if (!isString(part.toolCallId) || !isString(part.toolName) || !isPlainRecord(part.output)) return null
+  if (!isString(part.toolCallId) || !isString(part.toolName) || !isRecord(part.output)) return null
 
   const outputType = part.output.type
   const outputValue = part.output.value

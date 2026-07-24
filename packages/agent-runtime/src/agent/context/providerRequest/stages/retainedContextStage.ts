@@ -1,5 +1,5 @@
 /**
- * Ring 1 stage ③——retained-context（ContextMemoryOS 的 provider-visible blocks）。
+ * Ring 1 stage ③——retained-context（ContextWorkingSetOS 的 provider-visible blocks）。
  *
  * active-task 与 pinned-evidence 区的块作为「硬保留上下文」**追加**在消息序列尾部一条 user 消息：
  * 它们是上下文，不替代最新用户指令。
@@ -14,17 +14,17 @@ import type { ModelMessage } from 'ai'
 
 import { isBlank, isEmpty, stringifyPretty } from '@velaros/core'
 
-import type { ContextMemoryBlock } from '../../ContextLedger'
+import type { ContextWorkingSetBlock } from '../../ContextLedger'
 import type { ProviderHistoryRewriteSignal } from '../../ProviderRequestCompiler'
 import { shortHash } from '../contentHash'
 
 /** provider 可见的保留区：仅 active-task 与 pinned-evidence 硬保留进请求。 */
-function isProviderVisibleRetainedBlock(block: ContextMemoryBlock): boolean {
+function isProviderVisibleRetainedBlock(block: ContextWorkingSetBlock): boolean {
   return block.zone === 'active-task' || block.zone === 'pinned-evidence'
 }
 
 function buildProviderVisibleRetainedContextMessage(
-  blocks: readonly ContextMemoryBlock[]
+  blocks: readonly ContextWorkingSetBlock[]
 ): Nullable<ModelMessage> {
   const retainedBlocks = blocks
     .filter(isProviderVisibleRetainedBlock)
@@ -58,7 +58,7 @@ export interface ProviderVisibleRetainedContextResult {
 /** 在尾部追加保留上下文消息；无保留块则原样返回。 */
 export function withProviderVisibleRetainedContext(
   messages: readonly ModelMessage[],
-  blocks: readonly ContextMemoryBlock[]
+  blocks: readonly ContextWorkingSetBlock[]
 ): ProviderVisibleRetainedContextResult {
   const retainedContextMessage = buildProviderVisibleRetainedContextMessage(blocks)
   if (!retainedContextMessage) return { messages: [...messages], retainedMessage: null }

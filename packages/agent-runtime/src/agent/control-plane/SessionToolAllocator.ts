@@ -1,5 +1,4 @@
 import { isEmpty } from '@velaros/core'
-import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 type ToolAllocatorOperation =
@@ -169,9 +168,8 @@ class SessionToolAllocator {
     const runtimeIndex = this.buildRuntimeToolIndex(input.runtimeToolCategories)
     const runtimeCategoryMap = runtimeIndex.categoryMap
     const runtimeToolNames = runtimeIndex.toolNames
-    const baselineToolNames = this.baselineToolNames.filter(
-      (toolName) =>
-        runtimeToolNames.has(toolName) && !isHiddenToolSpaceToolName(toolName)
+    const baselineToolNames = this.baselineToolNames.filter((toolName) =>
+      runtimeToolNames.has(toolName)
     )
     const allowedCategoryIds = new Set(input.allowedToolCategoryIds)
     const enabledCategoryIds = new Set(input.enabledToolCategoryIds)
@@ -274,9 +272,6 @@ class SessionToolAllocator {
     for (const category of categories) {
       const visibleTools: TTool[] = []
       for (const tool of category.tools) {
-        if (isHiddenToolSpaceToolName(tool.name)) {
-          continue
-        }
         visibleTools.push(tool)
         toolNames.add(tool.name)
       }

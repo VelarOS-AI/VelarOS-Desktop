@@ -1,4 +1,4 @@
-export type ContextMemoryZoneId =
+export type ContextWorkingSetZoneId =
   | 'kernel'
   | 'tool-schemas'
   | 'active-task'
@@ -10,7 +10,7 @@ export type ContextMemoryZoneId =
   | 'tool-payloads'
   | 'diagnostics'
 
-export const ContextMemoryZoneIds: readonly ContextMemoryZoneId[] = [
+export const ContextWorkingSetZoneIds: readonly ContextWorkingSetZoneId[] = [
   'kernel',
   'tool-schemas',
   'active-task',
@@ -23,24 +23,24 @@ export const ContextMemoryZoneIds: readonly ContextMemoryZoneId[] = [
   'diagnostics',
 ]
 
-export type ContextMemoryReclaimAction =
+export type ContextWorkingSetReclaimAction =
   | 'keep'
   | 'summarize'
   | 'reference'
   | 'evict'
   | 'page-out'
 
-export interface ContextMemoryZonePolicy {
-  zone: ContextMemoryZoneId
+export interface ContextWorkingSetZonePolicy {
+  zone: ContextWorkingSetZoneId
   reservedRatio: number
   limitRatio: number
   priority: number
-  reclaimOrder: ContextMemoryReclaimAction[]
+  reclaimOrder: ContextWorkingSetReclaimAction[]
 }
 
-export const DefaultContextMemoryZonePolicies: Record<
-  ContextMemoryZoneId,
-  ContextMemoryZonePolicy
+export const DefaultContextWorkingSetZonePolicies: Record<
+  ContextWorkingSetZoneId,
+  ContextWorkingSetZonePolicy
 > = {
   kernel: {
     zone: 'kernel',

@@ -9,7 +9,7 @@ import {
 } from './ContextAttentionOutcomeRecorder'
 import type { ContextAttentionReplayRecorder } from './ContextAttentionReplayRecorder'
 import type { ContextAttentionRouterResult } from './ContextAttentionRouter'
-import type { ContextMemoryBlock } from './ContextLedger'
+import type { ContextWorkingSetBlock } from './ContextLedger'
 
 /**
  * 注意力路由的会话级运行时状态**登记处**（每个宿主一个实例）。
@@ -35,7 +35,7 @@ const DefaultMaxTrackedSessions = 128
 const MaxRecallRefsPerSession = 512
 
 /** 块的内容指纹：跨回合稳定的身份键（位置键 `message:<index>` 压缩后会漂移，不可跨回合用）。 */
-function contextAttentionBlockSignature(block: ContextMemoryBlock): string {
+function contextAttentionBlockSignature(block: ContextWorkingSetBlock): string {
   return shortHash(block.contentText ?? '')
 }
 
@@ -108,7 +108,7 @@ export class ContextAttentionSessionRegistry {
    */
   public readSessionActions(
     sessionId: LooseOptional<string>,
-    blocks: readonly ContextMemoryBlock[]
+    blocks: readonly ContextWorkingSetBlock[]
   ): Nullable<ReadonlyMap<string, ChatContextDebugTraceEntry['action']>> {
     const key = sessionId?.trim()
     if (!key) return null
@@ -137,7 +137,7 @@ export class ContextAttentionSessionRegistry {
   public writeSessionActions(
     sessionId: LooseOptional<string>,
     route: ContextAttentionRouterResult,
-    blocks?: readonly ContextMemoryBlock[]
+    blocks?: readonly ContextWorkingSetBlock[]
   ): void {
     const key = sessionId?.trim()
     if (!key || route.ledgerActionsByBlockId.size === 0) return
@@ -217,7 +217,7 @@ export class ContextAttentionSessionRegistry {
    */
   public readSessionOutcomes(
     sessionId: LooseOptional<string>,
-    blocks: readonly ContextMemoryBlock[]
+    blocks: readonly ContextWorkingSetBlock[]
   ): Nullable<ReadonlyMap<string, ContextAttentionBlockOutcome>> {
     const key = sessionId?.trim()
     if (!key) return null

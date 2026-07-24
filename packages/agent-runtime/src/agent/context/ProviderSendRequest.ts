@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 import type { ModelMessage } from 'ai'
 
 import { isEmpty, toNullable, toOptional } from '@velaros/core'
@@ -115,9 +113,3 @@ export async function compileProviderSendRequest(
     userTextPayloadRefs: userTextPayloadRefs.length,
   }
 }
-
-function buildHistoryFingerprint(messages: readonly ModelMessage[]): string {
-  return createHash('sha256').update(JSON.stringify(messages)).digest('hex')
-}
-
-export { buildHistoryFingerprint }

@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { isArray,isPlainObject, isString } from '@velaros/core'
+import { isArray,isRecord, isString } from '@velaros/core'
 
 import type { ContextPayloadStore } from './ContextPayloadStore'
 import { ToolResultCanonicalizer } from './ToolResultCanonicalizer'
@@ -23,18 +23,14 @@ export function buildToolPayloadRefOccurrenceKey(messageIndex: number, partIndex
   return `${ToolPayloadRefOccurrenceKeyPrefix}${messageIndex}:${partIndex}`
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && isPlainObject(value)
-}
-
 function readTextToolResult(part: unknown): Nullable<{
   toolCallId: string
   toolName: string
   serializedResult: string
 }> {
-  if (!isPlainRecord(part) || part.type !== 'tool-result') return null
+  if (!isRecord(part) || part.type !== 'tool-result') return null
 
-  if (!isString(part.toolCallId) || !isString(part.toolName) || !isPlainRecord(part.output)) return null
+  if (!isString(part.toolCallId) || !isString(part.toolName) || !isRecord(part.output)) return null
 
   const outputType = part.output.type
   const outputValue = part.output.value

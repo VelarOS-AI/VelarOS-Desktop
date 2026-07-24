@@ -4,13 +4,6 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "0c22a891efdfbe2f",
-      "message": "packages/agent-runtime/src/agent/context/contextRefEnvelope.ts:114: `as unknown as …` double-cast bridge on \"record as unknown as ContextRefEnvelope\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/context/contextRefEnvelope.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "2611527b2d34c094",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchOfficeFilePanel.tsx:15: `as unknown as …` double-cast bridge on \"[ wordRenderer, spreadsheetRenderer, presentationRenderer, ] as unknown as NonN…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchOfficeFilePanel.tsx"
@@ -39,13 +32,6 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "32aabe95d4f8d554",
-      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:574: `as unknown as …` double-cast bridge on \"message as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "45104c465daaa5fb",
       "message": "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts:92: `as unknown as …` double-cast bridge on \"filterCrewDebugSnapshotForWorkspaceRoot( snapshot as unknown as CrewDebugSnapsh…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts"
@@ -70,13 +56,6 @@
       "fingerprint": "6faf5dda118d8dff",
       "message": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts:720: `as unknown as …` double-cast bridge on \"body as unknown as ExtensionPairRequest\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "911e6b237e74c872",
-      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:577: `as unknown as …` double-cast bridge on \"strippedMessage.record as unknown as ModelMessage\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -1299,13 +1278,6 @@
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "484f9307eabda766",
-      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1150: \"reference.toolCallId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
       "fingerprint": "569d676b706adc20",
       "message": "packages/ui/src/primitives/overlays/Popover.tsx:305: \"anchorElement ?.closest<HTMLElement>('[data-velar-theme-scope]') ?.getAttribute…\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "packages/ui/src/primitives/overlays/Popover.tsx"
@@ -1372,20 +1344,6 @@
       "fingerprint": "d8d9596593bbdbfa",
       "message": "apps/desktop/src/renderer/src/features/chat/remote-session/RemoteChatSessionPane.tsx:26: \"tool.finishedAt ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/renderer/src/features/chat/remote-session/RemoteChatSessionPane.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "e1a1c5b3dafd1dc6",
-      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1116: \"reference.toolName ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "fa2a9ba6d843fae3",
-      "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1151: \"reference.toolName ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",

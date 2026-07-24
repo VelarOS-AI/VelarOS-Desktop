@@ -47,7 +47,7 @@ interface ProviderTurnActiveContextProvider {
   }
 }
 
-interface ProviderTurnContextMemoryInputs {
+interface ProviderTurnContextWorkingSetInputs {
   activeTask?: ContextActiveTaskInput
   pinnedEvidence?: ContextPinnedEvidenceInput[]
 }
@@ -178,9 +178,9 @@ class ProviderTurnRequestHelper {
     return isEmpty(Object.keys(refs)) ? undefined : refs
   }
 
-  public async resolveContextMemoryInputs(
+  public async resolveContextWorkingSetInputs(
     toolContext: unknown
-  ): Promise<ProviderTurnContextMemoryInputs> {
+  ): Promise<ProviderTurnContextWorkingSetInputs> {
     const activeContext = resolveActiveContextProvider(toolContext)
     if (!activeContext) return {}
 

@@ -1,11 +1,12 @@
 import type { ModelMessage } from 'ai'
 
-import { isArray, isEmpty, isNotNull, isNull,isPlainObject, isString, Log } from '@velaros/core'
+import { isArray, isEmpty, isNotNull, isNull,isRecord, isString, Log } from '@velaros/core'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
+import { readVerbatimString } from './providerRequest/messageScan'
 import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
-import type { ContextLedgerEntry,ContextMemoryBlock } from './ContextLedger'
-import { DefaultContextMemoryZonePolicies } from './ContextMemoryZones'
+import { type ContextLedgerEntry,type ContextWorkingSetBlock, hasFailureSignal } from './ContextLedger'
+import { DefaultContextWorkingSetZonePolicies } from './ContextWorkingSetZones'
 import { isStatefulToolResultName } from './StatefulToolResults'
 
 export const ContextAttentionLongToolPayloadChars = 1_200
@@ -81,7 +82,7 @@ export interface ContextAttentionQueryAnalysis {
 }
 
 export interface ContextAttentionPolicyInput {
-  block: ContextMemoryBlock
+  block: ContextWorkingSetBlock
   message?: ModelMessage
   messageIndex: Nullable<number>
   latestUserIndex: number
@@ -95,7 +96,7 @@ export interface ContextAttentionPolicyInput {
 
 export interface ContextAttentionDecision {
   blockId: string
-  zone: ContextMemoryBlock['zone']
+  zone: ContextWorkingSetBlock['zone']
   chars: number
   action: ContextAttentionTraceAction
   ledgerAction: ContextAttentionLedgerAction
@@ -148,14 +149,6 @@ export function readContextAttentionMessageIndex(blockId: string): Nullable<numb
 
   const index = Number(match[1])
   return Number.isInteger(index) ? index : null
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isPlainObject(value)
-}
-
-function readString(value: unknown): Nullable<string> {
-  return isString(value) ? value : null
 }
 
 function extractText(value: unknown): string {
@@ -350,14 +343,8 @@ function hasExplicitMention(
   return [...queryTokens].some((token) => token.length >= 8 && contentTokens.has(token))
 }
 
-function hasToolFailureSignal(content: string): boolean {
-  return /(?:^|\n)\s*(?:error|fatal):|\b(failed|failure|exception|stderr|exit code|timeout|denied)\b/iu.test(
-    content
-  )
-}
-
 function isHardRetainedBlock(
-  block: ContextMemoryBlock,
+  block: ContextWorkingSetBlock,
   messageIndex: Nullable<number>,
   latestUserIndex: number
 ): boolean {
@@ -373,7 +360,7 @@ function messageHasStatefulToolResult(message?: ModelMessage): boolean {
 
   return (message.content as unknown[]).some((part) => {
     if (!isRecord(part) || part.type !== 'tool-result') return false
-    const toolName = readString(part.toolName)
+    const toolName = readVerbatimString(part.toolName)
     return Boolean(toolName && isStatefulToolResultName(toolName))
   })
 }
@@ -411,10 +398,10 @@ function resolveFeatures(
     : 1 - distanceFromLatest / Math.max(1, messageCount - 1)
   const oldRelativeToLatestUser =
     isNotNull(messageIndex) && messageIndex < Math.max(0, latestUserIndex - 1)
-  const zonePolicy = DefaultContextMemoryZonePolicies[block.zone]
+  const zonePolicy = DefaultContextWorkingSetZonePolicies[block.zone]
   const toolFailureReason =
     Boolean(block.safety?.containsFailureCause) ||
-    (block.zone === 'tool-payloads' || message?.role === 'tool') && hasToolFailureSignal(content)
+    (block.zone === 'tool-payloads' || message?.role === 'tool') && hasFailureSignal(content)
   const statefulToolResult =
     Boolean(block.safety?.statefulToolResult) || messageHasStatefulToolResult(message)
   const recoverable =

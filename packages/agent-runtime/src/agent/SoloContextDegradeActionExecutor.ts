@@ -4,7 +4,7 @@ import type { ScopedLog } from '@velaros/core/logger'
 import type { ToolDescriptor } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 
-import { type ContextMemoryBudgetAllocation, ContextMemoryBudgetGovernor } from './context'
+import { type ContextWorkingSetBudgetAllocation, ContextWorkingSetBudgetGovernor } from './context'
 import type { ContextDegradeAction } from './ContextDegradeLadder'
 import type {
   DropHistoryToFallbackArgs,
@@ -53,7 +53,7 @@ interface ApplySoloContextDegradeActionContext<
   baseAllowedTools: string[]
   protectedTools: string[]
   enabledToolDescriptors: ToolDescriptor[]
-  zoneAllocation: ContextMemoryBudgetAllocation
+  zoneAllocation: ContextWorkingSetBudgetAllocation
   toolContext: TContext
   currentAllowedTools: string[]
   summarize: SemanticHistorySummarizeFn
@@ -120,7 +120,7 @@ async function applySoloContextDegradeAction<
           ctx.toolContext,
           ctx.baseAllowedTools
         ),
-        maxToolSchemaCharsOverride: ContextMemoryBudgetGovernor.resolveZoneCharBudget(
+        maxToolSchemaCharsOverride: ContextWorkingSetBudgetGovernor.resolveZoneCharBudget(
           ctx.zoneAllocation,
           'tool-schemas'
         ),

@@ -1,11 +1,11 @@
 import { isString, Log } from '@velaros/core'
 
 import type {
-  ContextMemoryReclaimAction,
-  ContextMemoryZoneId,
-} from './ContextMemoryZones'
+  ContextWorkingSetReclaimAction,
+  ContextWorkingSetZoneId,
+} from './ContextWorkingSetZones'
 
-export type ContextMemoryBlockSource =
+export type ContextWorkingSetBlockSource =
   | 'system'
   | 'message'
   | 'tool-result'
@@ -18,8 +18,8 @@ export type ContextMemoryBlockSource =
   | 'user-constraint'
   | 'diagnostics'
 
-export interface ContextMemoryBlockProvenance {
-  source: ContextMemoryBlockSource
+export interface ContextWorkingSetBlockProvenance {
+  source: ContextWorkingSetBlockSource
   messageIndex?: number
   toolCallId?: string
   toolName?: string
@@ -29,7 +29,7 @@ export interface ContextMemoryBlockProvenance {
   contentHash?: string
 }
 
-export interface ContextMemoryBlockLifecycle {
+export interface ContextWorkingSetBlockLifecycle {
   pinned: boolean
   activeTask: boolean
   consumed: boolean
@@ -39,7 +39,7 @@ export interface ContextMemoryBlockLifecycle {
   recoverable: boolean
 }
 
-export interface ContextMemoryBlockSafety {
+export interface ContextWorkingSetBlockSafety {
   containsUserInstruction: boolean
   containsPermissionDecision: boolean
   containsFailureCause: boolean
@@ -49,27 +49,27 @@ export interface ContextMemoryBlockSafety {
   containsSecret: boolean
 }
 
-export interface ContextMemoryBlock {
+export interface ContextWorkingSetBlock {
   id: string
-  zone: ContextMemoryZoneId
+  zone: ContextWorkingSetZoneId
   priority: number
   chars: number
   estimatedTokens: number
   contentText?: string
-  provenance?: ContextMemoryBlockProvenance
-  lifecycle?: ContextMemoryBlockLifecycle
-  safety?: ContextMemoryBlockSafety
+  provenance?: ContextWorkingSetBlockProvenance
+  lifecycle?: ContextWorkingSetBlockLifecycle
+  safety?: ContextWorkingSetBlockSafety
   payloadRef?: string
   embedding?: number[]
   hash?: string
   stale?: boolean
-  reclaim: ContextMemoryReclaimAction
+  reclaim: ContextWorkingSetReclaimAction
   content: unknown
 }
 
 export interface ContextLedgerEntry {
   id: string
-  zone: ContextMemoryZoneId
+  zone: ContextWorkingSetZoneId
   chars: number
   estimatedTokens: number
   action: 'inline' | 'reference' | 'dedupe-reference' | 'summary' | 'drop'
@@ -83,6 +83,16 @@ export interface ContextLedgerEntry {
   zoneEffectiveLimitTokens?: number
   zoneUsedTokens?: number
   zoneOverBudgetTokens?: number
+}
+
+/**
+ * 块文本失败信号判定：safety.containsFailureCause（ContextWorkingSetOS 分类）与
+ * toolFailureReason 特征（ContextAttentionPolicyEngine 打分）共用的单源正则。
+ */
+export function hasFailureSignal(contentText: string): boolean {
+  return /(?:^|\n)\s*(?:error|fatal):|\b(failed|failure|exception|stderr|exit code|timeout|denied)\b/iu.test(
+    contentText
+  )
 }
 
 export function estimateBlockChars(value: unknown): number {

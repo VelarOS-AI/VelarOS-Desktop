@@ -16,7 +16,7 @@ import {
 } from '../../ContextAttentionRouter'
 import type { ContextAttentionSessionRegistry } from '../../ContextAttentionSessionRegistry'
 import { ContextEvidenceGraphBuilder } from '../../ContextEvidenceGraph'
-import type { ContextMemoryBlock } from '../../ContextLedger'
+import type { ContextWorkingSetBlock } from '../../ContextLedger'
 import type {
   CompileProviderRequestInput,
   ProviderHistoryRewriteSignal,
@@ -70,7 +70,7 @@ export function buildAttentionRewriteSignals(
  */
 export function runAttentionStage(params: {
   messages: ModelMessage[]
-  blocks: ContextMemoryBlock[]
+  blocks: ContextWorkingSetBlock[]
   input: CompileProviderRequestInput
   router: ContextAttentionRouter
   sessions: ContextAttentionSessionRegistry

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
-import { isArray, isEmpty, isNull, isNumber,isPlainObject, isString, Log, toOptional } from '@velaros/core'
+import { isArray, isEmpty, isNull, isNumber,isRecord, Log, toOptional } from '@velaros/core'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
+import { readVerbatimString } from './providerRequest/messageScan'
 import {
   ContextAttentionActionOptimizer,
   type ContextAttentionRouteOptimization,
@@ -31,7 +32,7 @@ import {
   ContextCodeSnippetPruner,
 } from './ContextCodeSnippetPruner'
 import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
-import type { ContextLedgerEntry,ContextMemoryBlock } from './ContextLedger'
+import type { ContextLedgerEntry,ContextWorkingSetBlock } from './ContextLedger'
 import { buildContextRefEnvelope, isFoldStubText } from './contextRefEnvelope'
 
 const log = Log.tag('ContextAttentionRouter')
@@ -47,7 +48,7 @@ interface ContextAttentionMessagePlan {
 
 export interface ContextAttentionRouterInput {
   messages: ModelMessage[]
-  blocks: ContextMemoryBlock[]
+  blocks: ContextWorkingSetBlock[]
   mode?: ContextAttentionRouterMode
   budgetTokens?: LooseOptional<number>
   evidenceGraph?: LooseOptional<ContextEvidenceGraph>
@@ -81,14 +82,6 @@ function resolveQuery(messages: readonly ModelMessage[], latestUserIndex: number
   return readContextAttentionMessageText(messages[latestUserIndex])
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isPlainObject(value)
-}
-
-function readString(value: unknown): Nullable<string> {
-  return isString(value) ? value : null
-}
-
 function readCodePruningInput(message?: ModelMessage): Nullable<{
   text: string
   toolCallId?: string
@@ -110,12 +103,12 @@ function readCodePruningInput(message?: ModelMessage): Nullable<{
     const output = part.output
     if (!isRecord(output)) continue
 
-    const value = readString(output.value)
+    const value = readVerbatimString(output.value)
     if (!value) continue
 
     textParts.push(value)
-    toolCallId ??= readString(part.toolCallId)
-    toolName ??= readString(part.toolName)
+    toolCallId ??= readVerbatimString(part.toolCallId)
+    toolName ??= readVerbatimString(part.toolName)
   }
 
   const text = textParts.join('\n\n').trim()
@@ -222,10 +215,10 @@ function rewriteToolMessageWithHandle(
     const output = part.output
     if (!isRecord(output)) return part
 
-    const toolCallId = readString(part.toolCallId)
-    const toolName = readString(part.toolName)
+    const toolCallId = readVerbatimString(part.toolCallId)
+    const toolName = readVerbatimString(part.toolName)
     const outputType = output.type
-    const value = readString(output.value)
+    const value = readVerbatimString(output.value)
     if (!toolCallId || !toolName || !value) return part
     if (outputType !== 'text' && outputType !== 'error-text') return part
     // 统一嗅探(B1,修真实缺陷):旧判定只认 __contextRef,会把 __kernelRef/__truncated 桩
@@ -507,7 +500,7 @@ function sanitizeReplayMetadata(
 
   const { codePruning, ...rest } = metadata
   const safeMetadata: Record<string, unknown> = { ...rest }
-  if (isPlainObject(codePruning)) {
+  if (isRecord(codePruning)) {
     const { prunedPreview: _prunedPreview, ...safeCodePruning } = codePruning
     safeMetadata.codePruning = safeCodePruning
   }

@@ -58,15 +58,15 @@ import type { ContextAttentionSessionRegistry } from './ContextAttentionSessionR
 import type { ContextLedgerEntry } from './ContextLedger'
 import {
   type ContextActiveTaskInput,
-  ContextMemoryOS,
-  type ContextMemoryRetrievalHandleInput,
   type ContextPinnedEvidenceInput,
+  ContextWorkingSetOS,
+  type ContextWorkingSetRetrievalHandleInput,
   type ContextWorkspaceStateInput,
-} from './ContextMemoryOS'
+} from './ContextWorkingSetOS'
 import type {
-  ContextMemoryReclaimAction,
-  ContextMemoryZoneId,
-} from './ContextMemoryZones'
+  ContextWorkingSetReclaimAction,
+  ContextWorkingSetZoneId,
+} from './ContextWorkingSetZones'
 import {
   buildInitialReclaimState,
   type ProviderRequestReclaimState,
@@ -92,7 +92,7 @@ export interface CompileProviderRequestInput {
   toolSchemaChars?: Record<string, number>
   toolPayloadRefsByToolCallId?: Record<string, string>
   toolPayloadReferenceBudgetChars?: LooseOptional<number>
-  retrievalHandles?: ContextMemoryRetrievalHandleInput[]
+  retrievalHandles?: ContextWorkingSetRetrievalHandleInput[]
   activeTask?: LooseOptional<ContextActiveTaskInput>
   pinnedEvidence?: readonly ContextPinnedEvidenceInput[]
   workspaceState?: LooseOptional<ContextWorkspaceStateInput>
@@ -122,11 +122,11 @@ export interface ProviderRequestCompileDecision {
 }
 
 export interface ProviderRequestZoneDiagnostic {
-  zone: ContextMemoryZoneId
+  zone: ContextWorkingSetZoneId
   usedTokens: number
   effectiveLimitTokens: number
   overBudgetTokens: number
-  reclaimOrder: ContextMemoryReclaimAction[]
+  reclaimOrder: ContextWorkingSetReclaimAction[]
 }
 
 export interface CompiledProviderRequest {
@@ -148,7 +148,7 @@ export interface ProviderHistoryRewriteSignal {
 }
 
 export class ProviderRequestCompiler {
-  private readonly memoryOS = new ContextMemoryOS()
+  private readonly memoryOS = new ContextWorkingSetOS()
   private readonly contextAttentionRouter = new ContextAttentionRouter()
 
   constructor(private readonly contextAttentionSessions: ContextAttentionSessionRegistry) {}

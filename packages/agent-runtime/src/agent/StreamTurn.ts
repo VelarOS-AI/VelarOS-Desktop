@@ -306,7 +306,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
                   left.localeCompare(right)
                 )
-                const contextMemoryInputs = await this.turnRequestHelper.resolveContextMemoryInputs(
+                const contextWorkingSetInputs = await this.turnRequestHelper.resolveContextWorkingSetInputs(
                   args.toolContext
                 )
                 const toolSchemaChars = this.turnRequestHelper.resolveToolSchemaChars(
@@ -337,8 +337,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                     availableToolNames: providerAvailableToolNames,
                     toolChoiceName,
                     toolPayloadReferenceBudgetChars: 8_000,
-                    activeTask: contextMemoryInputs.activeTask,
-                    pinnedEvidence: contextMemoryInputs.pinnedEvidence,
+                    activeTask: contextWorkingSetInputs.activeTask,
+                    pinnedEvidence: contextWorkingSetInputs.pinnedEvidence,
                     contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
                     contextUsageOptions: args.contextUsageOptions,
                     buildToolPayloadRefs: (providerMessages) =>

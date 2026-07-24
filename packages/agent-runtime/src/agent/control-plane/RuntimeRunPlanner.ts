@@ -3,8 +3,8 @@ import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import type { RunProfileId } from '@velaros/core/types'
 
 import {
-  ContextMemoryBudgetGovernor,
-  type ContextMemoryBudgetLedgerEntry,
+  ContextWorkingSetBudgetGovernor,
+  type ContextWorkingSetBudgetLedgerEntry,
   estimateBlockTokens,
   type ProviderRequestPressureKind,
 } from '../context'
@@ -26,12 +26,12 @@ export interface PlanContextRunInput {
 class ContextRunPlanner {
   public plan(input: PlanContextRunInput): ContextRunPlan {
     const contextWindow = input.contextWindow ?? resolveModelContextWindow(input.model)
-    const zoneAllocation = ContextMemoryBudgetGovernor.allocate({
+    const zoneAllocation = ContextWorkingSetBudgetGovernor.allocate({
       contextWindow,
       ledger: this.buildContextLedger(input),
     })
     const toolSchemaBudgetScale = this.resolveToolSchemaBudgetScale(input.toolSchemaBudgetScale)
-    const baseToolSchemaCharBudget = ContextMemoryBudgetGovernor.resolveZoneCharBudget(
+    const baseToolSchemaCharBudget = ContextWorkingSetBudgetGovernor.resolveZoneCharBudget(
       zoneAllocation,
       'tool-schemas'
     )
@@ -47,7 +47,7 @@ class ContextRunPlanner {
     }
   }
 
-  private buildContextLedger(input: PlanContextRunInput): ContextMemoryBudgetLedgerEntry[] {
+  private buildContextLedger(input: PlanContextRunInput): ContextWorkingSetBudgetLedgerEntry[] {
     const toolSchemaChars = this.sumPositive(Object.values(input.toolSchemaChars ?? {}))
     if (toolSchemaChars <= 0) return []
 

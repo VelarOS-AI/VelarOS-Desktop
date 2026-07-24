@@ -1,22 +1,24 @@
 import type { ModelMessage } from 'ai'
 
-import { isArray, isBlank, isPlainObject, isPresent,isString, Log, toOptional } from '@velaros/core'
+import { isArray, isBlank, isPresent,isRecord, isString, Log, toOptional } from '@velaros/core'
 
+import { readVerbatimString } from './providerRequest/messageScan'
 import {
-  type ContextMemoryBlock,
-  type ContextMemoryBlockLifecycle,
-  type ContextMemoryBlockProvenance,
-  type ContextMemoryBlockSafety,
+  type ContextWorkingSetBlock,
+  type ContextWorkingSetBlockLifecycle,
+  type ContextWorkingSetBlockProvenance,
+  type ContextWorkingSetBlockSafety,
   estimateBlockChars,
   estimateBlockTokens,
+  hasFailureSignal,
 } from './ContextLedger'
 import {
-  type ContextMemoryZoneId,
-  DefaultContextMemoryZonePolicies,
-} from './ContextMemoryZones'
+  type ContextWorkingSetZoneId,
+  DefaultContextWorkingSetZonePolicies,
+} from './ContextWorkingSetZones'
 import { isStatefulToolResultName } from './StatefulToolResults'
 
-export interface ContextMemoryRetrievalHandleInput {
+export interface ContextWorkingSetRetrievalHandleInput {
   id: string
   summary: string
   estimatedChars?: number
@@ -61,41 +63,41 @@ export interface ContextWorkspaceStateInput {
   files?: readonly ContextWorkspaceFileStateInput[]
 }
 
-export interface ClassifyContextMemoryInput {
+export interface ClassifyContextWorkingSetInput {
   systemPrompt: string
   messages: ModelMessage[]
   toolSchemaChars?: Record<string, number>
-  retrievalHandles?: ContextMemoryRetrievalHandleInput[]
+  retrievalHandles?: ContextWorkingSetRetrievalHandleInput[]
   activeTask?: LooseOptional<ContextActiveTaskInput>
   pinnedEvidence?: readonly ContextPinnedEvidenceInput[]
   workspaceState?: LooseOptional<ContextWorkspaceStateInput>
 }
 
-export interface ClassifiedContextMemory {
-  blocks: ContextMemoryBlock[]
+export interface ClassifiedContextWorkingSet {
+  blocks: ContextWorkingSetBlock[]
 }
 
 function createBlock(
   id: string,
-  zone: ContextMemoryZoneId,
+  zone: ContextWorkingSetZoneId,
   content: unknown,
-  reclaim: ContextMemoryBlock['reclaim'],
+  reclaim: ContextWorkingSetBlock['reclaim'],
   metadata: {
     contentText?: string
-    provenance?: ContextMemoryBlockProvenance
-    lifecycle?: Partial<ContextMemoryBlockLifecycle>
-    safety?: Partial<ContextMemoryBlockSafety>
+    provenance?: ContextWorkingSetBlockProvenance
+    lifecycle?: Partial<ContextWorkingSetBlockLifecycle>
+    safety?: Partial<ContextWorkingSetBlockSafety>
     payloadRef?: string
     stale?: boolean
   } = {}
-): ContextMemoryBlock {
+): ContextWorkingSetBlock {
   const contentText = metadata.contentText ?? extractBlockText(content)
   const chars = estimateBlockChars(content)
   const lifecycle = buildLifecycle(metadata.lifecycle)
   return {
     id,
     zone,
-    priority: DefaultContextMemoryZonePolicies[zone].priority,
+    priority: DefaultContextWorkingSetZonePolicies[zone].priority,
     chars,
     estimatedTokens: estimateBlockTokens(chars),
     contentText,
@@ -109,15 +111,15 @@ function createBlock(
   }
 }
 
-function resolveMessageZone(message: ModelMessage): ContextMemoryZoneId {
+function resolveMessageZone(message: ModelMessage): ContextWorkingSetZoneId {
   return message.role === 'tool' ? 'tool-payloads' : 'recent-turns'
 }
 
-function resolveMessageReclaim(message: ModelMessage): ContextMemoryBlock['reclaim'] {
+function resolveMessageReclaim(message: ModelMessage): ContextWorkingSetBlock['reclaim'] {
   return message.role === 'tool' ? 'reference' : 'summarize'
 }
 
-function buildLifecycle(input: Partial<ContextMemoryBlockLifecycle> = {}): ContextMemoryBlockLifecycle {
+function buildLifecycle(input: Partial<ContextWorkingSetBlockLifecycle> = {}): ContextWorkingSetBlockLifecycle {
   return {
     pinned: !!input.pinned,
     activeTask: !!input.activeTask,
@@ -129,7 +131,7 @@ function buildLifecycle(input: Partial<ContextMemoryBlockLifecycle> = {}): Conte
   }
 }
 
-function buildSafety(input: Partial<ContextMemoryBlockSafety> = {}): ContextMemoryBlockSafety {
+function buildSafety(input: Partial<ContextWorkingSetBlockSafety> = {}): ContextWorkingSetBlockSafety {
   return {
     containsUserInstruction: !!input.containsUserInstruction,
     containsPermissionDecision: !!input.containsPermissionDecision,
@@ -141,21 +143,12 @@ function buildSafety(input: Partial<ContextMemoryBlockSafety> = {}): ContextMemo
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isPlainObject(value)
-}
-
-function readString(record: Record<string, unknown>, key: string): Nullable<string> {
-  const value = record[key]
-  return isString(value) ? value : null
-}
-
 function extractBlockText(value: unknown): string {
   if (isString(value)) return value
   if (isArray(value)) return value.map(extractBlockText).filter(Boolean).join('\n')
   if (!isRecord(value)) return ''
 
-  const directText = [readString(value, 'text'), readString(value, 'value')]
+  const directText = [readVerbatimString(value.text), readVerbatimString(value.value)]
     .filter(Boolean)
     .join('\n')
   if (!isBlank(directText)) return directText
@@ -163,15 +156,9 @@ function extractBlockText(value: unknown): string {
   try {
     return JSON.stringify(value) ?? ''
   } catch (error) {
-    Log.tag('ContextMemoryOS').debug('序列化上下文块文本失败，回退到字符串表示', { error: String(error) })
+    Log.tag('ContextWorkingSetOS').debug('序列化上下文块文本失败，回退到字符串表示', { error: String(error) })
     return String(value)
   }
-}
-
-function hasFailureSignal(contentText: string): boolean {
-  return /(?:^|\n)\s*(?:error|fatal):|\b(failed|failure|exception|stderr|exit code|timeout|denied)\b/iu.test(
-    contentText
-  )
 }
 
 function extractToolResultMetadata(message: ModelMessage): {
@@ -194,8 +181,8 @@ function extractToolResultMetadata(message: ModelMessage): {
 
   for (const part of message.content as unknown[]) {
     if (!isRecord(part) || part.type !== 'tool-result') continue
-    const partToolName = readString(part, 'toolName')
-    toolCallId ??= readString(part, 'toolCallId')
+    const partToolName = readVerbatimString(part.toolName)
+    toolCallId ??= readVerbatimString(part.toolCallId)
     toolName ??= partToolName
     const output = part.output
     if (isRecord(output) && output.type === 'error-text') containsFailureCause = true
@@ -210,7 +197,7 @@ function extractToolResultMetadata(message: ModelMessage): {
   }
 }
 
-function buildMessageBlock(message: ModelMessage, index: number): ContextMemoryBlock {
+function buildMessageBlock(message: ModelMessage, index: number): ContextWorkingSetBlock {
   const contentText = extractBlockText(message.content)
   const toolMetadata = extractToolResultMetadata(message)
   const containsFailureCause =
@@ -242,7 +229,7 @@ function buildMessageBlock(message: ModelMessage, index: number): ContextMemoryB
   )
 }
 
-function buildDiagnosticBlock(messageBlock: ContextMemoryBlock): Nullable<ContextMemoryBlock> {
+function buildDiagnosticBlock(messageBlock: ContextWorkingSetBlock): Nullable<ContextWorkingSetBlock> {
   if (!messageBlock.safety?.containsFailureCause) return null
   if (messageBlock.provenance?.source !== 'tool-result') return null
 
@@ -289,7 +276,7 @@ function activeTaskText(input: ContextActiveTaskInput): string {
   ].filter(isPresent).join('\n')
 }
 
-function buildActiveTaskBlock(activeTask: ContextActiveTaskInput): ContextMemoryBlock {
+function buildActiveTaskBlock(activeTask: ContextActiveTaskInput): ContextWorkingSetBlock {
   const id = normalizeBlockIdPart(activeTask.id?.trim() || activeTask.title?.trim() || 'current')
   const contentText = activeTaskText(activeTask)
 
@@ -323,7 +310,7 @@ function buildActiveTaskBlock(activeTask: ContextActiveTaskInput): ContextMemory
 function buildPinnedEvidenceBlock(
   evidence: ContextPinnedEvidenceInput,
   workspaceState?: LooseOptional<ContextWorkspaceStateInput>
-): ContextMemoryBlock {
+): ContextWorkingSetBlock {
   const kind = evidence.kind ?? 'evidence'
   const id = normalizeBlockIdPart(evidence.id)
   const contentText = [evidence.summary, evidence.content].filter(isPresent).join('\n')
@@ -376,9 +363,9 @@ function buildPinnedEvidenceBlock(
   )
 }
 
-export class ContextMemoryOS {
-  public classify(input: ClassifyContextMemoryInput): ClassifiedContextMemory {
-    const blocks: ContextMemoryBlock[] = [
+export class ContextWorkingSetOS {
+  public classify(input: ClassifyContextWorkingSetInput): ClassifiedContextWorkingSet {
+    const blocks: ContextWorkingSetBlock[] = [
       createBlock('system', 'kernel', input.systemPrompt, 'keep', {
         provenance: { source: 'system' },
         lifecycle: { activeTask: true },
@@ -402,7 +389,7 @@ export class ContextMemoryOS {
       blocks.push({
         id: `tool-schema:${toolName}`,
         zone: 'tool-schemas',
-        priority: DefaultContextMemoryZonePolicies['tool-schemas'].priority,
+        priority: DefaultContextWorkingSetZonePolicies['tool-schemas'].priority,
         chars: Math.max(0, chars),
         estimatedTokens: estimateBlockTokens(chars),
         contentText: `${toolName} ${chars}`,
@@ -419,7 +406,7 @@ export class ContextMemoryOS {
       blocks.push({
         id: `retrieval:${handle.id}`,
         zone: 'retrieval-index',
-        priority: DefaultContextMemoryZonePolicies['retrieval-index'].priority,
+        priority: DefaultContextWorkingSetZonePolicies['retrieval-index'].priority,
         chars: Math.max(0, chars),
         estimatedTokens: estimateBlockTokens(chars),
         contentText: handle.summary,

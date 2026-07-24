@@ -1,7 +1,7 @@
 /**
  * Ring 1 stage ⑥——budget 钳制。
  *
- * 估算上下文用量 → 用注意力账目 + 去重账目拼 zone 账本 → ContextMemoryBudgetGovernor 分配 zone
+ * 估算上下文用量 → 用注意力账目 + 去重账目拼 zone 账本 → ContextWorkingSetBudgetGovernor 分配 zone
  * 预算并标注 → 解析压力类型与 okToSend 门。okToSend=false 时由 compileWithReclaim 驱动回收阶梯
  * （stage ④）再压。压缩水位数学（`ContextUsageCompactionPercent` 等）住在 core/contextUsage，
  * 本 stage 一克不动。
@@ -17,13 +17,13 @@ import {
 import type { ContextAttentionRouterResult } from '../../ContextAttentionRouter'
 import {
   type ContextLedgerEntry,
-  type ContextMemoryBlock,
+  type ContextWorkingSetBlock,
   estimateBlockTokens,
 } from '../../ContextLedger'
 import {
-  type ContextMemoryBudgetAllocation,
-  ContextMemoryBudgetGovernor,
-} from '../../ContextMemoryBudgetGovernor'
+  type ContextWorkingSetBudgetAllocation,
+  ContextWorkingSetBudgetGovernor,
+} from '../../ContextWorkingSetBudgetGovernor'
 import type {
   CompileProviderRequestInput,
   ProviderRequestCompileDecision,
@@ -60,7 +60,7 @@ export function resolvePressureKind(
 
 /** 只报超预算 zone，按超额/优先级/名称稳定排序，供诊断与回收阶梯决策。 */
 export function buildZoneDiagnostics(
-  allocation: ContextMemoryBudgetAllocation
+  allocation: ContextWorkingSetBudgetAllocation
 ): ProviderRequestZoneDiagnostic[] {
   return Object.values(allocation.zones)
     .filter((zone) => zone.overBudgetTokens > 0)
@@ -83,7 +83,7 @@ export function buildZoneDiagnostics(
 export function runBudgetStage(params: {
   input: CompileProviderRequestInput
   providerMessages: ModelMessage[]
-  classifiedBlocks: readonly ContextMemoryBlock[]
+  classifiedBlocks: readonly ContextWorkingSetBlock[]
   attentionRoute: Nullable<ContextAttentionRouterResult>
   dedupeLedger: readonly ContextLedgerEntry[]
 }): {
@@ -130,13 +130,13 @@ export function runBudgetStage(params: {
     })),
     ...params.dedupeLedger,
   ]
-  const budgetAllocation = ContextMemoryBudgetGovernor.allocate({
+  const budgetAllocation = ContextWorkingSetBudgetGovernor.allocate({
     contextWindow: estimate.contextWindow,
     usableContextWindow: estimate.usableContextWindow,
     reservedOutputTokens: estimate.reservedOutputTokens,
     ledger,
   })
-  const annotatedLedger = ContextMemoryBudgetGovernor.annotateLedger(ledger, budgetAllocation)
+  const annotatedLedger = ContextWorkingSetBudgetGovernor.annotateLedger(ledger, budgetAllocation)
   const pressureKind = resolvePressureKind(estimate, toolSchemaChars)
   const okToSend = estimate.percent < ContextUsageCompactionPercent
 

@@ -2,15 +2,6 @@ import type { RunProfileId } from '../types'
 
 const ToolSpaceKernelToolNames = ['tool_map', 'tool_replace'] as const
 
-// 「只换入的隐藏 tool-space 工具」层已移除：tool_read 现在与 tool_map/tool_replace 同为常驻。
-// 保留空列表与判定函数作为兼容占位（当前无成员，isHiddenToolSpaceToolName 恒为 false）。
-const HiddenToolSpaceToolNames = [] as const
-const HiddenToolSpaceToolNameSet = new Set<string>(HiddenToolSpaceToolNames)
-
-function isHiddenToolSpaceToolName(toolName: string): boolean {
-  return HiddenToolSpaceToolNameSet.has(toolName)
-}
-
 // 交付类工具铁常驻:非常驻+需 tool_replace 换入的摩擦会让模型退回裸 write/文本贴聊天,
 // 系统性回避正规文件交付(真机马拉松实证)。show_widget/produce_artifact 都是"用户要交付时"
 // 该一步可达的交付出口。produce_artifact 仅在有 workspaceRoot/proposal 时 isAvailable,常驻只提升
@@ -74,38 +65,9 @@ const ResidentBootstrapToolNamesByProfile = {
   expanded: ExpandedResidentBootstrapToolNames,
 } as const satisfies Record<RunProfileId, readonly string[]>
 
-const ResidentBootstrapToolNames = [
-  'read',
-  'write',
-  'edit',
-  'list',
-  'grep',
-  'bash',
-  'ps',
-  'open',
-  'update_plan',
-  'get_goal',
-  'create_goal',
-  'update_goal',
-  'get_proposal',
-  'proposal_review',
-  'recall_context',
-  'distill_context',
-  'request_confirmation',
-  'show_user_action_cards',
-  'ask_user',
-  'dispatch_agent',
-  'workspace_roots',
-  'workspace_add_root',
-  'workbench_switch_workspace',
-  'ws_read',
-  'ws_search',
-  'ws_edit',
-  'ws_run_command',
-  'git_status',
-  'git_diff',
-  'suggest_system_tool_install',
-] as const
+// 全量常驻自举集 = expanded 档派生链的终点；此前是手维护的平行字面量（与派生链等集，
+// §12.8 单一权威源），2026-07-24 收敛为直接引用，档位链是唯一权威。
+const ResidentBootstrapToolNames = ExpandedResidentBootstrapToolNames
 
 const ResidentControlToolNames = [
   ...ToolSpaceKernelToolNames,
@@ -177,8 +139,6 @@ export {
   BrowserSpaceExcludedResidentToolNames,
   BrowserSpaceResidentToolNames,
   getResidentBootstrapToolNamesForProfile,
-  HiddenToolSpaceToolNames,
-  isHiddenToolSpaceToolName,
   ProjectSpaceResidentToolNames,
   ResidentBootstrapToolNames,
   ResidentBootstrapToolNamesByProfile,

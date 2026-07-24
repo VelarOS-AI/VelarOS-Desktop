@@ -103,6 +103,17 @@ export function isFoldStubRecord(value: unknown): boolean {
 }
 
 /**
+ * 新信封边界守卫(§12.5,与 ContextRefEnvelope 同居单源)。
+ * 接受面与历史行为一致:只看判别键 __contextRef 与 ref 两个字符串字段——历史装载是
+ * 宽容边界,其余字段缺失/异形由消费方按可选字段兜住,不在此收紧。
+ */
+export function isContextRefEnvelope(value: unknown): value is ContextRefEnvelope {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return typeof record.__contextRef === 'string' && typeof record.ref === 'string'
+}
+
+/**
  * 旧键桩 → 统一信封的只读归一(B3 历史装载路径使用;绝不回写归档文件)。
  * 认不出的形状原样返回 null,调用方保留原文。
  */
@@ -110,8 +121,8 @@ export function normalizeLegacyFoldStub(value: unknown): Nullable<ContextRefEnve
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const record = value as Record<string, unknown>
 
-  // 新信封:原样(仅补缺省版本号)。
-  if (typeof record.__contextRef === 'string' && typeof record.ref === 'string') return record as unknown as ContextRefEnvelope
+  // 新信封:原样透传。
+  if (isContextRefEnvelope(value)) return value
 
   const readString = (key: string): string | undefined =>
     typeof record[key] === 'string' ? (record[key] as string) : undefined
