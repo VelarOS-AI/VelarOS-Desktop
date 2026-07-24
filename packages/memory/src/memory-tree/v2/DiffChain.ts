@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { isArray, isObject, isString } from '@velaros/core'
+import { isArray, isObject, isRecord, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
 /**
@@ -15,11 +15,16 @@ import { AppError } from '@velaros/core/error'
  *    也可从当前视图沿链逆向重建，两个方向命中同一 `tree_hash` 锚点；apply 严格校验
  *    before/after 与现场一致，重放本身就是完整性自检。
  * 4. **双哈希各司其职**：`tree_hash = H(domain ‖ canonical_state)` 状态锚点；
- *    `event_hash = H(domain ‖ prev ‖ version ‖ canonical_ops)` 链式审计哈希，domain separation
- *    防跨用途碰撞。同库存放承诺的是完整性自检，不是防篡改。
+ *    `event_hash = H(canonical({domain, prev, version, baseVersion, identityChange, ops}))`
+ *    链式审计哈希，domain separation 防跨用途碰撞。同库存放承诺的是完整性自检，不是防篡改。
  *
- * ⚠️ canonical 序列化规范（实施前问题 #11）尚未冻结：本文件的 canonicalStringify 是 v0 草案
- * （递归键排序 + 有限数校验 + 生产者侧分数量化），冻结时若有变更须提供跨版本 fixture。
+ * canonical 序列化规范（实施前问题 #11）已由 [docs/memory-tree-spec-freeze.md](../../../../../docs/memory-tree-spec-freeze.md)
+ * 冻结（WS3-S0）。本文件即规范的参考实现；相对 v0 草案的四点修订（规范 §8 差异表）：
+ * D1 节点排序从 localeCompare 改 UTF-16 码元序（locale 不得影响哈希）；
+ * D2 canonical 值域收紧为 JSON 值域（拒绝 Date/bigint/symbol/function/非纯对象/数组内 undefined）；
+ * D3 新增创世事件哈希哨兵 `TreeDiffGenesisEventHashV2`（64 个 '0'）；
+ * D4 event_hash 纳入 baseVersion 与 identityChange（缺省 null 恒序列化，S3 落库时免二次冻结）。
+ * 跨版本 fixture 见规范附录 A，探针逐字节断言。
  */
 
 export const MemoryTreeDiffOpTypesV2 = [
@@ -88,6 +93,17 @@ export interface MemoryTreeDiffV2 {
 const StateHashDomainV2 = 'velaros.memory.tree-state.v2'
 const EventHashDomainV2 = 'velaros.memory.tree-diff.v2'
 
+/**
+ * 创世事件的 previousEventHash 哨兵：定宽（64 hex 位形）、非法哈希值（全零），
+ * 与"字段缺失/空串"可区分，可加 NOT NULL + 长度约束（规范 §2.3）。
+ */
+export const TreeDiffGenesisEventHashV2 = '0'.repeat(64)
+
+/** UTF-16 码元序比较：canonical 排序唯一合法比较器，禁 localeCompare（环境 locale 不得影响哈希）。 */
+function compareCodeUnit(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
 /** 评分字段的确定性量化（进入结构事件前由生产者调用），消除浮点漂移对哈希的影响。 */
 export function quantizeTreeScoreV2(value: number): number {
   if (!Number.isFinite(value)) {
@@ -97,54 +113,82 @@ export function quantizeTreeScoreV2(value: number): number {
 }
 
 /**
- * canonical 序列化 v0 草案（#11 冻结前的占位规范）：
- * 递归按键名字典序重排对象、拒绝非有限数、拒绝 undefined 值出现在数组中。
+ * canonical 序列化 v2（规范 §1，已冻结）：值域 = JSON 值域（null / boolean / 有限数 /
+ * string / 数组 / 纯对象）；对象键按 UTF-16 码元序重排、undefined 成员视同缺席；
+ * 数组内 undefined 拒绝；Date/Map/Set/类实例/bigint/symbol/function 一律拒绝
+ * （v0 草案会把 Date 静默序列化成 `{}`、把数组内 undefined 变 null——都是哈希毒药）。
  */
 export function canonicalStringifyV2(value: unknown): string {
   return JSON.stringify(sortValue(value))
 }
 
 function sortValue(value: unknown): unknown {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return value
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) {
       throw new AppError('VALIDATION', 'canonical 序列化拒绝非有限数。')
     }
     return value
   }
-  if (isArray(value)) return value.map(sortValue)
-  if (isObject(value)) {
-    const record = value as Record<string, unknown>
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort()
-        .filter((key) => record[key] !== undefined)
-        .map((key) => [key, sortValue(record[key])])
+  if (isArray(value)) return value.map((item) => {
+      if (item === undefined) {
+        throw new AppError('VALIDATION', 'canonical 序列化拒绝数组中的 undefined。')
+      }
+      return sortValue(item)
+    })
+  if (isRecord(value) && isPlainRecord(value)) return Object.fromEntries(
+      Object.keys(value)
+        .sort(compareCodeUnit)
+        .filter((key) => value[key] !== undefined)
+        .map((key) => [key, sortValue(value[key])])
     )
-  }
-  return value
+  throw new AppError(
+    'VALIDATION',
+    `canonical 序列化只接受 JSON 值域（null/boolean/有限数/string/数组/纯对象），拒绝 ${describeValueKind(value)}。`
+  )
+}
+
+/** 纯数据对象判定：原型必须是 Object.prototype 或 null，挡住 Date/Map/类实例的静默降级。 */
+function isPlainRecord(value: Record<string, unknown>): boolean {
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function describeValueKind(value: unknown): string {
+  if (value === undefined) return 'undefined'
+  if (isObject(value)) return `非纯对象 ${Object.prototype.toString.call(value)}`
+  return typeof value
 }
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex')
 }
 
-/** 状态哈希：`H(domain ‖ canonical(sorted nodes))`，锚点校验与自检用。 */
+/** 状态哈希（规范 §2.1）：节点按 stableKey UTF-16 码元序排序后整体 canonical 哈希。 */
 export function hashTreeStateV2(nodes: readonly MemoryTreeNodeStructV2[]): string {
-  const canonical = [...nodes].sort((left, right) => left.stableKey.localeCompare(right.stableKey))
+  const canonical = [...nodes].sort((left, right) => compareCodeUnit(left.stableKey, right.stableKey))
   return sha256(canonicalStringifyV2({ domain: StateHashDomainV2, nodes: canonical }))
 }
 
-/** 链式审计哈希：`H(domain ‖ prev ‖ version ‖ canonical_ops)`。 */
+/**
+ * 链式审计哈希（规范 §2.2）：规范文档形 = canonical({domain, previousEventHash, version,
+ * baseVersion, identityChange, ops})。identityChange 缺省恒序列化为 null（缺席≠null 的
+ * 歧义在冻结时一次性关死，S3 落 identity_change payload 时无需二次冻结哈希公式）。
+ */
 export function hashTreeEventV2(input: {
   previousEventHash: string
   version: number
+  baseVersion: number
   ops: readonly MemoryTreeDiffOpV2[]
+  identityChange?: unknown
 }): string {
   return sha256(
     canonicalStringifyV2({
       domain: EventHashDomainV2,
       previousEventHash: input.previousEventHash,
       version: input.version,
+      baseVersion: input.baseVersion,
+      identityChange: input.identityChange ?? null,
       ops: input.ops,
     })
   )
@@ -303,7 +347,7 @@ export interface MemoryTreeReplayResultV2 {
 }
 
 function toSortedNodes(map: ReadonlyMap<string, MemoryTreeNodeStructV2>): MemoryTreeNodeStructV2[] {
-  return [...map.values()].sort((left, right) => left.stableKey.localeCompare(right.stableKey))
+  return [...map.values()].sort((left, right) => compareCodeUnit(left.stableKey, right.stableKey))
 }
 
 /**

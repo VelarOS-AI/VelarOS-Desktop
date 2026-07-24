@@ -22,6 +22,7 @@
 | [design-principles.md](./design-principles.md)                               | 现行     | 新增机制前的减法与所有权原则                                |
 | [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 专题规格 | 记忆树已确认需求；不等于全部已发布                          |
 | [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 候选架构 | 记忆树数据模型和演进设计                                    |
+| [memory-tree-spec-freeze.md](./memory-tree-spec-freeze.md)                   | 现行规范 | 记忆树 v2 规范冻结（WS3-S0）：canonical 序列化/双哈希/承诺/盲索引/stable_key/frontier/五根布局，S1–S8 实施依据 |
 
 ## 2. 技术与架构
 
