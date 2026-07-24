@@ -4,6 +4,16 @@
  * 后续 pass 收入 bubbles / markdown / actions。
  */
 export * from './AssistantProviderArtifactGroup'
+export {
+  ChatThinkingVisibilityProvider,
+  useChatThinkingVisibility,
+} from './chatThinkingVisibility'
+export {
+  type ConversationBlockHooks,
+  ConversationBlockHooksProvider,
+  type ConversationMessageActionOptions,
+  useConversationBlockHooks,
+} from './conversationBlockHooks'
 export * from './MessageToolActivity'
 export * from './SystemToolInstallSuggestionCard'
 export * from './ToolModelImageGroup'

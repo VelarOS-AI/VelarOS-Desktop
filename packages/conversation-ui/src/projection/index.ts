@@ -5,6 +5,12 @@
  * 运行态模型。desktop 在边界处提供 `toConversation*` 装配器把权威源映射成投影；WS2 会话权威搬迁后换
  * 权威源接口，只动 desktop 边界映射，本层不动。
  */
+export type {
+  ConversationRunMarkerStatus,
+  ConversationRunMarkerTurnKind,
+  ConversationRunMarkerView,
+  ConversationTurnContextView,
+} from './conversationRunMarkerView'
 export type { ConversationView } from './conversationView'
 export type { ConversationWorkerThread } from './conversationWorkerThread'
 export type {
