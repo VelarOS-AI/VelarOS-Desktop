@@ -1,8 +1,8 @@
 import { type BrowserWindow } from 'electron'
 
-import { type ChatContextRetrievalService, ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros/agent-runtime'
+import { type ChatContextRetrievalService, ChatKernelSessionBridge, type ExecutionSpanDebugProjection, type KernelBackgroundJobManager, projectExecutionSpanDebug, readSpanLedgerFile } from '@velaros/agent-runtime'
 import { type ExecutionService } from '@velaros/agent-runtime'
-import { first,isArray, isBlank, isNonBlankString, isObject, isPlainObject, isPresent, isString, Log, toNullable, toOptional, truncate } from '@velaros/core'
+import { first,isArray, isBlank, isEmpty, isNonBlankString, isObject, isPlainObject, isPresent, isString, Log, toNullable, toOptional, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -97,6 +97,7 @@ import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatFolderRegistryStore } from '../storage/chat/FolderRegistryStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
+import { storagePathService } from '../storage/core/PathService'
 
 import type { ChatTurnContextFanIn } from './turncontext/FanIn'
 import {
@@ -1144,16 +1145,53 @@ class ChatService {
     const turns = isArray(session.turnContexts) ? session.turnContexts : []
     const limit = payload.limit && payload.limit > 0 ? payload.limit : turns.length
     const project = payload.full ? fullHookDebugTurn : compactHookDebugTurn
+    // 执行观测段重定向（#37 阶段 C 片 1）：优先读执行 span 旁账本投影；账本缺失/空/损坏则回落
+    // legacy turnContexts 通道（本片绝不删旧家，退役随 WS2）。数据源标注供真机双源核对。
+    const spanProjection = await this.loadExecutionSpanDebugProjection(sessionId, {
+      full: !!payload.full,
+      limit: payload.limit,
+    })
     return {
       found: true,
       sessionId,
       space: session.space,
       turnCount: turns.length,
-      // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
+      // legacy 转录权威：turnContexts 未随会话落盘则为空——此时 hook 如实返回 0。
+      // 执行指标/结构改由 executionSpans（span 账本）承载，转录内容仍靠此段（D3 prompt 审计侧信道前）。
       turns: turns.slice(-limit).map((turn) => project(turn)),
       context: projectHookSessionContextState(session),
+      // 执行观测段数据源：'spans'=读到 span 旁账本；'legacy'=账本缺失回落旧通道。
+      source: spanProjection ? 'spans' : 'legacy',
+      executionSpans: toNullable(spanProjection),
       // 阶段 C 会话账本读对照遥测（drift 计数/分类可见面；正式 span 归 #37）。
       ledgerRead: toNullable(this.sessionLedgerReadAssembler?.telemetrySnapshot()),
+    }
+  }
+
+  /**
+   * 读取并投影本会话的执行 span 旁账本（#37 阶段 C 片 1 的 get_debug 重定向核心）。
+   * 账本不存在/空/损坏一律返回 null（get_debug 是只读调试面，绝不因观测账本异常而崩），
+   * 调用方据此回落 legacy 通道并标注数据源。
+   */
+  private async loadExecutionSpanDebugProjection(
+    sessionId: string,
+    options: { full: boolean; limit?: number }
+  ): Promise<Nullable<ExecutionSpanDebugProjection & { truncatedTail: boolean }>> {
+    try {
+      const ledgerPath = storagePathService.getExecutionSpanLedgerPath(sessionId)
+      const read = await readSpanLedgerFile(ledgerPath)
+      if (isEmpty(read.spans)) return null
+      const projection = projectExecutionSpanDebug(read.spans, {
+        full: options.full,
+        ...(options.limit && options.limit > 0 ? { limit: options.limit } : {}),
+      })
+      return { ...projection, truncatedTail: read.truncatedTail }
+    } catch (error) {
+      this.log.warn('execution span debug projection failed; falling back to legacy', {
+        sessionId,
+        error: AppError.getMessage(error),
+      })
+      return null
     }
   }
 
