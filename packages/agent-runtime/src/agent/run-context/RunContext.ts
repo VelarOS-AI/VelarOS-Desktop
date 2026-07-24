@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   AgentContextPhase,
   ChatConfig,
@@ -126,7 +126,7 @@ class RunContext {
     recalledMemories: RecalledMemoryTrace[]
   }> {
     const activeCodingSignals =
-      toolContext.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
+      getSpaceDescriptor(toolContext.codingSession.getActiveWorkspaceSpace()).binding === 'root'
         ? codingSignals
         : null
     const promptToolContext: PromptStateToolContext = {
@@ -273,7 +273,7 @@ class RunContext {
   }> {
     const activeCodingSignals =
       contextPhase === 'operational' &&
-      toolContext.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
+      getSpaceDescriptor(toolContext.codingSession.getActiveWorkspaceSpace()).binding === 'root'
         ? codingSignals
         : null
     const promptToolContext: PromptStateToolContext = {

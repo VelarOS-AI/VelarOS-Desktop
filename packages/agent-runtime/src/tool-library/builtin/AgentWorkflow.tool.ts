@@ -1,5 +1,5 @@
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 
 import { defineVelaTool } from '../defineVelaTool'
 
@@ -72,11 +72,11 @@ const runAgentWorkflow = defineVelaTool<RunAgentWorkflowInput>({
   schema: agentWorkflowSchema,
   permissions: [],
   isAvailable: (ctx) =>
-    ctx.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project &&
+    getSpaceDescriptor(ctx.codingSession.getActiveWorkspaceSpace()).binding === 'root' &&
     !!ctx.runAgentWorkflow,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
-    if (ctx.codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+    if (getSpaceDescriptor(ctx.codingSession.getActiveWorkspaceSpace()).binding !== 'root') {
       throw new AppError('PERMISSION', '只有 Project 身份可以运行多 Agent Workflow。')
     }
     if (!ctx.runAgentWorkflow) {

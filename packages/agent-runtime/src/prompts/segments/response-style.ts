@@ -1,4 +1,4 @@
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 
 import type { PromptSegmentDefinition } from '../registry'
 
@@ -10,7 +10,8 @@ import {
 } from './shared'
 
 function hasProjectResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
-  if (snapshot.agentSurfaceId === 'workbench-ai') return snapshot.activeWorkspaceSpace === WorkspaceSpaceKind.Project
+  if (snapshot.agentSurfaceId === 'workbench-ai')
+    return getSpaceDescriptor(snapshot.activeWorkspaceSpace).binding === 'root'
 
   return (
     snapshot.workflowType === 'coding-task' ||
@@ -21,7 +22,8 @@ function hasProjectResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
 }
 
 function hasBrowserResponseStyle(snapshot: RuntimePromptSnapshot): boolean {
-  if (snapshot.agentSurfaceId === 'workbench-ai') return snapshot.activeWorkspaceSpace === WorkspaceSpaceKind.Browser
+  if (snapshot.agentSurfaceId === 'workbench-ai')
+    return getSpaceDescriptor(snapshot.activeWorkspaceSpace).binding === 'site'
 
   return (
     snapshot.roleId === 'browser' ||

@@ -1,7 +1,7 @@
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 import { isPresent, Log,toNullable, toOptional } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type { ToolExecutionApi, WorkspaceAutoApprovalNotice } from '@velaros/core/types'
 import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
@@ -93,7 +93,10 @@ class WorkspaceAuthorization {
   }
 
   private describeInactiveRootNextStep(args: WorkspaceAuthorizationArgs): string {
-    return args.codingSession?.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project
+    // 空间可组装（宪章 §2）：绑定根的空间才允许派发子 Agent，读 descriptor.binding；
+    // 会话缺席时按非项目身份提示（逐字节等价于原 `?.` 判等回落 false）。
+    const activeSpace = args.codingSession?.getActiveWorkspaceSpace()
+    return activeSpace != null && getSpaceDescriptor(activeSpace).binding === 'root'
       ? '要在该项目里执行，请从当前 Project 身份派 dispatch_agent 子 Agent，或由用户手动切换。'
       : '当前 System/Browser 身份不允许派发子 Agent；请用户或 Workbench 切换到 Project 后再跨项目执行。'
   }

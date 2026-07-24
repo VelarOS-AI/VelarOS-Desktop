@@ -13,6 +13,7 @@ import {
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -312,7 +313,8 @@ function deriveAgentSurfaceRunPolicy({
     : []
   // 子 Agent 目前只承担项目内/跨项目协作。System 与 Browser 身份即使属于同一
   // surface，也不能装配或保留派发入口；Workbench 切回 Project 后才重新可用。
-  const projectCollaborationActive = activeSpace === WorkspaceSpaceKind.Project
+  // 空间可组装（宪章 §2）：绑定根的空间才承载项目协作，读 descriptor.binding。
+  const projectCollaborationActive = getSpaceDescriptor(activeSpace).binding === 'root'
   const toolSpaceState = {
     activeSpace,
     // 声明式 Project 空间即事实：activeSpace 已由 declaredSpace/推断裁定为 Project。
@@ -321,7 +323,7 @@ function deriveAgentSurfaceRunPolicy({
     // 进而把 requiresProjectRoot 的工作区类别(inspect/edit/execute)全部过滤掉。
     // 类别可用性以 activeSpace 为准，与隔离检查(isToolCategoryHiddenByWorkspaceIsolation)
     // 及 getDefaultToolCategoriesForSpace 的判定保持一致。
-    hasProjectWorkspace: hasProjectWorkspace || activeSpace === WorkspaceSpaceKind.Project,
+    hasProjectWorkspace: hasProjectWorkspace || getSpaceDescriptor(activeSpace).binding === 'root',
   }
   const isCategoryAvailableForRun = (categoryId: ToolCategoryId): boolean =>
     isCategoryAllowed(categoryId, allowedCategories) &&

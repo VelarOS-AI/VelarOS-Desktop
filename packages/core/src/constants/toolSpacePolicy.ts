@@ -1,3 +1,4 @@
+import { getSpaceDescriptor } from '../spaces/spaceDescriptors'
 import type { ToolCategoryId } from '../types/tool'
 
 import { WorkspaceSpaceKind } from './workspaceSpaces'
@@ -257,7 +258,9 @@ function isToolCategoryHiddenByWorkspaceIsolation(
   const rule = getToolSpaceCategoryRule(categoryId)
   const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
   if (owningSpace && owningSpace !== state.activeSpace) return true
-  if (rule.requiresProjectRoot && state.activeSpace !== WorkspaceSpaceKind.Project) return true
+  // 空间可组装（宪章 §2）：需要项目根的分类只在绑定根的空间可见，读 descriptor.binding。
+  if (rule.requiresProjectRoot && getSpaceDescriptor(state.activeSpace).binding !== 'root')
+    return true
 
   return false
 }
@@ -306,7 +309,7 @@ function getToolCategoriesDisabledBySpaceSwitch(space: WorkspaceSpaceKind): Tool
     (categoryId) =>
       !canUseToolCategoryInSpace(categoryId, {
         activeSpace: space,
-        hasProjectWorkspace: space === WorkspaceSpaceKind.Project,
+        hasProjectWorkspace: getSpaceDescriptor(space).binding === 'root',
       }).allowed
   )
 }

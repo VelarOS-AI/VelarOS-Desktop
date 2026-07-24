@@ -25,8 +25,22 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "28a9870b4ad68cbd",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:721: `as unknown as …` double-cast bridge on \"runtimeToolCategories as unknown as PromptStatePreparedToolCategories['all']\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "fingerprint": "f1bc4d2c0c18272f",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:230: `as unknown as …` double-cast bridge on \"tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "6e2d8884d6b667e8",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:719: `as unknown as …` double-cast bridge on \"enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptState…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "c0d2574c709e3e56",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720: `as unknown as …` double-cast bridge on \"runtimeToolCategories as unknown as PromptStatePreparedToolCategories['all']\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
     },
     {
@@ -35,13 +49,6 @@
       "fingerprint": "32aabe95d4f8d554",
       "message": "packages/agent-runtime/src/agent/history/sanitize.ts:574: `as unknown as …` double-cast bridge on \"message as unknown as Record<string, unknown>\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "35da7d16928c935a",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720: `as unknown as …` double-cast bridge on \"enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptState…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -133,13 +140,6 @@
       "fingerprint": "de481035e65e6794",
       "message": "packages/workspace/src/cli/workspace-factory.ts:111: `as unknown as …` double-cast bridge on \"workspace as unknown as { targets: Map<string, any> evidence: Map<string, any> …\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/workspace/src/cli/workspace-factory.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "f168759569c7f1d0",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:231: `as unknown as …` double-cast bridge on \"tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -1285,8 +1285,22 @@
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "13706ae396651252",
-      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:390: \"task.reasoningLevel ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "fingerprint": "565c31e55b97cafa",
+      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:387: \"task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "b2b63e282f2da747",
+      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:388: \"task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "1b183d5cfe8e732a",
+      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:391: \"task.reasoningLevel ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
@@ -1302,13 +1316,6 @@
       "fingerprint": "484f9307eabda766",
       "message": "packages/agent-runtime/src/agent/history/sanitize.ts:1150: \"reference.toolCallId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "packages/agent-runtime/src/agent/history/sanitize.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "565c31e55b97cafa",
-      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:387: \"task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
@@ -1337,13 +1344,6 @@
       "fingerprint": "9ce2f69ebcbac3d7",
       "message": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:92: \"model.overview.contextViewId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "b51a4c14a53bb3e5",
-      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:386: \"task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
@@ -4323,27 +4323,6 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "06c8cc9935a9e522",
-      "message": "apps/desktop/src/main/workspace/crew/WorkspaceCrewRuntime.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/workspace/crew/WorkspaceCrewRuntime.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "06c92e5661e7b12d",
-      "message": "packages/agent-runtime/src/prompts/segments/runtime.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/prompts/segments/runtime.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "0a79cab2b2f09dd2",
-      "message": "packages/agent-runtime/src/agent/run-context/WorkspaceAuthorization.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/run-context/WorkspaceAuthorization.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "129edf12a78c7651",
       "message": "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceSessionControlViewModel.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceSessionControlViewModel.ts"
@@ -4365,13 +4344,6 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "22a51cabedfa5b3c",
-      "message": "apps/desktop/src/main/chat/ChatSuggestions.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/chat/ChatSuggestions.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "28c67c2da43d1c3b",
       "message": "apps/desktop/src/renderer/src/features/chat/models/browserWorkspacePresentation.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/features/chat/models/browserWorkspacePresentation.ts"
@@ -4379,30 +4351,9 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "2d69a80380eb5ead",
-      "message": "packages/agent-runtime/src/agent/runner/WorkspaceCrewCoordinator.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/runner/WorkspaceCrewCoordinator.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "34fea578f8cda2fa",
-      "message": "apps/desktop/src/main/scheduler/ScheduledTaskToolPolicy.ts: 含 WorkspaceSpaceKind 硬分派（switch-case / equality，共 4 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/scheduler/ScheduledTaskToolPolicy.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "36254e4a0a235777",
       "message": "apps/desktop/src/renderer/src/pages/ArchivePage.tsx: 含 WorkspaceSpaceKind 硬分派（equality / switch-case，共 4 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/pages/ArchivePage.tsx"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "3f339586f9a09a0e",
-      "message": "packages/agent-runtime/src/prompts/segments/response-style.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/prompts/segments/response-style.ts"
     },
     {
       "checkId": "velaros/no-enum-dispatch-regression",
@@ -4442,13 +4393,6 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "5c7e08809a5fe1b1",
-      "message": "packages/agent-runtime/src/tool-library/builtin/AgentWorkflow.tool.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/tool-library/builtin/AgentWorkflow.tool.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "5f4135e7703e8490",
       "message": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts"
@@ -4470,30 +4414,9 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "673f516782fc5fbb",
-      "message": "apps/desktop/src/main/external-agent/WebConversationToolService.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/external-agent/WebConversationToolService.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "685b64682769c4bb",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts: 含 WorkspaceSpaceKind 硬分派（enum-keyed-literal，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "6b41ca9b93c3ce2a",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatSessionRenamePolicy.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatSessionRenamePolicy.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "709d583d9d8defe7",
-      "message": "apps/desktop/src/main/tools/collections/builtin/WorkbenchWorkspace.tool.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/tools/collections/builtin/WorkbenchWorkspace.tool.ts"
     },
     {
       "checkId": "velaros/no-enum-dispatch-regression",
@@ -4512,23 +4435,9 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "7ac838a426f1683b",
-      "message": "packages/ui/src/product/display/WorkspaceSpaceIcon.tsx: 含 WorkspaceSpaceKind 硬分派（switch-case，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/ui/src/product/display/WorkspaceSpaceIcon.tsx"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "843b80efedd88f0c",
       "message": "apps/desktop/src/renderer/src/components/chat/conversation/tools/ScheduledTaskProposalCard.tsx: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/components/chat/conversation/tools/ScheduledTaskProposalCard.tsx"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "84930c3ddd4f1d3d",
-      "message": "packages/agent-runtime/src/agent/CodingSessionTracker.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/CodingSessionTracker.ts"
     },
     {
       "checkId": "velaros/no-enum-dispatch-regression",
@@ -4554,23 +4463,9 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "98522eef86daa0f4",
-      "message": "apps/desktop/src/main/external-agent/ProviderWorkspaceCatalog.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/external-agent/ProviderWorkspaceCatalog.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "9cee930b459b0911",
       "message": "apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/features/onboarding/tours/newUserTour.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "a41c5e64a6edd792",
-      "message": "packages/agent-runtime/src/tools/access-policy.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/tools/access-policy.ts"
     },
     {
       "checkId": "velaros/no-enum-dispatch-regression",
@@ -4589,27 +4484,6 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "b9dfe899484808fd",
-      "message": "packages/core/src/constants/toolSpacePolicy.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/core/src/constants/toolSpacePolicy.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "bb8e96ee63ac43a1",
-      "message": "packages/agent-runtime/src/tool-library/builtin/DispatchAgent.tool.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/tool-library/builtin/DispatchAgent.tool.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "bfe6db8fec19e5a8",
-      "message": "packages/agent-runtime/src/agent/run-context/RunContext.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/run-context/RunContext.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "c352576d3744e6de",
       "message": "apps/desktop/src/renderer/src/utils/app/sidebarSessionPane.utils.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/utils/app/sidebarSessionPane.utils.ts"
@@ -4624,23 +4498,9 @@
     {
       "checkId": "velaros/no-enum-dispatch-regression",
       "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "cf315fb0352381da",
-      "message": "packages/agent-runtime/src/agent/runner/AgentRunner.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 5 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/runner/AgentRunner.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
       "fingerprint": "d06097fc5cbaffdf",
       "message": "apps/desktop/src/renderer/src/components/shell/Sidebar.tsx: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/components/shell/Sidebar.tsx"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "d9ebdab51af2df51",
-      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
       "checkId": "velaros/no-enum-dispatch-regression",
@@ -4655,27 +4515,6 @@
       "fingerprint": "e504ed32e6de18f3",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "e5294a67663bca69",
-      "message": "apps/desktop/src/main/scheduler/ScheduledTaskService.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 1 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/scheduler/ScheduledTaskService.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "e6bb5b2382db489c",
-      "message": "apps/desktop/src/main/agent/context/SystemTools.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "apps/desktop/src/main/agent/context/SystemTools.ts"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "f4dc6b15a70c31ee",
-      "message": "packages/agent-runtime/src/agent/runner/AgentSurfaceProfile.ts: 含 WorkspaceSpaceKind 硬分派（equality，共 2 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/agent/runner/AgentSurfaceProfile.ts"
     },
     {
       "checkId": "velaros/no-enum-dispatch-regression",

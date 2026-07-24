@@ -1,8 +1,9 @@
 import type { ModelMessage } from 'ai'
 
 import { isEmpty, isTrue, toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ScopedLog } from '@velaros/core/logger'
+import { getSpaceDescriptor, type SpaceToolScope } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   AgentContextPhase,
   AgentSurfaceId,
@@ -186,16 +187,14 @@ const BootstrapSharedToolNames = [
   'ask_user',
   'show_user_action_cards',
 ] as const
-const BootstrapToolNamesByWorkspace = {
-  [WorkspaceSpaceKind.System]: ['get_system_overview'],
-  [WorkspaceSpaceKind.Project]: ['ws_list_files', 'ws_search', 'ws_read'],
-  [WorkspaceSpaceKind.Browser]: [
-    'enter_browser_site',
-    'browser_get_page_state',
-    'browser_inspect_page',
-  ],
-  // 官网会话工作区不进入本地 SoloLoop；保留空契约防止误注入本地 bootstrap 工具。
-} as const satisfies Record<WorkspaceSpaceKind, readonly string[]>
+// 空间可组装（宪章 §2）：bootstrap 阶段的空间预热工具集按空间的工具 scope 归集，读
+// descriptor.toolScope 而非按枚举键硬分派。沿用某 scope 的新空间自动继承该 scope 的 bootstrap 集。
+// 官网会话工作区不进入本地 SoloLoop，因此不出现在此表；本地三 scope 齐全。
+const BootstrapToolNamesByScope = {
+  system: ['get_system_overview'],
+  project: ['ws_list_files', 'ws_search', 'ws_read'],
+  browser: ['enter_browser_site', 'browser_get_page_state', 'browser_inspect_page'],
+} as const satisfies Record<SpaceToolScope, readonly string[]>
 
 function filterToolsForContextPhase(input: {
   tools: readonly string[]
@@ -207,7 +206,7 @@ function filterToolsForContextPhase(input: {
 
   const bootstrapTools = new Set<string>([
     ...BootstrapSharedToolNames,
-    ...BootstrapToolNamesByWorkspace[input.activeWorkspaceSpace],
+    ...BootstrapToolNamesByScope[getSpaceDescriptor(input.activeWorkspaceSpace).toolScope],
     ...(input.agentSurfaceId === 'workbench-ai' ? ['workbench_switch_workspace'] : []),
   ])
   return input.tools.filter((toolName) => bootstrapTools.has(toolName))

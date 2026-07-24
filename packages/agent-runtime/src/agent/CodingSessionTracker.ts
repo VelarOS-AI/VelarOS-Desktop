@@ -28,6 +28,7 @@ import {
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
 } from '@velaros/core/constants/workspaceSpaces'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
@@ -937,7 +938,8 @@ class CodingSessionTracker {
       ...getDefaultToolCategoriesForSpace(activeSpace, { includeShared: false }),
       ...filterToolCategoriesForSpace(suspendedCategories, {
         activeSpace,
-        hasProjectWorkspace: activeSpace === WorkspaceSpaceKind.Project,
+        // 空间可组装（宪章 §2）：绑定根的空间即拥有项目工作区，读 descriptor.binding。
+        hasProjectWorkspace: getSpaceDescriptor(activeSpace).binding === 'root',
       }),
     ]
     const disabledCategories = this.disableToolCategoriesInternal(

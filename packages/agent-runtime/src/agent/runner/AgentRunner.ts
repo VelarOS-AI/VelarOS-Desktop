@@ -4,8 +4,8 @@ import { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { isEmpty, isPresent, isTrue, Log, optionalWhen, optionalWhenLazy, toNullable } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { GoalExecutionWallClockDeadlineMs } from '@velaros/core/constants/subAgent'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   AgentConfig,
   BrowserPagePreviewFrame,
@@ -354,7 +354,7 @@ class AgentRunner<TToolContext extends RunnerToolContext = RunnerToolContext> {
       // 显式声明的 space 是本次执行身份真值。Workbench 会保留后台浏览器页面，
       // 但下一条用户消息仍必须从 Project 起手，不能被持久 browser context 抢走。
       const browserModeActive = runtimeConfig.space
-        ? runtimeConfig.space === WorkspaceSpaceKind.Browser
+        ? getSpaceDescriptor(runtimeConfig.space).binding === 'site'
         : persistedBrowserModeActive
       // promptFeatures 会打开额外工具类别；运行态事实（如浏览器模式）在这里统一补齐。
       const requestedPromptFeatures = this.resolveRuntimePromptFeatures({
@@ -373,7 +373,7 @@ class AgentRunner<TToolContext extends RunnerToolContext = RunnerToolContext> {
       }
       const hasActiveProjectRoot = this.workspaceRootService.hasActiveProjectRoot(sessionId)
       const hasProjectWorkspace = runtimeConfig.space
-        ? runtimeConfig.space === WorkspaceSpaceKind.Project && hasActiveProjectRoot
+        ? getSpaceDescriptor(runtimeConfig.space).binding === 'root' && hasActiveProjectRoot
         : hasActiveProjectRoot && !browserModeActive
       const thinkingDepth = loopConfig.thinkingDepth ?? systemConfig.thinkingDepth
       // 编码会话追踪器记录本次执行中启用过的工具类别和编码上下文信号。
@@ -525,7 +525,7 @@ class AgentRunner<TToolContext extends RunnerToolContext = RunnerToolContext> {
             : undefined,
           query: surfaceRunPolicy.allowSubAgents
             ? async (task, opts) => {
-                if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+                if (getSpaceDescriptor(codingSession.getActiveWorkspaceSpace()).binding !== 'root') {
                   throw new AppError(
                     'PERMISSION',
                     'Sub-agent queries are only available from the project workspace.'
@@ -540,7 +540,7 @@ class AgentRunner<TToolContext extends RunnerToolContext = RunnerToolContext> {
                 )
               },
           dispatchSubAgent: optionalWhen(surfaceRunPolicy.allowSubAgents, async (input) => {
-            if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+            if (getSpaceDescriptor(codingSession.getActiveWorkspaceSpace()).binding !== 'root') {
               throw new AppError(
                 'PERMISSION',
                 'Sub-agent dispatch is only available from the project workspace.'
@@ -554,7 +554,7 @@ class AgentRunner<TToolContext extends RunnerToolContext = RunnerToolContext> {
             })
           }),
           runAgentWorkflow: optionalWhen(surfaceRunPolicy.allowSubAgents, async (input) => {
-            if (codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+            if (getSpaceDescriptor(codingSession.getActiveWorkspaceSpace()).binding !== 'root') {
               throw new AppError(
                 'PERMISSION',
                 'Agent workflows are only available from the project workspace.'

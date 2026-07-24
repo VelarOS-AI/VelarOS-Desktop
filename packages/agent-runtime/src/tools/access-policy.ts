@@ -1,5 +1,6 @@
 import { canUseToolCategoryInSpace } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 /** 类别不可用的业务原因，供 UI/日志解释为什么工具被隐藏。 */
@@ -66,7 +67,8 @@ function decideToolCategoryAccess(
     }
 
   // 浏览器工作区只允许浏览器空间能力，降低网页任务误触本地能力的风险。
-  if (activeSpace === WorkspaceSpaceKind.Browser && shouldIsolateBrowserMode(state.roleId)) return {
+  // 空间可组装（宪章 §2）：绑定站点的空间即浏览器工作区，读 descriptor.binding。
+  if (getSpaceDescriptor(activeSpace).binding === 'site' && shouldIsolateBrowserMode(state.roleId)) return {
       allowed: false,
       reason: 'browser-mode-isolation',
     }

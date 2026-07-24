@@ -5,6 +5,7 @@ import {
   WorkspaceSpaceKind,
 } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   AgentConfig,
   BrowserPagePreviewFrame,
@@ -221,7 +222,7 @@ class WorkspaceCrewCoordinator<TToolContext extends RunnerToolContext> {
     if (
       !instance ||
       instance.parentCrewSessionId !== parentCrewSessionId ||
-      instance.spaceKind !== WorkspaceSpaceKind.Browser
+      getSpaceDescriptor(instance.spaceKind).binding !== 'site'
     ) {
       throw new AppError('NOT_FOUND', '浏览器工作区子 Agent 不可用。')
     }
@@ -255,7 +256,7 @@ class WorkspaceCrewCoordinator<TToolContext extends RunnerToolContext> {
     if (
       !instance ||
       instance.parentCrewSessionId !== parentCrewSessionId ||
-      instance.spaceKind !== WorkspaceSpaceKind.Browser
+      getSpaceDescriptor(instance.spaceKind).binding !== 'site'
     ) {
       throw new AppError('NOT_FOUND', '浏览器工作区子 Agent 不可用。')
     }
@@ -490,7 +491,7 @@ class WorkspaceCrewCoordinator<TToolContext extends RunnerToolContext> {
       })
 
     const readonly = input.envelope.constraints.readonly
-    const browserTarget = input.targetInstance.spaceKind === WorkspaceSpaceKind.Browser
+    const browserTarget = getSpaceDescriptor(input.targetInstance.spaceKind).binding === 'site'
     const enabledToolCategories: ToolCategoryId[] = browserTarget
       ? ['general', 'browser']
       : readonly

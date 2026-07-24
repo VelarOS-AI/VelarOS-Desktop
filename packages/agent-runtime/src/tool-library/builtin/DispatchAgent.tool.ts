@@ -1,6 +1,6 @@
 import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 
 import { resolveReadonlyMode } from '../../sub-agent'
 import { defineVelaTool } from '../defineVelaTool'
@@ -93,13 +93,13 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   schema: dispatchAgentSchema,
   permissions: [],
   isAvailable: (ctx) =>
-    ctx.codingSession.getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project &&
+    getSpaceDescriptor(ctx.codingSession.getActiveWorkspaceSpace()).binding === 'root' &&
     (!!ctx.dispatchSubAgent || !!ctx.workspaceCrew?.isPrincipal()),
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const target = input.target
 
-    if (ctx.codingSession.getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) {
+    if (getSpaceDescriptor(ctx.codingSession.getActiveWorkspaceSpace()).binding !== 'root') {
       throw new AppError('PERMISSION', '只有 Project 身份可以派发子 Agent。')
     }
     if (target?.workspace_id) {

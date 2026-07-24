@@ -1,6 +1,6 @@
 import { isEmpty, isPresent } from '@velaros/core'
 import { hasAnyAppRuntimeFact, readAppRuntimeFacts } from '@velaros/core/constants/appRuntimeFacts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 
 import { DynamicHandlesMarker, PinnedEvidenceMarker } from '../../agent/history/contextOSMessage'
 import type { PromptSegmentDefinition } from '../registry'
@@ -46,7 +46,8 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
   }
 
   if (
-    snapshot.activeWorkspaceSpace === WorkspaceSpaceKind.System &&
+    // 空间可组装（宪章 §2）：无绑定的系统空间，读 descriptor.binding。
+    getSpaceDescriptor(snapshot.activeWorkspaceSpace).binding === 'none' &&
     (hasRuntimeTool(snapshot, 'bash') || hasRuntimeToolCategory(snapshot, 'system-control'))
   ) {
     lines.push(
