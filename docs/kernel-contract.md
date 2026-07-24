@@ -151,7 +151,14 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 **起手页**（VS Code / IDEA 式欢迎页：新建项目 / 打开项目 / 最近项目），以 apps/workbench
 独立应用为主体**做成真正的 IDE 产品**——这是 velaros-workbench 拆仓的先导形态。desktop 侧
 依赖 workbench 页面的链路（hook workbench 窗口先行 / 侧边栏入口 / 定时任务投递面）随摘除
-逐一改判去向（迁独立 app 或退役），摘除前先做依赖侦察。composer 做成 conversation-ui 的可移植原子——功能全面
+逐一改判去向（迁独立 app 或退役），摘除前先做依赖侦察。
+
+**Desktop 项目工作区收窄为纯粹面（2026-07-25 用户裁决补充）**：desktop 的 project 工作区
+只保留**最基本能力**——对标 codex / Claude Code 的纯 coding-agent 形态：agent 经工具写码 +
+用户经**侧边栏查看代码**（文件树浏览 / 代码查看保留）。**codegraph 后台扫描、问题扫描等
+IDE 级设施只在 workbench**，desktop 不再承载。分类判据 = 消费者：IDE 级 UI 面（问题面板 /
+后台索引 / 语言服务面）→ 仅 workbench；纯查看面（文件树 / 代码只读查看）→ desktop 保留；
+agent 工具链依赖（若有工具依赖 codegraph 等）→ 摘除侦察单列裁决点，不静默砍 agent 能力。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
