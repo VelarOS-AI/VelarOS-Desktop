@@ -168,12 +168,15 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 （extension 未来可注入更多空间、workbench 可增注入、desktop 可装自定义空间）；任何宿主不得把
 空间集烧死成编译期封闭枚举，注入面走注册表（SpaceRegistry 先例），拓展=装包不改宿主代码。
 
-**Desktop 项目工作区收窄为纯粹面（2026-07-25 用户裁决补充）**：desktop 的 project 工作区
-只保留**最基本能力**——对标 codex / Claude Code 的纯 coding-agent 形态：agent 经工具写码 +
-用户经**侧边栏查看代码**（文件树浏览 / 代码查看保留）。**codegraph 后台扫描、问题扫描等
-IDE 级设施只在 workbench**，desktop 不再承载。分类判据 = 消费者：IDE 级 UI 面（问题面板 /
-后台索引 / 语言服务面）→ 仅 workbench；纯查看面（文件树 / 代码只读查看）→ desktop 保留；
-agent 工具链依赖（若有工具依赖 codegraph 等）→ 摘除侦察单列裁决点，不静默砍 agent 能力。composer 做成 conversation-ui 的可移植原子——功能全面
+**Desktop 项目工作区收窄为纯粹面（2026-07-25 用户裁决补充，当日二次收紧为终形）**：desktop 的
+project 工作区只保留**最基本能力**——对标 codex / Claude Code 的纯 coding-agent 形态。
+**终形（用户二次裁决）**：desktop **内嵌 workbench 完全去掉**（WorkbenchEmbeddedKernel 及其
+共享闭包整体退出 desktop）；/light 轻量编辑窗**也归 workbench**；desktop 只剩**一个轻量的
+代码查看侧边栏**（文件树 + 代码查看）——**编辑能力保留架构可能性但当前不接线**（查看器组件
+留 editable 开关，不接保存/变更链）；**自动补全、格式化、重命名等重能力全部只在 workbench**。
+agent 工具链零损失不变：codegraph 后端 + code_* 工具 + TypeScriptProjectHost 等 agent 依赖
+全留（它们服务 agent 不服务 UI）；AI 改动审阅走聊天卡（conversation-ui 的 diff 卡），不再有
+IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros/workbench 的 UI 依赖清零。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
