@@ -37,7 +37,6 @@ const PetVoiceGuideFeatures = new Set<PetVoiceGuideFeature>([
   'tasks',
   'plugins',
   'models',
-  'workbench',
   'office',
   'widget',
   'html-artifact',

@@ -16,12 +16,8 @@ import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import { writeWindowCaptureArtifact } from '../storage/hooks/WindowCaptureArtifactStore'
 import type { SystemRuntimeDesktopActions } from '../system/Runtime'
 
-import {
-  type DesktopHookWindowRouter,
-  HookWorkbenchBridgeReadyTimeoutMs,
-  normalizeHookText,
-} from './DesktopHookWindowRouting'
-import { velarHookBridgePing, velarHookBridgeReady } from './VelarHookBridgeReady'
+import { type DesktopHookWindowRouter, normalizeHookText } from './DesktopHookWindowRouting'
+import { velarHookBridgePing } from './VelarHookBridgeReady'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { VelarHookRuntime } from './VelarHookRuntime'
 
@@ -59,8 +55,8 @@ function createDesktopHookSessionAdapters(
   return {
     sendTask: async (command, authorization) => {
       const sessionId = command.sessionId.trim()
-      // 窗口先行推广到 send（不只 start）：每次 hook 发消息都把对应窗口带到前台并聚焦，
-      // 用户能看到每一步操作，而不只是首次。事件发给聚焦后的正确窗口（workbench 会话进项目窗）。
+      // 窗口先行推广到 send（不只 start）：每次 hook 发消息都把主窗口带到前台并聚焦，
+      // 用户能看到每一步操作，而不只是首次。
       const { window, surface, projectRoot } = await resolveAndFocusHookWindow(sessionId, {
         waitBridgeReady: true,
         assertCurrent: () => authorization.assertCurrent(),
@@ -75,7 +71,6 @@ function createDesktopHookSessionAdapters(
         sessionId,
         workspaceRoot:
           toOptional(normalizeHookText(command.workspaceRoot)) ?? toOptional(projectRoot),
-        workbenchProjectRoot: surface === 'workbench' ? toOptional(projectRoot) : undefined,
         folderId: toOptional(normalizeHookText(command.folderId)),
         browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
         messageId: command.id?.trim() || `hook:${randomUUID()}`,
@@ -92,6 +87,11 @@ function createDesktopHookSessionAdapters(
       }
     },
     startWorkbenchSession: async (command, authorization) => {
+      // Workbench 独立 IDE 化改判（B+C 合并）：desktop 已摘除 workbench 工作台页，
+      // start_workbench_session 映射为主窗口 chat 的 project 空间会话——
+      // send_task + workspaceRoot 同款通路（agent-lab 马拉松电池已验证），
+      // 「可见链路」铁律保全：主窗聚焦 + Chat_HookFocusSession（窗口路由器统一发出）。
+      // 迁独立 workbench app 的跨 app 唤起挂账终局形态。
       const projectRoot = command.projectRoot.trim()
       const sessionId = command.sessionId?.trim()
       if (!sessionId) {
@@ -101,45 +101,15 @@ function createDesktopHookSessionAdapters(
         )
       }
 
-      // 硬要求：hook 的 workbench 任务不允许后台隐形。窗口先行——找到/打开该项目根的
-      // standalone Workbench 窗口（新开时项目会注册进项目工作区），任务事件发给项目窗口，
-      // 会话与流式直接落在用户可见的工作台里。
-      const openWindowForRoot = desktopActions.openWorkbenchWindowForRoot
+      const { window } = await resolveAndFocusHookWindow(sessionId, {
+        waitBridgeReady: true,
+        assertCurrent: () => authorization.assertCurrent(),
+      })
       authorization.assertCurrent()
-      const window =
-        desktopActions.findWorkbenchWindowByRootPath?.(projectRoot) ??
-        (openWindowForRoot
-          ? await openWindowForRoot({ projectRootPath: projectRoot })
-          : resolveHookTargetWindow(projectRoot))
-      authorization.assertCurrent()
-      if (!window) {
-        throw new AppError(
-          'VALIDATION',
-          'No Velar window is available for hook start_workbench_session.'
-        )
-      }
-
-      // 新开窗口的 renderer 需要完成水合并挂上 hook 桥订阅，事件才不会被丢弃。
-      const bridgeReady = await velarHookBridgeReady.waitFor(
-        window.webContents,
-        HookWorkbenchBridgeReadyTimeoutMs
-      )
-      authorization.assertCurrent()
-      if (!bridgeReady) {
-        throw new AppError(
-          'TIMEOUT',
-          'Workbench window renderer did not become hook-ready in time.'
-        )
-      }
-
-      if (window.isMinimized()) window.restore()
-      if (!window.isVisible()) window.show()
-      window.focus()
 
       typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
         sessionId,
         workspaceRoot: projectRoot,
-        workbenchProjectRoot: projectRoot,
         messageId: command.id?.trim() || `hook:${randomUUID()}`,
         message: command.message.trim(),
         timestamp: Date.now(),
@@ -149,8 +119,8 @@ function createDesktopHookSessionAdapters(
         accepted: true,
         sessionId,
         projectRoot,
-        surface: 'workbench',
-        windowOpened: true,
+        surface: 'chat',
+        windowFocused: true,
       }
     },
     abortSession: async (command) => {

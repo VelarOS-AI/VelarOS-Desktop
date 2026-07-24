@@ -42,7 +42,6 @@ import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-de
 import { clearRemoteSessionSelection } from '@/features/chat/remote-session/remoteSessionSelectionStore'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarBrandTitle, SidebarHeader } from './sidebar/SidebarHeader'
@@ -66,7 +65,7 @@ export function SidebarPreview(): ReactElement {
     id: page.id,
     label: t(page.labelKey),
     icon: page.icon,
-    active: page.id === 'workbench',
+    active: page.id === 'chat',
   }))
   const sessions = [
     t('sidebar.previewGreeting'),
@@ -148,11 +147,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     () => new Set()
   )
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const featureAccess = useCloudFeatureAccess()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
-  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext).filter(
-    (page) => page.id !== 'workbench' || featureAccess.workbenchEditor
-  )
+  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
   const chatSessionList = useChatSessionList()
   const {
     editingSessionId,
@@ -185,10 +181,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     clearRemoteSessionSelection()
     const pageDefinition = getPageDefinition(pageId)
 
-    if (
-      !isPageVisible(pageDefinition, pageGateContext) ||
-      (pageId === 'workbench' && !featureAccess.workbenchEditor)
-    ) {
+    if (!isPageVisible(pageDefinition, pageGateContext)) {
       routeToDefaultPage()
       return
     }

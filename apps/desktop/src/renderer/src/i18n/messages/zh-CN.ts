@@ -35,7 +35,6 @@ export const zhCNMessages = {
     refresh: '刷新',
     settings: '设置',
     chat: '对话',
-    workbench: '工作台',
     memory: '记忆',
     tasks: '任务',
     componentLibrary: '组件库',
@@ -74,7 +73,6 @@ export const zhCNMessages = {
     profileMonthCostCredits: '预估费用 / 已用积分',
     profileCreditsValue: '{value} 积分',
     profileEntitlements: '账户权益',
-    profileWorkbench: 'Workbench 编辑器',
     profilePluginMarketplace: '插件市场',
     profileExperimental: '实验功能',
     profileEnabled: '已启用',
@@ -199,7 +197,6 @@ export const zhCNMessages = {
     activeAccess: '当前可用',
     redeemCodeUntil: '兑换权益有效至 {date}',
     featureRequiresFullPlanTitle: '正式功能权限',
-    workbenchRequiresFullPlan: 'Workbench 属于面向所有用户开放的正式功能。',
     pluginMarketplaceRequiresFullPlan: '公开插件市场属于面向所有用户开放的正式功能。',
     viewFullPlans: '查看完整方案',
     redeemTitle: '使用兑换码',
@@ -286,7 +283,6 @@ export const zhCNMessages = {
       shell: '应用框架',
       'chat-conversation': '对话展示',
       'debug-tools': '调试与工具',
-      workbench: '工作台',
       tokens: '设计变量',
       'visual-domains': '视觉域',
     },
@@ -320,7 +316,6 @@ export const zhCNMessages = {
       'top-bar-controls': '顶栏控件',
       'ui-foundation-tokens': 'UI 设计令牌（@velaros/ui）',
       'velar-sail-mark': 'VelarSailMark',
-      'workbench-chrome': '工作台壳层',
       'workbench-scoped-tokens': '工作台作用域变量',
       'workspace-git-commit-control': 'Git 分支与同步操作控件',
       'workspace-session-control': '工作区切换控件',
@@ -1194,7 +1189,6 @@ export const zhCNMessages = {
     copyAnswer: '复制回答',
     flaggedTaskShowPrompt: '查看完整任务描述',
     flaggedTaskFileCount: '涉及 {count} 个文件',
-    flaggedTaskOpenWorkbench: '在 Workbench 问题面板查看',
     flaggedTaskStatusPending: 'Agent 顺手发现，已登记到项目问题库',
     flaggedTaskStatusQueued: '已排队等待修复',
     flaggedTaskStatusRunning: '独立 agent 正在后台修复…',
@@ -3400,15 +3394,8 @@ export const zhCNMessages = {
       '聊天区域会保持高亮并可直接操作。你可以持续输入、发送和追问；想继续引导时，再点击「进入下一步」。',
     projectChooseFolderTitle: '新建或打开项目',
     projectChooseFolderBody:
-      '你可以新建一个项目，也可以从电脑里打开已有项目。完成目录绑定后，再决定留在项目工作区还是打开 Workbench。',
+      '你可以新建一个项目，也可以从电脑里打开已有项目。完成目录绑定后，这个对话就在该项目里工作。',
     projectChooseFolderHint: '选择「新建项目」或「打开已有项目」',
-    projectSurfaceChoiceTitle: '这个项目要在哪里继续？',
-    projectSurfaceChoiceBody: '选择适合当前工作的界面；这次选择只决定演示位置，之后随时可以切换。',
-    projectSurfaceChoiceHint: '选择一种工作方式',
-    projectContinueCurrent: '继续项目工作区',
-    projectContinueCurrentHint: '留在当前对话里，让 AI 围绕项目目录工作',
-    projectOpenWorkbench: '打开 Workbench 演示',
-    projectOpenWorkbenchHint: '进入独立 IDE 窗口，继续文件、编辑器和终端教学',
     browserMainPaneTitle: '左侧是受控网页区',
     browserMainPaneBody:
       '网页会显示在这里。你可以直接点击和输入，AI 的网页操作也会在同一区域实时呈现。',
@@ -3430,45 +3417,11 @@ export const zhCNMessages = {
     browserLayoutControlsBody:
       '右上角三个按钮依次控制网页区、辅助面板和当前对话。任选一个点一下，看看布局怎样变化。',
     browserLayoutControlsHint: '任选一个按钮试一下',
-    workbenchCodeGraphChoiceTitle: '已有项目要不要构建 CodeGraph？',
-    workbenchCodeGraphChoiceBody:
-      'CodeGraph 会分析现有代码并建立本地关系图谱，便于搜索调用链和查看模块关系。你可以自己选择现在构建，或先跳过。',
-    workbenchCodeGraphChoiceHint: '选择「开始构建」或「先跳过」',
-    workbenchOverviewTitle: '接力到 Workbench',
-    workbenchOverviewBody:
-      '这是绑定当前项目的独立 IDE。左侧找文件，中间编辑代码，右侧找 AI，底部运行命令。',
-    workbenchFilesTitle: '左侧：项目与变更',
-    workbenchFilesBody: '文件树用来浏览和打开文件；旁边的工具入口可切换提交、AI 变更和问题列表。',
-    workbenchEditorTitle: '中间：编辑与审查',
-    workbenchEditorBody: '文件会在这里以标签页打开。编辑、Diff、诊断和网页调试都在同一主区域完成。',
-    workbenchBottomToolsTitle: '底部想先看什么？',
-    workbenchBottomToolsBody:
-      '从运行、问题、终端、Git 中任选一个。点击后，下方会打开对应工具窗口。',
-    workbenchBottomToolsHint: '任选一个底部工具',
-    workbenchCommandPanelTitle: '底部工具窗口',
-    workbenchCommandPanelBody:
-      '这里会跟随你的选择显示运行结果、诊断、终端或 Git 状态；再次点击入口可以收起。',
-    workbenchAiTitle: '右侧：让 AI 接手',
-    workbenchAiBody:
-      '右侧聊天已经为你展开，底部工具面板也会自动收起。AI 会读取当前项目和文件继续工作，你仍然可以在中间实时审查改动。',
-    workbenchAiHint: '右侧聊天会在演示期间保持展开',
-    workbenchFinishTitle: 'Workbench 已经就绪',
-    workbenchFinishBody:
-      '项目、编辑器、工具窗口和 AI 都已绑定到同一个目录。点完成后回到 VelarOS 主窗口，继续认识侧边栏会话组，以及与它等效的顶部工作区 Dock。',
     sidebarPagesTitle: '侧边栏：页面导航',
     sidebarPagesBody:
-      '这里不只是一组入口。点击工作台、任务或设置，引导会跟着切换页面并讲解对应板块；每个板块结束都会回到这里。想先整理会话，也可以直接继续。',
+      '这里不只是一组入口。点击任务或设置，引导会跟着切换页面并讲解对应板块；每个板块结束都会回到这里。想先整理会话，也可以直接继续。',
     sidebarPagesCta: '页面看完，继续会话栏',
     returnToPageNavigation: '返回页面导航',
-    workbenchPageTitle: '工作台：管理你的代码项目',
-    workbenchPageBody:
-      '工作台首页集中管理已经绑定的本地项目。它是进入完整 IDE 的项目入口，不会和聊天里的项目工作区混在一起。',
-    workbenchProjectActionsTitle: '从这里添加本地项目',
-    workbenchProjectActionsBody:
-      '右上角按钮用于选择项目文件夹，工作台会记住这个目录。添加只建立入口，不会移动、复制或改写原文件。',
-    workbenchProjectListTitle: '点击项目卡进入完整 Workbench',
-    workbenchProjectListBody:
-      '已有项目会显示在这里。项目卡用于打开独立 Workbench，在同一个窗口里使用文件树、编辑器、终端、运行、Git、CodeGraph 和项目 AI；右侧删除只移除入口，不删除磁盘文件。',
     tasksPageTitle: '任务：自动化工作集中在这里',
     tasksPageBody:
       '任务页把定时任务和正在后台执行的工作分开管理。上半区负责按计划反复运行，下半区用来查看与终止当前后台任务。',
@@ -3608,10 +3561,6 @@ export const zhCNMessages = {
     exploreModelsLabel: '模型配置',
     exploreModelsTitle: '模型：AI 能力的引擎室',
     exploreModelsBody: '在这里配置模型服务商与默认模型，还能为补全、翻译等辅助任务分别指定模型。',
-    exploreWorkbenchLabel: '内置 IDE',
-    exploreWorkbenchTitle: '工作台：AI 结对的 IDE',
-    exploreWorkbenchBody:
-      '工作台是内置 IDE：AI 帮你写代码、跑命令、评审改动，支持行内评论和 Tab 补全。项目开发都在这里。',
     petGreeting1: '嗨，我在呢喵。想做点什么？',
     petGreeting2: '今天想让我带你看哪里喵？',
     petGreeting3: '有活儿就吩咐，没活儿咱逛逛喵？',

@@ -173,7 +173,6 @@ const GeminiTools = [
                 'tasks',
                 'plugins',
                 'models',
-                'workbench',
                 'office',
                 'widget',
                 'html-artifact',
@@ -192,7 +191,7 @@ const GeminiTools = [
           properties: {
             page: {
               type: 'STRING',
-              enum: ['chat', 'workbench', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
+              enum: ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
             },
             settingsTab: { type: 'STRING' },
           },
@@ -312,7 +311,6 @@ const OpenAIRealtimeTools = [
             'tasks',
             'plugins',
             'models',
-            'workbench',
             'office',
             'widget',
             'html-artifact',
@@ -333,7 +331,7 @@ const OpenAIRealtimeTools = [
       properties: {
         page: {
           type: 'string',
-          enum: ['chat', 'workbench', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
+          enum: ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings'],
         },
         settingsTab: { type: 'string' },
       },

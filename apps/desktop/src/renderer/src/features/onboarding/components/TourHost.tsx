@@ -16,8 +16,6 @@ import type {
   PetOnboardingTourCommandRequest,
   PetOnboardingTourContext,
 } from '@velaros/ipc'
-import { resolveWorkbenchProjectForRootPath } from '@velaros/workbench/models/project/workbenchProjectResolution'
-import { readWorkbenchProjects } from '@velaros/workbench/models/project/workbenchProjects'
 
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -26,7 +24,6 @@ import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'
 import {
   dispatchOnboardingShowBrowserSideChat,
   readOnboardingBrowserPageChoice,
-  readOnboardingProjectSelection,
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
@@ -41,7 +38,6 @@ import {
   clearTourStartRequest,
   getTourCurrentStep,
   goToTourStep,
-  handoffTour,
   requestTourStart,
   retreatTour,
   shouldAutoStartTour,
@@ -54,11 +50,6 @@ import {
 } from '../model/tourController'
 import { hasTourBeenShown, markTourShown } from '../model/tourProgressStore'
 import type { TourDefinition, TourEligibilityContext } from '../model/tourTypes'
-import {
-  clearWorkbenchTourContinuation,
-  consumeMainTourContinuation,
-  requestWorkbenchTourContinuation,
-} from '../model/workbenchTourContinuation'
 import { createDesktopUpdateTour } from '../tours/desktopUpdateTour'
 import { findExplorationEntry } from '../tours/explorationPool'
 import { NewUserTour } from '../tours/newUserTour'
@@ -426,17 +417,6 @@ export function TourHost(): Nullable<ReactElement> {
     void launchTour(NewUserTour, undefined, { guidanceMode })
   }, [requestedGuidanceMode, requestedTourId, launchTour])
 
-  // 独立 Workbench 演示结束后，回到主窗口继续顶部切换器与公共/可选功能教学。
-  useEffect(() => {
-    const resume = (): void => {
-      const startStepId = consumeMainTourContinuation()
-      if (startStepId) void launchTour(NewUserTour, startStepId)
-    }
-    resume()
-    window.addEventListener('storage', resume)
-    return () => window.removeEventListener('storage', resume)
-  }, [launchTour])
-
   // 真机演示输入框准备：可预填固定提示词，也可清空后让用户亲手输入。
   useEffect(() => {
     if (
@@ -502,36 +482,6 @@ export function TourHost(): Nullable<ReactElement> {
   const handleSkipTour = useMemoizedFn((): void => {
     skipTour()
   })
-
-  const handleProjectSurfaceChoice = useMemoizedFn(
-    async (choice: 'current' | 'workbench'): Promise<void> => {
-      if (choice === 'current') {
-        advanceTour()
-        return
-      }
-
-      const projectSelection = readOnboardingProjectSelection()
-      if (!projectSelection) {
-        advanceTour()
-        return
-      }
-      const { projectRoot, source: projectSource } = projectSelection
-
-      requestWorkbenchTourContinuation({ projectRoot, projectSource })
-      try {
-        const resolution = resolveWorkbenchProjectForRootPath(projectRoot, readWorkbenchProjects())
-        await rendererIpc.app.openWorkbenchWindow({
-          projectId: resolution.created ? null : resolution.project.id,
-          projectRootPath: projectRoot,
-          projectName: resolution.project.name,
-        })
-        handoffTour()
-      } catch (error) {
-        clearWorkbenchTourContinuation()
-        log.warn('failed to hand off onboarding tour to workbench', { projectRoot, error })
-      }
-    }
-  )
 
   const handleChatFollowupChoice = useMemoizedFn(
     (choice: 'continue' | 'next', targetStepId?: string): void => {
@@ -658,7 +608,6 @@ export function TourHost(): Nullable<ReactElement> {
       onSkipTour={handleSkipTour}
       onEnsureLocation={ensureStepLocation}
       onStartVoiceGuide={handleStartVoiceGuide}
-      onProjectSurfaceChoice={handleProjectSurfaceChoice}
       onChatFollowupChoice={handleChatFollowupChoice}
     />
   )

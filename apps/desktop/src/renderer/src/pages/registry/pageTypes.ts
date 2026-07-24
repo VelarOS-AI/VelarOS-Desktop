@@ -7,7 +7,6 @@ import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 
 export const PageIds = [
   'chat',
-  'workbench',
   'tasks',
   'archive',
   'profile',

@@ -278,11 +278,6 @@ export default function ProfilePage(): ReactElement {
       ]
   const featureRows = [
     {
-      key: 'workbench',
-      enabled: true,
-      label: t('account.profileWorkbench'),
-    },
-    {
       key: 'plugins',
       enabled: true,
       label: t('account.profilePluginMarketplace'),

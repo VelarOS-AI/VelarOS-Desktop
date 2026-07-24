@@ -3,7 +3,6 @@ import {
   ArchiveIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
-  CodeIcon,
   GearSixIcon,
   ListChecksIcon,
   UserCircleIcon,
@@ -16,7 +15,6 @@ import TasksPage from '../TasksPage'
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(() => import('../ChatPage'))
-const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyProfilePage = lazy(() => import('../ProfilePage'))
 const LazyTokenUsagePage = lazy(() => import('../TokenUsagePage'))
 const LazyArchivePage = lazy(() => import('../ArchivePage'))
@@ -43,19 +41,6 @@ export const PageDefinitionList = [
           onDebugOpenChange={chat.onDebugOpenChange}
           onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
         />
-      </Suspense>
-    ),
-  }),
-  definePage({
-    id: 'workbench',
-    path: '/workbench',
-    labelKey: 'common.workbench',
-    icon: CodeIcon,
-    order: 10,
-    showInSidebar: true,
-    render: () => (
-      <Suspense fallback={null}>
-        <LazyWorkbenchPage />
       </Suspense>
     ),
   }),

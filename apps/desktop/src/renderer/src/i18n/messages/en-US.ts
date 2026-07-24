@@ -35,7 +35,6 @@ export const enUSMessages = {
     refresh: 'Refresh',
     settings: 'Settings',
     chat: 'Chat',
-    workbench: 'Workbench',
     memory: 'Memory',
     tasks: 'Tasks',
     componentLibrary: 'Components',
@@ -75,7 +74,6 @@ export const enUSMessages = {
     profileMonthCostCredits: 'Estimated cost / Credits used',
     profileCreditsValue: '{value} Credits',
     profileEntitlements: 'Account benefits',
-    profileWorkbench: 'Workbench editor',
     profilePluginMarketplace: 'Plugin marketplace',
     profileExperimental: 'Experimental features',
     profileEnabled: 'Enabled',
@@ -204,7 +202,6 @@ export const enUSMessages = {
     activeAccess: 'Access is active',
     redeemCodeUntil: 'Redeemed access valid until {date}',
     featureRequiresFullPlanTitle: 'Released feature access',
-    workbenchRequiresFullPlan: 'Workbench is a released feature available to every user.',
     pluginMarketplaceRequiresFullPlan:
       'The public plugin marketplace is a released feature available to every user.',
     viewFullPlans: 'View full plans',
@@ -295,7 +292,6 @@ export const enUSMessages = {
       shell: 'Shell',
       'chat-conversation': 'Chat Conversation',
       'debug-tools': 'Debug & Tools',
-      workbench: 'Workbench',
       tokens: 'Tokens',
       'visual-domains': 'Visual Domains',
     },
@@ -330,7 +326,6 @@ export const enUSMessages = {
       'top-bar-controls': 'Top Bar Controls',
       'ui-foundation-tokens': 'UI design tokens (@velaros/ui)',
       'velar-sail-mark': 'VelarSailMark',
-      'workbench-chrome': 'Workbench Chrome',
       'workbench-scoped-tokens': 'Workbench Scoped Tokens',
       'workspace-git-commit-control': 'Workspace Git Commit Control',
       'workspace-session-control': 'Workspace Session Control',
@@ -1240,7 +1235,6 @@ export const enUSMessages = {
     copyAnswer: 'Copy answer',
     flaggedTaskShowPrompt: 'Show full task description',
     flaggedTaskFileCount: '{count} file(s)',
-    flaggedTaskOpenWorkbench: 'Open in Workbench issues panel',
     flaggedTaskStatusPending: 'Spotted in passing — filed to the project issue inbox',
     flaggedTaskStatusQueued: 'Queued for fixing',
     flaggedTaskStatusRunning: 'A dedicated agent is fixing this in the background…',
@@ -3565,17 +3559,8 @@ export const enUSMessages = {
       'The full chat area stays highlighted and interactive. Keep typing, sending, and asking follow-ups for as long as you like; choose “Continue the tour” when you are ready.',
     projectChooseFolderTitle: 'Create or open a project',
     projectChooseFolderBody:
-      'Start a new project or open an existing project from your computer. Once the folder is bound, decide whether to stay here or continue in Workbench.',
+      'Start a new project or open an existing project from your computer. Once the folder is bound, the conversation works inside that project.',
     projectChooseFolderHint: 'Choose New project or Open existing project',
-    projectSurfaceChoiceTitle: 'Where should this project continue?',
-    projectSurfaceChoiceBody:
-      'Choose the interface that fits this task. This only controls the demo; you can switch later.',
-    projectSurfaceChoiceHint: 'Choose a way to work',
-    projectContinueCurrent: 'Stay in project workspace',
-    projectContinueCurrentHint: 'Keep working in this conversation with the project attached',
-    projectOpenWorkbench: 'Demo in Workbench',
-    projectOpenWorkbenchHint:
-      'Open the standalone IDE and continue with files, editor, and terminal',
     browserMainPaneTitle: 'The left side is the controlled webpage',
     browserMainPaneBody:
       'Pages appear here. You can click and type directly, and the AI’s browser actions are shown in the same area as they happen.',
@@ -3597,47 +3582,11 @@ export const enUSMessages = {
     browserLayoutControlsBody:
       'The three upper-right buttons toggle the web area, auxiliary panel, and current chat. Pick one and see the layout respond.',
     browserLayoutControlsHint: 'Try any one of the buttons',
-    workbenchCodeGraphChoiceTitle: 'Build CodeGraph for this existing project?',
-    workbenchCodeGraphChoiceBody:
-      'CodeGraph analyzes the existing code into a local relationship graph for faster call-chain search and module exploration. Choose whether to build it now or skip it for later.',
-    workbenchCodeGraphChoiceHint: 'Choose Start building or Skip for now',
-    workbenchOverviewTitle: 'Continuing in Workbench',
-    workbenchOverviewBody:
-      'This standalone IDE is bound to the current project: files on the left, editing in the middle, AI on the right, and commands below.',
-    workbenchFilesTitle: 'Left: project and changes',
-    workbenchFilesBody:
-      'Browse and open files from the tree. Nearby tools switch to commits, AI changes, and issue lists.',
-    workbenchEditorTitle: 'Middle: edit and review',
-    workbenchEditorBody:
-      'Files open here in tabs. Editing, diffs, diagnostics, and web debugging share this main area.',
-    workbenchBottomToolsTitle: 'What do you want below?',
-    workbenchBottomToolsBody:
-      'Choose Run, Problems, Terminal, or Git. The matching tool window opens below.',
-    workbenchBottomToolsHint: 'Choose any bottom tool',
-    workbenchCommandPanelTitle: 'The bottom tool window',
-    workbenchCommandPanelBody:
-      'It follows your choice with run output, diagnostics, a terminal, or Git state. Click the same tool again to collapse it.',
-    workbenchAiTitle: 'Right: hand work to the AI',
-    workbenchAiBody:
-      'Chat is already open on the right, and the bottom tool panel will collapse automatically. The AI can use the current project and file while you review changes in the editor.',
-    workbenchAiHint: 'Chat stays open during the demo',
-    workbenchFinishTitle: 'Workbench is ready',
-    workbenchFinishBody:
-      'The project, editor, tool windows, and AI now point at the same directory. Finish here, then return to the main VelarOS window to learn conversation groups in the sidebar and the equivalent workspace Dock at the top.',
     sidebarPagesTitle: 'Sidebar: page navigation',
     sidebarPagesBody:
-      'These are more than shortcuts. Select Workbench, Tasks, or Settings and the tour follows you into that section. Each section returns here when finished. You can also continue directly to conversation organization.',
+      'These are more than shortcuts. Select Tasks or Settings and the tour follows you into that section. Each section returns here when finished. You can also continue directly to conversation organization.',
     sidebarPagesCta: 'Continue to conversations',
     returnToPageNavigation: 'Back to page navigation',
-    workbenchPageTitle: 'Workbench: manage your code projects',
-    workbenchPageBody:
-      'The Workbench home keeps your bound local projects in one place. It is the project entrance to the full IDE and stays distinct from Project workspaces inside Chat.',
-    workbenchProjectActionsTitle: 'Add a local project here',
-    workbenchProjectActionsBody:
-      'The upper-right action selects a project folder. Workbench remembers the directory without moving, copying, or rewriting its files.',
-    workbenchProjectListTitle: 'Open the full Workbench from a project card',
-    workbenchProjectListBody:
-      'Projects appear here. A project card opens a standalone Workbench with the file tree, editor, terminal, Run, Git, CodeGraph, and project AI. Removing a card only removes the entry; it does not delete files from disk.',
     tasksPageTitle: 'Tasks: one place for automated work',
     tasksPageBody:
       'Tasks separates scheduled plans from work currently running in the background. The upper area manages recurring work; the lower area shows and controls active background tasks.',
@@ -3783,10 +3732,6 @@ export const enUSMessages = {
     exploreModelsTitle: 'Models: the engine room',
     exploreModelsBody:
       'Configure providers and default models here, and assign separate models to auxiliary jobs like completion and translation.',
-    exploreWorkbenchLabel: 'Built-in IDE',
-    exploreWorkbenchTitle: 'Workbench: pair-programming IDE',
-    exploreWorkbenchBody:
-      'The workbench is the built-in IDE: the AI writes code, runs commands, and reviews changes with you — inline comments and Tab completion included.',
     petGreeting1: 'Meow — I’m here. What shall we do?',
     petGreeting2: 'Where should I take you today, meow?',
     petGreeting3: 'Got a task? Or shall we wander, meow?',

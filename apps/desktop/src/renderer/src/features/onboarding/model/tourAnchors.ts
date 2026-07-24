@@ -11,13 +11,8 @@ export const TourAnchorSelectors = {
   /** 侧边栏主导航整块（介绍页面布局用）。 */
   'sidebar-nav': '[data-tour-id="sidebar-nav"]',
   'sidebar-nav-chat': '[data-tour-id="sidebar-nav-chat"]',
-  'sidebar-nav-workbench': '[data-tour-id="sidebar-nav-workbench"]',
   'sidebar-nav-tasks': '[data-tour-id="sidebar-nav-tasks"]',
   'sidebar-nav-settings': '[data-tour-id="sidebar-nav-settings"]',
-  /** 工作台项目管理页。 */
-  'workbench-project-manager': '[data-tour-id="workbench-project-manager"]',
-  'workbench-project-actions': '[data-tour-id="workbench-project-actions"]',
-  'workbench-project-list': '[data-tour-id="workbench-project-list"]',
   /** 侧边栏下半区：会话工具、工作区成员列表与文件夹新增菜单。 */
   'sidebar-session-overview': '[data-tour-id="sidebar-session-overview"]',
   'sidebar-session-search': '[data-tour-id="sidebar-session-search"]',
@@ -89,13 +84,6 @@ export const TourAnchorSelectors = {
   'browser-element-picker-button': '[data-tour-id="browser-element-picker-button"]',
   'chat-browser-element-selection': '[data-plugin-id="browser-element"]',
   'browser-layout-controls': '[data-tour-id="browser-layout-controls"]',
-  'workbench-overview': '[data-tour-id="workbench-overview"]',
-  'workbench-file-tree': '[data-tour-id="workbench-file-tree"]',
-  'workbench-editor': '[data-tour-id="workbench-editor"]',
-  'workbench-bottom-tools': '[data-tour-id="workbench-bottom-tools"]',
-  'workbench-command-panel': '[data-tour-id="workbench-command-panel"]',
-  'workbench-ai-controls': '[data-tour-id="workbench-ai-controls"]',
-  'workbench-codegraph-choice': '[data-tour-id="workbench-codegraph-choice"]',
 } as const satisfies Record<string, string>
 
 export type TourAnchorId = keyof typeof TourAnchorSelectors

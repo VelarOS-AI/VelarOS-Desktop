@@ -80,19 +80,6 @@ const ExplorationPool: readonly ExplorationEntry[] = [
     },
   },
   {
-    labelKey: 'tour.exploreWorkbenchLabel',
-    step: {
-      id: 'explore-workbench',
-      anchorId: 'sidebar-nav-workbench',
-      titleKey: 'tour.exploreWorkbenchTitle',
-      bodyKey: 'tour.exploreWorkbenchBody',
-      location: { page: 'workbench' },
-      advance: { kind: 'next' },
-      placement: 'right',
-      missingAnchor: 'center',
-    },
-  },
-  {
     labelKey: 'tour.profileFeatureOffice',
     step: {
       id: 'explore-office',

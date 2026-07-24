@@ -42,7 +42,7 @@ export const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
 export const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
 
-export type OnboardingSidebarPage = 'chat' | 'workbench' | 'tasks' | 'settings'
+export type OnboardingSidebarPage = 'chat' | 'tasks' | 'settings'
 
 interface SidebarPageSelectedDetail {
   page: OnboardingSidebarPage
@@ -113,7 +113,7 @@ export function dispatchOnboardingSidebarDemoFolderRestored(folderId: string): v
 }
 
 export function dispatchOnboardingSidebarPageSelected(page: string): void {
-  if (page !== 'chat' && page !== 'workbench' && page !== 'tasks' && page !== 'settings') return
+  if (page !== 'chat' && page !== 'tasks' && page !== 'settings') return
 
   window.dispatchEvent(
     new CustomEvent<SidebarPageSelectedDetail>(OnboardingSidebarPageSelectedEventName, {

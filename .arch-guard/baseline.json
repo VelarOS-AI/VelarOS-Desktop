@@ -11,27 +11,6 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "f1bc4d2c0c18272f",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:230: `as unknown as …` double-cast bridge on \"tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "6e2d8884d6b667e8",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:719: `as unknown as …` double-cast bridge on \"enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptState…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
-      "fingerprint": "c0d2574c709e3e56",
-      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720: `as unknown as …` double-cast bridge on \"runtimeToolCategories as unknown as PromptStatePreparedToolCategories['all']\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
-      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-double-cast-bridge",
-      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "45104c465daaa5fb",
       "message": "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts:92: `as unknown as …` double-cast bridge on \"filterCrewDebugSnapshotForWorkspaceRoot( snapshot as unknown as CrewDebugSnapsh…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts"
@@ -49,6 +28,13 @@
       "fingerprint": "66bced12ce178e12",
       "message": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts:799: `as unknown as …` double-cast bridge on \"raw as unknown as ExtensionEvent\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/main/external-agent/ExternalAgentBridgeService.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "6e2d8884d6b667e8",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:719: `as unknown as …` double-cast bridge on \"enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptState…\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -88,6 +74,13 @@
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
       "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "c0d2574c709e3e56",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720: `as unknown as …` double-cast bridge on \"runtimeToolCategories as unknown as PromptStatePreparedToolCategories['all']\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
       "fingerprint": "c8b67eedfd1d6c34",
       "message": "apps/desktop/src/renderer/src/runtime/account/CloudAccountContext.tsx:72: `as unknown as …` double-cast bridge on \"window as unknown as CloudAccountBridgeWindow\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "apps/desktop/src/renderer/src/runtime/account/CloudAccountContext.tsx"
@@ -112,6 +105,13 @@
       "fingerprint": "de481035e65e6794",
       "message": "packages/workspace/src/cli/workspace-factory.ts:111: `as unknown as …` double-cast bridge on \"workspace as unknown as { targets: Map<string, any> evidence: Map<string, any> …\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
       "file": "packages/workspace/src/cli/workspace-factory.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-double-cast-bridge",
+      "ruleId": "velaros/code-style/forbid-double-cast-bridge/double-cast-bridge",
+      "fingerprint": "f1bc4d2c0c18272f",
+      "message": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:230: `as unknown as …` double-cast bridge on \"tools.filter((tool) => !ProposalLifecycleToolNameSet.has(tool)) as unknown as T\". §12.5 禁绝——请在边界解析一次（zod / ForgivingSchema / 共享守卫），不要跳板强转。",
+      "file": "packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-double-cast-bridge",
@@ -161,13 +161,6 @@
       "fingerprint": "135dd3e0be066f9a",
       "message": "apps/desktop/src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts:30: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "173e08590f433b7f",
-      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:740: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -249,20 +242,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "2b61e430a1f11e32",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts:17: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "2b69651c5c2ac18e",
-      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:756: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "2bc60555b7e2d5f5",
       "message": "packages/agent-runtime/src/execution/Store.ts:687: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/execution/Store.ts"
@@ -287,13 +266,6 @@
       "fingerprint": "34b3261a7dcab040",
       "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:416: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "3699564c9f8eed39",
-      "message": "packages/agent-runtime/src/tools/Executor.ts:180: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/tools/Executor.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -350,13 +322,6 @@
       "fingerprint": "437d86dd6d8779db",
       "message": "apps/desktop/src/main/workspace/workbench/DirectoryListing.ts:214: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/workspace/workbench/DirectoryListing.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "452d3206df18d07a",
-      "message": "packages/agent-runtime/src/tools/Executor.ts:591: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/tools/Executor.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -494,13 +459,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "6d491f937609cfa9",
-      "message": "packages/system-tools/src/atomic/WorkspaceBoundary.ts:159: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/system-tools/src/atomic/WorkspaceBoundary.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "6e1cd0ed6b625c97",
       "message": "apps/desktop/src/main/workspace/workbench/TypeScriptLanguageFeatures.ts:94: 值位 `readonly ts.SymbolDisplayPart[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/workspace/workbench/TypeScriptLanguageFeatures.ts"
@@ -511,20 +469,6 @@
       "fingerprint": "6eaf9c31beed7824",
       "message": "packages/agent-runtime/src/execution/plan-ledger.ts:163: 值位 `ExecutionTaskPlanStep | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/execution/plan-ledger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "6ec573830e215553",
-      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:513: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "6fc55d5fc8de7d04",
-      "message": "packages/agent-runtime/src/tools/Executor.ts:579: 值位 `Record<string, unknown> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/tools/Executor.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -588,13 +532,6 @@
       "fingerprint": "7b781fa25d76d7b0",
       "message": "apps/desktop/src/main/workspace/workbench/TypeScriptLanguageFeatures.ts:89: 值位 `readonly ts.SymbolDisplayPart[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/workspace/workbench/TypeScriptLanguageFeatures.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "7de88cfe4d0ce9da",
-      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:750: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -683,13 +620,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "a3ca441f39aa05b0",
-      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:483: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "a5161b05e8eca2f7",
       "message": "packages/browser-tools/src/RecipeRun.ts:209: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/browser-tools/src/RecipeRun.ts"
@@ -700,13 +630,6 @@
       "fingerprint": "a7bd3e1d4ab19e43",
       "message": "packages/workspace/src/core/workspace.ts:258: 值位 `readonly string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/workspace/src/core/workspace.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "a9989bc5dcfa76c5",
-      "message": "packages/agent-runtime/src/kernel/background-jobs.ts:769: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/kernel/background-jobs.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -823,13 +746,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "cc383f9c781bd47f",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts:10: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/conversation/useQueuedLiveStatusText.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "cd89b5d2cca01b5d",
       "message": "packages/agent-runtime/src/kernel/session-lane.ts:627: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/agent-runtime/src/kernel/session-lane.ts"
@@ -861,13 +777,6 @@
       "fingerprint": "d3d1f1c201bfc80f",
       "message": "apps/desktop/src/renderer/src/hooks/debug/debugNetworkBody.utils.ts:32: 值位 `Response | Request | null | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/debug/debugNetworkBody.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "d713974f0e119dd9",
-      "message": "packages/agent-runtime/src/sub-agent/SubAgentResultBuilder.ts:24: 值位 `CodingSessionSnapshot | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/agent-runtime/src/sub-agent/SubAgentResultBuilder.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -984,13 +893,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "f880fa36f00c76e8",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWidgetArtifacts.ts:95: 值位 `Record<string, ChatSessionWidgetArtifactVersion> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWidgetArtifacts.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "f93541c470a10b96",
       "message": "packages/workspace/src/agent-tools.ts:212: 值位 `string[] | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/workspace/src/agent-tools.ts"
@@ -1015,13 +917,6 @@
       "fingerprint": "fe51fa762878823c",
       "message": "packages/system-tools/src/kernel/LocalSystemKernel.ts:801: 值位 `AbortSignal | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "packages/system-tools/src/kernel/LocalSystemKernel.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "1713f957eee25bd3",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:372: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1054,13 +949,6 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "af06b237aec6e38c",
-      "message": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:134: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
       "fingerprint": "bccb8868c0c1cc3e",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx:95: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
@@ -1075,23 +963,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "d87c826361564680",
-      "message": "apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts:63: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/onboarding/model/workbenchTourContinuation.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
       "fingerprint": "e58d94425caa9a16",
       "message": "apps/desktop/src/renderer/src/utils/app/staleModuleRecovery.ts:54: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/utils/app/staleModuleRecovery.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-catch",
-      "fingerprint": "e9de6a6422261971",
-      "message": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts:125: 空 catch 块静默吞错。请 rethrow / log / 返回 ErrorResult，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1103,30 +977,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "122e7357ce730ae1",
-      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:810: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "1c05ab05cd62b370",
       "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts:275: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "2345ed681b98e10c",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:992: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "26d0a819135d2f3d",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:497: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1145,65 +998,9 @@
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
       "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "3cf273806b874427",
-      "message": "apps/desktop/src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx:140: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/chat/surfaces/ChatSpaceSwitcher.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "583704bd335c9d09",
-      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:796: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "63ae583628183fa7",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:950: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "768d432e72266ef6",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts:501: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "7c26510332d25db7",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:948: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "9f74404aa4a4d7d3",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts:990: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
       "fingerprint": "aee987ddf93bc8ad",
       "message": "apps/desktop/src/renderer/src/components/business/workspace/WorkspaceSessionControl.tsx:146: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
       "file": "apps/desktop/src/renderer/src/components/business/workspace/WorkspaceSessionControl.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "b445b76e61aa67e9",
-      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:811: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "c9909d8afc2279b8",
-      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:484: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-swallowed-errors",
@@ -1213,20 +1010,6 @@
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchWebviewDebugPanel.tsx"
     },
     {
-      "checkId": "velaros/code-style/forbid-swallowed-errors",
-      "ruleId": "velaros/code-style/forbid-swallowed-errors/empty-promise-catch",
-      "fingerprint": "fb6ce5f57c598bdf",
-      "message": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts:560: `.catch(() => {})` 空吞 promise rejection。请处理错误，或加 `// arch-guard:silent-catch-ok <原因>` 说明为何静默。",
-      "file": "apps/desktop/src/renderer/src/features/pet/petRealtimeTransport.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
-      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
-      "fingerprint": "000182bce2a28285",
-      "message": "apps/desktop/src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx:393: 无意义透传封装 \"collectActivityBlocks(…) → collectToolCallBlocksFromMessageRenderSegment(…)\"。改为直接调用 collectToolCallBlocksFromMessageRenderSegment 或使用 export 再导出。",
-      "file": "apps/desktop/src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx"
-    },
-    {
       "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
       "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
       "fingerprint": "7e47438e815192ff",
@@ -1234,32 +1017,11 @@
       "file": "apps/desktop/src/main/hooks/VelarHookBridgeReady.ts"
     },
     {
-      "checkId": "velaros/code-style/forbid-trivial-function-wrapper",
-      "ruleId": "velaros/code-style/forbid-trivial-function-wrapper/trivial-forwarder",
-      "fingerprint": "8bd1e28b0c80789e",
-      "message": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts:467: 无意义透传封装 \"createFreshSession(…) → createFreshFolder(…)\"。改为直接调用 createFreshFolder 或使用 export 再导出。",
-      "file": "apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionFactories.ts"
-    },
-    {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
       "fingerprint": "0c51363f6d9bc50c",
       "message": "apps/desktop/src/main/scheduler/ScheduledTaskLedgerSummarizer.ts:60: \"input.task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/main/scheduler/ScheduledTaskLedgerSummarizer.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "565c31e55b97cafa",
-      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:387: \"task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "b2b63e282f2da747",
-      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:388: \"task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
@@ -1274,6 +1036,13 @@
       "fingerprint": "3b15fa6e5a370874",
       "message": "apps/desktop/src/main/scheduler/ScheduledTaskLedgerSummarizer.ts:59: \"input.task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/main/scheduler/ScheduledTaskLedgerSummarizer.ts"
+    },
+    {
+      "checkId": "velaros/code-style/forbid-undefined-coalescing",
+      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
+      "fingerprint": "565c31e55b97cafa",
+      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:387: \"task.provider ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
@@ -1306,16 +1075,16 @@
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "b5fe6ee30f32d08e",
-      "message": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:70: \"model.overview.pressureKind ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
+      "fingerprint": "b2b63e282f2da747",
+      "message": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts:388: \"task.model ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "apps/desktop/src/main/scheduler/AgentTaskRunner.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "c95d374e5e9257b6",
-      "message": "apps/desktop/src/renderer/src/features/tasks/TasksPagePresentation.tsx:663: \"task.workspaceRoot ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/renderer/src/features/tasks/TasksPagePresentation.tsx"
+      "fingerprint": "b5fe6ee30f32d08e",
+      "message": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:70: \"model.overview.pressureKind ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
+      "file": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
     },
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
@@ -1341,13 +1110,6 @@
     {
       "checkId": "velaros/code-style/forbid-undefined-coalescing",
       "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
-      "fingerprint": "d8d9596593bbdbfa",
-      "message": "apps/desktop/src/renderer/src/features/chat/remote-session/RemoteChatSessionPane.tsx:26: \"tool.finishedAt ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
-      "file": "apps/desktop/src/renderer/src/features/chat/remote-session/RemoteChatSessionPane.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-undefined-coalescing",
-      "ruleId": "velaros/code-style/forbid-undefined-coalescing/coalesce-undefined",
       "fingerprint": "fb41831788f3eae8",
       "message": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx:141: \"zone.topReason ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "apps/desktop/src/renderer/src/components/debug/context/ContextOSTabPanel.tsx"
@@ -1358,6 +1120,13 @@
       "fingerprint": "fbb720c6e7b0d23d",
       "message": "packages/ui/src/primitives/overlays/Popover.tsx:441: \"parentPopoverLayerId ?? undefined\" — `?? undefined` 全仓禁绝（§12.6）。省略字段、改可选 `?:`，或需要值缺席时用 `Nullable<T>` + toNullable。",
       "file": "packages/ui/src/primitives/overlays/Popover.tsx"
+    },
+    {
+      "checkId": "velaros/no-enum-dispatch-regression",
+      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
+      "fingerprint": "5f95ebce15e7a209",
+      "message": "packages/agent-runtime/src/prompts/segments/workspace.ts: 含 WorkspaceSpaceKind 硬分派（switch-case，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
+      "file": "packages/agent-runtime/src/prompts/segments/workspace.ts"
     },
     {
       "checkId": "velaros/ui-color-literal-closure",
@@ -3672,23 +3441,9 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "02971e93ab33e596",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchCommandPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchCommandPanel.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "02dd544ac950e5d2",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/HistoryTimeline.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/HistoryTimeline.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "082a9beb7ef41740",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchesView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchesView.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -3707,13 +3462,6 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "116a7e4def3d732c",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/actions/LanguagePluginRecommendations.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/actions/LanguagePluginRecommendations.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "168969fee62cae94",
       "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchLanguageServiceInsights.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchLanguageServiceInsights.ts"
@@ -3728,27 +3476,6 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "19e66bda13b7f829",
-      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectWindowActions.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectWindowActions.ts"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "1c98b68213a46c41",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphDialog.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphDialog.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "1f28e215f08239ef",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/actions/ActionPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks / @utils）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "2008a62e07a0bd2a",
       "message": "apps/desktop/src/renderer/src/features/workbench/LightEditorPagePresentation.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/LightEditorPagePresentation.tsx"
@@ -3759,20 +3486,6 @@
       "fingerprint": "247f4c8b8cfb701c",
       "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime / @utils）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "26bfac34aaef53c0",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelFileDiffPreview.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelFileDiffPreview.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "2c6478b2b489767b",
-      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useOpenWorkbenchProjectFromWorkspaceRoot.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useOpenWorkbenchProjectFromWorkspaceRoot.ts"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -3826,13 +3539,6 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "426a0e3c7f758ec1",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchAutomationShield.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchAutomationShield.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "44ed4490e1bc56d0",
       "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitDiffPreview.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchGitDiffPreview.ts"
@@ -3882,30 +3588,9 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "56c5bba3fbe472df",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectManager.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectManager.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "571e38ead72e249e",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchBox.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchBox.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "5747faf817a06c7d",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/ReadOnlyDiffCodeMirror.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/ReadOnlyDiffCodeMirror.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "5b37839af7b647ef",
-      "message": "apps/desktop/src/renderer/src/features/workbench/StandaloneWorkbenchPagePresentation.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/StandaloneWorkbenchPagePresentation.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -3924,13 +3609,6 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "5e861db47983b753",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/chat/WorkbenchChatPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（@/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/chat/WorkbenchChatPanel.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "6406c56a520de674",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/files/FileSearchResults.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/files/FileSearchResults.tsx"
@@ -3945,37 +3623,9 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "663e8c1b0bdf077d",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/StatusBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/StatusBar.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "671965956a138ad3",
       "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectSessionPersistence.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectSessionPersistence.ts"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "695e8b7fb32759b6",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphCanvas.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/codeGraph/CodeGraphCanvas.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "69b1f5ad32657263",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/RightToolStrip.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/RightToolStrip.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "6b53e8664ff56cae",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchTerminalToolChrome.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchTerminalToolChrome.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -3987,23 +3637,9 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "7061f0061bbe71fa",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelWorkingTreeView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelWorkingTreeView.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "720ab1468e1428ae",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/chrome/WorkbenchContextMenu.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/chrome/WorkbenchContextMenu.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "72fe164dbc30b678",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorBreadcrumbBar.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorBreadcrumbBar.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -4036,13 +3672,6 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "8d6024d93cc97cb3",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/project/QuickOpen.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/project/QuickOpen.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "8feafaef8ec28bdb",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/aiChanges/WorkbenchAiChangeDiffPanel.tsx"
@@ -4060,20 +3689,6 @@
       "fingerprint": "9278c8e57bed731f",
       "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchProjectController.ts"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "9297d1c88cd8301d",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelChangeGroups.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelChangeGroups.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "943951507f4d3c64",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/settings/WorkbenchSettingsDialog.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/settings/WorkbenchSettingsDialog.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -4120,13 +3735,6 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "a49c7fdb57c6cb07",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchConsoleOutputLine.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/WorkbenchConsoleOutputLine.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "a4f865f79e120e46",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchLightFilePanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/WorkbenchLightFilePanel.tsx"
@@ -4141,37 +3749,9 @@
     {
       "checkId": "velaros/workbench-product-boundary",
       "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "b677edade0fc8880",
-      "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchChangesPanel.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchChangesPanel.ts"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "c04277282ef68876",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelLogView.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelLogView.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "c0ff5faee1e4f54c",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchList.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanelBranchList.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
       "fingerprint": "c17b61ed596d7183",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanelChangeGroups.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/git/CommitPanelChangeGroups.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "c96e17f628f9f5cf",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/terminal/CommandPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module / @hooks）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/terminal/CommandPanel.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -4207,20 +3787,6 @@
       "fingerprint": "d5dfff555ffba4d2",
       "message": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchContentSearchController.ts: Workbench 产品件仍耦合 Desktop 实现（@hooks / @/runtime）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/hooks/useWorkbenchContentSearchController.ts"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "d87fdfdc256cbc41",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectAiIndexDetailsDialog.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/project/ProjectAiIndexDetailsDialog.tsx"
-    },
-    {
-      "checkId": "velaros/workbench-product-boundary",
-      "ruleId": "velaros/workbench-product-boundary/residual-desktop-coupling",
-      "fingerprint": "de6d47eae912f226",
-      "message": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanel.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
-      "file": "apps/desktop/src/renderer/src/features/workbench/components/git/ChangesPanel.tsx"
     },
     {
       "checkId": "velaros/workbench-product-boundary",
@@ -4263,13 +3829,6 @@
       "fingerprint": "f92514b8e290c5ad",
       "message": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorFileDiagnosticSummary.tsx: Workbench 产品件仍耦合 Desktop 实现（CSS Module）；迁入 @velaros/workbench 前需改由 Host/Composition 端口注入或产品自持样式。棘轮基线只减不增，新增耦合文件即红。",
       "file": "apps/desktop/src/renderer/src/features/workbench/components/editor/EditorFileDiagnosticSummary.tsx"
-    },
-    {
-      "checkId": "velaros/no-enum-dispatch-regression",
-      "ruleId": "velaros/no-enum-dispatch-regression/workspace-space-enum-dispatch",
-      "fingerprint": "5f95ebce15e7a209",
-      "message": "packages/agent-runtime/src/prompts/segments/workspace.ts: 含 WorkspaceSpaceKind 硬分派（switch-case，共 3 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。",
-      "file": "packages/agent-runtime/src/prompts/segments/workspace.ts"
     }
   ]
 }

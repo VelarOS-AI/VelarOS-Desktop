@@ -28,7 +28,11 @@ import {
 } from './hookProjections'
 import type { SessionLedgerReadAssembler } from './ledger'
 
-type HookSessionSurface = 'chat' | 'workbench'
+/**
+ * hook 会话的窗口路由面。desktop 已摘除 workbench 工作台页（Workbench 独立 IDE 化裁决），
+ * 全部 hook 会话恒并入 chat 面（主窗口）；遗留 surfaceScope 只保留只读数据兼容（归档/目录）。
+ */
+type HookSessionSurface = 'chat'
 
 type SessionLedgerReadTelemetry = ReturnType<SessionLedgerReadAssembler['telemetrySnapshot']>
 
@@ -112,9 +116,9 @@ class ChatHookInspectionService {
   }
 
   /**
-   * 解析 hook 目标会话的 surface 与项目根：workbench 会话返回其项目根，用于 hook 驱动
-   * （send/focus/screenshot）把操作路由到正确的项目窗口而非任意窗口。
-   * 会话不存在或非 workbench 时 projectRoot 为 null（走主窗口）。
+   * 解析 hook 目标会话的 surface 与项目根：surface 恒为 chat（主窗口）。
+   * 遗留 Workbench scoped folder 仍回其项目根，供 send 的 workspaceRoot 回落，
+   * 但窗口路由不再指向已摘除的项目窗口。
    */
   public async resolveHookSessionSurface(
     rawSessionId: string
@@ -133,9 +137,7 @@ class ChatHookInspectionService {
         folder.memberSessionIds.includes(sessionId)
       if (!isMember) continue
       const surfaceScope = toNullable(folder.surfaceScope)
-      return surfaceScope
-        ? { surface: 'workbench', projectRoot: toNullable(surfaceScope.projectRoot) }
-        : { surface: 'chat', projectRoot: null }
+      return { surface: 'chat', projectRoot: toNullable(surfaceScope?.projectRoot) }
     }
     // 不在注册表任何 folder 里（含纯磁盘孤儿 folder）：chat surface。
     return { surface: 'chat', projectRoot: null }

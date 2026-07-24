@@ -38,7 +38,6 @@ function createDesktopHookCommandGateway(
 ): VelarHookCommandGateway {
   const windowRouter = new DesktopHookWindowRouter({
     resolveHookSessionSurface: (sessionId) => deps.chatService.resolveHookSessionSurface(sessionId),
-    desktopActions: deps.desktopActions,
     resolveHookTargetWindow: deps.resolveHookTargetWindow,
   })
 

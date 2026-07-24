@@ -47,9 +47,6 @@
   word-break: break-word;
 }
 
-.openButton {
-  @apply inline-flex items-center gap-1 text-xs;
-}
 
 .spin {
   @apply animate-spin;

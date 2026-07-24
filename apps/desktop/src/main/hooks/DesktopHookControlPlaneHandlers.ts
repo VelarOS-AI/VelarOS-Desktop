@@ -64,7 +64,6 @@ function createDesktopHookControlPlaneAdapters(
   /** 主窗口页面 id → hash 路径（settings 走 buildMainSettingsWindowRoute 深链）。 */
   const navigatePagePathById: Record<string, string> = {
     chat: '/chat',
-    workbench: '/workbench',
     tasks: '/tasks',
     archive: '/archive',
     profile: '/account/profile',

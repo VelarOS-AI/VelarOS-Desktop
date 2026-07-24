@@ -31,7 +31,7 @@ const flagTask = defineVelaTool<{
   name: 'flag_task',
   role: 'control',
   category: 'general',
-  summary: '把当前任务边界外的发现登记进项目问题库，用户在 workbench 问题面板决策与批量修复。',
+  summary: '把当前任务边界外的发现登记进项目问题库，会话里落一张记录卡供用户决策。',
   suitable: [
     '干活路过时撞见与当前任务无关、但有明确证据的真问题（死代码、失效配置、文档过期、缺失校验）。',
     '发现值得修但现在修会让当前改动范围失控（scope creep）的问题。',
@@ -125,7 +125,7 @@ const flagTask = defineVelaTool<{
       // notice 提取层据此字段名生成 flagged-task 通知，落成会话内只读记录卡。
       flaggedTaskSuggestion: outcome.suggestion,
       message:
-        '发现已登记到项目问题库，会话中已留一张记录卡；用户会在 workbench 问题面板决策。继续你当前的任务，不要等待。',
+        '发现已登记到项目问题库，会话中已留一张记录卡；用户会基于记录卡自行决策。继续你当前的任务，不要等待。',
     }
   },
 })

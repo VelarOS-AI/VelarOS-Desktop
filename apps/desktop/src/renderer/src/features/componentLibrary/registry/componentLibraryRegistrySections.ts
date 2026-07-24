@@ -36,11 +36,6 @@ export const componentLibraryRegistrySections = {
     sectionTitle: 'Debug & Tools',
     sectionOrder: 50,
   },
-  workbench: {
-    sectionId: 'workbench',
-    sectionTitle: 'Workbench',
-    sectionOrder: 60,
-  },
   tokens: {
     sectionId: 'tokens',
     sectionTitle: 'Tokens',

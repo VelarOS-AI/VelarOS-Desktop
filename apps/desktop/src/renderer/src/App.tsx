@@ -1,5 +1,5 @@
 /**
- * 应用壳：侧边栏与顶栏、主路由组合、独立工作台模式，
+ * 应用壳：侧边栏与顶栏、主路由组合，
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
 import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
@@ -10,7 +10,6 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
-import { suppressWorkbenchProjectAiIndexPromptForRootPath } from '@velaros/workbench/models/project/workbenchProjectAiIndexDecision'
 
 import {
   getWorkspaceSpaceBinding,
@@ -28,12 +27,6 @@ import {
   type SettingsFocusTarget,
   type SettingsTab,
 } from '@utils/settings/settingsRouteGuards'
-import {
-  getStandaloneWorkbenchProjectId,
-  getStandaloneWorkbenchProjectRootPath,
-  getStandaloneWorkbenchRegisterProject,
-  isStandaloneWorkbenchRoute,
-} from '@utils/workbench/workbenchRoute.utils'
 import {
   canRenderPageForRuntimeSession,
   DefaultPagePath,
@@ -59,7 +52,6 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
-import { useCloudFeatureAccess } from './runtime/account/CloudAccountContext'
 import {
   dispatchOnboardingProjectBound,
   type OnboardingProjectSource,
@@ -82,7 +74,6 @@ const LazyFileHistoryWindowPage = lazy(async () =>
     default: module.FileHistoryWindowPage,
   }))
 )
-const LazyWorkbenchPage = lazy(async () => import('./pages/WorkbenchPage'))
 let chatPagePreload: Nullable<Promise<unknown>> = null
 
 function preloadChatPageRoute(): Promise<unknown> {
@@ -104,17 +95,6 @@ function App(): ReactElement {
   if (location.pathname === '/light') return <LightEditorApp />
 
   if (location.pathname === '/file-history') return <FileHistoryWindowApp />
-
-  if (isStandaloneWorkbenchRoute(location.pathname, location.search))
-    return (
-      <ChatProvider>
-        <StandaloneWorkbenchApp
-          lockedProjectId={getStandaloneWorkbenchProjectId(location.search)}
-          lockedProjectRootPath={getStandaloneWorkbenchProjectRootPath(location.search)}
-          registerLockedProject={getStandaloneWorkbenchRegisterProject(location.search)}
-        />
-      </ChatProvider>
-    )
 
   return (
     <ChatProvider>
@@ -159,44 +139,12 @@ function FileHistoryWindowApp(): ReactElement {
   )
 }
 
-function StandaloneWorkbenchApp({
-  lockedProjectId,
-  lockedProjectRootPath,
-  registerLockedProject = false,
-}: {
-  lockedProjectId: Nullable<string>
-  lockedProjectRootPath: Nullable<string>
-  registerLockedProject?: boolean
-}): ReactElement {
-  return (
-    <GlobalMessageProvider semanticIconColors={false} position="bottom-right">
-      <Routes>
-        <Route
-          path={getPagePath('workbench')}
-          element={
-            <Suspense fallback={null}>
-              <LazyWorkbenchPage
-                standalone
-                lockedProjectId={lockedProjectId}
-                lockedProjectRootPath={lockedProjectRootPath}
-                registerLockedProject={registerLockedProject}
-              />
-            </Suspense>
-          }
-        />
-        <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
-      </Routes>
-    </GlobalMessageProvider>
-  )
-}
-
 function MainApp(): ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const featureAccess = useCloudFeatureAccess()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
@@ -321,11 +269,6 @@ function MainApp(): ReactElement {
         }
       )
       if (!added) throw new AppError('CONFLICT', '项目工作区已不可用。')
-      // 空项目没有可分析的代码；记录“稍后构建”决策，避免 Workbench 自动弹出 CodeGraph。
-      // 用户后续仍可从工作台右上角主动开始构建。
-      if (source === 'new') {
-        suppressWorkbenchProjectAiIndexPromptForRootPath(projectRef)
-      }
       dispatchOnboardingProjectBound(projectRef, source)
     },
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
@@ -385,11 +328,6 @@ function MainApp(): ReactElement {
   }, [pageTransitionSignal])
 
   useEffect(() => {
-    if (featureAccess.resolved && page === 'workbench' && !featureAccess.workbenchEditor) {
-      void navigate(DefaultPagePath, { replace: true })
-      return
-    }
-
     if (!isPageVisible(pageDefinition, pageGateContext)) {
       void navigate(DefaultPagePath, { replace: true })
       return
@@ -415,8 +353,6 @@ function MainApp(): ReactElement {
   }, [
     chatShellSession.currentSessionKind,
     debugFeaturesEnabled,
-    featureAccess.resolved,
-    featureAccess.workbenchEditor,
     chatShellActions.ensureSessionKind,
     navigate,
     page,
@@ -533,10 +469,7 @@ function MainApp(): ReactElement {
   }
 
   return (
-    <GlobalMessageProvider
-      semanticIconColors={page !== 'workbench'}
-      position={page === 'workbench' ? 'bottom-right' : 'top-right'}
-    >
+    <GlobalMessageProvider semanticIconColors position="top-right">
       <AppShell
         sidebarCollapsed={sidebarCollapsed}
         sidebar={

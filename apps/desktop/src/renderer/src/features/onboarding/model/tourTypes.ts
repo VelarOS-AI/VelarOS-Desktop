@@ -104,7 +104,6 @@ export interface TourStepDefinition {
     | 'theme-choice'
     | 'onboarding-profile'
     | 'plugin-offer'
-    | 'project-surface-choice'
     | 'topic-choice'
     | 'chat-followup-choice'
   /** topic-choice 按工作区类型展示不同的卡片语言。 */

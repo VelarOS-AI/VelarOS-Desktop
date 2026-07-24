@@ -7,17 +7,12 @@ import { useI18n } from '@/i18n'
 
 import { useCloudAccount } from './CloudAccountContext'
 
-export function CloudPlanFeatureGate({
-  feature,
-}: {
-  readonly feature: 'workbenchEditor' | 'pluginMarketplace'
+export function CloudPlanFeatureGate(_props: {
+  readonly feature: 'pluginMarketplace'
 }): ReactElement {
   const { t } = useI18n()
   const { openWebsitePage } = useCloudAccount()
-  const description =
-    feature === 'workbenchEditor'
-      ? t('account.workbenchRequiresFullPlan')
-      : t('account.pluginMarketplaceRequiresFullPlan')
+  const description = t('account.pluginMarketplaceRequiresFullPlan')
 
   return (
     <Result

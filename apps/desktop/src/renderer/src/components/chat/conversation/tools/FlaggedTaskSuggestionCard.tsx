@@ -2,15 +2,13 @@
  * FlaggedTaskSuggestionCard — 对话内「agent 顺手发现」的只读记录卡。
  *
  * 发现已由 flag_task 登记进项目问题库（SQLite）；这张卡只做告知与溯源，
- * 不承载决策——采纳/忽略/批量修复都在 workbench「问题」面板完成，卡上仅
- * 提供跳转。状态 chip 经 {@link useFlaggedTaskRecord} 订阅主进程账本实时翻转。
+ * 不承载决策。状态 chip 经 {@link useFlaggedTaskRecord} 订阅主进程账本实时翻转。
  *
  * 卡片形态全部由 CardKit 零件组合（ActionCard.stack + StatusPill/Meta/
  * Disclosure/Footer/ResultBlock），本文件不再持有自定义 module.css。
  */
 import { memo, type ReactElement } from 'react'
 import {
-  CaretRightIcon,
   CheckCircleIcon,
   CircleNotchIcon,
   FileTextIcon,
@@ -19,7 +17,6 @@ import {
 } from '@phosphor-icons/react'
 
 import type { ContentBlock, FlaggedTaskStatus } from '@velaros/core/types'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { ActionCard } from '@velaros/ui/product/layout/ActionCard'
 import {
   CardDisclosure,
@@ -32,7 +29,6 @@ import {
 
 import { useFlaggedTaskRecord } from '@utils/chat/flaggedTaskStore'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import styles from './FlaggedTaskSuggestionCard.module.css'
 
@@ -83,12 +79,6 @@ function FlaggedTaskSuggestionCardInner({
     dismissed: t('chat.flaggedTaskStatusDismissed'),
   }
 
-  const openWorkbench = (): void => {
-    void rendererIpc.app.openWorkbenchWindow(
-      suggestion.workspaceRoot ? { projectRootPath: suggestion.workspaceRoot } : undefined
-    )
-  }
-
   return (
     <ActionCard
       layout="stack"
@@ -124,17 +114,13 @@ function FlaggedTaskSuggestionCardInner({
         )}
       </CardDisclosure>
 
-      <CardFooter align={fileCount > 0 ? 'between' : 'right'}>
-        {fileCount > 0 && (
+      {fileCount > 0 && (
+        <CardFooter align="between">
           <CardMeta icon={<FileTextIcon size={12} weight="regular" />}>
             {t('chat.flaggedTaskFileCount', { count: String(fileCount) })}
           </CardMeta>
-        )}
-        <Button size="sm" variant="ghost" className={styles.openButton} onClick={openWorkbench}>
-          {t('chat.flaggedTaskOpenWorkbench')}
-          <CaretRightIcon size={12} weight="bold" />
-        </Button>
-      </CardFooter>
+        </CardFooter>
+      )}
     </ActionCard>
   )
 }

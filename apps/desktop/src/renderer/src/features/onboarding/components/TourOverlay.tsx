@@ -202,7 +202,6 @@ interface TourOverlayProps {
   onSkipTour: () => void
   onEnsureLocation: () => void
   onStartVoiceGuide?: () => Promise<boolean>
-  onProjectSurfaceChoice?: (choice: 'current' | 'workbench') => void
   onChatFollowupChoice?: (choice: 'continue' | 'next', targetStepId?: string) => void
 }
 
@@ -217,7 +216,6 @@ export function TourOverlay({
   onSkipTour,
   onEnsureLocation,
   onStartVoiceGuide,
-  onProjectSurfaceChoice,
   onChatFollowupChoice,
 }: TourOverlayProps): Nullable<ReactElement> {
   // 舞台激活期间中和全应用 backdrop-filter 图层（vibrancy 侧边栏会逃出舞台模糊）。
@@ -656,29 +654,6 @@ export function TourOverlay({
         )}
 
         {step.content === 'plugin-offer' && <TourPluginOffer />}
-
-        {step.content === 'project-surface-choice' && !!onProjectSurfaceChoice && (
-          <div className={styles.choiceGrid}>
-            <button
-              type="button"
-              className={styles.choiceButton}
-              data-tour-voice-option={t('tour.projectContinueCurrent')}
-              onClick={() => onProjectSurfaceChoice('current')}
-            >
-              <strong>{t('tour.projectContinueCurrent')}</strong>
-              <span>{t('tour.projectContinueCurrentHint')}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.choiceButton}
-              data-tour-voice-option={t('tour.projectOpenWorkbench')}
-              onClick={() => onProjectSurfaceChoice('workbench')}
-            >
-              <strong>{t('tour.projectOpenWorkbench')}</strong>
-              <span>{t('tour.projectOpenWorkbenchHint')}</span>
-            </button>
-          </div>
-        )}
 
         {step.content === 'topic-choice' && !!topicChoices.length && (
           <div

@@ -147,7 +147,6 @@ export function useChatGatewayBridges({
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
     const messageText = event.message.trim()
     if (isBlank(messageText)) return
-    const hookWorkbenchProjectRoot = event.workbenchProjectRoot?.trim()
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
@@ -155,7 +154,7 @@ export function useChatGatewayBridges({
       // - workspaceRoot → 项目工作区成员（space=project + rootPath），项目工具可用；
       // - browserSiteUrl → 浏览器工作区成员；
       // - 都没有 → 系统工作区成员。
-      const hookProjectRoot = hookWorkbenchProjectRoot || event.workspaceRoot?.trim()
+      const hookProjectRoot = event.workspaceRoot?.trim()
       const hookBrowserSite = event.browserSiteUrl?.trim()
       const memberSpaceOptions = hookProjectRoot
         ? { space: WorkspaceSpaceKind.Project, projectRef: hookProjectRoot }
@@ -166,7 +165,6 @@ export function useChatGatewayBridges({
       // 否则新建独立 folder + 单成员（现状）。
       const existingFolder = resolveHookCreationFolder(getChatState(), {
         folderId: event.folderId,
-        workbenchProjectRoot: hookWorkbenchProjectRoot,
       })
 
       if (existingFolder) {
@@ -201,15 +199,7 @@ export function useChatGatewayBridges({
         saveFolderRegistryToDisk(getChatState())
         targetSession = session
       } else {
-        const folder = createFolder({
-          kind: 'chat',
-          surfaceScope: hookWorkbenchProjectRoot
-            ? {
-                surface: 'workbench',
-                projectRoot: hookWorkbenchProjectRoot,
-              }
-            : null,
-        })
+        const folder = createFolder({ kind: 'chat', surfaceScope: null })
         const session = createSession({
           id: event.sessionId,
           folderId: folder.id,
@@ -371,9 +361,6 @@ export function useChatGatewayBridges({
         reasoningLevel: config.reasoningLevel,
         promptFeatures: effectivePromptFeatures,
         selectedSkillIds: config.selectedSkillIds,
-        // Workbench hook 虽共用 Chat_HookSendTask 传输，仍必须进入 Workbench
-        // agent surface；否则只是「在 Workbench 窗口里跑普通 chat agent」，专属工具与策略都不会生效。
-        agentSurfaceId: hookWorkbenchProjectRoot ? 'workbench-ai' : undefined,
         turnContextReceipt: toNullable(turnContextReceipt),
       })
     })().catch((error) => {
@@ -481,7 +468,7 @@ export function useChatGatewayBridges({
     const unsubscribePing = rendererIpc.chat.onHookBridgePing((event) => {
       void rendererIpc.chat.hookBridgePong({ nonce: event.nonce }).catch(() => undefined)
     })
-    // 订阅挂上后上报就绪：主进程新开 Workbench 窗口投递 hook 任务前会等待该信号，
+    // 订阅挂上后上报就绪：主进程冷启动窗口投递 hook 任务前会等待该信号，
     // 避免事件早于水合到达被静默丢弃。
     void rendererIpc.chat.hookBridgeReady().catch(() => undefined)
     return () => {

@@ -21,7 +21,6 @@ import {
   OnboardingSidebarDemoFolderCreatedEventName,
   OnboardingSidebarDemoFolderRestoredEventName,
   OnboardingSidebarPageSelectedEventName,
-  OnboardingWorkbenchCodeGraphDecisionEventName,
   OnboardingWorkspaceDemoSelectedEventName,
   readOnboardingProjectSelection,
   resetOnboardingInteractionState,
@@ -152,7 +151,7 @@ interface ComposerTourStepOptions {
   keepAddMenuOpenAfterOverview?: boolean
 }
 
-/** 选题之后先认识“+”和模型档位，再允许发送；三个工作区与 Workbench 共用。 */
+/** 选题之后先认识“+”和模型档位，再允许发送；三个工作区共用。 */
 export function buildNewUserComposerPreparationSteps(
   idPrefix: string,
   options: ComposerTourStepOptions = {}
@@ -484,10 +483,6 @@ export const NewUserTour: TourDefinition = {
       window.addEventListener(OnboardingProjectBoundEventName, handleProjectBound, { once: true })
       return () => window.removeEventListener(OnboardingProjectBoundEventName, handleProjectBound)
     },
-    'workbench-codegraph-decided': (emit) => {
-      window.addEventListener(OnboardingWorkbenchCodeGraphDecisionEventName, emit, { once: true })
-      return () => window.removeEventListener(OnboardingWorkbenchCodeGraphDecisionEventName, emit)
-    },
     'sidebar-demo-folder-created': (emit) => {
       window.addEventListener(OnboardingSidebarDemoFolderCreatedEventName, emit, { once: true })
       return () => window.removeEventListener(OnboardingSidebarDemoFolderCreatedEventName, emit)
@@ -505,15 +500,13 @@ export const NewUserTour: TourDefinition = {
         if (!(event instanceof CustomEvent)) return
         const detail = event.detail as { page?: unknown }
         const targetStepId =
-          detail.page === 'workbench'
-            ? 'workbench-page-overview'
-            : detail.page === 'tasks'
-              ? 'tasks-page-overview'
-              : detail.page === 'settings'
-                ? 'settings-page-overview'
-                : detail.page === 'chat'
-                  ? 'sidebar-sessions-overview'
-                  : null
+          detail.page === 'tasks'
+            ? 'tasks-page-overview'
+            : detail.page === 'settings'
+              ? 'settings-page-overview'
+              : detail.page === 'chat'
+                ? 'sidebar-sessions-overview'
+                : null
         if (targetStepId) goToTourStep(targetStepId)
       }
       window.addEventListener(OnboardingSidebarPageSelectedEventName, handlePageSelected)
@@ -672,16 +665,6 @@ export const NewUserTour: TourDefinition = {
       allowSkipStep: true,
       skipTargetStepId: 'sidebar-pages',
       retreatTargetStepId: 'chat-home',
-      runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
-    },
-    {
-      id: 'project-surface-choice',
-      titleKey: 'tour.projectSurfaceChoiceTitle',
-      bodyKey: 'tour.projectSurfaceChoiceBody',
-      hintKey: 'tour.projectSurfaceChoiceHint',
-      content: 'project-surface-choice',
-      retreatTargetStepId: 'project-choose-folder',
-      advance: { kind: 'anchor-click' },
       runtimeBranch: { group: 'workspace-demo', value: WorkspaceSpaceKind.Project },
     },
     {
@@ -964,43 +947,8 @@ export const NewUserTour: TourDefinition = {
       advanceTargetStepId: 'sidebar-sessions-overview',
       advance: { kind: 'event', event: 'sidebar-page-selected' },
     },
-    // 页面教学是三个独立板块。用户在上一步点击哪个侧栏入口，就直接跳入哪个板块；
+    // 页面教学是独立板块。用户在上一步点击哪个侧栏入口，就直接跳入哪个板块；
     // 每个板块结束后回到 sidebar-pages，可继续选择其他页面或进入下方会话栏。
-    {
-      id: 'workbench-page-overview',
-      anchorId: 'workbench-project-manager',
-      titleKey: 'tour.workbenchPageTitle',
-      bodyKey: 'tour.workbenchPageBody',
-      location: { page: 'workbench' },
-      placement: 'left',
-      missingAnchor: 'center',
-      retreatTargetStepId: 'sidebar-pages',
-      advance: { kind: 'next' },
-    },
-    {
-      id: 'workbench-project-actions',
-      anchorId: 'workbench-project-actions',
-      titleKey: 'tour.workbenchProjectActionsTitle',
-      bodyKey: 'tour.workbenchProjectActionsBody',
-      location: { page: 'workbench' },
-      placement: 'bottom',
-      missingAnchor: 'center',
-      retreatTargetStepId: 'workbench-page-overview',
-      advance: { kind: 'next' },
-    },
-    {
-      id: 'workbench-project-list',
-      anchorId: 'workbench-project-list',
-      titleKey: 'tour.workbenchProjectListTitle',
-      bodyKey: 'tour.workbenchProjectListBody',
-      ctaKey: 'tour.returnToPageNavigation',
-      location: { page: 'workbench' },
-      placement: 'left',
-      missingAnchor: 'center',
-      retreatTargetStepId: 'workbench-project-actions',
-      advanceTargetStepId: 'sidebar-pages',
-      advance: { kind: 'next' },
-    },
     {
       id: 'tasks-page-overview',
       anchorId: 'scheduled-task-options',
