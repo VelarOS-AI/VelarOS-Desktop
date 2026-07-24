@@ -112,7 +112,7 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
   （create / open / fork / branch(entryId) / buildContextEntries）。
 - **治理管线六 stage**（ContextAssembler 官方实现，拆 ProviderRequestCompiler 1072 行单体）：
   ①history-sanitize（`repairHistoryStructureForProvider` 孤儿自愈）②attention（ContextAttentionRouter
-  整器官平移成 stage，replay 落盘 / outcome 回学保留）③retained-context（ContextMemoryOS 的
+  整器官平移成 stage，replay 落盘 / outcome 回学保留）③retained-context（ContextWorkingSetOS 的
   provider-visible blocks）④compaction（microCompaction 边界 + distill 折叠，产物写成 `CompactionEntry`
   追加进 SessionStore）⑤tool-result-rewrite / dedupe / reclaim ⑥budget 钳制。stage 契约
   `(draftRequest, sessionView, budget) → draftRequest + rewriteSignals`；**必须带共享 scratch 上下文**
