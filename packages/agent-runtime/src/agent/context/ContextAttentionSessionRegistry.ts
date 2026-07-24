@@ -35,6 +35,18 @@ export interface ContextAttentionRecallOutcomeInput {
   found: boolean
 }
 
+/**
+ * D4：outcome 回学的旁路镜像端口（宿主把每次回学信号只写成一条持久 memory span 求可审计）。
+ * **只写不读**——本 registry 的运行时权威仍是内存 OutcomeRecorder（LRU），镜像不参与回学决策。
+ * 窄结构接口（不 import 观测域，避免 context→observability 耦合）；宿主装配时结构匹配注入实现。
+ */
+export interface ContextAttentionOutcomeMirror {
+  recordAttentionOutcomeMirror(
+    sessionId: string,
+    input: { blockId: string; found: boolean; retainedUtility: Nullable<number> }
+  ): void
+}
+
 export interface ContextAttentionSessionRegistryOptions {
   /** 宿主注入的回放记录器工厂；缺省关闭落盘。 */
   replayRecorderFactory?: LooseOptional<ContextAttentionReplayRecorderFactory>
@@ -55,10 +67,20 @@ export class ContextAttentionSessionRegistry {
   private readonly replayRecordersBySessionId = new Map<string, ContextAttentionReplayRecorder>()
   private readonly replayRecorderFactory: Nullable<ContextAttentionReplayRecorderFactory>
   private readonly maxTrackedSessions: number
+  /** D4：outcome 镜像端口（宿主晚绑，缺省 null → 不镜像）。 */
+  private outcomeMirror: Nullable<ContextAttentionOutcomeMirror> = null
 
   constructor(options: ContextAttentionSessionRegistryOptions = {}) {
     this.replayRecorderFactory = toNullable(options.replayRecorderFactory)
     this.maxTrackedSessions = options.maxTrackedSessions ?? DefaultMaxTrackedSessions
+  }
+
+  /**
+   * D4：晚绑 outcome 镜像端口（registry 在 config 期先造、span 工厂在 execution 期后造，故用 setter
+   * 避免装配重排）。只写不读——运行时回学仍走内存 recorder。
+   */
+  public setOutcomeMirror(mirror: ContextAttentionOutcomeMirror): void {
+    this.outcomeMirror = mirror
   }
 
   /** 读取会话上一次已应用路由的降级动作；无记录返回 null。 */
@@ -130,11 +152,24 @@ export class ContextAttentionSessionRegistry {
     if (!blockId) return null
 
     state.updatedAt = Date.now()
-    return state.outcomeRecorder.record({
+    const outcome = state.outcomeRecorder.record({
       blockId,
       action: state.actionsByBlockId.get(blockId) ?? 'inline',
       signal: input.found ? 'recalled' : 'missing-context',
     })
+    // D4：旁路镜像成 memory span（只写不读，失败隔离——绝不伤回学热路径）。
+    if (this.outcomeMirror) {
+      try {
+        this.outcomeMirror.recordAttentionOutcomeMirror(key, {
+          blockId,
+          found: input.found,
+          retainedUtility: outcome.retainedUtility,
+        })
+      } catch {
+        // arch-guard:silent-catch-ok 观测镜像纯旁路，任何失败不得冒泡进回学；无 warn 通道故静默
+      }
+    }
+    return outcome
   }
 
   /** 读取会话累计的块级结果信号；无记录返回 null。 */

@@ -830,6 +830,15 @@ class SoloStreamLoop<
           costUsd: toNullable(turnResult.costUsd),
           requestFingerprint: toNullable(turnResult.requestFingerprint),
         })
+        // D3：本回合重内容（系统提示词全文/promptSegments/recalledMemories）落 prompt 审计侧信道，
+        // 靠 requestFingerprint 关联回本 model span（缺省无 sidecar 时 no-op；绝不进会话账本）。
+        turnScope?.recordPromptAudit({
+          requestFingerprint: toNullable(turnResult.requestFingerprint),
+          systemPrompt,
+          promptSegments,
+          skippedPromptSegments,
+          recalledMemories: recalledMemories ?? [],
+        })
         turnScope?.end({ status: 'ok' })
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
         this.loopHistory.recordActualUsage(

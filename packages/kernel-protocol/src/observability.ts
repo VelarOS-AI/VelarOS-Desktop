@@ -106,6 +106,11 @@ export const MemorySpanSchema = z.strictObject({
   ref: z.string().nullable(),
   /** 召回是否命中（采集/未知用 null）。 */
   found: z.boolean().nullable(),
+  /**
+   * D4：注意力 outcome 回学镜像的块保留效用（`ContextAttentionBlockOutcome.retainedUtility`，[-1,1]）。
+   * 仅 outcome 镜像 memory span 有值；普通召回/采集 span 用 null。宪章 §6 纯追加可选。
+   */
+  retainedUtility: z.number().nullable(),
 })
 export type MemorySpan = z.infer<typeof MemorySpanSchema>
 

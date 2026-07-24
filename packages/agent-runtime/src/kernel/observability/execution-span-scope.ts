@@ -12,8 +12,23 @@ import type { ExecutionSpan, ExecutionSpanStatus, ModelSpan, ToolSpan } from '@v
 
 import { ExecutionSpanLedger, type SpanLedgerWarn } from './ExecutionSpanLedger'
 import { ExecutionSpanRecorder } from './ExecutionSpanRecorder'
+import { PromptAuditLedger, type PromptAuditRecord } from './prompt-audit'
 
 const log = logRuntime.tag('ExecutionSpanScope')
+
+/** D4 outcome 镜像 memory span 的稳定伪 runId（会话级审计，非某次 agent run）。 */
+const OUTCOME_MIRROR_RUN_ID = 'attention-outcome'
+
+/**
+ * D4：注意力 outcome 回学的旁路镜像端口（宿主把回学信号镜像成 memory span 求持久可审计）。
+ * 与 {@link ExecutionSpanScopeFactory}（runner 侧）分离——本端口的消费者是上下文注意力 registry。
+ */
+export interface ExecutionSpanOutcomeMirror {
+  recordAttentionOutcomeMirror(
+    sessionId: string,
+    input: { blockId: string; found: boolean; retainedUtility: Nullable<number> }
+  ): void
+}
 
 // ── 生产侧端口契约（Ring0 接缝形状） ─────────────────────────────────────────────────
 
@@ -83,6 +98,18 @@ export interface TurnSpanScope extends ToolSpanOpener {
     ref: Nullable<string>
     found: Nullable<boolean>
   }): void
+  /**
+   * D3：把本回合的**重内容**（系统提示词全文 / promptSegments / recalledMemories）写进 prompt 审计侧信道
+   * （独立文件，靠 `requestFingerprint` 关联回本回合 model span）。span 侧只留指标 + 指纹保持轻/高频；
+   * 无 sidecar 装配（`resolvePromptAuditPath` 缺席）时 no-op。**绝不进会话账本**。
+   */
+  recordPromptAudit(input: {
+    requestFingerprint: Nullable<string>
+    systemPrompt: string
+    promptSegments: readonly unknown[]
+    skippedPromptSegments: readonly unknown[]
+    recalledMemories: readonly unknown[]
+  }): void
   /** 收敛本 turn span。 */
   end(outcome: { status: ExecutionSpanStatus }): void
 }
@@ -123,6 +150,11 @@ const NOOP_TOOL_OPENER: ToolSpanOpener = { beginToolSpan: () => null }
 export interface LedgerExecutionSpanScopeFactoryDeps {
   /** 每会话执行账本文件路径（数据根下与 session ledger 平行目录）。 */
   resolveLedgerPath: (sessionId: string) => string
+  /**
+   * D3：每会话 prompt 审计侧信道文件路径（与 span 账本物理平行，如 `execution-spans/<id>.prompts.jsonl`）。
+   * 缺省关闭——`recordPromptAudit` 降级 no-op（不装配 sidecar = 不落重内容）。
+   */
+  resolvePromptAuditPath?: (sessionId: string) => string
   /** 非致命恢复事件回落（尾行修复等）；缺省进 warn 日志。 */
   warn?: SpanLedgerWarn
   now?: () => number
@@ -137,16 +169,22 @@ export interface LedgerExecutionSpanScopeFactoryDeps {
  * ToolExecutor 侧可直呼不设防（对齐「code like one author，不散落 try/catch」）。账本按会话缓存句柄、
  * 每条 span fsync 落盘；`drain` / `close` 供宿主 dispose 与探针读回前排空。
  */
-export class LedgerExecutionSpanScopeFactory implements ExecutionSpanScopeFactory {
+export class LedgerExecutionSpanScopeFactory
+  implements ExecutionSpanScopeFactory, ExecutionSpanOutcomeMirror
+{
   private readonly resolveLedgerPath: (sessionId: string) => string
+  private readonly resolvePromptAuditPath: Nullable<(sessionId: string) => string>
   private readonly warn: SpanLedgerWarn
   private readonly now: () => number
   private readonly nextSpanId: Nullable<() => string>
   /** 每会话账本句柄（懒开，缓存复用；一个会话多次 run 追加同一文件）。 */
   private readonly ledgers = new Map<string, Promise<ExecutionSpanLedger>>()
+  /** 每会话 prompt 审计侧信道句柄（D3；懒开，缓存复用）。 */
+  private readonly promptAuditLedgers = new Map<string, Promise<PromptAuditLedger>>()
 
   constructor(deps: LedgerExecutionSpanScopeFactoryDeps) {
     this.resolveLedgerPath = deps.resolveLedgerPath
+    this.resolvePromptAuditPath = deps.resolvePromptAuditPath ?? null
     this.warn = deps.warn ?? ((message, detail) => log.debug(message, detail))
     this.now = deps.now ?? (() => Date.now())
     this.nextSpanId = deps.nextSpanId ?? null
@@ -171,21 +209,76 @@ export class LedgerExecutionSpanScopeFactory implements ExecutionSpanScopeFactor
       now: this.now,
       ...(this.nextSpanId ? { nextSpanId: this.nextSpanId } : {}),
     })
-    return new LedgerRunSpanScope(recorder, input, this.warn)
+    // D3：prompt 审计写路径（同 fire-and-forget 纪律）；未装配 sidecar 时为 null → recordPromptAudit no-op。
+    const promptAuditAppend = this.resolvePromptAuditPath
+      ? (record: PromptAuditRecord): void => {
+          const ledger = this.promptAuditLedgerFor(input.sessionId)
+          void ledger
+            .then((handle) => handle.append(record))
+            .catch((error) => this.warn('prompt audit append failed', { error: String(error) }))
+        }
+      : null
+    return new LedgerRunSpanScope(recorder, input, this.warn, this.now, promptAuditAppend)
+  }
+
+  /**
+   * D4：注意力 outcome 回学的旁路镜像——把一条 block outcome 只写成 memory span 落同一会话执行账本
+   * （**只写不读**：运行时 LRU registry 保持权威，本镜像仅求持久可审计）。会话级审计，`parentSpanId:null`、
+   * 稳定伪 runId `attention-outcome`；失败隔离（吞异常不伤回学热路径）。
+   */
+  public recordAttentionOutcomeMirror(
+    sessionId: string,
+    input: { blockId: string; found: boolean; retainedUtility: Nullable<number> }
+  ): void {
+    try {
+      const append = (span: ExecutionSpan): void => {
+        const ledger = this.ledgerFor(sessionId)
+        void ledger
+          .then((handle) => handle.append(span))
+          .catch((error) => this.warn('outcome mirror span append failed', { error: String(error) }))
+      }
+      const recorder = new ExecutionSpanRecorder({
+        emit: append,
+        now: this.now,
+        ...(this.nextSpanId ? { nextSpanId: this.nextSpanId } : {}),
+      })
+      recorder.record(
+        {
+          category: 'memory',
+          parentSpanId: null,
+          runId: OUTCOME_MIRROR_RUN_ID,
+          sessionId,
+          name: 'attention-outcome',
+          operation: 'recall',
+          ref: input.blockId,
+          found: null,
+          retainedUtility: null,
+        },
+        { patch: { found: input.found, retainedUtility: input.retainedUtility } }
+      )
+    } catch (error) {
+      this.warn('outcome mirror span failed', { error: String(error) })
+    }
   }
 
   /** 排空所有已入队写（供探针在读回前调用）。 */
   public async drain(): Promise<void> {
-    await Promise.all(
-      [...this.ledgers.values()].map(async (ledger) => (await ledger).drain())
-    )
+    await Promise.all([
+      ...[...this.ledgers.values()].map(async (ledger) => (await ledger).drain()),
+      ...[...this.promptAuditLedgers.values()].map(async (ledger) => (await ledger).drain()),
+    ])
   }
 
   /** 排空并关闭所有账本句柄（供宿主 dispose）。 */
   public async close(): Promise<void> {
     const pending = [...this.ledgers.values()]
+    const pendingPrompt = [...this.promptAuditLedgers.values()]
     this.ledgers.clear()
-    await Promise.all(pending.map(async (ledger) => (await ledger).close()))
+    this.promptAuditLedgers.clear()
+    await Promise.all([
+      ...pending.map(async (ledger) => (await ledger).close()),
+      ...pendingPrompt.map(async (ledger) => (await ledger).close()),
+    ])
   }
 
   private ledgerFor(sessionId: string): Promise<ExecutionSpanLedger> {
@@ -193,6 +286,16 @@ export class LedgerExecutionSpanScopeFactory implements ExecutionSpanScopeFactor
     if (existing) return existing
     const opened = ExecutionSpanLedger.open(this.resolveLedgerPath(sessionId), this.warn)
     this.ledgers.set(sessionId, opened)
+    return opened
+  }
+
+  private promptAuditLedgerFor(sessionId: string): Promise<PromptAuditLedger> {
+    const existing = this.promptAuditLedgers.get(sessionId)
+    if (existing) return existing
+    const resolve = this.resolvePromptAuditPath
+    if (!resolve) throw new Error('prompt audit path resolver not configured')
+    const opened = PromptAuditLedger.open(resolve(sessionId), this.warn)
+    this.promptAuditLedgers.set(sessionId, opened)
     return opened
   }
 }
@@ -211,7 +314,10 @@ class LedgerRunSpanScope implements RunSpanScope {
       agentName: Nullable<string>
       dispatchSource: Nullable<string>
     },
-    private readonly warn: SpanLedgerWarn
+    private readonly warn: SpanLedgerWarn,
+    private readonly now: () => number,
+    /** D3：prompt 审计侧信道写入器（fire-and-forget）；缺省 null → recordPromptAudit no-op。 */
+    private readonly promptAuditAppend: Nullable<(record: PromptAuditRecord) => void>
   ) {
     this.runSpan = this.recorder.open({
       category: 'run',
@@ -244,7 +350,11 @@ class LedgerRunSpanScope implements RunSpanScope {
         }),
       'begin turn span'
     )
-    return new LedgerTurnSpanScope(this.recorder, this.run, turnSpan, this.warn)
+    return new LedgerTurnSpanScope(this.recorder, this.run, turnSpan, this.warn, {
+      turnMeta: { turn: input.turn, roleId: input.roleId, model: input.model },
+      now: this.now,
+      promptAuditAppend: this.promptAuditAppend,
+    })
   }
 
   public end(outcome: { status: ExecutionSpanStatus }): void {
@@ -261,13 +371,22 @@ class LedgerRunSpanScope implements RunSpanScope {
   }
 }
 
+interface LedgerTurnSpanScopeDeps {
+  /** 本 turn 的元数据，供 D3 prompt 审计记录带上（span 侧已单独记，此处审计侧信道复用）。 */
+  turnMeta: { turn: number; roleId: Nullable<string>; model: Nullable<string> }
+  now: () => number
+  /** D3：prompt 审计写入器（fire-and-forget）；null → recordPromptAudit no-op。 */
+  promptAuditAppend: Nullable<(record: PromptAuditRecord) => void>
+}
+
 class LedgerTurnSpanScope implements TurnSpanScope {
   constructor(
     private readonly recorder: ExecutionSpanRecorder,
     private readonly run: { runId: string; sessionId: string },
     /** turn span handle；开启失败为 null 时本 scope 整体降级 no-op。 */
     private readonly turnSpan: Nullable<ReturnType<ExecutionSpanRecorder['open']>>,
-    private readonly warn: SpanLedgerWarn
+    private readonly warn: SpanLedgerWarn,
+    private readonly deps: LedgerTurnSpanScopeDeps
   ) {}
 
   public beginModelSpan(input: {
@@ -394,10 +513,39 @@ class LedgerTurnSpanScope implements TurnSpanScope {
             operation: input.operation,
             ref: input.ref,
             found: null,
+            retainedUtility: null,
           },
           { patch: { found: input.found } }
         ),
       'record memory span'
+    )
+  }
+
+  public recordPromptAudit(input: {
+    requestFingerprint: Nullable<string>
+    systemPrompt: string
+    promptSegments: readonly unknown[]
+    skippedPromptSegments: readonly unknown[]
+    recalledMemories: readonly unknown[]
+  }): void {
+    const append = this.deps.promptAuditAppend
+    if (!append) return
+    this.safe(
+      () =>
+        append({
+          capturedAt: this.deps.now(),
+          sessionId: this.run.sessionId,
+          runId: this.run.runId,
+          requestFingerprint: input.requestFingerprint,
+          turn: this.deps.turnMeta.turn,
+          roleId: this.deps.turnMeta.roleId,
+          model: this.deps.turnMeta.model,
+          systemPrompt: input.systemPrompt,
+          promptSegments: input.promptSegments,
+          skippedPromptSegments: input.skippedPromptSegments,
+          recalledMemories: input.recalledMemories,
+        }),
+      'record prompt audit'
     )
   }
 

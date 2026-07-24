@@ -11,9 +11,16 @@
 // 能确证的执行事实：token/cost/finishReason/指纹/工具分类与错误码/延迟。调用方据此把它与 legacy 转录
 // 段并列（片 1 加数据源标注双源核对），完整替换随 D3 prompt 审计侧信道落地（片 2+）。
 import { isEmpty, isTrue, toNullable } from '@velaros/core'
-import type { ExecutionSpan, ExecutionSpanStatus, ModelSpan, ToolSpan } from '@velaros/kernel-protocol'
+import type {
+  ExecutionSpan,
+  ExecutionSpanStatus,
+  MemorySpan,
+  ModelSpan,
+  ToolSpan,
+} from '@velaros/kernel-protocol'
 
 import { buildExecutionSpanTree } from './execution-span-tree'
+import type { PromptAuditRecord } from './prompt-audit'
 
 /** 一条 tool span 的调试投影（结构化错误码 / 分类 / 延迟）。 */
 export interface ExecutionSpanDebugTool {
@@ -69,6 +76,31 @@ export interface ExecutionSpanDebugTurn {
   memory?: ExecutionSpanDebugMemory[]
   /** full-only：本轮控制/审批 span 明细。 */
   policy?: ExecutionSpanDebugPolicy[]
+  /**
+   * full-only：D3 prompt 审计侧信道带出的本回合重内容（系统提示词全文/promptSegments/recalledMemories），
+   * 靠 requestFingerprint 关联匹配。sidecar 缺失或指纹不匹配时缺席（fallback 语义）。
+   */
+  promptAudit?: ExecutionSpanDebugPromptAudit
+}
+
+/** D3 prompt 审计投影（full-only；内容态原样带出，脱敏见 prompt-audit.ts 裁决点）。 */
+export interface ExecutionSpanDebugPromptAudit {
+  systemPromptChars: number
+  systemPrompt: string
+  promptSegments: readonly unknown[]
+  skippedPromptSegments: readonly unknown[]
+  recalledMemories: readonly unknown[]
+}
+
+/** D4 注意力 outcome 回学镜像的调试投影（会话级 memory span，parentSpanId=null）。 */
+export interface ExecutionSpanDebugOutcome {
+  /** block id（memory span 的 ref）。 */
+  ref: Nullable<string>
+  /** 本次信号是否命中（recalled=true / missing-context=false）。 */
+  found: Nullable<boolean>
+  /** 块保留效用（[-1,1]）。 */
+  retainedUtility: Nullable<number>
+  at: number
 }
 
 /** 一次 run 的调试投影（按 runId 分组，与 §2.3「一会话多次 run 追加同文件」对齐）。 */
@@ -92,13 +124,20 @@ export interface ExecutionSpanDebugProjection {
   runs: ExecutionSpanDebugRun[]
   /** 跨 run 摊平的逐轮观测，按 startedAt 升序；调用方可 slice(-limit) 取尾窗。 */
   turns: ExecutionSpanDebugTurn[]
+  /** D4：注意力 outcome 回学镜像 span（会话级、parentSpanId=null），按 at 升序。 */
+  attentionOutcomes: ExecutionSpanDebugOutcome[]
 }
 
 interface ProjectExecutionSpanDebugOptions {
-  /** full=true 附带 tools/memory/policy 明细；否则只投逐轮指标摘要。 */
+  /** full=true 附带 tools/memory/policy 明细 + D3 prompt 审计；否则只投逐轮指标摘要。 */
   full?: boolean
   /** 仅保留最近 limit 轮（对齐 legacy turns.slice(-limit)）；缺省全保留。 */
   limit?: number
+  /**
+   * D3：本会话 prompt 审计侧信道记录（full 档按 requestFingerprint 关联挂到逐轮投影）。
+   * 缺省/空 = 不带 prompt 审计（sidecar 缺失的 fallback）。
+   */
+  promptAudit?: readonly PromptAuditRecord[]
 }
 
 /** 从 span 序列投影出 get_debug 执行观测段（纯函数，无 IO）。 */
@@ -111,14 +150,28 @@ export function projectExecutionSpanDebug(
   const childSpans = (spanId: string): ExecutionSpan[] =>
     (tree.nodesById[spanId]?.childIds ?? []).map((id) => tree.nodesById[id].span)
 
+  // D3：full 档按 requestFingerprint 建 prompt 审计索引（同指纹取最后写入的记录）。
+  const promptAuditByFingerprint = full ? indexPromptAudit(options.promptAudit) : null
+
   // turn span 是执行观测的逐轮锚：其父可能是 run span，也可能因活读父未落盘而成孤儿——两者都投。
   const turnSpans = spans
     .filter((span): span is Extract<ExecutionSpan, { category: 'turn' }> => span.category === 'turn')
     .sort((a, b) => (a.startedAt !== b.startedAt ? a.startedAt - b.startedAt : compareId(a.spanId, b.spanId)))
 
   const turns: ExecutionSpanDebugTurn[] = turnSpans.map((turnSpan) =>
-    projectTurn(turnSpan, childSpans(turnSpan.spanId), full)
+    projectTurn(turnSpan, childSpans(turnSpan.spanId), full, promptAuditByFingerprint)
   )
+
+  // D4：outcome 回学镜像 = 会话级 memory span（parentSpanId=null），与 turn 子 memory span 区分开单列。
+  const attentionOutcomes: ExecutionSpanDebugOutcome[] = spans
+    .filter((span): span is MemorySpan => span.category === 'memory' && span.parentSpanId === null)
+    .sort((a, b) => (a.startedAt !== b.startedAt ? a.startedAt - b.startedAt : compareId(a.spanId, b.spanId)))
+    .map((span) => ({
+      ref: span.ref,
+      found: span.found,
+      retainedUtility: span.retainedUtility,
+      at: span.startedAt,
+    }))
 
   const runs = spans
     .filter((span): span is Extract<ExecutionSpan, { category: 'run' }> => span.category === 'run')
@@ -144,13 +197,27 @@ export function projectExecutionSpanDebug(
     turnCount: turns.length,
     runs,
     turns: limitedTurns,
+    attentionOutcomes,
   }
+}
+
+/** D3：按 requestFingerprint 索引 prompt 审计记录（同指纹后写覆盖前写，取最新）。 */
+function indexPromptAudit(
+  records: LooseOptional<readonly PromptAuditRecord[]>
+): Nullable<Map<string, PromptAuditRecord>> {
+  if (!records || isEmpty(records)) return null
+  const byFingerprint = new Map<string, PromptAuditRecord>()
+  for (const record of records) {
+    if (record.requestFingerprint) byFingerprint.set(record.requestFingerprint, record)
+  }
+  return byFingerprint.size > 0 ? byFingerprint : null
 }
 
 function projectTurn(
   turnSpan: Extract<ExecutionSpan, { category: 'turn' }>,
   children: ExecutionSpan[],
-  full: boolean
+  full: boolean,
+  promptAuditByFingerprint: Nullable<Map<string, PromptAuditRecord>>
 ): ExecutionSpanDebugTurn {
   const modelSpan = pickModelSpan(children)
   const toolSpans = children.filter((span): span is ToolSpan => span.category === 'tool')
@@ -198,6 +265,18 @@ function projectTurn(
     action: span.action,
     reason: span.reason,
   }))
+  // D3：按 requestFingerprint 关联本回合的 prompt 审计重内容（sidecar 缺失/指纹不匹配则缺席）。
+  const fingerprint = projection.requestFingerprint
+  const audit = fingerprint ? promptAuditByFingerprint?.get(fingerprint) : null
+  if (audit) {
+    projection.promptAudit = {
+      systemPromptChars: audit.systemPrompt.length,
+      systemPrompt: audit.systemPrompt,
+      promptSegments: audit.promptSegments,
+      skippedPromptSegments: audit.skippedPromptSegments,
+      recalledMemories: audit.recalledMemories,
+    }
+  }
   return projection
 }
 

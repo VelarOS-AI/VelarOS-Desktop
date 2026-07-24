@@ -210,17 +210,46 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
    span 挂各自子 Agent turn（parentSpanId + runId 归属）、子 model span 富化四字段、`projectExecutionSpanDebug`
    三 run 可辨识 + turns 靠 runId 归属、no-op 端口零 span 回归。
 
-### 阶段 C·片 3+（未做，剩余清单）
+### 阶段 C·片 3（已完成）—— D3 prompt 审计侧信道 + D4 outcome 回学镜像
+
+1. **D3 prompt 审计侧信道**：turn/model span **只留指标 + 请求指纹**保持轻/高频；系统提示词全文 /
+   promptSegments / recalledMemories 这类**重内容**落**独立侧信道文件**（`prompt-audit.ts` 的
+   `PromptAuditLedger`，数据根 `execution-spans/<sessionId>.prompts.jsonl`，与 span 账本物理平行、更重），
+   span 用 `requestFingerprint` 横向关联回本审计记录。写路径 = TurnSpanScope 新增 `recordPromptAudit`
+   （SoloLoop 在 model span 收敛点带 systemPrompt/promptSegments/recalledMemories 调用；QueryLoop 子 Agent
+   带 systemPrompt、其余空数组），失败隔离同款（吞异常不伤主路），端口缺席（`resolvePromptAuditPath` 未装）
+   时 no-op。**铁律落实**：审计侧信道**绝不进会话账本**，且 span 账本里无提示词全文（探针断言）。get_debug
+   **full 档**按 fingerprint 关联带出 `turns[].promptAudit`（Service 读 sidecar → `projectExecutionSpanDebug`
+   的 `promptAudit` 入参；sidecar 缺失/损坏 best-effort 缺席，fallback 语义）。记录是**本地运行时形状、不进
+   wire**（不注册 kernel-protocol 快照）。**脱敏裁决点（先保守）**：提示词全文可能含密钥态内容——当前
+   **全文原样落盘**，因访问面只有**本机 debug**（get_debug/agent-lab 均本地文件不出机）；若将来审计文件要
+   出机，按 memory `Sanitizer` 同源思路加密钥态裁剪层——列为片 4+ 裁决点。
+2. **D4 outcome 回学镜像**：注意力 outcome 回学的**运行时 LRU 机制零动**（内存 `OutcomeRecorder` 仍是
+   回学权威）；另旁路镜像成 **memory span 只写不读**求持久可审计。`ContextAttentionSessionRegistry`
+   新增 `setOutcomeMirror`（晚绑，避 config/execution 装配重排）+ 在 `recordRecallOutcome` 后 best-effort
+   调用（吞异常不伤回学热路径）；宿主把 `LedgerExecutionSpanScopeFactory.recordAttentionOutcomeMirror`
+   接上——把 block outcome 写成会话级 memory span（`parentSpanId:null`、稳定伪 runId `attention-outcome`、
+   `operation:'recall'`、`ref=blockId`、`found`、新字段 `retainedUtility`）落**同一会话执行账本**。get_debug
+   投影新增 top-level `attentionOutcomes`（会话级 memory span，与 turn 子 memory span 区分）。
+3. **schema 追加面**：`MemorySpanSchema` 追加 `retainedUtility`（`z.number().nullable()`，纯追加可选，仅
+   outcome 镜像有值）。**protocolVersion 不变（v1）**；快照 + baseline 定向重生（仅 `MemorySpan` + `ExecutionSpan`
+   两条 entry 变，纯增，browser 面零动）。prompt 审计记录**不进 wire**（本地侧信道形状）。
+4. **验证仪器**：`scratchpad/verify-span-audit-mirror.mjs`（29/29）——D3 prompt 侧信道落盘读回字节保真 +
+   fingerprint 关联 model span + full 投影按指纹挂 promptAudit + compact/fallback/no-op；D4 镜像 span 落盘
+   （parentSpanId=null / ref / found / retainedUtility）+ `attentionOutcomes` 投影 + registry 端到端
+   （writeSessionActions→recordRecallOutcome→镜像 sink 一次 + LRU 内存权威不动）。
+
+### 阶段 C·片 4+（未做，剩余清单，退役面耦合 WS2）
 
 - **`turns` 整段迁 span + 旧持久化家退役**：`turns` 从 legacy `session.turnContexts` 整段改读 span 投影
-  （依赖 D3 prompt 审计侧信道补转录，才能保「消费者零改」）；拆除 `session.turnContexts` /
-  `session.runtime.usageTelemetry` 环形缓冲、C4 载荷搭车、C10 临时计数器；renderer 降级为 span 事件订阅
-  客户端。红队实证的重复算（`systemPromptChars`×2、tool-schema token×4、成本两算）一并单源化。
+  （片 3 的 D3 侧信道已补重内容，此步把 `turns` 主源切到 span+prompt-audit，legacy 退役）；拆除
+  `session.turnContexts` / `session.runtime.usageTelemetry` 环形缓冲、C4 载荷搭车、C10 临时计数器；renderer
+  降级为 span 事件订阅客户端。红队实证的重复算（`systemPromptChars`×2、tool-schema token×4、成本两算）一并
+  单源化。
 - **legacy usageTelemetry 通道退役**：随 renderer 会话权威搬迁（WS2）拆除双通道，客户端成本重算降级为兜底。
-- **D3 prompt 审计侧信道**：系统提示词全文 / promptSegments 落独立 prompt-audit 文件，span 用 fingerprint 关联。
-- **D4 outcome 回学镜像**：旁路镜像 memory span（只写不读）。
+- **D3 脱敏层**（裁决点）：审计文件若要出机，按 memory `Sanitizer` 同源加密钥态裁剪。
 - **C5 replay 离线 CLI 改读账本投影**；**C7 StreamSnapshots 持久重放侧靠账本补位**。
-- **保留/轮转策略**：对齐 C5 的 2MB/24 文件先例给执行账本接裁剪轮转。
+- **保留/轮转策略**：对齐 C5 的 2MB/24 文件先例给执行账本 + prompt 审计侧信道接裁剪轮转。
 - **UI 执行时间线**（Ring3）：conversation-ui/@velaros/ui 组装件读 span 树渲染时间线，走壳层沙箱边界。
 
 ---
@@ -238,6 +267,10 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
 - **阶段 C 片 2 子 Agent run 接线**（`scratchpad/verify-span-subagent.mjs`，28/28）：父会话一次 dispatch 两
   子 Agent → 同文件三棵 run 树（父1子2）；三 run 独立顶层/共享 sessionId、agentName·dispatchSource 可辨识、
   子树 model/tool span 挂各自子 Agent turn、子 model span 富化四字段、投影三 run 归属、no-op 零 span。
+- **阶段 C 片 3 D3+D4**（`scratchpad/verify-span-audit-mirror.mjs`，29/29）：D3 prompt 侧信道落盘读回字节
+  保真 + fingerprint 关联 + full 投影挂 promptAudit + compact/fallback/no-op + 铁律（全文不进 span 账本）；
+  D4 镜像 memory span（parentSpanId=null/ref/found/retainedUtility）+ attentionOutcomes 投影 + registry 端到端。
 - **协议快照锁**：`check:schemas` 防线④ 对 `baselines/kernel-protocol-schema-snapshot.json` 保形。
-- span 账本消费面的行为门（friction / agent-lab）在 get_debug `turns` 整段迁 span（片 3+，需 D3 补转录）
-  完成后接入；片 1 的 additive `executionSpans` 段已随 get_debug 归档自动被 agent-lab 捕获，可先做双源核对。
+- span 账本消费面的行为门（friction / agent-lab）在 get_debug `turns` 整段迁 span（片 4+，退役面耦合 WS2）
+  完成后接入；片 1 的 additive `executionSpans` 段（片 3 起 full 档带 promptAudit）已随 get_debug 归档自动被
+  agent-lab 捕获，可先做双源核对。

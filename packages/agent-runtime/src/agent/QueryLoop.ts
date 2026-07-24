@@ -687,6 +687,15 @@ class QueryLoop<
         costUsd: toNullable(result.costUsd),
         requestFingerprint: toNullable(result.requestFingerprint),
       })
+      // D3：子 Agent 本回合系统提示词落 prompt 审计侧信道（子 Agent 不构造 promptSegments/recalledMemories，
+      // 传空数组），靠 requestFingerprint 关联回本 model span；缺省无 sidecar 时 no-op。
+      turnScope?.recordPromptAudit({
+        requestFingerprint: toNullable(result.requestFingerprint),
+        systemPrompt,
+        promptSegments: [],
+        skippedPromptSegments: [],
+        recalledMemories: [],
+      })
       turnScope?.end({ status: 'ok' })
 
       // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
