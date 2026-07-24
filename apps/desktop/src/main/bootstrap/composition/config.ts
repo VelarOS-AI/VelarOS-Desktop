@@ -11,8 +11,7 @@ import { ConfigService } from '../../config/Service'
 import { ConfigStore } from '../../config/Store'
 import { storagePathService } from '../../storage/core/PathService'
 import { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
-
-import { getVelarHookTargetWindow } from './windowTargeting'
+import { getVelarHookTargetWindow } from '../WindowIdentity'
 
 function createSystemNotificationService(configService: ConfigService): SystemNotificationService {
   return new SystemNotificationService(configService, {

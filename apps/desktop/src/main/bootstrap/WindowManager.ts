@@ -46,6 +46,7 @@ import {
   fitBrowserPreviewWindowToAspectRatio,
   normalizeBrowserPreviewAspectRatio,
 } from './BrowserPreviewWindowPlacement'
+import { findVelarWorkbenchWindowByRootPath, tagVelarWindow } from './WindowIdentity'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
   allowEmbeddedWebviews?: boolean
@@ -269,6 +270,7 @@ class MainWindowManager {
         },
         allowEmbeddedWebviews: true,
         onCreated: (window) => {
+          tagVelarWindow(window, 'main')
           this.mainWindow = window
         },
         onClosed: (window) => {
@@ -501,7 +503,10 @@ class MainWindowManager {
       },
       allowEmbeddedWebviews: true,
       rendererRoute,
-      onCreated: (window) => this.workbenchWindows.set(windowKey, window),
+      onCreated: (window) => {
+        tagVelarWindow(window, 'workbench', route.projectRootPath)
+        this.workbenchWindows.set(windowKey, window)
+      },
       onClosed: () => this.workbenchWindows.delete(windowKey),
     })
   }
@@ -518,6 +523,7 @@ class MainWindowManager {
       },
       rendererRoute: '/light',
       onCreated: (window) => {
+        tagVelarWindow(window, 'light')
         this.lightWindow = window
       },
       onClosed: (window) => {
@@ -656,6 +662,7 @@ class MainWindowManager {
       roundedCorners: true,
       rendererRoute: this.getCrewBrowserPreviewWindowRoute(target),
       onCreated: (window) => {
+        tagVelarWindow(window, 'browser-preview')
         const record: CrewBrowserPreviewWindowRecord = {
           target,
           window,
@@ -888,6 +895,7 @@ class MainWindowManager {
           this.petWindowExpanded = false
         },
         onCreated: (created) => {
+          tagVelarWindow(created, 'pet')
           // renderer 首帧会根据路由中的问候立即请求展开语泡；必须在页面加载前
           // 就登记窗口，否则首次 resize IPC 会因为 this.petWindow 仍为空而被丢弃。
           this.petWindow = created
@@ -1302,30 +1310,10 @@ class MainWindowManager {
     return `/workbench?${searchParams.toString()}`
   }
 
-  /** 按项目根匹配已打开的 standalone Workbench 窗口（URL 携带 projectRootPath 时可命中）。 */
+  /** 按项目根匹配已打开的 standalone Workbench 窗口（创建时打的身份标签判定，见 WindowIdentity）。 */
   public readonly findWorkbenchWindowByRootPath = (
     projectRootPath: string
-  ): Nullable<BrowserWindow> => {
-    const normalizedRoot = projectRootPath.trim()
-    if (!normalizedRoot) return null
-
-    const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
-    return toNullable(
-      windows.find((window) => {
-        const rendererUrlText = window.webContents.getURL()
-        if (!URL.canParse(rendererUrlText)) return false
-
-        const routeText = new URL(rendererUrlText).hash.slice(1)
-        if (!URL.canParse(routeText, 'http://velaros.local')) return false
-
-        const route = new URL(routeText, 'http://velaros.local')
-        return (
-          route.pathname === '/workbench' &&
-          route.searchParams.get('projectRootPath')?.trim() === normalizedRoot
-        )
-      })
-    )
-  }
+  ): Nullable<BrowserWindow> => findVelarWorkbenchWindowByRootPath(projectRootPath)
 
   /**
    * hook 发起 workbench 任务的窗口先行入口：复用同项目根窗口，否则创建
@@ -1574,7 +1562,10 @@ class MainWindowManager {
       minHeight: 460,
       title: 'VelarOS History',
       rendererRoute,
-      onCreated: (created) => this.fileHistoryWindows.set(windowKey, created),
+      onCreated: (created) => {
+        tagVelarWindow(created, 'file-history')
+        this.fileHistoryWindows.set(windowKey, created)
+      },
       onClosed: (closed) => {
         if (this.fileHistoryWindows.get(windowKey) === closed) {
           this.fileHistoryWindows.delete(windowKey)

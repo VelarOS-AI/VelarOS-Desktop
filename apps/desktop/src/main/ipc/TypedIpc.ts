@@ -1,5 +1,5 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/main'
-import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
+import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 
 import type {
   IpcEventChannel,
@@ -26,6 +26,11 @@ type TypedMainOn = <C extends IpcRequestChannel>(
 
 type TypedRendererSend = <C extends IpcEventChannel>(
   sender: WebContents,
+  channel: C,
+  payload: IpcEventPayload<C>
+) => void
+
+type TypedRendererBroadcast = <C extends IpcEventChannel>(
   channel: C,
   payload: IpcEventPayload<C>
 ) => void
@@ -62,6 +67,13 @@ const typedIpc = {
     send: ((sender, channel, payload) => {
       packageRendererSend(sender, channel, payload)
     }) satisfies TypedRendererSend,
+    /** 向全部存活窗口广播同一事件：全仓「遍历窗口发 IPC」复制块的唯一实现。 */
+    broadcast: ((channel, payload) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+        packageRendererSend(window.webContents, channel, payload)
+      }
+    }) satisfies TypedRendererBroadcast,
   },
 } as const
 

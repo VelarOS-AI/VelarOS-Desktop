@@ -94,44 +94,24 @@ const KernelBackgroundJobStalledAfterMs = 120_000
 
 /** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
 function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
-      typedIpc.renderer.send(window.webContents, IpcChannel.System_BrowserSiteChanged, event)
-    }
-  }
+  typedIpc.renderer.broadcast(IpcChannel.System_BrowserSiteChanged, event)
 }
 
 /** 把模型设置的页面 viewport 投影到固定尺寸的 renderer 浏览器外框。 */
 function emitBrowserViewportChanged(event: SystemBrowserViewportChangedEvent): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
-      typedIpc.renderer.send(window.webContents, IpcChannel.System_BrowserViewportChanged, event)
-    }
-  }
+  typedIpc.renderer.broadcast(IpcChannel.System_BrowserViewportChanged, event)
 }
 
 /** 把模型工具或主进程触发的 workspace root 变化广播给 renderer。 */
 function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
-      typedIpc.renderer.send(window.webContents, IpcChannel.System_WorkspaceRootsChanged, event)
-    }
-  }
+  typedIpc.renderer.broadcast(IpcChannel.System_WorkspaceRootsChanged, event)
 }
 
 /** 把 workspace crew runtime 状态变化广播给 renderer，用事件驱动刷新薄投影。 */
 function emitWorkspaceCrewDebugSnapshotChanged(
   event: ChatWorkspaceCrewDebugSnapshotChangedEvent
 ): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
-      typedIpc.renderer.send(
-        window.webContents,
-        IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged,
-        event
-      )
-    }
-  }
+  typedIpc.renderer.broadcast(IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged, event)
 }
 
 /**
@@ -184,6 +164,10 @@ function createExecutionRuntime(
     contextRetrievalService,
     skillRepository
   )
+  // 通知服务单一注入点：随参数进来就地 attach，装配方不再额外调用 setter（收掉双注入）。
+  if (systemNotificationService) {
+    contextHelper.attachSystemNotificationService(systemNotificationService)
+  }
   const memoryHelper = new AgentMemoryHelper()
   const knowledgeHelper = new KnowledgeContext()
   const codingContextCoordinator = new CodingContextCoordinator(

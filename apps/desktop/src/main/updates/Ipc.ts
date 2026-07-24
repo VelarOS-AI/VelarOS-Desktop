@@ -1,5 +1,3 @@
-import { BrowserWindow } from 'electron'
-
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
@@ -18,11 +16,7 @@ export class DesktopUpdateIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.App_DownloadUpdate, () => this.service.downloadUpdate())
     this.handleResult(IpcChannel.App_RestartToUpdate, () => this.service.restartToUpdate())
     this.service.subscribe((state) => {
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) {
-          typedIpc.renderer.send(window.webContents, IpcChannel.App_UpdateStateChanged, state)
-        }
-      }
+      typedIpc.renderer.broadcast(IpcChannel.App_UpdateStateChanged, state)
     })
   }
 }

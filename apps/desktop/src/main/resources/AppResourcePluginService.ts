@@ -6,7 +6,7 @@ import {
   type CloakBrowserRuntimeSpec,
 } from '@velaros/browser-core'
 import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros/computer-runtime'
-import { isBlank,isPresent, optionalWhen } from '@velaros/core'
+import { appResourceRuntime, isBlank, isPresent, optionalWhen } from '@velaros/core'
 import type {
   AppResourcePluginCapability,
   AppResourcePluginCatalog,
@@ -62,6 +62,15 @@ interface AppResourcePluginServiceDependencies {
   /** 用户安装根，用于把 installSource 标成 user-data。 */
   userInstallRoot?: () => string
   now?: () => number
+  /** 启停唯一持久化写路径：落盘启停位并返回最新停用集（由 ConfigService 提供）。 */
+  persistPluginEnabled: (
+    id: AppResourcePluginId,
+    enabled: boolean
+  ) => readonly AppResourcePluginId[]
+  /** 启停后重新同步依赖该插件的内存运行时（fire-and-forget，失败落 installer failed 态）。 */
+  synchronizePluginRuntime: (id: AppResourcePluginId) => Promise<void>
+  /** 目录变化推送到全部窗口（renderer IPC 面与 headless hook 面共用）。 */
+  broadcastCatalogChanged: (catalog: AppResourcePluginCatalog) => void
 }
 
 /** 每个插件的静态目录描述：能力矩阵 + 兜底语义 + 上游项目。 */
@@ -176,8 +185,11 @@ class AppResourcePluginService {
   ) => Nullable<AppResourcePluginInstallState>
   private readonly userInstallRoot: () => string
   private readonly now: () => number
+  private readonly persistPluginEnabled: AppResourcePluginServiceDependencies['persistPluginEnabled']
+  private readonly synchronizePluginRuntime: AppResourcePluginServiceDependencies['synchronizePluginRuntime']
+  private readonly broadcastCatalogChanged: AppResourcePluginServiceDependencies['broadcastCatalogChanged']
 
-  constructor(dependencies: AppResourcePluginServiceDependencies = {}) {
+  constructor(dependencies: AppResourcePluginServiceDependencies) {
     this.codeGraphResolver = dependencies.codeGraphResolver ?? codeGraphBinaryResolver
     this.markItDownResolver = dependencies.markItDownResolver ?? markItDownBinaryResolver
     this.cloakBrowserResolver = dependencies.cloakBrowserResolver ?? cloakBrowserRuntimeResolver
@@ -193,6 +205,23 @@ class AppResourcePluginService {
     this.userInstallRoot =
       dependencies.userInstallRoot ?? (() => storagePathService.getPluginResourcesDir())
     this.now = dependencies.now ?? Date.now
+    this.persistPluginEnabled = dependencies.persistPluginEnabled
+    this.synchronizePluginRuntime = dependencies.synchronizePluginRuntime
+    this.broadcastCatalogChanged = dependencies.broadcastCatalogChanged
+  }
+
+  /**
+   * 启停唯一领域入口：config 落盘 → runtime 停用集 → 插件运行时重同步（后台）→ 目录广播。
+   * renderer IPC（System_SetAppResourcePluginEnabled）与 hook plugin_op 两面都必须走这里，
+   * UI 与 headless 状态不分叉（取代先前两处逐行镜像的副作用链）。
+   */
+  public setEnabled(id: AppResourcePluginId, enabled: boolean): AppResourcePluginCatalog {
+    const disabled = this.persistPluginEnabled(id, enabled)
+    appResourceRuntime.setDisabledPlugins(disabled)
+    void this.synchronizePluginRuntime(id)
+    const catalog = this.listCatalog()
+    this.broadcastCatalogChanged(catalog)
+    return catalog
   }
 
   public listCatalog(): AppResourcePluginCatalog {

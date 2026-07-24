@@ -13,7 +13,6 @@
 import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
-import { BrowserWindow } from 'electron'
 
 import type { SoloExecutionService } from '@velaros/agent-runtime'
 import { ExecutionEventBus } from '@velaros/agent-runtime'
@@ -385,14 +384,11 @@ export class FlaggedTaskService {
   }
 
   #broadcast(record: FlaggedTaskRecord): void {
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_FlaggedTaskChanged, {
-        sessionId: record.sessionId,
-        workspaceRoot: record.suggestion.workspaceRoot,
-        record,
-      })
-    }
+    typedIpc.renderer.broadcast(IpcChannel.Chat_FlaggedTaskChanged, {
+      sessionId: record.sessionId,
+      workspaceRoot: record.suggestion.workspaceRoot,
+      record,
+    })
   }
 
   /** 惰性一次性回灌：把上次进程终止时中断的 queued/running 落为 failed。 */

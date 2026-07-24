@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, shell } from 'electron'
+import { dialog, shell } from 'electron'
 
 import type {
   BundledSkillCatalogEntry,
@@ -201,20 +201,13 @@ class SkillIpc extends IpcEndpoint {
   }
 
   private broadcastSkillsChanged(): void {
-    const payload = this.listSummaries()
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.Skill_Changed, payload)
-    }
+    typedIpc.renderer.broadcast(IpcChannel.Skill_Changed, this.listSummaries())
   }
 
   private async broadcastMarketChanged(): Promise<void> {
     const catalog = await this.market.listCatalog().catch(() => null)
     if (!catalog) return
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.Skill_MarketChanged, catalog)
-    }
+    typedIpc.renderer.broadcast(IpcChannel.Skill_MarketChanged, catalog)
   }
 }
 

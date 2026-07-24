@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, shell } from 'electron'
+import { dialog, shell } from 'electron'
 
 import { AppError } from '@velaros/core/error'
 import type { CustomSubAgentDescriptor } from '@velaros/core/types'
@@ -106,20 +106,13 @@ class CustomAgentIpc extends IpcEndpoint {
   }
 
   private broadcastChanged(): void {
-    const payload = this.store.listDescriptors()
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.CustomAgent_Changed, payload)
-    }
+    typedIpc.renderer.broadcast(IpcChannel.CustomAgent_Changed, this.store.listDescriptors())
   }
 
   private async broadcastMarketChanged(): Promise<void> {
     const catalog = await this.market.listCatalog().catch(() => null)
     if (!catalog) return
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.CustomAgent_MarketChanged, catalog)
-    }
+    typedIpc.renderer.broadcast(IpcChannel.CustomAgent_MarketChanged, catalog)
   }
 }
 

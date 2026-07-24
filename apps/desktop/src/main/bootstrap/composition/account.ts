@@ -3,6 +3,7 @@ import { autoUpdater } from 'electron-updater'
 
 import { appResourceRuntime, Log } from '@velaros/core'
 import type { ChatProviderId, CloudAccountSnapshot } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../../account/CloudAccountService'
@@ -11,6 +12,7 @@ import { cloudSessionAccess } from '../../account/CloudSessionAccess'
 import type { ConfigService } from '../../config/Service'
 import type { VelarOSDeploymentConfiguration } from '../../EnvSchema'
 import { env } from '../../EnvSchema'
+import { typedIpc } from '../../ipc/TypedIpc'
 import {
   AirJellyDefaultChatModel,
   AirJellyInjectorRuntime,
@@ -118,6 +120,11 @@ export function assembleAccount(deps: {
     installState: (id) => appResourcePluginInstaller.installState(id),
     officialPluginAccess: () => officialPluginAccess,
     webAgentBridgeAccess: () => webAgentBridgeAccess,
+    // setEnabled 副作用链的三个执行端口（唯一装配点）：renderer IPC 与 hook plugin_op 共用。
+    persistPluginEnabled: (id, enabled) => configService.setAppResourcePluginEnabled(id, enabled),
+    synchronizePluginRuntime: (id) => appResourcePluginInstaller.synchronizeRuntime(id),
+    broadcastCatalogChanged: (catalog) =>
+      typedIpc.renderer.broadcast(IpcChannel.System_AppResourcePluginsChanged, catalog),
   })
   const airJellyInjectorRuntime = new AirJellyInjectorRuntime({
     cloud: cloudAccountService,

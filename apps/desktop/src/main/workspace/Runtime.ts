@@ -1,8 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { BrowserWindow } from 'electron'
-
 import { isObject, isString,Log } from '@velaros/core'
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
@@ -57,11 +55,7 @@ function normalizePackageScripts(value: unknown): Record<string, string> {
 }
 
 function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) {
-      typedIpc.renderer.send(window.webContents, IpcChannel.System_WorkspaceFilesChanged, event)
-    }
-  }
+  typedIpc.renderer.broadcast(IpcChannel.System_WorkspaceFilesChanged, event)
 }
 
 /**

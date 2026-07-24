@@ -1,7 +1,4 @@
-import { BrowserWindow } from 'electron'
-
 import { AgentPermissionPolicy, type ChatContextRetrievalService, ChatMessageHelper } from '@velaros/agent-runtime'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
 
@@ -13,6 +10,7 @@ import { type SessionSearchService } from '../../chat/SessionSearchService'
 import { createBrowserCurrentPageSource } from '../../chat/turncontext/BrowserCurrentPageSource'
 import { ChatTurnContextFanIn } from '../../chat/turncontext/FanIn'
 import { createProjectRootsSource } from '../../chat/turncontext/ProjectRootsSource'
+import { TurnContextChangedBroadcaster } from '../../chat/turncontext/TurnContextChangedBroadcaster'
 import type { ConfigService } from '../../config/Service'
 import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
 import { typedIpc } from '../../ipc/TypedIpc'
@@ -84,25 +82,10 @@ export function assembleChat(deps: {
   )
   turnContextFanIn.register(memoryAdapter.turnRecall.createTurnContextSource())
   // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
-  const turnContextChangedTimers = new TimerScope({ name: 'TurnContextChangedBroadcast' })
-  const turnContextChangedPendingSessions = new Set<string>()
-  turnContextAppendHub.subscribe((sessionId) => {
-    if (turnContextChangedPendingSessions.has(sessionId)) return
-    turnContextChangedPendingSessions.add(sessionId)
-    turnContextChangedTimers.after(
-      300,
-      () => {
-        turnContextChangedPendingSessions.delete(sessionId)
-        for (const window of BrowserWindow.getAllWindows()) {
-          if (window.isDestroyed()) continue
-          typedIpc.renderer.send(window.webContents, IpcChannel.Chat_TurnContextChanged, {
-            sessionId,
-          })
-        }
-      },
-      { label: sessionId, unref: true }
-    )
-  })
+  const turnContextChangedBroadcaster = new TurnContextChangedBroadcaster((sessionId) =>
+    typedIpc.renderer.broadcast(IpcChannel.Chat_TurnContextChanged, { sessionId })
+  )
+  turnContextAppendHub.subscribe((sessionId) => turnContextChangedBroadcaster.notify(sessionId))
 
   // WS2 阶段 B 会话账本影子镜像：单写者 locator 指向数据根隔离分区 storage/chat/ledger/。
   // 一个实例同时作为 ChatService 的保存快照观察者与 ContextViewCompaction 的压缩产物入账本端口。

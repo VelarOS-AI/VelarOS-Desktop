@@ -1,5 +1,3 @@
-import { BrowserWindow } from 'electron'
-
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
@@ -23,10 +21,7 @@ export class ExternalAgentBridgeIpc extends IpcEndpoint {
       this.service.disconnect(request)
     )
     this.service.subscribe((event) => {
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed())
-          typedIpc.renderer.send(window.webContents, IpcChannel.ExternalAgent_BridgeEvent, event)
-      }
+      typedIpc.renderer.broadcast(IpcChannel.ExternalAgent_BridgeEvent, event)
     })
   }
 }

@@ -1,4 +1,4 @@
-import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 
 import type {
   WorkbenchCreateEntryRequest,
@@ -94,15 +94,7 @@ class WorkbenchIpc extends IpcEndpoint {
         kind: 'velaros.workbenchProjectAiIndexStatusChanged' as const,
         status,
       }
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) {
-          typedIpc.renderer.send(
-            window.webContents,
-            IpcChannel.Workbench_ProjectAiIndexStatusChanged,
-            event
-          )
-        }
-      }
+      typedIpc.renderer.broadcast(IpcChannel.Workbench_ProjectAiIndexStatusChanged, event)
     })
 
     // ─── 文件树和文件内容 ────────────────────────────────────────────────
@@ -439,15 +431,10 @@ class WorkbenchIpc extends IpcEndpoint {
   }
 
   private async broadcastLanguageGrammarsChanged(): Promise<void> {
-    const payload = await languageGrammarInstaller.listCatalog()
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(
-        window.webContents,
-        IpcChannel.Workbench_LanguageGrammarsChanged,
-        payload
-      )
-    }
+    typedIpc.renderer.broadcast(
+      IpcChannel.Workbench_LanguageGrammarsChanged,
+      await languageGrammarInstaller.listCatalog()
+    )
   }
 }
 

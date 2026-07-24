@@ -137,9 +137,9 @@ class MainComposition {
       chatStateStore,
       contextAttentionSessions,
       turnContextAppendHub,
+      // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService
     )
-    executionRuntime.contextHelper.attachSystemNotificationService(systemNotificationService)
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
     const { externalAgentBridgeService } = assembleExternalAgent({

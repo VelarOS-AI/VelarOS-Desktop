@@ -1,5 +1,3 @@
-import { BrowserWindow } from 'electron'
-
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
@@ -43,15 +41,7 @@ export class CloudAccountIpc extends IpcEndpoint {
       this.service.openAccountPage(target)
     )
     this.service.subscribeSessionInvalidated((payload) => {
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) {
-          typedIpc.renderer.send(
-            window.webContents,
-            IpcChannel.Account_SessionInvalidated,
-            payload
-          )
-        }
-      }
+      typedIpc.renderer.broadcast(IpcChannel.Account_SessionInvalidated, payload)
     })
   }
 }

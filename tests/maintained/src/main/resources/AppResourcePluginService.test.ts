@@ -7,9 +7,17 @@ import { AppResourcePluginService } from '../../../../../apps/desktop/src/main/r
 
 const missingResolver = { resolve: () => null }
 
+/** setEnabled 副作用链端口存根：目录测试只读 listCatalog，不触发启停。 */
+const enablementStubs = {
+  persistPluginEnabled: () => [],
+  synchronizePluginRuntime: async () => undefined,
+  broadcastCatalogChanged: () => undefined,
+} as const
+
 void describe('AppResourcePluginService marketplace catalog', () => {
   void test('publishes every supported plugin even when no runtime is installed', () => {
     const service = new AppResourcePluginService({
+      ...enablementStubs,
       codeGraphResolver: missingResolver,
       markItDownResolver: missingResolver,
       cloakBrowserResolver: missingResolver,
@@ -39,6 +47,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
 
   void test('publishes the official injector only for verified official accounts', () => {
     const service = new AppResourcePluginService({
+      ...enablementStubs,
       codeGraphResolver: missingResolver,
       markItDownResolver: missingResolver,
       cloakBrowserResolver: missingResolver,
@@ -62,6 +71,7 @@ void describe('AppResourcePluginService marketplace catalog', () => {
 
   void test('publishes the webpage bridge only for an independently authorized account', () => {
     const service = new AppResourcePluginService({
+      ...enablementStubs,
       codeGraphResolver: missingResolver,
       markItDownResolver: missingResolver,
       cloakBrowserResolver: missingResolver,

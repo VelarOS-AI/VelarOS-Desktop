@@ -1,5 +1,3 @@
-import { BrowserWindow } from 'electron'
-
 import { toOptional } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import type { SerializedError } from '@velaros/core/error'
@@ -69,9 +67,7 @@ class ScheduledTaskChatStream implements ScheduledTaskChatStreamSink {
   }
 
   private broadcast<C extends IpcEventChannel>(channel: C, payload: IpcEventPayload<C>): void {
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (!window.isDestroyed()) typedIpc.renderer.send(window.webContents, channel, payload)
-    }
+    typedIpc.renderer.broadcast(channel, payload)
   }
 }
 

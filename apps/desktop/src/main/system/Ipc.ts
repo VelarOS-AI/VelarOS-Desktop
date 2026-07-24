@@ -1,6 +1,4 @@
-import { BrowserWindow } from 'electron'
-
-import { appResourceRuntime, isBlank, isString, isTrue, Log } from '@velaros/core'
+import { isBlank, isString, isTrue, Log } from '@velaros/core'
 import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -167,28 +165,17 @@ class SystemIpc extends IpcEndpoint {
         throw new AppError('VALIDATION', `未知资源插件：${String(request?.id)}`)
       }
 
-      const disabled = this.configService.setAppResourcePluginEnabled(
-        request.id,
-        isTrue(request.enabled)
-      )
-      appResourceRuntime.setDisabledPlugins(disabled)
-      void this.appResourcePluginInstaller.synchronizeRuntime(request.id)
-      const catalog = this.appResourcePluginService.listCatalog()
-      this.broadcastAppResourcePluginsChanged(catalog)
-      return catalog
+      // 启停副作用链单源：AppResourcePluginService.setEnabled（config 落盘 → runtime 停用集
+      // → 运行时重同步 → 全窗口广播），hook plugin_op 走同一方法，两面状态不分叉。
+      return this.appResourcePluginService.setEnabled(request.id, isTrue(request.enabled))
     })
   }
 
   private broadcastAppResourcePluginsChanged(catalog?: AppResourcePluginCatalog): void {
-    const payload = catalog ?? this.appResourcePluginService.listCatalog()
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(
-        window.webContents,
-        IpcChannel.System_AppResourcePluginsChanged,
-        payload
-      )
-    }
+    typedIpc.renderer.broadcast(
+      IpcChannel.System_AppResourcePluginsChanged,
+      catalog ?? this.appResourcePluginService.listCatalog()
+    )
   }
 
   /**
@@ -219,23 +206,15 @@ class SystemIpc extends IpcEndpoint {
   }
 
   private broadcastCliConnectorsChanged(): void {
-    const payload = this.cliConnectorService.buildCatalog()
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.System_CliConnectorsChanged, payload)
-    }
+    typedIpc.renderer.broadcast(
+      IpcChannel.System_CliConnectorsChanged,
+      this.cliConnectorService.buildCatalog()
+    )
   }
 
   private registerBackgroundTaskPushEvents(): void {
     this.systemService.subscribeBackgroundTaskChanges((payload) => {
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-        typedIpc.renderer.send(
-          window.webContents,
-          IpcChannel.System_BackgroundTasksChanged,
-          payload
-        )
-      }
+      typedIpc.renderer.broadcast(IpcChannel.System_BackgroundTasksChanged, payload)
     })
   }
 

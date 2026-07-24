@@ -5,8 +5,6 @@
  * 业务校验/持久化仍在 service 层。每次 mutation 后向所有窗口广播 Scheduler_TasksChanged，
  * 让 renderer 的任务面板自动刷新。
  */
-import { BrowserWindow } from 'electron'
-
 import type {
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
@@ -107,10 +105,7 @@ class SchedulerIpc extends IpcEndpoint {
       taskIds,
       changedAt: Date.now(),
     }
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed()) continue
-      typedIpc.renderer.send(window.webContents, IpcChannel.Scheduler_TasksChanged, payload)
-    }
+    typedIpc.renderer.broadcast(IpcChannel.Scheduler_TasksChanged, payload)
   }
 }
 
