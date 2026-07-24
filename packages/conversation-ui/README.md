@@ -38,6 +38,7 @@
   重件经此子路径按需 lazy 加载，不进根门面（避免任意 root import 预载沙箱）。
 - `@velaros/conversation-ui/html-preview` — 沙箱 iframe 预览簇（`HtmlPreviewFrame` / `HtmlPreviewToolbar` /
   便携文档构建 `buildHtmlPreviewDocument`）；经 `@velaros/html-artifacts` 渲染，同样重件按需加载。
+- `@velaros/conversation-ui/markdown` — streamdown 消息 markdown 渲染配置/源构建/链接/代码围栏/流式冲刷纯 util 簇；聊天渲染 + 流式管线 + 设置面板共享。
 - `@velaros/conversation-ui/i18n`（含纯函数 translator）：`configureConversationTranslator` /
   `conversationTranslate` / `conversationLookupMessage`——纯 util 侧翻译注入点，与 React 侧
   `useConversationI18n` 同源，缺注入报可读错误。

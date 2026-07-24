@@ -10,6 +10,12 @@ import {
 import type { ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 
+import {
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
 import { isEmpty } from '@velaros/core'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -25,12 +31,6 @@ import type {
   MarketSkillCardViewModel,
 } from '@hooks/settings/useSkillMarketplaceSettings'
 import { useSkillMarketplaceSettings } from '@hooks/settings/useSkillMarketplaceSettings'
-import {
-  resolveStreamdownMarkdownMode,
-  STREAMDOWN_MARKDOWN_CONTROLS,
-  STREAMDOWN_MARKDOWN_LINK_SAFETY,
-  STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@utils/markdown/streamdownMarkdown.config'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/SkillSettingsPanel.module.css'

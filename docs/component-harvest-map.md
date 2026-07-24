@@ -340,3 +340,16 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 - **门全绿**：typecheck 双侧 0 / lint 我域 0 / **arch VERIFY** 我域 0（余 forbid-double-cast 2 全在空间实例
   agent-runtime/main WIP,记录不追）/ component-library 绿 / electron-vite build 绿。纪律：零 git stage / 禁 arch-guard
   run（只 verify）。
+
+## 实况修正（2026-07-24，renderer 收官 pass-3a：markdown 簇小 pass）
+
+- **拆分裁决**：blocks（pass-3,最难段）按协调放行拆「markdown 簇先行小 pass」——爆炸半径最大（8 utils 与流式
+  管线/设置面板/componentLibrary 共享 9 消费者）,单独落绿再做 bubbles 主体。
+- **8 utils 入包 `markdown/`**（纯簇,零宿主耦合,streamdown + @velaros/core）:streamdownMarkdown.config /
+  streamdownMarkdownSource / streamdownCodeFence / expandableCodeBlock / messageMarkdownLinks / streamingMarkdownFlush /
+  markdownTailMarker + index。`streamdown`+`@streamdown/{math,code,cjk}` 加包依赖。
+- **`./markdown` 子路径 export**（重件不进根门面,streamdown 按需）;9 消费者 repoint 到 `@velaros/conversation-ui/markdown[/X]`:
+  流式管线(chatStreamingStore/useChatStreamingTypingFlush)+ 设置面板(CustomAgent/Skill)+ 图鉴(CodeSnippet/ComponentDocument)+
+  ChatSkillPreviewPanel + useMessageMarkdownComponents + MessageMarkdownBlocks;`@utils/markdown` 死 barrel 行删;README 补 export。
+- **门全绿**:typecheck 双侧 0 / lint 我域 0 / arch VERIFY 我域 0（余 double-cast 2 空间实例 WIP）+ **baseline 未改** /
+  component-library 绿 / electron-vite build 绿。纪律:零 stage / 只读 verify / 跑后 baseline 复原确认干净。

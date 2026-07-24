@@ -17,6 +17,25 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
+import {
+  countCodeBlockLines,
+  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
+  getNextVisibleCodeBlockLines,
+  shouldCollapseCodeBlock,
+  shouldShowCodeBlockCollapseButton,
+} from '@velaros/conversation-ui/markdown/expandableCodeBlock.utils'
+import { activateMarkdownTailMarker } from '@velaros/conversation-ui/markdown/markdownTailMarker.utils'
+import {
+  normalizeMessageMarkdownFileReference,
+  resolveMessageMarkdownHrefTarget,
+} from '@velaros/conversation-ui/markdown/messageMarkdownLinks.utils'
+import {
+  resolveStreamdownMarkdownMode,
+  STREAMDOWN_MARKDOWN_CONTROLS,
+  STREAMDOWN_MARKDOWN_LINK_SAFETY,
+  STREAMDOWN_MARKDOWN_PLUGINS,
+} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
+import { prepareStreamdownMarkdownText } from '@velaros/conversation-ui/markdown/streamdownMarkdownSource.utils'
 import { isBlank,isPresent, isString } from '@velaros/core'
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
 import { StyleUtils } from '@velaros/ui'
@@ -35,25 +54,6 @@ import {
   shouldAutoTranslateThinkingBlock,
 } from '@utils/chat/thinkingTranslation.utils'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import {
-  countCodeBlockLines,
-  EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
-  getNextVisibleCodeBlockLines,
-  shouldCollapseCodeBlock,
-  shouldShowCodeBlockCollapseButton,
-} from '@utils/markdown/expandableCodeBlock.utils'
-import { activateMarkdownTailMarker } from '@utils/markdown/markdownTailMarker.utils'
-import {
-  normalizeMessageMarkdownFileReference,
-  resolveMessageMarkdownHrefTarget,
-} from '@utils/markdown/messageMarkdownLinks.utils'
-import {
-  resolveStreamdownMarkdownMode,
-  STREAMDOWN_MARKDOWN_CONTROLS,
-  STREAMDOWN_MARKDOWN_LINK_SAFETY,
-  STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@utils/markdown/streamdownMarkdown.config'
-import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '../bubbles/MessageBubble.module.css'

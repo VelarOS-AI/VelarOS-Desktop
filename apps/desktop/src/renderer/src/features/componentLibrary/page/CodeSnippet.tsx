@@ -7,7 +7,7 @@ import {
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@utils/markdown'
+} from '@velaros/conversation-ui/markdown'
 
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 

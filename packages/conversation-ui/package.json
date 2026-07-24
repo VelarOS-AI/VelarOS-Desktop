@@ -23,6 +23,10 @@
       "types": "./dist/i18n/index.d.ts",
       "import": "./dist/i18n/index.js"
     },
+    "./markdown": {
+      "types": "./dist/markdown/index.d.ts",
+      "import": "./dist/markdown/index.js"
+    },
     "./render-slots": {
       "types": "./dist/render-slots/index.d.ts",
       "import": "./dist/render-slots/index.js"
@@ -52,10 +56,14 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "@streamdown/cjk": "^1.0.3",
+    "@streamdown/code": "^1.1.1",
+    "@streamdown/math": "^1.0.2",
     "@velaros/core": "workspace:*",
     "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#3531480b7da4230c0b50b675a9675dc7229ca419",
     "@velaros/ui": "workspace:*",
-    "ahooks": "^3.9.7"
+    "ahooks": "^3.9.7",
+    "streamdown": "^2.5.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"

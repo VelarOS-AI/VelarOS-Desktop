@@ -6,7 +6,8 @@ import {
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@utils/markdown/streamdownMarkdown.config'
+} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
+
 import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 
 import stageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'

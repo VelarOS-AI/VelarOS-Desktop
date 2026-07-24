@@ -1,3 +1,7 @@
+import {
+  appendStreamingMarkdownTextTail,
+  takeNextStreamingMarkdownFlush,
+} from '@velaros/conversation-ui/markdown/streamingMarkdownFlush.utils'
 import { isPresent } from '@velaros/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'
@@ -7,10 +11,6 @@ import {
   updateChatStreamScopeSession,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  appendStreamingMarkdownTextTail,
-  takeNextStreamingMarkdownFlush,
-} from '@utils/markdown/streamingMarkdownFlush.utils'
 
 import {
   applyHtmlArtifactProtocolDeltaToSession,

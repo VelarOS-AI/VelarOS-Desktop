@@ -1,15 +1,14 @@
 import { memo, type ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 
-import { isEmpty } from '@velaros/core'
-import { List } from '@velaros/ui/primitives/layout/List'
-
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@utils/markdown/streamdownMarkdown.config'
+} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
+import { isEmpty } from '@velaros/core'
+import { List } from '@velaros/ui/primitives/layout/List'
 
 import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 

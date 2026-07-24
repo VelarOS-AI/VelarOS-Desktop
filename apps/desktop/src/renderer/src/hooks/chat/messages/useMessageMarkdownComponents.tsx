@@ -17,22 +17,22 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents } from 'streamdown'
 
-import { isString } from '@velaros/core'
-import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Link } from '@velaros/ui/primitives/display/Link'
-
 import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
   getNextVisibleCodeBlockLines,
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
-} from '@utils/markdown/expandableCodeBlock.utils'
+} from '@velaros/conversation-ui/markdown/expandableCodeBlock.utils'
 import {
   normalizeMessageMarkdownFileReference,
   resolveMessageMarkdownHrefTarget,
-} from '@utils/markdown/messageMarkdownLinks.utils'
+} from '@velaros/conversation-ui/markdown/messageMarkdownLinks.utils'
+import { isString } from '@velaros/core'
+import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Link } from '@velaros/ui/primitives/display/Link'
+
 import { useI18n } from '@/i18n'
 
 import styles from '@components/chat/conversation/bubbles/MessageBubble.module.css'
