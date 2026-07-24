@@ -8,6 +8,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 
+import { ToolActivityDisclosure } from '@velaros/conversation-ui'
 import { Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -15,7 +16,6 @@ import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
-import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'

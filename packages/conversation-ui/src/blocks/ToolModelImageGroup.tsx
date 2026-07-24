@@ -1,18 +1,18 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import { readStringScalar } from '@utils'
 
 import { isBlank, isEmpty,isFiniteNumber, isPresent, isRecord } from '@velaros/core'
 import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 import { StyleUtils } from '@velaros/ui'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
-import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { useI18n } from '@/i18n'
+import { useConversationI18n } from '../i18n'
+import { AutoScrollSuspendEventName } from '../react-hooks/scrollBehavior'
+import { useDisclosurePresence } from '../react-hooks/useDisclosurePresence'
+import { useImagePreviewDialogMessages } from '../react-hooks/useImagePreviewDialogMessages'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
@@ -119,7 +119,7 @@ function ToolModelImageCard({
   index,
   onOpen,
 }: ToolModelImageCardProps): ReactElement {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
 
   return (
     <button
@@ -150,7 +150,7 @@ export const ToolModelImageGroup = memo(function ToolModelImageGroup({
 }: {
   blocks: ContentBlock[]
 }): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const [expanded, setExpanded] = useState(true)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)

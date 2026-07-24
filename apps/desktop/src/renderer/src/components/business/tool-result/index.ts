@@ -1,1 +1,8 @@
-export * from './ToolResultSummaryList'
+// ToolResultSummaryList 随 pass-1 message tool 视图件迁入 @velaros/conversation-ui；此 barrel 转指包。
+export {
+  type ToolResultSummaryItem,
+  type ToolResultSummaryKind,
+  ToolResultSummaryList,
+  type ToolResultSummaryListProps,
+  type ToolResultSummaryTone,
+} from '@velaros/conversation-ui'

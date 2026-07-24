@@ -33,10 +33,11 @@ import {
   WrenchIcon,
 } from '@phosphor-icons/react'
 
-import type { ToolLeadingKind } from '@velaros/conversation-ui'
 import { List } from '@velaros/ui/primitives/layout/List'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+
+import type { ToolLeadingKind } from '../tool-render/inferToolLeadingKind'
 
 export type ToolResultSummaryKind = ToolLeadingKind
 export type ToolResultSummaryTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'

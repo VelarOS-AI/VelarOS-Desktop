@@ -12,6 +12,14 @@ import {
   type ToolActivitySummaryExclusionPredicate,
 } from '@velaros/conversation-ui'
 import { getLatestPlanToolCallId } from '@velaros/conversation-ui'
+import {
+  AssistantProviderArtifactGroup,
+  hasVisibleAssistantProviderArtifacts,
+} from '@velaros/conversation-ui'
+import {
+  hasVisibleToolModelImages,
+  ToolModelImageGroup,
+} from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import type {
   ChatMessage,
@@ -39,17 +47,9 @@ import {
   shouldShowAssistantGeneratedArtifacts,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
-  AssistantProviderArtifactGroup,
-  hasVisibleAssistantProviderArtifacts,
-} from '@components/chat/conversation/tools/AssistantProviderArtifactGroup'
-import {
   type BrowserScreenshotDisplayMode,
   hasVisibleBrowserScreenshots,
 } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import {
-  hasVisibleToolModelImages,
-  ToolModelImageGroup,
-} from '@components/chat/conversation/tools/ToolModelImageGroup'
 import { useChatThinkingVisibility } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type {

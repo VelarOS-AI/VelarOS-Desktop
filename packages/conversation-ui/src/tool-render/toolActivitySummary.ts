@@ -1,3 +1,5 @@
+import { isArray, isBlank, isEmpty,isFalse, isPresent, isString } from '@velaros/core'
+import type { AppLocale, ToolCallBlock } from '@velaros/core/types'
 import {
   asRecord,
   readBoolean,
@@ -5,10 +7,9 @@ import {
   readRecordsArray,
   readString,
   readStringArray,
-} from '@utils'
+} from '@velaros/core/utils/unknownJsonRecord'
 
-import { isArray, isBlank, isEmpty,isFalse, isPresent, isString } from '@velaros/core'
-import type { AppLocale, ToolCallBlock } from '@velaros/core/types'
+import { conversationTranslate } from '../i18n'
 
 import {
   isCommandToolName,
@@ -20,8 +21,7 @@ import {
   isUserConfirmationActivityToolName,
   isUserInputActivityToolName,
   isVerificationCommandActivityToolName,
-} from '@shared/constants/toolRendering'
-import { translateMessage } from '@/i18n'
+} from './toolActivityPredicates'
 
 interface ToolActivityCounts {
   editedFiles: Set<string>
@@ -158,7 +158,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.editedFiles.size) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.editedFiles.size === 1
           ? 'toolSummary.activityEditedFilesOne'
@@ -170,7 +170,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.exploredFiles.size) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.exploredFiles.size === 1
           ? 'toolSummary.activityExploredFilesOne'
@@ -182,7 +182,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.searchCount) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.searchCount === 1
           ? 'toolSummary.activitySearchCountOne'
@@ -194,7 +194,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.commandCount) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.commandCount === 1
           ? 'toolSummary.activityCommandCountOne'
@@ -206,7 +206,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.userInputCount) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.userInputCount === 1
           ? 'toolSummary.activityAskedUserCountOne'
@@ -218,7 +218,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.userConfirmationCount) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.userConfirmationCount === 1
           ? 'toolSummary.activityConfirmationCountOne'
@@ -230,7 +230,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (counts.genericCount) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.genericCount === 1
           ? 'toolSummary.activityUsedToolCountOne'
@@ -242,7 +242,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
 
   if (isEmpty(parts) && counts.planUpdateCount) {
     parts.push(
-      translateMessage(
+      conversationTranslate(
         locale,
         counts.planUpdateCount === 1
           ? 'toolSummary.activityPlanUpdateCountOne'
@@ -313,6 +313,6 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
   })
 
   return buildActivityParts(counts, locale).join(
-    translateMessage(locale, 'toolSummary.activitySeparator')
+    conversationTranslate(locale, 'toolSummary.activitySeparator')
   )
 }

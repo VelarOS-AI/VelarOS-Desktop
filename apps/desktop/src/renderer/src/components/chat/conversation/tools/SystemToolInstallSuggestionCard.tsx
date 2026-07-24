@@ -1,175 +1,20 @@
-import { memo, type ReactElement } from 'react'
-import {
-  CaretLeftIcon,
-  CaretRightIcon,
-  ChatCircleIcon,
-  CheckIcon,
-  SpinnerGapIcon,
-  WrenchIcon,
-  XIcon,
-} from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
 
-import { useSuggestionCardRejection } from '@velaros/conversation-ui'
+import { SystemToolInstallSuggestionCard as SystemToolInstallSuggestionCardView } from '@velaros/conversation-ui'
 import type { ContentBlock } from '@velaros/core/types'
-import { InteractionSuggestionCard } from '@velaros/ui'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
-import { ActionCardIconButton } from '@components/business/chat'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
-import { useI18n } from '@/i18n'
 
-import styles from '../bubbles/MessageBubble.module.css'
-
-const InsertDraftEventName = 'velaros:insert-chat-draft'
-
-function SystemToolInstallSuggestionCardInner({
+/**
+ * SystemToolInstall 建议卡宿主容器（投影装配点）：调 `useSystemToolInstallSuggestionViewModel`
+ * （rendererIpc.settings.installSystemTool + 全局提示）产出安装动作投影，注入包内纯渲染件。
+ */
+export function SystemToolInstallSuggestionCard({
   block,
 }: {
   block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
 }): ReactElement {
-  const { locale, t } = useI18n()
-  const { isRejecting, rejectionText, setRejectionText, beginReject, cancelReject } =
-    useSuggestionCardRejection()
-  const suggestion = block.suggestion
-  const installAction = useSystemToolInstallSuggestionViewModel({ suggestion })
-  const onlineAlternative = suggestion.alternatives?.find(
-    (alternative) => alternative.id === 'browser-online'
-  )
-  const getLocalizedText = (text: { 'zh-CN': string; 'en-US': string }): string =>
-    text[locale] ?? text['zh-CN'] ?? text['en-US']
+  const view = useSystemToolInstallSuggestionViewModel({ suggestion: block.suggestion })
 
-  const buttonLabel =
-    installAction.status === 'installing'
-      ? t('systemToolInstall.installing')
-      : installAction.status === 'installed'
-        ? t('systemToolInstall.installed')
-        : t('systemToolInstall.install')
-  const title = t('systemToolInstall.suggestionTitle', { label: suggestion.label })
-  const description =
-    installAction.status === 'installed'
-      ? t('systemToolInstall.installedSummary', { label: suggestion.label })
-      : installAction.status === 'failed'
-        ? t('systemToolInstall.commandStillMissingDescription', { label: suggestion.label })
-        : t('systemToolInstall.compactSuggestionDescription', { command: suggestion.command })
-  const detailSuffix =
-    suggestion.installCommand ?? (onlineAlternative ? getLocalizedText(onlineAlternative.description) : '')
-  const detail = detailSuffix ? `${description} · ${detailSuffix}` : description
-  const tone =
-    installAction.status === 'installed'
-      ? 'success'
-      : installAction.status === 'failed'
-        ? 'error'
-        : 'warning'
-  const buildRejectDraft = (): string => {
-    const trimmed = rejectionText.trim()
-    if (trimmed) return t('systemToolInstall.rejectDraftWithReason', {
-        label: suggestion.label,
-        reason: trimmed,
-      })
-
-    return t('systemToolInstall.rejectDraftFallback', { label: suggestion.label })
-  }
-  const handleTellModel = (): void => {
-    window.dispatchEvent(
-      new CustomEvent(InsertDraftEventName, {
-        detail: {
-          text: buildRejectDraft(),
-        },
-      })
-    )
-  }
-  const handleUseAlternative = (): void => {
-    if (!onlineAlternative) return
-
-    window.dispatchEvent(
-      new CustomEvent(InsertDraftEventName, {
-        detail: {
-          text: getLocalizedText(onlineAlternative.draft),
-        },
-      })
-    )
-  }
-
-  const actions = isRejecting ? (
-    <>
-      <ActionCardIconButton
-        label={t('confirmation.back')}
-        onClick={cancelReject}
-      >
-        <CaretLeftIcon size={15} />
-      </ActionCardIconButton>
-      <ActionCardIconButton label={t('systemToolInstall.tellModel')} onClick={handleTellModel}>
-        <ChatCircleIcon size={15} />
-      </ActionCardIconButton>
-    </>
-  ) : (
-    <>
-      <ActionCardIconButton
-        label={buttonLabel}
-        disabled={
-          !installAction.canInstall ||
-          installAction.status === 'installing' ||
-          installAction.status === 'installed'
-        }
-        onClick={installAction.install}
-      >
-        {installAction.status === 'installing' ? (
-          <SpinnerGapIcon size={15} />
-        ) : (
-          <WrenchIcon size={15} />
-        )}
-      </ActionCardIconButton>
-      {!!onlineAlternative && (
-        <ActionCardIconButton
-          label={getLocalizedText(onlineAlternative.label)}
-          onClick={handleUseAlternative}
-        >
-          <CaretRightIcon size={15} />
-        </ActionCardIconButton>
-      )}
-      {(installAction.status !== 'installed') && (
-        <ActionCardIconButton
-          label={t('systemToolInstall.doNotInstall')}
-          onClick={beginReject}
-        >
-          <XIcon size={15} weight="bold" />
-        </ActionCardIconButton>
-      )}
-    </>
-  )
-
-  return (
-    <InteractionSuggestionCard
-      tone={tone}
-      icon={
-        installAction.status === 'installed' ? (
-          <CheckIcon size={17} weight="bold" />
-        ) : installAction.status === 'failed' ? (
-          <XIcon size={17} weight="bold" />
-        ) : (
-          <WrenchIcon size={17} weight="duotone" />
-        )
-      }
-      title={title}
-      description={detail}
-      actions={actions}
-    >
-      {isRejecting && (
-        <div className={styles.systemToolSuggestionRejectPanel}>
-          <Textarea
-            size="sm"
-            className={styles.systemToolSuggestionRejectTextarea}
-            value={rejectionText}
-            aria-label={t('confirmation.optionalNote')}
-            placeholder={t('systemToolInstall.suggestionRejectionPlaceholder')}
-            onChange={(event) => setRejectionText(event.currentTarget.value)}
-            autoFocus
-          />
-        </div>
-      )}
-    </InteractionSuggestionCard>
-  )
+  return <SystemToolInstallSuggestionCardView block={block} view={view} />
 }
-
-export const SystemToolInstallSuggestionCard = memo(SystemToolInstallSuggestionCardInner)
-SystemToolInstallSuggestionCard.displayName = 'SystemToolInstallSuggestionCard'

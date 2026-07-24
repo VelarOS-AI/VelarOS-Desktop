@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'Business',
     status: 'candidate',
     domain: 'Tool result',
-    source: '@components/business/tool-result',
+    source: '@velaros/conversation-ui',
     origin: 'packages/conversation-ui/src/tool-render',
     exampleMode: 'fixture',
     usage: 'Promote stable renderers that are user-facing outside debug panes.',

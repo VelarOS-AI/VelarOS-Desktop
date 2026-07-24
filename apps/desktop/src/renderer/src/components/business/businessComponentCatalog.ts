@@ -34,28 +34,9 @@ export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
       'Use when a chat or workbench surface needs the shared Git branch, commit and sync affordance.',
     avoid: 'Do not duplicate Git summary fetching or commit behavior inside feature panels.',
   },
-  {
-    id: 'tool-result-summary-list',
-    name: 'Tool Result Summary List',
-    domain: 'Tool result',
-    status: 'active',
-    source: 'components/business/tool-result',
-    publicImport: '@components/business/tool-result',
-    usage:
-      'Use for compact, grouped summaries of tool activity in chat, debug or workbench surfaces.',
-    avoid: 'Do not pass raw ToolCallBlock payloads; map tool state into a stable view model first.',
-  },
-  {
-    id: 'tool-result-live-renderers',
-    name: 'Tool Result Live Renderers',
-    domain: 'Tool result',
-    status: 'candidate',
-    source: 'components/debug/toolRenders',
-    publicImport: '@components/business/tool-result',
-    usage: 'Promote stable renderers that are user-facing outside debug panes.',
-    avoid: 'Do not leak debug-only event shapes into normal conversation UI.',
-  },
 ]
 
 // SessionStickyDock / ChatInteractionNotice 已作为通用组件迁入 @velaros/ui（product 面），
 // 不再是 components/business 领域叶子项；组件库图鉴条目见 registry/entries/business/。
+// ToolResultSummaryList / Tool Result Live Renderers（MessageToolActivity 等）已随 renderer 收官
+// pass-1 迁入 @velaros/conversation-ui（tool-render/blocks），同样退出 business 目录；图鉴条目保留指包。

@@ -10,12 +10,12 @@ import type {
 import { StyleUtils } from '@velaros/ui'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 
-import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { useI18n } from '@/i18n'
+import { useConversationI18n } from '../i18n'
+import { AutoScrollSuspendEventName } from '../react-hooks/scrollBehavior'
+import { useDisclosurePresence } from '../react-hooks/useDisclosurePresence'
+import { useImagePreviewDialogMessages } from '../react-hooks/useImagePreviewDialogMessages'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const RenderableImageMediaTypes = new Set([
@@ -65,7 +65,7 @@ export const AssistantProviderArtifactGroup = memo(function AssistantProviderArt
   blocks: ContentBlock[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t } = useConversationI18n()
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const [expanded, setExpanded] = useState(true)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)

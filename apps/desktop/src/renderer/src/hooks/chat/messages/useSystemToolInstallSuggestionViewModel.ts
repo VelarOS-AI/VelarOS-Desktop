@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 
+import type {
+  SystemToolInstallSuggestionStatus,
+  SystemToolInstallSuggestionView,
+} from '@velaros/conversation-ui'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ContentBlock } from '@velaros/core/types'
@@ -7,22 +11,20 @@ import type { ContentBlock } from '@velaros/core/types'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
+
+export type { SystemToolInstallSuggestionStatus }
+
 type SystemToolInstallSuggestion = Extract<
   ContentBlock,
   { type: 'system-tool-install-suggestion' }
 >['suggestion']
 
-export type SystemToolInstallSuggestionStatus = 'idle' | 'installing' | 'installed' | 'failed'
-
 interface UseSystemToolInstallSuggestionViewModelOptions {
   suggestion: SystemToolInstallSuggestion
 }
 
-export interface UseSystemToolInstallSuggestionViewModelReturn {
-  canInstall: boolean
-  install: () => Promise<void>
-  status: SystemToolInstallSuggestionStatus
-}
+/** 宿主 hook 的输出即投影层 `SystemToolInstallSuggestionView`（单源）。 */
+export type UseSystemToolInstallSuggestionViewModelReturn = SystemToolInstallSuggestionView
 
 export function useSystemToolInstallSuggestionViewModel({
   suggestion,

@@ -10,6 +10,12 @@ import React, {
 } from 'react'
 
 import type { ToolRenderSegment } from '@velaros/conversation-ui'
+import {
+  MergedToolCallRow,
+  preloadToolActivityRenderer,
+  ToolActivityDisclosure,
+  ToolCallGroup,
+} from '@velaros/conversation-ui'
 import { isBlank, isEmpty, isPresent, optionalWhenLazy } from '@velaros/core'
 import type {
   ChatMessage,
@@ -28,12 +34,6 @@ import {
   partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
-import {
-  MergedToolCallRow,
-  preloadToolActivityRenderer,
-  ToolActivityDisclosure,
-  ToolCallGroup,
-} from '@components/chat/conversation/tools/MessageToolActivity'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n'
 

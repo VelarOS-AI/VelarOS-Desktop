@@ -1,9 +1,9 @@
 import { getToolActivitySummary, getToolDisplayName } from '@velaros/conversation-ui'
+import { getToolActivityGroupSummary } from '@velaros/conversation-ui'
 import { isEmpty, isNumber, isPresent, isString, Log, optionalWhen,stringifyPretty, toNullable, truncate } from '@velaros/core'
 import type { AppLocale, ChatMessage, ToolCallBlock } from '@velaros/core/types'
 
 import { type ChatTraceEvent } from '@hooks/chat'
-import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import { translateMessage } from '@/i18n'
 
 const log = Log.tag('chat-trace-utils')

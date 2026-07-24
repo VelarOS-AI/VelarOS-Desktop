@@ -12,8 +12,8 @@ export default defineComponentLibraryEntry({
     layer: 'Business',
     status: 'ready',
     domain: 'Tool result',
-    source: '@components/business/tool-result',
-    origin: 'components/business/tool-result',
+    source: '@velaros/conversation-ui',
+    origin: 'packages/conversation-ui/src/blocks',
     exampleMode: 'fixture',
     usage:
       'Use for compact, grouped summaries of tool activity in chat, debug or workbench surfaces.',

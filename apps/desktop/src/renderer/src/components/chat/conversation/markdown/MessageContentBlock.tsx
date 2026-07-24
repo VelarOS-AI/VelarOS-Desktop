@@ -1,11 +1,11 @@
 import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
 import { type ConversationRenderSlots, useConversationRenderSlots } from '@velaros/conversation-ui'
+import { shouldRenderToolBlockCompact } from '@velaros/conversation-ui'
 import { isBlank,optionalWhenLazy, toNullable } from '@velaros/core'
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
-import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import {

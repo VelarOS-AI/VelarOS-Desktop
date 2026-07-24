@@ -12,34 +12,29 @@ import {
 } from 'react'
 import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import {
-  getMergedToolGroupStatusLabel,
-  getToolDescription,
-  getToolDisplayName,
-} from '@velaros/conversation-ui'
-import { inferToolLeadingKind } from '@velaros/conversation-ui'
-import {
-  type MergedToolCallGroup,
-  mergeToolCallGroups,
-} from '@velaros/conversation-ui'
-import type { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
 import { isBlank, isFunction, isPresent, optionalWhen, optionalWhenLazy, toOptional } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { StyleUtils } from '@velaros/ui'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
-import { ToolResultSummaryList, type ToolResultSummaryTone } from '@components/business/tool-result'
+import { useConversationI18n } from '../i18n'
+import { AutoScrollSuspendEventName } from '../react-hooks/scrollBehavior'
+import { useDisclosurePresence } from '../react-hooks/useDisclosurePresence'
+import { useTimerScope } from '../react-hooks/useTimerScope'
+import { inferToolLeadingKind } from '../tool-render/inferToolLeadingKind'
 import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
-} from '@components/chat/conversation/models/messageBubbleToolModel'
-import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import { useTimerScope } from '@hooks/ui/useTimerScope'
-import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
-import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
-import { useI18n } from '@/i18n'
+} from '../tool-render/messageBubbleToolModel'
+import { getToolActivityGroupSummary } from '../tool-render/toolActivitySummary'
+import type { ToolCallBlock } from '../tool-render/ToolCallBlock'
+import { type MergedToolCallGroup, mergeToolCallGroups } from '../tool-render/toolCallRenderGrouping'
+import { getMergedToolGroupStatusLabel, getToolDescription } from '../tool-render/toolCallSummary'
+import { getToolDisplayName } from '../tool-render/toolPresentation'
 
-import styles from '../bubbles/MessageBubble.module.css'
+import { ToolResultSummaryList, type ToolResultSummaryTone } from './ToolResultSummaryList'
+
+import styles from './MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
@@ -71,7 +66,7 @@ let toolCallBlockModulePromise: Nullable<Promise<ToolCallBlockModule>> = null
 let toolCallBlockModuleLoaded = false
 
 function loadToolCallBlockModule(): Promise<ToolCallBlockModule> {
-  toolCallBlockModulePromise ??= import('@velaros/conversation-ui/tool-render/ToolCallBlock')
+  toolCallBlockModulePromise ??= import('../tool-render/ToolCallBlock')
     .then((module) => {
       toolCallBlockModuleLoaded = true
       return module
@@ -125,7 +120,7 @@ export function ToolActivityDisclosure({
   isRunning?: boolean
   label?: string
 }): ReactElement {
-  const { t, locale } = useI18n()
+  const { t, locale } = useConversationI18n()
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
   const shouldAutoCollapseAfterMountRef = useRef(autoCollapseOnMount && !hasRunningTool)
@@ -321,7 +316,7 @@ function MergedToolCallRowInner({
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   formatPathForDisplay?: (path: string) => string
 }): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale, t } = useConversationI18n()
   const count = group.blocks.length
   const details = getMergedToolDetails(group.blocks, formatPathForDisplay, locale)
   let detailText = ''

@@ -285,3 +285,34 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 - **门全绿**：typecheck 双侧 0 / lint 我域 0 / check:architecture 0 error·0 failing check（并行实例已修其
   double-cast/`?? undefined`；`workstream-ownership` 新门对暂存 git-mv 跨簇报错，`git reset` 卸暂存后静默通过——
   本片不 commit，卸暂存即正确态）/ component-library 绿 / electron-vite build 绿。
+
+## 实况修正（2026-07-24，renderer 收官五段重排·pass-1：tools-view-components 原子）
+
+- **5 段重排**（侦察发现 blocks 深耦合于未迁的 tools/artifacts 原子后批准）：tools-view-components →
+  artifacts → blocks → shell → composer，每段落绿为界。
+- **pass-1 入包**（`blocks/` 5 件 + `tool-render/` 3 模型 + `react-hooks/` 5 叶子）：MessageToolActivity
+  (+ToolActivityDisclosure/ToolCallGroup/preloadToolActivityRenderer) / AssistantProviderArtifactGroup /
+  ToolModelImageGroup / SystemToolInstallSuggestionCard / ToolResultSummaryList（唯一消费者=MessageToolActivity,
+  随迁,退出 business 目录）+ hasVisible* 谓词随件；models `messageBubbleToolModel` + `toolActivitySummary` 入
+  `tool-render/`,`@shared/constants/toolRendering` 活动谓词派生为 `tool-render/toolActivityPredicates`（从 core
+  目录派生单源）。
+- **slot 转换清单=空**：BrowserScreenshotGroup / CapabilityAutoApprovalNoticeCard 已是 render-slot,pass-1 迁移集
+  无一引用它们（谓词/组件级),故留宿主为 slot 实现,零转换（其直接消费者=宿主 bubbles,pass-3 转 slot）。
+- **models↔tools 解法**：地图疑虑的双向耦合实为单向（MessageToolActivity→messageBubbleToolModel,后者不反引）;
+  messageBubbleToolModel 随迁 tool-render/,宿主消费者 MessageContentBlock 改指包。
+- **SystemToolInstall 容器/呈现分离**：包内卡改吃 `view: SystemToolInstallSuggestionView`（投影,rendererIpc.
+  settings.installSystemTool + 全局提示留宿主 hook,返回型直署投影单源）,宿主 tools/ 留薄容器,MessageContentBlock
+  消费不变。
+- **CSS 过渡**：5 件共享 165-class 主样式表 `MessageBubble.module.css`——**复制**入 `blocks/`（宿主 17 消费者零
+  改动;pass-3 bubbles 迁入后包内副本转正、宿主副本退场）,`@reference "@/index.css"` 过渡。
+- **叶子件**：useTimerScope+lifecycle 从 cards/ 归并到 `react-hooks/`（单源）;useDisclosurePresence 迁入;
+  scrollBehavior / useImagePreviewDialogMessages 复制入 react-hooks/（宿主多消费者保留,pass-4/退场统一）;
+  useLatest/useEventListener/useUnmount 走 ahooks。
+- **图鉴**：business/tool-result-summary-list + tool-result-live-renderers 两 entry 转指包;businessComponentCatalog
+  两条目按既有迁移模式移除（图鉴 entry 保留指包）。
+- **门全绿**：typecheck 双侧 0 / lint 我域 0 / **arch VERIFY**（只读,禁 run）PASS 69 / component-library 绿 /
+  electron-vite build 绿。纪律：全程零 git stage（文件移动用 fs mv/cp）,禁 arch-guard run。
+- **pass-2 artifacts 接缝确认**：artifacts 原子=HtmlArtifactBlock/HtmlArtifactSourceCode + htmlArtifactCodeTokenizer/
+  Presentation;硬依赖 `@components/htmlPreview/*`（5 件,即 片-1 挡住 widget renderer 的同一簇——迁它顺带解 widget
+  backlog）+ `@velaros/html-artifacts`(npm) + `@utils/dom/download.utils` + scrollBehavior（已在 react-hooks/）+
+  i18n seam;消费者=MessageContentBlock(pass-3)/useMessageMarkdownComponents。

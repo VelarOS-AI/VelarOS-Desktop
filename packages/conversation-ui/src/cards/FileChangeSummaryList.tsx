@@ -26,6 +26,7 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { useConversationI18n } from '../i18n'
+import { useTimerScope } from '../react-hooks/useTimerScope'
 
 import type { FileDiffRow, FileDiffSummary } from './fileChangeDiff'
 import {
@@ -34,7 +35,6 @@ import {
   inferDiffCodeLanguageFromPath,
   tokenizeDiffCodeLine,
 } from './fileChangeDiffHighlight'
-import { useTimerScope } from './useTimerScope'
 
 import styles from './FileChangeSummaryList.module.css'
 

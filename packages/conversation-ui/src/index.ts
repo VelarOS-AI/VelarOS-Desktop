@@ -8,6 +8,7 @@
  * 门面收口：对外只暴露少数分区（`.` / `./stream` / `./i18n`），内部原子（stream / i18n /
  * 后续的 tool-render / cards / blocks / shell）是实现细节，外部禁直依内部深路径。
  */
+export * from './blocks'
 export * from './cards'
 export * from './i18n'
 export * from './projection'
