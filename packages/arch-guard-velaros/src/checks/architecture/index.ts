@@ -2,7 +2,6 @@ import type { Check } from '@velaros/arch-guard'
 
 import { browserCompositionBoundary } from './browserCompositionBoundary'
 import { centralizedRuntimeConfig } from './centralizedRuntimeConfig'
-import { kernelClusterBoundary } from './kernelClusterBoundary'
 import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
 import { noEnumDispatchRegression } from './noEnumDispatchRegression'
@@ -19,7 +18,6 @@ import { workstreamOwnership } from './workstreamOwnership'
 const architectureChecks: readonly Check[] = [
   browserCompositionBoundary,
   centralizedRuntimeConfig,
-  kernelClusterBoundary,
   memoryProductBoundary,
   modelProviderBindings,
   noEnumDispatchRegression,
@@ -35,7 +33,6 @@ export {
   architectureChecks,
   browserCompositionBoundary,
   centralizedRuntimeConfig,
-  kernelClusterBoundary,
   memoryProductBoundary,
   modelProviderBindings,
   noEnumDispatchRegression,

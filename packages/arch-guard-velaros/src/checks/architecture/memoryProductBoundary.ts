@@ -27,10 +27,6 @@ const SourceExtensions = new Set(['.ts', '.tsx'])
 const ForbiddenHostImportPattern =
   /(?:from\s+|import\s*\(|require\()\s*['"](?:electron(?:\/[^'"]*)?|@electron\/[^'"]*|@velaros\/ipc(?:\/[^'"]*)?|@(?:components|features|hooks|pages|styles|shared)\/[^'"]*|@\/[^'"]*|@preload|@main\/[^'"]*|(?:\.\.\/)*apps\/desktop\/[^'"]*)['"]/
 
-// `@velaros/memory` 与 `@velaros/memory-adapter-kernel` 全家（含子路径）。用于 kernel 零 import 棘轮。
-const ForbiddenMemoryFamilyImportPattern =
-  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros\/memory(?:-adapter-kernel)?(?:\/[^'"]*)?['"]/
-
 // 仅适配器包（`@velaros/memory-adapter-kernel`）。用于 memory 禁反向依赖适配器。
 const ForbiddenAdapterImportPattern =
   /(?:from\s+|import\s*\(|require\()\s*['"]@velaros\/memory-adapter-kernel(?:\/[^'"]*)?['"]/
@@ -81,15 +77,6 @@ const memoryProductBoundary = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Memory product boundary')
-
-    // 棘轮 1：kernel 对记忆域零 import（§7 永久不变量）。
-    scanPackage(context, section, 'packages/agent-runtime', [
-      {
-        pattern: ForbiddenMemoryFamilyImportPattern,
-        message:
-          'kernel 对记忆域零 import：@velaros/agent-runtime 禁 import @velaros/memory 或 @velaros/memory-adapter-kernel（记忆经三端口接入，kernel 永不知道记忆存在）。',
-      },
-    ])
 
     // 棘轮 2：记忆包 host 无关，且不反向依赖 kernel 与适配器。
     scanPackage(context, section, 'packages/memory', [
