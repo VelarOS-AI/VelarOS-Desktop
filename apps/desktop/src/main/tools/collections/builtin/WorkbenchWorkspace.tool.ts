@@ -4,6 +4,7 @@ import { isEmpty } from '@velaros/core'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type { WorkbenchEditorCommand } from '@velaros/core/types'
 
 import { isWorkbenchEditorControlAvailable } from '../../../agent/WorkbenchEditorControlPolicy'
@@ -126,7 +127,11 @@ const workbenchSwitchWorkspace = defineVelaTool<{
     ctx.abortSignal.throwIfAborted()
     const reason = `Workbench 主 Agent 切换到 ${space} 工作区身份`
 
-    if (space === WorkspaceSpaceKind.Project) {
+    // 空间可组装（宪章 §2）：按目标空间的工具 scope 进入对应工具模式（该 scope 同时喂给
+    // getToolSpaceCategoriesByScope），读 descriptor.toolScope 而非按枚举硬分派。逐字节等价。
+    const targetToolScope = getSpaceDescriptor(space).toolScope
+
+    if (targetToolScope === 'project') {
       ctx.codingSession.enterProjectWorkspaceToolMode?.(reason)
       ctx.codingSession.enableToolCategories(
         getToolSpaceCategoriesByScope('project'),
@@ -139,7 +144,7 @@ const workbenchSwitchWorkspace = defineVelaTool<{
       }
     }
 
-    if (space === WorkspaceSpaceKind.System) {
+    if (targetToolScope === 'system') {
       ctx.codingSession.enterSystemWorkspaceToolMode?.(reason)
       ctx.codingSession.enableToolCategories(
         getToolSpaceCategoriesByScope('system'),

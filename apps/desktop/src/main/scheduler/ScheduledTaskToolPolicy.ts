@@ -1,5 +1,6 @@
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor, type SpaceToolScope } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   BrowserActionPolicyConfig,
   ChatPromptFeatureId,
@@ -67,6 +68,14 @@ const ScheduledTaskBrowserToolNames = [
   'browser_export_page',
   'browser_capture_region',
 ] as const
+
+// 空间可组装（宪章 §2）：定时任务的空间基础工具集按空间的工具 scope 归集，读 descriptor.toolScope
+// 而非按枚举硬分派。既有能力组装——沿用某 scope 的新空间自动继承该 scope 的白名单。
+const ScheduledTaskToolNamesByScope = {
+  system: ScheduledTaskSystemToolNames,
+  project: ScheduledTaskProjectToolNames,
+  browser: ScheduledTaskBrowserToolNames,
+} as const satisfies Record<SpaceToolScope, readonly string[]>
 
 const ScheduledTaskPlanToolNames = ['update_plan', 'get_plan'] as const
 const ScheduledTaskGoalToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
@@ -172,17 +181,8 @@ export function resolveScheduledTaskToolPolicy(input: {
   )
   const tools = new Set<string>(ScheduledTaskSharedToolNames)
 
-  switch (input.space) {
-    case WorkspaceSpaceKind.Project:
-      ScheduledTaskProjectToolNames.forEach((toolName) => tools.add(toolName))
-      break
-    case WorkspaceSpaceKind.Browser:
-      ScheduledTaskBrowserToolNames.forEach((toolName) => tools.add(toolName))
-      break
-    case WorkspaceSpaceKind.System:
-      ScheduledTaskSystemToolNames.forEach((toolName) => tools.add(toolName))
-      break
-  }
+  const spaceToolScope = getSpaceDescriptor(input.space).toolScope
+  ScheduledTaskToolNamesByScope[spaceToolScope].forEach((toolName) => tools.add(toolName))
 
   if (promptFeatures.includes('plan')) {
     ScheduledTaskPlanToolNames.forEach((toolName) => tools.add(toolName))
@@ -200,7 +200,7 @@ export function resolveScheduledTaskToolPolicy(input: {
   return {
     tools: [...tools],
     promptFeatures,
-    ...(input.space === WorkspaceSpaceKind.Browser
+    ...(spaceToolScope === 'browser'
       ? { browserActionPolicy: ScheduledTaskBrowserActionPolicy }
       : {}),
   }

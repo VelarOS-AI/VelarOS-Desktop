@@ -6,8 +6,8 @@ import {
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros/core'
 import { getDefaultToolCategoriesForSpace } from '@velaros/core/constants/toolSpacePolicy'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import {
   type VelarToolCallEnvelope,
   type VelarToolCatalogSnapshot,
@@ -217,13 +217,15 @@ export class WebConversationToolService {
       activeToolCategories: initialCategories,
       activeWorkspaceSpace: workspaceSpace,
     })
-    const allowSubAgents =
-      workspaceSpace === WorkspaceSpaceKind.Project && !!this.options.dispatchSubAgent
+    // 空间可组装（宪章 §2）：子 Agent/浏览器模式/工作区根均按空间绑定语义派生（root|site），
+    // 读 descriptor.binding，不再按枚举硬分派。逐字节等价于按 workspaceSpace 判等。
+    const spaceBinding = getSpaceDescriptor(workspaceSpace).binding
+    const allowSubAgents = spaceBinding === 'root' && !!this.options.dispatchSubAgent
     const resolution = this.options.primaryAgentProfile.resolve({
-      browserModeActive: workspaceSpace === WorkspaceSpaceKind.Browser,
+      browserModeActive: spaceBinding === 'site',
       knownToolNames: this.options.toolRegistry.names,
       hasWorkspaceRoot:
-        workspaceSpace === WorkspaceSpaceKind.Project &&
+        spaceBinding === 'root' &&
         this.options.workspaceRootService.hasActiveProjectRoot(normalizedSessionId),
       selectedSkillIds: [],
       promptFeatures: [],

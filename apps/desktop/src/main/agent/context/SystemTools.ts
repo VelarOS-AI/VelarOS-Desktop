@@ -1,6 +1,6 @@
 import { restoreProjectWorkspaceToolMode } from '@velaros/agent-runtime'
 import { isNotUndefined } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
@@ -27,14 +27,15 @@ class SystemToolContext {
 
       if (!activeSpace) return overview
 
+      // 空间可组装（宪章 §2）：工作区根只在绑定根的空间保留、站点上下文只在绑定站点的空间保留，
+      // 读空间 descriptor 的 binding 派生，不再按枚举硬分派。逐字节等价于按 space 判等。
+      const binding = getSpaceDescriptor(activeSpace).binding
       return {
         ...overview,
-        activeWorkspaceRoot:
-          activeSpace === WorkspaceSpaceKind.Project ? overview.activeWorkspaceRoot : null,
-        browserSiteContext:
-          activeSpace === WorkspaceSpaceKind.Browser ? overview.browserSiteContext : null,
+        activeWorkspaceRoot: binding === 'root' ? overview.activeWorkspaceRoot : null,
+        browserSiteContext: binding === 'site' ? overview.browserSiteContext : null,
         workspaceRoots:
-          activeSpace === WorkspaceSpaceKind.Project
+          binding === 'root'
             ? overview.workspaceRoots
             : overview.workspaceRoots.map((root) =>
                 root.active ? { ...root, active: false } : root

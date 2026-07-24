@@ -16,8 +16,9 @@ import {
   WorkspaceRunStatus,
 } from '@velaros/agent-runtime'
 import { toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { WorkspaceCrewExecutionBridge } from './WorkspaceCrewExecutionBridge'
@@ -202,7 +203,7 @@ class WorkspaceCrewRuntime {
       `${input.parentCrewSessionId}:workspace-lane:${input.instanceId}`
     const workspaceRoot = input.workspaceRoot?.trim() ? input.workspaceRoot : null
 
-    if (input.spaceKind === WorkspaceSpaceKind.Browser) {
+    if (getSpaceDescriptor(input.spaceKind).binding === 'site') {
       this.workspaceRootService?.forkSessionContext(
         input.parentCrewSessionId,
         laneSourceSessionId,
@@ -655,7 +656,7 @@ class WorkspaceCrewRuntime {
         message,
       })
 
-    if (targetInstance.spaceKind !== WorkspaceSpaceKind.Project)
+    if (getSpaceDescriptor(targetInstance.spaceKind).binding !== 'root')
       return reject(
         'write-target-not-project',
         'Write delegates require a project workspace instance.'

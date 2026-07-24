@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { basename, resolve } from 'node:path'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type { WebConversationWorkspaceSpace } from '@velaros/core/types'
 
 import type { WorkspaceRootService } from '../workspace/domain'
@@ -101,11 +102,14 @@ export async function bindProviderWorkspaceTarget(
 ): Promise<void> {
   // provider-owned session 没有需要保留的 Desktop 对话状态；重绑前清掉旧授权根和站点。
   await workspaceRootService.deleteSession(sessionId).catch(() => undefined /* arch-guard:silent-catch-ok 重绑前清旧授权根是尽力而为，缺失时忽略 */)
-  if (target.space === WorkspaceSpaceKind.Project && target.rootPath) {
+  // 空间可组装（宪章 §2）：按目标空间的绑定语义（root|site）落地，读 descriptor.binding，
+  // 不再按枚举硬分派。逐字节等价于按 space 判等。
+  const targetBinding = getSpaceDescriptor(target.space).binding
+  if (targetBinding === 'root' && target.rootPath) {
     workspaceRootService.addRoot(sessionId, target.rootPath, { activate: true })
     return
   }
-  if (target.space === WorkspaceSpaceKind.Browser && target.browserSiteUrl) {
+  if (targetBinding === 'site' && target.browserSiteUrl) {
     workspaceRootService.enterBrowserSiteContext(sessionId, target.browserSiteUrl)
     return
   }

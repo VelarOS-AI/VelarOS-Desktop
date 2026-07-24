@@ -9,6 +9,7 @@ import {
 } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   ChatPromptFeatureId,
   ChatProviderId,
@@ -533,7 +534,7 @@ export class ScheduledTaskService {
     value: LooseOptional<string>
   ): Nullable<string> {
     const trimmed = value?.trim() ?? ''
-    if (space !== WorkspaceSpaceKind.Browser) return null
+    if (getSpaceDescriptor(space).binding !== 'site') return null
     if (isBlank(trimmed)) throw new AppError('VALIDATION', '浏览器工作区定时任务必须填写 URL。')
 
     try {

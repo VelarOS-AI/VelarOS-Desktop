@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
+import { resolveActiveMemoryScope, SYSTEM_MEMORY_SCOPE } from '@velaros/core/memory/memoryScope'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros/core/types'
 import type { MemoryRecallItem } from '@velaros/memory'
 
@@ -42,9 +43,11 @@ export function resolveChatSuggestionMemoryScope(input: {
   })
 
   // 浏览器起始页和无根项目尚无可验证的实体归属。此时宁可没有建议，也不能把它们
-  // 降级到 system 共享池，从其他工作区捞内容来填满卡片。
-  if (space === WorkspaceSpaceKind.Browser && !scopeId.startsWith('site:')) return null
-  if (space === WorkspaceSpaceKind.Project && !scopeId.startsWith('project:')) return null
+  // 降级到 system 共享池，从其他工作区捞内容来填满卡片。绑定实体的空间（memoryScope 非
+  // system）一旦 scope 退化回共享 system 池（无 origin/无根），即视为实体未定，不出建议——
+  // 读空间 descriptor 的 memoryScope 派生，逐字节等价于按 space 判前缀。
+  if (getSpaceDescriptor(space).memoryScope !== 'system' && scopeId === SYSTEM_MEMORY_SCOPE)
+    return null
   return scopeId
 }
 

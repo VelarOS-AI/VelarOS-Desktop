@@ -19,6 +19,7 @@ import { isBlank, isEmpty, isString,Log } from '@velaros/core'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import type {
   ScheduledTask,
   ScheduledTaskRunStatus,
@@ -429,7 +430,7 @@ export class AgentScheduledTaskRunner {
       `任务 ID：${task.id}`,
       `执行空间：${space}`,
     ]
-    if (space === WorkspaceSpaceKind.Browser && task.browserUrl) {
+    if (getSpaceDescriptor(space).binding === 'site' && task.browserUrl) {
       lines.push(`浏览器入口 URL：${task.browserUrl}`)
     }
     if (task.workspaceRoot) {
@@ -580,7 +581,7 @@ export class AgentScheduledTaskRunner {
   }
 
   private resolveWorkspaceRuntimeIssue(task: ScheduledTask): Nullable<string> {
-    if (this.resolveTaskSpace(task) !== WorkspaceSpaceKind.Browser) return null
+    if (getSpaceDescriptor(this.resolveTaskSpace(task)).binding !== 'site') return null
     if (!task.browserUrl?.trim()) return '浏览器工作区定时任务缺少 URL，已跳过本次执行。'
     if (!this.options.workspaceRootService?.runWithBrowserWorkspace)
       return '浏览器工作区定时任务需要工作区运行时，当前运行时未接入，已跳过本次执行。'
@@ -596,7 +597,7 @@ export class AgentScheduledTaskRunner {
     action: () => Promise<void>
   ): Promise<void> {
     const space = this.resolveTaskSpace(task)
-    if (space === WorkspaceSpaceKind.Browser && task.browserUrl?.trim()) {
+    if (getSpaceDescriptor(space).binding === 'site' && task.browserUrl?.trim()) {
       const workspaceRootService = this.options.workspaceRootService
       const browserRuntime = this.options.browserRuntime
       await workspaceRootService!.runWithBrowserWorkspace(
