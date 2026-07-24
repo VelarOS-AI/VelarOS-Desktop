@@ -12,7 +12,7 @@ import {
 } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+import styles from '@/styles/components/chat/browser/browserComposerButton.module.css'
 
 interface BrowserElementPickerButtonProps {
   stage: BrowserPageStageController

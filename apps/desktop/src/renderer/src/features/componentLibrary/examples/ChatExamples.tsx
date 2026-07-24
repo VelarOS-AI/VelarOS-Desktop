@@ -2,6 +2,7 @@ import { type ReactElement, useState } from 'react'
 
 import { ChatAwaitingInputCard } from '@velaros/conversation-ui'
 import { ChatConfirmationCard } from '@velaros/conversation-ui'
+import type { ChatInputQueuedDraft } from '@velaros/conversation-ui/composer'
 import type { ChatMessage } from '@velaros/core/types'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
@@ -14,7 +15,6 @@ import {
   ChatNoticeCard,
   MessageBubble,
 } from '@components/chat'
-import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'

@@ -1,3 +1,11 @@
+// composer ↔ 引导的 DOM 事件名契约收敛到 @velaros/conversation-ui/composer 单源（pass-5）。
+import {
+  dispatchOnboardingComposerAddMenuOpened,
+  dispatchOnboardingComposerModelMenuOpened,
+  OnboardingCloseComposerMenusEventName,
+  OnboardingComposerAddMenuOpenedEventName,
+  OnboardingComposerModelMenuOpenedEventName,
+} from '@velaros/conversation-ui/composer'
 import { toNullable } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
@@ -14,11 +22,14 @@ export const OnboardingBrowserElementPickerFinishedEventName =
   'velaros:onboarding-browser-element-picker-finished'
 export const OnboardingStopBrowserElementPickerEventName =
   'velaros:onboarding-stop-browser-element-picker'
-export const OnboardingComposerAddMenuOpenedEventName =
-  'velaros:onboarding-composer-add-menu-opened'
-export const OnboardingComposerModelMenuOpenedEventName =
-  'velaros:onboarding-composer-model-menu-opened'
-export const OnboardingCloseComposerMenusEventName = 'velaros:onboarding-close-composer-menus'
+// 再导出 composer 事件名/派发器，保持 onboarding tour 既有消费点不破。
+export {
+  dispatchOnboardingComposerAddMenuOpened,
+  dispatchOnboardingComposerModelMenuOpened,
+  OnboardingCloseComposerMenusEventName,
+  OnboardingComposerAddMenuOpenedEventName,
+  OnboardingComposerModelMenuOpenedEventName,
+}
 export const OnboardingCloseWorkspaceDockMenusEventName =
   'velaros:onboarding-close-workspace-dock-menus'
 export const OnboardingCloseSidebarSessionSearchEventName =
@@ -186,14 +197,6 @@ export function dispatchOnboardingBrowserElementPickerFinished(): void {
 
 export function dispatchOnboardingStopBrowserElementPicker(): void {
   window.dispatchEvent(new CustomEvent(OnboardingStopBrowserElementPickerEventName))
-}
-
-export function dispatchOnboardingComposerAddMenuOpened(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingComposerAddMenuOpenedEventName))
-}
-
-export function dispatchOnboardingComposerModelMenuOpened(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingComposerModelMenuOpenedEventName))
 }
 
 export function dispatchOnboardingCloseComposerMenus(): void {

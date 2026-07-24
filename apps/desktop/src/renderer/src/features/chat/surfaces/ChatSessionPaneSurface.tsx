@@ -14,6 +14,7 @@ import type {
 } from '@velaros/conversation-ui'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
 import { ChatThinkingVisibilityProvider } from '@velaros/conversation-ui'
+import { ChatComposer, type ChatComposerControl } from '@velaros/conversation-ui/composer'
 import { optionalWhen } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -24,11 +25,12 @@ import type {
 } from '@velaros/core/types'
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
-import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
+import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
 type ResolveConfirmationArgs = Parameters<
   NonNullable<ChatConversationPaneProps['onResolveConfirmation']>
@@ -133,24 +135,23 @@ export function ChatSessionPaneSurface({
   // PERF GUARD: composer 是每个可交互会话的必需 UI，必须与 transcript 同批解析和提交。
   // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
-  const workspaceScopedComposerControl: ChatComposerControl = {
+  // pass-5：ChatComposer 不再硬编上下文用量指示器（读会话运行态，宿主耦合），改由宿主经插槽注入。
+  const composerControlWithChrome: ChatComposerControl = {
     ...composerControl,
-    input: {
-      ...composerControl.input,
-      features: {
-        ...composerControl.input.features,
-        workspaceSpace,
-      },
+    slots: {
+      ...composerControl.slots,
+      contextUsageIndicator: <ChatContextUsageIndicator variant="icon" />,
     },
   }
   const composer = (
-    <ChatComposer control={workspaceScopedComposerControl} density={composerDensity} />
+    <ChatComposer control={composerControlWithChrome} density={composerDensity} />
   )
   const showThinkingProcess = composerControl.input.thinkingVisibility?.value ?? true
 
   return (
-    <ChatThinkingVisibilityProvider visible={showThinkingProcess}>
-      <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
+    <DesktopConversationComposerPortProvider>
+      <ChatThinkingVisibilityProvider visible={showThinkingProcess}>
+        <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
         <ChatConversationSurface
           composer={composer}
           browserScreenshotDisplayMode={browserScreenshotDisplayMode}
@@ -207,5 +208,6 @@ export function ChatSessionPaneSurface({
         />
       </ChatToolRenderCapabilitiesProvider>
     </ChatThinkingVisibilityProvider>
+    </DesktopConversationComposerPortProvider>
   )
 }

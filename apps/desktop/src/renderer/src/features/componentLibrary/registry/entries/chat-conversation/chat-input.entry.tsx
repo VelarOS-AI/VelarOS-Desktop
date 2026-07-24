@@ -13,7 +13,7 @@ export default defineComponentLibraryEntry({
     status: 'ready',
     domain: 'Chat Composer',
     source: '@components/chat',
-    origin: 'components/chat/composer/ChatInput',
+    origin: 'packages/conversation-ui/src/composer',
     exampleMode: 'fixture',
     usage: 'Use as the shared composer input surface for chat and dev console panes.',
     avoid:

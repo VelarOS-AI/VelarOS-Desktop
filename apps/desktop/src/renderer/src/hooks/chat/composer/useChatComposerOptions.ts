@@ -1,5 +1,8 @@
 import { useCallback, useMemo } from 'react'
 
+import type { ChatComposerModelSelectorControl } from '@velaros/conversation-ui/composer'
+import type { ChatInputExecutionControl } from '@velaros/conversation-ui/composer'
+import type { ChatInputSkillOption } from '@velaros/conversation-ui/composer'
 import { isEmpty, Log } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -9,9 +12,6 @@ import type {
   SkillSummary,
 } from '@velaros/core/types'
 
-import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
-import type { ChatInputExecutionControl } from '@components/chat/composer/ChatInput'
-import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import {
   buildAvailableProviderModelOptions,
   getVelarManagedTierSelectionValue,

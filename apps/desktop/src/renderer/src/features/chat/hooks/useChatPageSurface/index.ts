@@ -5,6 +5,7 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
+import type { ChatInputSkillDetailHandler } from '@velaros/conversation-ui/composer'
 import { toNullable } from '@velaros/core'
 import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -14,7 +15,6 @@ import type {
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
-import type { ChatInputSkillDetailHandler } from '@components/chat/composer/chatInputTypes'
 import { type useChat } from '@hooks/chat'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { type useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'

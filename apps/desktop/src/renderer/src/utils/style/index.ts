@@ -1,14 +1,4 @@
 export {
-  buildTintedSurfaceForegroundStyle,
-  mergeTintedSurfaceForegroundStyle,
-  resolveComposerChipTintedForegroundStyle,
-  resolveComposerChipTintedPreset,
-  TintedSurfaceAccentHex,
-  type TintedSurfaceAccentHexKey,
-  TintedSurfaceBackgroundHex,
-  type TintedSurfacePreset,
-} from './tintedSurfacePresets'
-export {
   compositeRgbOnWhite,
   contrastRatio,
   getTintedSurfaceForeground,

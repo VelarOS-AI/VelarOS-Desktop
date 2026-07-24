@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo } from 'react'
 
+import type { ChatInputSkillDetailHandler } from '@velaros/conversation-ui/composer'
 import { optionalWhenLazy, toNullable } from '@velaros/core'
 import type {
   AgentDeveloperContext,
@@ -16,7 +17,6 @@ import type {
   ChatPromptFeatureId,
 } from '@velaros/core/types'
 
-import type { ChatInputSkillDetailHandler } from '@components/chat/composer/chatInputTypes'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import {

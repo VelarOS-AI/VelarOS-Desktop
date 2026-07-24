@@ -12,8 +12,8 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Chat Composer',
-    source: '@components/chat/composer/ChatInputQueuePanel',
-    origin: 'components/chat/composer/ChatInputQueuePanel',
+    source: '@velaros/conversation-ui/composer',
+    origin: 'packages/conversation-ui/src/composer',
     exampleMode: 'fixture',
     usage:
       'Use to review queued guidance ordering, one-line truncation, immediate guidance, return-to-input editing, and deletion.',

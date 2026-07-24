@@ -6,12 +6,12 @@
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
+import type { ChatInputSkillOption } from '@velaros/conversation-ui/composer'
 import { last,Log, optionalWhenLazy, toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
-import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'

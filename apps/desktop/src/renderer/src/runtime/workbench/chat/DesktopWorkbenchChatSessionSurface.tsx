@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 
+import type { ChatInputCommentMentions } from '@velaros/conversation-ui/composer'
 import { isEmpty, toOptional } from '@velaros/core'
 import type { WorkbenchChatSessionSurfaceProps } from '@velaros/workbench/composition'
 import { useWorkbenchI18n } from '@velaros/workbench/i18n'
@@ -11,7 +12,6 @@ import {
   useWorkbenchComments,
 } from '@velaros/workbench/models/comments/workbenchCommentStore'
 
-import type { ChatInputCommentMentions } from '@components/chat/composer/chatInputTypes'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 
 import { useDesktopWorkbenchAgentSurface } from './useDesktopWorkbenchAgentSurface'

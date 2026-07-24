@@ -9,7 +9,7 @@ import { useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+import styles from '@/styles/components/chat/browser/browserComposerButton.module.css'
 
 interface BrowserSaveRecipeStepButtonProps {
   sessionId: string

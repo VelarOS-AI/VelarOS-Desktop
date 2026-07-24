@@ -3,14 +3,14 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import { isPresent,optionalWhen } from '@velaros/core'
-import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros/core/types'
-
-import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import type { ChatComposerControl } from '@velaros/conversation-ui/composer'
 import type {
   ChatInputManualTestPromptOption,
   ChatInputSkillDetailHandler,
-} from '@components/chat/composer/chatInputTypes'
+} from '@velaros/conversation-ui/composer'
+import { isPresent,optionalWhen } from '@velaros/core'
+import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros/core/types'
+
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
@@ -52,6 +52,12 @@ export interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   /** 环境回合上下文待附加 delta（已减 dismissed）。 */
   turnContextDeltas?: TurnContextDelta[]
+  /** 提示特性可用性能力位（装配层从空间描述符 + 插件快照派生；pass-5 起壳件按此分派）。 */
+  promptFeatureAvailability?: {
+    unavailablePromptFeatures: ChatPromptFeatureId[]
+    resourceAvailabilityResolved: boolean
+    localWhisperAvailable: boolean
+  }
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
     | 'composerDraft'
@@ -106,6 +112,7 @@ export function buildChatPageComposerControl({
   runtime,
   stopStreaming,
   turnContextDeltas,
+  promptFeatureAvailability,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
@@ -182,6 +189,9 @@ export function buildChatPageComposerControl({
       }),
       features: {
         browserElementSelections: draft.browserElementSelections,
+        unavailablePromptFeatures: promptFeatureAvailability?.unavailablePromptFeatures,
+        resourceAvailabilityResolved: promptFeatureAvailability?.resourceAvailabilityResolved,
+        localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
         turnContextDeltas,
         onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
         lockedPromptFeatures,

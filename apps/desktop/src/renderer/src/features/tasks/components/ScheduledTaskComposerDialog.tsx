@@ -21,6 +21,16 @@ import {
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
 
+import type { ChatComposerModelSelectorControl } from '@velaros/conversation-ui/composer'
+import type { ChatInputThinkingDepthControl } from '@velaros/conversation-ui/composer'
+import {
+  ComposerAddMenu,
+  type ComposerAddMenuFeaturesProps,
+} from '@velaros/conversation-ui/composer'
+import { ComposerFilePreview } from '@velaros/conversation-ui/composer'
+import { ComposerModelRunSelector } from '@velaros/conversation-ui/composer'
+import { useChatInputFileAttachments } from '@velaros/conversation-ui/composer'
+import { useComposerAddMenuState } from '@velaros/conversation-ui/composer'
 import { isBlank, isEmpty, isPresent, last,Log } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
@@ -47,17 +57,7 @@ import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPan
 
 import { ChromeBrowserIcon } from '@components/brand'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
-import type { ChatInputThinkingDepthControl } from '@components/chat/composer/chatInputTypes'
-import {
-  ComposerAddMenu,
-  type ComposerAddMenuFeaturesProps,
-} from '@components/chat/composer/ComposerAddMenu'
-import { ComposerFilePreview } from '@components/chat/composer/ComposerFilePreview'
-import { ComposerModelRunSelector } from '@components/chat/composer/ComposerModelRunSelector'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatInputFileAttachments } from '@hooks/chat/composer/useChatInputFileAttachments'
-import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
@@ -74,6 +74,7 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
+import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
 import {
   defaultScheduleFormDraft,
@@ -501,6 +502,7 @@ export function ScheduledTaskComposerBody({
   }
 
   return (
+    <DesktopConversationComposerPortProvider>
     <div className={cx('scheduledTaskComposerShell')}>
       <div className={cx('scheduledTaskComposerMain')}>
         {!hideTitleInput && (
@@ -556,7 +558,8 @@ export function ScheduledTaskComposerBody({
         <ComposerAddMenu
           chrome={{
             disabled,
-            t,
+            // 宿主 MessageKey（字面量并集）窄于包件契约的 string key：装配边界 cast 对齐。
+            t: t as (key: string, params?: Record<string, string | number>) => string,
             anchorMenuLabel: t('chat.composerAddMenu'),
           }}
           menu={{
@@ -708,7 +711,7 @@ export function ScheduledTaskComposerBody({
 
         <div className={cx('scheduledTaskModelControl')}>
           <ComposerModelRunSelector
-            t={t}
+            t={t as (key: string, params?: Record<string, string | number>) => string}
             modelSelector={modelControls.modelSelector}
             thinkingDepth={modelControls.thinkingDepth}
           />
@@ -764,6 +767,7 @@ export function ScheduledTaskComposerBody({
         messages={imagePreviewMessages}
       />
     </div>
+    </DesktopConversationComposerPortProvider>
   )
 }
 

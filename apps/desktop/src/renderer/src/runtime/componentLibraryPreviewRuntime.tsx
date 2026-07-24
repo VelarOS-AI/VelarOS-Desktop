@@ -2,6 +2,10 @@ import { lazy, type ReactElement, Suspense } from 'react'
 
 import { emptyChatToolRenderCapabilities } from '@velaros/conversation-ui'
 import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
+import {
+  ConversationComposerPortProvider,
+  emptyConversationComposerPort,
+} from '@velaros/conversation-ui/composer'
 
 import { AppConfigProvider } from '@hooks/app/provider/AppConfigProvider'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
@@ -17,9 +21,11 @@ export function ComponentLibraryPreviewRuntime(): ReactElement {
         <GlobalMessageProvider>
           <ModelPricingProvider>
             <ChatToolRenderCapabilitiesProvider value={emptyChatToolRenderCapabilities}>
-              <Suspense fallback={null}>
-                <LazyComponentLibraryPage />
-              </Suspense>
+              <ConversationComposerPortProvider value={emptyConversationComposerPort}>
+                <Suspense fallback={null}>
+                  <LazyComponentLibraryPage />
+                </Suspense>
+              </ConversationComposerPortProvider>
             </ChatToolRenderCapabilitiesProvider>
           </ModelPricingProvider>
         </GlobalMessageProvider>

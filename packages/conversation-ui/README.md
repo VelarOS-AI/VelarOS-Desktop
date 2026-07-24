@@ -66,6 +66,12 @@
 - `@velaros/conversation-ui/html-preview` — 沙箱 iframe 预览簇（`HtmlPreviewFrame` / `HtmlPreviewToolbar` /
   便携文档构建 `buildHtmlPreviewDocument`）；经 `@velaros/html-artifacts` 渲染，同样重件按需加载。
 - `@velaros/conversation-ui/markdown` — streamdown 消息 markdown 渲染配置/源构建/链接/代码围栏/流式冲刷纯 util 簇；聊天渲染 + 流式管线 + 设置面板共享。
+- `@velaros/conversation-ui/composer` — 会话输入框第五原子（pass-5 renderer 収官収尾）：`ChatComposer` / `ChatInput`
+  组合层 + 输入框零件（`ComposerModelRunSelector` / `ComposerAddMenu` / `ComposerFilePreview` / skill·评论·下一步补全菜单 /
+  语音输入）+ 复用型 hooks（`useChatInputFileAttachments` / `useComposerAddMenuState` / `useComposerPromptFeatures` …）+
+  注入端口 `ConversationComposerPort`（本地语音三件 IPC / 云特性开关 / 提示 toast，`emptyConversationComposerPort` 供预览占位）+
+  composer↔引导 DOM 事件名契约。数据 + 会话层回调经 `ChatComposerControl` 投影穿过；宿主保留草稿队列提交 wiring
+  （`useChatPageComposerSurface` 深耦合 chatStore + IPC）+ 端口/插槽实现胶水。`ScheduledTaskComposerDialog` 复用同套零件拼装定时任务编辑面。
 - `@velaros/conversation-ui/i18n`（含纯函数 translator）：`configureConversationTranslator` /
   `conversationTranslate` / `conversationLookupMessage`——纯 util 侧翻译注入点，与 React 侧
   `useConversationI18n` 同源，缺注入报可读错误。
@@ -95,4 +101,6 @@ import { ConversationLocalizationProvider, useConversationI18n } from '@velaros/
 - **shell 収口件 `ChatConversationPane`（+`ChatTranscript` / `ChatScrollNavigator`）已入包**（pass-4，
   走 `ConversationActionPort`）；sticky-dock 异构内容收敛为单一判别式 slot `stickyDockItemContent`，
   消息边界错误屏障走 `renderMessageBoundary` slot（宿主留 `RenderErrorBoundary` + 陈旧模块自愈耦合）。
-  **待续**：通用 composer（pass-5）——聊天页最后一块留在 desktop 的渲染件。
+- **会话输入框 `ChatComposer` / `ChatInput` 及全部输入框零件已入包**（pass-5，`./composer` 子路径，走
+  `ConversationComposerPort`）。**renderer 收官战役全部完成：聊天页 100% 由 `@velaros/conversation-ui` 重组**，
+  desktop 只剩会话层权威（store / IPC / 发送）与端口/插槽实现胶水。

@@ -6,16 +6,20 @@
  *   └─ buildChatPageComposerControl             → 将接线映射为组合器控制对象
  */
 
+import { useMemo } from 'react'
 import { readStringScalar } from '@utils'
 
+import type { ChatComposerControl } from '@velaros/conversation-ui/composer'
 import { toOptional } from '@velaros/core'
+import { getUnavailablePromptFeaturesForWorkspace } from '@velaros/core/constants/promptFeatures'
 import type {
   BrowserElementSelection,
   ChatMessage,
+  ChatPromptFeatureId,
   UserActionCardResult,
 } from '@velaros/core/types'
 
-import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
+import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
@@ -57,6 +61,17 @@ export function useChatPageComposerSurface(
   params: UseChatPageComposerSurfaceParams
 ): UseChatPageComposerSurfaceReturn {
   const wiring = useChatPageComposerDraftQueueSubmission(params)
+  const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
+  // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
+  // ∪ 未装 computeruse 的 computer-use；连同 whisper 可用性 / 解析态一并算好，经 features 能力位传入包件壳。
+  const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
+  const unavailablePromptFeatures = useMemo(() => {
+    const unavailable = new Set<ChatPromptFeatureId>(
+      getUnavailablePromptFeaturesForWorkspace(composerWorkspaceSpace)
+    )
+    if (!appResourcePlugins.availableIds.has('computeruse')) unavailable.add('computer-use')
+    return [...unavailable]
+  }, [appResourcePlugins.availableIds, composerWorkspaceSpace])
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,
@@ -70,10 +85,7 @@ export function useChatPageComposerSurface(
     wiring.composerDraft.replaceWithPrompt(suggestion.prompt)
   })
   // 环境回合上下文：事件驱动快照 → composer chips；用户删掉的 delta 从展示与冻结中排除。
-  const turnContextSnapshot = useChatTurnContext(
-    params.currentSession.id,
-    params.composerWorkspaceSpace ?? params.currentSession.space
-  )
+  const turnContextSnapshot = useChatTurnContext(params.currentSession.id, composerWorkspaceSpace)
   const dismissedTurnContextDeltaIds = new Set(
     wiring.composerDraft.draft.dismissedTurnContextDeltaIds
   )
@@ -100,6 +112,11 @@ export function useChatPageComposerSurface(
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,
     turnContextDeltas,
+    promptFeatureAvailability: {
+      unavailablePromptFeatures,
+      resourceAvailabilityResolved: appResourcePlugins.resolved,
+      localWhisperAvailable: appResourcePlugins.availableIds.has('whisper'),
+    },
     wiring,
   })
   const control = baseControl

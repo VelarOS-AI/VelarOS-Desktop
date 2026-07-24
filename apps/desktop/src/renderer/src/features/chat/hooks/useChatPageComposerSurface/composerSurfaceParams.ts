@@ -3,6 +3,10 @@
  *
  * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
+import type {
+  ChatInputManualTestPromptOption,
+  ChatInputSkillDetailHandler,
+} from '@velaros/conversation-ui/composer'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
@@ -16,10 +20,6 @@ import type {
   SkillSummary,
 } from '@velaros/core/types'
 
-import type {
-  ChatInputManualTestPromptOption,
-  ChatInputSkillDetailHandler,
-} from '@components/chat/composer/chatInputTypes'
 import type { StartNewChatOptions } from '@hooks/chat/runtime/hooks/useChat/chatContext'
 import type {
   ChatComposerSubmission,

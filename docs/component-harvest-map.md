@@ -464,3 +464,40 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   纪律：零 stage / 文件移动 cp+rm / 只读 verify（禁 run；取违规详情用 `run --only … --no-baseline` 且校验 baseline md5 前后一致）/ 不 commit。
 - **收官达成**：聊天页整页可由包件重组（气泡族/cards/tool-render/分发器/render-slots/block-hooks/shell 全入包）；desktop 只剩 store→props 投影
   + 端口/slot 实现胶水。**只剩 composer（pass-5）** = 聊天页最后一块留在 desktop 的渲染件。
+
+## 实况修正（2026-07-24，renderer 收官 pass-5：composer 第五原子——输入框入包，战役収尾）
+
+- **会话输入框整族入包 `composer/`（`./composer` 子路径）**：`ChatComposer`（组合层）/ `ChatInput`（1344L 输入编排）/ `ChatInputCore` +
+  ~26 presentational 零件（`ComposerModelRunSelector` / `ComposerAddMenu`(+addMenu/*) / `ComposerFilePreview` / `ComposerCapabilityControls` /
+  Composer{Toolbar\*,ActiveChip\*,DropOverlay,FilePreview,VirtualPastePreview,NextStep/Slash/CommentMenu} / `ChatInput{ActionRow,FunctionBar,QueuePanel,ImageThumb}` /
+  types+纯 util）+ 15 inside-tree hooks（draft-actions / attachments / DOM 桥 / add-menu / skill·comment·slash 菜单 / prompt-features(+.pure) /
+  voice(+localSpeechCapture) / nextStepSuggestion.pure / buildAddMenuProps）+ 4 CSS module（god 表 `ChatInput.module.css` 1684L 整体入包，
+  `@reference` 由相对路径改 `@/index.css`）。宿主装配层 hooks（`useChatComposer{Options,DraftState,Submission}` / `useQueuedComposerDrafts` /
+  `use{Goal,Plan}ModePreflight` / `useComposerAddMenuViewModel` / `useExternalAgentProviderSnapshot`）留宿主，构建 `ChatComposerControl`。
+- **注入端口 `ConversationComposerPort`**（镜像 pass-4 ActionPort）：数据 + 会话层回调经 `ChatComposerControl` 投影穿过（主注入面，宿主提供端口
+  即整套 composer 可复用，宪章§14）；端口只承载深埋树内的环境能力——本地语音三件 IPC（`transcribeLocalSpeech` / `requestMicrophonePermission` /
+  `openMicrophoneSettings`）+ 云特性开关 `experimentalFeaturesEnabled`（kernel 零商业逻辑）+ composer 作用域提示 `notify`。宿主
+  `DesktopConversationComposerPortProvider`（hook）绑 `rendererIpc.settings.*` + `useCloudFeatureAccess` + `globalMessage`；因 CloudAccountProvider/
+  GlobalMessage 在树中层，按工具渲染能力面同款「渲染边界就近挂载」在 `ChatSessionPaneSurface` / `ScheduledTaskComposerDialog` 包裹；
+  组件图鉴无宿主上下文 → `emptyConversationComposerPort` 占位。
+- **空间能力位下沉（no-enum-dispatch，延续 pass-4 descriptor 裁决）**：`ChatInput` 原自读 `useAppResourcePluginAvailabilitySnapshot()` +
+  `getUnavailablePromptFeaturesForWorkspace(workspaceSpace)`（透传 `WorkspaceSpaceKind` 枚举到包）→ 改由装配层 `useChatPageComposerSurface`
+  单源算好 `unavailablePromptFeatures`（空间不支持 ∪ 未装 computeruse）+ `resourceAvailabilityResolved` + `localWhisperAvailable`，经
+  `control.features` 能力位传入。**归一化（登记备审）**：原仅主聊天面经 `ChatSessionPaneSurface` 注入 workspaceSpace 做空间过滤，其余 composer
+  路径缺失；现统一在装配层派生，各路径一致过滤——可感知微变=非主面 composer 现也正确隐藏空间不支持特性。
+- **ChatContextUsageIndicator 改插槽**：`ChatComposer` 原硬编该指示器（读会话运行态，宿主耦合），改 `ChatComposerSlots.contextUsageIndicator`
+  插槽，宿主 `ChatSessionPaneSurface` 经插槽注入。
+- **onboarding DOM 事件契约收敛单源**：composer↔引导的 3 事件名 + 2 派发器（add-menu/model-menu opened、close-composer-menus）入包
+  `composerHostEvents`，宿主 `onboardingInteractionEvents` 再导出，避免字符串两处漂移。
+- **宿主 copy-pattern 保留**（多消费者共享，宿主留副本 + 包内自持副本）：`chatComposerLimits` / `chatVirtualPasteReferences` /
+  `chatDraftInsertion.utils` / `chatPromptFeatureActivation.utils` / `turnContextChipGroups.utils` / `tintedSurfaceStyle` /
+  `useAutoResize` / `useObjectUrl`；composer 独占者（`chatInputQueueReorder.utils` / `tintedSurfacePresets` / `useIsDarkMode` / `useAutoFocus`）删宿主。
+  第二消费者 `ScheduledTaskComposerDialog` 复用包内零件（`ComposerModelRunSelector` / `ComposerAddMenu` / `ComposerFilePreview` /
+  `useChatInputFileAttachments` / `useComposerAddMenuState`），`t` 在装配边界 cast 对齐（宿主 MessageKey 字面量并集 → 包件 string key）。
+- **门全绿**：package typecheck 0（src）+ dist build 0 / desktop web typecheck 0 / lint 我域 0 / component-library 绿（95）/ arch VERIFY **PASS（70 checks）**
+  + baseline 未改 / electron-vite build 绿。领地外机械修（我 move 所致，非设计变更，已飞书登记）：① `@velaros/ui` dist 声明发射把
+  `getPrimaryPanelProps` 的内部 `placementLevel` 泄漏进返回类型 → 包件 build（非 web tc/electron-vite，皆走 src）2 处 spread 收窄 cast；
+  ② `arch-guard-velaros` `renderer-registries` 硬编 `chatInputUtils.tsx` 宿主路径（原文件已入包，不变式仍在）→ `architecturePaths.mjs`
+  路径常量改指包内（延续 pass-1 tool-render 迁移同款更新，dist/legacy 需 rebuild 生效）。
+- **战役収尾**：**renderer 收官全部完成——聊天页 100% 由 `@velaros/conversation-ui` 重组**（气泡族/cards/tool-render/分发器/render-slots/
+  block-hooks/shell/composer 全入包）；desktop 只剩会话层权威（chatStore / IPC / 发送 wiring）+ 端口/插槽实现胶水。
