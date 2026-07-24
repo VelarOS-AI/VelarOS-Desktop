@@ -308,6 +308,19 @@ class StoragePathService extends Singleton {
     )
   }
 
+  /**
+   * 单会话 D3 prompt 审计侧信道文件路径（storage/chat/execution-spans/<sessionId>.prompts.jsonl）。
+   * 与执行 span 账本物理平行、更重（系统提示词全文）；span 用 requestFingerprint 关联回本审计记录。
+   */
+  public getPromptAuditLedgerPath(sessionId: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.CHAT_DIR,
+      EXECUTION_SPANS_LEDGER_DIR,
+      `${this.getSafeStorageSegment(sessionId, 'session')}.prompts.jsonl`
+    )
+  }
+
   /** 成员会话目录名：直接用内部生成的 sessionId，仅做文件名安全清洗。 */
   private getMemberSessionDirectoryName(sessionId: string): string {
     return this.getSafeStorageSegment(sessionId, 'session')

@@ -1,6 +1,6 @@
 import { type BrowserWindow } from 'electron'
 
-import { type ChatContextRetrievalService, ChatKernelSessionBridge, type ExecutionSpanDebugProjection, type KernelBackgroundJobManager, projectExecutionSpanDebug, readSpanLedgerFile } from '@velaros/agent-runtime'
+import { type ChatContextRetrievalService, ChatKernelSessionBridge, type ExecutionSpanDebugProjection, type KernelBackgroundJobManager, projectExecutionSpanDebug, type PromptAuditRecord, readPromptAuditFile, readSpanLedgerFile } from '@velaros/agent-runtime'
 import { type ExecutionService } from '@velaros/agent-runtime'
 import { first,isArray, isBlank, isEmpty, isNonBlankString, isObject, isPlainObject, isPresent, isString, Log, toNullable, toOptional, truncate } from '@velaros/core'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
@@ -1181,8 +1181,11 @@ class ChatService {
       const ledgerPath = storagePathService.getExecutionSpanLedgerPath(sessionId)
       const read = await readSpanLedgerFile(ledgerPath)
       if (isEmpty(read.spans)) return null
+      // D3：full 档带出 prompt 审计侧信道（best-effort；sidecar 缺失/损坏则不带，projection 不受影响）。
+      const promptAudit = options.full ? await this.loadPromptAuditRecords(sessionId) : []
       const projection = projectExecutionSpanDebug(read.spans, {
         full: options.full,
+        promptAudit,
         ...(options.limit && options.limit > 0 ? { limit: options.limit } : {}),
       })
       return { ...projection, truncatedTail: read.truncatedTail }
@@ -1192,6 +1195,24 @@ class ChatService {
         error: AppError.getMessage(error),
       })
       return null
+    }
+  }
+
+  /**
+   * D3：读取本会话 prompt 审计侧信道记录（get_debug full 档关联带出）。sidecar 不存在/损坏返回空数组
+   * （best-effort——审计侧信道异常绝不影响 span 投影或 get_debug）。
+   */
+  private async loadPromptAuditRecords(sessionId: string): Promise<PromptAuditRecord[]> {
+    try {
+      const path = storagePathService.getPromptAuditLedgerPath(sessionId)
+      const read = await readPromptAuditFile(path)
+      return read.records
+    } catch (error) {
+      this.log.warn('prompt audit sidecar read failed; omitting from debug', {
+        sessionId,
+        error: AppError.getMessage(error),
+      })
+      return []
     }
   }
 

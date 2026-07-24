@@ -303,6 +303,14 @@ function createExecutionRuntime(
   // 缺省不注入时全链 no-op。观测发射纯旁路，失败经 scope 内部隔离不影响执行主路。
   const executionSpanScopeFactory = new LedgerExecutionSpanScopeFactory({
     resolveLedgerPath: (sessionId) => storagePathService.getExecutionSpanLedgerPath(sessionId),
+    // D3：prompt 审计侧信道与 span 账本平行分区（<sessionId>.prompts.jsonl，系统提示词全文之家）。
+    resolvePromptAuditPath: (sessionId) => storagePathService.getPromptAuditLedgerPath(sessionId),
+  })
+  // D4：注意力 outcome 回学旁路镜像成 memory span（只写不读，落同一会话执行账本；LRU 运行时机制零动）。
+  // 失败隔离在 factory 内部；registry 侧的 record 也吞异常，绝不伤回学热路径。
+  contextAttentionSessions.setOutcomeMirror({
+    recordAttentionOutcomeMirror: (sessionId, input) =>
+      executionSpanScopeFactory.recordAttentionOutcomeMirror(sessionId, input),
   })
   // 工具上下文构建器适配到运行器端口：运行器只经窄端口装配，宿主域服务（system/workspace 等）对
   // 运行器不透明。此薄适配层把端口入参（Desktop BuildToolContextArgs 的超集）单向收窄回具体入参，
