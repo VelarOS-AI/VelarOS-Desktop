@@ -38,6 +38,13 @@
 `@velaros/kernel` 即现 `packages/agent-runtime`(215 文件、零 Electron import)**改名**,不是从零抽取——
 它自带 `packages/agent-runtime/src/kernel/` 的 controller 契约,活是配数据面+协议外壳+宿主减薄。
 
+**velaros-extension 浏览器插件单开一仓**(用户裁决 2026-07-25):现 `extensions/**` 的网页 agent
+扩展升格独立项目,**与内核绑定成为一个整体**(kernel-bound:消费官方执行层 wire,不自带第二真相);
+产品定位=**注入日常(system)工作区 + project 空间的轻量写码编辑子集**。宿主×空间按需注入矩阵
+与「注入轴必须保持开放可拓展」铁律见 kernel-contract.md(desktop=全三+未来自定义;workbench=
+增强 project+可能的 browser 简化版;extension=system+轻量 coding)——空间是可分发能力包,同一
+空间可按能力位裁剪成子集注入不同宿主,任何宿主不得烧死封闭枚举。
+
 **velaros-memory 已确认终局独立仓**(用户裁决 2026-07-24:"能独立的尽量都独立")。当前**同仓孵化**、
 随 kernel 发行;拆仓前置=**记忆树重构 landing**(次序铁律不变:在有 P0 的地基上不拆第二栋楼)——
 边界已就绪(DDL 入包 ✅/adapter 包 ✅/三棘轮 ✅),重构落地即拆。knowledge(LanceDB/embedding 重依赖)
