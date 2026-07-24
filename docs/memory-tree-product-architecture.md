@@ -1085,6 +1085,7 @@ Claim 的结构化三元组用于冲突、覆盖和召回；`summary` 用于人�
 - **redact 是一种结构事件**：Erasure Saga 第一段在权威库事务内提交一个只含 redact 操作的新树版本，正常纳入审计链与快照锚点。因此擦除必然推进树版本——进行中 Dream run 的 CAS 对旧版本必然失败，重算或 rebase 时 validator 的 deny-set 检查兜底，被擦内容无法经候选写回（写回竞态由“版本推进 + 提交复检”双重闭合）。
 - **随机化承诺**：`content_commitment` 由封装在加密信封内的独立随机数参与计算，不是明文派生哈希——密钥销毁后承诺值无法被字典枚举验证，低熵内容（地点、偏好、短句）不可被猜测回推。
 - **两种哈希各司其职**：`tree_hash_v = H(canonical_state_v)`，重建后树状态的规范化状态哈希（覆盖结构与承诺，用于锚点校验与自检）；`event_hash_v = H(domain ‖ prev_event_hash ‖ version ‖ canonical_ops_v)`，diff 事件的链式审计哈希（domain separation 防跨用途碰撞）。二者独立，快照锚点同时保存 `tree_hash` 与 `event_head_hash`（指向该版本 diff 的 event_hash），使任一状态锚点可证明其对应的事件链。措辞纪律：哈希与事件同库存放时，这套机制承诺的是**完整性自检**（损坏检测），不是抗恶意改写的防篡改——需要后者时把周期锚点外置到 OS 安全存储或未来云端（可选后续，不阻塞第一阶段）。
+  - **规范权威指针（本行公式为示意，已被 spec 收窄）**：`event_hash` 的冻结覆盖字段以 [memory-tree-spec-freeze.md](./memory-tree-spec-freeze.md) §2.2（并见 §1.4 差异表 D4）为准——冻结版把 `H(domain ‖ prev ‖ version ‖ ops)` 四字段扩为 6 字段结构化域文档（新增 `baseVersion` 与恒序列化的 `identityChange`，且拼接记法一律改为「域字符串作为 canonical 文档的 `domain` 成员」）。此处本行是历史示意，不重写；逐字节金标与回归门在 spec §2.2 / 附录 A.2 / `check:memory-anchors`。
 - **校验分层**：结构历史永远可重建、可验证；内容 blob 存在则解密渲染并可对承诺校验，缺失且有 redact event 则渲染 redacted 占位。擦除后只验证结构与事件顺序，不声称能验证已删除的原文。
 - **历史保留（已裁决）**：最近一年保留全部细粒度版本；更早区段降采样为月度快照、Identity Epoch 变化与重要主枝变化，被合并的中间版本不再承诺可访问，年轮相应显示更粗刻度。
 - **降采样的执行方式**：保留版本转为自包含、可校验的物化基点，落权威表 `memory_tree_bases`（不是可丢弃缓存），压缩操作本身记录在 `memory_tree_compactions`；其状态哈希仍对原锚点可验证，事件审计链在基点重新锚定，被合并区段内的 redact 语义在基点中以 redacted 占位保留。审计措辞：压缩后能证明的是“基点未损坏、保留链连续、redact 占位仍在”，**不能**复验已删除区段内的每一步细粒度变化——产品已裁决远古降采样，不为已删除内容制造虚假审计承诺。
