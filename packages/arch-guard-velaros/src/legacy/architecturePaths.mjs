@@ -123,9 +123,11 @@ const RENDERER_CHAT_INPUT_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'components/chat/composer/ChatInput.tsx'
 )
+// pass-5：chatInputUtils 随 composer 组件树入包 @velaros/conversation-ui/composer；提示特性菜单选项
+// 必须走 core 单源清单的不变式仍在，只是文件搬了家。
 const RENDERER_CHAT_INPUT_UTILS_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'components/chat/composer/chatInputUtils.tsx'
+  ROOT_DIR,
+  'packages/conversation-ui/src/composer/chatInputUtils.tsx'
 )
 const RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE = resolve(
   RENDERER_ALIAS_DIR,
