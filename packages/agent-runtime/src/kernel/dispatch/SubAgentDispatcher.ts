@@ -804,7 +804,7 @@ class SubAgentDispatcher {
   }
 
   private asyncThreadKey(executionKey: string, threadId: string): string {
-    return `${executionKey} ${threadId}`
+    return `${executionKey}\u0000${threadId}`
   }
 
   private handleInterruptDispatch(
@@ -1190,7 +1190,7 @@ class SubAgentDispatcher {
     this.progressLedger.clear(executionKey)
     this.guidanceRelayRegistry.clearExecution(executionKey)
     this.sessionStore.clearExecution(executionKey)
-    const prefix = `${executionKey} `
+    const prefix = `${executionKey}\u0000`
     for (const threadId of this.cancelledAsyncThreads) {
       if (threadId.startsWith(prefix)) {
         this.cancelledAsyncThreads.delete(threadId)
