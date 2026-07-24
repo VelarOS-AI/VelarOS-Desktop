@@ -539,7 +539,11 @@ export class MemoryDream {
       ? `semantic:${options.semantic.category}:${sha256(normalizeIdentityText(options.semantic.content)).slice(0, 16)}`
       : readMetadataString(evidence, 'phase') || evidence.sourceType
     const episodeDiscriminator = `${episodeRoot}:${normalizeIdentityText(episodePhase)}`
-    const episodeKey = `episode:${evidence.scopeType}:${evidence.scopeId}:${episodeDiscriminator}`
+    // concept.id 是 episode key 的一部分：一个 episode 永远只归属它的主概念。少了它，同会话同
+    // phase 但不同概念的两条证据会撞同一 episodeKey，主概念在 upsert 中被后者顶掉（可能翻成
+    // user/interest 这类不可见类型），episode 被树投影跳过而叶子仍指向它 → 悬空父节点 → Dream
+    // 永久卡死。把概念身份并入键，从源头消除碰撞——同概念的证据仍共享 episode(延续性不变)。
+    const episodeKey = `episode:${evidence.scopeType}:${evidence.scopeId}:${concept.id}:${episodeDiscriminator}`
     const episode = options.sharedEpisode ?? this.repository.upsertEpisode({
         id: stableId('episode', episodeKey),
         stableKey: episodeKey,
@@ -897,8 +901,9 @@ export class MemoryDream {
       const concept = conceptById.get(claim.subject_concept_id)
       if (!concept) continue
       const episodeId = claimEpisodeIds.get(claim.id)
-      // 只能挂到确实被投影出的 episode 节点上；episode 主概念不可见时 episode 节点会被跳过，
-      // 此时回退到概念节点，避免悬空父节点让 validateTreeProjection 抛错、Dream 永久卡死。
+      // 只能挂到确实被投影出的 episode 节点上。概念碰撞已由 episodeKey 纳入概念身份根治，这里
+      // 兜的是生命周期错位：dormant claim 仍在投影集(listActiveClaims 含 dormant)、而它的 episode
+      // 已 dormant 被 listActiveEpisodes 排除时，回退到概念节点，避免悬空父节点。
       const parentId = episodeId && projectedEpisodeNodeIds.has(episodeId)
         ? stableId('node', `episode:${episodeId}`)
         : stableId('node', `concept:${concept.id}`)
