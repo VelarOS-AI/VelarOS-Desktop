@@ -1,16 +1,18 @@
 /**
  * 打开项目后的工作台外框（过渡形态）：项目标识 + 关闭项目返回起手页。
  *
- * IDE surface（编辑器 / 文件树 / Git / 终端 / 运行控制台）随 desktop features/workbench 的
- * 物理迁移批装入本框；kernel-protocol 客户端接入前产品端口仍是 stub，故本框只承载项目上下文
- * 与壳级动作——它是独立应用「起手页 ↔ 工作台」路由的工作台侧挂载点。
+ * 舞台当前装配薄垂直切片（文件树 + 只读查看，产品端口链路已实通）；完整 IDE surface
+ * （编辑器 / Git / 终端 / 运行控制台）随 surface 复活批装入本框——它是独立应用
+ * 「起手页 ↔ 工作台」路由的工作台侧挂载点。
  */
 import { type ReactElement } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 
-import { Button, Empty, Text, Title } from '@velaros/ui'
+import { Button, Text, Title } from '@velaros/ui'
 
 import type { WorkbenchOpenedProject } from '../../../shared/projectHub'
+
+import { WorkbenchFilesPane } from './WorkbenchFilesPane'
 
 import './workspaceShell.css'
 
@@ -38,10 +40,7 @@ export function WorkbenchWorkspaceShell({ project }: WorkbenchWorkspaceShellProp
         </Button>
       </header>
       <main className="workbench-workspace-shell__stage">
-        <Empty
-          title="IDE surface 尚未装配"
-          description="编辑器 / 文件树 / Git / 终端随 Workbench 产品件物理迁移批装入；kernel-protocol 客户端接入后本区域成为完整工作台。"
-        />
+        <WorkbenchFilesPane projectRoot={project.path} />
       </main>
     </div>
   )

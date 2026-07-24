@@ -5,6 +5,8 @@ import { app, BrowserWindow } from 'electron'
 import { WorkbenchProjectHub } from './projects/ProjectHub'
 import { registerProjectHubIpc } from './projects/ProjectHubIpc'
 import { installProjectHubMenu } from './projects/ProjectHubMenu'
+import { registerWorkbenchFsIpc } from './workspace/WorkbenchFsIpc'
+import { WorkbenchProjectFileSystem } from './workspace/WorkbenchProjectFileSystem'
 
 /**
  * 独立 VelarOS Workbench 应用的主进程。
@@ -73,6 +75,7 @@ function createWorkbenchWindow(hub: WorkbenchProjectHub): void {
 void app.whenReady().then(() => {
   const hub = new WorkbenchProjectHub(resolveWorkbenchDataRootDir())
   registerProjectHubIpc(hub)
+  registerWorkbenchFsIpc(new WorkbenchProjectFileSystem())
   installProjectHubMenu(hub)
   createWorkbenchWindow(hub)
 

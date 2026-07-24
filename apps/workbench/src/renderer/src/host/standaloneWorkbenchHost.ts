@@ -2,18 +2,26 @@ import { AppError, Result } from '@velaros/core'
 import type { Result as ResultType } from '@velaros/core/result'
 import { installWorkbenchHost, type WorkbenchHost } from '@velaros/workbench/host'
 
+import type { WorkbenchFsCallResult } from '../../../shared/workbenchFs'
+
 /**
- * 独立 Workbench 应用的宿主适配器（占位实现）。
+ * 独立 Workbench 应用的宿主适配器（逐动词实装中）。
  *
- * Desktop 用 `installDesktopWorkbenchHost` 把 Workbench 产品端口接到 renderer IPC；独立应用在拿到
- * kernel 协议客户端之前，用这个 stub 满足 `WorkbenchHost` 契约，让产品壳可以装配并渲染。所有 Kernel
- * 调用都返回「尚未连接」错误，所有事件订阅都是 no-op；后续批次用 kernel-protocol 客户端替换本文件即可。
+ * Desktop 用 `installDesktopWorkbenchHost` 把 Workbench 产品端口接到 renderer IPC；独立应用
+ * 逐动词把端口接到自建 main 服务（当前已实装：目录列表 / 读文件，经
+ * `window.velarosWorkbenchFs` 桥）。其余 Kernel 调用仍返回「尚未连接」错误、事件订阅为
+ * no-op；kernel 依赖动词（AI 补全 / chat / flagged tasks）待 kernel-protocol 客户端接入。
  */
 const StandaloneKernelNotConnectedMessage =
   'Standalone Workbench kernel is not connected yet (Phase 3 stub host).'
 
 function notConnected<T>(): Promise<ResultType<T>> {
   return Promise.resolve(Result.fail(new AppError('UNKNOWN', StandaloneKernelNotConnectedMessage)))
+}
+
+/** main 侧错误信封 → 产品端口 Result：跨进程边界的一次性升格点。 */
+function toHostResult<T>(envelope: WorkbenchFsCallResult<T>): ResultType<T> {
+  return envelope.ok ? Result.ok(envelope.value) : Result.fail(new AppError('UNKNOWN', envelope.message))
 }
 
 function notConnectedSync<T>(): ResultType<T> {
@@ -25,8 +33,10 @@ function noopUnsubscribe(): void {}
 const standaloneWorkbenchHost: WorkbenchHost = {
   kernel: {
     project: {
-      listWorkbenchDirectory: () => notConnected(),
-      readWorkbenchFile: () => notConnected(),
+      listWorkbenchDirectory: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.listDirectory(request)),
+      readWorkbenchFile: async (request) =>
+        toHostResult(await window.velarosWorkbenchFs.readFile(request)),
       indexWorkbenchProject: () => notConnected(),
       startWorkbenchProjectAiIndex: () => notConnected(),
       getWorkbenchProjectAiIndexStatus: () => notConnected(),
