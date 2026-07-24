@@ -8,7 +8,8 @@
 import { type ReactElement } from 'react'
 import { DesktopIcon, FolderOpenIcon, type IconWeight } from '@phosphor-icons/react'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 
 export interface WorkspaceSpaceIconProps {
   space: WorkspaceSpaceKind
@@ -24,12 +25,15 @@ export function WorkspaceSpaceIcon({
   weight,
   renderBrowserIcon,
 }: WorkspaceSpaceIconProps): ReactElement {
-  switch (space) {
-    case WorkspaceSpaceKind.System:
-      return <DesktopIcon size={size} weight={weight} />
-    case WorkspaceSpaceKind.Project:
+  // 空间可组装（宪章 §2）：图标语义名是空间 descriptor 的声明轴，按 iconName 映射到具体图标资产，
+  // 不再按枚举硬分派。新空间声明 iconName 即接入；未识别名回落桌面图标（= system 默认）。
+  switch (getSpaceDescriptor(space).iconName) {
+    case 'folder-open':
       return <FolderOpenIcon size={size} weight={weight} />
-    case WorkspaceSpaceKind.Browser:
+    case 'browser':
       return renderBrowserIcon({ size })
+    case 'desktop':
+    default:
+      return <DesktopIcon size={size} weight={weight} />
   }
 }
