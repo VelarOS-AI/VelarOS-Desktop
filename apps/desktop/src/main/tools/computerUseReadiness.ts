@@ -33,6 +33,7 @@ function isDesktopPermissionsGranted(): boolean {
     const accessibilityGranted = systemPreferences.isTrustedAccessibilityClient(false)
     return screenGranted && accessibilityGranted
   } catch {
+    // arch-guard:silent-catch-ok 系统权限探测异常按就绪放行，由后续实际调用报错
     return true
   }
 }

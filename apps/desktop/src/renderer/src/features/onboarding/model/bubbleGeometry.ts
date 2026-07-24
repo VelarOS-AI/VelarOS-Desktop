@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros/core'
+
 /**
  * 引导气泡几何计算（静态 tour 与 AI 动态引导共用）：
  * 聚光灯矩形、自动选边、视口收敛与事件层挖孔 clip-path。全部纯函数。
@@ -38,7 +40,7 @@ export function unionSpotlightRects(
   rects: readonly SpotlightRect[]
 ): Nullable<SpotlightRect> {
   const visibleRects = rects.filter((rect) => rect.width > 0 && rect.height > 0)
-  if (!visibleRects.length) return null
+  if (isEmpty(visibleRects)) return null
 
   const left = Math.min(...visibleRects.map((rect) => rect.left))
   const top = Math.min(...visibleRects.map((rect) => rect.top))

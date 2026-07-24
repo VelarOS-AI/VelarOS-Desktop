@@ -134,4 +134,4 @@ class GitCommandRunner {
   }
 }
 
-export { GitCommandRunner, GitCommandRunner as WorkspaceGitCommandRunner }
+export { GitCommandRunner }

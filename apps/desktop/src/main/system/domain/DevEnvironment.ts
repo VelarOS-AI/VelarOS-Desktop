@@ -375,4 +375,4 @@ class DevEnvironmentAnalyzer {
   }
 }
 
-export { DevEnvironmentAnalyzer, DevEnvironmentAnalyzer as SystemDevEnvironmentAnalyzer }
+export { DevEnvironmentAnalyzer }

@@ -495,6 +495,7 @@ class WorkspaceCrewRuntime {
         })
         this.settleEnvelope(envelope.envelopeId, result)
       } catch (error) {
+        // arch-guard:silent-catch-ok 错误已折入 envelope 失败结果回投递方，非静默
         this.settleEnvelope(
           envelope.envelopeId,
           createWorkspaceEnvelopeResult({

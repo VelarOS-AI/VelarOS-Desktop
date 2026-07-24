@@ -25,6 +25,7 @@ function defaultPackageResolver(specifier: string): Nullable<string> {
   try {
     return require.resolve(specifier)
   } catch {
+    // arch-guard:silent-catch-ok require.resolve 未命中即包不存在，null 是探测结果
     return null
   }
 }
@@ -143,6 +144,7 @@ class CodeGraphBinaryResolver {
     try {
       return resolver.resolve(`${packageName}/package.json`)
     } catch {
+      // arch-guard:silent-catch-ok resolver 未命中即包不存在，null 是探测结果
       return null
     }
   }

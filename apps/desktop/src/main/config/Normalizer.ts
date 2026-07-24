@@ -428,9 +428,7 @@ class ConfigNormalizer {
   }
 
   /** provider 可以是 auto/chat-config，也可以是具体 provider id。 */
-  private normalizeTeamModelProviderTarget(
-    value: string | undefined
-  ): Nullable<TeamModelProviderTarget> {
+  private normalizeTeamModelProviderTarget(value?: string): Nullable<TeamModelProviderTarget> {
     if (value === 'auto' || value === 'chat-config') return value
 
     return this.normalizeProviderId(value)
@@ -514,7 +512,7 @@ class ConfigNormalizer {
   /** 归一化单个 provider runtime 配置。 */
   private normalizeProviderRuntimeConfig(
     fallback: AgentProviderRuntimeConfig,
-    input: PersistedProviderRuntimeConfigInput | undefined,
+    input: LooseOptional<PersistedProviderRuntimeConfigInput>,
     chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>
   ): AgentProviderRuntimeConfig {
     const baseConfig = this.applyApiKeyFallback({

@@ -218,4 +218,4 @@ class DirectoryListing {
   }
 }
 
-export { DirectoryListing, DirectoryListing as WorkbenchDirectoryListingService }
+export { DirectoryListing }

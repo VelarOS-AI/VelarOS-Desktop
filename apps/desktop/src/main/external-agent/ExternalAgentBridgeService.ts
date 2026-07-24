@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 
 import { type RawData, WebSocket, WebSocketServer } from 'ws'
 
-import { isNonBlankString, isNumber,isPlainObject, isString, Log, toNullable } from '@velaros/core'
+import { isNonBlankString, isNumber, isPlainObject, isPresent, isString, Log, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ExternalAgentBridgeAppEdition,
@@ -98,37 +98,29 @@ interface ProviderOwnedSurfaceRuntime {
   lastSeenAt: number
 }
 
+/** 扩展→宿主配对请求的线格式（外部输入，字段一律 unknown，逐字段经守卫收窄后才可信）。 */
 interface ExtensionPairRequest {
-  code: string
-  provider: string
-  tabUrl: string
-  modelLabel?: string
+  code?: unknown
+  provider?: unknown
+  tabUrl?: unknown
+  modelLabel?: unknown
   capabilities?: unknown
   providerSnapshot?: unknown
 }
 
+/** 扩展→宿主事件的线格式（外部输入，字段一律 unknown，消费点经 requireBridgeString 等守卫收窄）。 */
 interface ExtensionEvent {
-  type:
-    | 'heartbeat'
-    | 'page_state'
-    | 'provider_snapshot'
-    | 'provider_workspace_catalog'
-    | 'provider_project_workspace_pick'
-    | 'provider_surface_prepare'
-    | 'provider_surface_state'
-    | 'provider_surface_transcript'
-    | 'provider_surface_tool_call'
-    | 'provider_surface_release'
-  tabUrl?: string
-  modelLabel?: string
+  type?: unknown
+  tabUrl?: unknown
+  modelLabel?: unknown
   snapshot?: unknown
   event?: unknown
-  correlationId?: string
-  surfaceId?: string
-  workspaceBindingId?: string | null
-  providerConversationId?: string | null
-  providerParentMessageId?: string | null
-  contractAcknowledged?: boolean
+  correlationId?: unknown
+  surfaceId?: unknown
+  workspaceBindingId?: unknown
+  providerConversationId?: unknown
+  providerParentMessageId?: unknown
+  contractAcknowledged?: unknown
   phase?: unknown
   message?: unknown
   error?: unknown
@@ -207,12 +199,13 @@ function remoteSessionTitle(
 }
 
 function boundedRemoteToolValue(value: unknown): unknown {
-  if (value == null) return null
+  if (!isPresent(value)) return null
   try {
     const serialized = JSON.stringify(value)
     if (serialized.length <= MaxRemoteToolValueChars) return JSON.parse(serialized)
     return { truncated: true, preview: serialized.slice(0, MaxRemoteToolValueChars) }
   } catch {
+    // arch-guard:silent-catch-ok 不可序列化的远端工具值退回字符串预览，属有界降级
     return String(value).slice(0, MaxRemoteToolValueChars)
   }
 }
@@ -717,7 +710,7 @@ export class ExternalAgentBridgeService {
       throw new AppError('UNAVAILABLE', '当前账号或本地插件未启用网页 Agent 桥。')
     }
     await this.options.authorizeAccess?.()
-    const request = body as unknown as ExtensionPairRequest
+    const request: ExtensionPairRequest = body
     if (this.pairingBlockedUntil > Date.now()) {
       throw new AppError('PERMISSION', '配对尝试过于频繁，请稍后再试。')
     }
@@ -755,7 +748,7 @@ export class ExternalAgentBridgeService {
       appEdition: toNullable(this.options.appEdition),
       capabilities: normalizeWebConversationProviderCapabilities(request.capabilities),
       tabUrl: tabUrl.toString(),
-      modelLabel: toNullable(request.modelLabel?.trim()),
+      modelLabel: isString(request.modelLabel) ? toNullable(request.modelLabel.trim()) : null,
       providerSnapshot: normalizeWebConversationProviderSnapshot(
         request.providerSnapshot,
         request.provider.trim()
@@ -796,7 +789,7 @@ export class ExternalAgentBridgeService {
     device: BridgeDeviceRuntime,
     raw: Record<string, unknown>
   ): Promise<void> {
-    const event = raw as unknown as ExtensionEvent
+    const event: ExtensionEvent = raw
     device.public.lastSeenAt = Date.now()
     if (event.type === 'heartbeat') return
     if (event.type === 'page_state') {
@@ -1338,8 +1331,3 @@ export class ExternalAgentBridgeService {
   }
 }
 
-export {
-  BridgePortEnd as ExternalAgentBridgePortEnd,
-  BridgePortStart as ExternalAgentBridgePortStart,
-  BridgeTransportProtocolVersion as ExternalAgentBridgeTransportProtocolVersion,
-}

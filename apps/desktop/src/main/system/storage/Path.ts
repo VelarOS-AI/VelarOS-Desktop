@@ -43,4 +43,4 @@ class SystemPaths {
   }
 }
 
-export { SystemPaths as SystemPathHelper, SystemPaths }
+export { SystemPaths }

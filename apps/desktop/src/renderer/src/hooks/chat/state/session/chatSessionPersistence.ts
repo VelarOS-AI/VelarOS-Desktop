@@ -11,7 +11,7 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
-import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue,optionalWhen, toNullable } from '@velaros/core'
+import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue, numberOrNull, optionalWhen, toNullable } from '@velaros/core'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -33,6 +33,7 @@ import {
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
+import { normalizeWorkspaceCrewArtifactRefs } from '../../runtime/ipc/chatWorkspaceCrewProjection.pure'
 import type {
   ChatFolder,
   ChatFolderSurfaceScope,
@@ -573,21 +574,13 @@ function normalizeRestoredHandoffSuggestion(
     compactionGenerations: isNumber(source.compactionGenerations)
       ? Math.max(0, Math.floor(source.compactionGenerations))
       : 0,
-    lastCompactionSourceCount: isNumber(source.lastCompactionSourceCount)
-      ? source.lastCompactionSourceCount
-      : null,
-    lastCompactionAfterPercent: isNumber(source.lastCompactionAfterPercent)
-      ? source.lastCompactionAfterPercent
-      : null,
+    lastCompactionSourceCount: numberOrNull(source.lastCompactionSourceCount),
+    lastCompactionAfterPercent: numberOrNull(source.lastCompactionAfterPercent),
     runwaySamples: isArray(source.runwaySamples)
       ? source.runwaySamples.filter((value): value is number => isNumber(value)).slice(-8)
       : [],
-    snoozedAtGenerations: isNumber(source.snoozedAtGenerations)
-      ? source.snoozedAtGenerations
-      : null,
-    snoozedAtMessageCount: isNumber(source.snoozedAtMessageCount)
-      ? source.snoozedAtMessageCount
-      : null,
+    snoozedAtGenerations: numberOrNull(source.snoozedAtGenerations),
+    snoozedAtMessageCount: numberOrNull(source.snoozedAtMessageCount),
     armedCardId: null,
     handedOffToFolderId: isNonBlankString(source.handedOffToFolderId)
       ? source.handedOffToFolderId
@@ -887,14 +880,16 @@ const WorkspaceCrewActiveEnvelopeStatuses = new Set<ChatWorkspaceCrewEnvelopeSta
   'running',
 ])
 
-function normalizeWorkspaceCrewRunStatus(value: unknown): Nullable<ChatWorkspaceCrewRunStatus> {
+/** restore 语义变体：活跃态一律折叠为 interrupted（与实时投影版不同义，故不同名）。 */
+function normalizeRestoredWorkspaceCrewRunStatus(value: unknown): Nullable<ChatWorkspaceCrewRunStatus> {
   if (!isString(value)) return null
   const status = value as ChatWorkspaceCrewRunStatus
   if (!WorkspaceCrewRunStatuses.has(status)) return null
   return WorkspaceCrewActiveRunStatuses.has(status) ? 'interrupted' : status
 }
 
-function normalizeWorkspaceCrewEnvelopeStatus(
+/** restore 语义变体：在途 envelope 一律折叠为 cancelled（与实时投影版不同义，故不同名）。 */
+function normalizeRestoredWorkspaceCrewEnvelopeStatus(
   value: unknown
 ): Nullable<ChatWorkspaceCrewEnvelopeStatus> {
   if (!isPresent(value)) return null
@@ -902,36 +897,6 @@ function normalizeWorkspaceCrewEnvelopeStatus(
   const status = value as ChatWorkspaceCrewEnvelopeStatus
   if (!WorkspaceCrewEnvelopeStatuses.has(status)) return null
   return WorkspaceCrewActiveEnvelopeStatuses.has(status) ? 'cancelled' : status
-}
-
-function normalizeWorkspaceCrewSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
-  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
-  return resolveWorkspaceSpaceKind(value)
-}
-
-function normalizeWorkspaceCrewArtifactRefs(
-  value: unknown
-): ChatWorkspaceCrewAgentRunRecord['artifactRefs'] {
-  if (!isArray(value)) return []
-  return value.flatMap((entry) => {
-    if (!entry || !isObject(entry)) return []
-    const record = entry as Record<string, unknown>
-    if (
-      !isString(record.artifactId) ||
-      !isString(record.kind) ||
-      !isString(record.label) ||
-      !isString(record.ref)
-    )
-      return []
-    return [
-      {
-        artifactId: record.artifactId,
-        kind: record.kind,
-        label: record.label,
-        ref: record.ref,
-      },
-    ]
-  })
 }
 
 type StoredCrewRunInput = Record<string, unknown>
@@ -958,7 +923,8 @@ type StoredCrewRunRefs = Pick<
 function normalizeStoredCrewRunIdentity(
   record: StoredCrewRunInput
 ): Nullable<StoredCrewRunIdentity> {
-  const spaceKind = normalizeWorkspaceCrewSpaceKind(record.spaceKind)
+  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
+  const spaceKind = resolveWorkspaceSpaceKind(record.spaceKind)
   if (
     !isString(record.runId) ||
     !isString(record.parentCrewSessionId) ||
@@ -985,12 +951,12 @@ function normalizeStoredCrewRunIdentity(
 function normalizeStoredCrewRunLifecycle(
   record: StoredCrewRunInput
 ): Nullable<StoredCrewRunLifecycle> {
-  const runStatus = normalizeWorkspaceCrewRunStatus(record.runStatus)
+  const runStatus = normalizeRestoredWorkspaceCrewRunStatus(record.runStatus)
   if (!runStatus || !isNumber(record.createdAt) || !isNumber(record.updatedAt)) return null
 
   return {
     runStatus,
-    lastEnvelopeStatus: normalizeWorkspaceCrewEnvelopeStatus(record.lastEnvelopeStatus),
+    lastEnvelopeStatus: normalizeRestoredWorkspaceCrewEnvelopeStatus(record.lastEnvelopeStatus),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
@@ -1946,12 +1912,6 @@ export function rewindSessionWorkspaceContextBeforeMessage(
 ): Nullable<RewindSessionBeforeMessageResult> {
   // 成员即会话：直接对该成员会话回退（不再有容器内 context 维度）。
   return rewindSessionBeforeMessage(session, messageId, now)
-}
-
-/** @deprecated 容器内 context 选择已坍缩为 folder 成员 create/select；保留 options 形状给 browser 调用方。 */
-export interface SelectOrCreateSessionBrowserWorkspaceContextOptions {
-  url?: LooseOptional<string>
-  forceNew?: boolean
 }
 
 /** 扁平会话快照：剥离内联 messages 等大字段。 */

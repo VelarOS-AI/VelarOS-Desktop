@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { isBlank, isBoolean, isEmpty,isFiniteNumber, isObject, isPresent, isString, Log, optionalWhen, toOptional } from '@velaros/core'
+import { isArray, isBlank, isBoolean, isEmpty, isFiniteNumber, isObject, isPresent, isString, Log, optionalWhen, toOptional } from '@velaros/core'
 import {
   normalizeHajimiReasoningLevel,
   normalizeHajimiRunProfile,
@@ -140,7 +140,7 @@ function firstNonBlankString(args: Record<string, unknown>, ...names: string[]):
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {
-  return isBoolean(value) ? value : undefined
+  return optionalWhen(isBoolean, value)
 }
 
 function buildTaskConfig(args: Record<string, unknown>): VelarHookSendTaskConfig | undefined {
@@ -152,15 +152,15 @@ function buildTaskConfig(args: Record<string, unknown>): VelarHookSendTaskConfig
   const goalMode = optionalBoolean(firstArgument(args, 'goalMode', 'goal_mode'))
   const pureChatMode = optionalBoolean(firstArgument(args, 'pureChatMode', 'pure_chat_mode'))
   const config: VelarHookSendTaskConfig = {
-    ...(Array.isArray(rawPromptFeatures) || isString(rawPromptFeatures)
+    ...(isArray(rawPromptFeatures) || isString(rawPromptFeatures)
       ? { promptFeatures: normalizeHajimiTaskPromptFeatures(rawPromptFeatures) }
       : {}),
-    ...(runProfile ? { runProfile } : {}),
-    ...(reasoningLevel ? { reasoningLevel } : {}),
-    ...(isBoolean(goalMode) ? { goalMode } : {}),
-    ...(isBoolean(pureChatMode) ? { pureChatMode } : {}),
+    runProfile: toOptional(runProfile),
+    reasoningLevel: toOptional(reasoningLevel),
+    goalMode: optionalWhen(isBoolean, goalMode),
+    pureChatMode: optionalWhen(isBoolean, pureChatMode),
   }
-  return Object.keys(config).length ? config : undefined
+  return !isEmpty(Object.keys(config)) ? config : undefined
 }
 
 function buildScheduledTaskSchedule(

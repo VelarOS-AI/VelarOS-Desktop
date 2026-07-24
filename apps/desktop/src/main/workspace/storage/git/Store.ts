@@ -64,6 +64,7 @@ class GitStore {
       const branch = (await this.gitCommandRunner.runGit(['rev-parse', '--abbrev-ref', 'HEAD'])).trim()
       return branch === 'HEAD' ? null : branch
     } catch {
+      // arch-guard:silent-catch-ok 非 git 仓库或 detached 探测失败按无分支处理
       return null
     }
   }
@@ -435,4 +436,4 @@ class GitStore {
     return Math.min(Math.max(Math.floor(limit ?? DEFAULT_GIT_LOG_LIMIT), 1), MAX_GIT_LOG_LIMIT)
   }
 }
-export { GitStore, GitStore as WorkspaceGitStore }
+export { GitStore }

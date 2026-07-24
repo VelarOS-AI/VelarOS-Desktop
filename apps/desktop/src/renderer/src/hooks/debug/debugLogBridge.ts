@@ -1,4 +1,4 @@
-import { isString, Log,optionalWhen } from '@velaros/core'
+import { isEmpty, isString, Log, optionalWhen } from '@velaros/core'
 import type { LogRecord } from '@velaros/core/logger'
 import { createCallbackTransport } from '@velaros/core/logger'
 
@@ -30,6 +30,7 @@ function safeStringify(value: unknown): string {
   try {
     return JSON.stringify(value)
   } catch {
+    // arch-guard:silent-catch-ok 不可序列化日志值退回 String 表示
     return String(value)
   }
 }
@@ -55,7 +56,7 @@ function formatLogRecord(record: LogRecord, index: number): DebugLogPanelRecord 
     scope: record.scope,
     level: record.level,
     message: record.message,
-    detail: detailParts.length ? detailParts.join('\n') : undefined,
+    detail: !isEmpty(detailParts) ? detailParts.join('\n') : undefined,
   }
 }
 

@@ -704,7 +704,7 @@ export function buildStructuredDebugDownloadPackage({
   consoleEntries,
   logRecords,
 }: StructuredDebugDownloadPackageInput): StructuredDebugDownloadPackage {
-  const runtime = snapshot.runtime as unknown as Record<string, unknown>
+  const runtime = snapshot.runtime
   const executionGraph = nullableDebugValue(snapshot.executionGraph)
   const rawProviderTurns = snapshot.turnContexts.map(buildStructuredDebugProviderTurn)
   const providerTurns = rawProviderTurns.map((turnContext) => redact(turnContext))

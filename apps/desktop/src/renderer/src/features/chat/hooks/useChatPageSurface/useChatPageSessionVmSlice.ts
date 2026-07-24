@@ -10,7 +10,7 @@
 import { useEffect, useMemo } from 'react'
 
 import type { ChatInputSkillDetailHandler } from '@velaros/conversation-ui/composer'
-import { optionalWhenLazy, toNullable } from '@velaros/core'
+import { isEmpty, optionalWhenLazy, toNullable } from '@velaros/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -99,7 +99,7 @@ export function useChatPageSessionVmSlice({
   })
   const conversationQueuedMessages = useMemo(
     () =>
-      composer.preflightDecisionMessages.length
+      !isEmpty(composer.preflightDecisionMessages)
         ? [...chat.chatRuntime.queuedMessages, ...composer.preflightDecisionMessages]
         : chat.chatRuntime.queuedMessages,
     [chat.chatRuntime.queuedMessages, composer.preflightDecisionMessages]

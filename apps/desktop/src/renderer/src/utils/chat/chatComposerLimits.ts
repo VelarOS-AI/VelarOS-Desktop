@@ -1,7 +1,6 @@
 import type { MessageKey } from '@/i18n'
 
 export const ChatComposerInputMaxChars = 60_000
-export const ChatComposerInputWarningChars = Math.floor(ChatComposerInputMaxChars * 0.9)
 export const ChatComposerRequestTextMaxChars = 140_000
 export const ChatComposerImageMaxBytesPerFile = 10 * 1024 * 1024
 export const ChatComposerImageMaxBytesTotal = 20 * 1024 * 1024

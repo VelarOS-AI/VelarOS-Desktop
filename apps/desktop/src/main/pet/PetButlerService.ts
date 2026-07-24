@@ -16,7 +16,7 @@ import type { ModelMessage } from 'ai'
 
 import type { SoloExecutionService } from '@velaros/agent-runtime'
 import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isBlank,Log } from '@velaros/core'
+import { isBlank, isEmpty, Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { PetChatReplyEvent, PetChatSendRequest, PetChatSendResult } from '@velaros/ipc'
@@ -213,7 +213,7 @@ export class PetButlerService {
 
   /** 空闲超过窗口期：整段对话过期，先沉淀再清空。 */
   private expireWindowIfIdle(): void {
-    if (!this.window.length) return
+    if (isEmpty(this.window)) return
     if (Date.now() - this.lastActiveAt < WindowIdleMs) return
     this.distillDroppedTurns(this.window)
     this.window = []
@@ -231,7 +231,7 @@ export class PetButlerService {
     while (this.window.length > 2 && totalChars() > MaxWindowChars) {
       dropped.push(...this.window.splice(0, 2))
     }
-    if (dropped.length) this.distillDroppedTurns(dropped)
+    if (!isEmpty(dropped)) this.distillDroppedTurns(dropped)
   }
 
   /**
@@ -239,7 +239,7 @@ export class PetButlerService {
    * 跨项目/浏览器空间都该能召回）。语义提炼交给 MemoryDream，写入失败只丢不阻塞。
    */
   private distillDroppedTurns(turns: PetButlerTurn[]): void {
-    if (!turns.length) return
+    if (isEmpty(turns)) return
     if (!this.deps.isMemoryEnabled()) return
 
     const transcript = turns

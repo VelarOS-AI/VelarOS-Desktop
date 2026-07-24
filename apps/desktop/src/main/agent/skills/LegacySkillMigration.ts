@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { SkillFileStore } from '@velaros/agent-runtime'
+import { isArray } from '@velaros/core'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../../storage/core/PathService'
@@ -19,11 +20,12 @@ function migrateLegacyConfigSkills(store: SkillFileStore): void {
       readFileSync(join(storagePathService.getConfigDir(), 'settings.json'), 'utf8')
     )
   } catch {
+    // arch-guard:silent-catch-ok 旧 settings.json 缺席/损坏即无可迁移项，静默跳过是迁移语义
     return
   }
 
   const entries = asRecord(asRecord(asRecord(parsed)?.system)?.skills)?.entries
-  if (!Array.isArray(entries) || entries.length === 0) return
+  if (!isArray(entries) || entries.length === 0) return
 
   store.migrateLegacyEntries(entries.map((entry) => asRecord(entry) ?? {}))
 }

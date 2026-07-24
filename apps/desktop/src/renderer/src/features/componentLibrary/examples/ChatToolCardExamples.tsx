@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
+import { toOptional } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
@@ -181,7 +182,7 @@ export function GoalToolCardExample(): ReactElement {
     toolCallId: `goal-${status}`,
     toolName: 'create_goal',
     args: { objective, status },
-    ...(error ? { error } : {}),
+    error: toOptional(error),
   })
 
   return (

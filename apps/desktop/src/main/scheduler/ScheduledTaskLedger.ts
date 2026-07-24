@@ -1,4 +1,4 @@
-import { isString } from '@velaros/core'
+import { isEmpty, isString } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   ScheduledTask,
@@ -61,11 +61,11 @@ export function buildScheduledTaskLedgerPromptContext(
   const recentRunRecords = extractRunRecords(content).slice(0, options.maxRunRecords ?? 3)
   const sections = [
     currentState ? `${CurrentStateHeading}\n${currentState}` : null,
-    recentRunRecords.length > 0
+    !isEmpty(recentRunRecords)
       ? `## 最近运行记录\n${recentRunRecords.join('\n\n')}`
       : null,
   ].filter((section): section is string => !!section)
-  if (sections.length === 0) return null
+  if (isEmpty(sections)) return null
 
   return truncateText(sections.join('\n\n'), options.maxChars ?? MaxLedgerPromptChars)
 }

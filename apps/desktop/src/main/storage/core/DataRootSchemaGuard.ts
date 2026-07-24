@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
+import { isNumber, isString, stringifyPretty } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 
 import { storagePathService } from './PathService'
@@ -142,7 +143,7 @@ class DataRootSchemaGuard {
     try {
       const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
       const generation = parsed.generation
-      if (typeof generation !== 'number' || !Number.isInteger(generation) || generation < 1) {
+      if (!isNumber(generation) || !Number.isInteger(generation) || generation < 1) {
         // 标记存在但代际号不可解析：无法判定数据格式，按损坏保守拒写。
         this.log.warn('data root schema generation unparseable, treating as incompatible', { path })
         return { kind: 'corrupt' }
@@ -152,7 +153,7 @@ class DataRootSchemaGuard {
         record: {
           generation,
           writerVersion:
-            typeof parsed.writerVersion === 'string' ? parsed.writerVersion : 'unknown',
+            isString(parsed.writerVersion) ? parsed.writerVersion : 'unknown',
         },
       }
     } catch (error) {
@@ -166,7 +167,7 @@ class DataRootSchemaGuard {
   private writeGenerationFile(record: SchemaGenerationRecord): void {
     writeFileSync(
       this.resolveGenerationFilePath(),
-      `${JSON.stringify(record, null, 2)}\n`,
+      `${stringifyPretty(record)}\n`,
       'utf8'
     )
   }
@@ -176,6 +177,7 @@ function safeAppVersion(): string {
   try {
     return app.getVersion()
   } catch {
+    // arch-guard:silent-catch-ok app.getVersion 在早期启动阶段可能不可用，unknown 是显式缺省
     return 'unknown'
   }
 }

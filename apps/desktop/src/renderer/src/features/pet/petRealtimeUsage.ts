@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { isFiniteNumber, isObject, isPresent,isString } from '@velaros/core'
+import { isArray, isFiniteNumber, isObject, isPresent, isString, optionalWhen } from '@velaros/core'
 import type { ChatProviderId, StreamUsageTelemetryPayload } from '@velaros/core/types'
 
 import type { PetRealtimeUsage } from './petRealtimeTransport'
@@ -49,7 +49,7 @@ function parseStoredRecord(value: unknown): Nullable<StoredPetRealtimeUsage> {
   if (totalTokens <= 0) return null
   return {
     id: record.id,
-    accountId: isString(record.accountId) ? record.accountId : undefined,
+    accountId: optionalWhen(isString, record.accountId),
     provider: record.provider as ChatProviderId,
     model: record.model,
     inputTokens,
@@ -65,7 +65,7 @@ function readStoredUsage(): StoredPetRealtimeUsage[] {
     const raw = window.localStorage.getItem(PetRealtimeUsageStorageKey)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    if (!isArray(parsed)) return []
     const minimumTimestamp = Date.now() - MaxRecordAgeMs
     return parsed
       .map(parseStoredRecord)

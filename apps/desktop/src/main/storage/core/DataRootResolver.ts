@@ -1,5 +1,7 @@
 import { resolve } from 'node:path'
 
+import { isString } from '@velaros/core'
+
 /**
  * 数据根解析器（零 Electron）。
  *
@@ -60,8 +62,8 @@ function readDataRootFlag(argv: readonly string[]): Nullable<string> {
 }
 
 /** 外部 API 交界的缺省归一：undefined / 空白 → null，否则去空白。 */
-function trimToNull(value: string | undefined): Nullable<string> {
-  if (typeof value !== 'string') return null
+function trimToNull(value: LooseOptional<string>): Nullable<string> {
+  if (!isString(value)) return null
   const trimmed = value.trim()
   return trimmed ? trimmed : null
 }

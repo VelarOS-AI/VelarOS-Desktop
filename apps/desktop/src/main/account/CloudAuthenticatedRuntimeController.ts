@@ -95,6 +95,7 @@ export class CloudAuthenticatedRuntimeController {
         this.#options.onError?.(error)
       })
     } catch (error) {
+      // arch-guard:silent-catch-ok 错误已经 onError 回调上报宿主
       this.#options.onError?.(error)
       return Promise.resolve()
     }

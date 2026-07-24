@@ -69,4 +69,3 @@ class WorkspaceToolContext {
 
 export { WorkspaceToolContext }
 export type { BuildWorkspaceToolContextArgs }
-export { WorkspaceToolContext as AgentWorkspaceToolContextHelper }

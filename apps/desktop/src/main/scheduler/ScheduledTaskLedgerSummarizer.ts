@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { isBlank,Log } from '@velaros/core'
+import { isBlank,Log, toOptional } from '@velaros/core'
 import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
@@ -56,8 +56,8 @@ export class ScheduledTaskModelLedgerSummarizer implements ScheduledTaskLedgerSu
       this.configService.chatConfig,
       this.configService.systemConfig,
       {
-        provider: input.task.provider ?? undefined,
-        model: input.task.model ?? undefined,
+        provider: toOptional(input.task.provider),
+        model: input.task.model,
       }
     )
     if (isBlank(chatConfig.provider) || isBlank(chatConfig.model)) {

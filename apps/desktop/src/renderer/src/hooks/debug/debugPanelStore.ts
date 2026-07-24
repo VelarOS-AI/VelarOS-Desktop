@@ -108,6 +108,7 @@ function readStoredState(scopeKey: string = DEFAULT_DEBUG_PANEL_SCOPE_KEY): Debu
       moduleFilter: normalizeDebugModuleFilter(parsed.moduleFilter ?? 'runtime'),
     }
   } catch {
+    // arch-guard:silent-catch-ok sessionStorage 状态损坏退回默认面板状态
     return { ...defaultState }
   }
 }
@@ -116,7 +117,7 @@ function writeStoredState(scopeKey: string, next: DebugPanelStoreState): void {
   try {
     sessionStorage.setItem(getScopedStorageKey(scopeKey), JSON.stringify(next))
   } catch {
-    // 测试或受限环境里 sessionStorage 可能不可用。
+    // arch-guard:silent-catch-ok 测试或受限环境里 sessionStorage 可能不可用。
   }
 }
 
@@ -235,13 +236,6 @@ export function setDebugModuleFilter(
   scope?: DebugPanelStoreScopeInput
 ): void {
   setDebugActiveModule(resolveDebugActiveModule(normalizeDebugModuleFilter(moduleFilter)), scope)
-}
-
-export function resetDebugPanelStore(scope?: DebugPanelStoreScopeInput): void {
-  const scopeKey = normalizeDebugPanelScopeKey(scope)
-  states.set(scopeKey, { ...defaultState })
-  writeStoredState(scopeKey, { ...defaultState })
-  emit()
 }
 
 function subscribe(listener: () => void): () => void {

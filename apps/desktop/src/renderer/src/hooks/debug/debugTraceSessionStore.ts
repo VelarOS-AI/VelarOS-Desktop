@@ -1,5 +1,5 @@
 import { isFalse, trimmedStringOrEmpty } from '@velaros/core'
-import { createChatStreamScopeKey, readChatStreamSourceSessionId } from '@velaros/core/chat-stream'
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 
 import { notifyDebugTracePersistence } from './debugTracePersistence'
 import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
@@ -134,14 +134,3 @@ export function subscribeDebugTraceStore(listener: () => void): () => void {
   }
 }
 
-export function clearDebugTraceStoreForSession(sessionId: string): void {
-  const normalizedSessionId = sessionId.trim()
-  if (!normalizedSessionId) return
-
-  for (const key of sessions.keys()) {
-    if (readChatStreamSourceSessionId(key) === normalizedSessionId) {
-      sessions.delete(key)
-    }
-  }
-  emit()
-}

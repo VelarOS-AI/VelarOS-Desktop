@@ -286,7 +286,7 @@ function createDesktopHookSessionAdapters(
         sessionId,
         approved: command.approved,
         rejectionMessage: toOptional(normalizeHookText(command.rejectionMessage)),
-        userActionCardResults: userActionCardResults.length ? userActionCardResults : undefined,
+        userActionCardResults: !isEmpty(userActionCardResults) ? userActionCardResults : undefined,
       })
       return {
         resolved: true,

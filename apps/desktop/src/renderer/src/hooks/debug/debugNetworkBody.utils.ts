@@ -1,4 +1,4 @@
-import { isString } from '@velaros/core'
+import { isPresent, isString, stringifyPretty } from '@velaros/core'
 const MAX_BODY_CHARS = 64 * 1024
 
 export function headersToRecord(headers: Headers): Record<string, string> {
@@ -24,12 +24,13 @@ export function parseUrlParts(url: string): {
       searchParams,
     }
   } catch {
+    // arch-guard:silent-catch-ok URL 解析失败退回原文与空参数，调试展示兜底
     return { pathname: url, searchParams: {} }
   }
 }
 
 export async function readTextBodyPreview(
-  source: Response | Request | null | undefined
+  source: LooseOptional<Response | Request>
 ): Promise<{
   text: Nullable<string>
   truncated: boolean
@@ -54,9 +55,9 @@ export async function readTextBodyPreview(
 
     if (contentType?.includes('json') && !truncated) {
       try {
-        text = JSON.stringify(JSON.parse(rawText), null, 2)
+        text = stringifyPretty(JSON.parse(rawText))
       } catch {
-        // Keep raw text when JSON parsing fails.
+        // arch-guard:silent-catch-ok JSON 解析失败时保留原始文本展示。
       }
     }
 
@@ -72,9 +73,9 @@ export async function readTextBodyPreview(
 }
 
 export async function readInitBodyPreview(
-  body: BodyInit | null | undefined
+  body: LooseOptional<BodyInit>
 ): Promise<{ text: Nullable<string>; truncated: boolean }> {
-  if (body == null) return { text: null, truncated: false }
+  if (!isPresent(body)) return { text: null, truncated: false }
 
   if (isString(body)) {
     if (body.length <= MAX_BODY_CHARS) return { text: body, truncated: false }
@@ -106,5 +107,5 @@ export async function readInitBodyPreview(
 export function mergeHeaderRecords(
   ...records: Array<Record<string, string> | undefined>
 ): Record<string, string> {
-  return Object.assign({}, ...records.filter(Boolean))
+  return Object.assign({}, ...records.filter((record) => !!record))
 }

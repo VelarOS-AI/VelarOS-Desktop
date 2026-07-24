@@ -72,13 +72,6 @@ export function hasStaleStreamClaim(
   return !session.isStreaming || !ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)
 }
 
-export function shouldStartPreparedChatExecution(
-  session: Nullable<Pick<ChatSession, 'isStreaming' | 'runtime'>>,
-  wasUserAborted: boolean
-): boolean {
-  return !!session && !wasUserAborted && !hasStaleStreamClaim(session)
-}
-
 export function hasStaleUserAbortForFreshSend(
   session: Pick<ChatSession, 'isStreaming' | 'runtime'>,
   wasUserAborted: boolean

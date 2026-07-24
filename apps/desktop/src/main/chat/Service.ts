@@ -413,7 +413,7 @@ class ChatService {
       ...status,
       found: resolved.found,
       sessionId: resolved.sessionId,
-      ...(pendingConfirmation ? { pendingConfirmation } : {}),
+      pendingConfirmation: toOptional(pendingConfirmation),
     }
   }
 
@@ -807,7 +807,9 @@ class ChatService {
       return
     }
     const snapshot = chatSessionRecordToProjectionSnapshot(session)
-    void assembler.verifyRead(entry.sessionId, snapshot).catch(() => undefined)
+    void assembler
+      .verifyRead(entry.sessionId, snapshot)
+      .catch(() => undefined /* arch-guard:silent-catch-ok verifyRead 自诺恒不抛且内部已记日志与遥测，此处仅兜住意外 rejection 防未处理告警 */)
   }
 
   /** 异步整表保存 folder 注册表。 */

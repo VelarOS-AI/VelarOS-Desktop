@@ -27,14 +27,17 @@ import {
   selectWorkspaceCrewDebugScopeForSession,
   subscribeWorkspaceCrewDebugScopeSelection,
 } from '@/features/chat/crew-debug/crewDebugSelectionStore'
-import type { CrewDebugSnapshot } from '@/features/chat/crew-debug/crewDebugTypes'
+import {
+  type CrewDebugSnapshot,
+  isCrewDebugSnapshot,
+} from '@/features/chat/crew-debug/crewDebugTypes'
 import { filterCrewDebugSnapshotForWorkspaceRoot } from '@/features/chat/crew-debug/filterCrewDebugSnapshotForWorkspace.pure'
 
 export type { ActiveContextGovernanceApplyData }
 
 export interface ChatDebugPaneModel {
   retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>
-  workspaceCrewDebugSnapshot: Nullable<Record<string, unknown>>
+  workspaceCrewDebugSnapshot: Nullable<CrewDebugSnapshot>
   selectedWorkspaceCrewDebugScope: ChatWorkspaceCrewDebugScope
   selectWorkspaceCrewDebugScope: (scope: ChatWorkspaceCrewDebugScope) => void
   stoppingWorkspaceCrewInstanceIds: string[]
@@ -65,7 +68,7 @@ export function useChatDebugPaneModel({
   const [retrievalIndexDiagnostics, setRetrievalIndexDiagnostics] =
     useState<Nullable<ChatContextRetrievalIndexDiagnostics>>(null)
   const [workspaceCrewDebugSnapshot, setWorkspaceCrewDebugSnapshot] =
-    useState<Nullable<Record<string, unknown>>>(null)
+    useState<Nullable<CrewDebugSnapshot>>(null)
   const [selectedWorkspaceCrewDebugScope, setSelectedWorkspaceCrewDebugScope] =
     useState<ChatWorkspaceCrewDebugScope>(() =>
       getSelectedWorkspaceCrewDebugScope(sessionId)
@@ -87,12 +90,9 @@ export function useChatDebugPaneModel({
     return { workspaceRoot: normalizedWorkspaceRoot }
   }, [workspaceRoot])
   const scopeWorkspaceCrewDebugSnapshot = useCallback(
-    (snapshot: Nullable<Record<string, unknown>>): Nullable<Record<string, unknown>> => {
-      if (!snapshot) return null
-      return filterCrewDebugSnapshotForWorkspaceRoot(
-        snapshot as unknown as CrewDebugSnapshot,
-        workspaceRoot
-      ) as unknown as Record<string, unknown>
+    (snapshot: Nullable<Record<string, unknown>>): Nullable<CrewDebugSnapshot> => {
+      if (!isCrewDebugSnapshot(snapshot)) return null
+      return filterCrewDebugSnapshotForWorkspaceRoot(snapshot, workspaceRoot)
     },
     [workspaceRoot]
   )

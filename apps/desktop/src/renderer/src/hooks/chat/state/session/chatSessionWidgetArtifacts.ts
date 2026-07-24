@@ -91,7 +91,7 @@ export function stripWidgetArtifactSnapshot(block: ToolCallBlock): ToolCallBlock
 
 export function hydrateWidgetArtifactSnapshot(
   block: ToolCallBlock,
-  artifacts: Record<string, ChatSessionWidgetArtifactVersion> | undefined
+  artifacts?: Record<string, ChatSessionWidgetArtifactVersion>
 ): ToolCallBlock {
   if (!block.widgetArtifact || block.widgetArtifactSnapshot) return block
 

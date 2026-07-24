@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import * as ts from 'typescript'
+
+import { isEmpty, isPlainObject, isPresent } from '@velaros/core'
 
 const TypeScriptExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.cts', '.mts', '.cjs', '.mjs'])
 const JavaScriptExtensions = new Set(['.js', '.jsx', '.cjs', '.mjs'])
@@ -62,6 +64,7 @@ function safeReadFile(path: string): Nullable<string> {
     if (!existsSync(path) || !statSync(path).isFile()) return null
     return readFileSync(path, 'utf8')
   } catch {
+    // arch-guard:silent-catch-ok safe 前缀语义：文件不可读按缺席处理
     return null
   }
 }
@@ -108,9 +111,7 @@ function collectPackageJsonPaths(projectRoot: string, requestAbsolutePath: strin
   return packageJsonPaths
 }
 
-function readPackageModuleType(
-  packageJsonPath: string | undefined
-): Nullable<'module' | 'commonjs'> {
+function readPackageModuleType(packageJsonPath?: string): Nullable<'module' | 'commonjs'> {
   if (!packageJsonPath) return null
   const content = safeReadFile(packageJsonPath)
   if (!content) return null
@@ -119,6 +120,7 @@ function readPackageModuleType(
     const packageJson = JSON.parse(content) as { type?: unknown }
     return packageJson.type === 'module' ? 'module' : 'commonjs'
   } catch {
+    // arch-guard:silent-catch-ok package.json 损坏按未知模块类型处理，走缺省推断
     return null
   }
 }
@@ -241,6 +243,7 @@ function parseTypeScriptProjectConfig(
         try {
           return statSync(packageJsonPath)
         } catch {
+          // arch-guard:silent-catch-ok stat 失败按 missing 参与指纹，是指纹输入的一部分
           return null
         }
       })()
@@ -289,6 +292,7 @@ function collectTypeScriptFilesFromDisk(projectDirectory: string): Map<string, s
     try {
       entries = readdirSync(directory, { withFileTypes: true })
     } catch {
+      // arch-guard:silent-catch-ok 目录不可读即跳过该子树，属文件枚举的容错
       return
     }
 
@@ -308,7 +312,7 @@ function collectTypeScriptFilesFromDisk(projectDirectory: string): Map<string, s
       if (!TypeScriptExtensions.has(extensionWithDot(absolutePath))) continue
 
       const content = safeReadFile(absolutePath)
-      if (content != null) {
+      if (isPresent(content)) {
         files.set(absolutePath, content)
       }
     }
@@ -334,7 +338,7 @@ function readPackageDependencyNames(packageJsonPaths: readonly string[]): string
         'optionalDependencies',
       ]) {
         const dependencies = packageJson[field]
-        if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies))
+        if (!isPlainObject(dependencies))
           continue
         for (const dependencyName of Object.keys(dependencies)) dependencyNames.add(dependencyName)
       }
@@ -385,7 +389,7 @@ function collectTypeScriptFilesFromConfig(
     if (!TypeScriptExtensions.has(extensionWithDot(absolutePath))) return
 
     const content = safeReadFile(absolutePath)
-    if (content == null) return
+    if (!isPresent(content)) return
 
     seen.add(absolutePath)
     files.set(absolutePath, content)
@@ -403,7 +407,7 @@ function collectTypeScriptFilesFromConfig(
     addFile(entryPath)
   }
 
-  if (config.fileNames.length > 0) {
+  if (!isEmpty(config.fileNames)) {
     for (const fileName of config.fileNames) {
       addFile(fileName)
     }
@@ -453,7 +457,9 @@ function setPooledFile(project: PooledTypeScriptProject, fileName: string, conte
   project.fileVersions.set(fileName, (project.fileVersions.get(fileName) ?? 0) + 1)
 }
 
-function createLanguageServiceHost(project: PooledTypeScriptProject): ts.LanguageServiceHost {
+function createLanguageServiceHost(
+  project: Omit<PooledTypeScriptProject, 'service'>
+): ts.LanguageServiceHost {
   return {
     getCompilationSettings: () => project.compilerOptions,
     getScriptFileNames: () => [...project.liveFiles.keys()],
@@ -461,7 +467,7 @@ function createLanguageServiceHost(project: PooledTypeScriptProject): ts.Languag
     getScriptSnapshot: (fileName) => {
       const content =
         project.liveFiles.get(fileName) ?? safeReadFile(fileName) ?? ts.sys.readFile(fileName)
-      return content == null ? undefined : ts.ScriptSnapshot.fromString(content)
+      return !isPresent(content) ? undefined : ts.ScriptSnapshot.fromString(content)
     },
     getCurrentDirectory: () => project.projectDirectory,
     getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
@@ -499,46 +505,6 @@ export function clearTypeScriptProjectCache(projectRoot?: string): void {
   }
 }
 
-export function synchronizeTypeScriptProjectFile(
-  projectRoot: string,
-  absolutePath: string,
-  content: Nullable<string>
-): void {
-  if (!isPathInside(projectRoot, absolutePath)) return
-
-  const fileName = basename(absolutePath)
-  const isProjectMetadata =
-    fileName === 'package.json' || /^[jt]sconfig(?:\..+)?\.json$/iu.test(fileName)
-  if (isProjectMetadata) {
-    clearTypeScriptProjectCache(projectRoot)
-    return
-  }
-
-  if (!TypeScriptExtensions.has(extensionWithDot(absolutePath))) return
-
-  for (const [key, cacheEntry] of projectCache) {
-    if (!key.startsWith(`${projectRoot}\0`)) continue
-    if (!isPathInside(cacheEntry.config.projectDirectory, absolutePath)) continue
-    if (content == null) cacheEntry.diskFiles.delete(absolutePath)
-    else cacheEntry.diskFiles.set(absolutePath, content)
-  }
-
-  for (const [key, project] of pooledProjects) {
-    if (!key.startsWith(`${projectRoot}\0`)) continue
-    if (!isPathInside(project.projectDirectory, absolutePath)) continue
-
-    project.overlayPaths.delete(absolutePath)
-    if (content == null) {
-      project.diskFiles.delete(absolutePath)
-      project.liveFiles.delete(absolutePath)
-      project.fileVersions.delete(absolutePath)
-    } else {
-      project.diskFiles.set(absolutePath, content)
-      setPooledFile(project, absolutePath, content)
-    }
-  }
-}
-
 export function acquireTypeScriptLanguageService(
   projectRoot: string,
   requestAbsolutePath: string,
@@ -562,7 +528,8 @@ export function acquireTypeScriptLanguageService(
       fileVersions.set(path, 1)
     }
 
-    const draft: PooledTypeScriptProject = {
+    // 先装配 host 所需的状态切片，再补 service——host 只读文件/版本表，与 service 无环。
+    const draft: Omit<PooledTypeScriptProject, 'service'> = {
       projectRoot,
       projectDirectory: cacheEntry.config.projectDirectory,
       compilerOptions: cacheEntry.config.compilerOptions,
@@ -571,10 +538,11 @@ export function acquireTypeScriptLanguageService(
       liveFiles,
       fileVersions,
       overlayPaths: new Set(),
-      service: null as unknown as ts.LanguageService,
     }
-    draft.service = ts.createLanguageService(createLanguageServiceHost(draft))
-    project = draft
+    project = {
+      ...draft,
+      service: ts.createLanguageService(createLanguageServiceHost(draft)),
+    }
     pooledProjects.set(poolKey, project)
   }
 
@@ -593,7 +561,7 @@ export function acquireTypeScriptLanguageService(
     if (nextOverlayPaths.has(path)) continue
 
     const diskContent = project.diskFiles.get(path)
-    if (diskContent == null) {
+    if (!isPresent(diskContent)) {
       project.liveFiles.delete(path)
       project.fileVersions.delete(path)
     } else {

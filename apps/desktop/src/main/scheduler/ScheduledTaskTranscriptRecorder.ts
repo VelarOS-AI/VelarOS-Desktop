@@ -9,7 +9,7 @@
  *
  * 纯内存、无 IO、无 React，便于单测。failsafe：未知/无关事件忽略；序列化失败兜底为占位串。
  */
-import { isString } from '@velaros/core'
+import { isEmpty, isString } from '@velaros/core'
 import type { AgentEvent, ScheduledTaskTranscriptBlock } from '@velaros/core/types'
 
 /** 序列化工具结果为字符串，避免大对象/不可序列化值进入 transcript。 */
@@ -19,6 +19,7 @@ function serializeToolResult(result: unknown): Nullable<string> {
   try {
     return JSON.stringify(result)
   } catch {
+    // arch-guard:silent-catch-ok 不可序列化结果用占位文本入账，属有界降级
     return '[unserializable result]'
   }
 }
@@ -37,7 +38,7 @@ export class ScheduledTaskTranscriptRecorder {
   public handle(event: AgentEvent): void {
     switch (event.type) {
       case 'text-delta': {
-        if (event.text.length === 0) return
+        if (isEmpty(event.text)) return
         if (this.activeTextIndex === null) {
           this.activeTextIndex = this.blocks.length
           this.blocks.push({ kind: 'text', text: event.text })
@@ -51,7 +52,7 @@ export class ScheduledTaskTranscriptRecorder {
         return
       }
       case 'reasoning-delta': {
-        if (event.text.length === 0) return
+        if (isEmpty(event.text)) return
         if (this.activeReasoningId === event.id && this.activeReasoningIndex !== null) {
           const block = this.blocks[this.activeReasoningIndex]
           if (block?.kind === 'thinking') block.text += event.text

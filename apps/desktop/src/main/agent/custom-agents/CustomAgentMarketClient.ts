@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
+import { isArray } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { CustomAgentMarketCatalog, CustomAgentMarketEntry } from '@velaros/core/types'
@@ -132,7 +133,7 @@ class CustomAgentMarketClient {
     }
 
     const agents = asRecord(parsed)?.agents
-    if (!Array.isArray(agents)) {
+    if (!isArray(agents)) {
       throw new AppError('VALIDATION', 'agent-manifest-invalid')
     }
 

@@ -1,4 +1,4 @@
-import { isBlank, isEmpty,isFiniteNumber, isObject, isPresent, isString } from '@velaros/core'
+import { isBlank, isEmpty, isFiniteNumber, isObject, isPresent, isString, optionalWhen } from '@velaros/core'
 import {
   HajimiTaskPromptFeatureGuidance,
   HajimiTaskPromptFeatureIds,
@@ -438,7 +438,7 @@ function parseOpenAIUsage(
   const totalTokens = readTokenCount(response.usage.total_tokens) || inputTokens + outputTokens
   if (totalTokens <= 0) return null
   return {
-    responseId: isString(response.id) ? response.id : undefined,
+    responseId: optionalWhen(isString, response.id),
     inputTokens,
     outputTokens,
     totalTokens,
@@ -479,7 +479,7 @@ export async function connectOpenAIRealtime(
     rejectReady = reject
   })
   // 连接可能在 SDP 请求完成前失败；立即挂 rejection handler，避免出现未处理拒绝。
-  void readyPromise.catch(() => undefined)
+  void readyPromise.catch(() => undefined /* arch-guard:silent-catch-ok 真实 rejection 由 await readyPromise 的调用方处理，此处仅预挂 handler 防未处理告警 */)
 
   const dispose = (): void => {
     if (disposed) return
@@ -555,7 +555,7 @@ export async function connectOpenAIRealtime(
     const stream = event.streams[0]
     if (!stream) return
     audio.srcObject = stream
-    void audio.play().catch(() => undefined)
+    void audio.play().catch(() => undefined /* arch-guard:silent-catch-ok 自动播放可能被浏览器策略拒绝，语音回放是尽力而为 */)
   })
   peer.addEventListener('connectionstatechange', () => {
     if (disposed || (peer.connectionState !== 'failed' && peer.connectionState !== 'disconnected'))
@@ -791,7 +791,7 @@ export async function connectGeminiRealtime(
     resolveReady = resolve
     rejectReady = reject
   })
-  void readyPromise.catch(() => undefined)
+  void readyPromise.catch(() => undefined /* arch-guard:silent-catch-ok 真实 rejection 由 await readyPromise 的调用方处理，此处仅预挂 handler 防未处理告警 */)
 
   const dispose = (): void => {
     if (disposed) return
@@ -805,8 +805,8 @@ export async function connectGeminiRealtime(
     playingSources.forEach((playingSource) => playingSource.stop())
     playingSources.clear()
     socket.close()
-    void inputContext.close().catch(() => undefined)
-    void outputContext.close().catch(() => undefined)
+    void inputContext.close().catch(() => undefined /* arch-guard:silent-catch-ok dispose 路径尽力释放音频上下文，重复关闭报错非致命 */)
+    void outputContext.close().catch(() => undefined /* arch-guard:silent-catch-ok dispose 路径尽力释放音频上下文，重复关闭报错非致命 */)
   }
 
   const failConnection = (message: string): void => {

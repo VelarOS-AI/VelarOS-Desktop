@@ -215,6 +215,7 @@ function getAccessibilityPermissionStatus(): boolean {
   try {
     return systemPreferences.isTrustedAccessibilityClient(false)
   } catch {
+    // arch-guard:silent-catch-ok 辅助功能探测异常按已授权放行，避免误锁功能
     return true
   }
 }

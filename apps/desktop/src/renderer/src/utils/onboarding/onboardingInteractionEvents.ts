@@ -68,14 +68,12 @@ interface BrowserPageChoiceSelectedDetail {
   choice: OnboardingBrowserPageChoice
 }
 
-let selectedWorkspaceDemo: Nullable<WorkspaceSpaceKind> = null
 let selectedProject: Nullable<OnboardingProjectSelection> = null
 let selectedBrowserPageChoice: Nullable<OnboardingBrowserPageChoice> = null
 let pendingBrowserStartPageDraft: Nullable<{ address: string }> = null
 let sidebarDemoFolderId: Nullable<string> = null
 
 export function resetOnboardingInteractionState(): void {
-  selectedWorkspaceDemo = null
   selectedProject = null
   selectedBrowserPageChoice = null
   pendingBrowserStartPageDraft = null
@@ -123,16 +121,11 @@ export function dispatchOnboardingSidebarPageSelected(page: string): void {
 }
 
 export function dispatchOnboardingWorkspaceDemoSelected(space: WorkspaceSpaceKind): void {
-  selectedWorkspaceDemo = space
   window.dispatchEvent(
     new CustomEvent<WorkspaceDemoSelectedDetail>(OnboardingWorkspaceDemoSelectedEventName, {
       detail: { space },
     })
   )
-}
-
-export function readOnboardingWorkspaceDemoSelection(): Nullable<WorkspaceSpaceKind> {
-  return selectedWorkspaceDemo
 }
 
 export function dispatchOnboardingProjectBound(
@@ -152,12 +145,6 @@ export function dispatchOnboardingProjectBound(
 
 export function readOnboardingProjectSelection(): Nullable<OnboardingProjectSelection> {
   return selectedProject
-}
-
-export function dispatchOnboardingWorkbenchCodeGraphDecision(decision: 'build' | 'skip'): void {
-  window.dispatchEvent(
-    new CustomEvent(OnboardingWorkbenchCodeGraphDecisionEventName, { detail: { decision } })
-  )
 }
 
 export function dispatchOnboardingBrowserPageChoiceSelected(

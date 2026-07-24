@@ -78,4 +78,4 @@ class WorkspaceSessions {
   }
 }
 
-export { WorkspaceSessions as SystemWorkspaceSessionFacade, WorkspaceSessions }
+export { WorkspaceSessions }

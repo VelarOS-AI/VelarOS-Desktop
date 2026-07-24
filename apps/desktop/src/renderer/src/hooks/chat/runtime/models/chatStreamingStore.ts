@@ -110,17 +110,6 @@ export function clearChatStreamDeferredTerminal(streamScopeId: string): void {
   store.deferredTerminals.delete(streamScopeId)
 }
 
-export function listChatStreamScopeIdsForSourceSession(sessionId: string): string[] {
-  const keys = new Set<string>()
-  for (const key of store.streamConsumers.keys()) {
-    if (readChatStreamSourceSessionId(key) === sessionId) keys.add(key)
-  }
-  for (const key of store.streamSessions.keys()) {
-    if (readChatStreamSourceSessionId(key) === sessionId) keys.add(key)
-  }
-  return [...keys]
-}
-
 export function getChatStreamConsumer(sessionId: string): ChatStreamConsumer {
   const streamScopeId = getChatStreamScopeId(sessionId)
   let consumer = store.streamConsumers.get(streamScopeId)
@@ -138,18 +127,6 @@ export function wasChatStreamUserAborted(sessionId: string): boolean {
 /** consumer lifecycle 为 SSOT：该 session IPC 流是否仍在进行。 */
 export function isChatStreamActive(sessionId: string): boolean {
   return getChatStreamConsumer(sessionId).isActive
-}
-
-export function isAnyChatStreamActiveForSourceSession(sessionId: string): boolean {
-  const normalizedSessionId = sessionId.trim()
-  if (!normalizedSessionId) return false
-
-  for (const [streamScopeId, consumer] of store.streamConsumers) {
-    if (readChatStreamSourceSessionId(streamScopeId) !== normalizedSessionId) continue
-    if (consumer.isActive) return true
-  }
-
-  return false
 }
 
 export { store as chatStreamingStore }

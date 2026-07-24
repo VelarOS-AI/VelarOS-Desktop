@@ -66,6 +66,7 @@ function readManifest(path: string): Nullable<AirJellyInjectorPackageManifest> {
       return null
     return value as AirJellyInjectorPackageManifest
   } catch (error) {
+    // arch-guard:silent-catch-ok 已经 ArtifactStoreLog.debug 记录清单不可读原因
     ArtifactStoreLog.debug('官方插件清单不可读', { path, error })
     return null
   }

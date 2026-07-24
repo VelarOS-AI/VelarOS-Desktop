@@ -75,7 +75,7 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
       })
       this.#cached = credential
     })
-    this.#mutationTail = operation.catch(() => undefined)
+    this.#mutationTail = operation.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */)
     await operation
   }
 
@@ -84,7 +84,7 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
       await rm(this.#path, { force: true })
       this.#cached = null
     })
-    this.#mutationTail = operation.catch(() => undefined)
+    this.#mutationTail = operation.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */)
     await operation
   }
 

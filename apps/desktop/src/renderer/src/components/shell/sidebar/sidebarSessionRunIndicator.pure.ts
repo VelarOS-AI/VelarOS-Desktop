@@ -1,3 +1,5 @@
+import { isFiniteNumber } from '@velaros/core'
+
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -26,7 +28,7 @@ function createIndicator(
   const occurredAt = terminal
     ? input.lastRunFinishedAt
     : (input.lastRunStartedAt ?? input.updatedAt)
-  if (typeof occurredAt !== 'number' || !Number.isFinite(occurredAt)) return null
+  if (!isFiniteNumber(occurredAt)) return null
 
   return {
     key: `${startedAt}:${tone}:${terminal ? occurredAt : 'active'}`,

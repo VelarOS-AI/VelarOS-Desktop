@@ -89,4 +89,4 @@ class DesktopOperator {
   }
 }
 
-export { DesktopOperator, DesktopOperator as SystemDesktopOperator }
+export { DesktopOperator }

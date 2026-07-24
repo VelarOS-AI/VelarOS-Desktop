@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { isFiniteNumber, isObject, isString, Log } from '@velaros/core'
+import { isArray, isFiniteNumber, isObject, isString, Log } from '@velaros/core'
 import { writeJsonFileAtomicallySync } from '@velaros/core/utils/FilePersistence'
 
 export interface PetProactiveDecisionRecord {
@@ -46,7 +46,7 @@ export class PetProactiveStateStore {
               )
             )
           : {},
-        decisions: Array.isArray(parsed.decisions)
+        decisions: isArray(parsed.decisions)
           ? (parsed.decisions as PetProactiveDecisionRecord[]).slice(-100)
           : [],
       }

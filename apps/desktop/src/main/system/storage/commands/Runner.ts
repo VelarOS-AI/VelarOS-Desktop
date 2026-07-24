@@ -380,4 +380,4 @@ class SystemCommands {
   }
 }
 
-export { SystemCommands as SystemCommandRunner,SystemCommands }
+export { SystemCommands }

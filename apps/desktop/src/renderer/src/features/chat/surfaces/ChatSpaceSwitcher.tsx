@@ -142,7 +142,7 @@ export function ChatSpaceSwitcher({
   const openProjectTarget = (targetPath: string): void => {
     if (!selectProjectChatContext(targetPath)) return
 
-    void selectWorkspaceRootAndLeaveBrowserSite(targetPath).catch(() => undefined)
+    void selectWorkspaceRootAndLeaveBrowserSite(targetPath)
   }
 
   const switchSpace = (item: ChatSpaceSwitcherItem): void => {

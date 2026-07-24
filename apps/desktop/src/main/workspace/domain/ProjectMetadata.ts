@@ -47,6 +47,7 @@ function parseWorkspacePackageJson(
     const parsed = JSON.parse(content || '{}') as unknown
     return isRecord(parsed) ? parsed : {}
   } catch (error) {
+    // arch-guard:silent-catch-ok 解析失败已经 logPackageJsonParseFailureOnce 去重记日志
     logPackageJsonParseFailureOnce(log, rootPath, error)
     return null
   }
@@ -61,6 +62,7 @@ async function readWorkspacePackageJson(
     const result = await kernel.read({ path: 'package.json' })
     return parseWorkspacePackageJson(result.content ?? '{}', rootPath, log)
   } catch {
+    // arch-guard:silent-catch-ok package.json 缺席/不可读按无元数据处理，null 是探测结果
     return null
   }
 }

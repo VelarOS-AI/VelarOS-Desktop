@@ -445,7 +445,7 @@ export const NewUserTour: TourDefinition = {
           state.pendingPrompt !== true &&
           state.hasPendingConfirmation !== true &&
           state.hasPendingInput !== true &&
-          Number(state.queuedInputs ?? 0) === 0
+          +(state.queuedInputs ?? 0) === 0
         if (settled) {
           emit()
           return

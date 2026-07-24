@@ -109,4 +109,4 @@ class SchedulerIpc extends IpcEndpoint {
   }
 }
 
-export { SchedulerIpc, SchedulerIpc as SchedulerIpcAdapter }
+export { SchedulerIpc }

@@ -1,4 +1,4 @@
-import { isBlank, isEmpty,truncate } from '@velaros/core'
+import { isBlank, isEmpty } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
 export const ChatComposerVirtualPasteMinChars = 8_000
@@ -15,44 +15,8 @@ export interface ChatVirtualPasteReference {
   createdAt: number
 }
 
-export function shouldVirtualizePastedText(input: {
-  pastedText: string
-  nextInputLength: number
-  maxInputChars: number
-}): boolean {
-  const text = input.pastedText.trim()
-  if (isBlank(text)) return false
-
-  return (
-    text.length >= ChatComposerVirtualPasteMinChars || input.nextInputLength > input.maxInputChars
-  )
-}
-
 export function createVirtualPasteMarker(id: string): string {
   return `${VirtualPasteMarkerPrefix}${id}${VirtualPasteMarkerSuffix}`
-}
-
-export function createVirtualPasteReference(input: {
-  id: string
-  text: string
-  createdAt?: number
-}): ChatVirtualPasteReference {
-  const trimmedText = input.text.trim()
-  const firstLine = trimmedText
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => !isBlank(line))
-  const title = truncate((firstLine ?? input.id).replace(/\s+/gu, ' '), 42)
-  const lineCount = isBlank(trimmedText) ? 0 : trimmedText.split(/\r?\n/u).length
-
-  return {
-    id: input.id,
-    marker: createVirtualPasteMarker(input.id),
-    title,
-    charCount: input.text.length,
-    lineCount,
-    createdAt: input.createdAt ?? Date.now(),
-  }
 }
 
 export function formatVirtualPasteReference(

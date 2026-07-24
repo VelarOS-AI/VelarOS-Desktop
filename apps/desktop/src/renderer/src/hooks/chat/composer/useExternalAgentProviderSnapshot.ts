@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { toNullable } from '@velaros/core'
 import type {
   ExternalAgentBridgeStatus,
-  WebConversationProviderSnapshot,
 } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
@@ -39,12 +37,3 @@ export function useExternalAgentBridgeStatus(
   return status
 }
 
-/** 事件驱动读取网页扩展归一化模型目录，不让 renderer 感知具体网页厂商协议。 */
-export function useWebConversationProviderSnapshot(
-  sessionId: string,
-  enabled = true
-): Nullable<WebConversationProviderSnapshot> {
-  return toNullable(
-    useExternalAgentBridgeStatus(sessionId, enabled)?.binding?.providerSnapshot
-  )
-}

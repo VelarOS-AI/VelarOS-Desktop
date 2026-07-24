@@ -158,4 +158,4 @@ class ProcessMetrics {
   }
 }
 
-export { ProcessMetrics, ProcessMetrics as SystemMetricsStore }
+export { ProcessMetrics }

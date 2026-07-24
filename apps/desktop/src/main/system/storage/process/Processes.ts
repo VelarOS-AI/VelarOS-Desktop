@@ -147,4 +147,4 @@ class ProcessStore {
   }
 }
 
-export { ProcessStore, ProcessStore as SystemProcessStore }
+export { ProcessStore }

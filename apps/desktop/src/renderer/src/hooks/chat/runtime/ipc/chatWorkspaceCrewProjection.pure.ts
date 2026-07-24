@@ -1,5 +1,4 @@
 import { isArray, isNonBlankString, isNumber,isObject, isPresent, isString } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { resolveWorkspaceSpaceKind } from '@components/business/workspace/workspaceSpaceDescriptors'
 
@@ -29,12 +28,6 @@ const WorkspaceCrewEnvelopeStatuses = new Set<ChatWorkspaceCrewEnvelopeStatus>([
   'timeout',
   'rejected',
   'cancelled',
-])
-
-const ActiveWorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
-  'running',
-  'blocked',
-  'awaiting-input',
 ])
 
 type WorkspaceCrewRunInput = Record<string, unknown>
@@ -73,12 +66,8 @@ function normalizeWorkspaceCrewEnvelopeStatus(
   return WorkspaceCrewEnvelopeStatuses.has(status) ? status : null
 }
 
-function normalizeWorkspaceCrewSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
-  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
-  return resolveWorkspaceSpaceKind(value)
-}
-
-function normalizeWorkspaceCrewArtifactRefs(
+/** crew artifactRefs 线格式归一（单源；restore 侧 chatSessionPersistence 同用）。 */
+export function normalizeWorkspaceCrewArtifactRefs(
   value: unknown
 ): ChatWorkspaceCrewAgentRunRecord['artifactRefs'] {
   if (!isArray(value)) return []
@@ -103,7 +92,8 @@ function normalizeWorkspaceCrewArtifactRefs(
 function normalizeWorkspaceCrewRunIdentity(
   record: WorkspaceCrewRunInput
 ): Nullable<WorkspaceCrewRunIdentity> {
-  const spaceKind = normalizeWorkspaceCrewSpaceKind(record.spaceKind)
+  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
+  const spaceKind = resolveWorkspaceSpaceKind(record.spaceKind)
   if (
     !isString(record.runId) ||
     !isString(record.parentCrewSessionId) ||
@@ -243,12 +233,6 @@ export function applyWorkspaceCrewDebugSnapshotToSession(
   const crewAgentRuns = projectWorkspaceCrewRunsFromDebugSnapshot(session.id, snapshot)
   if (!crewAgentRuns) return session
   return applyWorkspaceCrewRunsToWorkspaceContexts(session, crewAgentRuns)
-}
-
-export function hasActiveWorkspaceCrewRun(
-  runs: readonly ChatWorkspaceCrewAgentRunRecord[]
-): boolean {
-  return runs.some((run) => ActiveWorkspaceCrewRunStatuses.has(run.runStatus))
 }
 
 function applyWorkspaceCrewRunsToWorkspaceContexts(

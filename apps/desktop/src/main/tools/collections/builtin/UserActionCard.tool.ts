@@ -16,7 +16,7 @@ import type { ShowUserActionCardsInput } from './UserActionCard'
 
 const parameterDescriptionText = (text: string): string =>
   renderParameterDescription({ description: text })
-import { isEmpty } from '@velaros/core'
+import { isArray, isEmpty, isPresent, toOptional, trimmedStringOrEmpty } from '@velaros/core'
 
 import { ActionCardGuideModules, getActionCardGuide } from './ActionCardGuide'
 import { buildConfirmationMessage, buildUserActionCards, enablePromptFeatureActions, guidedUserActionCardsSchema, hasBlockingUserActionCard, normalizeGuidedUserActionCards, normalizePresetUserActionCards, presetUserActionCardsSchema, readActionCardResults, userActionCardsSchema } from './UserActionCard'
@@ -236,7 +236,7 @@ function buildAskUserCards(input: AskUserInput): ShowUserActionCardsInput {
               options: q.options.map((option) => ({
                 value: option.label,
                 label: option.label,
-                ...(option.description ? { description: option.description } : {}),
+                description: toOptional(option.description),
                 ...(option.recommended ? { recommended: true } : {}),
               })),
             },
@@ -307,14 +307,14 @@ const askUser = defineVelaTool<AskUserInput>({
     const values = cardResult?.values ?? {}
     const answers = input.questions.map((q, index) => {
       const raw = values[`q${index}`]
-      const selected = Array.isArray(raw) ? raw.map(String) : raw == null ? [] : [String(raw)]
+      const selected = isArray(raw) ? raw.map(String) : !isPresent(raw) ? [] : [String(raw)]
       const otherRaw = values[`q${index}_other`]
-      const freeText = typeof otherRaw === 'string' ? otherRaw.trim() : ''
+      const freeText = trimmedStringOrEmpty(otherRaw)
       return {
         question: q.question,
         header: q.header,
         selected,
-        ...(freeText ? { freeText } : {}),
+        freeText: toOptional(freeText),
         submitted: !!cardResult?.approved,
       }
     })

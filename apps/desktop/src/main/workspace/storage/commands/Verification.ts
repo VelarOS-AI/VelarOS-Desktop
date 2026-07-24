@@ -117,4 +117,4 @@ class CommandVerification {
   }
 }
 
-export { CommandVerification, CommandVerification as WorkspaceVerificationHelper }
+export { CommandVerification }

@@ -50,4 +50,4 @@ class GlobalSearchAnalyzer {
   }
 }
 
-export { GlobalSearchAnalyzer, GlobalSearchAnalyzer as SystemGlobalSearchAnalyzer }
+export { GlobalSearchAnalyzer }

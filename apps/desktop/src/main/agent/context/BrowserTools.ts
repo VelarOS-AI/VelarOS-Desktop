@@ -725,4 +725,3 @@ class BrowserToolContext {
 
 export { BrowserToolContext }
 export type { WorkspaceCrewBrowserLeaseToolGate }
-export { BrowserToolContext as AgentBrowserToolContextHelper }

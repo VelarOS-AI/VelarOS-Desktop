@@ -551,4 +551,4 @@ class DefaultEditorStore {
   }
 }
 
-export { DefaultEditorStore, DefaultEditorStore as SystemDefaultEditorStore }
+export { DefaultEditorStore }

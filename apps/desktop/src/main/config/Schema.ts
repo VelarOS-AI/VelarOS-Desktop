@@ -285,4 +285,3 @@ export const PersistedConfigStoreSchema = z.looseObject({
 })
 
 export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>
-export type PersistedRoleProfileInput = z.infer<typeof PersistedRoleProfileSchema>

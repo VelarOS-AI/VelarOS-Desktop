@@ -1,4 +1,4 @@
-import { isBlank, last,toNullable, truncate } from '@velaros/core'
+import { isBlank, last, truncate } from '@velaros/core'
 
 import type {
   ConversationCheckpoint,
@@ -26,13 +26,6 @@ export function buildCheckpointLabel(summary: LooseOptional<string>, createdAt: 
   return truncate(normalized, CheckpointLabelMaxChars)
 }
 
-export function findCheckpoint(
-  timeline: ConversationCheckpointTimeline,
-  checkpointId: string
-): Nullable<ConversationCheckpoint> {
-  return toNullable(timeline.checkpoints.find((checkpoint) => checkpoint.id === checkpointId))
-}
-
 export interface AppendCheckpointResult {
   timeline: ConversationCheckpointTimeline
   /** 因超出保留上限被淘汰的检查点（调用方据此清理其工作区快照）。 */
@@ -53,15 +46,6 @@ export function appendCheckpoint(
     timeline: { checkpoints: kept, activeCheckpointId: null },
     evicted,
   }
-}
-
-/** 删除单个检查点（如某次工作区快照丢失）。 */
-export function removeCheckpoint(
-  timeline: ConversationCheckpointTimeline,
-  checkpointId: string
-): ConversationCheckpointTimeline {
-  const checkpoints = timeline.checkpoints.filter((checkpoint) => checkpoint.id !== checkpointId)
-  return { checkpoints, activeCheckpointId: null }
 }
 
 export function advanceLatestCheckpointToMessageBoundary(

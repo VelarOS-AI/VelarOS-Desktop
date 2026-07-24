@@ -220,7 +220,7 @@ export function buildChatContextUsageDisplayMetrics(
   const modelContextWindow = usage.modelContextWindow ?? usage.contextWindow
   const isGoverned = modelContextWindow > usage.contextWindow
   const displayTokenPercent = isGoverned
-    ? Number(((usage.estimatedTokens / modelContextWindow) * 100).toFixed(2))
+    ? +((usage.estimatedTokens / modelContextWindow) * 100).toFixed(2)
     : usage.tokenPercent
   return {
     pressurePercentLabel: formatChatContextUsagePercent(usage.percent),

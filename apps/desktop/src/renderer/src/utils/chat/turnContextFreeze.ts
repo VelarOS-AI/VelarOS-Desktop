@@ -52,7 +52,7 @@ export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullabl
   const lastReceipt = findLastReceipt(history)
   const anchorGeneration = `${space}|${contextViewId ?? 'raw'}|${snapshot.anchorsHash}`
   const resendAnchors =
-    snapshot.anchors.length > 0 &&
+    !isEmpty(snapshot.anchors) &&
     (!lastReceipt ||
       lastReceipt.anchorGeneration !== anchorGeneration ||
       hasSourceGenerationChanged(lastReceipt, snapshot) ||

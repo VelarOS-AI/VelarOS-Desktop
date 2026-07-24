@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { isNumber,isObject, isString, Log } from '@velaros/core'
+import { isArray, isNumber, isObject, isString, Log } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchListLocalHistoryResult,
@@ -123,7 +123,7 @@ class WorkbenchLocalHistoryStore {
 
     try {
       const parsed = JSON.parse(readFileSync(indexPath, 'utf8')) as Partial<LocalHistoryIndex>
-      const entries = Array.isArray(parsed.entries)
+      const entries = isArray(parsed.entries)
         ? parsed.entries.filter(
             (entry): entry is StoredLocalHistoryEntry =>
               isObject(entry) && isString(entry.id) && isNumber(entry.savedAt)

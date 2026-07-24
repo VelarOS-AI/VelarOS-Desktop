@@ -110,8 +110,7 @@ export function ChatDebugPaneSurface({
     sessionId,
     workspaceRoot,
   })
-  const crewDebugSnapshot =
-    debugPaneModel.workspaceCrewDebugSnapshot as unknown as Nullable<CrewDebugSnapshot>
+  const crewDebugSnapshot = debugPaneModel.workspaceCrewDebugSnapshot
   const downloadWorkspaceCrewDebugPackage = crewDebugSnapshot
     ? (): void => {
         downloadTextFile(

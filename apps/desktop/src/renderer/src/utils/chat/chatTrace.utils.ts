@@ -1,7 +1,6 @@
 import { getToolActivitySummary, getToolDisplayName } from '@velaros/conversation-ui'
-import { getToolActivityGroupSummary } from '@velaros/conversation-ui'
-import { isEmpty, isNumber, isPresent, isString, Log, optionalWhen,stringifyPretty, toNullable, truncate } from '@velaros/core'
-import type { AppLocale, ChatMessage, ToolCallBlock } from '@velaros/core/types'
+import { isPresent, isString, Log,stringifyPretty, truncate } from '@velaros/core'
+import type { AppLocale } from '@velaros/core/types'
 
 import { type ChatTraceEvent } from '@hooks/chat'
 import { translateMessage } from '@/i18n'
@@ -9,7 +8,6 @@ import { translateMessage } from '@/i18n'
 const log = Log.tag('chat-trace-utils')
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
-type PathDisplayFormatter = (path: string) => string
 
 export interface ChatTraceMeta {
   title: string
@@ -126,31 +124,6 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
   }
 }
 
-export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<string> {
-  let latestMessage: Nullable<ChatMessage> = null
-
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.role !== 'assistant') continue
-
-    latestMessage = message
-    break
-  }
-
-  if (!latestMessage) return null
-
-  let text = ''
-  for (const block of latestMessage.blocks) {
-    if (block.type === 'text') {
-      text += block.text
-    }
-  }
-
-  text = text.trim()
-
-  return text || null
-}
-
 export function formatDebugValue(value: any): string {
   if (!isPresent(value)) return ''
 
@@ -166,60 +139,6 @@ export function formatDebugValue(value: any): string {
   }
 }
 
-function formatTurnLabel(turn: Nullable<number>, locale: AppLocale): string {
-  if (!isPresent(turn)) return translateMessage(locale, 'trace.currentTurn')
-
-  return translateMessage(locale, 'trace.turnLabel', { turn })
-}
-
-function findLatestTraceTurn(trace: ChatTraceEvent[]): Nullable<number> {
-  for (let index = trace.length - 1; index >= 0; index -= 1) {
-    const event = trace[index]
-    if (isNumber(event.turn)) return event.turn
-  }
-
-  return null
-}
-
-function getLatestRunTrace(trace: ChatTraceEvent[]): ChatTraceEvent[] {
-  for (let index = trace.length - 1; index >= 0; index -= 1) {
-    if (trace[index]?.kind === 'run-start') return trace.slice(index)
-  }
-
-  return trace
-}
-
-function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: Nullable<number>): ToolCallBlock[] {
-  const records = new Map<string, { timestamp: number; block: ToolCallBlock }>()
-
-  trace.forEach((event) => {
-    if (event.kind !== 'tool-start' && event.kind !== 'tool-finish') return
-
-    if (((toNullable(event.turn))) !== turn) return
-
-    const id = event.toolCallId ?? event.id
-    const current = records.get(id)
-    const nextBlock: ToolCallBlock = {
-      type: 'tool-call',
-      toolCallId: id,
-      toolName: event.toolName ?? current?.block.toolName ?? 'unknown',
-      args: event.kind === 'tool-start' ? (event.args ?? {}) : (current?.block.args ?? {}),
-      result: event.kind === 'tool-finish' ? event.result : current?.block.result,
-      error: event.kind === 'tool-finish' ? event.error : current?.block.error,
-      isRunning: event.kind === 'tool-start',
-    }
-
-    records.set(id, {
-      timestamp: Math.min(current?.timestamp ?? event.timestamp, event.timestamp),
-      block: nextBlock,
-    })
-  })
-
-  return [...records.values()]
-    .sort((left, right) => left.timestamp - right.timestamp)
-    .map((record) => record.block)
-}
-
 /**
  * 恢复成功后的快照里可能仍保留重连轨迹，但运行时已经清除了重试计数。
  * 当计数缺失时跳过这些旧轨迹，让实时摘要回到当前状态。
@@ -231,33 +150,6 @@ function isStaleReconnectTrace(
   eventKind: ChatTraceEvent['kind']
 ): boolean {
   return eventKind === 'reconnecting' && !isPresent(attempt)
-}
-
-function findLatestTurnTraceEvent(
-  trace: ChatTraceEvent[],
-  turn: Nullable<number>,
-  connectionRetryAttempt: LooseOptional<number>
-): ChatTraceEvent | undefined {
-  for (let index = trace.length - 1; index >= 0; index -= 1) {
-    const event = trace[index]
-    if (isPresent(turn) && (event.turn ?? turn) !== turn) {
-      continue
-    }
-    if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {
-      continue
-    }
-    return event
-  }
-  return undefined
-}
-
-function findLatestRunningToolBlock(blocks: ToolCallBlock[]): ToolCallBlock | undefined {
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index]
-    if (block?.isRunning) return block
-  }
-
-  return undefined
 }
 
 function liveTraceKindsPredicate(
@@ -276,110 +168,6 @@ function liveTraceKindsPredicate(
     event.kind === 'reconnecting' ||
     event.kind === 'error'
   )
-}
-
-function getTraceTurnStatus(
-  trace: ChatTraceEvent[],
-  turn: Nullable<number>,
-  blocks: ToolCallBlock[],
-  locale: AppLocale,
-  pathFormatter?: PathDisplayFormatter,
-  connectionRetryAttempt?: LooseOptional<number>
-): { text: string; tone: ChatTraceTone } {
-  const latest = findLatestTurnTraceEvent(trace, turn, connectionRetryAttempt)
-  const latestRunningTool = findLatestRunningToolBlock(blocks)
-
-  if (latest?.kind === 'error' || blocks.some((block) => block.error)) return { text: translateMessage(locale, 'trace.hitError'), tone: 'error' }
-
-  switch (latest?.kind) {
-    case 'awaiting-confirmation':
-      return {
-        text: latest.summary ?? translateMessage(locale, 'trace.awaitingConfirmationTitle'),
-        tone: 'warning',
-      }
-    case 'awaiting-input':
-      return {
-        text: latest.summary ?? translateMessage(locale, 'trace.awaitingInputTitle'),
-        tone: 'warning',
-      }
-    case 'reconnecting':
-      return {
-        text: latest.summary ?? translateMessage(locale, 'trace.liveReconnecting'),
-        tone: 'warning',
-      }
-    case 'context-compaction':
-      return { text: translateMessage(locale, 'trace.liveCompacting'), tone: 'running' }
-    case 'run-start':
-      return {
-        text: latest.summary
-          ? translateMessage(locale, 'trace.receivedTask', { summary: truncate(latest.summary, 48) })
-          : translateMessage(locale, 'trace.runStartTitle'),
-        tone: 'running',
-      }
-  }
-
-  if (latestRunningTool) return {
-      text:
-        getToolActivitySummary(latestRunningTool, locale, pathFormatter) ??
-        translateMessage(locale, 'trace.liveTool'),
-      tone: 'running',
-    }
-
-  switch (latest?.kind) {
-    case 'turn-start':
-      return {
-        text: translateMessage(locale, 'trace.analyzingContext'),
-        tone: 'running',
-      }
-    case 'turn-context':
-      return { text: translateMessage(locale, 'trace.sentModelContext'), tone: 'neutral' }
-    case 'aborted':
-      return {
-        text: latest.summary ?? translateMessage(locale, 'trace.abortedTitle'),
-        tone: 'warning',
-      }
-  }
-
-  if (latest?.kind === 'done' || latest?.kind === 'turn-end') return { text: translateMessage(locale, 'trace.turnCompleted'), tone: 'success' }
-
-  return {
-    text: latest?.summary ?? translateMessage(locale, 'trace.processing'),
-    tone: 'neutral',
-  }
-}
-
-export function getLatestTraceTurnActivitySummary(
-  trace: ChatTraceEvent[],
-  locale: AppLocale,
-  pathFormatter?: PathDisplayFormatter,
-  connectionRetryAttempt?: LooseOptional<number>
-): TraceTurnActivitySummary | undefined {
-  if (isEmpty(trace)) return undefined
-
-  const latestRunTrace = getLatestRunTrace(trace)
-  const turn = findLatestTraceTurn(latestRunTrace)
-  const latest = latestRunTrace.at(-1)
-  const blocks = buildToolBlocksForTurn(latestRunTrace, turn)
-  const activitySummary = getToolActivityGroupSummary(blocks, locale)
-  const status = getTraceTurnStatus(
-    latestRunTrace,
-    turn,
-    blocks,
-    locale,
-    pathFormatter,
-    connectionRetryAttempt
-  )
-  const label = formatTurnLabel(turn, locale)
-  const title = `${label}${translateMessage(locale, 'trace.activityTitleSeparator')}${activitySummary || status.text}`
-  const detail = optionalWhen((activitySummary && status.text !== activitySummary), status.text)
-
-  return {
-    turn,
-    timestamp: latest?.timestamp ?? Date.now(),
-    title,
-    detail,
-    tone: status.tone,
-  }
 }
 
 export function getLiveTraceSummary(

@@ -330,11 +330,6 @@ export function resolveCurrentChatSessionForSurface(
   return state.placeholder!.session
 }
 
-/** 仅供测试：重置 store 到初始状态（含占位会话不变式）。 */
-export function resetChatStoreForTesting(): void {
-  chatStore.setState(createChatStoreState(), true)
-}
-
 export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {
   return useStore(chatStore, selector)
 }

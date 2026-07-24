@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
+import { isPresent } from '@velaros/core'
 import type { AppLocale } from '@velaros/core/types'
 
 import type { DebugNetworkEntry } from '@hooks/debug/useDebugNetworkTrace'
@@ -49,7 +50,7 @@ function NetworkKeyValueList({
 }
 
 function statusTone(status: Nullable<number>): string {
-  if (status == null) return styles.networkStatusFailed
+  if (!isPresent(status)) return styles.networkStatusFailed
   if (status >= 500) return styles.networkStatusFailed
   if (status >= 400) return styles.networkStatusWarn
   if (status >= 200 && status < 300) return styles.networkStatusOk
@@ -75,12 +76,13 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
     [entry.responseHeaders]
   )
 
-  const statusLabel = entry.status != null ? String(entry.status) : '—'
+  const statusLabel = isPresent(entry.status) ? String(entry.status) : '—'
   const urlLabel = useMemo(() => {
     try {
       const parsed = new URL(entry.url, window.location.origin)
       return `${parsed.pathname}${parsed.search}`
     } catch {
+      // arch-guard:silent-catch-ok URL 解析失败退回原文显示
       return entry.url
     }
   }, [entry.url])
@@ -113,7 +115,7 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
                 {
                   key: t('debug.network.status'),
                   value:
-                    entry.status != null
+                    isPresent(entry.status)
                       ? `${entry.status}${entry.statusText ? ` ${entry.statusText}` : ''}`
                       : '—',
                 },
@@ -128,7 +130,7 @@ export function DebugNetworkRow({ entry, locale }: DebugNetworkRowProps): ReactE
                 { key: t('debug.network.duration'), value: `${entry.durationMs}ms` },
                 {
                   key: t('debug.network.responseSize'),
-                  value: entry.responseSizeBytes != null ? `${entry.responseSizeBytes} B` : '—',
+                  value: isPresent(entry.responseSizeBytes) ? `${entry.responseSizeBytes} B` : '—',
                 },
                 ...(entry.error ? [{ key: t('debug.network.error'), value: entry.error }] : []),
               ]}

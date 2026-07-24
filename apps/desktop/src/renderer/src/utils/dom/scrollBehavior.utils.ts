@@ -29,32 +29,6 @@ export function findNextSectionTop(
   return undefined
 }
 
-export interface SectionNavigationTargetTopInput {
-  metrics: SectionMetric[]
-  currentScrollTop: number
-  direction: 'previous' | 'next'
-  snapThreshold: number
-  maxScrollTop: number
-}
-
-export function resolveSectionNavigationTargetTop({
-  metrics,
-  currentScrollTop,
-  direction,
-  snapThreshold,
-  maxScrollTop,
-}: SectionNavigationTargetTopInput): number | undefined {
-  const targetTop =
-    direction === 'previous'
-      ? findPreviousSectionTop(metrics, currentScrollTop, snapThreshold)
-      : findNextSectionTop(metrics, currentScrollTop, snapThreshold)
-
-  const finiteTargetTop = targetTop ?? Number.NaN
-  if (!Number.isFinite(finiteTargetTop)) return undefined
-
-  return Math.min(Math.max(Math.floor(finiteTargetTop), 0), Math.max(Math.floor(maxScrollTop), 0))
-}
-
 export interface AutoScrollPinnedAfterResetInput {
   currentPinned: boolean
   resetKeyChanged: boolean

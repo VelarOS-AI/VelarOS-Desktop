@@ -1,3 +1,4 @@
+import { isArray, isFiniteNumber, isObject, isString } from '@velaros/core'
 import type { AppLocale, ChatProviderId, ChatSuggestionItem } from '@velaros/core/types'
 
 import type { ChatSessionNextStepSuggestionCache } from '../../runtime/models/chatTypes'
@@ -44,20 +45,11 @@ export function resolveNextStepSuggestionCache(
 }
 
 function normalizeSuggestion(value: unknown): Nullable<ChatSuggestionItem> {
-  if (!value || typeof value !== 'object') return null
+  if (!value || !isObject(value) ) return null
 
   const candidate = value as Partial<ChatSuggestionItem>
   if (
-    typeof candidate.id !== 'string' ||
-    !candidate.id.trim() ||
-    typeof candidate.title !== 'string' ||
-    !candidate.title.trim() ||
-    typeof candidate.prompt !== 'string' ||
-    !candidate.prompt.trim() ||
-    typeof candidate.reason !== 'string' ||
-    !candidate.reason.trim() ||
-    typeof candidate.confidence !== 'number' ||
-    !Number.isFinite(candidate.confidence)
+    !isString(candidate.id) || !candidate.id.trim() || !isString(candidate.title) || !candidate.title.trim() || !isString(candidate.prompt) || !candidate.prompt.trim() || !isString(candidate.reason) || !candidate.reason.trim() || !isFiniteNumber(candidate.confidence)
   )
     return null
 
@@ -74,16 +66,11 @@ function normalizeSuggestion(value: unknown): Nullable<ChatSuggestionItem> {
 export function normalizeStoredNextStepSuggestionCache(
   value: unknown
 ): Nullable<ChatSessionNextStepSuggestionCache> {
-  if (!value || typeof value !== 'object') return null
+  if (!value || !isObject(value) ) return null
 
   const candidate = value as Partial<ChatSessionNextStepSuggestionCache>
   if (
-    typeof candidate.cacheKey !== 'string' ||
-    !candidate.cacheKey.trim() ||
-    !Array.isArray(candidate.suggestions) ||
-    candidate.suggestions.length > 3 ||
-    typeof candidate.generatedAt !== 'number' ||
-    !Number.isFinite(candidate.generatedAt)
+    !isString(candidate.cacheKey) || !candidate.cacheKey.trim() || !isArray(candidate.suggestions) || candidate.suggestions.length > 3 || !isFiniteNumber(candidate.generatedAt)
   )
     return null
 

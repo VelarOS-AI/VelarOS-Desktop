@@ -31,18 +31,6 @@ export function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<str
   }
 }
 
-export function formatWorkerThreadKindMeta(thread: ChatWorkerThread): Nullable<string> {
-  // 自定义 agent 优先展示友好名字（后端注入），退回子 Agent 类型 id。
-  const kindLabel = thread.customAgentName?.trim() || thread.subagentType?.trim() || null
-  const parts = [
-    kindLabel,
-    thread.mode === 'async' ? 'async' : null,
-    thread.model?.trim() || null,
-  ].filter((value): value is string => !!value)
-
-  return isEmpty(parts) ? null : parts.join(' · ')
-}
-
 export function getWorkerThreadStatusLabel(
   thread: ChatWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
@@ -75,7 +63,7 @@ export function isWorkerThreadGroupProcessed<T extends Pick<ChatWorkerThread, 's
 
 export type WorkerThreadSummaryTone = 'running' | 'completed' | 'failed' | 'waiting'
 
-function normalizeSummaryText(value: Nullable<string> | undefined): Nullable<string> {
+function normalizeSummaryText(value: LooseOptional<string>): Nullable<string> {
   const normalized = value?.replace(/\s+/gu, ' ').trim()
   return normalized ? normalized : null
 }
@@ -146,15 +134,6 @@ export function resolveWorkerThreadSummaryTone(thread: ChatWorkerThread): Worker
     default:
       return 'running'
   }
-}
-
-export function getWorkerThreadSummaryLabel(
-  thread: ChatWorkerThread,
-  t: (key: MessageKey, params?: Record<string, string | number>) => string
-): string {
-  return isWorkerThreadActive(thread)
-    ? t('chat.workerThreadCurrentAction')
-    : t('chat.workerThreadResultSummary')
 }
 
 export function getWorkerThreadSummaryText(

@@ -2,7 +2,6 @@ import {
   defineToolRuntimeSpec,
   type DefineToolRuntimeSpecInput,
   type ToolContractRuntimeSpec,
-  type ToolContractSurface,
 } from '@velaros/core/tool-contract'
 
 import type { KernelToolContext, ToolContext, ToolPermission } from './ToolContextTypes'
@@ -10,11 +9,6 @@ import type { KernelToolContext, ToolContext, ToolPermission } from './ToolConte
 export type * from './ToolContextTypes'
 
 // ─── 工具定义 ─────────────────────────────────────────────────────────────────
-
-export type VelaToolSurface<
-  TSurfaceInput extends Record<string, any> = Record<string, any>,
-  TBaseInput extends Record<string, any> = Record<string, any>,
-> = ToolContractSurface<TSurfaceInput, TBaseInput, ToolContext>
 
 /**
  * 主进程工具定义。

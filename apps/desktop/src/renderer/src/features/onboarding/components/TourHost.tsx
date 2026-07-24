@@ -10,7 +10,7 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { isBlank, Log, toOptional } from '@velaros/core'
+import { isBlank, isEmpty, Log, toOptional } from '@velaros/core'
 import type {
   PetOnboardingTourAction,
   PetOnboardingTourCommandRequest,
@@ -200,7 +200,7 @@ export function TourHost(): Nullable<ReactElement> {
         : []
     )
     if (step.anchorId) availableActionSet.add('activate')
-    if (visibleOptions.length > 0) availableActionSet.add('choose')
+    if (!isEmpty(visibleOptions)) availableActionSet.add('choose')
     const availableActions = [...availableActionSet]
     const anchorLabel = cleanText(
       anchor?.getAttribute('aria-label') ?? anchor?.getAttribute('title'),

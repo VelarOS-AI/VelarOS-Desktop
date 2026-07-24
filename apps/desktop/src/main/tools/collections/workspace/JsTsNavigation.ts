@@ -773,7 +773,3 @@ export const jsTsLanguageService: LanguageNavigationService = {
   getDiagnostics: collectDiagnostics,
 }
 
-export const __privateJsTsNavigation = {
-  extractExportsFromContent,
-  extractImportsFromContent,
-}

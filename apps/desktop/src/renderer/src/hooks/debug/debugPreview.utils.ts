@@ -1,4 +1,4 @@
-import { isString, stringifyPretty } from '@velaros/core'
+import { isEmpty, isString, stringifyPretty } from '@velaros/core'
 const MAX_PREVIEW_CHARS = 8 * 1024
 
 export function serializeDebugPreview(
@@ -16,6 +16,7 @@ export function serializeDebugPreview(
       rawText = stringifyPretty(value)
     }
   } catch {
+    // arch-guard:silent-catch-ok 不可序列化预览值退回 String 表示
     rawText = String(value)
   }
 
@@ -31,7 +32,7 @@ export function serializeDebugPreviewArgs(args: unknown[]): {
   text: Nullable<string>
   truncated: boolean
 } {
-  if (!args.length) return { text: null, truncated: false }
+  if (isEmpty(args)) return { text: null, truncated: false }
 
   if (args.length === 1) return serializeDebugPreview(args[0])
 

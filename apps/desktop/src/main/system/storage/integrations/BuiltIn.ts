@@ -160,4 +160,4 @@ class BuiltInIntegration implements SystemIntegration {
   }
 }
 
-export { BuiltInIntegration, BuiltInIntegration as BuiltInSystemIntegration }
+export { BuiltInIntegration }

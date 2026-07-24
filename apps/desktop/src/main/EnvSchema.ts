@@ -174,5 +174,3 @@ export const env = {
     return readStringEnv(process.env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON)
   },
 } as const
-
-export type MainProcessEnv = typeof env

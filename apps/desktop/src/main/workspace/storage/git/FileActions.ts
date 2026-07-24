@@ -127,4 +127,4 @@ class GitFileActions {
   }
 }
 
-export { GitFileActions, GitFileActions as WorkspaceGitFileActionService }
+export { GitFileActions }

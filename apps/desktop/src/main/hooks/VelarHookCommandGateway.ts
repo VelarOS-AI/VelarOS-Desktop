@@ -397,7 +397,7 @@ class VelarHookCommandGateway {
         }
       : {
           code: 'HOOK_COMMAND_FAILED',
-          message: error instanceof Error ? error.message : String(error),
+          message: AppError.getMessage(error),
         }
   }
 

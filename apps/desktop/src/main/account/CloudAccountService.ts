@@ -64,6 +64,7 @@ function isTrustedReleaseRedirect(value: string): boolean {
         host.endsWith('.githubusercontent.com'))
     )
   } catch {
+    // arch-guard:silent-catch-ok URL 解析失败即非可信 GitHub 源，按 false 拒绝是判定本身
     return false
   }
 }

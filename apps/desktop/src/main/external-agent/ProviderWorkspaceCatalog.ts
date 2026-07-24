@@ -42,6 +42,7 @@ function normalizeBrowserTarget(
       url: normalized,
     }
   } catch {
+    // arch-guard:silent-catch-ok URL 无效即目标不可用，null 是归一化结果
     return null
   }
 }

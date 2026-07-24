@@ -41,7 +41,7 @@ export function useChatTurnContext(
         else snapshotsBySession.delete(sessionId)
         setSnapshot(toNullable(next))
       } catch {
-        // peek 失败不阻塞 composer；下次推送会重试。
+        // arch-guard:silent-catch-ok peek 失败不阻塞 composer；下次推送会重试。
       }
     }
 

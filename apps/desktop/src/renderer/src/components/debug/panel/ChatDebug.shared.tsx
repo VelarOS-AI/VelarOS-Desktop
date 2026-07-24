@@ -33,15 +33,6 @@ export interface ToolTraceRecord {
 
 export type ExecutionTask = NonNullable<StreamExecutionGraphPayload>['tasks'][number]
 
-export function getDebugTabOptions(locale: AppLocale): Array<{ value: DebugTab; label: string }> {
-  return [
-    { value: 'prompt', label: translateMessage(locale, 'debug.tabs.prompt') },
-    { value: 'execution', label: translateMessage(locale, 'debug.tabs.execution') },
-    { value: 'context', label: translateMessage(locale, 'debug.tabs.context') },
-    { value: 'tools', label: translateMessage(locale, 'debug.tabs.tools') },
-  ]
-}
-
 export function getRoleLabel(roleId: string, locale: AppLocale): string {
   switch (roleId) {
     case 'primary-agent':

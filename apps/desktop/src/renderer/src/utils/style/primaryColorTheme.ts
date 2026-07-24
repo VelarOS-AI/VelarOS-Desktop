@@ -1,3 +1,5 @@
+import { isString } from '@velaros/core'
+
 export const DEFAULT_PRIMARY_COLOR = '#333366'
 
 export type PrimaryColorThemeVariables = Record<`--${string}`, string>
@@ -27,7 +29,7 @@ function expandShortHexColor(color: string): string {
 }
 
 export function normalizePrimaryColor(value: unknown): string {
-  if (typeof value !== 'string') return DEFAULT_PRIMARY_COLOR
+  if (!isString(value)) return DEFAULT_PRIMARY_COLOR
 
   const color = value.trim()
   if (ShortHexColorPattern.test(color)) return expandShortHexColor(color).toLowerCase()

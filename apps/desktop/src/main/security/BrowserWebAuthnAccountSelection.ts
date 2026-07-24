@@ -1,5 +1,5 @@
 import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros/browser-runtime'
-import { toNullable } from '@velaros/core'
+import { isEmpty, toNullable } from '@velaros/core'
 
 interface BrowserWebAuthnAccountDialogOptions {
   type: 'question'
@@ -36,7 +36,7 @@ async function selectBrowserWebAuthnAccount(
   presentDialog: BrowserWebAuthnAccountDialogPresenter
 ): Promise<Nullable<string>> {
   const accounts = request.accounts.filter((account) => account.credentialId.trim())
-  if (accounts.length === 0) return null
+  if (isEmpty(accounts)) return null
   if (accounts.length === 1) return accounts[0]!.credentialId
 
   const cancelId = accounts.length

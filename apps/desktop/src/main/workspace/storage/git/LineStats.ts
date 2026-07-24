@@ -167,4 +167,4 @@ class GitLineStats {
   }
 }
 
-export { GitLineStats, GitLineStats as WorkspaceGitLineStatsService }
+export { GitLineStats }

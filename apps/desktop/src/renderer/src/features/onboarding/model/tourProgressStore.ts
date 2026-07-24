@@ -83,9 +83,3 @@ export function markTourFinished(
   }))
 }
 
-export function resetTourProgress(tourId: string): void {
-  tourProgressStore.update((state) => {
-    const { [tourId]: _removed, ...rest } = state.records
-    return { records: rest }
-  })
-}

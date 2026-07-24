@@ -1,3 +1,4 @@
+import { isArray, isPlainObject } from '@velaros/core'
 import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ExecutionTaskStatus } from '@velaros/core/types'
 
@@ -182,4 +183,19 @@ export type {
   CrewDebugRunStatus,
   CrewDebugScope,
   CrewDebugSnapshot,
+}
+
+/**
+ * IPC 载荷 → CrewDebugSnapshot 的唯一边界守卫（§12.5 边界解析一次，与类型同居单源）。
+ * 主进程经 IPC 递来的快照是不透明信封（Record<string, unknown>），此处按结构最小面收窄。
+ */
+export function isCrewDebugSnapshot(value: unknown): value is CrewDebugSnapshot {
+  return (
+    isPlainObject(value) &&
+    isArray(value.instances) &&
+    isArray(value.runs) &&
+    isArray(value.envelopes) &&
+    isPlainObject(value.deadlineSnapshot) &&
+    isArray(value.events)
+  )
 }

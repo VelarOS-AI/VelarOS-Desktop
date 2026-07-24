@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { isEmpty, truncate } from '@velaros/core'
+import { isEmpty, isFiniteNumber, isPresent, toOptional, truncate } from '@velaros/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -29,14 +29,6 @@ import { ContextOSSubsection } from './ContextOSSubsection'
 
 import styles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 
-function isContextOSFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function isContextOSPresent<T>(value: T | null | undefined): value is T {
-  return value !== null && value !== undefined
-}
-
 interface ContextOSTabPanelProps {
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
@@ -51,11 +43,11 @@ interface ContextOSTabPanelProps {
 }
 
 function formatNumber(locale: AppLocale, value: LooseOptional<number>): string {
-  return isContextOSFiniteNumber(value) ? formatExactNumber(locale, value) : '-'
+  return isFiniteNumber(value) ? formatExactNumber(locale, value) : '-'
 }
 
 function formatPercent(value: LooseOptional<number>): string {
-  return isContextOSFiniteNumber(value) ? `${value.toFixed(1)}%` : '-'
+  return isFiniteNumber(value) ? `${value.toFixed(1)}%` : '-'
 }
 
 function buildOverviewMetrics(
@@ -67,8 +59,8 @@ function buildOverviewMetrics(
     {
       label: t('debug.contextOSPressureMetric'),
       value: formatPercent(model.overview.tokenPercent),
-      detail: model.overview.pressureKind ?? undefined,
-      status: isContextOSPresent(model.overview.tokenPercent) ? (
+      detail: toOptional(model.overview.pressureKind),
+      status: isPresent(model.overview.tokenPercent) ? (
         <ContextOSStatusBadge
           label={
             model.overview.tokenPercent >= 85
@@ -89,13 +81,13 @@ function buildOverviewMetrics(
     {
       label: t('debug.contextOSContextViewMetric'),
       value: model.overview.contextViewProfile ?? '-',
-      detail: model.overview.contextViewId ?? undefined,
+      detail: toOptional(model.overview.contextViewId),
     },
     {
       label: t('debug.contextOSRetrievalMetric'),
       value: model.overview.retrievalFresh === false ? 'stale' : model.overview.retrievalFresh === true ? 'fresh' : '-',
       detail: model.overview.retrievalStaleReason ?? `${model.overview.messageCount} messages`,
-      status: isContextOSPresent(model.overview.retrievalFresh) ? (
+      status: isPresent(model.overview.retrievalFresh) ? (
         <ContextOSStatusBadge
           label={model.overview.retrievalFresh ? 'fresh' : 'stale'}
           tone={model.overview.retrievalFresh ? 'ok' : 'warn'}
@@ -138,9 +130,9 @@ function renderPressureZones(
           title={zone.zone}
           badge={zone.topAction}
           meta={`${formatNumber(locale, zone.estimatedTokens)} tokens · ${formatNumber(locale, zone.chars)} chars · ${zone.entries} entries`}
-          summary={zone.topReason ?? undefined}
+          summary={toOptional(zone.topReason)}
         >
-          {(isContextOSPresent(zone.overBudgetTokens) && zone.overBudgetTokens > 0) && (
+          {(isPresent(zone.overBudgetTokens) && zone.overBudgetTokens > 0) && (
             <Text className={styles.recordSummary}>
               {t('debug.contextOSOverBudget', {
                 tokens: formatNumber(locale, zone.overBudgetTokens),
@@ -167,7 +159,7 @@ function renderRetrievalQueries(
           key={query.id}
           title={query.normalizedQuery}
           badge={query.kind}
-          meta={`returned ${query.returnedCount}/${query.matchedCount} · top ${isContextOSFiniteNumber(query.topScore) ? query.topScore.toFixed(3) : '-'}`}
+          meta={`returned ${query.returnedCount}/${query.matchedCount} · top ${isFiniteNumber(query.topScore) ? query.topScore.toFixed(3) : '-'}`}
           summary={query.warning ?? (!isEmpty(query.matchReasons) ? query.matchReasons.join(', ') : query.query)}
         >
           {(query.retrievalCount > 1) && (

@@ -1,6 +1,5 @@
-import { isArray,isBlank, isEmpty, isPresent, isString, optionalWhenLazy } from '@velaros/core'
+import {isBlank, isEmpty, isPresent, isString } from '@velaros/core'
 import type {
-  AssistantGeneratedFileBlock,
   ChatMessage,
   ChatSessionWidgetArtifactVersion,
   ChatSessionWorkspacePayloadSnapshot,
@@ -19,7 +18,6 @@ import {
 import type {
   ChatSession,
   ChatTraceEvent,
-  ChatTurnContextSnapshot,
   ChatWorkspaceContext,
 } from '../../runtime/models/chatTypes'
 
@@ -28,7 +26,6 @@ import {
   buildWidgetArtifactKey,
   buildWidgetArtifactRef,
   hydrateWidgetArtifactSnapshot,
-  stripWidgetArtifactSnapshot,
 } from './chatSessionWidgetArtifacts'
 
 type SessionStorageShape =
@@ -94,43 +91,10 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
   return serializedText !== getMessageText(message)
 }
 
-function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
-  const sanitizedBlock = {
-    ...stripWidgetArtifactSnapshot(sanitizeToolCallBlockInput(block)),
-    modelImage: undefined,
-  }
-
-  if (block.isRunning) return sanitizedBlock
-
-  if (
-    !isPresent(block.result) &&
-    !isPresent(block.serializedResult) &&
-    !block.resultStoredInWorkspace
-  )
-    return sanitizedBlock
-
-  return {
-    ...sanitizedBlock,
-    result: undefined,
-    serializedResult: undefined,
-    resultStoredInWorkspace: true,
-  }
-}
-
-function stripGeneratedFileBlock(block: AssistantGeneratedFileBlock): AssistantGeneratedFileBlock {
-  if (!block.data && !block.storedInWorkspace) return block
-
-  return {
-    ...block,
-    data: undefined,
-    storedInWorkspace: true,
-  }
-}
-
 function hydrateToolResultBlock(
   block: ToolCallBlock,
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>,
-  widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion> | undefined
+  widgetArtifacts?: Record<string, ChatSessionWidgetArtifactVersion>
 ): ToolCallBlock {
   const widgetHydratedBlock = hydrateWidgetArtifactSnapshot(block, widgetArtifacts)
 
@@ -154,18 +118,6 @@ function hydrateToolResultBlock(
     result: storedResult.displayResult,
     serializedResult: storedResult.serializedResult,
     resultStoredInWorkspace: undefined,
-  }
-}
-
-function stripToolResultEvent(event: ChatTraceEvent): ChatTraceEvent {
-  if (event.kind !== 'tool-finish') return event
-
-  if (!isPresent(event.result) && !event.resultStoredInWorkspace) return event
-
-  return {
-    ...event,
-    result: undefined,
-    resultStoredInWorkspace: true,
   }
 }
 
@@ -194,46 +146,6 @@ function hydrateToolResultEvent(
     result: storedResult.displayResult,
     resultStoredInWorkspace: undefined,
   }
-}
-
-function stripTurnContextForStorage(context: ChatTurnContextSnapshot): ChatTurnContextSnapshot {
-  return {
-    ...context,
-    clientRequest: null,
-    assistantResponse: null,
-  }
-}
-
-function stripMessagesForStorage(messages: ChatMessage[]): ChatMessage[] {
-  return messages.map((message) => {
-    const blocks = message.blocks.map((block): ContentBlock => {
-      if (block.type === 'tool-call') return stripToolResultBlock(block)
-      if (block.type === 'assistant-generated-file') return stripGeneratedFileBlock(block)
-      return block
-    })
-    const serialized = optionalWhenLazy(message.serialized, () =>
-      sanitizeSerializedMessageToolInputs(message.serialized!)
-    )
-
-    if (shouldStoreSerializedInWorkspace({ ...message, serialized }))
-      return {
-        ...message,
-        blocks,
-        serialized: undefined,
-        serializedStoredInWorkspace: true,
-      }
-
-    return {
-      ...message,
-      blocks,
-      serialized,
-      serializedStoredInWorkspace: undefined,
-    }
-  })
-}
-
-function stripTraceForStorage(trace: ChatTraceEvent[]): ChatTraceEvent[] {
-  return trace.map((event) => stripToolResultEvent(sanitizeTraceEventToolInput(event)))
 }
 
 export function sanitizeSessionModelPayloads(session: SessionStorageShape): SessionStorageShape {
@@ -464,30 +376,6 @@ export function buildSessionWorkspacePayloadSnapshot(
       listWorkspacePayloadScopes(session).map(collectGeneratedFiles)
     ),
   }
-}
-
-export function stripSessionForStorage(session: SessionStorageShape): SessionStorageShape {
-  const chatSession = session as Partial<ChatSession>
-  const turnContexts = optionalWhenLazy(isArray(chatSession.turnContexts), () =>
-    chatSession.turnContexts!.map(stripTurnContextForStorage)
-  )
-
-  const {
-    workerThreads: _workerThreads,
-    executionGraph: _executionGraph,
-    ...storedSession
-  } = session as ChatSession
-
-  const strippedSession = {
-    ...storedSession,
-    messages: stripMessagesForStorage(session.messages),
-    trace: stripTraceForStorage(session.trace),
-  } as SessionStorageShape
-
-  const chatStrippedSession = strippedSession as ChatSession
-  if (isArray(turnContexts)) chatStrippedSession.turnContexts = turnContexts
-
-  return strippedSession
 }
 
 export function applyWorkspacePayloadSnapshotToSession(

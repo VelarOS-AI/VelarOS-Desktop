@@ -1,3 +1,4 @@
+import { isFiniteNumber, isPresent } from '@velaros/core'
 import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSeverity,
@@ -18,14 +19,6 @@ const MaxRetrievalQueries = 6
 const MaxEvidenceRecords = 12
 const MaxRetrievalHandles = 8
 const LowRetrievalScoreThreshold = 0.35
-
-function isFiniteDebugNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function isDebugPresent<T>(value: T | null | undefined): value is T {
-  return value !== null && value !== undefined
-}
 
 export interface ContextOSPressureZoneSummary {
   zone: string
@@ -79,7 +72,7 @@ export interface BuildContextOSPresentationModelInput {
 }
 
 function nullableNumber(value: unknown): Nullable<number> {
-  return isFiniteDebugNumber(value) ? value : null
+  return isFiniteNumber(value) ? value : null
 }
 
 function severityRank(severity: ActiveContextGovernanceSeverity): number {
@@ -133,7 +126,7 @@ function buildPressureZones(
       current.topReason = entry.reason
       current.topAction = entry.action
     }
-    if (isFiniteDebugNumber(entry.zoneOverBudgetTokens)) {
+    if (isFiniteNumber(entry.zoneOverBudgetTokens)) {
       current.overBudgetTokens = Math.max(current.overBudgetTokens ?? 0, entry.zoneOverBudgetTokens)
     }
     zones.set(entry.zone, current)
@@ -147,13 +140,13 @@ function buildPressureZones(
 export function shouldShowContextOSRetrievalQuery(
   query: ChatContextRetrievalQueryTraceEntry
 ): boolean {
-  return Boolean(
+  return !!(
     query.warning ||
       query.repeated ||
       query.retrievalCount > 1 ||
       query.returnedCount === 0 ||
       query.matchedCount === 0 ||
-      (isFiniteDebugNumber(query.topScore) && query.topScore < LowRetrievalScoreThreshold)
+      (isFiniteNumber(query.topScore) && query.topScore < LowRetrievalScoreThreshold)
   )
 }
 
@@ -229,7 +222,7 @@ export function buildContextOSPresentationModel({
         lastContextUsageEstimate?.estimatedTokens ?? contextView?.estimatedAfter.estimatedTokens
       ),
       pressureKind: lastContextUsageEstimate?.pressureKind ?? null,
-      retrievalFresh: isDebugPresent(retrievalIndexDiagnostics?.fresh)
+      retrievalFresh: isPresent(retrievalIndexDiagnostics?.fresh)
         ? retrievalIndexDiagnostics!.fresh
         : null,
       retrievalStaleReason: retrievalIndexDiagnostics?.staleReason ?? null,

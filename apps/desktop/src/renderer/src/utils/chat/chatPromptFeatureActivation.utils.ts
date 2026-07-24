@@ -1,5 +1,3 @@
-import { isString } from '@velaros/core'
-import { PromptFeatureOrder } from '@velaros/core/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 export const ActivateChatPromptFeatureEventName = 'velaros:activate-chat-prompt-feature'
@@ -16,16 +14,3 @@ export function requestActivateChatPromptFeature(feature: ChatPromptFeatureId): 
   return !!detail.handled
 }
 
-/** 多工作区共存时，由当前可见 ChatInput 独占消费。 */
-export function claimChatPromptFeatureActivation(event: Event): Nullable<ChatPromptFeatureId> {
-  if (!(event instanceof CustomEvent)) return null
-
-  const detail = event.detail as Nullable<ActivateChatPromptFeatureEventDetail>
-  if (!detail || detail.handled || !isString(detail.feature)) return null
-
-  const feature = detail.feature as ChatPromptFeatureId
-  if (!PromptFeatureOrder.includes(feature)) return null
-
-  detail.handled = true
-  return feature
-}

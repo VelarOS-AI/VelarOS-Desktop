@@ -13,7 +13,7 @@
  */
 import { useEffect } from 'react'
 
-import { isBlank, isNonBlankString,isNumber, Log, toNullable } from '@velaros/core'
+import { isBlank, isNonBlankString,isNumber, Log, toNullable, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { AppLocale, UserActionCard } from '@velaros/core/types'
@@ -257,7 +257,7 @@ export function useChatHandoffSuggestion({
         transcript,
         workspaceHint,
         locale: localeRef.current,
-        provider: toNullable(session.selectedProvider) ?? undefined,
+        provider: toOptional(session.selectedProvider),
         model: session.selectedModel || chatConfigRef.current.model,
       })
       const brief = Result.unwrap(response).brief.trim()
@@ -272,7 +272,7 @@ export function useChatHandoffSuggestion({
   })
 
   const approveHandoff = useMemoizedFn(async (sourceSessionId: string): Promise<void> => {
-    await ensureSessionWorkspacePayloadsHydrated(sourceSessionId).catch(() => undefined)
+    await ensureSessionWorkspacePayloadsHydrated(sourceSessionId).catch(() => undefined /* arch-guard:silent-catch-ok 水合是尽力而为的前置：失败时按内存态继续转交流程 */)
     const source = toNullable(
       getChatState().sessions.find((entry) => entry.id === sourceSessionId)
     )

@@ -28,6 +28,7 @@ function hostTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   } catch {
+    // arch-guard:silent-catch-ok 时区探测失败退回 UTC，是显式缺省
     return 'UTC'
   }
 }

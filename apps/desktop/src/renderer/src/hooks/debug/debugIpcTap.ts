@@ -116,10 +116,3 @@ export function getDebugIpcEvents(
   return getDebugIpcEntries(sessionId)
 }
 
-export function subscribeDebugIpcEvents(listener: DebugIpcTapListener): () => void {
-  listeners.add(listener)
-  listener(getDebugIpcEvents())
-  return () => {
-    listeners.delete(listener)
-  }
-}

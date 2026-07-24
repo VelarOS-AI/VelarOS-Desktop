@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { isPresent,toNullable } from '@velaros/core'
+import { isPresent,toNullable, toOptional } from '@velaros/core'
 import type {
   CustomAgentMarketCatalog,
   CustomAgentMarketEntry,
@@ -231,7 +231,7 @@ export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
     setEditorState((state) => {
       if (!state || state.saving) return state
       void rendererIpc.customAgent
-        .saveCustomAgent({ id: state.id ?? undefined, content: state.content })
+        .saveCustomAgent({ id: toOptional(state.id), content: state.content })
         .then((result) => {
           if (result.ok) {
             setEditorState(null)
@@ -295,7 +295,7 @@ export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
       id: editorState?.id ?? null,
       content: editorState?.content ?? '',
       errorLabel: editorState?.error ? translateAgentError(editorState.error, t) : null,
-      saving: editorState?.saving ?? false,
+      saving: !!editorState?.saving,
     },
     openPreview,
     closePreview,

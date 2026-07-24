@@ -25,18 +25,6 @@ export type ComponentLibrarySectionModule =
   | ComponentLibrarySectionRegistration
   | ComponentLibrarySectionGroupRegistration
 
-export function defineComponentLibrarySection(
-  registration: ComponentLibrarySectionRegistration
-): ComponentLibrarySectionRegistration {
-  return registration
-}
-
-export function defineComponentLibrarySectionGroup(
-  registration: ComponentLibrarySectionGroupRegistration
-): ComponentLibrarySectionGroupRegistration {
-  return registration
-}
-
 export function defineComponentLibraryEntry(
   registration: ComponentLibraryEntryRegistration
 ): ComponentLibraryEntryRegistration {

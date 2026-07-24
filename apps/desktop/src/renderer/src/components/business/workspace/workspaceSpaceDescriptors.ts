@@ -1,3 +1,4 @@
+import { isString } from '@velaros/core'
 import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
   buildWorkspaceSpaceRecord,
@@ -93,6 +94,6 @@ export function isUnboundSpace(kind: WorkspaceSpaceKind): boolean {
  * 取代散写的枚举值三连判等守卫；新空间注册后自动合法。
  */
 export function resolveWorkspaceSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
-  if (typeof value !== 'string') return null
+  if (!isString(value)) return null
   return spaceRegistry.resolve(value)?.id ?? null
 }

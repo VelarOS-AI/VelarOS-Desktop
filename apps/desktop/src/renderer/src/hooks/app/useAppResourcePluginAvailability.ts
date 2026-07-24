@@ -69,7 +69,3 @@ export function useAvailableAppResourcePluginIds(): ReadonlySet<AppResourcePlugi
   return useAppResourcePluginAvailabilitySnapshot().availableIds
 }
 
-export function useInstalledAppResourcePluginIds(): ReadonlySet<AppResourcePluginId> {
-  const catalog = useAppResourcePluginCatalog()
-  return useMemo(() => (catalog ? getInstalledAppResourcePluginIds(catalog) : new Set()), [catalog])
-}

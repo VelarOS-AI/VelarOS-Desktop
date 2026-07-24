@@ -338,4 +338,4 @@ class GitParser {
   }
 }
 
-export { GitParser, GitParser as WorkspaceGitHelper }
+export { GitParser }

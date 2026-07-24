@@ -270,4 +270,4 @@ class EnvironmentAnalyzer {
   }
 }
 
-export { EnvironmentAnalyzer, EnvironmentAnalyzer as SystemEnvironmentAnalyzer }
+export { EnvironmentAnalyzer }

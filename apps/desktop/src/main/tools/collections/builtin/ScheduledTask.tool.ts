@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { isEmpty } from '@velaros/core'
+import { isEmpty, isPresent } from '@velaros/core'
 import {
   ReasoningLevelValues,
   WorkspaceSpaceKindValues,
@@ -38,7 +38,7 @@ const ChatProviderIdSchema = z
 
 /** 毫秒时间戳转 ISO；空值透传 null。避免向模型抛裸时间戳。 */
 function toIso(ms: Nullable<number>): Nullable<string> {
-  return ms == null ? null : new Date(ms).toISOString()
+  return !isPresent(ms) ? null : new Date(ms).toISOString()
 }
 
 /** 人类可读的调度摘要，避免直接把 schedule 结构塞给模型。 */
@@ -459,6 +459,7 @@ const updateScheduledTask = defineVelaTool<{
     try {
       existing = scheduling.getTask(taskId)
     } catch {
+      // arch-guard:silent-catch-ok 任务缺席经 message 显式回告模型，非静默
       return {
         available: true,
         updated: false,
@@ -532,6 +533,7 @@ const deleteScheduledTask = defineVelaTool<{ taskId: string }>({
     try {
       existing = scheduling.getTask(taskId)
     } catch {
+      // arch-guard:silent-catch-ok 任务缺席经 message 显式回告模型，非静默
       return {
         available: true,
         deleted: false,

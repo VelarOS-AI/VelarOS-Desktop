@@ -16,7 +16,7 @@ import type { ModelMessage } from 'ai'
 
 import type { SoloExecutionService } from '@velaros/agent-runtime'
 import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isBlank, isString,Log } from '@velaros/core'
+import { isBlank, isEmpty, isString, Log } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -227,13 +227,13 @@ export class FlaggedTaskService {
     if (!record) return true
     const files = normalizeFiles(record.suggestion.files)
     // 未声明文件：独占车道，等到车道空闲。
-    if (files.length === 0) return lane.runningCount === 0
+    if (isEmpty(files)) return lane.runningCount === 0
     return files.every((file) => !lane.runningFiles.has(file))
   }
 
   #startRun(lane: RootLane, record: FlaggedTaskRecord): void {
     const files = normalizeFiles(record.suggestion.files)
-    const exclusive = files.length === 0
+    const exclusive = isEmpty(files)
     lane.runningCount += 1
     lane.runningExclusive = lane.runningExclusive || exclusive
     files.forEach((file) => lane.runningFiles.add(file))
@@ -309,6 +309,7 @@ export class FlaggedTaskService {
         summaryRecorder.read() ?? '执行完成，但 agent 未产出文字结论。'
       )
     } catch (error) {
+      // arch-guard:silent-catch-ok 错误已落 transcript 并转 failed 状态（带 AppError 消息），非静默
       this.repository.saveTranscript(suggestion.id, recorder.getBlocks())
       this.#transition(suggestion.id, 'failed', AppError.getMessage(error))
     }
@@ -352,7 +353,7 @@ export class FlaggedTaskService {
       '这不是普通聊天；请按无人值守任务执行，不要向用户提问。',
       `任务标题：${suggestion.title}`,
       suggestion.workspaceRoot ? `关联工作区目录：${suggestion.workspaceRoot}` : null,
-      suggestion.files.length
+      !isEmpty(suggestion.files)
         ? `声明涉及文件（改动尽量控制在此范围内，超出范围前先确认必要性）：\n${suggestion.files.map((file) => `- ${file}`).join('\n')}`
         : null,
       '',
@@ -424,7 +425,7 @@ function createSummaryRecorder(): {
   return {
     handle: (event) => {
       if (event.type === 'text-delta' && isString(event.text)) {
-        if (event.text.length === 0) return
+        if (isEmpty(event.text)) return
         if (!activeText) {
           segments.push(event.text)
           activeText = true

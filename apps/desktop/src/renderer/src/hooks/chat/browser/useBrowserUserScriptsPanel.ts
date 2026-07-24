@@ -121,7 +121,7 @@ export function useBrowserUserScriptsPanel(
   }, [manage, options.enabled])
 
   useEffect(() => {
-    void refresh().catch(() => undefined)
+    void refresh().catch(() => undefined /* arch-guard:silent-catch-ok 面板初次加载尽力而为：失败显示空态，后续操作会重新拉取 */)
   }, [refresh])
 
   const overview = useMemo<BrowserUserScriptsOverview>(() => {

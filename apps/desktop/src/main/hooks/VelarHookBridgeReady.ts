@@ -34,15 +34,14 @@ export class VelarHookBridgeReadyRegistry {
         if (settled) return
         settled = true
         clearTimeout(timer)
-        waiters.delete(onReady)
+        waiters.delete(settle)
         webContents.removeListener('destroyed', onDestroyed)
         resolve(ready)
       }
-      const onReady = (ready: boolean): void => settle(ready)
       const onDestroyed = (): void => settle(false)
       const timer = setTimeout(() => settle(false), timeoutMs)
 
-      waiters.add(onReady)
+      waiters.add(settle)
       webContents.once('destroyed', onDestroyed)
     })
   }

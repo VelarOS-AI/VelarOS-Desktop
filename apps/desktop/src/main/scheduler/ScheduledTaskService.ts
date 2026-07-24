@@ -338,6 +338,7 @@ export class ScheduledTaskService {
       status = result.status
       detail = result.detail ?? null
     } catch (error) {
+      // arch-guard:silent-catch-ok 错误已折入 run 结果 status/detail 并落账本，非静默
       if (abortController.signal.aborted) {
         status = 'skipped'
         detail = getAbortDetail(abortController.signal)
@@ -520,7 +521,7 @@ export class ScheduledTaskService {
       model: this.normalizeStringSetting(input.model, existing?.model),
       reasoningLevel: this.normalizeReasoningLevel(input.reasoningLevel, existing?.reasoningLevel),
       promptFeatures: this.normalizePromptFeatures(input.promptFeatures, existing?.promptFeatures),
-      goalMode: input.goalMode === undefined ? (existing?.goalMode ?? false) : input.goalMode,
+      goalMode: input.goalMode === undefined ? (!!existing?.goalMode) : input.goalMode,
       attachments: this.normalizeAttachments(input.attachments, existing?.attachments),
       serializedImageAttachments: this.normalizeImageAttachments(
         input.serializedImageAttachments,

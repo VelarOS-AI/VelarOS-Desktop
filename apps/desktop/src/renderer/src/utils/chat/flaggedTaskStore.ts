@@ -66,8 +66,3 @@ export function useFlaggedTaskRecord(
   return useSyncExternalStore(subscribe, () => toNullable(records.get(taskId)))
 }
 
-/** 乐观更新入口：IPC 调用返回的最新记录直接落镜像。 */
-export function applyFlaggedTaskRecord(record: FlaggedTaskRecord): void {
-  records.set(record.suggestion.id, record)
-  notify()
-}

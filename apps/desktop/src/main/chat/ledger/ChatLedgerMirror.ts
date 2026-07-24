@@ -474,8 +474,7 @@ function isMessageTerminal(
     if (!isRecord(block) || block.type !== 'tool-call') continue
     if (isToolCallPending(block, opts.sessionStreaming)) return false
   }
-  if (opts.isLast && opts.sessionStreaming && message.role === 'assistant') return false
-  return true
+  return !(opts.isLast && opts.sessionStreaming && message.role === 'assistant')
 }
 
 /** 工具调用块是否未终结（无结局且会话流式中 = 仍在等/在跑）。 */

@@ -104,4 +104,4 @@ class WorkspacePaths {
   }
 }
 
-export { WorkspacePaths as WorkspacePathHelper,WorkspacePaths }
+export { WorkspacePaths }

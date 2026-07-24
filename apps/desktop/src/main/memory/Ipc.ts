@@ -25,4 +25,4 @@ class MemoryIpc extends IpcEndpoint {
   }
 }
 
-export { MemoryIpc, MemoryIpc as MemoryIpcAdapter }
+export { MemoryIpc }

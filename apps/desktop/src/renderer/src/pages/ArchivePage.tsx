@@ -96,6 +96,7 @@ function resolveBrowserHost(member: ChatSessionListItem): Nullable<string> {
   try {
     return new URL(member.browserSiteUrl).host
   } catch {
+    // arch-guard:silent-catch-ok URL 解析失败退回原文显示
     return member.browserSiteUrl
   }
 }

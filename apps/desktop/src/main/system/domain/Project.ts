@@ -585,5 +585,5 @@ class ProjectAnalyzer {
   }
 }
 
-export { ProjectAnalyzer, ProjectAnalyzer as SystemProjectAnalyzer }
+export { ProjectAnalyzer }
 export type { BuildProjectAnalysisSnapshotOptions, ProjectAnalysisSnapshot }

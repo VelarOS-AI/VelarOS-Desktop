@@ -8,7 +8,7 @@
  */
 import { z } from 'zod'
 
-import { isBoolean, isFiniteNumber, isNonBlankString } from '@velaros/core'
+import { isBoolean, isEmpty, isFiniteNumber, isNonBlankString, optionalWhen, toOptional } from '@velaros/core'
 import {
   HajimiTaskPromptFeatureGuidance,
   normalizeHajimiReasoningLevel,
@@ -216,14 +216,10 @@ const petDispatchTask = defineVelaTool<{
       ...(input.prompt_features
         ? { promptFeatures: normalizeHajimiTaskPromptFeatures(input.prompt_features) }
         : {}),
-      ...(normalizeHajimiRunProfile(input.run_profile)
-        ? { runProfile: normalizeHajimiRunProfile(input.run_profile) }
-        : {}),
-      ...(normalizeHajimiReasoningLevel(input.reasoning_level)
-        ? { reasoningLevel: normalizeHajimiReasoningLevel(input.reasoning_level) }
-        : {}),
-      ...(isBoolean(input.goal_mode) ? { goalMode: input.goal_mode } : {}),
-      ...(isBoolean(input.pure_chat_mode) ? { pureChatMode: input.pure_chat_mode } : {}),
+      runProfile: toOptional(normalizeHajimiRunProfile(input.run_profile)),
+      reasoningLevel: toOptional(normalizeHajimiReasoningLevel(input.reasoning_level)),
+      goalMode: optionalWhen(isBoolean, input.goal_mode),
+      pureChatMode: optionalWhen(isBoolean, input.pure_chat_mode),
     }
     const result = await runControl({
       kind: 'send_task',
@@ -232,7 +228,7 @@ const petDispatchTask = defineVelaTool<{
       message: input.message,
       workspaceRoot: input.workspace_root,
       browserSiteUrl: input.browser_site_url,
-      config: Object.keys(config).length ? config : undefined,
+      config: !isEmpty(Object.keys(config)) ? config : undefined,
     })
     // 把派发出去的会话 id 一并给模型，便于口头汇报（不需要它跟踪进度）。
     return JSON.stringify({ ...result, dispatched_session_id: sessionId })
@@ -263,7 +259,7 @@ function parsePetSchedule(input: {
   }
   const match = input.daily_time?.trim().match(/^(\d{1,2}):(\d{2})$/u)
   if (!match) return null
-  const minuteOfDay = +match[1] * 60 + +match[2]
+  const minuteOfDay = Number(match[1]) * 60 + Number(match[2])
   return minuteOfDay >= 0 && minuteOfDay < 1440 ? { kind: 'daily', minuteOfDay } : null
 }
 

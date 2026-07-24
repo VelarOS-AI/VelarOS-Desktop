@@ -262,12 +262,6 @@ export function activateTourVoiceGuidance(): void {
   tourStore.setState({ guidanceMode: 'voice' })
 }
 
-/** 把主窗口引导交给另一个窗口继续，不提前写完成记录。 */
-export function handoffTour(): void {
-  if (tourStore.getState().status !== 'running') return
-  tourStore.setState(createInitialTourState())
-}
-
 /** 是否应该自动开播（当前版本从未自动展示过）。 */
 export function shouldAutoStartTour(tour: TourDefinition): boolean {
   return tourStore.getState().status === 'idle' && !hasTourBeenShown(tour)

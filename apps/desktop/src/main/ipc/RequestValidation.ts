@@ -550,6 +550,3 @@ export function validateIpcRequestArgs<C extends IpcRequestChannel>(
   return result.data as IpcRequestArgs<C>
 }
 
-export function hasIpcRequestSchema(channel: IpcRequestChannel): boolean {
-  return Boolean(IpcRequestArgSchemaRegistry[channel])
-}

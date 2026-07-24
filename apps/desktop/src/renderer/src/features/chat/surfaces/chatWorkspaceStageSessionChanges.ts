@@ -1,12 +1,6 @@
-import {
-  asRecord,
-  readBoolean,
-  readFirstString,
-  readNumber,
-  readRecordsArray,
-  readString,
-} from '@utils'
+import { asRecord, readBoolean, readFirstString, readNumber, readRecordsArray, readString } from '@utils'
 
+import { isArray, isFalse, isTrue } from '@velaros/core'
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
 
 import { isFileChangeToolName } from '@shared/constants/toolRendering'
@@ -45,9 +39,9 @@ function isSkippedWriteResult(block: ToolCallBlock): boolean {
   const result = asRecord(block.result)
 
   return (
-    readBoolean(args, 'dryRun') === true ||
-    readBoolean(result, 'dryRun') === true ||
-    readBoolean(result, 'changed') === false
+    isTrue(args?.dryRun) ||
+    isTrue(result?.dryRun) ||
+    isFalse(result?.changed)
   )
 }
 
@@ -75,10 +69,10 @@ function readChangeRecordEntry(
     toolCallId: block.toolCallId,
     toolName: block.toolName,
     path,
-    changeId: readString(source, 'changeId') ?? readString(asRecord(block.result), 'transactionId') ?? block.toolCallId,
+    changeId: readFirstString(source?.changeId, asRecord(block.result)?.transactionId) ?? block.toolCallId,
     added: readNumber(source, 'added') ?? 0,
     removed: readNumber(source, 'removed') ?? 0,
-    created: readBoolean(source, 'created') ?? false,
+    created: !!readBoolean(source, 'created'),
   }
 }
 
@@ -102,7 +96,7 @@ function collectEditLogEntries(block: ToolCallBlock): Array<Omit<ChatWorkspaceSt
       changeId: readString(entry, 'changeId') ?? `${block.toolCallId}:${path}`,
       added: readNumber(entry, 'added') ?? 0,
       removed: readNumber(entry, 'removed') ?? 0,
-      created: readBoolean(entry, 'created') ?? false,
+      created: !!readBoolean(entry, 'created'),
     })
   }
 
@@ -114,7 +108,7 @@ function collectKernelTransactionEntries(
   result: Record<string, unknown>
 ): Array<Omit<ChatWorkspaceStageSessionChangeEntry, 'key'>> {
   const changedFiles = result.changedFiles
-  if (!Array.isArray(changedFiles)) return []
+  if (!isArray(changedFiles)) return []
 
   const changeId = readString(result, 'transactionId') ?? block.toolCallId
   const output: Array<Omit<ChatWorkspaceStageSessionChangeEntry, 'key'>> = []

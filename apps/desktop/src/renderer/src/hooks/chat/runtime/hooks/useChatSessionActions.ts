@@ -926,9 +926,9 @@ export function useChatSessionActions({
       try {
         const evicted = collectSessionWorkspaceSnapshots(target)
         if (!isEmpty(evicted)) {
-          await deleteWorkspaceCheckpoints(target.id, evicted).catch(() => undefined)
+          await deleteWorkspaceCheckpoints(target.id, evicted).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：工作区快照清理失败不阻断会话删除 */)
         }
-        await deletePersistedChatSession(target.id).catch(() => undefined)
+        await deletePersistedChatSession(target.id).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：成员未落盘/删除失败不阻断整段对话删除 */)
         clearPersistedSessionWorkspace(target.id)
 
         let nextChatState = currentState
@@ -968,9 +968,9 @@ export function useChatSessionActions({
         for (const member of folderMembers) {
           const evicted = collectSessionWorkspaceSnapshots(member)
           if (!isEmpty(evicted)) {
-            await deleteWorkspaceCheckpoints(member.id, evicted).catch(() => undefined)
+            await deleteWorkspaceCheckpoints(member.id, evicted).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：工作区快照清理失败不阻断会话删除 */)
           }
-          await deletePersistedChatSession(member.id).catch(() => undefined)
+          await deletePersistedChatSession(member.id).catch(() => undefined /* arch-guard:silent-catch-ok 容错删除：成员未落盘/删除失败不阻断整段对话删除 */)
           clearPersistedSessionWorkspace(member.id)
         }
 

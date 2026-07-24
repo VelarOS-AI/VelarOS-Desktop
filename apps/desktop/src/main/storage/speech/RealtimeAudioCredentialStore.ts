@@ -73,7 +73,7 @@ export class RealtimeAudioCredentialStore {
       await writeFileAtomically(this.#path, this.#encrypt(JSON.stringify(state)), { mode: 0o600 })
       this.#cachedState = state
     })
-    this.#mutationTail = operation.catch(() => undefined)
+    this.#mutationTail = operation.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */)
     await operation
   }
 

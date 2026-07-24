@@ -149,4 +149,4 @@ class PortStore {
   }
 }
 
-export { PortStore, PortStore as SystemPortStore }
+export { PortStore }

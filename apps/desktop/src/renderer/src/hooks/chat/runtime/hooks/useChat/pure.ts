@@ -9,7 +9,6 @@ import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/mode
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 export const PromptFeaturesDisabledEventName = 'velaros:prompt-features-disabled'
 
-export const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 export function buildSessionLineageContext(
   session: ChatSession,
   overrides: {

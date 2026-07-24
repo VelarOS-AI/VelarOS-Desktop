@@ -556,12 +556,6 @@ export interface QueuedChatSubmission {
   submission: ChatComposerSubmission
 }
 
-export interface PersistedChatState {
-  version: 2
-  sessions: StoredChatSession[]
-  activeSessionId: string
-}
-
 export type StoredChatSession = Omit<
   ChatSession,
   | 'kind'

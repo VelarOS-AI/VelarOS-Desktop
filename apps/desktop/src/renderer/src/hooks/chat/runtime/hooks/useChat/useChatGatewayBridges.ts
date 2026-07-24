@@ -345,7 +345,7 @@ export function useChatGatewayBridges({
           turnContextReceipt = freeze.turnContext.receipt
         }
       } catch {
-        // 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
+        // arch-guard:silent-catch-ok 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
       }
       await rendererIpc.chat.sendChat({
         sessionId: memberId,
@@ -466,11 +466,11 @@ export function useChatGatewayBridges({
     // 桥活性 ping/pong 与 send_task 订阅同一 effect 同生共死:pong 能回=本代订阅真挂着,
     // 供 hook bridge_ping 做无副作用探活(不建会话/不发消息,取代旧的「回一个字:好」探针)。
     const unsubscribePing = rendererIpc.chat.onHookBridgePing((event) => {
-      void rendererIpc.chat.hookBridgePong({ nonce: event.nonce }).catch(() => undefined)
+      void rendererIpc.chat.hookBridgePong({ nonce: event.nonce }).catch(() => undefined /* arch-guard:silent-catch-ok 探活 pong 尽力回发，失败即视作桥不活，由主进程超时判定 */)
     })
     // 订阅挂上后上报就绪：主进程冷启动窗口投递 hook 任务前会等待该信号，
     // 避免事件早于水合到达被静默丢弃。
-    void rendererIpc.chat.hookBridgeReady().catch(() => undefined)
+    void rendererIpc.chat.hookBridgeReady().catch(() => undefined /* arch-guard:silent-catch-ok 就绪信号尽力上报，失败时主进程按未就绪超时兜底 */)
     return () => {
       unsubscribe()
       unsubscribeFocus()

@@ -12,7 +12,7 @@
 //
 // 纯函数、零 IO、零 Electron —— 供 Electron 主进程镜像与 bun 对账工具共同 import。
 import type { SessionEntryDraft } from '@velaros/agent-runtime'
-import { isArray, isNonBlankString, isPresent, isRecord, isString } from '@velaros/core'
+import { isArray, isEmpty, isNonBlankString, isPresent, isRecord, isString } from '@velaros/core'
 import type { ModelMessagePart, ModelMessageRole } from '@velaros/kernel-protocol'
 
 /** 无法干净归位到 entry 类型学的现存形状；kind 聚合、detail 为人读说明、count 为出现次数。 */
@@ -122,7 +122,7 @@ export function collectSessionLevelGaps(
   const otherTimelines = source.timelineKeys.filter(
     (key) => key !== source.activeTimelineKey && key !== ''
   )
-  if (otherTimelines.length > 0) {
+  if (!isEmpty(otherTimelines)) {
     collector.bump('session:multi-timeline', GapDetail.multiTimeline(otherTimelines.length))
   }
   collector.bump('session:no-compaction-source', GapDetail.noCompactionSource)
@@ -159,9 +159,9 @@ export function projectChatMessageToDrafts(
     projectBlock(block, parts, trailing, collector, options)
   }
 
-  if (parts.length > 0) {
+  if (!isEmpty(parts)) {
     drafts.push({ type: 'message', message: { role, content: parts } })
-  } else if (trailing.length === 0) {
+  } else if (isEmpty(trailing)) {
     collector.bump('message:empty-content-skipped', GapDetail.emptyMissingBlocks)
   } else {
     collector.bump('message:empty-content-skipped', GapDetail.emptyOnlyCustom)

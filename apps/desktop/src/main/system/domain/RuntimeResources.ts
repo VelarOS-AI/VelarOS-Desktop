@@ -99,4 +99,4 @@ class RuntimeResources {
   }
 }
 
-export { RuntimeResources, RuntimeResources as SystemRuntimeResourceFacade }
+export { RuntimeResources }

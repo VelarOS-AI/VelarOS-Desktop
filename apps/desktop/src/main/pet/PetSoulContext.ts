@@ -1,4 +1,4 @@
-import { Log } from '@velaros/core'
+import { isEmpty, Log } from '@velaros/core'
 import type { MemoryDomain, MemoryRecallItem } from '@velaros/memory'
 
 const MaxSoulContextChars = 3_600
@@ -49,7 +49,7 @@ export function buildPetSoulContext(input: {
     '<hajimi_soul_context>',
     '这些是本机提供的主人画像与近期上下文，可能不完整或已经变化；自然使用，相关时再提，不要逐条复述，也不要假装知道未提供的信息。',
     ownerDisplayName ? `主人当前账户称呼：${ownerDisplayName}` : '',
-    memories.length ? '记住的身份、偏好与近况：' : '',
+    !isEmpty(memories) ? '记住的身份、偏好与近况：' : '',
     ...memories.slice(0, MaxSoulMemories).map(memoryLine),
     '关系原则：你是长期陪伴并能做事的哈吉米；关心但不控制，主动但不打扰，犯错时坦率纠正。',
     '</hajimi_soul_context>',

@@ -15,7 +15,7 @@ import type { ModelMessage } from 'ai'
 
 import type { SoloExecutionService } from '@velaros/agent-runtime'
 import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isBlank, isEmpty, isString,Log } from '@velaros/core'
+import { isBlank, isEmpty, isString,Log, toOptional } from '@velaros/core'
 import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
@@ -384,11 +384,11 @@ export class AgentScheduledTaskRunner {
       this.configService.chatConfig,
       this.configService.systemConfig,
       {
-        provider: task.provider ?? undefined,
-        model: task.model ?? undefined,
+        provider: toOptional(task.provider),
+        model: task.model,
       }
     )
-    const reasoningLevel = task.reasoningLevel ?? undefined
+    const reasoningLevel = toOptional(task.reasoningLevel)
     const goalMode = Boolean(task.goalMode)
     const toolPolicy = resolveScheduledTaskToolPolicy({
       space: this.resolveTaskSpace(task),

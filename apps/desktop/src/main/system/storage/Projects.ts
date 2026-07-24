@@ -244,4 +244,4 @@ class ProjectDiscovery {
 }
 
 export type { ProjectDiscoveryCandidate, ProjectDiscoveryOptions }
-export { ProjectDiscovery, ProjectDiscovery as ProjectDiscoveryStore }
+export { ProjectDiscovery }

@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArrowUpIcon, RobotIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { Log } from '@velaros/core'
+import { isArray, isBoolean, isEmpty, isString, Log } from '@velaros/core'
 import type {
   CloudSupportChatResponse,
   UserActionCard as UserActionCardType,
@@ -29,14 +29,14 @@ interface SupportMessage {
 }
 
 function hasInteractionValue(value: LooseOptional<UserActionFormValue>): boolean {
-  if (Array.isArray(value)) return value.length > 0
-  if (typeof value === 'string') return !!value.trim()
+  if (isArray(value)) return value.length > 0
+  if (isString(value)) return !!value.trim()
   return value !== undefined
 }
 
 function formatInteractionValue(value: UserActionFormValue): string {
-  if (Array.isArray(value)) return value.join('、')
-  if (typeof value === 'boolean') return value ? '是' : '否'
+  if (isArray(value)) return value.join('、')
+  if (isBoolean(value)) return value ? '是' : '否'
   return String(value)
 }
 
@@ -57,7 +57,7 @@ function summarizeInteractionResolution(
       : []
   })
   if (resolution.message?.trim()) lines.push(resolution.message.trim())
-  if (lines.length === 0)
+  if (isEmpty(lines))
     return english ? `I confirmed “${card.title}”.` : `我已确认「${card.title}」。`
   return english
     ? `Here is the requested information for “${card.title}”:\n${lines.join('\n')}`

@@ -50,4 +50,4 @@ class IntegrationRegistry {
 }
 
 export type { SystemIntegration }
-export { IntegrationRegistry, IntegrationRegistry as SystemIntegrationRegistry }
+export { IntegrationRegistry }

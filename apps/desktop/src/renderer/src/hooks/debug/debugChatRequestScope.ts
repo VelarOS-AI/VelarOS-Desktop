@@ -24,10 +24,6 @@ export function getActiveDebugChatRequestScope(): Nullable<DebugChatRequestScope
   return activeDebugChatRequestScope
 }
 
-export function getActiveDebugChatRequestSessionId(): Nullable<string> {
-  return toNullable(activeDebugChatRequestScope?.sessionId)
-}
-
 export async function runInDebugChatRequestScope<T>(
   input: string | DebugChatRequestScope,
   runner: DebugChatRequestScopeRunner<T>

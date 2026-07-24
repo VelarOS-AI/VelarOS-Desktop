@@ -61,15 +61,18 @@ interface CloudAccountContextValue {
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
 
-interface CloudAccountBridgeWindow {
-  readonly velarosCloudAccount?: CloudAccountBridge
+declare global {
+  interface Window {
+    /** 外部注入的云账户桥（预览/测试宿主注入；缺席时回落 rendererIpc）。 */
+    readonly velarosCloudAccount?: CloudAccountBridge
+  }
 }
 
 const CloudAccountContext = createContext<Nullable<CloudAccountContextValue>>(null)
 const DesktopSessionHeartbeatMs = 60_000
 
 export function readCloudAccountBridge(): CloudAccountBridge | undefined {
-  const injected = (window as unknown as CloudAccountBridgeWindow).velarosCloudAccount
+  const injected = window.velarosCloudAccount
   if (injected) return injected
   if (!rendererIpcAvailable) return undefined
 

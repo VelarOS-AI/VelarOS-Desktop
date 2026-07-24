@@ -427,6 +427,7 @@ export function ChatProjectWorkspaceStage({
         }
         setGitDecorations(nextDecorations)
       } catch {
+        // arch-guard:silent-catch-ok git 装饰是尽力而为的视觉增强，失败清空装饰即可
         if (!cancelled) setGitDecorations(EMPTY_CODE_VIEWER_GIT_DECORATIONS)
       }
     })()

@@ -1,3 +1,5 @@
+import { isFiniteNumber } from '@velaros/core'
+
 const FeatureActivatedAtStorageKey = 'velaros:sidebar-run-indicators:activated-at:v1'
 const ViewedIndicatorStorageKeyPrefix = 'velaros:sidebar-run-indicators:viewed:v1:'
 
@@ -8,14 +10,14 @@ function getLocalStorage(): Nullable<Storage> {
   try {
     return localStorage
   } catch {
+    // arch-guard:silent-catch-ok localStorage 受限环境不可用按缺席处理
     return null
   }
 }
 
 export function readSidebarRunIndicatorFeatureActivatedAt(now = Date.now()): number {
   if (
-    typeof fallbackFeatureActivatedAt === 'number' &&
-    Number.isFinite(fallbackFeatureActivatedAt)
+    isFiniteNumber(fallbackFeatureActivatedAt)
   )
     return fallbackFeatureActivatedAt
 
@@ -24,7 +26,7 @@ export function readSidebarRunIndicatorFeatureActivatedAt(now = Date.now()): num
   try {
     storedValue = storage?.getItem(FeatureActivatedAtStorageKey) ?? null
   } catch {
-    // localStorage 不可读时使用当前时间作为启用基线。
+    // arch-guard:silent-catch-ok localStorage 不可读时使用当前时间作为启用基线。
   }
   const parsedValue = storedValue ? Number.parseInt(storedValue, 10) : Number.NaN
   const activatedAt = Number.isFinite(parsedValue) ? parsedValue : now
@@ -34,7 +36,7 @@ export function readSidebarRunIndicatorFeatureActivatedAt(now = Date.now()): num
     try {
       storage?.setItem(FeatureActivatedAtStorageKey, String(activatedAt))
     } catch {
-      // localStorage 不可写时继续使用进程内回退值。
+      // arch-guard:silent-catch-ok localStorage 不可写时继续使用进程内回退值。
     }
   }
 
@@ -48,6 +50,7 @@ export function readSidebarRunIndicatorViewedKey(memberSessionId: string): Nulla
   try {
     return getLocalStorage()?.getItem(`${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`) ?? null
   } catch {
+    // arch-guard:silent-catch-ok localStorage 读失败按未读过处理，进程内 Map 兜底
     return null
   }
 }
@@ -64,6 +67,6 @@ export function writeSidebarRunIndicatorViewedKey(
       indicatorKey
     )
   } catch {
-    // localStorage 不可写时进程内 Map 仍保证本次使用期间不会重新出现。
+    // arch-guard:silent-catch-ok localStorage 不可写时进程内 Map 仍保证本次使用期间不会重新出现。
   }
 }

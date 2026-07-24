@@ -1,5 +1,4 @@
 import { useCallback, useRef } from 'react'
-import type { MutableRefObject } from 'react'
 
 import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 
@@ -47,11 +46,3 @@ export function useEnsureSessionWorkspacePayloadsHydrated(): (
   )
 }
 
-export function useWorkspaceSessionSyncRefs(): {
-  previousSessionIdRef: MutableRefObject<Nullable<string>>
-  workspaceSyncTokenRef: MutableRefObject<number>
-} {
-  const previousSessionIdRef = useRef<string>(null)
-  const workspaceSyncTokenRef = useRef(0)
-  return { previousSessionIdRef, workspaceSyncTokenRef }
-}

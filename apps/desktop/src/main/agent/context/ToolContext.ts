@@ -898,4 +898,3 @@ class ToolContextBuilder {
 
 export type { BuildToolContextArgs, CodingContextSignals }
 export { ToolContextBuilder }
-export { ToolContextBuilder as AgentContextHelper }

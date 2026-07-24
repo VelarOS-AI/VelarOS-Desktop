@@ -239,4 +239,4 @@ class LogStore {
   }
 }
 
-export { LogStore, LogStore as SystemLogStore }
+export { LogStore }

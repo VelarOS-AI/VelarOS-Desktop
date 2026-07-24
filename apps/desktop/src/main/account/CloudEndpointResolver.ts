@@ -120,38 +120,44 @@ function normalizeWebsiteOrigin(value: string): string {
   return url.origin
 }
 
+/** 清单顶层结构守卫（源站条目由 isCloudOriginShape 逐条校验，与类型同居单源）。 */
+function isSignedCloudRoutingManifestShape(value: unknown): value is SignedCloudRoutingManifest {
+  if (!isPlainObject(value)) return false
+  return (
+    value.schemaVersion === 1 &&
+    Number.isSafeInteger(value.revision) &&
+    (value.market === 'cn' || value.market === 'global') &&
+    isString(value.issuedAt) &&
+    isString(value.expiresAt) &&
+    isArray(value.cloudOrigins) &&
+    isPlainObject(value.attestation) &&
+    value.attestation.algorithm === 'ed25519' &&
+    isString(value.attestation.keyId) &&
+    isString(value.attestation.signature)
+  )
+}
+
+function isCloudOriginShape(origin: unknown): origin is CloudOrigin {
+  return (
+    isPlainObject(origin) &&
+    isString(origin.id) &&
+    isString(origin.baseUrl) &&
+    Number.isSafeInteger(origin.priority) &&
+    isBoolean(origin.enabled) &&
+    isString(origin.dataSourceId)
+  )
+}
+
 function parseManifest(value: unknown): SignedCloudRoutingManifest {
-  if (!isPlainObject(value)) {
+  if (!isSignedCloudRoutingManifestShape(value)) {
     throw new AppError('SECURITY', 'Cloud 路由清单格式无效。')
   }
-  const manifest = value as unknown as SignedCloudRoutingManifest
-  if (
-    manifest.schemaVersion !== 1 ||
-    !Number.isSafeInteger(manifest.revision) ||
-    (manifest.market !== 'cn' && manifest.market !== 'global') ||
-    !isString(manifest.issuedAt) ||
-    !isString(manifest.expiresAt) ||
-    !isArray(manifest.cloudOrigins) ||
-    !isPlainObject(manifest.attestation) ||
-    manifest.attestation.algorithm !== 'ed25519' ||
-    !isString(manifest.attestation.keyId) ||
-    !isString(manifest.attestation.signature)
-  ) {
-    throw new AppError('SECURITY', 'Cloud 路由清单格式无效。')
-  }
-  for (const origin of manifest.cloudOrigins) {
-    if (
-      !isPlainObject(origin) ||
-      !isString(origin.id) ||
-      !isString(origin.baseUrl) ||
-      !Number.isSafeInteger(origin.priority) ||
-      !isBoolean(origin.enabled) ||
-      !isString(origin.dataSourceId)
-    ) {
+  for (const origin of value.cloudOrigins) {
+    if (!isCloudOriginShape(origin)) {
       throw new AppError('SECURITY', 'Cloud 路由源站格式无效。')
     }
   }
-  return manifest as SignedCloudRoutingManifest
+  return value
 }
 
 export class StaticCloudEndpointProvider implements CloudEndpointProvider {

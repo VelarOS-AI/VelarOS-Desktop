@@ -165,7 +165,7 @@ export function SystemSettingsSection(): ReactElement {
                   disabled={!proactiveCompanion.config.enabled}
                   onChange={(event) =>
                     void proactiveCompanion.setConfig({
-                      quietHoursStart: Math.min(23, Math.max(0, Number(event.target.value))),
+                      quietHoursStart: Math.min(23, Math.max(0, +event.target.value)),
                     })
                   }
                 />
@@ -181,7 +181,7 @@ export function SystemSettingsSection(): ReactElement {
                   disabled={!proactiveCompanion.config.enabled}
                   onChange={(event) =>
                     void proactiveCompanion.setConfig({
-                      quietHoursEnd: Math.min(23, Math.max(0, Number(event.target.value))),
+                      quietHoursEnd: Math.min(23, Math.max(0, +event.target.value)),
                     })
                   }
                 />
@@ -203,7 +203,7 @@ export function SystemSettingsSection(): ReactElement {
                   void proactiveCompanion.setConfig({
                     dailyInterruptionLimit: Math.min(
                       24,
-                      Math.max(0, Number(event.target.value))
+                      Math.max(0, +event.target.value)
                     ),
                   })
                 }
@@ -227,7 +227,7 @@ export function SystemSettingsSection(): ReactElement {
                     void proactiveCompanion.setConfig({
                       globalCooldownMinutes: Math.min(
                         1440,
-                        Math.max(1, Number(event.target.value))
+                        Math.max(1, +event.target.value)
                       ),
                     })
                   }
@@ -246,7 +246,7 @@ export function SystemSettingsSection(): ReactElement {
                     void proactiveCompanion.setConfig({
                       topicCooldownMinutes: Math.min(
                         10080,
-                        Math.max(1, Number(event.target.value))
+                        Math.max(1, +event.target.value)
                       ),
                     })
                   }

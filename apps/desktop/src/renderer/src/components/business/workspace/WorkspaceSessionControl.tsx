@@ -143,7 +143,7 @@ export function WorkspaceSessionControl({
             if (readOnly) return
 
             onCloseBrowserStartPage?.()
-            void selectWorkspaceRootAndLeaveBrowserSite(path).catch(() => undefined)
+            void selectWorkspaceRootAndLeaveBrowserSite(path)
           }}
           onSelectBrowserSite={(url) => {
             if (readOnly) return

@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
-import { isBlank } from '@velaros/core'
+import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } from '@velaros/core'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   parseOptionalReasoningLevel,
@@ -291,10 +291,11 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     if (!raw?.trim()) return []
     try {
       const parsed = JSON.parse(raw) as unknown
-      if (!Array.isArray(parsed)) return []
-      const features = parsed.filter((entry): entry is ChatPromptFeatureId => typeof entry === 'string' && !isBlank(entry.trim()))
+      if (!isArray(parsed)) return []
+      const features = parsed.filter((entry): entry is ChatPromptFeatureId => isString(entry) && !isBlank(entry.trim()))
       return normalizePromptFeatures(features)
     } catch {
+      // arch-guard:silent-catch-ok 持久化 JSON 损坏按空列表处理，修复交由下次写入覆盖
       return []
     }
   }
@@ -303,16 +304,16 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     if (!raw?.trim()) return []
     try {
       const parsed = JSON.parse(raw) as unknown
-      if (!Array.isArray(parsed)) return []
+      if (!isArray(parsed)) return []
       return parsed.flatMap((entry): ScheduledTaskAttachment[] => {
-        if (!entry || typeof entry !== 'object') return []
+        if (!entry || !isObject(entry) ) return []
         const record = entry as Record<string, unknown>
         const kind = record.kind === 'image' || record.kind === 'file' ? record.kind : null
         if (!kind) return []
-        const id = typeof record.id === 'string' ? record.id : ''
-        const name = typeof record.name === 'string' ? record.name : ''
-        const mediaType = typeof record.mediaType === 'string' ? record.mediaType : ''
-        const size = typeof record.size === 'number' && Number.isFinite(record.size)
+        const id = isString(record.id) ? record.id : ''
+        const name = isString(record.name) ? record.name : ''
+        const mediaType = isString(record.mediaType) ? record.mediaType : ''
+        const size = isFiniteNumber(record.size)
           ? record.size
           : 0
         if (isBlank(id) || isBlank(name)) return []
@@ -324,15 +325,14 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
             name,
             mediaType: mediaType || 'application/octet-stream',
             size,
-            path: typeof record.path === 'string' ? record.path : undefined,
+            path: optionalWhen(isString, record.path),
             lastModified:
-              typeof record.lastModified === 'number' && Number.isFinite(record.lastModified)
-                ? record.lastModified
-                : undefined,
+              optionalWhen(isFiniteNumber, record.lastModified),
           },
         ]
       })
     } catch {
+      // arch-guard:silent-catch-ok 持久化 JSON 损坏按空列表处理，修复交由下次写入覆盖
       return []
     }
   }
@@ -341,15 +341,15 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
     if (!raw?.trim()) return []
     try {
       const parsed = JSON.parse(raw) as unknown
-      if (!Array.isArray(parsed)) return []
+      if (!isArray(parsed)) return []
       return parsed.flatMap((entry): ScheduledTaskSerializedImageAttachment[] => {
-        if (!entry || typeof entry !== 'object') return []
+        if (!entry || !isObject(entry) ) return []
         const record = entry as Record<string, unknown>
-        const id = typeof record.id === 'string' ? record.id : ''
-        const filename = typeof record.filename === 'string' ? record.filename : ''
-        const mediaType = typeof record.mediaType === 'string' ? record.mediaType : ''
-        const data = typeof record.data === 'string' ? record.data : ''
-        const size = typeof record.size === 'number' && Number.isFinite(record.size)
+        const id = isString(record.id) ? record.id : ''
+        const filename = isString(record.filename) ? record.filename : ''
+        const mediaType = isString(record.mediaType) ? record.mediaType : ''
+        const data = isString(record.data) ? record.data : ''
+        const size = isFiniteNumber(record.size)
           ? record.size
           : 0
         if (isBlank(id) || isBlank(filename) || isBlank(data)) return []
@@ -366,6 +366,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
         ]
       })
     } catch {
+      // arch-guard:silent-catch-ok 持久化 JSON 损坏按空列表处理，修复交由下次写入覆盖
       return []
     }
   }

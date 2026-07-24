@@ -443,4 +443,4 @@ class BackgroundTasks {
 }
 
 export const systemBackgroundTaskStore = new BackgroundTasks()
-export { BackgroundTasks, BackgroundTasks as SystemBackgroundTaskStore }
+export { BackgroundTasks }

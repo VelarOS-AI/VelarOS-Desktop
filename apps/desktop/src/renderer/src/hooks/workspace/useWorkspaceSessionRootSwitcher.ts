@@ -1,6 +1,9 @@
+import { Log } from '@velaros/core'
 import type { BrowserSiteContext } from '@velaros/core/types'
 
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+
+const log = Log.tag('workspace-session-root-switcher')
 
 export interface UseWorkspaceSessionRootSwitcherOptions {
   browserSiteContext: Nullable<BrowserSiteContext>
@@ -40,6 +43,9 @@ export function useWorkspaceSessionRootSwitcher({
       if (shouldSwitchRoot) {
         await setActiveRootLatest.current(path)
       }
+    } catch (error) {
+      // 切换是尽力而为的 UI 动作：失败只记日志，界面保持原状，不打断用户流程。
+      log.warn('切换工作区根失败', { path, error })
     } finally {
       completeIfActive(generation)
     }

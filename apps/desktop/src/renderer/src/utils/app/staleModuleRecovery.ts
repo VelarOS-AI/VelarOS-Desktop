@@ -7,7 +7,7 @@
  * （命中 immutable HTTP 缓存）都不可能恢复,唯一出路是绕过 HTTP 缓存的整窗硬刷新。
  * 生产构建走 file:// 分包,常规情况下不会触发;检测按错误签名门控,不误伤其他错误。
  */
-import { isPresent } from '@velaros/core'
+import { isPresent, isString } from '@velaros/core'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
@@ -34,7 +34,7 @@ export function isStaleModuleLoadError(error: unknown): boolean {
   if (!isPresent(error)) return false
 
   const message =
-    error instanceof Error ? `${error.name} ${error.message}` : typeof error === 'string' ? error : ''
+    error instanceof Error ? `${error.name} ${error.message}` : isString(error) ? error : ''
   return StaleModuleErrorPatterns.some((pattern) => pattern.test(message))
 }
 
@@ -44,6 +44,7 @@ function readLastRecoveryAt(): number {
     const value = raw ? Number.parseInt(raw, 10) : Number.NaN
     return Number.isFinite(value) ? value : 0
   } catch {
+    // arch-guard:silent-catch-ok sessionStorage 不可用按从未恢复过处理
     return 0
   }
 }
@@ -52,7 +53,7 @@ function markRecoveryAt(): void {
   try {
     window.sessionStorage.setItem(RecoveryLoopGuardStorageKey, String(Date.now()))
   } catch {
-    // sessionStorage 不可用时放弃环路保护,但仍允许恢复。
+    // arch-guard:silent-catch-ok sessionStorage 不可用时放弃环路保护,但仍允许恢复。
   }
 }
 

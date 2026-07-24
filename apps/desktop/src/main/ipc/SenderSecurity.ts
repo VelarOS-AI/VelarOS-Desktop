@@ -1,5 +1,3 @@
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
-
 import { AppError } from '@velaros/core/error'
 import type { IpcRequestChannel } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
@@ -117,10 +115,6 @@ export function isHighRiskRendererIpcChannel(channel: IpcRequestChannel): boolea
   return HighRiskRendererIpcChannels.has(channel)
 }
 
-export function listHighRiskRendererIpcChannels(): readonly IpcRequestChannel[] {
-  return Array.from(HighRiskRendererIpcChannels)
-}
-
 function isMainIpcSenderFrame(frame: LooseOptional<IpcSenderFrameLike>): boolean {
   if (!frame) return false
   if (!frame.top) return true
@@ -149,5 +143,3 @@ export function assertTrustedIpcSender(
     channel,
   })
 }
-
-export type IpcSenderSecurityEvent = IpcMainEvent | IpcMainInvokeEvent

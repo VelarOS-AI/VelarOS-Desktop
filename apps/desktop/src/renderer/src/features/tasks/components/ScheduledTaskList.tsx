@@ -243,6 +243,7 @@ function getBrowserHost(url: string): string {
   try {
     return new URL(url).host || url
   } catch {
+    // arch-guard:silent-catch-ok URL 解析失败退回原文显示
     return url
   }
 }

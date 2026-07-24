@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { isArray, isNonBlankString, isPlainObject, isPresent, isString } from '@velaros/core'
+import { isArray, isEmpty, isNonBlankString, isPlainObject, isPresent, isString } from '@velaros/core'
 
 /**
  * hook 检视域的会话磁盘记录边界解析与投影（纯函数半边，不依赖 Electron/存储）。
@@ -13,7 +13,7 @@ import { isArray, isNonBlankString, isPlainObject, isPresent, isString } from '@
 const NonBlankTrimmedString = z
   .string()
   .transform((value) => value.trim())
-  .refine((value) => value.length > 0)
+  .refine((value) => !isEmpty(value))
 
 const ChatHookSessionRecordSchema = z.object({
   /** 会话所属 folder（对话容器）id；缺失/空白视为孤儿成员（自身即 folder）。 */
@@ -47,6 +47,7 @@ function parseChatHookSessionRecord(data: string): Nullable<ChatHookSessionRecor
   try {
     raw = JSON.parse(data)
   } catch {
+    // arch-guard:silent-catch-ok hook 投影读损坏 JSON 按缺席处理，调用方对 null 有兜底
     return null
   }
   return coerceChatHookSessionRecord(raw)

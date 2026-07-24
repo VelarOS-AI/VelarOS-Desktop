@@ -2,6 +2,7 @@ import {
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AuxiliaryModelTaskId,
@@ -82,7 +83,7 @@ async function resolveAuxiliaryModelRuntime({
       taskId,
       provider: taskConfig.provider,
       model: taskConfig.model,
-      error: error instanceof Error ? error.message : String(error),
+      error: AppError.getMessage(error),
     })
     return modelResolver.resolve(
       { ...withVelarTaskModel(chatConfig, taskId), thinkingDepth },

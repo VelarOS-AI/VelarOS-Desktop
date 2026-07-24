@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
+import { isNumber, isString, stringifyPretty } from '@velaros/core'
 import { logRuntime } from '@velaros/core/logger'
 
 import { storagePathService } from './PathService'
@@ -95,6 +96,7 @@ class DataRootLock {
     try {
       return this.resolveLockFilePath()
     } catch {
+      // arch-guard:silent-catch-ok safe 前缀语义：锁路径解析失败按无锁处理，调用方兜底
       return null
     }
   }
@@ -105,12 +107,12 @@ class DataRootLock {
     try {
       const parsed = JSON.parse(readFileSync(lockFilePath, 'utf8')) as Record<string, unknown>
       const pid = parsed.pid
-      if (typeof pid !== 'number' || !Number.isInteger(pid)) return null
+      if (!isNumber(pid) || !Number.isInteger(pid)) return null
 
       return {
         pid,
-        version: typeof parsed.version === 'string' ? parsed.version : 'unknown',
-        startedAt: typeof parsed.startedAt === 'string' ? parsed.startedAt : 'unknown',
+        version: isString(parsed.version) ? parsed.version : 'unknown',
+        startedAt: isString(parsed.startedAt) ? parsed.startedAt : 'unknown',
       }
     } catch (error) {
       // 不可解析的锁文件按陈锁处理（允许覆盖），避免坏文件永久锁死数据根。
@@ -120,7 +122,7 @@ class DataRootLock {
   }
 
   private writeLockRecord(lockFilePath: string, record: DataRootLockRecord): void {
-    writeFileSync(lockFilePath, `${JSON.stringify(record, null, 2)}\n`, 'utf8')
+    writeFileSync(lockFilePath, `${stringifyPretty(record)}\n`, 'utf8')
   }
 }
 
@@ -139,6 +141,7 @@ function safeAppVersion(): string {
   try {
     return app.getVersion()
   } catch {
+    // arch-guard:silent-catch-ok app.getVersion 在早期启动阶段可能不可用，unknown 是显式缺省
     return 'unknown'
   }
 }

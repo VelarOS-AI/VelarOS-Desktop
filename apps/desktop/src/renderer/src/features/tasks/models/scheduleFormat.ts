@@ -99,22 +99,6 @@ export function isValidRRuleBody(value: string): boolean {
   }
 }
 
-/** 毫秒时间戳 → `<input type="datetime-local">` 的值（宿主本地墙钟，YYYY-MM-DDTHH:mm）。 */
-export function timestampToDateTimeLocal(ts: Nullable<number>): string {
-  if (!isPresent(ts) || !Number.isFinite(ts)) return ''
-  const date = new Date(ts)
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(
-    date.getHours()
-  )}:${pad2(date.getMinutes())}`
-}
-
-/** `<input type="datetime-local">` 的值 → 毫秒时间戳（宿主本地墙钟）；空/非法返回 null。 */
-export function dateTimeLocalToTimestamp(value: string): Nullable<number> {
-  if (isBlank(value)) return null
-  const ms = new Date(value).getTime()
-  return Number.isFinite(ms) ? ms : null
-}
-
 /** 新建任务默认从明天 09:00 起算，避免刚创建就立即触发。 */
 export function createDefaultScheduleStartAt(hour = 9, minute = 0, now = new Date()): number {
   const date = new Date(now.getTime() + DayMs)
@@ -221,7 +205,7 @@ export function proposalToScheduleDraft(proposal: ScheduledTaskProposal): {
   return { draft: base, initialNlInput: '' }
 }
 
-function trimNullableStringToNonBlank(value: Nullable<string> | undefined): Nullable<string> {
+function trimNullableStringToNonBlank(value: LooseOptional<string>): Nullable<string> {
   if (!isPresent(value)) return null
   const trimmed = value.trim()
   return isBlank(trimmed) ? null : trimmed

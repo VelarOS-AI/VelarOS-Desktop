@@ -1154,7 +1154,6 @@ export type IpcEventContracts = {
   [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<CustomAgentMarketCatalog>
 }
 
-export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts
 export type IpcRequestChannel = keyof IpcRequestContracts & string
 export type IpcEventChannel = keyof IpcEventContracts & string
 export type IpcRequest<C extends IpcRequestChannel> = IpcRequestContracts[C]['request']
@@ -1181,7 +1180,3 @@ export type IpcToolkitMainEvents = IpcToolkitHandleEvents | IpcToolkitListenEven
 export type IpcToolkitRendererEvents = {
   [C in IpcEventChannel]: [payload: IpcEventPayload<C>]
 }
-
-/** 兼容旧类型引用的别名。 */
-export type IpcContract<Req, Res> = IpcRequestContract<Req, Res>
-export type IpcContracts = IpcRequestContracts

@@ -2,8 +2,6 @@ import { dirname, join, resolve } from 'node:path'
 
 import { isArray, isFiniteNumber, isNotNull } from '@velaros/core'
 import type {
-  CodeEdge,
-  CodeEdgeKind,
   CodeFileRecord,
   CodeIndexStats,
   CodeNode,
@@ -38,12 +36,6 @@ function normalizeNodeKind(value: unknown): CodeNodeKind {
     'module',
   ]
   return allowed.includes(kind as CodeNodeKind) ? (kind as CodeNodeKind) : 'other'
-}
-
-function _normalizeEdgeKind(value: unknown): CodeEdgeKind {
-  const kind = readString(asRecord({ kind: value }), 'kind') ?? String(value ?? '')
-  const allowed: CodeEdgeKind[] = ['calls', 'imports', 'extends', 'implements', 'references', 'contains']
-  return allowed.includes(kind as CodeEdgeKind) ? (kind as CodeEdgeKind) : 'unknown'
 }
 
 export function normalizePortablePath(projectRoot: string, filePath: string): string {
@@ -315,6 +307,3 @@ export function inferFrameworkLabels(paths: string[]): string[] {
   return [...labels]
 }
 
-export function emptyEdge(id: string, kind: CodeEdgeKind, from: string, to: string): CodeEdge {
-  return { id, kind, fromNodeId: from, toNodeId: to }
-}

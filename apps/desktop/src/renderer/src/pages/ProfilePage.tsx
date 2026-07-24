@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
 
-import { isEmpty,Log } from '@velaros/core'
+import { isEmpty, isNumber, Log } from '@velaros/core'
 import type { CloudModelBillingSummary } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
@@ -256,7 +256,7 @@ export default function ProfilePage(): ReactElement {
   const formatCredits = (value: number | undefined): string => {
     if (billingLoading && !billing) return '…'
     return t('account.profileCreditsValue', {
-      value: typeof value === 'number' ? value.toLocaleString(locale) : '—',
+      value: isNumber(value) ? value.toLocaleString(locale) : '—',
     })
   }
   const monthCreditsUsed = billing?.usage.reduce((total, item) => {
