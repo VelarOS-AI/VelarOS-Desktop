@@ -196,7 +196,7 @@ export type { AgentRoleToolCategoryResolver } from './RolePolicy'
 export { AgentRolePolicy } from './RolePolicy'
 export { AgentRoleRegistry, type AgentRoleToolBindings } from './RoleRegistry'
 export type { RoutedAgentRoleResult } from './RoleRouter'
-export { AgentRoleRouter } from './RoleRouter'
+export { resolveLockedAgentRole } from './RoleRouter'
 export type {
   AgentDelegationContract,
   AgentRoleContract,

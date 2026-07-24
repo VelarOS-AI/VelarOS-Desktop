@@ -1,18 +1,20 @@
+import { isBoolean } from '@velaros/core'
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
-import { SubAgentBlockedToolCategories } from '@velaros/core/constants/subAgent'
+import {
+  getSubAgentTypeDescriptor,
+  SubAgentBlockedToolCategories,
+} from '@velaros/core/constants/subAgent'
 import type { ToolCategoryId } from '@velaros/core/types'
 
-import { resolveSubAgentTypeDefinition } from './SubAgentTypeRegistry'
-
 function isReadonlySubAgentType(subagentType: SubAgentTypeId): boolean {
-  return resolveSubAgentTypeDefinition(subagentType).readonlyDefault
+  return getSubAgentTypeDescriptor(subagentType).readonlyDefault
 }
 
 function resolveReadonlyMode(
   subagentType: SubAgentTypeId,
   override?: boolean
 ): boolean {
-  if (typeof override === 'boolean') return override
+  if (isBoolean(override)) return override
   return isReadonlySubAgentType(subagentType)
 }
 

@@ -31,7 +31,6 @@ import type {
   SubAgentTaskResult,
   SubAgentUsage,
   SystemConfig,
-  TeamExecutionPhase,
   TeamModelRouteCategory,
   ThinkingDepth,
   ToolCategoryId,
@@ -46,7 +45,6 @@ import {
 import {
   buildSubAgentTaskResult,
   isBlockedInReadonlyMode,
-  mapSubAgentWorkerPhase,
   preCheckSubAgentDispatch,
   resolveCustomSubAgentTypeConfig,
   type ResolvedSubAgentTypeConfig,
@@ -171,7 +169,6 @@ interface WorkerStatusArgs {
   title: string
   agentName: string
   typeConfig: ResolvedSubAgentTypeConfig
-  workerPhase: TeamExecutionPhase
   status: ExecutionTaskStatus
   dispatchMode: 'sync' | 'async'
   resolvedModel?: LooseOptional<string>
@@ -430,7 +427,6 @@ class SubAgentDispatcher {
       dispatchRequest.input.agentName ?? existingSession?.request.agent_name,
       threadId
     )
-    const workerPhase = mapSubAgentWorkerPhase(typeConfig.subagentType)
     const retryState: SubAgentRetryState = {
       hasVisibleOutput: false,
       hasToolUse: false,
@@ -444,7 +440,7 @@ class SubAgentDispatcher {
         title,
         agentName,
         roleId: typeConfig.roleId,
-        phase: workerPhase,
+        phase: typeConfig.workerPhase,
       }),
       retryState,
       progressDigest
@@ -462,7 +458,6 @@ class SubAgentDispatcher {
       title,
       agentName,
       typeConfig,
-      workerPhase,
       dispatchMode,
       resolvedModel,
     }
@@ -960,7 +955,7 @@ class SubAgentDispatcher {
   private resolveEffectiveTypeConfig(
     subagentType: SubAgentTypeId,
     readonlyMode: boolean,
-    customAgent?: Nullable<CustomSubAgentDefinition>
+    customAgent: Nullable<CustomSubAgentDefinition>
   ): ResolvedSubAgentTypeConfig {
     const base = customAgent
       ? resolveCustomSubAgentTypeConfig(customAgent)
@@ -1097,7 +1092,7 @@ class SubAgentDispatcher {
       title: args.title,
       agentName: args.agentName,
       roleId: args.typeConfig.roleId,
-      phase: args.workerPhase,
+      phase: args.typeConfig.workerPhase,
       status: args.status,
       timestamp: Date.now(),
       input: args.request.input.prompt,
@@ -1126,7 +1121,7 @@ class SubAgentDispatcher {
       title: args.title,
       agentName: args.agentName,
       roleId: args.typeConfig.roleId,
-      phase: args.workerPhase,
+      phase: args.typeConfig.workerPhase,
       status: 'awaiting_confirmation',
       timestamp,
       input: args.request.input.prompt,

@@ -19,13 +19,6 @@ class AgentRolePolicy {
 
   constructor(private readonly categoryResolver: AgentRoleToolCategoryResolver) {}
 
-  /** 判断角色是否满足当前工作区条件。 */
-  public matchesWorkspacePolicy(role: AgentRoleDefinition, hasWorkspaceRoot: boolean): boolean {
-    if (role.workspacePolicy === 'require') return hasWorkspaceRoot
-
-    return true
-  }
-
   /** 从角色声明的工具里过滤出当前上下文真正可用的工具。 */
   public buildAllowedTools(
     role: AgentRoleDefinition,

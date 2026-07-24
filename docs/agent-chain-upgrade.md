@@ -125,10 +125,10 @@
 1. effort 参数进 `dispatch_agent` + 自定义 agent frontmatter（薄，B2，**✅ 已落地**）。
 2. `output_schema` 进 `dispatch_agent`（薄，B2，**✅ 已落地**；per-host 投影白名单保持剔除）。
 3. usage 回传 `<subagent-result>` envelope（薄，B2，**✅ 已落地**）。
-4. 死骨架三删：S3 桩（**已删**）、ExecutionService 委派图死半（B3）、角色路由死枝（B4）。
+4. 死骨架三删：S3 桩（**已删**）、ExecutionService 委派图死半（B3）、角色路由死枝（B4，**已删**）。
 5. DispatchPlan 单对象（S8，**已改**）+ 自动放行上移（S9，**已改**）+ 信号 dispose（S5，**已修**）。
 6. 单引擎双面 loop 合并（B5，压 S1 后，最大重写）。
-7. `SubAgentTypeDescriptor` 单表化（B4，消三重分类学）。
+7. `SubAgentTypeDescriptor` 单表化（B4，消三重分类学，**✅ 已落地**）。
 8. 项目级自定义 agent（`.velaros/agents`，随项目级 skills 批顺带）。
 
 **不搬（标杆特有，前提不同）**：git worktree isolation（sandbox+验证写回更强）/ 默认后台（人-在-环前提
@@ -147,7 +147,7 @@
 | B1 dispatch 债根治 | `kernel/dispatch/**` + `core/tool-contract/approval.ts` | S3 删桩删机构；S5 `AbortSignal.any`；S8 `DispatchPlan` 贯穿；S9 自动放行上移 ApprovalPort 策略 | **✅ 完成**（check 三门绿 + 构造级探针全绿；中断/危险命令确认逐字不变） | 无（不触 QueryLoop） |
 | B2 薄层补齐 | dispatch + tool-library + custom-agents + `agent/` 共享摘要器 | effort 字段（schema+frontmatter+映射）；`output_schema` 开放 `dispatch_agent`；usage 进 envelope；web 投影白名单剔除保持；semanticSummarize builder 抽 `SemanticSummarizeBuilder` 供 Solo/Query 共用 | **✅ 完成**（typecheck node+web / lint / check:schemas / arch verify 全绿 + 36 构造级探针全绿；semanticSummarize 字节等价） | 无（QueryLoop 只透传既有 opts） |
 | B3 死执行图清除 | `kernel/execution/**` | delegated-task / `validateDelegation` 链删除；`SoloExecutionService` 重复审计；root task+plan 不动 | 待办 | 无 |
-| B4 类型表化 | `sub-agent/**` + `core/constants` | `SubAgentTypeDescriptor` 单表（摊平三重分类学）；RoleRouter 死枝删除（保留 `roleEngine.resolve` 调用形状） | 待办 | 无 |
+| B4 类型表化 | `sub-agent/**` + `core/constants` | `SubAgentTypeDescriptor` 单表（摊平三重分类学）；RoleRouter 死枝删除（保留 `roleEngine.resolve` 调用形状） | **✅ 完成**（typecheck node+web / lint / arch verify 领地零新 error + 203 项单表≡三套映射逐字节探针 + B1 三探针复跑全绿；[agent-role-execution.md](./agent-role-execution.md) 已重写为现实） | 无 |
 | B5 单引擎合并 | `agent/**`（QueryLoop/SoloLoop） | 抽 `LoopGuardrails` → 统一断连恢复语义 → `AgentLoop` + `LoopSurface` 终态；`roleEngine.resolve` 收编进类型表 | 待办 | **强依赖 S1** |
 | B6 resume 存活期 | 随 WS2 | 子 agent transcript 变会话树分支（pi parentId 模型），thread_id 跨执行可续 | 待办 | 依赖 WS2 SessionStore |
 
@@ -179,3 +179,30 @@
   - **core dist 重建**：新增 `SubAgentUsage` / `SubAgentTaskResult.usage` / `SubAgentTaskRequest`… 等 core 类型后，
     agent-runtime 从 dist 解析 core，须先 `bun run --cwd packages/core build` 再 typecheck agent-runtime。
   - effort **不进** resume identity/持久化（thin：非上下文形状定义项，resume 时按当次请求或 frontmatter 重解析）。
+- **B4 落地记（2026-07-24）**：
+  - **单表家在 core**：`SubAgentTypeDescriptors` 落
+    `packages/core/src/constants/subAgent.ts`（镜像 `SpaceDescriptor` 先例：声明式单源 + 查询函数
+    `getSubAgentTypeDescriptor`；`Record<SubAgentTypeId, …>` 键保证 12 类型编译期齐全）。工具面两张
+    Record（`SubAgentToolCategoriesByType` / `SubAgentToolNamesByType`）连同 agent-runtime 侧
+    `SubAgentTypeToWorkerType` / `mapTeamWorkerRole` / `mapTeamWorkerRouteCategory` /
+    `mapSubAgentWorkerPhase` / 只读默认 / 写租约 / 提示词面五张散表全部吸收进描述符后删除
+    （全部零外部消费者，`team/index.ts` 的 legacy 再导出块一并摘除）。planner/intake 两 workerType
+    的映射行（内置 12 类型均不可达）随 switch 死亡；`TeamWorkerType` 类型与团队模型矩阵不动。
+  - **注册表瘦成唯一转换器**：`SubAgentTypeRegistry.ts` 只剩描述符 → 派发链视图
+    `ResolvedSubAgentTypeConfig`（字段名 `subagentType` 保留派发链习惯）+ 自定义 agent base+覆盖
+    叠加；`SubAgentTypeDefinition` / `resolveSubAgentTypeDefinition` 重复形状删除。派发器查表点：
+    `workerPhase` 进 config，`WorkerStatusArgs.workerPhase` 冗余字段删除（从 `typeConfig` 派生）。
+  - **RoleRouter 死枝删除**（D5 的 B4 切片）：`roleEngine.resolve` 调用形状保留；死枝证据链=
+    唯一调用点 QueryLoop 恒传 `lockedRoleId`（派发器 `typeConfig.roleId`，值域内置五角色；
+    `opts.delegation` 全仓零生产者，缺省兜 `'operator'`）+ roleMap 恒含五内置 + 无角色声明
+    `workspacePolicy:'require'`（策略检查恒真）。据此删：初始角色分支 / 保守回退分支 /
+    `resolveWorkflowForRole` 从未传入的 `preferredWorkflow` 参数 / `AgentRolePolicy.
+    matchesWorkspacePolicy`（删枝后零调用者）；`AgentRoleRouter` 无状态单方法类改平函数
+    `resolveLockedAgentRole`，不可达输入显式抛错不再静默回退。`workspacePolicy` 字段声明轴
+    （零读者）与 resolve 收编留给 B5（见 agent-role-execution.md 裁决点清单）。
+  - **验证**：构造级探针 203 项（12 类型 × 全字段 + workerPhase + 只读视图 + 自定义 agent 三形态
+    叠加，单表 ≡ 旧三套映射逐字节，golden 快照取自改动前实现）+ RoleRouter 活路径/死路径/
+    resolve 形状 30 项 + B1 dispatch 三探针复跑，全绿；typecheck node+web / lint / arch verify
+    领地零新 error，`.arch-guard/baseline.json` 零改动。
+  - **坑**：core 常量改动后必须 `bun run --cwd packages/core build` 重建 dist，agent-runtime 才看得到
+    新导出（B2 已记，B4 再次踩实）。

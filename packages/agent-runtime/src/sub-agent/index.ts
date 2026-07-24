@@ -27,11 +27,6 @@ export type { CreateSubAgentSessionInput } from './SubAgentSessionStore'
 export { SubAgentSessionStore } from './SubAgentSessionStore'
 export type { ResolvedSubAgentTypeConfig } from './SubAgentTypeRegistry'
 export {
-  mapSubAgentWorkerPhase,
-  mapTeamWorkerRole,
-  mapTeamWorkerRouteCategory,
   resolveCustomSubAgentTypeConfig,
   resolveSubAgentTypeConfig,
-  resolveSubAgentTypeDefinition,
-  SubAgentTypeToWorkerType,
 } from './SubAgentTypeRegistry'

@@ -2,7 +2,7 @@ import type { AgentSkillRepository } from '../skills'
 
 import { AgentRolePolicy } from './RolePolicy'
 import { AgentRoleRegistry, type AgentRoleToolBindings } from './RoleRegistry'
-import { AgentRoleRouter } from './RoleRouter'
+import { resolveLockedAgentRole } from './RoleRouter'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
 
 /**
@@ -17,8 +17,6 @@ import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
 class AgentRoleEngine {
   /** 角色工具策略：按角色/环境过滤工具并判断是否需要代码上下文。 */
   private readonly policy: AgentRolePolicy
-  /** 基于策略选择基础角色和工作流。 */
-  private readonly router: AgentRoleRouter
 
   constructor(
     /** 技能仓库会把内置角色技能和用户配置技能合并进角色提示词。 */
@@ -29,7 +27,6 @@ class AgentRoleEngine {
     this.policy = new AgentRolePolicy({
       getToolCategoryId: this.toolBindings.getToolCategoryId,
     })
-    this.router = new AgentRoleRouter(this.policy)
   }
 
   /** 解析完整角色运行结果。 */
@@ -43,8 +40,8 @@ class AgentRoleEngine {
       options.activeWorkspaceSpace
     )
     const roleMap = registry.buildRoleMap()
-    // 路由器先选出基础角色；策略再按浏览器/工作区环境收窄工具面。
-    const routedRole = this.router.resolveBaseRole(roleMap, options)
+    // 先解析锁定角色（子 Agent 恒 locked）；策略再按浏览器/工作区环境收窄工具面。
+    const routedRole = resolveLockedAgentRole(roleMap, options)
     const role = routedRole.role
 
     const allowedTools = this.policy.buildAllowedTools(role, {
