@@ -176,7 +176,11 @@ project 工作区只保留**最基本能力**——对标 codex / Claude Code �
 留 editable 开关，不接保存/变更链）；**自动补全、格式化、重命名等重能力全部只在 workbench**。
 agent 工具链零损失不变：codegraph 后端 + code_* 工具 + TypeScriptProjectHost 等 agent 依赖
 全留（它们服务 agent 不服务 UI）；AI 改动审阅走聊天卡（conversation-ui 的 diff 卡），不再有
-IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros/workbench 的 UI 依赖清零。composer 做成 conversation-ui 的可移植原子——功能全面
+IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros/workbench 的 UI 依赖清零。
+**落地（2026-07-24 执行片 2）**：内嵌闭包 + `/light`/`/file-history` + `runtime/workbench`
+适配层整体删除；新查看器 = `features/codeViewer/**`（纯读四通道 + workspace git 装饰,零
+@velaros/workbench import）；desktop `package.json` 依赖已清零；main 侧 Workbench_* 通道收窄为
+纯读四条 + RunCommand(聊天控制台) + StartProjectAiIndex(codegraph 同步)。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子

@@ -32,12 +32,11 @@ Workbench 不得分别直接打开同一份 Kernel 数据库，也不得复制�
 ### Workbench 产品项目
 
 - `packages/workbench/**`：Workbench 的独立项目边界、构建配置和公开 contracts；领域模型、产品控制器
-  与产品 UI 将按依赖方向继续迁入这里。
-- `apps/desktop/src/renderer/src/features/workbench/**`：迁移中的 Workbench 产品交互、编辑器、文件树、Git、终端、
-  代码图谱和项目体验；兼容入口最终删除。
-- 产品代码只访问 `@velaros/workbench/host` 暴露的语义端口，不直接 import `@/ipc`。
-- 当前端口的 Desktop 实现位于 `apps/desktop/src/renderer/src/runtime/workbench/**`；该适配器属于 Desktop，
-  不属于 Workbench 产品代码。
+  与产品 UI 按依赖方向迁入这里,宿主为 `apps/workbench` 独立应用。
+- Desktop 侧迁移残留已清零（2026-07-24 执行片 2）：`apps/desktop/src/renderer/src/features/workbench/**`
+  与 `apps/desktop/src/renderer/src/runtime/workbench/**` 已整体删除,desktop 对 `@velaros/workbench`
+  依赖清零；聊天页项目区由 `features/codeViewer/**` 轻量代码查看侧边栏承载（纯读,非 workbench 产品件）。
+- 产品代码只访问 `@velaros/workbench/host` 暴露的语义端口，不直接 import Desktop renderer IPC。
 
 ### Kernel 与宿主
 

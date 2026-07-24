@@ -594,7 +594,7 @@ export function ChatCommandConsoleSurface({
           )
         )
         messageLatest.current.error({
-          title: tLatest.current('workbench.commandFailed'),
+          title: tLatest.current('commandConsole.commandFailed'),
           description: appError.message,
         })
       } finally {
@@ -662,7 +662,7 @@ export function ChatCommandConsoleSurface({
                 />
               ))
             ) : (
-              <div className={styles.emptyState}>{t('workbench.noRecentCommands')}</div>
+              <div className={styles.emptyState}>{t('commandConsole.noRecentCommands')}</div>
             )}
           </div>
           <div className={styles.commandInputDock}>
@@ -672,7 +672,7 @@ export function ChatCommandConsoleSurface({
                 className={styles.commandInput}
                 value={humanCommandInput}
                 disabled={!commandProjectRoot || !!humanCommandRunId}
-                placeholder={t('workbench.commandPlaceholder')}
+                placeholder={t('commandConsole.commandPlaceholder')}
                 spellCheck={false}
                 onChange={(event) => setHumanCommandInput(event.currentTarget.value)}
               />
@@ -680,8 +680,8 @@ export function ChatCommandConsoleSurface({
                 type="submit"
                 className={styles.commandInputSubmit}
                 disabled={!canRunHumanCommand}
-                aria-label={t('workbench.runCommand')}
-                title={t('workbench.runCommand')}
+                aria-label={t('commandConsole.runCommand')}
+                title={t('commandConsole.runCommand')}
               >
                 {humanCommandRunId ? (
                   <SpinnerGapIcon size={13} className={styles.spinIcon} />

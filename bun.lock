@@ -66,7 +66,6 @@
         "@velaros/office-tools": "workspace:*",
         "@velaros/system-tools": "workspace:*",
         "@velaros/ui": "workspace:*",
-        "@velaros/workbench": "workspace:*",
         "@velaros/workspace": "workspace:*",
         "ahooks": "^3.9.7",
         "ai": "^6.0.168",
@@ -151,11 +150,15 @@
       "name": "@velaros/agent-runtime",
       "version": "0.1.0",
       "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.29.0",
         "@velaros/computer-runtime": "workspace:*",
         "@velaros/core": "workspace:*",
         "@velaros/kernel-protocol": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
+        "@velaros/system-tools": "workspace:*",
+        "@velaros/workspace": "workspace:*",
         "ai": "^6.0.168",
+        "execa": "^9.6.1",
         "typescript": "^5.7.0",
         "zod": "^4.3.6",
       },
@@ -276,8 +279,14 @@
       "version": "0.1.0",
       "dependencies": {
         "@phosphor-icons/react": "^2.1.10",
+        "@streamdown/cjk": "^1.0.3",
+        "@streamdown/code": "^1.1.1",
+        "@streamdown/math": "^1.0.2",
         "@velaros/core": "workspace:*",
+        "@velaros/html-artifacts": "github:Error-Zhang/VelarOS-HTML-Artifacts#3531480b7da4230c0b50b675a9675dc7229ca419",
         "@velaros/ui": "workspace:*",
+        "ahooks": "^3.9.7",
+        "streamdown": "^2.5.0",
       },
       "devDependencies": {
         "@types/react": "^19.0.0",
@@ -424,6 +433,7 @@
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "react-day-picker": "^9.14.0",
+        "tailwind-merge": "^3.5.0",
       },
       "devDependencies": {
         "@types/react": "^19.0.0",
@@ -2820,6 +2830,8 @@
     "@typescript-eslint/typescript-estree/semver": ["semver@7.7.4", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA=="],
 
     "@typescript-eslint/visitor-keys/eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
+
+    "@velaros/conversation-ui/@velaros/html-artifacts": ["@velaros/html-artifacts@github:Error-Zhang/VelarOS-HTML-Artifacts#3531480", {}, "Error-Zhang-VelarOS-HTML-Artifacts-3531480", "sha512-EmVTD0R/8mKHeSYg7Z/h5R36LCEQEgwULeSR7DVMaaaKVIyWlvzZKYUq1ea1i7PTyqJLDsvmIqkN/kio6iyOSA=="],
 
     "ahooks/tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 

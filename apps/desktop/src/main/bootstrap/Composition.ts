@@ -230,9 +230,7 @@ class MainComposition {
         velarHookRuntime
       ),
       workbenchService: new WorkbenchService(
-        workspaceRuntime.workspaceAgentSignals,
         projectMemoryLifecycle,
-        configService,
         workspaceRuntime.workspaceCollaborationCoordinator
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),

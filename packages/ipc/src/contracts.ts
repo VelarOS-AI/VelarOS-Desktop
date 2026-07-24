@@ -235,71 +235,19 @@ import type {
   VelarHookEventQuery,
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
-  WorkbenchCreateEntryRequest,
-  WorkbenchDeleteEntryRequest,
-  WorkbenchDeleteEntryResult,
-  WorkbenchEditorCommandEvent,
-  WorkbenchEditorCommandResult,
-  WorkbenchEntryMutationResult,
-  WorkbenchGetCodeGraphRequest,
-  WorkbenchGetCodeGraphResult,
-  WorkbenchIndexProjectRequest,
-  WorkbenchIndexProjectResult,
-  WorkbenchInlineCompletionRequest,
-  WorkbenchInlineCompletionResult,
-  WorkbenchInstallLanguageGrammarRequest,
-  WorkbenchLanguageGrammarCatalog,
-  WorkbenchLanguageServiceCompletionResult,
-  WorkbenchLanguageServiceDefinitionResult,
-  WorkbenchLanguageServiceDiagnosticsResult,
-  WorkbenchLanguageServiceDocumentHighlightsResult,
-  WorkbenchLanguageServiceDocumentSymbolsResult,
-  WorkbenchLanguageServiceFormatResult,
-  WorkbenchLanguageServiceHoverQueryResult,
-  WorkbenchLanguageServiceInlayHintsRequest,
-  WorkbenchLanguageServiceInlayHintsResult,
-  WorkbenchLanguageServicePositionRequest,
-  WorkbenchLanguageServiceReferencesResult,
-  WorkbenchLanguageServiceRenameRequest,
-  WorkbenchLanguageServiceRenameResult,
-  WorkbenchLanguageServiceRequest,
-  WorkbenchLanguageServiceResolveResult,
-  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
-  WorkbenchListLocalHistoryRequest,
-  WorkbenchListLocalHistoryResult,
-  WorkbenchMoveEntryRequest,
-  WorkbenchMoveEntryResult,
-  WorkbenchProjectAiIndexStatus,
-  WorkbenchProjectAiIndexStatusChangedEvent,
-  WorkbenchProjectAiIndexStatusRequest,
-  WorkbenchProjectAiRulesRequest,
-  WorkbenchProjectAiRulesResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
-  WorkbenchReadLocalHistorySnapshotRequest,
-  WorkbenchReadLocalHistorySnapshotResult,
-  WorkbenchRenameEntryRequest,
-  WorkbenchReportAgentWorkspaceSignalsRequest,
-  WorkbenchRestoreDeletedEntryRequest,
-  WorkbenchRestoreDeletedEntryResult,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
-  WorkbenchSaveFileRequest,
-  WorkbenchSaveFileResult,
   WorkbenchSearchContentRequest,
   WorkbenchSearchContentResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
-  WorkbenchTerminalInputRequest,
-  WorkbenchTerminalOutputEvent,
-  WorkbenchTerminalStartRequest,
-  WorkbenchTerminalStartResult,
-  WorkbenchTerminalStopRequest,
   WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
@@ -887,57 +835,9 @@ export type IpcRequestContracts = {
     WorkbenchReadFileRequest,
     Result<WorkbenchReadFileResult>
   >
-  [IpcChannel.Workbench_IndexProject]: IpcRequestContract<
-    WorkbenchIndexProjectRequest,
-    Result<WorkbenchIndexProjectResult>
-  >
   [IpcChannel.Workbench_StartProjectAiIndex]: IpcRequestContract<
     WorkbenchStartProjectAiIndexRequest,
     Result<WorkbenchStartProjectAiIndexResult>
-  >
-  [IpcChannel.Workbench_GetProjectAiIndexStatus]: IpcRequestContract<
-    WorkbenchProjectAiIndexStatusRequest,
-    Result<WorkbenchProjectAiIndexStatus>
-  >
-  [IpcChannel.Workbench_GetProjectAiRules]: IpcRequestContract<
-    WorkbenchProjectAiRulesRequest,
-    Result<WorkbenchProjectAiRulesResult>
-  >
-  [IpcChannel.Workbench_GetCodeGraph]: IpcRequestContract<
-    WorkbenchGetCodeGraphRequest,
-    Result<WorkbenchGetCodeGraphResult>
-  >
-  [IpcChannel.Workbench_SaveFile]: IpcRequestContract<
-    WorkbenchSaveFileRequest,
-    Result<WorkbenchSaveFileResult>
-  >
-  [IpcChannel.Workbench_SaveFileSync]: IpcRequestContract<
-    WorkbenchSaveFileRequest,
-    Result<WorkbenchSaveFileResult>
-  >
-  [IpcChannel.Workbench_CreateEntry]: IpcRequestContract<
-    WorkbenchCreateEntryRequest,
-    Result<WorkbenchEntryMutationResult>
-  >
-  [IpcChannel.Workbench_RenameEntry]: IpcRequestContract<
-    WorkbenchRenameEntryRequest,
-    Result<WorkbenchEntryMutationResult>
-  >
-  [IpcChannel.Workbench_MoveEntry]: IpcRequestContract<
-    WorkbenchMoveEntryRequest,
-    Result<WorkbenchMoveEntryResult>
-  >
-  [IpcChannel.Workbench_DeleteEntry]: IpcRequestContract<
-    WorkbenchDeleteEntryRequest,
-    Result<WorkbenchDeleteEntryResult>
-  >
-  [IpcChannel.Workbench_AcknowledgeEditorCommand]: IpcRequestContract<
-    WorkbenchEditorCommandResult,
-    Result<void>
-  >
-  [IpcChannel.Workbench_RestoreDeletedEntry]: IpcRequestContract<
-    WorkbenchRestoreDeletedEntryRequest,
-    Result<WorkbenchRestoreDeletedEntryResult>
   >
   [IpcChannel.Workbench_SearchEntries]: IpcRequestContract<
     WorkbenchSearchEntriesRequest,
@@ -947,93 +847,9 @@ export type IpcRequestContracts = {
     WorkbenchSearchContentRequest,
     Result<WorkbenchSearchContentResult>
   >
-  [IpcChannel.Workbench_ResolveLanguageService]: IpcRequestContract<
-    WorkbenchLanguageServiceRequest,
-    Result<WorkbenchLanguageServiceResolveResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceDefinition]: IpcRequestContract<
-    WorkbenchLanguageServicePositionRequest,
-    Result<WorkbenchLanguageServiceDefinitionResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceCompletions]: IpcRequestContract<
-    WorkbenchLanguageServicePositionRequest,
-    Result<WorkbenchLanguageServiceCompletionResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceDiagnostics]: IpcRequestContract<
-    WorkbenchLanguageServiceRequest,
-    Result<WorkbenchLanguageServiceDiagnosticsResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceRename]: IpcRequestContract<
-    WorkbenchLanguageServiceRenameRequest,
-    Result<WorkbenchLanguageServiceRenameResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceHover]: IpcRequestContract<
-    WorkbenchLanguageServicePositionRequest,
-    Result<WorkbenchLanguageServiceHoverQueryResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceReferences]: IpcRequestContract<
-    WorkbenchLanguageServicePositionRequest,
-    Result<WorkbenchLanguageServiceReferencesResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceSignatureHelp]: IpcRequestContract<
-    WorkbenchLanguageServicePositionRequest,
-    Result<WorkbenchLanguageServiceSignatureHelpQueryResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceFormat]: IpcRequestContract<
-    WorkbenchLanguageServiceRequest,
-    Result<WorkbenchLanguageServiceFormatResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceDocumentSymbols]: IpcRequestContract<
-    WorkbenchLanguageServiceRequest,
-    Result<WorkbenchLanguageServiceDocumentSymbolsResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceDocumentHighlights]: IpcRequestContract<
-    WorkbenchLanguageServicePositionRequest,
-    Result<WorkbenchLanguageServiceDocumentHighlightsResult>
-  >
-  [IpcChannel.Workbench_GetLanguageServiceInlayHints]: IpcRequestContract<
-    WorkbenchLanguageServiceInlayHintsRequest,
-    Result<WorkbenchLanguageServiceInlayHintsResult>
-  >
   [IpcChannel.Workbench_RunCommand]: IpcRequestContract<
     WorkbenchRunCommandRequest,
     Result<WorkbenchRunCommandResult>
-  >
-  [IpcChannel.Workbench_StartTerminalSession]: IpcRequestContract<
-    WorkbenchTerminalStartRequest,
-    Result<WorkbenchTerminalStartResult>
-  >
-  [IpcChannel.Workbench_WriteTerminalInput]: IpcRequestContract<
-    WorkbenchTerminalInputRequest,
-    Result<void>
-  >
-  [IpcChannel.Workbench_StopTerminalSession]: IpcRequestContract<
-    WorkbenchTerminalStopRequest,
-    Result<void>
-  >
-  [IpcChannel.Workbench_ReportAgentWorkspaceSignals]: IpcRequestContract<
-    WorkbenchReportAgentWorkspaceSignalsRequest,
-    Result<void>
-  >
-  [IpcChannel.Workbench_GetInlineCompletion]: IpcRequestContract<
-    WorkbenchInlineCompletionRequest,
-    Result<WorkbenchInlineCompletionResult>
-  >
-  [IpcChannel.Workbench_ListLocalHistory]: IpcRequestContract<
-    WorkbenchListLocalHistoryRequest,
-    Result<WorkbenchListLocalHistoryResult>
-  >
-  [IpcChannel.Workbench_ReadLocalHistorySnapshot]: IpcRequestContract<
-    WorkbenchReadLocalHistorySnapshotRequest,
-    Result<WorkbenchReadLocalHistorySnapshotResult>
-  >
-  [IpcChannel.Workbench_ListLanguageGrammars]: IpcRequestContract<
-    void,
-    Result<WorkbenchLanguageGrammarCatalog>
-  >
-  [IpcChannel.Workbench_InstallLanguageGrammar]: IpcRequestContract<
-    WorkbenchInstallLanguageGrammarRequest,
-    Result<WorkbenchLanguageGrammarCatalog>
   >
 
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
@@ -1329,16 +1145,12 @@ export type IpcEventContracts = {
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
-  [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>
-  [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
-  [IpcChannel.Workbench_EditorCommand]: IpcEventContract<WorkbenchEditorCommandEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
   [IpcChannel.System_BrowserViewportChanged]: IpcEventContract<SystemBrowserViewportChangedEvent>
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
-  [IpcChannel.Workbench_LanguageGrammarsChanged]: IpcEventContract<WorkbenchLanguageGrammarCatalog>
   [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<SkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>

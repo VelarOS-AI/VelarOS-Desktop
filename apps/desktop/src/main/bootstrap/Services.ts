@@ -66,10 +66,9 @@ class MainServices {
     })
   }
 
-  /** 登录失效后补充回收不属于 agent ExecutionService 的终端和受管后台进程。 */
+  /** 登录失效后补充回收不属于 agent ExecutionService 的受管后台进程。 */
   private async stopAccountBoundInteractiveResources(): Promise<void> {
     const results = await Promise.allSettled([
-      this.services.workbenchService.stopAllTerminalSessions(),
       this.services.systemService.terminateAllBackgroundTasks(),
     ])
     for (const result of results) {
@@ -128,7 +127,6 @@ class MainServices {
     await this.cloudAuthenticatedRuntime.disposeAsync()
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()
-    await this.services.workbenchService.closeAllTerminalSessions()
     this.services.externalAgentBridgeService.dispose()
     await this.services.toolService.disposeAsync()
     await disposeCodeIntelligenceRuntime()

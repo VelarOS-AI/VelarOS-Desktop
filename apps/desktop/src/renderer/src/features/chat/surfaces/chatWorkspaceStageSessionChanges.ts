@@ -10,9 +10,19 @@ import {
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
 
 import { isFileChangeToolName } from '@shared/constants/toolRendering'
-import type { WorkbenchEmbeddedSessionChangeItem } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 
-export type ChatWorkspaceStageSessionChangeEntry = WorkbenchEmbeddedSessionChangeItem
+/** 会话改动清单条目（原 workbench 内嵌内核投影,随内嵌 workbench 摘除收编到 chat 层）。 */
+export interface ChatWorkspaceStageSessionChangeEntry {
+  key: string
+  source: 'edit-log' | 'tool-result'
+  toolCallId: string
+  toolName: string
+  path: string
+  changeId: string
+  added: number
+  removed: number
+  created: boolean
+}
 
 function buildEntryKey(changeId: string, path: string): string {
   return `${changeId}\0${path}`

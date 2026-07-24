@@ -42,14 +42,14 @@ import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/cha
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
-import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
+import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
-const LazyChatWorkspaceWorkbenchStage = lazy(async () =>
-  import('@/features/chat/surfaces/ChatWorkspaceWorkbenchStage').then((module) => ({
-    default: module.ChatWorkspaceWorkbenchStage,
+const LazyChatProjectWorkspaceStage = lazy(async () =>
+  import('@/features/chat/surfaces/ChatProjectWorkspaceStage').then((module) => ({
+    default: module.ChatProjectWorkspaceStage,
   }))
 )
 const LazyChatSkillPreviewPanel = lazy(async () =>
@@ -135,7 +135,7 @@ function buildChatWorkspaceStageAuxiliaryTabs({
   t,
   visibleWorkerThreads,
   workspaceRoots,
-}: ChatWorkspaceStageAuxiliaryTabsInput): WorkbenchEditorPanelAuxiliaryTab[] {
+}: ChatWorkspaceStageAuxiliaryTabsInput): CodeViewerAuxiliaryTab[] {
   const workerThreadTabs = visibleWorkerThreads.map((thread, index) => {
     const workerThreadTabId = buildWorkerThreadTabId(thread.threadId)
     const tabLabel = formatWorkerThreadDisplayName(thread, index, t)
@@ -792,13 +792,13 @@ export function ChatWorkspaceStageChrome({
             className={styles.workspaceStageControlButton}
             title={
               isWorkspaceStageExpanded
-                ? t('workbench.restoreWorkspaceStage')
-                : t('workbench.expandWorkspaceStage')
+                ? t('codeViewer.restoreWorkspaceStage')
+                : t('codeViewer.expandWorkspaceStage')
             }
             label={
               isWorkspaceStageExpanded
-                ? t('workbench.restoreWorkspaceStage')
-                : t('workbench.expandWorkspaceStage')
+                ? t('codeViewer.restoreWorkspaceStage')
+                : t('codeViewer.expandWorkspaceStage')
             }
             data-active={isWorkspaceStageExpanded}
             onClick={toggleWorkspaceStageExpanded}
@@ -810,8 +810,8 @@ export function ChatWorkspaceStageChrome({
               variant="ghost"
               size="icon-sm"
               className={styles.workspaceStageControlButton}
-              title={t('workbench.toggleFileTree')}
-              label={t('workbench.toggleFileTree')}
+              title={t('codeViewer.toggleFileTree')}
+              label={t('codeViewer.toggleFileTree')}
               data-active={isWorkspaceStageFilePanelOpen}
               onClick={toggleWorkspaceStageFilePanel}
             >
@@ -826,13 +826,13 @@ export function ChatWorkspaceStageChrome({
         className={styles.workspaceStageControlButton}
         title={
           isWorkspaceStageOpen
-            ? t('workbench.hideWorkspaceStage')
-            : t('workbench.showWorkspaceStage')
+            ? t('codeViewer.hideWorkspaceStage')
+            : t('codeViewer.showWorkspaceStage')
         }
         label={
           isWorkspaceStageOpen
-            ? t('workbench.hideWorkspaceStage')
-            : t('workbench.showWorkspaceStage')
+            ? t('codeViewer.hideWorkspaceStage')
+            : t('codeViewer.showWorkspaceStage')
         }
         disabled={!hasWorkspaceStage}
         data-active={hasWorkspaceStage && isWorkspaceStageOpen}
@@ -875,13 +875,15 @@ export function ChatWorkspaceStageChrome({
               data-chat-workspace-stage-splitter="true"
               role="separator"
               aria-orientation="vertical"
-              aria-label={t('workbench.resizeWorkspaceStagePanes')}
+              aria-label={t('codeViewer.resizeWorkspaceStagePanes')}
               onPointerDown={handleWorkspaceStageResizePointerDown}
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
                 {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
-                  <LazyChatWorkspaceWorkbenchStage
+                  <LazyChatProjectWorkspaceStage
+                    key={workspaceStageKey}
+                    sessionId={sessionId}
                     workspaceRootPath={workspaceRootPath}
                     activeWorkspacePath={activeWorkspacePath}
                     auxiliaryTabs={workspaceStageAuxiliaryTabs}

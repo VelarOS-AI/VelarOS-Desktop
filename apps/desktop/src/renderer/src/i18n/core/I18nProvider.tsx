@@ -12,14 +12,12 @@ import {
   type UiLocalizationMessages,
   UiLocalizationProvider,
 } from '@velaros/ui/i18n/UiLocalizationProvider'
-import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 import { createDesktopConversationLocalization } from '@/runtime/conversation/createDesktopConversationLocalization'
 import { desktopConversationActionPort } from '@/runtime/conversation/desktopConversationActionPort'
 import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { desktopConversationRenderSlots } from '@/runtime/conversation/desktopConversationRenderSlots'
-import { createDesktopWorkbenchLocalization } from '@/runtime/workbench/createDesktopWorkbenchLocalization'
 
 import { type I18nContextValue, setTranslationKeyDebugMode, translateMessage } from './i18n.shared'
 
@@ -80,10 +78,6 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
     setLocale,
     t,
   }
-  const workbenchLocalization = useMemo(
-    () => createDesktopWorkbenchLocalization({ locale, setLocale, t }),
-    [locale, setLocale, t]
-  )
   const conversationLocalization = useMemo(
     () => createDesktopConversationLocalization({ locale, setLocale, t }),
     [locale, setLocale, t]
@@ -92,19 +86,17 @@ function I18nProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   return (
     <I18nContext.Provider value={value}>
-      <WorkbenchLocalizationProvider value={workbenchLocalization}>
-        <ConversationLocalizationProvider value={conversationLocalization}>
-          <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
-            <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
-              <ConversationActionPortProvider value={desktopConversationActionPort}>
-                <UiLocalizationProvider messages={uiLocalizationMessages}>
-                  {children}
-                </UiLocalizationProvider>
-              </ConversationActionPortProvider>
-            </ConversationBlockHooksProvider>
-          </ConversationRenderSlotsProvider>
-        </ConversationLocalizationProvider>
-      </WorkbenchLocalizationProvider>
+      <ConversationLocalizationProvider value={conversationLocalization}>
+        <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
+          <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
+            <ConversationActionPortProvider value={desktopConversationActionPort}>
+              <UiLocalizationProvider messages={uiLocalizationMessages}>
+                {children}
+              </UiLocalizationProvider>
+            </ConversationActionPortProvider>
+          </ConversationBlockHooksProvider>
+        </ConversationRenderSlotsProvider>
+      </ConversationLocalizationProvider>
     </I18nContext.Provider>
   )
 }
@@ -126,14 +118,6 @@ function StaticI18nProvider({
   )
   const uiLocalizationMessages = useMemo(() => createUiLocalizationMessages(locale, t), [locale, t])
   const value: I18nContextValue = { locale, setLocale: async () => undefined, t }
-  const workbenchLocalization = useMemo(
-    () => createDesktopWorkbenchLocalization({
-      locale,
-      setLocale: async () => undefined,
-      t,
-    }),
-    [locale, t]
-  )
   const conversationLocalization = useMemo(
     () => createDesktopConversationLocalization({ locale, setLocale: async () => undefined, t }),
     [locale, t]
@@ -141,19 +125,17 @@ function StaticI18nProvider({
 
   return (
     <I18nContext.Provider value={value}>
-      <WorkbenchLocalizationProvider value={workbenchLocalization}>
-        <ConversationLocalizationProvider value={conversationLocalization}>
-          <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
-            <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
-              <ConversationActionPortProvider value={desktopConversationActionPort}>
-                <UiLocalizationProvider messages={uiLocalizationMessages}>
-                  {children}
-                </UiLocalizationProvider>
-              </ConversationActionPortProvider>
-            </ConversationBlockHooksProvider>
-          </ConversationRenderSlotsProvider>
-        </ConversationLocalizationProvider>
-      </WorkbenchLocalizationProvider>
+      <ConversationLocalizationProvider value={conversationLocalization}>
+        <ConversationRenderSlotsProvider slots={desktopConversationRenderSlots}>
+          <ConversationBlockHooksProvider value={desktopConversationBlockHooks}>
+            <ConversationActionPortProvider value={desktopConversationActionPort}>
+              <UiLocalizationProvider messages={uiLocalizationMessages}>
+                {children}
+              </UiLocalizationProvider>
+            </ConversationActionPortProvider>
+          </ConversationBlockHooksProvider>
+        </ConversationRenderSlotsProvider>
+      </ConversationLocalizationProvider>
     </I18nContext.Provider>
   )
 }

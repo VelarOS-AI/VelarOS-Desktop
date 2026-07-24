@@ -70,14 +70,6 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
       find: /^@velaros\/ui\/(.+)$/,
       replacement: fromRoot('packages/ui/src/$1'),
     },
-    {
-      find: /^@velaros\/workbench$/,
-      replacement: fromRoot('packages/workbench/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/workbench\/(.+)$/,
-      replacement: fromRoot('packages/workbench/src/$1'),
-    },
   ]
 }
 

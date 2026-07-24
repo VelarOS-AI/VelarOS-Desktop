@@ -234,45 +234,6 @@ const GenerateScheduleRuleRequestSchema = z.looseObject({
   startAt: z.number().finite().optional(),
 })
 
-const WorkbenchPathRequestSchema = z.looseObject({
-  projectRoot: RequiredStringSchema,
-  path: RequiredStringSchema,
-})
-
-const WorkbenchSaveFileRequestSchema = WorkbenchPathRequestSchema.extend({
-  content: z.string(),
-  expectedModifiedAt: OptionalNumberSchema,
-  expectedSize: OptionalNumberSchema,
-})
-
-const WorkbenchCreateEntryRequestSchema = z.looseObject({
-  projectRoot: RequiredStringSchema,
-  parentPath: z.string().optional(),
-  name: RequiredStringSchema,
-  type: z.enum(['directory', 'file']),
-})
-
-const WorkbenchRenameEntryRequestSchema = WorkbenchPathRequestSchema.extend({
-  newName: RequiredStringSchema,
-})
-
-const WorkbenchMoveEntryRequestSchema = WorkbenchPathRequestSchema.extend({
-  parentPath: RequiredStringSchema,
-  name: z.string().optional(),
-})
-
-const WorkbenchEditorCommandResultSchema = z.looseObject({
-  commandId: RequiredStringSchema,
-  success: z.boolean(),
-  message: z.string(),
-  data: UnknownRecordSchema.optional(),
-})
-
-const WorkbenchRestoreDeletedEntryRequestSchema = z.looseObject({
-  projectRoot: RequiredStringSchema,
-  restoreId: RequiredStringSchema,
-})
-
 const WorkbenchRunCommandRequestSchema = z.looseObject({
   projectRoot: RequiredStringSchema,
   command: RequiredStringSchema,
@@ -280,22 +241,6 @@ const WorkbenchRunCommandRequestSchema = z.looseObject({
   cwd: z.string().optional(),
   timeoutMs: z.number().positive().optional(),
   maxOutputChars: z.number().positive().optional(),
-})
-
-const WorkbenchTerminalStartRequestSchema = z.looseObject({
-  projectRoot: RequiredStringSchema,
-  cwd: z.string().optional(),
-})
-
-const WorkbenchTerminalInputRequestSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  input: z.string(),
-})
-
-const WorkbenchTerminalStopRequestSchema = z.looseObject({
-  sessionId: RequiredStringSchema,
-  signal: z.enum(['SIGINT', 'SIGTERM']).optional(),
-  skipForceKill: z.boolean().optional(),
 })
 
 const SystemPathActionRequestSchema = withSession({
@@ -563,18 +508,7 @@ const IpcRequestArgSchemas = {
     SystemSessionBackgroundTasksTerminateRequestSchema
   ),
   [IpcChannel.System_WriteLocalAttachmentFile]: single(SystemLocalAttachmentFileWriteRequestSchema),
-  [IpcChannel.Workbench_CreateEntry]: single(WorkbenchCreateEntryRequestSchema),
-  [IpcChannel.Workbench_AcknowledgeEditorCommand]: single(WorkbenchEditorCommandResultSchema),
-  [IpcChannel.Workbench_DeleteEntry]: single(WorkbenchPathRequestSchema),
-  [IpcChannel.Workbench_MoveEntry]: single(WorkbenchMoveEntryRequestSchema),
-  [IpcChannel.Workbench_RenameEntry]: single(WorkbenchRenameEntryRequestSchema),
-  [IpcChannel.Workbench_RestoreDeletedEntry]: single(WorkbenchRestoreDeletedEntryRequestSchema),
   [IpcChannel.Workbench_RunCommand]: single(WorkbenchRunCommandRequestSchema),
-  [IpcChannel.Workbench_SaveFile]: single(WorkbenchSaveFileRequestSchema),
-  [IpcChannel.Workbench_SaveFileSync]: single(WorkbenchSaveFileRequestSchema),
-  [IpcChannel.Workbench_StartTerminalSession]: single(WorkbenchTerminalStartRequestSchema),
-  [IpcChannel.Workbench_StopTerminalSession]: single(WorkbenchTerminalStopRequestSchema),
-  [IpcChannel.Workbench_WriteTerminalInput]: single(WorkbenchTerminalInputRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 
 const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<

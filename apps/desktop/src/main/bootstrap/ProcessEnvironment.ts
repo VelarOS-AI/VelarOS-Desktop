@@ -7,10 +7,6 @@ import { IpcChannel } from '@velaros/ipc'
 import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { typedIpc } from '../ipc/TypedIpc'
-import {
-  handleLanguageGrammarProtocol,
-  registerLanguageGrammarScheme,
-} from '../resources/languageGrammarProtocol'
 import { configureMacWebAuthn } from '../security/MacWebAuthn'
 import {
   resolveTrustedRendererIpcOrigins,
@@ -41,12 +37,11 @@ class MainProcessEnvironment {
 
   constructor(private readonly options: MainProcessEnvironmentOptions) {}
 
-  /** app ready 之前：固定 userData 与应用显示名，注册语法产物特权 scheme。 */
+  /** app ready 之前：固定 userData 与应用显示名。 */
   public prepareBeforeReady(): void {
     app.setName(this.options.appDisplayName)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
     this.disableProductionDebugEntryPoints()
-    registerLanguageGrammarScheme()
   }
 
   /** 生产包拒绝从命令行开启 Chromium/Node 调试；Node inspect 另由 Electron Fuse 硬关闭。 */
@@ -72,7 +67,6 @@ class MainProcessEnvironment {
     this.configureModelRuntimeHost()
     this.configureRendererPermissions()
     this.registerAppIpcHandlers()
-    handleLanguageGrammarProtocol()
     this.cleanupLegacyBrowserPartitions()
     this.clearDevHttpCache()
   }

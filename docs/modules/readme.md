@@ -33,7 +33,7 @@
 | 模块      | 代码范围                                                                                                                            | 文档                                                                                         |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Renderer  | `apps/desktop/src/renderer/src/**`                                                                                                 | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
-| Workbench | `packages/workbench/src/**`、`apps/desktop/src/main/workspace/workbench/**`、`apps/desktop/src/renderer/src/runtime/workbench/**` | [workbench.md](./workbench.md) · [产品解耦架构](../workbench-product-architecture.md)        |
+| Workbench | `packages/workbench/src/**`、`apps/desktop/src/main/workspace/workbench/**`（desktop 收窄纯读面） | [workbench.md](./workbench.md) · [产品解耦架构](../workbench-product-architecture.md)        |
 
 ## 使用规则
 

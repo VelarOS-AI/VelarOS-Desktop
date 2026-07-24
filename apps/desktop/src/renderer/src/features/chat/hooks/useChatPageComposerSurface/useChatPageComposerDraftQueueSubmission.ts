@@ -18,14 +18,6 @@ import type {
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/core/types'
-import { createWorkbenchChatSurfaceScope } from '@velaros/workbench/composition'
-// PERF GUARD: 必须从 leaf 引入；@/features/workbench barrel 会把完整 Standalone Workbench、
-// editor 和全部 hooks 一起带进 Chat composer 的启动模块图。
-import { useWorkbenchChatActionBridge } from '@velaros/workbench/hooks/useWorkbenchChatActionBridge'
-import {
-  normalizeWorkbenchChatHandoffProjectRoot,
-  type WorkbenchChatDraftHandoff,
-} from '@velaros/workbench/models/actions/workbenchChatDraftHandoff'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
@@ -91,14 +83,6 @@ export function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: 
   return session.id
 }
 
-interface PendingScopedWorkbenchDraftHandoff {
-  targetFolderId: string
-  prompt: string
-  actionRunId: Nullable<string>
-  agentSurfaceId: Nullable<AgentSurfaceId>
-  developerContext: Nullable<AgentDeveloperContext>
-}
-
 export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
   composerWorkspaceSpace,
@@ -108,12 +92,10 @@ export function useChatPageComposerDraftQueueSubmission({
   isStreaming,
   locale,
   lockedPromptFeatures = [],
-  messages,
   providerRuntimeConfigs,
   queuedMessages,
   runtime,
   sendMessage,
-  startNewChat,
   agentSurfaceId = null,
   developerContext = null,
   setSessionGoalMode,
@@ -136,8 +118,6 @@ export function useChatPageComposerDraftQueueSubmission({
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =
     useState<Nullable<ChatMessage>>(null)
-  const [pendingScopedWorkbenchDraftHandoff, setPendingScopedWorkbenchDraftHandoff] =
-    useState<Nullable<PendingScopedWorkbenchDraftHandoff>>(null)
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
@@ -203,52 +183,21 @@ export function useChatPageComposerDraftQueueSubmission({
     composerDraft.setGoalMode(false)
     composerDraft.setSelectedSkillIds([])
   })
-  const handleScopedWorkbenchDraftHandoff = useMemoizedFn(
-    (handoff: WorkbenchChatDraftHandoff): boolean => {
-      const projectRoot = normalizeWorkbenchChatHandoffProjectRoot(handoff.projectRoot)
-      if (!projectRoot || !startNewChat) return false
-
-      const targetFolderId = startNewChat({
-        projectRef: projectRoot,
-        surfaceScope: createWorkbenchChatSurfaceScope(projectRoot),
-      })
-      if (!targetFolderId) return false
-
-      setPendingScopedWorkbenchDraftHandoff({
-        targetFolderId,
-        prompt: handoff.prompt,
-        actionRunId: handoff.actionRunId,
-        agentSurfaceId: handoff.agentSurfaceId,
-        developerContext: handoff.developerContext,
-      })
-      return true
-    }
-  )
-  const workbenchActionBridge = useWorkbenchChatActionBridge({
-    messages,
-    onDraftHandoff: composerDraft.appendPrompt,
-    onScopedDraftHandoff: handleScopedWorkbenchDraftHandoff,
-    runtime,
-    sessionId: currentSession.id,
-  })
-  useEffect(() => {
-    const pending = pendingScopedWorkbenchDraftHandoff
-    if (!pending) return
-    if (currentSession.folderId !== pending.targetFolderId) return
-
-    composerDraftLatest.current.appendPrompt(pending.prompt)
-    workbenchActionBridge.setPendingActionRunId(pending.actionRunId)
-    workbenchActionBridge.setPendingAgentSurfaceId(pending.agentSurfaceId)
-    workbenchActionBridge.setPendingDeveloperContext(pending.developerContext)
-    setPendingScopedWorkbenchDraftHandoff(null)
-  }, [
-    composerDraftLatest,
-    currentSession.folderId,
-    pendingScopedWorkbenchDraftHandoff,
-    workbenchActionBridge.setPendingActionRunId,
-    workbenchActionBridge.setPendingAgentSurfaceId,
-    workbenchActionBridge.setPendingDeveloperContext,
-  ])
+  // 内嵌 workbench 摘除后 desktop 不再有 workbench 草稿移交生产者;保留同形 pending 上下文
+  // （排队草稿「退回输入框」时回填 agentSurface / developerContext 仍在使用）。
+  const [pendingActionRunId, setPendingActionRunId] = useState<Nullable<string>>(null)
+  const [pendingAgentSurfaceId, setPendingAgentSurfaceId] =
+    useState<Nullable<AgentSurfaceId>>(null)
+  const [pendingDeveloperContext, setPendingDeveloperContext] =
+    useState<Nullable<AgentDeveloperContext>>(null)
+  const workbenchActionBridge = {
+    pendingActionRunId,
+    pendingAgentSurfaceId,
+    pendingDeveloperContext,
+    setPendingActionRunId,
+    setPendingAgentSurfaceId,
+    setPendingDeveloperContext,
+  }
 
   useWidgetPromptBridge({
     clearPreflightNotice,
@@ -333,7 +282,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
     clearPreflightNotice,
     locale,
-    onWorkbenchActionDispatched: workbenchActionBridge.markActionRunDispatched,
+    onWorkbenchActionDispatched: () => undefined,
     resolveComposerOptionsBeforeSend,
     sendMessage,
     validateBeforeSend,

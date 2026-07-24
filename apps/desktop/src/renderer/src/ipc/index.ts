@@ -442,76 +442,13 @@ export const rendererIpc = {
   workbench: {
     listWorkbenchDirectory: (request) => invokeIpc(IpcChannel.Workbench_ListDirectory, request),
     readWorkbenchFile: (request) => invokeIpc(IpcChannel.Workbench_ReadFile, request),
-    saveWorkbenchFile: (request) => invokeIpc(IpcChannel.Workbench_SaveFile, request),
-    saveWorkbenchFileSync: (request) => sendSyncIpc(IpcChannel.Workbench_SaveFileSync, request),
-    listWorkbenchLocalHistory: (request) =>
-      invokeIpc(IpcChannel.Workbench_ListLocalHistory, request),
-    readWorkbenchLocalHistorySnapshot: (request) =>
-      invokeIpc(IpcChannel.Workbench_ReadLocalHistorySnapshot, request),
-    createWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_CreateEntry, request),
-    renameWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_RenameEntry, request),
-    moveWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_MoveEntry, request),
-    deleteWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_DeleteEntry, request),
-    restoreDeletedWorkbenchEntry: (request) =>
-      invokeIpc(IpcChannel.Workbench_RestoreDeletedEntry, request),
     searchWorkbenchEntries: (request) => invokeIpc(IpcChannel.Workbench_SearchEntries, request),
     searchWorkbenchContent: (request) => invokeIpc(IpcChannel.Workbench_SearchContent, request),
-    resolveWorkbenchLanguageService: (request) =>
-      invokeIpc(IpcChannel.Workbench_ResolveLanguageService, request),
-    getWorkbenchLanguageServiceDefinition: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceDefinition, request),
-    getWorkbenchLanguageServiceCompletions: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceCompletions, request),
-    getWorkbenchLanguageServiceDiagnostics: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceDiagnostics, request),
-    getWorkbenchLanguageServiceRename: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceRename, request),
-    getWorkbenchLanguageServiceHover: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceHover, request),
-    getWorkbenchLanguageServiceReferences: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceReferences, request),
-    getWorkbenchLanguageServiceSignatureHelp: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceSignatureHelp, request),
-    getWorkbenchLanguageServiceFormat: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceFormat, request),
-    getWorkbenchLanguageServiceDocumentSymbols: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceDocumentSymbols, request),
-    getWorkbenchLanguageServiceDocumentHighlights: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceDocumentHighlights, request),
-    getWorkbenchLanguageServiceInlayHints: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetLanguageServiceInlayHints, request),
     runWorkbenchCommand: (request) => invokeIpc(IpcChannel.Workbench_RunCommand, request),
-    startWorkbenchTerminalSession: (request) =>
-      invokeIpc(IpcChannel.Workbench_StartTerminalSession, request),
-    stopWorkbenchTerminalSession: (request) =>
-      invokeIpc(IpcChannel.Workbench_StopTerminalSession, request),
-    writeWorkbenchTerminalInput: (request) =>
-      invokeIpc(IpcChannel.Workbench_WriteTerminalInput, request),
     onWorkbenchRunCommandOutput: (listener) =>
       onIpc(IpcChannel.Workbench_RunCommandOutput, listener),
-    onWorkbenchTerminalOutput: (listener) => onIpc(IpcChannel.Workbench_TerminalOutput, listener),
-    onWorkbenchProjectAiIndexStatusChanged: (listener) =>
-      onIpc(IpcChannel.Workbench_ProjectAiIndexStatusChanged, listener),
-    onWorkbenchEditorCommand: (listener) => onIpc(IpcChannel.Workbench_EditorCommand, listener),
-    acknowledgeWorkbenchEditorCommand: (result) =>
-      invokeIpc(IpcChannel.Workbench_AcknowledgeEditorCommand, result),
-    indexWorkbenchProject: (request) => invokeIpc(IpcChannel.Workbench_IndexProject, request),
     startWorkbenchProjectAiIndex: (request) =>
       invokeIpc(IpcChannel.Workbench_StartProjectAiIndex, request),
-    getWorkbenchProjectAiIndexStatus: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetProjectAiIndexStatus, request),
-    getWorkbenchProjectAiRules: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetProjectAiRules, request),
-    getWorkbenchCodeGraph: (request) => invokeIpc(IpcChannel.Workbench_GetCodeGraph, request),
-    reportWorkbenchAgentWorkspaceSignals: (request) =>
-      invokeIpc(IpcChannel.Workbench_ReportAgentWorkspaceSignals, request),
-    getWorkbenchInlineCompletion: (request) =>
-      invokeIpc(IpcChannel.Workbench_GetInlineCompletion, request),
-    listWorkbenchLanguageGrammars: () => invokeIpc(IpcChannel.Workbench_ListLanguageGrammars),
-    installWorkbenchLanguageGrammar: (request) =>
-      invokeIpc(IpcChannel.Workbench_InstallLanguageGrammar, request),
-    onWorkbenchLanguageGrammarsChanged: (listener) =>
-      onIpc(IpcChannel.Workbench_LanguageGrammarsChanged, listener),
   },
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),

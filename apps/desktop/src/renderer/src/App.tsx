@@ -66,14 +66,6 @@ const LazyChatTopBarControls = lazy(async () =>
     default: module.ChatTopBarControls,
   }))
 )
-const LazyLightEditorPage = lazy(async () =>
-  import('./pages/LightEditorPage').then((module) => ({ default: module.LightEditorPage }))
-)
-const LazyFileHistoryWindowPage = lazy(async () =>
-  import('./pages/FileHistoryWindowPage').then((module) => ({
-    default: module.FileHistoryWindowPage,
-  }))
-)
 let chatPagePreload: Nullable<Promise<unknown>> = null
 
 function preloadChatPageRoute(): Promise<unknown> {
@@ -90,52 +82,10 @@ function isPageSessionKind(kind: string): kind is PageSessionKind {
 }
 
 function App(): ReactElement {
-  const location = useLocation()
-
-  if (location.pathname === '/light') return <LightEditorApp />
-
-  if (location.pathname === '/file-history') return <FileHistoryWindowApp />
-
   return (
     <ChatProvider>
       <MainApp />
     </ChatProvider>
-  )
-}
-
-function LightEditorApp(): ReactElement {
-  return (
-    <GlobalMessageProvider>
-      <Routes>
-        <Route
-          path="/light"
-          element={
-            <Suspense fallback={null}>
-              <LazyLightEditorPage />
-            </Suspense>
-          }
-        />
-        <Route path="*" element={<Navigate to="/light" replace />} />
-      </Routes>
-    </GlobalMessageProvider>
-  )
-}
-
-function FileHistoryWindowApp(): ReactElement {
-  return (
-    <GlobalMessageProvider semanticIconColors={false} position="bottom-right">
-      <Routes>
-        <Route
-          path="/file-history"
-          element={
-            <Suspense fallback={null}>
-              <LazyFileHistoryWindowPage />
-            </Suspense>
-          }
-        />
-        <Route path="*" element={<Navigate to="/file-history" replace />} />
-      </Routes>
-    </GlobalMessageProvider>
   )
 }
 

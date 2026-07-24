@@ -1,70 +1,39 @@
+/**
+ * 日常（system）工作区舞台：单文件轻量查看 + 附加选项卡。
+ *
+ * 文件内容走 chat.readLocalAttachmentFile（会话安全域校验）,渲染复用 codeViewer 只读组件;
+ * 不再依赖 @velaros/workbench（office 内嵌预览等 IDE 能力随 workbench 独立产品退场）。
+ */
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { FileIcon } from '@phosphor-icons/react'
 
-import { isEmpty } from '@velaros/core'
+import { isEmpty, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
+import type { SystemLocalAttachmentFileResult } from '@velaros/core/types'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { EMPTY_WORKBENCH_GIT_DECORATIONS } from '@velaros/workbench/models/git/workbenchGitModel'
-import {
-  buildLightEditorTab,
-  EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
-} from '@velaros/workbench/models/lightEditorModel'
-import type { WorkbenchLightEditorTab } from '@velaros/workbench/types/workbenchTypes'
 
 import { useMemoizedFn } from '@hooks/generic'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
-import {
-  EditorPanel,
-  type WorkbenchEditorPanelAuxiliaryTab,
-} from '@/features/workbench/components/editor/EditorPanel'
-import type { WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
+import { CodeViewerCodePane } from '@/features/codeViewer/CodeViewerCodePane'
+import { fileNameOfPath } from '@/features/codeViewer/codeViewerPaths'
+import { CodeViewerTabBar } from '@/features/codeViewer/CodeViewerTabBar'
+import type {
+  CodeViewerAuxiliaryTab,
+  CodeViewerFileTab,
+} from '@/features/codeViewer/codeViewerTypes'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import chatStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
-import workbenchStyles from '@/styles/features/workbench/WorkbenchPage.module.css'
+import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
 
-const noop = (): void => undefined
-const noopAsync = async (): Promise<void> => undefined
-
-const EmptyTopRunControl: WorkbenchTopRunControl = {
-  activeCommand: '',
-  options: [],
-  isConfigured: false,
-  configuredCommand: '',
-  isActiveRunning: false,
-  run: noop,
-  configureCommand: noop,
-}
-
-const SystemWorkspaceEditorChrome: TopToolbarProps = {
-  gitSessionId: '',
-  gitSummary: null,
-  onGitRefresh: noopAsync,
-  hasGitRepository: false,
-  hasUnsavedOpenTabs: false,
-  onRepositoryChanged: noop,
-  onOpenGitBottomTool: noop,
-  onOpenQuickOpen: noop,
-  onOpenSettings: noop,
-  topRun: EmptyTopRunControl,
-  isRunningCommand: false,
-  hasActiveRunCommand: false,
-  projectAiIndexStatus: null,
-  projectAiIndexSkipped: true,
-  isStartingProjectAiIndex: false,
-  onStartProjectAiIndex: noop,
-  codeGraphAvailable: false,
-  canOpenCodeGraph: false,
-  onOpenCodeGraph: noop,
-}
+const FileDecodeMaxChars = 1_500_000
 
 interface ChatSystemWorkspaceStageProps {
-  auxiliaryTabs?: WorkbenchEditorPanelAuxiliaryTab[]
+  auxiliaryTabs?: CodeViewerAuxiliaryTab[]
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
   onRequestedWorkspacePathConsumed?: () => void
   onStageHasEditorTabsChange?: (hasTabs: boolean) => void
@@ -78,6 +47,33 @@ interface SystemWorkspaceFileError {
   message: string
 }
 
+interface SystemWorkspaceOpenFile {
+  path: string
+  label: string
+  content: string
+  truncated: boolean
+  binary: boolean
+}
+
+const BinaryLikeMediaTypePattern = /^(?:image|video|audio|font)\//
+const TextLikeMediaTypePattern =
+  /^text\/|(?:json|xml|yaml|toml|javascript|typescript|x-sh|x-python|svg)/
+
+function decodeLocalAttachmentFile(file: SystemLocalAttachmentFileResult): SystemWorkspaceOpenFile {
+  const label = file.name || fileNameOfPath(file.path)
+  if (BinaryLikeMediaTypePattern.test(file.mediaType))
+    return { path: file.path, label, content: '', truncated: false, binary: true }
+
+  const decoded = new TextDecoder('utf-8', { fatal: false }).decode(file.data)
+  const truncated = decoded.length > FileDecodeMaxChars
+  const content = truncated ? decoded.slice(0, FileDecodeMaxChars) : decoded
+  const looksBinary =
+    content.includes('\u0000') ||
+    (!TextLikeMediaTypePattern.test(file.mediaType) && /\uFFFD{4,}/u.test(content.slice(0, 4_000)))
+
+  return { path: file.path, label, content, truncated, binary: looksBinary }
+}
+
 export function ChatSystemWorkspaceStage({
   auxiliaryTabs = [],
   onFileActionsChange,
@@ -88,12 +84,13 @@ export function ChatSystemWorkspaceStage({
   sessionId,
 }: ChatSystemWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
-  const [activeTab, setActiveTab] = useState<Nullable<WorkbenchLightEditorTab>>(null)
+  const [openFile, setOpenFile] = useState<Nullable<SystemWorkspaceOpenFile>>(null)
   const [fileError, setFileError] = useState<Nullable<SystemWorkspaceFileError>>(null)
   const latestOpenPathRef = useRef<Nullable<string>>(null)
-  const hasEditorTabs = !!activeTab || !isEmpty(auxiliaryTabs)
+  const hasEditorTabs = !!openFile || !isEmpty(auxiliaryTabs)
+  const activeAuxiliaryTab = toNullable(auxiliaryTabs.find((tab) => tab.active))
 
-  const openFile = useMemoizedFn(async (path: string): Promise<void> => {
+  const handleOpenFile = useMemoizedFn(async (path: string): Promise<void> => {
     const normalizedPath = path.trim()
     if (!normalizedPath) return
 
@@ -107,11 +104,10 @@ export function ChatSystemWorkspaceStage({
           path: normalizedPath,
         })
       )
-      const tab = buildLightEditorTab(file)
 
       if (latestOpenPathRef.current === normalizedPath) {
         onStageAuxiliaryTabsInactive?.()
-        setActiveTab(tab)
+        setOpenFile(decodeLocalAttachmentFile(file))
       }
     } catch (error) {
       if (latestOpenPathRef.current !== normalizedPath) return
@@ -127,108 +123,78 @@ export function ChatSystemWorkspaceStage({
   useEffect(() => {
     onFileActionsChange({
       ...EmptyChatWorkspaceStageFileActions,
-      onOpenWorkspacePath: openFile,
+      onOpenWorkspacePath: handleOpenFile,
     })
 
     return () => {
       onFileActionsChange(EmptyChatWorkspaceStageFileActions)
     }
-  }, [onFileActionsChange, openFile])
+  }, [handleOpenFile, onFileActionsChange])
 
   useEffect(() => {
     const path = requestedWorkspacePath?.trim()
     if (!path) return
 
-    void openFile(path).finally(() => onRequestedWorkspacePathConsumed?.())
-  }, [onRequestedWorkspacePathConsumed, openFile, requestedWorkspacePath])
+    void handleOpenFile(path).finally(() => onRequestedWorkspacePathConsumed?.())
+  }, [handleOpenFile, onRequestedWorkspacePathConsumed, requestedWorkspacePath])
 
   useEffect(() => {
     onStageHasEditorTabsChange?.(hasEditorTabs)
   }, [hasEditorTabs, onStageHasEditorTabsChange])
 
+  const fileContentTab: Nullable<CodeViewerFileTab> = openFile
+    ? {
+        kind: 'file',
+        id: `system-file:${openFile.path}`,
+        path: openFile.path,
+        label: openFile.label,
+        content: openFile.content,
+        truncated: openFile.truncated,
+      }
+    : null
+
   return (
-    <div
-      className={`${chatStyles.systemFileStage} ${workbenchStyles.workbenchShell} ${workbenchStyles.embeddedKernelRoot}`}
-      data-workbench-theme="cool"
-      data-workbench-density="compact"
-    >
-      <section className={`${chatStyles.systemFilePreview} ${workbenchStyles.ideMainPane}`}>
-        {activeTab || auxiliaryTabs.length ? (
-          <EditorPanel
-            chrome={SystemWorkspaceEditorChrome}
-            showTopBar={false}
-            workbenchTheme="light-modern"
-            workbenchProject={{
-              name:
-                activeTab?.projectRoot || activeTab?.sourceLabel || activeTab?.path || sessionId,
-              rootPath: activeTab?.projectRoot ?? '',
-            }}
-            workbenchEditor={{
-              editorContent: '',
-              openTabs: [],
-              hasUnsavedChanges: false,
-              selectedFilePath: null,
-              selectedFile: null,
-              canEditSelectedFile: false,
-              projectContextIndex: EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
-              isSavingFile: false,
-            }}
-            gitDecorations={EMPTY_WORKBENCH_GIT_DECORATIONS}
-            selectedFileDiagnostics={[]}
-            tabs={{
-              onSelectOpenFile: noop,
-              onCloseOpenFile: noop,
-              onCloseOtherOpenFiles: noop,
-              onCloseAllOpenFiles: noop,
-              onCloseUnmodifiedOpenFiles: noop,
-              onReorderOpenTabs: noop,
-            }}
-            diff={{
-              diffSessionId: sessionId,
-              auxiliaryTabs,
-              lightTab: activeTab
-                ? {
-                    item: activeTab,
-                    readOnly: true,
-                    onClose: () => setActiveTab(null),
-                    onSelect: () => onStageAuxiliaryTabsInactive?.(),
-                    onContentChange: noop,
-                    onSave: noop,
-                  }
-                : null,
-            }}
-            workspace={{
-              onRevertSelectedFile: noop,
-              onSaveSelectedFile: noop,
-              onSaveAllOpenFiles: noop,
-              onResolveExternalFileConflict: noop,
-              onEditorContentChange: noop,
-              onOpenDirectory: noop,
-              onRevealSelectedFile: noop,
-              onGoToDefinition: noop,
-              onApplyLanguageServiceFileChanges: noop,
-              packageManager: 'bun',
-              onRunPackageScript: noop,
-              onOpenQuickOpen: noop,
-              onToggleGitTool: noop,
-              onToggleProblems: noop,
-              onCursorPositionChange: noop,
-              onActiveProblemIdChange: noop,
-            }}
-          />
-        ) : fileError ? (
-          <div className={chatStyles.systemFileEmpty}>
-            <FileTypeIcon fileName={fileError.path} size={24} />
-            <Text>{t('workbench.lightOpenFailedTitle')}</Text>
-            <Text tone="secondary">{fileError.message}</Text>
-          </div>
-        ) : (
-          <div className={chatStyles.systemFileEmpty}>
-            <FileIcon size={28} />
-            <Text>{t('workbench.lightEmptyTitle')}</Text>
-            <Text tone="secondary">{t('workbench.lightEmptyDescription')}</Text>
-          </div>
-        )}
+    <div className={`${chatStyles.systemFileStage} ${styles.viewerShell}`} data-file-panel-open={false}>
+      <section className={styles.viewerMainPane}>
+        <CodeViewerTabBar
+          contentTabs={fileContentTab ? [fileContentTab] : []}
+          activeContentTabId={activeAuxiliaryTab ? null : (fileContentTab?.id ?? null)}
+          auxiliaryTabs={auxiliaryTabs}
+          onSelectContentTab={() => onStageAuxiliaryTabsInactive?.()}
+          onCloseContentTab={() => setOpenFile(null)}
+        />
+        <div className={styles.viewerContent}>
+          {activeAuxiliaryTab ? (
+            activeAuxiliaryTab.content
+          ) : openFile ? (
+            openFile.binary ? (
+              <div className={styles.viewerEmpty}>
+                <FileTypeIcon fileName={openFile.label} size={24} />
+                <Text>{openFile.label}</Text>
+                <Text tone="secondary">{t('codeViewer.binaryPreviewUnsupported')}</Text>
+              </div>
+            ) : (
+              <div className={styles.codePaneHost}>
+                {openFile.truncated && (
+                  <div className={styles.truncatedNotice}>{t('codeViewer.truncatedNotice')}</div>
+                )}
+                <CodeViewerCodePane content={openFile.content} path={openFile.path} />
+              </div>
+            )
+          ) : fileError ? (
+            <div className={styles.viewerEmpty}>
+              <FileTypeIcon fileName={fileError.path} size={24} />
+              <Text>{t('codeViewer.openFailedTitle')}</Text>
+              <Text tone="secondary">{fileError.message}</Text>
+            </div>
+          ) : (
+            <div className={styles.viewerEmpty}>
+              <FileIcon size={28} />
+              <Text>{t('codeViewer.emptyTitle')}</Text>
+              <Text tone="secondary">{t('codeViewer.emptyDescription')}</Text>
+            </div>
+          )}
+        </div>
       </section>
     </div>
   )

@@ -210,71 +210,19 @@ import type {
   VelarHookEventQuery,
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
-  WorkbenchCreateEntryRequest,
-  WorkbenchDeleteEntryRequest,
-  WorkbenchDeleteEntryResult,
-  WorkbenchEditorCommandEvent,
-  WorkbenchEditorCommandResult,
-  WorkbenchEntryMutationResult,
-  WorkbenchGetCodeGraphRequest,
-  WorkbenchGetCodeGraphResult,
-  WorkbenchIndexProjectRequest,
-  WorkbenchIndexProjectResult,
-  WorkbenchInlineCompletionRequest,
-  WorkbenchInlineCompletionResult,
-  WorkbenchInstallLanguageGrammarRequest,
-  WorkbenchLanguageGrammarCatalog,
-  WorkbenchLanguageServiceCompletionResult,
-  WorkbenchLanguageServiceDefinitionResult,
-  WorkbenchLanguageServiceDiagnosticsResult,
-  WorkbenchLanguageServiceDocumentHighlightsResult,
-  WorkbenchLanguageServiceDocumentSymbolsResult,
-  WorkbenchLanguageServiceFormatResult,
-  WorkbenchLanguageServiceHoverQueryResult,
-  WorkbenchLanguageServiceInlayHintsRequest,
-  WorkbenchLanguageServiceInlayHintsResult,
-  WorkbenchLanguageServicePositionRequest,
-  WorkbenchLanguageServiceReferencesResult,
-  WorkbenchLanguageServiceRenameRequest,
-  WorkbenchLanguageServiceRenameResult,
-  WorkbenchLanguageServiceRequest,
-  WorkbenchLanguageServiceResolveResult,
-  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
-  WorkbenchListLocalHistoryRequest,
-  WorkbenchListLocalHistoryResult,
-  WorkbenchMoveEntryRequest,
-  WorkbenchMoveEntryResult,
-  WorkbenchProjectAiIndexStatus,
-  WorkbenchProjectAiIndexStatusChangedEvent,
-  WorkbenchProjectAiIndexStatusRequest,
-  WorkbenchProjectAiRulesRequest,
-  WorkbenchProjectAiRulesResult,
   WorkbenchReadFileRequest,
   WorkbenchReadFileResult,
-  WorkbenchReadLocalHistorySnapshotRequest,
-  WorkbenchReadLocalHistorySnapshotResult,
-  WorkbenchRenameEntryRequest,
-  WorkbenchReportAgentWorkspaceSignalsRequest,
-  WorkbenchRestoreDeletedEntryRequest,
-  WorkbenchRestoreDeletedEntryResult,
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
-  WorkbenchSaveFileRequest,
-  WorkbenchSaveFileResult,
   WorkbenchSearchContentRequest,
   WorkbenchSearchContentResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
-  WorkbenchTerminalInputRequest,
-  WorkbenchTerminalOutputEvent,
-  WorkbenchTerminalStartRequest,
-  WorkbenchTerminalStartResult,
-  WorkbenchTerminalStopRequest,
   WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
@@ -505,107 +453,19 @@ export interface RendererIpcMethodTable {
     request: WorkbenchListDirectoryRequest
   ) => Promise<Result<WorkbenchListDirectoryResult>>
   readWorkbenchFile: (request: WorkbenchReadFileRequest) => Promise<Result<WorkbenchReadFileResult>>
-  indexWorkbenchProject: (
-    request: WorkbenchIndexProjectRequest
-  ) => Promise<Result<WorkbenchIndexProjectResult>>
   startWorkbenchProjectAiIndex: (
     request: WorkbenchStartProjectAiIndexRequest
   ) => Promise<Result<WorkbenchStartProjectAiIndexResult>>
-  getWorkbenchProjectAiIndexStatus: (
-    request: WorkbenchProjectAiIndexStatusRequest
-  ) => Promise<Result<WorkbenchProjectAiIndexStatus>>
-  getWorkbenchProjectAiRules: (
-    request: WorkbenchProjectAiRulesRequest
-  ) => Promise<Result<WorkbenchProjectAiRulesResult>>
-  getWorkbenchCodeGraph: (
-    request: WorkbenchGetCodeGraphRequest
-  ) => Promise<Result<WorkbenchGetCodeGraphResult>>
-  saveWorkbenchFile: (request: WorkbenchSaveFileRequest) => Promise<Result<WorkbenchSaveFileResult>>
-  saveWorkbenchFileSync: (request: WorkbenchSaveFileRequest) => Result<WorkbenchSaveFileResult>
-  listWorkbenchLocalHistory: (
-    request: WorkbenchListLocalHistoryRequest
-  ) => Promise<Result<WorkbenchListLocalHistoryResult>>
-  readWorkbenchLocalHistorySnapshot: (
-    request: WorkbenchReadLocalHistorySnapshotRequest
-  ) => Promise<Result<WorkbenchReadLocalHistorySnapshotResult>>
-  createWorkbenchEntry: (
-    request: WorkbenchCreateEntryRequest
-  ) => Promise<Result<WorkbenchEntryMutationResult>>
-  renameWorkbenchEntry: (
-    request: WorkbenchRenameEntryRequest
-  ) => Promise<Result<WorkbenchEntryMutationResult>>
-  moveWorkbenchEntry: (
-    request: WorkbenchMoveEntryRequest
-  ) => Promise<Result<WorkbenchMoveEntryResult>>
-  deleteWorkbenchEntry: (
-    request: WorkbenchDeleteEntryRequest
-  ) => Promise<Result<WorkbenchDeleteEntryResult>>
-  restoreDeletedWorkbenchEntry: (
-    request: WorkbenchRestoreDeletedEntryRequest
-  ) => Promise<Result<WorkbenchRestoreDeletedEntryResult>>
   searchWorkbenchEntries: (
     request: WorkbenchSearchEntriesRequest
   ) => Promise<Result<WorkbenchSearchEntriesResult>>
   searchWorkbenchContent: (
     request: WorkbenchSearchContentRequest
   ) => Promise<Result<WorkbenchSearchContentResult>>
-  resolveWorkbenchLanguageService: (
-    request: WorkbenchLanguageServiceRequest
-  ) => Promise<Result<WorkbenchLanguageServiceResolveResult>>
-  getWorkbenchLanguageServiceDefinition: (
-    request: WorkbenchLanguageServicePositionRequest
-  ) => Promise<Result<WorkbenchLanguageServiceDefinitionResult>>
-  getWorkbenchLanguageServiceCompletions: (
-    request: WorkbenchLanguageServicePositionRequest
-  ) => Promise<Result<WorkbenchLanguageServiceCompletionResult>>
-  getWorkbenchLanguageServiceDiagnostics: (
-    request: WorkbenchLanguageServiceRequest
-  ) => Promise<Result<WorkbenchLanguageServiceDiagnosticsResult>>
-  getWorkbenchLanguageServiceRename: (
-    request: WorkbenchLanguageServiceRenameRequest
-  ) => Promise<Result<WorkbenchLanguageServiceRenameResult>>
-  getWorkbenchLanguageServiceHover: (
-    request: WorkbenchLanguageServicePositionRequest
-  ) => Promise<Result<WorkbenchLanguageServiceHoverQueryResult>>
-  getWorkbenchLanguageServiceReferences: (
-    request: WorkbenchLanguageServicePositionRequest
-  ) => Promise<Result<WorkbenchLanguageServiceReferencesResult>>
-  getWorkbenchLanguageServiceSignatureHelp: (
-    request: WorkbenchLanguageServicePositionRequest
-  ) => Promise<Result<WorkbenchLanguageServiceSignatureHelpQueryResult>>
-  getWorkbenchLanguageServiceFormat: (
-    request: WorkbenchLanguageServiceRequest
-  ) => Promise<Result<WorkbenchLanguageServiceFormatResult>>
-  getWorkbenchLanguageServiceDocumentSymbols: (
-    request: WorkbenchLanguageServiceRequest
-  ) => Promise<Result<WorkbenchLanguageServiceDocumentSymbolsResult>>
-  getWorkbenchLanguageServiceDocumentHighlights: (
-    request: WorkbenchLanguageServicePositionRequest
-  ) => Promise<Result<WorkbenchLanguageServiceDocumentHighlightsResult>>
-  getWorkbenchLanguageServiceInlayHints: (
-    request: WorkbenchLanguageServiceInlayHintsRequest
-  ) => Promise<Result<WorkbenchLanguageServiceInlayHintsResult>>
   runWorkbenchCommand: (
     request: WorkbenchRunCommandRequest
   ) => Promise<Result<WorkbenchRunCommandResult>>
   onWorkbenchRunCommandOutput: (cb: (event: WorkbenchRunCommandOutputEvent) => void) => () => void
-  startWorkbenchTerminalSession: (
-    request: WorkbenchTerminalStartRequest
-  ) => Promise<Result<WorkbenchTerminalStartResult>>
-  writeWorkbenchTerminalInput: (request: WorkbenchTerminalInputRequest) => Promise<Result<void>>
-  stopWorkbenchTerminalSession: (request: WorkbenchTerminalStopRequest) => Promise<Result<void>>
-  reportWorkbenchAgentWorkspaceSignals: (
-    request: WorkbenchReportAgentWorkspaceSignalsRequest
-  ) => Promise<Result<void>>
-  getWorkbenchInlineCompletion: (
-    request: WorkbenchInlineCompletionRequest
-  ) => Promise<Result<WorkbenchInlineCompletionResult>>
-  onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void) => () => void
-  onWorkbenchProjectAiIndexStatusChanged: (
-    cb: (event: WorkbenchProjectAiIndexStatusChangedEvent) => void
-  ) => () => void
-  onWorkbenchEditorCommand: (cb: (event: WorkbenchEditorCommandEvent) => void) => () => void
-  acknowledgeWorkbenchEditorCommand: (result: WorkbenchEditorCommandResult) => Promise<Result<void>>
   onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
   onWorkspaceRootsChanged: (cb: (event: SystemWorkspaceRootsChangedEvent) => void) => () => void
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
@@ -713,13 +573,6 @@ export interface RendererIpcMethodTable {
     request: SystemSetAppResourcePluginEnabledRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
   onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
-  listWorkbenchLanguageGrammars: () => Promise<Result<WorkbenchLanguageGrammarCatalog>>
-  installWorkbenchLanguageGrammar: (
-    request: WorkbenchInstallLanguageGrammarRequest
-  ) => Promise<Result<WorkbenchLanguageGrammarCatalog>>
-  onWorkbenchLanguageGrammarsChanged: (
-    listener: (catalog: WorkbenchLanguageGrammarCatalog) => void
-  ) => () => void
   listCliConnectors: (
     request?: SystemListCliConnectorsRequest
   ) => Promise<Result<CliConnectorCatalog>>
@@ -1088,48 +941,11 @@ export interface RendererIpcApi {
   workbench: RendererIpcMethodPick<
     | 'listWorkbenchDirectory'
     | 'readWorkbenchFile'
-    | 'saveWorkbenchFile'
-    | 'saveWorkbenchFileSync'
-    | 'listWorkbenchLocalHistory'
-    | 'readWorkbenchLocalHistorySnapshot'
-    | 'createWorkbenchEntry'
-    | 'renameWorkbenchEntry'
-    | 'moveWorkbenchEntry'
-    | 'deleteWorkbenchEntry'
-    | 'restoreDeletedWorkbenchEntry'
     | 'searchWorkbenchEntries'
     | 'searchWorkbenchContent'
-    | 'resolveWorkbenchLanguageService'
-    | 'getWorkbenchLanguageServiceDefinition'
-    | 'getWorkbenchLanguageServiceCompletions'
-    | 'getWorkbenchLanguageServiceDiagnostics'
-    | 'getWorkbenchLanguageServiceRename'
-    | 'getWorkbenchLanguageServiceHover'
-    | 'getWorkbenchLanguageServiceReferences'
-    | 'getWorkbenchLanguageServiceSignatureHelp'
-    | 'getWorkbenchLanguageServiceFormat'
-    | 'getWorkbenchLanguageServiceDocumentSymbols'
-    | 'getWorkbenchLanguageServiceDocumentHighlights'
-    | 'getWorkbenchLanguageServiceInlayHints'
     | 'runWorkbenchCommand'
-    | 'startWorkbenchTerminalSession'
-    | 'stopWorkbenchTerminalSession'
-    | 'writeWorkbenchTerminalInput'
     | 'onWorkbenchRunCommandOutput'
-    | 'onWorkbenchTerminalOutput'
-    | 'onWorkbenchProjectAiIndexStatusChanged'
-    | 'onWorkbenchEditorCommand'
-    | 'acknowledgeWorkbenchEditorCommand'
-    | 'indexWorkbenchProject'
     | 'startWorkbenchProjectAiIndex'
-    | 'getWorkbenchProjectAiIndexStatus'
-    | 'getWorkbenchProjectAiRules'
-    | 'getWorkbenchCodeGraph'
-    | 'reportWorkbenchAgentWorkspaceSignals'
-    | 'getWorkbenchInlineCompletion'
-    | 'listWorkbenchLanguageGrammars'
-    | 'installWorkbenchLanguageGrammar'
-    | 'onWorkbenchLanguageGrammarsChanged'
   >
   workspace: RendererIpcMethodPick<
     | 'getSystemOverview'

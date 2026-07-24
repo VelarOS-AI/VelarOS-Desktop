@@ -67,7 +67,6 @@ export default defineConfig(({ mode }) => {
             '@velaros/memory-adapter-kernel',
             '@velaros/office-tools',
             '@velaros/system-tools',
-            '@velaros/workbench',
             '@velaros/workspace',
           ],
         },
@@ -83,9 +82,6 @@ export default defineConfig(({ mode }) => {
         rollupOptions: {
           input: {
             index: resolve('apps/desktop/src/main/index.ts'),
-            'workbench-language-worker': resolve(
-              'apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts'
-            ),
           },
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
@@ -115,7 +111,6 @@ export default defineConfig(({ mode }) => {
           '@velaros/memory': resolve('packages/memory/src'),
           '@velaros/office-tools': resolve('packages/office-tools/src'),
           '@velaros/system-tools': resolve('packages/system-tools/src'),
-          '@velaros/workbench': resolve('packages/workbench/src'),
           '@velaros/workspace': resolve('packages/workspace/src'),
           '@shared': resolve('apps/desktop/src/shared'),
         },

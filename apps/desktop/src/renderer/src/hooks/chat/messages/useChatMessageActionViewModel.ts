@@ -6,7 +6,6 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 
-import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
 import { rendererIpc } from '@/ipc'
@@ -97,6 +96,8 @@ export function useChatMessageActionViewModel({
     },
     [notifyOpenError, onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
+  // Light 独立文件窗随内嵌 workbench 摘除退场（Light 归 workbench 独立产品）：
+  // 契约名保留给 conversation-ui 投影,行为改为「工作区舞台优先,否则按默认打开路径」。
   const openPathInLight = useCallback(
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
@@ -106,13 +107,9 @@ export function useChatMessageActionViewModel({
       }
 
       try {
-        Result.unwrap(
-          await rendererIpc.workspace.openPath(sessionId, resolvedPath, {
-            editor: SystemDefaultEditorLightId,
-          })
-        )
+        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolvedPath))
       } catch (error) {
-        log.debug('用 Light 打开消息文件失败', { error, path: resolvedPath })
+        log.debug('打开消息文件失败', { error, path: resolvedPath })
         notifyOpenError(error)
       }
     },

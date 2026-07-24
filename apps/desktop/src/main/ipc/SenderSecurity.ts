@@ -110,17 +110,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
   IpcChannel.System_WriteLocalAttachmentFile,
-  IpcChannel.Workbench_CreateEntry,
-  IpcChannel.Workbench_DeleteEntry,
-  IpcChannel.Workbench_MoveEntry,
-  IpcChannel.Workbench_RenameEntry,
-  IpcChannel.Workbench_RestoreDeletedEntry,
   IpcChannel.Workbench_RunCommand,
-  IpcChannel.Workbench_SaveFile,
-  IpcChannel.Workbench_SaveFileSync,
-  IpcChannel.Workbench_StartTerminalSession,
-  IpcChannel.Workbench_StopTerminalSession,
-  IpcChannel.Workbench_WriteTerminalInput,
 ])
 
 export function isHighRiskRendererIpcChannel(channel: IpcRequestChannel): boolean {

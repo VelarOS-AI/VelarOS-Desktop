@@ -1,14 +1,11 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 
 import { optionalWhen } from '@velaros/core'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useI18n } from '@/i18n'
-
-import workbenchPageStyles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface TokenMeta {
   name: string
@@ -157,74 +154,6 @@ const surfaceTokens: readonly TokenMeta[] = [
   },
 ]
 
-const workbenchTokens: readonly TokenMeta[] = [
-  {
-    name: '--workbench-bg',
-    role: { en: 'Editor root (= --background)', zh: '工作台根表面（对齐 --background）' },
-    hasSwatch: true,
-  },
-  {
-    name: '--workbench-surface',
-    role: {
-      en: 'Panes (= --card, matches main elevated surfaces)',
-      zh: '侧栏卡片（对齐 --card，与主界面浮层一致）',
-    },
-    hasSwatch: true,
-    lightSwatch: true,
-  },
-  {
-    name: '--workbench-toolbar',
-    role: {
-      en: 'Toolbars (= --background-panel, matches shell strips)',
-      zh: '顶部工具条（对齐 --background-panel）',
-    },
-    hasSwatch: true,
-  },
-  {
-    name: '--workbench-border',
-    role: { en: 'Workbench chrome borders (= --border)', zh: '工作台分隔线（对齐 --border）' },
-    hasSwatch: true,
-  },
-  {
-    name: '--workbench-active',
-    role: {
-      en: 'Selection (= --status-blue-soft)',
-      zh: '列表/标签选中态（对齐 --status-blue-soft）',
-    },
-    hasSwatch: true,
-  },
-  {
-    name: '--workbench-focus',
-    role: {
-      en: 'Focus rails (= neutral accent)',
-      zh: '键盘焦点与高亮提示（产品与 --status-blue 一致）',
-    },
-    hasSwatch: true,
-  },
-  {
-    name: '--workbench-radius-xs',
-    role: { en: 'Inset chips and tight controls', zh: '内嵌芯片与紧凑控件' },
-  },
-  {
-    name: '--workbench-radius-sm',
-    role: { en: 'Small controls', zh: '小型控件' },
-  },
-  {
-    name: '--workbench-radius',
-    role: {
-      en: 'Radius (= shared --ui-radius-control*)',
-      zh: '圆角（复用全局 --ui-radius-*）',
-    },
-  },
-  {
-    name: '--workbench-radius-lg',
-    role: {
-      en: 'Large rounding (= --ui-radius-panel)',
-      zh: '大圆角面板（对齐 --ui-radius-panel）',
-    },
-  },
-]
-
 function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): ReactElement {
   const { locale } = useI18n()
   const display = resolved.length ? resolved : '—'
@@ -249,32 +178,23 @@ function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): 
 function TokenMatrix({
   label,
   tokens,
-  scope,
 }: {
   label: string
   tokens: readonly TokenMeta[]
-  scope: 'root' | 'workbench'
 }): ReactElement {
   const { t } = useI18n()
   const [resolved, setResolved] = useState<Record<string, string>>({})
-  const [workbenchHost, setWorkbenchHost] = useState<Nullable<HTMLDivElement>>(null)
 
   const namesKey = useMemo(() => tokens.map((t) => t.name).join('\0'), [tokens])
 
-  const setWorkbenchHostRef = useCallback((node: Nullable<HTMLDivElement>) => {
-    setWorkbenchHost(node)
-  }, [])
-
   useLayoutEffect(() => {
-    const target = scope === 'workbench' ? workbenchHost : document.documentElement
-    if (!target) return
     setResolved(
       readCustomProperties(
-        target,
+        document.documentElement,
         tokens.map((t) => t.name)
       )
     )
-  }, [scope, namesKey, tokens, workbenchHost])
+  }, [namesKey, tokens])
 
   const header = (
     <Inline gap="sm" wrap="wrap">
@@ -294,21 +214,7 @@ function TokenMatrix({
     </div>
   )
 
-  return scope === 'workbench' ? (
-    <div data-library-token-group>
-      <div
-        ref={setWorkbenchHostRef}
-        className={workbenchPageStyles.root}
-        data-library-workbench-token-host
-        style={{ height: 'auto', minHeight: 0 }}
-      >
-        <Stack gap="sm" style={{ padding: 'var(--ui-space-card-compact)' }}>
-          {header}
-          {list}
-        </Stack>
-      </div>
-    </div>
-  ) : (
+  return (
     <div data-library-token-group>
       {header}
       {list}
@@ -324,7 +230,6 @@ export function UiTokenExamples(): ReactElement {
       <TokenMatrix
         label={t('componentLibrary.tokenExample.typeDensityLabel')}
         tokens={uiScaleTokens}
-        scope="root"
       />
     </div>
   )
@@ -338,25 +243,6 @@ export function SurfaceTokenExamples(): ReactElement {
       <TokenMatrix
         label={t('componentLibrary.tokenExample.surfaceStatusLabel')}
         tokens={surfaceTokens}
-        scope="root"
-      />
-    </div>
-  )
-}
-
-export function WorkbenchTokenExamples(): ReactElement {
-  const { t } = useI18n()
-
-  return (
-    <div data-library-token-sample data-domain="workbench">
-      <div data-library-token-scope>
-        <Badge variant="secondary">{t('componentLibrary.tokenExample.scopedBadge')}</Badge>
-        <span>{t('componentLibrary.tokenExample.workbenchScopeHint')}</span>
-      </div>
-      <TokenMatrix
-        label={t('componentLibrary.tokenExample.workbenchVisualLabel')}
-        tokens={workbenchTokens}
-        scope="workbench"
       />
     </div>
   )

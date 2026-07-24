@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, stat } from 'node:fs/promises'
+import { access } from 'node:fs/promises'
 
 import { shell } from 'electron'
 
-import { Log, optionalWhenLazy } from '@velaros/core'
+import { optionalWhenLazy } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemIntegrationDescriptor,
@@ -26,8 +26,6 @@ import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { SystemPaths } from '../Path'
 
 import type { SystemIntegration } from './Registry'
-
-const log = Log.tag('BuiltInIntegration')
 
 interface BuiltInIntegrationOptions {
   openLightPath?: (path: string) => Promise<void>
@@ -61,22 +59,9 @@ class BuiltInIntegration implements SystemIntegration {
     const resolvedPath = this.systemPaths.resolvePath(path)
     const editor = options.editor ?? SystemDefaultEditorSystemId
 
-    if (editor === SystemDefaultEditorLightId) {
-      if (!(await this.isFile(resolvedPath))) return this.openPathWithSystemDefault(resolvedPath)
-
-      if (!this.options.openLightPath) {
-        throw new AppError('PLATFORM', '当前没有可用的 Light 文件窗口。')
-      }
-
-      await this.options.openLightPath(resolvedPath)
-
-      return {
-        path: resolvedPath,
-        opened: true,
-        editor,
-        application: 'VelarOS Light',
-      }
-    }
+    // Light 独立文件窗随内嵌 workbench 摘除退场（desktop 项目区终形,Light 归 workbench）:
+    // 历史配置里的 velaros-light 默认编辑器一律回落系统默认打开,不再拉起 /light 窗口。
+    if (editor === SystemDefaultEditorLightId) return this.openPathWithSystemDefault(resolvedPath)
 
     if (editor !== SystemDefaultEditorSystemId) {
       const definition = getSystemDefaultEditorDefinition(editor)
@@ -105,19 +90,6 @@ class BuiltInIntegration implements SystemIntegration {
       opened: true,
       editor: SystemDefaultEditorSystemId,
       application: null,
-    }
-  }
-
-  private async isFile(path: string): Promise<boolean> {
-    try {
-      const stats = await stat(path)
-      return stats.isFile()
-    } catch (error) {
-      log.debug('检测路径文件类型失败，按非文件路径处理', {
-        path,
-        error: String(error),
-      })
-      return false
     }
   }
 
