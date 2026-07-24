@@ -45,6 +45,8 @@ export interface ExecutionSpanDebugPolicy {
  * 执行指标（token/cost/finishReason/指纹/延迟）。full=false 略去 tools/memory/policy 明细。
  */
 export interface ExecutionSpanDebugTurn {
+  /** 所属 run 的 id——令摊平后的逐轮记录可归属回 run（区分父/子 Agent run，#37 阶段 C 片 2）。 */
+  runId: string
   /** 与 legacy turn 对齐：轮序号。 */
   turn: Nullable<number>
   /** 与 legacy turn 对齐：角色 id（span 无 roleLabel，故只投 roleId 口径）。 */
@@ -77,6 +79,10 @@ export interface ExecutionSpanDebugRun {
   endedAt: number
   latencyMs: Nullable<number>
   turnCount: number
+  /** 子 Agent 身份/角色名（主 Agent 根 run 用 null）——区分同会话内父/子 run 树（#37 阶段 C 片 2）。 */
+  agentName: Nullable<string>
+  /** 派发来源（子 Agent 的父角色；主 Agent 根 run 用 null）。 */
+  dispatchSource: Nullable<string>
 }
 
 /** 执行 span 调试投影：run 分组 + 摊平后的逐轮记录（供 turns 对齐消费）。 */
@@ -125,6 +131,8 @@ export function projectExecutionSpanDebug(
         endedAt: runSpan.endedAt,
         latencyMs: runSpan.metrics.latencyMs,
         turnCount: turnSpans.filter((turnSpan) => turnSpan.runId === runSpan.runId).length,
+        agentName: runSpan.agentName,
+        dispatchSource: runSpan.dispatchSource,
       })
     )
 
@@ -154,6 +162,7 @@ function projectTurn(
   )
 
   const projection: ExecutionSpanDebugTurn = {
+    runId: turnSpan.runId,
     turn: turnSpan.turn,
     role: turnSpan.roleId,
     model: modelSpan?.model ?? turnSpan.model,

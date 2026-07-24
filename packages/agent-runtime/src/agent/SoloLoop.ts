@@ -452,6 +452,9 @@ class SoloStreamLoop<
         runId: randomUUID(),
         sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
         rootInputId: null,
+        // 主 Agent = 根 run，无子 Agent 身份/派发来源标注（缺席用 null）。
+        agentName: null,
+        dispatchSource: null,
       }) ?? null
     for (let turn = 1; ; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。

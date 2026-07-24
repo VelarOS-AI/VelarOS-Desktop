@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
+
 import type { ModelMessage } from 'ai'
 
-import { isBlank,isEmpty, isPresent, isTrue, toNullable } from '@velaros/core'
+import { isBlank,isEmpty, isPresent, isTrue, toNullable, toOptional } from '@velaros/core'
 import { resolveModelContextWindow } from '@velaros/core/constants/chat'
 import {
   AgentTurnCapWindDownMargin,
@@ -22,6 +24,7 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
+import type { ExecutionSpanScopeFactory, ModelSpanHandle, TurnSpanScope } from '../kernel'
 import {
   buildStructuredOutputRepairPrompt,
   compileSubAgentOutputSchema,
@@ -232,7 +235,14 @@ class QueryLoop<
     /** 查询工具描述、类别和 provider 可见性。 */
     private readonly toolRegistry: QueryLoopToolRegistry<TContext>,
     /** 宿主工具集合的类别索引。 */
-    private readonly getToolNamesForCategories: QueryLoopToolCategoryResolver
+    private readonly getToolNamesForCategories: QueryLoopToolCategoryResolver,
+    /**
+     * 可选执行观测 span 端口（#37 阶段 C 片 2；D6 端口纪律）。缺省 no-op——无宿主账本装配时零观测零付费。
+     * 装配时每次子 Agent 委派 = 一个**独立顶层 run span**（新 runId、`parentSpanId:null`、落父会话同一 span
+     * 账本、靠 sessionId 与父关联，不嵌父 dispatch tool span），下辖本子 Agent 每轮的 turn/model span，
+     * 并把 turn scope 作 tool span 开启器注入本轮 QueryTurn 的 ToolExecutor。
+     */
+    private readonly spanScopeFactory: LooseOptional<ExecutionSpanScopeFactory> = null
   ) {
     this.loopHistory = new AgentLoopHistoryManager(
       historyHelper,
@@ -378,10 +388,23 @@ class QueryLoop<
     let windDownInjected = false
     let postWindDownToolTurns = 0
 
+    // 观测（#37 阶段 C 片 2）：本次子 Agent 委派 = 一个独立顶层 run span，落父会话同一 span 账本、靠
+    // sessionId 关联；带子 Agent 身份（identity/角色）与派发来源（父角色）标注，令同会话多 run 树可辨识。
+    // 缺省端口时为 null（全链 no-op）。各终止分支就近收敛（scope.end 失败隔离、幂等首闭为准）。
+    const runScope =
+      this.spanScopeFactory?.beginRun({
+        runId: randomUUID(),
+        sessionId: args.parentCtx.sessionId?.trim() || 'unknown-session',
+        rootInputId: null,
+        agentName: delegation.identity?.trim() || roleResolution.id,
+        dispatchSource: args.parentCtx.role.id,
+      }) ?? null
+
     for (let turn = 1; ; turn++) {
       const allowedToolsForTurn = childCtx.getCurrentVisibleToolNames()
       const toolSchemaChars = this.prepareToolSchemaChars(childCtx, allowedToolsForTurn)
       if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
+        runScope?.end({ status: 'aborted' })
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
 
@@ -502,6 +525,29 @@ class QueryLoop<
         }
       }
 
+      // 观测：本轮 = 子 Agent 的 turn span（run 的子）；provider 请求 = model span（turn 的子，usage 收敛
+      // 在此）。turn scope 兼作 tool span 开启器注入本轮 QueryTurn 的 ToolExecutor（缺省 no-op）。
+      const turnScope: Nullable<TurnSpanScope> =
+        runScope?.beginTurn({ turn, roleId: roleResolution.id, model: roleRuntime.model }) ?? null
+      const modelSpan: Nullable<ModelSpanHandle> =
+        turnScope?.beginModelSpan({
+          provider: roleRuntime.providerId,
+          model: roleRuntime.model,
+          requestFingerprint: null,
+        }) ?? null
+      // 本轮 provider 回合失败时就近收敛 turn/model span（error）；run span 在各 throw 分支就近收敛。
+      const endTurnSpansOnFailure = (): void => {
+        modelSpan?.end({
+          status: 'error',
+          finishReason: null,
+          tokensIn: null,
+          tokensOut: null,
+          costUsd: null,
+          requestFingerprint: null,
+        })
+        turnScope?.end({ status: 'error' })
+      }
+
       // query turn 是非流式调用；有工具调用时结果会直接追加到 history。
       // 缺页兜底：上下文超限时沿降级阶梯逐级释放压力后用同一轮重试，耗尽则优雅抛出。
       let result: QueryTurnResult
@@ -524,6 +570,8 @@ class QueryLoop<
             events: args.opts.events,
             streamTextDeltas: !!args.opts.streamTextDeltas,
             contextEpochScope,
+            // 观测：本轮 tool span 开启器（子 Agent 自己的 turn scope）；缺省 no-op。
+            toolSpanOpener: toOptional(turnScope),
           })
           break
         } catch (error) {
@@ -559,6 +607,10 @@ class QueryLoop<
             continue
           }
           if (args.parentCtx.abortSignal.aborted || !isContextOverflowError(error)) {
+            endTurnSpansOnFailure()
+            runScope?.end({
+              status: args.parentCtx.abortSignal.aborted ? 'aborted' : 'error',
+            })
             throw error
           }
           let stateChanged = false
@@ -569,6 +621,10 @@ class QueryLoop<
               this.log.error('sub-agent exhausted context degrade ladder; surrendering', {
                 turn,
                 attempts: overflowAttempt,
+              })
+              endTurnSpansOnFailure()
+              runScope?.end({
+                status: args.parentCtx.abortSignal.aborted ? 'aborted' : 'error',
               })
               throw error
             }
@@ -621,6 +677,18 @@ class QueryLoop<
           continue
         }
       }
+      // 观测：provider 回合收敛 —— usage 富化挂在本确定 turn 的 model span（与主 Agent SoloLoop 同款，
+      // 四字段从 QueryTurnResult 的 stream diagnostics + 请求指纹回传）。
+      modelSpan?.end({
+        status: 'ok',
+        finishReason: toNullable(result.finishReason),
+        tokensIn: toNullable(result.inputTokens),
+        tokensOut: toNullable(result.outputTokens),
+        costUsd: toNullable(result.costUsd),
+        requestFingerprint: toNullable(result.requestFingerprint),
+      })
+      turnScope?.end({ status: 'ok' })
+
       // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
       this.loopHistory.recordActualUsage(
         roleRuntime.model,
@@ -651,12 +719,14 @@ class QueryLoop<
         // 如果不在这里截断，子 Agent 会返回 result.text 让父 Agent 继续派活，而父 Agent
         // 已经处于 aborted 状态，整条链路状态会错位。
         if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
+          runScope?.end({ status: 'aborted' })
           throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
         }
         if (compiledStructuredOutput) {
           const structured = parseSubAgentStructuredOutput(result.text, compiledStructuredOutput)
           if (!structured.success) {
             if (structuredOutputRepairAttempts >= MaxSubAgentStructuredOutputRepairAttempts) {
+              runScope?.end({ status: 'error' })
               throw new AppError(
                 'VALIDATION',
                 `子 Agent 结构化输出连续校验失败：${structured.issues.join('；')}`
@@ -681,6 +751,7 @@ class QueryLoop<
           turns: turn,
           durationMs: Date.now() - startedAt,
         })
+        runScope?.end({ status: 'ok' })
         args.opts.onHistoryUpdate?.(history)
         return result.text
       }
@@ -695,6 +766,7 @@ class QueryLoop<
             turns: turn,
             durationMs: Date.now() - startedAt,
           })
+          runScope?.end({ status: 'ok' })
           args.opts.onHistoryUpdate?.(history)
           return (
             result.text.trim() ||

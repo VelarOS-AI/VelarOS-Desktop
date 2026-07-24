@@ -107,6 +107,10 @@ export interface ExecutionSpanScopeFactory {
     runId: string
     sessionId: string
     rootInputId: Nullable<string>
+    /** 子 Agent 身份/角色名（主 Agent 根 run 用 null）——令独立顶层 run 在同会话多 run 树里可辨识。 */
+    agentName: Nullable<string>
+    /** 派发来源（子 Agent 的父角色/派发链；主 Agent 根 run 用 null）。 */
+    dispatchSource: Nullable<string>
   }): RunSpanScope
 }
 
@@ -152,6 +156,8 @@ export class LedgerExecutionSpanScopeFactory implements ExecutionSpanScopeFactor
     runId: string
     sessionId: string
     rootInputId: Nullable<string>
+    agentName: Nullable<string>
+    dispatchSource: Nullable<string>
   }): RunSpanScope {
     // 账本 append 为 fire-and-forget（sink 友好，产 span 侧零 await）；失败吞掉不冒泡。
     const append = (span: ExecutionSpan): void => {
@@ -198,7 +204,13 @@ class LedgerRunSpanScope implements RunSpanScope {
 
   constructor(
     private readonly recorder: ExecutionSpanRecorder,
-    private readonly run: { runId: string; sessionId: string; rootInputId: Nullable<string> },
+    private readonly run: {
+      runId: string
+      sessionId: string
+      rootInputId: Nullable<string>
+      agentName: Nullable<string>
+      dispatchSource: Nullable<string>
+    },
     private readonly warn: SpanLedgerWarn
   ) {
     this.runSpan = this.recorder.open({
@@ -208,6 +220,8 @@ class LedgerRunSpanScope implements RunSpanScope {
       sessionId: run.sessionId,
       name: 'agent-run',
       rootInputId: run.rootInputId,
+      agentName: run.agentName,
+      dispatchSource: run.dispatchSource,
     })
   }
 

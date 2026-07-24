@@ -2,8 +2,9 @@
 // span 数据契约单源在 `@velaros/kernel-protocol`（本域装配件直引其门面，非本地再定义）；本域 = 录制器 +
 // 旁账本写入器 + 树投影 + **生产侧 scope 端口/账本工厂**，并把契约随门面转出便于消费面一处引入。阶段 B
 // 已接生产接线：SoloLoop runner 产 run/turn/model span、ToolExecutor 产 tool span（经可选 `spanRecorder`
-// 端口，缺省 no-op）。阶段 C 片 1 已补 model/tool span 富化 + `projectExecutionSpanDebug`（span 树 →
-// get_debug 观测面投影，get_debug additive 重定向消费）。`turns` 整段迁 span / UI 执行时间线随片 2+ 接。
+// 端口，缺省 no-op）。阶段 C 片 1 补 model/tool span 富化 + `projectExecutionSpanDebug`（span 树 → get_debug
+// 观测面投影，additive 重定向消费）；片 2 补子 Agent QueryLoop 独立顶层 run span 接线（run span 带
+// agentName/dispatchSource 可辨识标注）。`turns` 整段迁 span / UI 执行时间线随片 3+ 接。
 export {
   parseSpanLedgerText,
   readSpanLedgerFile,

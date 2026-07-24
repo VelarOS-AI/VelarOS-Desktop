@@ -36,6 +36,7 @@ import {
   type ProviderTurnUsage,
   recordKernelContextEpochDiagnostic,
   recordKernelPrefixShapeDiagnostic,
+  type ToolSpanOpener,
 } from '../kernel'
 import {
   ToolExecutionPolicy,
@@ -145,6 +146,11 @@ export interface ExecuteQueryTurnArgs<
   contextEpochScope?: LooseOptional<string>
   contextEpochGuard?: LooseOptional<KernelContextEpochGuardLike>
   onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
+  /**
+   * 可选观测 tool span 开启器（#37 阶段 C 片 2）。子 Agent 的 QueryLoop 每轮把 turn scope 作开启器注入，
+   * 令本轮内 ToolExecutor 产 tool span（挂在子 Agent 自己的 turn span 下）；缺省 no-op（零观测零付费）。
+   */
+  toolSpanOpener?: LooseOptional<ToolSpanOpener>
 }
 
 export interface QueryTurnResult {
@@ -152,6 +158,14 @@ export interface QueryTurnResult {
   text: string
   /** 供应方返回的真实输入 token 数（若有）；用于 MMU 用量校准反馈。 */
   inputTokens?: LooseOptional<number>
+  /**
+   * 供应方回合收敛后的执行观测富化（#37 阶段 C 片 2，对齐 StreamTurnResult）：输出 token / 成本 /
+   * 结束原因 / 请求指纹。交由 QueryLoop 挂到子 Agent 本确定 turn 的 model span。缺席用 null。
+   */
+  outputTokens?: LooseOptional<number>
+  costUsd?: LooseOptional<number>
+  finishReason?: LooseOptional<string>
+  requestFingerprint?: LooseOptional<string>
 }
 
 interface QueryInterruptedStreamPartial {
@@ -442,6 +456,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         {
           providerTurnReducer,
           onProviderTurnSnapshot: args.onProviderTurnSnapshot,
+          // 观测：子 Agent 本轮 tool span 开启器（QueryLoop 注入的 turn scope）；缺省 no-op。
+          toolSpanOpener: args.toolSpanOpener,
         }
       )
       const assistantContent: AssistantContentPart[] = []
@@ -825,6 +841,11 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         hasToolUse: turnState.hasToolUse,
         text: accumulatedText,
         inputTokens: diagnostics.inputTokens,
+        // 观测富化（#37 阶段 C 片 2）：与 StreamTurnResult 同款，从 stream diagnostics + 请求指纹取。
+        outputTokens: diagnostics.outputTokens,
+        costUsd: diagnostics.costUsd,
+        finishReason: toNullable(diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0]),
+        requestFingerprint: toNullable(compiledRequest.requestFingerprint.id),
       }
     } catch (error) {
       if (!didLogTurnEnd) {

@@ -183,16 +183,35 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
    经精确 verb 序列驱动 → 富化字段落盘读回字节保真 + `projectExecutionSpanDebug` 构造级驱动断言与 legacy
    形状字段对齐、富化指标承载、full 明细、limit 尾窗、legacy fallback 语义。
 
-### 阶段 C·片 2+（未做，剩余清单）
+### 阶段 C·片 2（已完成）—— 子 Agent 独立 run span 接线
 
-- **子 Agent（QueryLoop）与嵌套控制工具的 span 接线**：**待裁决点**——本设计文档未裁子 Agent「无界面
-  轮次轴」的 span run/turn 语义。QueryLoop 现不注入 span 端口、跑在父会话 sessionId 下、用非流式 QueryTurn
-  （`turn:null` 既有语义）。**推荐**：给每个子 Agent 一个**独立顶层 run span**（新 runId，`parentSpanId:null`，
-  落**同一会话** span 账本，靠 sessionId 与父关联；复用现 run/turn/model/tool 模型逐字节，不新增语义，
-  与 §2.3「一会话多次 run 追加同文件」天然吻合），而非嵌进父 dispatch tool span（那需 scope 穿过
-  dispatcher，耦合更重）。实现需把 `ExecutionSpanScopeFactory` 注入 QueryLoop 构造 + QueryTurn（非流式）
-  的 usage/收敛接线 + QueryTurn 的 ToolExecutor 收 `toolSpanOpener`——量偏大且语义未签字，故片 1 不落地，
-  待批准后片 2 接。
+**用户 2026-07-24 签字裁决**：子 Agent「无界面轮次轴」的 span 语义 = 每个子 Agent 一个**独立顶层 run span**
+（新 runId、`parentSpanId:null`、落父会话**同一** span 账本、靠 sessionId 与父关联，**不**嵌父 dispatch tool
+span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/model/tool 模型逐字节，与 §2.3「一会话多次 run
+追加同文件」天然吻合。
+
+1. **QueryLoop 构造注入 `ExecutionSpanScopeFactory`**（缺省 no-op 不变）：每次子 Agent 委派 = 一个 run span，
+   下辖本子 Agent 每轮 turn/model span；`turn:null` 的旧用量遥测语义不动，**span 侧永远有确定 turn**（子 Agent
+   自己的轮计数轴 turn=1,2,…）。各终止分支就近收敛 run/turn/model span（ok/error/aborted，对齐 SoloLoop 的
+   逐分支收敛风格，非单 try/catch 包裹）。宿主 `Runtime.ts` 把与主 Agent 同一个 `executionSpanScopeFactory`
+   注入 QueryLoop（子 Agent span 落父会话同一账本）。
+2. **QueryTurn 非流式 usage 接线到 model span**：`QueryTurnResult` 补 outputTokens/costUsd/finishReason/
+   requestFingerprint（与 `StreamTurnResult` 同款，从 stream diagnostics + 请求指纹取），QueryLoop 挂到子 Agent
+   本确定 turn 的 model span。**嵌套控制工具（dispatch 链）span 接线同款语义**：QueryTurn 的 ToolExecutor 收
+   `toolSpanOpener`（QueryLoop 每轮注入 turn scope），令子 Agent 本轮内所有工具（含控制工具）产 tool span 挂在
+   子 Agent 自己的 turn 下；父侧 dispatch 工具的 tool span 仍留在父 run 树（片 1 已产），父/子靠 sessionId 关联。
+3. **run span 可辨识标注（schema 纯追加可选）**：`RunSpanSchema` 追加 `agentName`（子 Agent 身份/角色，主 Agent
+   根 run 用 null）+ `dispatchSource`（派发来源父角色，主 Agent 用 null）两个 `nullable` 字段。**纯追加、
+   protocolVersion 不变（v1）**；`check:schemas` 快照 + `baselines/kernel-protocol-schema-snapshot.json` 定向
+   重生（仅 `RunSpan` + `ExecutionSpan` 两条 entry 变，纯增，browser 面零动）。get_debug 投影的 `ExecutionSpanDebugRun`
+   随之带 agentName/dispatchSource，逐轮投影补 `runId` 令摊平 turns 归属回 run（父/子可辨识）。
+4. **验证仪器**：`scratchpad/verify-span-subagent.mjs`（28/28）——父会话一次 dispatch 两子 Agent → 同文件三棵
+   run 树（父1子2）落盘读回，断言三 run 独立顶层/共享 sessionId/agentName·dispatchSource 可辨识、子树 model/tool
+   span 挂各自子 Agent turn（parentSpanId + runId 归属）、子 model span 富化四字段、`projectExecutionSpanDebug`
+   三 run 可辨识 + turns 靠 runId 归属、no-op 端口零 span 回归。
+
+### 阶段 C·片 3+（未做，剩余清单）
+
 - **`turns` 整段迁 span + 旧持久化家退役**：`turns` 从 legacy `session.turnContexts` 整段改读 span 投影
   （依赖 D3 prompt 审计侧信道补转录，才能保「消费者零改」）；拆除 `session.turnContexts` /
   `session.runtime.usageTelemetry` 环形缓冲、C4 载荷搭车、C10 临时计数器；renderer 降级为 span 事件订阅
@@ -216,6 +235,9 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 - **阶段 C 片 1 富化 + get_debug 适配**（`scratchpad/verify-span-enrichment.mjs`，31/31）：富化四字段 +
   toolCategoryId 落盘读回字节保真；`projectExecutionSpanDebug` 与 legacy turns 形状字段对齐、富化指标承载、
   full 明细、limit 尾窗、legacy fallback。
+- **阶段 C 片 2 子 Agent run 接线**（`scratchpad/verify-span-subagent.mjs`，28/28）：父会话一次 dispatch 两
+  子 Agent → 同文件三棵 run 树（父1子2）；三 run 独立顶层/共享 sessionId、agentName·dispatchSource 可辨识、
+  子树 model/tool span 挂各自子 Agent turn、子 model span 富化四字段、投影三 run 归属、no-op 零 span。
 - **协议快照锁**：`check:schemas` 防线④ 对 `baselines/kernel-protocol-schema-snapshot.json` 保形。
-- span 账本消费面的行为门（friction / agent-lab）在 get_debug `turns` 整段迁 span（片 2+，需 D3 补转录）
+- span 账本消费面的行为门（friction / agent-lab）在 get_debug `turns` 整段迁 span（片 3+，需 D3 补转录）
   完成后接入；片 1 的 additive `executionSpans` 段已随 get_debug 归档自动被 agent-lab 捕获，可先做双源核对。

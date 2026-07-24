@@ -53,6 +53,14 @@ export const RunSpanSchema = z.strictObject({
   category: z.literal('run'),
   /** 触发本次执行的输入 id（缺席用 null）。 */
   rootInputId: z.string().nullable(),
+  /**
+   * 子 Agent 可辨识标注：子 Agent 身份/角色名（主 Agent 根 run 用 null）。子 Agent 的执行是**独立顶层
+   * run span**（新 runId、`parentSpanId:null`、落同一会话账本、靠 sessionId 与父关联，不嵌父 dispatch tool
+   * span），本字段令其在同会话多 run 树里可辨识。宪章 §6 纯追加可选，主 major 内不改。
+   */
+  agentName: z.string().nullable(),
+  /** 派发来源（子 Agent 由哪个父角色/派发链发起；主 Agent 根 run 用 null）。 */
+  dispatchSource: z.string().nullable(),
 })
 export type RunSpan = z.infer<typeof RunSpanSchema>
 
