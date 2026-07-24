@@ -42,6 +42,7 @@
     }
   },
   "include": [
+    "types/velaros-globals.d.ts",
     "apps/desktop/src/renderer/src/**/*.ts",
     "apps/desktop/src/renderer/src/**/*.tsx",
     "apps/workbench/src/renderer/src/**/*.ts",

@@ -19,6 +19,9 @@ packages/*/src/**/*.d.ts
 !packages/workbench/src/types/tinykeys.d.ts
 !packages/workspace/src/node-shims.d.ts
 
+# 根目录 types/ 下的手写全局类型单源
+!types/velaros-globals.d.ts
+
 package-lock.json
 
 .env
