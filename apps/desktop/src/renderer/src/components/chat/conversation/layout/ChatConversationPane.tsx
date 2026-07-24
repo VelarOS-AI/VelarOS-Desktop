@@ -13,6 +13,8 @@ import {
 } from 'react'
 
 import { getChatInlineNoticeMeta, useConversationRenderSlots } from '@velaros/conversation-ui'
+import { isGoalToolBlockActive, isGoalToolStateToolName } from '@velaros/conversation-ui'
+import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@velaros/conversation-ui'
 import { isEmpty, isPresent, last, Log, optionalWhenLazy, toNullable,toOptional } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
@@ -74,8 +76,6 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { isGoalToolBlockActive, isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
-import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -106,7 +106,7 @@ function buildGoalContinueGuidanceMessage(text: string): SerializedMessage {
 }
 
 const LazyPlanToolRender = lazy(async () =>
-  import('@components/debug/toolRenders/plan/PlanToolRender').then((module) => ({
+  import('@velaros/conversation-ui/tool-render/plan/PlanToolRender').then((module) => ({
     default: module.PlanToolRender,
   }))
 )

@@ -5,6 +5,7 @@ import {
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@velaros/conversation-ui'
+import { isGoalToolStateToolName } from '@velaros/conversation-ui'
 import { isBlank, isEmpty, isFalse, isFiniteNumber, isPresent,optionalWhenLazy } from '@velaros/core'
 import type {
   AppLocale,
@@ -19,7 +20,6 @@ import type {
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
-import { isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
 import { translateMessage } from '@/i18n'
 
 export type MessageRenderSegment =

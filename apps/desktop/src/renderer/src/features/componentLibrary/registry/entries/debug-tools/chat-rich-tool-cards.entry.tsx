@@ -18,8 +18,8 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Tool result',
-    source: '@components/debug',
-    origin: 'components/debug/toolRenders/richOutput',
+    source: '@velaros/conversation-ui',
+    origin: 'packages/conversation-ui/src/tool-render/richOutput',
     exampleMode: 'fixture',
     usage:
       '富输出工具卡共用 RichToolOutputCard 壳(collapsible),按 toolName 路由:web_search / web_read / produce_artifact / search_memories / get_git_commits。',

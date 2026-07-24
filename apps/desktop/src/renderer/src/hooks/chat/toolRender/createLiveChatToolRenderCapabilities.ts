@@ -2,9 +2,12 @@ import type { ChatToolRenderCapabilities } from '@velaros/conversation-ui'
 
 import { rendererIpc } from '@/ipc'
 
-/** Electron 主应用：把 renderer IPC 表绑定为工具渲染可注入能力。 */
-export function createLiveChatToolRenderCapabilities(): ChatToolRenderCapabilities {
+/** Electron 主应用：把 renderer IPC 表 + 全局提示绑定为工具渲染可注入能力。 */
+export function createLiveChatToolRenderCapabilities(
+  showNotice: ChatToolRenderCapabilities['showNotice']
+): ChatToolRenderCapabilities {
   return {
+    showNotice,
     readLocalAttachmentFile: (request) => rendererIpc.chat.readLocalAttachmentFile(request),
     getFileChangePreview: (sessionId, changeId, path) =>
       rendererIpc.workspace.getFileChangePreview(sessionId, changeId, path),

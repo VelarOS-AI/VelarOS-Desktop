@@ -4,6 +4,7 @@ import type {
   ChatInlineNoticeMeta,
   ChatInlineNoticeRuntimeSource,
 } from '@velaros/conversation-ui'
+import { isGoalToolStateToolName } from '@velaros/conversation-ui'
 import { isPresent } from '@velaros/core'
 import type {
   ChatMessage,
@@ -26,7 +27,6 @@ import type {
   ChatMessageRunMarker,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
 
 interface MessageBubbleProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode

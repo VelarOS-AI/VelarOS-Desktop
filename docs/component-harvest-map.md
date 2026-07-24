@@ -212,3 +212,42 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
 - **地图作废 3 条**：WorkbenchProblemSeverityIcon（已被 workbench 批迁入 @velaros/workbench）；HistoryTimeline / WorkbenchContextMenu（唯一域消费者，按 §12.2 归 @velaros/workbench，转其簇自治 backlog）。
 - **改判 stay-provisional**：PrimaryColorPicker（react-colorful 不入依赖；唯一消费者在退场壳）。
 - **暂缓待专批**：ChatInteractionNotice(+presentation) / SessionStickyDock / SidebarSessionWorkspaceIcon(+MarqueeText) —— Tailwind `@apply` 与 ui 包 @velaros-no-tailwind 体制冲突，须"工具化展开 + 编译产物声明级 diff"验证的样式翻译批执行；RenderErrorBoundary 类含 staleModuleRecovery 耦合（地图"纯"判定证伪），需自愈端口化后迁。
+
+## 实况修正（2026-07-24，renderer 收官片 1：§8 投影层 + tool-render 原子）
+
+- **§8 投影层落地**（`packages/conversation-ui/src/projection/`）：`ConversationWorkerThread`（完整投影，镜像
+  宿主 `ChatWorkerThread` 全 core 基元字段——结构可赋值，替换步 4 的 `{threadId}` handle stub，render-slot
+  `workerThreadPanel` 签名改吃投影，desktopConversationRenderSlots 删 `as ChatWorkerThread[]` 强转）/
+  `ConversationView`（`ChatConversationState` 渲染切片，只承载渲染直接消费字段，运行态编排 3 字段
+  `runtime/messageRunMarkers/turnContexts` 深宿主类型按 §12.8 不整桶、留步 5 壳収口补投影）/`UserActionCardView`
+  （viewmodel hook 输出形状，含 pure 子类型 FormDraftValue/FormErrors/UserActionEntry/UserActionResolution，
+  cards 原子消费）/`MessageActionView`（+`ConversationActionItem`/`ConversationMessageActionRow`，blocks 原子步 4
+  消费）。desktop 边界的 toConversation* 映射即"权威源→投影"结构赋值（§12.5 禁裸转发器，故 WorkerThread 走
+  结构等价、hook 返回类型直署投影单源），WS2 换权威源只动边界。
+- **tool-render 原子入包**（27 件 tsx/ts + 6 CSS）：`ToolCallBlock`+`DefaultToolRender`+command/plan/goal/
+  fileChange(FileChangeToolRender)/richOutput(全 5 renderer + 4 shared section + model)/systemToolInstall +
+  6 内建 registrations 全迁 `tool-render/`；`import.meta.glob` → **显式静态注册表**（tsc 构建无 glob，
+  `bundledToolRenderRegistrations` 静态 import + registerRegistration 循环 + setFallback，行为保序，renderer
+  仍 React.lazy 分块）。域模型 `planToolBlock`/`goalToolBlock` 随迁入包（6 宿主消费者改指 `@velaros/conversation-ui`）；
+  `useIntersectionObserver` 零耦合叶子**复制**入包（宿主副本随壳退场）。`@shared/constants/toolRendering` 的
+  render-kind 派生随迁为 `tool-render/toolRenderToolNames.ts`（从 `@velaros/core` 元数据目录派生单源）。
+- **双折叠卡机制原样随包不合并**（backlog 保留）。
+- **widget renderer 留宿主**（heavy 耦合 htmlPreview 4 件 + `@velaros/html-artifacts` + 共享 htmlPreview CSS，
+  非类型层手术）：本体 + registration 留 desktop 参考壳，经 `runtime/conversation/desktopToolRenderRegistrations.ts`
+  于启动向包内 `ToolRenderRegistry` 单例追加注册（registerRegistration 公共 API 即宿主扩展面）。
+  `fileChange/batchEditRenderModel.ts` 是 dir 内孤儿（仅宿主 `useBatchEditPreviews` 消费 + 带 FileChangeSummaryList
+  类型缝），留宿主。
+- **toast 缝**：Command/Artifact 的异步 `messageLatest.current.open/error` 全局提示 → `ChatToolRenderCapabilities`
+  新增 `showNotice` 能力（既有能力注入面扩展，非新增 context）；desktop `createLiveChatToolRenderCapabilities`
+  经 `useGlobalMessage().open` 绑定（`.error({..})` ≡ `.open({..,tone:error})`、`showClose` 默认 true——逐字节等价）。
+- **CSS Tailwind 过渡耦合**：6 迁入 CSS 用 `@apply` + `@reference`，`@reference` 相对路径随迁失效，过渡改指
+  稳定别名 `@reference "@/index.css"`（desktop Tailwind 主题）——build 绿；彻底自包含（`@apply` 工具化展开）
+  归**样式翻译专批**（同 ChatInteractionNotice 等暂缓件）。
+- **图鉴 entry 同步指包**：tool-renderers / chat-tool-cards / chat-rich-tool-cards / tool-result-live-renderers 四
+  entry 的 source→`@velaros/conversation-ui`、origin→`packages/conversation-ui/src/tool-render[/richOutput]`；
+  componentApi 生成物随之刷新。
+- **arch 棘轮更新**（legacy renderer-registries 检查）：ToolCallBlock 路径改指包、`import.meta.glob` 不变量改
+  静态表不变量、registration toolNames 源改 `toolRenderToolNames`（arch-guard-velaros 需重 build 生效）。
+- **cards 原子 + blocks/shell/composer 未动**（留后续片）。门：typecheck 双侧 0 / 包+改动件 lint 0 /
+  check:architecture 我域 0 新 error（余 5 error 全在并行空间实例 WIP：agent-runtime SoloRunPlanPreparer /
+  main AgentTaskRunner，非本片）/ component-library 绿 / electron-vite build 绿。

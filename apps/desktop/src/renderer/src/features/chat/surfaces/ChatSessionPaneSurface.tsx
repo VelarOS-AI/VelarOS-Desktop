@@ -27,6 +27,7 @@ import type {
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ChatThinkingVisibilityProvider } from '@hooks/chat/conversation/ChatThinkingVisibilityContext'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
 type ResolveConfirmationArgs = Parameters<
@@ -124,7 +125,11 @@ export function ChatSessionPaneSurface({
   onReviewFileChanges,
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
-  const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
+  const globalMessage = useGlobalMessage()
+  const toolRenderCapabilities = useMemo(
+    () => createLiveChatToolRenderCapabilities((notice) => globalMessage.open(notice)),
+    [globalMessage]
+  )
   // PERF GUARD: composer 是每个可交互会话的必需 UI，必须与 transcript 同批解析和提交。
   // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。

@@ -1,5 +1,6 @@
 import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 
+import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import {
   ChatInteractionNotice,
@@ -20,7 +21,6 @@ import {
   WorkspaceGitCommitControlPreview,
   WorkspaceSessionControlPreview,
 } from '@components/business'
-import { ToolCallBlock } from '@components/debug'
 import type { ComponentLibraryExample } from '@/features/componentLibrary/models/componentLibraryTypes'
 import { useI18n } from '@/i18n'
 
@@ -254,7 +254,7 @@ export function InteractionSuggestionCardExample() {
 
 const sessionStickyDockExampleCode = `
 import { SessionStickyDock, type SessionStickyDockItem } from '@velaros/ui'
-import { ToolCallBlock } from '@components/debug'
+import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 const planToolBlock: ToolCallBlockType = {

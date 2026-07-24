@@ -6,7 +6,6 @@ import { BrowserScreenshotGroup } from '@components/chat/conversation/tools/Brow
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { FlaggedTaskSuggestionCard } from '@components/chat/conversation/tools/FlaggedTaskSuggestionCard'
 import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/ScheduledTaskProposalCard'
-import type { ChatWorkerThread } from '@hooks/chat/runtime/models/chatTypes'
 
 const LazyWorkerThreadPanel = lazy(async () =>
   import('@components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
@@ -38,8 +37,8 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel
-        // slot 边界只承载 threadId 句柄；此处 bridge 回宿主完整 ChatWorkerThread（单向可比较）。
-        threads={threads as ChatWorkerThread[]}
+        // ConversationWorkerThread 投影镜像宿主 ChatWorkerThread（结构等价），bridge 回面板零丢失、无强转。
+        threads={threads}
         sessionId={sessionId}
         variant={variant}
         selectedThreadId={selectedThreadId}

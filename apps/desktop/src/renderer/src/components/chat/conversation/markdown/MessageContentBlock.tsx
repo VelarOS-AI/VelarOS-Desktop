@@ -38,7 +38,7 @@ const LazyThinkingBlock = lazy(async () =>
 )
 
 const LazyToolCallBlock = lazy(async () =>
-  import('@components/debug/toolRenders/ToolCallBlock').then((module) => ({
+  import('@velaros/conversation-ui/tool-render/ToolCallBlock').then((module) => ({
     default: module.ToolCallBlock,
   }))
 )

@@ -5,15 +5,15 @@ import {
   getToolDetailItems,
   normalizeInline,
 } from '@velaros/conversation-ui'
-import { isBlank, isEmpty,isNonBlankString, toNullable } from '@velaros/core'
-import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
-
-import { isCommandToolName } from '@shared/constants/toolRendering'
 import {
   getPlanToolBlockExplanation,
   getPlanToolBlockSteps,
   type PlanToolStepPreview,
-} from '@utils/tool/planToolBlock.utils'
+} from '@velaros/conversation-ui'
+import { isBlank, isEmpty,isNonBlankString, toNullable } from '@velaros/core'
+import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+
+import { isCommandToolName } from '@shared/constants/toolRendering'
 
 function getCurrentPlanDetailStep(steps: PlanToolStepPreview[]): Nullable<PlanToolStepPreview> {
   return (

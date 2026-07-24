@@ -2,6 +2,8 @@ import { createContext, type ReactElement, type ReactNode, useContext } from 're
 
 import type { ContentBlock } from '@velaros/core/types'
 
+import type { ConversationWorkerThread } from '../projection/conversationWorkerThread'
+
 /**
  * 会话渲染 render-slot 契约（§12.9 封闭）：**有限具名集合**，非任意 children 洞。
  *
@@ -29,7 +31,7 @@ export interface ConversationRenderSlots {
     sessionId: string
   }) => Nullable<ReactElement>
   workerThreadPanel: (props: {
-    threads: readonly ConversationWorkerThreadHandle[]
+    threads: ConversationWorkerThread[]
     sessionId: string
     variant?: ConversationWorkerThreadVariant
     selectedThreadId?: Nullable<string>
@@ -41,15 +43,6 @@ export interface ConversationRenderSlots {
 export type BrowserScreenshotDisplayMode = 'original' | 'model-debug'
 
 export type ConversationWorkerThreadVariant = 'default' | 'side'
-
-/**
- * 子 agent 线程在 render-slot 边界只需一个可识别句柄（`threadId` 用于分组/键）；完整
- * `ChatWorkerThread`（宿主状态半壁类型）由 desktop slot 实现在边界处 bridge 回。
- * 完整投影随 worker-thread 子系统在步骤 5 迁移时解决。
- */
-export interface ConversationWorkerThreadHandle {
-  threadId: string
-}
 
 const defaultConversationRenderSlots: ConversationRenderSlots = {
   capabilityAutoApprovalNotice: () => null,

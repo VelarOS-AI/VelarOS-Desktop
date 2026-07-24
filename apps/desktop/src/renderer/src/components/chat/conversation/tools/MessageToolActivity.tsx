@@ -22,6 +22,7 @@ import {
   type MergedToolCallGroup,
   mergeToolCallGroups,
 } from '@velaros/conversation-ui'
+import type { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
 import { isBlank, isFunction, isPresent, optionalWhen, optionalWhenLazy, toOptional } from '@velaros/core'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { StyleUtils } from '@velaros/ui'
@@ -32,7 +33,6 @@ import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
 } from '@components/chat/conversation/models/messageBubbleToolModel'
-import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useTimerScope } from '@hooks/ui/useTimerScope'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
@@ -71,7 +71,7 @@ let toolCallBlockModulePromise: Nullable<Promise<ToolCallBlockModule>> = null
 let toolCallBlockModuleLoaded = false
 
 function loadToolCallBlockModule(): Promise<ToolCallBlockModule> {
-  toolCallBlockModulePromise ??= import('@components/debug/toolRenders/ToolCallBlock')
+  toolCallBlockModulePromise ??= import('@velaros/conversation-ui/tool-render/ToolCallBlock')
     .then((module) => {
       toolCallBlockModuleLoaded = true
       return module

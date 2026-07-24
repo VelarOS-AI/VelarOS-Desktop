@@ -97,13 +97,15 @@ function checkToolRenderRegistry(context, report) {
     }
   }
 
+  // tool-render 入包后由 tsc 构建，Vite `import.meta.glob` 不可用：改显式静态注册表
+  // （静态 import ./registrations/*.tool-render + registerRegistration 循环 + setFallback）。
   if (
-    !rendererToolCallBlockSource.includes('import.meta.glob') ||
-    !rendererToolCallBlockSource.includes('*.tool-render.tsx') ||
-    !rendererToolCallBlockSource.includes('registerRegistration')
+    !rendererToolCallBlockSource.includes('./registrations/') ||
+    !rendererToolCallBlockSource.includes('registerRegistration') ||
+    !rendererToolCallBlockSource.includes('setFallback')
   ) {
     toolRenderSection.add(
-      'ToolCallBlock must auto-discover components/debug/toolRenders/registrations/*.tool-render.tsx registrations.'
+      'ToolCallBlock must register ./registrations/*.tool-render via a static registration table (registerRegistration + setFallback).'
     )
   }
 
@@ -114,15 +116,15 @@ function checkToolRenderRegistry(context, report) {
 
   for (const file of rendererToolRenderRegistrationFiles) {
     const source = readFileSync(file, 'utf-8')
-    if (!source.includes('@shared/constants/toolRendering')) {
+    if (!source.includes('toolRenderToolNames')) {
       toolRenderSection.add(
-        `${file}: tool render registrations must import tool name lists from @shared/constants/toolRendering.`
+        `${file}: tool render registrations must import tool name lists from ../toolRenderToolNames (derived from @velaros/core tool metadata catalog).`
       )
     }
 
     if (/toolNames\s*:\s*\[/.test(source)) {
       toolRenderSection.add(
-        `${file}: tool render registrations must not hard-code toolNames arrays; add the group to apps/desktop/src/shared/constants/toolRendering.ts.`
+        `${file}: tool render registrations must not hard-code toolNames arrays; derive the group in tool-render/toolRenderToolNames.ts from the core catalog.`
       )
     }
   }

@@ -22,6 +22,11 @@ import { isRecord } from '@utils'
 
 import { getToolDisplayName } from '@velaros/conversation-ui'
 import { truncateLocalizedCommandOutput } from '@velaros/conversation-ui'
+import {
+  getStatusTone,
+  normalizeArgs,
+} from '@velaros/conversation-ui/tool-render/command/commandToolRender.shared'
+import { CommandToolRenderDetails } from '@velaros/conversation-ui/tool-render/command/CommandToolRenderDetails'
 import { isBoolean, isEmpty,isNumber, isPresent, isString, optionalWhen, toNullable } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -40,11 +45,6 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
-import {
-  getStatusTone,
-  normalizeArgs,
-} from '@components/debug/toolRenders/command/commandToolRender.shared'
-import { CommandToolRenderDetails } from '@components/debug/toolRenders/command/CommandToolRenderDetails'
 import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'
 import { useTimerScope } from '@hooks/generic'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'

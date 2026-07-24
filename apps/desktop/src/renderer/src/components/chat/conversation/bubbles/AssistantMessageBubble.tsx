@@ -10,6 +10,7 @@ import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
 } from '@velaros/conversation-ui'
+import { getLatestPlanToolCallId } from '@velaros/conversation-ui'
 import { isEmpty } from '@velaros/core'
 import type {
   ChatMessage,
@@ -56,7 +57,6 @@ import type {
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
-import { getLatestPlanToolCallId } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 

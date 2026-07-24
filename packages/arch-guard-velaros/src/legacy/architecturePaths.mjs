@@ -143,7 +143,8 @@ const RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'components/chat/conversation/files/MessageFileChangeSummary.tsx'
 )
-const RENDERER_TOOL_RENDERS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/debug/toolRenders')
+// tool-render 原子已迁入 @velaros/conversation-ui：ToolCallBlock + 内建 registrations + renderer 住包内。
+const RENDERER_TOOL_RENDERS_DIR = resolve(PACKAGES_DIR, 'conversation-ui/src/tool-render')
 const RENDERER_TOOL_RENDER_REGISTRATIONS_DIR = resolve(RENDERER_TOOL_RENDERS_DIR, 'registrations')
 const RENDERER_TOOL_CALL_BLOCK_FILE = resolve(RENDERER_TOOL_RENDERS_DIR, 'ToolCallBlock.tsx')
 const RENDERER_CHAT_STREAMING_FILE = resolve(
