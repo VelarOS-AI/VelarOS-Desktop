@@ -1,10 +1,8 @@
 import { toNullable } from '@velaros/core'
-import {
-  WorkspaceSpaceKind,
-  type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
-} from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
 import { isScheduledTaskSessionId } from '@velaros/core/types'
 
+import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import type { ChatSession } from '@hooks/chat'
 import {
   isPageVisible,
@@ -207,7 +205,7 @@ export function resolveSidebarCrewBrowserPreviewTarget(
   group: SidebarCrewAgentRunGroup
 ): Nullable<SidebarCrewBrowserPreviewTarget> {
   if (isScheduledTaskSessionId(group.parentCrewSessionId)) return null
-  if (group.spaceKind !== WorkspaceSpaceKind.Browser) return null
+  if (!isSiteBoundSpace(group.spaceKind)) return null
 
   const latestRun = group.runs.at(-1)
   const laneSourceSessionId = latestRun?.laneSourceSessionId.trim()

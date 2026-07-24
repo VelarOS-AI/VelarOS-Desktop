@@ -1,7 +1,6 @@
-import {
-  WorkspaceSpaceKind,
-  type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
-} from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
+
+import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 
 export interface WorkspaceSessionRenameTarget {
   space: WorkspaceSpaceKindValue
@@ -10,5 +9,6 @@ export interface WorkspaceSessionRenameTarget {
 export function isWorkspaceSessionRenameAllowed(
   target: WorkspaceSessionRenameTarget
 ): boolean {
-  return target.space === WorkspaceSpaceKind.System
+  // 只有无绑定实体的空间成员可自由重命名（root/site 成员标题跟随绑定实体，查 descriptor.binding）。
+  return isUnboundSpace(target.space)
 }

@@ -7,7 +7,7 @@
 
 import type { ChatInputSkillDetailHandler } from '@velaros/conversation-ui/composer'
 import { toNullable } from '@velaros/core'
-import { WorkspaceRootSource, WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -15,6 +15,7 @@ import type {
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
+import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { type useChat } from '@hooks/chat'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { type useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
@@ -127,7 +128,7 @@ export function useChatPageSurface({
         : null,
       // 系统工作区的唯一真值是 active context 的 space，而非后端 overview 的「无 root」推断。
       isSystemWorkspaceActive:
-        chatContext.chatRuntime.currentSession.space === WorkspaceSpaceKind.System,
+        isUnboundSpace(chatContext.chatRuntime.currentSession.space),
       projectRoots:
         workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
           (root) => root.source === WorkspaceRootSource.Project

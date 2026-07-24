@@ -36,9 +36,7 @@ import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/mod
 import { useMemoizedFn } from '@hooks/generic'
 import {
   prepareWorkspaceForOutboundMessage,
-  syncBrowserWorkspaceForSelectedWorkspaceContext,
-  syncSystemWorkspaceForSelectedWorkspaceContext,
-  syncWorkspaceRootForSelectedWorkspaceContext,
+  syncSelectedWorkspaceContextForSpace,
 } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import {
@@ -141,22 +139,9 @@ export function useChatGatewayBridges({
     setChatState((prev) => selectFolderMemberSession(prev, target.id))
     bumpChatConversationVersion()
     flushSessionCache(target.id)
-    // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂。
-    if (target.space === WorkspaceSpaceKind.System) {
-      void syncSystemWorkspaceForSelectedWorkspaceContext(target.id, rendererIpc.workspace)
-    } else if (target.space === WorkspaceSpaceKind.Browser) {
-      void syncBrowserWorkspaceForSelectedWorkspaceContext(
-        target.id,
-        target.browserSiteUrl,
-        rendererIpc.workspace
-      )
-    } else {
-      void syncWorkspaceRootForSelectedWorkspaceContext(
-        target.id,
-        target.rootPath,
-        rendererIpc.workspace
-      )
-    }
+    // 与 UI 选中路径同款:工作区上下文跟随选中同步到 main,防「声明 vs 运行态」双脑分裂
+    //（按空间绑定语义分派,宪章 §2 查表化）。
+    void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
   })
 
   const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {

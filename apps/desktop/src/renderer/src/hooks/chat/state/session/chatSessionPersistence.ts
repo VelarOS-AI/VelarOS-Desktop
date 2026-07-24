@@ -13,7 +13,7 @@
 
 import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue,optionalWhen, toNullable } from '@velaros/core'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatFolderRegistrySnapshot,
   ChatMessage,
@@ -26,6 +26,11 @@ import type {
 } from '@velaros/core/types'
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
 
+import {
+  isRootBoundSpace,
+  isSiteBoundSpace,
+  resolveWorkspaceSpaceKind,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import type {
@@ -900,13 +905,8 @@ function normalizeWorkspaceCrewEnvelopeStatus(
 }
 
 function normalizeWorkspaceCrewSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
-  if (
-    value === WorkspaceSpaceKind.Project ||
-    value === WorkspaceSpaceKind.Browser ||
-    value === WorkspaceSpaceKind.System
-  )
-    return value
-  return null
+  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
+  return resolveWorkspaceSpaceKind(value)
 }
 
 function normalizeWorkspaceCrewArtifactRefs(
@@ -1877,7 +1877,7 @@ export function selectOrCreateFolderMemberSession(
           (session) =>
             session.id === activeMemberSessionId &&
             session.folderId === folderId &&
-            session.space === WorkspaceSpaceKind.Project &&
+            isRootBoundSpace(session.space) &&
             !session.rootPath?.trim()
         )
       : null
@@ -1891,16 +1891,15 @@ export function selectOrCreateFolderMemberSession(
       )
     const existing = state.sessions.find((session) => {
       if (session.folderId !== folderId || session.space !== options.space) return false
-      if (options.space === WorkspaceSpaceKind.Project)
-        return toNullable(session.rootPath?.trim()) === projectRef
-      // 一个会话一个浏览器工作区：folder 内已有任意浏览器成员就复用它，不再按 URL 区分成员。
-      if (options.space === WorkspaceSpaceKind.Browser) return true
+      // 成员复用按绑定语义：root 绑定空间按目录去重；其余空间（含浏览器——一个会话一个
+      // 浏览器工作区，不按 URL 区分成员）folder 内已有成员即复用。
+      if (isRootBoundSpace(options.space)) return toNullable(session.rootPath?.trim()) === projectRef
       return true
     })
     if (existing) {
       // 浏览器工作区导航到新网址时，原地更新该成员的 browserSiteUrl（= 当前所在网址），而非新建成员。
       if (
-        options.space === WorkspaceSpaceKind.Browser &&
+        isSiteBoundSpace(options.space) &&
         browserSiteUrl &&
         existing.browserSiteUrl !== browserSiteUrl
       ) {
@@ -1919,11 +1918,11 @@ export function selectOrCreateFolderMemberSession(
 
     // 项目工作区允许先创建一个未绑定目录的成员。首次选择目录时原地完成绑定，
     // 保留 sidebar member 身份，不额外创建第二个项目工作区。
-    if (options.space === WorkspaceSpaceKind.Project && projectRef) {
+    if (isRootBoundSpace(options.space) && projectRef) {
       const unboundProjectSession = state.sessions.find(
         (session) =>
           session.folderId === folderId &&
-          session.space === WorkspaceSpaceKind.Project &&
+          isRootBoundSpace(session.space) &&
           !session.rootPath?.trim()
       )
       if (unboundProjectSession)

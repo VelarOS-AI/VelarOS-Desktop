@@ -7,6 +7,13 @@ import { Result } from '@velaros/core/result'
 import type { AppLocale, ChatProviderId } from '@velaros/core/types'
 
 import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
+import {
+  getWorkspaceSpaceBinding,
+  getWorkspaceSpaceDescriptor,
+  isRootBoundSpace,
+  isSiteBoundSpace,
+  isUnboundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
@@ -22,6 +29,7 @@ import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSess
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
+  syncSelectedWorkspaceContextForSpace,
   syncSystemWorkspaceForSelectedWorkspaceContext,
   syncWorkspaceRootForSelectedWorkspaceContext,
 } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
@@ -209,15 +217,16 @@ export function useChatSessionActions({
     []
   )
 
-  // 工作区基础名（本地化）：系统/浏览器用分类名，项目用 repo 名；去重编号由 state 原语负责。
+  // 工作区基础名（本地化）：root 绑定空间用 repo 名，其余用分类名（视图 descriptor labelKey
+  // 查表，宪章 §2）；去重编号由 state 原语负责。
   const resolveWorkspaceBaseTitle = useCallback(
     (space: WorkspaceSpaceKind, projectRef?: LooseOptional<string>): string => {
-      if (space === WorkspaceSpaceKind.Project) {
+      const descriptor = getWorkspaceSpaceDescriptor(space)
+      if (descriptor.binding === 'root') {
         const ref = toNullable(projectRef?.trim())
-        return ref ? getWorkspaceLabel(ref) : readMessage(locale, 'workspace.projectRoot')
+        if (ref) return getWorkspaceLabel(ref)
       }
-      if (space === WorkspaceSpaceKind.Browser) return readMessage(locale, 'workspace.browserSite')
-      return readMessage(locale, 'workspace.systemRoot')
+      return readMessage(locale, descriptor.labelKey)
     },
     [locale]
   )
@@ -360,21 +369,8 @@ export function useChatSessionActions({
         setChatState((prev) => selectFolderMemberSession(prev, memberId))
         bumpConversationVersion()
         flushSessionCache(memberId)
-        if (target.space === WorkspaceSpaceKind.System) {
-          void syncSystemWorkspaceForSelectedWorkspaceContext(target.id, rendererIpc.workspace)
-        } else if (target.space === WorkspaceSpaceKind.Browser) {
-          void syncBrowserWorkspaceForSelectedWorkspaceContext(
-            target.id,
-            target.browserSiteUrl,
-            rendererIpc.workspace
-          )
-        } else if (target.space === WorkspaceSpaceKind.Project) {
-          void syncWorkspaceRootForSelectedWorkspaceContext(
-            target.id,
-            target.rootPath,
-            rendererIpc.workspace
-          )
-        }
+        // 声明空间 → 运行态同步按绑定语义分派（宪章 §2 查表化）。
+        void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
         return
       }
 
@@ -449,21 +445,8 @@ export function useChatSessionActions({
       setChatState((prev) => selectFolderMemberSession(prev, normalizedId))
       bumpConversationVersion()
       flushSessionCache(normalizedId)
-      if (target.space === WorkspaceSpaceKind.System) {
-        void syncSystemWorkspaceForSelectedWorkspaceContext(target.id, rendererIpc.workspace)
-      } else if (target.space === WorkspaceSpaceKind.Browser) {
-        void syncBrowserWorkspaceForSelectedWorkspaceContext(
-          target.id,
-          target.browserSiteUrl,
-          rendererIpc.workspace
-        )
-      } else {
-        void syncWorkspaceRootForSelectedWorkspaceContext(
-          target.id,
-          target.rootPath,
-          rendererIpc.workspace
-        )
-      }
+      // 声明空间 → 运行态同步按绑定语义分派（宪章 §2 查表化）。
+      void syncSelectedWorkspaceContextForSpace(target, rendererIpc.workspace)
       return true
     },
     [bumpConversationVersion, flushSessionCache]
@@ -479,7 +462,7 @@ export function useChatSessionActions({
       const existing = getChatState().sessions.find(
         (session) =>
           session.folderId === folder.id &&
-          session.space === WorkspaceSpaceKind.Project &&
+          isRootBoundSpace(session.space) &&
           session.rootPath?.trim() === normalizedProjectRef
       )
       persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
@@ -507,7 +490,7 @@ export function useChatSessionActions({
             (session) =>
               session.id === normalizedContextId &&
               session.folderId === folder.id &&
-              session.space === WorkspaceSpaceKind.Browser
+              isSiteBoundSpace(session.space)
           )
         : null
 
@@ -540,7 +523,7 @@ export function useChatSessionActions({
     const folder = toNullable(getActiveFolder(getChatState()))
     if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
     const existing = getChatState().sessions.find(
-      (session) => session.folderId === folder.id && session.space === WorkspaceSpaceKind.System
+      (session) => session.folderId === folder.id && isUnboundSpace(session.space)
     )
     setChatState((prev) =>
       selectOrCreateFolderMemberSession(prev, folder.id, {
@@ -572,11 +555,11 @@ export function useChatSessionActions({
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
+      // 空间可组装（宪章 §2）：创建/同步行为按绑定语义分派（site→URL / root→目录 / none→系统）。
+      const binding = getWorkspaceSpaceBinding(space)
       const browserSiteUrl =
-        space === WorkspaceSpaceKind.Browser
-          ? toNullable(normalizeBrowserDisplayUrl(options?.browserSiteUrl))
-          : null
-      if (space === WorkspaceSpaceKind.Project && !projectRef && !options?.deferProjectBinding) {
+        binding === 'site' ? toNullable(normalizeBrowserDisplayUrl(options?.browserSiteUrl)) : null
+      if (binding === 'root' && !projectRef && !options?.deferProjectBinding) {
         projectRef = toNullable(
           toNullable(Result.unwrap(await rendererIpc.workspace.pickDirectory()))?.trim()
         )
@@ -593,14 +576,12 @@ export function useChatSessionActions({
           browserSiteUrl,
           // 直接打开链接的新浏览器成员用站点 host 命名；无 URL 的起始页用本地化分类名。
           title:
-            space === WorkspaceSpaceKind.Browser && browserSiteUrl
+            binding === 'site' && browserSiteUrl
               ? undefined
               : resolveWorkspaceBaseTitle(space, projectRef),
-          // 侧边栏/切换器里的「新增」是显式创建动作；系统和浏览器都允许同 folder 多实例。
-          forceNew:
-            !!options?.forceNew ||
-            space === WorkspaceSpaceKind.System ||
-            space === WorkspaceSpaceKind.Browser,
+          // 侧边栏/切换器里的「新增」是显式创建动作；root 绑定空间按目录去重，其余空间
+          //（系统/浏览器）允许同 folder 多实例。
+          forceNew: !!options?.forceNew || binding !== 'root',
         })
         memberId = toNullable(getActiveSession(next))?.id ?? ''
         return next
@@ -609,7 +590,7 @@ export function useChatSessionActions({
       if (!memberId) return false
       flushSessionCache(memberId)
 
-      if (space === WorkspaceSpaceKind.Project) {
+      if (binding === 'root') {
         if (projectRef) {
           try {
             Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(memberId, projectRef))
@@ -650,13 +631,13 @@ export function useChatSessionActions({
             rendererIpc.workspace
           )
         }
-      } else if (space === WorkspaceSpaceKind.Browser) {
+      } else if (binding === 'site') {
         await syncBrowserWorkspaceForSelectedWorkspaceContext(
           memberId,
           browserSiteUrl,
           rendererIpc.workspace
         )
-      } else if (space === WorkspaceSpaceKind.System) {
+      } else if (binding === 'none') {
         void syncSystemWorkspaceForSelectedWorkspaceContext(memberId, rendererIpc.workspace)
       }
       return true

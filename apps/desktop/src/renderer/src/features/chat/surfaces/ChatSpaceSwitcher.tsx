@@ -15,7 +15,12 @@ import {
   type BusinessCascadingMenuRenderProps,
 } from '@velaros/ui/product/menus/BusinessCascadingMenu'
 
-import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
+import {
+  getWorkspaceSpaceBinding,
+  getWorkspaceSpaceDescriptor,
+  isSiteBoundSpace,
+  isUnboundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
@@ -143,18 +148,19 @@ export function ChatSpaceSwitcher({
   const switchSpace = (item: ChatSpaceSwitcherItem): void => {
     if (readOnly || item.disabled) return
 
-    switch (item.space) {
-      case WorkspaceSpaceKind.System:
+    // 空间可组装（宪章 §2）：切换行为按空间绑定语义分派（none/root/site），不再按枚举硬分派。
+    switch (getWorkspaceSpaceBinding(item.space)) {
+      case 'none':
         onCloseBrowserStartPage?.()
         onSelectSystemWorkspaceContext?.()
         void setSystemWorkspaceActive()
         return
-      case WorkspaceSpaceKind.Project:
+      case 'root':
         if (!item.targetPath) return
         onCloseBrowserStartPage?.()
         openProjectTarget(item.targetPath)
         return
-      case WorkspaceSpaceKind.Browser:
+      case 'site':
         if (!selectBrowserChatContext(item.targetUrl, item.targetContextId)) return
         if (!item.targetUrl) {
           onOpenBrowserStartPage?.()
@@ -211,7 +217,7 @@ export function ChatSpaceSwitcher({
     const disabled =
       readOnly ||
       (item.disabled && !item.active) ||
-      (item.space === WorkspaceSpaceKind.Browser && !item.targetUrl && !onOpenBrowserStartPage)
+      (isSiteBoundSpace(item.space) && !item.targetUrl && !onOpenBrowserStartPage)
 
     return (
       <Button
@@ -355,7 +361,7 @@ export function ChatSpaceSwitcher({
                 key={item.space}
                 className={cx(
                   'workspaceCell',
-                  item.space === WorkspaceSpaceKind.System && 'workspaceCellSystem'
+                  isUnboundSpace(item.space) && 'workspaceCellSystem'
                 )}
                 data-menu-kind={item.space}
                 data-tour-id={`workspace-dock-${item.space}`}

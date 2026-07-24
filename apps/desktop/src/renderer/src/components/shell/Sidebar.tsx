@@ -10,6 +10,10 @@ import { Divider } from '@velaros/ui/primitives/layout/Divider'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
+import {
+  isRootBoundSpace,
+  isSiteBoundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { cancelWorkspaceCrewInstance } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
@@ -264,7 +268,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
       clearRemoteSessionSelection()
-      const projectOptions = optionalWhenLazy(space === WorkspaceSpaceKind.Project, () => ({
+      const projectOptions = optionalWhenLazy(isRootBoundSpace(space), () => ({
         deferProjectBinding: true,
         forceNew: true,
       }))
@@ -272,7 +276,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
         if (!added) return
         routeToSessionKind(activeSessionKind ?? 'chat')
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
-        if (space === WorkspaceSpaceKind.Browser) onShowBrowserStartPage?.()
+        if (isSiteBoundSpace(space)) onShowBrowserStartPage?.()
       })
     },
     onReorderFolders: chatSessionList.reorderSidebarFolders,

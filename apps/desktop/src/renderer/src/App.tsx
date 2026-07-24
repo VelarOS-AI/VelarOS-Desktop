@@ -12,6 +12,10 @@ import { Result } from '@velaros/core/result'
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 import { suppressWorkbenchProjectAiIndexPromptForRootPath } from '@velaros/workbench/models/project/workbenchProjectAiIndexDecision'
 
+import {
+  getWorkspaceSpaceBinding,
+  isRootBoundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { Sidebar, TopBar } from '@components/shell'
 import {
   RenderErrorBoundary,
@@ -218,7 +222,7 @@ function MainApp(): ReactElement {
     (browserStartPageActive || !browserLayoutActive)
   const isUnboundProjectWorkspaceActive =
     chatShellSession.hasConversation &&
-    chatShellSession.currentSessionSpace === WorkspaceSpaceKind.Project &&
+    isRootBoundSpace(chatShellSession.currentSessionSpace) &&
     !chatShellSession.currentSessionRootPath
   const isChatBrowserLayoutActive = isBrowserLayoutCapablePage && isCurrentBrowserWorkspace
   const {
@@ -278,12 +282,15 @@ function MainApp(): ReactElement {
   }, [])
   const launchWorkspace = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
-      if (space === WorkspaceSpaceKind.System) {
+      // 空间可组装（宪章 §2）：启动行为按绑定语义分派——none 直接开聊，root 先建未绑定成员，
+      // site 建成员后翻开起始页。
+      const binding = getWorkspaceSpaceBinding(space)
+      if (binding === 'none') {
         chatShellActions.startNewChat()
         return
       }
 
-      if (space === WorkspaceSpaceKind.Project) {
+      if (binding === 'root') {
         const folderId = chatShellActions.startNewFolder('chat')
         const added = await chatShellActions.addWorkspaceToFolder(folderId, space, {
           deferProjectBinding: true,
@@ -295,7 +302,7 @@ function MainApp(): ReactElement {
 
       const folderId = chatShellActions.startNewFolder('chat')
       const added = await chatShellActions.addWorkspaceToFolder(folderId, space)
-      if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
+      if (added && binding === 'site') setBrowserStartPageActive(true)
     },
     [
       chatShellActions.addWorkspaceToFolder,
@@ -339,7 +346,9 @@ function MainApp(): ReactElement {
   // 顶部切换器「+」在当前 folder 新增一个工作区；项目先进入选择页，浏览器直接进入起始页。
   const addWorkspaceToActiveFolder = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
-      if (space === WorkspaceSpaceKind.Project) {
+      // 与 launchWorkspace 同款：按绑定语义分派（root 先建未绑定成员，site 建后翻起始页）。
+      const binding = getWorkspaceSpaceBinding(space)
+      if (binding === 'root') {
         const folderId = chatShellSession.currentSessionFolderId
         const added = await chatShellActions.addWorkspaceToFolder(folderId, space, {
           deferProjectBinding: true,
@@ -354,7 +363,7 @@ function MainApp(): ReactElement {
         space,
         undefined
       )
-      if (added && space === WorkspaceSpaceKind.Browser) setBrowserStartPageActive(true)
+      if (added && binding === 'site') setBrowserStartPageActive(true)
     },
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )

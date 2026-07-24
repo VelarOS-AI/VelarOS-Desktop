@@ -1,6 +1,10 @@
 import { isObject, toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatMessage } from '@velaros/core/types'
+
+import {
+  isSiteBoundSpace,
+  resolveWorkspaceSpaceKind,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 
 function isBrowserWorkspaceActivationBlock(
   block: ChatMessage['blocks'][number]
@@ -14,10 +18,10 @@ function isBrowserWorkspaceActivationBlock(
     return false
 
   const result = block.result
-  return (
-    isObject(result) &&
-    (result as Record<string, unknown>)['activeSpace'] === WorkspaceSpaceKind.Browser
-  )
+  if (!isObject(result)) return false
+  // 空间可组装（宪章 §2）：宽容解析工具结果里的空间值，站点绑定语义查 descriptor。
+  const activeSpace = resolveWorkspaceSpaceKind((result as Record<string, unknown>)['activeSpace'])
+  return !!activeSpace && isSiteBoundSpace(activeSpace)
 }
 
 /** 把 Desktop 工具协议翻译成 Workbench 产品可消费的激活事件 token。 */

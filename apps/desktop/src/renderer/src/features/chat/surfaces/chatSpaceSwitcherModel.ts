@@ -6,7 +6,12 @@ import {
   getBrowserWorkspaceLabel,
   getWorkspaceLabel,
 } from '@components/business/workspace/workspaceSessionControl.shared'
-import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
+import {
+  getWorkspaceSpaceDescriptor,
+  isRootBoundSpace,
+  isSiteBoundSpace,
+  isUnboundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import type { MessageKey } from '@/i18n'
 
@@ -108,7 +113,7 @@ function listBrowserWorkspaceContexts(
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
   return (
     currentSession?.workspaceContexts?.filter(
-      (context) => context.space === WorkspaceSpaceKind.Browser
+      (context) => isSiteBoundSpace(context.space)
     ) ?? []
   )
 }
@@ -118,7 +123,7 @@ function listProjectWorkspaceContexts(
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
   return (
     currentSession?.workspaceContexts?.filter(
-      (context) => context.space === WorkspaceSpaceKind.Project
+      (context) => isRootBoundSpace(context.space)
     ) ?? []
   )
 }
@@ -128,7 +133,7 @@ function listSystemWorkspaceContexts(
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
   return (
     currentSession?.workspaceContexts?.filter(
-      (context) => context.space === WorkspaceSpaceKind.System
+      (context) => isUnboundSpace(context.space)
     ) ?? []
   )
 }
@@ -184,7 +189,9 @@ export function resolveChatSpaceSwitcherItems({
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
   const activeBrowserWorkspaceContext =
-    activeWorkspaceContext?.space === WorkspaceSpaceKind.Browser ? activeWorkspaceContext : null
+    activeWorkspaceContext && isSiteBoundSpace(activeWorkspaceContext.space)
+      ? activeWorkspaceContext
+      : null
   const isBrowserWorkspaceActive =
     !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
   const currentProjectRef = normalizeProjectRef(currentSession?.projectRef)
@@ -194,7 +201,9 @@ export function resolveChatSpaceSwitcherItems({
   // Folder+Session 模型：active 由活跃成员决定；项目段在存在任意项目成员时即可见可切。
   const activeProjectRoot = !isBrowserWorkspaceActive ? workspace.activeRootEntry : null
   const activeProjectContext =
-    activeWorkspaceContext?.space === WorkspaceSpaceKind.Project ? activeWorkspaceContext : null
+    activeWorkspaceContext && isRootBoundSpace(activeWorkspaceContext.space)
+      ? activeWorkspaceContext
+      : null
   const firstProjectContext = toNullable(listProjectWorkspaceContexts(currentSession)[0])
   const projectRootPath =
     toNullable(activeProjectContext?.rootPath) ??
@@ -249,7 +258,9 @@ export function resolveChatSpaceSwitcherMenuActions({
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
   const activeMemberSessionId = toNullable(currentSession?.id)
   const activeBrowserWorkspaceContext =
-    activeWorkspaceContext?.space === WorkspaceSpaceKind.Browser ? activeWorkspaceContext : null
+    activeWorkspaceContext && isSiteBoundSpace(activeWorkspaceContext.space)
+      ? activeWorkspaceContext
+      : null
   const isBrowserWorkspaceActive =
     !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
   const actions: ChatSpaceSwitcherMenuAction[] = []

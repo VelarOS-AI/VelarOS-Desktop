@@ -21,6 +21,7 @@ import type {
 import { InteractionSuggestionCard, StyleUtils } from '@velaros/ui'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 
+import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   buildScheduledTaskAttachmentPayload,
   isScheduledTaskExecutionTargetSubmittable,
@@ -99,7 +100,7 @@ function ScheduledTaskProposalCardInner({
         schedule: formDraftToSchedule(draft),
         space,
         workspaceRoot: workspaceRoot.trim() || null,
-        browserUrl: space === WorkspaceSpaceKind.Browser ? browserUrl.trim() : null,
+        browserUrl: isSiteBoundSpace(space) ? browserUrl.trim() : null,
         provider,
         model: model.trim() || null,
         reasoningLevel,

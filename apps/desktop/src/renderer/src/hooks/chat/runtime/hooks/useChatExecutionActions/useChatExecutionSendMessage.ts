@@ -8,6 +8,7 @@ import type {
   ChatSendContextView,
 } from '@velaros/core/types'
 
+import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   captureWorkspaceCheckpoint,
@@ -199,7 +200,7 @@ export function useChatExecutionSendMessage({
         (effectiveWorkspaceRoot
           ? WorkspaceSpaceKind.Project
           : (currentSession.space ?? WorkspaceSpaceKind.Project))
-      const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
+      const isSystemSpace = isUnboundSpace(sessionSpace)
       // pureChatMode 与 space 解耦：纯聊天是独立开关（剥离提示特性/技能/agent），
       // 与「在哪个工作区」无关。System 工作区默认仍是完整 Agent。
       const pureChatMode =

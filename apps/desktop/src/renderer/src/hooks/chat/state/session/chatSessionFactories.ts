@@ -13,6 +13,10 @@ import type {
   ThinkingDepth,
 } from '@velaros/core/types'
 
+import {
+  getWorkspaceSpaceDescriptor,
+  isSiteBoundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import type {
   ChatFolder,
   ChatFolderSurfaceScope,
@@ -267,17 +271,18 @@ export function createWorkspaceContext({
   updatedAt = createdAt,
 }: CreateWorkspaceContextOptions = {}): ChatWorkspaceContext {
   const normalizedRootPath = toNullable(rootPath?.trim())
-  const normalizedBrowserSiteUrl =
-    space === WorkspaceSpaceKind.Browser
-      ? toNullable(normalizeBrowserDisplayUrl(browserSiteUrl))
-      : null
+  // 空间可组装（宪章 §2）：站点 URL/标题派生/目标模式能力位均查空间 descriptor，不再按枚举硬分派。
+  const spaceDescriptor = getWorkspaceSpaceDescriptor(space)
+  const normalizedBrowserSiteUrl = isSiteBoundSpace(space)
+    ? toNullable(normalizeBrowserDisplayUrl(browserSiteUrl))
+    : null
   return {
     id,
     folderId: toNullable(folderId?.trim()) ?? '',
     kind,
     title:
       title?.trim() ||
-      (space === WorkspaceSpaceKind.Browser
+      (isSiteBoundSpace(space)
         ? deriveBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
         : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
     isPinned: false,
@@ -286,7 +291,7 @@ export function createWorkspaceContext({
     space,
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
-    goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
+    goalMode: spaceDescriptor.supportsGoalMode ? goalMode : false,
     promptFeatures: pureChatMode ? [] : normalizePromptFeatures(promptFeatures),
     pureChatMode,
     selectedProvider,

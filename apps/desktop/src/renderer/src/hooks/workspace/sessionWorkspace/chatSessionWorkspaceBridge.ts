@@ -2,15 +2,16 @@
  * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
-import { isEmpty,Log } from '@velaros/core'
+import { isEmpty,isPresent, Log } from '@velaros/core'
 import {
   isProjectWorkspaceRootSource,
-  WorkspaceSpaceKind,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
 } from '@velaros/core/constants/workspaceSpaces'
 import { Result } from '@velaros/core/result'
+import type { SpaceBinding } from '@velaros/core/spaces/spaceDescriptors'
 import type { SystemOverview } from '@velaros/core/types'
 
+import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 
 import { persistSessionWorkspaceOverview } from './sessionSync'
@@ -86,20 +87,30 @@ async function preheatProjectDiscoveryForOutboundMessage(
  * 用户即将发出一条普通消息前：恢复 payload、对齐 workspace roots，
  * 再按当前 root 指纹按需预热项目发现。切换会话不会走这里。
  */
+/**
+ * 声明空间 → 绑定语义（none|site|root）。空间缺席时按 root 语义处理（与历史「非
+ * system/browser 即走 root 分支」的兜底一字不差）。
+ */
+function resolveContextSpaceBinding(space: LooseOptional<WorkspaceSpaceKindValue>): SpaceBinding {
+  return isPresent(space) ? getWorkspaceSpaceBinding(space) : 'root'
+}
+
 export async function prepareWorkspaceForOutboundMessage(
   sessionId: string,
   deps: ChatOutboundWorkspaceDeps
 ): Promise<void> {
   await deps.ensureWorkspacePayloadsHydrated(sessionId)
 
-  if (deps.activeWorkspaceContextSpace === WorkspaceSpaceKind.System) {
+  // 空间可组装（宪章 §2）：同步策略按声明空间的绑定语义分派，不再按枚举硬分派。
+  const binding = resolveContextSpaceBinding(deps.activeWorkspaceContextSpace)
+  if (binding === 'none') {
     if (deps.workspaceRootApi) {
       await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, deps.workspaceRootApi)
     }
     return
   }
 
-  if (deps.activeWorkspaceContextSpace === WorkspaceSpaceKind.Browser) {
+  if (binding === 'site') {
     if (deps.workspaceRootApi) {
       await syncBrowserWorkspaceForSelectedWorkspaceContext(
         sessionId,
@@ -135,13 +146,14 @@ export async function syncWorkspaceForActiveChatSession(
   try {
     await input.ensureWorkspacePayloadsHydrated(sessionId)
     const activeContextRootPath = input.activeWorkspaceContextRootPath?.trim()
-    if (input.activeWorkspaceContextSpace === WorkspaceSpaceKind.System) {
+    const binding = resolveContextSpaceBinding(input.activeWorkspaceContextSpace)
+    if (binding === 'none') {
       if (input.workspaceRootApi) {
         await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, input.workspaceRootApi)
       }
       return
     }
-    if (input.activeWorkspaceContextSpace === WorkspaceSpaceKind.Browser) {
+    if (binding === 'site') {
       if (input.workspaceRootApi) {
         await syncBrowserWorkspaceForSelectedWorkspaceContext(
           sessionId,
@@ -247,5 +259,32 @@ export async function syncWorkspaceRootForSelectedWorkspaceContext(
       error: String(error),
     })
     return null
+  }
+}
+
+/**
+ * 成员选中/创建后的「声明空间 → 主进程运行态」同步：按空间绑定语义分派
+ * （none→system / site→browser / root→active root），防「声明 vs 运行态」双脑分裂。
+ * 选中路径的三处同款分支收敛到这里（fire-and-forget 语义由调用方决定）。
+ */
+export async function syncSelectedWorkspaceContextForSpace(
+  target: {
+    id: string
+    space: WorkspaceSpaceKindValue
+    browserSiteUrl?: LooseOptional<string>
+    rootPath?: LooseOptional<string>
+  },
+  api: WorkspaceContextRootSelectionApi
+): Promise<void> {
+  switch (getWorkspaceSpaceBinding(target.space)) {
+    case 'none':
+      await syncSystemWorkspaceForSelectedWorkspaceContext(target.id, api)
+      return
+    case 'site':
+      await syncBrowserWorkspaceForSelectedWorkspaceContext(target.id, target.browserSiteUrl, api)
+      return
+    case 'root':
+      await syncWorkspaceRootForSelectedWorkspaceContext(target.id, target.rootPath, api)
+      return
   }
 }

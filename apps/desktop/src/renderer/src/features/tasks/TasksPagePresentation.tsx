@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { isEmpty,isPresent } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import {
   type ReasoningLevel,
   type ScheduledTask,
@@ -29,6 +29,7 @@ import { Spin } from '@velaros/ui/primitives/display/Spin'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
+import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkerThreadThreadBody } from '@components/chat/conversation/worker-threads/WorkerThreadThreadBody'
 import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 import { applyWorkerThreadEventToSession } from '@hooks/chat/state/stream/chatStreamWorkerThreadState'
@@ -660,7 +661,7 @@ function ScheduledTaskRunReplayPanel({
           sessionId={sessionId}
           thread={thread}
           shouldScrollThreadBody
-          activeWorkspaceRoot={task.workspaceRoot ?? undefined}
+          activeWorkspaceRoot={task.workspaceRoot}
           showGuidanceInput
           fillHeight
           onSendGuidance={onSendGuidance}
@@ -685,13 +686,14 @@ function TaskDetailRow({ label, value }: TaskDetailRowProps): ReactElement {
   )
 }
 
+// 任务页的空间措辞变体按绑定语义查表（宪章 §2），不再按枚举硬分派。
 function getSpaceLabelKey(space: WorkspaceSpaceKind): MessageKey {
-  switch (space) {
-    case WorkspaceSpaceKind.Browser:
+  switch (getWorkspaceSpaceBinding(space)) {
+    case 'site':
       return 'tasksPage.spaceBrowser'
-    case WorkspaceSpaceKind.System:
+    case 'none':
       return 'tasksPage.spaceSystem'
-    case WorkspaceSpaceKind.Project:
+    case 'root':
     default:
       return 'tasksPage.spaceProject'
   }

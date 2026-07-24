@@ -1,5 +1,6 @@
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
+import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   areBrowserPageUrlsEquivalent,
   normalizeBrowserDisplayUrl,
@@ -22,8 +23,8 @@ export function resolveBrowserLinkWorkspaceAction({
   const normalizedTargetUrl = normalizeBrowserDisplayUrl(targetUrl)
   if (!normalizedTargetUrl) return { kind: 'ignore' }
 
-  if (currentSpace !== WorkspaceSpaceKind.Browser)
-    return { kind: 'create-workspace', url: normalizedTargetUrl }
+  // 空间可组装（宪章 §2）：非站点绑定空间里点开链接 = 新建浏览器工作区（查 descriptor.binding）。
+  if (!isSiteBoundSpace(currentSpace)) return { kind: 'create-workspace', url: normalizedTargetUrl }
 
   return areBrowserPageUrlsEquivalent(currentUrl, normalizedTargetUrl)
     ? { kind: 'ignore' }

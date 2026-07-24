@@ -1,5 +1,7 @@
 import { isArray, isNonBlankString, isNumber,isObject, isPresent, isString } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
+import { resolveWorkspaceSpaceKind } from '@components/business/workspace/workspaceSpaceDescriptors'
 
 import type {
   ChatSession,
@@ -72,12 +74,8 @@ function normalizeWorkspaceCrewEnvelopeStatus(
 }
 
 function normalizeWorkspaceCrewSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
-  if (
-    value === WorkspaceSpaceKind.Project ||
-    value === WorkspaceSpaceKind.Browser ||
-    value === WorkspaceSpaceKind.System
-  ) return value
-  return null
+  // 空间可组装（宪章 §2）：注册表宽容解析取代枚举三连判等，新空间注册后自动合法。
+  return resolveWorkspaceSpaceKind(value)
 }
 
 function normalizeWorkspaceCrewArtifactRefs(

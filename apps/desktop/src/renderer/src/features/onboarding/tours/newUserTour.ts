@@ -10,6 +10,7 @@
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { resolveWorkspaceSpaceKind } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   OnboardingBrowserElementPickerFinishedEventName,
   OnboardingBrowserStartPageSubmittedEventName,
@@ -463,13 +464,9 @@ export const NewUserTour: TourDefinition = {
       const handleSelected = (event: Event): void => {
         if (!(event instanceof CustomEvent)) return
         const detail = event.detail as { space?: unknown; entry?: unknown }
-        const space = detail?.space
-        if (
-          space !== WorkspaceSpaceKind.System &&
-          space !== WorkspaceSpaceKind.Project &&
-          space !== WorkspaceSpaceKind.Browser
-        )
-          return
+        // 空间可组装（宪章 §2）：事件里的空间值走注册表宽容解析，注册空间即合法。
+        const space = resolveWorkspaceSpaceKind(detail?.space)
+        if (!space) return
 
         selectTourBranch('workspace-demo', space)
         emit()

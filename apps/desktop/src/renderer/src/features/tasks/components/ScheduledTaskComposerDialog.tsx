@@ -56,6 +56,12 @@ import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/o
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
 
 import { ChromeBrowserIcon } from '@components/brand'
+import {
+  getWorkspaceSpaceBinding,
+  isRootBoundSpace,
+  isSiteBoundSpace,
+  isUnboundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -223,7 +229,7 @@ export function ScheduledTaskComposerDialog({
     if (!isScheduledTaskExecutionTargetSubmittable(space, workspaceRoot, browserUrl)) return
     const schedule = formDraftToSchedule(draft)
     const normalizedRoot = workspaceRoot.trim() || null
-    const normalizedBrowserUrl = space === WorkspaceSpaceKind.Browser ? browserUrl.trim() : null
+    const normalizedBrowserUrl = isSiteBoundSpace(space) ? browserUrl.trim() : null
     const normalizedModel = model.trim() || null
     const attachmentPayload = files.length
       ? await buildScheduledTaskAttachmentPayload(trimmedPrompt, files, locale)
@@ -493,7 +499,8 @@ export function ScheduledTaskComposerBody({
       const normalizedPath = selectedPath?.trim()
       if (!normalizedPath) return
       onWorkspaceRootChange(normalizedPath)
-      if (space === WorkspaceSpaceKind.System) onSpaceChange(WorkspaceSpaceKind.Project)
+      // 选了目录即进入 root 绑定空间；无绑定空间（日常任务）自动切换（宪章 §2 查表化）。
+      if (isUnboundSpace(space)) onSpaceChange(WorkspaceSpaceKind.Project)
     } catch (pickError) {
       setWorkspaceRootError(AppError.getMessage(pickError))
     } finally {
@@ -642,7 +649,7 @@ export function ScheduledTaskComposerBody({
           </PopoverContent>
         </Popover>
 
-        {space === WorkspaceSpaceKind.Project && (
+        {isRootBoundSpace(space) && (
           <>
             <Button
               variant="ghost"
@@ -663,7 +670,7 @@ export function ScheduledTaskComposerBody({
           </>
         )}
 
-        {space === WorkspaceSpaceKind.Browser && (
+        {isSiteBoundSpace(space) && (
           <label className={cx('scheduledTaskToolbarUrlField')} htmlFor={browserUrlInputId}>
             <ChromeBrowserIcon size={16} />
             <Input
@@ -776,8 +783,9 @@ export function isScheduledTaskExecutionTargetSubmittable(
   workspaceRoot: string,
   browserUrl: string
 ): boolean {
-  if (space === WorkspaceSpaceKind.Browser) return !isBlank(browserUrl.trim())
-  if (space === WorkspaceSpaceKind.Project) return !isBlank(workspaceRoot.trim())
+  // 执行目标按绑定语义校验：site 需站点 URL，root 需项目目录，无绑定空间恒可提交。
+  if (isSiteBoundSpace(space)) return !isBlank(browserUrl.trim())
+  if (isRootBoundSpace(space)) return !isBlank(workspaceRoot.trim())
   return true
 }
 
@@ -902,16 +910,17 @@ function inferTaskSpace(task: LooseOptional<ScheduledTask>): WorkspaceSpaceKind 
   )
 }
 
+// 任务页的空间措辞变体按绑定语义查表（宪章 §2），不再按枚举硬分派。
 function getSpaceLabel(
   space: WorkspaceSpaceKind,
   t: (key: any) => string
 ): string {
-  switch (space) {
-    case WorkspaceSpaceKind.Browser:
+  switch (getWorkspaceSpaceBinding(space)) {
+    case 'site':
       return t('tasksPage.spaceBrowser')
-    case WorkspaceSpaceKind.System:
+    case 'none':
       return t('tasksPage.spaceSystem')
-    case WorkspaceSpaceKind.Project:
+    case 'root':
     default:
       return t('tasksPage.spaceProject')
   }

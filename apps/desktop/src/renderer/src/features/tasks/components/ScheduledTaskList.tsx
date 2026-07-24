@@ -14,6 +14,11 @@ import { StyleUtils } from '@velaros/ui'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
+import {
+  isSiteBoundSpace,
+  isUnboundSpace,
+  resolveWorkspaceSpaceKind,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { type MessageKey, type TranslateParams, useI18n } from '@/i18n'
 
 import { minuteOfDayToTime, scheduleToFormDraft } from '../models/scheduleFormat'
@@ -220,8 +225,11 @@ export function getScheduledTaskWorkspaceLabel(task: ScheduledTask): string {
 }
 
 export function getScheduledTaskSpace(task: ScheduledTask): WorkspaceSpaceKind {
-  if (task.space === WorkspaceSpaceKind.Browser || task.browserUrl) return WorkspaceSpaceKind.Browser
-  if (task.space === WorkspaceSpaceKind.System) return WorkspaceSpaceKind.System
+  // 空间归一化按绑定语义查表（宪章 §2）：space 可缺席，走注册表宽容解析；
+  // 带站点 URL 的任务视为浏览器空间兜底，未识别空间回退项目空间（与历史一致）。
+  const declared = resolveWorkspaceSpaceKind(task.space)
+  if ((declared && isSiteBoundSpace(declared)) || task.browserUrl) return WorkspaceSpaceKind.Browser
+  if (declared && isUnboundSpace(declared)) return WorkspaceSpaceKind.System
   return WorkspaceSpaceKind.Project
 }
 

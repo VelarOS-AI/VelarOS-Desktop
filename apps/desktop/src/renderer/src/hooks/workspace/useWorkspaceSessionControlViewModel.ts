@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { isEmpty,isPresent, toNullable } from '@velaros/core'
 import {
   isProjectWorkspaceRootSource,
-  WorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
 } from '@velaros/core/constants/workspaceSpaces'
 
 import {
@@ -14,6 +14,7 @@ import {
   type WorkspaceSessionControlProps,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from '@components/business/workspace/workspaceSessionControl.shared'
+import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
 import { useI18n } from '@/i18n'
@@ -78,7 +79,7 @@ export function useWorkspaceSessionControlViewModel({
 
   const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
   const isSystemWorkspaceActive = isPresent(activeWorkspaceSpace)
-    ? activeWorkspaceSpace === WorkspaceSpaceKind.System
+    ? isUnboundSpace(activeWorkspaceSpace)
     : !browserSiteContext && !activeRootEntry
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)

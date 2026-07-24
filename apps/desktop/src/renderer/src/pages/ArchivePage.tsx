@@ -9,7 +9,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { isEmpty,isPresent } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -23,6 +23,10 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
+import {
+  getWorkspaceSpaceBinding,
+  isRootBoundSpace,
+} from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import type { ChatSessionListItem } from '@hooks/chat/runtime/hooks/useChat/chatContext'
@@ -82,7 +86,7 @@ function resolveProjectName(
   const projectRoot =
     group.surfaceScope?.projectRoot ??
     members.find(
-      (member) => member.workspaceSpace === WorkspaceSpaceKind.Project && !!member.workspaceRoot
+      (member) => isRootBoundSpace(member.workspaceSpace) && !!member.workspaceRoot
     )?.workspaceRoot
   return projectRoot ? basename(projectRoot) : null
 }
@@ -179,13 +183,14 @@ export default function ArchivePage(): ReactElement {
     ).format(value)
   }
 
+  // 归档页的空间措辞变体按绑定语义查表（宪章 §2），不再按枚举硬分派。
   const spaceLabel = (space: WorkspaceSpaceKind): string => {
-    switch (space) {
-      case WorkspaceSpaceKind.System:
+    switch (getWorkspaceSpaceBinding(space)) {
+      case 'none':
         return t('archive.spaceSystem')
-      case WorkspaceSpaceKind.Project:
+      case 'root':
         return t('archive.spaceProject')
-      case WorkspaceSpaceKind.Browser:
+      case 'site':
         return t('archive.spaceBrowser')
     }
   }

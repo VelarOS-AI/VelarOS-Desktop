@@ -14,11 +14,11 @@
 import { useEffect } from 'react'
 
 import { isBlank, isNonBlankString,isNumber, Log, toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { AppLocale, UserActionCard } from '@velaros/core/types'
 
+import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import type { UseChatSessionActionsReturn } from '@hooks/chat/runtime/hooks/useChatSessionActions'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
@@ -282,7 +282,7 @@ export function useChatHandoffSuggestion({
     const actions = sessionActionsRef.current
     const folderId = actions.startNewFolder(source.kind)
     const projectRef =
-      source.space === WorkspaceSpaceKind.Project ? toNullable(source.rootPath?.trim()) : null
+      isRootBoundSpace(source.space) ? toNullable(source.rootPath?.trim()) : null
     const created = await actions.addWorkspaceToFolder(folderId, source.space, {
       projectRef,
     })

@@ -1,5 +1,7 @@
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
+import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
+
 export interface HistoryMessageRewindContext {
   hasWorkspaceCheckpoint: boolean
 }
@@ -20,7 +22,8 @@ export function resolveHistoryMessageRewindFileEffects(
 ): HistoryMessageRewindFileEffects {
   const space = session.space ?? WorkspaceSpaceKind.System
 
-  if (space !== WorkspaceSpaceKind.Project || !options?.restoreFiles) return {
+  // 文件级回退能力只属于绑定项目根的空间（binding=root，查 descriptor）。
+  if (!isRootBoundSpace(space) || !options?.restoreFiles) return {
       restoreCheckpoint: false,
       rollbackFileChanges: false,
     }

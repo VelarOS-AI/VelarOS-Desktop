@@ -7,9 +7,9 @@ import {
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros/core'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
+import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
 import {
   type ApprovalPort,
   defaultDenyApprovalPort,
@@ -423,19 +423,30 @@ class ToolContextBuilder {
       } satisfies ToolContext['runtime']
     }
     const getActiveWorkspaceSpace = () => args.codingSession.getActiveWorkspaceSpace()
-    const isBrowserModeActive = (): boolean =>
-      getActiveWorkspaceSpace() === WorkspaceSpaceKind.Browser &&
-      args.workspaceRootService.isBrowserModeActive(browserSessionId)
+    // 空间判定单源化（宪章 §2 + 声明式 space）：会话的**声明空间**是空间身份的唯一权威，
+    // 绑定语义查 SpaceDescriptor（root|site|none）；运行态信号（站点已绑定/项目根已挂载）只
+    // 回答「绑定实体是否就绪」的可用性问题，不再参与身份判定。历史上 `isBrowserModeActive`
+    // 是「声明 === Browser ∧ 站点已绑定」的合取——浏览器空间未绑站点的起始页会被判成非
+    // browser 身份，浏览器工具整族隐身且无法自举（绑站点本身需要 browser 工具），这就是
+    // 「声明空间 vs 运行态推断」双脑分裂的死锁病灶。
+    const getActiveSpaceBinding = () => getSpaceDescriptor(getActiveWorkspaceSpace()).binding
+    /** 空间身份（暴露层判定）：声明为站点绑定空间即 browser 身份，与站点是否已绑定无关。 */
+    const isBrowserModeActive = (): boolean => getActiveSpaceBinding() === 'site'
+    /** 运行态可用性：站点是否真的已绑定（驱动页面/站点上下文/快照等浏览器 API 面用）。 */
+    const isBrowserSiteBound = (): boolean =>
+      isBrowserModeActive() && args.workspaceRootService.isBrowserModeActive(browserSessionId)
     const getBrowserContext = () =>
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
+    /** 运行态可用性：声明为 root 绑定空间且已有活跃项目根（语义与旧合取逐字节一致）。 */
     const hasWorkspaceRoot = (): boolean =>
-      getActiveWorkspaceSpace() === WorkspaceSpaceKind.Project &&
+      getActiveSpaceBinding() === 'root' &&
       args.workspaceRootService.hasActiveProjectRoot(sessionId)
     // 当前空间派生的记忆作用域：project:<root> / site:<origin> / system（惰性读，反映当前浏览/根状态）。
+    // space 恒定传声明空间，browserModeActive 只是缺省回退信号——传运行态绑定值保持语义真实。
     const resolveMemoryScope = (): MemoryScopeId =>
       resolveActiveMemoryScope({
         space: getActiveWorkspaceSpace(),
-        browserModeActive: isBrowserModeActive(),
+        browserModeActive: isBrowserSiteBound(),
         browserSiteUrl: getBrowserContext()?.url,
         activeProjectRoot: args.workspaceRootService.getActiveRootPath(sessionId),
       })
@@ -474,7 +485,9 @@ class ToolContextBuilder {
       events: args.events,
       execution: toOptional(execution),
       getBrowserContext,
-      isBrowserModeActive,
+      // 浏览器 API 面（isActive/leaveSite/快照）消费的是「站点已绑定」的运行态可用性，
+      // 不是空间身份——行为与旧合取逐字节一致。
+      isBrowserModeActive: isBrowserSiteBound,
       workspaceRootService: args.workspaceRootService,
     })
     const system = this.systemContextHelper.buildSystem({
@@ -538,7 +551,8 @@ class ToolContextBuilder {
       list: () => [...runtimeEvidenceRecords],
     } satisfies ToolContext['runtimeEvidence']
     const getActiveContextWorkspaceRoot = (): Nullable<string> => {
-      if (getActiveWorkspaceSpace() !== WorkspaceSpaceKind.Project) return null
+      // root 绑定语义查声明空间 descriptor（宪章 §2 查表化）。
+      if (getActiveSpaceBinding() !== 'root') return null
 
       const rootPath = args.workspaceRootService.getActiveRootPath(sessionId)
       if (!isNonBlankString(rootPath)) return null
