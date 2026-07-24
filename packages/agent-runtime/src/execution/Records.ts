@@ -4,16 +4,12 @@ import { isArray, isBlank, isEmpty,isObject, isPresent, isString, toNullable, tr
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
-  AgentDelegationContract,
-  AgentRoleExpectedOutputKind,
-  AgentRoleId,
   ExecutionRecord,
   ExecutionTaskPlanStep,
   ExecutionTaskRecord,
   StreamTurnContextPayload,
   ToolExecutionPlanUpdate,
   UserActionCard,
-  WorkflowType,
 } from '@velaros/core/types'
 
 import { ExecutionPlanLedgerHelper } from './plan-ledger'
@@ -292,91 +288,6 @@ class ExecutionRecords {
       error: null,
       updatedAt: Date.now(),
     }))
-  }
-
-  /** 创建一个 delegated task，并把父任务的自执行步骤标记为已委派。 */
-  public createTask(
-    executionId: string,
-    input: {
-      kind?: 'delegated'
-      title: string
-      instruction: string
-      roleId: ExecutionTaskRecord['roleId']
-      workflowType?: LooseOptional<WorkflowType>
-      expectedOutput?: LooseOptional<AgentRoleExpectedOutputKind>
-      delegatedByRoleId?: LooseOptional<AgentRoleId>
-      delegation?: LooseOptional<AgentDelegationContract>
-      linkedPlanStepId?: LooseOptional<string>
-      parentTaskId?: LooseOptional<string>
-    }
-  ): ExecutionTaskRecord {
-    const execution = this.getExecution(executionId)
-    const now = Date.now()
-    const resolvedWorkflow = this.routingCoordinator.resolveFromDelegation(
-      input.roleId,
-      input.delegation
-    )
-    const task: ExecutionTaskRecord = {
-      id: this.generateTaskId(),
-      kind: input.kind ?? 'delegated',
-      title: input.title,
-      instruction: input.instruction,
-      roleId: input.roleId,
-      workflowType: input.workflowType ?? resolvedWorkflow.workflowType,
-      expectedOutput: input.expectedOutput ?? resolvedWorkflow.expectedOutput,
-      delegatedByRoleId: (toNullable(input.delegatedByRoleId)),
-      delegation: (toNullable(input.delegation)),
-      suggestedNextRoles: resolvedWorkflow.suggestedNextRoles,
-      executionPlan: resolvedWorkflow.executionPlan,
-      recommendedAction: null,
-      linkedPlanStepId: (toNullable(input.linkedPlanStepId)),
-      parentTaskId: input.parentTaskId ?? execution.currentTaskId,
-      status: 'pending',
-      createdAt: now,
-      updatedAt: now,
-      startedAt: null,
-      completedAt: null,
-      result: null,
-      error: null,
-    }
-    const hydratedTask = this.taskLedgerHelper.hydrateTaskWorkflow(task)
-    this.patchExecution(executionId, (current) => ({
-      ...current,
-      tasks: [...current.tasks, hydratedTask],
-      updatedAt: now,
-    }))
-    this.store.appendEvent(executionId, {
-      kind: 'task-created',
-      severity: 'info',
-      title: '任务已创建',
-      message: hydratedTask.title,
-      taskId: hydratedTask.id,
-      planStepId: hydratedTask.linkedPlanStepId,
-      payload: {
-        kind: hydratedTask.kind,
-        roleId: hydratedTask.roleId,
-        workflowType: hydratedTask.workflowType,
-        parentTaskId: hydratedTask.parentTaskId,
-      },
-    })
-    if (hydratedTask.parentTaskId) {
-      // 父任务如果有“自己执行”的步骤，创建子任务后认为该步骤已经被拆出去。
-      this.taskLedgerHelper.completeOwnSelfStep(executionId, hydratedTask.parentTaskId)
-    }
-    if (hydratedTask.parentTaskId && hydratedTask.linkedPlanStepId) {
-      // 子任务和父计划步骤绑定时，同步步骤状态为 delegated。
-      this.taskLedgerHelper.updatePlanStep(
-        executionId,
-        hydratedTask.parentTaskId,
-        hydratedTask.linkedPlanStepId,
-        {
-          status: 'delegated',
-          taskId: hydratedTask.id,
-        }
-      )
-    }
-    this.store.emitDebug(executionId)
-    return hydratedTask
   }
 
   /** 切换当前任务并标记任务 running。 */

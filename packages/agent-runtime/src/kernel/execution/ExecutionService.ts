@@ -4,7 +4,6 @@ import { isBlank,isEmpty, Log, toNullable } from '@velaros/core'
 import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
-  AgentRoleId,
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
@@ -30,7 +29,7 @@ import {
 import { ExecutionAgentEventFacade } from './ExecutionAgentEventFacade'
 import { ExecutionInteractionFacade } from './ExecutionInteractionFacade'
 import { type ExecutionAbortOptions, ExecutionStateFacade } from './ExecutionStateFacade'
-import { type ExecutionTaskCreateInput, ExecutionTaskFacade } from './ExecutionTaskFacade'
+import { ExecutionTaskFacade } from './ExecutionTaskFacade'
 import type {
   AuthGatePort,
   ExecutionCollaborationPort,
@@ -470,11 +469,6 @@ class ExecutionService {
     return this.records.getExecution(executionId)
   }
 
-  /** 创建委派/子任务记录，通常由工具或 team worker 调用。 */
-  public createTask(executionId: string, input: ExecutionTaskCreateInput): ExecutionTaskRecord {
-    return this.taskFacade.createTask(executionId, input)
-  }
-
   /** 标记任务开始。 */
   public startTask(executionId: string, taskId: string): void {
     this.taskFacade.startTask(executionId, taskId)
@@ -515,26 +509,6 @@ class ExecutionService {
   /** 根据当前任务解析执行建议。 */
   public getCurrentExecutionAdvice(executionId: string) {
     return this.taskFacade.getCurrentExecutionAdvice(executionId)
-  }
-
-  /** 校验当前角色是否允许委派到目标角色。 */
-  public validateDelegation(
-    executionId: string,
-    targetRoleId: AgentRoleId,
-    currentRoleId: Nullable<AgentRoleId>,
-    fallbackAllowedRoles: AgentRoleId[] = []
-  ): {
-    allowed: boolean
-    allowedNextRoles: AgentRoleId[]
-    selectedPlanStepId: Nullable<string>
-    reason: Nullable<string>
-  } {
-    return this.taskFacade.validateDelegation(
-      executionId,
-      targetRoleId,
-      currentRoleId,
-      fallbackAllowedRoles
-    )
   }
 
   /** 供外部 supervisor 调试：读取某个 source session 最近一次真实送入模型的 turn context。 */

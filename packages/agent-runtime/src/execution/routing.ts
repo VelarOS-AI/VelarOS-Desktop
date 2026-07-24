@@ -1,7 +1,4 @@
-import { isEmpty, toNullable } from '@velaros/core'
-import { getBuiltInNextRoles } from '@velaros/core/constants/agentRoles'
 import type {
-  AgentDelegationContract,
   AgentRoleExpectedOutputKind,
   AgentRoleId,
   AgentTurnRouteIdentity,
@@ -14,11 +11,7 @@ import type {
 } from '@velaros/core/types'
 
 import { ExecPlanState } from './plan-state'
-import type {
-  DelegationValidationResult,
-  ResolvedTaskRoute,
-  ValidateDelegationArgs,
-} from './routing-types'
+import type { ResolvedTaskRoute } from './routing-types'
 
 class ExecWorkflowRoute {
   constructor(private readonly planStateHelper = new ExecPlanState()) {}
@@ -36,25 +29,6 @@ class ExecWorkflowRoute {
       suggestedNextRoles: route.suggestedNextRoles,
       executionPlan: route.executionPlan,
     }
-  }
-
-  public resolveFromDelegation(
-    roleId: Nullable<AgentRoleId>,
-    delegation: LooseOptional<AgentDelegationContract>,
-  ): ResolvedTaskRoute {
-    if (delegation) {
-      const workflowType = this.resolveWorkflowTypeForRole(delegation.targetRoleId)
-      return {
-        workflowType,
-        expectedOutput: delegation.expectedOutput,
-        suggestedNextRoles: delegation.canDelegateFurther
-          ? this.resolveSuggestedNextRoles(delegation.targetRoleId, workflowType)
-          : [],
-        executionPlan: this.resolveExecutionPlan(delegation.targetRoleId, workflowType),
-      }
-    }
-
-    return this.resolveForRole(roleId, null)
   }
 
   public resolveForRole(
@@ -254,9 +228,8 @@ class ExecWorkflowRoute {
 /**
  * 执行路由协调器。
  *
- * 根据当前角色和 turn context/委派契约，决定本任务的 workflowType、期望产出、
- * 下游可委派角色以及默认执行计划。`validateDelegation` 会拒绝当前节点不允许的角色跳转，
- * 防止 agent 把任务任意派发给非授权角色。
+ * 根据当前角色和 turn context，决定本任务的 workflowType、期望产出、
+ * 下游建议角色以及默认执行计划。
  */
 class ExecRouting {
   private readonly planStateHelper: ExecPlanState
@@ -273,55 +246,6 @@ class ExecRouting {
 
   public resolveFromRouteIdentity(identity: AgentTurnRouteIdentity): ResolvedTaskRoute {
     return this.workflowRouteHelper.resolveFromRouteIdentity(identity)
-  }
-
-  public resolveFromDelegation(
-    roleId: Nullable<AgentRoleId>,
-    delegation: LooseOptional<AgentDelegationContract>,
-  ): ResolvedTaskRoute {
-    return this.workflowRouteHelper.resolveFromDelegation(roleId, delegation)
-  }
-
-  public validateDelegation(args: ValidateDelegationArgs): DelegationValidationResult {
-    const allowedNextRoles = this.resolveAllowedNextRoles(args.currentTask, args.currentRoleId)
-    const fallbackAllowedRoles = args.fallbackAllowedRoles ?? []
-    const effectiveAllowedRoles = !isEmpty(allowedNextRoles)
-      ? allowedNextRoles
-      : fallbackAllowedRoles
-
-    if (!effectiveAllowedRoles.includes(args.targetRoleId)) {
-      const ownerRoleLabel = args.currentRoleId ?? '当前节点'
-      return {
-        allowed: false,
-        allowedNextRoles: effectiveAllowedRoles,
-        selectedPlanStepId: null,
-        reason: `${ownerRoleLabel} 当前不能委派给 ${args.targetRoleId}。`,
-      }
-    }
-
-    const selectedPlanStepId = this.selectPlanStepId(args.currentTask, args.targetRoleId)
-    return {
-      allowed: true,
-      allowedNextRoles: effectiveAllowedRoles,
-      selectedPlanStepId,
-      reason: null,
-    }
-  }
-
-  public resolveAllowedNextRoles(
-    currentTask: ExecutionTaskRecord,
-    currentRoleId: Nullable<AgentRoleId>,
-  ): AgentRoleId[] {
-    if (currentTask.delegation && !currentTask.delegation.canDelegateFurther) return []
-
-    const taskSuggestedRoles = this.resolveActionableDelegationRoles(currentTask)
-    const roleAllowedRoles = currentRoleId ? getBuiltInNextRoles(currentRoleId) : []
-
-    if (!roleAllowedRoles.length) return [...taskSuggestedRoles]
-
-    if (isEmpty(taskSuggestedRoles)) return [...roleAllowedRoles]
-
-    return roleAllowedRoles.filter((roleId) => taskSuggestedRoles.includes(roleId))
   }
 
   public refreshExecutionPlan(plan: ExecutionTaskPlanStep[]): ExecutionTaskPlanStep[] {
@@ -342,34 +266,6 @@ class ExecRouting {
   public resolveExecutionAdvice(task: ExecutionTaskRecord): Nullable<ExecutionTaskExecutionAdvice> {
     return this.planStateHelper.resolveExecutionAdvice(task)
   }
-
-  private selectPlanStepId(
-    currentTask: ExecutionTaskRecord,
-    targetRoleId: AgentRoleId,
-  ): Nullable<string> {
-    const pendingStep = this.planStateHelper.refreshExecutionPlan(currentTask.executionPlan).find((step) =>
-      step.mode === 'delegated'
-      && step.roleId === targetRoleId
-      && step.status === 'pending'
-      && step.actionable
-    )
-
-    return (toNullable(pendingStep?.id))
-  }
-
-  private resolveActionableDelegationRoles(
-    currentTask: ExecutionTaskRecord,
-  ): AgentRoleId[] {
-    if (isEmpty(currentTask.executionPlan)) return currentTask.suggestedNextRoles
-
-    const actionableRoles = this.planStateHelper.refreshExecutionPlan(currentTask.executionPlan)
-      .filter((step) => step.mode === 'delegated' && step.actionable && step.status === 'pending')
-      .map((step) => step.roleId)
-
-    return !isEmpty(actionableRoles)
-      ? actionableRoles
-      : currentTask.suggestedNextRoles
-  }
 }
 
 function resolveTurnRouteIdentity(
@@ -383,7 +279,6 @@ function resolveTurnRouteIdentity(
 }
 
 export {
-  type DelegationValidationResult,
   ExecRouting,
   ExecRouting as ExecutionRoutingCoordinator,
   ExecWorkflowRoute as ExecutionWorkflowRouteHelper,

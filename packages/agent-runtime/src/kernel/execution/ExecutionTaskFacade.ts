@@ -1,41 +1,16 @@
 import type {
-  AgentDelegationContract,
-  AgentRoleExpectedOutputKind,
-  AgentRoleId,
   ExecutionTaskRecord,
   ToolExecutionPlanUpdate,
-  WorkflowType,
 } from '@velaros/core/types'
 
 import type { ExecutionRecords, ExecutionRoutingCoordinator } from '../../execution'
 
-interface ExecutionTaskCreateInput {
-  kind?: 'delegated'
-  title: string
-  instruction: string
-  roleId: ExecutionTaskRecord['roleId']
-  workflowType?: LooseOptional<WorkflowType>
-  expectedOutput?: LooseOptional<AgentRoleExpectedOutputKind>
-  delegatedByRoleId?: LooseOptional<AgentRoleId>
-  delegation?: LooseOptional<AgentDelegationContract>
-  linkedPlanStepId?: LooseOptional<string>
-  parentTaskId?: LooseOptional<string>
-}
-
-/** 围绕 execution 聚合任务、计划更新与 role 委派校验。 */
+/** 围绕 execution 聚合任务、计划更新与执行建议。 */
 class ExecutionTaskFacade {
   constructor(
     private readonly records: ExecutionRecords,
     private readonly routingCoordinator: ExecutionRoutingCoordinator
   ) {}
-
-  /** 创建 delegated 子任务并写入 execution.tasks。 */
-  public createTask(
-    executionId: string,
-    input: ExecutionTaskCreateInput
-  ): ExecutionTaskRecord {
-    return this.records.createTask(executionId, input)
-  }
 
   public startTask(executionId: string, taskId: string): void {
     this.records.startTask(executionId, taskId)
@@ -76,27 +51,6 @@ class ExecutionTaskFacade {
   public getCurrentExecutionAdvice(executionId: string) {
     return this.routingCoordinator.resolveExecutionAdvice(this.getCurrentTask(executionId))
   }
-
-  /** 校验 targetRoleId 是否允许从 currentRoleId 委派，返回 plan step 绑定信息。 */
-  public validateDelegation(
-    executionId: string,
-    targetRoleId: AgentRoleId,
-    currentRoleId: Nullable<AgentRoleId>,
-    fallbackAllowedRoles: AgentRoleId[] = []
-  ): {
-    allowed: boolean
-    allowedNextRoles: AgentRoleId[]
-    selectedPlanStepId: Nullable<string>
-    reason: Nullable<string>
-  } {
-    return this.routingCoordinator.validateDelegation({
-      currentTask: this.getCurrentTask(executionId),
-      currentRoleId,
-      targetRoleId,
-      fallbackAllowedRoles,
-    })
-  }
 }
 
 export { ExecutionTaskFacade }
-export type { ExecutionTaskCreateInput }

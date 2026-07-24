@@ -16,7 +16,6 @@ import type { RunProfileId, RunProfileSelectionId } from './runProfile'
 import type { SessionLineageContext } from './storage'
 import type { SubAgentTaskResult } from './subAgentTask'
 import type {
-  AgentDelegationContract,
   AgentRoleExpectedOutputKind,
   AgentRoleId,
   AppLocale,
@@ -455,18 +454,6 @@ export interface ToolExecutionApi {
     options?: ToolConfirmationDecisionOptions
   ) => Promise<ApprovalDecision>
   awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
-  createTask: (input: {
-    kind?: 'delegated'
-    title: string
-    instruction: string
-    roleId: Nullable<AgentRoleId>
-    workflowType?: LooseOptional<WorkflowType>
-    expectedOutput?: LooseOptional<AgentRoleExpectedOutputKind>
-    delegatedByRoleId?: LooseOptional<AgentRoleId>
-    delegation?: LooseOptional<AgentDelegationContract>
-    linkedPlanStepId?: LooseOptional<string>
-    parentTaskId?: LooseOptional<string>
-  }) => ExecutionTaskRecord
   startTask: (taskId: string) => void
   completeTask: (taskId: string, result?: LooseOptional<string>) => void
   failTask: (taskId: string, error: string) => void
@@ -476,16 +463,6 @@ export interface ToolExecutionApi {
   updateCurrentPlan: (input: ToolExecutionPlanUpdate) => ExecutionTaskPlanStep[]
   getCurrentRecommendedAction: () => ExecutionTaskRecord['recommendedAction']
   getCurrentExecutionAdvice: () => Nullable<ExecutionTaskExecutionAdvice>
-  validateDelegation: (
-    targetRoleId: AgentRoleId,
-    currentRoleId: Nullable<AgentRoleId>,
-    fallbackAllowedRoles?: AgentRoleId[]
-  ) => {
-    allowed: boolean
-    allowedNextRoles: AgentRoleId[]
-    selectedPlanStepId: Nullable<string>
-    reason: Nullable<string>
-  }
 }
 
 export type BrowserActionPolicyDefault = 'allow' | 'deny'

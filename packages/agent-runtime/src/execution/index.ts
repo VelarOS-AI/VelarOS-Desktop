@@ -34,9 +34,7 @@ export {
   ExecutionWorkflowRouteHelper as ExecWorkflowRoute,
 } from './routing'
 export type {
-  DelegationValidationResult,
   ResolvedTaskRoute,
-  ValidateDelegationArgs,
 } from './routing-types'
 export { SourceSessionGuard as ExecSessionGuard, SourceSessionGuard } from './SessionGuard'
 export { ExecutionStateMachine as ExecStateMachine, ExecutionStateMachine } from './state-machine'

@@ -1,5 +1,4 @@
 import type {
-  AgentRoleId,
   ExecutionRecord,
   ExecutionTaskRecord,
   ToolExecutionApi,
@@ -19,10 +18,6 @@ interface ToolExecutionApiHost {
     executionId: string,
     ...args: Parameters<ToolExecutionApi['awaitUserInput']>
   ) => ReturnType<ToolExecutionApi['awaitUserInput']>
-  createTask: (
-    executionId: string,
-    input: Parameters<ToolExecutionApi['createTask']>[0]
-  ) => ExecutionTaskRecord
   startTask: (executionId: string, taskId: string) => void
   completeTask: (executionId: string, taskId: string, result?: LooseOptional<string>) => void
   failTask: (executionId: string, taskId: string, error: string) => void
@@ -39,12 +34,6 @@ interface ToolExecutionApiHost {
   getCurrentExecutionAdvice: (
     executionId: string
   ) => ReturnType<ToolExecutionApi['getCurrentExecutionAdvice']>
-  validateDelegation: (
-    executionId: string,
-    targetRoleId: AgentRoleId,
-    currentRoleId: Nullable<AgentRoleId>,
-    fallbackAllowedRoles?: AgentRoleId[]
-  ) => ReturnType<ToolExecutionApi['validateDelegation']>
 }
 
 /** 将公开执行域方法绑定到当前执行，供工具调用。 */
@@ -60,7 +49,6 @@ function createToolExecutionApi(
       host.awaitConfirmationDecision(execution.id, message, abortSignal, options),
     awaitUserInput: (question, abortSignal) =>
       host.awaitUserInput(execution.id, question, abortSignal),
-    createTask: (input) => host.createTask(execution.id, input),
     startTask: (taskId) => host.startTask(execution.id, taskId),
     completeTask: (taskId, result) => host.completeTask(execution.id, taskId, result),
     failTask: (taskId, error) => host.failTask(execution.id, taskId, error),
@@ -70,8 +58,6 @@ function createToolExecutionApi(
     updateCurrentPlan: (input) => host.updateCurrentPlan(execution.id, input),
     getCurrentRecommendedAction: () => host.getCurrentRecommendedAction(execution.id),
     getCurrentExecutionAdvice: () => host.getCurrentExecutionAdvice(execution.id),
-    validateDelegation: (targetRoleId, currentRoleId, fallbackAllowedRoles) =>
-      host.validateDelegation(execution.id, targetRoleId, currentRoleId, fallbackAllowedRoles),
   }
 }
 
