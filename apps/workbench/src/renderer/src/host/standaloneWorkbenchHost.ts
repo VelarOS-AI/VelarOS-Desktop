@@ -8,10 +8,18 @@ import type { WorkbenchFsCallResult } from '../../../shared/workbenchFs'
  * 独立 Workbench 应用的宿主适配器（逐动词实装中）。
  *
  * Desktop 用 `installDesktopWorkbenchHost` 把 Workbench 产品端口接到 renderer IPC；独立应用
- * 逐动词把端口接到自建 main 服务（经 `window.velarosWorkbenchFs` 桥）。已实装：目录列表 /
- * 读文件（片0）+ 写族七动词 / 双搜索 / 一次性命令运行（含流式输出订阅）/ 本地历史读
- * （片1）。其余 Kernel 调用仍返回「尚未连接」错误、事件订阅为 no-op；kernel 依赖动词
- * （AI 补全 / AI 索引 / chat / flagged tasks）待 kernel-protocol 客户端接入。
+ * 逐动词把端口接到自建 main 服务（经 `window.velarosWorkbenchFs` / `window.velarosWorkbenchLanguage`
+ * 桥）。已实装：目录列表 / 读文件（片0）+ 写族七动词 / 双搜索 / 一次性命令运行（含流式输出
+ * 订阅）/ 本地历史读（片1）+ 11 个语言服务动词（定义 / 补全 / 诊断 / 重命名 / hover / 引用 /
+ * 签名帮助 / 格式化 / 文档符号 / 文档高亮 / inlay，由 main 的语言服务 worker 托管 tsserver，片3）。
+ *
+ * 仍为「尚未连接」/ no-op 的动词按依赖归档：
+ * - AI 补全（getWorkbenchInlineCompletion）/ AI 索引 / chat / flagged tasks — 依赖 model-runtime
+ *   与 kernel-protocol 客户端，待 kernel 接入。
+ * - 编辑器命令桥（onWorkbenchEditorCommand / acknowledge…）— 死件：独立应用无内嵌 agent，
+ *   没有命令源，不复活。
+ * - 语法按需下载（list/install/onChanged LanguageGrammar）— 依赖 Releases 产物基建与特权协议
+ *   注册，留片6；JS/TS/HTML/CSS 高亮内置，不受影响。
  */
 const StandaloneKernelNotConnectedMessage =
   'Standalone Workbench kernel is not connected yet (Phase 3 stub host).'
@@ -63,17 +71,28 @@ const standaloneWorkbenchHost: WorkbenchHost = {
         toHostResult(await window.velarosWorkbenchFs.searchEntries(request)),
       searchWorkbenchContent: async (request) =>
         toHostResult(await window.velarosWorkbenchFs.searchContent(request)),
-      getWorkbenchLanguageServiceDefinition: () => notConnected(),
-      getWorkbenchLanguageServiceCompletions: () => notConnected(),
-      getWorkbenchLanguageServiceDiagnostics: () => notConnected(),
-      getWorkbenchLanguageServiceRename: () => notConnected(),
-      getWorkbenchLanguageServiceHover: () => notConnected(),
-      getWorkbenchLanguageServiceReferences: () => notConnected(),
-      getWorkbenchLanguageServiceSignatureHelp: () => notConnected(),
-      getWorkbenchLanguageServiceFormat: () => notConnected(),
-      getWorkbenchLanguageServiceDocumentSymbols: () => notConnected(),
-      getWorkbenchLanguageServiceDocumentHighlights: () => notConnected(),
-      getWorkbenchLanguageServiceInlayHints: () => notConnected(),
+      getWorkbenchLanguageServiceDefinition: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getDefinition(request)),
+      getWorkbenchLanguageServiceCompletions: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getCompletions(request)),
+      getWorkbenchLanguageServiceDiagnostics: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getDiagnostics(request)),
+      getWorkbenchLanguageServiceRename: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getRename(request)),
+      getWorkbenchLanguageServiceHover: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getHover(request)),
+      getWorkbenchLanguageServiceReferences: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getReferences(request)),
+      getWorkbenchLanguageServiceSignatureHelp: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getSignatureHelp(request)),
+      getWorkbenchLanguageServiceFormat: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getFormat(request)),
+      getWorkbenchLanguageServiceDocumentSymbols: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getDocumentSymbols(request)),
+      getWorkbenchLanguageServiceDocumentHighlights: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getDocumentHighlights(request)),
+      getWorkbenchLanguageServiceInlayHints: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.getInlayHints(request)),
       runWorkbenchCommand: async (request) =>
         toHostResult(await window.velarosWorkbenchFs.runCommand(request)),
       onWorkbenchRunCommandOutput: (listener) =>

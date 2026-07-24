@@ -12,6 +12,10 @@ import {
   WorkbenchProjectHubChannels,
 } from '../shared/projectHub'
 import { type WorkbenchFsBridge, WorkbenchFsChannels } from '../shared/workbenchFs'
+import {
+  type WorkbenchLanguageBridge,
+  WorkbenchLanguageChannels,
+} from '../shared/workbenchLanguage'
 
 const projectHubBridge: WorkbenchProjectHubBridge = {
   getState: () => ipcRenderer.invoke(WorkbenchProjectHubChannels.getState),
@@ -49,8 +53,26 @@ const fsBridge: WorkbenchFsBridge = {
   onRunCommandOutput: (listener) => subscribe(WorkbenchFsChannels.runCommandOutput, listener),
 }
 
+const languageBridge: WorkbenchLanguageBridge = {
+  getDefinition: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.definition, request),
+  getCompletions: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.completions, request),
+  getDiagnostics: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.diagnostics, request),
+  getRename: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.rename, request),
+  getHover: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.hover, request),
+  getReferences: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.references, request),
+  getSignatureHelp: (request) =>
+    ipcRenderer.invoke(WorkbenchLanguageChannels.signatureHelp, request),
+  getFormat: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.format, request),
+  getDocumentSymbols: (request) =>
+    ipcRenderer.invoke(WorkbenchLanguageChannels.documentSymbols, request),
+  getDocumentHighlights: (request) =>
+    ipcRenderer.invoke(WorkbenchLanguageChannels.documentHighlights, request),
+  getInlayHints: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.inlayHints, request),
+}
+
 contextBridge.exposeInMainWorld('velarosWorkbenchProjectHub', projectHubBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchFs', fsBridge)
+contextBridge.exposeInMainWorld('velarosWorkbenchLanguage', languageBridge)
 
 function subscribe<TPayload>(
   channel: string,

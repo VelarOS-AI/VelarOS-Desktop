@@ -31,8 +31,27 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: resolve(appDir, 'src/main/index.ts'),
+        // 语言服务 worker 是第二入口：tsserver 建图/诊断耗时数秒，必须离开主线程，
+        // 主进程 client 以 `new Worker(resolve(__dirname, 'workbench-language-worker.js'))`
+        // 拉起同目录产物。typescript / vscode-* 经 package.json dependencies 外置（运行时
+        // 从根 node_modules 解析），不打进 bundle。
+        input: {
+          index: resolve(appDir, 'src/main/index.ts'),
+          'workbench-language-worker': resolve(
+            appDir,
+            'src/main/workspace/language/LanguageServiceWorker.ts'
+          ),
+        },
       },
+    },
+    resolve: {
+      // @velaros/workbench 走本仓源码（避免命中 stale dist），与 renderer 同判；
+      // @velaros/core 仍经 node_modules dist 解析并打进 bundle（与 main 既有行为一致）。
+      extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
+      alias: [
+        { find: /^@velaros\/workbench$/, replacement: pkg('workbench/src/index.ts') },
+        { find: /^@velaros\/workbench\/(.+)$/, replacement: pkg('workbench/src/$1') },
+      ],
     },
   },
   preload: {

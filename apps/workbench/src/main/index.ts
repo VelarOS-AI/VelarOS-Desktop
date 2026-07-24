@@ -5,6 +5,8 @@ import { app, BrowserWindow } from 'electron'
 import { WorkbenchProjectHub } from './projects/ProjectHub'
 import { registerProjectHubIpc } from './projects/ProjectHubIpc'
 import { installProjectHubMenu } from './projects/ProjectHubMenu'
+import { WorkbenchLanguageServiceWorkerClient } from './workspace/language/LanguageServiceWorkerClient'
+import { registerWorkbenchLanguageServiceIpc } from './workspace/language/WorkbenchLanguageServiceIpc'
 import { createWorkbenchAppParts } from './workspace/Parts'
 import { registerWorkbenchFsIpc } from './workspace/WorkbenchFsIpc'
 import { WorkbenchProjectFileSystem } from './workspace/WorkbenchProjectFileSystem'
@@ -73,11 +75,38 @@ function createWorkbenchWindow(hub: WorkbenchProjectHub): void {
   }
 }
 
+/**
+ * 语言服务 worker 的生命周期跟项目根：项目切换/关闭时释放上一根的 tsserver 建图缓存。
+ * worker 惰性拉起（首个语言请求时），未起时 `invalidateProject` 为 no-op。
+ */
+function installLanguageServiceProjectLifecycle(
+  hub: WorkbenchProjectHub,
+  client: WorkbenchLanguageServiceWorkerClient
+): void {
+  let activeProjectRoot = hub.getState().currentProject?.path ?? null
+
+  hub.onStateChanged((state) => {
+    const nextProjectRoot = state.currentProject?.path ?? null
+    if (nextProjectRoot === activeProjectRoot) return
+
+    if (activeProjectRoot) void client.invalidateProject({ projectRoot: activeProjectRoot })
+    activeProjectRoot = nextProjectRoot
+  })
+}
+
 void app.whenReady().then(() => {
   const dataRootDir = resolveWorkbenchDataRootDir()
   const hub = new WorkbenchProjectHub(dataRootDir)
   registerProjectHubIpc(hub)
   registerWorkbenchFsIpc(new WorkbenchProjectFileSystem(), createWorkbenchAppParts(dataRootDir))
+
+  const languageServiceClient = new WorkbenchLanguageServiceWorkerClient()
+  registerWorkbenchLanguageServiceIpc(languageServiceClient)
+  installLanguageServiceProjectLifecycle(hub, languageServiceClient)
+  app.on('before-quit', () => {
+    void languageServiceClient.dispose()
+  })
+
   installProjectHubMenu(hub)
   createWorkbenchWindow(hub)
 

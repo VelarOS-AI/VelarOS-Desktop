@@ -7,7 +7,6 @@
  */
 import { ipcMain } from 'electron'
 
-import { AppError, type ErrorCode } from '@velaros/core/error'
 import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -24,8 +23,17 @@ import type {
   WorkbenchSearchEntriesRequest,
 } from '@velaros/core/types'
 
-import { type WorkbenchFsCallResult, WorkbenchFsChannels } from '../../shared/workbenchFs'
+import { WorkbenchFsChannels } from '../../shared/workbenchFs'
 
+import {
+  callWithEnvelope,
+  callWithEnvelopeSync,
+  hasStringFields,
+  invalidRequest,
+  optionalBoolean,
+  optionalNumber,
+  optionalString,
+} from './ipcBoundary'
 import type { WorkbenchAppParts } from './Parts'
 import type { WorkbenchProjectFileSystem } from './WorkbenchProjectFileSystem'
 
@@ -163,34 +171,6 @@ export function registerWorkbenchFsIpc(
       })
     })
   )
-}
-
-function invalidRequest(): never {
-  throw new AppError('VALIDATION', '无效的工作区请求。')
-}
-
-async function callWithEnvelope<TValue>(
-  call: () => Promise<TValue>
-): Promise<WorkbenchFsCallResult<TValue>> {
-  try {
-    return { ok: true, value: await call() }
-  } catch (error) {
-    return toFailureEnvelope(error)
-  }
-}
-
-function callWithEnvelopeSync<TValue>(call: () => TValue): WorkbenchFsCallResult<TValue> {
-  try {
-    return { ok: true, value: call() }
-  } catch (error) {
-    return toFailureEnvelope(error)
-  }
-}
-
-function toFailureEnvelope(error: unknown): { ok: false; message: string; code?: ErrorCode } {
-  if (error instanceof AppError) return { ok: false, message: error.message, code: error.code }
-
-  return { ok: false, message: error instanceof Error ? error.message : String(error) }
 }
 
 function parseListDirectoryRequest(input: unknown): Nullable<WorkbenchListDirectoryRequest> {
@@ -341,27 +321,4 @@ function parseRunCommandRequest(input: unknown): Nullable<WorkbenchRunCommandReq
     ...optionalNumber(input, 'timeoutMs'),
     ...optionalNumber(input, 'maxOutputChars'),
   }
-}
-
-function hasStringFields(
-  input: unknown,
-  fields: string[]
-): input is Record<string, unknown> {
-  return isRecord(input) && fields.every((field) => typeof input[field] === 'string')
-}
-
-function optionalString(input: Record<string, unknown>, field: string): Record<string, string> {
-  return typeof input[field] === 'string' ? { [field]: input[field] } : {}
-}
-
-function optionalNumber(input: Record<string, unknown>, field: string): Record<string, number> {
-  return typeof input[field] === 'number' ? { [field]: input[field] } : {}
-}
-
-function optionalBoolean(input: Record<string, unknown>, field: string): Record<string, boolean> {
-  return typeof input[field] === 'boolean' ? { [field]: input[field] } : {}
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
