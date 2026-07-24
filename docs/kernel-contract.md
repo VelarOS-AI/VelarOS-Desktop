@@ -146,7 +146,12 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 会话模型落）②190 分派点改查表（noEnumDispatchRegression 棘轮分批）③注册轴开放（browser
 空间由浏览器能力包贡献，随 mod-loader 批）。
 
-**通用聊天框（2026-07-24 用户裁决）**：composer 做成 conversation-ui 的可移植原子——功能全面
+**Workbench 独立 IDE 化（2026-07-25 用户裁决）**：desktop **不再保留 workbench 工作台页面**
+（/workbench 平级页整体摘除；聊天页内嵌编辑器按聊天页组成部分另论）；workbench 自建
+**起手页**（VS Code / IDEA 式欢迎页：新建项目 / 打开项目 / 最近项目），以 apps/workbench
+独立应用为主体**做成真正的 IDE 产品**——这是 velaros-workbench 拆仓的先导形态。desktop 侧
+依赖 workbench 页面的链路（hook workbench 窗口先行 / 侧边栏入口 / 定时任务投递面）随摘除
+逐一改判去向（迁独立 app 或退役），摘除前先做依赖侦察。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
