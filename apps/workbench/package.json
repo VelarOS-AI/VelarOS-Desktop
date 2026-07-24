@@ -11,6 +11,9 @@
     "preview": "electron-vite preview"
   },
   "dependencies": {
-    "execa": "^9.6.1"
+    "ahooks": "^3.9.7",
+    "execa": "^9.6.1",
+    "react-arborist": "^3.5.0",
+    "sonner": "^2.0.7"
   }
 }

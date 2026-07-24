@@ -1,25 +1,32 @@
 import { type ReactElement, useEffect, useState } from 'react'
 
-import { WorkbenchProductRuntimeProvider } from '@velaros/workbench/composition'
+import {
+  WorkbenchChatProvider,
+  WorkbenchProductRuntimeProvider,
+} from '@velaros/workbench/composition'
 import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
-import { standaloneWorkbenchLocalization } from './host/standaloneWorkbenchLocalization'
 import { standaloneWorkbenchProductRuntimeValue } from './host/standaloneWorkbenchProductRuntime'
+import { useStandaloneWorkbenchLocalization } from './i18n/useStandaloneWorkbenchLocalization'
 import { useProjectHubState } from './projectHub/useProjectHubState'
 import { NewProjectDialog } from './welcome/NewProjectDialog'
 import { WorkbenchWelcomePage } from './welcome/WorkbenchWelcomePage'
+import { standaloneWorkbenchChatAdapter } from './workbench/runtime/standaloneWorkbenchChatAdapter'
+import { WorkbenchMessageHost } from './workbench/runtime/workbenchMessageHost'
 import { WorkbenchWorkspaceShell } from './workspace/WorkbenchWorkspaceShell'
 
 /**
  * 独立 Workbench 应用的产品壳：起手页 ↔ 工作台按项目状态切换。
  *
- * 无项目 = 起手页（新建 / 打开 / 最近项目）；打开项目 = 工作台外框（IDE surface 随
- * `packages/workbench` 产品件物理迁移批装入）。项目状态唯一权威在 main 侧项目枢纽，
- * 这里只投影；新建项目对话框挂在顶层，起手页按钮与应用菜单「新建项目…」共用。
+ * 无项目 = 起手页（新建 / 打开 / 最近项目）；打开项目 = 完整工作台（文件树 + 编辑器纵切）。
+ * 项目状态唯一权威在 main 侧项目枢纽，这里只投影。三层 Provider：本地化（应用自持语言包）、
+ * 产品运行时（中性默认值）、chat 装配（Phase 3 前为 inert 适配器——页面 model 无条件消费
+ * chat 投影，必须有 Provider 兜底）。
  */
 export function StandaloneWorkbenchApp(): ReactElement {
   const { state, ready } = useProjectHubState()
   const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false)
+  const localization = useStandaloneWorkbenchLocalization()
 
   useEffect(
     () =>
@@ -32,17 +39,20 @@ export function StandaloneWorkbenchApp(): ReactElement {
   if (!ready) return <></>
 
   return (
-    <WorkbenchLocalizationProvider value={standaloneWorkbenchLocalization}>
+    <WorkbenchLocalizationProvider value={localization}>
       <WorkbenchProductRuntimeProvider value={standaloneWorkbenchProductRuntimeValue}>
-        {state.currentProject ? (
-          <WorkbenchWorkspaceShell project={state.currentProject} />
-        ) : (
-          <WorkbenchWelcomePage
-            state={state}
-            onNewProject={() => setNewProjectDialogOpen(true)}
-          />
-        )}
-        <NewProjectDialog open={newProjectDialogOpen} onOpenChange={setNewProjectDialogOpen} />
+        <WorkbenchChatProvider adapter={standaloneWorkbenchChatAdapter}>
+          {state.currentProject ? (
+            <WorkbenchWorkspaceShell project={state.currentProject} />
+          ) : (
+            <WorkbenchWelcomePage
+              state={state}
+              onNewProject={() => setNewProjectDialogOpen(true)}
+            />
+          )}
+          <NewProjectDialog open={newProjectDialogOpen} onOpenChange={setNewProjectDialogOpen} />
+          <WorkbenchMessageHost />
+        </WorkbenchChatProvider>
       </WorkbenchProductRuntimeProvider>
     </WorkbenchLocalizationProvider>
   )

@@ -59,6 +59,14 @@ export default defineConfig({
         ],
       },
     },
+    css: {
+      modules: {
+        // Workbench 页样式按 surface 拆成多个 module.css 段（styles/workbenchPageStyles.ts），
+        // 跨段选择器（主题块引用编辑器/文件树类）要求所有段产出同一类名——固定 local 名,
+        // 不用默认哈希（哈希按文件隔离,会打断跨段级联）。
+        generateScopedName: 'wb_[local]',
+      },
+    },
     resolve: {
       extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
       alias: [
