@@ -1,6 +1,6 @@
 # 新手引导（Onboarding Tour）
 
-> 静态气泡引导 + AI 动态引导的展示基元。代码在 `src/renderer/src/features/onboarding/`。
+> 静态气泡引导 + AI 动态引导的展示基元。代码在 `apps/desktop/src/renderer/src/features/onboarding/`。
 > AI 动态引导的整体架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md)。
 
 ## 结构

@@ -96,7 +96,7 @@
 
 这一版同时冻结了第一套正式工程规则，并已经在代码里落地：
 
-- `src/main/**` 下非 `index.*` 文件统一使用 `PascalCase`
+- `apps/desktop/src/main/**` 下非 `index.*` 文件统一使用 `PascalCase`
 - 主进程核心模块优先使用 `class`
 - 默认使用构造注入，不依赖隐式单例和惰性 `getXxx()` 工厂
 - `bootstrap / services / domain / storage / tools` 职责分层明确

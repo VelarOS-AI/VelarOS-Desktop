@@ -78,7 +78,7 @@
 
 ### `styles/**` 子目录的 `@reference` 路径
 - **现象**：`Can't resolve '../index.css'` 构建报错
-- **根因**：CSS Modules 已按 `components`、`features`、`pages`、`ui` 分目录归档，`@reference` 必须按文件深度回到 `src/renderer/src/index.css`
+- **根因**：CSS Modules 已按 `components`、`features`、`pages`、`ui` 分目录归档，`@reference` 必须按文件深度回到 `apps/desktop/src/renderer/src/index.css`
 - **解决**：移动样式文件时同步更新首行 `@reference`，例如 `styles/ui/*.module.css` 用 `../../index.css`，`styles/components/chat/conversation/*.module.css` 用 `../../../../index.css`
 
 ---

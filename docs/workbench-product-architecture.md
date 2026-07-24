@@ -33,10 +33,10 @@ Workbench 不得分别直接打开同一份 Kernel 数据库，也不得复制�
 
 - `packages/workbench/**`：Workbench 的独立项目边界、构建配置和公开 contracts；领域模型、产品控制器
   与产品 UI 将按依赖方向继续迁入这里。
-- `src/renderer/src/features/workbench/**`：迁移中的 Workbench 产品交互、编辑器、文件树、Git、终端、
+- `apps/desktop/src/renderer/src/features/workbench/**`：迁移中的 Workbench 产品交互、编辑器、文件树、Git、终端、
   代码图谱和项目体验；兼容入口最终删除。
 - 产品代码只访问 `@velaros/workbench/host` 暴露的语义端口，不直接 import `@/ipc`。
-- 当前端口的 Desktop 实现位于 `src/renderer/src/runtime/workbench/**`；该适配器属于 Desktop，
+- 当前端口的 Desktop 实现位于 `apps/desktop/src/renderer/src/runtime/workbench/**`；该适配器属于 Desktop，
   不属于 Workbench 产品代码。
 
 ### Kernel 与宿主
@@ -51,7 +51,7 @@ Workbench 不得分别直接打开同一份 Kernel 数据库，也不得复制�
 - `WorkbenchChatProvider`：把宿主 Chat runtime 投影为项目会话、会话列表、产品动作和宿主渲染的
   Session Surface；Workbench 不读取 Desktop chat store、Agent Surface 或 Composer 私有类型。
 - `@velaros/browser-composition`：定义受控浏览器的 active/page/activation token 与宿主渲染协议；
-  Desktop stage、WebView 和 Browser controller 只存在于 `src/renderer/src/runtime/browser/**`。
+  Desktop stage、WebView 和 Browser controller 只存在于 `apps/desktop/src/renderer/src/runtime/browser/**`。
 - chat/browser 等高频响应式状态使用显式组合 Provider，不塞入 `WorkbenchHost` 全局单例。
 - 新的 Workbench 功能不得绕过端口直接调用 Desktop main service、renderer store 或裸 IPC。
 
@@ -98,7 +98,7 @@ Workbench 不得分别直接打开同一份 Kernel 数据库，也不得复制�
 
 ## 分仓完成标准
 
-- Workbench 产品源码不存在 `src/main/**`、Desktop renderer store、Desktop 页面或裸 IPC import。
+- Workbench 产品源码不存在 `apps/desktop/src/main/**`、Desktop renderer store、Desktop 页面或裸 IPC import。
 - 删除 Desktop 内的 Workbench 产品代码后，Desktop 仍能构建并使用 Kernel。
 - Workbench 可以连接测试 Kernel，创建项目会话、运行 execution、处理审批并恢复状态。
 - Desktop 与 Workbench 同时运行时，共享会话、记忆和权限状态由 Kernel 串行化，不直接共享数据库句柄。

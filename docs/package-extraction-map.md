@@ -1,7 +1,7 @@
 # VelarOS 包抽取地图（Package Extraction Map）
 
 > **地位声明**：本文是「全仓价值代码怎么重构成新包入库、按什么顺序抽、每包 intake 扫到什么标准」的执行落地图，
-> 由四路价值普查（src/main 执行心脏 / src/main 服务环 / src/renderer 聊天渲染域 / 既有 packages 九条法体检）
+> 由四路价值普查（apps/desktop/src/main 执行心脏 / apps/desktop/src/main 服务环 / apps/desktop/src/renderer 聊天渲染域 / 既有 packages 九条法体检）
 > 汇总而成。它把 [kernel-contract.md](./kernel-contract.md) §14「抽取即清扫」主策略从原则落成**包清单 + 分批工单 +
 > 每包 intake 范围**。任何并行实例在「某代码归哪个包、先抽哪个、intake 要扫到哪」发生分歧时以本文为准；本文未
 > 覆盖的新归属须先并入本文再落地。
@@ -19,10 +19,10 @@
 **判据速记**：价值单元 = 职责一句话说清的连贯域 → 重构入包；胶水 = Electron 装配 / transport 绑定 / 窗口管理 →
 留 `src/`（终态即 apps/desktop 参考产品）；污染 = 非价值非必要胶水 → 零清扫、随壳摘除或即删。
 
-**决定性结构判断**（普查一实锤）：`src/main` 三大执行目录**不是「待抽取的核」**——核（执行原语：ExecutionStore /
+**决定性结构判断**（普查一实锤）：`apps/desktop/src/main` 三大执行目录**不是「待抽取的核」**——核（执行原语：ExecutionStore /
 Records / Interactions / StateMachine / KernelSessionController / StreamLoop / ToolRegistryHelper /
 SubAgentSessionStore / ContextAttentionSessionRegistry）**已在 `packages/agent-runtime`（零 Electron，215 文件已验证）**。
-`src/main` 的 agent/ + execution/ + tools/ + chat 协调件是**宿主组装层**——把 kernel 原语接到 Desktop 具体服务。
+`apps/desktop/src/main` 的 agent/ + execution/ + tools/ + chat 协调件是**宿主组装层**——把 kernel 原语接到 Desktop 具体服务。
 因此约九成价值单元的归宿 = **并入 `@velaros/kernel`（agent-runtime 改名）的 Ring 1 官方模块**，而非从零起净新包；
 真正的净新包集中在协议 / 数据基座 / host 命令面 / 工具库 / 渲染门面 / 记忆派生层。
 
@@ -33,7 +33,7 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 
 | 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
 |---|---|---|---|---|---|
-| **`@velaros/kernel`** | agent 循环 + 六动词会话控制 + 执行三件套 + 上下文治理，多 host 消费的执行/会话两层栈组合包 | `agent-runtime` **改名** + 吸收 src/main 执行心脏九装配件 | core / model-runtime / kernel-protocol / workspace / memory(仅三端口) | 无 | 既有·改名+吸收 |
+| **`@velaros/kernel`** | agent 循环 + 六动词会话控制 + 执行三件套 + 上下文治理，多 host 消费的执行/会话两层栈组合包 | `agent-runtime` **改名** + 吸收 apps/desktop/src/main 执行心脏九装配件 | core / model-runtime / kernel-protocol / workspace / memory(仅三端口) | 无 | 既有·改名+吸收 |
 | **`@velaros/kernel-protocol`** | transport 无关的版本化协议形状（执行信封/租约/握手/会话 entry/message/schema-snapshot），只承载协议形状 | 新架构包（WS1 #6 在飞，dir 已建） | zod | 无 | 净新·门面 |
 | **`@velaros/kernel-data`** | host 无关持久化基座：SQLite 单连接 + schema 迁移 + 数据根 resolver + 单写者锁 + config 归一化 + session-store 落盘底座 | `storage/core` + `storage/migrations` + `config/` + `storage/chat` 三 store | core / better-sqlite3 / DataRootResolver 端口 | 可注入（app.getPath→端口） | 净新·原子 |
 | **`@velaros/kernel-host`** | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装 | `hooks/` HTTP 面 + `packages/cli` **并入** | core / kernel / AuthGatePort | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli） |
@@ -80,7 +80,7 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 
 | 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
 |---|---|---|---|---|---|
-| **`@velaros/conversation-ui`** | 聊天渲染门面（能力层 dispatcher + 域外貌卡），内含 stream/tool-render/blocks/cards/shell/i18n 六原子 | `src/renderer` 聊天渲染半壁 ~16K 行 | ui / react / 注入端口(i18n+action+state) | 无（IPC 全反转为端口） | 净新·门面（六内部原子不预拆） |
+| **`@velaros/conversation-ui`** | 聊天渲染门面（能力层 dispatcher + 域外貌卡），内含 stream/tool-render/blocks/cards/shell/i18n 六原子 | `apps/desktop/src/renderer` 聊天渲染半壁 ~16K 行 | ui / react / 注入端口(i18n+action+state) | 无（IPC 全反转为端口） | 净新·门面（六内部原子不预拆） |
 | **`@velaros/ui`** | 统一可组合组件库（能力层 headless + 外貌层固定形态），§12.9 UI 法条实施域 | 既有 | react | 无 | 既有·达标 |
 
 ### 6. 降级 / 胶水 / 工具（非门面价值单元，不入终局门面清单）
@@ -186,7 +186,7 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 
 ### 批 9 · T3 工作台仓（**可并行**）
 
-- **目标包**：`@velaros/workbench` 门面收口（index.ts 28 barrel export* 收窄到产品公开面；沿 workbench-product-architecture Phase 4 拆到零 src/main·裸 IPC）。
+- **目标包**：`@velaros/workbench` 门面收口（index.ts 28 barrel export* 收窄到产品公开面；沿 workbench-product-architecture Phase 4 拆到零 apps/desktop/src/main·裸 IPC）。
 - **注**：工作树 in-flight——index 现含 3 个已删 hook 的悬空 re-export（useWorkbenchAiChangeArchive/ChatActionBridge/ChatChangePreview），intake 时先对齐 HEAD。
 - **friction 门**：编辑+运行+AI 补全旅程连 velaros serve。
 
@@ -274,9 +274,9 @@ CloudEndpointResolver（Ed25519 manifest 验签，可复用 crypto 值）· secu
 
 **B-2 · 零清扫壳残**（**非价值不 intake，随壳保留为 desktop 参考产品，终局被非 Desktop 产品超越时摘除**）：
 
-- **非聊天 renderer 页面壳**：`src/renderer/src/pages/**`（WorkbenchPage / MemoryPage / ArchivePage / PluginMarketplace / Settings / BrowserPage / Onboarding）·
+- **非聊天 renderer 页面壳**：`apps/desktop/src/renderer/src/pages/**`（WorkbenchPage / MemoryPage / ArchivePage / PluginMarketplace / Settings / BrowserPage / Onboarding）·
   `features/chat/surfaces/**`（ChatConversationSurface / ChatSpaceSwitcher / ChatWorkspaceStageChrome ~4000 行 host 壳编排）· `crew-debug/` · `remote-session/` · composer 全族（输入域，非渲染域）· sidebar · App.tsx · RootRuntime · InviteGate。
-- **main 宿主壳**：`src/preload/**` · 窗口/托盘/updater/onboarding/pet 窗口管理。
+- **main 宿主壳**：`apps/desktop/src/preload/**` · 窗口/托盘/updater/onboarding/pet 窗口管理。
 - **口径**：§14「包外残留 = 污染区：不投入任何清扫」。B-2 不是「代码有错要删」，是「非价值代码不抽不扫」——它构成 apps/desktop 参考产品；`src/` 终态**只剩胶水（A）**，价值全在包里。
 
 ---

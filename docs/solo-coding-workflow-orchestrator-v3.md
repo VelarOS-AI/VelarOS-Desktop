@@ -4,7 +4,7 @@
 
 **v3.1** 收口 phase 归属、Replay 检票、`diff`/validate 边界、错误码映射、首版单 WorkUnit。**v3.2** 收口 **args-aware `resolveToolEffect`、policy 核心 vs Replay 非污染路径、`orchestratorMode`、中断恢复、`OrchestrationTraceLedger`、Mutate 期外部编辑** 与 **§12 MVP 清单**。**v3.3** 再收口 **resolver 与中央 phase policy 分权、并发 phase 快照、`orchestratorMode` 回归门禁、transaction 生命周期、memory 读/写按 args 解析**；**本版起方案面冻结**——实现应优先交付 §12 + 下方 **MVP 核心集**。**完整 `EvidenceReplayRunner` 产品化**（`expectedFact`/partial 全链路等）、Digest、多 WorkUnit、`needsSplit` **不得与第一波抢并行**。
 
-实现第一步：**`OrchestratorRuntimeState` + `resolveToolEffect`（仅事实/hints）+ 中央 `allowToolInPhase` + policy 核心 + ledger**；静态 `VelaTool` 字段仅作 fallback（`ToolTypes.ts`、`src/shared/types/tool.ts`）。
+实现第一步：**`OrchestratorRuntimeState` + `resolveToolEffect`（仅事实/hints）+ 中央 `allowToolInPhase` + policy 核心 + ledger**；静态 `VelaTool` 字段仅作 fallback（`ToolTypes.ts`、`packages/core/src/types/tool.ts`）。
 
 ---
 
@@ -598,13 +598,13 @@ type ToolEffectKind =
 - Solo 工具 schema 过滤：`packages/agent-runtime/src/agent/SoloLoop.ts`
 - 工具执行入口：`packages/agent-runtime/src/tools/Executor.ts`（→ `prepareExecution`）
 - 工具执行策略：`packages/agent-runtime/src/tools/ExecutionPolicy.ts`（`prepareExecution`）
-- 工具类型 / `VelaTool`：`src/main/tools/ToolTypes.ts`
-- 共享 `ToolDescriptor`：`src/shared/types/tool.ts`
+- 工具类型 / `VelaTool`：`apps/desktop/src/main/tools/ToolTypes.ts`
+- 共享 `ToolDescriptor`：`packages/core/src/types/tool.ts`
 - History 清理：`packages/agent-runtime/src/agent/history/sanitize.ts`
 - Workspace batch runner：`packages/workspace/src/batch/runner.ts`
 - Kernel / `buildEvidencePack` / `diff` / revision：`packages/workspace/src/core/workspace.ts`
 - Workspace kernel 工具（含 validate）：`src/main/tools/collections/workspace/KernelTools.ts`
-- Coding 工具集合与 category：`src/main/tools/collections/workspace/Collection.ts`
+- Coding 工具集合与 category：`apps/desktop/src/main/tools/collections/workspace/Collection.ts`
 - Coding memory 持久化：`packages/agent-runtime/src/agent/memory/persistence.ts`
 
 ### 11.9 Phase 状态归属：`OrchestratorRuntimeState`

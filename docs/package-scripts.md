@@ -74,7 +74,7 @@ Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench �
 
 判断原则：
 
-- 外部 AI / AIManager 需要质量证据时，优先跑 `bun run check`；只想快速查架构规则时用 `bun run scripts:run check:architecture:changed`，指定文件则用 `bun run scripts:run check:architecture -- src/main/foo.ts`。
+- 外部 AI / AIManager 需要质量证据时，优先跑 `bun run check`；只想快速查架构规则时用 `bun run scripts:run check:architecture:changed`，指定文件则用 `bun run scripts:run check:architecture -- apps/desktop/src/main/foo.ts`。
 - 只有维护某个 package 的发布产物、exports、dist 或 tarball 时，才直接跑 package `build` / `prepack`。
 - 如果只是想知道脚本干嘛，先跑 `bun run scripts:help -- --package <pkg>`。
 

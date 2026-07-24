@@ -37,7 +37,7 @@
 
 - `packages/agent-runtime/src/agent/history/compaction.ts`
 - `packages/agent-runtime/src/agent/ContextPipelineFactory.ts`
-- `src/shared/utils/contextUsage.ts`
+- `packages/core/src/utils/contextUsage.ts`
 
 **手动压缩功能已移除（2026-07-18 用户裁决：压缩由内部看门自治，不暴露用户触发入口）。**
 session-level view 压缩的 IPC 入口仍是 `Chat_CompactContext`，但只有两个内部触发方：
@@ -91,7 +91,7 @@ flowchart TD
 
 ## 2. 上下文占用估算
 
-估算逻辑在 `src/shared/utils/contextUsage.ts`。
+估算逻辑在 `packages/core/src/utils/contextUsage.ts`。
 
 ### 阈值
 

@@ -470,13 +470,13 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
 |---|---|---|
 | 工具空间策略 | `packages/core/src/constants/toolSpacePolicy.ts` | 可复用，需要以 target instance 作为运行态输入 |
 | 工具访问解释 | `packages/agent-runtime/src/tools/access-policy.ts` | 需要扩展输入，不再只看当前 session |
-| 子 agent 执行 | `src/main/agent/SubAgentDispatcher.ts` | 可复用，但要支持 target root/tool context |
+| 子 agent 执行 | `apps/desktop/src/main/agent/SubAgentDispatcher.ts` | 可复用，但要支持 target root/tool context |
 | 子 agent session | `packages/agent-runtime/src/sub-agent/SubAgentSessionStore.ts` | 只适合作 execution 内 worker history，不适合常驻 workspace history |
 | relay/abort | `packages/agent-runtime/src/execution/SubAgentGuidanceRelayRegistry.ts` | 可复用为 running worker interrupt，不适合作 mailbox |
 | 任务账本 | `packages/agent-runtime/src/execution/task-ledger.ts`、`Records.ts` | 可复用，需要 envelope status 映射层 |
 | 状态机 | `packages/agent-runtime/src/execution/state-machine.ts` | 不扩展终态；新增 envelope status |
 | 写租约 | `packages/agent-runtime/src/team/WriteLease.ts` | 可继续用于 team worker 写串行化 |
-| 协作事实源 | `src/main/workspace/collaboration/Coordinator.ts` | 必须保留，Broker 调用它做资源冲突裁决 |
+| 协作事实源 | `apps/desktop/src/main/workspace/collaboration/Coordinator.ts` | 必须保留，Broker 调用它做资源冲突裁决 |
 | 模型路由 | `packages/agent-runtime/src/team/model-router.ts` | 可复用，但注意非 OpenRouter 只复用当前聊天模型 |
 | 浏览器 driver | `packages/browser-runtime/src/BrowserPageDriver.ts`、`CdpExternalBrowserLauncher.ts` | 后续阶段可扩展为 driver allocator |
 | 用户浏览器 idle | `packages/browser-runtime/src/BrowserActivityCoordinator.ts` | 前台浏览器保护应继续使用 |
@@ -619,22 +619,22 @@ packages/agent-runtime/src/workspace-crew/
   broker.ts
   envelope-status.ts
 
-src/main/workspace/crew/
+apps/desktop/src/main/workspace/crew/
   WorkspaceCrewRuntime.ts
   WorkspaceCrewToolContext.ts
   WorkspaceCrewExecutionBridge.ts
   WorkspaceCrewDebugProjection.ts
 
-src/main/tools/collections/builtin/
+apps/desktop/src/main/tools/collections/builtin/
   WorkspaceDelegate.tool.ts
 
-src/renderer/src/features/chat/crew-debug/
+apps/desktop/src/renderer/src/features/chat/crew-debug/
   CrewDebugPaneSurface.tsx
   buildCrewDebugPaneState.pure.ts
   crewDebugScope.utils.ts
 ```
 
-如果后续实际包边界不适合放 `packages/agent-runtime`，也可以先放在 `src/main/workspace/crew`，等协议稳定后再抽到 package。第一阶段重点是少改现有执行链，先把 root/tool context 注入和 result boundary 做对。
+如果后续实际包边界不适合放 `packages/agent-runtime`，也可以先放在 `apps/desktop/src/main/workspace/crew`，等协议稳定后再抽到 package。第一阶段重点是少改现有执行链，先把 root/tool context 注入和 result boundary 做对。
 
 ---
 

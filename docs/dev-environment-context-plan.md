@@ -13,19 +13,19 @@
 
 当前仓库已经有一套可复用底座，不建议另起一套新 runtime：
 
-- `src/main/system/domain/Service.ts`
+- `apps/desktop/src/main/system/domain/Service.ts`
   已经是系统级能力总入口，适合继续承接“观测 / 发现 / 推断”。
-- `src/main/system/storage/commands/Runner.ts`
-- `src/main/system/storage/commands/ProcessRunner.ts`
-- `src/main/system/storage/process/ProcessIdentity.ts`
+- `apps/desktop/src/main/system/storage/commands/Runner.ts`
+- `apps/desktop/src/main/system/storage/commands/ProcessRunner.ts`
+- `apps/desktop/src/main/system/storage/process/ProcessIdentity.ts`
   已经能跑系统级命令，适合承接 `ps` / `lsof` / `df` 等只读采样。
 - `src/main/system/storage/search/Store.ts`
   已经有递归扫描、跳过大目录、限制深度等能力，适合复用到项目扫描。
-- `src/main/system/storage/Projects.ts` 与 `src/main/system/domain/Project.ts`
+- `apps/desktop/src/main/system/storage/Projects.ts` 与 `apps/desktop/src/main/system/domain/Project.ts`
   已经能做项目发现、项目类型识别和摘要，适合继续作为“任意 repo root 摘要”的入口。
-- `src/main/workspace/storage/git/Store.ts`
+- `apps/desktop/src/main/workspace/storage/git/Store.ts`
   已经能拿 branch / changed files / clean status，适合并入项目上下文。
-- `src/main/workspace/domain/Roots.ts`
+- `apps/desktop/src/main/workspace/domain/Roots.ts`
   已经有 session root、active root、多工作区切换，适合把“推断出的活跃项目”接回工作区体验。
 
 结论：
@@ -37,9 +37,9 @@
 
 当前实现已经具备主要底层件：
 
-1. 进程 / 端口 / 资源的结构化采样：`src/main/system/storage/process/**`。
-2. 项目发现与排序：`src/main/system/storage/Projects.ts`、`src/main/system/domain/Project.ts`。
-3. 命令执行历史和后台任务沉淀：`src/main/system/storage/commands/{Journal,BackgroundTasks}.ts`；长期后台任务用 pid + 进程启动时间做身份校验。
+1. 进程 / 端口 / 资源的结构化采样：`apps/desktop/src/main/system/storage/process/**`。
+2. 项目发现与排序：`apps/desktop/src/main/system/storage/Projects.ts`、`apps/desktop/src/main/system/domain/Project.ts`。
+3. 命令执行历史和后台任务沉淀：`apps/desktop/src/main/system/storage/commands/{Journal,BackgroundTasks}.ts`；长期后台任务用 pid + 进程启动时间做身份校验。
 
 仍需继续增强的是证据化推断层：把系统数据和项目数据拼成可解释结论，并把结论稳定注入 Agent 运行态。
 
@@ -57,12 +57,12 @@
 
 继续由这些文件承接对外 API：
 
-- `src/shared/types/system.ts`
-- `src/main/system/domain/Service.ts`
+- `packages/core/src/types/system.ts`
+- `apps/desktop/src/main/system/domain/Service.ts`
 - `packages/system-tools/src/Collection.ts`
-- `src/main/system/Runtime.ts`
+- `apps/desktop/src/main/system/Runtime.ts`
 
-### 二、在 `src/main/system/storage` 下新增只读观测与索引模块
+### 二、在 `apps/desktop/src/main/system/storage` 下新增只读观测与索引模块
 
 建议新增：
 
@@ -94,7 +94,7 @@
 
 ## 数据模型建议
 
-### 一、`src/shared/types/system.ts` 扩展的核心类型
+### 一、`packages/core/src/types/system.ts` 扩展的核心类型
 
 建议新增这些类型：
 
@@ -133,7 +133,7 @@ interface InferenceEvidence {
 
 ### 二、SQLite 持久化建议
 
-当前 SQLite migration 入口在 `src/main/storage/migrations/**`，配置 schema 在 `src/main/config/Schema.ts`。建议新增两到三个轻量表，不要一次做太重：
+当前 SQLite migration 入口在 `apps/desktop/src/main/storage/migrations/**`，配置 schema 在 `apps/desktop/src/main/config/Schema.ts`。建议新增两到三个轻量表，不要一次做太重：
 
 1. `command_runs`
    存命令、cwd、scope、exit code、background、pid、log path、started/finished time、verification summary。
@@ -175,11 +175,11 @@ MVP 只持久化“对推断有价值的结构化事实”即可：
 
 ### 需要改的文件
 
-- `src/main/workspace/storage/commands/Runner.ts`
-- `src/main/system/storage/commands/Runner.ts`
-- `src/main/system/domain/Service.ts`
-- `src/main/system/Runtime.ts`
-- `src/main/storage/migrations/index.ts`
+- `apps/desktop/src/main/workspace/storage/commands/Runner.ts`
+- `apps/desktop/src/main/system/storage/commands/Runner.ts`
+- `apps/desktop/src/main/system/domain/Service.ts`
+- `apps/desktop/src/main/system/Runtime.ts`
+- `apps/desktop/src/main/storage/migrations/index.ts`
 
 ### 这一步做成后能立刻获得
 
@@ -383,7 +383,7 @@ macOS 第一版建议命令：
 
 第 3 类可以基于现有：
 
-- `src/main/bootstrap/FileLog.ts`
+- `apps/desktop/src/main/bootstrap/FileLog.ts`
 
 必要时再补一个轻量的 log reader，不用一上来接统一日志平台。
 
@@ -428,7 +428,7 @@ macOS 第一版建议命令：
 
 - `summarize_current_dev_environment`
 - `diagnose_dev_runtime`
-- 在 `src/main/agent/context/RunContext.ts` 注入“当前开发现场摘要”
+- 在 `packages/agent-runtime/src/agent/run-context/RunContext.ts` 注入“当前开发现场摘要”
 
 ## 配置与设置页建议
 
@@ -445,16 +445,16 @@ macOS 第一版建议命令：
 
 需要改的文件：
 
-- `src/shared/types/system.ts`
-- `src/shared/constants/config.ts`
-- `src/main/config/Schema.ts`
-- `src/main/config/Store.ts`
+- `packages/core/src/types/system.ts`
+- `packages/core/src/constants/config.ts`
+- `apps/desktop/src/main/config/Schema.ts`
+- `apps/desktop/src/main/config/Store.ts`
 
 ### 设置页 UI
 
 建议加在：
 
-- `src/renderer/src/components/settings/sections/SystemSettingsSection.tsx`
+- `apps/desktop/src/renderer/src/components/settings/sections/SystemSettingsSection.tsx`
 
 第一版只需要：
 

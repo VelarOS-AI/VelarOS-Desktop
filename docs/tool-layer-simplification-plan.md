@@ -14,8 +14,8 @@
 
 | 项 | 验证位置 |
 |---|---|
-| P0-1 schema 转换失败两路径均有 catch | `src/main/tools/ToolSurfaceCatalog.ts:154,177` |
-| P0-2 tool_request 不支持时如实返回失败 hint | `src/main/tools/collections/builtin/Categories.tool.ts:93-97` |
+| P0-1 schema 转换失败两路径均有 catch | `apps/desktop/src/main/tools/ToolSurfaceCatalog.ts:154,177` |
+| P0-2 tool_request 不支持时如实返回失败 hint | `packages/agent-runtime/src/tool-library/builtin/Categories.tool.ts:93-97` |
 | P0-3 结构化描述校验移到注册期，运行时降级不抛 | `ToolRegistry.ts` `assertToolRegistrationContract` / `structureDescription` 已不 throw |
 | P0-4 工具包改显式 import，去掉全局扩展依赖 | `packages/system-tools/src/Runtime.tool.ts:3` 等 |
 | P1-6 注册键与契约 name 一致性断言 | `ToolRegistry.ts` `assertToolRegistrationContract`（registered vs contract）|
@@ -77,7 +77,7 @@
 
 系统提示词现在只教 tool_map/tool_replace，但 7 个旧元工具仍注册且常驻类别（general）—— 文案与工具面互相矛盾，模型仍可能调用 tool_request 走旧租约路径。
 
-1. 从 `src/main/tools/collections/builtin/Categories.tool.ts` 与 `Collection.ts` 移除注册：`tool_request`、`tool_batch`、`tool_find`、`tool_page`；确认 `tool_map`/`tool_replace`/`tool_read` 吸收其能力（tool_map 需支持 query 参数承接 tool_find 的搜索）。
+1. 从 `packages/agent-runtime/src/tool-library/builtin/Categories.tool.ts` 与 `Collection.ts` 移除注册：`tool_request`、`tool_batch`、`tool_find`、`tool_page`；确认 `tool_map`/`tool_replace`/`tool_read` 吸收其能力（tool_map 需支持 query 参数承接 tool_find 的搜索）。
 2. 删除 `call_tool_chain`、`call_tool_with_timeout`（`builtin/TimedToolCall.*`，timeout 已是 bash/ws_run_command 参数）、`tool_reflect`。
 3. **删除** `ToolAllocatorModelAdvisor.ts`；`SessionToolAllocator.ts` 收敛为确定性映射 + run profile 预算守门（609 → ≤150 行）：tool_replace 直接调 `codingSession.enableToolCategories()`（`CodingSessionTypes.ts:101`），不排队、不等下一轮分配决策、返回确切的已启用工具名列表。
 4. 同步清理：`tool-dedupe.ts` 的 IDEMPOTENT 名单、`tool-space-recovery.ts`、`ToolSpaceBootstrapPlanner`、相关单测。

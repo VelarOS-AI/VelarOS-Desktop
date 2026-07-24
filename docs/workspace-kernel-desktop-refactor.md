@@ -24,7 +24,7 @@
 
 ## Agent workspace signals module
 
-Main-process code: `src/main/workspace/domain/signals/`.
+Main-process code: `apps/desktop/src/main/workspace/domain/signals/`.
 
 | Piece                                        | Role                                                                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

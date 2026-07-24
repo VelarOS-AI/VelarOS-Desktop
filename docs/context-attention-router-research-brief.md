@@ -200,11 +200,11 @@ bun run scripts:run context:benchmark -- --manifest ./replays/manifest.json --js
 - `packages/core/src/types/chatRuntime.ts`
   - Adds runtime event field `attentionTrace?: StreamContextAttentionTraceEntry[]`.
 
-- `src/renderer/src/components/debug/builders/ChatDebugModelContextBuilders.tsx`
+- `apps/desktop/src/renderer/src/components/debug/builders/ChatDebugModelContextBuilders.tsx`
   - Adds attention trace summary into provider request ledger details.
   - Redacts secrets in downloadable raw provider request snapshots.
 
-- `src/renderer/src/components/settings/sections/SystemSettingsSection.tsx`
+- `apps/desktop/src/renderer/src/components/settings/sections/SystemSettingsSection.tsx`
   - Adds settings-row select control for the experiment mode.
 
 ### 2.2 Settings and Configuration

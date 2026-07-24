@@ -28,11 +28,11 @@
 
 ## 坑
 
-- **桥依赖 renderer 存活**:renderer HMR(任何并行实例保存前端文件)会杀桥,症状=send accepted 但会话从不落地。自愈:`touch src/renderer/index.html` 触发整页重载,或重启 app。agent-lab 的 `ensureBridgeAlive` 封装了探测+自愈。
+- **桥依赖 renderer 存活**:renderer HMR(任何并行实例保存前端文件)会杀桥,症状=send accepted 但会话从不落地。自愈:`touch apps/desktop/src/renderer/index.html` 触发整页重载,或重启 app。agent-lab 的 `ensureBridgeAlive` 封装了探测+自愈。
 - **探针会话**:桥健康探测使用固定单例会话 `bridge-probe`(不要改成动态 id——历史上时间戳 id 把用户侧边栏刷出 173 个心跳会话)。
 - **测试会话是真会话**:会进侧边栏与存储;批量测试后用 `bun tools/agent-lab/clean.mjs --apply`(需停 app)清理。
 - **app 重启流程**(main 进程改动不热载):`pkill -f "bun run dev"` → `nohup bun run dev &` → 轮询 `list` 到桥活 → `osascript activate`(不激活窗口时 send 被接受但不执行)。
-- **插件 provider 曾被冷启动重置(已修)**:provider-script 动态 provider(如 airjelly)注册晚于配置首读,旧版 ConfigNormalizer 会把 `chat.provider` 判非法→重置回 velar 并**写回磁盘**,表现为"过几天全局默认自己变回 Velar Free"。2026-07-16 修复:归一化以磁盘 providerRuntimeConfigs 里带 providerScript 清单的行为存在证据,原样保留动态 provider 的 chat 配置与运行配置行(src/main/config/Normalizer.ts)。再见到这个症状先怀疑这条链路回归。
+- **插件 provider 曾被冷启动重置(已修)**:provider-script 动态 provider(如 airjelly)注册晚于配置首读,旧版 ConfigNormalizer 会把 `chat.provider` 判非法→重置回 velar 并**写回磁盘**,表现为"过几天全局默认自己变回 Velar Free"。2026-07-16 修复:归一化以磁盘 providerRuntimeConfigs 里带 providerScript 清单的行为存在证据,原样保留动态 provider 的 chat 配置与运行配置行(apps/desktop/src/main/config/Normalizer.ts)。再见到这个症状先怀疑这条链路回归。
 
 ## 相关
 

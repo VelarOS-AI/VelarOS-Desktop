@@ -25,9 +25,9 @@
 
 格式版本、字段与「哪些消息会把 `serialized` / 工具结果卸到文件」仍由以下模块定义：
 
-- `src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
-- `src/shared/constants/workspaceVisibility.ts`
-- `src/main/storage/chat/PayloadStore.ts`
+- `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
+- `packages/core/src/constants/workspaceVisibility.ts`
+- `apps/desktop/src/main/storage/chat/PayloadStore.ts`
 
 当前 JSON 形状以文件内实现为准。
 

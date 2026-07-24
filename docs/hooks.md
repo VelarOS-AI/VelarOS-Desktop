@@ -8,7 +8,7 @@
 
 ## 项目专有 hooks
 
-> 路径：`src/renderer/src/hooks/`，ahooks 已有的功能不在此重复实现。
+> 路径：`apps/desktop/src/renderer/src/hooks/`，ahooks 已有的功能不在此重复实现。
 
 | Hook | 说明 |
 |---|---|

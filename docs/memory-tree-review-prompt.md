@@ -44,7 +44,7 @@
 阅读文档后，请只读检查相关代码和真实 owner，至少覆盖：
 
 - `packages/memory/src/**`
-- `src/main/memory/**`
+- `apps/desktop/src/main/memory/**`
 - `packages/agent-runtime/src/agent/memory/**`
 - 当前 Memory 页面、Settings、IPC 与数据库初始化路径
 - 当前 SQLite、LanceDB、embedding、curation、recall 和 maintenance 实现

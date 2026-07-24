@@ -1,6 +1,6 @@
 # VelarOS Desktop 渲染层规则
 
-> 本文件只放 `src/renderer/**` 相关的硬性约束与协作约定。
+> 本文件只放 `apps/desktop/src/renderer/**` 相关的硬性约束与协作约定。
 >
 > **速查**：命令、持久化摘要、`tsconfig` 别名与「CI 校验什么」见 [frontend-development.md](./frontend-development.md)。  
 > 通用规则见 [rules.md](./rules.md)，工程组织说明见 [engineering.md](./engineering.md)。  
@@ -17,7 +17,7 @@
 - 设置页、记忆/Skill 等业务 **弹窗内分组块** 与 **列表表格**：优先使用 `BusinessSurface`、`BusinessDataTable`，弹窗壳使用 `SettingsPanelDialog` 的 **`chroming="soft"`**；约定说明见 [ui-velar-surfaces.md](./ui-velar-surfaces.md)
 - TSX 文件禁止直接写样式 class 和内联样式
 - 每个组件对应 `组件名.module.css`
-- `src/renderer/src/styles/` 下禁止出现同名样式文件；按文件主名判定，忽略目录和扩展名，例如不允许同时存在两个 `Button.module.css`，也不允许 `Button.module.css` 与 `Button.module.scss`
+- `apps/desktop/src/renderer/src/styles/` 下禁止出现同名样式文件；按文件主名判定，忽略目录和扩展名，例如不允许同时存在两个 `Button.module.css`，也不允许 `Button.module.css` 与 `Button.module.scss`
 - 样式目录按所属代码域归档：基础控件放 `styles/ui/**`，组件样式放 `styles/components/<layer>/<domain>/**`，feature 样式放 `styles/features/<feature>/**`，页面样式放 `styles/pages/**`
 - CSS Module 首行必须写指向 `index.css` 的正确 `@reference` 路径
 - 纯 CSS 动画、品牌标识或第三方库适配样式如果明确不使用 Tailwind，文件首行使用 `/* @velaros-no-tailwind */` 标识；带该标识的文件禁止写 `@reference` / `@apply`，按纯 CSS 资产特殊处理，不受 Tailwind 上下文要求约束
@@ -128,7 +128,7 @@
 
 - 渲染层不得直接依赖 `main`
 - 渲染层只通过 preload 暴露的 API 与主进程通信
-- 跨端共享类型、常量和纯工具统一从 `src/shared/` 获取
+- 跨端共享类型、常量和纯工具统一从 `apps/desktop/src/shared/` 获取
 - 页面组件不直接承载 IPC 协议细节和后端错误归一化逻辑
 - 前端重构不得静默改变 shared DTO、renderer IPC contract、IPC channel 或 stream event 语义；需要变更时按 [refactor/thread contract](./refactor/refactor-thread-contract.md) 走共享合同
 - 后端合同尚未稳定时，renderer 先用 view model 或 adapter 隔离临时字段，不把临时协议扩散进组件树

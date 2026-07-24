@@ -98,7 +98,7 @@
   - **【v4 修订:第一个外部能力包早于「外部代码 mod」到来】** 需区分两类外部性:**外部代码 mod**(任意第三方 JS handler,仍 M5)与**官方外部能力包**(浏览器包这种官方作者、独立仓、独立分发、Ed25519 签名的能力单元)。后者在拆浏览器仓时就落地,它带来的是「版本兼容 + 签名验签 + 回滚」需求(裁决 4 的 engines enforcement 提前 + 下方签名底线提前),**不带来「任意不可信 JS」问题**(作者仍是官方)。故 M5「不开放外部代码 mod」的判断不变,但签名/版本基建在拆浏览器仓时先行落地。
 - **prompt injection 防护(净新建,随 M5)**:**【v3 修正:无既有缝可复用】** 代码取证澄清:所谓「复用既有历史结构修复/来源标注机制」落空——history/validate.ts 的 stripOrphanToolResultParts 是 tool-call↔result 配对修复(防 provider prefill 报错),与信任边界零关系;「来源标注机制」在 agent-runtime 全域不存在;memory-tree Sanitizer.redactSecrets 是出站密钥脱敏,不是入站隔权。故 mod 贡献文本(提示词段/工具描述/skill 正文)的注入隔离(标注来源信任级 + 非 bundled 文本不与系统指令同权)**是净新建能力,随 M5 与外部代码 mod 一同兑现**,不宣称复用。因裁决 8 第二条「M5 前不落地外部代码 mod」,此注入面在 v1 非 load-bearing。
 - **provider 注入**:对外开放的 provider 必须走 secret broker(呼应 kernel-evolution-plan Phase 4),mod 不直接持有长期密钥;airjelly 的 fail-closed 只护官方源码机密,对外部 provider 无效,需独立密钥托管。
-- **签名最小底线**:AppResourcePluginInstaller 现状只有 sha256 自校验(防传输损坏),**不是作者认证**。`marketplace-signed` 需要:发布方私钥签名 / App 内置公钥验签 / 吊销名单。验签的 Ed25519 惯例可参考 `src/main/account/CloudOfflineRuntime.ts`(verifyLease)与 CloudEndpointResolver.ts(**注:原邀请码门 InviteGate 已不在源码,别再指它**);**【v4 补注】** 邀请码签发脚本 `invite-code.mjs`(私钥签发 + App 内置公钥 WebCrypto 验签)是可挪用的现成 Ed25519 密码学底子。v1 只需把这条底线**写清并预留接口**;**【v4 修订】** 其实现从「随 M5」提前到**拆浏览器仓时**(浏览器包独立分发即需作者认证,见裁决 4)。
+- **签名最小底线**:AppResourcePluginInstaller 现状只有 sha256 自校验(防传输损坏),**不是作者认证**。`marketplace-signed` 需要:发布方私钥签名 / App 内置公钥验签 / 吊销名单。验签的 Ed25519 惯例可参考 `apps/desktop/src/main/account/CloudOfflineRuntime.ts`(verifyLease)与 CloudEndpointResolver.ts(**注:原邀请码门 InviteGate 已不在源码,别再指它**);**【v4 补注】** 邀请码签发脚本 `invite-code.mjs`(私钥签发 + App 内置公钥 WebCrypto 验签)是可挪用的现成 Ed25519 密码学底子。v1 只需把这条底线**写清并预留接口**;**【v4 修订】** 其实现从「随 M5」提前到**拆浏览器仓时**(浏览器包独立分发即需作者认证,见裁决 4)。
 
 ### 裁决 9【v4 新增】— 贡献机制是三件套,不止「声明贡献点」
 **来源:pi(badlogic/pi-mono → earendil-works)极简 agent 内核蒸馏。** v3 的贡献机制只有一层:VS Code 式**声明贡献点**(manifest 枚举工具/命令/descriptor/资源路径,平台索引/展示/惰性加载)。第三轮实证 pi 用约 15 个生命周期钩子 + 一对开放数据通道撑起了 60k+ star 的生态,补齐了 v3 缺的两层。**三者分工判据(必须写清,避免把「改行为」的需求硬塞进「声明贡献点」)**:
@@ -199,7 +199,7 @@ SpaceContribution {
 > **【v4 修订:spaces 轴细化 —— 声明式优先,运行态推断退为派生视图】** 三轮评审点名了一条铁律,补进本节:
 > - **kernel 空间原语只有两样**:① 会话上的**声明式 `spaceId`(一等字段)**——空间归属由会话自己声明,不是从运行态猜;② **空间 descriptor 注册轴**(即上面的 SpaceContribution 进 `contributes.spaces`)。
 > - **browser 空间由浏览器能力包贡献 descriptor**(不是内核硬编码枚举)——这是 v4 采纳的、与拆浏览器仓直接相关的一点。
-> - **运行态推断(`isBrowserModeActive` 等)仅为派生视图,不得参与可见性/scope 合取。** 现行雷点名:`src/main/agent/context/ToolContext.ts:416` 的 `isBrowserModeActive()` 被合取进工具可见性判定——这正是 browser 空间起始页工具全隐身死锁的病灶。在 headless / web 桥这类**没有 Electron webview 运行态**的宿主下,该推断永远返回 false,「声明了 browser 空间却推断不出 browser 态」的双脑分裂从边缘 bug 变成**必然复现**。修复方向:可见性/scope 判定单源读会话声明的 `spaceId`,`isBrowserModeActive` 降级为纯展示派生量,退出所有合取门(与 P3 死锁病灶收敛、M0 gate1+gate2 单源化同一工程)。
+> - **运行态推断(`isBrowserModeActive` 等)仅为派生视图,不得参与可见性/scope 合取。** 现行雷点名:`apps/desktop/src/main/agent/context/ToolContext.ts:416` 的 `isBrowserModeActive()` 被合取进工具可见性判定——这正是 browser 空间起始页工具全隐身死锁的病灶。在 headless / web 桥这类**没有 Electron webview 运行态**的宿主下,该推断永远返回 false,「声明了 browser 空间却推断不出 browser 态」的双脑分裂从边缘 bug 变成**必然复现**。修复方向:可见性/scope 判定单源读会话声明的 `spaceId`,`isBrowserModeActive` 降级为纯展示派生量,退出所有合取门(与 P3 死锁病灶收敛、M0 gate1+gate2 单源化同一工程)。
 
 **前置欠账**:把结构性 `WorkspaceSpaceKind` 消费者(成员身份、切换器按 ORDER 迭代、scheduler 空间元数据、turn-context **两道门 gate1+gate2**、真正的空间判定 ToolContext)改为读 SpaceContribution(P/M0,此时 space 声明还是内部常量);memoryScope 派生的收编推迟到 M2c(排序裁决,见上);长尾分派点随各系统 mod 化逐步消化(M2)。
 

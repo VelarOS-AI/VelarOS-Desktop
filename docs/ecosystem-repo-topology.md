@@ -121,7 +121,7 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 
 - **grep 门**:`Chat_SaveSessionState` 频道**物理删除**;`ChatSendRequest` **不再携带全量 messages[]**
   (renderer 只发意图,不再是持久化权威);hooks `send_task` **不再经 BrowserWindow 回旋镖**
-  (`src/main/bootstrap/Composition.ts` 的 main→renderer→main 适配器删除);
+  (`apps/desktop/src/main/bootstrap/Composition.ts` 的 main→renderer→main 适配器删除);
 - 压缩水位状态机(80/50/35/contextView 三进程层)从 renderer hooks 迁入 kernel 会话态;
 - **全局原型毒丸清完**——`core/extensions` 全局原型污染 grep 门:无副作用 install;
   `ContextAttentionSessionRuntime` 模块级全局 Map 实例化进 kernel 实例(多宿主嵌入硬前提);
@@ -135,7 +135,7 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 ### T3 拆 velaros-workbench
 
 沿 [workbench-product-architecture.md](workbench-product-architecture.md) 的 **Phase 4 分仓完成标准**判定:
-产品源码零 `src/main/**`·Desktop store·裸 IPC import;arch-guard 收紧到只剩 `kernel-protocol` + LSP 子协议;
+产品源码零 `apps/desktop/src/main/**`·Desktop store·裸 IPC import;arch-guard 收紧到只剩 `kernel-protocol` + LSP 子协议;
 独立 dev server 连 `velaros serve` 跑通编辑+运行+AI 补全旅程。完成标准:Desktop 以"远程 surface"嵌入发布版
 workbench 一个周期。
 
@@ -181,7 +181,7 @@ T1-T3 全完成后,根仓即 desktop 仓,无触发条件,改名收尾。
 
 ## 五、浏览器仓联动协议(防版本地狱)
 
-协议 = web 桥先例 × mod manifest,抄现有 `src/main/external-agent/WebConversationToolService.ts` 的三元组
+协议 = web 桥先例 × mod manifest,抄现有 `apps/desktop/src/main/external-agent/WebConversationToolService.ts` 的三元组
 `protocolVersion` / `contractId` / `catalogRevision`,三层:
 
 1. **装载期**:浏览器能力包 ModManifest 带 `requiresKernel`(= `engines.velaros`)semver 区间 + 渠道;
@@ -201,7 +201,7 @@ T1-T3 全完成后,根仓即 desktop 仓,无触发条件,改名收尾。
 ——①**协议级阻塞确认通道**(dialog / download / 权限 / 登录墙**四合一**,进 kernel-protocol v1);②可见外部 Chrome
 (`CdpExternalBrowserLauncher` 真 Chrome 协助登录)。
 
-**分发协议基建 = 现有插件市场**(`src/main/resources/AppResourcePluginInstaller.ts`:manifest + sha256 + staging 原子
+**分发协议基建 = 现有插件市场**(`apps/desktop/src/main/resources/AppResourcePluginInstaller.ts`:manifest + sha256 + staging 原子
 rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(挪用 invite-code 基建)+ 版本化寻址
 (去 latest-only,语法包 latest/download 不钉版本的坑已踩过)+ `AppResourcePluginId` 闭集开放化。cloakbrowser 引擎
 产物 + 工具 schema bundle + `CdpBrowserRuntime` 模块 + ModManifest 打进 tar.gz 经 mod-loader 下载装载。
@@ -266,7 +266,7 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
 renderer/会话簇 = chaos 电池 + 渲染测试;治理簇 = context 电池 20min);**进 main 必过全量 friction**
 ——45min 真机门是**合流门不是每簇日常门**,**两实例各自绿 ≠ 合起来绿**。
 
-**热区收缩**:`src/main/bootstrap/Composition.ts`(1397 行,全仓最大共改热点,web 桥 80 行装配也在里面)拆成
+**热区收缩**:`apps/desktop/src/main/bootstrap/Composition.ts`(1397 行,全仓最大共改热点,web 桥 80 行装配也在里面)拆成
 `composition/<domain>.ts` 每簇一文件;`bun.lock` / `package.json` 依赖变更定为**基建簇独占的"例外事件"**
 (依赖变更当代码评审)。
 

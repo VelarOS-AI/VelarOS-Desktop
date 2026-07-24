@@ -73,7 +73,7 @@ renderer
   -> AgentRunner.streamSoloWorker() / AgentRunner.query() via dispatch_agent
 ```
 
-会话入内核经 `packages/agent-runtime/src/kernel/bridge/ChatKernelSessionBridge.ts`；执行三件套（`ExecutionService` / `SoloExecutionService` / `ManagedExecutionRunner` / `ExecutionEventBus`）已从旧 `src/main/execution/domain` 吸收进 `packages/agent-runtime/src/kernel/execution/**`，主进程 `apps/desktop/src/main/execution/` 只剩宿主装配（`Runtime.ts` + `domain/KernelExecutionFacade.ts` + `sandbox`）。
+会话入内核经 `packages/agent-runtime/src/kernel/bridge/ChatKernelSessionBridge.ts`；执行三件套（`ExecutionService` / `SoloExecutionService` / `ManagedExecutionRunner` / `ExecutionEventBus`）已从旧 `apps/desktop/src/main/execution/domain` 吸收进 `packages/agent-runtime/src/kernel/execution/**`，主进程 `apps/desktop/src/main/execution/` 只剩宿主装配（`Runtime.ts` + `domain/KernelExecutionFacade.ts` + `sandbox`）。
 
 事件回 UI：
 

@@ -142,13 +142,13 @@
 
 ## G.【已处理 · P1】preload 暴露通用 `electronAPI`，IPC 缺运行时白名单和 sender 校验
 
-原问题：[src/preload/index.ts](../apps/desktop/src/preload/index.ts) 暴露 `@electron-toolkit/preload` 的通用 `electronAPI`，renderer 侧 typed IPC 依赖编译期类型，运行时没有 channel 白名单；main 侧共享 IPC 包装层没有对高危 channel 做 sender origin 校验。
+原问题：[apps/desktop/src/preload/index.ts](../apps/desktop/src/preload/index.ts) 暴露 `@electron-toolkit/preload` 的通用 `electronAPI`，renderer 侧 typed IPC 依赖编译期类型，运行时没有 channel 白名单；main 侧共享 IPC 包装层没有对高危 channel 做 sender origin 校验。
 
 **验收**：用手写窄 `contextBridge` 替换通用 `electronAPI`，只转发已知 `IpcChannel` 集合，不暴露裸 `ipcRenderer`；命令执行/文件写类 channel 在共享 `ipcMain` 包装层加 `senderFrame` origin 校验。防回潮测试覆盖未知 channel 被拒、非应用源 frame 调高危 channel 被拒。
 
 **已落地**：
 1. `packages/ipc` 从 `IpcChannel` 派生运行时 `KnownIpcChannelSet` / `isKnownIpcChannel`，preload 与 main 不再各自维护白名单字符串。
-2. `src/preload/index.ts` 改为手写窄 `contextBridge`，只暴露 `invoke/send/sendSync/on/once` wrapper；未知 channel 在转发前抛错，不再暴露 `@electron-toolkit/preload` 的通用 `electronAPI`。
+2. `apps/desktop/src/preload/index.ts` 改为手写窄 `contextBridge`，只暴露 `invoke/send/sendSync/on/once` wrapper；未知 channel 在转发前抛错，不再暴露 `@electron-toolkit/preload` 的通用 `electronAPI`。
 3. `BaseIpcAdapter` 在共享注册包装层对高危请求调用 `assertTrustedIpcSender`；命令执行、文件写入/删除、git/worktree/config/session 等副作用 channel 会校验 `senderFrame` / `sender` 来源是否为 `file:`、`app:` 或 dev renderer trusted origin。
 4. 补防回潮测试：`PreloadIpcBridge.test.ts` 覆盖未知 channel 被拒和 wrapper 非裸透传；`IpcSenderSecurity.test.ts` 覆盖非应用源 frame 调高危 channel 被拒。
 

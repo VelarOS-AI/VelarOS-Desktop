@@ -1293,14 +1293,14 @@ packages/memory/src/memory/
   recall/            # 基于树路径的召回规划
   storage/           # repository、FTS、vector、tree/evidence repositories
 
-src/main/memory/
+apps/desktop/src/main/memory/
   MemoryDreamCoordinator.ts  # 空闲/电源/前台执行策略与运行编排
   MemoryEvidenceBridge.ts    # Chat/Execution/Workspace 等宿主事件适配
   MemoryTreeIpc.ts           # 只暴露稳定查询、提案和运行状态
   Curation.ts                # desktop model adapter
   Service.ts                 # 应用 facade
 
-src/renderer/src/features/memory/
+apps/desktop/src/renderer/src/features/memory/
   tree/              # 自然树 Canvas renderer、语义缩放、原位分支聚焦、增长 diff
   chat/              # 查询树与变更提案
   detail/            # 按需右侧抽屉
@@ -1312,7 +1312,7 @@ src/renderer/src/features/memory/
 
 现状代码存在四套彼此独立的“记忆”机制，重构必须明确各自去向，防止树变成第五套：
 
-1. **长期记忆（`packages/memory` + `src/main/memory`）**：本文的重构对象，整体替换为统一意义模型。
+1. **长期记忆（`packages/memory` + `apps/desktop/src/main/memory`）**：本文的重构对象，整体替换为统一意义模型。
 2. **编码会话记忆辅助器（`packages/agent-runtime/src/agent/memory/**`）**：读旧 MemoryRecord 拼 prompt 段；其唯一写入口的生产者已消失，整体删除，能力由树路径召回接管。
 3. **句柄召回体系（`recall_context` / `distill_context` / 折叠桩）**：会话内工作记忆，存储在聊天存档，与长期记忆不共享任何状态。**保持独立**——它管理的是单会话的注意力，不是跨会话的认知。两者唯一的正式交点是采集：达到显著性门槛的会话事件经 `MemoryEvidenceBridge` 进入证据层；蒸馏便签中沉没于存档的重要事实由此获得进入长期层的通道，而不是把句柄体系并入树。
 4. **回合自动召回注入（`TurnRecallCoordinator`，turn-context 第八源）**：形态保留（异步、零阻塞、每会话去重、chips 可划掉），数据源从旧混合检索切换到树路径 facade。

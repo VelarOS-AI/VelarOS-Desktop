@@ -28,8 +28,8 @@
 | WorkspaceAuthorizationDecision 系 | `packages/core/src/types/workspace.ts` | 四份并存,一份把 notice 退化成 unknown,一份含零读者死字段 |
 | 浏览器坐标恢复 | `packages/browser-tools/src/TargetActionRecovery.ts` | 双份双向漂移(covered 短路/异常降级/abort 检查各修一边)+ 双倍截图副作用;增强层只留纯注解 |
 | 折叠桩标记 | `packages/agent-runtime/src/agent/context/contextRefEnvelope.ts` | 曾有 8 种皮各自嗅探,互认缺失导致双重折叠 |
-| 步骤生命周期引擎 | `src/main/tools/collections/builtin/StepRefs.ts` | Plans/Goals 双份;语义差异(failed 是否算已解决)走参数 |
-| 语言导航脚手架 | `src/main/tools/collections/workspace/LanguageService.ts` | 三份助手 + 四个 driver 外壳;JsTs 曾忽略 maxDepth 入参 |
+| 步骤生命周期引擎 | `packages/agent-runtime/src/tool-library/builtin/StepRefs.ts` | Plans/Goals 双份;语义差异(failed 是否算已解决)走参数 |
+| 语言导航脚手架 | `apps/desktop/src/main/tools/collections/workspace/LanguageService.ts` | 三份助手 + 四个 driver 外壳;JsTs 曾忽略 maxDepth 入参 |
 | 工具事件发射 | `packages/agent-runtime/src/tools/Executor.ts`(emitTool*Event) | Executor/ControlToolRunner 双份 |
 
 约束两条:

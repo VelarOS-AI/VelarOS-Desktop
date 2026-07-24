@@ -81,7 +81,7 @@
 - `packages/browser-runtime/src/BrowserSessionManager.ts`
 - `packages/browser-runtime/src/BrowserPageWaiter.ts`
 - `packages/browser-core/src/BrowserWorkspaceArtifactManager.ts`
-- `apps/desktop/src/main/agent/context/BrowserActionPolicy.ts`
+- `packages/agent-runtime/src/agent/run-context/BrowserActionPolicy.ts`
 - `packages/browser-tools/src/Collection.ts`
 - `packages/browser-tools/src/Recipe.tool.ts`
 - `packages/browser-composition/src/BrowserCompositionProvider.tsx`

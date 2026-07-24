@@ -68,7 +68,7 @@
 
 ## 规则分流
 
-- 修改 `src/main/**`、`src/preload/**`、IPC、共享协议或后端运行时前，继续阅读 [service-rules.md](./service-rules.md)
-- 修改 `src/renderer/**` 前，继续阅读 [renderer-rules.md](./renderer-rules.md)
+- 修改 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC、共享协议或后端运行时前，继续阅读 [service-rules.md](./service-rules.md)
+- 修改 `apps/desktop/src/renderer/**` 前，继续阅读 [renderer-rules.md](./renderer-rules.md)
 - 修改某个长期模块前，继续阅读对应的 `docs/modules/*.md`
 - 不确定文档更新位置时，阅读 [harness/documentation-sync.md](./harness/documentation-sync.md)

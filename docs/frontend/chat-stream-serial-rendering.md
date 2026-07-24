@@ -7,7 +7,7 @@
 ## 单一起搏权威
 
 屏显节奏只有一个权威：**状态层的 `ChatStreamPacer`**
-（`src/renderer/src/hooks/chat/runtime/models/chatStreamPacer.ts`）。
+（`packages/conversation-ui/src/stream/chatStreamPacer.ts`）。
 
 - 思考 / 正文 / 工具 / 结构事件归并成单条块 FIFO，按全局 sequence 排序，每帧只吐队首块
   （字符预算见 `streamPaceBudget.ts`，16–160 字符/帧）。

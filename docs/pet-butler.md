@@ -12,7 +12,7 @@
 
 ```text
 PetWindowPage (renderer)
-  Pet_Chat (invoke, 受理即返回) ──→ PetButlerService (main, src/main/pet/)
+  Pet_Chat (invoke, 受理即返回) ──→ PetButlerService (main, apps/desktop/src/main/pet/)
   Pet_ChatReply (event, 回复/错误码) ←─┘   │
                                           ├─ SoloExecutionService.run   headless 配方同 scheduled-task：
                                           │    sourceSessionId = `pet:butler`（不进会话列表）
@@ -22,7 +22,7 @@ PetWindowPage (renderer)
                                           └─ MemoryDomain.captureEvidence   裁剪沉淀（见下）
 ```
 
-## 管家工具族（`src/main/tools/collections/builtin/PetButler.tool.ts`）
+## 管家工具族（`apps/desktop/src/main/tools/collections/builtin/PetButler.tool.ts`）
 
 `pet_manual`（查产品手册）/ `pet_navigate` / `pet_app_config`（op 按 patch 有无推断）/
 `pet_dispatch_task`（send_task 包装，返回派发的 sessionId）/ `pet_create_scheduled_task`。
@@ -31,7 +31,7 @@ PetWindowPage (renderer)
   与外部 agent 同一条控制面；navigate/guide/config 的 official/administrator 门控原样生效。
 - **可见性按 `sessionId.startsWith('pet:')` 门控**（hideWhenUnavailable），普通会话/定时任务看不到。
 
-## 产品手册（`src/main/pet/ProductManual.ts`）
+## 产品手册（`apps/desktop/src/main/pet/ProductManual.ts`）
 
 管家回答「功能怎么用/配置在哪」的资料单源：16 个条目（聊天/空间/工作台/任务/模型/记忆/
 技能/插件/权限/agent/连接器/归档/用量/引导重看/桌宠/语音），素材与新手引导 tour 文案同宗。
