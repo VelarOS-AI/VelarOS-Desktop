@@ -7,6 +7,7 @@ import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
 import { noEnumDispatchRegression } from './noEnumDispatchRegression'
 import { rendererStyles } from './rendererStyles'
+import { requireApprovalPortForConfirmation } from './requireApprovalPortForConfirmation'
 import { sharedCoreSingleSource } from './sharedCoreSingleSource'
 import { toolFileBoundaries } from './toolFileBoundaries'
 import { uiColorLiteralClosure } from './uiColorLiteralClosure'
@@ -22,6 +23,7 @@ const architectureChecks: readonly Check[] = [
   modelProviderBindings,
   noEnumDispatchRegression,
   rendererStyles,
+  requireApprovalPortForConfirmation,
   sharedCoreSingleSource,
   toolFileBoundaries,
   uiColorLiteralClosure,
@@ -39,6 +41,7 @@ export {
   modelProviderBindings,
   noEnumDispatchRegression,
   rendererStyles,
+  requireApprovalPortForConfirmation,
   sharedCoreSingleSource,
   toolFileBoundaries,
   uiColorLiteralClosure,

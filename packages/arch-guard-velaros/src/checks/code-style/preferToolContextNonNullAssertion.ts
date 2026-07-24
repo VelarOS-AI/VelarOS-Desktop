@@ -19,6 +19,11 @@ const ToolContextCapabilityNames = new Set(['conversation', 'execution'])
  * 工具实现里遇到“必须有 execution/conversation 才能执行”的场景，直接用
  * `ctx.execution!` / `ctx.conversation!` 表达内部不变量；不要手写缺失分支把链路
  * 问题包装成业务判断。
+ *
+ * 唯一反向豁免——审批动词：`awaitConfirmation` / `awaitConfirmationDecision` 不走
+ * `ctx.execution!`，必须经 `ctx.approval`（宪章 §4 ApprovalPort 默认 deny）。审批通道类型上
+ * 永远存在（无确认通道的宿主得到设计式 deny 端口），故审批读取面既不需要非空断言、也不该落在
+ * execution 上——这条豁免由 `velaros/require-approval-port-for-confirmation` 正向拦截。
  */
 const preferToolContextNonNullAssertion = defineCheck({
   id: 'velaros/code-style/prefer-tool-context-non-null-assertion',
