@@ -10,10 +10,8 @@ import type { ModelMessage } from 'ai'
 import { isBlank, isEmpty, isFalse } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 
-import type {
-  CompileProviderRequestInput,
-  ProviderRequestFingerprint,
-} from '../ProviderRequestCompiler'
+import type { ProviderRequestFingerprint } from '../../../kernel/provider-events'
+import type { CompileProviderRequestInput } from '../ProviderRequestCompiler'
 
 import { shortHash } from './contentHash'
 import { sortedStrings, sumPositive, type ToolReferenceScan } from './messageScan'

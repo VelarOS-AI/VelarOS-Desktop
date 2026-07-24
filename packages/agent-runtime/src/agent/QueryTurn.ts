@@ -370,10 +370,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         type: 'request',
         availableToolNames: providerAvailableToolNames,
         toolChoiceName: null,
-        requestFingerprint: compiledRequest.requestFingerprint as unknown as Record<
-          string,
-          unknown
-        >,
+        requestFingerprint: compiledRequest.requestFingerprint,
         toolSchemaChars,
         toolSchemaHashes,
         contextUsage: {

@@ -21,6 +21,7 @@ import type {
   EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
 
+import type { ProviderRequestFingerprint } from '../../kernel/provider-events'
 import { assertValidModelHistory } from '../history/validate'
 
 import {
@@ -138,24 +139,6 @@ export interface CompiledProviderRequest {
   attentionTrace?: ChatContextDebugTraceEntry[]
   attentionReplayRecord?: ContextAttentionReplayRecord
   historyRewriteFingerprint?: string
-}
-
-export interface ProviderRequestFingerprint {
-  id: string
-  systemHash: string
-  toolSurfaceHash: string
-  prefixHash: string
-  toolSchemaCharsTotal: number
-  messageCount: number
-  roleSequence: string[]
-  availableToolNames: string[]
-  historyToolNames: string[]
-  missingHistoryToolNames: string[]
-  toolChoiceName: Nullable<string>
-  toolChoiceVisible: Nullable<boolean>
-  contextRefCount: number
-  historyToolCallIds: string[]
-  historyToolResultIds: string[]
 }
 
 export interface ProviderHistoryRewriteSignal {

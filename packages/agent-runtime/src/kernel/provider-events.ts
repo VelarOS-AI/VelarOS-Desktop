@@ -10,10 +10,32 @@ export interface ProviderTurnUsage {
   totalTokens?: number
 }
 
+/**
+ * Ring 0 出核请求指纹（`assertProviderRequestInvariants` 同层地板产物）。
+ * 定义住 kernel 层:请求事件/快照与观测域都以它为契约,agent 层编译器只是生产者。
+ */
+export interface ProviderRequestFingerprint {
+  id: string
+  systemHash: string
+  toolSurfaceHash: string
+  prefixHash: string
+  toolSchemaCharsTotal: number
+  messageCount: number
+  roleSequence: string[]
+  availableToolNames: string[]
+  historyToolNames: string[]
+  missingHistoryToolNames: string[]
+  toolChoiceName: Nullable<string>
+  toolChoiceVisible: Nullable<boolean>
+  contextRefCount: number
+  historyToolCallIds: string[]
+  historyToolResultIds: string[]
+}
+
 export interface ProviderTurnRequestSnapshot {
   availableToolNames: string[]
   toolChoiceName: Nullable<string>
-  requestFingerprint?: Record<string, unknown>
+  requestFingerprint?: ProviderRequestFingerprint
   toolSchemaChars?: Record<string, number>
   toolSchemaHashes?: Record<string, string>
   contextUsage?: {
@@ -29,7 +51,7 @@ export type ProviderTurnEvent =
       type: 'request'
       availableToolNames: string[]
       toolChoiceName?: LooseOptional<string>
-      requestFingerprint?: Record<string, unknown>
+      requestFingerprint?: ProviderRequestFingerprint
       toolSchemaChars?: Record<string, number>
       toolSchemaHashes?: Record<string, string>
       contextUsage?: ProviderTurnRequestSnapshot['contextUsage']

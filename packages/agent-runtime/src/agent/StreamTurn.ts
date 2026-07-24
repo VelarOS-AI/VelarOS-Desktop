@@ -358,10 +358,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   type: 'request',
                   availableToolNames: providerAvailableToolNames,
                   toolChoiceName: toNullable(toolChoiceName),
-                  requestFingerprint: compiledRequest.requestFingerprint as unknown as Record<
-                    string,
-                    unknown
-                  >,
+                  requestFingerprint: compiledRequest.requestFingerprint,
                   toolSchemaChars,
                   toolSchemaHashes,
                   contextUsage: {
