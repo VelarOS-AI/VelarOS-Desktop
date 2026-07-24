@@ -38,6 +38,81 @@ export interface ApprovalPort {
   ): Promise<ApprovalDecision>
 }
 
+/**
+ * 无人值守子 Agent 审批升级风险域（单源）。
+ *
+ * 这些 riskScope 视为「超高风险」：无人值守子 Agent **不自动放行**，统一冒泡到有人值守的父线程
+ * （主 Agent / 用户）裁决。破坏性命令硬门化（用户裁决 `e5189559`）在此表达——语义一字不减。
+ *
+ * 单源约定：本集合是「哪些 riskScope 需要升级到父线程」的**唯一权威**，与危险命令门同居于此。
+ * riskScope 字符串值由各工具产出方声明；产出方新增危险 riskScope 时必须在此登记，否则无人值守
+ * 子 Agent 会静默自动放行该风险。现役产出方：
+ *   - `workspace-command:dangerous`    ws_run_command 危险命令（agent-runtime tool-library/workspace/Execute.tool.ts）
+ *   - `system-command:dangerous`       bash 危险命令（system-tools Primitive.tool.ts）
+ *   - `system-mutation:sensitive-path` write/edit 写系统/凭证敏感路径（system-tools atomic/WorkspaceBoundary.ts）
+ */
+export const UnattendedSubAgentEscalationRiskScopes: ReadonlySet<string> = new Set<string>([
+  'workspace-command:dangerous',
+  'system-command:dangerous',
+  'system-mutation:sensitive-path',
+])
+
+/** 判定某 riskScope 是否属于需要升级到父线程裁决的超高风险域。 */
+export function isUnattendedSubAgentEscalationRiskScope(riskScope: LooseOptional<string>): boolean {
+  return !!riskScope && UnattendedSubAgentEscalationRiskScopes.has(riskScope)
+}
+
+/**
+ * 无人值守审批升级的生命周期钩子：升级挂起 / 升级返回。
+ *
+ * 供宿主把「子 Agent 正等父线程裁决高风险操作」投影成 UI 状态（如 worker 线程状态卡）；
+ * 端口本体不承载任何宿主文案，钩子只回传原始 message，格式化归宿主。
+ */
+export interface UnattendedApprovalEscalationHooks {
+  onEscalationPending?: (message: string) => void
+  onEscalationResolved?: () => void
+}
+
+/**
+ * 无人值守子 Agent 审批策略端口（宪章 §4 策略层 Ring 1）。
+ *
+ * 表达「默认全放行 + 超高风险升级父线程」——与 standard-open 低风险自动放行是同一家策略：
+ * - **非升级风险**：低风险自动放行。终止型 {@link ApprovalPort.awaitConfirmation} 直接 resolve
+ *   （= 批准，**不抛错**，终止型审批语义原样保全，不静默蒸发）；非终止型
+ *   {@link ApprovalPort.awaitConfirmationDecision} 返回 `{approved:true, autoApproved:true}`。
+ * - **升级风险**（命中 {@link UnattendedSubAgentEscalationRiskScopes}）：冒泡到有人值守的父线程
+ *   （`delegate`，通常是父 execution 审批通道）裁决——终止型父拒绝即抛错、语义原样透传；
+ *   非终止型透传父决策。破坏性命令硬门化在此表达，语义一字不减。
+ */
+export function createUnattendedSubAgentApprovalPort(
+  delegate: ApprovalPort,
+  hooks?: UnattendedApprovalEscalationHooks
+): ApprovalPort {
+  const withEscalation = async <T>(message: string, run: () => Promise<T>): Promise<T> => {
+    hooks?.onEscalationPending?.(message)
+    try {
+      return await run()
+    } finally {
+      hooks?.onEscalationResolved?.()
+    }
+  }
+  return {
+    awaitConfirmation: async (message, abortSignal, options) => {
+      if (!isUnattendedSubAgentEscalationRiskScope(options?.riskScope)) return
+      await withEscalation(message, () =>
+        delegate.awaitConfirmation(message, abortSignal, options)
+      )
+    },
+    awaitConfirmationDecision: async (message, abortSignal, options) => {
+      if (!isUnattendedSubAgentEscalationRiskScope(options?.riskScope))
+        return { approved: true, message: null, autoApproved: true }
+      return withEscalation(message, () =>
+        delegate.awaitConfirmationDecision(message, abortSignal, options)
+      )
+    },
+  }
+}
+
 /** 无审批通道宿主返回给模型的设计式拒绝文案。 */
 const DEFAULT_DENY_MESSAGE = '该操作需要用户审批，但当前宿主没有审批通道，已按默认拒绝处理。'
 

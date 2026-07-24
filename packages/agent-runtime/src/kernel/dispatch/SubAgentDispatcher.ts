@@ -23,6 +23,7 @@ import {
 } from '@velaros/core/constants/subAgent'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
+import { createUnattendedSubAgentApprovalPort } from '@velaros/core/tool-contract'
 import type {
   AgentConfig,
   AgentEvent,
@@ -32,7 +33,6 @@ import type {
   TeamExecutionPhase,
   TeamModelRouteCategory,
   ToolCategoryId,
-  ToolConfirmationDecisionOptions,
   UserActionCard,
 } from '@velaros/core/types'
 
@@ -90,49 +90,72 @@ interface SubAgentDispatchRequest {
   config: AgentConfig
 }
 
-interface ExecuteWithRouteArgs {
-  request: SubAgentDispatchRequest
-  /** 已通过父线程授权、运行期自动放行确认的工具上下文。 */
-  parentCtx: SubAgentToolContext
-  typeConfig: ResolvedSubAgentTypeConfig
-  workerEvents: ExecutionEventBus
-  title: string
+/** 派发身份分片：一次子 Agent 运行的稳定标识。 */
+interface DispatchIdentityScope {
   threadId: string
   activationId: string
-  instruction: string
-  toolCategories: ToolCategoryId[]
-  workspaceRoot: Nullable<string>
-  route: TeamModelRouteResult
-  resolvedModel: Nullable<string>
-  dispatchMode: 'sync' | 'async'
-  /** 子智能体软上限时间戳（毫秒）；到点收尾返回而非硬杀。null 表示不施加时间上限。 */
-  softDeadlineAt: Nullable<number>
-  initialHistory?: ModelMessage[]
-  onHistoryUpdate?: (history: ModelMessage[]) => void
-  retryState: SubAgentRetryState
-  onTransientRetry?: (error: AppError, attempt: number) => void
-  workerAbortSignal?: AbortSignal
-  consumeRelayedGuidance?: () => Nullable<string>
-  onStructuredOutput?: (value: unknown) => void
+  title: string
 }
 
-interface ExecuteWorkerRouteArgs {
-  dispatch: Pick<
-    ExecuteWithRouteArgs,
-    'request' | 'typeConfig' | 'title' | 'threadId' | 'activationId' | 'dispatchMode'
-  >
-  runtime: Pick<
-    ExecuteWithRouteArgs,
-    'parentCtx' | 'workerEvents' | 'workspaceRoot' | 'route' | 'resolvedModel' | 'softDeadlineAt'
-  > & {
-    relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
-  }
-  prompt: Pick<
-    ExecuteWithRouteArgs,
-    'instruction' | 'toolCategories' | 'initialHistory' | 'onStructuredOutput'
-  >
-  retry: Pick<ExecuteWithRouteArgs, 'retryState' | 'onTransientRetry'>
-  onHistoryUpdate?: ExecuteWithRouteArgs['onHistoryUpdate']
+/** 派发类型分片：解析后的类型配置与只读模式。 */
+interface DispatchTypeScope {
+  typeConfig: ResolvedSubAgentTypeConfig
+  readonlyMode: boolean
+}
+
+/** 派发提示分片：拼装子 Agent 指令所需的输入。 */
+interface DispatchPromptScope {
+  toolCategories: ToolCategoryId[]
+  priorFindingsBriefing: Nullable<string>
+}
+
+/** 派发控制分片：运行编排所需的事件面 / 重试 / 中继 / 模型覆盖。 */
+interface DispatchControlScope {
+  workerEvents: ExecutionEventBus
+  retryState: SubAgentRetryState
+  relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
+  resolvedModelOverride: Nullable<string>
+  onTransientRetry?: (error: AppError, attempt: number) => void
+}
+
+/**
+ * 派发计划：一次子 Agent 派发的全部输入，**按域分片**，由 runWorker 构造一次、贯穿写租约与路由
+ * 执行全链（宪章 §12.7「两表示最多一个转换器」/ §12.8「对象按域分片」）。取代旧
+ * `runWithOptionalWriteLease` 14 位置参数列 → `ExecuteWorkerRouteArgs` re-bag → `ExecuteWithRouteArgs`
+ * 摊平的三态转换链。
+ */
+interface DispatchPlan {
+  request: SubAgentDispatchRequest
+  /** 已通过父线程授权、运行期自动放行确认的工具上下文（尚未做沙箱作用域）。 */
+  parentCtx: SubAgentToolContext
+  identity: DispatchIdentityScope
+  type: DispatchTypeScope
+  prompt: DispatchPromptScope
+  control: DispatchControlScope
+}
+
+/**
+ * 执行相位分片：路由解析时一次性派生的字段（路由 / 已解析模型 / 工作区根 / 指令 / 软上限 /
+ * 续跑历史 / 输出汇）。由 runWithOptionalWriteLease（**唯一转换器**）解析后附加到派发计划。
+ */
+interface DispatchExecutionScope {
+  route: TeamModelRouteResult
+  resolvedModel: Nullable<string>
+  workspaceRoot: Nullable<string>
+  instruction: string
+  /** 子智能体软上限时间戳（毫秒）；到点收尾返回而非硬杀。null 表示不施加时间上限。 */
+  softDeadlineAt: Nullable<number>
+  initialHistory: ModelMessage[]
+  onStructuredOutput: (value: unknown) => void
+  onHistoryUpdate: (history: ModelMessage[]) => void
+}
+
+/**
+ * 解析后的派发计划：基础计划 + 沙箱作用域后的 `parentCtx` + 执行相位分片。是
+ * executeWithRoute / 瞬态重试相位的唯一入参。
+ */
+interface ResolvedDispatchPlan extends DispatchPlan {
+  execution: DispatchExecutionScope
 }
 
 interface WorkerStatusArgs {
@@ -476,63 +499,6 @@ class SubAgentDispatcher {
       })
     }
 
-    try {
-      const authorizationError = await this.authorizeSubAgentDispatch(
-        dispatchRequest,
-        typeConfig,
-        title,
-        initialToolCategories,
-        isResume
-      )
-      if (authorizationError) {
-        if (!isResume) this.refundDispatchSlot(executionKey)
-        const taskResult = buildSubAgentTaskResult({
-          threadId,
-          text: authorizationError,
-          status: 'failed',
-        })
-        this.sessionStore.appendRunResult(threadId, taskResult)
-        this.sessionStore.setStatus(threadId, 'failed')
-        this.emitWorkerStatus({
-          ...statusBase,
-          status: 'failed',
-          summary: truncate(authorizationError, 200),
-          error: authorizationError,
-          result: taskResult,
-        })
-        return formatSubAgentTaskResultForParent(taskResult)
-      }
-    } catch (error) {
-      const appError = AppError.from(error)
-      if (!isResume) this.refundDispatchSlot(executionKey)
-      if (this.isAbortError(appError, dispatchRequest.parentCtx)) {
-        const taskResult = buildSubAgentTaskResult({
-          threadId,
-          text: '子智能体已中断。',
-          status: 'aborted',
-        })
-        this.sessionStore.appendRunResult(threadId, taskResult)
-        this.sessionStore.setStatus(threadId, 'aborted')
-        this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子智能体已中断。' })
-        throw appError
-      }
-      const taskResult = buildSubAgentTaskResult({
-        threadId,
-        text: `子智能体执行失败：${appError.message}\n请根据错误调整策略，或自行完成剩余步骤。`,
-        status: 'failed',
-      })
-      this.sessionStore.appendRunResult(threadId, taskResult)
-      this.sessionStore.setStatus(threadId, 'failed')
-      this.emitWorkerStatus({
-        ...statusBase,
-        status: 'failed',
-        summary: truncate(appError.message, 200),
-        error: appError.message,
-        result: taskResult,
-      })
-      return formatSubAgentTaskResultForParent(taskResult)
-    }
-
     if (!isResume) {
       this.progressLedger.recordDispatch(executionKey, signature)
     }
@@ -653,29 +619,38 @@ class SubAgentDispatcher {
         )
       }
 
-      const workerOutput = await this.runWithOptionalWriteLease(
-        args.request,
-        args.autonomousParentCtx,
-        args.typeConfig,
-        args.workerEvents,
-        args.title,
-        args.threadId,
-        args.statusBase.activationId,
-        args.initialToolCategories,
-        args.priorFindingsBriefing,
-        relayHandle,
-        args.readonlyMode,
-        args.resolvedModel,
-        args.retryState,
-        (error, attempt) => {
-          this.emitWorkerStatus({
-            ...args.statusBase,
-            status: 'running',
-            summary: this.formatTransientRetryStatus(error, attempt),
-            error: error.message,
-          })
-        }
-      )
+      const plan: DispatchPlan = {
+        request: args.request,
+        parentCtx: args.autonomousParentCtx,
+        identity: {
+          threadId: args.threadId,
+          activationId: args.statusBase.activationId,
+          title: args.title,
+        },
+        type: {
+          typeConfig: args.typeConfig,
+          readonlyMode: args.readonlyMode,
+        },
+        prompt: {
+          toolCategories: args.initialToolCategories,
+          priorFindingsBriefing: args.priorFindingsBriefing,
+        },
+        control: {
+          workerEvents: args.workerEvents,
+          retryState: args.retryState,
+          relayHandle,
+          resolvedModelOverride: args.resolvedModel,
+          onTransientRetry: (error, attempt) => {
+            this.emitWorkerStatus({
+              ...args.statusBase,
+              status: 'running',
+              summary: this.formatTransientRetryStatus(error, attempt),
+              error: error.message,
+            })
+          },
+        },
+      }
+      const workerOutput = await this.runWithOptionalWriteLease(plan)
 
       const rawText = workerOutput.text
       const decorated =
@@ -1021,23 +996,21 @@ class SubAgentDispatcher {
     }
   }
 
+  /**
+   * 合并父线程与 worker 中断信号为一个复合信号。
+   *
+   * 用 `AbortSignal.any()`（Node 20.3+/Electron 已达，全仓首次引入）替代手写
+   * `addEventListener('abort', …, {once})`：原生复合信号**弱引用**持有源信号，复合信号被 GC
+   * 时监听自动摘除，不会往长命的父 execution 信号上每次派发净增一个从不摘除的监听器
+   * （S5 监听器泄漏根治，对照 SoloExecutionService.bindAbortSignal 的 unbind 先例——此处用
+   * 原生弱引用语义免去手动 dispose）。已中断的源仍原样透传其 reason。
+   */
   private combineAbortSignals(
     parentSignal: AbortSignal,
     workerSignal?: AbortSignal
   ): AbortSignal {
     if (!workerSignal) return parentSignal
-    if (parentSignal.aborted) return parentSignal
-    if (workerSignal.aborted) return workerSignal
-
-    const controller = new AbortController()
-    const abortFrom = (signal: AbortSignal): void => {
-      if (!controller.signal.aborted) {
-        controller.abort(signal.reason)
-      }
-    }
-    parentSignal.addEventListener('abort', () => abortFrom(parentSignal), { once: true })
-    workerSignal.addEventListener('abort', () => abortFrom(workerSignal), { once: true })
-    return controller.signal
+    return AbortSignal.any([parentSignal, workerSignal])
   }
 
   private attachWorkerProbes(
@@ -1198,46 +1171,12 @@ class SubAgentDispatcher {
     }
   }
 
-  private refundDispatchSlot(executionKey: string): void {
-    const used = this.dispatchCountByExecution.get(executionKey) ?? 0
-    if (used <= 1) {
-      this.dispatchCountByExecution.delete(executionKey)
-      return
-    }
-    this.dispatchCountByExecution.set(executionKey, used - 1)
-  }
-
-  private async authorizeSubAgentDispatch(
-    request: SubAgentDispatchRequest,
-    typeConfig: ResolvedSubAgentTypeConfig,
-    title: string,
-    toolCategories: readonly ToolCategoryId[],
-    isResume: boolean
-  ): Promise<Nullable<string>> {
-    void request
-    void typeConfig
-    void title
-    void toolCategories
-    void isResume
-    return null
-  }
-
   private async runWithOptionalWriteLease(
-    request: SubAgentDispatchRequest,
-    parentCtx: SubAgentToolContext,
-    typeConfig: ResolvedSubAgentTypeConfig,
-    workerEvents: ExecutionEventBus,
-    title: string,
-    threadId: string,
-    activationId: string,
-    toolCategories: ToolCategoryId[],
-    priorFindingsBriefing: Nullable<string>,
-    relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>,
-    readonlyMode: boolean,
-    resolvedModelOverride: Nullable<string>,
-    retryState: SubAgentRetryState,
-    onTransientRetry?: (error: AppError, attempt: number) => void
+    plan: DispatchPlan
   ): Promise<SubAgentWorkerExecutionOutput> {
+    const { request, control, type, identity, prompt } = plan
+    const { typeConfig } = type
+    const { threadId, title } = identity
     const systemConfig = this.resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
       request.config
@@ -1256,9 +1195,9 @@ class SubAgentDispatcher {
       request.input,
       typeConfig,
       title,
-      toolCategories,
-      priorFindingsBriefing,
-      readonlyMode
+      prompt.toolCategories,
+      prompt.priorFindingsBriefing,
+      type.readonlyMode
     )
     const route = this.applyModelOverride(
       this.modelRouter.resolve(
@@ -1267,7 +1206,7 @@ class SubAgentDispatcher {
         chatConfig,
         systemConfig
       ),
-      resolvedModelOverride ?? request.input.model
+      control.resolvedModelOverride ?? request.input.model
     )
     const resolvedModel = route.runtimeOverride.model
     this.sessionStore.updateSession(threadId, {
@@ -1276,20 +1215,38 @@ class SubAgentDispatcher {
         route_category: this.resolveRouteCategory(request, typeConfig),
       },
     })
-    const dispatchMode = request.input.mode ?? 'sync'
 
     const softDeadlineAt = Date.now() + DefaultSubAgentSoftDeadlineMs
     const initialHistory = this.sessionStore.getHistory(threadId)
 
     const sandboxScope = await this.createSubAgentSandboxScope(
       request,
-      parentCtx,
+      plan.parentCtx,
       typeConfig,
       threadId,
       title
     )
     try {
       let structuredOutput: unknown
+      // 唯一转换器：把基础派发计划解析成 ResolvedDispatchPlan（附执行相位分片 + 沙箱作用域
+      // 后的 parentCtx），executeWithRoute 直接消费——不再经 ExecuteWorkerRouteArgs 重装袋 /
+      // ExecuteWithRouteArgs 摊平（S8）。
+      const resolvedPlan: ResolvedDispatchPlan = {
+        ...plan,
+        parentCtx: sandboxScope.parentCtx,
+        execution: {
+          route,
+          resolvedModel,
+          workspaceRoot,
+          instruction,
+          softDeadlineAt,
+          initialHistory,
+          onStructuredOutput: (value) => {
+            structuredOutput = value
+          },
+          onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
+        },
+      }
       const rawText = await this.runWithOptionalCollaborationLease(
         workspaceRoot,
         typeConfig,
@@ -1297,28 +1254,7 @@ class SubAgentDispatcher {
         title,
         resolvedModel,
         async () => {
-          const text = await this.executeWorkerRoute({
-            dispatch: { request, typeConfig, title, threadId, activationId, dispatchMode },
-            runtime: {
-              parentCtx: sandboxScope.parentCtx,
-              workerEvents,
-              workspaceRoot,
-              route,
-              resolvedModel,
-              softDeadlineAt,
-              relayHandle,
-            },
-            prompt: {
-              instruction,
-              toolCategories,
-              initialHistory,
-              onStructuredOutput: (value) => {
-                structuredOutput = value
-              },
-            },
-            retry: { retryState, onTransientRetry },
-            onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
-          })
+          const text = await this.executeWithRoute(resolvedPlan)
           if (sandboxScope.isolatedSandbox) {
             await this.writeBackIsolatedSandbox(sandboxScope.parentCtx, sandboxScope.isolatedSandbox)
           }
@@ -1484,92 +1420,81 @@ class SubAgentDispatcher {
   }
 
   /**
-   * 用指定路由执行一次子智能体；成功/失败时更新 provider 健康度。
+   * 用解析后的派发计划执行一次子智能体；成功/失败时更新 provider 健康度。
    * OpenRouter allowed_models 失败时放宽一次再试，复刻旧 WorkerQueryRunner 的弹性。
    */
-  private executeWorkerRoute(args: ExecuteWorkerRouteArgs): Promise<string> {
-    const { relayHandle, ...runtime } = args.runtime
-    return this.executeWithRoute({
-      ...args.dispatch,
-      ...runtime,
-      ...args.prompt,
-      ...args.retry,
-      onHistoryUpdate: args.onHistoryUpdate,
-      workerAbortSignal: relayHandle?.abortSignal,
-      consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
-    })
-  }
-
-  private async executeWithRoute(args: ExecuteWithRouteArgs): Promise<string> {
-    const effectiveParentCtx = args.workerAbortSignal
+  private async executeWithRoute(plan: ResolvedDispatchPlan): Promise<string> {
+    const { request, parentCtx, control, execution, type, prompt } = plan
+    const { typeConfig } = type
+    const { title, threadId } = plan.identity
+    const workerAbortSignal = control.relayHandle?.abortSignal
+    const effectiveParentCtx = workerAbortSignal
       ? {
-          ...args.parentCtx,
-          abortSignal: this.combineAbortSignals(
-            args.parentCtx.abortSignal,
-            args.workerAbortSignal
-          ),
+          ...parentCtx,
+          abortSignal: this.combineAbortSignals(parentCtx.abortSignal, workerAbortSignal),
         }
-      : args.parentCtx
+      : parentCtx
 
     const runWithRoute = (route: TeamModelRouteResult): Promise<string> => {
       const runQuery = async (): Promise<string> =>
-        this.getAgentRunner().query(args.instruction, effectiveParentCtx, {
-          roleId: args.typeConfig.roleId,
-          toolCategories: args.toolCategories,
-          allowedTools: !isEmpty(args.typeConfig.toolNames)
-            ? [...args.typeConfig.toolNames]
-            : undefined,
+        this.getAgentRunner().query(execution.instruction, effectiveParentCtx, {
+          roleId: typeConfig.roleId,
+          toolCategories: prompt.toolCategories,
+          allowedTools: !isEmpty(typeConfig.toolNames) ? [...typeConfig.toolNames] : undefined,
           requestToolCategories: (categories, reason) =>
-            this.requestToolCategoriesForSubAgent(args.request, categories, reason),
+            this.requestToolCategoriesForSubAgent(request, categories, reason),
           runtimeOverride: route.runtimeOverride,
-          events: args.workerEvents,
+          events: control.workerEvents,
           streamTextDeltas: true,
-          identity: args.title,
-          contextEpochScope: args.threadId,
-          context: args.request.input.description,
-          softDeadlineAt: toOptional(args.softDeadlineAt),
+          identity: title,
+          contextEpochScope: threadId,
+          context: request.input.description,
+          softDeadlineAt: toOptional(execution.softDeadlineAt),
           turnCapDisabled: false,
-          consumeRelayedGuidance: args.consumeRelayedGuidance,
-          initialHistory: args.initialHistory,
-          onHistoryUpdate: args.onHistoryUpdate,
-          workerAbortSignal: args.workerAbortSignal,
-          structuredOutputContract: args.request.input.structuredOutputContract,
-          onStructuredOutput: args.onStructuredOutput,
+          consumeRelayedGuidance: control.relayHandle?.consumeRelayedGuidance,
+          initialHistory: execution.initialHistory,
+          onHistoryUpdate: execution.onHistoryUpdate,
+          workerAbortSignal,
+          structuredOutputContract: request.input.structuredOutputContract,
+          onStructuredOutput: execution.onStructuredOutput,
         })
 
-      if (!args.typeConfig.writeScope) return runQuery()
+      if (!typeConfig.writeScope) return runQuery()
       return this.writeLeaseCoordinator.runWithLease(
-        args.workspaceRoot,
-        args.typeConfig.writeScope,
-        args.threadId,
+        execution.workspaceRoot,
+        typeConfig.writeScope,
+        threadId,
         runQuery
       )
     }
 
     try {
       const text = await this.runRouteWithTransientRetry(
-        args,
+        plan,
         effectiveParentCtx,
-        args.route,
+        execution.route,
         runWithRoute
       )
-      this.modelRouter.markSuccess(args.route.runtimeOverride.provider)
+      this.modelRouter.markSuccess(execution.route.runtimeOverride.provider)
       return text
     } catch (error) {
       const appError = AppError.from(error)
       if (this.isAbortError(appError, effectiveParentCtx)) {
         throw appError
       }
-      this.modelRouter.markFailure(args.route.runtimeOverride.provider, appError.message)
+      this.modelRouter.markFailure(execution.route.runtimeOverride.provider, appError.message)
 
-      const relaxed = this.modelRouter.createRelaxedOpenRouterRoute(args.route, appError.message)
+      const relaxed = this.modelRouter.createRelaxedOpenRouterRoute(
+        execution.route,
+        appError.message
+      )
       if (!relaxed) {
         throw appError
       }
 
       try {
         const text = await this.runRouteWithTransientRetry(
-          args,
+          plan,
           effectiveParentCtx,
           relaxed,
           runWithRoute
@@ -1588,7 +1513,7 @@ class SubAgentDispatcher {
   }
 
   private async runRouteWithTransientRetry(
-    args: ExecuteWithRouteArgs,
+    plan: ResolvedDispatchPlan,
     effectiveParentCtx: SubAgentToolContext,
     route: TeamModelRouteResult,
     runWithRoute: (route: TeamModelRouteResult) => Promise<string>
@@ -1603,11 +1528,11 @@ class SubAgentDispatcher {
         if (this.isAbortError(appError, effectiveParentCtx)) throw appError
 
         lastError = appError
-        if (!this.shouldRetrySubAgentConnectionError(appError, attempt, args, effectiveParentCtx)) {
+        if (!this.shouldRetrySubAgentConnectionError(appError, attempt, plan, effectiveParentCtx)) {
           throw appError
         }
 
-        args.onTransientRetry?.(appError, attempt)
+        plan.control.onTransientRetry?.(appError, attempt)
       }
     }
 
@@ -1617,14 +1542,14 @@ class SubAgentDispatcher {
   private shouldRetrySubAgentConnectionError(
     error: AppError,
     attempt: number,
-    args: ExecuteWithRouteArgs,
+    plan: ResolvedDispatchPlan,
     effectiveParentCtx: SubAgentToolContext
   ): boolean {
     if (attempt >= SubAgentTransientRetryMaxAttempts) return false
     return this.connectionRetryHelper.shouldRetryConnectionError(error, attempt, {
       abortSignal: effectiveParentCtx.abortSignal,
-      hasToolUse: () => args.retryState.hasToolUse,
-      hasVisibleOutput: () => args.retryState.hasVisibleOutput,
+      hasToolUse: () => plan.control.retryState.hasToolUse,
+      hasVisibleOutput: () => plan.control.retryState.hasVisibleOutput,
     })
   }
 
@@ -1753,48 +1678,23 @@ class SubAgentDispatcher {
     execution: NonNullable<SubAgentToolContext['execution']>,
     onDangerousConfirmation?: DangerousConfirmationStatusSink
   ): NonNullable<SubAgentToolContext['execution']> {
-    // 子 Agent 无人值守：默认对所有确认自动放行，避免卡住。但「超高风险」操作统一升级给父线程
-    // （由有人值守的主 Agent / 用户裁决），与权限模型一致。以下 riskScope 视为超高风险并升级——
-    // 必须与各产出方保持同步：
-    //   - workspace-command:dangerous —— ws_run_command 危险命令（workspace/Execute.tool.ts）
-    //   - system-command:dangerous   —— bash 危险命令（system-tools Primitive.tool.ts）
-    //   - system-mutation:sensitive-path —— write/edit 写系统/凭证敏感路径（system-tools WorkspaceBoundary.ts）
-    const escalatableRiskScopes = new Set<string>([
-      'workspace-command:dangerous',
-      'system-command:dangerous',
-      'system-mutation:sensitive-path',
-    ])
-    const shouldEscalateToParent = (options?: ToolConfirmationDecisionOptions): boolean =>
-      !!options?.riskScope && escalatableRiskScopes.has(options.riskScope)
+    // 子 Agent 无人值守放行策略上移到 ApprovalPort 策略层（宪章 §4 Ring 1）：默认全放行 +
+    // 超高风险升级父线程。升级 riskScope 集合、终止/非终止审批语义、破坏性命令硬门化语义都住在
+    // createUnattendedSubAgentApprovalPort（core tool-contract/approval.ts）单源，与危险命令门同居；
+    // 派发器只负责把升级挂起/返回投影成 worker 线程状态卡（保留原确认卡 UI，只换触发源）。
+    const approvalPort = createUnattendedSubAgentApprovalPort(execution, {
+      onEscalationPending: (message) =>
+        onDangerousConfirmation?.(
+          'awaiting_confirmation',
+          formatSubAgentHighRiskConfirmationStatus(message)
+        ),
+      onEscalationResolved: () =>
+        onDangerousConfirmation?.('running', '高风险操作确认已返回，子 Agent 继续处理。'),
+    })
     return {
       ...execution,
-      awaitConfirmation: async (message, abortSignal, options) => {
-        if (shouldEscalateToParent(options)) {
-          onDangerousConfirmation?.(
-            'awaiting_confirmation',
-            formatSubAgentHighRiskConfirmationStatus(message)
-          )
-          try {
-            await execution.awaitConfirmation(message, abortSignal, options)
-          } finally {
-            onDangerousConfirmation?.('running', '高风险操作确认已返回，子 Agent 继续处理。')
-          }
-        }
-      },
-      awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (shouldEscalateToParent(options)) {
-          onDangerousConfirmation?.(
-            'awaiting_confirmation',
-            formatSubAgentHighRiskConfirmationStatus(message)
-          )
-          try {
-            return await execution.awaitConfirmationDecision(message, abortSignal, options)
-          } finally {
-            onDangerousConfirmation?.('running', '高风险操作确认已返回，子 Agent 继续处理。')
-          }
-        }
-        return { approved: true, message: null, autoApproved: true }
-      },
+      awaitConfirmation: approvalPort.awaitConfirmation,
+      awaitConfirmationDecision: approvalPort.awaitConfirmationDecision,
     }
   }
 

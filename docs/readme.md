@@ -39,6 +39,7 @@
 | [agent-role-execution.md](./agent-role-execution.md)                               | 角色、执行和派发边界                               |
 | [agent-surface-profiles.md](./agent-surface-profiles.md)                           | Chat、Workbench、Browser 等专用场景的隔离          |
 | [workflow-orchestration.md](./workflow-orchestration.md)                           | 声明式 IR 多 Agent Workflow 编排与安全边界         |
+| [agent-chain-upgrade.md](./agent-chain-upgrade.md)                                 | Agent 链路对齐升级：能力对标/形态债/9 裁决/分批 B0-B6 |
 | [context-management-architecture.md](./context-management-architecture.md)         | 上下文治理架构                                     |
 | [context-compaction.md](./context-compaction.md)                                   | 长历史压缩与保护区                                 |
 | [tool-result-compaction.md](./tool-result-compaction.md)                           | 工具结果折叠和召回                                 |
