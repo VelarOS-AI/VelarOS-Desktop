@@ -40,7 +40,6 @@
       // velaros-ui 仓 conversation-ui 只导出 10 个 barrel 子路径,desktop 尚有深路径消费
       // (markdown/tool-render/html-preview 内部件)——K2 同款 exports 面缺口垫片直捅 dist,
       // ui 仓补 exports(或 desktop 收敛到 barrel)后删。运行时由 vite 别名指 sibling src 兜底。
-      "@velaros/conversation-ui/*": ["./node_modules/@velaros/conversation-ui/dist/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       "@velaros/workbench": ["./packages/workbench/src/index.ts"],

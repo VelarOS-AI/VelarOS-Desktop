@@ -27,8 +27,6 @@
       // .bun store 快照,品牌类型(unique symbol)identity 分裂炸 typecheck,paths 全局钉单源。
       "@velaros/core": ["./node_modules/@velaros/core/dist/index.d.ts"],
       "@velaros/core/*": ["./node_modules/@velaros/core/dist/*"],
-      // conversation-ui exports 面缺口垫片(见 tsconfig.web.json 同款注释)。
-      "@velaros/conversation-ui/*": ["./node_modules/@velaros/conversation-ui/dist/*"]
     }
   },
   "files": [],
