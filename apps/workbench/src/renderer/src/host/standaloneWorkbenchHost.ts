@@ -107,7 +107,6 @@ const standaloneWorkbenchHost: WorkbenchHost = {
     getLightOpenFiles: (): Promise<string[]> => Promise.resolve([]),
     openChatWindow: (): Promise<void> => Promise.resolve(),
     openSettingsWindow: (): Promise<void> => Promise.resolve(),
-    openWorkbenchWindow: (): Promise<void> => Promise.resolve(),
     openFileHistoryWindow: (): Promise<void> => Promise.resolve(),
     onLightOpenFile: () => noopUnsubscribe,
   },

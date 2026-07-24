@@ -76,7 +76,6 @@ export const rendererIpc = {
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
     openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
-    openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
     openFileHistoryWindow: (request) => invokeIpc(IpcChannel.App_OpenFileHistoryWindow, request),
     openPetWindow: (request?) => invokeIpc(IpcChannel.App_OpenPetWindow, request),
     petSetAuthenticationReady: (ready) => invokeIpc(IpcChannel.Pet_SetAuthenticationReady, ready),
@@ -634,6 +633,5 @@ export const rendererIpc = {
         locale,
         paths,
       }),
-    openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
   },
 } satisfies RendererIpcApi

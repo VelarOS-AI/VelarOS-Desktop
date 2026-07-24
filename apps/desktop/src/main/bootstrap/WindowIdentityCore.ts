@@ -26,9 +26,7 @@ function canHostSessionHookBridge(identity: Nullable<VelarWindowIdentity>): bool
 
 /**
  * hook 目标窗口选择（与旧 URL 反解版语义对齐）：
- * - 无 projectRoot（chat 会话）：优先第一个可承载主聊天 hook 桥的窗口，兜底第一个窗口；
- * - 有 projectRoot：精确匹配项目根的 standalone Workbench 窗口 → 任一 Workbench 窗口
- *   → 焦点窗口 → 第一个窗口。
+ * - 无 projectRoot（chat 会话）：优先第一个可承载主聊天 hook 桥的窗口，兜底第一个窗口。
  */
 function selectHookTargetWindow<W>(input: {
   windows: readonly W[]
@@ -43,17 +41,7 @@ function selectHookTargetWindow<W>(input: {
       windows.find((window) => canHostSessionHookBridge(identityOf(window))) ?? windows[0]
     )
 
-  const matchingWorkbenchWindow = windows.find((window) => {
-    const identity = identityOf(window)
-    return identity?.kind === 'workbench' && identity.projectRoot === normalizedProjectRoot
-  })
-  if (matchingWorkbenchWindow) return matchingWorkbenchWindow
-
-  return toNullable(
-    windows.find((window) => identityOf(window)?.kind === 'workbench') ??
-      focusedWindow ??
-      windows[0]
-  )
+  return toNullable(focusedWindow ?? windows[0])
 }
 
 export { canHostSessionHookBridge, selectHookTargetWindow }

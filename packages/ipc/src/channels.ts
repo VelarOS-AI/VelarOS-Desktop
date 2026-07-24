@@ -8,7 +8,6 @@ export enum IpcChannel {
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
   App_OpenChatWindow = 'app:open-chat-window',
   App_OpenSettingsWindow = 'app:open-settings-window',
-  App_OpenWorkbenchWindow = 'app:open-workbench-window',
   App_OpenFileHistoryWindow = 'app:open-file-history-window',
   App_GetLightOpenFiles = 'app:get-light-open-files',
   App_ToggleCrewBrowserPreviewWindow = 'app:toggle-crew-browser-preview-window',

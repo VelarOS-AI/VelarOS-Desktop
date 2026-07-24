@@ -4,11 +4,9 @@ import { is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, Menu, nativeImage, screen, shell } from 'electron'
 
 import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros/core'
-import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
 import { AppError } from '@velaros/core/error'
 import type {
   AppOpenFileHistoryWindowRequest,
-  AppOpenWorkbenchWindowRequest,
 } from '@velaros/core/types'
 import { isScheduledTaskSessionId } from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
@@ -46,7 +44,7 @@ import {
   fitBrowserPreviewWindowToAspectRatio,
   normalizeBrowserPreviewAspectRatio,
 } from './BrowserPreviewWindowPlacement'
-import { findVelarWorkbenchWindowByRootPath, tagVelarWindow } from './WindowIdentity'
+import { tagVelarWindow } from './WindowIdentity'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
   allowEmbeddedWebviews?: boolean
@@ -168,8 +166,6 @@ class MainWindowManager {
   private readonly log = Log.tag('MainWindow')
   /** 默认聊天/设置/Workbench 容器窗口。 */
   private mainWindow: Nullable<BrowserWindow> = null
-  /** Standalone Workbench 窗口按 projectId 复用，避免同项目打开多个编辑器窗口。 */
-  private workbenchWindows = new Map<string, BrowserWindow>()
   /** 文件历史窗口按 项目根+文件路径 复用，避免同一文件打开多个历史窗口。 */
   private fileHistoryWindows = new Map<string, BrowserWindow>()
   /** Browser 子 Agent 的只读观察窗；每条 lane 独立存在，允许错位叠放和自由切层。 */
@@ -198,7 +194,6 @@ class MainWindowManager {
   public registerIpcHandlers(): void {
     typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
     typedIpc.main.handle(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
-    typedIpc.main.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
     typedIpc.main.handle(IpcChannel.App_OpenFileHistoryWindow, this.handleOpenFileHistoryWindow)
     typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
     typedIpc.main.handle(IpcChannel.App_OpenPetWindow, this.handleOpenPetWindow)
@@ -295,11 +290,6 @@ class MainWindowManager {
     if (this.getAliveWindow(this.lightWindow) && !window.webContents.isLoadingMainFrame()) {
       typedIpc.renderer.send(window.webContents, IpcChannel.App_LightOpenFile, path)
     }
-  }
-
-  /** Workbench 独立窗口标题优先使用项目名，没有项目名时使用默认标题。 */
-  private getWorkbenchWindowTitle(projectName?: LooseOptional<string>): string {
-    return projectName || 'VelarOS Workbench'
   }
 
   /** 创建带统一 Desktop 默认项的独立业务窗口。 */
@@ -478,36 +468,6 @@ class MainWindowManager {
       vibrancy: 'sidebar',
       visualEffectState: 'active',
       webContentsTransparent: true,
-    })
-  }
-
-  /** 为指定项目或临时 workspace root 创建 standalone Workbench 窗口。 */
-  private async createWorkbenchWindow(
-    windowKey: string,
-    projectName: LooseOptional<string>,
-    route: {
-      projectId?: LooseOptional<string>
-      projectRootPath?: LooseOptional<string>
-      registerProject?: boolean
-    }
-  ): Promise<BrowserWindow> {
-    const rendererRoute = this.getWorkbenchRendererRoute(route)
-
-    return this.createManagedWindow({
-      ...this.DEFAULT_WORKSPACE_WINDOW_SIZE,
-      minWidth: WORKBENCH_DESKTOP_VIEWPORT.minWidth,
-      minHeight: WORKBENCH_DESKTOP_VIEWPORT.minHeight,
-      title: this.getWorkbenchWindowTitle(projectName),
-      webPreferences: {
-        webviewTag: true,
-      },
-      allowEmbeddedWebviews: true,
-      rendererRoute,
-      onCreated: (window) => {
-        tagVelarWindow(window, 'workbench', route.projectRootPath)
-        this.workbenchWindows.set(windowKey, window)
-      },
-      onClosed: () => this.workbenchWindows.delete(windowKey),
     })
   }
 
@@ -777,24 +737,6 @@ class MainWindowManager {
   /** Light 文件窗口按应用维度复用，后续文件都追加为 tab。 */
   private async getOrCreateLightWindow(): Promise<BrowserWindow> {
     return this.getOrCreateWindow(this.lightWindow, () => this.createLightWindow())
-  }
-
-  private async getOrCreateWorkbenchWindow(
-    windowKey: string,
-    projectName: LooseOptional<string>,
-    route: {
-      projectId?: LooseOptional<string>
-      projectRootPath?: LooseOptional<string>
-      registerProject?: boolean
-    }
-  ): Promise<BrowserWindow> {
-    const window = this.getAliveWindow(this.workbenchWindows.get(windowKey))
-    if (window) {
-      window.setTitle(this.getWorkbenchWindowTitle(projectName))
-      return window
-    }
-
-    return this.createWorkbenchWindow(windowKey, projectName, route)
   }
 
   /**
@@ -1291,51 +1233,6 @@ class MainWindowManager {
     return this.applicationIcon
   }
 
-  /** Standalone Workbench 通过 hash query 携带项目 ID 或临时 root，使 renderer 直接进入目标项目。 */
-  private getWorkbenchRendererRoute({
-    projectId,
-    projectRootPath,
-    registerProject,
-  }: {
-    projectId?: LooseOptional<string>
-    projectRootPath?: LooseOptional<string>
-    registerProject?: boolean
-  }): string {
-    const searchParams = new URLSearchParams({ standalone: '1' })
-    if (projectId) searchParams.set('projectId', projectId)
-    if (projectRootPath) searchParams.set('projectRootPath', projectRootPath)
-    // hook 发起的项目窗口要求把项目正式注册进项目工作区（非 transient）。
-    if (registerProject) searchParams.set('registerProject', '1')
-
-    return `/workbench?${searchParams.toString()}`
-  }
-
-  /** 按项目根匹配已打开的 standalone Workbench 窗口（创建时打的身份标签判定，见 WindowIdentity）。 */
-  public readonly findWorkbenchWindowByRootPath = (
-    projectRootPath: string
-  ): Nullable<BrowserWindow> => findVelarWorkbenchWindowByRootPath(projectRootPath)
-
-  /**
-   * hook 发起 workbench 任务的窗口先行入口：复用同项目根窗口，否则创建
-   * 带 registerProject 标记的 standalone 窗口，并恢复/聚焦到前台。
-   */
-  public readonly openWorkbenchWindowForRoot = async (input: {
-    projectRootPath: string
-    projectName?: LooseOptional<string>
-  }): Promise<BrowserWindow> => {
-    const projectRootPath = input.projectRootPath.trim()
-    const existing = this.findWorkbenchWindowByRootPath(projectRootPath)
-    const window =
-      existing ??
-      (await this.getOrCreateWorkbenchWindow(
-        `workspace-root:${projectRootPath}`,
-        input.projectName,
-        { projectRootPath, registerProject: true }
-      ))
-    this.openWindow(window)
-    return window
-  }
-
   /** 统一处理窗口快捷键：生产禁用刷新，开发支持 F12 开关 DevTools。 */
   private watchWindowShortcuts(window: BrowserWindow): void {
     const { webContents } = window
@@ -1574,29 +1471,6 @@ class MainWindowManager {
     })
     this.openWindow(window)
   }
-
-  /** renderer 请求打开 Workbench：有 projectId 走独立窗口，没有则回主窗口 Workbench 页。 */
-  private readonly handleOpenWorkbenchWindow = async (
-    _event: Electron.IpcMainInvokeEvent,
-    request?: LooseOptional<AppOpenWorkbenchWindowRequest>
-  ): Promise<void> => {
-    const projectId = request?.projectId?.trim() || null
-    const projectRootPath = request?.projectRootPath?.trim() || null
-    const projectName = request?.projectName
-
-    if (!projectId && !projectRootPath) {
-      await this.focusMainWindowAtHash('/workbench')
-      return
-    }
-
-    const windowKey = projectId ?? `workspace-root:${projectRootPath}`
-    const window = await this.getOrCreateWorkbenchWindow(windowKey, projectName, {
-      projectId,
-      projectRootPath,
-    })
-    this.openWindow(window)
-  }
-
   /** renderer 请求打开某个文件的历史：始终走独立、可自由拖拽的窗口。 */
   private readonly handleOpenFileHistoryWindow = async (
     _event: Electron.IpcMainInvokeEvent,

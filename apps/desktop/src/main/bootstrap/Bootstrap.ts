@@ -144,8 +144,6 @@ class MainBootstrap {
         closePetWindow: this.windowManager.closePetWindow,
         isPetWindowEnabled: this.windowManager.isPetWindowEnabled,
         sendPetChatReply: this.windowManager.sendPetChatReply,
-        findWorkbenchWindowByRootPath: this.windowManager.findWorkbenchWindowByRootPath,
-        openWorkbenchWindowForRoot: this.windowManager.openWorkbenchWindowForRoot,
         showCrewBrowserPreviewWindow: this.windowManager.showCrewBrowserPreviewWindow,
       })
     )

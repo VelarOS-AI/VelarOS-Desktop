@@ -6,7 +6,6 @@ import type {
   ActiveContextGovernanceReport,
   AppLocale,
   AppOpenFileHistoryWindowRequest,
-  AppOpenWorkbenchWindowRequest,
   AppResourcePluginCatalog,
   BackendLogNotificationEvent,
   BrowserCaptureScreenshotOptions,
@@ -315,7 +314,6 @@ export interface RendererIpcMethodTable {
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   openChatWindow: () => Promise<void>
   openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
-  openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
   openFileHistoryWindow: (request: AppOpenFileHistoryWindowRequest) => Promise<void>
   openPetWindow: (request?: AppOpenPetWindowRequest) => Promise<void>
   petSetAuthenticationReady: (ready: boolean) => Promise<void>
@@ -943,7 +941,6 @@ export interface RendererIpcApi {
     | 'onUpdateStateChanged'
     | 'openChatWindow'
     | 'openSettingsWindow'
-    | 'openWorkbenchWindow'
     | 'openFileHistoryWindow'
     | 'openPetWindow'
     | 'petSetAuthenticationReady'
@@ -1171,7 +1168,6 @@ export interface RendererIpcApi {
     | 'performWorkspaceGitFileAction'
     | 'switchWorkspaceGitBranch'
     | 'generateWorkspaceGitCommitMessage'
-    | 'openWorkbenchWindow'
   >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'

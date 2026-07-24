@@ -42,22 +42,7 @@ function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow>
   })
 }
 
-/** 按项目根匹配已打开的 standalone Workbench 窗口（projectId-only 窗口无项目根标签，不命中）。 */
-function findVelarWorkbenchWindowByRootPath(projectRootPath: string): Nullable<BrowserWindow> {
-  const normalizedRoot = projectRootPath.trim()
-  if (!normalizedRoot) return null
-
-  return toNullable(
-    BrowserWindow.getAllWindows().find((window) => {
-      if (window.isDestroyed()) return false
-      const identity = getVelarWindowIdentity(window)
-      return identity?.kind === 'workbench' && identity.projectRoot === normalizedRoot
-    })
-  )
-}
-
 export {
-  findVelarWorkbenchWindowByRootPath,
   getVelarHookTargetWindow,
   getVelarWindowIdentity,
   tagVelarWindow,

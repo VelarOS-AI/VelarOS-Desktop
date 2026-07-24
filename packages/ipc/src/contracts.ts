@@ -13,7 +13,6 @@ import type {
   ActiveContextGovernanceReport,
   AppLocale,
   AppOpenFileHistoryWindowRequest,
-  AppOpenWorkbenchWindowRequest,
   AppResourcePluginCatalog,
   AppResourcePluginId,
   BackendLogNotificationEvent,
@@ -497,10 +496,6 @@ export type IpcRequestContracts = {
   [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_OpenSettingsWindow]: IpcRequestContract<
     AppOpenSettingsWindowRequest | undefined,
-    void
-  >
-  [IpcChannel.App_OpenWorkbenchWindow]: IpcRequestContract<
-    AppOpenWorkbenchWindowRequest | undefined,
     void
   >
   [IpcChannel.App_OpenFileHistoryWindow]: IpcRequestContract<AppOpenFileHistoryWindowRequest, void>
