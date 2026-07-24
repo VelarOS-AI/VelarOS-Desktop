@@ -4,10 +4,7 @@ import type { ModelMessage } from 'ai'
 
 import { isBlank,isEmpty, isPresent, isTrue, toNullable, toOptional } from '@velaros/core'
 import { resolveModelContextWindow } from '@velaros/core/constants/chat'
-import {
-  AgentTurnCapWindDownMargin,
-  SubAgentMaxTurnsHardCap,
-} from '@velaros/core/constants/subAgent'
+import { SubAgentMaxTurnsHardCap } from '@velaros/core/constants/subAgent'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -25,13 +22,20 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
-import type { ExecutionSpanScopeFactory, ModelSpanHandle, TurnSpanScope } from '../kernel'
+import type { ExecutionSpanScopeFactory } from '../kernel'
 import {
   buildStructuredOutputRepairPrompt,
   compileSubAgentOutputSchema,
   parseSubAgentStructuredOutput,
 } from '../sub-agent/StructuredOutput'
 
+import {
+  beginLoopTurnSpans,
+  endLoopTurnSpansError,
+  endLoopTurnSpansOk,
+  executeLoopTurnWithContextOverflowRecovery,
+  runAgentLoop,
+} from './AgentLoop'
 import type { CodingContextSignals } from './CodingContext'
 import { resolveContextDegradeAction } from './ContextDegradeLadder'
 import {
@@ -53,6 +57,13 @@ import {
   type SubAgentContextBase,
   type SubAgentOptionsLike,
 } from './LoopRuntime'
+import {
+  type AgentLoopSurface,
+  loopContinue,
+  loopFinish,
+  type LoopTurnVerdict,
+  LoopWindDownGuard,
+} from './LoopSurface'
 import type {
   ExecuteQueryTurnArgs,
   QueryTurnEvents,
@@ -60,7 +71,6 @@ import type {
   QueryTurnResult,
   QueryTurnToolContext,
 } from './QueryTurn'
-import { isContextOverflowError } from './retry'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
 import { createSemanticHistorySummarizer } from './SemanticSummarizeBuilder'
 import { isReasoningOnlyEmptyResponseError } from './stream'
@@ -209,12 +219,14 @@ interface ExecuteQueryLoopArgs<
 }
 
 /**
- * 子 Agent query loop。
+ * 子 Agent 面（B5 单引擎双面：装配 AgentLoop 引擎的无 UI 面）。
  *
- * 与 solo stream loop 的区别：
+ * 与主 agent 面（SoloStreamLoop）的装配差异：
  * - 不直接向 renderer 推流，最终文本作为父工具调用结果返回。
  * - 工具列表会按委派合约和目标角色收窄。
  * - 子 Agent 不能继续创建孙 Agent，避免无限委派。
+ * - 中止收敛 = 抛 EXECUTION_ABORTED 冒泡给派发器（主面 = 状态化 + UI 事件）。
+ * - 轮次上限多一根时间轴（softDeadlineAt），机制与主面同一份 LoopWindDownGuard。
  */
 class QueryLoop<
   TContext extends QueryLoopToolContext = QueryLoopToolContext,
@@ -346,7 +358,7 @@ class QueryLoop<
         Math.random().toString(36).slice(2),
       ].join(':')
     // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
-    // TODO: 子 Agent 通常短命，暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。
+    // TODO: 子 Agent 通常短命，暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考主面的 refresh 节奏。
     const codingSignals = roleResolution.usesCodingContext
       ? await args.collectCodingContextSignals(history)
       : null
@@ -375,9 +387,9 @@ class QueryLoop<
     // maxSteps 已移除：子 Agent 跑到模型自主收手（无工具调用）或被中断为止。
     // 循环护栏有三道：
     // 1) 收尾提醒：若提醒被反复触发，最多注入若干轮后强制收尾，避免无限轮询。
-    // 2) 运行软上限（时间或步数，先到先触发）：
+    // 2) 运行软上限（时间或步数，先到先触发；护栏 1 机制单源在 LoopWindDownGuard）：
     //    - 时间：到 softDeadlineAt（父 Agent 计算的软上限时间戳）；
-    //    - 步数：到 subAgentTurnSoftCap（隐藏步数熔断，对齐 Cursor/Codex/Claude Code，兜「快转」）。
+    //    - 步数：到隐藏步数熔断软上限（对齐 Cursor/Codex/Claude Code，兜「快转」）。
     //    触发后注入一条收尾提醒让模型带进展返回（不硬杀），若模型无视提醒继续调工具，
     //    最多再放行 AgentTurnCapWindDownMargin 轮即强制收尾，把当前进展返回父 Agent——
     //    中断权在父线程。
@@ -385,11 +397,12 @@ class QueryLoop<
     let finishingReminderRounds = 0
     let reasoningOnlyVisibleAnswerRecoveries = 0
     let structuredOutputRepairAttempts = 0
-    const softDeadlineAt = args.opts.softDeadlineAt
-    const subAgentTurnSoftCap = SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin
     const turnCapDisabled = isTrue(args.opts.turnCapDisabled)
-    let windDownInjected = false
-    let postWindDownToolTurns = 0
+    const windDownGuard = new LoopWindDownGuard({
+      hardCapTurns: SubAgentMaxTurnsHardCap,
+      disabled: turnCapDisabled,
+      deadlineAt: toNullable(args.opts.softDeadlineAt),
+    })
 
     // D9 usage 回传：跨全部轮次累加供应方回报的 token/成本（每轮 model span 四字段的同源冒泡），
     // 收尾时经 onUsage 回调冒泡到派发结果 envelope。缺字段的轮次不计入（保持 null 直到有回报）。
@@ -422,33 +435,12 @@ class QueryLoop<
         dispatchSource: args.parentCtx.role.id,
       }) ?? null
 
-    for (let turn = 1; ; turn++) {
+    const isAborted = (): boolean =>
+      args.parentCtx.abortSignal.aborted || !!args.opts.workerAbortSignal?.aborted
+
+    const runTurn = async (turn: number): Promise<LoopTurnVerdict<string>> => {
       const allowedToolsForTurn = childCtx.getCurrentVisibleToolNames()
       const toolSchemaChars = this.prepareToolSchemaChars(childCtx, allowedToolsForTurn)
-      if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
-        runScope?.end({ status: 'aborted' })
-        throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
-      }
-
-      await consumeQueryLoopRelayedGuidance({
-        turn,
-        history,
-        consumeRelayedGuidance: args.opts.consumeRelayedGuidance,
-        log: this.log,
-      })
-
-      // 运行软上限收尾：时间或步数先到先触发，注入一次收尾提醒让模型停手、汇报进展并结束。
-      const timeSoftCapReached = isPresent(softDeadlineAt) && Date.now() >= softDeadlineAt
-      const turnSoftCapReached = !turnCapDisabled && turn >= subAgentTurnSoftCap
-      if (!windDownInjected && (timeSoftCapReached || turnSoftCapReached)) {
-        windDownInjected = true
-        history.push(createInternalFollowUpMessage(this.buildWindDownReminder(startedAt)))
-        this.log.info('sub-agent wind-down triggered', {
-          reason: turnSoftCapReached ? 'turn-cap' : 'time-deadline',
-          turns: turn,
-          durationMs: Date.now() - startedAt,
-        })
-      }
 
       const { systemPrompt } = await this.runContextHelper.buildSystemPrompt({
         chatConfig: args.chatConfig,
@@ -470,7 +462,7 @@ class QueryLoop<
       )
 
       // 语义摘要器：默认复用子 Agent 模型；设置页指定可用摘要模型时改用之，否则自动 fallback。
-      // 解析链与 SoloLoop 共用 createSemanticHistorySummarizer（唯一差异 = resolveRoleRuntime 入参形态：
+      // 解析链与主面共用 createSemanticHistorySummarizer（唯一差异 = resolveRoleRuntime 入参形态：
       // 子 Agent 侧要补 systemPromptAppend:'' 满足 ChatConfig 入参）。
       const semanticSummarize: SemanticHistorySummarizeFn = createSemanticHistorySummarizer({
         roleRuntime,
@@ -523,53 +515,95 @@ class QueryLoop<
         }
       }
 
-      // 观测：本轮 = 子 Agent 的 turn span（run 的子）；provider 请求 = model span（turn 的子，usage 收敛
-      // 在此）。turn scope 兼作 tool span 开启器注入本轮 QueryTurn 的 ToolExecutor（缺省 no-op）。
-      const turnScope: Nullable<TurnSpanScope> =
-        runScope?.beginTurn({ turn, roleId: roleResolution.id, model: roleRuntime.model }) ?? null
-      const modelSpan: Nullable<ModelSpanHandle> =
-        turnScope?.beginModelSpan({
-          provider: roleRuntime.providerId,
-          model: roleRuntime.model,
-          requestFingerprint: null,
-        }) ?? null
-      // 本轮 provider 回合失败时就近收敛 turn/model span（error）；run span 在各 throw 分支就近收敛。
-      const endTurnSpansOnFailure = (): void => {
-        modelSpan?.end({
-          status: 'error',
-          finishReason: null,
-          tokensIn: null,
-          tokensOut: null,
-          costUsd: null,
-          requestFingerprint: null,
-        })
-        turnScope?.end({ status: 'error' })
-      }
+      // 观测（护栏 4，机制单源在 AgentLoop）：本轮 = 子 Agent 的 turn span（run 的子）；provider 请求 =
+      // model span（turn 的子，usage 收敛在此）。turn scope 兼作 tool span 开启器注入本轮 QueryTurn 的
+      // ToolExecutor（缺省 no-op）。
+      const spans = beginLoopTurnSpans(runScope, {
+        turn,
+        roleId: roleResolution.id,
+        model: roleRuntime.model,
+        provider: roleRuntime.providerId,
+      })
 
       // query turn 是非流式调用；有工具调用时结果会直接追加到 history。
-      // 缺页兜底：上下文超限时沿降级阶梯逐级释放压力后用同一轮重试，耗尽则优雅抛出。
+      // 缺页兜底（护栏 2，机制单源在 AgentLoop）：上下文超限时沿降级阶梯逐级释放压力后
+      // 用同一轮重试，耗尽则优雅抛出。
       let result: QueryTurnResult
-      let overflowAttempt = 0
       for (;;) {
         try {
-          result = await this.turnHelper.executeQueryTurn({
-            provider: roleRuntime.provider,
-            model: roleRuntime.model,
+          result = await executeLoopTurnWithContextOverflowRecovery({
             turn,
-            modelRequestOptions: roleRuntime.modelRequestOptions,
-            systemPrompt,
-            history,
-            reasoningLanguage: args.systemConfig.reasoningLanguage,
-            contextWindow: roleRuntime.contextWindow,
-            contextUsageOptions,
-            toolSchemaChars,
-            toolContext: childCtx,
-            allowedTools: allowedToolsForTurn,
-            events: args.opts.events,
-            streamTextDeltas: !!args.opts.streamTextDeltas,
-            contextEpochScope,
-            // 观测：本轮 tool span 开启器（子 Agent 自己的 turn scope）；缺省 no-op。
-            toolSpanOpener: toOptional(turnScope),
+            abortSignal: args.parentCtx.abortSignal,
+            executeTurn: () =>
+              this.turnHelper.executeQueryTurn({
+                provider: roleRuntime.provider,
+                model: roleRuntime.model,
+                turn,
+                modelRequestOptions: roleRuntime.modelRequestOptions,
+                systemPrompt,
+                history,
+                reasoningLanguage: args.systemConfig.reasoningLanguage,
+                contextWindow: roleRuntime.contextWindow,
+                contextUsageOptions,
+                toolSchemaChars,
+                toolContext: childCtx,
+                allowedTools: allowedToolsForTurn,
+                events: args.opts.events,
+                streamTextDeltas: !!args.opts.streamTextDeltas,
+                contextEpochScope,
+                // 观测：本轮 tool span 开启器（子 Agent 自己的 turn scope）；缺省 no-op。
+                toolSpanOpener: toOptional(spans.turnScope),
+              }),
+            resolveAction: (attempt) => resolveContextDegradeAction('query', attempt),
+            applyAction: async (action) => {
+              switch (action.kind) {
+                case 'drop-history':
+                  return this.loopHistory.dropHistoryToFallback({
+                    mode: 'query',
+                    history,
+                    turn,
+                  }).dropped
+                case 'semantic-compact':
+                  return (
+                    await this.loopHistory.semanticCompact({
+                      mode: 'query',
+                      model: roleRuntime.model,
+                      systemPrompt,
+                      history,
+                      turn,
+                      events: args.opts.events,
+                      contextUsageOptions,
+                      summarize: semanticSummarize,
+                      signal: args.parentCtx.abortSignal,
+                    })
+                  ).compacted
+                default: {
+                  const recovery = this.loopHistory.emergencyCompact({
+                    mode: 'query',
+                    model: roleRuntime.model,
+                    systemPrompt,
+                    history,
+                    turn,
+                    events: args.opts.events,
+                    contextUsageOptions,
+                    targetPercent: action.targetPercent,
+                  })
+                  if (recovery.recovered) {
+                    this.log.warn('sub-agent recovered context overflow via compaction', {
+                      turn,
+                      level: action.level,
+                      targetPercent: action.targetPercent,
+                      removedMessages: recovery.removedMessages,
+                      percentBefore: recovery.percentBefore,
+                      percentAfter: recovery.percentAfter,
+                    })
+                  }
+                  return recovery.recovered
+                }
+              }
+            },
+            surrenderLogMessage: 'sub-agent exhausted context degrade ladder; surrendering',
+            log: this.log,
           })
           break
         } catch (error) {
@@ -604,97 +638,22 @@ class QueryLoop<
             )
             continue
           }
-          if (args.parentCtx.abortSignal.aborted || !isContextOverflowError(error)) {
-            endTurnSpansOnFailure()
-            runScope?.end({
-              status: args.parentCtx.abortSignal.aborted ? 'aborted' : 'error',
-            })
-            throw error
-          }
-          let stateChanged = false
-          while (!stateChanged) {
-            const action = resolveContextDegradeAction('query', overflowAttempt)
-            overflowAttempt += 1
-            if (action.kind === 'surrender') {
-              this.log.error('sub-agent exhausted context degrade ladder; surrendering', {
-                turn,
-                attempts: overflowAttempt,
-              })
-              endTurnSpansOnFailure()
-              runScope?.end({
-                status: args.parentCtx.abortSignal.aborted ? 'aborted' : 'error',
-              })
-              throw error
-            }
-            if (action.kind === 'drop-history') {
-              stateChanged = this.loopHistory.dropHistoryToFallback({
-                mode: 'query',
-                history,
-                turn,
-              }).dropped
-              continue
-            }
-            if (action.kind === 'semantic-compact') {
-              stateChanged = (
-                await this.loopHistory.semanticCompact({
-                  mode: 'query',
-                  model: roleRuntime.model,
-                  systemPrompt,
-                  history,
-                  turn,
-                  events: args.opts.events,
-                  contextUsageOptions,
-                  summarize: semanticSummarize,
-                  signal: args.parentCtx.abortSignal,
-                })
-              ).compacted
-              continue
-            }
-            const recovery = this.loopHistory.emergencyCompact({
-              mode: 'query',
-              model: roleRuntime.model,
-              systemPrompt,
-              history,
-              turn,
-              events: args.opts.events,
-              contextUsageOptions,
-              targetPercent: action.targetPercent,
-            })
-            stateChanged = recovery.recovered
-            if (recovery.recovered) {
-              this.log.warn('sub-agent recovered context overflow via compaction', {
-                turn,
-                level: action.level,
-                targetPercent: action.targetPercent,
-                removedMessages: recovery.removedMessages,
-                percentBefore: recovery.percentBefore,
-                percentAfter: recovery.percentAfter,
-              })
-            }
-          }
-          continue
+          // 护栏 4：本轮 provider 回合失败就近收敛 turn/model span；run span 随即收敛后冒泡。
+          endLoopTurnSpansError(spans)
+          runScope?.end({
+            status: args.parentCtx.abortSignal.aborted ? 'aborted' : 'error',
+          })
+          throw error
         }
       }
-      // 观测：provider 回合收敛 —— usage 富化挂在本确定 turn 的 model span（与主 Agent SoloLoop 同款，
-      // 四字段从 QueryTurnResult 的 stream diagnostics + 请求指纹回传）。
-      modelSpan?.end({
-        status: 'ok',
-        finishReason: toNullable(result.finishReason),
-        tokensIn: toNullable(result.inputTokens),
-        tokensOut: toNullable(result.outputTokens),
-        costUsd: toNullable(result.costUsd),
-        requestFingerprint: toNullable(result.requestFingerprint),
-      })
-      // D3：子 Agent 本回合系统提示词落 prompt 审计侧信道（子 Agent 不构造 promptSegments/recalledMemories，
-      // 传空数组），靠 requestFingerprint 关联回本 model span；缺省无 sidecar 时 no-op。
-      turnScope?.recordPromptAudit({
-        requestFingerprint: toNullable(result.requestFingerprint),
+      // 观测：provider 回合收敛 —— usage 富化挂在本确定 turn 的 model span（与主 Agent 面同一份
+      // 护栏 4 机制，四字段从 QueryTurnResult 的 stream diagnostics + 请求指纹回传）。子 Agent 不构造
+      // promptSegments/recalledMemories，审计传空数组。
+      endLoopTurnSpansOk(spans, result, {
         systemPrompt,
         promptSegments: [],
         skippedPromptSegments: [],
-        recalledMemories: [],
       })
-      turnScope?.end({ status: 'ok' })
 
       // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
       this.loopHistory.recordActualUsage(
@@ -716,7 +675,7 @@ class QueryLoop<
 
       if (!result.hasToolUse) {
         // 收尾轮：模型停止工具调用，此时才允许注入 postEditReminder。
-        // 这与 SoloStreamLoop 保持一致：不在每次 edit 后触发，只在模型真正停下来时才提醒。
+        // 这与主 agent 面保持一致：不在每次 edit 后触发，只在模型真正停下来时才提醒。
         // 提醒轮次有上限，超过后即便仍有提醒也强制收尾，避免无限轮询。
         const finishingReminders =
           finishingReminderRounds < MaxFinishingReminderRounds
@@ -731,12 +690,12 @@ class QueryLoop<
             history.push(createInternalFollowUpMessage(reminder))
           }
           finishingReminderRounds += 1
-          continue
+          return loopContinue()
         }
         // 早退路径前 re-check abort：tickLoopReminders 是异步的，期间父 Agent 可能取消；
         // 如果不在这里截断，子 Agent 会返回 result.text 让父 Agent 继续派活，而父 Agent
         // 已经处于 aborted 状态，整条链路状态会错位。
-        if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
+        if (isAborted()) {
           runScope?.end({ status: 'aborted' })
           throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
         }
@@ -760,7 +719,7 @@ class QueryLoop<
               )
             )
             args.opts.onHistoryUpdate?.(history)
-            continue
+            return loopContinue()
           }
           args.opts.onStructuredOutput?.(structured.data)
         }
@@ -772,27 +731,25 @@ class QueryLoop<
         runScope?.end({ status: 'ok' })
         args.opts.onHistoryUpdate?.(history)
         reportUsage()
-        return result.text
+        return loopFinish(result.text)
       }
 
-      // 软上限已触发但模型仍在调用工具：最多再放行 AgentTurnCapWindDownMargin 轮，
-      // 超出即强制收尾，带着当前进展返回父 Agent（不硬杀整条链路）。
-      if (windDownInjected && !turnCapDisabled) {
-        postWindDownToolTurns += 1
-        if (postWindDownToolTurns >= AgentTurnCapWindDownMargin) {
-          this.log.info('sub-agent end', {
-            status: 'wind-down-forced',
-            turns: turn,
-            durationMs: Date.now() - startedAt,
-          })
-          runScope?.end({ status: 'ok' })
-          args.opts.onHistoryUpdate?.(history)
-          reportUsage()
-          return (
-            result.text.trim() ||
+      // 软上限已触发但模型仍在调用工具（护栏 1 margin 记账，机制单源在 LoopWindDownGuard）：
+      // 最多再放行 AgentTurnCapWindDownMargin 轮，超出即强制收尾，带着当前进展返回父 Agent
+      // （不硬杀整条链路）。
+      if (windDownGuard.recordToolUseTurn()) {
+        this.log.info('sub-agent end', {
+          status: 'wind-down-forced',
+          turns: turn,
+          durationMs: Date.now() - startedAt,
+        })
+        runScope?.end({ status: 'ok' })
+        args.opts.onHistoryUpdate?.(history)
+        reportUsage()
+        return loopFinish(
+          result.text.trim() ||
             '子 Agent 已达运行软上限，带当前进展返回（模型未生成总结）。请检查工作区改动后决定是否续派或接手。'
-          )
-        }
+        )
       }
 
       // 工具调用轮：仅检查紧急提醒（验证失败），不注入 postEditReminder。
@@ -806,7 +763,38 @@ class QueryLoop<
         history.push(createInternalFollowUpMessage(reminder))
       }
       args.opts.onHistoryUpdate?.(history)
+      return loopContinue()
     }
+
+    const surface: AgentLoopSurface<string> = {
+      // 护栏 3（中止门）：子面收敛 = 收 run span 后抛 EXECUTION_ABORTED 冒泡给派发器。
+      isAborted,
+      onAborted: () => {
+        runScope?.end({ status: 'aborted' })
+        throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
+      },
+      beforeTurn: async (turn) => {
+        await consumeQueryLoopRelayedGuidance({
+          turn,
+          history,
+          consumeRelayedGuidance: args.opts.consumeRelayedGuidance,
+          log: this.log,
+        })
+      },
+      windDown: {
+        guard: windDownGuard,
+        onTriggered: (reason, turn) => {
+          history.push(createInternalFollowUpMessage(this.buildWindDownReminder(startedAt)))
+          this.log.info('sub-agent wind-down triggered', {
+            reason,
+            turns: turn,
+            durationMs: Date.now() - startedAt,
+          })
+        },
+      },
+      runTurn,
+    }
+    return runAgentLoop(surface)
   }
 
   private prepareToolSchemaChars(

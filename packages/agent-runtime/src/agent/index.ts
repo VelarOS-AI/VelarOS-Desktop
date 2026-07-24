@@ -1,5 +1,18 @@
 export * from '../sub-agent'
 export type {
+  ExecuteLoopTurnWithContextOverflowRecoveryInput,
+  LoopTurnPromptAudit,
+  LoopTurnSpans,
+  LoopTurnSpanUsage,
+} from './AgentLoop'
+export {
+  beginLoopTurnSpans,
+  endLoopTurnSpansError,
+  endLoopTurnSpansOk,
+  executeLoopTurnWithContextOverflowRecovery,
+  runAgentLoop,
+} from './AgentLoop'
+export type {
   CodingContextCollectOptions,
   CodingContextKnowledgeDomain,
   CodingContextMemoryMode,
@@ -133,6 +146,13 @@ export {
   resolveSubAgentDelegation,
   resolveSubAgentToolScope,
 } from './LoopRuntime'
+export type {
+  AgentLoopSurface,
+  LoopTurnVerdict,
+  LoopWindDownGuardOptions,
+  LoopWindDownTriggerReason,
+} from './LoopSurface'
+export { loopContinue, loopFinish, LoopWindDownGuard } from './LoopSurface'
 export * from './memory'
 export type { PrimaryAgentProfileSkillRepository } from './PrimaryAgentProfile'
 export { PrimaryAgentProfile } from './PrimaryAgentProfile'
@@ -232,11 +252,6 @@ export type {
 } from './SoloContextDegradeActionExecutor'
 export { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 export type {
-  ExecuteSoloStreamTurnWithContextRecoveryInput,
-  ExecuteSoloStreamTurnWithContextRecoveryResult,
-} from './SoloContextOverflowTurnRunner'
-export { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
-export type {
   RunSoloFinishingGateInput,
   SoloFinishingGateBlockTracker,
   SoloFinishingGateContinueReason,
@@ -319,7 +334,7 @@ export type {
   SoloToolUseContinuationResult,
 } from './SoloToolUseContinuation'
 export { runSoloToolUseContinuation } from './SoloToolUseContinuation'
-export type { RunSoloTurnWindDownInput, SoloTurnWindDownResult } from './SoloTurnWindDown'
+export type { RunSoloTurnWindDownInput } from './SoloTurnWindDown'
 export { buildSoloTurnCapWindDownReminder, runSoloTurnWindDown } from './SoloTurnWindDown'
 export * from './stream'
 export type {

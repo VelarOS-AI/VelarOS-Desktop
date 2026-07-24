@@ -1,22 +1,19 @@
 import type { ModelMessage } from 'ai'
 
-import { AgentTurnCapWindDownMargin } from '@velaros/core/constants/subAgent'
 import type { ScopedLog } from '@velaros/core/logger'
 
 import { createInternalFollowUpMessage } from './history'
+
+/**
+ * 主面轮次上限收尾的**注入动作**（文案 + 日志）。触发判定与 margin 记账是护栏 1 机制，
+ * 单源在 LoopSurface 的 LoopWindDownGuard——本文件只保留主 agent 面的装配差异（提醒措辞）。
+ */
 
 interface RunSoloTurnWindDownInput {
   turn: number
   hardCap: number
   history: ModelMessage[]
-  windDownInjected: boolean
-  turnCapDisabled?: boolean
   log: Pick<ScopedLog, 'warn'>
-}
-
-interface SoloTurnWindDownResult {
-  windDownInjected: boolean
-  injected: boolean
 }
 
 function buildSoloTurnCapWindDownReminder(): string {
@@ -27,19 +24,14 @@ function buildSoloTurnCapWindDownReminder(): string {
   ].join('\n')
 }
 
-function runSoloTurnWindDown(input: RunSoloTurnWindDownInput): SoloTurnWindDownResult {
-  if (input.turnCapDisabled) return { windDownInjected: input.windDownInjected, injected: false }
-
-  const turnSoftCap = input.hardCap - AgentTurnCapWindDownMargin
-  if (input.windDownInjected || input.turn < turnSoftCap) return { windDownInjected: input.windDownInjected, injected: false }
-
+/** guard 判定到点后由主面调用：注入收尾提醒并记日志。 */
+function runSoloTurnWindDown(input: RunSoloTurnWindDownInput): void {
   input.history.push(createInternalFollowUpMessage(buildSoloTurnCapWindDownReminder()))
   input.log.warn('solo loop approaching hidden turn cap; injected wind-down', {
     turn: input.turn,
     hardCap: input.hardCap,
   })
-  return { windDownInjected: true, injected: true }
 }
 
 export { buildSoloTurnCapWindDownReminder, runSoloTurnWindDown }
-export type { RunSoloTurnWindDownInput, SoloTurnWindDownResult }
+export type { RunSoloTurnWindDownInput }

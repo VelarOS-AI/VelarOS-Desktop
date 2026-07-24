@@ -1,6 +1,5 @@
 import type { ModelMessage } from 'ai'
 
-import { AgentTurnCapWindDownMargin } from '@velaros/core/constants/subAgent'
 import type { ScopedLog } from '@velaros/core/logger'
 import type { StreamTurnEndPayload } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -38,17 +37,19 @@ interface RunSoloToolUseContinuationInput<
     phase: 'after-tool'
     toolContext: TToolContext
   }): Promise<string[]>
-  windDownInjected: boolean
-  postWindDownTurns: number
+  /**
+   * 护栏 1（轮次上限）margin 记账：本轮是收尾提醒后的又一次工具调用时返回 true = 强制收尾。
+   * 机制单源在 LoopWindDownGuard（面装配为 guard.recordToolUseTurn）。
+   */
+  shouldForceStopAfterToolTurn(): boolean
   hardCap: number
-  turnCapDisabled?: boolean
   events: TEvents
   log: Pick<ScopedLog, 'debug' | 'warn'>
 }
 
 type SoloToolUseContinuationResult =
-  | { status: 'continue'; postWindDownTurns: number }
-  | { status: 'completed'; reason: 'wind-down-cap'; postWindDownTurns: number }
+  | { status: 'continue' }
+  | { status: 'completed'; reason: 'wind-down-cap' }
 
 async function runSoloToolUseContinuation<
   TExecutor,
@@ -74,22 +75,18 @@ async function runSoloToolUseContinuation<
     input.history.push(createInternalFollowUpMessage(reminder))
   }
 
-  let postWindDownTurns = input.postWindDownTurns
-  if (input.windDownInjected && !input.turnCapDisabled) {
-    postWindDownTurns += 1
-    if (postWindDownTurns >= AgentTurnCapWindDownMargin) {
-      input.log.warn('solo loop hit hidden turn cap; forcing stop', {
-        turn: input.turn,
-        hardCap: input.hardCap,
-      })
-      input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
-      return { status: 'completed', reason: 'wind-down-cap', postWindDownTurns }
-    }
+  if (input.shouldForceStopAfterToolTurn()) {
+    input.log.warn('solo loop hit hidden turn cap; forcing stop', {
+      turn: input.turn,
+      hardCap: input.hardCap,
+    })
+    input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
+    return { status: 'completed', reason: 'wind-down-cap' }
   }
 
   input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
   input.log.debug('turn end', { turn: input.turn })
-  return { status: 'continue', postWindDownTurns }
+  return { status: 'continue' }
 }
 
 export { runSoloToolUseContinuation }

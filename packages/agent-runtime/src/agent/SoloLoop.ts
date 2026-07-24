@@ -36,7 +36,7 @@ import {
   runAutomaticVerification,
   tickLoopReminders,
 } from '../coding'
-import type { ExecutionSpanScopeFactory, ModelSpanHandle, TurnSpanScope } from '../kernel'
+import type { ExecutionSpanScopeFactory } from '../kernel'
 import {
   ToolExecutionPolicy,
   type ToolExecutionPolicyContext,
@@ -45,9 +45,16 @@ import {
   type ToolExecutorEvents,
 } from '../tools'
 
+import {
+  beginLoopTurnSpans,
+  endLoopTurnSpansError,
+  endLoopTurnSpansOk,
+  executeLoopTurnWithContextOverflowRecovery,
+  runAgentLoop,
+} from './AgentLoop'
 import type { CodingContextSignals } from './CodingContext'
 import { resolveAgentContextPhase } from './ContextPhase'
-import { SessionToolAllocator, type ToolAllocatorRequest } from './control-plane'
+import { recoveryRunPlanner, SessionToolAllocator, type ToolAllocatorRequest } from './control-plane'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
 import { createInternalFollowUpMessage } from './history'
 import {
@@ -56,12 +63,18 @@ import {
   type AgentLoopToolRegistry,
   type SemanticHistorySummarizeFn,
 } from './LoopHistory'
+import {
+  type AgentLoopSurface,
+  loopContinue,
+  loopFinish,
+  type LoopTurnVerdict,
+  LoopWindDownGuard,
+} from './LoopSurface'
 import type { PromptStatePreparedToolCategories } from './PromptState'
 import type { AgentRoleResolution } from './RoleTypes'
 import { createSemanticHistorySummarizer } from './SemanticSummarizeBuilder'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
-import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 import {
   createSoloFinishingGateBlockTracker,
   resetSoloFinishingGateBlockTracker,
@@ -287,10 +300,10 @@ interface ExecuteSoloModeStreamLoopArgs<
 type SoloModeStreamLoopResult = { status: 'completed' } | { status: 'aborted' | 'error' }
 
 /**
- * 主 Agent 流式智能体循环。
+ * 主 Agent 面（B5 单引擎双面：装配 AgentLoop 引擎的 UI 投影面）。
  *
- * 每一轮执行顺序：
- * 1. 检查 abort。
+ * 每一轮执行顺序（引擎骨架 + 本面装配）：
+ * 1. 检查 abort（护栏 3，引擎）。
  * 2. 构建系统提示词和本轮上下文。
  * 3. 整理/压缩历史记录，避免超过上下文窗口。
  * 4. 调用模型流式接口，并在流式过程中即时执行工具。
@@ -415,17 +428,16 @@ class SoloStreamLoop<
   ): Promise<SoloModeStreamLoopResult> {
     let codingSignals = toNullable(args.codingSignals)
     // maxSteps 已移除（不再暴露给用户/模型）。循环跑到模型自主收手、出错、被中断或墙钟超时为止；
-    // 另有隐藏步数熔断兜底「快转」：到软上限注入收尾提醒，之后最多再放行
-    // AgentTurnCapWindDownMargin 轮工具调用即强制收尾。
-    let windDownInjected = false
-    let postWindDownTurns = 0
+    // 另有隐藏步数熔断兜底「快转」（护栏 1，机制单源在 LoopWindDownGuard）：到软上限注入收尾提醒，
+    // 之后最多再放行 AgentTurnCapWindDownMargin 轮工具调用即强制收尾。
+    const windDownGuard = new LoopWindDownGuard({ hardCapTurns: SoloLoopMaxTurnsHardCap })
     // 超大工具调用被上游截断的反应式自纠计数；一旦有工具调用成功即清零（按"卡住的这一段"计，不累计全程）。
     let oversizedToolCallRecoveryAttempts = 0
     const finishingGateBlockTracker = createSoloFinishingGateBlockTracker()
     // 目标生命周期：整个 solo 执行共享一个实例，收尾门同轮 inspect→record 复用单次取数。
     const goalLifecycle = new SoloGoalLifecycle(args.toolContext.activeContext)
     // 观测：一次完整 solo 执行 = 一个 run span 根；缺省端口时为 null（全链 no-op）。
-    // 每个 return 分支就近收敛（scope.end 失败隔离且幂等首闭为准，多次调用后续吞掉）。
+    // 每个 finish 分支就近收敛（scope.end 失败隔离且幂等首闭为准，多次调用后续吞掉）。
     const runScope =
       this.spanScopeFactory?.beginRun({
         runId: randomUUID(),
@@ -435,40 +447,9 @@ class SoloStreamLoop<
         agentName: null,
         dispatchSource: null,
       }) ?? null
-    for (let turn = 1; ; turn += 1) {
+
+    const runTurn = async (turn: number): Promise<LoopTurnVerdict<SoloModeStreamLoopResult>> => {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
-      if (args.abortController.signal.aborted) {
-        this.runtimeHelper.emitAbort(args.events)
-        runScope?.end({ status: 'aborted' })
-        return { status: 'aborted' }
-      }
-
-      await consumeSoloRuntimeGuidance({
-        turn,
-        phase: 'turn-start',
-        history: args.history,
-        consumeGuidance: args.consumeGuidance,
-        log: this.log,
-      })
-
-      // 环境回合上下文（统一 mid-run 投递点）：后台任务完成/失败、浏览器手动活动、
-      // 外部文件变化等新 delta 渲染成 user note 追加（append-only，不进 dynamic system 层，
-      // 保护历史前缀缓存），并已在闭包内提交 cursor——与 pre-send chips 恰好一次不重复。
-      const turnContextNote = args.consumeTurnContextNote?.()
-      if (turnContextNote) {
-        args.history.push({ role: 'user', content: turnContextNote })
-        this.log.info('turn context note injected at turn start', { turn })
-      }
-
-      const windDown = runSoloTurnWindDown({
-        turn,
-        hardCap: SoloLoopMaxTurnsHardCap,
-        history: args.history,
-        windDownInjected,
-        log: this.log,
-      })
-      windDownInjected = windDown.windDownInjected
-
       codingSignals = await refreshSoloCodingSignalsForTurn({
         currentSignals: codingSignals,
         turn,
@@ -695,35 +676,28 @@ class SoloStreamLoop<
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
       this.log.debug('turn start', { turn })
 
-      // 观测：本轮 = turn span（run 的子）；provider 请求 = model span（turn 的子，usage 收敛在此 —— D5
-      // 确定 turn，无 null turn）。turn scope 兼作 tool span 开启器注入本轮 ToolExecutor（缺省 no-op）。
-      const turnScope: Nullable<TurnSpanScope> =
-        runScope?.beginTurn({ turn, roleId: args.resolution.id, model: roleRuntime.model }) ?? null
-      const modelSpan: Nullable<ModelSpanHandle> =
-        turnScope?.beginModelSpan({
-          provider: roleRuntime.providerId,
-          model: roleRuntime.model,
-          requestFingerprint: null,
-        }) ?? null
+      // 观测（护栏 4，机制单源在 AgentLoop）：本轮 = turn span（run 的子）；provider 请求 = model span
+      // （turn 的子，usage 收敛在此 —— D5 确定 turn，无 null turn）。turn scope 兼作 tool span 开启器
+      // 注入本轮 ToolExecutor（缺省 no-op）。
+      const spans = beginLoopTurnSpans(runScope, {
+        turn,
+        roleId: args.resolution.id,
+        model: roleRuntime.model,
+        provider: roleRuntime.providerId,
+      })
 
       // ToolExecutor 在单轮内收集并执行 tool calls；每轮新建，避免跨轮状态污染。
       // 注入 loop 级共享的 ExecutionPolicy，避免每轮多 new 一个无状态策略对象。
       let executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy, {
-        toolSpanOpener: toOptional(turnScope),
+        toolSpanOpener: toOptional(spans.turnScope),
       })
       try {
-        const recoveredTurn = await executeSoloStreamTurnWithContextRecovery({
+        // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会通过统一请求层发起请求。
+        // 缺页兜底（护栏 2，机制单源在 AgentLoop）不计入对外步数。
+        const turnResult = await executeLoopTurnWithContextOverflowRecovery({
           turn,
-          recovery: runPlan.recovery,
           abortSignal: args.abortController.signal,
-          initialExecutor: executor,
-          createExecutor: () =>
-            new ToolExecutor(args.toolContext, args.events, this.executionPolicy, {
-              toolSpanOpener: toOptional(turnScope),
-            }),
-          executeStreamTurn: ({ executor: turnExecutor }) =>
-            // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会通过统一请求层发起请求。
-            // 缺页兜底由 executeSoloStreamTurnWithContextRecovery 负责，不计入对外步数。
+          executeTurn: () =>
             this.turnHelper.executeStreamTurn({
               provider: roleRuntime.provider,
               model: roleRuntime.model,
@@ -738,12 +712,14 @@ class SoloStreamLoop<
               allowTools: allowedTools,
               toolSchemaChars,
               toolChoice: toOptional(bootstrapToolChoice),
-              executor: turnExecutor,
+              executor,
               events: args.events,
               abortSignal: args.abortController.signal,
               turn,
             }),
-          applyDegradeAction: (action) =>
+          resolveAction: (attempt) =>
+            recoveryRunPlanner.resolveContextOverflowAction(runPlan.recovery, attempt),
+          applyAction: (action) =>
             applySoloContextDegradeAction(action, {
               loopHistory: this.loopHistory,
               toolRegistry: this.toolRegistry,
@@ -766,32 +742,23 @@ class SoloStreamLoop<
                 allowedTools = next
               },
             }),
+          // 上下文超限发生在请求建立阶段、工具尚未执行，重置 executor 以确保干净重放。
+          onBeforeRetry: () => {
+            executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy, {
+              toolSpanOpener: toOptional(spans.turnScope),
+            })
+          },
+          surrenderLogMessage: 'solo loop exhausted context degrade ladder; surrendering',
           log: this.log,
         })
-        const turnResult = recoveredTurn.turnResult
-        executor = recoveredTurn.executor
         // 观测：provider 回合收敛 —— usage 挂在本确定 turn 的 model span（D5，消 C2 的 turn:null）。
         // 富化字段（outputTokens/costUsd/finishReason/requestFingerprint）由 StreamTurnResult 从供应方
         // 回合的 stream diagnostics + 请求指纹回传（#37 阶段 C 片 1，与 inputTokens 同源同通道）。
-        modelSpan?.end({
-          status: 'ok',
-          finishReason: toNullable(turnResult.finishReason),
-          tokensIn: toNullable(turnResult.inputTokens),
-          tokensOut: toNullable(turnResult.outputTokens),
-          costUsd: toNullable(turnResult.costUsd),
-          requestFingerprint: toNullable(turnResult.requestFingerprint),
-        })
-        // D3：本回合重内容（系统提示词全文/promptSegments）落 prompt 审计侧信道，靠 requestFingerprint
-        // 关联回本 model span（缺省无 sidecar 时 no-op；绝不进会话账本）。recalledMemories 恒空占位：
-        // 真实召回走 turn-context（MemoryTurnRecallCoordinator，第八源 memory.recall），从不经此路径。
-        turnScope?.recordPromptAudit({
-          requestFingerprint: toNullable(turnResult.requestFingerprint),
+        endLoopTurnSpansOk(spans, turnResult, {
           systemPrompt,
           promptSegments,
           skippedPromptSegments,
-          recalledMemories: [],
         })
-        turnScope?.end({ status: 'ok' })
         // MMU 反馈：用供应方真实输入 token 校准本模型的估算系数。
         this.loopHistory.recordActualUsage(
           roleRuntime.model,
@@ -812,18 +779,17 @@ class SoloStreamLoop<
               this.turnHelper.appendToolResultsToHistory(history, turnExecutor),
             toolContext: args.toolContext,
             tickLoopReminders,
-            windDownInjected,
-            postWindDownTurns,
+            // 护栏 1（机制单源）：提醒注入后模型仍在调工具，margin 用尽即强制收尾。
+            shouldForceStopAfterToolTurn: () => windDownGuard.recordToolUseTurn(),
             hardCap: SoloLoopMaxTurnsHardCap,
             events: args.events,
             log: this.log,
           })
-          postWindDownTurns = toolUseContinuation.postWindDownTurns
           if (toolUseContinuation.status === 'completed') {
             runScope?.end({ status: 'ok' })
-            return { status: 'completed' }
+            return loopFinish({ status: 'completed' })
           }
-          continue
+          return loopContinue()
         }
 
         const bootstrapFallback = runSoloToolSpaceBootstrapFallback({
@@ -836,9 +802,7 @@ class SoloStreamLoop<
           events: args.events,
           log: this.log,
         })
-        if (bootstrapFallback.status === 'continue') {
-          continue
-        }
+        if (bootstrapFallback.status === 'continue') return loopContinue()
 
         const finishingGate = await runSoloFinishingGate<TContext, TEvents>({
           turn,
@@ -862,9 +826,7 @@ class SoloStreamLoop<
           finishingGateBlockTracker,
           log: this.log,
         })
-        if (finishingGate.status === 'continue') {
-          continue
-        }
+        if (finishingGate.status === 'continue') return loopContinue()
         if (finishingGate.status === 'error') {
           await goalLifecycle.recordBlockedTerminal()
         }
@@ -876,7 +838,7 @@ class SoloStreamLoop<
             this.log.info('implicit wait for pending background sub-agents before finishing', {
               turn,
             })
-            continue
+            return loopContinue()
           }
         }
         runScope?.end({
@@ -887,19 +849,10 @@ class SoloStreamLoop<
                 ? 'aborted'
                 : 'error',
         })
-        return { status: finishingGate.status }
+        return loopFinish({ status: finishingGate.status })
       } catch (error) {
         // 观测：本轮 provider 回合出错收敛（幂等——try 内已 ok 收敛则此处吞掉）。
-        // 出错路径无 turnResult 富化，指标一律 null（§12.6 缺席值单一）。
-        modelSpan?.end({
-          status: 'error',
-          finishReason: null,
-          tokensIn: null,
-          tokensOut: null,
-          costUsd: null,
-          requestFingerprint: null,
-        })
-        turnScope?.end({ status: 'error' })
+        endLoopTurnSpansError(spans)
         // 反应式自纠：超大工具调用输出被上游 serving 层截断（MODEL_STREAM_INTERRUPTED）时，
         // 不把整条消息判死——注入一条纠正提示引导模型改用定点/分批编辑，continue 重试本轮。
         // 有限次兜底避免上游持续抽风时死循环；仍在中止信号下则不重试。
@@ -922,7 +875,7 @@ class SoloStreamLoop<
             }
           )
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
-          continue
+          return loopContinue()
         }
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。
         this.runtimeHelper.handleStreamError(
@@ -939,9 +892,49 @@ class SoloStreamLoop<
         // ChatRuntime 的 turnStart/turnEnd 计数也无法收敛。
         args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
         runScope?.end({ status: 'error' })
-        return { status: 'error' }
+        return loopFinish({ status: 'error' })
       }
     }
+
+    const surface: AgentLoopSurface<SoloModeStreamLoopResult> = {
+      // 护栏 3（中止门）：主面收敛 = emitAbort + aborted 状态（UI 事件轴），不抛错。
+      isAborted: () => args.abortController.signal.aborted,
+      onAborted: () => {
+        this.runtimeHelper.emitAbort(args.events)
+        runScope?.end({ status: 'aborted' })
+        return { status: 'aborted' }
+      },
+      beforeTurn: async (turn) => {
+        await consumeSoloRuntimeGuidance({
+          turn,
+          phase: 'turn-start',
+          history: args.history,
+          consumeGuidance: args.consumeGuidance,
+          log: this.log,
+        })
+
+        // 环境回合上下文（统一 mid-run 投递点）：后台任务完成/失败、浏览器手动活动、
+        // 外部文件变化等新 delta 渲染成 user note 追加（append-only，不进 dynamic system 层，
+        // 保护历史前缀缓存），并已在闭包内提交 cursor——与 pre-send chips 恰好一次不重复。
+        const turnContextNote = args.consumeTurnContextNote?.()
+        if (turnContextNote) {
+          args.history.push({ role: 'user', content: turnContextNote })
+          this.log.info('turn context note injected at turn start', { turn })
+        }
+      },
+      windDown: {
+        guard: windDownGuard,
+        onTriggered: (_reason, turn) =>
+          runSoloTurnWindDown({
+            turn,
+            hardCap: SoloLoopMaxTurnsHardCap,
+            history: args.history,
+            log: this.log,
+          }),
+      },
+      runTurn,
+    }
+    return runAgentLoop(surface)
   }
 }
 
