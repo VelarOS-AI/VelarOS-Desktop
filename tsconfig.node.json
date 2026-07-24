@@ -48,6 +48,9 @@
   "include": [
     "apps/desktop/src/main/**/*.ts",
     "apps/workbench/src/main/**/*.ts",
+    "apps/workbench/src/preload/**/*.ts",
+    "apps/workbench/src/preload/**/*.d.ts",
+    "apps/workbench/src/shared/**/*.ts",
     "apps/desktop/src/preload/**/*.ts",
     "apps/desktop/src/preload/**/*.d.ts",
     "apps/desktop/src/shared/**/*.ts",

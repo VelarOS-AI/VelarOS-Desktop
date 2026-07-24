@@ -46,6 +46,8 @@
     "apps/desktop/src/renderer/src/**/*.tsx",
     "apps/workbench/src/renderer/src/**/*.ts",
     "apps/workbench/src/renderer/src/**/*.tsx",
+    "apps/workbench/src/shared/**/*.ts",
+    "apps/workbench/src/preload/index.d.ts",
     "packages/browser-composition/src/**/*.ts",
     "packages/browser-composition/src/**/*.tsx",
     "packages/conversation-ui/src/**/*.ts",

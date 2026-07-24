@@ -1,0 +1,37 @@
+/** 工作台外框外貌层（过渡形态）：顶栏项目标识 + 待装配舞台。语义令牌，无裸色值。 */
+
+.workbench-workspace-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.workbench-workspace-shell__top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: var(--ui-border-width-default) var(--ui-border-style) var(--border);
+}
+
+.workbench-workspace-shell__identity {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.workbench-workspace-shell__path {
+  color: var(--foreground-tertiary);
+}
+
+.workbench-workspace-shell__stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}

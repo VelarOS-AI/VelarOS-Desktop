@@ -2,26 +2,61 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
+import { WorkbenchProjectHub } from './projects/ProjectHub'
+import { registerProjectHubIpc } from './projects/ProjectHubIpc'
+import { installProjectHubMenu } from './projects/ProjectHubMenu'
+
 /**
- * 独立 VelarOS Workbench 应用的主进程骨架。
+ * 独立 VelarOS Workbench 应用的主进程。
  *
- * 只负责窗口生命周期：创建窗口、加载渲染进程壳、macOS 激活重开、非 macOS 全部关闭即退出。它不装配
- * kernel、IPC 或托盘——那些随 kernel-protocol 客户端在后续批次接入。electron-builder 级打包不在本批
- * 范围（见 docs/ecosystem-repo-topology.md T3）。
+ * 负责窗口生命周期 + 项目枢纽（起手页三主动作 / 最近项目持久化 / 窗口标题与菜单跟随项目状态）。
+ * kernel 装配（kernel-protocol 客户端 / IPC 语义端口）随后续批次接入；electron-builder 级打包
+ * 不在本批范围（见 docs/ecosystem-repo-topology.md T3）。
+ *
+ * 数据根对齐 Desktop 惯例（prod=userData，dev=cwd/.data 隔离目录），但完全独立于 Desktop 的
+ * chat 存储：应用名固定 `VelarOS Workbench`，prod userData 因此拥有自己的平台目录。
  */
+const WorkbenchProductName = 'VelarOS Workbench'
 const WorkbenchWindowWidth = 1280
 const WorkbenchWindowHeight = 800
 
-function createWorkbenchWindow(): void {
+app.setName(WorkbenchProductName)
+
+function resolveWorkbenchDataRootDir(): string {
+  const isDevelopment = process.env['NODE_ENV'] === 'development' || !app.isPackaged
+  return isDevelopment
+    ? join(process.cwd(), '.data', 'workbench-app')
+    : app.getPath('userData')
+}
+
+function getWorkbenchWindowTitle(projectName: Nullable<string>): string {
+  return projectName ?? WorkbenchProductName
+}
+
+function createWorkbenchWindow(hub: WorkbenchProjectHub): void {
   const window = new BrowserWindow({
     width: WorkbenchWindowWidth,
     height: WorkbenchWindowHeight,
     show: false,
-    title: 'VelarOS Workbench',
+    title: getWorkbenchWindowTitle(hub.getState().currentProject?.name ?? null),
     webPreferences: {
       sandbox: false,
+      // electron-vite 对 type:module 应用输出 ESM preload（.mjs）。
+      preload: join(__dirname, '../preload/index.mjs'),
     },
   })
+
+  // 窗口标题唯一权威在 main（跟随项目状态）；拦掉页面 <title> 的默认回写，避免双权威打架。
+  window.on('page-title-updated', (event) => {
+    event.preventDefault()
+  })
+
+  const unsubscribeTitleSync = hub.onStateChanged((state) => {
+    if (window.isDestroyed()) return
+
+    window.setTitle(getWorkbenchWindowTitle(state.currentProject?.name ?? null))
+  })
+  window.on('closed', unsubscribeTitleSync)
 
   window.on('ready-to-show', () => {
     window.show()
@@ -36,11 +71,14 @@ function createWorkbenchWindow(): void {
 }
 
 void app.whenReady().then(() => {
-  createWorkbenchWindow()
+  const hub = new WorkbenchProjectHub(resolveWorkbenchDataRootDir())
+  registerProjectHubIpc(hub)
+  installProjectHubMenu(hub)
+  createWorkbenchWindow(hub)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWorkbenchWindow()
+      createWorkbenchWindow(hub)
     }
   })
 })

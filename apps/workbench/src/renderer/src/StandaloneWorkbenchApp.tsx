@@ -1,29 +1,48 @@
-import type { ReactElement } from 'react'
+import { type ReactElement, useEffect, useState } from 'react'
 
 import { WorkbenchProductRuntimeProvider } from '@velaros/workbench/composition'
 import { WorkbenchLocalizationProvider } from '@velaros/workbench/i18n'
 
 import { standaloneWorkbenchLocalization } from './host/standaloneWorkbenchLocalization'
 import { standaloneWorkbenchProductRuntimeValue } from './host/standaloneWorkbenchProductRuntime'
+import { useProjectHubState } from './projectHub/useProjectHubState'
+import { NewProjectDialog } from './welcome/NewProjectDialog'
+import { WorkbenchWelcomePage } from './welcome/WorkbenchWelcomePage'
+import { WorkbenchWorkspaceShell } from './workspace/WorkbenchWorkspaceShell'
 
 /**
- * 独立 Workbench 应用的产品壳骨架。
+ * 独立 Workbench 应用的产品壳：起手页 ↔ 工作台按项目状态切换。
  *
- * 本批只把 `@velaros/workbench` 的组合 Provider 装配起来并渲染一个占位壳，证明独立宿主适配器可以驱动
- * 产品边界。完整 IDE 界面（编辑器 / 文件树 / Git / 终端）随其 desktop CSS/hooks 耦合解除后从
- * `packages/workbench` 迁入，独立页与 Desktop 内嵌舞台共享同一批组件。
+ * 无项目 = 起手页（新建 / 打开 / 最近项目）；打开项目 = 工作台外框（IDE surface 随
+ * `packages/workbench` 产品件物理迁移批装入）。项目状态唯一权威在 main 侧项目枢纽，
+ * 这里只投影；新建项目对话框挂在顶层，起手页按钮与应用菜单「新建项目…」共用。
  */
 export function StandaloneWorkbenchApp(): ReactElement {
+  const { state, ready } = useProjectHubState()
+  const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false)
+
+  useEffect(
+    () =>
+      window.velarosWorkbenchProjectHub.onMenuCommand((command) => {
+        if (command === 'new-project') setNewProjectDialogOpen(true)
+      }),
+    []
+  )
+
+  if (!ready) return <></>
+
   return (
     <WorkbenchLocalizationProvider value={standaloneWorkbenchLocalization}>
       <WorkbenchProductRuntimeProvider value={standaloneWorkbenchProductRuntimeValue}>
-        <main className="standalone-workbench-shell">
-          <h1>VelarOS Workbench</h1>
-          <p>独立宿主骨架已启动。Workbench 产品端口已通过占位适配器安装。</p>
-          <p className="standalone-workbench-shell__status">
-            Kernel: 未连接（Phase 3 stub）· 待接入 kernel-protocol 客户端
-          </p>
-        </main>
+        {state.currentProject ? (
+          <WorkbenchWorkspaceShell project={state.currentProject} />
+        ) : (
+          <WorkbenchWelcomePage
+            state={state}
+            onNewProject={() => setNewProjectDialogOpen(true)}
+          />
+        )}
+        <NewProjectDialog open={newProjectDialogOpen} onOpenChange={setNewProjectDialogOpen} />
       </WorkbenchProductRuntimeProvider>
     </WorkbenchLocalizationProvider>
   )

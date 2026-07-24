@@ -25,6 +25,13 @@ export default defineConfig({
       },
     },
   },
+  preload: {
+    build: {
+      rollupOptions: {
+        input: resolve(appDir, 'src/preload/index.ts'),
+      },
+    },
+  },
   renderer: {
     root: resolve(appDir, 'src/renderer'),
     build: {
