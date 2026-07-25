@@ -3,19 +3,20 @@
 
 import { z } from 'zod'
 
-// kernel 簇拆仓(2026-07-24 K2)/browser 簇拆仓(2026-07-24 B2)后经 file: 安装的 dist
-// 门面导入,不再走仓内 src 深路径;memory 仍留本仓,继续走 src。
+// 独立产品包一律经 file: 安装的 dist 门面导入，不再读取其它仓库的 src 深路径。
 import { runBrowserToolsCli } from '@velaros/browser-tools/cli'
 import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
 import { isStructuredToolDescription } from '@velaros/core/utils/ToolDescription'
+import { runKnowledgeCli } from '@velaros/knowledge/cli'
 import { runOfficeToolsCli } from '@velaros/office-tools/cli'
 import { runSystemToolsCli } from '@velaros/system-tools/cli'
 import { runWorkspaceCli } from '@velaros/workspace/cli'
-import { runMemoryCli } from '../../packages/memory/src/cli.ts'
+import { runMemoryCli } from '@velaros/memory/cli'
 import { ToolCollectionsByCategory } from '../../apps/desktop/src/main/tools/ToolCollections.ts'
 
 const CliRunners = {
   browser: runBrowserToolsCli,
+  knowledge: runKnowledgeCli,
   memory: runMemoryCli,
   office: runOfficeToolsCli,
   system: runSystemToolsCli,

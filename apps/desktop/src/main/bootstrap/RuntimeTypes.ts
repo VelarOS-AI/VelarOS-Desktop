@@ -10,7 +10,8 @@ import type {
 import type { ExecutionService } from '@velaros/agent-runtime'
 import type { SoloExecutionService } from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import type { KnowledgeDomain, KnowledgeVectors, MemoryDomain } from '@velaros/memory'
+import type { KnowledgeDomain, KnowledgeVectors } from '@velaros/knowledge'
+import type { MemoryDomain } from '@velaros/memory'
 import type { MemoryService } from '@velaros/memory-adapter-kernel'
 
 import type { CloudAccountService } from '../account/CloudAccountService'

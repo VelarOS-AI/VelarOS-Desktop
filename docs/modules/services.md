@@ -6,8 +6,8 @@
 
 - Chat：`apps/desktop/src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
 - Config：`apps/desktop/src/main/config/Service.ts`
-- Knowledge：`apps/desktop/src/main/knowledge/Service.ts`
-- Memory：`packages/memory/src/**`（记忆域本体，含 `memory-tree/Service.ts`、`memory/curation/**`）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
+- Knowledge：`../velaros-memory/packages/knowledge/src/**`（产品域）、`apps/desktop/src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
+- Memory：`../velaros-memory/packages/memory/src/**`（产品域）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
 - Model：`apps/desktop/src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`（`@velaros/model-runtime` 已迁出至 kernel 仓 `../velaros-kernel/packages/model-runtime`）
 - System：`apps/desktop/src/main/system/service/**`
 - Tools：`apps/desktop/src/main/tools/Service.ts`

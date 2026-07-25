@@ -123,20 +123,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "7b3d6d93223f5cb1",
-      "message": "packages/memory/src/tools/knowledge/workspace.ts:7: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/memory/src/tools/knowledge/workspace.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "8146c106eea0ee42",
-      "message": "packages/memory/src/knowledge/domain/QueryHelper.ts:29: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "packages/memory/src/knowledge/domain/QueryHelper.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "960378e0a4a81498",
       "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:783: 值位 `Record<string, any> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"

@@ -56,12 +56,12 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 > tools 原子（可被 web 桥/serve 消费）；**desktop-product 工具**（PetButler/UserActionCard/WorkbenchWorkspace/ScheduledTask，实测触及
 > ctx.scheduling/ctx.workspaceCrew 宿主专属 API）→ 桌面产品工具 mod（见第四节）。
 
-### 2. 记忆簇（终局 `velaros-memory` 仓，现随 kernel 发行，**重构 landing 前禁拆**）
+### 2. 记忆簇（已独立为 sibling `../velaros-memory`）
 
 | 包                                   | 职责（一句话）                                                                                          | 来源                                                                         | 依赖边                                     | Electron                        | 形态                        |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------- | --------------------------- |
 | **`@velaros/memory`**                | 跨会话持久的记忆树引擎（Evidence 溯源 / Dream / TreeDiff 版本化投影 / 三端口），kernel 零 import 独立域 | 既有 memory **拆 knowledge 后**                                              | core / better-sqlite3 / ModelProvider 端口 | 无                              | 既有·瘦身（仅记忆树）       |
-| **`@velaros/knowledge`**             | LanceDB 向量索引 + embedding 摄取的可选派生检索层（缺席降级 FTS），不进最小 kernel 分发                 | 从 memory `knowledge/` **劈出**                                              | core / @lancedb(optional peer) / memory    | 无                              | 净新·能力包                 |
+| **`@velaros/knowledge`**             | LanceDB 向量索引 + embedding 摄取的可选派生检索层（缺席降级 FTS），不进最小 kernel 分发                 | 已从 memory `knowledge/` 劈出                                                | core / @lancedb                           | 无                              | 已独立·能力包               |
 | **`@velaros/memory-adapter-kernel`** | kernel↔memory 的三端口胶水：turn-context 源 + 工具注册 + capture 订阅 + Dream 调度                      | `memory/Service+Runtime+EvidenceBridge+TurnRecallCoordinator+DreamScheduler` | memory / kernel 三端口                     | 可注入（powerMonitor→IdlePort） | 净新·适配器（归记忆产品仓） |
 
 ### 3. 浏览器簇（终局 `velaros-browser` 仓，**先拆，技术风险最低**）
@@ -142,13 +142,12 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
   ≥2 周 + 裸 `node require('@velaros/browser-core')` 不炸 + dry-run 双包过。
 - **friction 门**：browser 旅程电池 + check:schemas 消费 dist。
 
-### 批 4 · WS3 记忆簇（**独立性最高，但 P0 砖化门禁 gate**）
+### 批 4 · WS3 记忆簇（**已完成**）
 
-- **目标包**：`@velaros/knowledge`（从 memory 劈出）+ `@velaros/memory-adapter-kernel`（三端口胶水，归记忆产品仓）+ memory 瘦身（index 13 导出混两域拆开）。
-- **前置铁律**：**先修 memory-tree P0（stable_key 碰撞砖化）+ 落第六轮模型重构，再谈拆仓**（拓扑 T-memory 禁拆条件）。#21 WS3-Step0 边界宣告
-  （三端口纪律 + arch-guard 零 import 棘轮）**现在就做**——立边界不立公开 API。
-- **并行性**：粘合仅 ~20 行 Composition，唯一可完全异步推进；合流 friction 极少触发。
-- **friction 门**：memory 电池 + check（便宜门）。
+- **落地**：S0–S8 已进入 `@velaros/memory`；`@velaros/knowledge` 与
+  `@velaros/memory-adapter-kernel` 已拆为独立域，三包迁至 sibling `../velaros-memory`。
+- **Desktop 硬切**：只经公开包导出消费，产品源码、测试、探针和规范正文均从 Desktop 删除。
+- **持续门**：`bun run --cwd ../velaros-memory check` + Desktop architecture/typecheck。
 
 ### 批 5 · conversation-ui 渲染门面（**绞杀者 5 步，可与批 1/2/3 并行，i18n 端口贯穿**）
 

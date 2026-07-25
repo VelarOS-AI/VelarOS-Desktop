@@ -6,7 +6,7 @@
 
 重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）和可独立安装、host 无关的 `packages/**` 簇。九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros/agent-runtime`（agent loop、执行三件套、派发、tool-library），主进程 `apps/desktop/src/main/**` 降为宿主装配壳。
 
-> **包位置提醒**：拆仓单源硬切后，本文下方仍以 `packages/agent-runtime/**`、`packages/kernel-protocol/**`、`packages/model-runtime/**`、`packages/core/**`、`packages/workspace/**`、`packages/system-tools/**`、`packages/office-tools/**`、`packages/computer-tools/**`、`packages/computer-runtime/**`、`packages/cli/**` 这类相对路径描述 kernel 簇代码——这些包已整体迁出至 sibling 仓 `../velaros-kernel/packages/<pkg>`；`packages/browser-tools/**`、`packages/browser-runtime/**`、`packages/browser-core/**`、`packages/browser-composition/**` 已迁出至 `../velaros-browser/packages/<pkg>`；`packages/ui/**`、`packages/conversation-ui/**` 已迁出至 `../velaros-ui/packages/<pkg>`；Workbench 已迁出至 `../velaros-workbench`。下文路径是这些包内部的相对结构，已不在本仓可达；仍在本仓的是 `packages/memory`、`packages/memory-adapter-kernel`、`packages/ipc`、`packages/arch-guard(-velaros)`。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
+> **包位置提醒**：拆仓单源硬切后，kernel 簇位于 sibling 仓 `../velaros-kernel/packages/<pkg>`，browser 簇位于 `../velaros-browser/packages/<pkg>`，UI 簇位于 `../velaros-ui/packages/<pkg>`，Memory / Knowledge / Adapter 位于 `../velaros-memory/packages/<pkg>`，Workbench 位于 `../velaros-workbench`。下文以 `packages/<pkg>` 描述的外部产品路径均指相应 sibling 仓内部结构；本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ```text
 renderer -> preload -> feature IPC -> feature service/runtime -> packages（kernel/memory/browser）/ main domain -> storage
@@ -38,12 +38,12 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `packages/browser-tools`（browser 仓）                             | `src/Collection.ts`                                              | browser 工具集合                                                                                 | browser session 实现                                 |
 | `packages/browser-runtime` / `packages/browser-core`（browser 仓） | `src/ElectronBrowserRuntime.ts` / `src/CdpBrowserRuntime.ts`     | 内嵌 WebView / 外部 CDP browser session、脚本构建、artifact 管理（host 无关半壁在 browser-core） | LLM 工具 schema、renderer IPC 权限准入               |
 | `packages/agent-runtime/src/tool-library/workspace`（kernel 仓）   | `Collection` 导出                                                | workspace inspect/edit/execute/refactor 工具实体                                                 | workspace root/session 状态                          |
-| `packages/memory` / `packages/memory-adapter-kernel`               | `src/index.ts`                                                   | memory/knowledge domain、storage、ingestion、工具集合；adapter 提供 kernel 接线                  | Electron IPC                                         |
+| `packages/memory` / `packages/knowledge` / `packages/memory-adapter-kernel`（memory 仓） | `src/index.ts` | 长期记忆、工作区知识与 kernel 接线三个独立产品域 | Electron IPC、Desktop main 深路径 |
 | `apps/desktop/src/main/workspace/`                                 | `Runtime.ts`、`domain/Service.ts`                                | workspace root、kernel、文件/git/命令域能力                                                      | agent prompt                                         |
 | `apps/desktop/src/main/system/`                                    | `Runtime.ts`、`domain/Service.ts`                                | 系统概览、项目发现、Git/Browser/System façade                                                    | 工具 schema                                          |
 | `apps/desktop/src/renderer/`                                       | `pages/ChatPage.tsx`、feature hooks                              | 产品 UI、stream 状态归并、工具结果展示                                                           | 直接读写 main/domain                                 |
 
-- Memory curation pipeline and merge policy: `packages/memory/src/memory/curation/**`
+- Memory v2 查询、治理与运行时组合根：`../velaros-memory/packages/memory/src/memory-tree/v2/**`
 
 ## 启动装配
 
@@ -143,7 +143,8 @@ ToolService.warmup()
 | workspace inspect/edit/execute/refactor | `packages/agent-runtime/src/tool-library/workspace/**`（实体）+ `apps/desktop/src/main/tools/collections/workspace/**`（壳 + code-intelligence） |
 | system-control                          | `packages/system-tools/src/**`                                                                                                                   |
 | computer-control（插件式）              | `packages/computer-tools/src/**`（运行态三重门控）                                                                                               |
-| memory / knowledge / recall             | `packages/memory/src/**`                                                                                                                         |
+| memory / recall                         | `../velaros-memory/packages/memory/src/**`                                                                                                       |
+| knowledge                               | `../velaros-memory/packages/knowledge/src/**`                                                                                                    |
 | office                                  | `packages/office-tools/src/**`                                                                                                                   |
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。执行层门面 `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`（内核宪章 §3 执行层）复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（web 桥 / 外部 agent，见 `apps/desktop/src/main/external-agent/**`）的单条工具执行路径，形状走 `@velaros/kernel-protocol`。

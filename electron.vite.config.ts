@@ -62,6 +62,7 @@ export default defineConfig(({ mode }) => {
             '@velaros/core',
             '@velaros/ipc',
             '@velaros/kernel-protocol',
+            '@velaros/knowledge',
             '@velaros/model-runtime',
             '@velaros/memory',
             '@velaros/memory-adapter-kernel',
@@ -98,9 +99,8 @@ export default defineConfig(({ mode }) => {
         // workspace 源目录仍保留历史同名 .js 生成物；源码构建必须优先命中当前 .ts/.tsx。
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          // kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel,browser 簇(2026-07-24 B2)
-          // 拆至 velaros-browser:别名指 sibling src 保 dev 即改即生效(solo 同机);第三方依赖经
-          // externalizeDeps 仍从本仓 node_modules 运行时解析,不产生双实例。
+          // 独立产品仓别名指 sibling src，保留同机开发的即时生效；第三方依赖仍从本仓
+          // node_modules 解析，不产生双实例。
           '@velaros/agent-runtime': resolve('../velaros-kernel/packages/agent-runtime/src'),
           '@velaros/browser-core': resolve('../velaros-browser/packages/browser-core/src'),
           '@velaros/browser-tools': resolve('../velaros-browser/packages/browser-tools/src'),
@@ -111,9 +111,12 @@ export default defineConfig(({ mode }) => {
           '@velaros/core': resolve('../velaros-kernel/packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@velaros/kernel-protocol': resolve('../velaros-kernel/packages/kernel-protocol/src'),
+          '@velaros/knowledge': resolve('../velaros-memory/packages/knowledge/src'),
           '@velaros/model-runtime': resolve('../velaros-kernel/packages/model-runtime/src'),
-          '@velaros/memory-adapter-kernel': resolve('packages/memory-adapter-kernel/src'),
-          '@velaros/memory': resolve('packages/memory/src'),
+          '@velaros/memory-adapter-kernel': resolve(
+            '../velaros-memory/packages/memory-adapter-kernel/src'
+          ),
+          '@velaros/memory': resolve('../velaros-memory/packages/memory/src'),
           '@velaros/office-tools': resolve('../velaros-kernel/packages/office-tools/src'),
           '@velaros/system-tools': resolve('../velaros-kernel/packages/system-tools/src'),
           '@velaros/workspace': resolve('../velaros-kernel/packages/workspace/src'),

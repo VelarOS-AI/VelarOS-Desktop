@@ -4,8 +4,9 @@
 >
 > 包位置提醒：下表 `packages/agent-runtime/**`、`packages/model-runtime/**`、`packages/core/**`、
 > `packages/browser-runtime/**`、`packages/*-tools/**` 已随拆仓迁出至 kernel 仓 / browser 仓
-> （`../velaros-kernel/packages/<pkg>` / `../velaros-browser/packages/<pkg>`）；`packages/memory`、
-> `packages/ipc` 仍在本仓。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
+> （`../velaros-kernel/packages/<pkg>` / `../velaros-browser/packages/<pkg>`）；Memory / Knowledge /
+> Adapter 位于 `../velaros-memory/packages/<pkg>`，本仓只保留 `packages/ipc` 与架构门。详见
+> [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ## 命名与文件名
 
@@ -56,7 +57,7 @@
 | 应用服务编排                                    | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` |
 | 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**`                                                                   |
 | 模型 provider/gateway/resolver                  | `packages/model-runtime/src/**`                                                                   |
-| memory/knowledge domain/storage/tools           | `packages/memory/src/**`                                                                |
+| memory/knowledge domain/storage/tools           | `../velaros-memory/packages/{memory,knowledge}/src/**`                                  |
 | browser runtime                                 | `packages/browser-runtime/src/**`                                                                 |
 | browser/workspace/system/office 工具            | 对应 `packages/*-tools/src/**`                                                                    |
 | 文件、命令、数据库等 main 基础设施              | `apps/desktop/src/main/storage/**` 或 feature storage                                                          |

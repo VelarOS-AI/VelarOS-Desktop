@@ -501,7 +501,7 @@ function createMatrixCases(runners, cwd) {
       argv: ['tools', 'list'],
       expectedExitCode: 0,
       expectedKind: 'velaros.cli.memory.tools.list',
-      validate: expectTools('save_memory', 'search_memories', 'search_knowledge'),
+      validate: expectTools('save_memory', 'search_memories'),
     },
     {
       id: 'memory.search_memories',
@@ -509,6 +509,29 @@ function createMatrixCases(runners, cwd) {
       namespace: 'memory',
       run: runners.memory,
       argv: ['tools', 'call', 'search_memories'],
+      expectedExitCode: 1,
+      expectedErrorCode: 'HOST_CAPABILITY_REQUIRED',
+    },
+    {
+      id: 'knowledge.tools.list',
+      kind: 'list',
+      namespace: 'knowledge',
+      run: runners.knowledge,
+      argv: ['tools', 'list'],
+      expectedExitCode: 0,
+      expectedKind: 'velaros.cli.knowledge.tools.list',
+      validate: expectTools(
+        'get_knowledge_diagnostics',
+        'sync_knowledge_workspace',
+        'search_knowledge'
+      ),
+    },
+    {
+      id: 'knowledge.search_knowledge',
+      kind: 'host-required',
+      namespace: 'knowledge',
+      run: runners.knowledge,
+      argv: ['tools', 'call', 'search_knowledge'],
       expectedExitCode: 1,
       expectedErrorCode: 'HOST_CAPABILITY_REQUIRED',
     },
@@ -567,18 +590,21 @@ async function main() {
   installLogStub()
   const cwd = path.resolve(process.cwd())
   const [
+    { runKnowledgeCli },
     { runMemoryCli },
     { runOfficeToolsCli },
     { runSystemToolsCli },
     { runWorkspaceCli },
   ] = await Promise.all([
-    import('../packages/memory/src/cli.ts'),
+    import('@velaros/knowledge/cli'),
+    import('@velaros/memory/cli'),
     // kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径。
     import('@velaros/office-tools/cli'),
     import('@velaros/system-tools/cli'),
     import('@velaros/workspace/cli'),
   ])
   const runners = {
+    knowledge: runKnowledgeCli,
     memory: runMemoryCli,
     office: runOfficeToolsCli,
     system: runSystemToolsCli,

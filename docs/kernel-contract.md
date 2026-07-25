@@ -473,7 +473,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
   （多 host 同进程装配即互相污染，WS1 抽执行层前必须先拔）。
 - **`ctx.execution!` 全路径**非空断言 + `withApprovalContext` 的 AsyncLocalStorage null 陷阱：
   ApprovalPort 默认 deny 替代事故式拒绝。
-- **`MemoryDatabaseProvider.getInstance()`**（`packages/memory/src/Types.ts:43`，把 host 的 SQLite
+- **`MemoryDatabaseProvider.getInstance()`**（历史 `packages/memory/src/Types.ts`，把 host 的 SQLite
   实例递进记忆库）：换 `dataRoot` 路径 + 产品自开自管的库，这是五物理根落地第一前提。
 - **死文档 + 死代码同清**：`docs/web-agent-bridge.md` 的 desktop-owned 双模式表（代码已死，
   `WebConversationSurfaceOwner='provider'` 独值）+ 插件端 `@deprecated conversation_message` 回滚保留段。
@@ -597,8 +597,9 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - **WS2 会话权威搬迁**（会话簇，**最危险，最强实例单独持有**）：SessionManager 立在核旁，renderer
   降级 RPC 客户端，`ChatSendRequest` 增量意图化，回旋镖拆除。**影子双跑 diff 一致才切写** + chaos
   电池每步必过（孤儿自愈等价物必须先在新权威侧长出）。
-- **WS3 memory-tree 落地**（记忆簇，独立性最高，粘合约 20 行）：`packages/memory` 内完成第六轮模型，
-  先杀 P0（stable_key 碰撞砖化）再清 5 个 P1；对外只经三端口，DDL 不出包。
+- **WS3 memory-tree 落地**（已完成并迁至 `../velaros-memory`）：`@velaros/memory` 完成 S0–S8，
+  `@velaros/knowledge` 独立承载工作区知识，`@velaros/memory-adapter-kernel` 是唯一三端口接线；Desktop
+  不再拥有产品源码、DDL 单源、CLI 或探针。
 - **WS4 治理模块化**（治理簇，**滞后 WS1 约一个契约周期**）：压缩 / ContextAttentionRouter /
   turn-context / MemoryTurnRecallCoordinator 从必装内脏改 host 装配件；`CompactionEntry` 数据契约进
   协议包；校准常数作为模块默认值原样搬并在电池断言里锁死。

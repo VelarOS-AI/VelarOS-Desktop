@@ -41,7 +41,7 @@ import type {
 import { isScheduledTaskSessionId } from '@velaros/core/types'
 import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
 import { IpcChannel } from '@velaros/ipc'
-import { KnowledgeContext } from '@velaros/memory'
+import { KnowledgeContext } from '@velaros/knowledge'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'

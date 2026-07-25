@@ -22,19 +22,17 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
-// 注：kernel/browser/ui 簇的包（agent-runtime、core、model-runtime、workspace、system-tools、
+// 注：kernel/browser/ui/memory 簇的包（agent-runtime、core、model-runtime、workspace、system-tools、
 // office-tools、computer-tools、computer-runtime、cli、kernel-protocol、browser-runtime、
-// browser-core、browser-tools、browser-composition、ui、conversation-ui）已随拆仓单源硬切迁出至
-// sibling 仓 velaros-kernel / velaros-browser / velaros-ui（package.json 的 file: 依赖 + overrides
+// browser-core、browser-tools、browser-composition、ui、conversation-ui、memory、knowledge、
+// memory-adapter-kernel）已随拆仓单源硬切迁出至 sibling 仓
+// velaros-kernel / velaros-browser / velaros-ui / velaros-memory（package.json 的 file: 依赖 + overrides
 // 可查实际映射）。本仓 packages/ 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
 // 不会再枚举到它们，故此处不再登记对应角色说明——登记了也是死条目。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
-  '@velaros/memory': '记忆、知识召回和上下文工具集合。',
-  '@velaros/memory-adapter-kernel':
-    'kernel↔memory 三端口胶水：turn-context 源、capture 桥、Dream 调度；宿主经 mount 一处接线。',
 }
 
 const ROOT_SCRIPT_METADATA = {

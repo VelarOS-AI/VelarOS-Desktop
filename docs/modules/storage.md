@@ -31,13 +31,13 @@
 - `apps/desktop/src/main/workspace/storage/**`
 - `apps/desktop/src/main/system/storage/**`
 - `apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
-- `packages/memory/src/**`
+- `../velaros-memory/packages/{memory,knowledge}/src/**`
 
 ## 主流程示例
 
 ```text
 MemoryDomainService
-  -> packages/memory Runtime
+  -> @velaros/memory / @velaros/knowledge Runtime
   -> SQLite / LanceDB / EmbeddingService
 ```
 
@@ -64,8 +64,7 @@ ConfigService / runtime factories
 
 ## 当前重点
 
-- `MemoryVectorStore` 只维护当前 LanceDB memory vector schema，不再运行旧 archived 字段归一化。
-- `MemoryVectorSchemaHelper` 只保留当前 scalar index descriptor 判断工具。
+- Knowledge 的 LanceDB profile/vector 存储由 `@velaros/knowledge` 独立拥有；Desktop 只注入路径、数据库、HTTP 和 embedding request factory。
 - v1 发布后不再改写基线；新增 migration 从 v2 开始追加，并按当前 schema 和 repository 语义推进。
 - workspace 文件读写/search/symbols 已由 `@velaros/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
 

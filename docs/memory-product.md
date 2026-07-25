@@ -1,0 +1,21 @@
+# Memory 产品接入
+
+Memory 与 Knowledge 已从 Desktop 硬切到 sibling 仓 `../velaros-memory`：
+
+- `@velaros/memory`：长期记忆树、治理、查询与迁移运行时。
+- `@velaros/knowledge`：工作区知识摄取、文本/向量检索与知识工具。
+- `@velaros/memory-adapter-kernel`：Memory 与 Kernel 三端口接线。
+
+产品规范、评审记录、测试和发布契约均以 `../velaros-memory` 为唯一事实来源：
+
+- [记忆树产品需求](../../velaros-memory/docs/memory-tree-product-requirements.md)
+- [记忆树产品架构](../../velaros-memory/docs/memory-tree-product-architecture.md)
+- [记忆树 v2 冻结规范](../../velaros-memory/docs/memory-tree-spec-freeze.md)
+- [Memory 仓说明](../../velaros-memory/README.md)
+
+Desktop 只保留宿主 façade、数据库/路径/HTTP/provider 注入以及
+`mountMemoryAdapter` 组合接线。Desktop 不再拥有 Memory/Knowledge 产品实现、DDL
+常量、CLI、产品探针或规范正文。
+
+权威切换与旧表删除仍受双闸门约束：只有在同一报告摘要上完成精确 parity、真机回执，
+并得到用户明确签字后，才允许切换 authority pointer；旧库在此之前始终只读保留。

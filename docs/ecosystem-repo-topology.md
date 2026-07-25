@@ -70,7 +70,8 @@ packages/kernel/         ← agent-runtime 逐步改名 @velaros/kernel
 packages/kernel-protocol/  ← 新建:ipc 293 频道目录 + hooks /v1 + web 桥协商三面收敛
 packages/kernel-data/    ← 新建:storage host 无关部分 + 数据根 resolver/lockfile/schema 版本门
 packages/kernel-host/    ← cli serve 拼装层(hooks HTTP server 搬入)
-packages/memory/         ← 收回 DDL 所有权;knowledge/ 劈成 packages/knowledge/
+../velaros-memory/packages/memory/     ← 长期记忆、DDL 与治理单源
+../velaros-memory/packages/knowledge/  ← 工作区知识与向量检索
 packages/browser-core/   ← browser-runtime host 无关半壁 + CdpBrowserRuntime
 packages/browser-tools/
 packages/model-runtime/  packages/core/  packages/ui/  …
@@ -237,8 +238,8 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
 
 **四步走**:
 
-- **Step0 边界宣告**:packages/memory 独立包 + 三端口纪律(turn-context 源注册 / 工具族注册 / 会话事件订阅)+
-  arch-guard 零 import 棘轮。**现在就做**——立的是边界不是公开 API。
+- **Step0 边界宣告（已完成）**：`@velaros/memory` 独立包 + 三端口纪律(turn-context 源注册 / 工具族注册 / 会话事件订阅)+
+  arch-guard 零 import 棘轮。
 - **Step1 memory-tree 在产品边界内实施**:第六轮模型重构,**先杀 P0**(stable_key 碰撞砖化)再清 5 个 P1;
   DDL 收回包内(自迁移通道)。让第一份实现天生长在产品边界内,而不是先在 Desktop 里长歪再搬家。
 - **Step2 serve 壳 + CLI**:嵌入式库装进自带迷你 host,`velaros-memory serve --mcp`。
@@ -255,7 +256,7 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | **WS1 协议 + 执行层转正**(基建簇) | 新建 kernel-protocol;从 agent-runtime 抽执行微核九件套成执行层公开 API;ApprovalPort 落地并全仓消灭 `ctx.execution!` 断言;拔两颗库化毒丸;契约租约动词从 ExternalAgentBridgeService 泛化 | 极高——web 桥今天就绕开会话层活着,抽取不动聊天链路                                                                                                                                        | 执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结(v1)                                         |
 | **WS2 会话权威搬迁**(会话簇)      | SessionManager 立在核旁,renderer 降级 RPC 客户端,ChatSendRequest 增量意图化,send_task 回旋镖拆除;治理产物统一为带类型会话 entry                                                        | 中——**最危险的一条**,renderer/SessionManager 双写是数据损坏窗口;**必须影子双跑、diff 一致才切写**,chaos 电池(4 次 mid-tool-call 中止 0 brick)每步必过。**由最强实例单独持有,别拆给两人** | 会话层动词(admit/steer/wake/answer/approve/cancel + subscribe)先冻,entry 类型集开放追加不开放修改 |
-| **WS3 memory-tree 落地**(记忆簇)  | packages/memory 内完成第六轮模型重构,先杀 P0;对外只经三端口,DDL 不出包                                                                                                                 | **最高**——粘合仅 `Composition.ts` ~20 行,唯一可完全异步推进、合流 friction 极少触发                                                                                                      | 三端口签名即日冻结(零 import,冻结成本≈0)                                                          |
+| **WS3 memory-tree 落地**(记忆簇，已完成 S0–S8 并拆仓) | `../velaros-memory` 内由 Memory / Knowledge / Adapter 三包承载；Desktop 只走公开包与宿主注入 | **最高**——产品实现与门禁已独立 | 三端口与数据红线保持冻结 |
 | **WS4 治理模块化**(治理簇)        | 压缩 / ContextAttentionRouter / turn-context 五源 / MemoryTurnRecallCoordinator 从必装内脏改为 host 装配件;CompactionEntry 数据契约进协议包                                            | 中高——**滞后 WS1 约一个契约周期启动**(要协议包出 v0 才能挂数据契约)                                                                                                                      | 治理 entry 数据形状冻结,实现自由                                                                  |
 
 **校准常数原样搬,禁止顺手重估**:治理窗口 `min(模型窗口, 200K)`、handoff 阈值 35(两簇实测校准,原 70 是拍的)、

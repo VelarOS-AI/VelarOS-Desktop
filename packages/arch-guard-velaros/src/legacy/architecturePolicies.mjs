@@ -101,7 +101,6 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 ])
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
-  'packages/memory/src/knowledge/domain/Types.ts',
   'apps/desktop/src/main/Ipc.ts',
   // SubAgentDispatcher 域已迁入 @velaros/agent-runtime/kernel/dispatch；本文件是绞杀者兼容 shim，
   // 消费者与 execution/Runtime.ts 接线不动，待指挥官合流时统一 rewire 后即可移除。

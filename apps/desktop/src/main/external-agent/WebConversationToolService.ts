@@ -23,7 +23,8 @@ import {
   ToolCatalogSnapshotSchema,
   type ToolDescriptor,
 } from '@velaros/kernel-protocol'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
+import type { KnowledgeDomain } from '@velaros/knowledge'
+import type { MemoryDomain } from '@velaros/memory'
 
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { ConfigService } from '../config/Service'

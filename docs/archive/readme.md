@@ -35,9 +35,9 @@
 | [../agent-pipeline-review.md](../agent-pipeline-review.md) | 点时评审 | [../modules/agent-runtime.md](../modules/agent-runtime.md) |
 | [../design-debt-audit.md](../design-debt-audit.md) | 点时设计债审计 | [../design-principles.md](../design-principles.md) |
 | [../tool-layer-audit.md](../tool-layer-audit.md) | 点时工具审计 | [../modules/tools.md](../modules/tools.md) |
-| [../memory-tree-review-prompt.md](../memory-tree-review-prompt.md) | 评审提示词 | [../memory-tree-product-architecture.md](../memory-tree-product-architecture.md) |
-| [../memory-tree-third-round-review.md](../memory-tree-third-round-review.md) | 已处理的第三轮评审 | [../memory-tree-revision-notes.md](../memory-tree-revision-notes.md) |
-| [../memory-tree-fifth-round-review.md](../memory-tree-fifth-round-review.md) | 已处理的第五轮评审 | [../memory-tree-revision-notes.md](../memory-tree-revision-notes.md) |
+| Memory 仓 `memory-tree-review-prompt.md` | 评审提示词 | [../memory-product.md](../memory-product.md) |
+| Memory 仓 `memory-tree-third-round-review.md` | 已处理的第三轮评审 | [../memory-product.md](../memory-product.md) |
+| Memory 仓 `memory-tree-fifth-round-review.md` | 已处理的第五轮评审 | [../memory-product.md](../memory-product.md) |
 
 ## 保留但不归档的历史型文档
 
@@ -46,7 +46,7 @@
 - [../history.md](../history.md)：统一发展历史入口。
 - [../gotchas.md](../gotchas.md)：历史坑只有仍有防回归价值时才保留。
 - [../storage-schema.md](../storage-schema.md)：发布基线与正式迁移规则。
-- [../memory-tree-revision-notes.md](../memory-tree-revision-notes.md)：记忆树候选架构的裁决链。
+- [../memory-product.md](../memory-product.md)：独立 Memory 仓及记忆树裁决链入口。
 - [../kernel-evolution-plan.md](../kernel-evolution-plan.md)：明确标注为方向，不作为现状。
 
 ## 删除标准

@@ -20,9 +20,8 @@ import {
 
 const require = createRequire(import.meta.url)
 
-// kernel 簇(2026-07-24 K2)拆至 sibling 仓 velaros-kernel,browser 簇(2026-07-24 B2)拆至
-// velaros-browser:sibling 包别名指 sibling src 保 dev 即改即生效;tsconfig.node.json 已删
-// 对应 src paths,esbuild 不再有兜底解析,sibling 簇在 main 进程可达的包必须全部列在这里
+// 独立产品包别名指 sibling src 保 dev 即改即生效；tsconfig.node.json 不映射 sibling src，
+// esbuild 不再有兜底解析，main 进程可达的独立包必须全部列在这里
 // (否则 packages:'external' 会把 ESM dist 外部化,CJS main 运行时 require 直接炸)。
 const WorkspaceAliases = {
   '@velaros/agent-runtime': '../velaros-kernel/packages/agent-runtime/src',
@@ -34,8 +33,11 @@ const WorkspaceAliases = {
   '@velaros/core': '../velaros-kernel/packages/core/src',
   '@velaros/ipc': './packages/ipc/src',
   '@velaros/kernel-protocol': '../velaros-kernel/packages/kernel-protocol/src',
+  '@velaros/knowledge': '../velaros-memory/packages/knowledge/src',
   '@velaros/model-runtime': '../velaros-kernel/packages/model-runtime/src',
-  '@velaros/memory': './packages/memory/src',
+  '@velaros/memory': '../velaros-memory/packages/memory/src',
+  '@velaros/memory-adapter-kernel':
+    '../velaros-memory/packages/memory-adapter-kernel/src',
   '@velaros/office-tools': '../velaros-kernel/packages/office-tools/src',
   '@velaros/system-tools': '../velaros-kernel/packages/system-tools/src',
   '@velaros/workspace': '../velaros-kernel/packages/workspace/src',

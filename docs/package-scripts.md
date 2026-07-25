@@ -11,7 +11,6 @@ velaros help
 velaros agent manifest --json
 bun run scripts:help
 bun run scripts:help -- --package @velaros/memory
-bun run scripts:help -- --package packages/memory
 bun run scripts:help -- --category quality
 bun run scripts:help -- --audience ai
 bun run scripts:help -- --full

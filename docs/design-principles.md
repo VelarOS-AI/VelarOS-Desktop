@@ -24,7 +24,7 @@
 
 ## 6. 记忆能力只从同一根基生长
 
-项目记忆、任务记忆、用户画像、兴趣、偏好、方法、主动建议和跨产品 AI 身份，都必须建立在 [记忆树统一模型](./memory-tree-product-architecture.md) 的 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 之上，并通过确定性投影产出版本化的 TreeSnapshot / TreeDiff。
+项目记忆、任务记忆、用户画像、兴趣、偏好、方法、主动建议和跨产品 AI 身份，都必须建立在 [Memory 产品接入](./memory-product.md) 指向的独立仓统一模型之上，并通过确定性投影产出版本化的 TreeSnapshot / TreeDiff。
 
 不得新增与其平行的画像库、项目大摘要、独立长期记忆缓存、前端临时关系真相或 surface 私有召回模型。新语义应扩展统一模型；旧能力迁移完成后删除兼容路径并增加防回潮测试。
 

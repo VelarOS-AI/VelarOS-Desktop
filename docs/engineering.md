@@ -122,7 +122,7 @@ browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已
 
 ## Storage
 
-`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 在 `packages/memory`。
+`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 在 sibling `../velaros-memory/packages/{memory,knowledge}`。
 
 ## Shared
 

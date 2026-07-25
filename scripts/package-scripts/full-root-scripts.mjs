@@ -73,17 +73,13 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:architecture:baseline', 'bun run arch-guard baseline update'],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
-  // 记忆树 v2 canonical/双哈希逐字节回归门(替补退役的 check:schemas 对记忆树冻结面的锁):
-  // 复跑 treediff-v2-probe.ts 的 46 断言,锚点/canonical 失配即判退。走 bun 吃 TS 源
-  // (DiffChain.ts 依赖 @velaros/core 源条件解析)。规范 docs/memory-tree-spec-freeze.md 附录 A。
-  ['check:memory-anchors', 'bun --conditions=source scripts/checks/memoryTreeDiffProbe.mjs'],
-  // WS3-S1 五物理根、严格 keyring、信封加密与换代崩溃恢复的 136 断言证明门。
+  // Memory 已拆至 sibling 仓；Desktop 根门调用其自持探针，不保留第二份脚本/源码。
+  ['check:memory-anchors', 'bun run --cwd ../velaros-memory probe:anchors'],
   [
     'check:memory-storage',
-    'bun run --cwd packages/memory probe:storage-v2 && bun run --cwd packages/memory probe:authority-v2 && bun run --cwd packages/memory probe:tree-store-v2 && bun run --cwd packages/memory probe:ingest-dream-v2 && bun run --cwd packages/memory probe:meaning-curation-v2 && bun run --cwd packages/memory probe:erasure-saga-v2 && bun run --cwd packages/memory probe:evidence-replay-v2 && bun run --cwd packages/memory probe:query-runtime-v2',
+    'bun run --cwd ../velaros-memory probe:storage && bun run --cwd ../velaros-memory probe:authority && bun run --cwd ../velaros-memory probe:tree && bun run --cwd ../velaros-memory probe:ingest && bun run --cwd ../velaros-memory probe:meaning && bun run --cwd ../velaros-memory probe:erasure && bun run --cwd ../velaros-memory probe:replay && bun run --cwd ../velaros-memory probe:query',
   ],
-  // WS3-S2 独立 authority schema/open/migrate、明文零落盘与盲索引查询边界证明门。
-  ['check:memory-authority', 'bun run --cwd packages/memory probe:authority-v2'],
+  ['check:memory-authority', 'bun run --cwd ../velaros-memory probe:authority'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],

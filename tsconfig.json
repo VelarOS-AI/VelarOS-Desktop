@@ -16,10 +16,8 @@
       "@shared/*": ["./apps/desktop/src/shared/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      "@velaros/memory": ["./packages/memory/src/index.ts"],
-      "@velaros/memory-adapter-kernel": ["./packages/memory-adapter-kernel/src/index.ts"],
-      // ui 簇(velaros-ui)与 browser 簇(velaros-browser)已于 2026-07-24 U2/B2 拆至 sibling 仓,
-      // 与 kernel 簇同判:经 file: 安装走 node_modules dist+types 解析,不再映射 src。
+      // ui、browser、memory/knowledge 与 kernel 簇均已拆至 sibling 仓，经 file: 安装走
+      // node_modules dist+types 解析，不再映射 src。
       // kernel 簇(2026-07-24 K2 拆至 sibling 仓 velaros-kernel)经 file: 安装走 node_modules
       // dist+types 解析,不再映射 src。@velaros/core 全量钉到本仓 node_modules 单实例:
       // ①补 kernel 仓 exports 面缺口(./types/* 与 ./appResourceRuntime);②U2/B2 后 sibling 仓

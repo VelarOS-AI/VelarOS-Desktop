@@ -5,7 +5,7 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@velaros/core/types'
-import type { KnowledgeDomain } from '@velaros/memory'
+import type { KnowledgeDomain } from '@velaros/knowledge'
 
 /**
  * 知识服务应用层。

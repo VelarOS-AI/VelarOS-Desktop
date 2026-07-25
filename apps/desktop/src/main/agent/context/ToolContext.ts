@@ -32,7 +32,8 @@ import type {
 } from '@velaros/core/types'
 import type { ToolAvailabilityScope } from '@velaros/core/types'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
+import type { KnowledgeDomain } from '@velaros/knowledge'
+import type { MemoryDomain } from '@velaros/memory'
 
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'

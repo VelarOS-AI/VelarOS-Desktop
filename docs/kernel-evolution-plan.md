@@ -229,7 +229,7 @@ AI 应用生态”的三层路线。
 
 目标：让 memory 成为可被不同产品复用和扩展的上下文底座。
 
-桌面验证产品的权威目标形态见 [记忆树产品愿景与重构架构](./memory-tree-product-architecture.md)。Kernel 不写死树的视觉表现，但必须提供让这棵树可信生长的统一 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 模型与确定性 Tree Projection（产出版本化 TreeSnapshot / TreeDiff）。后续项目记忆、任务记忆、用户画像、兴趣与主动上下文都在这套根基上扩展，不再新增平行 memory schema。
+桌面验证产品的权威目标形态见 [Memory 产品接入](./memory-product.md) 指向的独立仓规范。Kernel 不写死树的视觉表现，但必须提供让这棵树可信生长的统一 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 模型与确定性 Tree Projection（产出版本化 TreeSnapshot / TreeDiff）。后续项目记忆、任务记忆、用户画像、兴趣与主动上下文都在这套根基上扩展，不再新增平行 memory schema。
 
 优先任务：
 

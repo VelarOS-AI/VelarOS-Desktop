@@ -109,6 +109,9 @@ const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros/browser-core', 'velaros-browser'],
   ['@velaros/browser-runtime', 'velaros-browser'],
   ['@velaros/browser-tools', 'velaros-browser'],
+  ['@velaros/knowledge', 'velaros-memory'],
+  ['@velaros/memory', 'velaros-memory'],
+  ['@velaros/memory-adapter-kernel', 'velaros-memory'],
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 // file: 相对形态：根 manifest 用 ../<repo>/…，workspace 成员 manifest 用 ../../../<repo>/…。
@@ -727,7 +730,6 @@ function checkPublishedPackageArtifacts(packageContext, report) {
 
       if (
         (relativePath.startsWith('packages/browser-tools/dist/') ||
-          relativePath.startsWith('packages/memory/dist/') ||
           relativePath.startsWith('packages/system-tools/dist/')) &&
         (specifier === '@velaros/agent-runtime' || specifier.startsWith('@velaros/agent-runtime/'))
       ) {
