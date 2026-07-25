@@ -23,11 +23,10 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
   private readonly log = codeIntelligenceLog()
   private readonly projects = new Map<string, CodeIntelligenceProvider>()
   /**
-   * 已被 Workbench 激活（warmupProject）的项目根集合。
+   * 已成功完成 CodeGraph warmup/restore 的项目根集合。
    *
-   * 这是「聊天页不依赖任何 CodeGraph 能力，只有 Workbench 才启动服务和能力增强」
-   * 边界的唯一事实来源：未在此集合中的项目，代码智能视为关闭，所有消费方
-   * （共享内核、code_* 工具）回退本地能力，并且不会触发后端服务启动。
+   * 未在此集合中的项目，代码智能视为关闭；共享内核与 code_* 工具会回退本地能力，
+   * 并且不会通过查询动作隐式启动后端服务。
    */
   private readonly enabledProjects = new Set<string>()
 
@@ -141,10 +140,7 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     return this.getProvider(input.projectRoot).getCodeForNode(input)
   }
 
-  /**
-   * 文件依赖图（供 Workbench 可视化）。经 resolveProvider 门控：
-   * 仅 Workbench 激活过的项目可用，聊天页无法触发。
-   */
+  /** 文件依赖图。经 resolveProvider 门控，仅已完成索引的项目可用。 */
   public async getDependencyGraph(input: CodeGraphViewRequest): Promise<CodeSubgraph> {
     return this.resolveProvider(input.projectRoot).getDependencyGraph(input)
   }
@@ -160,8 +156,8 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
   /**
    * 暴露完整 provider 供 tools 使用。
    *
-   * 仅当项目已被 Workbench 激活时才返回 provider；否则抛 provider-unavailable，
-   * 确保聊天页（从不激活项目）即使拿到 code_* 工具也无法触发后端服务。
+   * 仅当项目已成功完成或恢复索引时才返回 provider；否则抛 provider-unavailable，
+   * 防止普通查询动作隐式触发后端服务。
    */
   public resolveProvider(projectRoot: string): CodeIntelligenceProvider {
     if (!this.available) {
@@ -170,7 +166,7 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     if (!this.isProjectEnabled(projectRoot)) {
       throw codeIntelligenceError(
         'project-not-initialized',
-        '代码智能仅在 Workbench 完成项目 AI 索引后可用。'
+        '代码智能仅在项目完成 CodeGraph 索引后可用。'
       )
     }
     return this.getProvider(projectRoot)

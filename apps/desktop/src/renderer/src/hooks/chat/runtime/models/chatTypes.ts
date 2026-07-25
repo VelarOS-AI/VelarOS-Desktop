@@ -541,7 +541,7 @@ export interface ChatComposerSubmission {
   goalMode?: boolean
   space?: WorkspaceSpaceKind
   pureChatMode?: boolean
-  /** 嵌入式 agent 表面按请求覆盖项目根目录，例如 Workbench 当前打开的项目。 */
+  /** 嵌入式 Agent 表面按请求覆盖项目根目录。 */
   workspaceRootOverride?: LooseOptional<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>

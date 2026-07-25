@@ -1033,11 +1033,10 @@ export const enUSMessages = {
     searchPlaceholder: 'Search archived folders and workspaces',
     sectionFolders: 'By folder',
     sourceChat: 'Chat',
-    sourceWorkbench: 'Workbench',
+    sourceLegacyProject: 'Legacy project record',
     folderCount: '{count} folders',
     workspaceCount: '{count} archived workspaces',
     sectionChat: 'Chats',
-    sectionWorkbench: 'Workbench',
     filterMemory: 'Memory',
     projectSection: 'Project · {name}',
     unknownProject: 'Other workspace',
@@ -1063,9 +1062,9 @@ export const enUSMessages = {
     deleteErrorFallback: 'Something went wrong while deleting the session. Please try again.',
     restoreErrorTitle: 'Failed to unarchive session',
     restoreErrorFallback: 'Something went wrong while restoring the session. Please try again.',
-    restoredToWorkbenchTitle: 'Restored to Workbench',
-    restoredToWorkbenchDescription:
-      'Open the "{name}" project in Workbench to find this conversation in its session list.',
+    restoredLegacyProjectTitle: 'Legacy project record restored',
+    restoredLegacyProjectDescription:
+      'Data for project "{name}" is retained. Use the independent VelarOS Workbench app for a full IDE.',
   },
   chat: {
     workspaceAriaLabel: 'Chat workspace',
@@ -1309,9 +1308,6 @@ export const enUSMessages = {
     composerHtmlArtifacts: 'HTML Live Preview',
     composerHtmlArtifactsHint:
       'Best for simple pages, cards, static content, and lightweight interactions.',
-    composerWorkbenchEditorControl: 'AI editor control',
-    composerWorkbenchEditorControlHint:
-      'Let Workbench AI search, open, navigate, move, and safely delete files while keeping the editor UI synchronized.',
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
@@ -2221,7 +2217,7 @@ export const enUSMessages = {
     pluginCatalogEmpty: 'No plugin resources to show.',
     pluginCodeGraphTitle: 'CodeGraph',
     pluginCodeGraphDescription:
-      'Local runtime for Workbench code graphs, symbol relationships, and code intelligence tools.',
+      'Local runtime for project code graphs, symbol relationships, and code intelligence tools.',
     pluginMarkItDownTitle: 'MarkItDown',
     pluginMarkItDownDescription:
       'Document runtime that converts Office, PDF, HTML, and text-like files into Markdown.',
@@ -2676,7 +2672,7 @@ export const enUSMessages = {
       },
       editorTabCompletion: {
         label: 'Editor Tab completion',
-        hint: 'Inline code completion in the workbench editor. Configure it under Editor settings.',
+        hint: 'Inline code completion model used by independent editor products.',
       },
     },
     webAgentDispatchAuto: 'Auto',
@@ -2944,7 +2940,7 @@ export const enUSMessages = {
       'Models, permissions, and your selected Memory and Skills options all live in Settings, with the plugin marketplace last in this section. Return here from the sidebar whenever you need to adjust a capability.',
     sidebarSessionsOverviewTitle: 'Now meet the conversation area',
     sidebarSessionsOverviewBody:
-      'The four entries above switch between Chat, Workbench, Tasks, and Settings. The conversation area below organizes the actual work. Each folder is a conversation group that can keep several workspaces, messages, and their state together around one goal.',
+      'The entries above switch between Chat, Tasks, and Settings. The conversation area below organizes the actual work. Each folder is a conversation group that can keep several workspaces, messages, and their state together around one goal.',
     sidebarSessionNewFolderTitle: 'The folder button creates a conversation group',
     sidebarSessionNewFolderBody:
       'Select the folder button beside the Conversations heading to create a conversation group immediately. One group can hold Daily tasks, Project coding, and Web workspaces for the same piece of work.',
@@ -2974,11 +2970,11 @@ export const enUSMessages = {
     sidebarArchiveAccountHint: 'Open the lower-left account menu',
     sidebarArchiveEntryTitle: 'Open Archive management',
     sidebarArchiveEntryBody:
-      'Select Archive to see the demo conversation you just put away and manage other Chat and Workbench archives.',
+      'Select Archive to see the demo conversation you just put away and manage other chats and legacy project records.',
     sidebarArchiveEntryHint: 'Select Archive',
     archiveDemoSessionTitle: 'Archive keeps the whole conversation group',
     archiveDemoSessionBody:
-      'The demo group is here. Archive separates Chat and Workbench items, supports search, and lets you restore or permanently delete each entry.',
+      'The demo group is here. Archive retains chats and legacy project records, supports search, and lets you restore or permanently delete each entry.',
     archiveDemoRestoreTitle: 'Restore it to complete the archive loop',
     archiveDemoRestoreBody:
       'Select Unarchive to return the demo group to the sidebar with its original workspaces and messages. The tour returns to Chat automatically afterward.',
@@ -3024,7 +3020,7 @@ export const enUSMessages = {
       'Enable HTML Live Preview from “+ → Rendering”. The AI streams HTML, CSS, and JavaScript into an isolated preview block so you can watch the page take shape while it is generated. It works well for prototypes, dashboards, and interactive pages, with fullscreen preview, source view, and HTML download afterward.',
     modelDeepTitle: 'Model settings that matter',
     modelDeepBody:
-      '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and the workbench. “Auxiliary models” below let you assign faster models to small jobs like translation and completion.',
+      '“Provider” decides whose models the AI uses (AirJelly is configured for you; any BYOK provider works too). “Default model” powers chat and project workspaces. “Auxiliary models” below let you assign faster models to small jobs like translation and summarization.',
     permissionTitle: 'Permissions: ask before acting?',
     permissionBody:
       'This controls whether the AI asks before sensitive actions (editing files, running commands). The safe default shows an approval card; loosen it later for more autonomy. Sandbox and notification switches live here too.',
@@ -3135,7 +3131,7 @@ export const enUSMessages = {
     tableColumnInfo: 'Details',
     tableColumnActions: 'Actions',
     empty: 'No memories yet',
-    emptyDescription: 'Saved context from chats and the workbench will show up here.',
+    emptyDescription: 'Saved context from chats and project workspaces will show up here.',
     emptySearch: 'No memories matched this search',
     selectPrompt: 'Select a memory to inspect, or create a new one.',
     archivedBadge: 'Archived',
@@ -3488,7 +3484,7 @@ export const enUSMessages = {
       'workspace-execute':
         'Tools for running commands, executing verification plans, and collecting project-level check results.',
       'code-intelligence':
-        'CodeGraph-powered symbol search, call relationships, impact analysis, dependencies, and dead-code detection; available only after the Workbench finishes code graph building.',
+        'CodeGraph-powered symbol search, call relationships, impact analysis, dependencies, and dead-code detection; available after the project code graph is built.',
     },
     permissionNames: {
       'fs:read': 'File read',

@@ -44,9 +44,8 @@ export const workspaceInspectTools = structureToolDescriptionsForCategory(
 /**
  * 代码智能工具 —— 基于 CodeGraph 的深度图谱能力。
  *
- * 边界：单独成类（category: code-intelligence），仅在 Workbench AI 场景启用；
- * 聊天页不暴露这些工具，且即便被显式启用，Service.resolveProvider 也会因项目
- * 未经 Workbench 激活而拒绝，从而保证聊天页不依赖、不启动 CodeGraph 后端。
+ * 边界：单独成类（category: code-intelligence），由产品装配按需注入；
+ * 查询动作只消费已完成的项目索引，显式建图 action 才允许启动 CodeGraph 后端。
  */
 export const codeIntelligenceWorkspaceTools = structureToolDescriptionsForCategory(
   codeIntelligenceTools,

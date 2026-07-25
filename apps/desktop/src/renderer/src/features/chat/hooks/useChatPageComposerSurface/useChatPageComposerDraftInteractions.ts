@@ -26,11 +26,9 @@ interface ComposerDraftSlice {
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
-interface WorkbenchBridgeLike {
-  pendingActionRunId: Nullable<string>
+interface QueuedDraftContextBridge {
   pendingAgentSurfaceId: Nullable<AgentSurfaceId>
   pendingDeveloperContext: Nullable<AgentDeveloperContext>
-  setPendingActionRunId: (id: Nullable<string>) => void
   setPendingAgentSurfaceId: (id: Nullable<AgentSurfaceId>) => void
   setPendingDeveloperContext: (ctx: Nullable<AgentDeveloperContext>) => void
 }
@@ -46,7 +44,6 @@ interface QueuedComposerDraftsLike {
     goalMode: boolean
     selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
-    workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
     developerContext: Nullable<AgentDeveloperContext>
   }) => void
@@ -71,7 +68,6 @@ interface SubmitComposerDraftFn {
     goalMode: boolean
     selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
-    workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
     developerContext?: LooseOptional<AgentDeveloperContext>
   }): Promise<boolean>
@@ -86,7 +82,7 @@ interface UseChatPageComposerDraftInteractionsParams {
   queuedComposerDrafts: QueuedComposerDraftsLike
   resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
   submitComposerDraft: SubmitComposerDraftFn
-  workbenchActionBridge: WorkbenchBridgeLike
+  queuedDraftContextBridge: QueuedDraftContextBridge
   onPendingPreflightDecision?: (input: string) => void
   onPendingPreflightDecisionSettled?: () => void
 }
@@ -100,7 +96,7 @@ export function useChatPageComposerDraftInteractions({
   queuedComposerDrafts,
   resolvePromptFeatures,
   submitComposerDraft,
-  workbenchActionBridge,
+  queuedDraftContextBridge,
   onPendingPreflightDecision,
   onPendingPreflightDecisionSettled,
 }: UseChatPageComposerDraftInteractionsParams): {
@@ -143,14 +139,14 @@ export function useChatPageComposerDraftInteractions({
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
           selectedSkillIds: draft.selectedSkillIds,
-          workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
-          agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-          developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
+          agentSurfaceId:
+            queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
+          developerContext:
+            queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
         })
         composerDraftLatest.current.clearMessageDraft()
-        workbenchActionBridge.setPendingActionRunId(null)
-        workbenchActionBridge.setPendingAgentSurfaceId(null)
-        workbenchActionBridge.setPendingDeveloperContext(null)
+        queuedDraftContextBridge.setPendingAgentSurfaceId(null)
+        queuedDraftContextBridge.setPendingDeveloperContext(null)
         return
       }
 
@@ -170,9 +166,10 @@ export function useChatPageComposerDraftInteractions({
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
           selectedSkillIds: draft.selectedSkillIds,
-          workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
-          agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-          developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
+          agentSurfaceId:
+            queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
+          developerContext:
+            queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
         })
       } finally {
         onPendingPreflightDecisionSettled?.()
@@ -180,9 +177,8 @@ export function useChatPageComposerDraftInteractions({
 
       if (!sent) return
 
-      workbenchActionBridge.setPendingActionRunId(null)
-      workbenchActionBridge.setPendingAgentSurfaceId(null)
-      workbenchActionBridge.setPendingDeveloperContext(null)
+      queuedDraftContextBridge.setPendingAgentSurfaceId(null)
+      queuedDraftContextBridge.setPendingDeveloperContext(null)
     }
   )
 
@@ -195,11 +191,8 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
     }
     composerDraftLatest.current.mergeQueuedDraftToInput(resolvedItem)
-    if (item.workbenchActionRunId) {
-      workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
-    }
-    workbenchActionBridge.setPendingAgentSurfaceId(item.agentSurfaceId)
-    workbenchActionBridge.setPendingDeveloperContext(item.developerContext)
+    queuedDraftContextBridge.setPendingAgentSurfaceId(item.agentSurfaceId)
+    queuedDraftContextBridge.setPendingDeveloperContext(item.developerContext)
   })
 
   const guideQueuedComposerDraft = useMemoizedFn(async (id: string): Promise<void> => {
@@ -217,7 +210,6 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,
-      workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,
     })
@@ -234,7 +226,6 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,
-      workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,
     })

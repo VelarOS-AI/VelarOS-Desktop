@@ -91,7 +91,6 @@ const PetVoiceGuideFeatures = new Set<PetVoiceGuideFeature>([
   'tasks',
   'plugins',
   'models',
-  'workbench',
   'office',
   'widget',
   'html-artifact',
@@ -157,11 +156,9 @@ const DevelopmentViewportSizeTolerance = 2
 class MainWindowManager {
   private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
   private readonly DEFAULT_MAIN_WINDOW_MIN_SIZE = { minWidth: 288 } as const
-  private readonly DEFAULT_AUX_WINDOW_SIZE = { width: 1040, height: 720 } as const
-  private readonly DEFAULT_WORKSPACE_WINDOW_SIZE = this.DEFAULT_AUX_WINDOW_SIZE
 
   private readonly log = Log.tag('MainWindow')
-  /** 默认聊天/设置/Workbench 容器窗口。 */
+  /** Desktop 主窗口：聊天、任务、归档与设置。 */
   private mainWindow: Nullable<BrowserWindow> = null
   /** Browser 子 Agent 的只读观察窗；每条 lane 独立存在，允许错位叠放和自由切层。 */
   private crewBrowserPreviewWindows = new Map<string, CrewBrowserPreviewWindowRecord>()

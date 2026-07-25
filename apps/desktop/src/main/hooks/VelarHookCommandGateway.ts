@@ -20,7 +20,6 @@ type VelarHookCommandAdapter<Kind extends VelarHookCommand['kind']> = (
 
 interface VelarHookCommandAdapters {
   sendTask: VelarHookCommandAdapter<'send_task'>
-  startWorkbenchSession: VelarHookCommandAdapter<'start_workbench_session'>
   abortSession: VelarHookCommandAdapter<'abort_session'>
   provideGuidance: VelarHookCommandAdapter<'provide_guidance'>
   provideInput: VelarHookCommandAdapter<'provide_input'>
@@ -61,18 +60,16 @@ class VelarHookCommandGateway {
   ): Promise<VelarHookCommandResult> {
     authorization.assertCurrent()
     const commandId = this.normalizeCommandId(command.id)
-    const materializedCommand = this.materializeCommand(command)
-
-    const validationError = this.validateCommand(materializedCommand)
+    const validationError = this.validateCommand(command)
     if (validationError) {
-      this.recordCommandEvent('command.received', materializedCommand, commandId)
-      this.recordCommandEvent('command.rejected', materializedCommand, commandId, {
+      this.recordCommandEvent('command.received', command, commandId)
+      this.recordCommandEvent('command.rejected', command, commandId, {
         error: validationError,
       })
       return {
         ok: false,
         commandId,
-        kind: materializedCommand.kind,
+        kind: command.kind,
         status: 'rejected',
         error: validationError,
       }
@@ -80,10 +77,10 @@ class VelarHookCommandGateway {
 
     // 统一寻址：把 folder/成员 id 解析到成员 id，用解析后的 command 记录事件 + 派发，
     // 让命令生命周期事件与 agent 执行事件落在同一成员 id 下（修复事件流被拆成两半）。
-    const resolved = await this.resolveCommandSession(materializedCommand)
+    const resolved = await this.resolveCommandSession(command)
     authorization.assertCurrent()
     const resolvedCommand = {
-      ...materializedCommand,
+      ...command,
       sessionId: resolved.sessionId,
     } as VelarHookCommand
 
@@ -96,7 +93,6 @@ class VelarHookCommandGateway {
       authorization.assertCurrent()
       const enriched =
         resolvedCommand.kind === 'list_sessions' ||
-        resolvedCommand.kind === 'start_workbench_session' ||
         resolvedCommand.kind === 'plugin_op' ||
         resolvedCommand.kind === 'bridge_ping'
           ? data
@@ -123,13 +119,12 @@ class VelarHookCommandGateway {
     }
   }
 
-  /** list/start_workbench 无需解析已有 session；其余命令把 folder/成员 id 解析到成员 id。 */
+  /** 无会话控制命令无需解析；其余命令把 folder/成员 id 解析到成员 id。 */
   private async resolveCommandSession(
     command: VelarHookCommand
   ): Promise<{ sessionId: string; found: boolean }> {
     if (
       command.kind === 'list_sessions' ||
-      command.kind === 'start_workbench_session' ||
       command.kind === 'plugin_op' ||
       command.kind === 'navigate_page' ||
       command.kind === 'config_op' ||
@@ -150,7 +145,12 @@ class VelarHookCommandGateway {
       case 'send_task':
         return this.adapters.sendTask(command, authorization)
       case 'start_workbench_session':
-        return this.adapters.startWorkbenchSession(command, authorization)
+        return Promise.reject(
+          new AppError(
+            'VALIDATION',
+            'VelarOS Desktop does not host Workbench sessions. Launch the independent VelarOS Workbench application.'
+          )
+        )
       case 'abort_session':
         return this.adapters.abortSession(command, authorization)
       case 'provide_guidance':
@@ -278,6 +278,14 @@ class VelarHookCommandGateway {
     // bridge_ping 是无副作用活性探测，无需 sessionId、无必填参数。
     if (command.kind === 'bridge_ping') return null
 
+    // 协议枚举暂时保留，便于旧客户端得到确定错误；Desktop 不得把它伪装成聊天项目会话。
+    if (command.kind === 'start_workbench_session')
+      return {
+        code: 'UNSUPPORTED_PRODUCT',
+        message:
+          'VelarOS Desktop does not host Workbench sessions. Launch the independent VelarOS Workbench application.',
+      }
+
     // list_sessions 是会话发现命令，无需 sessionId，但过滤值仍需在边界校验。
     if (command.kind === 'list_sessions') {
       if (
@@ -298,14 +306,6 @@ class VelarHookCommandGateway {
         return { code: 'INVALID_PROMPT', message: 'prompt is required.' }
       if (!isPlainObject(command.schedule))
         return { code: 'INVALID_SCHEDULE', message: 'schedule is required.' }
-      return null
-    }
-
-    if (command.kind === 'start_workbench_session') {
-      if (!this.isNonBlank(command.projectRoot))
-        return { code: 'INVALID_PROJECT_ROOT', message: 'projectRoot is required.' }
-      if (!this.isNonBlank(command.message))
-        return { code: 'INVALID_MESSAGE', message: 'message is required.' }
       return null
     }
 
@@ -371,18 +371,6 @@ class VelarHookCommandGateway {
 
   private normalizeCommandId(id: unknown): string {
     return this.isNonBlank(id) ? id.trim() : randomUUID()
-  }
-
-  /** Workbench 新会话允许调用方省略 sessionId；在进入事件/派发链前补成稳定可回传的成员 id。 */
-  private materializeCommand(command: VelarHookCommand): VelarHookCommand {
-    if (command.kind !== 'start_workbench_session') return command
-
-    return {
-      ...command,
-      sessionId: this.isNonBlank(command.sessionId)
-        ? command.sessionId.trim()
-        : `session-hook-${randomUUID()}`,
-    }
   }
 
   private normalizeText(value: unknown, fallback: string): string {

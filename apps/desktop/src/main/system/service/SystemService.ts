@@ -485,7 +485,7 @@ class SystemService {
   }
 
   public setActiveWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
-    // active root 决定后续工具/Workbench 默认操作的项目。
+    // active root 决定后续项目工具默认操作的项目。
     this.systemDomainService.setActiveWorkspaceRoot(
       request.sessionId,
       request.path,

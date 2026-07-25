@@ -18,10 +18,9 @@ const windowIdentities = new WeakMap<BrowserWindow, VelarWindowIdentity>()
 /** 创建窗口时打标（WindowManager 专用）。 */
 function tagVelarWindow(
   window: BrowserWindow,
-  kind: VelarWindowKind,
-  projectRoot?: LooseOptional<string>
+  kind: VelarWindowKind
 ): void {
-  windowIdentities.set(window, { kind, projectRoot: projectRoot?.trim() || null })
+  windowIdentities.set(window, { kind })
 }
 
 function getVelarWindowIdentity(window: BrowserWindow): Nullable<VelarWindowIdentity> {
@@ -29,15 +28,12 @@ function getVelarWindowIdentity(window: BrowserWindow): Nullable<VelarWindowIden
 }
 
 /**
- * hook 目标窗口窄查询：chat 会话取主窗口，workbench 会话按项目根路由到 standalone 窗口。
- * 选择规则见 {@link selectHookTargetWindow}。
+ * hook 目标窗口窄查询：Desktop 会话统一取承载主聊天桥的主窗口。
  */
-function getVelarHookTargetWindow(projectRoot?: string): Nullable<BrowserWindow> {
+function getVelarHookTargetWindow(): Nullable<BrowserWindow> {
   return selectHookTargetWindow({
     windows: BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()),
     identityOf: getVelarWindowIdentity,
-    focusedWindow: BrowserWindow.getFocusedWindow(),
-    projectRoot,
   })
 }
 

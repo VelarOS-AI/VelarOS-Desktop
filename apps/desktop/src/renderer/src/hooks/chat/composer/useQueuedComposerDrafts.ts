@@ -22,7 +22,6 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   goalMode: boolean
   selectedSkillIds: string[]
   virtualPasteReferences: ChatVirtualPasteReference[]
-  workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
   createdAt: number
@@ -38,7 +37,6 @@ interface EnqueueQueuedComposerDraftInput {
   goalMode: boolean
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
-  workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
 }

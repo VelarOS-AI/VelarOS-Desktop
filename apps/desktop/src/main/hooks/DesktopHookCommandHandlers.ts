@@ -26,7 +26,7 @@ interface DesktopHookCommandGatewayDependencies {
   controlPlaneAccess: () => boolean
   desktopActions: SystemRuntimeDesktopActions
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
-  resolveHookTargetWindow: (projectRoot?: string) => Nullable<BrowserWindow>
+  resolveHookTargetWindow: () => Nullable<BrowserWindow>
 }
 
 /**

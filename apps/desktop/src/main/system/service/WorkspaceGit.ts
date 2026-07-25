@@ -115,9 +115,7 @@ class WorkspaceGitService {
     return { summaries, activeSummary }
   }
 
-  /**
-   * 轻量 Git 行数统计：只跑 lineStats + 当前分支名，供 Workbench 顶栏 +/- 使用。
-   */
+  /** 轻量 Git 行数统计：只跑 lineStats + 当前分支名。 */
   public async getWorkspaceGitLineStats(
     sessionId: string
   ): Promise<SystemWorkspaceGitLineStatsSnapshot> {

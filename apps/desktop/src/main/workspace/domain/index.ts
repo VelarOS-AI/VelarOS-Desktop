@@ -6,16 +6,12 @@ export { WorkspaceTransactionPreviewCache } from './PreviewCache'
 export type { WorkspaceRootKind } from './Roots'
 export { WorkspaceRootService } from './Roots'
 export type {
-  WorkbenchAgentEditorSnapshotInput,
   WorkspaceAgentCodingSessionSink,
   WorkspaceAgentTurnHints,
 } from './signals'
 export {
   normalizeWorkspaceRelativePath,
   shouldIgnoreRelativeWorkspacePath,
-  WorkbenchAgentSignalsReportDebounceMs,
-  WorkspaceAgentEditorSnapshotSessionNoneKey,
-  WorkspaceAgentEditorSnapshotTtlMs,
   WorkspaceAgentSignalsCoordinator,
   WorkspaceAgentSignalsStore,
   WorkspaceFilesystemWatcher,

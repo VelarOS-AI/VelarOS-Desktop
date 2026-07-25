@@ -18,6 +18,38 @@ const ForbiddenDesktopWorkbenchRoots = [
   'apps/desktop/src/renderer/src/features/workbench',
   'apps/desktop/src/renderer/src/runtime/workbench',
 ] as const
+const ForbiddenLiveWorkbenchArtifacts = [
+  {
+    path: 'apps/desktop/src/renderer/src/pages/registry/pageDefinitions.tsx',
+    pattern: /(?:id|path)\s*:\s*['"]\/?workbench['"]/u,
+    message: 'Desktop 页面注册表不得恢复 Workbench 页面或路由。',
+  },
+  {
+    path: 'apps/desktop/src/renderer/src/pages/registry/pageTypes.ts',
+    pattern: /['"]workbench['"]/u,
+    message: 'Desktop 页面类型不得恢复 Workbench page id。',
+  },
+  {
+    path: 'apps/desktop/src/main/pet/ProductManual.ts',
+    pattern: /(?:id|page)\s*:\s*['"]workbench['"]|sidebar-nav-workbench/u,
+    message: 'Desktop 产品手册不得宣称存在 Workbench 页面或导航入口。',
+  },
+  {
+    path: 'apps/desktop/src/main/realtimeAudio/Service.ts',
+    pattern: /enum\s*:\s*\[[^\]]*['"]workbench['"]/u,
+    message: 'Desktop 实时语音工具不得把 Workbench 当作可打开页面或本地功能。',
+  },
+  {
+    path: 'scripts/tools/velar-hooks.mjs',
+    pattern: /workbench-start|start_workbench_session|command\s*===\s*['"]workbench['"]/u,
+    message: 'Desktop Hooks CLI 不得伪装成 Workbench 启动器。',
+  },
+  {
+    path: 'apps/desktop/src/main/workspace/domain/signals/Coordinator.ts',
+    pattern: /recordFromWorkbench|WorkbenchReportAgentWorkspaceSignalsRequest/u,
+    message: 'Desktop 工作区信号协调器不得保留无调用方的内嵌 Workbench 编辑器桥。',
+  },
+] as const
 
 /**
  * Workbench 拆仓后的硬边界。
@@ -32,6 +64,8 @@ const workbenchProductBoundary = defineCheck({
   verifies: [
     'Desktop 仓内不存在 Workbench app、package 或产品 runtime 源码。',
     'Desktop 源码不导入 @velaros-ai/workbench。',
+    'Desktop 页面、产品手册与 Hooks CLI 不暴露 Workbench 页面或伪启动入口。',
+    '旧 start_workbench_session 协议在 Desktop 边界明确拒绝，不得映射为聊天会话。',
     '聊天页轻量项目表面仍由 Desktop 自持。',
   ],
   tags: ['velaros', 'workbench', 'boundary'],
@@ -42,6 +76,53 @@ const workbenchProductBoundary = defineCheck({
     for (const relativePath of ForbiddenDesktopWorkbenchRoots) {
       if (existsSync(resolve(context.rootDir, relativePath))) {
         section.add(`${relativePath}: Workbench 产品源码不得留在 Desktop 仓。`)
+      }
+    }
+
+    const packageJsonPath = resolve(context.rootDir, 'package.json')
+    if (existsSync(packageJsonPath)) {
+      const packageSource = context.cache.readSource(packageJsonPath)
+      if (/"@velaros-ai\/workbench"\s*:/u.test(packageSource)) {
+        section.add('package.json: Desktop 不得依赖 @velaros-ai/workbench。')
+      }
+    }
+
+    for (const artifact of ForbiddenLiveWorkbenchArtifacts) {
+      const file = resolve(context.rootDir, artifact.path)
+      if (!existsSync(file)) continue
+      const source = stripCodeComments(context.cache.readSource(file))
+      if (artifact.pattern.test(source)) section.add(`${artifact.path}: ${artifact.message}`)
+    }
+
+    const sessionHandlersPath = resolve(
+      context.rootDir,
+      'apps/desktop/src/main/hooks/DesktopHookSessionHandlers.ts'
+    )
+    if (
+      existsSync(sessionHandlersPath) &&
+      /startWorkbenchSession\s*:/u.test(
+        stripCodeComments(context.cache.readSource(sessionHandlersPath))
+      )
+    ) {
+      section.add(
+        'apps/desktop/src/main/hooks/DesktopHookSessionHandlers.ts: Desktop 不得把 Workbench 启动协议映射为聊天会话。'
+      )
+    }
+
+    const hookGatewayPath = resolve(
+      context.rootDir,
+      'apps/desktop/src/main/hooks/VelarHookCommandGateway.ts'
+    )
+    if (existsSync(hookGatewayPath)) {
+      const source = stripCodeComments(context.cache.readSource(hookGatewayPath))
+      if (
+        !/command\.kind\s*===\s*['"]start_workbench_session['"][\s\S]{0,500}code:\s*['"]UNSUPPORTED_PRODUCT['"]/u.test(
+          source
+        )
+      ) {
+        section.add(
+          'apps/desktop/src/main/hooks/VelarHookCommandGateway.ts: 旧 start_workbench_session 协议必须明确返回 UNSUPPORTED_PRODUCT。'
+        )
       }
     }
 

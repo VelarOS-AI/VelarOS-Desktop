@@ -93,7 +93,7 @@ function matchesQuery(
   return !projectRoot || folder.projectRoot === projectRoot
 }
 
-/** 从成员 manifest + folder 注册表构建 hook 可寻址目录，并保留 Workbench surface 隔离。 */
+/** 从成员 manifest + folder 注册表构建 hook 可寻址目录，并保留旧版 Workbench 数据隔离。 */
 export function buildVelarHookSessionCatalog(
   entries: ChatSessionStateDiskEntry[],
   registry: LooseOptional<ChatFolderRegistrySnapshot>,

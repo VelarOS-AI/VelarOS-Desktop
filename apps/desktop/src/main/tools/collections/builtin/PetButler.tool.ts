@@ -72,7 +72,7 @@ const petNavigate = defineVelaTool<{
   name: 'pet_navigate',
   role: 'execute',
   category: 'general',
-  summary: '把 VelarOS 主窗口带到指定页面（聊天/工作台/任务/归档/设置等）并聚焦。',
+  summary: '把 VelarOS 主窗口带到指定页面（聊天/任务/归档/设置等）并聚焦。',
   suitable: ['用户想去某个页面、想看某个功能入口，或后续讲解需要先到达对应页面。'],
   forbidden: ['不要连续反复导航同一页面。'],
   usage: ['page 传页面 id；page=settings 时可带 settings_tab/settings_focus 深链到具体设置项。'],

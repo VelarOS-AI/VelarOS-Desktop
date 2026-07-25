@@ -182,18 +182,14 @@ export function useChatPageComposerDraftQueueSubmission({
     composerDraft.setGoalMode(false)
     composerDraft.setSelectedSkillIds([])
   })
-  // 内嵌 workbench 摘除后 desktop 不再有 workbench 草稿移交生产者;保留同形 pending 上下文
-  // （排队草稿「退回输入框」时回填 agentSurface / developerContext 仍在使用）。
-  const [pendingActionRunId, setPendingActionRunId] = useState<Nullable<string>>(null)
+  // 排队草稿退回输入框时保留其 Agent 表面与开发上下文。
   const [pendingAgentSurfaceId, setPendingAgentSurfaceId] =
     useState<Nullable<AgentSurfaceId>>(null)
   const [pendingDeveloperContext, setPendingDeveloperContext] =
     useState<Nullable<AgentDeveloperContext>>(null)
-  const workbenchActionBridge = {
-    pendingActionRunId,
+  const queuedDraftContextBridge = {
     pendingAgentSurfaceId,
     pendingDeveloperContext,
-    setPendingActionRunId,
     setPendingAgentSurfaceId,
     setPendingDeveloperContext,
   }
@@ -281,7 +277,6 @@ export function useChatPageComposerDraftQueueSubmission({
   const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
     clearPreflightNotice,
     locale,
-    onWorkbenchActionDispatched: () => undefined,
     resolveComposerOptionsBeforeSend,
     sendMessage,
     validateBeforeSend,
@@ -300,7 +295,6 @@ export function useChatPageComposerDraftQueueSubmission({
         promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: true,
         selectedSkillIds: draft.selectedSkillIds,
-        workbenchActionRunId: null,
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext,
       })
@@ -358,7 +352,6 @@ export function useChatPageComposerDraftQueueSubmission({
         goalMode: item.goalMode,
         selectedSkillIds: item.selectedSkillIds,
         virtualPasteReferences: item.virtualPasteReferences,
-        workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
         developerContext: item.developerContext,
       })
@@ -384,7 +377,6 @@ export function useChatPageComposerDraftQueueSubmission({
         goalMode: draft.goalMode,
         selectedSkillIds: draft.selectedSkillIds,
         virtualPasteReferences: [],
-        workbenchActionRunId: null,
         agentSurfaceId,
         developerContext,
       })
@@ -407,7 +399,7 @@ export function useChatPageComposerDraftQueueSubmission({
       queuedComposerDrafts,
       resolvePromptFeatures: resolveScopedPromptFeatures,
       submitComposerDraft,
-      workbenchActionBridge,
+      queuedDraftContextBridge,
       onPendingPreflightDecision: showPendingPreflightDecision,
       onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
     })

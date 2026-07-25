@@ -19,7 +19,7 @@ export interface ProductManualEntry {
   content: string
   /** 主窗口入口（pet_navigate 参数）。 */
   location?: {
-    page: 'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
+    page: 'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
     settingsTab?: string
     settingsFocus?: string
   }
@@ -47,15 +47,6 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     anchorId: 'workspace-dock',
   },
   {
-    id: 'workbench',
-    name: '工作台（内置 IDE）',
-    aliases: ['workbench', 'ide', '编辑器', '写代码', '编码', '开发'],
-    content:
-      '工作台是内置 IDE：AI 结对写代码、跑命令、评审改动。支持行内评论（选中代码块留言、聊天里 @ 引用）、AI Tab 内联补全、右键菜单（重命名/转到定义/格式化/运行/本地历史/Git 历史/评论）。运行面板是多卡交互控制台，可重启/终止/直送 stdin。',
-    location: { page: 'workbench' },
-    anchorId: 'sidebar-nav-workbench',
-  },
-  {
     id: 'tasks',
     name: '定时任务',
     aliases: ['task', '任务', '定时', '后台任务', '计划任务', 'schedule', 'cron'],
@@ -69,7 +60,7 @@ export const ProductManualEntries: readonly ProductManualEntry[] = [
     name: '模型配置',
     aliases: ['model', '模型', '服务商', 'provider', 'api key', '默认模型', '换模型', 'airjelly'],
     content:
-      '设置 → 模型：「服务商」决定 AI 用谁的模型（AirJelly 官方直连免 Key，也支持自带 API Key 的任何服务商）；「默认模型」是聊天与工作台的主力；「辅助模型」可为翻译、补全、摘要这类小任务单独指定更快的模型，省钱提速。',
+      '设置 → 模型：「服务商」决定 AI 用谁的模型（AirJelly 官方直连免 Key，也支持自带 API Key 的任何服务商）；「默认模型」是聊天与项目工作区的主力；「辅助模型」可为翻译、摘要这类小任务单独指定更快的模型，省钱提速。',
     location: { page: 'settings', settingsTab: 'model', settingsFocus: 'provider' },
     anchorId: 'model-provider-card',
   },
