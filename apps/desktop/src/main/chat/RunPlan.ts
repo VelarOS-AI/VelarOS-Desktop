@@ -11,15 +11,12 @@ import {
 } from '@velaros-ai/core/utils/resolveChatSendRequest'
 
 import { type AgentSurfaceProfile, AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
-import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 
 interface ResolveChatRunPlanInput {
   request: ChatSendRequest
   chatConfig: ChatConfig
-  systemConfig: Pick<
-    SystemConfig,
-    'providerRuntimeConfigs' | 'advancedRuntime' | 'memory'
-  >
+  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'advancedRuntime' | 'memory'>
 }
 
 interface ChatRunPlan {
@@ -29,11 +26,10 @@ interface ChatRunPlan {
   runProfilePolicy: RunProfileRuntimePolicy
 }
 
-function resolveChatRunPlan({
-  request,
-  chatConfig,
-  systemConfig,
-}: ResolveChatRunPlanInput): ChatRunPlan {
+function resolveChatRunPlan(
+  { request, chatConfig, systemConfig }: ResolveChatRunPlanInput,
+  resolveExecutionChatConfig: ExecutionChatConfigResolver
+): ChatRunPlan {
   const surfaceProfile = AgentSurfaceRegistry.resolve({
     agentSurfaceId: request.agentSurfaceId,
     developerContext: request.developerContext,

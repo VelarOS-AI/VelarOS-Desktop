@@ -25,7 +25,10 @@ import {
   KernelService,
 } from '@velaros-ai/kernel-service'
 import { createMemoryKernelModule } from '@velaros-ai/memory-adapter-kernel'
-import { createModelKernelModule } from '@velaros-ai/model-runtime'
+import {
+  createModelKernelModule,
+  type ModelAdapterRegistry,
+} from '@velaros-ai/model-runtime'
 import { createOfficeToolsKernelModule } from '@velaros-ai/office-tools'
 import { createSystemToolsKernelModule } from '@velaros-ai/system-tools'
 import {
@@ -44,6 +47,47 @@ import type {
 const DesktopKernelVersion = '0.2.1'
 const DesktopWorkspaceScopeOwner = 'velaros.desktop.workspace-scope'
 const AgentExecutionEventType = 'velaros.agent.execution'
+
+type KernelEventPublish = (
+  type: string,
+  payload: unknown
+) => Promise<void>
+
+/**
+ * 保持 Agent 同步事件总线不受异步订阅者背压，同时为 Kernel 能力提供真实的结束边界。
+ *
+ * 所有通道共用一条 Promise 尾链，因此跨通道顺序不会漂移。单个订阅者失败会被记录并在该项
+ * 截止，已入队事件继续排空且不会产生未处理拒绝；关闭后拒绝迟到生产者并等待已接收队列。
+ */
+class OrderedKernelEventPublisher {
+  private tail: Promise<void> = Promise.resolve()
+  private accepting = true
+  private drainPromise?: Promise<void>
+
+  public constructor(
+    private readonly publish: KernelEventPublish,
+    private readonly onDeliveryError: (error: unknown) => void
+  ) {}
+
+  public enqueue(type: string, payload: unknown): void {
+    if (!this.accepting) return
+    this.tail = this.tail
+      .then(() => this.publish(type, payload))
+      .catch((error) => {
+        try {
+          this.onDeliveryError(error)
+        } catch {
+          // 事件诊断本身不得破坏能力结束边界。
+        }
+      })
+  }
+
+  public closeAndDrain(): Promise<void> {
+    this.accepting = false
+    this.drainPromise ??= this.tail
+    return this.drainPromise
+  }
+}
 
 /**
  * RPC clients are authenticated as the current OS user, but capability
@@ -161,39 +205,48 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
     private readonly execution: SoloExecutionService
   ) {}
 
-  public execute(
+  public async execute(
     _scope: unknown,
     rawInput: unknown,
     context: AgentCapabilityExecutionContext
   ): Promise<unknown> {
     const input = parseDesktopAgentExecuteInput(rawInput)
+    const publisher = new OrderedKernelEventPublisher(
+      (type, payload) => context.publish(type, payload),
+      (error) => {
+        this.log.debug('Kernel Agent event delivery failed', { error })
+      }
+    )
     const publish = (
       channel: 'agent' | 'state' | 'debug',
       payload: unknown
     ): void => {
-      void context
-        .publish(AgentExecutionEventType, {
+      publisher.enqueue(
+        AgentExecutionEventType,
+        {
           sourceSessionId: input.sourceSessionId,
           channel,
           payload,
-        })
-        .catch((error) => {
-          this.log.debug('Kernel Agent event delivery failed', { error })
-        })
+        }
+      )
     }
     const events = new ExecutionEventBus({
       agent: (payload) => publish('agent', payload),
       state: (payload) => publish('state', payload),
       debug: (payload) => publish('debug', payload),
     })
-    return this.execution.run({
-      sourceSessionId: input.sourceSessionId,
-      sourceWorkspaceContextId: input.sourceWorkspaceContextId,
-      messages: input.messages,
-      config: input.config,
-      abortSignal: context.signal,
-      events,
-    })
+    try {
+      return await this.execution.run({
+        sourceSessionId: input.sourceSessionId,
+        sourceWorkspaceContextId: input.sourceWorkspaceContextId,
+        messages: input.messages,
+        config: input.config,
+        abortSignal: context.signal,
+        events,
+      })
+    } finally {
+      await publisher.closeAndDrain()
+    }
   }
 }
 
@@ -228,6 +281,7 @@ interface CreateDesktopKernelRuntimeOptions {
   executionRuntime: ExecutionRuntime
   memoryRuntime: MemoryRuntime
   workspaceRuntime: WorkspaceRuntime
+  modelAdapterRegistry: ModelAdapterRegistry
 }
 
 /**
@@ -252,7 +306,7 @@ class DesktopKernelRuntime {
       permissionBroker: new DesktopKernelPermissionBroker(),
     })
     this.host.registerModules([
-      createModelKernelModule(),
+      createModelKernelModule({ registry: options.modelAdapterRegistry }),
       createWorkspaceKernelModule({
         resolver: createWorkspaceResolver(options.workspaceRuntime),
       }),
@@ -307,6 +361,8 @@ class DesktopKernelRuntime {
 
 export {
   AgentExecutionEventType,
+  DesktopAgentCapabilityRuntime,
   DesktopKernelRuntime,
   DesktopWorkspaceScopeOwner,
+  OrderedKernelEventPublisher,
 }

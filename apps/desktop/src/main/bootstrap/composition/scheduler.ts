@@ -25,7 +25,10 @@ export function assembleScheduler(deps: {
   const { executionRuntime, configService, workspaceRuntime, systemNotificationService } = deps
   const scheduledTaskTranscriptStore = new ScheduledTaskTranscriptFileStore()
   const scheduledTaskLedgerStore = new ScheduledTaskLedgerFileStore()
-  const scheduledTaskLedgerSummarizer = new ScheduledTaskModelLedgerSummarizer(configService)
+  const scheduledTaskLedgerSummarizer = new ScheduledTaskModelLedgerSummarizer(configService, {
+    modelResolver: executionRuntime.agentModelResolver,
+    resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,
+  })
   const scheduledTaskService = new ScheduledTaskService(
     new ScheduledTaskRepository(),
     new AgentScheduledTaskRunner(
@@ -38,6 +41,7 @@ export function assembleScheduler(deps: {
         stream: scheduledTaskChatStream,
         ledgerStore: scheduledTaskLedgerStore,
         ledgerSummarizer: scheduledTaskLedgerSummarizer,
+        resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,
       }
     ),
     {

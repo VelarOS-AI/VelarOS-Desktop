@@ -1,4 +1,8 @@
 import { Log } from '@velaros-ai/core'
+import {
+  createModelRuntimeComposition,
+  type ModelRuntimeComposition,
+} from '@velaros-ai/model-runtime'
 import { app, dialog } from 'electron'
 
 import { dataRootLock } from '../storage/core/DataRootLock'
@@ -23,7 +27,12 @@ const APP_DISPLAY_NAME = resolveAppDisplayName(app.isPackaged)
  */
 class MainBootstrap {
   private readonly log = Log.tag('Main')
-  private readonly environment = new MainProcessEnvironment({ appDisplayName: APP_DISPLAY_NAME })
+  /** Desktop 进程唯一的模型运行时组合；所有下游只借用此实例，不自行发现全局 registry。 */
+  private readonly modelRuntime: ModelRuntimeComposition = createModelRuntimeComposition()
+  private readonly environment = new MainProcessEnvironment({
+    appDisplayName: APP_DISPLAY_NAME,
+    providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
+  })
   /** 主进程服务聚合器；ready 后创建，退出时统一 dispose。 */
   private mainProcessServices: Nullable<MainServices> = null
   /** 桌面窗口管理器；负责 BrowserWindow 生命周期与窗口相关 IPC。 */
@@ -136,14 +145,17 @@ class MainBootstrap {
   /** 创建 ServiceBundle，预热知识/记忆/工具，再注册各模块 IPC。 */
   private async initializeMainServices(): Promise<void> {
     const services = new MainServices(
-      new MainComposition({
-        focusMainWindowAtPagePath: this.windowManager.focusMainWindowAtPagePath,
-        openPetWindow: this.windowManager.openPetWindow,
-        closePetWindow: this.windowManager.closePetWindow,
-        isPetWindowEnabled: this.windowManager.isPetWindowEnabled,
-        sendPetChatReply: this.windowManager.sendPetChatReply,
-        showCrewBrowserPreviewWindow: this.windowManager.showCrewBrowserPreviewWindow,
-      })
+      new MainComposition(
+        this.modelRuntime,
+        {
+          focusMainWindowAtPagePath: this.windowManager.focusMainWindowAtPagePath,
+          openPetWindow: this.windowManager.openPetWindow,
+          closePetWindow: this.windowManager.closePetWindow,
+          isPetWindowEnabled: this.windowManager.isPetWindowEnabled,
+          sendPetChatReply: this.windowManager.sendPetChatReply,
+          showCrewBrowserPreviewWindow: this.windowManager.showCrewBrowserPreviewWindow,
+        }
+      )
     )
     this.mainProcessServices = services
 

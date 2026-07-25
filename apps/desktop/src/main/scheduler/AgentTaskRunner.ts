@@ -13,7 +13,7 @@
  */
 import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
-import { isBlank, isEmpty, isString,Log, toOptional } from '@velaros-ai/core'
+import { isBlank, isEmpty, isString, Log, toOptional } from '@velaros-ai/core'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
@@ -23,13 +23,16 @@ import type {
   ScheduledTaskRunStatus,
   StreamWorkerThreadPayload,
 } from '@velaros-ai/core/types'
-import type { ScheduledTaskRunTranscript, ScheduledTaskTranscriptBlock } from '@velaros-ai/core/types'
+import type {
+  ScheduledTaskRunTranscript,
+  ScheduledTaskTranscriptBlock,
+} from '@velaros-ai/core/types'
 import { ChatRuntimeEvents, ScheduledTaskSessionPrefix } from '@velaros-ai/core/types'
 import type { ModelMessage } from 'ai'
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'
-import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
@@ -42,10 +45,7 @@ import {
   buildScheduledTaskLedgerPromptContext,
   classifyScheduledTaskLedgerStatus,
 } from './ScheduledTaskLedger'
-import {
-  type ScheduledTaskLedgerSummarizer,
-  ScheduledTaskModelLedgerSummarizer,
-} from './ScheduledTaskLedgerSummarizer'
+import { type ScheduledTaskLedgerSummarizer } from './ScheduledTaskLedgerSummarizer'
 import { resolveScheduledTaskToolPolicy } from './ScheduledTaskToolPolicy'
 import { ScheduledTaskTranscriptRecorder } from './ScheduledTaskTranscriptRecorder'
 
@@ -54,6 +54,7 @@ const log = Log.tag('AgentScheduledTaskRunner')
 const ScheduledTaskTerminatedDetail = '定时任务运行已被终止。'
 
 interface AgentScheduledTaskRunnerOptions {
+  resolveExecutionChatConfig: ExecutionChatConfigResolver
   workspaceRootService?: Pick<
     WorkspaceRootService,
     'runWithRootOverride' | 'runWithBrowserWorkspace' | 'getBrowserSiteContext'
@@ -61,7 +62,7 @@ interface AgentScheduledTaskRunnerOptions {
   browserRuntime?: Pick<ToolBrowserRuntimeApi, 'openPage' | 'closeSession'>
   stream?: ScheduledTaskChatStreamSink
   ledgerStore?: ScheduledTaskLedgerStore
-  ledgerSummarizer?: ScheduledTaskLedgerSummarizer
+  ledgerSummarizer: ScheduledTaskLedgerSummarizer
 }
 
 export class AgentScheduledTaskRunner {
@@ -71,11 +72,10 @@ export class AgentScheduledTaskRunner {
     private readonly soloExecutionService: SoloExecutionService,
     private readonly configService: ConfigService,
     /** transcript 存储；提供时把每次运行的执行流写到单文件供回放。 */
-    private readonly transcriptStore?: ScheduledTaskTranscriptStore,
-    private readonly options: AgentScheduledTaskRunnerOptions = {}
+    private readonly transcriptStore: ScheduledTaskTranscriptStore | undefined,
+    private readonly options: AgentScheduledTaskRunnerOptions
   ) {
-    this.ledgerSummarizer =
-      options.ledgerSummarizer ?? new ScheduledTaskModelLedgerSummarizer(configService)
+    this.ledgerSummarizer = options.ledgerSummarizer
   }
 
   public async run(
@@ -379,7 +379,7 @@ export class AgentScheduledTaskRunner {
    * sessionId / abortController / execution 由 SoloExecutionService 内部补齐。
    */
   private buildAgentConfig(task: ScheduledTask): AgentRunnerConfig {
-    const chatConfig = resolveExecutionChatConfig(
+    const chatConfig = this.options.resolveExecutionChatConfig(
       this.configService.chatConfig,
       this.configService.systemConfig,
       {

@@ -1,7 +1,8 @@
 import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent-runtime'
 import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
-import { isEmpty,Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
 import { type CachedSource, saveCachedSource } from './WebCache'
 import { tavilyExtract } from './WebTavily'
@@ -101,6 +102,7 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
 
 /** 确保缓存 source 已加载完整正文和 chunk。 */
 export async function loadFullSourceContent(
+  providerScriptRegistry: ProviderScriptRegistry,
   cached: CachedSource,
   signal?: AbortSignal
 ): Promise<void> {
@@ -114,7 +116,7 @@ export async function loadFullSourceContent(
   let fullText = ''
   try {
     // 优先通过 Tavily extract 获取正文；它比直接抓 HTML 更适合新闻、搜索结果等页面。
-    fullText = await tavilyExtract(cached.url, signal)
+    fullText = await tavilyExtract(providerScriptRegistry, cached.url, signal)
   } catch (error) {
     if (isAbortError(error) || signal?.aborted) {
       throw error

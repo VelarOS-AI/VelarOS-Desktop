@@ -31,6 +31,7 @@ import type {
   WorkspaceGitRemoteActionOptions,
   WorkspaceRootEntry,
 } from '@velaros-ai/core/types'
+import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
 import { storagePathExistsSync } from '../../storage/core/FileSystem'
@@ -64,6 +65,7 @@ class WorkspaceGitService {
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly configService: ConfigService,
+    modelResolver: AgentModelResolver,
     private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
     private readonly gitHubCliAuthProbe: GitHubCliAuthProbe = isGitHubCliAuthenticated
   ) {
@@ -75,7 +77,8 @@ class WorkspaceGitService {
     this.commitMessageGenerator = new GitMessageGenerator(
       workspaceRootService,
       workspaceDomainService,
-      configService
+      configService,
+      modelResolver
     )
   }
 

@@ -1,6 +1,20 @@
-import { type ChatContextRetrievalService, ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros-ai/agent-runtime'
+import {
+  type ChatContextRetrievalService,
+  ChatKernelSessionBridge,
+  type KernelBackgroundJobManager,
+} from '@velaros-ai/agent-runtime'
 import { type ExecutionService } from '@velaros-ai/agent-runtime'
-import { first,isArray, isBlank, isNonBlankString, isObject, isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
+import {
+  first,
+  isArray,
+  isBlank,
+  isNonBlankString,
+  isObject,
+  isPresent,
+  Log,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { SerializedError } from '@velaros-ai/core/error'
@@ -72,8 +86,15 @@ import {
   findCurrentGoalArtifact,
   goalLifecycleToUpsertInput,
 } from '@velaros-ai/core/utils/goalLifecycle'
-import type { MemoryEvidenceBridge, MemoryTurnRecallCoordinator } from '@velaros-ai/memory-adapter-kernel'
-import type { ModelRequestService, ModelRequestStreamText } from '@velaros-ai/model-runtime'
+import type {
+  MemoryEvidenceBridge,
+  MemoryTurnRecallCoordinator,
+} from '@velaros-ai/memory-adapter-kernel'
+import type {
+  AgentModelResolver,
+  ModelRequestService,
+  ModelRequestStreamText,
+} from '@velaros-ai/model-runtime'
 import { type BrowserWindow } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
@@ -81,16 +102,14 @@ import { IpcChannel } from '@velaros/ipc'
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatFolderRegistryStore } from '../storage/chat/FolderRegistryStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
 import type { ChatTurnContextFanIn } from './turncontext/FanIn'
-import {
-  ChatAuxiliaryModelTasks,
-  type ChatSuggestionMemorySource,
-} from './ChatAuxiliaryModelTasks'
+import { ChatAuxiliaryModelTasks, type ChatSuggestionMemorySource } from './ChatAuxiliaryModelTasks'
 import {
   type ChatHookDebugData,
   ChatHookInspectionService,
@@ -133,6 +152,8 @@ type ChatHookRuntimeIdleStatus = Awaited<
 }
 
 interface ChatServiceOptions {
+  modelResolver: AgentModelResolver
+  resolveExecutionChatConfig: ExecutionChatConfigResolver
   thinkingTranslationTimeoutMs?: number
   modelRequestService?: ModelRequestService
   streamText?: ModelRequestStreamText
@@ -153,10 +174,7 @@ interface ChatServiceOptions {
   /** 阶段 B 会话账本影子镜像（纯观察者）：保存快照旁路投影成账本 entry，失败只 Log。 */
   chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>
   /** 阶段 C 会话账本读路径装配器（读时保险）：加载时读账本对比现存快照，drift 自动回落 + 记账。 */
-  sessionLedgerReadAssembler?: Pick<
-    SessionLedgerReadAssembler,
-    'verifyRead' | 'telemetrySnapshot'
-  >
+  sessionLedgerReadAssembler?: Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
 }
 
 /**
@@ -200,7 +218,9 @@ class ChatService {
       'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
     >
   >
-  private readonly chatLedgerMirror: Nullable<Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>>
+  private readonly chatLedgerMirror: Nullable<
+    Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>
+  >
   private readonly sessionLedgerReadAssembler: Nullable<
     Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
   >
@@ -223,12 +243,14 @@ class ChatService {
     private readonly sessionSearchService: SessionSearchService,
     /** 模型与 provider 配置：仅辅助模型任务域消费，构造时下沉给 {@link ChatAuxiliaryModelTasks}。 */
     configService: ConfigService,
-    options: ChatServiceOptions = {}
+    options: ChatServiceOptions
   ) {
     this.auxiliaryModelTasks = new ChatAuxiliaryModelTasks(
       configService,
       toNullable(options.memorySuggestionSource),
       {
+        modelResolver: options.modelResolver,
+        resolveExecutionChatConfig: options.resolveExecutionChatConfig,
         thinkingTranslationTimeoutMs: options.thinkingTranslationTimeoutMs,
         modelRequestService: options.modelRequestService,
         streamText: options.streamText,
@@ -382,9 +404,7 @@ class ChatService {
    * 查询某 session 的实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job 数），
    * 供外部 hook 实时观测与「何时该 approve」的自动放行决策。
    */
-  public async handleRuntimeStatus(payload: {
-    sessionId: string
-  }): Promise<ChatHookRuntimeStatus> {
+  public async handleRuntimeStatus(payload: { sessionId: string }): Promise<ChatHookRuntimeStatus> {
     const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
     const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
     // 待确认时附上确认详情(消息+内嵌卡片的 id/标题/动作 kind):headless 驱动要带
@@ -809,7 +829,10 @@ class ChatService {
     const snapshot = chatSessionRecordToProjectionSnapshot(session)
     void assembler
       .verifyRead(entry.sessionId, snapshot)
-      .catch(() => undefined /* arch-guard:silent-catch-ok verifyRead 自诺恒不抛且内部已记日志与遥测，此处仅兜住意外 rejection 防未处理告警 */)
+      .catch(
+        () =>
+          undefined /* arch-guard:silent-catch-ok verifyRead 自诺恒不抛且内部已记日志与遥测，此处仅兜住意外 rejection 防未处理告警 */
+      )
   }
 
   /** 异步整表保存 folder 注册表。 */

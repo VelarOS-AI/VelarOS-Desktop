@@ -2,7 +2,7 @@ import {
   createKnowledgeRuntime as createKnowledgePackageRuntime,
   type KnowledgeRuntime,
 } from '@velaros-ai/knowledge'
-import { modelAdapterRegistry } from '@velaros-ai/model-runtime'
+import type { ModelAdapterRegistry } from '@velaros-ai/model-runtime'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { ConfigStore } from '../config/Store'
@@ -22,7 +22,8 @@ import { storagePathService } from '../storage/core/PathService'
  */
 function createKnowledgeRuntime(
   configStore: ConfigStore,
-  httpClient: HttpClient
+  httpClient: HttpClient,
+  modelAdapterRegistry: ModelAdapterRegistry
 ): KnowledgeRuntime {
   return createKnowledgePackageRuntime({
     configStore: {

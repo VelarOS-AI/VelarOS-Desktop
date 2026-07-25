@@ -20,4 +20,4 @@ const rawRichOutputTools = {
 export const richOutputTools = structureToolDescriptionsForCategory(rawRichOutputTools, 'general')
 
 /** web 分类工具：联网搜索和网页读取。 */
-export { webTools } from './WebSearch.tool'
+export { createWebTools } from './WebTools'

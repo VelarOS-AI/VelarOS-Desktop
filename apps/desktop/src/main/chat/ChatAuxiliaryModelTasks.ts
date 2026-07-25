@@ -16,7 +16,7 @@ import type {
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { MemoryRecallItem, MemoryRecallOptions } from '@velaros-ai/memory'
 import {
-  AgentModelResolver,
+  type AgentModelResolver,
   type ModelRequestLanguageModel,
   ModelRequestService,
   type ModelRequestStreamText,
@@ -24,7 +24,7 @@ import {
 
 import type { ConfigService } from '../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
-import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 
 import {
   type ChatSuggestionDraftSet,
@@ -54,6 +54,8 @@ interface ChatSuggestionMemorySource {
 }
 
 interface ChatAuxiliaryModelTasksOptions {
+  modelResolver: AgentModelResolver
+  resolveExecutionChatConfig: ExecutionChatConfigResolver
   thinkingTranslationTimeoutMs?: number
   modelRequestService?: ModelRequestService
   streamText?: ModelRequestStreamText
@@ -65,7 +67,8 @@ interface ChatAuxiliaryModelTasksOptions {
  * 注入 → 超时护栏 → 超时/中止归一为 AppError TIMEOUT），任务方法只写各自的入出参与校验。
  */
 class ChatAuxiliaryModelTasks {
-  private readonly modelResolver = new AgentModelResolver()
+  private readonly modelResolver: AgentModelResolver
+  private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver
   private readonly modelRequestService: ModelRequestService
   private readonly thinkingTranslationTimeoutMs: number
 
@@ -73,8 +76,10 @@ class ChatAuxiliaryModelTasks {
     private readonly configService: ConfigService,
     /** 推荐只读记忆源：renderer 不得直接读取 Claim。 */
     private readonly memorySuggestionSource: Nullable<ChatSuggestionMemorySource>,
-    options: ChatAuxiliaryModelTasksOptions = {}
+    options: ChatAuxiliaryModelTasksOptions
   ) {
+    this.modelResolver = options.modelResolver
+    this.resolveExecutionChatConfig = options.resolveExecutionChatConfig
     this.thinkingTranslationTimeoutMs = Math.max(
       1,
       options.thinkingTranslationTimeoutMs ?? ThinkingTranslationTimeoutMs
@@ -271,7 +276,7 @@ class ChatAuxiliaryModelTasks {
   }): Promise<T> {
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
-    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+    const effectiveChatConfig = this.resolveExecutionChatConfig(chatConfig, systemConfig, {
       provider: input.provider,
       model: input.model,
     })

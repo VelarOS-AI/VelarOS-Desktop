@@ -28,6 +28,7 @@ import {
   MAIN_SOURCE_DIR,
   PACKAGE_JSON_PATH,
   PACKAGES_DIR,
+  RENDERER_ALIAS_DIR,
   ROOT_DIR,
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
@@ -105,6 +106,7 @@ const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/office-tools', 'VelarOS-Kernel'],
   ['@velaros-ai/system-tools', 'VelarOS-Kernel'],
   ['@velaros-ai/workspace', 'VelarOS-Kernel'],
+  ['@velaros-ai/workspace-agent-tools', 'VelarOS-Kernel'],
   ['@velaros-ai/conversation-ui', 'VelarOS-UI'],
   ['@velaros-ai/ui', 'VelarOS-UI'],
   ['@velaros-ai/browser-composition', 'VelarOS-Browser'],
@@ -117,11 +119,24 @@ const SIBLING_PACKAGE_REPOS = new Map([
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-const IMMUTABLE_ARCH_GUARD_SPECIFIER =
-  /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
+const WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/workspace-agent-tools'
+const WORKSPACE_TOOL_COLLECTION_DIR = resolve(MAIN_SOURCE_DIR, 'tools/collections/workspace')
+const AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS = new Set([
+  'WorkspaceToolContext',
+  'codingAnalysisTools',
+  'codingExecuteTools',
+  'codingGitTools',
+  'codingProjectInspectTools',
+  'codingSessionEditLogTools',
+  'defineWorkspaceVelaTool',
+  'ideRefactorTools',
+  'runWithDirectory',
+  'workspaceKernelTools',
+  'wsTool',
+])
+const IMMUTABLE_ARCH_GUARD_SPECIFIER = /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
 // 任意外部化 @velaros 公共制品包（arch-guard / html-artifacts …）：须钉到 40 位公共仓提交。
-const IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER =
-  /^github:Error-Zhang\/VelarOS-[A-Za-z-]+#[0-9a-f]{40}$/
+const IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER = /^github:Error-Zhang\/VelarOS-[A-Za-z-]+#[0-9a-f]{40}$/
 
 const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
   'scripts/checkArchitecture.mjs',
@@ -470,6 +485,96 @@ function checkMainPackageImports(packageContext, report) {
   }
 }
 
+function collectNamedImports(source, packageName) {
+  const importedNames = new Set()
+  const escapedPackageName = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const namedImportPattern = new RegExp(
+    `(?:import|export)\\s+(?:type\\s+)?\\{([^}]*)\\}\\s+from\\s+['"]${escapedPackageName}['"]`,
+    'g'
+  )
+
+  for (const match of stripCodeComments(source).matchAll(namedImportPattern)) {
+    for (const importedBinding of match[1].split(',')) {
+      const importedName = importedBinding
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        .trim()
+      if (importedName) importedNames.add(importedName)
+    }
+  }
+
+  return importedNames
+}
+
+function checkWorkspaceAgentToolsBoundary(report) {
+  const boundarySection = report.section('Workspace Agent tools boundary')
+
+  for (const file of collectFilesIfExists(WORKSPACE_TOOL_COLLECTION_DIR, SOURCE_EXTENSIONS)) {
+    const source = readFileSync(file, 'utf-8')
+    const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+
+    for (const specifier of extractImports(source)) {
+      if (
+        specifier === '@velaros-ai/agent-runtime' ||
+        specifier.startsWith('@velaros-ai/agent-runtime/')
+      ) {
+        boundarySection.add(
+          `${relativeFile} -> ${specifier}: concrete Workspace tool collections must import ${WORKSPACE_AGENT_TOOLS_PACKAGE}, not Agent Runtime.`
+        )
+      }
+    }
+  }
+
+  for (const file of collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)) {
+    const source = readFileSync(file, 'utf-8')
+    const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+    const concreteImports = [...collectNamedImports(source, '@velaros-ai/agent-runtime')].filter(
+      (importedName) => AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS.has(importedName)
+    )
+
+    if (concreteImports.length) {
+      boundarySection.add(
+        `${relativeFile}: Agent Runtime must not supply concrete Workspace tools (${concreteImports.join(', ')}); import them from ${WORKSPACE_AGENT_TOOLS_PACKAGE}.`
+      )
+    }
+  }
+
+  for (const file of collectFilesIfExists(RENDERER_ALIAS_DIR, SOURCE_EXTENSIONS)) {
+    const source = readFileSync(file, 'utf-8')
+    const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+
+    for (const specifier of extractImports(source)) {
+      if (
+        specifier === WORKSPACE_AGENT_TOOLS_PACKAGE ||
+        specifier.startsWith(`${WORKSPACE_AGENT_TOOLS_PACKAGE}/`)
+      ) {
+        boundarySection.add(
+          `${relativeFile} -> ${specifier}: renderer must not import main-process Workspace Agent tools.`
+        )
+      }
+    }
+  }
+
+  for (const entryFile of [
+    resolve(AGENT_RUNTIME_SOURCE_DIR, 'index.js'),
+    resolve(AGENT_RUNTIME_SOURCE_DIR, 'index.d.ts'),
+  ]) {
+    if (!existsSync(entryFile)) continue
+
+    const publicEntrySource = stripCodeComments(readFileSync(entryFile, 'utf-8'))
+    const leakedExports = [...AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS].filter((exportName) =>
+      new RegExp(`\\b${exportName}\\b`).test(publicEntrySource)
+    )
+
+    if (leakedExports.length) {
+      boundarySection.add(
+        `${normalizePathSeparators(relative(ROOT_DIR, entryFile))}: Agent Runtime public entry must not provide concrete Workspace tools (${leakedExports.join(', ')}).`
+      )
+    }
+  }
+}
+
 function checkPackageSourceImports(packageContext, report) {
   const sourceSection = report.section('Package source imports')
   const packageSourceRoots = packageContext.packageManifestEntries
@@ -570,7 +675,8 @@ function checkPackageSourceImports(packageContext, report) {
 
       if (
         isAgentRuntimeDecoupledPackageSource &&
-        (specifier === '@velaros-ai/agent-runtime' || specifier.startsWith('@velaros-ai/agent-runtime/'))
+        (specifier === '@velaros-ai/agent-runtime' ||
+          specifier.startsWith('@velaros-ai/agent-runtime/'))
       ) {
         sourceSection.add(
           `${file} -> ${specifier}: standalone tool/domain packages must not depend on @velaros-ai/agent-runtime; put shared contracts in @velaros-ai/core and runtime composition in src/main.`
@@ -729,7 +835,8 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       if (
         (relativePath.startsWith('packages/browser-tools/dist/') ||
           relativePath.startsWith('packages/system-tools/dist/')) &&
-        (specifier === '@velaros-ai/agent-runtime' || specifier.startsWith('@velaros-ai/agent-runtime/'))
+        (specifier === '@velaros-ai/agent-runtime' ||
+          specifier.startsWith('@velaros-ai/agent-runtime/'))
       ) {
         distSection.add(
           `${relativePath} -> ${specifier}: standalone package dist must not reference @velaros-ai/agent-runtime.`
@@ -765,6 +872,13 @@ function checkRootDependencyPolicy(report) {
   if (!IMMUTABLE_ARCH_GUARD_SPECIFIER.test(archGuardSpecifier ?? '')) {
     dependencySection.add(
       '@velaros/arch-guard: root devDependency must be pinned to a 40-character public repository commit.'
+    )
+  }
+
+  const workspaceAgentToolsSpecifier = packageJson.dependencies?.[WORKSPACE_AGENT_TOOLS_PACKAGE]
+  if (!PrivatePackageSpecifierPattern.test(workspaceAgentToolsSpecifier ?? '')) {
+    dependencySection.add(
+      `${WORKSPACE_AGENT_TOOLS_PACKAGE}: root dependency must use a versioned private-registry range such as ^0.1.0.`
     )
   }
 
@@ -817,6 +931,7 @@ function checkPackageBoundaries(_context, report) {
   checkPackageManifestShape(packageContext, report)
   checkPackageBuildAndDependencyDeclarations(report)
   checkMainPackageImports(packageContext, report)
+  checkWorkspaceAgentToolsBoundary(report)
   checkPackageSourceImports(packageContext, report)
   checkPublishedPackageArtifacts(packageContext, report)
   checkRootDependencyPolicy(report)

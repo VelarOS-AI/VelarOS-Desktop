@@ -1,10 +1,12 @@
-import { codingSessionEditLogTools } from '@velaros-ai/agent-runtime'
-import { codingExecuteTools } from '@velaros-ai/agent-runtime'
-import { codingGitTools } from '@velaros-ai/agent-runtime'
-import { workspaceKernelTools } from '@velaros-ai/agent-runtime'
-import { wsTool } from '@velaros-ai/agent-runtime'
-import { codingProjectInspectTools } from '@velaros-ai/agent-runtime'
-import { ideRefactorTools } from '@velaros-ai/agent-runtime'
+import {
+  codingExecuteTools,
+  codingGitTools,
+  codingProjectInspectTools,
+  codingSessionEditLogTools,
+  ideRefactorTools,
+  workspaceKernelTools,
+  wsTool,
+} from '@velaros-ai/workspace-agent-tools'
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 

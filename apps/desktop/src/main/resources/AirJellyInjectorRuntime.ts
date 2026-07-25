@@ -3,7 +3,7 @@ import { createDecipheriv, createHash } from 'node:crypto'
 import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros-ai/core/types'
-import { type ProviderScriptRegistry, providerScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 import {
@@ -22,7 +22,7 @@ interface OfficialPluginUnlockClient {
 interface AirJellyInjectorRuntimeOptions {
   cloud: OfficialPluginUnlockClient
   config: Pick<ConfigService, 'refreshProviderScriptAvailability'>
-  registry?: ProviderScriptRegistry
+  registry: ProviderScriptRegistry
   artifactStore?: AirJellyInjectorArtifactReader
   onChanged?: () => void
 }
@@ -49,7 +49,7 @@ export class AirJellyInjectorRuntime {
   public constructor(options: AirJellyInjectorRuntimeOptions) {
     this.#cloud = options.cloud
     this.#config = options.config
-    this.#registry = options.registry ?? providerScriptRegistry
+    this.#registry = options.registry
     this.#artifactStore = options.artifactStore ?? airJellyInjectorArtifactStore
     this.#onChanged = options.onChanged ?? (() => undefined)
   }
@@ -61,7 +61,10 @@ export class AirJellyInjectorRuntime {
 
   public synchronize(): Promise<void> {
     const operation = this.#transition.then(() => this.#synchronizeNow())
-    this.#transition = operation.catch(() => undefined /* arch-guard:silent-catch-ok 真实 rejection 经 operation 返回给调用方，#transition 仅吞掉以免毒化下次同步 */)
+    this.#transition = operation.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 真实 rejection 经 operation 返回给调用方，#transition 仅吞掉以免毒化下次同步 */
+    )
     return operation
   }
 

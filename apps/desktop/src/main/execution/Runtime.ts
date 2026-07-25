@@ -40,7 +40,7 @@ import type {
 import { isScheduledTaskSessionId } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { KnowledgeContext } from '@velaros-ai/knowledge'
-import { AgentModelRuntime } from '@velaros-ai/model-runtime'
+import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
 import { BrowserWindow, dialog } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
@@ -64,6 +64,7 @@ import { BrowserUserScriptService } from '../browser/BrowserUserScriptService'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
+import { createExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import { selectBrowserWebAuthnAccount } from '../security/BrowserWebAuthnAccountSelection'
 import {
   resolveTrustedRendererIpcOrigins,
@@ -147,6 +148,7 @@ function createExecutionRuntime(
   chatStateStore: ChatStateStore,
   contextAttentionSessions: ContextAttentionSessionRegistry,
   turnContextAppendHub: TurnContextAppendHub,
+  modelRuntime: ModelRuntimeComposition,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
@@ -180,7 +182,7 @@ function createExecutionRuntime(
   const historyHelper = new AgentHistoryHelper()
   // Model is an injected capability owned by the product composition root.
   // Agent Runtime no longer imports or discovers a concrete provider registry.
-  const runtimeHelper = new ModelRuntime(new AgentModelRuntime())
+  const runtimeHelper = new ModelRuntime(modelRuntime.agentModelRuntime)
   const turnHelper = new TurnRunner(toolRegistry, contextAttentionSessions)
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new PrimaryAgentProfile(skillRepository, { getToolCategoryId })
@@ -243,9 +245,7 @@ function createExecutionRuntime(
     selectWebAuthnAccount: (request) =>
       selectBrowserWebAuthnAccount(request, async (options) => {
         const parent = BrowserWindow.getFocusedWindow()
-        return parent
-          ? dialog.showMessageBox(parent, options)
-          : dialog.showMessageBox(options)
+        return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)
       }),
   })
   const runContextHelper = new RunContext(
@@ -265,7 +265,13 @@ function createExecutionRuntime(
   const modelRouter = new TeamModelRouter()
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
-  const guidanceRelayService = new SubAgentGuidanceRelayService(configService)
+  const guidanceRelayService = new SubAgentGuidanceRelayService(
+    configService,
+    modelRuntime.agentModelResolver
+  )
+  const executionChatConfigResolver = createExecutionChatConfigResolver(
+    modelRuntime.modelAdapterRegistry
+  )
   const backgroundJobManager = new KernelBackgroundJobManager({
     stalledAfterMs: KernelBackgroundJobStalledAfterMs,
     outputStore: new InMemoryKernelBackgroundJobOutputStore(),
@@ -311,9 +317,7 @@ function createExecutionRuntime(
   // 令运行器无需把 Desktop 具体服务类型拖进内核契约（glue 层允许单次 as 桥接）。
   const runnerContextHelper: RunnerToolContextBuilder<ToolContext> = {
     buildToolContext: (args) =>
-      contextHelper.buildToolContext(
-        args as Parameters<ToolContextBuilder['buildToolContext']>[0]
-      ),
+      contextHelper.buildToolContext(args as Parameters<ToolContextBuilder['buildToolContext']>[0]),
   }
   // K2 拆仓现形(2026-07-24):@velaros-ai/agent-runtime 改经 dist d.ts 消费后,此处泛型推断
   // 会退化坍缩到约束默认 RunnerToolContext(src 直连时代推断为 ToolContext),连带
@@ -412,6 +416,8 @@ function createExecutionRuntime(
     runContextHelper,
     codingContextCoordinator,
     runtimeHelper,
+    agentModelResolver: modelRuntime.agentModelResolver,
+    resolveExecutionChatConfig: executionChatConfigResolver,
     primaryAgentProfile,
     computerRuntime,
     browserRuntime,

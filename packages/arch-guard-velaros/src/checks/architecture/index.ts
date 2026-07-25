@@ -4,6 +4,7 @@ import { browserCompositionBoundary } from './browserCompositionBoundary'
 import { centralizedRuntimeConfig } from './centralizedRuntimeConfig'
 import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
+import { modelRuntimeComposition } from './modelRuntimeComposition'
 import { noEnumDispatchRegression } from './noEnumDispatchRegression'
 import { rendererStyles } from './rendererStyles'
 import { requireApprovalPortForConfirmation } from './requireApprovalPortForConfirmation'
@@ -20,6 +21,7 @@ const architectureChecks: readonly Check[] = [
   centralizedRuntimeConfig,
   memoryProductBoundary,
   modelProviderBindings,
+  modelRuntimeComposition,
   noEnumDispatchRegression,
   rendererStyles,
   requireApprovalPortForConfirmation,
@@ -35,6 +37,7 @@ export {
   centralizedRuntimeConfig,
   memoryProductBoundary,
   modelProviderBindings,
+  modelRuntimeComposition,
   noEnumDispatchRegression,
   rendererStyles,
   requireApprovalPortForConfirmation,

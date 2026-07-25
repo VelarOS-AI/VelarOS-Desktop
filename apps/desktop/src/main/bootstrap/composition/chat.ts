@@ -1,4 +1,8 @@
-import { AgentPermissionPolicy, type ChatContextRetrievalService, ChatMessageHelper } from '@velaros-ai/agent-runtime'
+import {
+  AgentPermissionPolicy,
+  type ChatContextRetrievalService,
+  ChatMessageHelper,
+} from '@velaros-ai/agent-runtime'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import { IpcChannel } from '@velaros/ipc'
@@ -77,8 +81,7 @@ export function assembleChat(deps: {
     createBrowserCurrentPageSource({
       isBrowserModeActive: (sessionId) =>
         workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
-      getSnapshot: (sessionId) =>
-        executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
+      getSnapshot: (sessionId) => executionRuntime.browserRuntime.getTurnContextSnapshot(sessionId),
     })
   )
   turnContextFanIn.register(memoryAdapter.turnRecall.createTurnContextSource())
@@ -111,10 +114,15 @@ export function assembleChat(deps: {
 
   const chatExecutionCoordinator = new ChatExecutionCoordinator(
     executionRuntime.soloExecutionService,
-    new PureChatExecutionService(executionRuntime.executionService, configService),
+    new PureChatExecutionService(executionRuntime.executionService, configService, {
+      modelResolver: executionRuntime.agentModelResolver,
+      resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,
+    }),
     new ChatMessageHelper(),
     new AgentPermissionPolicy(),
     configService,
+    executionRuntime.agentModelResolver,
+    executionRuntime.resolveExecutionChatConfig,
     undefined,
     workspaceRuntime.workspaceRootService,
     velarHookRuntime,
@@ -132,6 +140,8 @@ export function assembleChat(deps: {
     sessionSearchService,
     configService,
     {
+      modelResolver: executionRuntime.agentModelResolver,
+      resolveExecutionChatConfig: executionRuntime.resolveExecutionChatConfig,
       backgroundJobManager: executionRuntime.backgroundJobManager,
       velarHookRuntime,
       turnContextFanIn,

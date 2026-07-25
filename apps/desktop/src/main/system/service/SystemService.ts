@@ -79,6 +79,7 @@ import {
   type WorkspaceGitRemoteActionOptions,
   type WorkspaceReadFileResult,
 } from '@velaros-ai/core/types'
+import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
 import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
@@ -113,6 +114,7 @@ class SystemService {
     private readonly workspaceDomainService: WorkspaceDomainService,
     browserRuntime: ElectronBrowserRuntime,
     configService: ConfigService,
+    modelResolver: AgentModelResolver,
     workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
     private readonly velarHookRuntime?: VelarHookRuntime
   ) {
@@ -126,6 +128,7 @@ class SystemService {
       workspaceRootService,
       workspaceDomainService,
       configService,
+      modelResolver,
       workspaceCollaborationCoordinator
     )
   }
