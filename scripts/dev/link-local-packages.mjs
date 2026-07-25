@@ -49,9 +49,17 @@ for (const manifest of manifests) {
 const available = new Map()
 for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
   if (!repo.isDirectory() || !repo.name.startsWith('VelarOS-')) continue
-  const siblingPackages = path.join(projectsRoot, repo.name, 'packages')
-  if (!(await exists(siblingPackages))) continue
+  const siblingRoot = path.join(projectsRoot, repo.name)
+  const rootManifestPath = path.join(siblingRoot, 'package.json')
+  if (await exists(rootManifestPath)) {
+    const manifest = await readJson(rootManifestPath)
+    if (manifest.name?.startsWith(scope)) {
+      available.set(manifest.name, siblingRoot)
+    }
+  }
 
+  const siblingPackages = path.join(siblingRoot, 'packages')
+  if (!(await exists(siblingPackages))) continue
   for (const entry of await readdir(siblingPackages, { withFileTypes: true })) {
     const manifestPath = path.join(siblingPackages, entry.name, 'package.json')
     if (!entry.isDirectory() || !(await exists(manifestPath))) continue

@@ -46,7 +46,7 @@ jobs:
         run: bun run lint
 
       - name: Architecture
-        run: bun run scripts:run check:architecture
+        run: bun run scripts:run check:architecture:verify
 
       - name: Typecheck
         run: bun run typecheck
