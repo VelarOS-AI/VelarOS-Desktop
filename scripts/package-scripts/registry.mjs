@@ -299,6 +299,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '记忆树 v2 canonical/双哈希逐字节回归门：复跑冻结 fixture 的 46 断言。',
   },
+  'check:memory-storage': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '记忆树 v2 存储证明门：复跑五物理根、密钥信封与换代崩溃恢复的 136 断言。',
+  },
   lint: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
