@@ -28,7 +28,7 @@ import styles from '../../styles/workbenchPageStyles'
 import { type WorkspaceGitCommitControlVariant } from '../files/FilePanel'
 
 export interface TopToolbarProps {
-  gitSessionId: string
+  gitWorkspaceRoot: string
   gitSummary: Nullable<SystemWorkspaceGitSummary>
   onGitRefresh: () => Promise<void>
   gitSshKeyPath?: string
@@ -58,7 +58,7 @@ export function WorkbenchTopLeading({
   hasGitRepository,
 }: Pick<
   TopToolbarProps,
-  | 'gitSessionId'
+  | 'gitWorkspaceRoot'
   | 'gitSummary'
   | 'onGitRefresh'
   | 'gitSshKeyPath'

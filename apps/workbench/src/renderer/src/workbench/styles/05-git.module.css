@@ -405,6 +405,186 @@
   line-height: 18px;
 }
 
+.gitToolRoot {
+  @apply flex min-h-0 flex-1 flex-col;
+  color: var(--workbench-text);
+  background: var(--workbench-bg);
+}
+
+.gitToolEmpty {
+  @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-3;
+  color: var(--workbench-text-muted);
+  font-size: 12px;
+}
+
+.gitToolToolbar {
+  @apply flex shrink-0 items-center gap-1 border-b;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-color: var(--workbench-border);
+  background: var(--workbench-toolbar);
+}
+
+.gitToolBranchSelect {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.gitToolBranchSelect select {
+  max-width: 180px;
+  height: 26px;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius);
+  padding-inline: 7px;
+  color: var(--workbench-text);
+  background: var(--workbench-surface);
+  font-size: 12px;
+}
+
+.gitToolCreateBranch {
+  @apply flex items-center gap-1;
+  width: 220px;
+}
+
+.gitToolToolbarSpacer {
+  @apply flex-1;
+}
+
+.gitToolError {
+  @apply shrink-0 border-b;
+  padding: 5px 10px;
+  border-color: var(--status-red-soft);
+  color: var(--status-red);
+  background: var(--status-red-soft);
+  font-size: 11px;
+}
+
+.gitToolColumns {
+  @apply grid min-h-0 flex-1;
+  grid-template-columns: minmax(320px, 42%) minmax(0, 1fr);
+}
+
+.gitToolChanges,
+.gitToolLog {
+  @apply flex min-h-0 min-w-0 flex-col;
+}
+
+.gitToolChanges {
+  border-right: 1px solid var(--workbench-border);
+}
+
+.gitToolSectionTitle {
+  @apply flex shrink-0 items-center justify-between border-b;
+  min-height: 28px;
+  padding-inline: 9px;
+  border-color: var(--workbench-border);
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.gitToolChangeList {
+  @apply min-h-0 flex-1 overflow-auto;
+  padding: 4px;
+}
+
+.gitToolChangeRow {
+  @apply flex min-w-0 items-center gap-1;
+  min-height: 34px;
+  padding: 2px 4px;
+  border-radius: var(--workbench-radius);
+}
+
+.gitToolChangeRow:hover {
+  background: var(--workbench-hover);
+}
+
+.gitToolPathButton {
+  @apply flex min-w-0 flex-1 flex-col border-0 bg-transparent text-left;
+  color: var(--workbench-text);
+}
+
+.gitToolPathButton span,
+.gitToolPathButton small {
+  @apply truncate;
+  max-width: 100%;
+}
+
+.gitToolPathButton span {
+  font-size: 12px;
+}
+
+.gitToolPathButton small,
+.gitToolMuted {
+  color: var(--workbench-text-muted);
+  font-size: 10px;
+}
+
+.gitToolStatus {
+  @apply shrink-0 font-mono;
+  color: var(--status-amber);
+  font-size: 10px;
+}
+
+.gitToolCommitComposer {
+  @apply flex shrink-0 items-center gap-1 border-t;
+  padding: 6px;
+  border-color: var(--workbench-border);
+}
+
+.gitToolCommitComposer > :first-child {
+  @apply min-w-0 flex-1;
+}
+
+.gitToolLogBody {
+  @apply grid min-h-0 flex-1;
+  grid-template-columns: minmax(190px, 34%) minmax(0, 1fr);
+}
+
+.gitToolCommitList {
+  @apply min-h-0 overflow-auto border-r;
+  padding: 4px;
+  border-color: var(--workbench-border);
+}
+
+.gitToolCommitList > button {
+  @apply flex w-full min-w-0 flex-col border-0 bg-transparent text-left;
+  padding: 5px 7px;
+  border-radius: var(--workbench-radius);
+  color: var(--workbench-text);
+}
+
+.gitToolCommitList > button:hover,
+.gitToolCommitList > button[data-active='true'] {
+  background: var(--workbench-hover);
+}
+
+.gitToolCommitList strong,
+.gitToolCommitList small {
+  @apply truncate;
+  max-width: 100%;
+}
+
+.gitToolCommitList strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.gitToolCommitList small {
+  color: var(--workbench-text-muted);
+  font-size: 10px;
+}
+
+.gitToolCommitDiff {
+  @apply min-h-0 overflow-auto whitespace-pre font-mono;
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--workbench-text);
+  background: var(--workbench-surface);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
 .aiChangesToolPanel {
   @apply flex min-h-0 min-w-0 flex-1 flex-col;
   overflow: hidden;

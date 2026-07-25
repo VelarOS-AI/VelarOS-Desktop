@@ -138,16 +138,70 @@ const standaloneWorkbenchHost: WorkbenchHost = {
       pickDirectory: () => notConnected(),
       addWorkspaceRoot: () => notConnected(),
       setActiveWorkspaceRoot: () => notConnected(),
-      getWorkspaceGitDiff: () => notConnected(),
-      getWorkspaceGitFileAtCommit: () => notConnected(),
-      getWorkspaceGitLog: () => notConnected(),
-      generateWorkspaceGitCommitMessage: () => notConnected(),
-      commitWorkspaceGitChanges: () => notConnected(),
-      performWorkspaceGitFileAction: () => notConnected(),
-      initializeWorkspaceGitRepository: () => notConnected(),
-      switchWorkspaceGitBranch: () => notConnected(),
-      createWorkspaceGitBranch: () => notConnected(),
-      performWorkspaceGitAction: () => notConnected(),
+      getWorkspaceGitSummary: async (workspaceRoot) =>
+        toHostResult(await window.velarosWorkbenchGit.getSummary({ workspaceRoot })),
+      getWorkspaceGitLineStats: async (workspaceRoot) =>
+        toHostResult(await window.velarosWorkbenchGit.getLineStats({ workspaceRoot })),
+      getWorkspaceGitDiff: async (workspaceRoot, options) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.getDiff({ workspaceRoot, ...options })
+        ),
+      getWorkspaceGitFileAtCommit: async (workspaceRoot, options) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.getFileAtCommit({ workspaceRoot, ...options })
+        ),
+      getWorkspaceGitLog: async (workspaceRoot, options) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.getLog({ workspaceRoot, ...options })
+        ),
+      generateWorkspaceGitCommitMessage: async (workspaceRoot, locale, paths) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.generateCommitMessage({
+            workspaceRoot,
+            locale,
+            paths,
+          })
+        ),
+      commitWorkspaceGitChanges: async (workspaceRoot, locale, message, paths) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.commit({
+            workspaceRoot,
+            locale,
+            message,
+            paths,
+          })
+        ),
+      performWorkspaceGitFileAction: async (workspaceRoot, path, action) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.performFileAction({
+            workspaceRoot,
+            path,
+            action,
+          })
+        ),
+      initializeWorkspaceGitRepository: async (workspaceRoot) =>
+        toHostResult(await window.velarosWorkbenchGit.initialize({ workspaceRoot })),
+      switchWorkspaceGitBranch: async (workspaceRoot, branch, locale, options) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.switchBranch({
+            workspaceRoot,
+            branch,
+            locale,
+            ...options,
+          })
+        ),
+      createWorkspaceGitBranch: async (workspaceRoot, branch) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.createBranch({ workspaceRoot, branch })
+        ),
+      performWorkspaceGitAction: async (workspaceRoot, action, options) =>
+        toHostResult(
+          await window.velarosWorkbenchGit.performRemoteAction({
+            workspaceRoot,
+            action,
+            ...options,
+          })
+        ),
     },
   },
   shell: {

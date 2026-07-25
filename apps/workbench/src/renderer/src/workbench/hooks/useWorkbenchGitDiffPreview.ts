@@ -45,13 +45,11 @@ async function readCurrentFileContent(
 }
 
 async function readHeadFileContent(
-  sessionId: string,
   projectRoot: string,
   path: string
 ): Promise<string> {
   const result = Result.unwrap(
-    await workbenchHost.kernel.workspace.getWorkspaceGitFileAtCommit(sessionId, {
-      rootPath: projectRoot,
+    await workbenchHost.kernel.workspace.getWorkspaceGitFileAtCommit(projectRoot, {
       commitSha: 'HEAD',
       path,
     })
@@ -62,11 +60,9 @@ async function readHeadFileContent(
 export function useWorkbenchGitDiffPreview({
   item,
   projectRoot,
-  sessionId,
 }: {
   item: WorkbenchGitChangeItem
   projectRoot: string
-  sessionId: string
 }): WorkbenchGitDiffPreviewState {
   const [preview, setPreview] = useState<Nullable<WorkbenchEditorDiffPreview>>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -97,8 +93,7 @@ export function useWorkbenchGitDiffPreview({
         }
 
         const result = Result.unwrap(
-          await workbenchHost.kernel.workspace.getWorkspaceGitDiff(sessionId, {
-            rootPath: projectRoot,
+          await workbenchHost.kernel.workspace.getWorkspaceGitDiff(projectRoot, {
             path: item.path,
             originalPath: item.originalPath,
             staged: item.group === 'staged',
@@ -111,7 +106,7 @@ export function useWorkbenchGitDiffPreview({
         const [baseContent, currentFile] = await Promise.all([
           addedFile
             ? Promise.resolve('')
-            : readHeadFileContent(sessionId, projectRoot, item.originalPath ?? item.path),
+            : readHeadFileContent(projectRoot, item.originalPath ?? item.path),
           deletedFile
             ? Promise.resolve({ content: '', truncated: false })
             : readCurrentFileContent(projectRoot, item.path),
@@ -159,7 +154,6 @@ export function useWorkbenchGitDiffPreview({
     item.path,
     item.workTreeStatus,
     projectRoot,
-    sessionId,
     start,
   ])
 

@@ -9,7 +9,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "probe:terminal": "bun --conditions=source src/main/workspace/terminal/terminalProbe.ts"
+    "probe:terminal": "bun --conditions=source src/main/workspace/terminal/terminalProbe.ts",
+    "probe:git": "bun --conditions=source src/main/workspace/git/gitProbe.ts"
   },
   "dependencies": {
     "ahooks": "^3.9.7",

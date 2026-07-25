@@ -30,7 +30,6 @@ interface WorkbenchChatChangePreviewPanelProps {
   items: WorkbenchGitChangeItem[]
   pendingFileAction: Nullable<string>
   projectRoot: string
-  sessionId: string
   workbenchTheme: WorkbenchThemeId
   onOpenFile: (path: string) => void
   onClose: () => void
@@ -75,7 +74,6 @@ export function WorkbenchChatChangePreviewPanel({
   items,
   pendingFileAction,
   projectRoot,
-  sessionId,
   workbenchTheme,
   onOpenFile,
   onClose,
@@ -233,7 +231,6 @@ export function WorkbenchChatChangePreviewPanel({
       </aside>
       <div className={styles.aiChangePreviewDiff}>
         <GitDiffEditorPanel
-          sessionId={sessionId}
           projectRoot={projectRoot}
           item={activeItem}
           workbenchTheme={workbenchTheme}

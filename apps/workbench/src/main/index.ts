@@ -5,6 +5,8 @@ import { app, BrowserWindow } from 'electron'
 import { WorkbenchProjectHub } from './projects/ProjectHub'
 import { registerProjectHubIpc } from './projects/ProjectHubIpc'
 import { installProjectHubMenu } from './projects/ProjectHubMenu'
+import { registerWorkbenchGitIpc } from './workspace/git/WorkbenchGitIpc'
+import { WorkbenchGitService } from './workspace/git/WorkbenchGitService'
 import { WorkbenchLanguageServiceWorkerClient } from './workspace/language/LanguageServiceWorkerClient'
 import { registerWorkbenchLanguageServiceIpc } from './workspace/language/WorkbenchLanguageServiceIpc'
 import { createWorkbenchAppParts } from './workspace/Parts'
@@ -102,6 +104,7 @@ void app.whenReady().then(() => {
   const parts = createWorkbenchAppParts(dataRootDir)
   registerWorkbenchFsIpc(new WorkbenchProjectFileSystem(), parts)
   registerWorkbenchTerminalIpc(parts.terminal)
+  registerWorkbenchGitIpc(new WorkbenchGitService())
 
   const languageServiceClient = new WorkbenchLanguageServiceWorkerClient()
   registerWorkbenchLanguageServiceIpc(languageServiceClient)

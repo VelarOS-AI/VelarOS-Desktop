@@ -8,6 +8,7 @@
 import { type ReactElement } from 'react'
 import {
   FolderIcon,
+  GitBranchIcon,
   PlayIcon,
   TerminalWindowIcon,
   WarningCircleIcon,
@@ -23,6 +24,7 @@ import {
   buildStandaloneWorkbenchEditorChrome,
   buildStandaloneWorkbenchEmbeddedKernelModel,
 } from './components/embedded/workbenchEmbeddedKernelAdapter'
+import { WorkbenchGitToolPanel } from './components/git/WorkbenchGitToolPanel'
 import { QuickOpen } from './components/project/QuickOpen'
 import { WorkbenchSettingsDialog } from './components/settings/WorkbenchSettingsDialog'
 import { type BottomTool, CommandPanel } from './components/terminal/CommandPanel'
@@ -66,6 +68,11 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
       id: 'run',
       label: t('workbench.commandTabRuns'),
       icon: <PlayIcon size={18} weight="regular" />,
+    },
+    {
+      id: 'git',
+      label: t('workbench.gitToolWindow'),
+      icon: <GitBranchIcon size={18} />,
     },
     {
       id: 'problems',
@@ -179,7 +186,20 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 activeTerminalSessionId: workbench.activeTerminalSessionId,
               }}
               isCollapsed={false}
-              gitPanel={<></>}
+              gitPanel={
+                <WorkbenchGitToolPanel
+                  workspaceRoot={workbench.activeProject.rootPath}
+                  summary={model.gitState.summary}
+                  changeItems={model.gitState.changeItems}
+                  isLoading={model.gitState.isLoading}
+                  error={model.gitState.error}
+                  hasUnsavedOpenTabs={workbench.hasUnsavedOpenTabs}
+                  onRefresh={model.actions.refreshGitPanel}
+                  onInitialize={model.actions.initializeRepository}
+                  onOpenDiff={editorNavigation.openDiff}
+                  onRepositoryChanged={model.actions.handleRepositoryChanged}
+                />
+              }
               problemsPanel={
                 <CodeInsightPanel
                   hideHeader

@@ -19,7 +19,7 @@ export function buildStandaloneWorkbenchEditorChrome(
   const chrome = model.chrome
 
   const editorChromeGit = {
-    gitSessionId: gitState.sessionId,
+    gitWorkspaceRoot: workbench.activeProject?.rootPath ?? '',
     gitSummary: gitState.topBarSummary,
     gitSshKeyPath: chrome.effectiveGitSshKeyPath,
     hasGitRepository: gitState.hasGitRepository,
@@ -162,7 +162,7 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         onReorderOpenTabs: workbench.reorderOpenTabs,
       },
       diff: {
-        diffSessionId: gitState.sessionId,
+        diffWorkspaceRoot: activeProject.rootPath,
         activeDiffItem: editorNavigation.diffItem,
         chatChangePreview: chatChangePreview.active
           ? {

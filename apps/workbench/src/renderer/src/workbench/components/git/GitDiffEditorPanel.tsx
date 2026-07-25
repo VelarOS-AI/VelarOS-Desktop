@@ -26,7 +26,6 @@ import {
 } from './WorkbenchUnifiedDiffRows'
 
 interface GitDiffEditorPanelProps {
-  sessionId: string
   projectRoot: string
   item: WorkbenchGitChangeItem
   workbenchTheme: WorkbenchThemeId
@@ -49,7 +48,6 @@ function diffScopeLabel(
 }
 
 export function GitDiffEditorPanel({
-  sessionId,
   projectRoot,
   item,
   workbenchTheme,
@@ -57,7 +55,7 @@ export function GitDiffEditorPanel({
   const { t } = useWorkbenchI18n()
   const diffViewRef = useRef<WorkbenchUnifiedDiffRowsHandle>(null)
   const displayPath = getWorkbenchGitChangeDisplayPath(item)
-  const { preview, isLoading, error } = useWorkbenchGitDiffPreview({ item, projectRoot, sessionId })
+  const { preview, isLoading, error } = useWorkbenchGitDiffPreview({ item, projectRoot })
   const diffRows = useMemo(() => {
     if (!preview) return []
     return buildWorkbenchContentDiffRows(

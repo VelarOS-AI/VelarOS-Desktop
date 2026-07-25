@@ -1,11 +1,9 @@
-/**
- * 独立 Workbench 应用的 Git 摘要灰跑实现（对位 desktop `@hooks/workspace/useWorkspaceGitSummaries`）。
- *
- * workspace git 动词（getWorkspaceGitDiff/Log/…）在独立宿主里尚未接线（W-IDE 片4 落 git 服务），
- * 本 hook 保持 desktop 返回面形状，恒返回空快照 + no-op refresh——`useWorkbenchGitState` 及其
- * 下游（git 装饰 / 顶栏摘要）自然降级为「无仓库」形态，不产生错误提示。
- */
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { AppError } from '@velaros/core'
+import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
+import { workbenchHost } from '@velaros/workbench/host'
 
 export type WorkspaceGitSummariesRefreshReason =
   | 'mount'
@@ -40,14 +38,54 @@ interface UseWorkspaceGitSummariesResult {
 }
 
 export function useWorkspaceGitSummaries(
-  _sessionId: string,
-  _options: UseWorkspaceGitSummariesOptions = {}
+  workspaceRoot: Nullable<string>,
+  options: UseWorkspaceGitSummariesOptions = {}
 ): UseWorkspaceGitSummariesResult {
+  const { enabled = true, refreshKey, refreshOnMount = true } = options
+  const [activeSummary, setActiveSummary] =
+    useState<Nullable<SystemWorkspaceGitSummary>>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<Nullable<string>>(null)
+  const generationRef = useRef(0)
+
+  const refresh = useCallback(
+    async (_request?: WorkspaceGitSummariesRefreshRequest): Promise<void> => {
+      if (!enabled || !workspaceRoot) return
+      const generation = ++generationRef.current
+      setIsLoading(true)
+      setError(null)
+      try {
+        const summary = Result.unwrap(
+          await workbenchHost.kernel.workspace.getWorkspaceGitSummary(workspaceRoot)
+        )
+        if (generation === generationRef.current) setActiveSummary(summary)
+      } catch (loadError) {
+        if (generation !== generationRef.current) return
+        setActiveSummary(null)
+        setError(AppError.getMessage(loadError))
+      } finally {
+        if (generation === generationRef.current) setIsLoading(false)
+      }
+    },
+    [enabled, workspaceRoot]
+  )
+
+  useEffect(() => {
+    if (!enabled || !workspaceRoot) {
+      generationRef.current += 1
+      setActiveSummary(null)
+      setError(null)
+      setIsLoading(false)
+      return
+    }
+    if (refreshOnMount) void refresh({ reason: 'mount' })
+  }, [enabled, refresh, refreshKey, refreshOnMount, workspaceRoot])
+
   return {
-    summaries: [],
-    activeSummary: null,
-    isLoading: false,
-    error: null,
-    refresh: async () => {},
+    summaries: activeSummary ? [activeSummary] : [],
+    activeSummary,
+    isLoading,
+    error,
+    refresh,
   }
 }

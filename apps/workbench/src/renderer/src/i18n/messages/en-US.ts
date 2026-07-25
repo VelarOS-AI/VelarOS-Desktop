@@ -357,9 +357,9 @@ export const workbenchAppEnUSMessages = {
     aiChangePreviewModifiedCount: '{count} modified',
     aiChangePreviewRenamedCount: '{count} renamed',
     aiChangePreviewCopiedCount: '{count} copied',
-    gitCommitPlaceholder: 'Enter a commit message, or generate one with AI',
+    gitCommitPlaceholder: 'Enter a commit message, or generate one',
     gitCommitFileCount: '{count} changed files',
-    gitGenerateCommitMessage: 'Generate commit message with AI',
+    gitGenerateCommitMessage: 'Generate commit message',
     gitGenerateCommitMessageFailedTitle: 'Could not generate commit message',
     gitGenerateCommitMessageFailedFallback:
       'Unable to generate a commit message. Please write one manually.',

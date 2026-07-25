@@ -720,7 +720,7 @@ export function useStandaloneWorkbenchPageModel(
     session: currentSession,
   })
   const gitChangeActions = useWorkbenchGitChangeActions({
-    sessionId: gitState.sessionId,
+    workspaceRoot: workbench.activeProject?.rootPath ?? '',
     locale,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
     status: toNullable(gitState.summary?.status),
@@ -745,7 +745,7 @@ export function useStandaloneWorkbenchPageModel(
   })
 
   useWorkspaceFilesChangedRefresh({
-    sessionId: gitState.sessionId,
+    sessionId: currentSession.id,
     rootPath: workbench.activeProject?.rootPath,
     enabled: !!workbench.activeProject,
     refreshInFlightRef: workspaceFileRefreshInFlightRef,
@@ -812,7 +812,9 @@ export function useStandaloneWorkbenchPageModel(
 
     try {
       Result.unwrap(
-        await workbenchHost.kernel.workspace.initializeWorkspaceGitRepository(gitState.sessionId)
+        await workbenchHost.kernel.workspace.initializeWorkspaceGitRepository(
+          workbench.activeProject.rootPath
+        )
       )
       await refreshProjectAndGit()
       translate.messageLatest.current.success({
@@ -922,7 +924,7 @@ export function useStandaloneWorkbenchPageModel(
       try {
         Result.unwrap(
           await workbenchHost.kernel.workspace.openPath(
-            gitState.sessionId,
+            currentSession.id,
             getFileChangeOpenPath(entry)
           )
         )

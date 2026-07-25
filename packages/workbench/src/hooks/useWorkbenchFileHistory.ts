@@ -39,14 +39,12 @@ export interface WorkbenchFileHistorySource {
  */
 export function useWorkbenchFileHistory({
   mode,
-  sessionId,
   projectRoot,
   path,
   locale,
   enabled,
 }: {
   mode: WorkbenchFileHistoryMode
-  sessionId: Nullable<string>
   projectRoot: string
   path: Nullable<string>
   locale: AppLocale
@@ -57,10 +55,8 @@ export function useWorkbenchFileHistory({
   const [listError, setListError] = useState<Nullable<string>>(null)
   const generationRef = useRef(0)
 
-  const gitReady = mode === 'git' ? !!sessionId : true
-
   useEffect(() => {
-    if (!enabled || !path || !gitReady) {
+    if (!enabled || !path) {
       setRecords([])
       setListError(null)
       return
@@ -75,7 +71,7 @@ export function useWorkbenchFileHistory({
         const nextRecords =
           mode === 'local'
             ? await loadLocalRecords(projectRoot, path, locale)
-            : await loadGitRecords(sessionId as string, path, locale)
+            : await loadGitRecords(projectRoot, path, locale)
         if (generation !== generationRef.current) return
         setRecords(nextRecords)
       } catch (error) {
@@ -86,7 +82,7 @@ export function useWorkbenchFileHistory({
         if (generation === generationRef.current) setIsLoadingList(false)
       }
     })()
-  }, [enabled, gitReady, locale, mode, path, projectRoot, sessionId])
+  }, [enabled, locale, mode, path, projectRoot])
 
   const loadContent = useCallback(
     async (id: string): Promise<string> => {
@@ -98,15 +94,14 @@ export function useWorkbenchFileHistory({
         return result.content
       }
       const result = Result.unwrap(
-        await workbenchHost.kernel.workspace.getWorkspaceGitFileAtCommit(sessionId as string, {
-          rootPath: projectRoot,
+        await workbenchHost.kernel.workspace.getWorkspaceGitFileAtCommit(projectRoot, {
           commitSha: id,
           path,
         })
       )
       return result.content
     },
-    [mode, path, projectRoot, sessionId]
+    [mode, path, projectRoot]
   )
 
   return { records, isLoadingList, listError, loadContent }
@@ -129,12 +124,12 @@ async function loadLocalRecords(
 }
 
 async function loadGitRecords(
-  sessionId: string,
+  projectRoot: string,
   path: string,
   locale: AppLocale
 ): Promise<WorkbenchFileHistoryRecord[]> {
   const result = Result.unwrap(
-    await workbenchHost.kernel.workspace.getWorkspaceGitLog(sessionId, {
+    await workbenchHost.kernel.workspace.getWorkspaceGitLog(projectRoot, {
       path,
       limit: GIT_HISTORY_COMMIT_LIMIT,
     })

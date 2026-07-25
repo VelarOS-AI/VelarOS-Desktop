@@ -112,7 +112,7 @@ export interface WorkbenchEditorPanelAuxiliaryTab extends WorkbenchEditorAuxilia
 }
 
 export interface WorkbenchEditorPanelDiffProps {
-  diffSessionId: string
+  diffWorkspaceRoot: string
   activeDiffItem?: LooseOptional<WorkbenchGitChangeItem>
   chatChangePreview?: LooseOptional<{
     items: WorkbenchGitChangeItem[]
@@ -199,7 +199,7 @@ export function EditorPanel({
     onReorderOpenTabs,
   },
   diff: {
-    diffSessionId,
+    diffWorkspaceRoot,
     activeDiffItem = null,
     chatChangePreview = null,
     auxiliaryTabs = [],
@@ -662,7 +662,6 @@ export function EditorPanel({
               isSameWorkbenchGitChangeItem(item, activeDiffItem)
             ) ? (
               <WorkbenchChatChangePreviewPanel
-                sessionId={diffSessionId}
                 projectRoot={projectRoot}
                 workbenchTheme={workbenchTheme}
                 activeItem={activeDiffItem}
@@ -675,7 +674,6 @@ export function EditorPanel({
               />
             ) : (
               <GitDiffEditorPanel
-                sessionId={diffSessionId}
                 projectRoot={projectRoot}
                 item={activeDiffItem}
                 workbenchTheme={workbenchTheme}
@@ -769,7 +767,7 @@ export function EditorPanel({
                     <LazyCodeMirrorEditor
                       ref={editorRef}
                       projectRoot={projectRoot}
-                      sessionId={diffSessionId}
+                      sessionId={diffWorkspaceRoot}
                       path={selectedFile.path}
                       language={selectedLanguage}
                       value={editorContent}

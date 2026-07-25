@@ -12,6 +12,7 @@ import {
   WorkbenchProjectHubChannels,
 } from '../shared/projectHub'
 import { type WorkbenchFsBridge, WorkbenchFsChannels } from '../shared/workbenchFs'
+import { type WorkbenchGitBridge, WorkbenchGitChannels } from '../shared/workbenchGit'
 import {
   type WorkbenchLanguageBridge,
   WorkbenchLanguageChannels,
@@ -81,10 +82,32 @@ const terminalBridge: WorkbenchTerminalBridge = {
   onOutput: (listener) => subscribe(WorkbenchTerminalChannels.output, listener),
 }
 
+const gitBridge: WorkbenchGitBridge = {
+  getSummary: (request) => ipcRenderer.invoke(WorkbenchGitChannels.summary, request),
+  getLineStats: (request) => ipcRenderer.invoke(WorkbenchGitChannels.lineStats, request),
+  getDiff: (request) => ipcRenderer.invoke(WorkbenchGitChannels.diff, request),
+  getFileAtCommit: (request) =>
+    ipcRenderer.invoke(WorkbenchGitChannels.fileAtCommit, request),
+  getLog: (request) => ipcRenderer.invoke(WorkbenchGitChannels.log, request),
+  generateCommitMessage: (request) =>
+    ipcRenderer.invoke(WorkbenchGitChannels.generateCommitMessage, request),
+  commit: (request) => ipcRenderer.invoke(WorkbenchGitChannels.commit, request),
+  performFileAction: (request) =>
+    ipcRenderer.invoke(WorkbenchGitChannels.fileAction, request),
+  initialize: (request) => ipcRenderer.invoke(WorkbenchGitChannels.initialize, request),
+  switchBranch: (request) =>
+    ipcRenderer.invoke(WorkbenchGitChannels.switchBranch, request),
+  createBranch: (request) =>
+    ipcRenderer.invoke(WorkbenchGitChannels.createBranch, request),
+  performRemoteAction: (request) =>
+    ipcRenderer.invoke(WorkbenchGitChannels.remoteAction, request),
+}
+
 contextBridge.exposeInMainWorld('velarosWorkbenchProjectHub', projectHubBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchFs', fsBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchLanguage', languageBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchTerminal', terminalBridge)
+contextBridge.exposeInMainWorld('velarosWorkbenchGit', gitBridge)
 
 function subscribe<TPayload>(
   channel: string,

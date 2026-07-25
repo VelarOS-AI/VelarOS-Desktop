@@ -1,3 +1,4 @@
+import { AppError } from '@velaros/core/error'
 import type { Result } from '@velaros/core/result'
 import type {
   AppLocale,
@@ -24,15 +25,14 @@ import type {
   SystemWorkspaceGitCommitMessageResult,
   SystemWorkspaceGitCommitResult,
   SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitDiffRequest,
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
-  SystemWorkspaceGitFileAtCommitRequest,
   SystemWorkspaceGitFileAtCommitResult,
   SystemWorkspaceGitInitializeRepositoryResult,
-  SystemWorkspaceGitLogRequest,
+  SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogResult,
+  SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootScope,
@@ -100,6 +100,8 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
+  WorkspaceGitDiffOptions,
+  WorkspaceGitLogOptions,
 } from '@velaros/core/types'
 
 /** Workbench 所需的项目、编辑器、终端与代码智能 Kernel 能力。 */
@@ -215,7 +217,7 @@ export interface WorkbenchProjectKernelPort {
 
 /** Workbench 使用的 Kernel 会话与附件能力。 */
 export interface WorkbenchSessionKernelPort {
-  listFlaggedTasksByRoot(workspaceRoot: string | null): Promise<Result<FlaggedTaskRecord[]>>
+  listFlaggedTasksByRoot(workspaceRoot: Nullable<string>): Promise<Result<FlaggedTaskRecord[]>>
   getFlaggedTaskDetail(taskId: string): Promise<Result<FlaggedTaskDetail>>
   acceptFlaggedTasks(taskIds: string[]): Promise<Result<FlaggedTaskRecord[]>>
   dismissFlaggedTask(taskId: string): Promise<Result<FlaggedTaskRecord>>
@@ -258,7 +260,7 @@ export interface WorkbenchWorkspaceKernelPort {
     changeId: string,
     path?: string
   ): Promise<Result<SystemRestoreFileChangeResult>>
-  pickDirectory(): Promise<Result<string | null>>
+  pickDirectory(): Promise<Result<Nullable<string>>>
   addWorkspaceRoot(
     sessionId: string,
     path: string,
@@ -269,49 +271,53 @@ export interface WorkbenchWorkspaceKernelPort {
     path: string,
     scope?: SystemWorkspaceRootScope
   ): Promise<Result<SystemOverview>>
+  getWorkspaceGitSummary(workspaceRoot: string): Promise<Result<SystemWorkspaceGitSummary>>
+  getWorkspaceGitLineStats(
+    workspaceRoot: string
+  ): Promise<Result<SystemWorkspaceGitLineStatsSnapshot>>
   getWorkspaceGitDiff(
-    sessionId: string,
-    options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
+    workspaceRoot: string,
+    options?: WorkspaceGitDiffOptions
   ): Promise<Result<SystemWorkspaceGitDiffResult>>
   getWorkspaceGitFileAtCommit(
-    sessionId: string,
-    options: Omit<SystemWorkspaceGitFileAtCommitRequest, 'sessionId'>
+    workspaceRoot: string,
+    options: { commitSha: string; path: string }
   ): Promise<Result<SystemWorkspaceGitFileAtCommitResult>>
   getWorkspaceGitLog(
-    sessionId: string,
-    options?: Omit<SystemWorkspaceGitLogRequest, 'sessionId'>
+    workspaceRoot: string,
+    options?: WorkspaceGitLogOptions
   ): Promise<Result<SystemWorkspaceGitLogResult>>
   generateWorkspaceGitCommitMessage(
-    sessionId: string,
+    workspaceRoot: string,
     locale?: AppLocale,
     paths?: string[]
   ): Promise<Result<SystemWorkspaceGitCommitMessageResult>>
   commitWorkspaceGitChanges(
-    sessionId: string,
+    workspaceRoot: string,
     locale?: AppLocale,
     message?: string,
     paths?: string[]
   ): Promise<Result<SystemWorkspaceGitCommitResult>>
   performWorkspaceGitFileAction(
-    sessionId: string,
+    workspaceRoot: string,
     path: string,
     action: SystemWorkspaceGitFileActionRequest['action']
   ): Promise<Result<SystemWorkspaceGitFileActionResult>>
   initializeWorkspaceGitRepository(
-    sessionId: string
+    workspaceRoot: string
   ): Promise<Result<SystemWorkspaceGitInitializeRepositoryResult>>
   switchWorkspaceGitBranch(
-    sessionId: string,
+    workspaceRoot: string,
     branch: string,
     locale?: AppLocale,
     options?: { create?: boolean; startPoint?: string }
   ): Promise<Result<SystemWorkspaceGitSwitchBranchResult>>
   createWorkspaceGitBranch(
-    sessionId: string,
+    workspaceRoot: string,
     branch: string
   ): Promise<Result<SystemWorkspaceGitCreateBranchResult>>
   performWorkspaceGitAction(
-    sessionId: string,
+    workspaceRoot: string,
     action: SystemWorkspaceGitActionRequest['action'],
     options?: Pick<SystemWorkspaceGitActionRequest, 'githubToken' | 'privateKeyPath' | 'sshKeyPath'>
   ): Promise<Result<SystemWorkspaceGitActionResult>>
@@ -341,11 +347,11 @@ export interface WorkbenchHost {
   shell: WorkbenchShellPort
 }
 
-let installedWorkbenchHost: WorkbenchHost | null = null
+let installedWorkbenchHost: Nullable<WorkbenchHost> = null
 
 function requireWorkbenchHost(): WorkbenchHost {
   if (!installedWorkbenchHost) {
-    throw new Error('Workbench host is not installed')
+    throw new AppError('INVARIANT', 'Workbench host is not installed')
   }
 
   return installedWorkbenchHost

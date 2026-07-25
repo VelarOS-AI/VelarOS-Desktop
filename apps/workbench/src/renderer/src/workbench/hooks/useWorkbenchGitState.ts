@@ -10,10 +10,7 @@ import {
   resolveWorkbenchCanShowGitBranchControl,
   resolveWorkbenchHasGitRepository,
 } from '@velaros/workbench/models/git/workbenchGitTopBarModel'
-import {
-  getWorkbenchSessionId,
-  type WorkbenchProject,
-} from '@velaros/workbench/models/project/workbenchProjects'
+import type { WorkbenchProject } from '@velaros/workbench/models/project/workbenchProjects'
 
 import { useLatest } from '../support/genericHooks'
 import { useWorkspaceGitLineStats } from '../support/useWorkspaceGitLineStats'
@@ -44,7 +41,7 @@ export function useWorkbenchGitState({
   gitSurfacesActive,
   workspaceBindingVersion = 0,
 }: UseWorkbenchGitStateOptions) {
-  const sessionId = activeProject ? getWorkbenchSessionId(activeProject.id) : 'workbench:none'
+  const workspaceRoot = activeProject?.rootPath ?? null
   const projectEnabled = !!activeProject
 
   const {
@@ -52,7 +49,7 @@ export function useWorkbenchGitState({
     isLoading: isSummaryLoading,
     error: summaryError,
     refresh: refreshSummary,
-  } = useWorkspaceGitSummaries(sessionId, {
+  } = useWorkspaceGitSummaries(workspaceRoot, {
     enabled: projectEnabled,
     refreshOnMount: false,
     watchFileChanges: false,
@@ -64,7 +61,7 @@ export function useWorkbenchGitState({
     isLoading: isLineStatsLoading,
     error: lineStatsError,
     refresh: refreshLineStats,
-  } = useWorkspaceGitLineStats(sessionId, {
+  } = useWorkspaceGitLineStats(workspaceRoot, {
     enabled: projectEnabled,
     refreshOnMount: true,
     watchFileChanges: true,
@@ -173,7 +170,7 @@ export function useWorkbenchGitState({
     refreshGitPanel,
     refreshLineStats,
     refreshSummary,
-    sessionId,
+    workspaceRoot,
     summary: scopedSummary,
     topBarSummary,
   }

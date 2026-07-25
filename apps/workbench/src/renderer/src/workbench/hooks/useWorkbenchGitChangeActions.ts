@@ -16,7 +16,7 @@ type WorkbenchGitChangeTranslate = Pick<
 >
 
 export interface UseWorkbenchGitChangeActionsParams {
-  sessionId: string
+  workspaceRoot: string
   locale: AppLocale
   hasUnsavedOpenTabs: boolean
   status: Nullable<SystemWorkspaceGitSummary['status']>
@@ -27,7 +27,7 @@ export interface UseWorkbenchGitChangeActionsParams {
 }
 
 export function useWorkbenchGitChangeActions({
-  sessionId,
+  workspaceRoot,
   locale,
   hasUnsavedOpenTabs,
   status,
@@ -73,7 +73,11 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingFileAction(actionId)
       Result.unwrap(
-        await workbenchHost.kernel.workspace.performWorkspaceGitFileAction(sessionId, item.path, action)
+        await workbenchHost.kernel.workspace.performWorkspaceGitFileAction(
+          workspaceRoot,
+          item.path,
+          action
+        )
       )
       if (action === 'discard') {
         setSelectedChangePath(null)
@@ -121,7 +125,11 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingBranchAction(`switch:${targetBranch}`)
       const result = Result.unwrap(
-        await workbenchHost.kernel.workspace.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
+        await workbenchHost.kernel.workspace.switchWorkspaceGitBranch(
+          workspaceRoot,
+          targetBranch,
+          locale
+        )
       )
       await onRepositoryChangedLatest.current()
       messageLatest.current.success({
@@ -157,7 +165,12 @@ export function useWorkbenchGitChangeActions({
 
     try {
       setPendingBranchAction('create')
-      const result = Result.unwrap(await workbenchHost.kernel.workspace.createWorkspaceGitBranch(sessionId, branchName))
+      const result = Result.unwrap(
+        await workbenchHost.kernel.workspace.createWorkspaceGitBranch(
+          workspaceRoot,
+          branchName
+        )
+      )
       setNewBranchName('')
       await onRefreshLatest.current()
       messageLatest.current.success({

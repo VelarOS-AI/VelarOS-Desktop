@@ -4,7 +4,7 @@ import type { WorkbenchGitChangeItem } from '../../models/git/workbenchGitModel'
 
 /** 提交与变更工具窗口共享的版本控制会话快照和刷新接线。 */
 export interface WorkbenchGitPanelSessionProps {
-  sessionId: string
+  workspaceRoot: string
   gitSshKeyPath?: string
   summary: Nullable<SystemWorkspaceGitSummary>
   changeItems: WorkbenchGitChangeItem[]
