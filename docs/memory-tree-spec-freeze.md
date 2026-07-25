@@ -359,6 +359,17 @@ parity、旧序保序/新序连续、治理 deny 防复活、幂等重跑、五�
 真机回执和用户签字都绑定同一摘要时才返回 ready。当前实现**没有切换 Desktop 权威指针，也没有
 drop 旧表**；C3 的只读无限期归档与“双闸门前不删”继续生效。
 
+**证明义务兑现（WS3-S8，查询能力已落地但未切权）**：`SystemRuntime.ts` 是 Memory v2
+package-owned 组合根，宿主只注入 data root、OS wrapping root 与可选时钟；authority、keyring、
+blob、Evidence、Dream、Meaning、Erasure、Replay 和 Query 的生命周期均由包内持有，公开面不含
+Desktop 权威切换或旧表 drop 动词。`QueryFacade.ts` 的同步 `recall` 只读已提交树和显式后台刷新
+出的进程内 index，零模型、零远程网络；index 缺失或按 `snapshot version + privacy_generation`
+判断陈旧时，只确定性降级到当前主线路径。普通搜索不索引 sensitive 节点，只解密最终 top-K
+路径；结构投影不解密正文，branch recall 也必须先过 normalized deny-set。
+`query-runtime-v2-probe.ts` 以 **46 条断言**覆盖空库/重开组合根、显式刷新、主线降级、谱系、
+敏感默认模糊/授权解密、擦除第一段即时 deny、双键缓存失效与启动续跑，由
+`check:memory-storage` 编入根门禁。当前实现仍**没有切换 Desktop 权威指针，也没有 drop 旧表**。
+
 ## §7 五物理根布局命名 + keyring 代际文件骨架（#6，终稿）
 
 ### §7.1 目录与文件命名（冻结）
