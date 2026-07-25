@@ -1,6 +1,6 @@
 # VelarOS 记忆树产品愿景与重构架构
 
-> 状态：候选技术架构已经第二 / 四 / 六轮修订。第六轮并入第五轮独立评审的七项最小补丁包：schema 逐表去明文 + 列级分类矩阵、五物理根、加密 index generation、privacy generation + 披露闸门、normalized erasure targets、DEK / keyring / root 三层密钥、物化基点权威表与双哈希规范。修订点见 [记忆树修订记录](./memory-tree-revision-notes.md)、[第三轮](./memory-tree-third-round-review.md) 与 [第五轮评审报告](./memory-tree-fifth-round-review.md)。工程实施已完成 S0 规范冻结、S1 物理根 / keyring / DEK 与 S2 独立 authority schema/open/migrate；后续切片仍以 [现行冻结规范](./memory-tree-spec-freeze.md) 为准。
+> 状态：候选技术架构已经第二 / 四 / 六轮修订。第六轮并入第五轮独立评审的七项最小补丁包：schema 逐表去明文 + 列级分类矩阵、五物理根、加密 index generation、privacy generation + 披露闸门、normalized erasure targets、DEK / keyring / root 三层密钥、物化基点权威表与双哈希规范。修订点见 [记忆树修订记录](./memory-tree-revision-notes.md)、[第三轮](./memory-tree-third-round-review.md) 与 [第五轮评审报告](./memory-tree-fifth-round-review.md)。工程实施已完成 S0 规范冻结、S1 物理根 / keyring / DEK、S2 独立 authority schema/open/migrate 与 S3 diff/snapshot/base/checkpoint 权威链；后续切片仍以 [现行冻结规范](./memory-tree-spec-freeze.md) 为准。
 > 日期：2026-07-13
 > 适用范围：VelarOS 桌面产品、`packages/memory`、记忆后台任务、Memory 页面与相关设置
 > 本文是后续大规模重构的候选技术架构；已确认需求以 [记忆树产品需求](./memory-tree-product-requirements.md) 为准，当前代码行为仍以现有模块文档为准。
@@ -1088,15 +1088,15 @@ Claim 的结构化三元组用于冲突、覆盖和召回；`summary` 用于人�
   - **规范权威指针（本行公式为示意，已被 spec 收窄）**：`event_hash` 的冻结覆盖字段以 [memory-tree-spec-freeze.md](./memory-tree-spec-freeze.md) §2.2（并见 §1.4 差异表 D4）为准——冻结版把 `H(domain ‖ prev ‖ version ‖ ops)` 四字段扩为 6 字段结构化域文档（新增 `baseVersion` 与恒序列化的 `identityChange`，且拼接记法一律改为「域字符串作为 canonical 文档的 `domain` 成员」）。此处本行是历史示意，不重写；逐字节金标与回归门在 spec §2.2 / 附录 A.2 / `check:memory-anchors`。
 - **校验分层**：结构历史永远可重建、可验证；内容 blob 存在则解密渲染并可对承诺校验，缺失且有 redact event 则渲染 redacted 占位。擦除后只验证结构与事件顺序，不声称能验证已删除的原文。
 - **历史保留（已裁决）**：最近一年保留全部细粒度版本；更早区段降采样为月度快照、Identity Epoch 变化与重要主枝变化，被合并的中间版本不再承诺可访问，年轮相应显示更粗刻度。
-- **降采样的执行方式**：保留版本转为自包含、可校验的物化基点，落权威表 `memory_tree_bases`（不是可丢弃缓存），压缩操作本身记录在 `memory_tree_compactions`；其状态哈希仍对原锚点可验证，事件审计链在基点重新锚定，被合并区段内的 redact 语义在基点中以 redacted 占位保留。审计措辞：压缩后能证明的是“基点未损坏、保留链连续、redact 占位仍在”，**不能**复验已删除区段内的每一步细粒度变化——产品已裁决远古降采样，不为已删除内容制造虚假审计承诺。
-- **checkpoint cache**：周期性物化的历史检查点（可丢弃、可整体重建的派生缓存，只存结构与 blob 引用），加速远古版本重建，避免每次从空树全量重放。
+- **降采样的执行方式**：保留版本转为自包含、可校验的物化基点，落权威表 `memory_tree_bases`（不是可丢弃缓存），压缩操作本身记录在 `memory_tree_compactions`；其状态哈希仍对原锚点可验证，事件审计链在基点重新锚定，被合并区段内的 redact 语义在基点中以 redacted 占位保留。S3 首版执行动词只在当前 head 建基点并原子删去其前细粒度链，因此不改写任何既存后继 diff；后续新 diff 从 `base_event_hash` 接续。审计措辞：压缩后能证明的是“基点未损坏、保留链连续、redact 占位仍在”，**不能**复验已删除区段内的每一步细粒度变化——产品已裁决远古降采样，不为已删除内容制造虚假审计承诺。
+- **checkpoint cache**：每 64 个 committed tree version 周期性物化一个历史检查点（可丢弃、可整体重建的派生缓存，只存结构与 blob 引用），加速远古版本重建，避免每次从空树全量重放；当前投影每版刷新。二者统一进入加密 index generation，损坏或落后从 authority forward 链重建。
 - `memory_tree_nodes` 是当前版本的物化视图，可从 diff 链重放重建；重建是崩溃恢复和一致性自检的基础手段。
 
 ### `memory_tree_bases` 与 `memory_tree_compactions`
 
 物化基点的权威表（降采样后，基点是保留历史的权威起点，不是可丢弃缓存）：
 
-- `memory_tree_bases`：`base_version`、`state_blob_ref`（自包含结构状态）、`tree_hash`、`compacted_range`（被合并的版本区间 [A, N]）、`prior_segment_event_head`（旧链末端哈希，审计延续）、`base_event_hash`（新链起点，后继保留 diff 的 `prev_event_hash` 指向它）、`canonical_version`、`compaction_version`、`manifest_hash`、`created_at`。manifest 是基点引用对象的规范化清单（节点 id 集合、blob 引用集合、redact 占位清单与结构统计），存于 state blob 内部，`manifest_hash` 为其规范化哈希——校验器凭它验证基点自包含且未丢引用。
+- `memory_tree_bases`：`base_version`、`state_blob_ref`（自包含结构状态）、`tree_hash`、`compacted_range`（被合并的版本区间 [A, N]）、`prior_segment_event_head`（旧链末端哈希，审计延续）、`base_event_hash`（新链起点，后继保留 diff 的 `prev_event_hash` 指向它）、`canonical_version`、`compaction_version`、`manifest_hash`、`created_at`。manifest 的 S3 规范形是 `format + baseVersion + nodeStableKeys + blobRefs + redactedStableKeys + nodeCount + redactedCount`；三个列表排序，其中 blob 引用去重。manifest 存于加密 state blob 内部，`manifest_hash` 以独立 `.v2` domain 的 canonical 文档计算——校验器凭它验证基点自包含且未丢引用。
 - `memory_tree_compactions`：每次压缩操作的账目——执行时间、来源区间、删除的 diff 数、生成的基点、执行前后校验结果。
 - 验证语义：`基点 tree_hash 对原锚点可验证` + `保留链从 base_event_hash 起连续` + `redact 占位保留`；已删除区段不可复验（诚实边界）。
 - checkpoint cache（可丢弃派生缓存）与物化基点（权威对象）是两个东西，不得混用。

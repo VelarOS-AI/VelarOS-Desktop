@@ -137,6 +137,16 @@ base_event_hash = SHA256( UTF8( canonical({
 
 被保留区段首个 diff 的 `previousEventHash` 指向 `base_event_hash`。理由：基点哈希绑定"旧链末端 + 新起点状态 + 引用清单"三者，压缩后可证明"基点未损坏、保留链连续"，与架构文档的诚实审计边界一致。
 
+### §2.5 manifest、checkpoint 与压缩执行（S3 冻结）
+
+- **manifest 规范形**：`{format:"velaros.memory.tree-base-manifest.v2", baseVersion, nodeStableKeys, blobRefs, redactedStableKeys, nodeCount, redactedCount}`。`nodeStableKeys` 按 UTF-16 码元序升序；`blobRefs` 取全部非空引用、去重后按同序排序；`redactedStableKeys` 取状态位或可见性为 redacted 的节点并排序；两个计数必须与数组逐字节一致。
+- **manifest_hash** = `SHA256(UTF8(canonical({domain:"velaros.memory.tree-base-manifest.v2", manifest})))`。基点 state blob 的规范形为 `{format:"velaros.memory.tree-base-state.v2", baseVersion, nodes, manifest}`，节点按 `stableKey` 同序排列；state 整体经 `ContentKeyServiceV2` 加密，authority 只留 blob 引用、随机承诺与三个哈希锚点。
+- **首版压缩只在当前 head 建基点**：先从现行 forward authority 链重建并验证当前状态，再封存 state；同一 SQLite 事务落 `memory_tree_bases` / `memory_tree_compactions`、删除 `≤ head` 的细粒度 diff、收窄旧 snapshot，并把 head snapshot 的事件锚点切到 `base_event_hash`。因为基点后没有既存 diff，绝不需要改写已提交后继事件；下一条新 diff 直接以 `base_event_hash` 为 `previousEventHash`。一年/月度降采样策略由后续调度决定，不自动触发本动词。
+- **checkpoint cache 间隔 = 64 个 committed tree version**；当前投影始终随 authority head 更新。checkpoint 与当前投影只含结构 + blob 引用，统一进入 S2 的加密 index generation；它们是可丢弃派生缓存，损坏/缺失/落后时只从 authority forward 链重建。
+- **INV-BR 机械化**：forward replay 结果持有进程内 WeakSet 来源证明；非空起点继续正向重放时必须提交上一个已证明 forward 结果。公开读副本、伪造 `direction:"forward"`、backward replay 与把 backward 节点经空 diff “洗白”的结果都不能进入投影/checkpoint/base 写路径；生产持久化模块同时由静态探针禁止调用 `replayTreeDiffsBackwardV2`。
+
+**证明义务兑现（WS3-S3）**：`TreeStore.ts` 以单事务提交 meta CAS + snapshot + diff + frontier，open 时逐版本复算 `event_hash` / `tree_hash` / canonical JSON / 双锚点；`TreeManifest.ts` 与 `TreeProjectionIndex.ts` 落上述基点和加密 checkpoint。`tree-store-v2-probe.ts` 覆盖事务回滚、64 版 checkpoint、head 压缩、基点后再锚定、派生代损坏重建、manifest 篡改拒开与 INV-BR 正负控，由 `check:memory-storage` 编入根门禁。
+
 ## §3 随机化承诺构造（#11 之 content_commitment，终稿）
 
 ### §3.1 算法

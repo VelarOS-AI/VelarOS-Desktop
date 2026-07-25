@@ -92,6 +92,7 @@ export interface MemoryTreeDiffV2 {
 
 const StateHashDomainV2 = 'velaros.memory.tree-state.v2'
 const EventHashDomainV2 = 'velaros.memory.tree-diff.v2'
+const BaseEventHashDomainV2 = 'velaros.memory.tree-base.v2'
 
 /**
  * 创世事件的 previousEventHash 哨兵：定宽（64 hex 位形）、非法哈希值（全零），
@@ -130,13 +131,15 @@ function sortValue(value: unknown): unknown {
     }
     return value
   }
-  if (isArray(value)) return value.map((item) => {
+  if (isArray(value))
+    return value.map((item) => {
       if (item === undefined) {
         throw new AppError('VALIDATION', 'canonical 序列化拒绝数组中的 undefined。')
       }
       return sortValue(item)
     })
-  if (isRecord(value) && isPlainRecord(value)) return Object.fromEntries(
+  if (isRecord(value) && isPlainRecord(value))
+    return Object.fromEntries(
       Object.keys(value)
         .sort(compareCodeUnit)
         .filter((key) => value[key] !== undefined)
@@ -166,7 +169,9 @@ function sha256(value: string): string {
 
 /** 状态哈希（规范 §2.1）：节点按 stableKey UTF-16 码元序排序后整体 canonical 哈希。 */
 export function hashTreeStateV2(nodes: readonly MemoryTreeNodeStructV2[]): string {
-  const canonical = [...nodes].sort((left, right) => compareCodeUnit(left.stableKey, right.stableKey))
+  const canonical = [...nodes].sort((left, right) =>
+    compareCodeUnit(left.stableKey, right.stableKey)
+  )
   return sha256(canonicalStringifyV2({ domain: StateHashDomainV2, nodes: canonical }))
 }
 
@@ -194,6 +199,24 @@ export function hashTreeEventV2(input: {
   )
 }
 
+/** 物化基点的链再锚定哈希（规范 §2.4）。 */
+export function hashTreeBaseEventV2(input: {
+  baseVersion: number
+  treeHash: string
+  priorSegmentEventHead: string
+  manifestHash: string
+}): string {
+  return sha256(
+    canonicalStringifyV2({
+      domain: BaseEventHashDomainV2,
+      baseVersion: input.baseVersion,
+      treeHash: input.treeHash,
+      priorSegmentEventHead: input.priorSegmentEventHead,
+      manifestHash: input.manifestHash,
+    })
+  )
+}
+
 function nodeEquals(left: MemoryTreeNodeStructV2, right: MemoryTreeNodeStructV2): boolean {
   return canonicalStringifyV2(left) === canonicalStringifyV2(right)
 }
@@ -210,7 +233,11 @@ export function validateTreeDiffOpV2(op: MemoryTreeDiffOpV2): void {
     throw new AppError('VALIDATION', `TreeDiff v2 ${op.type} 事件内存在重复 stableKey。`)
   }
   const sameSingleKey = (): void => {
-    if (op.before.length !== 1 || op.after.length !== 1 || op.before[0].stableKey !== op.after[0].stableKey) {
+    if (
+      op.before.length !== 1 ||
+      op.after.length !== 1 ||
+      op.before[0].stableKey !== op.after[0].stableKey
+    ) {
       throw new AppError('VALIDATION', `TreeDiff v2 ${op.type} 事件必须且只能改写同一个节点。`)
     }
   }
@@ -270,10 +297,16 @@ export function validateTreeDiffOpV2(op: MemoryTreeDiffOpV2): void {
           throw new AppError('VALIDATION', 'TreeDiff v2 redact 的 before/after 节点集必须同键。')
         }
         if (after.content.blobRef !== null || !after.content.redacted) {
-          throw new AppError('VALIDATION', 'TreeDiff v2 redact 后节点必须销毁 blob 引用并落 redacted 占位。')
+          throw new AppError(
+            'VALIDATION',
+            'TreeDiff v2 redact 后节点必须销毁 blob 引用并落 redacted 占位。'
+          )
         }
         if (after.content.commitment !== before.content.commitment) {
-          throw new AppError('VALIDATION', 'TreeDiff v2 redact 不得改写随机化承诺（结构历史 append-only）。')
+          throw new AppError(
+            'VALIDATION',
+            'TreeDiff v2 redact 不得改写随机化承诺（结构历史 append-only）。'
+          )
         }
       }
       return
@@ -296,19 +329,28 @@ export function applyTreeDiffOpV2(
     const found = next.get(before.stableKey)
     if (strict) {
       if (!found) {
-        throw new AppError('INTERNAL', `TreeDiff v2 重放失配：${op.type} 期望节点 ${before.stableKey} 存在。`)
+        throw new AppError(
+          'INTERNAL',
+          `TreeDiff v2 重放失配：${op.type} 期望节点 ${before.stableKey} 存在。`
+        )
       }
       if (!nodeEquals(found, before)) {
-        throw new AppError('INTERNAL', `TreeDiff v2 重放失配：${before.stableKey} 的现场状态与事件 before 不一致。`)
+        throw new AppError(
+          'INTERNAL',
+          `TreeDiff v2 重放失配：${before.stableKey} 的现场状态与事件 before 不一致。`
+        )
       }
     }
     next.delete(before.stableKey)
   }
   for (const after of op.after) {
     if (strict && next.has(after.stableKey)) {
-      throw new AppError('INTERNAL', `TreeDiff v2 重放失配：${op.type} 插入的 ${after.stableKey} 已存在。`)
+      throw new AppError(
+        'INTERNAL',
+        `TreeDiff v2 重放失配：${op.type} 插入的 ${after.stableKey} 已存在。`
+      )
     }
-    next.set(after.stableKey, after)
+    next.set(after.stableKey, cloneTreeNodeV2(after))
   }
   return next
 }
@@ -344,7 +386,12 @@ export function invertTreeDiffV2(diff: MemoryTreeDiffV2): MemoryTreeDiffV2 {
 export interface MemoryTreeReplayResultV2 {
   nodes: MemoryTreeNodeStructV2[]
   stateHash: string
+  /** INV-BR 运行时来源标记；持久化只接受 forward。 */
+  direction: 'forward' | 'backward'
 }
+
+const ForwardReplayResultsV2 = new WeakSet<MemoryTreeReplayResultV2>()
+const BackwardReplayResultsV2 = new WeakSet<MemoryTreeReplayResultV2>()
 
 function toSortedNodes(map: ReadonlyMap<string, MemoryTreeNodeStructV2>): MemoryTreeNodeStructV2[] {
   return [...map.values()].sort((left, right) => compareCodeUnit(left.stableKey, right.stableKey))
@@ -359,10 +406,23 @@ function toSortedNodes(map: ReadonlyMap<string, MemoryTreeNodeStructV2>): Memory
 export function replayTreeDiffsForwardV2(
   initial: readonly MemoryTreeNodeStructV2[],
   diffs: readonly MemoryTreeDiffV2[],
-  options: { strict?: boolean; validateOps?: boolean } = {}
+  options: {
+    strict?: boolean
+    validateOps?: boolean
+    /**
+     * 非空 initial 要进入持久化链时，必须同时提交其原始 forward 结果作来源证明。
+     * 省略时仍可做内存重放，但结果不能通过 INV-BR 持久化断言。
+     */
+    persistenceBase?: MemoryTreeReplayResultV2
+  } = {}
 ): MemoryTreeReplayResultV2 {
+  const persistenceBaseMatches =
+    initial.length === 0 ||
+    (options.persistenceBase !== undefined &&
+      ForwardReplayResultsV2.has(options.persistenceBase) &&
+      canonicalStringifyV2(initial) === canonicalStringifyV2(options.persistenceBase.nodes))
   let state: ReadonlyMap<string, MemoryTreeNodeStructV2> = new Map(
-    initial.map((node) => [node.stableKey, node])
+    initial.map((node) => [node.stableKey, cloneTreeNodeV2(node)])
   )
   let expectedBase: Nullable<number> = null
   for (const diff of diffs) {
@@ -379,7 +439,13 @@ export function replayTreeDiffsForwardV2(
     expectedBase = diff.version
   }
   const nodes = toSortedNodes(state)
-  return { nodes, stateHash: hashTreeStateV2(nodes) }
+  const result: MemoryTreeReplayResultV2 = {
+    nodes,
+    stateHash: hashTreeStateV2(nodes),
+    direction: 'forward',
+  }
+  if (persistenceBaseMatches) ForwardReplayResultsV2.add(result)
+  return result
 }
 
 /** 从当前视图沿链逆向重建历史状态（第六轮：当前树是物化视图，历史可双向重建）。 */
@@ -391,7 +457,28 @@ export function replayTreeDiffsBackwardV2(
   const inverted = [...diffs]
     .sort((left, right) => right.version - left.version)
     .map((diff) => invertTreeDiffV2(diff))
-  return replayTreeDiffsForwardV2(current, inverted, { ...options, validateOps: false })
+  const result = replayTreeDiffsForwardV2(current, inverted, {
+    ...options,
+    validateOps: false,
+  })
+  ForwardReplayResultsV2.delete(result)
+  result.direction = 'backward'
+  BackwardReplayResultsV2.add(result)
+  return result
+}
+
+/**
+ * INV-BR：任何物化视图、checkpoint、基点或候选写回都必须消费本进程正向重放产生的
+ * 原对象；伪造 `direction: "forward"` 或复制一个普通对象都不能通过 WeakSet 证明。
+ */
+export function assertForwardReplayResultForPersistenceV2(result: MemoryTreeReplayResultV2): void {
+  if (
+    result.direction !== 'forward' ||
+    !ForwardReplayResultsV2.has(result) ||
+    BackwardReplayResultsV2.has(result)
+  ) {
+    throw new AppError('INVARIANT', 'INV-BR：逆向重建或来源不明的树状态禁止进入持久化写路径。')
+  }
 }
 
 /**
@@ -451,16 +538,87 @@ export function buildRedactTreeDiffOpV2(
 export function isMemoryTreeDiffOpV2(value: unknown): value is MemoryTreeDiffOpV2 {
   if (!isObject(value)) return false
   const record = value as Record<string, unknown>
-  if (!isString(record.type) || !(MemoryTreeDiffOpTypesV2 as readonly string[]).includes(record.type)) return false
+  if (
+    !isString(record.type) ||
+    !(MemoryTreeDiffOpTypesV2 as readonly string[]).includes(record.type)
+  )
+    return false
   if (!isArray(record.before) || !isArray(record.after)) return false
-  return [...record.before, ...record.after].every(isNodeStruct)
+  return [...record.before, ...record.after].every(isMemoryTreeNodeStructV2)
 }
 
-function isNodeStruct(value: unknown): boolean {
-  if (!isObject(value)) return false
+export function isMemoryTreeNodeStructV2(value: unknown): value is MemoryTreeNodeStructV2 {
+  if (!isRecord(value)) return false
   const record = value as Record<string, unknown>
-  if (!isString(record.stableKey) || !isString(record.nodeType) || !isString(record.subjectType)) return false
-  if (!isObject(record.content)) return false
+  const expectedKeys = [
+    'activation',
+    'confidence',
+    'content',
+    'firstSeenAt',
+    'lastActiveAt',
+    'mainlineScore',
+    'namespace',
+    'nodeType',
+    'parentKey',
+    'stableKey',
+    'subjectId',
+    'subjectType',
+    'visibilityState',
+  ]
+  const actualKeys = Object.keys(record).sort()
+  if (
+    actualKeys.length !== expectedKeys.length ||
+    !actualKeys.every((key, index) => key === expectedKeys[index])
+  ) return false
+  if (
+    !isString(record.stableKey) ||
+    record.stableKey.length === 0 ||
+    (!isString(record.parentKey) && record.parentKey !== null) ||
+    !isString(record.nodeType) ||
+    record.nodeType.length === 0 ||
+    !isString(record.namespace) ||
+    record.namespace.length === 0 ||
+    !isString(record.subjectType) ||
+    record.subjectType.length === 0 ||
+    !isString(record.subjectId) ||
+    record.subjectId.length === 0 ||
+    !isFiniteTreeNumberV2(record.mainlineScore) ||
+    !isFiniteTreeNumberV2(record.confidence) ||
+    !isFiniteTreeNumberV2(record.activation) ||
+    !isSafeTreeTimestampV2(record.firstSeenAt) ||
+    !isSafeTreeTimestampV2(record.lastActiveAt) ||
+    !isString(record.visibilityState) ||
+    !(['active', 'dormant', 'pruned', 'redacted'] as const).includes(
+      record.visibilityState as MemoryTreeVisibilityStateV2
+    ) ||
+    !isRecord(record.content)
+  ) return false
   const content = record.content as Record<string, unknown>
-  return isString(content.commitment) && typeof content.redacted === 'boolean'
+  const contentKeys = Object.keys(content).sort()
+  return (
+    contentKeys.length === 3 &&
+    contentKeys[0] === 'blobRef' &&
+    contentKeys[1] === 'commitment' &&
+    contentKeys[2] === 'redacted' &&
+    (content.blobRef === null ||
+      (isString(content.blobRef) && /^[0-9a-f]{32}$/.test(content.blobRef))) &&
+    isString(content.commitment) &&
+    /^c2:[0-9a-f]{64}$/.test(content.commitment) &&
+    typeof content.redacted === 'boolean'
+  )
+}
+
+function isFiniteTreeNumberV2(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isSafeTreeTimestampV2(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function cloneTreeNodeV2(node: MemoryTreeNodeStructV2): MemoryTreeNodeStructV2 {
+  return {
+    ...node,
+    content: { ...node.content },
+  }
 }

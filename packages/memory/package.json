@@ -29,6 +29,7 @@
     "test": "bun run build && node --test ../../tests/maintained/packages/memory/*.mjs",
     "probe:authority-v2": "node ../../scripts/checks/memoryAuthorityV2Probe.mjs",
     "probe:storage-v2": "bun --conditions=source src/memory-tree/v2/storage/storage-v2-probe.ts",
+    "probe:tree-store-v2": "node ../../scripts/checks/memoryTreeStoreV2Probe.mjs",
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/memory"
   },
   "dependencies": {
