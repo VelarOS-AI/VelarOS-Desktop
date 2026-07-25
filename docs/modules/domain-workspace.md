@@ -5,10 +5,8 @@
 - Main workspace domain：`apps/desktop/src/main/workspace/domain/**`
 - Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
 - 聊天页轻量项目面 backend：`apps/desktop/src/main/workspace/project/**`
-- Workspace 独立包：`packages/workspace/src/**`（位于
-  `../VelarOS-Capabilities/packages/workspace`）
-- Workspace Agent 工具适配：`packages/workspace-agent-tools/src/**`（位于
-  `../VelarOS-Capabilities/packages/workspace-agent-tools`）；main 侧只保留产品装配与
+- Workspace 独立单包：`../VelarOS-Workspace/src/**`；可选 Agent 工具适配从
+  `@velaros-ai/workspace/agent` 导入，不存在第二个 `workspace-agent-tools` 包。main 侧只保留产品装配与
   code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 
 ## 职责

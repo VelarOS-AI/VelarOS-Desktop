@@ -3,7 +3,8 @@
 ## 模块范围
 
 > 包位置提醒：`@velaros-ai/agent-runtime` 与 `@velaros-ai/core` 位于
-> `../VelarOS-Kernel`；Workspace/System/Office/Computer 工具位于 `../VelarOS-Capabilities`；
+> `../VelarOS-Kernel`；Workspace 位于 `../VelarOS-Workspace`，System/Office/Computer
+> 工具位于 `../VelarOS-Capabilities`；
 > `@velaros-ai/browser-tools` 位于 browser 仓
 > `../VelarOS-Browser/packages/browser-tools`；Memory / Knowledge 工具位于
 > `../VelarOS-Memory/packages/{memory,knowledge}`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
@@ -12,7 +13,7 @@
 - Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent-runtime/src/tool-library/**`
 - 通用工具策略：`packages/agent-runtime/src/tools/**`
 - Browser 工具：`packages/browser-tools/src/**`
-- Workspace 工具实体：`packages/workspace-agent-tools/src/**`（产品壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
+- Workspace 工具实体：`@velaros-ai/workspace/agent`（产品壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
 - System 工具：`packages/system-tools/src/**`
 - Memory 工具：`../VelarOS-Memory/packages/memory/src/tools/memory/**`
 - Knowledge 工具：`../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**`

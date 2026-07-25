@@ -6,7 +6,7 @@ import {
   ideRefactorTools,
   workspaceKernelTools,
   wsTool,
-} from '@velaros-ai/workspace-agent-tools'
+} from '@velaros-ai/workspace/agent'
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 

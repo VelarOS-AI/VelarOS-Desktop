@@ -3,7 +3,7 @@
  */
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { codingAnalysisTools, defineWorkspaceVelaTool } from '@velaros-ai/workspace-agent-tools'
+import { codingAnalysisTools, defineWorkspaceVelaTool } from '@velaros-ai/workspace/agent'
 import { z } from 'zod'
 
 import { codeIntelligenceService } from '../../../codeIntelligence/Runtime'

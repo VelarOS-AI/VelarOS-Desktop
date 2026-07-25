@@ -14,7 +14,8 @@ Workspace 或设备能力混在同一“Kernel 簇”的拆分草案均由本文
 | 私有仓库 | 发布包 / 产品 | 职责 |
 | --- | --- | --- |
 | **VelarOS-Kernel** | `@velaros-ai/core`、`agent-protocol`、`agent-runtime`、`kernel-protocol`、`kernel-sdk`、`kernel-host`、`kernel-service` | Core 契约与共享原语、Agent loop/context/tool execution，以及通用 module host/service |
-| **VelarOS-Capabilities** | `@velaros-ai/workspace`、`workspace-agent-tools`、`computer-runtime`、`computer-tools`、`system-tools`、`office-tools`、`cli` | 可注入的工作区与设备能力；每个包可独立构建、测试和发布 |
+| **VelarOS-Workspace** | `@velaros-ai/workspace` | 工作区事务、文件/搜索/patch、插件、CLI，以及可选的 `/agent` 适配子路径；仓库只发布这一个包 |
+| **VelarOS-Capabilities** | `computer-runtime`、`computer-tools`、`system-tools`、`office-tools`、`cli` | 可注入的设备与系统能力；CLI 通过发布版本消费 Workspace |
 | **VelarOS-Model** | `@velaros-ai/model-runtime` | Provider、模型目录、请求策略与 Model capability adapter |
 | **VelarOS-Browser** | Browser runtime/core/tools/composition | 浏览器能力与宿主适配 |
 | **VelarOS-Memory** | Memory、Knowledge、Kernel adapter | 长期记忆、知识索引与注入适配 |
@@ -49,19 +50,17 @@ Kernel 必须满足：
 
 ## Workspace 独立包
 
-Workspace 是 `VelarOS-Capabilities` 仓中的独立发布包，不是 Kernel 子目录，也不与 Agent
-实现合并：
+Workspace 位于独立私有仓库 `VelarOS-Workspace`，不是 Kernel 或 Capabilities 子目录，也不与
+Agent 实现合并。仓库只发布一个包：
 
 ```text
 @velaros-ai/workspace
-  └─ 文件、搜索、事务、patch、验证、MCP 与 workspace module
-
-@velaros-ai/workspace-agent-tools
-  └─ 可选 Agent 适配层；把 Workspace capability 投影为 Agent tools
+  ├─ 根导出：文件、搜索、事务、patch、验证、MCP 与 workspace module
+  └─ /agent：可选 Agent 适配；把 Workspace capability 投影为 Agent tools
 ```
 
-`@velaros-ai/workspace` 不依赖 `agent-runtime`。只有可选的
-`workspace-agent-tools` 消费 Agent port，因此 Workspace 可被非 Agent 产品独立使用。
+`agent-runtime` 是 `@velaros-ai/workspace` 的可选 peer；只有导入 `/agent` 的宿主需要它。
+因此非 Agent 产品仍可独立使用 Workspace 主能力，同时不再维护第二个 Workspace 包。
 
 ## 依赖方向
 
