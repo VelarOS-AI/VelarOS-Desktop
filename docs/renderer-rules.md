@@ -43,7 +43,7 @@
 
 ## 企业级分层
 
-以下「根目录只保留入口 / 子目录按职责归档」等是 **团队协作约定**，便于导航与 code review；**`check:architecture` 不强制** 你必须把某个文件放进某层子目录。脚本仍会 enforced：导入边界、preload 使用边界、业务组件 catalog、settings / component-library 规则、**整树样式主文件名唯一**、token 作用域等（以脚本输出为准）。
+以下「根目录只保留入口 / 子目录按职责归档」等是 **团队协作约定**，便于导航与 code review；**`check:architecture` 不强制** 你必须把某个文件放进某层子目录。脚本仍会 enforced：导入边界、preload 使用边界、业务组件 catalog、settings 规则、**整树样式主文件名唯一**、token 作用域等（以脚本输出为准）。
 
 - 页面只做路由、页面级组合和少量状态注入；长期业务逻辑必须收敛到 `features/**`、业务 hook 或业务组件
 - **页面导入**：若 `features/<feature>/index.ts` 或 `components/<layer>/index.ts` 已导出所需符号，路由页优先走 barrel（`@features/chat` / `@/features/chat`、`@components/shell` 等），避免 `.../hooks/...` 深路径零散传播；启动或 chunk 边界敏感的页面 hook 以 `check:architecture` 提示的 canonical import 为准
@@ -56,32 +56,23 @@
 - `hooks/settings/**` 不得反向导入 `components/settings/**`；共享类型和展示模型放在 `components/business/<domain>` 或 hook-local helper 中
 - 单 feature 内部组件优先留在 `features/<feature>` 或现有 feature 目录；确认跨页面复用后再晋升到 `components/business/**`
 - `features/devWorkbench` 和 `features/workbench` 根目录只保留页面入口和 `index.ts`；内部组件、hooks、models、dev-workbench helper 和类型必须进入对应子目录
-- `features/chat` 根目录只保留 `index.ts` 和说明文档；`features/componentLibrary` 根目录只保留页面入口和 `index.ts`
+- `features/chat` 根目录只保留 `index.ts` 和说明文档
 - `components/chat/conversation` 和 `components/chat/browser` 根目录不放具体实现；conversation 按 layout/cards/bubbles/actions/files/markdown/tools/models 分组，browser 按 chrome/panels/workspace 分组
 - `components/business/**`、`components/ui/**` 和长期 feature 目录必须提供 `index.ts` 稳定出口
 - `hooks/app`、`hooks/settings`、`hooks/chat` 根目录不放具体实现；按业务域、provider、runtime 或页面相邻职责进入子目录
 - `utils/**` 必须按职责分目录，例如 `utils/chat/**`、`utils/tool/**`、`utils/browser/**`、`utils/workspace/**`、`utils/model/**`；不要把新的 renderer helper 继续堆回 `utils/` 根目录
 - 业务组件 props 必须表达 UI 意图和业务状态，不把 IPC 字段、后端临时字段或内部 class 组合原样暴露给页面
 - 页面和业务组件之间优先传 view model；不要让页面直接绑定不稳定 shared DTO 的深层字段
-- 登记为 `active` 的业务组件必须落在 `components/business/<domain>`，并提供按 catalog id 推导的组件文件、domain `index.ts` 出口、`readme.md`、根 `components/business/index.ts` 出口和组件库示例
+- 登记为 `active` 的业务组件必须落在 `components/business/<domain>`，并提供按 catalog id 推导的组件文件、domain `index.ts` 出口、`readme.md` 和根 `components/business/index.ts` 出口
 
-## 组件库与可见性
+## 组件目录与可见性
 
-- dev-only 组件库页面位于 `/component-library`，用于展示基础组件、业务组件、视觉域、token 和交互状态；该入口必须保持 fixture-only，不接真实业务写入
-- 单独浏览组件库使用 `bun run --cwd ../VelarOS-UI/packages/ui dev`；该命令归属 `@velaros-ai/ui` package（已随拆仓迁出至
-  ui 仓 `../VelarOS-UI/packages/ui`），只启动 browser-only renderer server，不启动 Electron 主窗口
-- 组件库应保持单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；正文顺序为导入 → 适用场景 → 推荐用法（与真实源码路径一致的片段 + 实时预览；业务夹具同列）→ 通用用法（**仅**收录与推荐不重复的扩展；无内容则隐藏该节）→ Props/API，不把全部组件的统计、状态 badge 或契约表堆在同一页面
-- 组件库页面框架文案必须接入 i18n；fixture 内部样例文案可以保留为开发样例数据，只有晋升为正式用户可见组件文案时才必须本地化
-- 组件库必须支持无 Electron preload 的普通浏览器预览；该 preview 只能挂组件库所需 provider，不加载 ChatProvider/AppRuntime 或真实 IPC runtime
-- 新增长期 `components/ui/**` 或 `components/business/**` 组件时，必须补组件库示例或登记待补项
-- Feature-local 展示 contract 可以进入组件库 `Feature` 层，但不因此晋升为 `components/business/**`
-- 组件库示例只使用 fixture，不直接调用真实 IPC 或修改真实用户数据
-- 组件库 fixture 文件不得直接调用 preload IPC 或 `window.open`
-- 每个长期业务组件必须说明适用场景、禁止用法、关键 props、状态语义和所属视觉域
-- `bun run scripts:run check:architecture` 会检查业务组件 catalog 条目是否有组件库示例；`active` 条目还会检查组件文件、domain 出口、根公开出口和 README
-- `bun run scripts:run check:architecture` 会检查 component-library fixture 文件不直接调用 preload IPC 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
+- 完整组件目录已迁至 sibling `../VelarOS-UI`，Desktop 不再维护平行页面、fixture 或生成结果
+- 单独浏览组件目录使用 `bun run --cwd ../VelarOS-UI dev`，默认地址为 `http://127.0.0.1:5173/`
+- 新增长期共享 UI 能力时，在 UI 仓补公开出口、示例、适用/禁止场景与 Props/API；Desktop 只保留宿主组合与运行时接线
+- `bun run scripts:run check:architecture` 继续检查 `active` 业务 catalog 条目的组件文件、domain 出口、根公开出口和 README
 - `bun run scripts:run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
-- 组件能力不能只隐藏在源码里；如果一个组件需要别人复用，就必须有公开出口和可读示例
+- 跨产品复用的组件能力不能只隐藏在 Desktop 源码里；应迁入 UI 仓并提供公开出口和可读示例
 
 ## 视觉域与 token
 
@@ -90,7 +81,7 @@
 - 主窗口组件不得依赖 `--workbench-*`
 - Workbench 可以复用 `components/ui/**`，但紧凑密度和 IDE 风格必须通过父级 scope、组件 variant 或明确 token 实现，不在 TSX 中散写特殊样式
 - 新增全局 token 必须放在 **`packages/ui/src/styles/tokens/design-tokens.css`**（`:root`）；新增视觉域 token 放在对应根节点 scope
-- `bun run scripts:run check:architecture` 会检查 renderer 中使用的 `--ui-*` 是否已在 `index.css` 声明，并阻止非 workbench / component-library 文件消费 `--workbench-*`
+- `bun run scripts:run check:architecture` 会检查 renderer 中使用的 `--ui-*` 是否已在 `index.css` 声明，并阻止非 workbench 文件消费 `--workbench-*`
 - token 命名使用语义和用途，不使用无上下文的颜色编号或临时名称
 - 大范围替换 token 前先查引用范围；废弃 token 必须小步迁移，不一次性扫全仓造成无关视觉漂移
 

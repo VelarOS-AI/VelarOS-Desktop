@@ -54,7 +54,7 @@ pages
 - `styles/**`：CSS Module，按 `ui`、`components/<layer>/<domain>`、`features/<feature>`、`pages` 归档；全局 token 来自 `index.css`，视觉域 token 来自对应 scope。跨页面业务组件样式留在 `styles/components/business/<domain>/**`，不从 shell/debug/chat 上层样式复用。
 - `features/devWorkbench/**` 当前根目录保留页面 presentation/model context 和运行/验证账本装配 helper；hooks 在 `hooks/**`，dev-workbench prompt/model helper 在 `devWorkbench/**`，页面辅助模型在 `models/**`。运行/验证账本侧栏由 `components/RunVerificationSidePane.tsx` 渲染，账本数据由 `hooks/useDevWorkbenchLedger.ts` 与 `devWorkbench/devWorkbenchVerification.ts` 派生；外部 supervisor / AI Manager 控制面已整体清退，renderer 仅保留聊天全能力加上轻量运行/验证账本，外部 Agent 控制改走 `velaros agent/quality` CLI 与 `.velaros/` 制品。跨 Workbench 与 Dev Workbench 共用的项目路线、文档同步和验证基线提示放在 `utils/devWorkbench/**`。
 - `features/codeViewer/**`：聊天页轻量代码查看侧边栏——文件树 + 只读 CodeMirror 代码视图 + 轻量 diff 面 + 选项卡条 + **预览渲染器拓展面**；只消费 `Workspace_ProjectListDirectory/ReadFile/SearchEntries/SearchContent` 与 workspace git 摘要，禁止 import `@velaros-ai/workbench`。完整 IDE 位于 sibling 仓 `../VelarOS-Workbench`。预览拓展面 = `codeViewerPreviewRegistry.ts` 静态注册表（ToolRenderRegistry 同款先例,按扩展名/mediaType 匹配注册 pane 渲染器）+ `CodeViewerPreviewPane.tsx` 托管（Suspense + 错误边界 + maxBytes 门）；查看器内核只认注册表不认具体格式,未命中走既有降级链（文本 → 二进制提示）,命中后失败/超大降级「系统默认应用打开」（System_OpenPath）。首个注册器 = **office 内嵌预览**（`renderers/officePreviewRenderer.tsx`,docx/xlsx/pptx,lazy 引 `@file-viewer/*` 中立包独立分 chunk;字节走 System_ReadLocalAttachmentFile,desktop 装配点 = 两个 workspace stage 模块顶层 `registerDesktopCodeViewerPreviewRenderers()`）;未来 pdf/notebook 等预览器同面追加,其他宿主可不装或另装。
-- `features/chat/**` 根目录只保留 `index.ts` 和说明文档，surface 在 `surfaces/**`，页面级 composer 接线在 `hooks/**`；Chat debug pane 的 context diagnostics / governance IPC 接线在 `hooks/useChatDebugPaneModel.ts`；`features/componentLibrary/**` 根目录只保留页面入口和出口，示例、注册表、模型分别在 `examples/**`、`registry/**`、`models/**`。
+- `features/chat/**` 根目录只保留 `index.ts` 和说明文档，surface 在 `surfaces/**`，页面级 composer 接线在 `hooks/**`；Chat debug pane 的 context diagnostics / governance IPC 接线在 `hooks/useChatDebugPaneModel.ts`。
 - 账号入口由 `components/shell/sidebar/SidebarAccountMenu.tsx` 提供；账户资料与权益集中在 `pages/ProfilePage.tsx`，Token 用量、费用估算、Velar Credits 余额和充值记录集中在 `pages/TokenUsagePage.tsx`。`runtime/account/CloudAccountContext.tsx` 是 main/preload 账号桥的 renderer 边界；开发预览仅在 `?accountPreview=active` 且 `import.meta.env.DEV` 时启用，生产缺少 bridge 时不得伪造已购套餐。
 - `hooks/app/**`、`hooks/settings/**`、`hooks/chat/**` 根目录不放具体实现，按 provider/navigation/preferences/result、settings domain、chat browser/composer/conversation/messages/bridges/runtime 等职责分组。
 - `pages/ChatPage.tsx` 继续削薄为 chat/browser surface 装配层，并通过 `features/chat` 公开出口消费长期 surface；browser layout chrome 状态已进入 `hooks/chat/browser/useChatPageChromeState.ts`；browser page stage IPC/view model 已进入 `hooks/chat/browser/useBrowserPageStage.ts`；browser workspace stage/view model 已进入 `hooks/chat/browser/useChatBrowserWorkspaceSurface.ts`；conversation state、scroll key 和 live trace summary 已进入 `hooks/chat/conversation/useChatConversationViewModel.ts`；conversation lazy/landing surface 已进入 `features/chat/surfaces/ChatConversationSurface.tsx`；composer + conversation pane 组合已进入 `features/chat/surfaces/ChatSessionPaneSurface.tsx`；browser stage/header/linked pane/popout 与 ChatWindow overlay 组合已进入 `features/chat/surfaces/ChatBrowserStageSurface.tsx`；composer draft state / selector view model / submit action 已进入 `hooks/chat/composer/useChatComposerDraftState.ts`、`useChatComposerOptions.ts` 和 `useChatComposerSubmission.ts`；composer queue 已进入 `hooks/chat/composer/useQueuedComposerDrafts.ts`；composer 麦克风系统设置 action 已进入 `hooks/chat/composer/useChatMicrophoneSettingsAction.ts`；preflight toast 已进入 `useChatPreflightNoticeToast.ts`；widget prompt / prompt feature 事件桥接已进入 `hooks/chat/bridges/useWidgetPromptBridge.ts` 和 `hooks/chat/bridges/usePromptFeaturesEnabledBridge.ts`；受控浏览器通过 `@velaros-ai/browser-composition`（`runtime/browser/DesktopBrowserProductRuntimeProvider`）接入 Desktop（workbench 草稿移交桥已随内嵌 workbench 摘除退场）；ChatPage composer 控件协议、队列发送、预检发送接线已进入 `features/chat/hooks/useChatPageComposerSurface.ts`；browser linked chat side/popout UI 已进入 `components/chat/browser/panels/BrowserLinkedChatPanels.tsx`。
@@ -68,18 +68,13 @@ pages
 - 两个视觉域可以在密度、圆角、选中态和工具栏高度上不同，但不得互相引用对方的专属 token。
 - sibling Workbench 复用基础 UI 组件时，通过 scope、density 或 tone 适配，不复制一套行为不一致的控件。
 
-## 组件库方向
+## 组件目录边界
 
-- 当前 dev-only 组件库页面为 `/component-library`，单组件文档的阅读顺序为：**导入方式** → **适用场景** → **推荐用法**（与仓库内真实文件一致的路径化代码片段 + 实时预览；业务夹具同列）→ **通用用法**（仅在与推荐**不重复**时展示；可缺省）→ **Props / API**。
-- 设置页 Tabs 外壳抽至 `components/settings/layout/SettingsTabsFrame.tsx`（`styles/components/settings/SettingsTabsFrame.module.css`），`SettingsPage` 只做分区数据与 `TabsContent` 装配；组件库 Tabs 条目引用同一实现，避免平行维护一套「演示用」布局。
-- 单独浏览组件库时运行 `bun run --cwd ../VelarOS-UI/packages/ui dev`（`@velaros-ai/ui` 已随拆仓迁出至 ui 仓
-  `../VelarOS-UI/packages/ui`）；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，
-  不会拉起 Electron，自动化验证可使用 `bun run --cwd ../VelarOS-UI/packages/ui dev -- --no-open`。
-- 组件库当前包含 `Chat Conversation` feature-local section，用 fixture 展示消息气泡、runtime notice、加载骨架和 browser linked chat pane；示例不得接真实 session、open/reveal 路径、popout window 或系统安装动作。
-- 组件库示例使用 fixtures，不接真实 IPC。
-- 组件库 `Business` 层只放跨页面公开业务组件；`Feature` 层用于展示仍归属单一 feature 的稳定 surface / 状态 contract。
-- 新增长期组件需要提供公开出口、示例状态和使用说明。
-- 登记为 active 的业务组件必须有组件文件、domain README、domain 出口、根业务组件出口和组件库示例。
+- 完整组件目录、registry、fixtures、Props/API 生成与文档同步门由 `../VelarOS-UI` 唯一维护。
+- 运行 `bun run --cwd ../VelarOS-UI dev` 可在 `http://127.0.0.1:5173/` 浏览，不会拉起 Electron。
+- Desktop 不包含组件目录路由或预览 runtime，只负责消费发布包并装配宿主能力。
+- 新增长期共享组件需要在 UI 仓提供公开出口、示例状态和使用说明。
+- 登记为 active 的 Desktop 业务组件必须有组件文件、domain README、domain 出口和根业务组件出口。
 - 业务组件不得依赖 chat/debug/settings/shell 上层组件；上层 surface 消费业务组件，而不是业务库反向消费上层 surface。
 - 业务组件优先沉淀 session、workspace、git、system settings、tool settings、tool result、model settings、skill settings、memory、editor 等跨页面语义。
 - Settings surface 当前按 `components/settings/** -> hooks/settings/** -> components/business/**` 收口；settings 组件不直接读 app/chat context，也不直接调用 preload。

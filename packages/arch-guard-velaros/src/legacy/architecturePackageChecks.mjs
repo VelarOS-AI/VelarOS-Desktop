@@ -74,7 +74,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   [
     // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Browser,kernel 防线归 VelarOS-Kernel。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   [

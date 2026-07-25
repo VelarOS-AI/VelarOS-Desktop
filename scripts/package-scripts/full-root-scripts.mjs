@@ -44,24 +44,18 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
-  ['component-library:api', 'node scripts/component-library/generateComponentApi.mjs'],
-  ['component-library:docs', 'node scripts/checks/componentLibraryDocsFreshness.mjs'],
-  [
-    'component-library:verify',
-    'node scripts/component-library/generateComponentApi.mjs && node scripts/checks/componentLibraryDocsFreshness.mjs',
-  ],
   [
     // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 VelarOS-Browser 仓
-    // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)。
+    // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
+    // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:memory-anchors && node scripts/package-scripts/run.mjs check:memory-storage && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:memory-anchors && node scripts/package-scripts/run.mjs check:memory-storage && bun run lint && bun run typecheck',
   ],
   [
-    // workspace preflight 已随 kernel 簇拆至 sibling 仓 VelarOS-Kernel(2026-07-24 K2),该仓自持门禁。
+    // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
-  ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   [
     'check:architecture',

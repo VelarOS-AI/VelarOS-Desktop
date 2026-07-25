@@ -11,7 +11,6 @@ const Specifiers = new Set(['@velaros-ai/core/extensions', '@shared/extensions']
 const AllowlistedCanonicalPath = new Set([
   'apps/desktop/src/main/index.ts',
   'apps/desktop/src/renderer/src/main.tsx',
-  'apps/desktop/src/renderer/src/main.component-library.tsx',
   'apps/desktop/src/shared/extensions.ts',
 ])
 

@@ -150,19 +150,10 @@ features
 - 组件 props 必须表达用户意图，不暴露内部 class 组合、IPC 字段或临时后端字段。
 - `active` 业务组件必须有 domain README、domain 出口、根业务组件出口和组件库示例。
 
-### 组件库页面
+### 组件目录
 
-建议新增一个 dev-only 页面：
-
-```text
-/component-library
-  基础组件
-  业务组件
-  Feature 组件
-  视觉域
-  Token
-  交互状态
-```
+该阶段产出的页面、registry 与 fixtures 已在拆仓时迁入 `../VelarOS-UI/playground`；
+Desktop 不再保留 `/component-library` 路由或平行实现。
 
 页面要求：
 
@@ -251,11 +242,11 @@ renderer 重构时按下面顺序放置逻辑：
 
 ### 阶段 1：组件库骨架
 
-- 新增 dev-only 组件库页面。
-- 新增组件库 registry 和 fixtures。
+- 在 UI 仓维护独立组件目录页面。
+- 在 UI 仓维护 registry 和 fixtures。
 - 先纳入 `components/ui` 的基础组件。
 - 建立示例状态规范。
-- 当前已落地 `/component-library` dev-only 页面、registry、基础 UI 示例、Chat Conversation feature-local 示例和 layer/search 过滤；组件库已升级为 Ant Design 式单组件文档结构，包含左侧分组/组件目录、中间全宽单组件文档、Examples demo card、Props/API 表和导入方式；可通过普通浏览器访问 `/#/component-library` 做 no-preload preview，避免业务组件库只能在 Electron 黑盒里检查。
+- 当前完整目录已迁至 `../VelarOS-UI/playground`，包含左侧分组/组件目录、中间全宽单组件文档、Examples demo card、Props/API 表和导入方式；可通过 `bun run --cwd ../VelarOS-UI dev` 做 no-preload preview。
 - 当前组件库层级已区分 `Business` 与 `Feature`：前者是跨页面公开业务组件，后者是 feature 内可见 contract 示例。
 
 验收：
@@ -313,11 +304,10 @@ renderer 重构时按下面顺序放置逻辑：
 
 - 禁止 page 直接深层导入 feature 私有文件。
 - 已检查 `components/business/**` 不直接调用 preload，且不反向依赖 chat/debug/settings/shell 上层组件。
-- 已检查业务组件 catalog 条目必须有组件库示例，`active` 条目必须具备组件文件、domain 出口、根公开出口和 README。
+- 已检查 `active` 业务组件 catalog 条目必须具备组件文件、domain 出口、根公开出口和 README；组件示例门由 UI 仓自持。
 - 已检查 renderer 使用的 `--ui-*` 必须先在 `index.css` 声明。
-- 已检查 workbench token 不在非 workbench / component-library 文件中使用。
+- 已检查 workbench token 不在非 workbench 文件中使用。
 - 已检查 settings 组件保持 render-only：不直接调用 preload、不直接读 app/chat context、不承载 React 状态/effect/view model 组装；`hooks/settings/**` 不得反向依赖 `components/settings/**`。
-- 已检查 component-library fixture 文件不得直接调用 preload IPC 或 `window.open`。
 - 已检查 `components/chat/**` 不直接调用 preload，chat side effects 进入 `hooks/chat/**` 或 `features/chat/**`。
 - 已检查 ChatPage / WorkbenchPage 优先从 feature 公开出口导入，避免页面重新深层绑定 feature 私有组件和 hooks。
 - 已检查 ChatPage 不直接导入 `components/chat/**` 或 browser/window/conversation 低层 surface，避免页面重新变胖。

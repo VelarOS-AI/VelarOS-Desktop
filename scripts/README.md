@@ -8,7 +8,6 @@
 | -------------------- | ------------------------------------------------------------ |
 | `build/`             | 构建、打包、vendor 生成和 package dist 辅助脚本。            |
 | `checks/`            | 不属于 `@velaros/arch-guard` 的轻量仓库检查。                |
-| `component-library/` | 组件库生成和维护脚本。                                       |
 | `context/`           | context attention replay / benchmark 命令。                  |
 | `dev/`               | 本地 Electron、Vite、启动分析和 dev smoke runner。           |
 | `maintenance/`       | 清理、本机进程监控和低频维护工具。                           |

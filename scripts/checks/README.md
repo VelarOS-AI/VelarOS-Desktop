@@ -6,7 +6,6 @@
 
 | 脚本                                | 用途                                                                                                                                               |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `componentLibraryDocsFreshness.mjs` | 组件库公开组件变更后，校验 README/API/示例文档是否同步刷新。由 `bun run scripts:run component-library:docs` 调用。                                 |
 | `migrations.mjs`                    | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run scripts:run check:migrations` 调用。                                                     |
 | `scriptPurposeComments.mjs`         | 校验 `scripts` 下的 `.mjs` 或 `.js` 是否符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。由 `bun run scripts:run check:scripts` 调用。 |
 
