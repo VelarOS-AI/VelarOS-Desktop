@@ -111,7 +111,7 @@
     "@velaros-ai/browser-core": "^0.2.0",
     "@velaros-ai/browser-runtime": "^0.2.0",
     "@velaros-ai/browser-tools": "^0.2.0",
-    "@velaros-ai/cli": "^0.2.2",
+    "@velaros-ai/cli": "^0.2.3",
     "@velaros-ai/computer-runtime": "^0.2.2",
     "@velaros-ai/computer-tools": "^0.2.2",
     "@velaros-ai/conversation-ui": "^0.1.3",
