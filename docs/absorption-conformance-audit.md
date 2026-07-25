@@ -20,13 +20,13 @@
 |---|---|
 | 行数 | `ElectronBrowserRuntime.ts` **5450 行**（本轮 +2325） |
 | 承载的通路 | 旧：Electron WebContents 内嵌 webview；新：外部 CDP 浏览器（`externalPageSessions`） |
-| 分叉密度 | 全类 **38 处** `getExternalPageSession(sessionId)` 后 if/else 分叉（[ElectronBrowserRuntime.ts:805](../packages/browser-runtime/src/ElectronBrowserRuntime.ts)） |
+| 分叉密度 | 全类 **38 处** `getExternalPageSession(sessionId)` 后 if/else 分叉（[ElectronBrowserRuntime.ts:805](https://github.com/VelarOS-AI/VelarOS-Browser/blob/main/packages/browser-runtime/src/ElectronBrowserRuntime.ts)） |
 | 命名漂移 | 类名仍叫 `ElectronBrowserRuntime`，但已不止 Electron —— 它现在还编排外部 Chrome 进程；架构地图里登记的职责（“Electron browser session”）已与实现不符 |
 
 **问题**：两条传输语义完全不同的通路（进程内 webview vs 进程外 CDP）共享一个对象、靠 external-session 运行时分支区分，等于把“传输实现”铺满整个类体。每个方法都要记得“先取 external，再 fallback session”，漏一处就是一个静默 bug；后续任何一条通路的演进都要在 5400 行里穿行。
 
 **建议（架构调整）**：
-1. 把 `BrowserPageDriver` 抽象抬成**唯一对外契约**，让 `ElectronBrowserRuntime` 退化为“按 sessionId 取一个 driver 然后调用”的薄编排层 —— webview 与 external 各自实现 driver，runtime 不再 if/else。`BrowserPageDriver` 接口已存在（[BrowserPageDriver.ts](../packages/browser-core/src/BrowserPageDriver.ts)，随批 3 抽入 `@velaros-ai/browser-core`），webview 侧也已有 `ElectronWebContentsBrowserPageDriver`（`@velaros-ai/browser-runtime`），缺的是把 runtime 里的外部 session 分支收敛到 driver 多态。
+1. 把 `BrowserPageDriver` 抽象抬成**唯一对外契约**，让 `ElectronBrowserRuntime` 退化为“按 sessionId 取一个 driver 然后调用”的薄编排层 —— webview 与 external 各自实现 driver，runtime 不再 if/else。`BrowserPageDriver` 接口已存在（[BrowserPageDriver.ts](https://github.com/VelarOS-AI/VelarOS-Browser/blob/main/packages/browser-core/src/BrowserPageDriver.ts)，随批 3 抽入 `@velaros-ai/browser-core`），webview 侧也已有 `ElectronWebContentsBrowserPageDriver`（`@velaros-ai/browser-runtime`），缺的是把 runtime 里的外部 session 分支收敛到 driver 多态。
 2. 重命名 runtime（如 `BrowserSessionRuntime`）并同步更新 [architecture-map.md](./architecture-map.md) 职责表。
 3. 把“webview 通路 vs external 通路二选一、不得共存于同一方法”写成 arch-guard / 源级防回潮测试，防止再长回分支。
 
@@ -86,7 +86,7 @@
 
 ## K.【已处理 · P1 · 数据丢失】History 聚合预算截断绕过 ToolOutputStore
 
-原问题：[sanitize.ts](../packages/agent-runtime/src/agent/history/sanitize.ts) 的 `enforceAggregateToolResultBudget` 在聚合 tool-result 超预算时把旧结果替换为 `{__truncated:true, originalLength}`。这条路径没有 `payloadRef`，也没有 `recall_context` 取回提示，等于不可逆销毁工具输出。对比 [microCompaction.ts](../packages/agent-runtime/src/agent/history/microCompaction.ts) 已经有“压缩 + 可回取”占位。
+原问题：[sanitize.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/history/sanitize.ts) 的 `enforceAggregateToolResultBudget` 在聚合 tool-result 超预算时把旧结果替换为 `{__truncated:true, originalLength}`。这条路径没有 `payloadRef`，也没有 `recall_context` 取回提示，等于不可逆销毁工具输出。对比 [microCompaction.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/history/microCompaction.ts) 已经有“压缩 + 可回取”占位。
 
 **验收**：超预算结果必须换成带 `payloadRef` 和取回提示的占位，而非丢弃原文；防回潮测试要证明超预算截断后仍能经 `payloadRef` / `recall_context` 取回原文。
 
@@ -170,7 +170,7 @@
 
 ## L.【已处理 · P2】内核 in-memory Store 缺生命周期回收
 
-原问题：[session-lane.ts](../packages/agent-runtime/src/kernel/session-lane.ts)、[background-jobs.ts](../packages/agent-runtime/src/kernel/background-jobs.ts) 等内存 store 缺 session 级释放或终态淘汰，长生命周期桌面会话会累积状态。
+原问题：[session-lane.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/kernel/session-lane.ts)、[background-jobs.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/kernel/background-jobs.ts) 等内存 store 缺 session 级释放或终态淘汰，长生命周期桌面会话会累积状态。
 
 **验收**：session 级 store 加 `dropSession(sessionId)` 并在会话/execution 结束调用；background job 终态后按 TTL/上限淘汰；补防回潮测试覆盖释放和淘汰。
 
@@ -184,7 +184,7 @@
 
 ## M.【已处理 · P2】`KernelSessionController` 渗入产品 UI 名词
 
-原问题：[controller.ts](../packages/agent-runtime/src/kernel/controller.ts) 的 kernel 控制契约使用 `userActionCardResults`，把 renderer 产品名词带入 kernel。
+原问题：[controller.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/kernel/controller.ts) 的 kernel 控制契约使用 `userActionCardResults`，把 renderer 产品名词带入 kernel。
 
 **验收**：把 `userActionCardResults` 抽象为 UI-neutral 的 `approvalPayload`，保留兼容层；补防回潮测试防止 kernel 契约继续暴露产品 UI 名词。
 
@@ -220,7 +220,7 @@
 沿多条链做了泄漏/双源排查，以下经代码核实**无问题**，是吸收质量好的佐证：
 
 - **SubAgentDispatcher**（1704 行）：`semaphores` / `dispatchCountByExecution` / `cancelledAsyncThreads` 均有 `clearExecution` 清理路径，复合键 `executionKey/threadId` 存删一致（[:1018](../apps/desktop/src/main/agent/SubAgentDispatcher.ts)），非 god class 而是高内聚。
-- **BrowserSessionManager 监听器**：13+ 个 `webContents.on` 随 webContents 销毁而释放；`instrumentedElectronSessions` 是 `WeakSet`（[:123](../packages/browser-runtime/src/BrowserSessionManager.ts)），无 GC 钉死、无重复注册。
+- **BrowserSessionManager 监听器**：13+ 个 `webContents.on` 随 webContents 销毁而释放；`instrumentedElectronSessions` 是 `WeakSet`（[:123](https://github.com/VelarOS-AI/VelarOS-Browser/blob/main/packages/browser-runtime/src/BrowserSessionManager.ts)），无 GC 钉死、无重复注册。
 - **DB migrations**：`Migration001~005` 序号连续无缺口无重复。
 - **空 catch**：3 处全是注入沙箱 JS 的 `catch(ignore){}` 字符串与 PowerShell 串，非 TS 吞错。
 - **`as any` / `@ts-expect-error` 密度**：低，且集中在各包 `cli.ts`（调试入口），主链路干净。

@@ -1,40 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 
 import { defineCheck } from '@velaros/arch-guard/plugin'
 import { collectFiles } from '@velaros/arch-guard/plugin'
 import { isAbsoluteLikePath, toRelativePosix } from '@velaros/arch-guard/plugin'
-
-// kernel 簇十包已拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2），ui 簇两包拆至 VelarOS-UI、
-// browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2）。存量文档里指向 packages/<拆走包>/…
-// 的相对链接改判为「在 sibling 仓同路径存在即通过」——链接不失明（目标真被删仍会红），
-// 全量文档改写为跨仓引用留待 docs 专项批。
-const SiblingPackageDirRepos = new Map([
-  ['agent-runtime', 'VelarOS-Kernel'],
-  ['cli', 'VelarOS-Kernel'],
-  ['computer-runtime', 'VelarOS-Kernel'],
-  ['computer-tools', 'VelarOS-Kernel'],
-  ['core', 'VelarOS-Kernel'],
-  ['kernel-protocol', 'VelarOS-Kernel'],
-  ['model-runtime', 'VelarOS-Kernel'],
-  ['office-tools', 'VelarOS-Kernel'],
-  ['system-tools', 'VelarOS-Kernel'],
-  ['workspace', 'VelarOS-Kernel'],
-  ['conversation-ui', 'VelarOS-UI'],
-  ['ui', 'VelarOS-UI'],
-  ['browser-composition', 'VelarOS-Browser'],
-  ['browser-core', 'VelarOS-Browser'],
-  ['browser-runtime', 'VelarOS-Browser'],
-  ['browser-tools', 'VelarOS-Browser'],
-])
-
-function resolveKernelSiblingFallback(rootDir: string, resolved: string): string | null {
-  const rel = relative(rootDir, resolved).split('\\').join('/')
-  const match = rel.match(/^packages\/([^/]+)(\/.*)?$/)
-  const repoName = match ? SiblingPackageDirRepos.get(match[1]!) : undefined
-  if (!match || !repoName) return null
-  return resolve(rootDir, `../${repoName}/packages`, match[1]!, `.${match[2] ?? ''}`)
-}
 
 /**
  * 通用规则：Markdown 内部链接必须可解析到真实文件。
@@ -87,10 +56,6 @@ const markdownLinkIntegrity = defineCheck({
             continue
           }
           const resolved = resolve(dirname(file), targetPath)
-          const kernelSiblingTarget = existsSync(resolved)
-            ? null
-            : resolveKernelSiblingFallback(context.rootDir, resolved)
-          if (kernelSiblingTarget && existsSync(kernelSiblingTarget)) continue
           if (!existsSync(resolved)) {
             section.add({
               ruleId: 'broken-link',

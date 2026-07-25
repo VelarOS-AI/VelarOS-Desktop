@@ -29,7 +29,7 @@
 当前 agent 运行时已经具备：
 
 - 基于 ReAct 的主循环，入口在 [AgentRunner.ts](../apps/desktop/src/main/agent/AgentRunner.ts)
-- `stream/query` 两种 turn 执行路径，核心在 [TurnRunner.ts（TurnRunner / AgentTurnHelper）](../packages/agent-runtime/src/agent/TurnRunner.ts)
+- `stream/query` 两种 turn 执行路径，核心在 [TurnRunner.ts（TurnRunner / AgentTurnHelper）](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/TurnRunner.ts)
 - 长会话下的工具结果裁剪与上下文压缩
 - 历史清洗、上下文占用估算和自动 compact
 
@@ -89,8 +89,8 @@
 核心模块：
 
 - [CodingSessionTracker.ts](../apps/desktop/src/main/agent/CodingSessionTracker.ts)
-- [recall.ts](../packages/agent-runtime/src/agent/memory/recall.ts)
-- [ContextBuilder.ts](../packages/agent-runtime/src/agent/ContextBuilder.ts)
+- [recall.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/memory/recall.ts)
+- [ContextBuilder.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/ContextBuilder.ts)
 
 ### 5. 工程化底座
 
