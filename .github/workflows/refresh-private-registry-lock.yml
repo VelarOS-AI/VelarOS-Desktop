@@ -27,14 +27,14 @@ jobs:
 
       - name: Verify independent package resolution
         run: |
-          rg '"@velaros-ai/agent-runtime": \["@velaros-ai/agent-runtime@0\.3\.1"' bun.lock
-          rg '"@velaros-ai/model-runtime": \["@velaros-ai/model-runtime@0\.3\.0"' bun.lock
-          rg '"@velaros-ai/workspace-agent-tools": \["@velaros-ai/workspace-agent-tools@0\.1\.0"' bun.lock
-          if rg -n 'file:|link:|/Users/|VelarOS-(Kernel|Browser|Memory|Workbench|UI|HTML-Artifacts)' package.json bun.lock; then
+          grep -F '"@velaros-ai/agent-runtime": ["@velaros-ai/agent-runtime@0.3.1"' bun.lock
+          grep -F '"@velaros-ai/model-runtime": ["@velaros-ai/model-runtime@0.3.0"' bun.lock
+          grep -F '"@velaros-ai/workspace-agent-tools": ["@velaros-ai/workspace-agent-tools@0.1.0"' bun.lock
+          if grep -En 'file:|link:|/Users/|VelarOS-(Kernel|Browser|Memory|Workbench|UI|HTML-Artifacts)' package.json bun.lock; then
             echo "Found a local or cross-repository dependency"
             exit 1
           fi
-          if rg -n '@velaros-ai/workbench' package.json bun.lock; then
+          if grep -En '@velaros-ai/workbench' package.json bun.lock; then
             echo "Desktop must not depend on Workbench"
             exit 1
           fi
