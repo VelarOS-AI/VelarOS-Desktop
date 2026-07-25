@@ -9,14 +9,14 @@
 
 架构文档「实施前必须回答的问题」的五项（S0 委托令中的编号是速记，以下映射为准）：
 
-| 本文章节 | 内容 | 架构文档编号 |
-| --- | --- | --- |
-| §1 / §2 | canonical 序列化、双哈希公式与 domain separation | #11（前半） |
-| §3 | contentRef 随机化承诺构造 | #11（`content_commitment` 部分） |
-| §4 | 盲索引 HMAC：归属 / 归一化 / 等值边界 | #17 |
-| §5 | stable_key 身份键规则 | #4（顺带覆盖 #7 的初始 concept 稳定 key） |
-| §6 | ingest_sequence / frontier 语义 | #15 |
-| §7 | 五物理根布局命名 + keyring 代际文件骨架 | #6（命名 / 创建 / 清理面；#16 的加密选型不在本文裁决） |
+| 本文章节 | 内容                                             | 架构文档编号                                           |
+| -------- | ------------------------------------------------ | ------------------------------------------------------ |
+| §1 / §2  | canonical 序列化、双哈希公式与 domain separation | #11（前半）                                            |
+| §3       | contentRef 随机化承诺构造                        | #11（`content_commitment` 部分）                       |
+| §4       | 盲索引 HMAC：归属 / 归一化 / 等值边界            | #17                                                    |
+| §5       | stable_key 身份键规则                            | #4（顺带覆盖 #7 的初始 concept 稳定 key）              |
+| §6       | ingest_sequence / frontier 语义                  | #15                                                    |
+| §7       | 五物理根布局命名 + keyring 代际文件骨架          | #6（命名 / 创建 / 清理面；#16 的加密选型不在本文裁决） |
 
 不在本文冻结的相邻项：#12（checkpoint 间隔与降采样执行策略——但基点哈希公式在 §2.4 预冻结）、#16 静态加密实现选型（SQLCipher vs 文件级，S2 裁决）、#9 Erasure Saga 完整状态机（S6）。
 
@@ -26,14 +26,14 @@
 - **文本编码**：一切哈希 / HMAC 输入均为 UTF-8 字节；输出一律**小写 hex**。理由：hex 无大小写歧义、可直接进 SQLite 文本列排序比较，base64 的 `+/=` 在路径与 URL 场景是隐患。
 - **前缀注册表**（值的自描述版本标识，出现在列值本身）：
 
-| 前缀 | 含义 | 长度（前缀后） |
-| --- | --- | --- |
-| （无前缀） | `tree_hash` / `event_hash`（v1 已裸存 hex，v2 沿用；版本区分靠域字符串） | 64 hex |
-| `k2:` | 实体 stable_key（§5，HMAC 截断 128-bit） | 32 hex |
-| `g2:` | claim 分组键（§5.2） | 32 hex |
-| `c2:` | 内容随机化承诺（§3） | 64 hex |
-| `m2:` | 盲索引 match_key（§4） | 64 hex |
-| `f2:` | Dream input_fingerprint（§6.4） | 64 hex |
+| 前缀       | 含义                                                                     | 长度（前缀后） |
+| ---------- | ------------------------------------------------------------------------ | -------------- |
+| （无前缀） | `tree_hash` / `event_hash`（v1 已裸存 hex，v2 沿用；版本区分靠域字符串） | 64 hex         |
+| `k2:`      | 实体 stable_key（§5，HMAC 截断 128-bit）                                 | 32 hex         |
+| `g2:`      | claim 分组键（§5.2）                                                     | 32 hex         |
+| `c2:`      | 内容随机化承诺（§3）                                                     | 64 hex         |
+| `m2:`      | 盲索引 match_key（§4）                                                   | 64 hex         |
+| `f2:`      | Dream input_fingerprint（§6.4）                                          | 64 hex         |
 
 - **域字符串注册表**（domain separation；全部以 `.v2` 结尾，规范升版整体推进）：
   - `velaros.memory.tree-state.v2`（§2.1）
@@ -77,12 +77,12 @@
 
 ### §1.4 与 v0 草案差异表（本次同批修正代码）
 
-| # | v0 草案行为 | 冻结终稿 | 动因 |
-| --- | --- | --- | --- |
-| D1 | 节点排序用 `localeCompare`（`hashTreeStateV2` / `toSortedNodes`） | UTF-16 码元序（`compareCodeUnit`） | locale 漂移 = 跨机器异哈希，实测级隐患 |
-| D2 | 值域宽松：`Date`→`{}`、数组内 `undefined`→`null`、`bigint` 裸抛 `TypeError` | §1.1 值域收紧，一律 `VALIDATION` 拒绝 | 静默转换是哈希毒药；错误要可分类 |
-| D3 | 创世 `previousEventHash` 未定义（v1 用 `''`） | 64 个 `'0'` 哨兵 `TreeDiffGenesisEventHashV2` | 定宽可加 NOT NULL+长度约束；空串是 falsy 脚枪 |
-| D4 | `event_hash` 只覆盖 `{prev, version, ops}` | 纳入 `baseVersion` 与 `identityChange`（缺省恒 `null`） | 事件自证完整，不再依赖结构旁路校验；S3 落 identity payload 免二次冻结 |
+| #   | v0 草案行为                                                                 | 冻结终稿                                                | 动因                                                                  |
+| --- | --------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- |
+| D1  | 节点排序用 `localeCompare`（`hashTreeStateV2` / `toSortedNodes`）           | UTF-16 码元序（`compareCodeUnit`）                      | locale 漂移 = 跨机器异哈希，实测级隐患                                |
+| D2  | 值域宽松：`Date`→`{}`、数组内 `undefined`→`null`、`bigint` 裸抛 `TypeError` | §1.1 值域收紧，一律 `VALIDATION` 拒绝                   | 静默转换是哈希毒药；错误要可分类                                      |
+| D3  | 创世 `previousEventHash` 未定义（v1 用 `''`）                               | 64 个 `'0'` 哨兵 `TreeDiffGenesisEventHashV2`           | 定宽可加 NOT NULL+长度约束；空串是 falsy 脚枪                         |
+| D4  | `event_hash` 只覆盖 `{prev, version, ops}`                                  | 纳入 `baseVersion` 与 `identityChange`（缺省恒 `null`） | 事件自证完整，不再依赖结构旁路校验；S3 落 identity payload 免二次冻结 |
 
 ## §2 双哈希（#11 前半，终稿）
 
@@ -185,11 +185,11 @@ match_key          = "m2:" + hex( HMAC-SHA256(K_match(<purpose>), UTF8(normalize
 
 ### §4.2 输入归一化（三档 profile，冻结）
 
-| profile | 适用 | 规则 |
-| --- | --- | --- |
+| profile           | 适用                             | 规则                                                                                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **identity-text** | `concept-name` / `concept-alias` | `NFKC` → `toLowerCase()`（Unicode 默认折叠，**禁 `toLocaleLowerCase`**——土耳其 İ/i 级 locale 漂移）→ 连续非 `[\p{L}\p{N}+#.]` 字符折叠为单空格 U+0020 → `trim()`。与 §5.3 的 `normalizeIdentityTextV2` 同一函数（单源）。保留 `+` `#` `.` 是 P0 先例：剥掉会让 C++ / C# / C 同键错并 |
-| **path** | `scope`（workspace root） | `NFC`（macOS 文件系统 NFD 与用户输入 NFC 必须会合）→ 去除单个尾随路径分隔符 → **不做大小写折叠**（大小写敏感文件系统上折叠 = 错误归并）→ **不做 NFKC**（兼容折叠会改写真实路径字符） |
-| **origin** | `scope`（site origin） | WHATWG `new URL(input).origin`（scheme/host 小写、默认端口省略、IDN punycode 由 URL 标准承担）；opaque origin（`"null"`）拒绝 |
+| **path**          | `scope`（workspace root）        | `NFC`（macOS 文件系统 NFD 与用户输入 NFC 必须会合）→ 去除单个尾随路径分隔符 → **不做大小写折叠**（大小写敏感文件系统上折叠 = 错误归并）→ **不做 NFKC**（兼容折叠会改写真实路径字符）                                                                                                 |
+| **origin**        | `scope`（site origin）           | WHATWG `new URL(input).origin`（scheme/host 小写、默认端口省略、IDN punycode 由 URL 标准承担）；opaque origin（`"null"`）拒绝                                                                                                                                                        |
 
 - `source-ref`（URL 等外部标识）：WHATWG URL 解析 → 去 fragment → 标准序列化；不做进一步折叠（query 语义保留）。
 - **`scope` purpose 的 HMAC 输入 = `canonical(["<scope_type>", "<normalized_value>"])`**（§1 canonical 的字符串数组形）。理由：workspace 路径与 site origin 的等值类必须隔离，且 canonical 数组无分隔符注入歧义。其余 purpose 输入 = 归一化字符串本身。
@@ -201,6 +201,8 @@ match_key          = "m2:" + hex( HMAC-SHA256(K_match(<purpose>), UTF8(normalize
 
 - **只支持等值**：SQL 对 ② 类列只允许 `=` 与 `IN`。**无前缀、无范围、无 LIKE、无子串**——HMAC 全值哈希在结构上使其不可能，规范在语义上同时禁止（防止实现者退化成"明文影子列"绕道）。S2 将此做成 check 链锁（② 类列的 SQL 使用面机械审计）。
 - 等值 = **归一化后等值**：大小写 / 标点差异视为同一等值类是身份归并的刻意语义，不是精度损失。
+
+**证明义务兑现（WS3-S2）**：`AuthoritySchema.ts` / `AuthorityDatabase.ts` 已落独立 `authority.sqlite3` 的 package-owned schema、身份校验和 append-only open/migrate；旧 Desktop 主库不逐行转换、不双写、不建兼容 view。`authority-v2-probe.ts` 机械验证禁止明文列、正文不进入 authority/WAL/blob 明文、盲索引只允许 `=` / `IN`、`stable_key` 无前缀语义、失败迁移零半表与未知/未来库 fail-closed；由 `check:memory-authority` 编入根 `bun run check`。
 
 ### §4.4 轮换与失效
 
@@ -227,11 +229,11 @@ stable_key  = "k2:" + hex( HMAC-SHA256(
 
 ### §5.2 身份段配方（吸收 P0 教训，冻结）
 
-| 实体 | identity_segments |
-| --- | --- |
-| concept | `["concept", conceptType, scopeType, scopeId, normalizeIdentityTextV2(discriminator)]` |
-| episode | `["episode", scopeType, scopeId, conceptStableKey, episodeRoot, normalizeIdentityTextV2(phase)]` |
-| claim | `["claim", conceptStableKey, predicate, topicSegment, sha256hex(UTF8(normalizeIdentityTextV2(content)))]` |
+| 实体    | identity_segments                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------------- |
+| concept | `["concept", conceptType, scopeType, scopeId, normalizeIdentityTextV2(discriminator)]`                    |
+| episode | `["episode", scopeType, scopeId, conceptStableKey, episodeRoot, normalizeIdentityTextV2(phase)]`          |
+| claim   | `["claim", conceptStableKey, predicate, topicSegment, sha256hex(UTF8(normalizeIdentityTextV2(content)))]` |
 
 - **episode 段含 `conceptStableKey` 是 P0 修复的规范化**：一个 episode 永远只归属其主概念；缺它则同会话同 phase 不同概念的证据撞键 → 主概念被 upsert 顶掉 → 树投影悬空父节点 → Dream 永久卡死（真机复现过的 P0，此处升格为规范不变量）。
 - `episodeRoot` = `sessionId ‖ executionId ‖ "<scopeId>:<UTC 日桶>"` 三级回退（沿 v1 语义）。
@@ -245,7 +247,7 @@ claim_group_key = "g2:" + hex( HMAC-SHA256(K_identity,
                     UTF8(canonical(["claim-group", conceptStableKey, predicate, topicSegment])) ) )[0:32]
 ```
 
-  竞争 claim 检索 = `claim_group_key` 等值查询。**stable_key 是不透明 token，禁止任何前缀 / 子串语义**（规范级禁令，S2 check 锁候选）。
+竞争 claim 检索 = `claim_group_key` 等值查询。**stable_key 是不透明 token，禁止任何前缀 / 子串语义**（规范级禁令，S2 check 锁候选）。
 
 ### §5.3 normalizeIdentityTextV2（单源函数，冻结）
 
@@ -259,10 +261,10 @@ NFKC → toLowerCase()（Unicode 默认，禁 toLocaleLowerCase）
 
 ### §5.4 树节点 stableKey（diff 链层）
 
-| 节点 | stableKey |
-| --- | --- |
-| 根 | `"root"` |
-| 主干 | `"trunk:" + <identityEpochId>` |
+| 节点     | stableKey                                                      |
+| -------- | -------------------------------------------------------------- |
+| 根       | `"root"`                                                       |
+| 主干     | `"trunk:" + <identityEpochId>`                                 |
 | 实体节点 | `<subjectType> + ":" + <实体 stable_key>`（如 `concept:k2:…`） |
 
 - 实体 stable_key 已是不透明 ASCII token，`:` 拼接无注入面（左侧是受控枚举字面量）。
@@ -273,6 +275,7 @@ NFKC → toLowerCase()（Unicode 默认，禁 toLocaleLowerCase）
 > **「C 案」定义框（批 A minor⑦——原为跨 docs 悬空标签，此处补齐权威定义）**
 >
 > **C 案 = 旧库退役时从权威层 Evidence 重放重灌**，**不是** v1 schema 的逐行数据转换。与架构 clean-break（[memory-tree-product-architecture.md](./memory-tree-product-architecture.md) §「全新 schema 策略」/ 首章"不做 shadow read、双写、旧表数据转换或兼容 adapter"）的接缝写明：**clean break 禁的是 schema 级转换**（旧表结构映射到新表、只读兼容 view、逐行回填）；**C 案走的是重新采集语义**（把旧库权威层的 Evidence 当作事实来源，经新链**重放重灌**，全部 stable_key 从头计算）——二者不冲突，前者禁"搬旧表结构"，后者只"重放旧事实"。三档已拍板，照录：
+>
 > - **C1 = Evidence 重灌**：从权威层 Evidence 重放，经新键规则（§5.2/§5.3/`K_identity`）从头计算全部 stable_key；活证据重算键、erased 行墓碑原样转录、携带擦除 deny-set（详见下文三条）。
 > - **C2 = 治理边车尽力重放 + 残余已知损耗**：治理态（deny-set、privacy generation、eligibility）best-effort 重放；不可无损重建的残余（如已 crypto-shred 内容的细粒度审计）以**已知损耗**记账，不制造虚假审计承诺（与架构远古降采样诚实边界同源）。
 > - **C3 = 旧表只读归档无限期**：旧库转**只读归档、无限期保留**；真正 `drop` 旧表**押真机验收 + 用户明示签字**双闸门，未签字不删。
@@ -351,22 +354,23 @@ input_fingerprint = "f2:" + hex( SHA256( UTF8( canonical({
 - **`blob_id` 必须随机，禁止内容寻址**：content-addressed id 是明文派生指纹（同一内容跨行同 id 即泄露等值关系），与 §3 的随机化承诺原则同源。两级 hex 分片防单目录膨胀。
 - `CURRENT` 标记文件 + rename 的原子换代协议（写新代 → fsync → 原子改写 CURRENT → 删旧代；任一步崩溃可由 CURRENT 判定生效代恢复），authority 之外的两个代际根（keyring / index）共用同一协议。理由：与架构文档 keyring 换代协议同构,一个协议两处用,不发明第二种原子性。
 - 创建：五根由包内 `open` 动词按需建目录（S2）；清理：旧开发库不迁移（架构"全新 schema 策略"既定），backup 保留策略产品层裁决，不在本规范。
+- **静态加密选型（WS3-S2，#16）**：派生 index generation 采用等价文件级 AES-256-GCM 代际信封，不采用 SQLCipher。索引只在内存构建，完整代序列化后先原子写密文信封并 fsync，再切 `CURRENT`；磁盘上禁止明文 SQLite/WAL/临时文件。每代密钥仍由 keyring `indexGenerations` 持有，旧代清理后销毁对应密钥。实现与 GCM 篡改/零明文落盘探针见 `storage/IndexGenerationStore.ts` 和 `authority-v2-probe.ts`。
 
 ### §7.2 keyring 代际文件格式骨架（S1 消费）
 
 ```jsonc
 {
-  "format": "velaros.memory.keyring.v2",     // 严格校验，未知格式拒开
+  "format": "velaros.memory.keyring.v2", // 严格校验，未知格式拒开
   "generation": 7,
   "createdAt": 1753300000000,
-  "wrappingRootId": "wr-<hex>",              // OS 安全存储中 wrapping root 的引用 id
+  "wrappingRootId": "wr-<hex>", // OS 安全存储中 wrapping root 的引用 id
   "keys": {
-    "identity":  "<wrapped>",                // K_identity（§5）——永不轮换
-    "matchRoot": "<wrapped>",                // K_match_root（§4）——永不轮换
-    "indexGenerations": { "<n>": "<wrapped>" },  // index 代际静态加密键
-    "contentDeks": { "<blob_id>": "<wrapped>" }  // per-blob DEK
+    "identity": "<wrapped>", // K_identity（§5）——永不轮换
+    "matchRoot": "<wrapped>", // K_match_root（§4）——永不轮换
+    "indexGenerations": { "<n>": "<wrapped>" }, // index 代际静态加密键
+    "contentDeks": { "<blob_id>": "<wrapped>" }, // per-blob DEK
   },
-  "integrity": "<sha256 hex of canonical(除本字段外全文)>"   // 损坏检测（非防篡改，与 §2.3 措辞一致）
+  "integrity": "<sha256 hex of canonical(除本字段外全文)>", // 损坏检测（非防篡改，与 §2.3 措辞一致）
 }
 ```
 
@@ -395,11 +399,11 @@ v2 层零接线、零落库数据，修订无迁移面。
 
 **A.1 canonical 行为向量**
 
-| 输入 | canonical 输出 |
-| --- | --- |
+| 输入                                            | canonical 输出                                |
+| ----------------------------------------------- | --------------------------------------------- |
 | `{ b: [1, {y: null, x: 'é'}], a: -0, Z: true }` | `{"Z":true,"a":0,"b":[1,{"x":"é","y":null}]}` |
-| `{ a: 1, b: undefined }` | `{"a":1}` |
-| `new Date(0)` / `10n` / `[undefined]` / `NaN` | 一律 `VALIDATION` 抛错 |
+| `{ a: 1, b: undefined }`                        | `{"a":1}`                                     |
+| `new Date(0)` / `10n` / `[undefined]` / `NaN`   | 一律 `VALIDATION` 抛错                        |
 
 （`Z` 排在 `a` 前 = 码元序而非字典序 / locale 序的可见证据；`-0` → `0`。）
 
@@ -407,23 +411,23 @@ v2 层零接线、零落库数据，修订无迁移面。
 
 固定双节点树（root + leaf），全 14 字段冻结如下；本 fixture 与探针 `treediff-v2-probe.ts` 的 `TreeDiffV2ProbeFixture` 同源。锚点 = 下列 canonical 字节的 UTF-8 `SHA256`（小写 hex），可脱离代码手工复算（对抗校验批 A 的 D1 缺口整改：原冻结只给 leaf 两字段、其余 11 字段委托给不在库的探针，无法复算）。
 
-| 字段 | root 节点 | leaf 节点 |
-| --- | --- | --- |
-| `stableKey` | `root` | `concept:k2:00ff00ff00ff00ff00ff00ff00ff00ff` |
-| `parentKey` | `null` | `root` |
-| `nodeType` | `root` | `concept` |
-| `namespace` | `root` | `concept` |
-| `subjectType` | `root` | `concept` |
-| `subjectId` | `root` | `k2:00ff00ff00ff00ff00ff00ff00ff00ff` |
-| `content.blobRef` | `null` | `0011223344556677889900aabbccddee` |
-| `content.commitment` | `c2:` + `00`×32 | `c2:` + `ab`×32 |
-| `content.redacted` | `false` | `false` |
-| `mainlineScore` | `1` | `0.5` |
-| `confidence` | `1` | `0.75` |
-| `activation` | `1` | `0.25` |
-| `firstSeenAt` | `1700000000000` | `1700000000000` |
-| `lastActiveAt` | `1700000000000` | `1700000000000` |
-| `visibilityState` | `active` | `active` |
+| 字段                 | root 节点       | leaf 节点                                     |
+| -------------------- | --------------- | --------------------------------------------- |
+| `stableKey`          | `root`          | `concept:k2:00ff00ff00ff00ff00ff00ff00ff00ff` |
+| `parentKey`          | `null`          | `root`                                        |
+| `nodeType`           | `root`          | `concept`                                     |
+| `namespace`          | `root`          | `concept`                                     |
+| `subjectType`        | `root`          | `concept`                                     |
+| `subjectId`          | `root`          | `k2:00ff00ff00ff00ff00ff00ff00ff00ff`         |
+| `content.blobRef`    | `null`          | `0011223344556677889900aabbccddee`            |
+| `content.commitment` | `c2:` + `00`×32 | `c2:` + `ab`×32                               |
+| `content.redacted`   | `false`         | `false`                                       |
+| `mainlineScore`      | `1`             | `0.5`                                         |
+| `confidence`         | `1`             | `0.75`                                        |
+| `activation`         | `1`             | `0.25`                                        |
+| `firstSeenAt`        | `1700000000000` | `1700000000000`                               |
+| `lastActiveAt`       | `1700000000000` | `1700000000000`                               |
+| `visibilityState`    | `active`        | `active`                                      |
 
 事件：`previousEventHash` = 创世哨兵（64 个 `0`），`version` 1，`baseVersion` 0，`identityChange` 缺省（恒序列化为 `null`），`ops` = `[add root, add leaf]`（保序；各 op 为 `{type:"add", before:[], after:[<节点>]}`）。
 
@@ -471,17 +475,17 @@ event_hash = db13996682f4b41248df3e3bb7b34d9cc6f3a676ce6c10b8bc58432ac89a9d1e
 
 批 A 遗留 8 条 minor/note + 1 条 §7.2 证明义务标注，逐条处置如下（均**不动** §1/§2 任何算法/字节语义，`check:memory-anchors` 46/46 保持绿）：
 
-| # | 评审条目（档） | 裁决 | 处置落点 |
-| --- | --- | --- | --- |
-| 1 | §4.2 path 大小写折叠反向（minor） | **修订**（采纳裁决方向） | §4.2 新增 S4 采集层显式约束：归一化层保持平台无关不折叠；路径进归一化前必须先经采集层 `realpath`/FS 权威大小写 canonical 化，双表示在采集层收敛，不在密码学层引入平台相关折叠 |
-| 2 | §4.2 NFKC 威胁刻画不完整（minor） | **修订**（补威胁记述，不改算法） | §4.2 新增威胁记述：NFKC 兼容折叠等值类宽于大小写/标点（`①→1`/`ﬁ→fi`/全角），外部来源可构造碰撞注入；缓解落 trust-tier 封顶而非归一化层 |
-| 3 | stable_key 等值类披露不对称（note） | **修订** | 附录 B.2 补句：`stable_key` 同样暴露 join 等值类；对非持钥者=随机代理键基线，对持钥者坍缩于 B.3 |
-| 4 | §3.3 渲染判据窄于安全判据（minor） | **修订**（采纳） | §3.3 渲染判据改以擦除状态位/deny-set 为权威（销毁只是最终态），交叉引用架构 erased deny 不变量，立为 S6 显式约束 |
-| 5 | B.4 逆放产物永不落库是调用方纪律（note） | **修订**（升格） | 附录 B.4 升格为具名不变量 INV-BR：任何持久化写路径禁止消费 backward 重放输出；S3+ 机械前提 + 断言候选 |
-| 6 | g2 前缀注册表交叉引用错（minor） | **修订** | §0 前缀注册表 `g2:` 行「§5.4」→「§5.2」（`claim_group_key` 实定义处） |
-| 7 | 「C 案」悬空标签 + clean-break 张力（minor） | **修订**（补定义框，照录已拍板三档） | §5.5 补 C 案定义框：从权威层 Evidence 重放重灌（非 schema 转换，与 clean-break 接缝写明）；C1 重灌/C2 边车尽力重放+已知损耗/C3 旧表只读归档、drop 押真机验收+用户签字 |
-| 8 | 架构 event_hash 公式漂移（note） | **修订**（加指针注，不重写正文） | 架构第 1087 行加规范权威指针注：`event_hash` 覆盖字段以 spec §2.2（§1.4 D4）为准，4 字段示意已扩 6 字段 |
-| + | §7.2 keyring「已擦 DEK 跨代际剔除/换代崩溃可恢复」断言未证明（note） | **修订并兑现** | §7.2 先将证明义务钉给 S1；现由存储实现 + 10 崩溃点 / 136 断言探针兑现，并编入 `check:memory-storage` |
+| #   | 评审条目（档）                                                       | 裁决                                 | 处置落点                                                                                                                                                                      |
+| --- | -------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | §4.2 path 大小写折叠反向（minor）                                    | **修订**（采纳裁决方向）             | §4.2 新增 S4 采集层显式约束：归一化层保持平台无关不折叠；路径进归一化前必须先经采集层 `realpath`/FS 权威大小写 canonical 化，双表示在采集层收敛，不在密码学层引入平台相关折叠 |
+| 2   | §4.2 NFKC 威胁刻画不完整（minor）                                    | **修订**（补威胁记述，不改算法）     | §4.2 新增威胁记述：NFKC 兼容折叠等值类宽于大小写/标点（`①→1`/`ﬁ→fi`/全角），外部来源可构造碰撞注入；缓解落 trust-tier 封顶而非归一化层                                        |
+| 3   | stable_key 等值类披露不对称（note）                                  | **修订**                             | 附录 B.2 补句：`stable_key` 同样暴露 join 等值类；对非持钥者=随机代理键基线，对持钥者坍缩于 B.3                                                                               |
+| 4   | §3.3 渲染判据窄于安全判据（minor）                                   | **修订**（采纳）                     | §3.3 渲染判据改以擦除状态位/deny-set 为权威（销毁只是最终态），交叉引用架构 erased deny 不变量，立为 S6 显式约束                                                              |
+| 5   | B.4 逆放产物永不落库是调用方纪律（note）                             | **修订**（升格）                     | 附录 B.4 升格为具名不变量 INV-BR：任何持久化写路径禁止消费 backward 重放输出；S3+ 机械前提 + 断言候选                                                                         |
+| 6   | g2 前缀注册表交叉引用错（minor）                                     | **修订**                             | §0 前缀注册表 `g2:` 行「§5.4」→「§5.2」（`claim_group_key` 实定义处）                                                                                                         |
+| 7   | 「C 案」悬空标签 + clean-break 张力（minor）                         | **修订**（补定义框，照录已拍板三档） | §5.5 补 C 案定义框：从权威层 Evidence 重放重灌（非 schema 转换，与 clean-break 接缝写明）；C1 重灌/C2 边车尽力重放+已知损耗/C3 旧表只读归档、drop 押真机验收+用户签字         |
+| 8   | 架构 event_hash 公式漂移（note）                                     | **修订**（加指针注，不重写正文）     | 架构第 1087 行加规范权威指针注：`event_hash` 覆盖字段以 spec §2.2（§1.4 D4）为准，4 字段示意已扩 6 字段                                                                       |
+| +   | §7.2 keyring「已擦 DEK 跨代际剔除/换代崩溃可恢复」断言未证明（note） | **修订并兑现**                       | §7.2 先将证明义务钉给 S1；现由存储实现 + 10 崩溃点 / 136 断言探针兑现，并编入 `check:memory-storage`                                                                          |
 
 八条无一驳回——均为文档一致性/威胁记述/接缝补齐/交叉引用级修订，不触及冻结的算法与字节布局，故不构成 `.v2`→`.v3` 语义变更。**门结果：`check:memory-anchors` 46/46 逐字节一致（改前改后均绿）。**
 

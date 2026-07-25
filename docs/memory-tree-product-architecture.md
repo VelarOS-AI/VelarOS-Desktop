@@ -1,6 +1,6 @@
 # VelarOS 记忆树产品愿景与重构架构
 
-> 状态：候选技术架构已经第二 / 四 / 六轮修订。第六轮并入第五轮独立评审的七项最小补丁包：schema 逐表去明文 + 列级分类矩阵、五物理根、加密 index generation、privacy generation + 披露闸门、normalized erasure targets、DEK / keyring / root 三层密钥、物化基点权威表与双哈希规范。修订点见 [记忆树修订记录](./memory-tree-revision-notes.md)、[第三轮](./memory-tree-third-round-review.md) 与 [第五轮评审报告](./memory-tree-fifth-round-review.md)，待工程评审；实施尚未开始
+> 状态：候选技术架构已经第二 / 四 / 六轮修订。第六轮并入第五轮独立评审的七项最小补丁包：schema 逐表去明文 + 列级分类矩阵、五物理根、加密 index generation、privacy generation + 披露闸门、normalized erasure targets、DEK / keyring / root 三层密钥、物化基点权威表与双哈希规范。修订点见 [记忆树修订记录](./memory-tree-revision-notes.md)、[第三轮](./memory-tree-third-round-review.md) 与 [第五轮评审报告](./memory-tree-fifth-round-review.md)。工程实施已完成 S0 规范冻结、S1 物理根 / keyring / DEK 与 S2 独立 authority schema/open/migrate；后续切片仍以 [现行冻结规范](./memory-tree-spec-freeze.md) 为准。
 > 日期：2026-07-13
 > 适用范围：VelarOS 桌面产品、`packages/memory`、记忆后台任务、Memory 页面与相关设置
 > 本文是后续大规模重构的候选技术架构；已确认需求以 [记忆树产品需求](./memory-tree-product-requirements.md) 为准，当前代码行为仍以现有模块文档为准。
@@ -518,17 +518,17 @@ Canvas renderer 负责：
 
 ### 自然元素语义
 
-| 自然元素 | 产品语义 |
-| --- | --- |
-| 主干 | AI 身份成长轨迹 |
-| 主枝 | 长期项目或持续经历 |
-| 细枝 | 任务及其演化 |
-| 分叉 | 方向变化或关键决策 |
-| 枝节 | 重要历史节点 |
-| 芽 | 尚未稳定的候选记忆 |
-| 叶 | 已形成的认知、成果或当前状态 |
-| 果实 | 极少数具有长期价值的成果 |
-| 淡去枝叶 | 已沉睡但仍可深层召回的记忆 |
+| 自然元素 | 产品语义                     |
+| -------- | ---------------------------- |
+| 主干     | AI 身份成长轨迹              |
+| 主枝     | 长期项目或持续经历           |
+| 细枝     | 任务及其演化                 |
+| 分叉     | 方向变化或关键决策           |
+| 枝节     | 重要历史节点                 |
+| 芽       | 尚未稳定的候选记忆           |
+| 叶       | 已形成的认知、成果或当前状态 |
+| 果实     | 极少数具有长期价值的成果     |
+| 淡去枝叶 | 已沉睡但仍可深层召回的记忆   |
 
 视觉语义属于 renderer contract，同一对象在默认树、分支聚焦、历史快照和动画 diff 中必须保持一致。
 
@@ -1172,12 +1172,12 @@ Erasure Saga 状态机与审计闭包：
 
 权威 schema 的每一列必须归入以下四类之一，schema 冻结时逐列标注；任何“可能承载用户语义”的列不允许以明文形态留在权威表：
 
-| 类别 | 定义 | 明文存储 | 进入备份 | 例 |
-| --- | --- | --- | --- | --- |
-| ① 纯结构 | id、时间、枚举、评分、版本、外键、不可逆标识（随机或 keyed 派生，无密钥不可字典枚举） | 是 | 是 | `id`、`concept_type`、`confidence`、`stable_key`（keyed 派生，见 spec-freeze §5.1）、`trust_level` |
-| ② 等值匹配盲索引 | 密钥化不可逆哈希（HMAC，匹配密钥在 keyring），只支持等值查找，无法还原原文 | 是（不可逆） | 是 | `name_match_key`、`alias_match_key`、`scope_match_key` |
-| ③ 语义正文 | 一切可能承载用户内容的文本与结构化值：blob 密文引用 + 随机化承诺 | 否 | 密文随 blobs 进备份 | `*_blob_ref` / `*_commitment`（名称、描述、别名、标题、摘要、value、身份陈述、主线） |
-| ④ 派生投影 | 从 ①②③ 可完整重建的索引与视图 | 是（在加密的 index generation 内） | 否 | FTS、向量行、`memory_tree_nodes` 展示文本、checkpoint cache |
+| 类别             | 定义                                                                                  | 明文存储                           | 进入备份            | 例                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
+| ① 纯结构         | id、时间、枚举、评分、版本、外键、不可逆标识（随机或 keyed 派生，无密钥不可字典枚举） | 是                                 | 是                  | `id`、`concept_type`、`confidence`、`stable_key`（keyed 派生，见 spec-freeze §5.1）、`trust_level` |
+| ② 等值匹配盲索引 | 密钥化不可逆哈希（HMAC，匹配密钥在 keyring），只支持等值查找，无法还原原文            | 是（不可逆）                       | 是                  | `name_match_key`、`alias_match_key`、`scope_match_key`                                             |
+| ③ 语义正文       | 一切可能承载用户内容的文本与结构化值：blob 密文引用 + 随机化承诺                      | 否                                 | 密文随 blobs 进备份 | `*_blob_ref` / `*_commitment`（名称、描述、别名、标题、摘要、value、身份陈述、主线）               |
+| ④ 派生投影       | 从 ①②③ 可完整重建的索引与视图                                                         | 是（在加密的 index generation 内） | 否                  | FTS、向量行、`memory_tree_nodes` 展示文本、checkpoint cache                                        |
 
 类别 ② 的匹配密钥销毁后盲索引整体失效（用于全库擦除场景）；单条擦除时盲索引值随墓碑清空。类别 ③ 的可擦除性由 DEK 销毁保证；类别 ④ 由 index generation 轮换销毁保证。
 
@@ -1202,7 +1202,7 @@ Erasure Saga 状态机与审计闭包：
 
 FTS、向量与树投影物化视图统一装入按代际管理的 index generation：
 
-- 每代持独立的静态加密键（存 keyring），实现可选 SQLCipher 或等价文件级加密。
+- 每代持独立的静态加密键（存 keyring）。S2 已选择**等价文件级加密**：派生代只在内存构建，完成后把整代序列化产物以 AES-256-GCM 信封原子封存，再切 `CURRENT`；磁盘上不产生明文 SQLite/WAL/临时文件。实现为 `IndexGenerationStore.ts`，策略常量明确禁止明文 at-rest 与明文 WAL。选择该方案是为了保持跨宿主可移植并避免让 SQLCipher 原生绑定进入 Memory 的运行契约。
 - 重建：任何一代可整体丢弃，从权威库 + blob 全量重建。
 - 擦除路径：Erasure Saga 先对当前代做行级删除并叠加 deny-set 过滤（立即生效）；随后触发 generation 轮换——新建过滤后的新代、原子切换、销毁旧代加密键（旧代文件页残留随密钥销毁失效）。多个待处理擦除可合并进一次轮换；saga 的 `verified` 以轮换完成为准。
 - 隐私擦除所需的索引轮换与用户显式触发的向量补建共享 `MemoryDreamCoordinator` 的资源租约，但擦除触发的轮换走免电源门控通道。配置切换不得创建补建任务。
@@ -1251,33 +1251,33 @@ Evidence（权威事实来源）
 
 ## 当前能力的复用、升级与删除
 
-| 当前能力 | 决策 | 目标形态 |
-| --- | --- | --- |
-| SQLite、FTS、LanceDB 基础设施 | 复用 | 新 concept / episode / claim / evidence schema 继续使用现有存储与检索底座 |
-| SQLite `memories` 表与 `MemoryRecord` | 直接删除 | 无用户数据，不迁移、不兼容、不进入新 runtime |
-| `packages/memory/src/memory/curation/**` | 重构 | 从文档清洗升级为 evidence 到 concept / episode / claim / relation 的意义提取 |
-| 项目整合记忆 | 直接删除旧实现 | 新项目记忆从 project concept、task concept、episode 和 claim 原生生长 |
-| `MemoryMaintenance` 启动维护 | 升级 | 保留归档/索引维护，深度整理迁入独立 Dream runtime |
-| 旧 `AuxiliaryModelRuntime.memoryCuration` | 不复用 | 旧扁平记忆清洗任务已删除；模型阶段按统一 Evidence/Proposal 契约新增快速候选整理与 `memoryDream`，不恢复旧入口 |
-| 用户可见 Scheduled Tasks | 不复用为产品模型 | Dream 是内部维护任务，不能伪装成用户定时 Agent 任务 |
-| `TimerScope`、时区计算、运行账本思想 | 复用 | 作为内部调度基础，但由专用 `MemoryDreamCoordinator` 管理 |
-| Memory 页标题、搜索、按需抽屉、聊天 | 复用 | 外壳保留，中心内容完全替换为树 |
-| `MemoryGraph` 力导向关系图 | 删除 | 不保留兼容视图 |
-| `MemoryGraphTimeline` 时间泳道 | 删除 | 时间能力进入树年轮和分支聚焦 |
-| 前端临时相似度连线（`useMemoryGraphLinks`） | 删除为权威关系 | 只有持久化且带证据的 lineage 才能影响树 |
-| `Embeddings` / `EmbeddingApi` / provider 跟随与生成门禁（`EmbeddingChatProviderContext`） | 复用 | 干净的注入式基础设施；向量行 runtime 版本元数据延续现有行级 reindex 思路 |
-| `packages/memory/src/shared/**`（HybridQuery / Indexing / VectorStats） | 复用 | 混合融合评分与索引复用判定与领域模型无关 |
-| `DeterministicCurator` 的确定性脱敏正则 | 重构后复用 | 作为确定性隐私入口（secret redaction + privacy classification）的种子实现 |
-| `TurnRecallCoordinator` + `MemoryRelevanceSelector`（turn-context 第八源 `memory.recall`） | 复用形态 | “同步零 LLM、异步严格选择注入”正是新召回性能契约的原型；数据源改为树路径 facade |
-| `packages/memory/src/knowledge/**`（知识域） | 保持不动 | 兄弟域，本轮不触碰；树保存用户与任务上下文，Knowledge 保存权威资料 |
-| 测试版 v1 存储基线 | 已落地 | 直接创建当前 authority schema；开发期旧数据不转换、不备份、不带入正式迁移链 |
-| Electron `safeStorage`（现有 CloudAccountTokenStore 用法） | 只作 seed | 适合保护单个 wrapping root，不等同于十万级 per-blob DEK 的完整 ContentKeyService |
-| renderer 侧自动沉淀（`useChatMemoryBridge` 计划构建） | 删除 | 采集职责移到 main 侧 `MemoryEvidenceBridge`；renderer 不再决定“什么值得记”，浏览器与系统空间会话因此首次获得平等采集 |
-| `save_memory` 绕过 curation 的直写路径 | 删除 | 现状工具直写与 IPC / 自动路径各走一套合并规则，正是被禁的平行写入管线；新工具只能提交证据与提案 |
-| 编码记忆辅助器（`packages/agent-runtime/src/agent/memory/**`，hash-id project / task 记忆） | 删除，由树路径召回取代 | 其唯一写入口（approve 候选）的生产者已消失，属半死链路；编码 prompt 段改由树召回供给 |
-| `recall_context` / `distill_context` 句柄体系 | 保持独立 | 会话内工作记忆，与长期树分层（见“相邻记忆机制边界”） |
-| 每文件夹记忆入口（`FolderMemoryView`） | 删除 | 会话级视图由树的作用域过滤与分支聚焦承接 |
-| `CodeGraphCanvas` 自绘 canvas 模式 | 参考范本 | 无三方图形库前提下的 canvas 2D 自绘、DPR、动画循环与命中检测范式与树 renderer 同构 |
+| 当前能力                                                                                    | 决策                   | 目标形态                                                                                                             |
+| ------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| SQLite、FTS、LanceDB 基础设施                                                               | 复用                   | 新 concept / episode / claim / evidence schema 继续使用现有存储与检索底座                                            |
+| SQLite `memories` 表与 `MemoryRecord`                                                       | 直接删除               | 无用户数据，不迁移、不兼容、不进入新 runtime                                                                         |
+| `packages/memory/src/memory/curation/**`                                                    | 重构                   | 从文档清洗升级为 evidence 到 concept / episode / claim / relation 的意义提取                                         |
+| 项目整合记忆                                                                                | 直接删除旧实现         | 新项目记忆从 project concept、task concept、episode 和 claim 原生生长                                                |
+| `MemoryMaintenance` 启动维护                                                                | 升级                   | 保留归档/索引维护，深度整理迁入独立 Dream runtime                                                                    |
+| 旧 `AuxiliaryModelRuntime.memoryCuration`                                                   | 不复用                 | 旧扁平记忆清洗任务已删除；模型阶段按统一 Evidence/Proposal 契约新增快速候选整理与 `memoryDream`，不恢复旧入口        |
+| 用户可见 Scheduled Tasks                                                                    | 不复用为产品模型       | Dream 是内部维护任务，不能伪装成用户定时 Agent 任务                                                                  |
+| `TimerScope`、时区计算、运行账本思想                                                        | 复用                   | 作为内部调度基础，但由专用 `MemoryDreamCoordinator` 管理                                                             |
+| Memory 页标题、搜索、按需抽屉、聊天                                                         | 复用                   | 外壳保留，中心内容完全替换为树                                                                                       |
+| `MemoryGraph` 力导向关系图                                                                  | 删除                   | 不保留兼容视图                                                                                                       |
+| `MemoryGraphTimeline` 时间泳道                                                              | 删除                   | 时间能力进入树年轮和分支聚焦                                                                                         |
+| 前端临时相似度连线（`useMemoryGraphLinks`）                                                 | 删除为权威关系         | 只有持久化且带证据的 lineage 才能影响树                                                                              |
+| `Embeddings` / `EmbeddingApi` / provider 跟随与生成门禁（`EmbeddingChatProviderContext`）   | 复用                   | 干净的注入式基础设施；向量行 runtime 版本元数据延续现有行级 reindex 思路                                             |
+| `packages/memory/src/shared/**`（HybridQuery / Indexing / VectorStats）                     | 复用                   | 混合融合评分与索引复用判定与领域模型无关                                                                             |
+| `DeterministicCurator` 的确定性脱敏正则                                                     | 重构后复用             | 作为确定性隐私入口（secret redaction + privacy classification）的种子实现                                            |
+| `TurnRecallCoordinator` + `MemoryRelevanceSelector`（turn-context 第八源 `memory.recall`）  | 复用形态               | “同步零 LLM、异步严格选择注入”正是新召回性能契约的原型；数据源改为树路径 facade                                      |
+| `packages/memory/src/knowledge/**`（知识域）                                                | 保持不动               | 兄弟域，本轮不触碰；树保存用户与任务上下文，Knowledge 保存权威资料                                                   |
+| 测试版 v1 存储基线                                                                          | 已落地                 | 直接创建当前 authority schema；开发期旧数据不转换、不备份、不带入正式迁移链                                          |
+| Electron `safeStorage`（现有 CloudAccountTokenStore 用法）                                  | 只作 seed              | 适合保护单个 wrapping root，不等同于十万级 per-blob DEK 的完整 ContentKeyService                                     |
+| renderer 侧自动沉淀（`useChatMemoryBridge` 计划构建）                                       | 删除                   | 采集职责移到 main 侧 `MemoryEvidenceBridge`；renderer 不再决定“什么值得记”，浏览器与系统空间会话因此首次获得平等采集 |
+| `save_memory` 绕过 curation 的直写路径                                                      | 删除                   | 现状工具直写与 IPC / 自动路径各走一套合并规则，正是被禁的平行写入管线；新工具只能提交证据与提案                      |
+| 编码记忆辅助器（`packages/agent-runtime/src/agent/memory/**`，hash-id project / task 记忆） | 删除，由树路径召回取代 | 其唯一写入口（approve 候选）的生产者已消失，属半死链路；编码 prompt 段改由树召回供给                                 |
+| `recall_context` / `distill_context` 句柄体系                                               | 保持独立               | 会话内工作记忆，与长期树分层（见“相邻记忆机制边界”）                                                                 |
+| 每文件夹记忆入口（`FolderMemoryView`）                                                      | 删除                   | 会话级视图由树的作用域过滤与分支聚焦承接                                                                             |
+| `CodeGraphCanvas` 自绘 canvas 模式                                                          | 参考范本               | 无三方图形库前提下的 canvas 2D 自绘、DPR、动画循环与命中检测范式与树 renderer 同构                                   |
 
 ## 推荐模块边界
 

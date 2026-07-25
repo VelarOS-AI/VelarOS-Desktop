@@ -64,25 +64,13 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   ['check:architecture', 'bun run arch-guard run'],
-  [
-    'check:architecture:changed',
-    'bun run arch-guard run --changed',
-  ],
+  ['check:architecture:changed', 'bun run arch-guard run --changed'],
   ['check:architecture:verify', 'bun run arch-guard verify'],
   ['check:architecture:list', 'bun run arch-guard list'],
   ['check:architecture:explain', 'bun run arch-guard explain'],
-  [
-    'check:architecture:fix',
-    'bun run arch-guard run --fix --log-level info',
-  ],
-  [
-    'check:architecture:changed:fix',
-    'bun run arch-guard run --changed --fix --log-level info',
-  ],
-  [
-    'check:architecture:baseline',
-    'bun run arch-guard baseline update',
-  ],
+  ['check:architecture:fix', 'bun run arch-guard run --fix --log-level info'],
+  ['check:architecture:changed:fix', 'bun run arch-guard run --changed --fix --log-level info'],
+  ['check:architecture:baseline', 'bun run arch-guard baseline update'],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   // 记忆树 v2 canonical/双哈希逐字节回归门(替补退役的 check:schemas 对记忆树冻结面的锁):
@@ -90,7 +78,12 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   // (DiffChain.ts 依赖 @velaros/core 源条件解析)。规范 docs/memory-tree-spec-freeze.md 附录 A。
   ['check:memory-anchors', 'bun --conditions=source scripts/checks/memoryTreeDiffProbe.mjs'],
   // WS3-S1 五物理根、严格 keyring、信封加密与换代崩溃恢复的 136 断言证明门。
-  ['check:memory-storage', 'bun run --cwd packages/memory probe:storage-v2'],
+  [
+    'check:memory-storage',
+    'bun run --cwd packages/memory probe:storage-v2 && bun run --cwd packages/memory probe:authority-v2',
+  ],
+  // WS3-S2 独立 authority schema/open/migrate、明文零落盘与盲索引查询边界证明门。
+  ['check:memory-authority', 'bun run --cwd packages/memory probe:authority-v2'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],

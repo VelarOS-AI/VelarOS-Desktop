@@ -245,6 +245,20 @@ export class MemoryKeyringStoreV2 {
     }
   }
 
+  public getIndexGenerationKey(generation: number): Buffer {
+    assertGenerationV2(generation)
+    const wrapped = this.current.keys.indexGenerations[String(generation)]
+    if (!wrapped) {
+      throw new AppError(
+        MemoryStorageErrorCodesV2.dekDestroyed,
+        'index generation 密钥已销毁，派生代不可恢复。',
+        undefined,
+        { generation }
+      )
+    }
+    return unwrapMemoryKeyV2(this.root, wrapped)
+  }
+
   public destroyIndexGenerationKey(generation: number): boolean {
     assertGenerationV2(generation)
     const key = String(generation)
@@ -273,10 +287,7 @@ export class MemoryKeyringStoreV2 {
         identity: wrapMemoryKeyV2(nextRoot, identity),
         matchRoot: wrapMemoryKeyV2(nextRoot, matchRoot),
         indexGenerations: Object.fromEntries(
-          indexEntries.map(([generation, key]) => [
-            generation,
-            wrapMemoryKeyV2(nextRoot, key),
-          ])
+          indexEntries.map(([generation, key]) => [generation, wrapMemoryKeyV2(nextRoot, key)])
         ),
         contentDeks: Object.fromEntries(
           contentEntries.map(([blobId, key]) => [blobId, wrapMemoryKeyV2(nextRoot, key)])
@@ -379,17 +390,11 @@ function writeKeyringGenerationV2(
   file: MemoryKeyringFileV2,
   hooks?: StorageStepHooksV2
 ): void {
-  const path = join(
-    keyringDir,
-    `generation-${file.generation}${KeyringGenerationSuffixV2}`
-  )
+  const path = join(keyringDir, `generation-${file.generation}${KeyringGenerationSuffixV2}`)
   if (existsSync(path)) {
-    throw new AppError(
-      'INVARIANT',
-      'keyring 代际文件已存在，禁止覆盖。',
-      undefined,
-      { generation: file.generation }
-    )
+    throw new AppError('INVARIANT', 'keyring 代际文件已存在，禁止覆盖。', undefined, {
+      generation: file.generation,
+    })
   }
   writeFileAtomicV2(path, canonicalStringifyV2(file), {
     label: `keyring-generation-${file.generation}`,
@@ -409,24 +414,19 @@ function parseKeyringFileV2(raw: string, expectedGeneration: number): MemoryKeyr
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    throw new AppError(
-      MemoryStorageErrorCodesV2.corruption,
-      'keyring JSON 无法解析。',
-      error
-    )
+    throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring JSON 无法解析。', error)
   }
-  if (!isStrictRecordV2(parsed, [
-    'format',
-    'generation',
-    'createdAt',
-    'wrappingRootId',
-    'keys',
-    'integrity',
-  ])) {
-    throw new AppError(
-      MemoryStorageErrorCodesV2.corruption,
-      'keyring 顶层字段不符合 v2 严格格式。'
-    )
+  if (
+    !isStrictRecordV2(parsed, [
+      'format',
+      'generation',
+      'createdAt',
+      'wrappingRootId',
+      'keys',
+      'integrity',
+    ])
+  ) {
+    throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring 顶层字段不符合 v2 严格格式。')
   }
   if (
     parsed['format'] !== MemoryKeyringFormatV2 ||
@@ -438,10 +438,7 @@ function parseKeyringFileV2(raw: string, expectedGeneration: number): MemoryKeyr
     typeof parsed['integrity'] !== 'string' ||
     !IntegrityPatternV2.test(parsed['integrity'] as string)
   ) {
-    throw new AppError(
-      MemoryStorageErrorCodesV2.corruption,
-      'keyring 标量字段不符合 v2 严格格式。'
-    )
+    throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring 标量字段不符合 v2 严格格式。')
   }
   const keys = parseKeyringKeysV2(parsed['keys'])
   const unsigned: MemoryKeyringUnsignedV2 = {
@@ -455,31 +452,20 @@ function parseKeyringFileV2(raw: string, expectedGeneration: number): MemoryKeyr
     .update(canonicalStringifyV2(unsigned))
     .digest('hex')
   if (parsed['integrity'] !== expectedIntegrity) {
-    throw new AppError(
-      MemoryStorageErrorCodesV2.corruption,
-      'keyring integrity 校验失败。'
-    )
+    throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring integrity 校验失败。')
   }
   return { ...unsigned, integrity: expectedIntegrity }
 }
 
 function parseKeyringKeysV2(input: unknown): MemoryKeyringKeysV2 {
-  if (!isStrictRecordV2(input, [
-    'identity',
-    'matchRoot',
-    'indexGenerations',
-    'contentDeks',
-  ])) {
+  if (!isStrictRecordV2(input, ['identity', 'matchRoot', 'indexGenerations', 'contentDeks'])) {
     throw new AppError(
       MemoryStorageErrorCodesV2.corruption,
       'keyring keys 字段不符合 v2 严格格式。'
     )
   }
   if (typeof input['identity'] !== 'string' || typeof input['matchRoot'] !== 'string') {
-    throw new AppError(
-      MemoryStorageErrorCodesV2.corruption,
-      'keyring 基础密钥信封缺失。'
-    )
+    throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring 基础密钥信封缺失。')
   }
   assertWrappedKeyEnvelopeV2(input['identity'], 'identity')
   assertWrappedKeyEnvelopeV2(input['matchRoot'], 'matchRoot')
@@ -507,18 +493,12 @@ function parseWrappedMapV2(
   validateKey: (key: string) => boolean
 ): Record<string, string> {
   if (!isPlainRecordV2(input)) {
-    throw new AppError(
-      MemoryStorageErrorCodesV2.corruption,
-      'keyring wrapped map 不是纯对象。'
-    )
+    throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring wrapped map 不是纯对象。')
   }
   const result: Record<string, string> = {}
   for (const [key, value] of Object.entries(input)) {
     if (!validateKey(key) || typeof value !== 'string' || !value) {
-      throw new AppError(
-        MemoryStorageErrorCodesV2.corruption,
-        'keyring wrapped map 含非法条目。'
-      )
+      throw new AppError(MemoryStorageErrorCodesV2.corruption, 'keyring wrapped map 含非法条目。')
     }
     assertWrappedKeyEnvelopeV2(value, key)
     result[key] = value
