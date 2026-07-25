@@ -1,6 +1,6 @@
 import { isFunction } from '@velaros-ai/core'
-import { runWithDirectory } from '@velaros-ai/workspace-agent-tools'
-import { defineWorkspaceVelaTool } from '@velaros-ai/workspace-agent-tools'
+import { runWithDirectory } from '@velaros-ai/workspace/agent'
+import { defineWorkspaceVelaTool } from '@velaros-ai/workspace/agent'
 import { z } from 'zod'
 
 import {

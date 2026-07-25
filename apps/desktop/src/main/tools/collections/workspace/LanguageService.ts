@@ -1,5 +1,5 @@
 import { isEmpty, isPresent,optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import type { WorkspaceToolContext } from '@velaros-ai/workspace-agent-tools'
+import type { WorkspaceToolContext } from '@velaros-ai/workspace/agent'
 
 
 export type LanguageToolContext = WorkspaceToolContext

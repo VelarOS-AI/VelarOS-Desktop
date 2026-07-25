@@ -91,22 +91,19 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   // widget 沙箱经 @velaros-ai/html-artifacts 渲染，按已发布私有包契约解析。
   '@velaros-ai/html-artifacts',
 ])
-// kernel 簇十包已拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2 单源硬切），ui 簇两包拆至
-// VelarOS-UI、browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2 同判），本仓经
-// GitHub Packages 私有 registry 消费。契约从 node_modules 安装副本解析；包源码纯度门归
-// 各独立仓自持，本仓不再要求 sibling checkout。
+// 外部包按最终所有者从 GitHub Packages 私有 registry 消费。契约从 node_modules 安装副本解析；
+// 包源码纯度门归各独立仓自持，本仓不再要求 sibling checkout。
 const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/agent-runtime', 'VelarOS-Kernel'],
-  ['@velaros-ai/cli', 'VelarOS-Kernel'],
-  ['@velaros-ai/computer-runtime', 'VelarOS-Kernel'],
-  ['@velaros-ai/computer-tools', 'VelarOS-Kernel'],
+  ['@velaros-ai/cli', 'VelarOS-Capabilities'],
+  ['@velaros-ai/computer-runtime', 'VelarOS-Capabilities'],
+  ['@velaros-ai/computer-tools', 'VelarOS-Capabilities'],
   ['@velaros-ai/core', 'VelarOS-Kernel'],
   ['@velaros-ai/kernel-protocol', 'VelarOS-Kernel'],
-  ['@velaros-ai/model-runtime', 'VelarOS-Kernel'],
-  ['@velaros-ai/office-tools', 'VelarOS-Kernel'],
-  ['@velaros-ai/system-tools', 'VelarOS-Kernel'],
-  ['@velaros-ai/workspace', 'VelarOS-Kernel'],
-  ['@velaros-ai/workspace-agent-tools', 'VelarOS-Kernel'],
+  ['@velaros-ai/model-runtime', 'VelarOS-Model'],
+  ['@velaros-ai/office-tools', 'VelarOS-Capabilities'],
+  ['@velaros-ai/system-tools', 'VelarOS-Capabilities'],
+  ['@velaros-ai/workspace', 'VelarOS-Workspace'],
   ['@velaros-ai/conversation-ui', 'VelarOS-UI'],
   ['@velaros-ai/ui', 'VelarOS-UI'],
   ['@velaros-ai/browser-composition', 'VelarOS-Browser'],
@@ -119,7 +116,9 @@ const SIBLING_PACKAGE_REPOS = new Map([
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-const WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/workspace-agent-tools'
+const WORKSPACE_PACKAGE = '@velaros-ai/workspace'
+const WORKSPACE_AGENT_EXPORT = '@velaros-ai/workspace/agent'
+const OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/workspace-agent-tools'
 const WORKSPACE_TOOL_COLLECTION_DIR = resolve(MAIN_SOURCE_DIR, 'tools/collections/workspace')
 const AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS = new Set([
   'WorkspaceToolContext',
@@ -520,7 +519,7 @@ function checkWorkspaceAgentToolsBoundary(report) {
         specifier.startsWith('@velaros-ai/agent-runtime/')
       ) {
         boundarySection.add(
-          `${relativeFile} -> ${specifier}: concrete Workspace tool collections must import ${WORKSPACE_AGENT_TOOLS_PACKAGE}, not Agent Runtime.`
+          `${relativeFile} -> ${specifier}: concrete Workspace tool collections must import ${WORKSPACE_AGENT_EXPORT}, not Agent Runtime.`
         )
       }
     }
@@ -535,7 +534,7 @@ function checkWorkspaceAgentToolsBoundary(report) {
 
     if (concreteImports.length) {
       boundarySection.add(
-        `${relativeFile}: Agent Runtime must not supply concrete Workspace tools (${concreteImports.join(', ')}); import them from ${WORKSPACE_AGENT_TOOLS_PACKAGE}.`
+        `${relativeFile}: Agent Runtime must not supply concrete Workspace tools (${concreteImports.join(', ')}); import them from ${WORKSPACE_AGENT_EXPORT}.`
       )
     }
   }
@@ -546,8 +545,8 @@ function checkWorkspaceAgentToolsBoundary(report) {
 
     for (const specifier of extractImports(source)) {
       if (
-        specifier === WORKSPACE_AGENT_TOOLS_PACKAGE ||
-        specifier.startsWith(`${WORKSPACE_AGENT_TOOLS_PACKAGE}/`)
+        specifier === WORKSPACE_AGENT_EXPORT ||
+        specifier.startsWith(`${WORKSPACE_AGENT_EXPORT}/`)
       ) {
         boundarySection.add(
           `${relativeFile} -> ${specifier}: renderer must not import main-process Workspace Agent tools.`
@@ -875,10 +874,15 @@ function checkRootDependencyPolicy(report) {
     )
   }
 
-  const workspaceAgentToolsSpecifier = packageJson.dependencies?.[WORKSPACE_AGENT_TOOLS_PACKAGE]
-  if (!PrivatePackageSpecifierPattern.test(workspaceAgentToolsSpecifier ?? '')) {
+  const workspaceSpecifier = packageJson.dependencies?.[WORKSPACE_PACKAGE]
+  if (!PrivatePackageSpecifierPattern.test(workspaceSpecifier ?? '')) {
     dependencySection.add(
-      `${WORKSPACE_AGENT_TOOLS_PACKAGE}: root dependency must use a versioned private-registry range such as ^0.1.0.`
+      `${WORKSPACE_PACKAGE}: root dependency must use a versioned private-registry range such as ^1.2.0.`
+    )
+  }
+  if (packageJson.dependencies?.[OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE]) {
+    dependencySection.add(
+      `${OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE}: obsolete second Workspace package must not be installed.`
     )
   }
 

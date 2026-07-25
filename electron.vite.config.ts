@@ -71,7 +71,6 @@ export default defineConfig(({ mode }) => {
             '@velaros-ai/office-tools',
             '@velaros-ai/system-tools',
             '@velaros-ai/workspace',
-            '@velaros-ai/workspace-agent-tools',
           ],
         },
         sourcemap: enableSourceMaps,

@@ -9,7 +9,8 @@
 | 所有者仓库 | 包 |
 | --- | --- |
 | VelarOS-Kernel | core、agent-protocol、agent-runtime、kernel-protocol、kernel-sdk、kernel-host、kernel-service |
-| VelarOS-Capabilities | workspace、workspace-agent-tools、computer-runtime、computer-tools、system-tools、office-tools、cli |
+| VelarOS-Workspace | workspace（含 `/agent` 可选子路径） |
+| VelarOS-Capabilities | computer-runtime、computer-tools、system-tools、office-tools、cli |
 | VelarOS-Model | model-runtime |
 | VelarOS-Browser | browser-runtime、browser-core、browser-tools、browser-composition |
 | VelarOS-Memory | memory、knowledge、memory-adapter-kernel |
@@ -30,8 +31,8 @@ Desktop 中维护。
 ## 新代码归属
 
 - Core 契约、Agent loop/context/tool execution：VelarOS-Kernel。
-- 文件/项目事务与 Workspace module：`@velaros-ai/workspace`。
-- Workspace 到 Agent 的可选工具适配：`@velaros-ai/workspace-agent-tools`。
+- 文件/项目事务、Workspace module 与可选 Agent 工具适配：VelarOS-Workspace 的单一
+  `@velaros-ai/workspace` 包；Agent 适配从 `/agent` 子路径导入。
 - Computer/System/Office/CLI：VelarOS-Capabilities。
 - Provider 与模型请求：VelarOS-Model。
 - 浏览器、记忆、UI、Workbench：各自所有者仓库。

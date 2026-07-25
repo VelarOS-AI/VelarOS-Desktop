@@ -1,4 +1,4 @@
-import type { WorkspaceToolContext } from '@velaros-ai/workspace-agent-tools'
+import type { WorkspaceToolContext } from '@velaros-ai/workspace/agent'
 import { z } from 'zod'
 
 import {

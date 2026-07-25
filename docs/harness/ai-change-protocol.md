@@ -3,7 +3,7 @@
 ## 边界速查
 
 > 包位置提醒：Core 与 Agent 位于 `../VelarOS-Kernel`；Model 位于 `../VelarOS-Model`；
-> Workspace 与设备工具位于 `../VelarOS-Capabilities`；
+> Workspace 位于 `../VelarOS-Workspace`；设备工具位于 `../VelarOS-Capabilities`；
 > `packages/browser-runtime/**` 已迁出至 browser 仓 `../VelarOS-Browser/packages/browser-runtime`；
 > Memory / Knowledge / Adapter 已迁出至 `../VelarOS-Memory/packages/<pkg>`。
 
@@ -18,7 +18,7 @@
 | 模型 provider/gateway | `packages/model-runtime/src/**` |
 | Browser runtime | `packages/browser-runtime/src/**` |
 | Memory / Knowledge | `../VelarOS-Memory/packages/{memory,knowledge,memory-adapter-kernel}/src/**`；Desktop façade 在 `apps/desktop/src/main/{memory,knowledge}/**` |
-| Workspace domain/storage / 聊天页轻量项目侧栏 | `apps/desktop/src/main/workspace/**`、`packages/workspace*`；完整 Workbench 只在 `../VelarOS-Workbench` |
+| Workspace domain/storage / 聊天页轻量项目侧栏 | `apps/desktop/src/main/workspace/**`、`../VelarOS-Workspace/src/**`；完整 Workbench 只在 `../VelarOS-Workbench` |
 | Renderer | `apps/desktop/src/renderer/src/**` |
 
 ## 修改流程
