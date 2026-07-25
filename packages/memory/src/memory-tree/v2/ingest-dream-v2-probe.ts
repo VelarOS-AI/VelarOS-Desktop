@@ -146,7 +146,7 @@ function runIngestDreamProbeV2(): void {
 
     const first = ingest.ingest({
       sourceType: 'chat',
-      trustLevel: 'user-confirmed',
+      trustLevel: 'user_stated',
       sourceId: 'source-1',
       sourceReference: 'https://example.com/a#private',
       sessionId: 'session-1',
@@ -159,7 +159,7 @@ function runIngestDreamProbeV2(): void {
     })
     const second = ingest.ingest({
       sourceType: 'chat',
-      trustLevel: 'observed',
+      trustLevel: 'system_observed',
       scope: { type: 'global' },
       occurredAt: 20,
       payload: '第二条 excluded evidence',
@@ -169,7 +169,7 @@ function runIngestDreamProbeV2(): void {
     })
     const third = ingest.ingest({
       sourceType: 'browser',
-      trustLevel: 'observed',
+      trustLevel: 'external_content',
       scope: { type: 'origin', origin: 'https://EXAMPLE.com:443/path' },
       occurredAt: 30,
       payload: '第三条 source-deleted evidence',
@@ -295,7 +295,7 @@ function runIngestDreamProbeV2(): void {
 
     const fifth = ingest.ingest({
       sourceType: 'chat',
-      trustLevel: 'observed',
+      trustLevel: 'system_observed',
       scope: { type: 'global' },
       occurredAt: 70,
       payload: 'CAS probe',
@@ -367,7 +367,7 @@ function runIngestDreamProbeV2(): void {
       () =>
         ingest.ingest({
           sourceType: 'chat',
-          trustLevel: 'observed',
+          trustLevel: 'system_observed',
           scope: { type: 'workspace', rootPath: join(probeRoot, 'missing') },
           occurredAt: 80,
           payload: '不得落盘',

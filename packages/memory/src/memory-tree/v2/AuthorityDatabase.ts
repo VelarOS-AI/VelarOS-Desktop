@@ -10,10 +10,12 @@ import {
   openMemoryPhysicalRootsV2,
 } from './storage/PhysicalRoots'
 import {
+  applyMemoryAuthorityMeaningEvidenceMigrationV2,
   applyMemoryAuthoritySchemaV2,
   MemoryAuthorityApplicationIdV2,
   MemoryAuthorityBlindIndexColumnsV2,
   MemoryAuthorityForbiddenPlaintextColumnsV2,
+  MemoryAuthorityMeaningEvidenceMigrationIdV2,
   MemoryAuthorityMigrationIdV2,
   MemoryAuthoritySchemaVersionV2,
 } from './AuthoritySchema'
@@ -178,12 +180,23 @@ function migrateMemoryAuthorityV2(
     const apply = database.transaction(() => {
       applyMemoryAuthoritySchemaV2(database, now())
       database.pragma(`application_id = ${MemoryAuthorityApplicationIdV2}`)
-      database.pragma(`user_version = ${MemoryAuthoritySchemaVersionV2}`)
+      database.pragma('user_version = 1')
       options.migrationHooks?.afterApplyBeforeCommit?.(1)
     })
     apply()
     options.migrationHooks?.afterMigration?.(1)
     applied.push(MemoryAuthorityMigrationIdV2)
+  }
+  if (previousVersion < 2) {
+    options.migrationHooks?.beforeMigration?.(2)
+    const apply = database.transaction(() => {
+      applyMemoryAuthorityMeaningEvidenceMigrationV2(database, now())
+      database.pragma('user_version = 2')
+      options.migrationHooks?.afterApplyBeforeCommit?.(2)
+    })
+    apply()
+    options.migrationHooks?.afterMigration?.(2)
+    applied.push(MemoryAuthorityMeaningEvidenceMigrationIdV2)
   }
 
   return applied
@@ -212,9 +225,11 @@ export function assertMemoryAuthoritySchemaV2(database: SQLiteDatabase): void {
     )
     .all() as Array<{ version: number; migration_id: string }>
   if (
-    migrations.length !== 1 ||
-    migrations[0]?.version !== MemoryAuthoritySchemaVersionV2 ||
-    migrations[0]?.migration_id !== MemoryAuthorityMigrationIdV2
+    migrations.length !== 2 ||
+    migrations[0]?.version !== 1 ||
+    migrations[0]?.migration_id !== MemoryAuthorityMigrationIdV2 ||
+    migrations[1]?.version !== 2 ||
+    migrations[1]?.migration_id !== MemoryAuthorityMeaningEvidenceMigrationIdV2
   ) {
     throw new AppError(
       'INVARIANT',

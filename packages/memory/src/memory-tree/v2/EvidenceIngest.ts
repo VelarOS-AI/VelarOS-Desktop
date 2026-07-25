@@ -22,6 +22,11 @@ export type MemoryEvidenceEligibilityStateV2 =
   | 'erased'
 
 export type MemoryPrivacyClassV2 = 'standard' | 'personal' | 'sensitive'
+export type MemoryEvidenceTrustLevelV2 =
+  | 'user_stated'
+  | 'system_observed'
+  | 'agent_derived'
+  | 'external_content'
 
 export type MemoryEvidenceScopeInputV2 =
   | { readonly type: 'global' }
@@ -30,7 +35,7 @@ export type MemoryEvidenceScopeInputV2 =
 
 export interface IngestMemoryEvidenceInputV2 {
   readonly sourceType: string
-  readonly trustLevel: string
+  readonly trustLevel: MemoryEvidenceTrustLevelV2
   readonly sourceId?: string | null
   readonly sourceReference?: string | null
   readonly sessionId?: string | null
@@ -343,12 +348,19 @@ export class MemoryEvidenceIngestServiceV2 {
     return row.integer_value
   }
 
-  private readTrustLevel(evidenceId: string): string {
+  private readTrustLevel(evidenceId: string): MemoryEvidenceTrustLevelV2 {
     const row = this.authority.database
       .prepare(`SELECT trust_level FROM memory_evidence WHERE id = ?`)
       .get(evidenceId) as { trust_level: string } | undefined
     if (!row) throw new AppError('INVARIANT', 'Evidence trust_level 在复活时消失。')
-    return row.trust_level
+    if (
+      !['user_stated', 'system_observed', 'agent_derived', 'external_content'].includes(
+        row.trust_level
+      )
+    ) {
+      throw new AppError('INVARIANT', 'Evidence trust_level 非法。')
+    }
+    return row.trust_level as MemoryEvidenceTrustLevelV2
   }
 
   private randomId(): string {
@@ -401,6 +413,13 @@ function mapEvidenceRowV2(row: MemoryEvidenceRowV2): MemoryEvidenceRecordV2 {
 function validateIngestInputV2(input: IngestMemoryEvidenceInputV2): void {
   assertNonEmptyStringV2(input.sourceType, 'sourceType')
   assertNonEmptyStringV2(input.trustLevel, 'trustLevel')
+  if (
+    !['user_stated', 'system_observed', 'agent_derived', 'external_content'].includes(
+      input.trustLevel
+    )
+  ) {
+    throw new AppError('VALIDATION', 'trustLevel 非法。')
+  }
   assertNonNegativeSafeIntegerV2(input.occurredAt, 'occurredAt')
   if (!['standard', 'personal', 'sensitive'].includes(input.privacyClass)) {
     throw new AppError('VALIDATION', 'privacyClass 非法。')

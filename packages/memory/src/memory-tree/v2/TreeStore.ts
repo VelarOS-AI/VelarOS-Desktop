@@ -89,6 +89,12 @@ export interface CommitMemoryTreeVersionInputV2 {
   readonly createdByRunId: string
   readonly createdAt?: number
   readonly dreamRunCommit?: MemoryDreamRunCommitV2
+  /** package-owned 参与者；在 tree CAS 后、snapshot/diff 前运行，抛错即整事务回滚。 */
+  readonly authorityCommit?: MemoryTreeAuthorityCommitParticipantV2
+}
+
+export interface MemoryTreeAuthorityCommitParticipantV2 {
+  apply(): void
 }
 
 export interface MemoryDreamRunCommitV2 {
@@ -114,6 +120,7 @@ export interface CommitMemoryDreamNoopInputV2 {
   readonly frontierEvidenceSequence: number
   readonly dreamRunCommit: MemoryDreamRunCommitV2
   readonly committedAt?: number
+  readonly authorityCommit?: MemoryTreeAuthorityCommitParticipantV2
 }
 
 export interface CompactMemoryTreeHeadInputV2 {
@@ -274,7 +281,6 @@ export class MemoryTreeStoreV2 {
       persistenceBase: this.currentReplay,
     })
     validateCommittedTreeStateV2(next.nodes)
-    assertReferencedBlobsExistV2(this.authority.database, next.nodes)
     const root = next.nodes.find((node) => node.parentKey === null)
     if (!root) throw new AppError('INVARIANT', '提交后树缺少根节点。')
     if (!next.nodes.some((node) => node.stableKey === input.globalMainlineNodeId)) {
@@ -316,6 +322,8 @@ export class MemoryTreeStoreV2 {
       if (frontier.changes !== 1) {
         throw new AppError('INVARIANT', 'dream_frontier meta 缺失。')
       }
+      input.authorityCommit?.apply()
+      assertReferencedBlobsExistV2(this.authority.database, next.nodes)
       this.authority.database
         .prepare(
           `INSERT INTO memory_tree_snapshots(
@@ -418,6 +426,7 @@ export class MemoryTreeStoreV2 {
       if (frontier.changes !== 1) {
         throw new AppError('INVARIANT', 'dream_frontier meta 缺失。')
       }
+      input.authorityCommit?.apply()
       commitDreamRunRowV2(
         this.authority.database,
         input.dreamRunCommit,

@@ -87,6 +87,7 @@ function runAuthorityProbeV2(): void {
   try {
     runOpenAndSchemaProbeV2(join(probeRoot, 'open'))
     runMigrationRecoveryProbeV2(join(probeRoot, 'migration-recovery'))
+    runV1UpgradeProbeV2(join(probeRoot, 'v1-upgrade'))
     runForeignDatabaseRefusalProbeV2(join(probeRoot, 'foreign'))
     runFutureVersionRefusalProbeV2(join(probeRoot, 'future'))
     runEncryptedPayloadProbeV2(join(probeRoot, 'encrypted'))
@@ -97,12 +98,54 @@ function runAuthorityProbeV2(): void {
   }
 }
 
+function runV1UpgradeProbeV2(dataRoot: string): void {
+  const created = openMemoryAuthorityV2(dataRoot)
+  const databasePath = created.store.roots.authorityDatabasePath
+  created.store.close()
+  const v1 = new BetterSqlite3(databasePath)
+  v1.exec(`
+    DROP TABLE memory_episode_evidence;
+    DROP TABLE memory_concept_evidence;
+    DELETE FROM memory_schema_migrations WHERE version = 2;
+    PRAGMA user_version = 1;
+  `)
+  v1.close()
+
+  const upgraded = openMemoryAuthorityV2(dataRoot)
+  equal(upgraded.report.previousSchemaVersion, 1, 'v1 库应识别为追加迁移起点')
+  equal(upgraded.report.appliedMigrations.length, 1, 'v1 库只应用 migration 2')
+  check(
+    upgraded.store.database
+      .prepare(
+        `SELECT 1 FROM sqlite_master
+         WHERE type = 'table' AND name = 'memory_concept_evidence'`
+      )
+      .get(),
+    'v1 升级后 concept evidence 表存在'
+  )
+  check(
+    upgraded.store.database
+      .prepare(
+        `SELECT 1 FROM sqlite_master
+         WHERE type = 'table' AND name = 'memory_episode_evidence'`
+      )
+      .get(),
+    'v1 升级后 episode evidence 表存在'
+  )
+  equal(
+    upgraded.store.database.pragma('user_version', { simple: true }),
+    MemoryAuthoritySchemaVersionV2,
+    'v1 升级后 user_version 应到当前版本'
+  )
+  upgraded.store.close()
+}
+
 function runOpenAndSchemaProbeV2(dataRoot: string): void {
   const first = openMemoryAuthorityV2(dataRoot, { now: () => 1_753_500_000_000 })
   equal(first.report.databaseCreated, true, '首次 open 应创建独立 authority 数据库')
   equal(first.report.previousSchemaVersion, 0, '首次 open 的前版本应为 0')
   equal(first.report.schemaVersion, MemoryAuthoritySchemaVersionV2, 'schema 版本')
-  equal(first.report.appliedMigrations.length, 1, '首次 open 应只应用 baseline migration')
+  equal(first.report.appliedMigrations.length, 2, '首次 open 应顺序应用两条 migration')
   equal(
     first.store.database.pragma('application_id', { simple: true }),
     MemoryAuthorityApplicationIdV2,
@@ -273,7 +316,7 @@ function runMigrationRecoveryProbeV2(dataRoot: string): void {
   afterCrash.close()
 
   const recovered = openMemoryAuthorityV2(dataRoot)
-  equal(recovered.report.appliedMigrations.length, 1, '崩溃后重开应完整重跑 migration')
+  equal(recovered.report.appliedMigrations.length, 2, '崩溃后重开应完整重跑 migration')
   recovered.store.close()
 }
 

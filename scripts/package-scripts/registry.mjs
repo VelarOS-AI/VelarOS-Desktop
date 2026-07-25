@@ -302,7 +302,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '记忆树 v2 存储证明门：物理根、authority、树版本及 Evidence/Dream CAS 全链探针。',
+      '记忆树 v2 证明门：物理根、authority、树版本、Evidence/Dream CAS 与统一意义层。',
   },
   'check:memory-authority': {
     category: CATEGORY_LABELS.quality,

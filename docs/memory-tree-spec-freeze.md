@@ -343,6 +343,8 @@ input_fingerprint = "f2:" + hex( SHA256( UTF8( canonical({
 
 **证明义务兑现（WS3-S4）**：`IdentityKeys.ts` 是 §4 / §5 / §6.4 的单源实现；`EvidenceIngest.ts` 在密文先落盘后以单 SQLite 事务分配连续 `ingest_sequence`、登记 blob 并写 Evidence，workspace 路径先经 `realpath` 收敛；`DreamRuns.ts` 与 `TreeStore.ts` 将 run `committed`、frontier 与树版本 CAS 放入同一事务，并为零候选批提供不伪造空 diff 的原子 no-op 提交。`ingest-dream-v2-probe.ts` 覆盖 I1–I6、可逆态再采集、fingerprint 重试、事务点 CAS 回滚、孤儿 run/blob 恢复与密文按需解封共 **65 条断言**，由 `check:memory-storage` 编入根门禁。
 
+**证明义务兑现（WS3-S5）**：authority migration 2 追加 `memory_concept_evidence` / `memory_episode_evidence`，补齐 Concept、Episode、Claim、Relation 四类意义对象的 Evidence 谱系；`MeaningCuration.ts` 不接受模型提供的存储 id，而是重算稳定键、盲索引、信任上限、密文正文与树投影。仅由 `external_content` 支撑的用户画像候选机械拒绝，普通 Claim 封顶为 `inferred / 0.4`，敏感 Claim 必须有 `user_stated` 或 `system_observed` 支撑。意义对象、Identity Epoch、projection diff、frontier 与 run 状态通过 tree authority participant 同事务发布。`meaning-curation-v2-probe.ts` 以 **43 条断言**覆盖信任降级、谱系闭合、稳定键强化收敛、正文零落库、重开重放与 CAS 零半提交；authority 探针另覆盖 v1→v2 追加迁移。
+
 ## §7 五物理根布局命名 + keyring 代际文件骨架（#6，终稿）
 
 ### §7.1 目录与文件命名（冻结）

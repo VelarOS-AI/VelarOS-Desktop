@@ -8,9 +8,11 @@ type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
  * 这里的 “1” 是 authority.sqlite3 自身的 append-only migration 序号，不是产品协议版本；
  * 数据库身份由 application_id 单独锁为 Memory Tree v2。
  */
-export const MemoryAuthoritySchemaVersionV2 = 1
+export const MemoryAuthoritySchemaVersionV2 = 2
 export const MemoryAuthorityApplicationIdV2 = 0x564d5632 // ASCII "VMV2"
 export const MemoryAuthorityMigrationIdV2 = 'memory-authority-v2:0001-baseline'
+export const MemoryAuthorityMeaningEvidenceMigrationIdV2 =
+  'memory-authority-v2:0002-meaning-evidence-links'
 
 /**
  * authority 根只允许三类列：
@@ -566,6 +568,34 @@ export const MemoryAuthoritySchemaSqlV2 = `
       ('privacy_generation', 0, 0);
 `
 
+export const MemoryAuthorityMeaningEvidenceMigrationSqlV2 = `
+  CREATE TABLE memory_concept_evidence (
+    concept_id TEXT NOT NULL,
+    evidence_id TEXT NOT NULL,
+    weight REAL NOT NULL CHECK (weight >= 0 AND weight <= 1),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (concept_id, evidence_id),
+    FOREIGN KEY (concept_id) REFERENCES memory_concepts(id) ON DELETE CASCADE,
+    FOREIGN KEY (evidence_id) REFERENCES memory_evidence(id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE INDEX idx_memory_concept_evidence_evidence
+    ON memory_concept_evidence(evidence_id);
+
+  CREATE TABLE memory_episode_evidence (
+    episode_id TEXT NOT NULL,
+    evidence_id TEXT NOT NULL,
+    weight REAL NOT NULL CHECK (weight >= 0 AND weight <= 1),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (episode_id, evidence_id),
+    FOREIGN KEY (episode_id) REFERENCES memory_episodes(id) ON DELETE CASCADE,
+    FOREIGN KEY (evidence_id) REFERENCES memory_evidence(id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE INDEX idx_memory_episode_evidence_evidence
+    ON memory_episode_evidence(evidence_id);
+`
+
 export function applyMemoryAuthoritySchemaV2(
   database: SQLiteDatabase,
   appliedAt = Date.now()
@@ -576,5 +606,18 @@ export function applyMemoryAuthoritySchemaV2(
       `INSERT INTO memory_schema_migrations(version, migration_id, applied_at)
        VALUES (?, ?, ?)`
     )
-    .run(MemoryAuthoritySchemaVersionV2, MemoryAuthorityMigrationIdV2, appliedAt)
+    .run(1, MemoryAuthorityMigrationIdV2, appliedAt)
+}
+
+export function applyMemoryAuthorityMeaningEvidenceMigrationV2(
+  database: SQLiteDatabase,
+  appliedAt = Date.now()
+): void {
+  database.exec(MemoryAuthorityMeaningEvidenceMigrationSqlV2)
+  database
+    .prepare(
+      `INSERT INTO memory_schema_migrations(version, migration_id, applied_at)
+       VALUES (2, ?, ?)`
+    )
+    .run(MemoryAuthorityMeaningEvidenceMigrationIdV2, appliedAt)
 }

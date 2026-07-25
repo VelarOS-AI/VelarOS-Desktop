@@ -8,6 +8,7 @@ import { computeDreamInputFingerprintV2 } from './IdentityKeys'
 import type { ContentKeyServiceV2, MemorySealedContentV2 } from './storage'
 import {
   type CommitMemoryTreeVersionResultV2,
+  type MemoryTreeAuthorityCommitParticipantV2,
   type MemoryTreeIdentityChangeV2,
   type MemoryTreeStoreV2,
 } from './TreeStore'
@@ -67,6 +68,7 @@ export interface CommitMemoryDreamTreeInputV2 extends MemoryDreamValidationStats
   readonly activeIdentityEpochId: string
   readonly globalMainlineNodeId: string
   readonly committedAt?: number
+  readonly authorityCommit?: MemoryTreeAuthorityCommitParticipantV2
 }
 
 export interface MaterializedMemoryDreamEvidenceV2 {
@@ -333,6 +335,7 @@ export class MemoryDreamRunCoordinatorV2 {
       frontierEvidenceSequence: row.frontier_after,
       createdByRunId: row.id,
       createdAt: input.committedAt,
+      authorityCommit: input.authorityCommit,
       dreamRunCommit: {
         runId: row.id,
         inputFingerprint: row.input_fingerprint,
@@ -349,7 +352,8 @@ export class MemoryDreamRunCoordinatorV2 {
   public commitNoop(
     runId: string,
     stats: MemoryDreamValidationStatsV2,
-    committedAt = Date.now()
+    committedAt = Date.now(),
+    authorityCommit?: MemoryTreeAuthorityCommitParticipantV2
   ): void {
     validateStatsV2(stats)
     const row = this.readValidatingRun(runId, stats)
@@ -367,6 +371,7 @@ export class MemoryDreamRunCoordinatorV2 {
         finishedAt: committedAt,
       },
       committedAt,
+      authorityCommit,
     })
   }
 
