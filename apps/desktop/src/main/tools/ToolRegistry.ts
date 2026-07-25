@@ -81,6 +81,11 @@ class ToolRegistry {
   private overrideSequence = 0
   /** 活跃工具注册签名序列，用于拒绝 provider-turn 内的 stale tool call。 */
   private registrationSequence = 0
+  /**
+   * turn 快照背后的实时注册表。快照自身负责稳定暴露旧 descriptor/schema，
+   * 执行前则回源校验当前签名，避免同名替换后误跑新实现。
+   */
+  private turnSnapshotSource: Nullable<ToolRegistry> = null
 
   /** 注册单个工具；同名工具必须显式传 override=true 才能覆盖。 */
   public register(
@@ -90,6 +95,7 @@ class ToolRegistry {
     provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>,
     options: ToolRegistrationOptions = {}
   ): this {
+    this.assertMutableRegistry()
     this.assertToolRegistrationContract(name, t, categoryId, provider)
     const existing = this.registry.get(name)
     if (existing) {
@@ -137,6 +143,7 @@ class ToolRegistry {
 
   /** 注册一个 ToolProvider；同 id provider 和同名工具都必须显式声明覆盖。 */
   public registerProvider(provider: ToolProvider): this {
+    this.assertMutableRegistry()
     const registrations = [...provider.listTools()]
     const descriptor = describeProvider(provider, registrations.length)
 
@@ -158,6 +165,7 @@ class ToolRegistry {
 
   /** 卸载 provider 及其名下工具。 */
   public unregisterProvider(providerId: string): this {
+    this.assertMutableRegistry()
     this.removeOverriddenToolsForProvider(providerId)
 
     const toolNames = this.providerToolNames.get(providerId)
@@ -200,6 +208,58 @@ class ToolRegistry {
   /** 获取当前活跃注册签名；模型工具调用必须匹配其曝光时的签名。 */
   public getRegistrationSignature(name: string): Nullable<string> {
     return toNullable(this.registry.get(name)?.registrationSignature)
+  }
+
+  /**
+   * 获取快照背后实时注册表的签名。
+   *
+   * 普通注册表与 getRegistrationSignature 相同；turn 快照则回源读取，用于执行
+   * 前 stale claim 校验。卸载后返回 null，不能回落到快照里的旧签名。
+   */
+  public getCurrentRegistrationSignature(name: string): Nullable<string> {
+    if (this.turnSnapshotSource)
+      return this.turnSnapshotSource.getCurrentRegistrationSignature(name)
+    return this.getRegistrationSignature(name)
+  }
+
+  /** 当前工具能力集合的稳定版本指纹；turn 规划缓存用它识别注册、替换和卸载。 */
+  public getCapabilityRevision(): string {
+    return [...this.registry.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, entry]) => `${name}=${entry.registrationSignature ?? 'none'}`)
+      .join('|')
+  }
+
+  /**
+   * 捕获一轮 Agent 使用的只读能力视图。
+   *
+   * 注册条目、provider 元数据和 override 栈均复制；工具对象按注册时身份保留引用，
+   * surface/schema 缓存从空开始按快照条目派生。后续注册变化只会被实时签名校验看到，
+   * 不会改变本轮可见工具或把同名新实现注入当前轮。
+   */
+  public captureTurnCapabilitySnapshot(): ToolRegistry {
+    if (this.turnSnapshotSource) return this
+
+    const snapshot = new ToolRegistry()
+    for (const [name, entry] of this.registry) {
+      snapshot.registry.set(name, { ...entry })
+    }
+    for (const [name, entries] of this.overriddenRegistry) {
+      snapshot.overriddenRegistry.set(
+        name,
+        entries.map((entry) => ({ ...entry }))
+      )
+    }
+    for (const [providerId, descriptor] of this.providers) {
+      snapshot.providers.set(providerId, { ...descriptor })
+    }
+    for (const [providerId, toolNames] of this.providerToolNames) {
+      snapshot.providerToolNames.set(providerId, new Set(toolNames))
+    }
+    snapshot.overrideSequence = this.overrideSequence
+    snapshot.registrationSequence = this.registrationSequence
+    snapshot.turnSnapshotSource = this
+    return snapshot
   }
 
   /** 获取单个工具的展示描述。 */
@@ -823,6 +883,15 @@ class ToolRegistry {
       provider?.kind ?? 'direct',
       provider?.id ?? 'direct',
     ].join(':')
+  }
+
+  private assertMutableRegistry(): void {
+    if (!this.turnSnapshotSource) return
+
+    throw new AppError(
+      'VALIDATION',
+      'Agent turn capability snapshot is read-only; mutate the live ToolRegistry instead.'
+    )
   }
 }
 
