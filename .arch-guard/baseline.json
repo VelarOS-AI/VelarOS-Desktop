@@ -53,13 +53,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "34b3261a7dcab040",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:416: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "3c840eaa50a596c6",
       "message": "apps/desktop/src/renderer/src/pages/ProfilePage.tsx:256: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/pages/ProfilePage.tsx"
@@ -74,23 +67,9 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "437d86dd6d8779db",
-      "message": "apps/desktop/src/main/workspace/workbench/DirectoryListing.ts:214: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/DirectoryListing.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "46b89951acc22307",
       "message": "apps/desktop/src/renderer/src/pages/TokenUsagePage.tsx:394: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/pages/TokenUsagePage.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "4c43e4350b46d4e6",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:248: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -137,13 +116,6 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "7340480212fd5cf4",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:422: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "780429924e378f8e",
       "message": "apps/desktop/src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts:39: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/chat/browser/browserPageStage.pure.ts"
@@ -165,23 +137,9 @@
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
       "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "84c4e7bbdd994038",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:505: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
       "fingerprint": "960378e0a4a81498",
       "message": "apps/desktop/src/main/storage/chat/PayloadStore.ts:783: 值位 `Record<string, any> | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/storage/chat/PayloadStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "aaa1ef2f38e09f53",
-      "message": "apps/desktop/src/main/tools/collections/workspace/JsTsNavigation.ts:225: 值位 `ts.ImportClause | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/tools/collections/workspace/JsTsNavigation.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -196,20 +154,6 @@
       "fingerprint": "b0e0554054b1f54b",
       "message": "apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts:144: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspace/persistedWorkspace.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "b221255a690bc16f",
-      "message": "apps/desktop/src/main/tools/collections/workspace/JsTsNavigation.ts:239: 值位 `ts.NamedExportBindings | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/tools/collections/workspace/JsTsNavigation.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "b396d9572336a5d4",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:517: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -238,13 +182,6 @@
       "fingerprint": "c44896ad114d13ae",
       "message": "apps/desktop/src/renderer/src/hooks/settings/useSkillMarketplaceSettings.ts:15: 值位 `boolean | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/renderer/src/hooks/settings/useSkillMarketplaceSettings.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "d003b7076ca49868",
-      "message": "apps/desktop/src/main/workspace/workbench/FileOperations.ts:442: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/FileOperations.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",
@@ -287,20 +224,6 @@
       "fingerprint": "f3b830b902182da4",
       "message": "apps/desktop/src/main/system/storage/commands/CommandSandbox.ts:79: 值位 `string | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
       "file": "apps/desktop/src/main/system/storage/commands/CommandSandbox.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "f70c3a240b9fd0c5",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:523: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
-    },
-    {
-      "checkId": "velaros/code-style/forbid-explicit-undefined-union",
-      "ruleId": "velaros/code-style/forbid-explicit-undefined-union/undefined-value-union",
-      "fingerprint": "f78f92e9240ad447",
-      "message": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts:511: 值位 `number | undefined` 手写 `| undefined`（§12.6）。可选字段改 `?:`，值缺席改 `Nullable<T>`（null）。",
-      "file": "apps/desktop/src/main/workspace/workbench/SearchIndex.ts"
     },
     {
       "checkId": "velaros/code-style/forbid-explicit-undefined-union",

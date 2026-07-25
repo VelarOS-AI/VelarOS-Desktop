@@ -8,41 +8,42 @@
 > office-tools / computer-tools / computer-runtime / cli / kernel-protocol）位于 sibling 仓
 > `../velaros-kernel/packages/<pkg>`；browser 簇（browser-runtime / browser-core / browser-tools /
 > browser-composition）位于 `../velaros-browser/packages/<pkg>`。下文路径按这些包内部原有相对结构书写，本仓
-> `packages/` 下已不含其源码；仍在本仓的是 `packages/memory`、`packages/memory-adapter-kernel`、`packages/workbench`、
-> `packages/ipc`。详见 [../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)。
+> `packages/` 下已不含其源码；Workbench 也已迁至 sibling 仓 `../velaros-workbench`。仍在本仓的是
+> `packages/memory`、`packages/memory-adapter-kernel`、`packages/ipc`。详见
+> [../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)。
 
 ## 核心运行时
 
-| 模块                | 代码范围                                                                                         | 文档                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| 主进程启动与装配    | `apps/desktop/src/main/bootstrap/**`(含 `composition/<domain>.ts`)                              | [bootstrap.md](./bootstrap.md)             |
-| IPC 与 preload 边界 | `apps/desktop/src/main/*/Ipc.ts`、`apps/desktop/src/main/ipc/**`、`apps/desktop/src/preload/**`  | [ipc.md](./ipc.md)                         |
-| 应用服务门面        | `apps/desktop/src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**`           | [services.md](./services.md)               |
-| Agent runtime       | `apps/desktop/src/main/agent/**`、`packages/agent-runtime/src/**`                                | [agent-runtime.md](./agent-runtime.md)     |
-| Agent reminders     | `packages/agent-runtime/src/reminders/**`                                                        | [agent-reminders.md](./agent-reminders.md) |
+| 模块                | 代码范围                                                                                                              | 文档                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 主进程启动与装配    | `apps/desktop/src/main/bootstrap/**`(含 `composition/<domain>.ts`)                                                    | [bootstrap.md](./bootstrap.md)             |
+| IPC 与 preload 边界 | `apps/desktop/src/main/*/Ipc.ts`、`apps/desktop/src/main/ipc/**`、`apps/desktop/src/preload/**`                       | [ipc.md](./ipc.md)                         |
+| 应用服务门面        | `apps/desktop/src/main/{chat,config,knowledge,memory,model,system,tools,workspace}/**`                                | [services.md](./services.md)               |
+| Agent runtime       | `apps/desktop/src/main/agent/**`、`packages/agent-runtime/src/**`                                                     | [agent-runtime.md](./agent-runtime.md)     |
+| Agent reminders     | `packages/agent-runtime/src/reminders/**`                                                                             | [agent-reminders.md](./agent-reminders.md) |
 | Team agent          | `apps/desktop/src/main/agent/SubAgentDispatcher.ts`、`packages/agent-runtime/src/{kernel/dispatch,sub-agent,team}/**` | [team-agent.md](./team-agent.md)           |
-| 工具系统            | `apps/desktop/src/main/tools/**`、`packages/agent-runtime/src/tool-library/**`、`packages/*-tools/src/**` | [tools.md](./tools.md)                     |
-| 模型运行时          | `apps/desktop/src/main/model/**`、`packages/model-runtime/src/**`                                | [model-runtime.md](./model-runtime.md)     |
-| 事件总线            | `packages/agent-runtime/src/kernel/execution/ExecutionEventBus.ts`                              | [events.md](./events.md)                   |
+| 工具系统            | `apps/desktop/src/main/tools/**`、`packages/agent-runtime/src/tool-library/**`、`packages/*-tools/src/**`             | [tools.md](./tools.md)                     |
+| 模型运行时          | `apps/desktop/src/main/model/**`、`packages/model-runtime/src/**`                                                     | [model-runtime.md](./model-runtime.md)     |
+| 事件总线            | `packages/agent-runtime/src/kernel/execution/ExecutionEventBus.ts`                                                    | [events.md](./events.md)                   |
 
 ## 能力层
 
-| 模块               | 代码范围                                                                                                                              | 文档                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Execution          | `apps/desktop/src/main/execution/**`、`packages/agent-runtime/src/{kernel/execution,execution}/**`                                    | [domain-execution.md](./domain-execution.md)             |
+| 模块               | 代码范围                                                                                                                                                                   | 文档                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Execution          | `apps/desktop/src/main/execution/**`、`packages/agent-runtime/src/{kernel/execution,execution}/**`                                                                         | [domain-execution.md](./domain-execution.md)             |
 | Workspace          | `apps/desktop/src/main/workspace/domain/**`、`apps/desktop/src/main/workspace/storage/**`、`packages/workspace/**`、`packages/agent-runtime/src/tool-library/workspace/**` | [domain-workspace.md](./domain-workspace.md)             |
-| Memory / Knowledge | `apps/desktop/src/main/{memory,knowledge}/**`、`packages/memory/src/**`、`packages/memory-adapter-kernel/src/**`                      | [domain-memory.md](./domain-memory.md)                   |
-| System             | `apps/desktop/src/main/system/**`、`packages/system-tools/src/**`                                                                     | [domain-system.md](./domain-system.md)                   |
-| Browser runtime    | `packages/browser-runtime/src/**`、`packages/browser-core/src/**`、`packages/browser-tools/src/**`、`packages/browser-composition/src/**` | [infrastructure-browser.md](./infrastructure-browser.md) |
-| Storage            | `apps/desktop/src/main/storage/**`、feature storage 子目录                                                                            | [storage.md](./storage.md)                               |
-| Shared contracts   | `apps/desktop/src/shared/**`、`packages/core/src/**`                                                                                  | [shared-contracts.md](./shared-contracts.md)             |
+| Memory / Knowledge | `apps/desktop/src/main/{memory,knowledge}/**`、`packages/memory/src/**`、`packages/memory-adapter-kernel/src/**`                                                           | [domain-memory.md](./domain-memory.md)                   |
+| System             | `apps/desktop/src/main/system/**`、`packages/system-tools/src/**`                                                                                                          | [domain-system.md](./domain-system.md)                   |
+| Browser runtime    | `packages/browser-runtime/src/**`、`packages/browser-core/src/**`、`packages/browser-tools/src/**`、`packages/browser-composition/src/**`                                  | [infrastructure-browser.md](./infrastructure-browser.md) |
+| Storage            | `apps/desktop/src/main/storage/**`、feature storage 子目录                                                                                                                 | [storage.md](./storage.md)                               |
+| Shared contracts   | `apps/desktop/src/shared/**`、`packages/core/src/**`                                                                                                                       | [shared-contracts.md](./shared-contracts.md)             |
 
 ## 产品侧与验证
 
-| 模块      | 代码范围                                                                                                                            | 文档                                                                                         |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Renderer  | `apps/desktop/src/renderer/src/**`                                                                                                 | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
-| Workbench | `packages/workbench/src/**`、`apps/desktop/src/main/workspace/workbench/**`（desktop 收窄纯读面） | [workbench.md](./workbench.md) · [产品解耦架构](../workbench-product-architecture.md)        |
+| 模块                 | 代码范围                                                                                           | 文档                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Renderer             | `apps/desktop/src/renderer/src/**`                                                                 | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
+| Workbench / 项目侧栏 | Workbench：`../velaros-workbench/**`；Desktop 轻量面：`apps/desktop/src/main/workspace/project/**` | [workbench.md](./workbench.md) · [产品边界](../workbench-product-architecture.md)            |
 
 ## 使用规则
 

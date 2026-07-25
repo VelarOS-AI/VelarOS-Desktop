@@ -1,0 +1,98 @@
+import { AppError } from '@velaros/core/error'
+import type {
+  WorkspaceProjectCodeGraphSyncRequest,
+  WorkspaceProjectCodeGraphSyncResult,
+  WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectListDirectoryRequest,
+  WorkspaceProjectListDirectoryResult,
+  WorkspaceProjectReadFileRequest,
+  WorkspaceProjectReadFileResult,
+  WorkspaceProjectRunCommandRequest,
+  WorkspaceProjectRunCommandResult,
+  WorkspaceProjectSearchContentRequest,
+  WorkspaceProjectSearchContentResult,
+  WorkspaceProjectSearchEntriesRequest,
+  WorkspaceProjectSearchEntriesResult,
+} from '@velaros/ipc'
+
+import type { WorkspaceRootService } from '../domain'
+
+import type { ProjectSurfaceParts } from './Parts'
+import { createProjectSurfaceParts } from './Parts'
+import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
+
+/**
+ * Desktop 聊天页项目表面的窄服务。
+ *
+ * 只承载轻量文件树、只读文件预览、双搜索、聊天命令台和既有 CodeGraph 同步。
+ * 编辑、语言服务、Git 工具窗、终端会话与本地历史全部由独立 Workbench 产品持有。
+ */
+class ProjectSurfaceService {
+  private readonly parts: ProjectSurfaceParts = createProjectSurfaceParts()
+
+  constructor(
+    private readonly projectMemoryLifecycle: ProjectMemoryLifecycle,
+    private readonly workspaceRootService: WorkspaceRootService
+  ) {}
+
+  public async listDirectory(
+    request: WorkspaceProjectListDirectoryRequest
+  ): Promise<WorkspaceProjectListDirectoryResult> {
+    this.assertAuthorizedProject(request)
+    return this.parts.directories.listDirectory(request)
+  }
+
+  public async readFile(
+    request: WorkspaceProjectReadFileRequest
+  ): Promise<WorkspaceProjectReadFileResult> {
+    this.assertAuthorizedProject(request)
+    return this.parts.files.readFile(request)
+  }
+
+  public async searchEntries(
+    request: WorkspaceProjectSearchEntriesRequest
+  ): Promise<WorkspaceProjectSearchEntriesResult> {
+    this.assertAuthorizedProject(request)
+    return this.parts.search.searchEntries(request)
+  }
+
+  public async searchContent(
+    request: WorkspaceProjectSearchContentRequest
+  ): Promise<WorkspaceProjectSearchContentResult> {
+    this.assertAuthorizedProject(request)
+    return this.parts.search.searchContent(request)
+  }
+
+  public async runCommand(
+    request: WorkspaceProjectRunCommandRequest,
+    onOutput?: (event: WorkspaceProjectCommandOutputEvent) => void
+  ): Promise<WorkspaceProjectRunCommandResult> {
+    this.assertAuthorizedProject(request)
+    return this.parts.commands.runCommand(request, onOutput)
+  }
+
+  public async syncCodeGraph(
+    request: WorkspaceProjectCodeGraphSyncRequest
+  ): Promise<WorkspaceProjectCodeGraphSyncResult> {
+    this.assertAuthorizedProject(request)
+    const status = await this.projectMemoryLifecycle.getProjectAiIndexStatus(request.projectRoot)
+    const scheduled = status.status === 'ready' && !!status.codeIndex?.initialized
+    if (scheduled) this.projectMemoryLifecycle.scheduleProjectCodeGraphSync(status.projectRoot)
+
+    return {
+      projectRoot: status.projectRoot,
+      scheduled,
+    }
+  }
+
+  private assertAuthorizedProject(request: { sessionId: string; projectRoot: string }): void {
+    if (this.workspaceRootService.hasKnownUserRoot(request.sessionId, request.projectRoot)) return
+
+    throw new AppError('PERMISSION', '当前会话未授权访问该项目目录。', undefined, {
+      projectRoot: request.projectRoot,
+      sessionId: request.sessionId,
+    })
+  }
+}
+
+export { ProjectSurfaceService }

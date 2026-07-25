@@ -1,92 +1,103 @@
 import type { IpcMainInvokeEvent } from 'electron'
 
 import type {
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
-  WorkbenchRunCommandOutputEvent,
-  WorkbenchRunCommandRequest,
-  WorkbenchRunCommandResult,
-  WorkbenchSearchContentRequest,
-  WorkbenchSearchContentResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
-  WorkbenchStartProjectAiIndexRequest,
-  WorkbenchStartProjectAiIndexResult,
-} from '@velaros/core/types'
+  WorkspaceProjectCodeGraphSyncRequest,
+  WorkspaceProjectCodeGraphSyncResult,
+  WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectListDirectoryRequest,
+  WorkspaceProjectListDirectoryResult,
+  WorkspaceProjectReadFileRequest,
+  WorkspaceProjectReadFileResult,
+  WorkspaceProjectRunCommandRequest,
+  WorkspaceProjectRunCommandResult,
+  WorkspaceProjectSearchContentRequest,
+  WorkspaceProjectSearchContentResult,
+  WorkspaceProjectSearchEntriesRequest,
+  WorkspaceProjectSearchEntriesResult,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
+import { withResolvedSystemSession } from '../system/IpcHelpers'
 
-import type { WorkbenchService } from './workbench/Service'
+import type { ProjectSurfaceService } from './project/Service'
 
 /**
- * Workbench IPC 适配器（desktop 项目区终形收窄面）。
+ * Desktop 聊天页项目表面的窄 IPC 适配器。
  *
- * 只保留轻量代码查看侧边栏的纯读通道（列目录 / 读文件 / 双搜索）、聊天命令控制台的
- * runCommand,以及 codegraph 后端同步触发。编辑性 / IDE 级通道（保存 / 变更 / 语言服务 /
- * 终端 / 内联补全 / 本地历史 / 语法下载 / 编辑器命令桥）随内嵌 workbench 摘除整体退役,
- * IDE 能力归 workbench 独立产品。
+ * 只保留轻量代码查看侧边栏、聊天命令台和既有 CodeGraph 同步。
  */
-class WorkbenchIpc extends IpcEndpoint {
-  constructor(private readonly workbenchService: WorkbenchService) {
+class ProjectSurfaceIpc extends IpcEndpoint {
+  constructor(private readonly projectSurfaceService: ProjectSurfaceService) {
     super()
   }
 
-  /** 注册 Workbench_* IPC channel。 */
   protected registerHandlers(): void {
-    // ─── 文件树和文件内容（纯读） ─────────────────────────────────────────
     this.handleResult(
-      IpcChannel.Workbench_ListDirectory,
-      (_event, request: WorkbenchListDirectoryRequest): Promise<WorkbenchListDirectoryResult> =>
-        this.workbenchService.listDirectory(request)
-    )
-
-    this.handleResult(
-      IpcChannel.Workbench_ReadFile,
-      (_event, request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> =>
-        this.workbenchService.readFile(request)
-    )
-
-    this.handleResult(
-      IpcChannel.Workbench_SearchEntries,
-      (_event, request: WorkbenchSearchEntriesRequest): Promise<WorkbenchSearchEntriesResult> =>
-        this.workbenchService.searchEntries(request)
-    )
-
-    this.handleResult(
-      IpcChannel.Workbench_SearchContent,
-      (_event, request: WorkbenchSearchContentRequest): Promise<WorkbenchSearchContentResult> =>
-        this.workbenchService.searchContent(request)
-    )
-
-    // ─── codegraph 后端同步触发（agent 链,聊天跑完自动 sync） ────────────
-    this.handleResult(
-      IpcChannel.Workbench_StartProjectAiIndex,
+      IpcChannel.Workspace_ProjectListDirectory,
       (
-        _event,
-        request: WorkbenchStartProjectAiIndexRequest
-      ): Promise<WorkbenchStartProjectAiIndexResult> =>
-        this.workbenchService.startProjectAiIndex(request)
+        event,
+        request: WorkspaceProjectListDirectoryRequest
+      ): Promise<WorkspaceProjectListDirectoryResult> =>
+        this.projectSurfaceService.listDirectory(withResolvedSystemSession(event, request))
     )
 
-    // ─── 命令运行（聊天命令控制台） ──────────────────────────────────────
     this.handleResult(
-      IpcChannel.Workbench_RunCommand,
+      IpcChannel.Workspace_ProjectReadFile,
+      (event, request: WorkspaceProjectReadFileRequest): Promise<WorkspaceProjectReadFileResult> =>
+        this.projectSurfaceService.readFile(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.Workspace_ProjectSearchEntries,
+      (
+        event,
+        request: WorkspaceProjectSearchEntriesRequest
+      ): Promise<WorkspaceProjectSearchEntriesResult> =>
+        this.projectSurfaceService.searchEntries(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.Workspace_ProjectSearchContent,
+      (
+        event,
+        request: WorkspaceProjectSearchContentRequest
+      ): Promise<WorkspaceProjectSearchContentResult> =>
+        this.projectSurfaceService.searchContent(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.Workspace_ProjectSyncCodeGraph,
+      (
+        event,
+        request: WorkspaceProjectCodeGraphSyncRequest
+      ): Promise<WorkspaceProjectCodeGraphSyncResult> =>
+        this.projectSurfaceService.syncCodeGraph(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.Workspace_ProjectRunCommand,
       (
         event: IpcMainInvokeEvent,
-        request: WorkbenchRunCommandRequest
-      ): Promise<WorkbenchRunCommandResult> =>
-        this.workbenchService.runCommand(request, (outputEvent: WorkbenchRunCommandOutputEvent) => {
-          if (!event.sender.isDestroyed()) {
-            // 命令 stdout/stderr 分片通过单独事件推给发起方窗口。
-            typedIpc.renderer.send(event.sender, IpcChannel.Workbench_RunCommandOutput, outputEvent)
+        request: WorkspaceProjectRunCommandRequest
+      ): Promise<WorkspaceProjectRunCommandResult> => {
+        const normalized = withResolvedSystemSession(event, request)
+        return this.projectSurfaceService.runCommand(
+          normalized,
+          (outputEvent: WorkspaceProjectCommandOutputEvent) => {
+            if (!event.sender.isDestroyed()) {
+              typedIpc.renderer.send(
+                event.sender,
+                IpcChannel.Workspace_ProjectCommandOutput,
+                outputEvent
+              )
+            }
           }
-        })
+        )
+      }
     )
   }
 }
 
-export { WorkbenchIpc, WorkbenchIpc as WorkbenchIpcAdapter }
+export { ProjectSurfaceIpc }

@@ -10,7 +10,6 @@ const Specifiers = new Set(['@velaros/core/extensions', '@shared/extensions'])
 /** 仅允许在这些文件内出现上述 specifier（含 re-export from）。 */
 const AllowlistedCanonicalPath = new Set([
   'apps/desktop/src/main/index.ts',
-  'apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts',
   'apps/desktop/src/renderer/src/main.tsx',
   'apps/desktop/src/renderer/src/main.component-library.tsx',
   'apps/desktop/src/shared/extensions.ts',
@@ -60,8 +59,7 @@ const forbidManualCoreExtensionsImport = defineCheck({
         if (!Specifiers.has(spec)) return
 
         const line = lineOf(sourceFile, mod)
-        const isSideEffectOnly =
-          ts.isImportDeclaration(node) && node.importClause === undefined
+        const isSideEffectOnly = ts.isImportDeclaration(node) && node.importClause === undefined
         section.add({
           ruleId: 'manual-core-extensions-import',
           file: relativePath,

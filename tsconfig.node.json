@@ -20,8 +20,6 @@
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       "@velaros/memory": ["./packages/memory/src/index.ts"],
       "@velaros/memory-adapter-kernel": ["./packages/memory-adapter-kernel/src/index.ts"],
-      "@velaros/workbench": ["./packages/workbench/src/index.ts"],
-      "@velaros/workbench/*": ["./packages/workbench/src/*"],
       // kernel 簇(2026-07-24 K2 拆至 sibling 仓 velaros-kernel)经 file: 安装走 node_modules
       // dist+types 解析,不再映射 src。@velaros/core 全量钉到本仓 node_modules 单实例:
       // ①补 kernel 仓 exports 面缺口(./types/* 与 ./appResourceRuntime);②U2/B2 后 sibling 仓
@@ -38,10 +36,6 @@
   "include": [
     "types/velaros-globals.d.ts",
     "apps/desktop/src/main/**/*.ts",
-    "apps/workbench/src/main/**/*.ts",
-    "apps/workbench/src/preload/**/*.ts",
-    "apps/workbench/src/preload/**/*.d.ts",
-    "apps/workbench/src/shared/**/*.ts",
     "apps/desktop/src/preload/**/*.ts",
     "apps/desktop/src/preload/**/*.d.ts",
     "apps/desktop/src/shared/**/*.ts",

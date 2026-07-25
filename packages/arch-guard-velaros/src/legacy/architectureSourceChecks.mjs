@@ -69,7 +69,6 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'scheduler',
   'settings',
   'skill',
-  'workbench',
   'workspace',
 ])
 const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
@@ -80,9 +79,7 @@ const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
 ])
 // 私有架构插件不能反向依赖 @velaros/core，因此维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
-const PORTABLE_LIBRARY_PACKAGE_DIRS = [
-  resolve(ROOT_DIR, 'packages/arch-guard-velaros'),
-]
+const PORTABLE_LIBRARY_PACKAGE_DIRS = [resolve(ROOT_DIR, 'packages/arch-guard-velaros')]
 const RENDERER_BARREL_ONLY_IMPORTS = new Map([
   ['@/i18n/core/I18nProvider', '@/i18n'],
   ['@/i18n/core/i18n.shared', '@/i18n'],
@@ -93,8 +90,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
   'apps/desktop/src/main/system/domain/',
   'apps/desktop/src/main/system/storage/',
   'apps/desktop/src/main/workspace/domain/',
+  'apps/desktop/src/main/workspace/project/',
   'apps/desktop/src/main/workspace/storage/',
-  'apps/desktop/src/main/workspace/workbench/',
   'apps/desktop/src/main/execution/devWorkbench/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
@@ -252,7 +249,9 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     if (
       file !== RENDERER_CHAT_PAGE_FILE &&
       specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
+      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+        source
+      )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: useChatPageSurface is private to ChatPage. Use a dedicated agent surface hook for memory, workbench, dev console, or future surfaces.`
@@ -261,10 +260,15 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      !relativeFile.startsWith('apps/desktop/src/renderer/src/features/chat/hooks/useChatPageComposerSurface/') &&
-      relativeFile !== 'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
+      !relativeFile.startsWith(
+        'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageComposerSurface/'
+      ) &&
+      relativeFile !==
+        'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
       specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
-      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(source)
+      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
+        source
+      )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: shared surfaces must import composer wiring from @/features/agentSurface, not the ChatPage composer implementation.`
@@ -273,9 +277,12 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      relativeFile !== 'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
+      relativeFile !==
+        'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
       specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
+      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+        source
+      )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
@@ -367,10 +374,7 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
 
 function isTestSourceFile(file) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  return (
-    relativeFile.includes('/__tests__/') ||
-    /\.(?:test|spec)\.(?:ts|tsx)$/.test(relativeFile)
-  )
+  return relativeFile.includes('/__tests__/') || /\.(?:test|spec)\.(?:ts|tsx)$/.test(relativeFile)
 }
 
 function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
@@ -526,9 +530,7 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
   if (
     isRendererSettingsComponent &&
-    /import\s+{[^}]*\b(useEffect|useMemo|useCallback)\b[^}]*}\s+from\s+['"]react['"]/.test(
-      source
-    )
+    /import\s+{[^}]*\b(useEffect|useMemo|useCallback)\b[^}]*}\s+from\s+['"]react['"]/.test(source)
   ) {
     settingsSection.add(
       `${file}: components/settings must stay render-only. Move state/effects/memoized view models to hooks/settings.`

@@ -133,7 +133,9 @@ function checkIpcChannelCoverage(ipcMembers, report) {
     const memberReference = `IpcChannel.${name}`
 
     if (!MAIN_ONLY_IPC_CHANNELS.has(name) && !rendererIpcSource.includes(memberReference)) {
-      coverageSection.add(`${name}: missing from apps/desktop/src/renderer/src/ipc/index.ts API wiring.`)
+      coverageSection.add(
+        `${name}: missing from apps/desktop/src/renderer/src/ipc/index.ts API wiring.`
+      )
     }
 
     if (!ipcProducerSource.includes(memberReference)) {
@@ -283,7 +285,6 @@ function checkRendererIpcBindings(report) {
     'hooks',
     'settings',
     'skill',
-    'workbench',
     'workspace',
   ]) {
     if (
@@ -296,9 +297,7 @@ function checkRendererIpcBindings(report) {
     }
   }
 
-  if (
-    /import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(rendererIpcSource)
-  ) {
+  if (/import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(rendererIpcSource)) {
     preloadSection.add(
       'renderer IPC must not import raw ipcRenderer from electron; raw ipcRenderer may only be wrapped in preload.'
     )

@@ -208,14 +208,14 @@ export enum IpcChannel {
   // Tools
   Tool_GetOverview = 'tool:get-overview',
 
-  // Workbench
-  Workbench_ListDirectory = 'workbench:list-directory',
-  Workbench_ReadFile = 'workbench:read-file',
-  Workbench_StartProjectAiIndex = 'workbench:start-project-ai-index',
-  Workbench_SearchEntries = 'workbench:search-entries',
-  Workbench_SearchContent = 'workbench:search-content',
-  Workbench_RunCommand = 'workbench:run-command',
-  Workbench_RunCommandOutput = 'workbench:run-command-output',
+  // Desktop 聊天页项目侧栏（只读查看 + 聊天命令台）
+  Workspace_ProjectListDirectory = 'workspace:project-list-directory',
+  Workspace_ProjectReadFile = 'workspace:project-read-file',
+  Workspace_ProjectSyncCodeGraph = 'workspace:project-sync-codegraph',
+  Workspace_ProjectSearchEntries = 'workspace:project-search-entries',
+  Workspace_ProjectSearchContent = 'workspace:project-search-content',
+  Workspace_ProjectRunCommand = 'workspace:project-run-command',
+  Workspace_ProjectCommandOutput = 'workspace:project-command-output',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',

@@ -18,7 +18,7 @@ import { ScheduleRuleGenerator } from '../scheduler/ScheduleRuleGenerator'
 import { SystemIpc } from '../system/Ipc'
 import { ToolIpc } from '../tools/Ipc'
 import { DesktopUpdateIpc } from '../updates/Ipc'
-import { WorkbenchIpc } from '../workspace/Ipc'
+import { ProjectSurfaceIpc } from '../workspace/Ipc'
 
 import type { ServiceBundle } from './RuntimeTypes'
 
@@ -89,8 +89,8 @@ const IpcDefinitions = [
       ),
   },
   {
-    id: 'workbench',
-    create: (services): IpcAdapter => new WorkbenchIpc(services.workbenchService),
+    id: 'project-surface',
+    create: (services): IpcAdapter => new ProjectSurfaceIpc(services.projectSurfaceService),
   },
   {
     id: 'knowledge',

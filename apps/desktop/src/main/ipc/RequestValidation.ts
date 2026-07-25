@@ -234,7 +234,39 @@ const GenerateScheduleRuleRequestSchema = z.looseObject({
   startAt: z.number().finite().optional(),
 })
 
-const WorkbenchRunCommandRequestSchema = z.looseObject({
+const WorkspaceProjectListDirectoryRequestSchema = withSession({
+  projectRoot: RequiredStringSchema,
+  path: z.string().optional(),
+  includeHidden: z.boolean().optional(),
+  limit: z.number().positive().optional(),
+})
+
+const WorkspaceProjectReadFileRequestSchema = withSession({
+  projectRoot: RequiredStringSchema,
+  path: RequiredStringSchema,
+  maxChars: z.number().positive().optional(),
+})
+
+const WorkspaceProjectSearchEntriesRequestSchema = withSession({
+  projectRoot: RequiredStringSchema,
+  query: z.string(),
+  path: z.string().optional(),
+  includeHidden: z.boolean().optional(),
+  limit: z.number().positive().optional(),
+  maxDepth: z.number().nonnegative().optional(),
+})
+
+const WorkspaceProjectSearchContentRequestSchema = withSession({
+  projectRoot: RequiredStringSchema,
+  query: z.string(),
+  path: z.string().optional(),
+  includeHidden: z.boolean().optional(),
+  limit: z.number().positive().optional(),
+  maxDepth: z.number().nonnegative().optional(),
+  maxResultsPerFile: z.number().positive().optional(),
+})
+
+const WorkspaceProjectRunCommandRequestSchema = withSession({
   projectRoot: RequiredStringSchema,
   command: RequiredStringSchema,
   runId: z.string().optional(),
@@ -508,7 +540,14 @@ const IpcRequestArgSchemas = {
     SystemSessionBackgroundTasksTerminateRequestSchema
   ),
   [IpcChannel.System_WriteLocalAttachmentFile]: single(SystemLocalAttachmentFileWriteRequestSchema),
-  [IpcChannel.Workbench_RunCommand]: single(WorkbenchRunCommandRequestSchema),
+  [IpcChannel.Workspace_ProjectListDirectory]: single(WorkspaceProjectListDirectoryRequestSchema),
+  [IpcChannel.Workspace_ProjectReadFile]: single(WorkspaceProjectReadFileRequestSchema),
+  [IpcChannel.Workspace_ProjectSearchEntries]: single(WorkspaceProjectSearchEntriesRequestSchema),
+  [IpcChannel.Workspace_ProjectSearchContent]: single(WorkspaceProjectSearchContentRequestSchema),
+  [IpcChannel.Workspace_ProjectSyncCodeGraph]: single(
+    withSession({ projectRoot: RequiredStringSchema })
+  ),
+  [IpcChannel.Workspace_ProjectRunCommand]: single(WorkspaceProjectRunCommandRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 
 const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<
@@ -549,4 +588,3 @@ export function validateIpcRequestArgs<C extends IpcRequestChannel>(
 
   return result.data as IpcRequestArgs<C>
 }
-

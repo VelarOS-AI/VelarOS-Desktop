@@ -27,7 +27,15 @@ import {
   normalizeArgs,
 } from '@velaros/conversation-ui/tool-render/command/commandToolRender.shared'
 import { CommandToolRenderDetails } from '@velaros/conversation-ui/tool-render/command/CommandToolRenderDetails'
-import { isBoolean, isEmpty,isNumber, isPresent, isString, optionalWhen, toNullable } from '@velaros/core'
+import {
+  isBoolean,
+  isEmpty,
+  isNumber,
+  isPresent,
+  isString,
+  optionalWhen,
+  toNullable,
+} from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -35,11 +43,13 @@ import type {
   ChatMessage,
   SystemBackgroundTaskRecord,
   ToolCallBlock,
-  WorkbenchRunCommandOutputEvent,
-  WorkbenchRunCommandResult,
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
 } from '@velaros/core/types'
+import type {
+  WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectRunCommandResult,
+} from '@velaros/ipc'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
@@ -106,13 +116,15 @@ function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResu
 }
 
 function getVerificationStatus(
-  result: WorkbenchRunCommandResult
+  result: WorkspaceProjectRunCommandResult
 ): WorkspaceCommandResult['verification']['status'] {
   if (result.timedOut) return 'timed-out'
   return result.success ? 'passed' : 'failed'
 }
 
-function toWorkspaceCommandResult(result: WorkbenchRunCommandResult): WorkspaceCommandResult {
+function toWorkspaceCommandResult(
+  result: WorkspaceProjectRunCommandResult
+): WorkspaceCommandResult {
   return {
     command: result.command,
     cwd: result.cwd,
@@ -273,12 +285,8 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
   const titleText = displayCommand || getToolDisplayName(entry.block.toolName, locale)
   const stdoutSource = entry.stdout ?? entry.result?.stdout ?? ''
   const stderrSource = entry.stderr ?? entry.result?.stderr ?? ''
-  const stdout = stdoutSource
-    ? truncateLocalizedCommandOutput(stdoutSource, locale)
-    : ''
-  const stderr = stderrSource
-    ? truncateLocalizedCommandOutput(stderrSource, locale)
-    : ''
+  const stdout = stdoutSource ? truncateLocalizedCommandOutput(stdoutSource, locale) : ''
+  const stderr = stderrSource ? truncateLocalizedCommandOutput(stderrSource, locale) : ''
   const runningTaskId = toNullable(entry.runningBackgroundTask?.id)
   const canTerminateBackgroundTask = !!runningTaskId && !backgroundTaskTerminated
   const terminateBackgroundButtonLabel = backgroundTaskTerminated
@@ -438,7 +446,7 @@ export function ChatCommandConsoleSurface({
 
   useEffect(
     () =>
-      rendererIpc.workbench.onWorkbenchRunCommandOutput((event: WorkbenchRunCommandOutputEvent) => {
+      rendererIpc.workspace.onProjectCommandOutput((event: WorkspaceProjectCommandOutputEvent) => {
         if (event.closed || !event.chunk) return
 
         setHumanCommandEntries((current) => {
@@ -451,13 +459,9 @@ export function ChatCommandConsoleSurface({
             return {
               ...entry,
               stdout:
-                event.stream === 'stdout'
-                  ? `${entry.stdout ?? ''}${event.chunk}`
-                  : entry.stdout,
+                event.stream === 'stdout' ? `${entry.stdout ?? ''}${event.chunk}` : entry.stdout,
               stderr:
-                event.stream === 'stderr'
-                  ? `${entry.stderr ?? ''}${event.chunk}`
-                  : entry.stderr,
+                event.stream === 'stderr' ? `${entry.stderr ?? ''}${event.chunk}` : entry.stderr,
             }
           })
 
@@ -535,8 +539,9 @@ export function ChatCommandConsoleSurface({
       ])
 
       try {
-        const workbenchResult = Result.unwrap(
-          await rendererIpc.workbench.runWorkbenchCommand({
+        const projectCommandResult = Result.unwrap(
+          await rendererIpc.workspace.runProjectCommand({
+            sessionId,
             projectRoot,
             command,
             runId,
@@ -544,9 +549,7 @@ export function ChatCommandConsoleSurface({
             maxOutputChars: ManualCommandOutputChars,
           })
         )
-        const result = toWorkspaceCommandResult(
-          workbenchResult
-        )
+        const result = toWorkspaceCommandResult(projectCommandResult)
 
         setHumanCommandEntries((current) =>
           current.map((entry) =>
@@ -560,7 +563,7 @@ export function ChatCommandConsoleSurface({
                     startedAt,
                     isRunning: false,
                     result,
-                    finishedAt: workbenchResult.finishedAt,
+                    finishedAt: projectCommandResult.finishedAt,
                   }),
                   result,
                   cwd: result.cwd,

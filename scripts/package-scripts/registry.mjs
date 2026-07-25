@@ -35,7 +35,6 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/memory': '记忆、知识召回和上下文工具集合。',
   '@velaros/memory-adapter-kernel':
     'kernel↔memory 三端口胶水：turn-context 源、capture 桥、Dream 调度；宿主经 mount 一处接线。',
-  '@velaros/workbench': '独立 Workbench 产品 contracts、模型、控制器与产品 UI。',
 }
 
 const ROOT_SCRIPT_METADATA = {

@@ -15,9 +15,9 @@ import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscript
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
 import { ToolService } from '../tools/Service'
+import { ProjectMemoryLifecycle } from '../workspace/project/ProjectMemoryLifecycle'
+import { ProjectSurfaceService } from '../workspace/project/Service'
 import { createWorkspaceRuntime } from '../workspace/Runtime'
-import { ProjectMemoryLifecycle } from '../workspace/workbench/ProjectMemoryLifecycle'
-import { WorkbenchService } from '../workspace/workbench/Service'
 
 import { assembleAccount } from './composition/account'
 import { assembleChat } from './composition/chat'
@@ -229,9 +229,9 @@ class MainComposition {
         workspaceRuntime.workspaceCollaborationCoordinator,
         velarHookRuntime
       ),
-      workbenchService: new WorkbenchService(
+      projectSurfaceService: new ProjectSurfaceService(
         projectMemoryLifecycle,
-        workspaceRuntime.workspaceCollaborationCoordinator
+        workspaceRuntime.workspaceRootService
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: memoryAdapter.service,

@@ -7,7 +7,7 @@
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
 import type { ChatInputSkillOption } from '@velaros/conversation-ui/composer'
-import { last,Log, optionalWhenLazy, toNullable } from '@velaros/core'
+import { last, Log, optionalWhenLazy, toNullable } from '@velaros/core'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
@@ -200,7 +200,8 @@ function LocalChatPage({
       try {
         if (projectRootPath)
           return (
-            await rendererIpc.workbench.readWorkbenchFile({
+            await rendererIpc.workspace.readProjectFile({
+              sessionId: session.id,
               projectRoot: projectRootPath,
               path: normalizedPath,
               maxChars: 1,

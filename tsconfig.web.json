@@ -41,21 +41,13 @@
       // (markdown/tool-render/html-preview 内部件)——K2 同款 exports 面缺口垫片直捅 dist,
       // ui 仓补 exports(或 desktop 收敛到 barrel)后删。运行时由 vite 别名指 sibling src 兜底。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
-      "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      "@velaros/workbench": ["./packages/workbench/src/index.ts"],
-      "@velaros/workbench/*": ["./packages/workbench/src/*"]
+      "@velaros/ipc/*": ["./packages/ipc/src/*"]
     }
   },
   "include": [
     "types/velaros-globals.d.ts",
     "apps/desktop/src/renderer/src/**/*.ts",
     "apps/desktop/src/renderer/src/**/*.tsx",
-    "apps/workbench/src/renderer/src/**/*.ts",
-    "apps/workbench/src/renderer/src/**/*.tsx",
-    "apps/workbench/src/shared/**/*.ts",
-    "apps/workbench/src/preload/index.d.ts",
-    "packages/workbench/src/**/*.ts",
-    "packages/workbench/src/**/*.tsx",
     "packages/ipc/src/**/*.ts",
     "apps/desktop/src/preload/index.d.ts",
     "apps/desktop/src/shared/**/*.ts",

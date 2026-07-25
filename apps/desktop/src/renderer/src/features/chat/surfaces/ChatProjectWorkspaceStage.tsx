@@ -1,11 +1,11 @@
 /**
  * 项目工作区舞台：轻量代码查看侧边栏（desktop 项目区终形）。
  *
- * 只有文件树 + 只读代码查看 + 轻量 diff + 预览拓展面,纯读 IPC 四通道
- * （Workbench_ListDirectory / ReadFile / SearchEntries / SearchContent）+ workspace git 摘要;
+ * 只有文件树 + 只读代码查看 + 轻量 diff + 预览拓展面,纯读项目 IPC 四通道
+ * （列目录 / 读文件 / 文件名搜索 / 内容搜索）+ workspace git 摘要;
  * 预览拓展面（office 等二进制内嵌预览）走 System_ReadLocalAttachmentFile 拿字节,
  * 降级链兜底 System_OpenPath 系统默认应用打开。
- * 禁止 import @velaros/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归 workbench 独立产品。
+ * 禁止 import @velaros/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归独立产品。
  */
 import {
   type CSSProperties,
@@ -93,7 +93,10 @@ interface StageOpenError {
   message: string
 }
 
-function resolveGitStatusKind(indexStatus: string, workTreeStatus: string): CodeViewerGitStatusKind {
+function resolveGitStatusKind(
+  indexStatus: string,
+  workTreeStatus: string
+): CodeViewerGitStatusKind {
   if (workTreeStatus === 'D' || indexStatus === 'D') return 'deleted'
   if (workTreeStatus === '?' || indexStatus === '?' || indexStatus === 'A') return 'added'
   return 'modified'
@@ -175,8 +178,7 @@ export function ChatProjectWorkspaceStage({
 
     if (activeContentTabIdLatest.current !== tabId) return
 
-    const neighbor =
-      remaining[Math.min(Math.max(closedIndex, 0), remaining.length - 1)] ?? null
+    const neighbor = remaining[Math.min(Math.max(closedIndex, 0), remaining.length - 1)] ?? null
     setActiveContentTabId(neighbor ? neighbor.id : null)
   })
 
@@ -249,7 +251,8 @@ export function ChatProjectWorkspaceStage({
 
       try {
         const file = Result.unwrap(
-          await rendererIpc.workbench.readWorkbenchFile({
+          await rendererIpc.workspace.readProjectFile({
+            sessionId,
             projectRoot,
             path,
             maxChars: FileReadMaxChars,
@@ -409,7 +412,7 @@ export function ChatProjectWorkspaceStage({
     },
   })
 
-  // git 装饰走 workspace git 后端（System_GetWorkspaceGitSummaryAtPath）,不经 Workbench_* 通道。
+  // git 装饰走 workspace git 后端（System_GetWorkspaceGitSummaryAtPath）。
   useEffect(() => {
     if (!sessionId || !workspaceRootPath) return
 
@@ -423,7 +426,10 @@ export function ChatProjectWorkspaceStage({
 
         const nextDecorations = new Map<string, CodeViewerGitStatusKind>()
         for (const entry of summary.status?.entries ?? []) {
-          nextDecorations.set(entry.path, resolveGitStatusKind(entry.indexStatus, entry.workTreeStatus))
+          nextDecorations.set(
+            entry.path,
+            resolveGitStatusKind(entry.indexStatus, entry.workTreeStatus)
+          )
         }
         setGitDecorations(nextDecorations)
       } catch {
@@ -458,7 +464,7 @@ export function ChatProjectWorkspaceStage({
 
   return (
     <div
-      className={`${chatStyles.embeddedWorkbench} ${styles.viewerShell}`}
+      className={`${chatStyles.embeddedProjectViewer} ${styles.viewerShell}`}
       data-file-panel-open={embeddedChrome.isFilePanelOpen}
       data-file-panel-inline={embeddedChrome.isFilePanelInline}
       style={
@@ -467,6 +473,7 @@ export function ChatProjectWorkspaceStage({
     >
       <aside className={styles.viewerFilePane}>
         <CodeViewerFileTree
+          sessionId={sessionId}
           workspaceRootPath={workspaceRootPath}
           selectedPath={selectedTreePath}
           gitDecorations={gitDecorations}
@@ -510,7 +517,9 @@ export function ChatProjectWorkspaceStage({
                   <div className={styles.truncatedNotice}>{t('codeViewer.truncatedNotice')}</div>
                 )}
                 {activeContentTab.virtual && (
-                  <div className={styles.truncatedNotice}>{t('codeViewer.previewSnapshotNotice')}</div>
+                  <div className={styles.truncatedNotice}>
+                    {t('codeViewer.previewSnapshotNotice')}
+                  </div>
                 )}
                 <CodeViewerCodePane
                   content={activeContentTab.content}

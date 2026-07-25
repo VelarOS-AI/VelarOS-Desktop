@@ -19,9 +19,6 @@
     "apps/desktop/src/**/*.ts",
     "apps/desktop/src/**/*.tsx",
     "apps/desktop/src/**/*.d.ts",
-    "apps/workbench/**/*.ts",
-    "apps/workbench/**/*.tsx",
-    "apps/workbench/**/*.d.ts",
     "tests/maintained/**/*.ts"
   ],
   "exclude": ["node_modules", "out", "dist", "build"]

@@ -209,19 +209,6 @@ import type {
   VelarHookEventQuery,
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
-  WorkbenchRunCommandOutputEvent,
-  WorkbenchRunCommandRequest,
-  WorkbenchRunCommandResult,
-  WorkbenchSearchContentRequest,
-  WorkbenchSearchContentResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
-  WorkbenchStartProjectAiIndexRequest,
-  WorkbenchStartProjectAiIndexResult,
   WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
@@ -249,6 +236,21 @@ import type {
   SystemListCliConnectorsRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
+import type {
+  WorkspaceProjectCodeGraphSyncRequest,
+  WorkspaceProjectCodeGraphSyncResult,
+  WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectListDirectoryRequest,
+  WorkspaceProjectListDirectoryResult,
+  WorkspaceProjectReadFileRequest,
+  WorkspaceProjectReadFileResult,
+  WorkspaceProjectRunCommandRequest,
+  WorkspaceProjectRunCommandResult,
+  WorkspaceProjectSearchContentRequest,
+  WorkspaceProjectSearchContentResult,
+  WorkspaceProjectSearchEntriesRequest,
+  WorkspaceProjectSearchEntriesResult,
+} from './projectWorkspace'
 
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
@@ -445,23 +447,25 @@ export interface RendererIpcMethodTable {
   invokeVelarHookCommand: (command: VelarHookCommand) => Promise<Result<VelarHookCommandResult>>
   onGuideCommand: (listener: (event: OnboardingGuideCommandEvent) => void) => () => void
   submitGuideResult: (result: VelarHookGuideBubbleResult) => Promise<Result<void>>
-  listWorkbenchDirectory: (
-    request: WorkbenchListDirectoryRequest
-  ) => Promise<Result<WorkbenchListDirectoryResult>>
-  readWorkbenchFile: (request: WorkbenchReadFileRequest) => Promise<Result<WorkbenchReadFileResult>>
-  startWorkbenchProjectAiIndex: (
-    request: WorkbenchStartProjectAiIndexRequest
-  ) => Promise<Result<WorkbenchStartProjectAiIndexResult>>
-  searchWorkbenchEntries: (
-    request: WorkbenchSearchEntriesRequest
-  ) => Promise<Result<WorkbenchSearchEntriesResult>>
-  searchWorkbenchContent: (
-    request: WorkbenchSearchContentRequest
-  ) => Promise<Result<WorkbenchSearchContentResult>>
-  runWorkbenchCommand: (
-    request: WorkbenchRunCommandRequest
-  ) => Promise<Result<WorkbenchRunCommandResult>>
-  onWorkbenchRunCommandOutput: (cb: (event: WorkbenchRunCommandOutputEvent) => void) => () => void
+  listProjectDirectory: (
+    request: WorkspaceProjectListDirectoryRequest
+  ) => Promise<Result<WorkspaceProjectListDirectoryResult>>
+  readProjectFile: (
+    request: WorkspaceProjectReadFileRequest
+  ) => Promise<Result<WorkspaceProjectReadFileResult>>
+  syncProjectCodeGraph: (
+    request: WorkspaceProjectCodeGraphSyncRequest
+  ) => Promise<Result<WorkspaceProjectCodeGraphSyncResult>>
+  searchProjectEntries: (
+    request: WorkspaceProjectSearchEntriesRequest
+  ) => Promise<Result<WorkspaceProjectSearchEntriesResult>>
+  searchProjectContent: (
+    request: WorkspaceProjectSearchContentRequest
+  ) => Promise<Result<WorkspaceProjectSearchContentResult>>
+  runProjectCommand: (
+    request: WorkspaceProjectRunCommandRequest
+  ) => Promise<Result<WorkspaceProjectRunCommandResult>>
+  onProjectCommandOutput: (cb: (event: WorkspaceProjectCommandOutputEvent) => void) => () => void
   onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
   onWorkspaceRootsChanged: (cb: (event: SystemWorkspaceRootsChangedEvent) => void) => () => void
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
@@ -931,17 +935,15 @@ export interface RendererIpcApi {
     | 'generateScheduleRule'
     | 'onScheduledTasksChanged'
   >
-  workbench: RendererIpcMethodPick<
-    | 'listWorkbenchDirectory'
-    | 'readWorkbenchFile'
-    | 'searchWorkbenchEntries'
-    | 'searchWorkbenchContent'
-    | 'runWorkbenchCommand'
-    | 'onWorkbenchRunCommandOutput'
-    | 'startWorkbenchProjectAiIndex'
-  >
   workspace: RendererIpcMethodPick<
     | 'getSystemOverview'
+    | 'listProjectDirectory'
+    | 'readProjectFile'
+    | 'searchProjectEntries'
+    | 'searchProjectContent'
+    | 'runProjectCommand'
+    | 'onProjectCommandOutput'
+    | 'syncProjectCodeGraph'
     | 'pickDirectory'
     | 'createProjectDirectory'
     | 'addWorkspaceRoot'

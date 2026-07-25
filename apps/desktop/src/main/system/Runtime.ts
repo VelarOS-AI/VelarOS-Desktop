@@ -39,13 +39,6 @@ interface SystemRuntimeDesktopActions {
   /** 桌宠管家：把管家回复推送到宠物窗（窗口已关则静默丢弃）。 */
   sendPetChatReply?: (event: PetChatReplyEvent) => void
   desktopPointerDriver?: DesktopPointerDriver
-  /** 按项目根匹配已开的 standalone Workbench 窗口（hook 任务窗口先行用）。 */
-  findWorkbenchWindowByRootPath?: (projectRootPath: string) => Nullable<BrowserWindow>
-  /** 打开（或复用聚焦）项目根对应的 Workbench 窗口，并把项目注册进项目工作区。 */
-  openWorkbenchWindowForRoot?: (input: {
-    projectRootPath: string
-    projectName?: LooseOptional<string>
-  }) => Promise<BrowserWindow>
   /** 显示独立的系统级 browser crew 画中画观察窗；hooks 与侧边栏共用主进程窗口实现。 */
   showCrewBrowserPreviewWindow?: (input: {
     target: AppCrewBrowserPreviewWindowRequest
@@ -75,9 +68,7 @@ function createSystemRuntime(
   // SystemPaths 把用户传入路径限制在合理上下文内，避免 Service 到处手写路径逻辑。
   const systemPaths = new SystemPaths(workspaceRuntime.workspaceRootService)
   // 集成注册表是可扩展点：内置集成先注册，后续可挂更多系统工具集成。
-  const integrations = new IntegrationRegistry().register(
-    new BuiltInIntegration(systemPaths)
-  )
+  const integrations = new IntegrationRegistry().register(new BuiltInIntegration(systemPaths))
   // 系统命令复用 workspace command helper，但路径解析使用 SystemPaths。
   const systemCommands = new SystemCommands(
     new CommandHelper(),

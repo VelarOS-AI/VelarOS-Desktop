@@ -13,9 +13,9 @@ import { isEmpty, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
-  WorkbenchContentSearchMatchResult,
-  WorkbenchDirectoryEntry,
-} from '@velaros/core/types'
+  WorkspaceProjectContentSearchMatch,
+  WorkspaceProjectDirectoryEntry,
+} from '@velaros/ipc'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
@@ -32,6 +32,7 @@ const SearchEntriesLimit = 30
 const SearchContentLimit = 40
 
 interface CodeViewerFileTreeProps {
+  sessionId: string
   workspaceRootPath: string
   selectedPath: Nullable<string>
   gitDecorations: CodeViewerGitDecorations
@@ -42,11 +43,13 @@ interface CodeViewerFileTreeProps {
 
 interface FileTreeSearchResults {
   query: string
-  entries: WorkbenchDirectoryEntry[]
-  matches: WorkbenchContentSearchMatchResult[]
+  entries: WorkspaceProjectDirectoryEntry[]
+  matches: WorkspaceProjectContentSearchMatch[]
 }
 
-function sortDirectoryEntries(entries: WorkbenchDirectoryEntry[]): WorkbenchDirectoryEntry[] {
+function sortDirectoryEntries(
+  entries: WorkspaceProjectDirectoryEntry[]
+): WorkspaceProjectDirectoryEntry[] {
   return [...entries].sort((left, right) => {
     if (left.type !== right.type) return left.type === 'directory' ? -1 : 1
     return left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })
@@ -64,8 +67,9 @@ function hasChangedDescendant(
   return false
 }
 
-/** 纯读文件树：Workbench_ListDirectory 惰性展开 + Workbench_Search* 双通道搜索。 */
+/** 纯读文件树：项目目录惰性展开 + 文件名/内容双通道搜索。 */
 export function CodeViewerFileTree({
+  sessionId,
   workspaceRootPath,
   selectedPath,
   gitDecorations,
@@ -73,9 +77,9 @@ export function CodeViewerFileTree({
   onOpenFile,
 }: CodeViewerFileTreeProps): ReactElement {
   const { t } = useI18n()
-  const [rootEntries, setRootEntries] = useState<Nullable<WorkbenchDirectoryEntry[]>>(null)
+  const [rootEntries, setRootEntries] = useState<Nullable<WorkspaceProjectDirectoryEntry[]>>(null)
   const [childrenByPath, setChildrenByPath] = useState<
-    ReadonlyMap<string, WorkbenchDirectoryEntry[]>
+    ReadonlyMap<string, WorkspaceProjectDirectoryEntry[]>
   >(() => new Map())
   const [expandedPaths, setExpandedPaths] = useState<ReadonlySet<string>>(() => new Set())
   const [treeError, setTreeError] = useState<Nullable<string>>(null)
@@ -86,10 +90,11 @@ export function CodeViewerFileTree({
   expandedPathsRef.current = expandedPaths
 
   const loadDirectory = useMemoizedFn(
-    async (path: Nullable<string>): Promise<Nullable<WorkbenchDirectoryEntry[]>> => {
+    async (path: Nullable<string>): Promise<Nullable<WorkspaceProjectDirectoryEntry[]>> => {
       try {
         const result = Result.unwrap(
-          await rendererIpc.workbench.listWorkbenchDirectory({
+          await rendererIpc.workspace.listProjectDirectory({
+            sessionId,
             projectRoot: workspaceRootPath,
             path: toOptional(path),
             limit: DirectoryListLimit,
@@ -153,12 +158,14 @@ export function CodeViewerFileTree({
       void (async () => {
         try {
           const [entriesResult, contentResult] = await Promise.all([
-            rendererIpc.workbench.searchWorkbenchEntries({
+            rendererIpc.workspace.searchProjectEntries({
+              sessionId,
               projectRoot: workspaceRootPath,
               query,
               limit: SearchEntriesLimit,
             }),
-            rendererIpc.workbench.searchWorkbenchContent({
+            rendererIpc.workspace.searchProjectContent({
+              sessionId,
               projectRoot: workspaceRootPath,
               query,
               limit: SearchContentLimit,
@@ -177,30 +184,32 @@ export function CodeViewerFileTree({
     }, 250)
 
     return () => window.clearTimeout(timer)
-  }, [searchQuery, workspaceRootPath])
+  }, [searchQuery, sessionId, workspaceRootPath])
 
-  const toggleDirectory = useMemoizedFn(async (entry: WorkbenchDirectoryEntry): Promise<void> => {
-    const isExpanded = expandedPathsRef.current.has(entry.path)
-    setExpandedPaths((current) => {
-      const next = new Set(current)
-      if (isExpanded) next.delete(entry.path)
-      else next.add(entry.path)
-      return next
-    })
+  const toggleDirectory = useMemoizedFn(
+    async (entry: WorkspaceProjectDirectoryEntry): Promise<void> => {
+      const isExpanded = expandedPathsRef.current.has(entry.path)
+      setExpandedPaths((current) => {
+        const next = new Set(current)
+        if (isExpanded) next.delete(entry.path)
+        else next.add(entry.path)
+        return next
+      })
 
-    if (isExpanded || childrenByPath.has(entry.path)) return
+      if (isExpanded || childrenByPath.has(entry.path)) return
 
-    const entries = await loadDirectory(entry.path)
-    if (!entries) return
+      const entries = await loadDirectory(entry.path)
+      if (!entries) return
 
-    setChildrenByPath((current) => {
-      const next = new Map(current)
-      next.set(entry.path, entries)
-      return next
-    })
-  })
+      setChildrenByPath((current) => {
+        const next = new Map(current)
+        next.set(entry.path, entries)
+        return next
+      })
+    }
+  )
 
-  const renderEntryRows = (entries: WorkbenchDirectoryEntry[], depth: number): ReactNode =>
+  const renderEntryRows = (entries: WorkspaceProjectDirectoryEntry[], depth: number): ReactNode =>
     entries.map((entry) => {
       const isDirectory = entry.type === 'directory'
       const isExpanded = isDirectory && expandedPaths.has(entry.path)

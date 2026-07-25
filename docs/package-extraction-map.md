@@ -32,20 +32,20 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 
 ### 1. Kernel 簇（终局 `velaros-kernel` 仓）
 
-| 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
-|---|---|---|---|---|---|
-| **`@velaros/kernel`** | agent 循环 + 六动词会话控制 + 执行三件套 + 上下文治理，多 host 消费的执行/会话两层栈组合包 | `agent-runtime` **改名** + 吸收 apps/desktop/src/main 执行心脏九装配件 | core / model-runtime / kernel-protocol / workspace / memory(仅三端口) | 无 | 既有·改名+吸收 |
-| **`@velaros/kernel-protocol`** | transport 无关的版本化协议形状（执行信封/租约/握手/会话 entry/message/schema-snapshot），只承载协议形状 | 新架构包（WS1 #6 在飞，dir 已建） | zod | 无 | 净新·门面 |
-| **`@velaros/kernel-data`** | host 无关持久化基座：SQLite 单连接 + schema 迁移 + 数据根 resolver + 单写者锁 + config 归一化 + session-store 落盘底座 | `storage/core` + `storage/migrations` + `config/` + `storage/chat` 三 store | core / better-sqlite3 / DataRootResolver 端口 | 可注入（app.getPath→端口） | 净新·原子 |
-| **`@velaros/kernel-host`** | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装 | `hooks/` HTTP 面 + `@velaros/cli`（已迁出至 kernel 仓 `../velaros-kernel/packages/cli`）**并入** | core / kernel / AuthGatePort | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli） |
-| **`@velaros/cli-connectors`** | 声明式外部 CLI（gh/lark-cli/gog）接入：argv 直传 + 真实 PATH + 执行期探针自愈，每 CLI→native 工具 merge builtin | `agent/connectors/cli/` 全套 | core / kernel 工具契约入口 | 无 | 净新·原子（Ring2/mod 候选） |
-| **`@velaros/core`** | 全簇共享原语（ForgivingSchema 七原语 / tool-contract / logger / chat-stream / 边界守卫） | 既有 | zod | 无 | 既有·达标（内部拆 system.ts） |
-| **`@velaros/model-runtime`** | ModelProvider 适配器族（Anthropic/DeepSeek/Google/AI-SDK + 解析/请求策略），ModelPort 姊妹库 | 既有 | core / ai-sdk | 无 | 既有·达标 |
-| **`@velaros/workspace`** | 工作区文件事务内核（编辑/patch/search/mcp/preset/audit），ws_edit 单入口 | 既有 | core | 无 | 既有·达标（拆 common.ts） |
-| **`@velaros/system-tools`** | 系统工具族（project-context / dev-environment / global-search / system-overview） | 既有 | core | 无 | 既有·达标（拆 Helpers.ts） |
-| **`@velaros/office-tools`** | Office 工具族（markitdown 自带 venv，按需下载） | 既有 | core | 无 | 既有·达标 |
-| **`@velaros/computer-tools`** | 桌面控制工具契约面（门面 3 导出样板） | 既有 | core | 无 | 既有·达标 |
-| **`@velaros/computer-runtime`** | 桌面控制运行时（按需插件形态，镜像 markitdown venv） | 既有 | core | 无 | 既有·达标 |
+| 包                              | 职责（一句话）                                                                                                         | 来源                                                                                             | 依赖边                                                                | Electron                            | 形态                          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------- | ----------------------------- |
+| **`@velaros/kernel`**           | agent 循环 + 六动词会话控制 + 执行三件套 + 上下文治理，多 host 消费的执行/会话两层栈组合包                             | `agent-runtime` **改名** + 吸收 apps/desktop/src/main 执行心脏九装配件                           | core / model-runtime / kernel-protocol / workspace / memory(仅三端口) | 无                                  | 既有·改名+吸收                |
+| **`@velaros/kernel-protocol`**  | transport 无关的版本化协议形状（执行信封/租约/握手/会话 entry/message/schema-snapshot），只承载协议形状                | 新架构包（WS1 #6 在飞，dir 已建）                                                                | zod                                                                   | 无                                  | 净新·门面                     |
+| **`@velaros/kernel-data`**      | host 无关持久化基座：SQLite 单连接 + schema 迁移 + 数据根 resolver + 单写者锁 + config 归一化 + session-store 落盘底座 | `storage/core` + `storage/migrations` + `config/` + `storage/chat` 三 store                      | core / better-sqlite3 / DataRootResolver 端口                         | 可注入（app.getPath→端口）          | 净新·原子                     |
+| **`@velaros/kernel-host`**      | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装                                                   | `hooks/` HTTP 面 + `@velaros/cli`（已迁出至 kernel 仓 `../velaros-kernel/packages/cli`）**并入** | core / kernel / AuthGatePort                                          | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli）         |
+| **`@velaros/cli-connectors`**   | 声明式外部 CLI（gh/lark-cli/gog）接入：argv 直传 + 真实 PATH + 执行期探针自愈，每 CLI→native 工具 merge builtin        | `agent/connectors/cli/` 全套                                                                     | core / kernel 工具契约入口                                            | 无                                  | 净新·原子（Ring2/mod 候选）   |
+| **`@velaros/core`**             | 全簇共享原语（ForgivingSchema 七原语 / tool-contract / logger / chat-stream / 边界守卫）                               | 既有                                                                                             | zod                                                                   | 无                                  | 既有·达标（内部拆 system.ts） |
+| **`@velaros/model-runtime`**    | ModelProvider 适配器族（Anthropic/DeepSeek/Google/AI-SDK + 解析/请求策略），ModelPort 姊妹库                           | 既有                                                                                             | core / ai-sdk                                                         | 无                                  | 既有·达标                     |
+| **`@velaros/workspace`**        | 工作区文件事务内核（编辑/patch/search/mcp/preset/audit），ws_edit 单入口                                               | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标（拆 common.ts）     |
+| **`@velaros/system-tools`**     | 系统工具族（project-context / dev-environment / global-search / system-overview）                                      | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标（拆 Helpers.ts）    |
+| **`@velaros/office-tools`**     | Office 工具族（markitdown 自带 venv，按需下载）                                                                        | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
+| **`@velaros/computer-tools`**   | 桌面控制工具契约面（门面 3 导出样板）                                                                                  | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
+| **`@velaros/computer-runtime`** | 桌面控制运行时（按需插件形态，镜像 markitdown venv）                                                                   | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
 
 > **`@velaros/kernel` 吸收清单**（普查一，均为 Ring 0/1 装配件，**并入不新建**）：execution-session-runtime（托管执行生命周期）·
 > kernel-session-controller-adapter（六动词宿主适配）· primary-agent-runner（主 Agent 运行器 1123L）· subagent-dispatch
@@ -58,39 +58,39 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 
 ### 2. 记忆簇（终局 `velaros-memory` 仓，现随 kernel 发行，**重构 landing 前禁拆**）
 
-| 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
-|---|---|---|---|---|---|
-| **`@velaros/memory`** | 跨会话持久的记忆树引擎（Evidence 溯源 / Dream / TreeDiff 版本化投影 / 三端口），kernel 零 import 独立域 | 既有 memory **拆 knowledge 后** | core / better-sqlite3 / ModelProvider 端口 | 无 | 既有·瘦身（仅记忆树） |
-| **`@velaros/knowledge`** | LanceDB 向量索引 + embedding 摄取的可选派生检索层（缺席降级 FTS），不进最小 kernel 分发 | 从 memory `knowledge/` **劈出** | core / @lancedb(optional peer) / memory | 无 | 净新·能力包 |
-| **`@velaros/memory-adapter-kernel`** | kernel↔memory 的三端口胶水：turn-context 源 + 工具注册 + capture 订阅 + Dream 调度 | `memory/Service+Runtime+EvidenceBridge+TurnRecallCoordinator+DreamScheduler` | memory / kernel 三端口 | 可注入（powerMonitor→IdlePort） | 净新·适配器（归记忆产品仓） |
+| 包                                   | 职责（一句话）                                                                                          | 来源                                                                         | 依赖边                                     | Electron                        | 形态                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------- | --------------------------- |
+| **`@velaros/memory`**                | 跨会话持久的记忆树引擎（Evidence 溯源 / Dream / TreeDiff 版本化投影 / 三端口），kernel 零 import 独立域 | 既有 memory **拆 knowledge 后**                                              | core / better-sqlite3 / ModelProvider 端口 | 无                              | 既有·瘦身（仅记忆树）       |
+| **`@velaros/knowledge`**             | LanceDB 向量索引 + embedding 摄取的可选派生检索层（缺席降级 FTS），不进最小 kernel 分发                 | 从 memory `knowledge/` **劈出**                                              | core / @lancedb(optional peer) / memory    | 无                              | 净新·能力包                 |
+| **`@velaros/memory-adapter-kernel`** | kernel↔memory 的三端口胶水：turn-context 源 + 工具注册 + capture 订阅 + Dream 调度                      | `memory/Service+Runtime+EvidenceBridge+TurnRecallCoordinator+DreamScheduler` | memory / kernel 三端口                     | 可注入（powerMonitor→IdlePort） | 净新·适配器（归记忆产品仓） |
 
 ### 3. 浏览器簇（终局 `velaros-browser` 仓，**先拆，技术风险最低**）
 
-| 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
-|---|---|---|---|---|---|
-| **`@velaros/browser-core`** | host 无关 CDP 驱动 + 脚本构建器 + launcher，配净新装配体 `CdpBrowserRuntime`，能力包 mod 分发 | `browser-runtime` **host 无关半壁 ~44 文件** + 净新装配 | browser-tools / kernel-protocol / playwright-core | 可注入（4 文件 type-only） | 净新·装配（拆自 browser-runtime） |
-| **`@velaros/browser-tools`** | 浏览器工具族 + `BrowserToolContext.browser` 全仓唯一权威契约（门面 2 导出样板） | 既有 | core | 无 | 既有·达标 |
+| 包                           | 职责（一句话）                                                                                | 来源                                                    | 依赖边                                            | Electron                   | 形态                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- | -------------------------- | --------------------------------- |
+| **`@velaros/browser-core`**  | host 无关 CDP 驱动 + 脚本构建器 + launcher，配净新装配体 `CdpBrowserRuntime`，能力包 mod 分发 | `browser-runtime` **host 无关半壁 ~44 文件** + 净新装配 | browser-tools / kernel-protocol / playwright-core | 可注入（4 文件 type-only） | 净新·装配（拆自 browser-runtime） |
+| **`@velaros/browser-tools`** | 浏览器工具族 + `BrowserToolContext.browser` 全仓唯一权威契约（门面 2 导出样板）               | 既有                                                    | core                                              | 无                         | 既有·达标                         |
 
 ### 4. 工作台簇（终局 `velaros-workbench` 仓）
 
-| 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
-|---|---|---|---|---|---|
-| **`@velaros/workbench`** | 独立 IDE 产品（编辑器/git/运行控制台/AI 补全/行内评论/语言服务），Ring 2 卫星产品 | 既有 | react / ui / core / kernel-protocol(终态) | 无 | 既有·门面收口 |
+| 包                       | 职责（一句话）                                                                    | 来源                          | 依赖边                              | Electron | 形态   |
+| ------------------------ | --------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------- | -------- | ------ |
+| **`@velaros/workbench`** | 独立 IDE 产品（编辑器/git/运行控制台/AI 补全/行内评论/语言服务），Ring 2 卫星产品 | 已迁至 `../velaros-workbench` | react / ui / core / kernel-protocol | 无       | 已硬切 |
 
 ### 5. 渲染/UI（随 desktop 壳，但复用进新 UI）
 
-| 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
-|---|---|---|---|---|---|
+| 包                             | 职责（一句话）                                                                                       | 来源                                             | 依赖边                                   | Electron               | 形态                          |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------- | ---------------------- | ----------------------------- |
 | **`@velaros/conversation-ui`** | 聊天渲染门面（能力层 dispatcher + 域外貌卡），内含 stream/tool-render/blocks/cards/shell/i18n 六原子 | `apps/desktop/src/renderer` 聊天渲染半壁 ~16K 行 | ui / react / 注入端口(i18n+action+state) | 无（IPC 全反转为端口） | 净新·门面（六内部原子不预拆） |
-| **`@velaros/ui`** | 统一可组合组件库（能力层 headless + 外貌层固定形态），§12.9 UI 法条实施域 | 既有 | react | 无 | 既有·达标 |
+| **`@velaros/ui`**              | 统一可组合组件库（能力层 headless + 外貌层固定形态），§12.9 UI 法条实施域                            | 既有                                             | react                                    | 无                     | 既有·达标                     |
 
 ### 6. 降级 / 胶水 / 工具（非门面价值单元，不入终局门面清单）
 
-| 包 | 职责（一句话） | 来源 | 依赖边 | Electron | 形态 |
-|---|---|---|---|---|---|
-| **`@velaros/ipc`** | 293 频道公开面收敛进 kernel-protocol 后，降级为 transport 适配层（频道数只降棘轮） | 既有 | kernel-protocol | 硬（transport） | 既有·降级 |
-| **`@velaros/arch-guard-velaros` + `arch-guard`** | 簇边界棘轮 + 九条法执法机械门（机制非可发行产品） | 既有 | — | — | 既有·工具（随仓保留） |
-| **`@velaros/browser-composition`** | renderer 端产品边界装配 Provider（组合胶水非原子价值） | 既有 | react | — | 既有·胶水 |
+| 包                                               | 职责（一句话）                                                                     | 来源 | 依赖边          | Electron        | 形态                  |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- | ---- | --------------- | --------------- | --------------------- |
+| **`@velaros/ipc`**                               | 293 频道公开面收敛进 kernel-protocol 后，降级为 transport 适配层（频道数只降棘轮） | 既有 | kernel-protocol | 硬（transport） | 既有·降级             |
+| **`@velaros/arch-guard-velaros` + `arch-guard`** | 簇边界棘轮 + 九条法执法机械门（机制非可发行产品）                                  | 既有 | —               | —               | 既有·工具（随仓保留） |
+| **`@velaros/browser-composition`**               | renderer 端产品边界装配 Provider（组合胶水非原子价值）                             | 既有 | react           | —               | 既有·胶水             |
 
 **总计**：既有 packages/* 目录 **19 个** → 12 达标直接保留（core / model-runtime / workspace / ui / browser-tools /
 system-tools / office-tools / computer-tools / computer-runtime + arch-guard×2 + browser-composition）· 5 改造（`kernel` 改名+吸收 /
@@ -120,7 +120,7 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 ### 批 1 · WS1 执行层转正（**独立性极高，可与批 2/3/5 并行**）
 
 - **目标包**：`@velaros/kernel-protocol`（协议形状六域）+ kernel `tool-dispatch-core` 原子（冻结 ToolContext 契约 v1 + per-host 投影协议）
-  + external-agent 网页桥转正（手搓 `new ToolExecutor` → 官方执行层 API）+ 契约租约泛化进协议包。
+  - external-agent 网页桥转正（手搓 `new ToolExecutor` → 官方执行层 API）+ 契约租约泛化进协议包。
 - **前置**：批 0 端口就位。**并行性**：与批 2/3/5 并行（web 桥今天就绕开会话层活着，不动聊天链路）。
 - **契约冻结点**：执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结（v1）；check:schemas 保形基线随包产出。
 - **friction 门**：check:schemas + 契约快照 diff（便宜门）。
@@ -128,7 +128,7 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 ### 批 2 · 干净独立原子（**可与批 1/3/5 并行**）
 
 - **目标包**：`context-retrieval-recall`（并入 kernel，内聚度最高、职责一句话清）+ `@velaros/cli-connectors`（外耦几乎零，barrel 干净）
-  + generic 工具库 intake（清 ~15 死 z.infer Input 类型 + 拆 KernelToolShared 1293L/Categories 2123L 杂物箱）。
+  - generic 工具库 intake（清 ~15 死 z.infer Input 类型 + 拆 KernelToolShared 1293L/Categories 2123L 杂物箱）。
 - **前置**：批 0 存储端口（context-retrieval 需 SessionStorePort 子接口）；cli-connectors 需 kernel 工具契约入口（跟随批 1 冻结）。
 - **并行性**：与批 1/3/5 并行（三块粘合面窄，可较早异步推进）。
 - **friction 门**：check + 召回相关旅程轮次。
@@ -153,9 +153,9 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 ### 批 5 · conversation-ui 渲染门面（**绞杀者 5 步，可与批 1/2/3 并行，i18n 端口贯穿**）
 
 - **目标包**：`@velaros/conversation-ui`（六内部原子，先做包内目录模块不预拆）。**抽序**（每步 friction 绿）：
-  1) `conversation-stream`（React-free、零耦合、最先独立）→ 2) `tool-render`（面大零 electron/零 store，冻结 registry seam，移出 debug/ 正名）
-  → 3) `conversation-cards`（**IPC 反转集中在此**，5 处 rendererIpc 站点 → 注入 action 端口）→ 4) `conversation-blocks`（**解命令式
-  translateMessage 硬阻塞**）→ 5) `conversation-shell`（集成点最多，最后收口，ChatConversationState 契约冻结即切）。
+  1. `conversation-stream`（React-free、零耦合、最先独立）→ 2) `tool-render`（面大零 electron/零 store，冻结 registry seam，移出 debug/ 正名）
+     → 3) `conversation-cards`（**IPC 反转集中在此**，5 处 rendererIpc 站点 → 注入 action 端口）→ 4) `conversation-blocks`（**解命令式
+     translateMessage 硬阻塞**）→ 5) `conversation-shell`（集成点最多，最后收口，ChatConversationState 契约冻结即切）。
 - **前置**：批 0（i18n/action 注入端口模板，镜像 @velaros/ui UiLocalizationProvider）；#22 聊天组件图鉴（形态封闭审查互证）。
 - **并行性**：renderer 侧独立，与后端 WS1/WS3 并行。**主题注入零工作**（9/9 CSS module 已走 var(--…) 设计令牌）。
 - **friction 门**：渲染测试 + chat-stream-serial-rendering 铁律不回归。
@@ -163,7 +163,7 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 ### 批 6 · WS2 会话权威搬迁（**最危险，最强实例单独持有，串行，滞后批 1 契约冻结**）
 
 - **目标包/单元**：kernel `execution-session-runtime` + `primary-agent-runner` + `subagent-dispatch` + `kernel-session-controller-adapter`
-  + `session-store` 权威（renderer→SessionStore 单一权威）。
+  - `session-store` 权威（renderer→SessionStore 单一权威）。
 - **前置**：批 1 会话层动词冻结 + 批 0 数据根锁。**并行性**：**不可并行**（renderer/SessionManager 双写 = 数据损坏窗口；由最强实例单独持有别拆给两人）。
 - **切换纪律**：**影子双跑 diff 一致才切写**；孤儿自愈（`repairHistoryStructureForProvider`）等价物**必须先在新权威侧长出**；回旋镖拆除
   （`Chat_SaveSessionState` 物理删 + `ChatSendRequest` 不再携全量 messages[] + send_task 不再经 BrowserWindow）。
@@ -187,9 +187,9 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 
 ### 批 9 · T3 工作台仓（**可并行**）
 
-- **目标包**：`@velaros/workbench` 门面收口（index.ts 28 barrel export* 收窄到产品公开面；沿 workbench-product-architecture Phase 4 拆到零 apps/desktop/src/main·裸 IPC）。
-- **注**：工作树 in-flight——index 现含 3 个已删 hook 的悬空 re-export（useWorkbenchAiChangeArchive/ChatActionBridge/ChatChangePreview），intake 时先对齐 HEAD。
-- **friction 门**：编辑+运行+AI 补全旅程连 velaros serve。
+- **状态**：已完成 sibling 仓 `../velaros-workbench` 单源硬切；Desktop 不再包含或消费产品包。
+- **持续门**：Workbench 独立 check/build/package smoke；后续补编辑+运行+AI 补全连接 Kernel
+  service 的跨仓旅程。
 
 ### 批 10 · T4 desktop 残余收尾（**最后，串行**）
 
@@ -223,20 +223,20 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 
 ### 各域债务热区（intake 时逐一处理，对应 debt-census 波次）
 
-| 域 / 目标包 | 债务热区（file:line 级） | 条款 | 折叠波 |
-|---|---|---|---|
-| kernel 执行链 | `chat/ExecutionCoordinator.ts:315/407/432/437`（4× `as unknown as Record` 信任区双 cast）· `execution/Solo.ts:137/151/158/167`（4× WorkspaceCrew erase-then-reshape）· `RunContext.ts:131/277`（2× `toolContext.execution!` §11 点名）· `KernelSessionBridge.ts:257`（as any） | §12.5 | #13 |
-| kernel 巨型文件 | `SubAgentDispatcher.ts`（1959L 全仓最大，按域拆派发/并发闸/relay/结果格式化/进度）· `AgentRunner.ts`（1123L 按域拆 crew/goal/编码/loop）· `sanitize.ts` 40 bare as 中仅 2 双 cast 真债 | §12.7/8 | #14 |
-| core | `types/system.ts`（3009L/408 导出/~20 域 god 文件，按域拆 provider/agent-role/browser/notification/speech/git）· 连带 system.d.ts 2601L + barrel 1487L | §12.7 | #14-W1 |
-| model-runtime | `ProviderScriptRegistry.ts:481/494/497`（3× `as unknown as ProviderScriptDefinition` 应走 zod）· `AgentModelResolver.ts:312/443`（`toNullable ?? undefined` 往返）· toPositiveInteger 同包两义 | §12.5/6 | #13/#14 |
-| workspace | `types/common.ts`（65L 六域杂物箱）· `storage/commands/Helpers.ts`（实为单 CommandHelper 类，命名误导改名）· `approval-context.ts` AsyncLocalStorage null 陷阱（§11，随 ApprovalPort 审计） | §12.7 | #14 |
-| kernel-data | `PathService.ts`（384L 杂物箱，路径方法归各域）· `StateStore.ts`(1607L)/`PayloadStore.ts`(906L)/`ActiveContextStore.ts`(874L) 内联 unknown→typed 判定堆散布 | §12.5/7/8 | #13/#14/#15 |
-| 工具库（kernel tools） | `collections/` ~15 死 z.infer Input 类型（ToolSpaceSchemas/ContextRetrieval 一次性清）· `KernelToolShared.ts`(1293L 8 主题)/`Categories.ts`(2123L 主导出埋@310) 杂物箱拆 · `AnyVelaTool = VelaTool<any>` 泛型逃逸收敛 | §12.5/7 | #14/#17 |
-| conversation-ui | `chatContext.tsx` `UseChatReturn`（51 成员扁平总线，逃过 object-assembly 命名启发式）· `useStandaloneWorkbenchPageModel`(1192L)· `chatTypes.ts:524/526/562` activeSessionId↔activeFolderId 三名一物 · 满域 LooseOptional/Nullable 环境类型 | §12.6/8 | #15/#16 |
-| conversation-blocks | `messageBubbleRenderModel.ts:23` 模块级命令式 `translateMessage`（**抽包硬阻塞**，改注入解析器）· 9 CSS module 从平行树 `git mv` 回组件同居 | §12.6/7/9 | #14/#15 |
-| scheduler 簇 | `ScheduledTaskRepository.ts`（32 违规，raw-type-guards 14 + nullish-churn 11，调度簇最密 60+）· ScheduleComputation/RuleGenerator 纯值直接抽 | §12.6/8 | #15 |
-| browser-core | `BrowserScreenshotEngine.ts` 39 违规 + core/BrowserLoginDetection 跨文件重复 39 抽共享 · CdpBrowserRuntime 净新装配体 | §12.8 | #15-W4 |
-| 防御面（未排） | 312 吞异常点（167 空 promise `.catch` + 115 只 log）· 979 死导出候选（先清 tools/collections zod Input 簇）· `require-error-logging` 不走 `.catch()` 洞——**intake 时随包顺手清，扩守卫走 `.catch()`** | §12.5 | #17（折叠） |
+| 域 / 目标包            | 债务热区（file:line 级）                                                                                                                                                                                                                                                       | 条款      | 折叠波      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ----------- |
+| kernel 执行链          | `chat/ExecutionCoordinator.ts:315/407/432/437`（4× `as unknown as Record` 信任区双 cast）· `execution/Solo.ts:137/151/158/167`（4× WorkspaceCrew erase-then-reshape）· `RunContext.ts:131/277`（2× `toolContext.execution!` §11 点名）· `KernelSessionBridge.ts:257`（as any） | §12.5     | #13         |
+| kernel 巨型文件        | `SubAgentDispatcher.ts`（1959L 全仓最大，按域拆派发/并发闸/relay/结果格式化/进度）· `AgentRunner.ts`（1123L 按域拆 crew/goal/编码/loop）· `sanitize.ts` 40 bare as 中仅 2 双 cast 真债                                                                                         | §12.7/8   | #14         |
+| core                   | `types/system.ts`（3009L/408 导出/~20 域 god 文件，按域拆 provider/agent-role/browser/notification/speech/git）· 连带 system.d.ts 2601L + barrel 1487L                                                                                                                         | §12.7     | #14-W1      |
+| model-runtime          | `ProviderScriptRegistry.ts:481/494/497`（3× `as unknown as ProviderScriptDefinition` 应走 zod）· `AgentModelResolver.ts:312/443`（`toNullable ?? undefined` 往返）· toPositiveInteger 同包两义                                                                                 | §12.5/6   | #13/#14     |
+| workspace              | `types/common.ts`（65L 六域杂物箱）· `storage/commands/Helpers.ts`（实为单 CommandHelper 类，命名误导改名）· `approval-context.ts` AsyncLocalStorage null 陷阱（§11，随 ApprovalPort 审计）                                                                                    | §12.7     | #14         |
+| kernel-data            | `PathService.ts`（384L 杂物箱，路径方法归各域）· `StateStore.ts`(1607L)/`PayloadStore.ts`(906L)/`ActiveContextStore.ts`(874L) 内联 unknown→typed 判定堆散布                                                                                                                    | §12.5/7/8 | #13/#14/#15 |
+| 工具库（kernel tools） | `collections/` ~15 死 z.infer Input 类型（ToolSpaceSchemas/ContextRetrieval 一次性清）· `KernelToolShared.ts`(1293L 8 主题)/`Categories.ts`(2123L 主导出埋@310) 杂物箱拆 · `AnyVelaTool = VelaTool<any>` 泛型逃逸收敛                                                          | §12.5/7   | #14/#17     |
+| conversation-ui        | `chatContext.tsx` `UseChatReturn`（51 成员扁平总线，逃过 object-assembly 命名启发式）· `useStandaloneWorkbenchPageModel`(1192L)· `chatTypes.ts:524/526/562` activeSessionId↔activeFolderId 三名一物 · 满域 LooseOptional/Nullable 环境类型                                     | §12.6/8   | #15/#16     |
+| conversation-blocks    | `messageBubbleRenderModel.ts:23` 模块级命令式 `translateMessage`（**抽包硬阻塞**，改注入解析器）· 9 CSS module 从平行树 `git mv` 回组件同居                                                                                                                                    | §12.6/7/9 | #14/#15     |
+| scheduler 簇           | `ScheduledTaskRepository.ts`（32 违规，raw-type-guards 14 + nullish-churn 11，调度簇最密 60+）· ScheduleComputation/RuleGenerator 纯值直接抽                                                                                                                                   | §12.6/8   | #15         |
+| browser-core           | `BrowserScreenshotEngine.ts` 39 违规 + core/BrowserLoginDetection 跨文件重复 39 抽共享 · CdpBrowserRuntime 净新装配体                                                                                                                                                          | §12.8     | #15-W4      |
+| 防御面（未排）         | 312 吞异常点（167 空 promise `.catch` + 115 只 log）· 979 死导出候选（先清 tools/collections zod Input 簇）· `require-error-logging` 不走 `.catch()` 洞——**intake 时随包顺手清，扩守卫走 `.catch()`**                                                                          | §12.5     | #17（折叠） |
 
 ---
 
@@ -286,19 +286,19 @@ CloudEndpointResolver（Ed25519 manifest 验签，可复用 crypto 值）· secu
 
 宪章 §14 裁决：**卫生波（原 #13/#14/#15/#17）不再全仓扫除，折叠为各包 intake 标准在抽取批次内执行**。地基/结构任务保留为独立批。
 
-| 任务 | 状态 | 折叠去向 | 说明 |
-|---|---|---|---|
-| **#12** 构建链去摩擦（清 src 陈旧构建产物） | ✅ 完成 | **批 0 地基** | dist 产物化前置；现 find 0，134 陈旧产物已清 |
-| **#13** 类型收敛清扫（as 白名单守卫） | pending | **各批 intake（§12.5）** | 不再独立波；热区 ExecutionCoordinator/Solo/ProviderScriptRegistry → 批 6/批 1 intake，先补 error 级 `as unknown as` check |
-| **#14** 缺席值统一 + 文件组织 + 转换器单源 | pending | **各批 intake（§12.6/7）** | system.ts 拆 → core intake（批 0 贯穿）；normalizeText 8 定义收敛 → 批 1/批 4 |
-| **#15** 状态单源 + 大对象分片（存活层+聊天渲染组件） | pending | **批 5 conversation-ui + 批 6** | UseChatReturn 拆切片 · activeSessionId↔activeFolderId 单源 · surfaceActiveFolderIds 退役 |
-| **#16** 全局类型别名（Nullable/LooseOptional 环境类型面） | pending | **各批 intake（§12.6）** | conversation-ui LooseOptional → 批 5；随缺席值统一一并做 |
-| **#17** 吞异常 + 死导出清扫（存活层+聊天子树） | pending | **各批 intake（§12.5 防御面）** | tools/collections 死 z.infer 簇 → 批 2；扩 `require-error-logging` 走 `.catch()` 随包补 |
-| **#18** 目录重排镜像簇（本地存档后独占窗口） | pending | **批 0 地基** | `git mv` 整簇平移成终局仓界镜像（拓扑 §二） |
-| **#19** WS2 会话权威搬迁 | pending | **批 6（串行，最强实例）** | 影子双跑 diff 一致才切写 |
-| **#20** WS4 治理模块化（Compiler 六 stage 拆 + 常数原样迁移） | pending | **批 7（滞后 WS1）** | CompactionEntry 进协议包，校准常数电池锁死 |
-| **#21** WS3-Step0 记忆产品边界宣告 | pending | **批 4 前置 gate** | 立三端口边界 + 零 import 棘轮，不含记忆树重建；**现在就做** |
-| **#22** 聊天组件图鉴（全量组件×全状态 + 耦合审计） | 🔄 进行中 | **支撑批 5** | 形态封闭审查互证（§12.9）：每卡 variant 闭集 / 无 className 逃生口，与本图划抽包线互证 |
+| 任务                                                          | 状态      | 折叠去向                        | 说明                                                                                                                      |
+| ------------------------------------------------------------- | --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **#12** 构建链去摩擦（清 src 陈旧构建产物）                   | ✅ 完成   | **批 0 地基**                   | dist 产物化前置；现 find 0，134 陈旧产物已清                                                                              |
+| **#13** 类型收敛清扫（as 白名单守卫）                         | pending   | **各批 intake（§12.5）**        | 不再独立波；热区 ExecutionCoordinator/Solo/ProviderScriptRegistry → 批 6/批 1 intake，先补 error 级 `as unknown as` check |
+| **#14** 缺席值统一 + 文件组织 + 转换器单源                    | pending   | **各批 intake（§12.6/7）**      | system.ts 拆 → core intake（批 0 贯穿）；normalizeText 8 定义收敛 → 批 1/批 4                                             |
+| **#15** 状态单源 + 大对象分片（存活层+聊天渲染组件）          | pending   | **批 5 conversation-ui + 批 6** | UseChatReturn 拆切片 · activeSessionId↔activeFolderId 单源 · surfaceActiveFolderIds 退役                                  |
+| **#16** 全局类型别名（Nullable/LooseOptional 环境类型面）     | pending   | **各批 intake（§12.6）**        | conversation-ui LooseOptional → 批 5；随缺席值统一一并做                                                                  |
+| **#17** 吞异常 + 死导出清扫（存活层+聊天子树）                | pending   | **各批 intake（§12.5 防御面）** | tools/collections 死 z.infer 簇 → 批 2；扩 `require-error-logging` 走 `.catch()` 随包补                                   |
+| **#18** 目录重排镜像簇（本地存档后独占窗口）                  | pending   | **批 0 地基**                   | `git mv` 整簇平移成终局仓界镜像（拓扑 §二）                                                                               |
+| **#19** WS2 会话权威搬迁                                      | pending   | **批 6（串行，最强实例）**      | 影子双跑 diff 一致才切写                                                                                                  |
+| **#20** WS4 治理模块化（Compiler 六 stage 拆 + 常数原样迁移） | pending   | **批 7（滞后 WS1）**            | CompactionEntry 进协议包，校准常数电池锁死                                                                                |
+| **#21** WS3-Step0 记忆产品边界宣告                            | pending   | **批 4 前置 gate**              | 立三端口边界 + 零 import 棘轮，不含记忆树重建；**现在就做**                                                               |
+| **#22** 聊天组件图鉴（全量组件×全状态 + 耦合审计）            | 🔄 进行中 | **支撑批 5**                    | 形态封闭审查互证（§12.9）：每卡 variant 闭集 / 无 className 逃生口，与本图划抽包线互证                                    |
 
 **关键映射**：本任务 = **#23 包抽取地图**（本文）；下游 #24 prepack 拓扑统一驱动从真实依赖图派生，接批 0 dist 产物化。
 

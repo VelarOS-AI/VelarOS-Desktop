@@ -150,25 +150,27 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 
 **Workbench 独立 IDE 化（2026-07-25 用户裁决）**：desktop **不再保留 workbench 工作台页面**
 （/workbench 平级页整体摘除；聊天页内嵌编辑器按聊天页组成部分另论）；workbench 自建
-**起手页**（VS Code / IDEA 式欢迎页：新建项目 / 打开项目 / 最近项目），以 apps/workbench
-独立应用为主体**做成真正的 IDE 产品**——这是 velaros-workbench 拆仓的先导形态。desktop 侧
+**起手页**（VS Code / IDEA 式欢迎页：新建项目 / 打开项目 / 最近项目），以 sibling 仓
+`../velaros-workbench/apps/workbench` 独立应用为主体**做成真正的 IDE 产品**。desktop 侧
 依赖 workbench 页面的链路（hook workbench 窗口先行 / 侧边栏入口 / 定时任务投递面）随摘除
 逐一改判去向（迁独立 app 或退役），摘除前先做依赖侦察。
 
 **宿主×空间按需注入矩阵（2026-07-25 用户裁决）**：三个工作区（system/project/browser）都是
 **按需注入的能力包**——每个宿主产品自己组装空间集，这是空间可组装地基（SpaceRegistry 开放 id
-+ descriptor 声明式）的产品兑现：
-- **Desktop**：注入全三空间；未来可注入自定义工作区或更多空间（空间市场方向）。
-- **Workbench**：专门做项目的**增强项目工作区**（IDE 级设施独占），可能再注入**浏览器工作区的
+
+- descriptor 声明式）的产品兑现：
+
+* **Desktop**：注入全三空间；未来可注入自定义工作区或更多空间（空间市场方向）。
+* **Workbench**：专门做项目的**增强项目工作区**（IDE 级设施独占），可能再注入**浏览器工作区的
   简化版**（子集能力包——descriptor 组装天然支持子集）。
-- **浏览器插件**：注入**日常（system）工作区** + 保留**轻量写代码编辑能力**（project 空间的
+* **浏览器插件**：注入**日常（system）工作区** + 保留**轻量写代码编辑能力**（project 空间的
   轻量子集）。
-- **浏览器插件单开一个项目**，与内核绑定成为一个整体（kernel-bound 独立仓，见拓扑）。
-推论：空间不是产品的属性而是**可分发的能力包**；「简化版 / 轻量子集」说明 descriptor 的组装
-粒度要支持按能力位裁剪（同一空间在不同宿主注入不同子集），这与整合包 lockfile 模型同构。
-**铁律（用户强调）：上表只是初始组装，不是封闭集合——每个宿主的空间注入轴必须保持开放可拓展**
-（extension 未来可注入更多空间、workbench 可增注入、desktop 可装自定义空间）；任何宿主不得把
-空间集烧死成编译期封闭枚举，注入面走注册表（SpaceRegistry 先例），拓展=装包不改宿主代码。
+* **浏览器插件单开一个项目**，与内核绑定成为一个整体（kernel-bound 独立仓，见拓扑）。
+  推论：空间不是产品的属性而是**可分发的能力包**；「简化版 / 轻量子集」说明 descriptor 的组装
+  粒度要支持按能力位裁剪（同一空间在不同宿主注入不同子集），这与整合包 lockfile 模型同构。
+  **铁律（用户强调）：上表只是初始组装，不是封闭集合——每个宿主的空间注入轴必须保持开放可拓展**
+  （extension 未来可注入更多空间、workbench 可增注入、desktop 可装自定义空间）；任何宿主不得把
+  空间集烧死成编译期封闭枚举，注入面走注册表（SpaceRegistry 先例），拓展=装包不改宿主代码。
 
 **Desktop 项目工作区收窄为纯粹面（2026-07-25 用户裁决补充，当日二次收紧为终形）**：desktop 的
 project 工作区只保留**最基本能力**——对标 codex / Claude Code 的纯 coding-agent 形态。
@@ -182,7 +184,8 @@ IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros/workbench 的 UI 
 **落地（2026-07-24 执行片 2）**：内嵌闭包 + `/light`/`/file-history` + `runtime/workbench`
 适配层整体删除；新查看器 = `features/codeViewer/**`（纯读四通道 + workspace git 装饰,零
 @velaros/workbench import）；desktop `package.json` 依赖已清零；main 侧 Workbench_* 通道收窄为
-纯读四条 + RunCommand(聊天控制台) + StartProjectAiIndex(codegraph 同步)。
+`Workspace_Project*` 通道：纯读目录/文件/搜索 + RunCommand（聊天控制台）+
+SyncCodeGraph（codegraph 同步），并统一执行 `sessionId + projectRoot` 授权。
 **修订（2026-07-24 用户裁决,撤销片 2 行为修正 5）**：office 内嵌预览（docx/xlsx/pptx）**保留
 在 desktop**——但不硬编进查看器内核,以**预览渲染器拓展面**承载：codeViewer 增
 `CodeViewerPreviewRendererRegistry` 声明式注入点（§12.9 封闭形态 + ToolRenderRegistry 同款
@@ -277,7 +280,7 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 
 - **机制（Ring 0，不可旁路）**：工具定义声明 `riskClass`；**destructive 工具无已解析 approval
   decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`@velaros/core` 的 `src/tool-contract/approval.ts`，
-已迁出至 kernel 仓 `../velaros-kernel/packages/core/src/tool-contract/approval.ts`）：
+  已迁出至 kernel 仓 `../velaros-kernel/packages/core/src/tool-contract/approval.ts`）：
   两动词 `awaitConfirmationDecision(message, abortSignal?, options) → ApprovalDecision` +
   终止型 `awaitConfirmation(…) → void`（拒绝抛 PERMISSION）；风险分类复用
   `ToolConfirmationDecisionOptions`（approvalRisk / riskScope / requireManualApproval），未造平行
@@ -309,19 +312,19 @@ AsyncLocalStorage null 陷阱。迁移期须审计所有
 
 以 pi 的 15 钩子为蓝本收敛，替代 293 频道级细粒度暴露。派发点在 Ring 0，加载 / 热重载在 Ring 1。
 
-| 钩子 | 语义 |
-| --- | --- |
-| `input` | 三态 `continue \| transform \| handled` |
-| `tool_call` | 可阻断 + input 可改参（**权限门挂这里**） |
-| `tool_result` | 可改写 |
-| `context` | 每次 provider 调用前改消息 |
-| `before_agent_start` | 会话启动前 |
-| `session_start` | 带 reason：`startup \| reload \| new \| resume \| fork` |
-| `session_shutdown` | 会话关闭 |
-| `session_before_compact` | **治理接管点**（可整体替换压缩） |
-| `before_provider_request` / `after_provider_response` | provider 请求前后 |
-| `resources_discover` | mod 贡献资源路径 |
-| `tool_execution_start` / `tool_execution_update` / `tool_execution_end` | 工具执行生命周期 |
+| 钩子                                                                    | 语义                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------- |
+| `input`                                                                 | 三态 `continue \| transform \| handled`                 |
+| `tool_call`                                                             | 可阻断 + input 可改参（**权限门挂这里**）               |
+| `tool_result`                                                           | 可改写                                                  |
+| `context`                                                               | 每次 provider 调用前改消息                              |
+| `before_agent_start`                                                    | 会话启动前                                              |
+| `session_start`                                                         | 带 reason：`startup \| reload \| new \| resume \| fork` |
+| `session_shutdown`                                                      | 会话关闭                                                |
+| `session_before_compact`                                                | **治理接管点**（可整体替换压缩）                        |
+| `before_provider_request` / `after_provider_response`                   | provider 请求前后                                       |
+| `resources_discover`                                                    | mod 贡献资源路径                                        |
+| `tool_execution_start` / `tool_execution_update` / `tool_execution_end` | 工具执行生命周期                                        |
 
 ---
 

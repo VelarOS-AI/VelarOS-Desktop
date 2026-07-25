@@ -2,7 +2,7 @@ import nodePath from 'node:path'
 
 import * as ts from 'typescript'
 
-import { isFalse,isNumber, isPresent, isTrue, numberOrNull, toOptional } from '@velaros/core'
+import { isFalse, isNumber, isPresent, isTrue, numberOrNull, toOptional } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
@@ -10,7 +10,7 @@ import {
   acquireTypeScriptLanguageService,
   safeReadFile as safeReadTypeScriptProjectFile,
   TypeScriptExtensions,
-} from '../../../workspace/workbench/TypeScriptProjectHost'
+} from '../../../workspace/project/TypeScriptProjectHost'
 
 import type {
   FindImportersInput,
@@ -130,7 +130,10 @@ function isInsideRoot(rootPath: string, absolutePath: string): boolean {
   return !!relative && !relative.startsWith('..') && !nodePath.isAbsolute(relative)
 }
 
-function resolveWorkspaceFile(rootPath: string, inputPath: string): {
+function resolveWorkspaceFile(
+  rootPath: string,
+  inputPath: string
+): {
   absolutePath: string
   relativePath: string
 } {
@@ -216,7 +219,8 @@ function hasDefaultModifier(node: ts.Node): boolean {
 
 function bindingNames(name: ts.BindingName): string[] {
   if (ts.isIdentifier(name)) return [name.text]
-  if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) return name.elements.flatMap((element) =>
+  if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name))
+    return name.elements.flatMap((element) =>
       ts.isBindingElement(element) ? bindingNames(element.name) : []
     )
   return []
@@ -341,7 +345,8 @@ function declarationExportName(node: ts.Node): string | undefined {
     ts.isTypeAliasDeclaration(node) ||
     ts.isEnumDeclaration(node) ||
     ts.isModuleDeclaration(node)
-  ) return node.name?.text
+  )
+    return node.name?.text
   return undefined
 }
 
@@ -415,7 +420,10 @@ function extractExportsFromContent(path: string, content: string): JsTsExportRec
         })
       }
     } else if (ts.isExportAssignment(node)) {
-      const localName = optionalWhenLazy(ts.isIdentifier(node.expression), () => (node.expression as ts.Identifier).text)
+      const localName = optionalWhenLazy(
+        ts.isIdentifier(node.expression),
+        () => (node.expression as ts.Identifier).text
+      )
       pushExportRecord(
         records,
         sourceFile,
@@ -691,7 +699,10 @@ async function collectImporters(
       if (!importMatchesTarget(record, input, fileSet)) continue
       matches.push({
         ...record,
-        resolvedPath: optionalWhenLazy(record.isRelative, () => resolveImportedPath(record.path, record.specifier, fileSet) || undefined),
+        resolvedPath: optionalWhenLazy(
+          record.isRelative,
+          () => resolveImportedPath(record.path, record.specifier, fileSet) || undefined
+        ),
         language: jsTsLanguageService.id,
       })
     }
@@ -733,10 +744,12 @@ async function collectDiagnostics(
   const rootPath = ctx.workspace.getRootPath()
   const target = resolveWorkspaceFile(rootPath, input.path)
 
-  if (!TypeScriptExtensions.has(nodePath.extname(target.absolutePath).toLowerCase())) return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
+  if (!TypeScriptExtensions.has(nodePath.extname(target.absolutePath).toLowerCase()))
+    return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
 
   const content = safeReadTypeScriptProjectFile(target.absolutePath)
-  if (!isPresent(content)) return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
+  if (!isPresent(content))
+    return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
 
   const { service, files } = acquireTypeScriptLanguageService(
     rootPath,
@@ -772,4 +785,3 @@ export const jsTsLanguageService: LanguageNavigationService = {
   findImporters: collectImporters,
   getDiagnostics: collectDiagnostics,
 }
-

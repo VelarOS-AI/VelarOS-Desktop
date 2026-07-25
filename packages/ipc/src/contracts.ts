@@ -234,23 +234,25 @@ import type {
   VelarHookEventQuery,
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
-  WorkbenchListDirectoryRequest,
-  WorkbenchListDirectoryResult,
-  WorkbenchReadFileRequest,
-  WorkbenchReadFileResult,
-  WorkbenchRunCommandOutputEvent,
-  WorkbenchRunCommandRequest,
-  WorkbenchRunCommandResult,
-  WorkbenchSearchContentRequest,
-  WorkbenchSearchContentResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
-  WorkbenchStartProjectAiIndexRequest,
-  WorkbenchStartProjectAiIndexResult,
   WorkspaceReadFileResult,
 } from '@velaros/core/types'
 
 import type { IpcChannel } from './channels'
+import type {
+  WorkspaceProjectCodeGraphSyncRequest,
+  WorkspaceProjectCodeGraphSyncResult,
+  WorkspaceProjectCommandOutputEvent,
+  WorkspaceProjectListDirectoryRequest,
+  WorkspaceProjectListDirectoryResult,
+  WorkspaceProjectReadFileRequest,
+  WorkspaceProjectReadFileResult,
+  WorkspaceProjectRunCommandRequest,
+  WorkspaceProjectRunCommandResult,
+  WorkspaceProjectSearchContentRequest,
+  WorkspaceProjectSearchContentResult,
+  WorkspaceProjectSearchEntriesRequest,
+  WorkspaceProjectSearchEntriesResult,
+} from './projectWorkspace'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -354,13 +356,7 @@ export interface PetVoiceGuideFeatureRequest {
 }
 
 export type PetOnboardingTourAction =
-  | 'open'
-  | 'next'
-  | 'previous'
-  | 'skip-step'
-  | 'exit'
-  | 'choose'
-  | 'activate'
+  'open' | 'next' | 'previous' | 'skip-step' | 'exit' | 'choose' | 'activate'
 
 export interface PetOnboardingTourCommandRequest {
   action: PetOnboardingTourAction
@@ -392,12 +388,7 @@ export type PetChatReplyEvent =
   | { kind: 'error'; code: 'model-missing' | 'failed' }
 
 export type DesktopUpdatePhase =
-  | 'idle'
-  | 'checking'
-  | 'available'
-  | 'downloading'
-  | 'downloaded'
-  | 'error'
+  'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
 
 export interface DesktopUpdateState {
   revision: number
@@ -824,29 +815,29 @@ export type IpcRequestContracts = {
     Result<{ ok: boolean; message: Nullable<string> }>
   >
 
-  [IpcChannel.Workbench_ListDirectory]: IpcRequestContract<
-    WorkbenchListDirectoryRequest,
-    Result<WorkbenchListDirectoryResult>
+  [IpcChannel.Workspace_ProjectListDirectory]: IpcRequestContract<
+    WorkspaceProjectListDirectoryRequest,
+    Result<WorkspaceProjectListDirectoryResult>
   >
-  [IpcChannel.Workbench_ReadFile]: IpcRequestContract<
-    WorkbenchReadFileRequest,
-    Result<WorkbenchReadFileResult>
+  [IpcChannel.Workspace_ProjectReadFile]: IpcRequestContract<
+    WorkspaceProjectReadFileRequest,
+    Result<WorkspaceProjectReadFileResult>
   >
-  [IpcChannel.Workbench_StartProjectAiIndex]: IpcRequestContract<
-    WorkbenchStartProjectAiIndexRequest,
-    Result<WorkbenchStartProjectAiIndexResult>
+  [IpcChannel.Workspace_ProjectSyncCodeGraph]: IpcRequestContract<
+    WorkspaceProjectCodeGraphSyncRequest,
+    Result<WorkspaceProjectCodeGraphSyncResult>
   >
-  [IpcChannel.Workbench_SearchEntries]: IpcRequestContract<
-    WorkbenchSearchEntriesRequest,
-    Result<WorkbenchSearchEntriesResult>
+  [IpcChannel.Workspace_ProjectSearchEntries]: IpcRequestContract<
+    WorkspaceProjectSearchEntriesRequest,
+    Result<WorkspaceProjectSearchEntriesResult>
   >
-  [IpcChannel.Workbench_SearchContent]: IpcRequestContract<
-    WorkbenchSearchContentRequest,
-    Result<WorkbenchSearchContentResult>
+  [IpcChannel.Workspace_ProjectSearchContent]: IpcRequestContract<
+    WorkspaceProjectSearchContentRequest,
+    Result<WorkspaceProjectSearchContentResult>
   >
-  [IpcChannel.Workbench_RunCommand]: IpcRequestContract<
-    WorkbenchRunCommandRequest,
-    Result<WorkbenchRunCommandResult>
+  [IpcChannel.Workspace_ProjectRunCommand]: IpcRequestContract<
+    WorkspaceProjectRunCommandRequest,
+    Result<WorkspaceProjectRunCommandResult>
   >
 
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
@@ -1140,7 +1131,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
-  [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
+  [IpcChannel.Workspace_ProjectCommandOutput]: IpcEventContract<WorkspaceProjectCommandOutputEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
   [IpcChannel.System_BrowserViewportChanged]: IpcEventContract<SystemBrowserViewportChangedEvent>
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>

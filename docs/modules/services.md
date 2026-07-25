@@ -11,7 +11,7 @@
 - Model：`apps/desktop/src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`（`@velaros/model-runtime` 已迁出至 kernel 仓 `../velaros-kernel/packages/model-runtime`）
 - System：`apps/desktop/src/main/system/service/**`
 - Tools：`apps/desktop/src/main/tools/Service.ts`
-- Workbench：`apps/desktop/src/main/workspace/workbench/Service.ts`
+- 聊天页项目面：`apps/desktop/src/main/workspace/project/Service.ts`
 - Solo/sub-agent execution：`packages/agent-runtime/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros/agent-runtime` 已迁出至 kernel 仓 `../velaros-kernel/packages/agent-runtime`）、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
 
 ## 职责
@@ -40,9 +40,9 @@ chat/Ipc.ts
 
 ```text
 workspace/Ipc.ts
-  -> WorkbenchService.readFile() / saveFile() / runCommand()
-  -> createWorkbenchParts()
-  -> PathResolver / DirectoryListing / FileOperations / SearchIndex / CommandRunner
+  -> ProjectSurfaceService.readFile() / runCommand()
+  -> createProjectSurfaceParts()
+  -> PathResolver / DirectoryListing / FileReader / SearchIndex / CommandRunner
 ```
 
 ```text

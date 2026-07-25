@@ -27,8 +27,8 @@ import { installApprovalProvider } from '@velaros/workspace/velaros'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { WorkspacePaths } from '../Paths'
+import { projectLocalHistoryStore } from '../project/LocalHistoryStore'
 import type { CommandRunner } from '../storage/commands/Runner'
-import { workbenchLocalHistoryStore } from '../workbench/LocalHistoryStore'
 
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
@@ -244,7 +244,7 @@ class WorkspaceKernelRegistry {
         if (!existsSync(absolutePath)) continue
         const stats = statSync(absolutePath)
         if (!stats.isFile() || stats.size > LOCAL_HISTORY_MAX_BYTES) continue
-        workbenchLocalHistoryStore.capture(rootPath, relativePath, readFileSync(absolutePath, 'utf8'))
+        projectLocalHistoryStore.capture(rootPath, relativePath, readFileSync(absolutePath, 'utf8'))
       } catch (error) {
         log.debug('记录 AI 改动本地历史失败，跳过该文件', { rootPath, path: relativePath, error })
       }

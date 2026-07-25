@@ -17,9 +17,9 @@
 - [docs/kernel-evolution-plan.md](kernel-evolution-plan.md)——本文**取代**其"长期优先级"排序
   (headless runtime / marketplace / 多产品共享内核从"长期"提为主线),继承其阶段内容目标。
 
-**用户裁决(不可推翻的方向)**:现在 monorepo 孵化、**不拆仓**;终局**必分仓**;kernel 可独立下载使用;
-浏览器能力独立仓可单独演化下载;后续多人/多 AI 实例并行推进。分仓是"等外部消费者出现"的机械触发,
-不是排期驱动。
+**当前状态**：browser、kernel、ui 与 workbench 已完成 sibling 仓单源硬切；Desktop 根仓只消费
+明确的跨仓契约与开发期 sibling 依赖，不再保存这些产品/包的第二份源码。memory 仍按其专线在本仓
+孵化，待自身数据迁移门满足后拆仓。
 
 ---
 
@@ -27,13 +27,13 @@
 
 终局五个仓(cloud/site 已在仓外,不动):
 
-| 仓 | 主包 | 内容(全部来自现 monorepo 平移,非重写) |
-|---|---|---|
-| **velaros-kernel** | `@velaros/kernel` | agent 循环 + `KernelSessionController`(admit/wake/steer/answer/approve/cancel)+ 上下文治理全 27 文件 + `kernel-protocol` + `kernel-data` + `kernel-host`/serve + `memory`(记忆树本体)+ `model-runtime` + `core` + **mod-loader** |
-| **velaros-browser** | `@velaros/browser-core` + `browser-tools` | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发 |
-| **velaros-workbench** | `@velaros/workbench` | 独立产品,沿 workbench-product-architecture 拆分 |
-| **velaros-ui**（2026-07-24 用户裁决升格独立仓） | `@velaros/ui` + `@velaros/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法 |
-| **velaros-desktop** | (根仓残余) | Electron 参考产品:renderer 壳 + main 宿主(窗口/托盘/safeStorage/updater/pet/onboarding)+ webview 内嵌浏览引擎(Electron 专属 capability) |
+| 仓                                              | 主包                                       | 内容(全部来自现 monorepo 平移,非重写)                                                                                                                                                                                            |
+| ----------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **velaros-kernel**                              | `@velaros/kernel`                          | agent 循环 + `KernelSessionController`(admit/wake/steer/answer/approve/cancel)+ 上下文治理全 27 文件 + `kernel-protocol` + `kernel-data` + `kernel-host`/serve + `memory`(记忆树本体)+ `model-runtime` + `core` + **mod-loader** |
+| **velaros-browser**                             | `@velaros/browser-core` + `browser-tools`  | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发                                                                                   |
+| **velaros-workbench**                           | `@velaros/workbench`                       | 已独立建仓的 IDE 产品；源码位于 `../velaros-workbench`                                                                                                                                                                           |
+| **velaros-ui**（2026-07-24 用户裁决升格独立仓） | `@velaros/ui` + `@velaros/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法                                                                                                                      |
+| **velaros-desktop**                             | (根仓残余)                                 | Electron 参考产品:renderer 壳 + main 宿主(窗口/托盘/safeStorage/updater/pet/onboarding)+ webview 内嵌浏览引擎(Electron 专属 capability)                                                                                          |
 
 `@velaros/kernel` 即现 `packages/agent-runtime`(215 文件、零 Electron import)**改名**,不是从零抽取——
 它自带 `packages/agent-runtime/src/kernel/` 的 controller 契约,活是配数据面+协议外壳+宿主减薄。
@@ -65,7 +65,7 @@ kernel 拆在其后,因为它压着"会话权威搬迁"这根全局长杆(见第
 
 ```
 apps/desktop/            ← 现 src/(main+renderer+preload)+ browser-runtime 的 Electron 半壁
-apps/workbench/          ← 现 packages/workbench 升 app(独立 dev server 入口)
+../velaros-workbench/    ← 已硬切的独立 Workbench 应用、产品包与发行线
 packages/kernel/         ← agent-runtime 逐步改名 @velaros/kernel
 packages/kernel-protocol/  ← 新建:ipc 293 频道目录 + hooks /v1 + web 桥协商三面收敛
 packages/kernel-data/    ← 新建:storage host 无关部分 + 数据根 resolver/lockfile/schema 版本门
@@ -251,12 +251,12 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
 
 依赖图实证:四条工作流唯一交点是协议包,WS3(记忆)对 agent-runtime 零 import,天然可并行。
 
-| 工作流 | 范围 | 独立性 | 契约冻结点 |
-|---|---|---|---|
-| **WS1 协议 + 执行层转正**(基建簇) | 新建 kernel-protocol;从 agent-runtime 抽执行微核九件套成执行层公开 API;ApprovalPort 落地并全仓消灭 `ctx.execution!` 断言;拔两颗库化毒丸;契约租约动词从 ExternalAgentBridgeService 泛化 | 极高——web 桥今天就绕开会话层活着,抽取不动聊天链路 | 执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结(v1) |
-| **WS2 会话权威搬迁**(会话簇) | SessionManager 立在核旁,renderer 降级 RPC 客户端,ChatSendRequest 增量意图化,send_task 回旋镖拆除;治理产物统一为带类型会话 entry | 中——**最危险的一条**,renderer/SessionManager 双写是数据损坏窗口;**必须影子双跑、diff 一致才切写**,chaos 电池(4 次 mid-tool-call 中止 0 brick)每步必过。**由最强实例单独持有,别拆给两人** | 会话层动词(admit/steer/wake/answer/approve/cancel + subscribe)先冻,entry 类型集开放追加不开放修改 |
-| **WS3 memory-tree 落地**(记忆簇) | packages/memory 内完成第六轮模型重构,先杀 P0;对外只经三端口,DDL 不出包 | **最高**——粘合仅 `Composition.ts` ~20 行,唯一可完全异步推进、合流 friction 极少触发 | 三端口签名即日冻结(零 import,冻结成本≈0) |
-| **WS4 治理模块化**(治理簇) | 压缩 / ContextAttentionRouter / turn-context 五源 / MemoryTurnRecallCoordinator 从必装内脏改为 host 装配件;CompactionEntry 数据契约进协议包 | 中高——**滞后 WS1 约一个契约周期启动**(要协议包出 v0 才能挂数据契约) | 治理 entry 数据形状冻结,实现自由 |
+| 工作流                            | 范围                                                                                                                                                                                   | 独立性                                                                                                                                                                                   | 契约冻结点                                                                                        |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **WS1 协议 + 执行层转正**(基建簇) | 新建 kernel-protocol;从 agent-runtime 抽执行微核九件套成执行层公开 API;ApprovalPort 落地并全仓消灭 `ctx.execution!` 断言;拔两颗库化毒丸;契约租约动词从 ExternalAgentBridgeService 泛化 | 极高——web 桥今天就绕开会话层活着,抽取不动聊天链路                                                                                                                                        | 执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结(v1)                                         |
+| **WS2 会话权威搬迁**(会话簇)      | SessionManager 立在核旁,renderer 降级 RPC 客户端,ChatSendRequest 增量意图化,send_task 回旋镖拆除;治理产物统一为带类型会话 entry                                                        | 中——**最危险的一条**,renderer/SessionManager 双写是数据损坏窗口;**必须影子双跑、diff 一致才切写**,chaos 电池(4 次 mid-tool-call 中止 0 brick)每步必过。**由最强实例单独持有,别拆给两人** | 会话层动词(admit/steer/wake/answer/approve/cancel + subscribe)先冻,entry 类型集开放追加不开放修改 |
+| **WS3 memory-tree 落地**(记忆簇)  | packages/memory 内完成第六轮模型重构,先杀 P0;对外只经三端口,DDL 不出包                                                                                                                 | **最高**——粘合仅 `Composition.ts` ~20 行,唯一可完全异步推进、合流 friction 极少触发                                                                                                      | 三端口签名即日冻结(零 import,冻结成本≈0)                                                          |
+| **WS4 治理模块化**(治理簇)        | 压缩 / ContextAttentionRouter / turn-context 五源 / MemoryTurnRecallCoordinator 从必装内脏改为 host 装配件;CompactionEntry 数据契约进协议包                                            | 中高——**滞后 WS1 约一个契约周期启动**(要协议包出 v0 才能挂数据契约)                                                                                                                      | 治理 entry 数据形状冻结,实现自由                                                                  |
 
 **校准常数原样搬,禁止顺手重估**:治理窗口 `min(模型窗口, 200K)`、handoff 阈值 35(两簇实测校准,原 70 是拍的)、
 租约 10min/6 轮、会话上限 32、压缩水位数学 16 单测。这些是几十小时真机实验换来的**实验数据不是架构意见**——

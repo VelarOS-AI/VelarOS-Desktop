@@ -38,7 +38,7 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 - Execution：`src/main/execution/Runtime.ts`、`src/main/execution/domain/ExecutionService.ts`
 - Agent：`src/main/agent/AgentRunner.ts` + `packages/agent-runtime/src/agent/**`
 - Tool registry：`src/main/tools/ToolCollections.ts`、`src/main/tools/ToolRegistry.ts`
-- Workspace：`src/main/workspace/domain/**`、`src/main/workspace/workbench/**`
+- Workspace：`src/main/workspace/domain/**`、聊天页轻量项目面 `src/main/workspace/project/**`
 
 ## 仍偏重但不是桥接壳的文件
 

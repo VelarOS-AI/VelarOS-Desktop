@@ -108,7 +108,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
   IpcChannel.System_WriteLocalAttachmentFile,
-  IpcChannel.Workbench_RunCommand,
+  IpcChannel.Workspace_ProjectRunCommand,
 ])
 
 export function isHighRiskRendererIpcChannel(channel: IpcRequestChannel): boolean {

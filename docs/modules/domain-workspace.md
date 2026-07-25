@@ -4,7 +4,7 @@
 
 - Main workspace domain：`apps/desktop/src/main/workspace/domain/**`
 - Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
-- Workbench backend：`apps/desktop/src/main/workspace/workbench/**`
+- 聊天页轻量项目面 backend：`apps/desktop/src/main/workspace/project/**`
 - Workspace kernel package：`packages/workspace/src/**`（`@velaros/workspace` 已迁出至 kernel 仓
   `../velaros-kernel/packages/workspace`）
 - Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`（同随 `@velaros/agent-runtime` 迁出至
@@ -17,7 +17,7 @@
 - 管理 workspace kernel 注册和 transaction preview cache。
 - 通过 workspace kernel 的 revision、transaction 和 per-file lock queue 保护并发文件写入。
 - 维护 agent signals：编辑器快照、文件 watcher、路径提示。
-- 提供 workbench 文件树、搜索、命令、终端能力。
+- 为聊天页轻量项目侧栏提供只读文件树、搜索、一次性命令与 CodeGraph 同步。
 
 ## 不负责
 
@@ -35,7 +35,7 @@
 - `apps/desktop/src/main/workspace/domain/Verification.ts`
 - `apps/desktop/src/main/workspace/domain/signals/**`
 - `apps/desktop/src/main/workspace/storage/**`
-- `apps/desktop/src/main/workspace/workbench/Service.ts`
+- `apps/desktop/src/main/workspace/project/Service.ts`
 - `apps/desktop/src/main/tools/collections/workspace/Collection.ts`
 
 ## 主流程

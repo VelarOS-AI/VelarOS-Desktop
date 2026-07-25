@@ -95,7 +95,7 @@
   animation: chat-workspace-stage-loading 1.4s ease-in-out infinite;
 }
 
-.embeddedWorkbench {
+.embeddedProjectViewer {
   @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
 }
 

@@ -22,25 +22,28 @@ function requestCodeGraphSyncForCompletedRun(completedSession: ChatSession): voi
   const projectRoot = completedSession.rootPath?.trim()
   if (!projectRoot) return
 
-  void rendererIpc.workbench.startWorkbenchProjectAiIndex({
-    projectRoot,
-    syncOnlyIfIndexed: true,
-  }).then((result) => {
-    Result.match(result, {
-      ok: () => undefined,
-      fail: (error) => {
-        log.debug('completed chat run CodeGraph sync request failed', {
-          projectRoot,
-          error,
-        })
-      },
-    })
-  }).catch((error) => {
-    log.debug('completed chat run CodeGraph sync request rejected', {
+  void rendererIpc.workspace
+    .syncProjectCodeGraph({
+      sessionId: completedSession.id,
       projectRoot,
-      error: String(error),
     })
-  })
+    .then((result) => {
+      Result.match(result, {
+        ok: () => undefined,
+        fail: (error) => {
+          log.debug('completed chat run CodeGraph sync request failed', {
+            projectRoot,
+            error,
+          })
+        },
+      })
+    })
+    .catch((error) => {
+      log.debug('completed chat run CodeGraph sync request rejected', {
+        projectRoot,
+        error: String(error),
+      })
+    })
 }
 
 export function useChatStreaming({

@@ -38,7 +38,6 @@ const WorkspaceAliases = {
   '@velaros/memory': './packages/memory/src',
   '@velaros/office-tools': '../velaros-kernel/packages/office-tools/src',
   '@velaros/system-tools': '../velaros-kernel/packages/system-tools/src',
-  '@velaros/workbench': './packages/workbench/src',
   '@velaros/workspace': '../velaros-kernel/packages/workspace/src',
   '@shared': './apps/desktop/src/shared',
 }
@@ -146,11 +145,12 @@ function parseArgs(argv) {
 
 function parseValueOption(argv, index, arg) {
   const equalIndex = arg.indexOf('=')
-  if (arg.startsWith('--') && equalIndex !== -1) return {
-    name: arg.slice(2, equalIndex),
-    nextIndex: index,
-    value: arg.slice(equalIndex + 1),
-  }
+  if (arg.startsWith('--') && equalIndex !== -1)
+    return {
+      name: arg.slice(2, equalIndex),
+      nextIndex: index,
+      value: arg.slice(equalIndex + 1),
+    }
 
   const longOptions = new Set([
     'config',
@@ -180,11 +180,12 @@ function parseValueOption(argv, index, arg) {
     '-m': 'mode',
   }
   const shortName = shortOptions[arg]
-  if (shortName) return {
-    name: shortName,
-    nextIndex: index + 1,
-    value: argv[index + 1],
-  }
+  if (shortName)
+    return {
+      name: shortName,
+      nextIndex: index + 1,
+      value: argv[index + 1],
+    }
 
   return undefined
 }
@@ -339,9 +340,6 @@ async function buildElectronEntrypoints(options) {
       outfile: join(outDir, 'main/index.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
-    // 内嵌 workbench 语言服务已随「项目区终形」批整体摘除（cf62413e4 删 LanguageServiceWorker），
-    // 原 workbench-language-worker.js 产物入口一并退役——electron.vite.config.ts 的 rollup
-    // 入口也只剩 index。
     esbuild({
       ...common,
       entryPoints: ['apps/desktop/src/preload/index.ts'],

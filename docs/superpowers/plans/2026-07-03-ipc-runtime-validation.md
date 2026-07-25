@@ -26,7 +26,7 @@ test('high risk IPC channels reject subframe renderer origins even when same ori
   assert.throws(
     () =>
       assertTrustedIpcSender(
-        IpcChannel.Workbench_RunCommand,
+        IpcChannel.Workspace_ProjectRunCommand,
         {
           senderFrame: {
             url: 'http://localhost:5173/widget.html',
@@ -44,7 +44,7 @@ test('high risk IPC channels accept the trusted main renderer frame', () => {
   const mainFrame = { url: 'http://localhost:5173/index.html' }
   assert.doesNotThrow(() =>
     assertTrustedIpcSender(
-      IpcChannel.Workbench_SaveFile,
+      IpcChannel.Workspace_ProjectRunCommand,
       {
         senderFrame: { ...mainFrame, top: mainFrame },
         sender: { getURL: () => mainFrame.url },
@@ -83,14 +83,17 @@ Expected: all sender security tests pass.
 ```ts
 test('validates object payloads for high risk file and command IPC channels', () => {
   assert.deepEqual(
-    validateIpcRequestArgs(IpcChannel.Workbench_SaveFile, [
-      { projectRoot: '/repo', path: 'src/a.ts', content: 'x' },
+    validateIpcRequestArgs(IpcChannel.Workspace_ProjectRunCommand, [
+      { sessionId: 's1', projectRoot: '/repo', command: 'git status --short' },
     ]),
-    [{ projectRoot: '/repo', path: 'src/a.ts', content: 'x' }]
+    [{ sessionId: 's1', projectRoot: '/repo', command: 'git status --short' }]
   )
 
   assert.throws(
-    () => validateIpcRequestArgs(IpcChannel.Workbench_RunCommand, [{ projectRoot: '/repo' }]),
+    () =>
+      validateIpcRequestArgs(IpcChannel.Workspace_ProjectRunCommand, [
+        { sessionId: 's1', projectRoot: '/repo' },
+      ]),
     /Invalid IPC request payload/
   )
 })
@@ -151,9 +154,14 @@ Expected: all request validation tests pass.
 
 ```ts
 test('handleResult validates high risk payload before invoking handler', async () => {
-  const result = await invokeRegisteredHandler(IpcChannel.Workbench_RunCommand, trustedEvent(), {
-    projectRoot: '/repo',
-  })
+  const result = await invokeRegisteredHandler(
+    IpcChannel.Workspace_ProjectRunCommand,
+    trustedEvent(),
+    {
+      sessionId: 's1',
+      projectRoot: '/repo',
+    }
+  )
 
   assert.equal(result.ok, false)
   assert.match(result.error.message, /Invalid IPC request payload/)

@@ -46,8 +46,8 @@ import type {
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../workspace/domain'
+import type { ProjectSurfaceService } from '../workspace/project/Service'
 import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../workspace/sandbox'
-import type { WorkbenchService } from '../workspace/workbench/Service'
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
@@ -71,8 +71,8 @@ interface ServiceBundle {
   velarHookGuideRelay: VelarHookGuideRelay
   /** 系统能力门面：项目发现、路径打开、浏览器、Git 等。 */
   systemService: SystemService
-  /** Workbench 文件树、编辑器、搜索、终端等能力。 */
-  workbenchService: WorkbenchService
+  /** 聊天页的只读项目侧栏与命令台。 */
+  projectSurfaceService: ProjectSurfaceService
   /** 项目知识库 ingestion/query/maintenance。 */
   knowledgeService: KnowledgeService
   /** 记忆库 mutation/query/maintenance。 */

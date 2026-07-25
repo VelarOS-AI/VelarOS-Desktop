@@ -1,6 +1,6 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
 
-import { isArray, isPresent, isString, optionalWhenLazy,toOptional } from '@velaros/core'
+import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@velaros/core'
 import { ConfigKey } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import type {
@@ -436,19 +436,20 @@ export const rendererIpc = {
     onCustomAgentsChanged: (listener) => onIpc(IpcChannel.CustomAgent_Changed, listener),
     onCustomAgentMarketChanged: (listener) => onIpc(IpcChannel.CustomAgent_MarketChanged, listener),
   },
-  workbench: {
-    listWorkbenchDirectory: (request) => invokeIpc(IpcChannel.Workbench_ListDirectory, request),
-    readWorkbenchFile: (request) => invokeIpc(IpcChannel.Workbench_ReadFile, request),
-    searchWorkbenchEntries: (request) => invokeIpc(IpcChannel.Workbench_SearchEntries, request),
-    searchWorkbenchContent: (request) => invokeIpc(IpcChannel.Workbench_SearchContent, request),
-    runWorkbenchCommand: (request) => invokeIpc(IpcChannel.Workbench_RunCommand, request),
-    onWorkbenchRunCommandOutput: (listener) =>
-      onIpc(IpcChannel.Workbench_RunCommandOutput, listener),
-    startWorkbenchProjectAiIndex: (request) =>
-      invokeIpc(IpcChannel.Workbench_StartProjectAiIndex, request),
-  },
   workspace: {
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
+    listProjectDirectory: (request) =>
+      invokeIpc(IpcChannel.Workspace_ProjectListDirectory, request),
+    readProjectFile: (request) => invokeIpc(IpcChannel.Workspace_ProjectReadFile, request),
+    searchProjectEntries: (request) =>
+      invokeIpc(IpcChannel.Workspace_ProjectSearchEntries, request),
+    searchProjectContent: (request) =>
+      invokeIpc(IpcChannel.Workspace_ProjectSearchContent, request),
+    runProjectCommand: (request) => invokeIpc(IpcChannel.Workspace_ProjectRunCommand, request),
+    onProjectCommandOutput: (listener) =>
+      onIpc(IpcChannel.Workspace_ProjectCommandOutput, listener),
+    syncProjectCodeGraph: (request) =>
+      invokeIpc(IpcChannel.Workspace_ProjectSyncCodeGraph, request),
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
     createProjectDirectory: (name) => invokeIpc(IpcChannel.System_CreateProjectDirectory, { name }),
     addWorkspaceRoot: (sessionId, path, options?: SystemWorkspaceRootAddOptions) =>
