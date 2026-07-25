@@ -11,9 +11,9 @@
 //   - runId/turnId/timestamp 元数据、多 timeline 旁支、无持久化压缩来源、runtime marker → 会话级缺口登记。
 //
 // 纯函数、零 IO、零 Electron —— 供 Electron 主进程镜像与 bun 对账工具共同 import。
+import type { ModelMessagePart, ModelMessageRole } from '@velaros-ai/agent-protocol'
 import type { SessionEntryDraft } from '@velaros-ai/agent-runtime'
 import { isArray, isEmpty, isNonBlankString, isPresent, isRecord, isString } from '@velaros-ai/core'
-import type { ModelMessagePart, ModelMessageRole } from '@velaros-ai/kernel-protocol'
 
 /** 无法干净归位到 entry 类型学的现存形状；kind 聚合、detail 为人读说明、count 为出现次数。 */
 export interface LedgerShapeGap {

@@ -3,6 +3,7 @@ import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { DesktopKernelRuntime } from '../kernel/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
@@ -140,6 +141,11 @@ class MainComposition {
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService
     )
+    const kernelRuntime = new DesktopKernelRuntime({
+      executionRuntime,
+      memoryRuntime,
+      workspaceRuntime,
+    })
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
     const { externalAgentBridgeService } = assembleExternalAgent({
@@ -210,6 +216,7 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      kernelRuntime,
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,

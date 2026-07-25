@@ -468,6 +468,7 @@ class ToolContextBuilder {
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
+      approval,
       execution,
       sessionId,
       codingSession: args.codingSession,

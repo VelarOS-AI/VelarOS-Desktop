@@ -2,6 +2,8 @@ import {
   WorkspaceAuthorization,
   type WorkspaceAuthorizationArgs,
 } from '@velaros-ai/agent-runtime'
+import type { ApprovalPort } from '@velaros-ai/core/tool-contract'
+import { withApprovalContext } from '@velaros-ai/workspace/velaros'
 
 import type { ToolWorkspaceApi } from '../../tools/ToolTypes'
 import type {
@@ -11,6 +13,8 @@ import type {
 } from '../../workspace/domain'
 
 interface BuildWorkspaceToolContextArgs extends WorkspaceAuthorizationArgs {
+  /** 当前执行的审批端口；Workspace mutation 只能在这个动态作用域内运行。 */
+  approval: ApprovalPort
   /** 桌面根服务具体面（授权端口之外仍需 runWithRootOverride 等宿主方法）。 */
   workspaceRootService: WorkspaceRootService
   workspaceDomainService: WorkspaceDomainService
@@ -33,6 +37,14 @@ class WorkspaceToolContext {
       getRootPath: () => args.workspaceDomainService.getRootPath(),
       runInDirectory: (path, action) =>
         args.workspaceRootService.runWithRootOverride(args.sessionId, path, action),
+      runWithApproval: (action) =>
+        withApprovalContext(
+          {
+            approval: args.approval,
+            abortSignal: args.abortSignal,
+          },
+          action
+        ),
       kernel: () => {
         // 根路径读取来自异步本地存储，因此在目录覆写内部调用时，
         // 可以正确返回覆写后的根路径。

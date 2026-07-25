@@ -11,22 +11,38 @@
 > `mod-architecture-blueprint.md` 管**贡献点模型**（声明式 manifest 与 mod-loader）。
 > 四者冲突时，边界判决以本文为准，路线节奏以演进计划为准。
 
+> **2026-07-25 微内核终裁（覆盖旧口径）**：此前“Kernel 是纯库而不是服务”“Agent loop /
+> ToolRegistry / SessionStore 属于 Ring 0”“`agent-runtime` 改名就是 Kernel”以及执行协议包含
+> `bindWorkspace` 的表述，自本裁决起全部失效。Kernel 的正式产品形态是**独立共享 Kernel Service**，
+> 以 transport-neutral protocol + Local RPC + SDK 对外；Ring 0 只保留 module host/lifecycle、
+> protocol/RPC、通用 session/run identity、capability registry、permission broker、event stream、
+> namespaced state 与不透明 `ScopeRef` / `ResourceRef`。Agent、Model、Workspace、Computer、System、
+> Office、Browser、Memory 全是可注入模块；Desktop、Workbench 与其他应用只是产品装配者。
+>
+> 当前代码处于分阶段兼容迁移：新 protocol/SDK/Host 与首批注入端口先落地，旧包和旧直连随后按
+> 能力域逐项退出。本文描述的是目标边界；除非对应 import 棘轮、独立构建、运行测试和产品装配验证
+> 都已通过，不得宣称旧耦合已经清零或物理拆仓已经完成。
+
 ---
 
 ## 1. 核心判决记录
 
-四条判决是本次重生的地基。每条都附**理由与实证**，因为它们推翻或收紧了此前的结论，不是品味选择。
+下列判决以 2026-07-25 微内核终裁为最高优先级。历史实证继续有效，但由历史实证推出的旧 Ring
+归属若与终裁冲突，以终裁为准。
 
-### 判决一：kernel = 纯库 + transport 无关协议 + 多 host
+### 判决一：Kernel = 独立共享服务 + transport-neutral microkernel
 
-- **裁决**：`@velaros/kernel` 是一个库，不是本地服务；"单实例"是**数据根单写者**（host 部署不变量），
-  不是 kernel 包属性。GPT 早期给的"四仓 + 单实例 Local RPC 服务"方案被否决——Local RPC 服务的定义
-  直接堵死 web 产品（用户硬需求）。
-- **范式实证**：VS Code core → desktop/server/web 是同一库多 host 的成熟范式。
-- **推论**：跨进程一致性（`requestSingleInstanceLock` / 数据根 lockfile / `folders.json` 的 LWW）
-  是 host 层的部署不变量，写进 host 而非 kernel。
+- **裁决**：Kernel 是可独立启动、被多个官方产品共享的服务。核心实现保持 transport-neutral，
+  Local RPC 是 Desktop / Workbench 的默认绑定，SDK 允许测试与受控嵌入；这两种入口必须使用同一
+  模块 Host、权限门、事件流和状态语义，不能形成两颗内核。
+- **单写者**：Kernel Service 是所属数据根和运行账本的单写者。产品壳不得各自维护一份 Kernel
+  状态，再用同步补丁拼一致性。
+- **多产品**：web、CLI 或无界面消费者不要求 Electron，但它们连接的是同一份 protocol/SDK，
+  不是把 Agent、Workspace 或 Memory 重新编进“另一个 Kernel”。
+- **推论**：`requestSingleInstanceLock`、数据根 lockfile、endpoint discovery 和 schema version
+  gate 属于 Kernel Host/Service 部署层；它们不是 Desktop 产品协议。
 
-### 判决二：内核分层（执行层 / 会话层）——推翻"上下文治理是内脏"的旧判
+### 判决二：Agent 与上下文治理整体出 Ring 0
 
 轮 2 曾判"上下文治理（注意力路由 / 压缩 / turn-context / 自动召回）是 kernel core 不可拆内脏"。
 **本轮推翻**，双实证：
@@ -42,17 +58,19 @@
 - **churn 方向性证据**：web 桥单提交掉头删掉的是协议镜像 + ModelHost（上下文归属层），存活的是
   ToolRegistry / Executor / Policy（执行层）。反复重写的层不配进核。
 
-**修正后的判决**：请求编译的**不变量校验**（`assertProviderRequestInvariants` + fingerprint）是
-Ring 0 安全地板；编译的**策略内容**（路由 / 压缩 / 记忆块 / 回收）是 Ring 1 可插拔 stage。
-kernel 对治理只承认**数据形状**（`CompactionEntry` 等价物进协议），不内联实现。
+**终裁后的判决**：Agent loop、工具执行语义、请求编译、上下文治理、SessionStore 实现与
+`CompactionEntry` 都属于 Agent/Context 模块，不进 Ring 0。Kernel 只提供模块生命周期、通用
+session/run identity、权限调用、事件与 namespaced state；它不校验 provider request，也不理解
+“压缩”“提示词”“tool result”等 Agent 域概念。需要跨产品稳定的 Agent 数据契约，由 Agent 模块
+自己的版本化 capability protocol 提供，不借 Kernel protocol 扩张产品语义。
 
 ### 判决三：记忆与上下文是两个域，永不合并
 
 - **依赖图实证**：`agent-runtime` 对 `@velaros-ai/memory` **零 import**，唯一粘合是 Composition.ts
   约 20 行接线。
-- **裁决**：上下文治理 = provider 请求编译的一部分（会话内派生），是 kernel 内脏；记忆 = 跨会话
-  持久的独立域，经**三端口**接入（turn-context 源注册 / 工具注册 / 会话事件订阅），kernel 永不知道
-  记忆存在。判据 = 数据所有权（会话内派生 vs 跨会话持久）+ 生命周期延迟契约 + 依赖重量。
+- **裁决**：上下文治理 = Agent/Context 模块的 provider 请求编译策略；记忆 = 跨会话持久的独立
+  能力模块。二者都经 Kernel SDK 注册 capability/service/event，不进入 Ring 0，Kernel 永不知道
+  “记忆”或“上下文压缩”的产品含义。判据 = 数据所有权 + 模块生命周期 + scope/permission 契约。
 - **红队关键修正**：**冻端口不冻 schema**——memory-tree 第六轮修订模型尚未实施，现行 DDL 是判死刑
   的旧模型；`kernel-protocol` 不得提及任何记忆表形状。
 
@@ -75,43 +93,39 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
 
 **入核判据两条**（任何一项若违反，就出核）：
 
-1. **pi 判据**："if I don't need it, it won't be built"——某能力若存在**至少一个合法 host** 不需要它，
-   它就出 Ring 0。web 桥是永久的判据锚点：它不需要会话存储 / 治理 / 记忆 / loop 触发，这些因此都出核。
+1. **pi 判据**："if I don't need it, it won't be built"——某能力若存在**至少一个合法产品**不需要它，
+   它就出 Ring 0。Agent、模型、工作区、桌控、浏览器和记忆均有合法缺席场景，因此全部出核。
 2. **churn 判据**：反复被重写的层不配进核。web 桥掉头杀掉的层（协议镜像 / ModelHost）永久出核，
-   幸存层（执行三件套）进核。
+   只保留所有能力模块共同需要的宿主机制与不透明契约。
 
-### Ring 0 —— 执行微核 `@velaros/kernel`（冻结区，改核是例外事件）
+### Ring 0 —— Kernel Service 微内核（冻结区，改核是例外事件）
 
-最小完整集，逐项过 pi 判据：
+Ring 0 的最小完整集只有：
 
-1. **流式 agent loop**（`StreamTurn` / `QueryTurn` 蒸馏）：流式响应 → 查工具调用 → 执行 → 重复。
-   loop 属于核，但执行层消费者可以不触发它（web 桥只停在执行层、不用 loop，不矛盾）。
-2. **工具派发三件套 + 单信封 + ForgivingSchema**：ToolRegistry（注册 / 签名 / schema 描述）+
-   ToolExecutor（enqueue / collectAll / 并发解析）+ ToolExecutionPolicy + 工具结果**单信封** +
-   ForgivingSchema 七原语（`@velaros-ai/core` 的 `src/utils/ForgivingSchema.ts`，已迁出至 kernel 仓
-   `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts` 平移）。这是唯一被**两个面
-   共同消费**的器官，web 桥实证它单独成立。
-3. **事件流**：统一 `AgentSessionEvent` 订阅（pi subscribe 模型），所有前端都是事件客户端。
-4. **六动词**：`KernelSessionController` 的 admit / wake / steer / answer / approve / cancel
-   （`@velaros-ai/agent-runtime` 的 `src/kernel/controller.ts`，已迁出至 kernel 仓
-   `../VelarOS-Kernel/packages/agent-runtime/src/kernel/controller.ts`，现有 88 行接口，已经干净，直接当会话层骨架）。
-5. **约 15 个钩子派发点**（拦截 seam，见 §6）：派发点在 Ring 0（否则权限门可被旁路），
-   扩展的**加载器 / 发现 / 热重载**在 Ring 1。
-6. **ApprovalPort**（默认 deny）+ 破坏性工具决定检查（见 §5）。
-7. **请求不变量地板**：`assertProviderRequestInvariants` + fingerprint 从 ProviderRequestCompiler
-   剥出留在 Ring 0——无论哪个 assembler 拼的请求，出核前必过这道校验。
-8. **五端口**（核只认端口不认实现）：**ModelPort**（`model-runtime` 降为姊妹库，web 桥零模型调用
-   证明必须可切除）/ **ContextAssembler**（Ring 1 治理管线是官方实现）/ **SessionStorePort** /
-   **ApprovalPort** / **TransportPort**（pi 的"直连或经代理"抽象）。
+1. **module host / lifecycle**：descriptor 校验、确定性依赖解析，以及
+   `register → activate → ready → suspend → dispose`；激活失败必须回滚。
+2. **protocol / RPC / SDK**：协议版本、握手、调用信封、错误与 transport binding。
+3. **generic session / run identity**：只标识生命周期与归属，不解释聊天、工作区或 Agent 回合。
+4. **capability registry**：`provides` / `requires` / 版本与健康状态；不内建具体 capability。
+5. **permission broker**：所有能力调用的集中授权检查，默认 deny，产品策略只能收紧或提供明确
+   decision，不能旁路。
+6. **event stream**：模块生命周期、能力调用、权限与运行状态的通用事件。
+7. **namespaced state**：模块隔离的状态命名空间与 storage projection 接口，不认识业务表。
+8. **opaque refs**：`ScopeRef` / `ResourceRef` 只携带 identity 与 owner；解释权属于提供它的模块。
 
-**明确不进 Ring 0**（pi 刀法）：会话持久化实现、compaction 实现、扩展加载器、提示词组装、记忆、
-子 agent 派发、hooks HTTP 面、任何 UI 假设、MCP。会话账本的**数据契约**（entry 类型学）进
-`@velaros-ai/kernel-protocol`，实现不进核。
+**明确不进 Ring 0**：Agent loop、tool registry/executor、Model、Workspace、Computer、System、
+Office、Browser、Memory、Knowledge、SessionStore 实现、上下文治理、提示词、MCP、hooks 产品命令、
+任何 UI 或 Electron 假设。
 
-### Ring 1 —— 官方治理模块（默认开启，可旁路 / 可替换 / 可整体关闭）
+### Ring 1 —— 官方能力模块（按产品注入，可替换 / 可整体缺席）
 
-- **SessionStore**：pi 式单文件追加 + `parentId` 树形账本，会话权威从 renderer 迁入此处
-  （create / open / fork / branch(entryId) / buildContextEntries）。
+- **Agent 模块**：Agent loop、tool registry/executor、Agent session、上下文编排与 Agent 事件投影。
+- **Model 模块**：provider、模型目录、请求/响应适配与密钥 broker 对接。
+- **Workspace 模块**：工作区 scope、文件/项目事务与 workspace 工具；只由它解释对应 `ScopeRef`。
+- **Device 模块**：Computer、System、Office 按能力独立注册，可用 sidecar/worker 隔离。
+- **Browser / Memory 模块**：保持独立产品与发布生命周期，经 Kernel SDK 接入。
+- **SessionStore**：如果某 Agent 产品需要，可作为 Agent 模块依赖或独立 storage 模块注入，不是
+  Kernel 的通用会话实现。
 - **治理管线六 stage**（ContextAssembler 官方实现，拆 ProviderRequestCompiler 1072 行单体）：
   ①history-sanitize（`repairHistoryStructureForProvider` 孤儿自愈）②attention（ContextAttentionRouter
   整器官平移成 stage，replay 落盘 / outcome 回学保留）③retained-context（ContextWorkingSetOS 的
@@ -123,15 +137,17 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
   **MemoryTurnRecallCoordinator**、提示词组装：全是对话 host 的装配选择。
 - **SubAgentDispatcher**：保留但放 Ring 1，不进核。
 - **扩展宿主**：文件式扩展加载（对齐 `storage/skills/*.md` 先例）、resources_discover、热重载。
-- **权限策略模块**：standard-open 低风险自动放行等策略在此，机制在 Ring 0。
+- **权限策略模块**：standard-open 低风险自动放行等策略在此，permission broker 机制在 Ring 0。
 
-**四通道一执行路（2026-07-23 用户裁决）**：工具接入通道有四——①内置包 ②能力 mod（ModManifest
-贡献轴）③**MCP 服务器**（外部工具经 MCP 适配器注册为标准工具描述符，进程外运行天然隔离，是
-用户按需自扩工具的近期主通道）④用户本地定义（local-dev 信任级，外部代码执行门控随成交稿 M5，
-不提前）。**四通道注册进内核后走同一条 Ring 0 执行路**：同一 ToolRegistry / ToolExecutor /
-ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第二类公民，没有旁路。**hooks
-命令面同等立住**：velaros-hooks 是 kernel-host 的一等命令面（随 kernel-host 批次并入协议传输
-绑定），hookCommands 是正式贡献轴（kind+schema+handler+gate），不是调试后门。
+**四通道一执行路（2026-07-23 用户裁决，经 2026-07-25 微内核裁决校正归属）**：工具接入通道有
+四——①内置包 ②能力 mod（ModManifest 贡献轴）③**MCP 服务器**（外部工具经 MCP 适配器注册为
+标准工具描述符，进程外运行天然隔离，是用户按需自扩工具的近期主通道）④用户本地定义（local-dev
+信任级，外部代码执行门控随成交稿 M5，不提前）。四通道进入同一个 **Agent capability module**
+执行面，由该模块统一 ToolRegistry / ToolExecutor / schema 锁与 generation snapshot；Kernel Ring 0
+只负责模块生命周期、能力路由、默认拒绝的 permission broker、通用引用和事件，不持有工具语义。
+所有危险操作仍须通过 Kernel permission broker，因此没有安全旁路。**hooks 命令面同等立住**：
+velaros-hooks 属于 Agent/产品能力模块的正式命令面，hookCommands 是模块贡献轴
+（kind+schema+handler+gate），不是 kernel-host 内建能力，也不是调试后门。
 
 **设置贡献轴（2026-07-23 用户裁决）**：插件/mod 可向设置页注册控件——数据半壁走 `settingsSchema`
 （内核轴，声明式），渲染半壁走 `settingsRenderers`（壳级轴，不透明信封透传）；**Desktop 提供
@@ -226,51 +242,49 @@ manifest 声明（名字 / 分类 / 空间可见性 / 常驻性），空间由 d
 
 - **记忆库**（升格独立产品，"AI 应用的数据库"，见 §8）。
 - **浏览器运行时**（4 engine + kernel 契约，CDP 超集 + catalogRevision 续租）。
-- **workbench**、**computer-use 插件**。
+- **Workbench**、**Agent 产品包**、**Workspace 能力包**与 **Computer/System/Office 设备能力包**。
 
-### Ring 3 —— 产品壳（host）
+Ring 1 与 Ring 2 的区别是发布和部署生命周期，不是“能不能注入”：二者都必须是 Kernel SDK
+消费者，都不得被 Kernel 反向 import。
 
-Desktop Electron、web 桥浏览器插件（`extensions/velaros-web-agent`）、`velaros serve` headless、CLI、
-未来 mod host。壳选层、选模块、装策略：Desktop 聊天 host = 会话层 + Ring 1 全装；web 桥 host =
-执行层 + 全不装；外部编排系统按需。壳层实现审批 UI（危险命令确认对话框），经 ApprovalPort 接入 Ring 0。
+### Ring 3 —— 产品装配者（shell）
+
+Desktop Electron、Workbench、web 桥浏览器插件与其他应用只负责选模块、给配置、提供权限交互 UI，
+再通过 SDK/Local RPC 连接 Kernel Service。产品可以选择不同的 Agent/Workspace/Browser 组合，
+但不能自行复制 module host、权限门或共享状态成为第二真相。
 
 ---
 
-## 3. 单一 API・两层栈（执行层 / 会话层）
+## 3. 单一 Kernel API：模块 ABI + 能力调用
 
-kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列的"面"**（一包一义原则同样适用于 API：
-一个概念一个名字。早期评审稿所称"call 面 / session 面 / loop 面"即本节两层，以本节命名为准）：
+Kernel API 不再把 Agent 的“执行层 / 会话层”提升为内核分层。它只暴露两组正交、产品无关的契约：
 
-- **执行层**：工具目录、单次执行、契约租约。**全内核唯一的工具执行路径**，ApprovalPort 检查点
-  只存在于这一层。
-- **会话层**：会话与回合治理，**严格叠在执行层之上**——会话层的每次工具调用物理上就是执行层
-  那一条路，**禁止旁路**（arch-guard 锁）。
+- **模块 ABI**：module descriptor、依赖解析、生命周期、service registration、health 与 dispose。
+- **能力调用**：`callCapability`、permission decision、event subscription、namespaced state，以及
+  `ScopeRef` / `ResourceRef` 的不透明传递。
 
-消费者不"选面"，只是**在栈上停在自己需要的那一层**（pi 先例：pi-ai / agent-core / coding-agent
-就是可分层消费的栈，没人叫它"三个 API 面"）。web 桥停在执行层；Desktop 与 serve 用到会话层。
-分层严格化的结构收益：红队警告的"两面漂移"（同一危险操作在两个入口拒绝行为分叉）从"靠电池巡逻"
-变成**结构上不可能**。
+Agent 模块可以在自身 capability 下提供 `runTurn`、会话六动词、工具目录与 Agent 事件；Workspace
+模块可以提供文件事务；Computer 模块可以提供桌控。它们的领域协议由各模块拥有，Kernel 只路由
+信封并执行共同权限与生命周期规则。
 
-### 执行层（给"只借手脚"的 host）
+### 核心动词
 
-- **动词**：`resolveCatalog(hostProjection) → {tools, catalogRevision}` / `describeToolSchema(name)` /
-  `executeTool(envelope) → VelarToolResultEnvelope` / `bindWorkspace(opaqueTargetId)` /
-  `runTurn(messages, tools, opts)`（无状态单轮 loop，pi inMemory session 等价物）。
-- **契约租约协议**（从 `ExternalAgentBridgeService` / `WebConversationProtocol` 泛化上升为通用协议，
-  不新发明）：`contractId`（= sha256(device:session:revision)）/ `catalogRevision` /
-  **10min-6 轮强制续租** / revision 不匹配 → `denied` + 最新 revision / `velaros_tool_catalog` 与
-  `velaros_tool_schema` 两个**发现工具**用于自恢复 / **信封非授权令牌**（envelope 是执行请求不是
-  授权凭据）。
-- **消费者**：web 桥、外部编排系统、任何"远端大脑 + 本地手脚"集成。web 桥今天靠手搓
-  `new ToolExecutor` 绕过内核主体，重生版把这条路转正为官方执行层 API。
+- `handshake() → { protocolVersion, kernelVersion, modules }`
+- `registerModule(descriptor)` / `activateModule(id)` / `suspendModule(id)` / `disposeModule(id)`
+- `listCapabilities()` / `callCapability({ capability, operation, scope, input })`
+- `requestPermission(...)` / `subscribeEvents(...)`
+- `openStateNamespace(moduleId)` / `resolveResource(ref)`
 
-### 会话层（kernel 全托管会话，叠在执行层之上）
+`bindWorkspace` **从 Kernel protocol 删除**。Workspace 是具体能力模块，不是 Kernel 概念；调用方
+把 Workspace 模块签发的 `ScopeRef` 传给需要该 scope 的能力，只有 owner module 可以解释它。
 
-- **六动词** + `subscribe(sessionId)` 事件流 + SessionStore（create / open / fork / branch(entryId) /
-  buildContextEntries，pi SessionManager 蓝本）+ Ring 1 治理默认挂载。
-- **消费者**：Desktop 聊天、`velaros serve`、想让 kernel 代跑回合的编排方。
-- renderer 只经此面：`ChatSendRequest` 全量 `messages[]` 废止，改提交增量意图；hooks `send_task`
-  回旋镖在此模型下天然消失。
+### 快照与失效规则
+
+- 模块注册阶段只声明 capability 与依赖；进入 runtime 阶段才得到受限的 activation context。
+- 每个 Agent turn 或能力批次固定一份 generation snapshot。注册表变化只影响下一批，不修改运行中批次。
+- suspend/dispose、lease 过期或 generation 更新后，旧 runtime context 必须 stale-reject。
+- 模块状态写入自己的 namespace；需要产品数据库视图时由模块做 storage projection，Kernel 不拥有
+  Workspace/Agent/Memory 表结构。
 
 ---
 
@@ -278,8 +292,9 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 
 三层分立，机制不可旁路：
 
-- **机制（Ring 0，不可旁路）**：工具定义声明 `riskClass`；**destructive 工具无已解析 approval
-  decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`@velaros-ai/core` 的 `src/tool-contract/approval.ts`，
+- **机制（Ring 0，不可旁路）**：任意 capability 调用在 dispatch 前进入 permission broker；
+  destructive 调用无已解析 approval decision 即拒绝执行。旧 Agent `ApprovalPort` **已落地**
+  （2026-07-23，`@velaros-ai/core` 的 `src/tool-contract/approval.ts`，
   已迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/tool-contract/approval.ts`）：
   两动词 `awaitConfirmationDecision(message, abortSignal?, options) → ApprovalDecision` +
   终止型 `awaitConfirmation(…) → void`（拒绝抛 PERMISSION）；风险分类复用
@@ -287,8 +302,8 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
   风险模型。Desktop 适配器 = execution 本体（`ToolExecutionApi` 结构上即满足端口）；headless =
   `defaultDenyApprovalPort`。全仓审批读取已零 `ctx.execution` 残留（顺带堵住 ScheduledTask
   headless 静默删除洞）。
-- **策略（Ring 1）**：standard-open 低风险自动放行等策略；`tool_call` 钩子**只能收紧不能放宽**——
-  阻断结果与 policy 取 AND，不能越过 ApprovalPort。
+- **策略（Ring 1）**：standard-open 低风险自动放行等策略；Agent `tool_call` 钩子或任意模块策略
+  **只能收紧不能放宽**，不能越过 permission broker。
 - **UI（Ring 3）**：Desktop = 确认卡对话框；无审批通道的 host（web 桥）= **设计式 deny**，
   不是今天 `ctx.execution!` 的 null 崩溃事故式拒绝。
 
@@ -308,9 +323,11 @@ AsyncLocalStorage null 陷阱。迁移期须审计所有
 
 ---
 
-## 5. 钩子拓扑（约 15 个，pi 蓝本）
+## 5. Agent 模块钩子拓扑（约 15 个，pi 蓝本）
 
-以 pi 的 15 钩子为蓝本收敛，替代 293 频道级细粒度暴露。派发点在 Ring 0，加载 / 热重载在 Ring 1。
+以 pi 的 15 钩子为蓝本收敛 Agent 模块内部扩展点，替代 293 频道级细粒度暴露。它们**不属于
+Kernel Ring 0**：Agent 模块负责派发与 generation snapshot；Kernel 只提供模块生命周期、权限门和
+通用事件。权限相关 hook 只能收紧 Kernel permission decision。
 
 | 钩子                                                                    | 语义                                                    |
 | ----------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -328,18 +345,19 @@ AsyncLocalStorage null 陷阱。迁移期须审计所有
 
 ---
 
-## 6. 数据契约
+## 6. 模块数据契约
 
-### 会话树 entry 类型学（进 `kernel-protocol`，实现不进核）
+### 会话树 entry 类型学（进 Agent capability protocol，不进 Kernel protocol）
 
 `MessageEntry` / `CompactionEntry` / `CustomEntry` / `CustomMessageEntry` / `ModelChangeEntry` /
 `BranchSummaryEntry`，均含 `parentId` 树形指针。一切治理产物（压缩 / handoff / 蒸馏折叠 / branch
 summary）都是**带类型的会话条目**，可审计可重放——把现有散装机制统一成 entry 类型学。
-entry 类型集**开放追加，不开放修改**。
+entry 类型集**开放追加，不开放修改**。这些是 Agent 模块契约，不得污染通用 Kernel wire。
 
 ### 转录形状锁定
 
-`ModelMessage` 形状 + `toolCallId` 身份**进协议锁定**——工具调用与结果的配对身份是跨 host 稳定契约。
+`ModelMessage` 形状 + `toolCallId` 身份在 **Agent 模块协议**锁定——工具调用与结果的配对身份是
+Agent 消费者之间的稳定契约，不是所有 Kernel 模块必须理解的类型。
 
 ### 开放数据面（"为用户还没想到的东西留空间"）
 
@@ -411,25 +429,41 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
 
 ---
 
-## 9. 与 pi 的四条自觉分歧
+## 9. 从 Pi 吸收什么，以及明确不吸收什么
 
 引用 pi 做减法论证时**必须逐条核对前提**（pi 是单用户单机单信任域工具，VelarOS 有多会话并发 / 后台
 会话 / hooks 驱动 / 跨信任边界 / 记忆产品裁决 / 七门权限裁决）：
 
+**吸收的边界刀法**：
+
+1. **显式依赖注入**：tools、models、session、context 都由产品/模块装配传入，Agent core 不反向
+   import Workspace、Computer 或某个模型全局单例。
+2. **per-turn generation snapshot**：每个回合固定 tools/context/model 快照，运行中的回合不被
+   注册表即时修改；新注册只影响下一回合。
+3. **registration / runtime 两阶段**：注册期声明贡献，activation 后才获得 runtime context；
+   reload/dispose 后旧 captured context 必须 stale-reject。
+4. **storage projection 分离**：Agent runtime 不拥有产品存储，session persistence 与资源路径由
+   注入的 storage/service 投影提供。
+5. **钩子与开放数据面**：Agent 模块采用有限生命周期 hook、custom entry/message 与 schema
+   migration seam，不把所有扩展需求塞进一个声明表。
+
+**不照搬的实现选择**：
+
 1. **不抄 YOLO 无权限**：pi 场景 = 单用户终端 + 外部容器隔离；VelarOS 是消费级桌面，破坏性命令硬门化
-   是用户已裁决。取法 = ApprovalPort 机制入核、策略与 UI 在壳。
+   是用户已裁决。取法 = permission broker 机制入核、策略与 UI 在模块/壳。
 2. **不抄零记忆**：只取"内核不知道记忆存在"这一课，三端口保留。
 3. **不拒子 agent / MCP**：pi 拒的理由是可观测性成本，VelarOS 已用 tool_map 换页 + 防滥用熔断解决同款
-   成本；SubAgentDispatcher 留 Ring 1。
+   成本；SubAgentDispatcher 留 Agent 模块。
 4. **不靠单人独裁冻核**：pi 的"核几乎不动"靠 Mario 一人；VelarOS 并行团队必须靠**机械门**
    （arch-guard 棘轮 + 契约产物）替代人格权威。
+5. **不抄 giant ExtensionContext、同进程无沙箱、加载顺序覆盖、全局 registry 即时修改**：VelarOS
+   用 capability-scoped activation context、隔离级别、确定性依赖解析和 generation snapshot 替代。
 
 **pi 没有而我们必须一等公民的**：**跨信任边界**——契约租约 / 不透明 ID / per-host 目录投影。
 pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的差异。
 
-**pi 该抄的**：15 钩子拓扑、custom entry/message 双通道数据面、`extension_ui_request` RPC 子协议
-（扩展 UI 一次编写全前端可用，headless host 也能跑带对话框的扩展）、`CompactionEntry` 式"治理产物即
-会话数据"、`prepareArguments` 迁移垫片。
+这些模式落在对应能力模块，不扩大 Ring 0。Kernel 只保证它们所需的通用生命周期、权限、事件、
+状态命名空间和不透明引用。
 
 ---
 
@@ -488,13 +522,12 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    不相干含义）与一包多义（一个包装多个域）。已按此定案：`@velaros-ai/memory` 只装记忆树（knowledge
    劈出为独立包）；`ContextMemory*` 器官**直接改名**（如 `ContextWorkingSet*`），不靠文档注释
    澄清——名字本身就不该需要解释。
-2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成更大的发行单元；组合包（如
-   `@velaros/kernel`）只做组装、再导出与默认接线，**不含业务逻辑**。分层靠依赖方向本身强制：
-   会话原子依赖执行原子、工具执行只存在于执行原子——依赖树就是 §3 两层栈的实施机制，
-   arch-guard 锁方向。**原子提取判据**：出现一个不需要其兄弟的独立消费者才成包（web 桥之于
-   执行原子即先例）；没有独立消费者的先做包内目录模块，不预拆。
-3. **门面收口**：对外只保留**少数重要分区**（终局即 `@velaros/kernel` / `@velaros-ai/kernel-protocol` /
-   `@velaros-ai/memory` / 浏览器能力包 / `@velaros-ai/ui` 这一量级），内部原子是实现细节——不进公开
+2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成产品。Kernel Service 只装 module host
+   与共同机制，不提供 Agent/Workspace 的“默认全家桶”；Desktop / Workbench 的 composition root
+   选择模块。依赖方向由 arch-guard 锁死：产品 → 能力模块 → Kernel SDK/Protocol，Kernel 不反向
+   import 具体模块。
+3. **门面收口**：对外只保留**少数重要分区**（终局即 Kernel SDK/Protocol、Agent capability、
+   Workspace capability、Memory、Browser、UI 等独立门面），内部原子是实现细节——不进公开
    文档、不背 semver 承诺、外部消费者禁止直依（arch-guard + publishConfig 双锁）。semver 纪律
    只压在门面上，原子在门面之内自由演化。内部复杂度不对外暴露，是"原子化不变成版本地狱"的
    前提条件。
@@ -535,12 +568,12 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    令牌，组件只引语义令牌**禁裸色值**（守卫棘轮）；双种子用户可配置，官方预置若干组合（preset）；
    样式统一 = 换两个色，全产品跟着走。
 
-### 存量清理（拆仓前一次清完）
+### 存量清理（分阶段兼容迁移）
 
 - **kernel 四义撞名**：`WorkbenchKernelPort` / `WorkbenchEmbeddedKernel` / workspace 的 `Kernel.tool` /
-  `agent-runtime/src/kernel/`——只有最后一个是真内核。裁决：**真内核之名上移到包级**（`agent-runtime`
-  改名 `@velaros/kernel`），`src/kernel/` 目录随之改名 `session-controller/`（包已叫 kernel，内部目录
-  再叫 kernel 是冗余，且其内容恰是会话控制器）；其余三处撞名各自改名。
+  `agent-runtime/src/kernel/`。终裁：它们都不是真正的微内核；`agent-runtime` 改为 Agent capability，
+  真 Kernel 由 `kernel-protocol` + `kernel-sdk` + `kernel-host` + service 组成。旧目录名在迁移时
+  正名，但不靠“改包名”伪装职责已经拆开。
 - **memory 三义撞名**：memory-tree（记忆库产品）/ `ContextMemory*`（上下文治理器官，属 Ring 1）/
   `agent-runtime/src/agent/memory/` 编码记忆辅助器（**判删**）。
 
@@ -589,20 +622,21 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 折叠为各包的 **intake 标准**在抽取批次内执行。抽取地图见
 `docs/package-extraction-map.md`（价值清单 → 包清单 → 每包 intake 范围与顺序）。
 
-绞杀者路线，不走大爆炸。四条并行工作流，依赖图实证交叉点全部是 dist 产物 + 协议包版本：
+绞杀者路线，不走大爆炸。现行迁移按以下能力边界推进，交叉点只允许是发布产物、
+Kernel SDK/Protocol 与模块 capability protocol：
 
-- **WS1 协议 + 执行层转正**（基建簇，独立性极高）：新建 `packages/kernel-protocol`；抽执行微核成
-  执行层公开 API；ApprovalPort 落地并全仓消灭 `ctx.execution!`；拔两颗库化毒丸；契约租约泛化进协议包。
-  契约冻结点 = 执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结（v1）。
-- **WS2 会话权威搬迁**（会话簇，**最危险，最强实例单独持有**）：SessionManager 立在核旁，renderer
-  降级 RPC 客户端，`ChatSendRequest` 增量意图化，回旋镖拆除。**影子双跑 diff 一致才切写** + chaos
-  电池每步必过（孤儿自愈等价物必须先在新权威侧长出）。
+- **WS1 微内核基础**：`kernel-protocol` v2、`kernel-sdk`、`kernel-host` 与 service；先完成 module
+  descriptor、依赖解析、生命周期、permission broker、event/state/ref 契约。`bindWorkspace` 从
+  Kernel wire 删除。
+- **WS2 Agent 能力化**（最危险）：AgentRunner、ToolRegistry/Executor、Agent session、上下文治理
+  迁入 Agent capability；Workspace/Computer/Model 直依改成显式注入。renderer 降级为 Agent
+  capability 客户端，`ChatSendRequest` 增量意图化。影子双跑 diff 一致才切写，chaos 电池每步必过。
 - **WS3 memory-tree 落地**（已完成并迁至 `../VelarOS-Memory`）：`@velaros-ai/memory` 完成 S0–S8，
   `@velaros-ai/knowledge` 独立承载工作区知识，`@velaros-ai/memory-adapter-kernel` 是唯一三端口接线；Desktop
   不再拥有产品源码、DDL 单源、CLI 或探针。
-- **WS4 治理模块化**（治理簇，**滞后 WS1 约一个契约周期**）：压缩 / ContextAttentionRouter /
-  turn-context / MemoryTurnRecallCoordinator 从必装内脏改 host 装配件；`CompactionEntry` 数据契约进
-  协议包；校准常数作为模块默认值原样搬并在电池断言里锁死。
+- **WS4 能力模块化**：Workspace、Computer、System、Office、Browser、Memory 分别注册 module；
+  Desktop / Workbench 各自建立 composition profile。压缩、ContextAttentionRouter、turn-context
+  等归 Agent/Context 模块，`CompactionEntry` 进入 Agent protocol，不进 Kernel protocol。
 
 **防踩踏三层机械门**（不靠默契）：①`workstreams.json` 簇所有权对 `git diff --cached --name-only`
 跑机械拦截（把 codex WIP 暂存坑变成机械红）；②每簇一个 `workbenchProductBoundary` 式 import 方向棘轮

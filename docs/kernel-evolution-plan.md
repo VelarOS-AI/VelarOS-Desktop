@@ -6,17 +6,29 @@
 >
 > **2026-07-23 重生架构修订**：三轮 kernel 架构评审后，本文"长期优先级"中的 headless runtime、
 > 多产品共享同一内核实例已**提为主线**；内核边界的裁决权移交 [kernel-contract.md](./kernel-contract.md)
-> （四环分层 / call·session 两面 / 冻结与处决清单），仓库拆分节奏与并行工作流见
+> （四环分层 / module ABI / 冻结与处决清单），仓库拆分节奏与并行工作流见
 > [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)，贡献点模型见
 > [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)。本文继续管**纵向阶段目标**
 > （Durable Execution / Capability Registry / Policy Engine / Kernel API / Memory / Planner /
 > Observability 的内容定义），阶段排序以拓扑文档的工作流为准。
+>
+> **2026-07-25 微内核终裁（覆盖旧路线口径）**：Kernel 是独立共享服务，Ring 0 只包含 module
+> host/lifecycle、protocol/RPC、generic session/run identity、capability registry、permission
+> broker、event stream、namespaced state 与 opaque `ScopeRef` / `ResourceRef`。Agent、Model、
+> Workspace、Computer、System、Office、Browser、Memory 全是可注入模块；Desktop / Workbench
+> 只是产品装配者。下文历史 Phase 中把 Agent execution、Memory 或 Planner 写成“内核能力”的地方，
+> 统一解释为**运行在 Kernel Service 上的官方能力模块**，不再解释为 Ring 0。
+>
+> 当前实施是分阶段兼容迁移：先建立 protocol v2、Kernel SDK/Host，再逐域翻转硬依赖、建立产品
+> composition root，最后删除旧直连。除非旧 import 与全局 registry 已被机械门清零，不能声称
+> 对应模块拆分完成。
 
 ## 演进目标
 
 VelarOS 的最终目标不是停在一款桌面应用，也不是只交付一个开发框架，而是成为属于个人的 AI
-操作系统与完整 AI 应用生态。VelarOS Kernel 是生态中可被不同 AI 产品复用的 Agent OS Kernel，
-负责提供共同的执行、能力、策略、记忆、状态和 API 根基。
+操作系统与完整 AI 应用生态。VelarOS Kernel 是生态中可被不同 AI 产品共享的模块微内核服务，
+负责提供共同的模块生命周期、能力目录、权限、事件、状态命名空间和 API 根基。Agent 执行、模型、
+工作区、记忆等由独立模块提供。
 
 当前阶段仍然要先把 VelarOS Desktop 做成真实可用的首款产品。它既是个人 AI 操作系统当前的
 桌面 Shell，也是第一款验证产品和 reference product，用来证明内核能支撑真实用户任务，并暴露
@@ -28,14 +40,14 @@ execution、capability、policy、memory 和 API 的设计问题。
 - Electron 桌面应用是第一款 reference product，并通过稳定 API 使用内核
 - 上层产品通过稳定 API 调用内核
 - 不同 AI 应用可以在同一内核上拥有自己的产品形态、领域能力和策略
-- 能力通过 capability provider 接入
-- 执行、工具、记忆、权限和产物都有统一状态模型
+- 能力通过 versioned module/capability provider 接入
+- 权限、生命周期和通用 run/event 有统一模型；工具、记忆和产物保留各 owner module 的领域模型
 - 所有长任务都可观测、可恢复、可审计
 - Skills、插件、provider、独立应用与产品 Shell 共同形成可持续扩展的生态
 
 ## 当前基础
 
-当前仓库已经具备几条重要基础线：
+当前迁移仓已经具备几条重要基础线，但它们多数仍是待能力化的实现，不代表 Ring 0：
 
 - `AgentRunner`：模型调用、工具循环、stream/query turn
 - `ExecutionService`：执行生命周期、任务图、等待输入和确认
@@ -44,20 +56,21 @@ execution、capability、policy、memory 和 API 的设计问题。
 - `Workspace / System / Browser`：能力域开始从单一 workspace 拆开
 - `TeamExecutionService`：多节点计划、并行 discovery、顺序 mutate、verify/repair/synthesize
 
-这些能力证明了 Vela 已经从 coding agent 应用走向 runtime 内核，但还没有完成 kernel 化。
+这些能力证明了 VelarOS 已具备构建能力模块的基础，但还没有完成微内核化。
 
 ## 当前主要差距
 
 ### 1. 内核边界还不够独立
 
-当前 runtime 仍然深度绑定 Electron 主进程、IPC、ChatService 和 renderer 调试视图。
+当前 Agent/runtime 仍然深度绑定 Electron 主进程、IPC、ChatService、Workspace、Computer、
+Model 全局 registry 和 renderer 调试视图。
 
 需要逐步形成：
 
-- `kernel core`
-- `electron shell`
-- `product API`
-- `provider/plugin`
+- `kernel protocol/sdk/host/service`
+- `capability modules`
+- `product composition shells`
+- `domain extension APIs`
 
 四者之间的边界。
 
@@ -132,7 +145,8 @@ AI 应用生态”的三层路线。
 
 ### Phase 2：Durable Execution
 
-目标：让 execution 成为可恢复、可审计、可诊断的内核第一公民。
+目标：让 Agent capability 的 execution 成为可恢复、可审计、可诊断的第一公民；Kernel 只提供
+通用 run identity、event stream 与 state namespace。
 
 优先任务：
 
@@ -152,16 +166,18 @@ AI 应用生态”的三层路线。
 
 ### Phase 3：Capability Registry
 
-目标：把工具注册升级为内核能力系统。
+目标：先建立最小 Kernel module/capability ABI，再把工具注册升级为 Agent 模块的能力系统。
 
 优先任务：
 
-- 定义 `CapabilityManifest`
-- 定义 provider lifecycle：register、warmup、diagnose、enable、disable、dispose
+- 定义 `KernelModuleDescriptor` 与领域 `CapabilityManifest` 的两级关系
+- 定义 module lifecycle：register、activate、ready、suspend、dispose
 - 统一 builtin、MCP、browser、workspace、system、project-local、product tool 的 provider 模型
 - 给 capability 增加 version、scope、permissions、risk、labels、owner
 - 支持 provider diagnostics
 - 支持 capability override 和 disable
+- 每个 turn 固定 capability generation snapshot，运行中不受 registry 即时修改
+- activation context 失效后 stale-reject
 
 完成标准：
 
@@ -171,7 +187,8 @@ AI 应用生态”的三层路线。
 
 ### Phase 4：Policy Engine
 
-目标：把权限从简单字符串判断升级为策略执行层。
+目标：把权限从简单字符串判断升级为 Kernel 集中 permission broker；领域 risk policy 由模块提供，
+但最终 dispatch 不可旁路 broker。
 
 优先任务：
 
@@ -192,42 +209,41 @@ AI 应用生态”的三层路线。
 
 ### Phase 5：Kernel API and SDK
 
-目标：让上层产品通过稳定 API 使用内核。
+目标：让能力模块通过 SDK 注册，让产品装配者通过稳定 Local RPC/SDK 使用同一 Kernel Service。
 
 优先任务：
 
-- 定义 Kernel API surface
+- 定义 Kernel module ABI 与 capability call surface
 - 提供 Local RPC / IPC bridge
 - 提供 TypeScript SDK
 - 提供 event stream
-- 将 ChatService 改造成 shell-facing facade
+- 将 ChatService 改造成 Agent capability 的 shell-facing facade
 - 支持 headless smoke test
 
 建议 API：
 
-- `createSession`
-- `closeSession`
-- `runExecution`
-- `streamExecutionEvents`
-- `getExecution`
-- `getExecutionGraph`
-- `approveExecution`
-- `rejectExecution`
-- `provideInput`
-- `registerCapabilityProvider`
+- `handshake`
+- `registerModule`
+- `activateModule`
+- `suspendModule`
+- `disposeModule`
 - `listCapabilities`
-- `queryMemory`
-- `writeMemory`
+- `callCapability`
+- `requestPermission`
+- `subscribeEvents`
+- `openStateNamespace`
 
 完成标准：
 
-- 一个外部产品无需 import 内部类即可跑一次 execution
+- Agent、Workspace、Computer、Model 任一模块都可独立注册/停用，Kernel 不 import 其源码
+- 一个外部产品无需 import 内部类即可经 Agent capability 跑一次 execution
 - Electron renderer 通过同一套 API 访问内核
 - API 响应和事件格式有版本号
+- `bindWorkspace` 不存在于 Kernel protocol；Workspace scope 通过 opaque `ScopeRef` 传递
 
 ### Phase 6：Product-Agnostic Memory
 
-目标：让 memory 成为可被不同产品复用和扩展的上下文底座。
+目标：让 Memory 成为可被不同产品复用和扩展的独立能力模块，Kernel 对 Memory 永久零领域 import。
 
 桌面验证产品的权威目标形态见 [Memory 产品接入](./memory-product.md) 指向的独立仓规范。Kernel 不写死树的视觉表现，但必须提供让这棵树可信生长的统一 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 模型与确定性 Tree Projection（产出版本化 TreeSnapshot / TreeDiff）。后续项目记忆、任务记忆、用户画像、兴趣与主动上下文都在这套根基上扩展，不再新增平行 memory schema。
 
@@ -252,7 +268,8 @@ AI 应用生态”的三层路线。
 
 ### Phase 7：Planner and Scheduler Generalization
 
-目标：把当前 team execution 从固定模板升级为通用计划图调度器。
+目标：把当前 team execution 从固定模板升级为 Agent/Planner 能力模块；它消费 Kernel SDK，
+但不进入 Ring 0。
 
 优先任务：
 
@@ -310,35 +327,36 @@ AI 应用生态”的三层路线。
 
 短期优先级：
 
-1. Desktop Reference Product
-2. Durable Execution
-3. Capability Registry
-4. Policy Engine
-5. Kernel API
+1. Kernel Protocol v2 + SDK + Host/Service
+2. Capability Registry + Permission Broker
+3. Agent / Model / Workspace / Computer 注入解耦
+4. Desktop / Workbench composition profiles
+5. Durable Agent Execution
 
 中期优先级：
 
-1. Product-Agnostic Memory
+1. System / Office / Browser / Memory 模块化与独立发布
 2. Planner and Scheduler Generalization
 3. Observability and Eval
 
 长期优先级：
 
-1. Headless runtime
-2. Plugin marketplace
-3. 多产品共享同一内核实例
-4. 跨设备或团队级 agent execution coordination
+1. Plugin marketplace
+2. 跨设备 Kernel federation
+3. 团队级 agent execution coordination
 
 ## 设计检查清单
 
 新增能力前先回答：
 
-1. 这是 kernel 能力，还是当前桌面验证产品能力
-2. 它属于 Runtime、Capability、State、Policy、API 哪一层
+1. 这是 Ring 0 共同机制、能力模块，还是产品装配
+2. 如果是能力模块，它的 descriptor、capability token、scope owner 和 isolation 是什么
 3. 它是否需要持久化、恢复和审计
 4. 它是否引入新的权限或作用域
 5. 它是否需要暴露给外部产品 API
 6. 它是否会把某个产品假设写死进内核
 7. 它如何被 trace、replay 和 eval 覆盖
+8. suspend/dispose 或 generation 更新后，旧 context 如何 stale-reject
+9. 是否存在 Kernel 反向 import 具体能力模块或产品域 schema
 
 无法回答这些问题时，先不要把能力放进 core。

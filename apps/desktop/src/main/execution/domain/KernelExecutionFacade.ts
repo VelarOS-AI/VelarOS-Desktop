@@ -1,11 +1,24 @@
 // 域：kernel 执行层门面（宪章 §3 执行层——给"只借手脚"的 host 的无状态工具执行栈）。
 //
 // 这是**全内核唯一的工具执行路径**：把 web 桥历史上手搓的「目录解析 + 单调用执行 +
-// catalogRevision 计算」收口成一处，形状全部走 @velaros-ai/kernel-protocol 的类型与常量。
+// catalogRevision 计算」收口成一处，形状全部走 @velaros-ai/agent-protocol 的类型与常量。
 // 门面复用既有 ToolRegistry / ToolExecutionPolicy / ToolExecutor，不重写它们；host 只需
 // 组装好一份 {@link KernelExecutionBinding}（ToolContext + 允许工具名 + 投影 + 会话作用域）。
 import { createHash } from 'node:crypto'
 
+import {
+  AgentProtocolVersion,
+  type DescribeToolSchemaResponse,
+  type HostProjection,
+  type LeaseDenialReason,
+  type LeaseDeniedResponse,
+  ToolCatalogDiscoveryToolName,
+  type ToolCatalogSnapshot,
+  type ToolDescriptor,
+  ToolSchemaDiscoveryToolName,
+  type VelarToolCallEnvelope,
+  type VelarToolResultEnvelope,
+} from '@velaros-ai/agent-protocol'
 import {
   ToolExecutionPolicy,
   ToolExecutor,
@@ -15,19 +28,6 @@ import {
 import { isArray, isEmpty, isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolDescriptor as RegistryToolDescriptor } from '@velaros-ai/core/types'
-import {
-  type DescribeToolSchemaResponse,
-  type HostProjection,
-  KernelProtocolVersion,
-  type LeaseDenialReason,
-  type LeaseDeniedResponse,
-  ToolCatalogDiscoveryToolName,
-  type ToolCatalogSnapshot,
-  type ToolDescriptor,
-  ToolSchemaDiscoveryToolName,
-  type VelarToolCallEnvelope,
-  type VelarToolResultEnvelope,
-} from '@velaros-ai/kernel-protocol'
 
 import type { ToolRegistry } from '../../tools/ToolRegistry'
 import type { ToolContext } from '../../tools/ToolTypes'
@@ -290,7 +290,7 @@ export class KernelExecutionFacade {
   }
 
   private catalogSnapshot(tools: ToolDescriptor[], catalogRevision: string): ToolCatalogSnapshot {
-    return { protocolVersion: KernelProtocolVersion, catalogRevision, tools }
+    return { protocolVersion: AgentProtocolVersion, catalogRevision, tools }
   }
 
   private baseEnvelope(
@@ -301,7 +301,7 @@ export class KernelExecutionFacade {
     'protocolVersion' | 'contractId' | 'catalogRevision' | 'toolCallId' | 'toolName'
   > {
     return {
-      protocolVersion: KernelProtocolVersion,
+      protocolVersion: AgentProtocolVersion,
       contractId: envelope.contractId,
       catalogRevision,
       toolCallId: envelope.toolCallId,
@@ -331,7 +331,7 @@ export class KernelExecutionFacade {
     latestCatalogRevision: string
   ): LeaseDeniedResponse {
     return {
-      protocolVersion: KernelProtocolVersion,
+      protocolVersion: AgentProtocolVersion,
       status: 'lease-denied',
       reason,
       contractId,

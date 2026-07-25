@@ -29,6 +29,7 @@ import {
   WriteLeaseCoordinator,
 } from '@velaros-ai/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
 import type {
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ExecutionRecord,
@@ -39,6 +40,7 @@ import type {
 import { isScheduledTaskSessionId } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { KnowledgeContext } from '@velaros-ai/knowledge'
+import { AgentModelRuntime } from '@velaros-ai/model-runtime'
 import { BrowserWindow, dialog } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
@@ -176,10 +178,15 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceDomainService
   )
   const historyHelper = new AgentHistoryHelper()
-  const runtimeHelper = new ModelRuntime()
+  // Model is an injected capability owned by the product composition root.
+  // Agent Runtime no longer imports or discovers a concrete provider registry.
+  const runtimeHelper = new ModelRuntime(new AgentModelRuntime())
   const turnHelper = new TurnRunner(toolRegistry, contextAttentionSessions)
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new PrimaryAgentProfile(skillRepository, { getToolCategoryId })
+  // Desktop composition owns one Computer singleton. Agent tool contexts and
+  // the injected Kernel capability both receive this same runtime instance.
+  const computerRuntime = new ComputerSidecarManager()
   const browserRuntime = new ElectronBrowserRuntime(undefined, turnContextAppendHub)
   const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
@@ -351,6 +358,7 @@ function createExecutionRuntime(
     },
     {
       browserRuntime,
+      computerRuntime,
       configService,
       toolRegistry,
       chatStateStore,
@@ -405,12 +413,14 @@ function createExecutionRuntime(
     codingContextCoordinator,
     runtimeHelper,
     primaryAgentProfile,
+    computerRuntime,
     browserRuntime,
     backgroundJobManager,
     dispose: () => {
       removeCrewSessionDeleteListener()
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
+      computerRuntime.dispose()
       browserRuntime.dispose()
       // 排空并关闭执行观测账本句柄（best-effort；每条 span 已 fsync 落盘，未关也不丢数据）。
       void executionSpanScopeFactory.close()
