@@ -347,6 +347,18 @@ input_fingerprint = "f2:" + hex( SHA256( UTF8( canonical({
 
 **证明义务兑现（WS3-S6）**：`ErasureSaga.ts` 以 canonical closure digest 锁定确认范围。第一段把单调 `privacy_generation`、normalized deny targets、Evidence/意义对象墓碑、只含 redact（必要时附中性 Identity 替代）的新树版本放入同一事务；被删除内容支撑当前 Identity 时，同版本结束旧 epoch、清空其正文并建立不含用户内容的中性主线，避免 active mainline 悬空。第二段幂等销毁 closure 内全部 per-blob DEK 与物理密文，重建/验证加密 projection generation 后才把 saga 标为 `verified`；Candidate Ledger 通过结构化 `readSet` 同样进入闭包。`erasure-saga-v2-probe.ts` 以 **73 条断言**覆盖即时 deny、墓碑与版本同事务、Identity 替代、候选账本闭包、crypto-shred、targets 退役后的基表兜底、幂等恢复，以及 Evidence 尚未投影时的空树擦除。
 
+**证明义务兑现（WS3-S7，切权仍锁定）**：`EvidenceReplayMigration.ts` 只以 SQLite
+`readonly + query_only` 打开旧库，按旧 `ingest_sequence` 重灌存活 Evidence，并把 erased 行写为
+无正文/无承诺墓碑；新库通过 migration 3 单独记录 replay ledger 与治理边车，旧表不改、不删。
+forgotten / superseded / erased Claim 不继承旧 stable key，而是用 `K_identity` 派生不含标题的
+`d2:` normalized governance target，单调推进 `privacy_generation`，并在
+`MeaningCuration.ts` 候选写回前机械拒绝命中的结论；无法归一化的项以固定 reason code 进入
+known-loss 账本，不写入旧明文。`evidence-replay-v2-probe.ts` 以 **59 条断言**覆盖逐条解密
+parity、旧序保序/新序连续、治理 deny 防复活、幂等重跑、五根明文零落盘及旧库逐字节只读。
+`mappingDigest + governanceDigest` 共同进入 `verificationDigest`；切权判定器只有在 parity 为零差异、
+真机回执和用户签字都绑定同一摘要时才返回 ready。当前实现**没有切换 Desktop 权威指针，也没有
+drop 旧表**；C3 的只读无限期归档与“双闸门前不删”继续生效。
+
 ## §7 五物理根布局命名 + keyring 代际文件骨架（#6，终稿）
 
 ### §7.1 目录与文件命名（冻结）

@@ -8,11 +8,13 @@ type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
  * 这里的 “1” 是 authority.sqlite3 自身的 append-only migration 序号，不是产品协议版本；
  * 数据库身份由 application_id 单独锁为 Memory Tree v2。
  */
-export const MemoryAuthoritySchemaVersionV2 = 2
+export const MemoryAuthoritySchemaVersionV2 = 3
 export const MemoryAuthorityApplicationIdV2 = 0x564d5632 // ASCII "VMV2"
 export const MemoryAuthorityMigrationIdV2 = 'memory-authority-v2:0001-baseline'
 export const MemoryAuthorityMeaningEvidenceMigrationIdV2 =
   'memory-authority-v2:0002-meaning-evidence-links'
+export const MemoryAuthorityEvidenceReplayMigrationIdV2 =
+  'memory-authority-v2:0003-evidence-replay-ledger'
 
 /**
  * authority 根只允许三类列：
@@ -25,6 +27,7 @@ export const MemoryAuthorityBlindIndexColumnsV2 = Object.freeze([
   'name_match_key',
   'alias_match_key',
   'claim_group_key',
+  'target_match_key',
 ] as const)
 
 export const MemoryAuthorityEncryptedContentColumnsV2 = Object.freeze([
@@ -91,6 +94,11 @@ const StableKeyCheck = (column: string): string =>
 const GroupKeyCheck = (column: string): string =>
   `(length(${column}) = 35 AND substr(${column}, 1, 3) = 'g2:' ` +
   `AND substr(${column}, 4) NOT GLOB '*[^0-9a-f]*')`
+
+const GovernanceMatchKeyCheck = (column: string): string =>
+  `(${column} IS NULL OR (` +
+  `length(${column}) = 35 AND substr(${column}, 1, 3) = 'd2:' ` +
+  `AND substr(${column}, 4) NOT GLOB '*[^0-9a-f]*'))`
 
 const CommitmentCheck = (column: string): string =>
   `(${column} IS NULL OR (` +
@@ -596,6 +604,62 @@ export const MemoryAuthorityMeaningEvidenceMigrationSqlV2 = `
     ON memory_episode_evidence(evidence_id);
 `
 
+export const MemoryAuthorityEvidenceReplayMigrationSqlV2 = `
+  CREATE TABLE memory_evidence_replay_ledger (
+    source_database_id TEXT NOT NULL CHECK (
+      length(source_database_id) = 71
+      AND substr(source_database_id, 1, 7) = 'sha256:'
+      AND substr(source_database_id, 8) NOT GLOB '*[^0-9a-f]*'
+    ),
+    legacy_evidence_id TEXT NOT NULL,
+    legacy_ingest_sequence INTEGER NOT NULL CHECK (legacy_ingest_sequence > 0),
+    evidence_id TEXT NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('replayed', 'tombstone')),
+    replayed_at INTEGER NOT NULL,
+    PRIMARY KEY (source_database_id, legacy_evidence_id),
+    UNIQUE (source_database_id, legacy_ingest_sequence),
+    UNIQUE (evidence_id),
+    FOREIGN KEY (evidence_id) REFERENCES memory_evidence(id)
+  ) STRICT;
+
+  CREATE INDEX idx_memory_evidence_replay_sequence
+    ON memory_evidence_replay_ledger(source_database_id, legacy_ingest_sequence);
+
+  CREATE TABLE memory_replay_governance (
+    source_database_id TEXT NOT NULL CHECK (
+      length(source_database_id) = 71
+      AND substr(source_database_id, 1, 7) = 'sha256:'
+      AND substr(source_database_id, 8) NOT GLOB '*[^0-9a-f]*'
+    ),
+    governance_type TEXT NOT NULL
+      CHECK (governance_type IN (
+        'eligibility', 'forgotten', 'superseded', 'erased', 'scope_degraded'
+      )),
+    legacy_target_id TEXT NOT NULL,
+    legacy_evidence_id TEXT NOT NULL DEFAULT '',
+    evidence_id TEXT,
+    target_match_key TEXT CHECK (${GovernanceMatchKeyCheck('target_match_key')}),
+    deny_generation INTEGER CHECK (deny_generation IS NULL OR deny_generation > 0),
+    disposition TEXT NOT NULL
+      CHECK (disposition IN ('applied', 'pending', 'known_loss')),
+    reason_code TEXT NOT NULL CHECK (length(reason_code) > 0),
+    recorded_at INTEGER NOT NULL,
+    CHECK ((target_match_key IS NULL) = (deny_generation IS NULL)),
+    PRIMARY KEY (
+      source_database_id, governance_type, legacy_target_id,
+      legacy_evidence_id, reason_code
+    ),
+    FOREIGN KEY (evidence_id) REFERENCES memory_evidence(id)
+  ) STRICT;
+
+  CREATE INDEX idx_memory_replay_governance_disposition
+    ON memory_replay_governance(source_database_id, disposition, governance_type);
+
+  CREATE INDEX idx_memory_replay_governance_target
+    ON memory_replay_governance(target_match_key, disposition, governance_type)
+    WHERE target_match_key IS NOT NULL;
+`
+
 export function applyMemoryAuthoritySchemaV2(
   database: SQLiteDatabase,
   appliedAt = Date.now()
@@ -620,4 +684,17 @@ export function applyMemoryAuthorityMeaningEvidenceMigrationV2(
        VALUES (2, ?, ?)`
     )
     .run(MemoryAuthorityMeaningEvidenceMigrationIdV2, appliedAt)
+}
+
+export function applyMemoryAuthorityEvidenceReplayMigrationV2(
+  database: SQLiteDatabase,
+  appliedAt = Date.now()
+): void {
+  database.exec(MemoryAuthorityEvidenceReplayMigrationSqlV2)
+  database
+    .prepare(
+      `INSERT INTO memory_schema_migrations(version, migration_id, applied_at)
+       VALUES (3, ?, ?)`
+    )
+    .run(MemoryAuthorityEvidenceReplayMigrationIdV2, appliedAt)
 }

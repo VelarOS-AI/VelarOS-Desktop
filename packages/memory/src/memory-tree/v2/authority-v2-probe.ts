@@ -104,16 +104,18 @@ function runV1UpgradeProbeV2(dataRoot: string): void {
   created.store.close()
   const v1 = new BetterSqlite3(databasePath)
   v1.exec(`
+    DROP TABLE memory_replay_governance;
+    DROP TABLE memory_evidence_replay_ledger;
     DROP TABLE memory_episode_evidence;
     DROP TABLE memory_concept_evidence;
-    DELETE FROM memory_schema_migrations WHERE version = 2;
+    DELETE FROM memory_schema_migrations WHERE version >= 2;
     PRAGMA user_version = 1;
   `)
   v1.close()
 
   const upgraded = openMemoryAuthorityV2(dataRoot)
   equal(upgraded.report.previousSchemaVersion, 1, 'v1 库应识别为追加迁移起点')
-  equal(upgraded.report.appliedMigrations.length, 1, 'v1 库只应用 migration 2')
+  equal(upgraded.report.appliedMigrations.length, 2, 'v1 库只应用 migration 2/3')
   check(
     upgraded.store.database
       .prepare(
@@ -145,7 +147,7 @@ function runOpenAndSchemaProbeV2(dataRoot: string): void {
   equal(first.report.databaseCreated, true, '首次 open 应创建独立 authority 数据库')
   equal(first.report.previousSchemaVersion, 0, '首次 open 的前版本应为 0')
   equal(first.report.schemaVersion, MemoryAuthoritySchemaVersionV2, 'schema 版本')
-  equal(first.report.appliedMigrations.length, 2, '首次 open 应顺序应用两条 migration')
+  equal(first.report.appliedMigrations.length, 3, '首次 open 应顺序应用三条 migration')
   equal(
     first.store.database.pragma('application_id', { simple: true }),
     MemoryAuthorityApplicationIdV2,
@@ -316,7 +318,7 @@ function runMigrationRecoveryProbeV2(dataRoot: string): void {
   afterCrash.close()
 
   const recovered = openMemoryAuthorityV2(dataRoot)
-  equal(recovered.report.appliedMigrations.length, 2, '崩溃后重开应完整重跑 migration')
+  equal(recovered.report.appliedMigrations.length, 3, '崩溃后重开应完整重跑 migration')
   recovered.store.close()
 }
 

@@ -343,6 +343,14 @@ export class MemoryMeaningCurationServiceV2 {
   private validateProposal(proposal: MemoryMeaningProposalV2): AcceptedMeaningProposalV2 {
     const decisions: MemoryMeaningCandidateDecisionV2[] = []
     const seen = new Set<string>()
+    const conceptCandidates = new Map(
+      proposal.candidates
+        .filter(
+          (candidate): candidate is MemoryConceptCandidateV2 =>
+            candidate.kind === 'concept'
+        )
+        .map((candidate) => [candidate.candidateKey, candidate])
+    )
     const concepts: MemoryConceptCandidateV2[] = []
     const episodes: MemoryEpisodeCandidateV2[] = []
     const claims: MemoryClaimCandidateV2[] = []
@@ -380,6 +388,15 @@ export class MemoryMeaningCurationServiceV2 {
         !trust.levels.some((level) => level === 'user_stated' || level === 'system_observed')
       ) {
         reasons.push('sensitive_claim_requires_high_trust_evidence')
+      }
+      if (candidate.kind === 'claim') {
+        const governanceType = this.readLegacyGovernanceDeny(
+          candidate,
+          conceptCandidates.get(candidate.subjectConceptKey)
+        )
+        if (governanceType) {
+          reasons.push(`legacy_governance_denied:${governanceType}`)
+        }
       }
       if (reasons.length > 0) {
         decisions.push({
@@ -494,6 +511,48 @@ export class MemoryMeaningCurationServiceV2 {
       externalOnly: levels.length > 0 && levels.every((level) => level === 'external_content'),
       reasons,
     }
+  }
+
+  private readLegacyGovernanceDeny(
+    claim: MemoryClaimCandidateV2,
+    concept: MemoryConceptCandidateV2 | undefined
+  ): 'forgotten' | 'superseded' | 'erased' | null {
+    if (!concept) return null
+    let scope: ResolvedMeaningScopeV2
+    try {
+      scope = this.resolveScope(concept.scope)
+    } catch {
+      return null
+    }
+    const conceptStableKey = this.identityKeys.conceptStableKey({
+      conceptType: concept.conceptType,
+      scopeType: scope.scopeType,
+      scopeId: scope.scopeId,
+      discriminator: concept.name,
+    })
+    const targetMatchKey = this.identityKeys.claimGovernanceMatchKey({
+      conceptStableKey,
+      predicate: claim.predicate,
+      content: canonicalStringifyV2(claim.value),
+    })
+    const row = this.authority.database
+      .prepare(
+        `SELECT governance_type
+         FROM memory_replay_governance
+         WHERE target_match_key = ?
+           AND governance_type IN ('forgotten', 'superseded', 'erased')
+           AND disposition = 'applied'
+           AND deny_generation IS NOT NULL
+           AND deny_generation <= (
+             SELECT integer_value FROM memory_meta WHERE key = 'privacy_generation'
+           )
+         ORDER BY deny_generation DESC, governance_type
+         LIMIT 1`
+      )
+      .get(targetMatchKey) as
+      | { governance_type: 'forgotten' | 'superseded' | 'erased' }
+      | undefined
+    return row?.governance_type ?? null
   }
 
   private prepareCommit(

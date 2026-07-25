@@ -10,6 +10,7 @@ import { canonicalStringifyV2 } from './DiffChain'
 const MatchKeyPrefixV2 = 'm2:'
 const StableKeyPrefixV2 = 'k2:'
 const ClaimGroupKeyPrefixV2 = 'g2:'
+const GovernanceMatchKeyPrefixV2 = 'd2:'
 const DreamFingerprintPrefixV2 = 'f2:'
 const MatchKeyDomainV2 = 'velaros.memory.match-key.v2'
 const StableKeyDomainV2 = 'velaros.memory.stable-key.v2'
@@ -53,6 +54,12 @@ export interface MemoryClaimStableKeyInputV2 {
   readonly conceptStableKey: string
   readonly predicate: string
   readonly title: string
+  readonly content: string
+}
+
+export interface MemoryClaimGovernanceMatchInputV2 {
+  readonly conceptStableKey: string
+  readonly predicate: string
   readonly content: string
 }
 
@@ -195,6 +202,28 @@ export class MemoryIdentityKeyServiceV2 {
     )
   }
 
+  /**
+   * 跨库治理只比较语义身份，不继承旧 stable_key，也不依赖模型生成的标题。
+   * 该 keyed token 只用于 forgotten/superseded/erased 的候选写回 deny。
+   */
+  public claimGovernanceMatchKey(
+    input: MemoryClaimGovernanceMatchInputV2
+  ): string {
+    const normalizedContentHash = createHash('sha256')
+      .update(normalizeIdentityTextV2(input.content), 'utf8')
+      .digest('hex')
+    return this.identityHmac(
+      GovernanceMatchKeyPrefixV2,
+      [
+        'claim-governance',
+        input.conceptStableKey,
+        input.predicate,
+        normalizedContentHash,
+      ],
+      32
+    )
+  }
+
   public conceptNameMatchKey(value: string): string {
     return this.matchKey('concept-name', normalizeIdentityTextV2(value))
   }
@@ -226,7 +255,10 @@ export class MemoryIdentityKeyServiceV2 {
   }
 
   private identityHmac(
-    prefix: typeof StableKeyPrefixV2 | typeof ClaimGroupKeyPrefixV2,
+    prefix:
+      | typeof StableKeyPrefixV2
+      | typeof ClaimGroupKeyPrefixV2
+      | typeof GovernanceMatchKeyPrefixV2,
     segments: readonly string[],
     hexLength: number
   ): string {

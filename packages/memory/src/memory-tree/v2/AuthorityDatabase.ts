@@ -10,10 +10,12 @@ import {
   openMemoryPhysicalRootsV2,
 } from './storage/PhysicalRoots'
 import {
+  applyMemoryAuthorityEvidenceReplayMigrationV2,
   applyMemoryAuthorityMeaningEvidenceMigrationV2,
   applyMemoryAuthoritySchemaV2,
   MemoryAuthorityApplicationIdV2,
   MemoryAuthorityBlindIndexColumnsV2,
+  MemoryAuthorityEvidenceReplayMigrationIdV2,
   MemoryAuthorityForbiddenPlaintextColumnsV2,
   MemoryAuthorityMeaningEvidenceMigrationIdV2,
   MemoryAuthorityMigrationIdV2,
@@ -198,6 +200,17 @@ function migrateMemoryAuthorityV2(
     options.migrationHooks?.afterMigration?.(2)
     applied.push(MemoryAuthorityMeaningEvidenceMigrationIdV2)
   }
+  if (previousVersion < 3) {
+    options.migrationHooks?.beforeMigration?.(3)
+    const apply = database.transaction(() => {
+      applyMemoryAuthorityEvidenceReplayMigrationV2(database, now())
+      database.pragma('user_version = 3')
+      options.migrationHooks?.afterApplyBeforeCommit?.(3)
+    })
+    apply()
+    options.migrationHooks?.afterMigration?.(3)
+    applied.push(MemoryAuthorityEvidenceReplayMigrationIdV2)
+  }
 
   return applied
 }
@@ -225,11 +238,13 @@ export function assertMemoryAuthoritySchemaV2(database: SQLiteDatabase): void {
     )
     .all() as Array<{ version: number; migration_id: string }>
   if (
-    migrations.length !== 2 ||
+    migrations.length !== 3 ||
     migrations[0]?.version !== 1 ||
     migrations[0]?.migration_id !== MemoryAuthorityMigrationIdV2 ||
     migrations[1]?.version !== 2 ||
-    migrations[1]?.migration_id !== MemoryAuthorityMeaningEvidenceMigrationIdV2
+    migrations[1]?.migration_id !== MemoryAuthorityMeaningEvidenceMigrationIdV2 ||
+    migrations[2]?.version !== 3 ||
+    migrations[2]?.migration_id !== MemoryAuthorityEvidenceReplayMigrationIdV2
   ) {
     throw new AppError(
       'INVARIANT',

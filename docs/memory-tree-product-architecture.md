@@ -1,6 +1,6 @@
 # VelarOS 记忆树产品愿景与重构架构
 
-> 状态：候选技术架构已经第二 / 四 / 六轮修订。第六轮并入第五轮独立评审的七项最小补丁包：schema 逐表去明文 + 列级分类矩阵、五物理根、加密 index generation、privacy generation + 披露闸门、normalized erasure targets、DEK / keyring / root 三层密钥、物化基点权威表与双哈希规范。修订点见 [记忆树修订记录](./memory-tree-revision-notes.md)、[第三轮](./memory-tree-third-round-review.md) 与 [第五轮评审报告](./memory-tree-fifth-round-review.md)。工程实施已完成 S0 规范冻结、S1 物理根 / keyring / DEK、S2 独立 authority schema/open/migrate、S3 diff/snapshot/base/checkpoint 权威链、S4 Evidence/Dream CAS 管线、S5 统一意义模型/信任封顶/确定性投影与 S6 两段式 Erasure Saga；后续切片仍以 [现行冻结规范](./memory-tree-spec-freeze.md) 为准。
+> 状态：候选技术架构已经第二 / 四 / 六轮修订。第六轮并入第五轮独立评审的七项最小补丁包：schema 逐表去明文 + 列级分类矩阵、五物理根、加密 index generation、privacy generation + 披露闸门、normalized erasure targets、DEK / keyring / root 三层密钥、物化基点权威表与双哈希规范。修订点见 [记忆树修订记录](./memory-tree-revision-notes.md)、[第三轮](./memory-tree-third-round-review.md) 与 [第五轮评审报告](./memory-tree-fifth-round-review.md)。工程实施已完成 S0 规范冻结、S1 物理根 / keyring / DEK、S2 独立 authority schema/open/migrate、S3 diff/snapshot/base/checkpoint 权威链、S4 Evidence/Dream CAS 管线、S5 统一意义模型/信任封顶/确定性投影、S6 两段式 Erasure Saga，以及 S7 Evidence 只读重灌、治理 deny 与 parity/切权判定器。S7 只完成可验证迁移能力；Desktop 权威指针切换和旧表 drop 仍锁在“同一报告摘要的真机回执 + 用户明示签字”双闸门之后。后续切片仍以 [现行冻结规范](./memory-tree-spec-freeze.md) 为准。
 > 日期：2026-07-13
 > 适用范围：VelarOS 桌面产品、`packages/memory`、记忆后台任务、Memory 页面与相关设置
 > 本文是后续大规模重构的候选技术架构；已确认需求以 [记忆树产品需求](./memory-tree-product-requirements.md) 为准，当前代码行为仍以现有模块文档为准。
