@@ -16,6 +16,10 @@ import {
   type WorkbenchLanguageBridge,
   WorkbenchLanguageChannels,
 } from '../shared/workbenchLanguage'
+import {
+  type WorkbenchTerminalBridge,
+  WorkbenchTerminalChannels,
+} from '../shared/workbenchTerminal'
 
 const projectHubBridge: WorkbenchProjectHubBridge = {
   getState: () => ipcRenderer.invoke(WorkbenchProjectHubChannels.getState),
@@ -70,9 +74,17 @@ const languageBridge: WorkbenchLanguageBridge = {
   getInlayHints: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.inlayHints, request),
 }
 
+const terminalBridge: WorkbenchTerminalBridge = {
+  startSession: (request) => ipcRenderer.invoke(WorkbenchTerminalChannels.start, request),
+  writeInput: (request) => ipcRenderer.invoke(WorkbenchTerminalChannels.write, request),
+  stopSession: (request) => ipcRenderer.invoke(WorkbenchTerminalChannels.stop, request),
+  onOutput: (listener) => subscribe(WorkbenchTerminalChannels.output, listener),
+}
+
 contextBridge.exposeInMainWorld('velarosWorkbenchProjectHub', projectHubBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchFs', fsBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchLanguage', languageBridge)
+contextBridge.exposeInMainWorld('velarosWorkbenchTerminal', terminalBridge)
 
 function subscribe<TPayload>(
   channel: string,

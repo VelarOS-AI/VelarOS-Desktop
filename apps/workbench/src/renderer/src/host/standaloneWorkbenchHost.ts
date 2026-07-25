@@ -9,9 +9,11 @@ import type { WorkbenchFsCallResult } from '../../../shared/workbenchFs'
  *
  * Desktop 用 `installDesktopWorkbenchHost` 把 Workbench 产品端口接到 renderer IPC；独立应用
  * 逐动词把端口接到自建 main 服务（经 `window.velarosWorkbenchFs` / `window.velarosWorkbenchLanguage`
- * 桥）。已实装：目录列表 / 读文件（片0）+ 写族七动词 / 双搜索 / 一次性命令运行（含流式输出
- * 订阅）/ 本地历史读（片1）+ 11 个语言服务动词（定义 / 补全 / 诊断 / 重命名 / hover / 引用 /
- * 签名帮助 / 格式化 / 文档符号 / 文档高亮 / inlay，由 main 的语言服务 worker 托管 tsserver，片3）。
+ * / `window.velarosWorkbenchTerminal` 桥）。已实装：目录列表 / 读文件（片0）+ 写族七动词 / 双搜索 /
+ * 一次性命令运行（含流式输出订阅）/ 本地历史读（片1）+ 11 个语言服务动词（定义 / 补全 / 诊断 /
+ * 重命名 / hover / 引用 / 签名帮助 / 格式化 / 文档符号 / 文档高亮 / inlay，由 main 的语言服务
+ * worker 托管 tsserver，片3）+ 持久终端会话（start / write / stop + 输出订阅，运行卡与终端卡共用
+ * PTY 会话基础设施，片5）。
  *
  * 仍为「尚未连接」/ no-op 的动词按依赖归档：
  * - AI 补全（getWorkbenchInlineCompletion）/ AI 索引 / chat / flagged tasks — 依赖 model-runtime
@@ -97,12 +99,16 @@ const standaloneWorkbenchHost: WorkbenchHost = {
         toHostResult(await window.velarosWorkbenchFs.runCommand(request)),
       onWorkbenchRunCommandOutput: (listener) =>
         window.velarosWorkbenchFs.onRunCommandOutput(listener),
-      startWorkbenchTerminalSession: () => notConnected(),
-      writeWorkbenchTerminalInput: () => notConnected(),
-      stopWorkbenchTerminalSession: () => notConnected(),
+      startWorkbenchTerminalSession: async (request) =>
+        toHostResult(await window.velarosWorkbenchTerminal.startSession(request)),
+      writeWorkbenchTerminalInput: async (request) =>
+        toHostResult(await window.velarosWorkbenchTerminal.writeInput(request)),
+      stopWorkbenchTerminalSession: async (request) =>
+        toHostResult(await window.velarosWorkbenchTerminal.stopSession(request)),
       reportWorkbenchAgentWorkspaceSignals: () => notConnected(),
       getWorkbenchInlineCompletion: () => notConnected(),
-      onWorkbenchTerminalOutput: () => noopUnsubscribe,
+      onWorkbenchTerminalOutput: (listener) =>
+        window.velarosWorkbenchTerminal.onOutput(listener),
       onWorkbenchProjectAiIndexStatusChanged: () => noopUnsubscribe,
       onWorkbenchEditorCommand: () => noopUnsubscribe,
       acknowledgeWorkbenchEditorCommand: () => notConnected(),

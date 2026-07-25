@@ -8,6 +8,7 @@ import { installProjectHubMenu } from './projects/ProjectHubMenu'
 import { WorkbenchLanguageServiceWorkerClient } from './workspace/language/LanguageServiceWorkerClient'
 import { registerWorkbenchLanguageServiceIpc } from './workspace/language/WorkbenchLanguageServiceIpc'
 import { createWorkbenchAppParts } from './workspace/Parts'
+import { registerWorkbenchTerminalIpc } from './workspace/terminal/WorkbenchTerminalIpc'
 import { registerWorkbenchFsIpc } from './workspace/WorkbenchFsIpc'
 import { WorkbenchProjectFileSystem } from './workspace/WorkbenchProjectFileSystem'
 
@@ -98,13 +99,24 @@ void app.whenReady().then(() => {
   const dataRootDir = resolveWorkbenchDataRootDir()
   const hub = new WorkbenchProjectHub(dataRootDir)
   registerProjectHubIpc(hub)
-  registerWorkbenchFsIpc(new WorkbenchProjectFileSystem(), createWorkbenchAppParts(dataRootDir))
+  const parts = createWorkbenchAppParts(dataRootDir)
+  registerWorkbenchFsIpc(new WorkbenchProjectFileSystem(), parts)
+  registerWorkbenchTerminalIpc(parts.terminal)
 
   const languageServiceClient = new WorkbenchLanguageServiceWorkerClient()
   registerWorkbenchLanguageServiceIpc(languageServiceClient)
   installLanguageServiceProjectLifecycle(hub, languageServiceClient)
-  app.on('before-quit', () => {
-    void languageServiceClient.dispose()
+  let shutdownStarted = false
+  app.on('before-quit', (event) => {
+    if (shutdownStarted) return
+
+    shutdownStarted = true
+    event.preventDefault()
+    // Electron 不等待 async listener：第一次 before-quit 必须拦住退出，待子进程与 worker
+    // 真正收口后再触发第二次 quit；shutdownStarted 让第二次事件直接放行。
+    void Promise.all([parts.terminal.closeAllSessions(), languageServiceClient.dispose()]).finally(
+      () => app.quit()
+    )
   })
 
   installProjectHubMenu(hub)

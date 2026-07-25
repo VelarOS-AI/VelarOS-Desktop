@@ -1,38 +1,83 @@
 /**
- * 独立工作台主界面拼装（考古自 desktop 同名件的片2 裁形）：左侧工具栏（项目视图）、
- * 文件面 + 编辑器中央装配、状态栏与 QuickOpen。仅消费 `useWorkbenchPageContext` 的 model，
- * 保留的 DOM/CSS 与原文逐字一致。
+ * 独立工作台主界面拼装：左侧项目与底部工具 rail、文件/编辑器中央装配、右侧产品动作、
+ * 运行/终端/问题工具窗、设置、状态栏与 QuickOpen。
  *
- * 相对 desktop 原文裁掉的面（复活批次）：右侧 chat 面板 + RightToolStrip（Phase 3）、
- * 底部 CommandPanel/ChangesPanel/CodeInsightPanel 工具窗与左栏 commit/ai-changes/issues
- * 工具按钮（片4 git 面 / 片5 终端与 chrome / Phase 3 AI 面）、设置对话框（片5）、
- * AI 索引三连对话框与 CodeGraph（Phase 3；独立宿主 codeGraphAvailable 恒 false）、
- * AI 接管护盾（Phase 3 editor command 链）。
+ * 片5 恢复的是完全由独立应用自持的 chrome 与终端纵切；git 左面/底面留给片4，
+ * chat、AI changes、CodeGraph 与接管护盾仍等 Kernel RPC 产品面接入，不暴露死按钮。
  */
 import { type ReactElement } from 'react'
-import { FolderIcon } from '@phosphor-icons/react'
+import {
+  FolderIcon,
+  PlayIcon,
+  TerminalWindowIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { StatusBar } from './components/chrome/StatusBar'
+import { WorkbenchTopTrailing } from './components/chrome/TopToolbar'
+import { CodeInsightPanel } from './components/editor/CodeInsightPanel'
 import { WorkbenchEmbeddedKernel } from './components/embedded/WorkbenchEmbeddedKernel'
 import {
   buildStandaloneWorkbenchEditorChrome,
   buildStandaloneWorkbenchEmbeddedKernelModel,
 } from './components/embedded/workbenchEmbeddedKernelAdapter'
 import { QuickOpen } from './components/project/QuickOpen'
+import { WorkbenchSettingsDialog } from './components/settings/WorkbenchSettingsDialog'
+import { type BottomTool, CommandPanel } from './components/terminal/CommandPanel'
 import styles from './styles/workbenchPageStyles'
 import { useWorkbenchPageContext } from './WorkbenchPageModelContext'
 
 export function StandaloneWorkbenchPagePresentation(): ReactElement {
   const model = useWorkbenchPageContext()
-  const { workbench, surface, layout, workbenchPreferences, editorNavigation, automation, chrome } =
-    model
-  const { t, shellStyle, projectAiIndexSkipped, codeGraphAvailable, macTitleInset, commandStatusLabel } =
-    chrome
+  const {
+    workbench,
+    surface,
+    layout,
+    projectGitSettings,
+    workbenchPreferences,
+    workbenchKeymap,
+    editorNavigation,
+    automation,
+    chrome,
+    dialogs,
+  } = model
+  const {
+    translate,
+    locale,
+    t,
+    globalGitConfig,
+    shellStyle,
+    projectAiIndexSkipped,
+    codeGraphAvailable,
+    macTitleInset,
+    commandStatusLabel,
+  } = chrome
 
   if (!workbench.activeProject) return <main className={styles.root} />
 
+  const bottomToolItems: Array<{
+    id: BottomTool
+    label: string
+    icon: ReactElement
+  }> = [
+    {
+      id: 'run',
+      label: t('workbench.commandTabRuns'),
+      icon: <PlayIcon size={18} weight="regular" />,
+    },
+    {
+      id: 'problems',
+      label: t('workbench.editorProblems'),
+      icon: <WarningCircleIcon size={18} />,
+    },
+    {
+      id: 'terminal',
+      label: t('workbench.commandTabTerminal'),
+      icon: <TerminalWindowIcon size={18} />,
+    },
+  ]
   const editorChrome = buildStandaloneWorkbenchEditorChrome(model)
   const embeddedKernelModel = buildStandaloneWorkbenchEmbeddedKernelModel(model, editorChrome)
 
@@ -72,6 +117,24 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   <FolderIcon size={18} weight="duotone" />
                 </IconButton>
               </div>
+              <div className={styles.leftToolRailBottom}>
+                {bottomToolItems.map((item) => (
+                  <IconButton
+                    key={item.id}
+                    variant="ghost"
+                    size="icon-sm"
+                    className={styles.leftToolButton}
+                    title={item.label}
+                    label={item.label}
+                    data-active={
+                      !surface.isCommandPanelCollapsed && surface.activeBottomTool === item.id
+                    }
+                    onClick={() => model.actions.toggleBottomTool(item.id)}
+                  >
+                    {item.icon}
+                  </IconButton>
+                ))}
+              </div>
             </div>
           </aside>
           <WorkbenchEmbeddedKernel
@@ -84,7 +147,78 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               onFilePanelResizePointerDown: (event) => layout.beginResizePane('file', event),
             }}
           />
+          <aside className={styles.rightToolRail} aria-label={t('workbench.rightToolWindows')}>
+            <div className={styles.rightToolStrip}>
+              <div className={styles.rightToolActionGroup}>
+                <WorkbenchTopTrailing {...editorChrome} placement="rail" />
+              </div>
+            </div>
+          </aside>
         </section>
+        {!surface.isCommandPanelCollapsed && (
+          <section className={styles.bottomToolWindowSlot}>
+            <div
+              className={styles.horizontalResizeHandle}
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label={t('workbench.resizeTerminalPane')}
+              onPointerDown={(event) => layout.beginResizePane('command', event)}
+              onDoubleClick={() => layout.resetPaneSize('command')}
+            />
+            <CommandPanel
+              activeTool={surface.activeBottomTool}
+              workbenchRun={{
+                runSessions: workbench.runSessions,
+                activeRunSessionId: workbench.activeRunSessionId,
+                commandHistory: workbench.commandHistory,
+                runConfigurations: workbench.runConfigurations,
+                projectFiles: workbench.projectContextIndex.files,
+              }}
+              workbenchTerminal={{
+                terminalSessions: workbench.terminalSessions,
+                activeTerminalSessionId: workbench.activeTerminalSessionId,
+              }}
+              isCollapsed={false}
+              gitPanel={<></>}
+              problemsPanel={
+                <CodeInsightPanel
+                  hideHeader
+                  projectRoot={workbench.activeProject.rootPath}
+                  activeProblemId={editorNavigation.activeProblemId}
+                  onActiveProblemChange={(problem) =>
+                    editorNavigation.setActiveProblemId(problem.id)
+                  }
+                  workbenchSelection={{
+                    selectedEntry: workbench.selectedEntry,
+                    selectedFilePath: workbench.selectedFilePath,
+                    selectedFile: workbench.selectedFile,
+                  }}
+                  workbenchEditor={{ openTabs: workbench.openTabs }}
+                  workbenchCommand={{ commandResult: workbench.commandResult }}
+                  languageServiceInsights={workbench.languageServiceInsights}
+                  onGoToLocation={(path, line, column) =>
+                    void editorNavigation.goToLocation(path, line, column)
+                  }
+                />
+              }
+              onToggleCollapsed={surface.toggleCommandPanelCollapsed}
+              onCreateTerminalSession={() => void workbench.createTerminalSession()}
+              onActiveTerminalSessionChange={workbench.setActiveTerminalSessionId}
+              onTerminalInputChange={workbench.setTerminalInput}
+              onRunTerminalInput={(sessionId) => void workbench.runTerminalInput(sessionId)}
+              onCloseTerminalSession={workbench.closeTerminalSession}
+              onActiveRunSessionChange={workbench.setActiveRunSessionId}
+              onCloseRunSession={workbench.closeRunSession}
+              onRestartRunSession={(sessionId) => void workbench.restartRunSession(sessionId)}
+              onStopRunSession={(sessionId) => void workbench.stopRunSession(sessionId)}
+              onRunInputChange={workbench.setRunSessionInput}
+              onSubmitRunInput={(sessionId) => void workbench.writeRunSessionInput(sessionId)}
+              onInterruptRunSession={(sessionId) =>
+                void workbench.sendRunSessionInterrupt(sessionId)
+              }
+            />
+          </section>
+        )}
         <StatusBar
           projectName={workbench.activeProject.name}
           selectedFilePath={
@@ -106,6 +240,29 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           projectAiIndexSkipped={projectAiIndexSkipped}
           codeGraphAvailable={codeGraphAvailable}
           onOpenProjectAiIndexDetails={() => model.dialogs.setAiIndexDetailsOpen(true)}
+        />
+        <WorkbenchSettingsDialog
+          open={dialogs.settingsOpen}
+          preferences={workbenchPreferences.preferences}
+          globalGitSshKeyPath={globalGitConfig.privateKeyPath || globalGitConfig.sshKeyPath}
+          projectGitSshKeyPath={projectGitSettings.settings.gitSshKeyPath}
+          keymap={workbenchKeymap.keymap}
+          conflicts={workbenchKeymap.conflicts}
+          locale={locale}
+          project={{
+            name: workbench.activeProject.name,
+            rootPath: workbench.activeProject.rootPath,
+          }}
+          onOpenChange={dialogs.setSettingsOpen}
+          onPreferencesChange={workbenchPreferences.updatePreferences}
+          onProjectGitSshKeyPathChange={(gitSshKeyPath) =>
+            projectGitSettings.updateSettings({ gitSshKeyPath })
+          }
+          onResetPreferences={workbenchPreferences.resetPreferences}
+          onSetShortcut={workbenchKeymap.setShortcut}
+          onResetShortcut={workbenchKeymap.resetShortcut}
+          onResetAllShortcuts={workbenchKeymap.resetAllShortcuts}
+          onLocaleChange={(nextLocale) => void translate.setLocale(nextLocale)}
         />
       </div>
       <QuickOpen
