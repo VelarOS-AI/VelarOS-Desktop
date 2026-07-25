@@ -1,15 +1,12 @@
-import type { ModelMessage } from 'ai'
-import type { BrowserWindow } from 'electron'
-
-import type { ChatMessageHelper } from '@velaros/agent-runtime'
-import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
-import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { type SoloExecutionService } from '@velaros/agent-runtime'
-import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isNumber, isObject,isPresent, isString, Log, toNullable, trimmedStringOrEmpty, truncate } from '@velaros/core'
-import { chatStreamProtocol } from '@velaros/core/chat-stream'
-import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
+import type { ChatMessageHelper } from '@velaros-ai/agent-runtime'
+import { type AgentPermissionPolicy } from '@velaros-ai/agent-runtime'
+import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { type SoloExecutionService } from '@velaros-ai/agent-runtime'
+import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isNumber, isObject,isPresent, isString, Log, toNullable, trimmedStringOrEmpty, truncate } from '@velaros-ai/core'
+import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
+import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AgentEvent,
   BrowserPagePreviewFrame,
@@ -23,14 +20,16 @@ import type {
   SerializedMessage,
   StreamExecutionGraphPayload,
   StreamStatePayload,
-} from '@velaros/core/types'
-import { ChatRuntimeEvents } from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
-} from '@velaros/core/utils/TurnContextFormat'
-import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
-import type { MemoryEvidenceBridge } from '@velaros/memory-adapter-kernel'
+} from '@velaros-ai/core/utils/TurnContextFormat'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import type { MemoryEvidenceBridge } from '@velaros-ai/memory-adapter-kernel'
+import type { ModelMessage } from 'ai'
+import type { BrowserWindow } from 'electron'
 
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'

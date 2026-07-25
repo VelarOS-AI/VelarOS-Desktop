@@ -2,7 +2,7 @@
 // ToolProvider（kind:'mcp'），交 ToolRegistry.registerProvider 纳管。kind:'mcp' 使注册面跳过
 // 内置工具的七段式结构描述校验，故 MCP 的纯文本描述可直接注册（见 ToolRegistry L587）。
 
-import type { TranslatedMcpTool } from '@velaros/agent-runtime'
+import type { TranslatedMcpTool } from '@velaros-ai/agent-runtime'
 
 import type { ToolProvider, ToolRegistration } from '../Provider'
 

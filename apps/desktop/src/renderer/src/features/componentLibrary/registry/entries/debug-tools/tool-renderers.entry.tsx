@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Debug / Tool output',
-    source: '@velaros/conversation-ui',
+    source: '@velaros-ai/conversation-ui',
     origin: 'packages/conversation-ui/src/tool-render',
     exampleMode: 'fixture',
     usage:

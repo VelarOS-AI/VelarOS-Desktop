@@ -3,12 +3,12 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { isEmpty,Log, toNullable } from '@velaros/core'
-import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import type { AgentSurfaceId, BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
-import { resolveBrowserSearchOrNavigationInput } from '@velaros/core/utils/BrowserAddressHelper'
-import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
+import { isEmpty,Log, toNullable } from '@velaros-ai/core'
+import { WorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import type { AgentSurfaceId, BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros-ai/core/types'
+import { resolveBrowserSearchOrNavigationInput } from '@velaros-ai/core/utils/BrowserAddressHelper'
+import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
 
 import { storagePathService } from '../../storage/core/PathService'
 

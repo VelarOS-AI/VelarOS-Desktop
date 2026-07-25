@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
-import { isTrue,toNullable } from '@velaros/core'
-import type { ChatProviderId } from '@velaros/core/types'
+import { isTrue,toNullable } from '@velaros-ai/core'
+import type { ChatProviderId } from '@velaros-ai/core/types'
 
 interface EmbeddingChatProviderContextState {
   provider?: ChatProviderId

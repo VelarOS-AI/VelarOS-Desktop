@@ -1,5 +1,5 @@
 /**
- * 应用侧渲染错误边界接线：边界类本体已迁至 `@velaros/ui`（通用 primitive），本文件留守
+ * 应用侧渲染错误边界接线：边界类本体已迁至 `@velaros-ai/ui`（通用 primitive），本文件留守
  * 宿主自愈端口实现（陈旧模块硬刷新）+ 两个 app fallback UI。
  *
  * 适用场景：
@@ -12,11 +12,10 @@
  * staleModuleRecovery 硬刷新自愈，并让边界跳过 resetKeys 自动重试,避免流式更新造成重试风暴。
  */
 import React, { useState } from 'react'
-
-import { Log } from '@velaros/core'
-import { type RenderErrorSelfHealPort } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Result } from '@velaros/ui/primitives/display/Result'
+import { Log } from '@velaros-ai/core'
+import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Result } from '@velaros-ai/ui/primitives/display/Result'
 
 import {
   isStaleModuleLoadError,
@@ -29,7 +28,7 @@ import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import styles from '@/styles/components/shell/RenderErrorBoundary.module.css'
 
-export { RenderErrorBoundary, type RenderErrorSelfHealPort } from '@velaros/ui'
+export { RenderErrorBoundary, type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 
 /**
  * 宿主自愈端口：陈旧模块 chunk 触发硬刷新（覆盖所有 scope，含 fallback 为 null 的边界），

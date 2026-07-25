@@ -7,7 +7,7 @@
 - Preload：`apps/desktop/src/preload/**`
 - Renderer IPC facade：`apps/desktop/src/renderer/src/ipc/**`
 - 协议包：`packages/ipc/src/channels.ts`、`packages/ipc/src/contracts.ts`、`packages/ipc/src/rendererIpcContract.ts`
-- 业务 DTO：优先来自 `@velaros/core` 或对应能力 package，IPC 包只聚合通道 contract。
+- 业务 DTO：优先来自 `@velaros-ai/core` 或对应能力 package，IPC 包只聚合通道 contract。
 - IPC npm 管理层：`@electron-toolkit/typed-ipc` 负责 main 注册和 main-to-renderer event 发送；`@electron-toolkit/preload` 负责 preload 侧 Electron IPC 原语。
 
 ## 职责

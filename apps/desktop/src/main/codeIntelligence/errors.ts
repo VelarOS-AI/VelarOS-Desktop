@@ -1,6 +1,6 @@
-import { isString } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { CodeIntelligenceErrorCode } from '@velaros/core/types/codeIntelligence'
+import { isString } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { CodeIntelligenceErrorCode } from '@velaros-ai/core/types/codeIntelligence'
 
 export function codeIntelligenceError(
   code: CodeIntelligenceErrorCode,

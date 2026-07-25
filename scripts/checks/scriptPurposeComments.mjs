@@ -10,7 +10,7 @@ const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
 const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs'])
 const FORBIDDEN_SCRIPT_EXTENSIONS = new Set(['.ts'])
 const PURPOSE_COMMENT_PATTERN = /^\/\/\s*用途：\S/u
-const CORE_PACKAGE_NAME = '@velaros/core'
+const CORE_PACKAGE_NAME = '@velaros-ai/core'
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

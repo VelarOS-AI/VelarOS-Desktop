@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
+import { isPresent } from '@velaros-ai/core'
+import type { AppLocale } from '@velaros-ai/core/types'
 import type { ReactElement, ReactNode } from 'react'
-
-import { isPresent } from '@velaros/core'
-import type { AppLocale } from '@velaros/core/types'
 
 import type { DebugNetworkEntry } from '@hooks/debug/useDebugNetworkTrace'
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'

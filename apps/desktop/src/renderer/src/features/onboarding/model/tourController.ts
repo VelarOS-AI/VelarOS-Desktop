@@ -4,10 +4,9 @@
  * 职责边界：这里只管「跑到哪一步」的纯状态推进与完成落盘；
  * 锚点解析/位置强制/事件订阅等 DOM 与 IPC 副作用在 TourHost / TourOverlay。
  */
+import { isEmpty,toNullable } from '@velaros-ai/core'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-
-import { isEmpty,toNullable } from '@velaros/core'
 
 import type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'
 import { hasTourBeenShown, markTourFinished, type TourFinishStatus } from './tourProgressStore'

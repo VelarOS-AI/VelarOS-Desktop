@@ -1,5 +1,5 @@
-import { AppError } from '@velaros/core/error'
-import type { DesktopUpdateChannel } from '@velaros/core/types'
+import { AppError } from '@velaros-ai/core/error'
+import type { DesktopUpdateChannel } from '@velaros-ai/core/types'
 
 export function resolveDesktopUpdateChannel(value: unknown): DesktopUpdateChannel {
   if (value === 'stable' || value === 'canary') return value

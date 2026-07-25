@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros/core/types'
+import type { AppLocale } from '@velaros-ai/core/types'
 
 function buildPureChatSystemPrompt(locale?: LooseOptional<AppLocale>): string {
   const responseLanguage = locale === 'zh-CN' ? '简体中文' : 'English'

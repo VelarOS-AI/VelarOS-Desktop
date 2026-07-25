@@ -3,17 +3,16 @@
  *
  * 文件内容走 chat.readLocalAttachmentFile（会话安全域校验）,渲染复用 codeViewer 只读组件;
  * office 等二进制内嵌预览由查看器预览渲染器拓展面承载（注册表命中→内嵌渲染,
- * 失败/超大降级 System_OpenPath 系统默认应用打开）。零 @velaros/workbench 依赖。
+ * 失败/超大降级 System_OpenPath 系统默认应用打开）。零 @velaros-ai/workbench 依赖。
  */
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { FileIcon } from '@phosphor-icons/react'
-
-import { isEmpty, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { SystemLocalAttachmentFileResult } from '@velaros/core/types'
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
+import { isEmpty, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { SystemLocalAttachmentFileResult } from '@velaros-ai/core/types'
+import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import { useMemoizedFn } from '@hooks/generic'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'

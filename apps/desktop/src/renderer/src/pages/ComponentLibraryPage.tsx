@@ -3,12 +3,11 @@
  * 通过 `bun run component-library:browser` 打开，不在 Electron 主应用侧栏中注册。
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
-
-import { toNullable } from '@velaros/core'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Title } from '@velaros/ui/primitives/display/Title'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { toNullable } from '@velaros-ai/core'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Title } from '@velaros-ai/ui/primitives/display/Title'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
 import { getLocalizedComponentLibrarySections } from '@/features/componentLibrary/models/componentLibraryLocalization'
 import { ComponentDocument } from '@/features/componentLibrary/page/ComponentDocument'

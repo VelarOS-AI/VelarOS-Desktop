@@ -7,8 +7,7 @@
  * - 不自动推进，让用户有时间确认官方账号专属的推荐内容并主动进入下一步。
  */
 import { type ReactElement } from 'react'
-
-import type { AppResourcePluginId } from '@velaros/core/types'
+import type { AppResourcePluginId } from '@velaros-ai/core/types'
 
 import { useAppResourcePluginSettings } from '@hooks/settings/useAppResourcePluginSettings'
 import { useI18n } from '@/i18n'

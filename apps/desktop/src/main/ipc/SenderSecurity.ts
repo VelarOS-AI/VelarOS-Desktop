@@ -1,4 +1,5 @@
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
+
 import type { IpcRequestChannel } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 

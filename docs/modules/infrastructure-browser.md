@@ -49,7 +49,7 @@
 - `browser_get_network_request` 和 `browser_get_network_response_body` 基于已捕获的 CDP requestId 读取请求/响应详情和响应体，适合调试 API 返回、状态码、headers、postData 和截断后的 body；内嵌 WebView 当前不提供该能力。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
-- `@velaros/browser-composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
+- `@velaros-ai/browser-composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
   page 元数据和宿主 render boundary；它不拥有 Electron、WebView、CDP、IPC 或 Chat。
 
 ## 开源参考取舍

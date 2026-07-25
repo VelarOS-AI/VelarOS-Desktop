@@ -1,4 +1,4 @@
-import type { ConversationBlockHooks } from '@velaros/conversation-ui'
+import type { ConversationBlockHooks } from '@velaros-ai/conversation-ui'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'

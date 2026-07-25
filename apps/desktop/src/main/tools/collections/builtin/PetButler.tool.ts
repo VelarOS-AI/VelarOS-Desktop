@@ -6,23 +6,22 @@
  * navigate/guide/config 三类 op 在 gateway 侧有 official/administrator 门控，
  * 普通账号会收到 FEATURE_GATED——工具把它原样透传给模型向用户解释。
  */
-import { z } from 'zod'
-
-import { isBoolean, isEmpty, isFiniteNumber, isNonBlankString, optionalWhen, toOptional } from '@velaros/core'
+import { isBoolean, isEmpty, isFiniteNumber, isNonBlankString, optionalWhen, toOptional } from '@velaros-ai/core'
 import {
   HajimiTaskPromptFeatureGuidance,
   normalizeHajimiReasoningLevel,
   normalizeHajimiRunProfile,
   normalizeHajimiTaskPromptFeatures,
-} from '@velaros/core/constants/hajimi'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/hajimi'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ScheduledTaskSchedule,
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookNavigatePageId,
   VelarHookSendTaskConfig,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { z } from 'zod'
 
 import { searchProductManual } from '../../../pet/ProductManual'
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'

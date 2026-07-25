@@ -1,4 +1,4 @@
-import { isNotNull } from '@velaros/core'
+import { isNotNull } from '@velaros-ai/core'
 const DECLARED_SYMBOL_PATTERNS = [
   /^\s*export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/m,
   /^\s*export\s+const\s+([A-Za-z_$][\w$]*)\s*=/m,

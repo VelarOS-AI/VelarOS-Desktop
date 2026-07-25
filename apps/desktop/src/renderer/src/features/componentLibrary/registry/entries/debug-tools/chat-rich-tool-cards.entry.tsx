@@ -18,7 +18,7 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Tool result',
-    source: '@velaros/conversation-ui',
+    source: '@velaros-ai/conversation-ui',
     origin: 'packages/conversation-ui/src/tool-render/richOutput',
     exampleMode: 'fixture',
     usage:

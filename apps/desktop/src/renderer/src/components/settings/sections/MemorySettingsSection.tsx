@@ -1,9 +1,8 @@
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import { useMemorySettings } from '@hooks/settings/useMemorySettings'
 import { useI18n } from '@/i18n'

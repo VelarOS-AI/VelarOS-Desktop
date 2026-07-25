@@ -2,12 +2,12 @@
 import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
-} from '@velaros/browser-core'
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros/core/types'
-import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros/core/utils/BrowserAddressHelper'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/browser-core'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros-ai/core/types'
+import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros-ai/core/utils/BrowserAddressHelper'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
 import type { WorkspaceRootService } from './workspace/domain'

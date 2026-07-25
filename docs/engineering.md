@@ -1,6 +1,6 @@
 # 工程组织说明
 
-> 本文说明当前代码归属。重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）与可独立安装、host 无关的 `packages/**` 簇。旧的 `services/domain/infrastructure` 大目录早已收敛为按能力聚合的 `apps/desktop/src/main/*`，九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros/agent-runtime`。簇边界与并行防踩踏所有权见 [`workstreams.json`](../workstreams.json)（`git diff --cached --name-only` 机械门）。
+> 本文说明当前代码归属。重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）与可独立安装、host 无关的 `packages/**` 簇。旧的 `services/domain/infrastructure` 大目录早已收敛为按能力聚合的 `apps/desktop/src/main/*`，九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros-ai/agent-runtime`。簇边界与并行防踩踏所有权见 [`workstreams.json`](../workstreams.json)（`git diff --cached --name-only` 机械门）。
 
 ## 总原则
 
@@ -68,40 +68,41 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 
 | 包                               | 簇（终局仓） | 职责                                                                                        |
 | -------------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
-| `@velaros/agent-runtime`         | kernel       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
-| `@velaros/kernel-protocol`       | kernel       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
-| `@velaros/model-runtime`         | kernel       | model resolver、provider adapter、请求路由、embedding factory                               |
-| `@velaros/workspace`             | kernel       | workspace kernel                                                                            |
-| `@velaros/system-tools`          | kernel       | system-control tools                                                                        |
-| `@velaros/office-tools`          | kernel       | office/document tools                                                                       |
-| `@velaros/computer-tools`        | kernel       | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
-| `@velaros/computer-runtime`      | kernel       | 桌面控制运行时                                                                              |
-| `@velaros/cli`                   | kernel       | CLI 入口                                                                                    |
-| `@velaros/core`                  | kernel       | logger/error/types/shared utilities、ForgivingSchema                                        |
-| `@velaros/memory`                | memory       | memory tree 引擎（Evidence / Dream / TreeDiff）、knowledge、storage、tools                  |
-| `@velaros/memory-adapter-kernel` | memory       | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
-| `@velaros/browser-runtime`       | browser      | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
-| `@velaros/browser-core`          | browser      | host 无关 CDP 半壁 + CdpBrowserRuntime + 脚本 builder 族                                    |
-| `@velaros/browser-tools`         | browser      | browser LLM tools                                                                           |
-| `@velaros/browser-composition`   | browser      | renderer 无关的浏览器组合协议                                                               |
-| `@velaros/workbench`             | workbench    | 独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）                  |
-| `@velaros/ui`                    | ui           | 统一可组合组件库（双色种子 + 形态封闭零件）                                                 |
-| `@velaros/conversation-ui`       | ui           | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
+| `@velaros-ai/agent-runtime`         | kernel       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
+| `@velaros-ai/kernel-protocol`       | kernel       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
+| `@velaros-ai/model-runtime`         | kernel       | model resolver、provider adapter、请求路由、embedding factory                               |
+| `@velaros-ai/workspace`             | kernel       | workspace kernel                                                                            |
+| `@velaros-ai/system-tools`          | kernel       | system-control tools                                                                        |
+| `@velaros-ai/office-tools`          | kernel       | office/document tools                                                                       |
+| `@velaros-ai/computer-tools`        | kernel       | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
+| `@velaros-ai/computer-runtime`      | kernel       | 桌面控制运行时                                                                              |
+| `@velaros-ai/cli`                   | kernel       | CLI 入口                                                                                    |
+| `@velaros-ai/core`                  | kernel       | logger/error/types/shared utilities、ForgivingSchema                                        |
+| `@velaros-ai/memory`                | memory       | memory tree 引擎（Evidence / Dream / TreeDiff）、knowledge、storage、tools                  |
+| `@velaros-ai/memory-adapter-kernel` | memory       | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
+| `@velaros-ai/browser-runtime`       | browser      | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
+| `@velaros-ai/browser-core`          | browser      | host 无关 CDP 半壁 + CdpBrowserRuntime + 脚本 builder 族                                    |
+| `@velaros-ai/browser-tools`         | browser      | browser LLM tools                                                                           |
+| `@velaros-ai/browser-composition`   | browser      | renderer 无关的浏览器组合协议                                                               |
+| `@velaros-ai/workbench`             | workbench    | 独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）                  |
+| `@velaros-ai/ui`                    | ui           | 统一可组合组件库（双色种子 + 形态封闭零件）                                                 |
+| `@velaros-ai/conversation-ui`       | ui           | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
 | `@velaros/ipc`                   | desktop      | IPC channel 定义与 transport 适配                                                           |
 
 **簇拆仓现状**（2026-07 单源硬切）：`kernel` 簇（agent-runtime / kernel-protocol / model-runtime / workspace / system-tools /
 office-tools / computer-tools / computer-runtime / cli / core）与 `browser` 簇（browser-runtime / browser-core /
-browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已整体迁出**，物理代码分别位于 sibling 仓
-`../VelarOS-Kernel/packages/<pkg>`、`../VelarOS-Browser/packages/<pkg>`、`../VelarOS-UI/packages/<pkg>`，本仓经
-`file:` 依赖 + `package.json` `overrides` 消费，`packages/` 目录下已不存在这些包源码。本文下方沿用 `packages/agent-runtime/**`
+browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已整体迁出**。本仓默认从
+VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:local` 只用于显式的跨仓源码联调。
+`packages/` 目录下已不存在这些包源码。本文下方沿用 `packages/agent-runtime/**`
 等相对路径描述这些包的内部结构，读到时按上表换算实际仓位置。`memory` / `memory-adapter-kernel` / `workbench` / `ipc` /
-`arch-guard(-velaros)` 仍在本仓 `packages/` 下；Workbench 已迁至 `../VelarOS-Workbench`。
+`arch-guard(-velaros)` 仍在本仓 `packages/` 下；Workbench 已迁至独立仓。
 
-开发模式通过 vite alias 走 package 源码；测试通过根 `tsconfig.json` paths 走 package 源码。跨簇消费只走 dist 产物 + 协议包版本，禁 src 深路径 import（arch-guard 方向棘轮护航）。
+默认开发、测试与构建均消费版本化 dist；跨簇消费禁止 src 深路径 import。需要同时修改多个仓时，
+先在各包仓构建，再运行 `bun run link:local` 显式切换为本地链接。
 
 ## Tools
 
-`apps/desktop/src/main/tools/ToolCollections.ts` 是工具分类的唯一聚合点。generic 工具实体已入包 `packages/agent-runtime/src/tool-library/**`；main collection 壳从 `@velaros/agent-runtime` 引入实体并按类别重组，只有宿主专属工具（CLI connectors、pet butler、code-intelligence 等）真正定义在 collection 里。新增工具时：
+`apps/desktop/src/main/tools/ToolCollections.ts` 是工具分类的唯一聚合点。generic 工具实体已入包 `packages/agent-runtime/src/tool-library/**`；main collection 壳从 `@velaros-ai/agent-runtime` 引入实体并按类别重组，只有宿主专属工具（CLI connectors、pet butler、code-intelligence 等）真正定义在 collection 里。新增工具时：
 
 1. 在对应 package（首选 `tool-library` 或能力包）或 main collection 壳实现工具。
 2. 加入 `ToolCollectionsByCategory`。

@@ -1,6 +1,6 @@
-import { isBlank, isEmpty,isObject, isString, Log } from '@velaros/core'
-import { DefaultSystemConfig } from '@velaros/core/constants/config'
-import type { ChatFolderRegistrySnapshot } from '@velaros/core/types'
+import { isBlank, isEmpty,isObject, isString, Log } from '@velaros-ai/core'
+import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
+import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

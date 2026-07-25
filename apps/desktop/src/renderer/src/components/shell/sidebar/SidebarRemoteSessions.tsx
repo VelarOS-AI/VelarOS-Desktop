@@ -1,7 +1,6 @@
 import { ChatCircleDotsIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { isEmpty } from '@velaros-ai/core'
 import type { ReactElement } from 'react'
-
-import { isEmpty } from '@velaros/core'
 
 import {
   selectRemoteSession,

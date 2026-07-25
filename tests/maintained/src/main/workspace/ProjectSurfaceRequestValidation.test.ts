@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
 import { validateIpcRequestArgs } from '../../../../../apps/desktop/src/main/ipc/RequestValidation'

@@ -1,4 +1,4 @@
-import { isBlank,isEmpty, isNonBlankString, toNullable } from '@velaros/core'
+import { isBlank,isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 
 import type { ChatMessagePaging, ChatSession } from '../../runtime/models/chatTypes'
 

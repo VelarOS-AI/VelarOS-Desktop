@@ -1,4 +1,4 @@
-import { toNullable } from '@velaros/core'
+import { toNullable } from '@velaros-ai/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'

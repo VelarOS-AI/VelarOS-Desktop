@@ -1,11 +1,11 @@
-import { isEmpty,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
+import { isEmpty,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDiffWorkspaceCheckpointResult,
   WorkspaceCheckpointSnapshot,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

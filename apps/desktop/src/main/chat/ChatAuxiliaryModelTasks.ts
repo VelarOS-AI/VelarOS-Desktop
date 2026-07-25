@@ -1,6 +1,6 @@
-import { isBlank, truncate } from '@velaros/core'
-import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
+import { isBlank, truncate } from '@velaros-ai/core'
+import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AuxiliaryModelTaskId,
   ChatGenerateSuggestionsRequest,
@@ -12,15 +12,15 @@ import type {
   ChatTranslateThinkingResponse,
   ModelRequestOptions,
   ThinkingDepth,
-} from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import type { MemoryRecallItem, MemoryRecallOptions } from '@velaros/memory'
+} from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { MemoryRecallItem, MemoryRecallOptions } from '@velaros-ai/memory'
 import {
   AgentModelResolver,
   type ModelRequestLanguageModel,
   ModelRequestService,
   type ModelRequestStreamText,
-} from '@velaros/model-runtime'
+} from '@velaros-ai/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'

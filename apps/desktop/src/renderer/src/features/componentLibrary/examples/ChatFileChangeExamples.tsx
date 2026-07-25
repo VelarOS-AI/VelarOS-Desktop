@@ -1,10 +1,9 @@
 import { type ReactElement, useState } from 'react'
-
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
-} from '@velaros/conversation-ui'
-import { buildFileDiffSummary } from '@velaros/conversation-ui'
+} from '@velaros-ai/conversation-ui'
+import { buildFileDiffSummary } from '@velaros-ai/conversation-ui'
 
 const GREETER_BEFORE = `export function greet(name) {
   return 'Hi ' + name

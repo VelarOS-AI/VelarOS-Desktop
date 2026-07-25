@@ -1,5 +1,5 @@
-import { isEmpty } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
+import { isEmpty } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'

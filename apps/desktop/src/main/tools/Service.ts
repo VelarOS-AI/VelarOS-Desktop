@@ -1,6 +1,6 @@
-import { Log } from '@velaros/core'
-import { AllToolCategories } from '@velaros/core/constants/toolCategories'
-import type { ToolOverview } from '@velaros/core/types'
+import { Log } from '@velaros-ai/core'
+import { AllToolCategories } from '@velaros-ai/core/constants/toolCategories'
+import type { ToolOverview } from '@velaros-ai/core/types'
 
 import type { ConfigService } from '../config/Service'
 

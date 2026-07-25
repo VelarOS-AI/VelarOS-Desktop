@@ -1,7 +1,6 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import type { ReactElement } from 'react'
-
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'

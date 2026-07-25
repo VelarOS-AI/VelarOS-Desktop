@@ -8,9 +8,9 @@
  * 引导只在主窗口出现：/light、/file-history、独立工作台不挂 MainApp。
  */
 import { type ReactElement, useEffect, useRef } from 'react'
+import { isBlank, isEmpty, Log, toOptional } from '@velaros-ai/core'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { isBlank, isEmpty, Log, toOptional } from '@velaros/core'
 import type {
   PetOnboardingTourAction,
   PetOnboardingTourCommandRequest,

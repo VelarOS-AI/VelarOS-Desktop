@@ -2,14 +2,14 @@
  * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
-import { isEmpty,isPresent, Log } from '@velaros/core'
+import { isEmpty,isPresent, Log } from '@velaros-ai/core'
 import {
   isProjectWorkspaceRootSource,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
-} from '@velaros/core/constants/workspaceSpaces'
-import { Result } from '@velaros/core/result'
-import type { SpaceBinding } from '@velaros/core/spaces/spaceDescriptors'
-import type { SystemOverview } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/workspaceSpaces'
+import { Result } from '@velaros-ai/core/result'
+import type { SpaceBinding } from '@velaros-ai/core/spaces/spaceDescriptors'
+import type { SystemOverview } from '@velaros-ai/core/types'
 
 import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'

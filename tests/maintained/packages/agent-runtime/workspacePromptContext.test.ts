@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AgentRoleId } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { AgentRoleId } from '@velaros-ai/core/types'
 
 import type { RuntimePromptSnapshot } from '../../../../packages/agent-runtime/src/prompts/segments/shared'
 import { createRuntimePromptSegments } from '../../../../packages/agent-runtime/src/prompts/segments/runtime'

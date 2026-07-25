@@ -8,14 +8,14 @@
  *
  * 对齐结束后写回本地存储并通知订阅方。
  */
-import { isEmpty } from '@velaros/core'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
-import { Result, type Result as ResultValue } from '@velaros/core/result'
+import { isEmpty } from '@velaros-ai/core'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
+import { Result, type Result as ResultValue } from '@velaros-ai/core/result'
 import type {
   SystemOverview,
   SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootScope,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'

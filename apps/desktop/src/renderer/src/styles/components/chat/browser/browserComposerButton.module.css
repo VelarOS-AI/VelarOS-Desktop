@@ -4,7 +4,7 @@
  * 浏览器 chrome 圆形工具按钮样式（元素拾取 / 保存配方步骤）。
  *
  * 原先复用 composer 的 `ChatInput.module.css .browserElementPickerButton`；pass-5 该 god 样式表随 composer
- * 组件树入包（@velaros/conversation-ui/composer），浏览器 chrome 按钮不在 composer 树内，故把这枚按钮样式
+ * 组件树入包（@velaros-ai/conversation-ui/composer），浏览器 chrome 按钮不在 composer 树内，故把这枚按钮样式
  * 抽成本地自持模块（把 `--chat-input-toolbar-button-size` 解到底层 `--ui-icon-button-sm`，不再依赖 .root）。
  */
 .browserElementPickerButton {

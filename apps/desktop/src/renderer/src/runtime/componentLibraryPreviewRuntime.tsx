@@ -1,11 +1,10 @@
 import { lazy, type ReactElement, Suspense } from 'react'
-
-import { emptyChatToolRenderCapabilities } from '@velaros/conversation-ui'
-import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
+import { emptyChatToolRenderCapabilities } from '@velaros-ai/conversation-ui'
+import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/conversation-ui'
 import {
   ConversationComposerPortProvider,
   emptyConversationComposerPort,
-} from '@velaros/conversation-ui/composer'
+} from '@velaros-ai/conversation-ui/composer'
 
 import { AppConfigProvider } from '@hooks/app/provider/AppConfigProvider'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'

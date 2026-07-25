@@ -1,13 +1,13 @@
-import { isBlank,Log } from '@velaros/core'
+import { isBlank,Log } from '@velaros-ai/core'
 import {
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@velaros/core/constants/chat'
-import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
-import { AppError } from '@velaros/core/error'
-import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/chat'
+import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros-ai/core/constants/config'
+import { AppError } from '@velaros-ai/core/error'
+import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros-ai/core/types'
 
 import type { ConfigStore, ConfigStoreShape } from './Store'
 

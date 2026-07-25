@@ -5,10 +5,9 @@
  * 订阅 System_BackgroundTasksChanged 实时刷新，并支持按 taskId 终止。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-import { isEmpty } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
+import { isEmpty } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
-
-import { isBlank, isEmpty, optionalWhenLazy, toNullable,truncate } from '@velaros/core'
+import { isBlank, isEmpty, optionalWhenLazy, toNullable,truncate } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -9,8 +8,8 @@ import type {
   BrowserElementSelectionStep,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros/core/types'
-import type { ReasoningLevel } from '@velaros/core/types/team'
+} from '@velaros-ai/core/types'
+import type { ReasoningLevel } from '@velaros-ai/core/types/team'
 
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'

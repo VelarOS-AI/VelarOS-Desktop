@@ -1,6 +1,5 @@
+import { BrowserCompositionProvider } from '@velaros-ai/browser-composition'
 import type { ReactElement, ReactNode } from 'react'
-
-import { BrowserCompositionProvider } from '@velaros/browser-composition'
 
 import { desktopBrowserCompositionAdapter } from '@/runtime/browser/desktopBrowserCompositionAdapter'
 

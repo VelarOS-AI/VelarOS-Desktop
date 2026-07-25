@@ -1,5 +1,5 @@
-import { toNullable, toOptional } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { toNullable, toOptional } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import type { WorkspaceSessionFlyoutWorkspaceState } from '@components/business/workspace/workspaceSessionControl.shared'
 import {

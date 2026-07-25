@@ -3,8 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import type {
   CurrentSoftwareReleaseArtifact,

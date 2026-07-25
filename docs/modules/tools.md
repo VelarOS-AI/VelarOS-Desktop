@@ -2,8 +2,8 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros/agent-runtime`、`@velaros/system-tools`、`@velaros/office-tools`、`@velaros/core` 已随拆仓
-> 迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；`@velaros/browser-tools` 已迁出至 browser 仓
+> 包位置提醒：`@velaros-ai/agent-runtime`、`@velaros-ai/system-tools`、`@velaros-ai/office-tools`、`@velaros-ai/core` 已随拆仓
+> 迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；`@velaros-ai/browser-tools` 已迁出至 browser 仓
 > `../VelarOS-Browser/packages/browser-tools`；Memory / Knowledge 工具位于
 > `../VelarOS-Memory/packages/{memory,knowledge}`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
 

@@ -2,9 +2,9 @@
 
 Memory 与 Knowledge 已从 Desktop 硬切到 sibling 仓 `../VelarOS-Memory`：
 
-- `@velaros/memory`：长期记忆树、治理、查询与迁移运行时。
-- `@velaros/knowledge`：工作区知识摄取、文本/向量检索与知识工具。
-- `@velaros/memory-adapter-kernel`：Memory 与 Kernel 三端口接线。
+- `@velaros-ai/memory`：长期记忆树、治理、查询与迁移运行时。
+- `@velaros-ai/knowledge`：工作区知识摄取、文本/向量检索与知识工具。
+- `@velaros-ai/memory-adapter-kernel`：Memory 与 Kernel 三端口接线。
 
 产品规范、评审记录、测试和发布契约均以 `../VelarOS-Memory` 为唯一事实来源：
 

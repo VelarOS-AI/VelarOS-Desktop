@@ -1,4 +1,4 @@
-import { isString, toNullable } from '@velaros/core'
+import { isString, toNullable } from '@velaros-ai/core'
 type DebugChatRequestScopeRunner<T> = () => Promise<T>
 
 export interface DebugChatRequestScope {

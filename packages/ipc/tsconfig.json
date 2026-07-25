@@ -9,7 +9,7 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
-      "@velaros/core/*": ["./packages/core/src/*"]
+      "@velaros-ai/core/*": ["./packages/core/src/*"]
     }
   },
   "include": [

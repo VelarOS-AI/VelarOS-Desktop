@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path'
 
-import { isEmpty, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import { storagePathExistsSync, writeStorageTextFile } from '../../storage/core/FileSystem'
 import { withTempScratchDir } from '../../storage/core/TempScratch'

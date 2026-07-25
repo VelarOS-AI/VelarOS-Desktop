@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-
 import type {
   SystemToolInstallSuggestionStatus,
   SystemToolInstallSuggestionView,
-} from '@velaros/conversation-ui'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { ContentBlock } from '@velaros/core/types'
+} from '@velaros-ai/conversation-ui'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { ContentBlock } from '@velaros-ai/core/types'
 
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

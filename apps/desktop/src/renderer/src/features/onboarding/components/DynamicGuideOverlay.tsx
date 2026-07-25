@@ -15,10 +15,9 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-
-import { isEmpty } from '@velaros/core'
-import type { VelarHookGuideBubbleInput, VelarHookGuideResultKind } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
+import { isEmpty } from '@velaros-ai/core'
+import type { VelarHookGuideBubbleInput, VelarHookGuideResultKind } from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

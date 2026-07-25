@@ -10,9 +10,8 @@ import {
   SignOutIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
-
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
+import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
 import type { PageId } from '@/config/pages.config'
 import { NewUserTour, requestTourStart } from '@/features/onboarding'

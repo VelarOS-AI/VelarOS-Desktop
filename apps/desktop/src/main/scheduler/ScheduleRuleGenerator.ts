@@ -1,9 +1,8 @@
+import { isBlank, isPresent,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { GeneratedScheduleRule, GenerateScheduleRuleInput } from '@velaros-ai/core/types'
+import { AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
 import { z } from 'zod'
-
-import { isBlank, isPresent,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { GeneratedScheduleRule, GenerateScheduleRuleInput } from '@velaros/core/types'
-import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 

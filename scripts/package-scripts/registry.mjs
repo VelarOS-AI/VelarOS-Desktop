@@ -412,7 +412,7 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
   },
 }
 
-// 注：`@velaros/workspace`、`@velaros/ui` 已随拆仓迁出至 sibling 仓（同上），本仓不再枚举其
+// 注：`@velaros-ai/workspace`、`@velaros-ai/ui` 已随拆仓迁出至 sibling 仓（同上），本仓不再枚举其
 // package.json，原有的 override 条目已是死代码，随迁出一并删除。
 const PACKAGE_SCRIPT_OVERRIDES = {
   '@velaros/arch-guard-velaros': {

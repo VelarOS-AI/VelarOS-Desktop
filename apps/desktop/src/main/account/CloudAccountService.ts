@@ -1,7 +1,7 @@
 import os from 'node:os'
 
-import { isString, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isString, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   CloudAccountBenefitsSnapshot,
   CloudAccountPageTarget,
@@ -26,8 +26,8 @@ import type {
   RealtimeAudioClientSecretRequest,
   RealtimeAudioWebRtcCallRequest,
   RealtimeAudioWebRtcCallResponse,
-} from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { HttpClient, JsonRequestOptions } from '../storage/core/HttpClient'
 import type {

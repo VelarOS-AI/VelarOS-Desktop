@@ -1,17 +1,16 @@
 
 import React, { createContext, useCallback, useContext, useMemo } from 'react'
-
 import {
   ConversationActionPortProvider,
   ConversationBlockHooksProvider,
   ConversationRenderSlotsProvider,
-} from '@velaros/conversation-ui'
-import { ConversationLocalizationProvider } from '@velaros/conversation-ui/i18n'
-import type { AppLocale } from '@velaros/core/types'
+} from '@velaros-ai/conversation-ui'
+import { ConversationLocalizationProvider } from '@velaros-ai/conversation-ui/i18n'
+import type { AppLocale } from '@velaros-ai/core/types'
 import {
   type UiLocalizationMessages,
   UiLocalizationProvider,
-} from '@velaros/ui/i18n/UiLocalizationProvider'
+} from '@velaros-ai/ui/i18n/UiLocalizationProvider'
 
 import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 import { createDesktopConversationLocalization } from '@/runtime/conversation/createDesktopConversationLocalization'

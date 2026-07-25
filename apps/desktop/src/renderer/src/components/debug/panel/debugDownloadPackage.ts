@@ -1,11 +1,11 @@
-import { isBlank,TypeGuards } from '@velaros/core'
+import { isBlank,TypeGuards } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceReport,
   AppLocale,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type {
   ChatRuntimeContextUsageEstimate,

@@ -21,7 +21,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Interaction cards',
-    source: '@velaros/ui/product/layout/ActionCard',
+    source: '@velaros-ai/ui/product/layout/ActionCard',
     origin: 'packages/ui/product/layout',
     exampleMode: 'fixture',
     usage:

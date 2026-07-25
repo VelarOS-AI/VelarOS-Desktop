@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
-
-import { isBlank } from '@velaros/core'
-import { getModelProviderManifest, getVisibleProviderModels } from '@velaros/core/constants/chat'
-import type { ChatProviderId } from '@velaros/core/types'
+import { isBlank } from '@velaros-ai/core'
+import { getModelProviderManifest, getVisibleProviderModels } from '@velaros-ai/core/constants/chat'
+import type { ChatProviderId } from '@velaros-ai/core/types'
 
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'

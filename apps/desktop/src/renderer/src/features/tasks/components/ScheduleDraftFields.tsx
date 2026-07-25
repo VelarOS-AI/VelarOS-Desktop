@@ -3,29 +3,28 @@
  *
  * 多种频率预设 + 间隔 + RRULE 高级模式。RRULE 模式提供「用文字描述」输入框，调用
  * `rendererIpc.scheduler.generateScheduleRule` 把自然语言转成 RRULE 并展示人类可读描述，
- * `status:'unknown'` 时温和提示而不清空已有规则。全部用 @velaros/ui primitives + 既有 CSS Module，
+ * `status:'unknown'` 时温和提示而不清空已有规则。全部用 @velaros-ai/ui primitives + 既有 CSS Module，
  * 任务面板表单与对话内确认卡共用，避免重复实现。
  */
 import { type ReactElement, useMemo, useState } from 'react'
 import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-
-import { isBlank, isPresent } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Spin } from '@velaros/ui/primitives/display/Spin'
-import { CalendarDatePicker } from '@velaros/ui/primitives/forms/Calendar'
+import { isBlank, isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
+import { CalendarDatePicker } from '@velaros-ai/ui/primitives/forms/Calendar'
 import {
   calendarDateTimeToTimestamp,
   timestampToCalendarDateValue,
   timestampToCalendarTimeValue,
-} from '@velaros/ui/primitives/forms/calendarDate'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { NumberInput } from '@velaros/ui/primitives/forms/NumberInput'
-import { Select } from '@velaros/ui/primitives/forms/Select'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { TimePicker } from '@velaros/ui/primitives/forms/TimePicker'
+} from '@velaros-ai/ui/primitives/forms/calendarDate'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { NumberInput } from '@velaros-ai/ui/primitives/forms/NumberInput'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
+import { TimePicker } from '@velaros-ai/ui/primitives/forms/TimePicker'
 
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'

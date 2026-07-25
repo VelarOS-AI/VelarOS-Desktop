@@ -2,8 +2,8 @@ import { existsSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { isFalse } from '@velaros/core'
-import type { CommandSpec } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { isFalse } from '@velaros-ai/core'
+import type { CommandSpec } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 
 type CommandSandboxMode = 'off' | 'workspace-write'
 type CommandSandboxReason =

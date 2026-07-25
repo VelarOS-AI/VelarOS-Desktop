@@ -1,6 +1,5 @@
+import type { WorkspaceToolContext } from '@velaros-ai/agent-runtime'
 import { z } from 'zod'
-
-import type { WorkspaceToolContext } from '@velaros/agent-runtime'
 
 import {
   renderParameterDescription as parameterDescription,
@@ -73,7 +72,7 @@ export const maxDepthSchema = z
 
 // 第三份拷贝已收敛:实现在 LanguageService(共享脚手架),此处保名 import+re-export
 // (本文件自身也在用,export-from 不入本地作用域)。
-import { isEmpty } from '@velaros/core'
+import { isEmpty } from '@velaros-ai/core'
 
 import {
   normalizeExtension,

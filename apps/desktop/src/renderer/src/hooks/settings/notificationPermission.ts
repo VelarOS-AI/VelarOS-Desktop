@@ -1,6 +1,6 @@
-import { Log } from '@velaros/core'
-import { Result } from '@velaros/core/result'
-import type { SystemNotificationPermissionStatus } from '@velaros/core/types'
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
+import type { SystemNotificationPermissionStatus } from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

@@ -1,16 +1,16 @@
-import { isEmpty,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
   ModelRequestOptions,
   WorkspaceGitLineStats,
   WorkspaceGitStatusResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   AgentModelResolver,
   type ModelRequestLanguageModel,
   ModelRequestService,
-} from '@velaros/model-runtime'
+} from '@velaros-ai/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../../model/AuxiliaryModelRuntime'

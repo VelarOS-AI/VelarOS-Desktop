@@ -1,4 +1,4 @@
-import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
+import type { WorkspaceCheckpointSnapshot } from '@velaros-ai/core/types'
 
 import type {
   ChatMessageWorkspaceCheckpointDiff,

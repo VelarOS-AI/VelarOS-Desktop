@@ -6,10 +6,9 @@ import {
   useEffect,
   useState,
 } from 'react'
-
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { ModelPricingCatalog } from '@velaros/core/types'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { ModelPricingCatalog } from '@velaros-ai/core/types'
 
 import { readCloudAccountBridge } from '@/runtime/account/CloudAccountContext'
 

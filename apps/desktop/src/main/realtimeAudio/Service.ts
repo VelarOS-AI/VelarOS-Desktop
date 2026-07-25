@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto'
 
-import { isBlank, isFiniteNumber,isPresent, isString, Log } from '@velaros/core'
-import { DefaultSystemConfig } from '@velaros/core/constants/config'
+import { isBlank, isFiniteNumber,isPresent, isString, Log } from '@velaros-ai/core'
+import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
 import {
   HajimiTaskPromptFeatureGuidance,
   HajimiTaskPromptFeatureIds,
-} from '@velaros/core/constants/hajimi'
-import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
-import { ReasoningLevelValues } from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/hajimi'
+import { RunProfileSelectionIds } from '@velaros-ai/core/constants/runProfiles'
+import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   RealtimeAudioClientSecret,
   RealtimeAudioClientSecretRequest,
@@ -20,7 +20,7 @@ import type {
   SystemRealtimeAudioConfig,
   SystemRealtimeAudioProviderConfig,
   SystemRealtimeAudioProviderId,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ConfigService } from '../config/Service'
 import type { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'

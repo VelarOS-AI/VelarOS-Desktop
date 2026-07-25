@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
 import type { CloudRoutingManifestStore } from '../../account/CloudEndpointResolver'
 import { storagePathService } from '../core/PathService'

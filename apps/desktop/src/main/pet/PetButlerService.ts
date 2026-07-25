@@ -12,16 +12,16 @@
  * 以 conversation 证据写进记忆树（global 作用域，稳定 sourceId 幂等防重），
  * 语义归并交给 MemoryDream，这里不做二次蒸馏调用。
  */
+import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
+import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { isBlank, isEmpty, Log } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import type { MemoryDomain } from '@velaros-ai/memory'
 import type { ModelMessage } from 'ai'
 
-import type { SoloExecutionService } from '@velaros/agent-runtime'
-import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isBlank, isEmpty, Log } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
 import type { PetChatReplyEvent, PetChatSendRequest, PetChatSendResult } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
-import type { MemoryDomain } from '@velaros/memory'
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'

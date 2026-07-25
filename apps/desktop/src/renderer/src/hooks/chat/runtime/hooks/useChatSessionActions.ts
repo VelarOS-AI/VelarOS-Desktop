@@ -1,10 +1,9 @@
 import { useCallback, useState } from 'react'
-
-import { isBlank,isEmpty, isPresent, Log, toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { AppLocale, ChatProviderId } from '@velaros/core/types'
+import { isBlank,isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { AppLocale, ChatProviderId } from '@velaros-ai/core/types'
 
 import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
 import {

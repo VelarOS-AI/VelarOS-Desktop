@@ -1,5 +1,5 @@
-import { isString } from '@velaros/core'
-import type { SystemDefaultEditorId } from '@velaros/core/types'
+import { isString } from '@velaros-ai/core'
+import type { SystemDefaultEditorId } from '@velaros-ai/core/types'
 
 export interface SystemDefaultEditorDefinition {
   id: SystemDefaultEditorId

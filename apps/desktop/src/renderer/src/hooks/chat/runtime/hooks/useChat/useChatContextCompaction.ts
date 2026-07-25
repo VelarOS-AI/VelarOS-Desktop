@@ -7,13 +7,12 @@
  * 状态读写全部走 chatStore（getChatState/updateChatSession），不依赖 Provider 透传。
  */
 import { useEffect, useRef } from 'react'
-
-import { AppError,isEmpty, isNumber, Log, toNullable } from '@velaros/core'
+import { AppError,isEmpty, isNumber, Log, toNullable } from '@velaros-ai/core'
 import type {
   ChatSessionContextView,
   StreamContextUsagePressureKind,
-} from '@velaros/core/types'
-import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
+} from '@velaros-ai/core/types'
+import { ContextUsageCompactionPercent } from '@velaros-ai/core/utils/contextUsage'
 
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'

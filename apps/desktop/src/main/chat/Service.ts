@@ -1,12 +1,10 @@
-import { type BrowserWindow } from 'electron'
-
-import { type ChatContextRetrievalService, ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros/agent-runtime'
-import { type ExecutionService } from '@velaros/agent-runtime'
-import { first,isArray, isBlank, isNonBlankString, isObject, isPresent, Log, toNullable, toOptional } from '@velaros/core'
-import { chatStreamProtocol } from '@velaros/core/chat-stream'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { SerializedError } from '@velaros/core/error'
-import { AppError } from '@velaros/core/error'
+import { type ChatContextRetrievalService, ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros-ai/agent-runtime'
+import { type ExecutionService } from '@velaros-ai/agent-runtime'
+import { first,isArray, isBlank, isNonBlankString, isObject, isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { SerializedError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -67,16 +65,18 @@ import type {
   TurnContextPeekSnapshot,
   VelarHookListSessionsCommand,
   VelarHookListSessionsData,
-} from '@velaros/core/types'
-import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
-import { ChatRuntimeEvents } from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ChatStreamSnapshotRequest } from '@velaros-ai/core/types'
+import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import {
   findCurrentGoalArtifact,
   goalLifecycleToUpsertInput,
-} from '@velaros/core/utils/goalLifecycle'
+} from '@velaros-ai/core/utils/goalLifecycle'
+import type { MemoryEvidenceBridge, MemoryTurnRecallCoordinator } from '@velaros-ai/memory-adapter-kernel'
+import type { ModelRequestService, ModelRequestStreamText } from '@velaros-ai/model-runtime'
+import { type BrowserWindow } from 'electron'
+
 import { IpcChannel } from '@velaros/ipc'
-import type { MemoryEvidenceBridge, MemoryTurnRecallCoordinator } from '@velaros/memory-adapter-kernel'
-import type { ModelRequestService, ModelRequestStreamText } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'

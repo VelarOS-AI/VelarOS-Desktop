@@ -6,8 +6,8 @@ import type {
   CloudAccountBenefitsSnapshot,
   CloudAccountSnapshot,
   CloudPasswordSession,
-} from '@velaros/core/types'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/types'
+import { AppError } from '@velaros-ai/core/error'
 
 import { CloudAccountService } from '../../../../../apps/desktop/src/main/account/CloudAccountService'
 import { CloudSessionAccess } from '../../../../../apps/desktop/src/main/account/CloudSessionAccess'

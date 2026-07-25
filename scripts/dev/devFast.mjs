@@ -20,27 +20,27 @@ import {
 
 const require = createRequire(import.meta.url)
 
-// 独立产品包别名指 sibling src 保 dev 即改即生效；tsconfig.node.json 不映射 sibling src，
-// esbuild 不再有兜底解析，main 进程可达的独立包必须全部列在这里
-// (否则 packages:'external' 会把 ESM dist 外部化,CJS main 运行时 require 直接炸)。
+// 独立包统一从当前仓 node_modules 的已构建 dist 打进 Electron CJS 主进程。
+// `bun run link:local` 可把这些目录显式切到 sibling checkout，但生产清单和默认安装
+// 始终只依赖私有 registry，不再要求固定的兄弟仓目录结构。
 const WorkspaceAliases = {
-  '@velaros/agent-runtime': '../VelarOS-Kernel/packages/agent-runtime/src',
-  '@velaros/browser-core': '../VelarOS-Browser/packages/browser-core/src',
-  '@velaros/browser-tools': '../VelarOS-Browser/packages/browser-tools/src',
-  '@velaros/browser-runtime': '../VelarOS-Browser/packages/browser-runtime/src',
-  '@velaros/computer-runtime': '../VelarOS-Kernel/packages/computer-runtime/src',
-  '@velaros/computer-tools': '../VelarOS-Kernel/packages/computer-tools/src',
-  '@velaros/core': '../VelarOS-Kernel/packages/core/src',
+  '@velaros-ai/agent-runtime': './node_modules/@velaros-ai/agent-runtime/dist',
+  '@velaros-ai/browser-core': './node_modules/@velaros-ai/browser-core/dist',
+  '@velaros-ai/browser-tools': './node_modules/@velaros-ai/browser-tools/dist',
+  '@velaros-ai/browser-runtime': './node_modules/@velaros-ai/browser-runtime/dist',
+  '@velaros-ai/computer-runtime': './node_modules/@velaros-ai/computer-runtime/dist',
+  '@velaros-ai/computer-tools': './node_modules/@velaros-ai/computer-tools/dist',
+  '@velaros-ai/core': './node_modules/@velaros-ai/core/dist',
   '@velaros/ipc': './packages/ipc/src',
-  '@velaros/kernel-protocol': '../VelarOS-Kernel/packages/kernel-protocol/src',
-  '@velaros/knowledge': '../VelarOS-Memory/packages/knowledge/src',
-  '@velaros/model-runtime': '../VelarOS-Kernel/packages/model-runtime/src',
-  '@velaros/memory': '../VelarOS-Memory/packages/memory/src',
-  '@velaros/memory-adapter-kernel':
-    '../VelarOS-Memory/packages/memory-adapter-kernel/src',
-  '@velaros/office-tools': '../VelarOS-Kernel/packages/office-tools/src',
-  '@velaros/system-tools': '../VelarOS-Kernel/packages/system-tools/src',
-  '@velaros/workspace': '../VelarOS-Kernel/packages/workspace/src',
+  '@velaros-ai/kernel-protocol': './node_modules/@velaros-ai/kernel-protocol/dist',
+  '@velaros-ai/knowledge': './node_modules/@velaros-ai/knowledge/dist',
+  '@velaros-ai/model-runtime': './node_modules/@velaros-ai/model-runtime/dist',
+  '@velaros-ai/memory': './node_modules/@velaros-ai/memory/dist',
+  '@velaros-ai/memory-adapter-kernel':
+    './node_modules/@velaros-ai/memory-adapter-kernel/dist',
+  '@velaros-ai/office-tools': './node_modules/@velaros-ai/office-tools/dist',
+  '@velaros-ai/system-tools': './node_modules/@velaros-ai/system-tools/dist',
+  '@velaros-ai/workspace': './node_modules/@velaros-ai/workspace/dist',
   '@shared': './apps/desktop/src/shared',
 }
 

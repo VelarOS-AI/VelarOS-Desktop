@@ -1,7 +1,5 @@
-import type { ModelMessage } from 'ai'
-
-import type { ExecutionService } from '@velaros/agent-runtime'
-import type { ExecutionEventBus } from '@velaros/agent-runtime'
+import type { ExecutionService } from '@velaros-ai/agent-runtime'
+import type { ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import {
   createInlineReasoningTagSplitState,
   flushInlineReasoningTagTail,
@@ -9,23 +7,24 @@ import {
   readGeneratedFilePayload,
   readSourcePayload,
   splitInlineReasoningTagDelta,
-} from '@velaros/agent-runtime'
-import { Log } from '@velaros/core'
-import { UtilityCallRequestPolicy } from '@velaros/core/constants/runProfiles'
-import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/agent-runtime'
+import { Log } from '@velaros-ai/core'
+import { UtilityCallRequestPolicy } from '@velaros-ai/core/constants/runProfiles'
+import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
   ChatProviderId,
   ExecutionRecord,
-} from '@velaros/core/types'
-import { ChatRuntimeEvents } from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { ChatRuntimeEvents } from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
   AgentModelResolver,
   applyModelRequestPolicy,
   ModelRequestService,
-} from '@velaros/model-runtime'
+} from '@velaros-ai/model-runtime'
+import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'

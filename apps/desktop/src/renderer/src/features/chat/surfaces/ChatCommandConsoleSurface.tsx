@@ -19,14 +19,13 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
-
-import { getToolDisplayName } from '@velaros/conversation-ui'
-import { truncateLocalizedCommandOutput } from '@velaros/conversation-ui'
+import { getToolDisplayName } from '@velaros-ai/conversation-ui'
+import { truncateLocalizedCommandOutput } from '@velaros-ai/conversation-ui'
 import {
   getStatusTone,
   normalizeArgs,
-} from '@velaros/conversation-ui/tool-render/command/commandToolRender.shared'
-import { CommandToolRenderDetails } from '@velaros/conversation-ui/tool-render/command/CommandToolRenderDetails'
+} from '@velaros-ai/conversation-ui/tool-render/command/commandToolRender.shared'
+import { CommandToolRenderDetails } from '@velaros-ai/conversation-ui/tool-render/command/CommandToolRenderDetails'
 import {
   isBoolean,
   isEmpty,
@@ -35,9 +34,9 @@ import {
   isString,
   optionalWhen,
   toNullable,
-} from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
+} from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 import type {
   AppLocale,
   ChatMessage,
@@ -45,14 +44,15 @@ import type {
   ToolCallBlock,
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
+
 import type {
   WorkspaceProjectCommandOutputEvent,
   WorkspaceProjectRunCommandResult,
 } from '@velaros/ipc'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
 import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'

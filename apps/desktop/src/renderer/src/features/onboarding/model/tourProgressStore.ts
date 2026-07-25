@@ -2,7 +2,7 @@
  * 引导展示状态持久化：纯渲染层标志，走 localStorage（判例：renderer-preferences）。
  * 每个引导按 id 记录首次展示/完成/跳过与对应内容版本；重置即删记录。
  */
-import { isNumber,isObject } from '@velaros/core'
+import { isNumber,isObject } from '@velaros-ai/core'
 
 import { createLocalStorageJsonStore } from '@utils/storage'
 

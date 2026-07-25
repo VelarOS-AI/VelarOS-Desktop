@@ -8,16 +8,16 @@ import {
   useState,
 } from 'react'
 import { CaretDownIcon, CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { isEmpty, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { isEmpty, toOptional } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
 import type {
   WorkspaceProjectContentSearchMatch,
   WorkspaceProjectDirectoryEntry,
 } from '@velaros/ipc'
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'

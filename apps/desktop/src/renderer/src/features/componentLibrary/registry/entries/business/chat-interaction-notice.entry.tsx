@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'Business',
     status: 'ready',
     domain: 'Chat Conversation',
-    source: '@velaros/ui',
+    source: '@velaros-ai/ui',
     origin: 'packages/ui/src/product/display/ChatInteractionNotice',
     exampleMode: 'fixture',
     usage: '用于对话内轻量通知条（运行中、警告、错误），不含 runtime 推导逻辑。',

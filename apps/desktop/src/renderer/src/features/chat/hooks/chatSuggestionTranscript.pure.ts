@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@velaros/core/types'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 const DefaultSuggestionTranscriptMaxChars = 48_000
 

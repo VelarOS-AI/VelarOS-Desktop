@@ -1,13 +1,13 @@
 import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
+import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { isScheduledTaskSessionId } from '@velaros-ai/core/types'
+import { optionalWhen, optionalWhenLazy } from '@velaros-ai/core/utils/optionalWhen'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { app, BrowserWindow, Menu, nativeImage, screen, shell } from 'electron'
 
-import { isArray, isBlank, isEmpty,isFiniteNumber, isFunction, isNull, isObject, isPresent, isString, Log, toNullable, toOptional } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { isScheduledTaskSessionId } from '@velaros/core/types'
-import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   type AppCrewBrowserPreviewWindowIdentity,
   type AppCrewBrowserPreviewWindowRequest,

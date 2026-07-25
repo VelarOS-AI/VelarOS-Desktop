@@ -2,16 +2,15 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import electron from 'electron'
-
-import { StoragePaths } from '@velaros/core/constants/storage'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
+import { StoragePaths } from '@velaros-ai/core/constants/storage'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
   isLocalBrowserUrl,
-} from '@velaros/core/utils/BrowserAddressHelper'
+} from '@velaros-ai/core/utils/BrowserAddressHelper'
+import electron from 'electron'
 
 import { env } from '../../EnvSchema'
 
@@ -24,7 +23,7 @@ const { app } = electron
  * 执行观测账本（旁账本）分区目录名，位于 chat 存储根下、与会话账本 ledger/ **平行**
  * （storage/chat/execution-spans/<sessionId>.jsonl）。观测数据高频、可裁剪、非上下文权威，
  * 走独立分区、不挤会话账本写路径（宪章 §14「脊柱 = 会话账本 + 执行账本」）。dir 名内联于本壳层
- * 而不进 @velaros/core StoragePaths（那是簇外常量；此分区是 desktop 宿主装配决定）。
+ * 而不进 @velaros-ai/core StoragePaths（那是簇外常量；此分区是 desktop 宿主装配决定）。
  */
 const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
 

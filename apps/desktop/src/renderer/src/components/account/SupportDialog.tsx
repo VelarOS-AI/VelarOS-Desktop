@@ -1,15 +1,14 @@
 import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArrowUpIcon, RobotIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-
-import { isArray, isBoolean, isEmpty, isString, Log } from '@velaros/core'
+import { isArray, isBoolean, isEmpty, isString, Log } from '@velaros-ai/core'
 import type {
   CloudSupportChatResponse,
   UserActionCard as UserActionCardType,
   UserActionFormValue,
-} from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+} from '@velaros-ai/core/types'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import {

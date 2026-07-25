@@ -6,10 +6,9 @@
  * ChatRuntimeActionsContext 下发；挂接副作用（磁盘水合、持久化、压缩看门、网关桥接）。
  */
 import React, { useCallback, useContext, useEffect, useMemo } from 'react'
+import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
-
-import { isEmpty,isPresent, toNullable } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'

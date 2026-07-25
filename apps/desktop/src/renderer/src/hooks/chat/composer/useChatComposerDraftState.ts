@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import type { ChatInputSelectionRange } from '@velaros/conversation-ui/composer'
-import { isBlank, isEmpty,isFunction, isTrue } from '@velaros/core'
+import type { ChatInputSelectionRange } from '@velaros-ai/conversation-ui/composer'
+import { isBlank, isEmpty,isFunction, isTrue } from '@velaros-ai/core'
 import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros/core/types'
-import type { ReasoningLevel } from '@velaros/core/types/team'
+} from '@velaros-ai/core/types'
+import type { ReasoningLevel } from '@velaros-ai/core/types/team'
 
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'

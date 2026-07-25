@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react'
-
-import { ChatStreamPacer } from '@velaros/conversation-ui'
-import type { ChatStreamEvent } from '@velaros/core/types'
+import { ChatStreamPacer } from '@velaros-ai/conversation-ui'
+import type { ChatStreamEvent } from '@velaros-ai/core/types'
 
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { getReasoningAppendText } from '@hooks/chat/state/stream/chatStreamTextState'

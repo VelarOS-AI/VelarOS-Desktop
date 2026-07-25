@@ -7,24 +7,23 @@ import {
   TrashIcon,
   UploadSimpleIcon,
 } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
-import { Streamdown } from 'streamdown'
-
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
-import { isEmpty } from '@velaros/core'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Empty } from '@velaros/ui/primitives/display/Empty'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros/ui/primitives/layout/Tabs'
-import { Dialog, DialogContent, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-import { SettingsCard, SettingsSection } from '@velaros/ui/product/layout/Settings'
+} from '@velaros-ai/conversation-ui/markdown/streamdownMarkdown.config'
+import { isEmpty } from '@velaros-ai/core'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
+import { Empty } from '@velaros-ai/ui/primitives/display/Empty'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@velaros-ai/ui/primitives/layout/Tabs'
+import { Dialog, DialogContent, DialogTitle } from '@velaros-ai/ui/primitives/overlays/Dialog'
+import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
+import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
+import type { ReactElement } from 'react'
+import { Streamdown } from 'streamdown'
 
 import type {
   InstalledSkillCardViewModel,

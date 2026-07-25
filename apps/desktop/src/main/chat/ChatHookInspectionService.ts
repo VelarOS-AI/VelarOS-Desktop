@@ -4,15 +4,15 @@ import {
   type PromptAuditRecord,
   readPromptAuditFile,
   readSpanLedgerFile,
-} from '@velaros/agent-runtime'
-import { isEmpty, Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/agent-runtime'
+import { isEmpty, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatFolderRegistrySnapshot,
   ChatSessionStateDiskEntry,
   VelarHookListSessionsCommand,
   VelarHookListSessionsData,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { storagePathService } from '../storage/core/PathService'

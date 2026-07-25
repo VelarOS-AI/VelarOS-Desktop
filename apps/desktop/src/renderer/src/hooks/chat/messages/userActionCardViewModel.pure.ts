@@ -5,10 +5,10 @@ import type {
   UserActionCardTimeoutHandlers,
   UserActionEntry,
   UserActionResolution,
-} from '@velaros/conversation-ui'
-import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros/conversation-ui'
-import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros/core'
-import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@velaros/core/constants/promptFeatures'
+} from '@velaros-ai/conversation-ui'
+import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/conversation-ui'
+import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
+import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
@@ -19,7 +19,7 @@ import type {
   UserActionFormField,
   UserActionFormFieldType,
   UserActionFormValue,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { isActionCompleted } from '@utils/chat/userActionCard.utils'
 import type { MessageKey, TranslateParams } from '@/i18n'

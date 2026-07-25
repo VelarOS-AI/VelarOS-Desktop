@@ -1,15 +1,15 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-import { isEmpty,isPresent, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
   SystemProcessInfo,
-} from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { parseOpenPortEntries, type RawPortEntry } from '@velaros/core/utils/SystemProcessParsers'
+} from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { parseOpenPortEntries, type RawPortEntry } from '@velaros-ai/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

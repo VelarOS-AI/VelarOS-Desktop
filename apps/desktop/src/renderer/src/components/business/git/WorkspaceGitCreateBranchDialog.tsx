@@ -1,11 +1,10 @@
+import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Label } from '@velaros-ai/ui/primitives/display/Label'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@velaros-ai/ui/primitives/overlays/Dialog'
 import type { ReactElement } from 'react'
-
-import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Label } from '@velaros/ui/primitives/display/Label'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useI18n } from '@/i18n'
 

@@ -1,6 +1,5 @@
 import { type ReactElement, useState } from 'react'
-
-import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import { useI18n } from '@/i18n'
 import { CloudSignInForm } from '@/runtime/account/CloudSignInForm'

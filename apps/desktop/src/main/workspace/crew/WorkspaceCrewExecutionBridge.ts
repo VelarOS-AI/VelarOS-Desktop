@@ -2,7 +2,7 @@ import type {
   WorkspaceEnvelope,
   WorkspaceEnvelopeResult,
   WorkspaceInstance,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 
 interface WorkspaceCrewDelegateExecutionInput {
   envelope: WorkspaceEnvelope

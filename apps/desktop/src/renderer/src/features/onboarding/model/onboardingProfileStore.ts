@@ -1,5 +1,5 @@
-import { isArray, isNumber,isObject, isString } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isArray, isNumber,isObject, isString } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import { createLocalStorageJsonStore } from '@utils/storage'
 

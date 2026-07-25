@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react'
-
-import { AppError,isBlank } from '@velaros/core'
-import { getModelProviderManifest, getResolvedProviderModel } from '@velaros/core/constants/chat'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros/core/types'
+import { AppError,isBlank } from '@velaros-ai/core'
+import { getModelProviderManifest, getResolvedProviderModel } from '@velaros-ai/core/constants/chat'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/core/types'
 
 import { useStableGlobalMessageWithProvidedT } from '@hooks/useStableMessaging'
 import {

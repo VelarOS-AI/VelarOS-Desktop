@@ -1,6 +1,6 @@
-import { isBlank, isString, isTrue, Log } from '@velaros/core'
-import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
-import { AppError } from '@velaros/core/error'
+import { isBlank, isString, isTrue, Log } from '@velaros-ai/core'
+import { isAppResourcePluginId } from '@velaros-ai/core/constants/appResourcePlugins'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AppResourcePluginCatalog,
   BrowserPageNavigationResult,
@@ -87,7 +87,8 @@ import type {
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
   WorkspaceReadFileResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+
 import { IpcChannel } from '@velaros/ipc'
 
 import { getCliConnectorService } from '../agent/connectors/cli'

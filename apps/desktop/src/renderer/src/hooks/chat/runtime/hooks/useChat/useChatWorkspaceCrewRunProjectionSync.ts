@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
-
-import { isBlank, isEmpty, isNonBlankString } from '@velaros/core'
+import { isBlank, isEmpty, isNonBlankString } from '@velaros-ai/core'
 
 import { getWorkspaceCrewDebugSnapshot } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 import { applyWorkspaceCrewDebugSnapshotToSession } from '@hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'

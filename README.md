@@ -47,7 +47,7 @@ AI 应用提供可复用的执行、能力、记忆、权限、上下文、状�
 
 ## CLI 入口
 
-正式命令行门面由 `@velaros/cli` 提供，入口为 `velaros`。它统一路由：
+正式命令行门面由 `@velaros-ai/cli` 提供，入口为 `velaros`。它统一路由：
 
 ```bash
 velaros help

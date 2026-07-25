@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
+import { toOptional } from '@velaros-ai/core'
+import { isAppResourcePluginId } from '@velaros-ai/core/constants/appResourcePlugins'
+import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 
-import { toOptional } from '@velaros/core'
-import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
-import { AppError } from '@velaros/core/error'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'

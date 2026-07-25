@@ -1,4 +1,4 @@
-import { toNullable } from '@velaros/core'
+import { toNullable } from '@velaros-ai/core'
 
 /**
  * 桌面窗口身份（纯逻辑半边，不依赖 Electron）。

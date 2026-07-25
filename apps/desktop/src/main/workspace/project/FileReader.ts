@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
+
 import type { WorkspaceProjectReadFileRequest, WorkspaceProjectReadFileResult } from '@velaros/ipc'
 
 import type { PathResolver, ResolvedPath } from './PathResolver'

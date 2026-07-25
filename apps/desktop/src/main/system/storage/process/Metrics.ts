@@ -2,10 +2,10 @@ import { execFile } from 'node:child_process'
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { promisify } from 'node:util'
 
-import { isPresent,Log, toNullable } from '@velaros/core'
-import type { SystemMetricLevel, SystemMetricsSnapshot } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros/core/utils/SystemProcessParsers'
+import { isPresent,Log, toNullable } from '@velaros-ai/core'
+import type { SystemMetricLevel, SystemMetricsSnapshot } from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros-ai/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

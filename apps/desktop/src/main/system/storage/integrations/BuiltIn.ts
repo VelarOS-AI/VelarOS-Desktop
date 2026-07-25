@@ -2,10 +2,8 @@ import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
 
-import { shell } from 'electron'
-
-import { optionalWhenLazy } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { optionalWhenLazy } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemIntegrationDescriptor,
   SystemOpenApplicationOptions,
@@ -13,8 +11,9 @@ import type {
   SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemRevealPathResult,
-} from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+} from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { shell } from 'electron'
 
 import {
   getSystemDefaultEditorDefinition,

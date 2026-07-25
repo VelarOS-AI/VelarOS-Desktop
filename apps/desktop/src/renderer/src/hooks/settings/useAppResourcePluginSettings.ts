@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import { isFiniteNumber, toNullable } from '@velaros/core'
+import { isFiniteNumber, toNullable } from '@velaros-ai/core'
 import type {
   AppResourcePluginCatalog,
   AppResourcePluginId,
   AppResourcePluginRecord,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'

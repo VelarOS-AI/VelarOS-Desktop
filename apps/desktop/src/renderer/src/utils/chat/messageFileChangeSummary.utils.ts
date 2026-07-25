@@ -1,15 +1,15 @@
 import type {
   SystemFileChangePreviewResult,
   WorkspaceCheckpointFileDiff,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 export {
   buildInlineWriteFileChangePreview,
   extractMessageFileChangeDescriptors,
   type MessageFileChangeDescriptor,
-} from '@velaros/core/utils/messageFileChanges'
+} from '@velaros-ai/core/utils/messageFileChanges'
 
-import { buildFileDiffSummary, type FileDiffSummary } from '@velaros/conversation-ui'
-import { isEmpty,isFalse, isUndefined, toNullable } from '@velaros/core'
+import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/conversation-ui'
+import { isEmpty,isFalse, isUndefined, toNullable } from '@velaros-ai/core'
 
 export interface MessageFileChangeSummaryEntry {
   key: string

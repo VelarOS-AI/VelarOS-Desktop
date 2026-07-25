@@ -19,15 +19,14 @@ import {
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
 } from '@phosphor-icons/react'
-
-import { isEmpty, optionalWhen,toNullable } from '@velaros/core'
-import { type WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { MarqueeText } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { isEmpty, optionalWhen,toNullable } from '@velaros-ai/core'
+import { type WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { MarqueeText } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import {
   Dialog,
   DialogContent,
@@ -35,7 +34,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
+} from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import {
   getWorkspaceSpaceDescriptor,

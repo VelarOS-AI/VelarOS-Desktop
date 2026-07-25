@@ -1,6 +1,5 @@
 import { type CSSProperties, type MutableRefObject,useRef, useState } from 'react'
-
-import { isPresent } from '@velaros/core'
+import { isPresent } from '@velaros-ai/core'
 
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 

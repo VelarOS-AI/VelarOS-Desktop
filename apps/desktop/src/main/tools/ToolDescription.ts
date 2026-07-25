@@ -3,7 +3,7 @@ import type {
   StructuredToolDescriptionParts,
   StructuredToolDescriptionSpec,
   ToolDescriptionDetail,
-} from '@velaros/core/utils/ToolDescription'
+} from '@velaros-ai/core/utils/ToolDescription'
 import {
   compactStructuredParameterDescription,
   compactStructuredToolDescription,
@@ -14,7 +14,7 @@ import {
   renderToolDescription,
   structureToolDescriptionForModel,
   structureToolDescriptionsForCategory,
-} from '@velaros/core/utils/ToolDescription'
+} from '@velaros-ai/core/utils/ToolDescription'
 
 export type {
   StructuredParameterDescriptionSpec,

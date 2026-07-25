@@ -1,6 +1,6 @@
-import { toNullable } from '@velaros/core'
-import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
-import type { AppLocale, UserActionCardResult } from '@velaros/core/types'
+import { toNullable } from '@velaros-ai/core'
+import { hasHtmlArtifactPromptFeature } from '@velaros-ai/core/constants/promptFeatures'
+import type { AppLocale, UserActionCardResult } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'

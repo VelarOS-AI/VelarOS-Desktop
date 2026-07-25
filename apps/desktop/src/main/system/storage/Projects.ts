@@ -1,11 +1,11 @@
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 
-import { isEmpty,isPresent, toNullable } from '@velaros/core'
+import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
 import {
   shouldSkipProjectDiscoveryDirectory,
   WorkspaceHiddenDirectoryAllowlist,
-} from '@velaros/core/constants/workspaceVisibility'
+} from '@velaros-ai/core/constants/workspaceVisibility'
 
 // 默认扫描深度和数量要保守，避免从 home 目录开始时遍历过多内容。
 const DEFAULT_MAX_DEPTH = 5

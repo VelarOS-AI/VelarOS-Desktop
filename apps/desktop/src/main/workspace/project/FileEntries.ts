@@ -1,7 +1,8 @@
 import { opendir, realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
-import { shouldSkipWorkspaceToolDirectory } from '@velaros/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/core/constants/workspaceVisibility'
+
 import type { WorkspaceProjectDirectoryEntry } from '@velaros/ipc'
 
 import type { PathResolver } from './PathResolver'

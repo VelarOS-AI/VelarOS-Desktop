@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { Log } from '@velaros/core'
+import { Log } from '@velaros-ai/core'
 
 const SourceCacheMaxItems = 300
 const SourceCacheTtlMs = 6 * 60 * 60 * 1000

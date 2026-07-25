@@ -1,4 +1,4 @@
-import type { StreamStatePayload } from '@velaros/core/types'
+import type { StreamStatePayload } from '@velaros-ai/core/types'
 
 import type { ChatSession } from '@hooks/chat'
 

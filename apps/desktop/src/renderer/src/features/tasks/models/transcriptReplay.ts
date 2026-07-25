@@ -5,8 +5,8 @@
  * （ChatTranscript / MessageBubble / AssistantMessageSegments / MessageToolActivity）消费的
  * {@link ChatMessage} 形态，从而复用聊天回放而不重建渲染器。全部纯函数，便于单测。
  */
-import { isBlank, isEmpty,isPresent, isString, optionalWhen } from '@velaros/core'
-import type { ChatMessage, ContentBlock, ScheduledTaskRunTranscript } from '@velaros/core/types'
+import { isBlank, isEmpty,isPresent, isString, optionalWhen } from '@velaros-ai/core'
+import type { ChatMessage, ContentBlock, ScheduledTaskRunTranscript } from '@velaros-ai/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 

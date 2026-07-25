@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import { isEmpty, Log, toNullable } from '@velaros/core'
+import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import {
   isProjectWorkspaceRootSource,
   WorkspaceRootSource,
-} from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
   SystemOverview,
@@ -30,7 +30,7 @@ import type {
   WorkspaceGitRemoteAction,
   WorkspaceGitRemoteActionOptions,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ConfigService } from '../../config/Service'
 import { storagePathExistsSync } from '../../storage/core/FileSystem'

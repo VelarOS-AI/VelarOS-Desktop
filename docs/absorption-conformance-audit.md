@@ -26,7 +26,7 @@
 **问题**：两条传输语义完全不同的通路（进程内 webview vs 进程外 CDP）共享一个对象、靠 external-session 运行时分支区分，等于把“传输实现”铺满整个类体。每个方法都要记得“先取 external，再 fallback session”，漏一处就是一个静默 bug；后续任何一条通路的演进都要在 5400 行里穿行。
 
 **建议（架构调整）**：
-1. 把 `BrowserPageDriver` 抽象抬成**唯一对外契约**，让 `ElectronBrowserRuntime` 退化为“按 sessionId 取一个 driver 然后调用”的薄编排层 —— webview 与 external 各自实现 driver，runtime 不再 if/else。`BrowserPageDriver` 接口已存在（[BrowserPageDriver.ts](../packages/browser-core/src/BrowserPageDriver.ts)，随批 3 抽入 `@velaros/browser-core`），webview 侧也已有 `ElectronWebContentsBrowserPageDriver`（`@velaros/browser-runtime`），缺的是把 runtime 里的外部 session 分支收敛到 driver 多态。
+1. 把 `BrowserPageDriver` 抽象抬成**唯一对外契约**，让 `ElectronBrowserRuntime` 退化为“按 sessionId 取一个 driver 然后调用”的薄编排层 —— webview 与 external 各自实现 driver，runtime 不再 if/else。`BrowserPageDriver` 接口已存在（[BrowserPageDriver.ts](../packages/browser-core/src/BrowserPageDriver.ts)，随批 3 抽入 `@velaros-ai/browser-core`），webview 侧也已有 `ElectronWebContentsBrowserPageDriver`（`@velaros-ai/browser-runtime`），缺的是把 runtime 里的外部 session 分支收敛到 driver 多态。
 2. 重命名 runtime（如 `BrowserSessionRuntime`）并同步更新 [architecture-map.md](./architecture-map.md) 职责表。
 3. 把“webview 通路 vs external 通路二选一、不得共存于同一方法”写成 arch-guard / 源级防回潮测试，防止再长回分支。
 

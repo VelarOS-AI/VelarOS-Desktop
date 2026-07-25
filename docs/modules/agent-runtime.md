@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
+> 包位置提醒：`@velaros-ai/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
 > `packages/agent-runtime/**` 路径均指该仓内结构，本仓 `packages/` 下已不含其源码。
 
 - Main 宿主装配：`apps/desktop/src/main/agent/**`
@@ -86,7 +86,7 @@ ExecutionService / SubAgentDispatcher
 - **目标模式生命周期**：目标模式不再只是 prompt 文案或墙钟放宽。模型必须通过 `get_goal` / `create_goal` / `update_goal` 维护当前 session 的活动目标；目标存入 active-context 的 session requirement artifact（`metadata.goal=true`），因此能随 active context 注入与历史压缩保留。`update_goal({status:"complete"})` 成功或阻塞审计达标后的 `update_goal({status:"blocked"})` 成功后，Solo 收尾门才允许本次执行进入 completed。若目标缺失或仍是 active，`SoloFinishingGate` 注入内部 follow-up 并继续下一轮。
 - **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式会启用上述目标生命周期门，并放宽墙钟，但不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
 - **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
-- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `GoalExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros/core/constants/subAgent`。
+- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `GoalExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros-ai/core/constants/subAgent`。
 
 ### 连接重试策略
 
@@ -174,6 +174,6 @@ ExecutionService / SubAgentDispatcher
 - prompt、role、tool visibility 相互影响，新增工具要同步角色白名单和分类映射。
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 调连接重试参数后必须同步 `AgentTurnHelper.test.ts` 的范围断言；指数退避+jitter 下硬期定值会随机假阳。
-- 如果验证结果和实际运行表现不一致，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros/agent-runtime` 等指向 `packages/*/src/index.ts`，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
+- 如果验证结果和实际运行表现不一致，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros-ai/agent-runtime` 等指向 `packages/*/src/index.ts`，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
 - 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口或命令间检查会重新引入“取消后当前命令继续烧”的问题。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。

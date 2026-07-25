@@ -1,4 +1,4 @@
-import { SkillMarketClient } from '@velaros/agent-runtime'
+import { SkillMarketClient } from '@velaros-ai/agent-runtime'
 
 import { customAgentFileStore } from '../../agent/custom-agents/CustomAgentFileStore'
 import { CustomAgentMarketClient } from '../../agent/custom-agents/CustomAgentMarketClient'

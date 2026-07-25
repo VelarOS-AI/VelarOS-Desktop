@@ -6,23 +6,22 @@
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
-
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import type {
   ChatConversationPaneProps,
   ConversationView,
-} from '@velaros/conversation-ui'
-import { ChatToolRenderCapabilitiesProvider } from '@velaros/conversation-ui'
-import { ChatThinkingVisibilityProvider } from '@velaros/conversation-ui'
-import { ChatComposer, type ChatComposerControl } from '@velaros/conversation-ui/composer'
-import { optionalWhen } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+} from '@velaros-ai/conversation-ui'
+import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/conversation-ui'
+import { ChatThinkingVisibilityProvider } from '@velaros-ai/conversation-ui'
+import { ChatComposer, type ChatComposerControl } from '@velaros-ai/conversation-ui/composer'
+import { optionalWhen } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatSuggestionItem,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'

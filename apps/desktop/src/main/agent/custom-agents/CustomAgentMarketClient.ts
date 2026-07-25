@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
-import { isArray } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
-import type { CustomAgentMarketCatalog, CustomAgentMarketEntry } from '@velaros/core/types'
-import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
+import { isArray } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
+import type { CustomAgentMarketCatalog, CustomAgentMarketEntry } from '@velaros-ai/core/types'
+import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type { CustomAgentFileStore } from './CustomAgentFileStore'
 

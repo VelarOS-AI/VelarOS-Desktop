@@ -4,7 +4,7 @@
  * 这是 S4 编排器落地前的过渡实现——盘活「二次激活、每次不同」的体验骨架；
  * 编排器上线后由 AI 结合用户记忆/未用过的功能生成条目，本池退役为兜底。
  */
-import { toNullable } from '@velaros/core'
+import { toNullable } from '@velaros-ai/core'
 
 import type { MessageKey } from '@/i18n'
 

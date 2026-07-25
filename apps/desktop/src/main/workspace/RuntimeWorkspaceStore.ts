@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { isBlank, isNonBlankString,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { isBlank, isNonBlankString,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 
 import { shellEnvService } from '../storage/core/ShellEnv'
 

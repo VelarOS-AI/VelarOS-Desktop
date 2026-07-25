@@ -1,4 +1,4 @@
-import { isEmpty,isPresent, toNullable } from '@velaros/core'
+import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskRecord,
@@ -9,8 +9,8 @@ import type {
   SystemProcessProjectAssociation,
   SystemRecentProjectEntry,
   WorkspaceGitStatusResult,
-} from '@velaros/core/types'
-import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
+} from '@velaros-ai/core/types'
+import { isPathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
 
 /** 创建最近项目条目时需要的系统信号。 */
 interface CreateSystemRecentProjectEntryInput {

@@ -11,17 +11,16 @@ import {
   PlayIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { isEmpty } from '@velaros/core'
+import { isEmpty } from '@velaros-ai/core'
 import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
-} from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
+} from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { CopyButton } from '@velaros-ai/ui/product/buttons/CopyButton'
 
 import {
   BrowserWorkspaceArtifactKindLabelKeys,

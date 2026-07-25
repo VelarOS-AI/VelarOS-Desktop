@@ -1,12 +1,12 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { dirname, extname } from 'node:path'
 
+import { isBigInt, isFunction, isNotNull, isObject, isSymbol } from '@velaros-ai/core'
+import type { LogLevel, LogRecord, LogTransport } from '@velaros-ai/core/logger'
+import type { BackendLogNotificationEvent } from '@velaros-ai/core/types'
+import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
 import { BrowserWindow } from 'electron'
 
-import { isBigInt, isFunction, isNotNull, isObject, isSymbol } from '@velaros/core'
-import type { LogLevel, LogRecord, LogTransport } from '@velaros/core/logger'
-import type { BackendLogNotificationEvent } from '@velaros/core/types'
-import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 import { IpcChannel } from '@velaros/ipc'
 
 import { typedIpc } from '../ipc/TypedIpc'

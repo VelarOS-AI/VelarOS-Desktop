@@ -3,13 +3,13 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemLocalSpeechTranscriptionRequest,
   SystemLocalSpeechTranscriptionResult,
-} from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import {
   whisperRuntimeResolver,

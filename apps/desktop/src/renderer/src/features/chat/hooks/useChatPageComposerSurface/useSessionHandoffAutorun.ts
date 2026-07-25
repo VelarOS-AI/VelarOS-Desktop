@@ -11,8 +11,7 @@
  * 提交失败（会话尚未就绪等）自动回退为回填，避免简报丢失。
  */
 import { useEffect, useRef } from 'react'
-
-import { Log } from '@velaros/core'
+import { Log } from '@velaros-ai/core'
 
 import {
   SessionHandoffSeedWrittenEventName,

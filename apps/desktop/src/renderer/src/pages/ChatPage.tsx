@@ -5,11 +5,10 @@
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
-
-import type { ChatInputSkillOption } from '@velaros/conversation-ui/composer'
-import { last, Log, optionalWhenLazy, toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
+import type { ChatInputSkillOption } from '@velaros-ai/conversation-ui/composer'
+import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { useMemoizedFn } from '@hooks/generic'

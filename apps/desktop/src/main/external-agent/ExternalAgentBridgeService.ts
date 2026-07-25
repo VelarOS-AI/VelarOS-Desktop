@@ -1,10 +1,8 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 
-import { type RawData, WebSocket, WebSocketServer } from 'ws'
-
-import { isNonBlankString, isNumber, isPlainObject, isPresent, isString, Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isNonBlankString, isNumber, isPlainObject, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ExternalAgentBridgeAppEdition,
   ExternalAgentBridgeBinding,
@@ -21,14 +19,15 @@ import type {
   WebWireToolCallEnvelope,
   WebWireToolCatalogSnapshot,
   WebWireToolResultEnvelope,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   createWebConversationBinding,
   normalizeWebConversationProviderCapabilities,
   normalizeWebConversationProviderSnapshot,
   WebConversationProtocolVersion,
-} from '@velaros/core/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { type RawData, WebSocket, WebSocketServer } from 'ws'
 
 import type {
   ExternalAgentBridgeCredential,

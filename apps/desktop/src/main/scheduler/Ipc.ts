@@ -13,7 +13,8 @@ import type {
   ScheduledTaskRun,
   ScheduledTaskRunTranscript,
   ScheduledTaskUpdateInput,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'

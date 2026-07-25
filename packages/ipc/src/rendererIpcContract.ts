@@ -1,5 +1,5 @@
-import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
-import type { Result } from '@velaros/core/result'
+import type { AppConfigMap, ConfigKeyValue } from '@velaros-ai/core/constants/config'
+import type { Result } from '@velaros-ai/core/result'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -210,7 +210,7 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
   WorkspaceReadFileResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type {
   AppCrewBrowserPreviewWindowIdentity,

@@ -1,16 +1,16 @@
 import { readFile, rm } from 'node:fs/promises'
 
-import { isNonBlankString, isNumber, isObject, isPlainObject, isString, isUndefined, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isNonBlankString, isNumber, isObject, isPlainObject, isString, isUndefined, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ExternalAgentBridgeAppEdition,
   ExternalAgentBridgeBinding,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   normalizeWebConversationProviderCapabilities,
   normalizeWebConversationProviderSnapshot,
-} from '@velaros/core/types'
-import { writeFileAtomically } from '@velaros/core/utils/FilePersistence'
+} from '@velaros-ai/core/types'
+import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
 import { storagePathService } from '../core/PathService'
 import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'

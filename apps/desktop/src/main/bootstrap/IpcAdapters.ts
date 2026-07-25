@@ -1,4 +1,4 @@
-import { getSystemSkillCatalog } from '@velaros/agent-runtime'
+import { getSystemSkillCatalog } from '@velaros-ai/agent-runtime'
 
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'

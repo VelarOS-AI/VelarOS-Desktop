@@ -1,4 +1,4 @@
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 /**
  * 环境回合上下文「可见写入」变更广播器：按会话防抖合并 append 通知，

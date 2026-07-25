@@ -1,4 +1,4 @@
-import { isArray, isObject, toNullable } from '@velaros/core'
+import { isArray, isObject, toNullable } from '@velaros-ai/core'
 
 import type {
   CrewDebugAgentRunRecord,

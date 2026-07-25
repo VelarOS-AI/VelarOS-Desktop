@@ -1,26 +1,26 @@
-import { isArray, isBlank, isEmpty, isObject, isPresent, isString, Log, optionalWhen, optionalWhenLazy } from '@velaros/core'
+import { isArray, isBlank, isEmpty, isObject, isPresent, isString, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import {
   getModelProviderManifest,
   getProviderModelLabel,
   type ModelProviderValidationKind,
   resolveChatBaseURL,
   resolveModelContextWindow,
-} from '@velaros/core/constants/chat'
-import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/chat'
+import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros-ai/core/constants/localModelEnv'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ProviderModelCatalogEntry,
   ValidateProviderRuntimeRequest,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   filterEmbeddingModelCandidates,
   resolveDefaultEmbeddingModelForProvider,
-} from '@velaros/core/utils/EmbeddingModelSelection'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { modelAdapterRegistry, providerScriptRegistry } from '@velaros/model-runtime'
+} from '@velaros-ai/core/utils/EmbeddingModelSelection'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { modelAdapterRegistry, providerScriptRegistry } from '@velaros-ai/model-runtime'
 
 interface ModelServiceOptions {
   websiteOrigin: string

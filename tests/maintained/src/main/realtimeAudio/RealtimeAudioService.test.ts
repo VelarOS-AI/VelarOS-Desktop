@@ -8,7 +8,7 @@ import type {
   RealtimeAudioClientSecret,
   SystemDirectRealtimeAudioProviderId,
   SystemRealtimeAudioConfig,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../apps/desktop/src/main/config/Normalizer'
 import { ConfigService } from '../../../../../apps/desktop/src/main/config/Service'
@@ -18,7 +18,7 @@ import {
 } from '../../../../../apps/desktop/src/main/realtimeAudio/Service'
 import type { SecureStorageAdapter } from '../../../../../apps/desktop/src/main/storage/core/SecureStorage'
 import { RealtimeAudioCredentialStore } from '../../../../../apps/desktop/src/main/storage/speech/RealtimeAudioCredentialStore'
-import { isBlank } from '@velaros/core'
+import { isBlank } from '@velaros-ai/core'
 
 class MemoryConfigStore {
   public value: ConfigStoreShape

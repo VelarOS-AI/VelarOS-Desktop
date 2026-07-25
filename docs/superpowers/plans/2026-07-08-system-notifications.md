@@ -25,7 +25,7 @@
 
 ```ts
 import { test, expect } from 'bun:test'
-import { DefaultSystemConfig } from '@velaros/core/constants/config'
+import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
 import { ConfigNormalizer } from '../../main/config/Normalizer'
 
 test('system notifications default to enabled', () => {

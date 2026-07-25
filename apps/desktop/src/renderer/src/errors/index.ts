@@ -1,4 +1,4 @@
-import { AppError, type ErrorContext } from '@velaros/core/error'
+import { AppError, type ErrorContext } from '@velaros-ai/core/error'
 
 /** 渲染进程统一错误类型，默认归类为 Renderer。 */
 class RendererAppError extends AppError {

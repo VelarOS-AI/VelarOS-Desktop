@@ -1,6 +1,6 @@
-import { isEmpty, isString, Log, optionalWhen } from '@velaros/core'
-import type { LogRecord } from '@velaros/core/logger'
-import { createCallbackTransport } from '@velaros/core/logger'
+import { isEmpty, isString, Log, optionalWhen } from '@velaros-ai/core'
+import type { LogRecord } from '@velaros-ai/core/logger'
+import { createCallbackTransport } from '@velaros-ai/core/logger'
 
 export interface DebugLogPanelRecord {
   id: string

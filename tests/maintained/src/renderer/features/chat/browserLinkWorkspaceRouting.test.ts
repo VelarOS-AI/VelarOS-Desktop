@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import {
   createFreshFolder,

@@ -3,9 +3,9 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { branchTimelineKey as branchTimelineKeyOf, DEFAULT_ACTIVE_BRANCH_ID, isArray, isBlank, isEmpty, isNumber,isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros/core'
-import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros/core/constants/chatStorage'
-import { StoragePaths } from '@velaros/core/constants/storage'
+import { branchTimelineKey as branchTimelineKeyOf, DEFAULT_ACTIVE_BRANCH_ID, isArray, isBlank, isEmpty, isNumber,isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros-ai/core'
+import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros-ai/core/constants/chatStorage'
+import { StoragePaths } from '@velaros-ai/core/constants/storage'
 import type {
   ChatContextEvidenceRecord,
   ChatLoadOlderMessagesResponse,
@@ -15,12 +15,12 @@ import type {
   ChatSessionStateSaveSnapshot,
   ChatSessionStateTimelineSnapshot,
   ChatStartupSessionStateResponse,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
-} from '@velaros/core/utils/FilePersistence'
-import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
+} from '@velaros-ai/core/utils/FilePersistence'
+import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../core/PathService'
 

@@ -4,13 +4,13 @@ import { test } from 'node:test'
 
 import type electron from 'electron'
 
-// browser 簇拆仓(2026-07-24 B2)后经 file: 安装的包门面导入,不再走仓内 src 深路径。
-import type { BrowserPermissionRequestHandler } from '@velaros/browser-runtime'
+// browser 簇独立发布后经 registry 安装的包门面导入，不再走其它仓的 src 深路径。
+import type { BrowserPermissionRequestHandler } from '@velaros-ai/browser-runtime'
 import {
   BrowserDiagnosticsRecorder,
   BrowserPageWaiter,
   BrowserSessionManager,
-} from '@velaros/browser-runtime'
+} from '@velaros-ai/browser-runtime'
 
 class FakeElectronSession extends EventEmitter {}
 

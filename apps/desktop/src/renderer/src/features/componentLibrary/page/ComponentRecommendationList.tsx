@@ -1,6 +1,5 @@
 import { memo, type ReactElement } from 'react'
-
-import { List } from '@velaros/ui/primitives/layout/List'
+import { List } from '@velaros-ai/ui/primitives/layout/List'
 
 import type { ComponentLibraryRecommendation } from '../models/componentLibraryTypes'
 

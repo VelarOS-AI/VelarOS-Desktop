@@ -1,7 +1,6 @@
+import { isString } from '@velaros-ai/core'
+import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement, RefObject } from 'react'
-
-import { isString } from '@velaros/core'
-import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
   AppResourcePluginMarketplacePanel,

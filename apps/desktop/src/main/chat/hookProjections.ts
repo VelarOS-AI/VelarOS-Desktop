@@ -1,6 +1,5 @@
+import { isArray, isEmpty, isNonBlankString, isPlainObject, isPresent, isString } from '@velaros-ai/core'
 import { z } from 'zod'
-
-import { isArray, isEmpty, isNonBlankString, isPlainObject, isPresent, isString } from '@velaros/core'
 
 /**
  * hook 检视域的会话磁盘记录边界解析与投影（纯函数半边，不依赖 Electron/存储）。

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-
-import { Result } from '@velaros/core/result'
-import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros/core/types'
+import { Result } from '@velaros-ai/core/result'
+import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros-ai/core/types'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 

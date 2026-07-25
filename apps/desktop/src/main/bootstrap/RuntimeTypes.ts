@@ -6,13 +6,13 @@ import type {
   SkillFileStore,
   SkillMarketClient,
   WriteLeaseCoordinator,
-} from '@velaros/agent-runtime'
-import type { ExecutionService } from '@velaros/agent-runtime'
-import type { SoloExecutionService } from '@velaros/agent-runtime'
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import type { KnowledgeDomain, KnowledgeVectors } from '@velaros/knowledge'
-import type { MemoryDomain } from '@velaros/memory'
-import type { MemoryService } from '@velaros/memory-adapter-kernel'
+} from '@velaros-ai/agent-runtime'
+import type { ExecutionService } from '@velaros-ai/agent-runtime'
+import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import type { KnowledgeDomain, KnowledgeVectors } from '@velaros-ai/knowledge'
+import type { MemoryDomain } from '@velaros-ai/memory'
+import type { MemoryService } from '@velaros-ai/memory-adapter-kernel'
 
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'

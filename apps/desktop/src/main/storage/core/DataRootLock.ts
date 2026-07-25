@@ -1,10 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { isNumber, isString, stringifyPretty } from '@velaros-ai/core'
+import { logRuntime } from '@velaros-ai/core/logger'
 import { app } from 'electron'
-
-import { isNumber, isString, stringifyPretty } from '@velaros/core'
-import { logRuntime } from '@velaros/core/logger'
 
 import { storagePathService } from './PathService'
 

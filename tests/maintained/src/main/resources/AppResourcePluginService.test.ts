@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { AppResourcePluginIdList } from '@velaros/core/constants/appResourcePlugins'
+import { AppResourcePluginIdList } from '@velaros-ai/core/constants/appResourcePlugins'
 import { AppResourcePluginService } from '../../../../../apps/desktop/src/main/resources/AppResourcePluginService'
 
 const missingResolver = { resolve: () => null }

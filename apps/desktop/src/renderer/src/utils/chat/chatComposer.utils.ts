@@ -1,13 +1,12 @@
 import { readStringScalar } from '@utils'
-
-import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros/core'
+import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros-ai/core'
 import type {
   AppLocale,
   ChatAttachmentMeta,
   ChatMessage,
   SerializedImageAttachment,
   SerializedMessage,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'

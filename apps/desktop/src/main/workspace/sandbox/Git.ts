@@ -1,7 +1,6 @@
+import { isObject, Log,truncate } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { execa } from 'execa'
-
-import { isObject, Log,truncate } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
 
 import { shellEnvService } from '../../storage/core/ShellEnv'
 

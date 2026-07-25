@@ -1,4 +1,4 @@
-import { isEmpty,Log } from '@velaros/core'
+import { isEmpty,Log } from '@velaros-ai/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {

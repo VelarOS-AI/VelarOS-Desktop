@@ -1,7 +1,6 @@
 import { type ReactElement, useState } from 'react'
-
-import { toNullable } from '@velaros/core'
-import type { BrowserElementSelection } from '@velaros/core/types'
+import { toNullable } from '@velaros-ai/core'
+import type { BrowserElementSelection } from '@velaros-ai/core/types'
 
 import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
 import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'

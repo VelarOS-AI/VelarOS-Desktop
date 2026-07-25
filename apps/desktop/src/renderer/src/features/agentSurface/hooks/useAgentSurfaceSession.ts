@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
-
-import { isEmpty, toNullable } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
+import { isEmpty, toNullable } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros-ai/core/types'
 
 import { type useChat } from '@hooks/chat'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'

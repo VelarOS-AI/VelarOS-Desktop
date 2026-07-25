@@ -10,7 +10,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui/i18n/UiLocalizationProvider',
+    source: '@velaros-ai/ui/i18n/UiLocalizationProvider',
     usage:
       'Wrap the application UI with one locale message contract so shared primitives expose consistent labels, placeholders and accessibility text.',
     avoid:

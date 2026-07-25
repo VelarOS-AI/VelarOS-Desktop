@@ -313,7 +313,7 @@ function checkRendererIpcBindings(report) {
     for (const specifier of extractImports(source)) {
       if (specifier.startsWith('@shared/')) {
         preloadSection.add(
-          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros/core or app-private IPC from @velaros/ipc.`
+          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros-ai/core or app-private IPC from @velaros/ipc.`
         )
       }
     }

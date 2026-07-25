@@ -1,4 +1,4 @@
-import { isString } from '@velaros/core'
+import { isString } from '@velaros-ai/core'
 
 export const DEFAULT_PRIMARY_COLOR = '#333366'
 

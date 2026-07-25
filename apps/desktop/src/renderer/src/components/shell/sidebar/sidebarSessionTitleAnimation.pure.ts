@@ -1,4 +1,4 @@
-import { isEmpty } from '@velaros/core'
+import { isEmpty } from '@velaros-ai/core'
 export type SidebarSessionTitleAnimationPhase = 'clear' | 'type' | 'done'
 
 export interface SidebarSessionTitleAnimationFrame {

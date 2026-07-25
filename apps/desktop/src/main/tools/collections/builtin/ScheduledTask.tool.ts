@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
-import { z } from 'zod'
-
-import { isEmpty, isPresent } from '@velaros/core'
+import { isEmpty, isPresent } from '@velaros-ai/core'
 import {
   ReasoningLevelValues,
   WorkspaceSpaceKindValues,
-} from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
   ReasoningLevel,
@@ -15,7 +13,8 @@ import type {
   ScheduledTaskProposal,
   ScheduledTaskRun,
   ScheduledTaskSchedule,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'

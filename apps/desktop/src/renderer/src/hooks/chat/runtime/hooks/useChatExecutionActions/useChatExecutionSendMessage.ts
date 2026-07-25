@@ -1,12 +1,12 @@
-import { first,isBlank, isEmpty, isNonBlankString, isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros/core'
-import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { first,isBlank, isEmpty, isNonBlankString, isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { hasHtmlArtifactPromptFeature } from '@velaros-ai/core/constants/promptFeatures'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AppLocale,
   ChatMessage,
   ChatProviderId,
   ChatSendContextView,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useMemoizedFn } from '@hooks/ahooks'

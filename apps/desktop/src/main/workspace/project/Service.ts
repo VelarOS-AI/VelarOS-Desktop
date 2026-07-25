@@ -1,4 +1,5 @@
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
+
 import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,

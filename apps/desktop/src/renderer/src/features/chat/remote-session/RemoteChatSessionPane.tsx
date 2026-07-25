@@ -1,8 +1,7 @@
 import { type ReactElement, useMemo, useRef, useState } from 'react'
-
-import type { ConversationView } from '@velaros/conversation-ui'
-import { toOptional } from '@velaros/core'
-import type { ChatMessage, ExternalAgentRemoteSession, ToolCallBlock } from '@velaros/core/types'
+import type { ConversationView } from '@velaros-ai/conversation-ui'
+import { toOptional } from '@velaros-ai/core'
+import type { ChatMessage, ExternalAgentRemoteSession, ToolCallBlock } from '@velaros-ai/core/types'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'

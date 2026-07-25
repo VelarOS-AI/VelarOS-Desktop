@@ -1,5 +1,5 @@
-import { isEmpty, isPresent } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty, isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
@@ -15,7 +15,7 @@ import type {
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
 

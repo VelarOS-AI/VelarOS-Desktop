@@ -1,7 +1,6 @@
 import { asRecord, readBoolean, readFirstString, readNumber, readRecordsArray, readString } from '@utils'
-
-import { isArray, isFalse, isTrue } from '@velaros/core'
-import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
+import { isArray, isFalse, isTrue } from '@velaros-ai/core'
+import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
 
 import { isFileChangeToolName } from '@shared/constants/toolRendering'
 

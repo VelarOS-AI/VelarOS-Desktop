@@ -1,5 +1,5 @@
-import { isBlank } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
+import { isBlank } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import type { ChatSession } from '@hooks/chat'
 import { clearRestoredPendingInteraction } from '@utils/chat/chatSessionPendingInteraction.utils'

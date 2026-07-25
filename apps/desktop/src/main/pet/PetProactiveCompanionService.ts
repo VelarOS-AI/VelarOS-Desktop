@@ -1,8 +1,8 @@
-import { isFiniteNumber,Log } from '@velaros/core'
-import type { SystemProactiveCompanionConfig } from '@velaros/core/types'
-import type { ScheduledTask, ScheduledTaskRun } from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import type { MemoryDomain, MemoryRecallItem } from '@velaros/memory'
+import { isFiniteNumber,Log } from '@velaros-ai/core'
+import type { SystemProactiveCompanionConfig } from '@velaros-ai/core/types'
+import type { ScheduledTask, ScheduledTaskRun } from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { MemoryDomain, MemoryRecallItem } from '@velaros-ai/memory'
 
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import type {

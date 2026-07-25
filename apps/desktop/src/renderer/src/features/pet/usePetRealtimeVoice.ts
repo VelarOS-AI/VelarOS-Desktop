@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-
-import { isArray, isBlank, isBoolean, isEmpty, isFiniteNumber, isObject, isPresent, isString, Log, optionalWhen, toOptional } from '@velaros/core'
+import { isArray, isBlank, isBoolean, isEmpty, isFiniteNumber, isObject, isPresent, isString, Log, optionalWhen, toOptional } from '@velaros-ai/core'
 import {
   normalizeHajimiReasoningLevel,
   normalizeHajimiRunProfile,
   normalizeHajimiTaskPromptFeatures,
-} from '@velaros/core/constants/hajimi'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/hajimi'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ScheduledTaskSchedule,
   VelarHookNavigatePageId,
   VelarHookSendTaskConfig,
-} from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import type { PetOnboardingTourAction, PetVoiceGuideFeature } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'

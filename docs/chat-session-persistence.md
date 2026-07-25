@@ -26,7 +26,7 @@
 格式版本、字段与「哪些消息会把 `serialized` / 工具结果卸到文件」仍由以下模块定义：
 
 - `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
-- `packages/core/src/constants/workspaceVisibility.ts`（`@velaros/core` 已随拆仓迁出至 kernel 仓
+- `packages/core/src/constants/workspaceVisibility.ts`（`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
   `../VelarOS-Kernel/packages/core`）
 - `apps/desktop/src/main/storage/chat/PayloadStore.ts`
 
@@ -137,7 +137,7 @@
 
 ## 会话账本引擎硬化（P1/P3 修复批）
 
-`SessionStore`/`SessionLedger`（`@velaros/agent-runtime` 的 `src/kernel/session-store/`，已随拆仓迁出至 kernel 仓
+`SessionStore`/`SessionLedger`（`@velaros-ai/agent-runtime` 的 `src/kernel/session-store/`，已随拆仓迁出至 kernel 仓
 `../VelarOS-Kernel/packages/agent-runtime/src/kernel/session-store/`）随 P0 批一并硬化：
 
 - **尾行修复改 `ftruncate`（P1-3）**：开档检出半截尾行时，改 `truncateLedgerToEntryCount`（`completeLineByteLength` 字节级
@@ -149,7 +149,7 @@
 - **并发 API 加固（P1-10）**：`branch(entryId)` 入写队列（消 append/branch 时序反转导致的分叉错位，现返回 `Promise<void>`）、
   `fork` 谱系快照在写队列内捕获；`SessionStore` 每账本文件路径**双开断言**（同一文件不得同时持有两个 append handle，close 时撤销登记）。
 - **timeline key 兜底单源（P3-11）**：`activeBranchId` 缺席回落分歧（renderer `'main'` / StateStore `'active'` / 镜像 `'active'`）
-  收敛到 `@velaros/core` 的 `DEFAULT_ACTIVE_BRANCH_ID`（= `'main'`，与落盘前缀 `main-<createdAt>` 兼容）+ `branchTimelineKey`；
+  收敛到 `@velaros-ai/core` 的 `DEFAULT_ACTIVE_BRANCH_ID`（= `'main'`，与落盘前缀 `main-<createdAt>` 兼容）+ `branchTimelineKey`；
   StateStore / 镜像 / 读装配器一律派生（renderer 层因 `en flight` 未改，其内联 `'main'` 已与本常量同值，收敛为待办）。
 - **跨实例重启验证（阶段 D）**：`bun tools/session-ledger-lab/run.mjs restart` 真文件驱动——进程 A 镜像 60 条 → 关 → 进程 B
   重开同快照零重复追加、mid-run 半成品终态演化不丢工具结果、分页乱序盲区不追加、crash residue 截回、sidecar 缺失迁移、

@@ -1,5 +1,5 @@
-import { isNonBlankString, last } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
+import { isNonBlankString, last } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import type { ChatSession } from '@hooks/chat'
 

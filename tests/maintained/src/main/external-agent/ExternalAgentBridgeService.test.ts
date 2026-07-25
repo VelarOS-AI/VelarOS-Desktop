@@ -4,12 +4,12 @@ import { connect } from 'node:net'
 import { describe, test } from 'node:test'
 import WebSocket from 'ws'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import {
   WebConversationProtocolVersion,
   type ExternalAgentBridgeBinding,
   type WebWireToolCatalogSnapshot,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { ExternalAgentBridgeService } from '../../../../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService'
 import type {

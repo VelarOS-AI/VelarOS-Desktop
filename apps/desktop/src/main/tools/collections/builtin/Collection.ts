@@ -9,7 +9,7 @@ import {
   dispatchAgentTools,
   goalTools,
   plansTools,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 

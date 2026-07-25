@@ -2,18 +2,18 @@
  * 模块级单例，存放跨热重载仍需保持的流式状态。
  */
 
-import type { StreamingMarkdownBlockBuffer } from '@velaros/conversation-ui/markdown/streamingMarkdownFlush.utils'
+import type { StreamingMarkdownBlockBuffer } from '@velaros-ai/conversation-ui/markdown/streamingMarkdownFlush.utils'
 import {
   ChatStreamConsumer,
   createChatStreamScopeKey,
   readChatStreamSourceSessionId,
-} from '@velaros/core/chat-stream'
+} from '@velaros-ai/core/chat-stream'
 import type {
   ChatStreamEventEnvelope,
   SerializedMessage,
   StreamDonePayload,
-} from '@velaros/core/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { HtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 

@@ -168,7 +168,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       'packages/dependency-version-consistency': {
         packagesDir: VelarosPaths.packagesDir,
         ignoreScopes: ['@velaros/'],
-        // `@velaros/workspace` 是可独立发布给外部消费者的包，typescript 故意用更宽的 ^5.0.0
+        // `@velaros-ai/workspace` 是可独立发布给外部消费者的包，typescript 故意用更宽的 ^5.0.0
         // 作为下限，避免下游不得不升级到精确次版本；不算 monorepo "漂移"。
         ignoreDependencies: ['typescript'],
       },

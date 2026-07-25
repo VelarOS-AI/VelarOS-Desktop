@@ -1,10 +1,9 @@
 import { type FormEvent, type ReactElement, useState } from 'react'
 import { CheckCircleIcon, GiftIcon } from '@phosphor-icons/react'
-
-import { Log } from '@velaros/core'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+import { Log } from '@velaros-ai/core'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'

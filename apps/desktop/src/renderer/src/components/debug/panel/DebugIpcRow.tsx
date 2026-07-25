@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
+import type { AppLocale } from '@velaros-ai/core/types'
 import type { ReactElement, ReactNode } from 'react'
-
-import type { AppLocale } from '@velaros/core/types'
 
 import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
 import type { DebugIpcTapEvent } from '@hooks/debug/debugIpcTap'

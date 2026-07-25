@@ -1,4 +1,4 @@
-import {isBlank, isEmpty, isPresent, isString } from '@velaros/core'
+import {isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
 import type {
   ChatMessage,
   ChatSessionWidgetArtifactVersion,
@@ -8,12 +8,12 @@ import type {
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   compactToolInputForModel,
   compactToolResultForDisplay,
   serializeToolResultForRecall,
-} from '@velaros/core/utils/toolResultSerialization'
+} from '@velaros-ai/core/utils/toolResultSerialization'
 
 import type {
   ChatSession,

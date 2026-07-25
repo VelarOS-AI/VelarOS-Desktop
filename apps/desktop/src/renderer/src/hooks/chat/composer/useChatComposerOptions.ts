@@ -1,16 +1,15 @@
 import { useCallback, useMemo } from 'react'
-
-import type { ChatComposerModelSelectorControl } from '@velaros/conversation-ui/composer'
-import type { ChatInputExecutionControl } from '@velaros/conversation-ui/composer'
-import type { ChatInputSkillOption } from '@velaros/conversation-ui/composer'
-import { isEmpty, Log } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { ChatComposerModelSelectorControl } from '@velaros-ai/conversation-ui/composer'
+import type { ChatInputExecutionControl } from '@velaros-ai/conversation-ui/composer'
+import type { ChatInputSkillOption } from '@velaros-ai/conversation-ui/composer'
+import { isEmpty, Log } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
   SkillSummary,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   buildAvailableProviderModelOptions,

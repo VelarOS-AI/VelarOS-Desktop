@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, test } from 'node:test'
 
-import type { CloudAccountRuntimeResponse, CloudAccountSnapshot } from '@velaros/core/types'
+import type { CloudAccountRuntimeResponse, CloudAccountSnapshot } from '@velaros-ai/core/types'
 
 import {
   acceptOnlineAccountRuntime,

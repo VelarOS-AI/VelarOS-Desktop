@@ -1,5 +1,5 @@
 /** 查看器路径规整：绝对 / 相对聊天路径统一折算成工作区相对路径。 */
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 
 /** 与旧 workbench chat 路径语义对齐：根外绝对路径返回 null,根本身返回 '.'。 */
 export function resolveWorkspaceRelativePath(

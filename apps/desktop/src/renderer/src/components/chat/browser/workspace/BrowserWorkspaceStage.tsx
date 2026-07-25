@@ -18,15 +18,14 @@ import {
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
-
-import { isNull,Log, toNullable } from '@velaros/core'
-import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros/core/types'
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
+import { isNull,Log, toNullable } from '@velaros-ai/core'
+import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/core/types'
+import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type {

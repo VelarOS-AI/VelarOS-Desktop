@@ -1,10 +1,10 @@
-import { isBlank, isFalse } from '@velaros/core'
+import { isBlank, isFalse } from '@velaros-ai/core'
 import {
   getModelProviderManifest,
   getProviderModelLabel,
   getVisibleProviderModels,
-} from '@velaros/core/constants/chat'
-import type { ChatProviderId, ProviderModelCatalog } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/chat'
+import type { ChatProviderId, ProviderModelCatalog } from '@velaros-ai/core/types'
 
 export interface ProviderSuggestedModelOption {
   value: string

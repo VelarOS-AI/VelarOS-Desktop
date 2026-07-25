@@ -1,6 +1,6 @@
-import { isArray, isPlainObject } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { ExecutionTaskStatus } from '@velaros/core/types'
+import { isArray, isPlainObject } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { ExecutionTaskStatus } from '@velaros-ai/core/types'
 
 type CrewDebugEnvelopeStatus =
   | 'accepted'

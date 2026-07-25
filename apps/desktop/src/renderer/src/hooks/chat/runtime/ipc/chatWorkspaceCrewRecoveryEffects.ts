@@ -1,4 +1,4 @@
-import { Log } from '@velaros/core'
+import { Log } from '@velaros-ai/core'
 
 import { rendererIpc } from '@/ipc'
 

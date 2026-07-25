@@ -1,4 +1,4 @@
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -30,8 +30,8 @@ import type {
   WorkspaceCheckpointDiffFailure,
   WorkspaceCheckpointFileDiff,
   WorkspaceCheckpointSnapshot,
-} from '@velaros/core/types'
-import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
 
 import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
 

@@ -8,5 +8,5 @@ export { languageServiceRegistry } from './LanguageService'
 export type {
   WorkspaceAuthorizationDecision,
   WorkspaceToolContext,
-} from '@velaros/agent-runtime'
-export { workspaceKernelTools } from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
+export { workspaceKernelTools } from '@velaros-ai/agent-runtime'

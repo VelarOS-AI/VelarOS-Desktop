@@ -1,29 +1,29 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { Logger } from '@velaros/core/logger'
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { Logger } from '@velaros-ai/core/logger'
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 import type {
   ApplyResult,
   PreparedPatch,
   PreparedTransaction,
   RollbackResult,
   WorkspaceKernel,
-} from '@velaros/workspace'
-import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velaros/workspace'
+} from '@velaros-ai/workspace'
+import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velaros-ai/workspace'
 import {
   corePlugin,
   createSecretRedactionProvider,
   createVelarosWorkspaceBridge,
   typescriptPlugin,
   validationPlugin,
-} from '@velaros/workspace'
-import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
-import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
-import { installApprovalProvider } from '@velaros/workspace/velaros'
+} from '@velaros-ai/workspace'
+import { treeSitterPlugin } from '@velaros-ai/workspace/plugins/tree-sitter'
+import type { VelarosWorkspaceBridge } from '@velaros-ai/workspace/velaros'
+import { installApprovalProvider } from '@velaros-ai/workspace/velaros'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { WorkspacePaths } from '../Paths'

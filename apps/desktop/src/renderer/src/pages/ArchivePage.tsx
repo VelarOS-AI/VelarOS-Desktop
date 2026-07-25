@@ -7,13 +7,12 @@ import {
   SpinnerGapIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-
-import { isEmpty,isPresent } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Input } from '@velaros/ui/primitives/forms/Input'
+import { isEmpty,isPresent } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import {
   Dialog,
   DialogContent,
@@ -21,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
+} from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import {
   getWorkspaceSpaceBinding,

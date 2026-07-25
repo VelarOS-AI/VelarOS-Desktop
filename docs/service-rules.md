@@ -28,7 +28,7 @@
 
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义。
 - IPC request / response / event contract 只在 `packages/ipc/src/contracts.ts` 绑定。
-- IPC 业务 DTO 优先放在 `@velaros/core` 或对应能力 package，`@velaros/ipc` 只负责跨进程 contract 聚合。
+- IPC 业务 DTO 优先放在 `@velaros-ai/core` 或对应能力 package，`@velaros/ipc` 只负责跨进程 contract 聚合。
 - Feature IPC handler 放在 `apps/desktop/src/main/*/Ipc.ts`；system 当前使用 `apps/desktop/src/main/system/Ipc.ts`。
 - Service 不新增 `ipcMain.handle`。
 - IPC adapter 继承 `IpcEndpoint`（`apps/desktop/src/main/ipc/Base.ts`），底层统一走 `@electron-toolkit/typed-ipc`。

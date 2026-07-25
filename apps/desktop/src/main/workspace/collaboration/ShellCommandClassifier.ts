@@ -1,4 +1,4 @@
-import { isShellCommandLikelyMutating } from '@velaros/core/utils/CommandExecutionPolicy'
+import { isShellCommandLikelyMutating } from '@velaros-ai/core/utils/CommandExecutionPolicy'
 
 import type {
   CollaborationOperationInput,

@@ -1,12 +1,12 @@
 import { resolve } from 'node:path'
 
-import { isEmpty } from '@velaros/core'
-import type { TurnContextAnchor, TurnContextSourcePeekInput } from '@velaros/core/types'
+import { isEmpty } from '@velaros-ai/core'
+import type { TurnContextAnchor, TurnContextSourcePeekInput } from '@velaros-ai/core/types'
 import {
   type TurnContextAppendHub,
   type TurnContextLedgerPeekResult,
   TurnContextSessionLedgers,
-} from '@velaros/core/utils/TurnContextLedger'
+} from '@velaros-ai/core/utils/TurnContextLedger'
 
 import {
   WorkspaceAgentEditorSnapshotSessionNoneKey,

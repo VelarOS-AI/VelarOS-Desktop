@@ -1,11 +1,11 @@
-import { isEmpty,isPresent, optionalWhen } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isEmpty,isPresent, optionalWhen } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   BrowserTurnContextSnapshot,
   TurnContextAnchor,
   TurnContextDeltaSource,
-} from '@velaros/core/types'
-import { TurnContextProcessGeneration } from '@velaros/core/utils/TurnContextLedger'
+} from '@velaros-ai/core/types'
+import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'
 
 interface BrowserCurrentPageSourceDeps {
   /** 会话当前是否处于浏览器网站工作区。 */

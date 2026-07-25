@@ -1,7 +1,7 @@
+import { AppError } from '@velaros-ai/core/error'
+import type { CustomSubAgentDescriptor } from '@velaros-ai/core/types'
 import { dialog, shell } from 'electron'
 
-import { AppError } from '@velaros/core/error'
-import type { CustomSubAgentDescriptor } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'

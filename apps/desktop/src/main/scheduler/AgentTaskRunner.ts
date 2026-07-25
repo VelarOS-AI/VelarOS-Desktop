@@ -11,22 +11,21 @@
  * NOTE（未验证）：实时模型执行链路无法在无 Electron 运行时下端到端验证；
  * 此处只保证「构造配置 + 调用 SoloExecutionService + 全量兜底」在类型与防御层面正确。
  */
-import type { ModelMessage } from 'ai'
-
-import type { SoloExecutionService } from '@velaros/agent-runtime'
-import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isBlank, isEmpty, isString,Log, toOptional } from '@velaros/core'
-import { reasoningLevelToThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
+import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
+import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { isBlank, isEmpty, isString,Log, toOptional } from '@velaros-ai/core'
+import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import type {
   ScheduledTask,
   ScheduledTaskRunStatus,
   StreamWorkerThreadPayload,
-} from '@velaros/core/types'
-import type { ScheduledTaskRunTranscript, ScheduledTaskTranscriptBlock } from '@velaros/core/types'
-import { ChatRuntimeEvents, ScheduledTaskSessionPrefix } from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ScheduledTaskRunTranscript, ScheduledTaskTranscriptBlock } from '@velaros-ai/core/types'
+import { ChatRuntimeEvents, ScheduledTaskSessionPrefix } from '@velaros-ai/core/types'
+import type { ModelMessage } from 'ai'
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'

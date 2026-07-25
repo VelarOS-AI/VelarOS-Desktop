@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-
-import { toNullable } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { TurnContextPeekSnapshot } from '@velaros/core/types'
+import { toNullable } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { TurnContextPeekSnapshot } from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

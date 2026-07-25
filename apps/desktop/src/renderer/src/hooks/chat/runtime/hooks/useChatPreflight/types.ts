@@ -1,4 +1,4 @@
-import type { ChatNoticeMeta } from '@velaros/conversation-ui'
+import type { ChatNoticeMeta } from '@velaros-ai/conversation-ui'
 
 export interface UseChatPreflightReturn {
   preflightNotice?: ChatNoticeMeta

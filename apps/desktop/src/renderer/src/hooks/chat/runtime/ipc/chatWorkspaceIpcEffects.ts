@@ -1,4 +1,4 @@
-import { Result } from '@velaros/core/result'
+import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
 

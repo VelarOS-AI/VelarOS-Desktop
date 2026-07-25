@@ -1,8 +1,7 @@
+import { isFiniteNumber } from '@velaros-ai/core'
+import type { AppLocale, ChatContextPipelineStageRun } from '@velaros-ai/core/types'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
-
-import { isFiniteNumber } from '@velaros/core'
-import type { AppLocale, ChatContextPipelineStageRun } from '@velaros/core/types'
-import { Text } from '@velaros/ui/primitives/display/Text'
 
 import styles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 

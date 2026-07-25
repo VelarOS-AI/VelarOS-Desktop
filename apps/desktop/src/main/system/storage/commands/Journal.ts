@@ -1,13 +1,12 @@
-import type BetterSqlite3 from 'better-sqlite3'
-
-import { isArray, isBoolean, isEmpty, isPresent, isString,Log, toNullable } from '@velaros/core'
+import { isArray, isBoolean, isEmpty, isPresent, isString,Log, toNullable } from '@velaros-ai/core'
 import type {
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
   SystemCommandRunStatus,
   SystemCommandScope,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../../../storage/core/Database'
 import { Singleton } from '../../../storage/core/Singleton'

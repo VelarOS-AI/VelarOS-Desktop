@@ -6,9 +6,8 @@
  * 卡片组件用 {@link useFlaggedTaskRecord} 订阅单条记录，无需穿 props。
  */
 import { useSyncExternalStore } from 'react'
-
-import { toNullable } from '@velaros/core'
-import type { FlaggedTaskRecord } from '@velaros/core/types'
+import { toNullable } from '@velaros-ai/core'
+import type { FlaggedTaskRecord } from '@velaros-ai/core/types'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 

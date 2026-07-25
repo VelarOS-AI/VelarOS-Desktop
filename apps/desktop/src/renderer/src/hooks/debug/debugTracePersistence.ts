@@ -1,4 +1,4 @@
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { exportDebugTraceStoreForSession } from './debugTraceSessionStore'
 import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'

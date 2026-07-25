@@ -21,7 +21,7 @@
 
 **决定性结构判断**（普查一实锤）：`apps/desktop/src/main` 三大执行目录**不是「待抽取的核」**——核（执行原语：ExecutionStore /
 Records / Interactions / StateMachine / KernelSessionController / StreamLoop / ToolRegistryHelper /
-SubAgentSessionStore / ContextAttentionSessionRegistry）**已在 `@velaros/agent-runtime`（零 Electron，215 文件已验证；
+SubAgentSessionStore / ContextAttentionSessionRegistry）**已在 `@velaros-ai/agent-runtime`（零 Electron，215 文件已验证；
 该包已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）**。
 `apps/desktop/src/main` 的 agent/ + execution/ + tools/ + chat 协调件是**宿主组装层**——把 kernel 原语接到 Desktop 具体服务。
 因此约九成价值单元的归宿 = **并入 `@velaros/kernel`（agent-runtime 改名）的 Ring 1 官方模块**，而非从零起净新包；
@@ -35,17 +35,17 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 | 包                              | 职责（一句话）                                                                                                         | 来源                                                                                             | 依赖边                                                                | Electron                            | 形态                          |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------- | ----------------------------- |
 | **`@velaros/kernel`**           | agent 循环 + 六动词会话控制 + 执行三件套 + 上下文治理，多 host 消费的执行/会话两层栈组合包                             | `agent-runtime` **改名** + 吸收 apps/desktop/src/main 执行心脏九装配件                           | core / model-runtime / kernel-protocol / workspace / memory(仅三端口) | 无                                  | 既有·改名+吸收                |
-| **`@velaros/kernel-protocol`**  | transport 无关的版本化协议形状（执行信封/租约/握手/会话 entry/message/schema-snapshot），只承载协议形状                | 新架构包（WS1 #6 在飞，dir 已建）                                                                | zod                                                                   | 无                                  | 净新·门面                     |
+| **`@velaros-ai/kernel-protocol`**  | transport 无关的版本化协议形状（执行信封/租约/握手/会话 entry/message/schema-snapshot），只承载协议形状                | 新架构包（WS1 #6 在飞，dir 已建）                                                                | zod                                                                   | 无                                  | 净新·门面                     |
 | **`@velaros/kernel-data`**      | host 无关持久化基座：SQLite 单连接 + schema 迁移 + 数据根 resolver + 单写者锁 + config 归一化 + session-store 落盘底座 | `storage/core` + `storage/migrations` + `config/` + `storage/chat` 三 store                      | core / better-sqlite3 / DataRootResolver 端口                         | 可注入（app.getPath→端口）          | 净新·原子                     |
-| **`@velaros/kernel-host`**      | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装                                                   | `hooks/` HTTP 面 + `@velaros/cli`（已迁出至 kernel 仓 `../VelarOS-Kernel/packages/cli`）**并入** | core / kernel / AuthGatePort                                          | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli）         |
+| **`@velaros/kernel-host`**      | 回环 HTTP/SSE 命令面（velaros serve）+ CLI serve/run/chat 子命令拼装                                                   | `hooks/` HTTP 面 + `@velaros-ai/cli`（已迁出至 kernel 仓 `../VelarOS-Kernel/packages/cli`）**并入** | core / kernel / AuthGatePort                                          | 可注入（webContents 握手=胶水剥离） | 净新·原子（吞并 cli）         |
 | **`@velaros/cli-connectors`**   | 声明式外部 CLI（gh/lark-cli/gog）接入：argv 直传 + 真实 PATH + 执行期探针自愈，每 CLI→native 工具 merge builtin        | `agent/connectors/cli/` 全套                                                                     | core / kernel 工具契约入口                                            | 无                                  | 净新·原子（Ring2/mod 候选）   |
-| **`@velaros/core`**             | 全簇共享原语（ForgivingSchema 七原语 / tool-contract / logger / chat-stream / 边界守卫）                               | 既有                                                                                             | zod                                                                   | 无                                  | 既有·达标（内部拆 system.ts） |
-| **`@velaros/model-runtime`**    | ModelProvider 适配器族（Anthropic/DeepSeek/Google/AI-SDK + 解析/请求策略），ModelPort 姊妹库                           | 既有                                                                                             | core / ai-sdk                                                         | 无                                  | 既有·达标                     |
-| **`@velaros/workspace`**        | 工作区文件事务内核（编辑/patch/search/mcp/preset/audit），ws_edit 单入口                                               | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标（拆 common.ts）     |
-| **`@velaros/system-tools`**     | 系统工具族（project-context / dev-environment / global-search / system-overview）                                      | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标（拆 Helpers.ts）    |
-| **`@velaros/office-tools`**     | Office 工具族（markitdown 自带 venv，按需下载）                                                                        | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
-| **`@velaros/computer-tools`**   | 桌面控制工具契约面（门面 3 导出样板）                                                                                  | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
-| **`@velaros/computer-runtime`** | 桌面控制运行时（按需插件形态，镜像 markitdown venv）                                                                   | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
+| **`@velaros-ai/core`**             | 全簇共享原语（ForgivingSchema 七原语 / tool-contract / logger / chat-stream / 边界守卫）                               | 既有                                                                                             | zod                                                                   | 无                                  | 既有·达标（内部拆 system.ts） |
+| **`@velaros-ai/model-runtime`**    | ModelProvider 适配器族（Anthropic/DeepSeek/Google/AI-SDK + 解析/请求策略），ModelPort 姊妹库                           | 既有                                                                                             | core / ai-sdk                                                         | 无                                  | 既有·达标                     |
+| **`@velaros-ai/workspace`**        | 工作区文件事务内核（编辑/patch/search/mcp/preset/audit），ws_edit 单入口                                               | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标（拆 common.ts）     |
+| **`@velaros-ai/system-tools`**     | 系统工具族（project-context / dev-environment / global-search / system-overview）                                      | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标（拆 Helpers.ts）    |
+| **`@velaros-ai/office-tools`**     | Office 工具族（markitdown 自带 venv，按需下载）                                                                        | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
+| **`@velaros-ai/computer-tools`**   | 桌面控制工具契约面（门面 3 导出样板）                                                                                  | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
+| **`@velaros-ai/computer-runtime`** | 桌面控制运行时（按需插件形态，镜像 markitdown venv）                                                                   | 既有                                                                                             | core                                                                  | 无                                  | 既有·达标                     |
 
 > **`@velaros/kernel` 吸收清单**（普查一，均为 Ring 0/1 装配件，**并入不新建**）：execution-session-runtime（托管执行生命周期）·
 > kernel-session-controller-adapter（六动词宿主适配）· primary-agent-runner（主 Agent 运行器 1123L）· subagent-dispatch
@@ -60,29 +60,29 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 
 | 包                                   | 职责（一句话）                                                                                          | 来源                                                                         | 依赖边                                     | Electron                        | 形态                        |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------- | --------------------------- |
-| **`@velaros/memory`**                | 跨会话持久的记忆树引擎（Evidence 溯源 / Dream / TreeDiff 版本化投影 / 三端口），kernel 零 import 独立域 | 既有 memory **拆 knowledge 后**                                              | core / better-sqlite3 / ModelProvider 端口 | 无                              | 既有·瘦身（仅记忆树）       |
-| **`@velaros/knowledge`**             | LanceDB 向量索引 + embedding 摄取的可选派生检索层（缺席降级 FTS），不进最小 kernel 分发                 | 已从 memory `knowledge/` 劈出                                                | core / @lancedb                           | 无                              | 已独立·能力包               |
-| **`@velaros/memory-adapter-kernel`** | kernel↔memory 的三端口胶水：turn-context 源 + 工具注册 + capture 订阅 + Dream 调度                      | `memory/Service+Runtime+EvidenceBridge+TurnRecallCoordinator+DreamScheduler` | memory / kernel 三端口                     | 可注入（powerMonitor→IdlePort） | 净新·适配器（归记忆产品仓） |
+| **`@velaros-ai/memory`**                | 跨会话持久的记忆树引擎（Evidence 溯源 / Dream / TreeDiff 版本化投影 / 三端口），kernel 零 import 独立域 | 既有 memory **拆 knowledge 后**                                              | core / better-sqlite3 / ModelProvider 端口 | 无                              | 既有·瘦身（仅记忆树）       |
+| **`@velaros-ai/knowledge`**             | LanceDB 向量索引 + embedding 摄取的可选派生检索层（缺席降级 FTS），不进最小 kernel 分发                 | 已从 memory `knowledge/` 劈出                                                | core / @lancedb                           | 无                              | 已独立·能力包               |
+| **`@velaros-ai/memory-adapter-kernel`** | kernel↔memory 的三端口胶水：turn-context 源 + 工具注册 + capture 订阅 + Dream 调度                      | `memory/Service+Runtime+EvidenceBridge+TurnRecallCoordinator+DreamScheduler` | memory / kernel 三端口                     | 可注入（powerMonitor→IdlePort） | 净新·适配器（归记忆产品仓） |
 
 ### 3. 浏览器簇（终局 `VelarOS-Browser` 仓，**先拆，技术风险最低**）
 
 | 包                           | 职责（一句话）                                                                                | 来源                                                    | 依赖边                                            | Electron                   | 形态                              |
 | ---------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- | -------------------------- | --------------------------------- |
-| **`@velaros/browser-core`**  | host 无关 CDP 驱动 + 脚本构建器 + launcher，配净新装配体 `CdpBrowserRuntime`，能力包 mod 分发 | `browser-runtime` **host 无关半壁 ~44 文件** + 净新装配 | browser-tools / kernel-protocol / playwright-core | 可注入（4 文件 type-only） | 净新·装配（拆自 browser-runtime） |
-| **`@velaros/browser-tools`** | 浏览器工具族 + `BrowserToolContext.browser` 全仓唯一权威契约（门面 2 导出样板）               | 既有                                                    | core                                              | 无                         | 既有·达标                         |
+| **`@velaros-ai/browser-core`**  | host 无关 CDP 驱动 + 脚本构建器 + launcher，配净新装配体 `CdpBrowserRuntime`，能力包 mod 分发 | `browser-runtime` **host 无关半壁 ~44 文件** + 净新装配 | browser-tools / kernel-protocol / playwright-core | 可注入（4 文件 type-only） | 净新·装配（拆自 browser-runtime） |
+| **`@velaros-ai/browser-tools`** | 浏览器工具族 + `BrowserToolContext.browser` 全仓唯一权威契约（门面 2 导出样板）               | 既有                                                    | core                                              | 无                         | 既有·达标                         |
 
 ### 4. 工作台簇（终局 `VelarOS-Workbench` 仓）
 
 | 包                       | 职责（一句话）                                                                    | 来源                          | 依赖边                              | Electron | 形态   |
 | ------------------------ | --------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------- | -------- | ------ |
-| **`@velaros/workbench`** | 独立 IDE 产品（编辑器/git/运行控制台/AI 补全/行内评论/语言服务），Ring 2 卫星产品 | 已迁至 `../VelarOS-Workbench` | react / ui / core / kernel-protocol | 无       | 已硬切 |
+| **`@velaros-ai/workbench`** | 独立 IDE 产品（编辑器/git/运行控制台/AI 补全/行内评论/语言服务），Ring 2 卫星产品 | 已迁至 `../VelarOS-Workbench` | react / ui / core / kernel-protocol | 无       | 已硬切 |
 
 ### 5. 渲染/UI（随 desktop 壳，但复用进新 UI）
 
 | 包                             | 职责（一句话）                                                                                       | 来源                                             | 依赖边                                   | Electron               | 形态                          |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------- | ---------------------- | ----------------------------- |
-| **`@velaros/conversation-ui`** | 聊天渲染门面（能力层 dispatcher + 域外貌卡），内含 stream/tool-render/blocks/cards/shell/i18n 六原子 | `apps/desktop/src/renderer` 聊天渲染半壁 ~16K 行 | ui / react / 注入端口(i18n+action+state) | 无（IPC 全反转为端口） | 净新·门面（六内部原子不预拆） |
-| **`@velaros/ui`**              | 统一可组合组件库（能力层 headless + 外貌层固定形态），§12.9 UI 法条实施域                            | 既有                                             | react                                    | 无                     | 既有·达标                     |
+| **`@velaros-ai/conversation-ui`** | 聊天渲染门面（能力层 dispatcher + 域外貌卡），内含 stream/tool-render/blocks/cards/shell/i18n 六原子 | `apps/desktop/src/renderer` 聊天渲染半壁 ~16K 行 | ui / react / 注入端口(i18n+action+state) | 无（IPC 全反转为端口） | 净新·门面（六内部原子不预拆） |
+| **`@velaros-ai/ui`**              | 统一可组合组件库（能力层 headless + 外貌层固定形态），§12.9 UI 法条实施域                            | 既有                                             | react                                    | 无                     | 既有·达标                     |
 
 ### 6. 降级 / 胶水 / 工具（非门面价值单元，不入终局门面清单）
 
@@ -90,7 +90,7 @@ Electron 耦合级：**无**（grep 零 electron）／**可注入**（仅 `type`
 | ------------------------------------------------ | ---------------------------------------------------------------------------------- | ---- | --------------- | --------------- | --------------------- |
 | **`@velaros/ipc`**                               | 293 频道公开面收敛进 kernel-protocol 后，降级为 transport 适配层（频道数只降棘轮） | 既有 | kernel-protocol | 硬（transport） | 既有·降级             |
 | **`@velaros/arch-guard-velaros` + `arch-guard`** | 簇边界棘轮 + 九条法执法机械门（机制非可发行产品）                                  | 既有 | —               | —               | 既有·工具（随仓保留） |
-| **`@velaros/browser-composition`**               | renderer 端产品边界装配 Provider（组合胶水非原子价值）                             | 既有 | react           | —               | 既有·胶水             |
+| **`@velaros-ai/browser-composition`**               | renderer 端产品边界装配 Provider（组合胶水非原子价值）                             | 既有 | react           | —               | 既有·胶水             |
 
 **总计**：既有 packages/* 目录 **19 个** → 12 达标直接保留（core / model-runtime / workspace / ui / browser-tools /
 system-tools / office-tools / computer-tools / computer-runtime + arch-guard×2 + browser-composition）· 5 改造（`kernel` 改名+吸收 /
@@ -119,7 +119,7 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 
 ### 批 1 · WS1 执行层转正（**独立性极高，可与批 2/3/5 并行**）
 
-- **目标包**：`@velaros/kernel-protocol`（协议形状六域）+ kernel `tool-dispatch-core` 原子（冻结 ToolContext 契约 v1 + per-host 投影协议）
+- **目标包**：`@velaros-ai/kernel-protocol`（协议形状六域）+ kernel `tool-dispatch-core` 原子（冻结 ToolContext 契约 v1 + per-host 投影协议）
   - external-agent 网页桥转正（手搓 `new ToolExecutor` → 官方执行层 API）+ 契约租约泛化进协议包。
 - **前置**：批 0 端口就位。**并行性**：与批 2/3/5 并行（web 桥今天就绕开会话层活着，不动聊天链路）。
 - **契约冻结点**：执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结（v1）；check:schemas 保形基线随包产出。
@@ -135,27 +135,27 @@ browser-core · conversation-ui。**目标门面/原子包合计 23**（外加 d
 
 ### 批 3 · T1 浏览器仓（**先拆，可与批 1/2/5 并行**）
 
-- **目标包**：`@velaros/browser-core`（host 无关 CDP 半壁 + 净新 `CdpBrowserRuntime` 装配体）；Electron 半壁四引擎（ElectronBrowserRuntime /
+- **目标包**：`@velaros-ai/browser-core`（host 无关 CDP 半壁 + 净新 `CdpBrowserRuntime` 装配体）；Electron 半壁四引擎（ElectronBrowserRuntime /
   Interaction / Screenshot / PageData）**剥离 → apps/desktop**（硬 electron 值调用 nativeImage/net.fetch/BrowserWindow）。
 - **前置**：批 1 kernel-protocol（browser-core 只准依赖 kernel-protocol + browser-tools 契约）。
 - **并行性**：独立簇，可与 WS1/渲染并行。**触发 T1**：`CdpBrowserRuntime` 无 Electron node 进程跑通 browser 旅程电池 + arch-guard 零违规
-  ≥2 周 + 裸 `node require('@velaros/browser-core')` 不炸 + dry-run 双包过。
+  ≥2 周 + 裸 `node require('@velaros-ai/browser-core')` 不炸 + dry-run 双包过。
 - **friction 门**：browser 旅程电池 + check:schemas 消费 dist。
 
 ### 批 4 · WS3 记忆簇（**已完成**）
 
-- **落地**：S0–S8 已进入 `@velaros/memory`；`@velaros/knowledge` 与
-  `@velaros/memory-adapter-kernel` 已拆为独立域，三包迁至 sibling `../VelarOS-Memory`。
+- **落地**：S0–S8 已进入 `@velaros-ai/memory`；`@velaros-ai/knowledge` 与
+  `@velaros-ai/memory-adapter-kernel` 已拆为独立域，三包迁至 sibling `../VelarOS-Memory`。
 - **Desktop 硬切**：只经公开包导出消费，产品源码、测试、探针和规范正文均从 Desktop 删除。
 - **持续门**：`bun run --cwd ../VelarOS-Memory check` + Desktop architecture/typecheck。
 
 ### 批 5 · conversation-ui 渲染门面（**绞杀者 5 步，可与批 1/2/3 并行，i18n 端口贯穿**）
 
-- **目标包**：`@velaros/conversation-ui`（六内部原子，先做包内目录模块不预拆）。**抽序**（每步 friction 绿）：
+- **目标包**：`@velaros-ai/conversation-ui`（六内部原子，先做包内目录模块不预拆）。**抽序**（每步 friction 绿）：
   1. `conversation-stream`（React-free、零耦合、最先独立）→ 2) `tool-render`（面大零 electron/零 store，冻结 registry seam，移出 debug/ 正名）
      → 3) `conversation-cards`（**IPC 反转集中在此**，5 处 rendererIpc 站点 → 注入 action 端口）→ 4) `conversation-blocks`（**解命令式
      translateMessage 硬阻塞**）→ 5) `conversation-shell`（集成点最多，最后收口，ChatConversationState 契约冻结即切）。
-- **前置**：批 0（i18n/action 注入端口模板，镜像 @velaros/ui UiLocalizationProvider）；#22 聊天组件图鉴（形态封闭审查互证）。
+- **前置**：批 0（i18n/action 注入端口模板，镜像 @velaros-ai/ui UiLocalizationProvider）；#22 聊天组件图鉴（形态封闭审查互证）。
 - **并行性**：renderer 侧独立，与后端 WS1/WS3 并行。**主题注入零工作**（9/9 CSS module 已走 var(--…) 设计令牌）。
 - **friction 门**：渲染测试 + chat-stream-serial-rendering 铁律不回归。
 

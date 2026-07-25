@@ -1,8 +1,8 @@
 import {
   appendStreamingMarkdownTextTail,
   takeNextStreamingMarkdownFlush,
-} from '@velaros/conversation-ui/markdown/streamingMarkdownFlush.utils'
-import { isPresent } from '@velaros/core'
+} from '@velaros-ai/conversation-ui/markdown/streamingMarkdownFlush.utils'
+import { isPresent } from '@velaros-ai/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'

@@ -1,8 +1,7 @@
+import { runWithDirectory } from '@velaros-ai/agent-runtime'
+import { defineWorkspaceVelaTool } from '@velaros-ai/agent-runtime'
+import { isFunction } from '@velaros-ai/core'
 import { z } from 'zod'
-
-import { runWithDirectory } from '@velaros/agent-runtime'
-import { defineWorkspaceVelaTool } from '@velaros/agent-runtime'
-import { isFunction } from '@velaros/core'
 
 import {
   renderParameterDescription as parameterDescription,

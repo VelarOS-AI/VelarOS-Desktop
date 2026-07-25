@@ -1,14 +1,14 @@
 // 域：WS2 阶段 B 影子镜像 **sidecar 只读/写源**（storage 层——持久化文件访问归此处）。把「sidecar 文件读回 +
 //     原子写盘」这一持久化关注点隔在镜像逻辑之外：镜像只做身份账逻辑、零 fs，本文件供其注入。
 //
-// 写入走 `@velaros/core/utils/FilePersistence` 的原子写（temp → rename），绝不留半截 sidecar；读回缺失/解析失败
+// 写入走 `@velaros-ai/core/utils/FilePersistence` 的原子写（temp → rename），绝不留半截 sidecar；读回缺失/解析失败
 // 一律当「无 sidecar」（返回 null），交镜像开档逻辑走迁移/新建。sidecar 路径由账本 locator 推导（`.jsonl` 并列 `.mirror.json`）。
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
-import { type SessionLedgerLocator } from '@velaros/agent-runtime'
-import { Log } from '@velaros/core'
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { type SessionLedgerLocator } from '@velaros-ai/agent-runtime'
+import { Log } from '@velaros-ai/core'
+import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
 import {
   deriveSidecarPath,

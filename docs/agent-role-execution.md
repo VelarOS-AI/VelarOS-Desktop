@@ -6,7 +6,7 @@
 > 角色升级路由图 / 角色 `modelPreferences` 全部是已死系统（多数从未上线），叙述已删除；
 > 需要考古看 git 历史。
 >
-> **包位置提醒**：`@velaros/agent-runtime`、`@velaros/core` 已随拆仓迁出至 kernel 仓
+> **包位置提醒**：`@velaros-ai/agent-runtime`、`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
 > `../VelarOS-Kernel/packages/<pkg>`；下文链接已改指向该 sibling 仓（假定与本仓同级检出）。
 
 ## 一句话现状

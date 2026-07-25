@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, test } from 'node:test'
 
-import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
+import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
 import type {
   ChatProviderId,
   ProviderModelCatalog,
   ProviderScriptManifest,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { buildProviderSuggestedModelOptions } from '../../../../../../../apps/desktop/src/renderer/src/utils/model/providerSuggestedModelOptions.utils'
 

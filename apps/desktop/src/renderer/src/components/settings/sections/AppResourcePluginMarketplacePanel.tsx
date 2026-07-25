@@ -5,15 +5,14 @@ import {
   GithubLogoIcon,
   ShieldCheckIcon,
 } from '@phosphor-icons/react'
+import { isEmpty,isNull } from '@velaros-ai/core'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Progress } from '@velaros-ai/ui/primitives/display/Progress'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
+import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
-
-import { isEmpty,isNull } from '@velaros/core'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Progress } from '@velaros/ui/primitives/display/Progress'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-import { SettingsCard, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import type {

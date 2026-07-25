@@ -12,19 +12,19 @@
  */
 import { createHash } from 'node:crypto'
 
-import type { ModelMessage } from 'ai'
-
-import type { SoloExecutionService } from '@velaros/agent-runtime'
-import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isBlank, isEmpty, isString, Log } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
+import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
+import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { isBlank, isEmpty, isString, Log } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   FlaggedTaskDetail,
   FlaggedTaskRecord,
   FlaggedTaskStatus,
   FlaggedTaskSuggestion,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ModelMessage } from 'ai'
+
 import { IpcChannel } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'

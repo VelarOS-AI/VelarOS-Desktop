@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-
-import type { ChatStreamSnapshot } from '@velaros/core/types'
+import type { ChatStreamSnapshot } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {

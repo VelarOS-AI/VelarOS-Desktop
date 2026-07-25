@@ -2,7 +2,7 @@
 
 
 
-import { normalizeSnippet, truncateText } from '@velaros/agent-runtime'
+import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
 
 import {
   normalizeUrlForDedup,

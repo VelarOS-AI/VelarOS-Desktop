@@ -2,7 +2,7 @@ import {
   defineToolRuntimeSpec,
   type DefineToolRuntimeSpecInput,
   type ToolContractRuntimeSpec,
-} from '@velaros/core/tool-contract'
+} from '@velaros-ai/core/tool-contract'
 
 import type { KernelToolContext, ToolContext, ToolPermission } from './ToolContextTypes'
 

@@ -17,7 +17,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui',
+    source: '@velaros-ai/ui',
     usage:
       'Switch rows mirror PermissionToggleCard; SegmentedControl is the canonical compact tab/filter surface and shares the same neutral container and selected-tile treatment as Tabs; Checkbox mirrors ToolCatalogPanel tool rows. Those product components are reference compositions—follow this section instead of duplicating them as catalog leaves.',
     avoid:

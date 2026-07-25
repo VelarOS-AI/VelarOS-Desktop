@@ -1,13 +1,12 @@
-import ElectronStoreImport from 'electron-store'
-
-import { isObject,toNullable } from '@velaros/core'
+import { isObject,toNullable } from '@velaros-ai/core'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
-} from '@velaros/core/types'
-import { tokenizeShellCommand } from '@velaros/core/utils/CommandParsingHelper'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+} from '@velaros-ai/core/types'
+import { tokenizeShellCommand } from '@velaros-ai/core/utils/CommandParsingHelper'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import ElectronStoreImport from 'electron-store'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { Singleton } from '../../../storage/core/Singleton'

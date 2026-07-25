@@ -1,9 +1,8 @@
 import { memo, type ReactElement } from 'react'
-
-import { StyleUtils } from '@velaros/ui'
-import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
-import { Disclosure } from '@velaros/ui/primitives/layout/Disclosure'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Checkbox } from '@velaros-ai/ui/primitives/forms/Checkbox'
+import { Disclosure } from '@velaros-ai/ui/primitives/layout/Disclosure'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
 import styles from '@/styles/components/business/tool/ToolCatalogPanel.module.css'
 

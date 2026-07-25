@@ -10,10 +10,10 @@ import {
   type McpConnectionSpec,
   type TranslatedMcpTool,
   translateMcpTool,
-} from '@velaros/agent-runtime'
-import { isEmpty, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { McpServerConfig } from '@velaros/core/types'
+} from '@velaros-ai/agent-runtime'
+import { isEmpty, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { McpServerConfig } from '@velaros-ai/core/types'
 
 import type { ToolRegistry } from '../ToolRegistry'
 

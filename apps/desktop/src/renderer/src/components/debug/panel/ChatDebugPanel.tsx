@@ -1,7 +1,5 @@
 import { memo, useCallback, useEffect, useMemo } from 'react'
-import type { ReactElement, ReactNode } from 'react'
-
-import { stringifyPretty } from '@velaros/core'
+import { stringifyPretty } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -9,7 +7,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ReactElement, ReactNode } from 'react'
 
 import type {
   ChatRuntimeContextUsageEstimate,

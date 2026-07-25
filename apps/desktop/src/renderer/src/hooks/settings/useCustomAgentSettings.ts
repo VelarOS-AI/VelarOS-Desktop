@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import { isPresent,toNullable, toOptional } from '@velaros/core'
+import { isPresent,toNullable, toOptional } from '@velaros-ai/core'
 import type {
   CustomAgentMarketCatalog,
   CustomAgentMarketEntry,
   CustomSubAgentDescriptor,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'

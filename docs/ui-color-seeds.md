@@ -1,11 +1,11 @@
-# 双色种子色彩体系（`@velaros/ui`）
+# 双色种子色彩体系（`@velaros-ai/ui`）
 
-本文档记录 kernel-contract §12.9「组件形态封闭 · 双色种子体系」在 `@velaros/ui` 的落地：全产品
+本文档记录 kernel-contract §12.9「组件形态封闭 · 双色种子体系」在 `@velaros-ai/ui` 的落地：全产品
 颜色只有**两个可配置种子**，其余颜色从种子派生为语义令牌，组件只引语义令牌、禁裸色值。给出种子/
 派生令牌表、官方预置组合、用户配置接口形状（改文件即生效，对齐
 [model-assignment-config.md](./model-assignment-config.md) 的机制），以及守卫说明。
 
-> 包位置提醒：`@velaros/ui` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`，下文 `packages/ui/**` 路径
+> 包位置提醒：`@velaros-ai/ui` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`，下文 `packages/ui/**` 路径
 > 均指该仓内结构，本仓 `packages/` 下已不含其源码。
 
 ## 一句话政策

@@ -1,6 +1,6 @@
-import { isBoolean,isObject, isString, Log } from '@velaros/core'
-import { DefaultRendererPreferences } from '@velaros/core/constants/config'
-import type { AppLocale, RendererPreferences } from '@velaros/core/types'
+import { isBoolean,isObject, isString, Log } from '@velaros-ai/core'
+import { DefaultRendererPreferences } from '@velaros-ai/core/constants/config'
+import type { AppLocale, RendererPreferences } from '@velaros-ai/core/types'
 
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 import { normalizePrimaryColor } from '@utils/style/primaryColorTheme'

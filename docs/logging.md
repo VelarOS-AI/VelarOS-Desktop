@@ -1,7 +1,7 @@
 # VelarOS Desktop 日志手册
 
 > 本文件只记录日志系统的用法、约定和扩展方式。  
-> 日志实现位于 `@velaros/core` 的 [packages/core/src/logger/index.ts](../../VelarOS-Kernel/packages/core/src/logger/index.ts)，
+> 日志实现位于 `@velaros-ai/core` 的 [packages/core/src/logger/index.ts](../../VelarOS-Kernel/packages/core/src/logger/index.ts)，
 > 并拆分在 `packages/core/src/logger/` 目录下；该包已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core`。
 
 ## 目标

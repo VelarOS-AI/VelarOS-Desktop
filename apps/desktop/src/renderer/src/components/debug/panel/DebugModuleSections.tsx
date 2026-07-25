@@ -1,15 +1,14 @@
 import { useMemo } from 'react'
-import type { ReactElement } from 'react'
-
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-} from '@velaros/core/types'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+} from '@velaros-ai/core/types'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
+import type { ReactElement } from 'react'
 
 import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
 import {

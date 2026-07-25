@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 
-import { isArray, isBoolean, isEmpty,isPlainObject, isPresent, isString, Log, optionalWhen, trimmedStringOrEmpty } from '@velaros/core'
-import type { SystemFileChangePreviewResult } from '@velaros/core/types'
-import { writeJsonFileAtomicallySync } from '@velaros/core/utils/FilePersistence'
-import type { PreparedTransaction } from '@velaros/workspace'
+import { isArray, isBoolean, isEmpty,isPlainObject, isPresent, isString, Log, optionalWhen, trimmedStringOrEmpty } from '@velaros-ai/core'
+import type { SystemFileChangePreviewResult } from '@velaros-ai/core/types'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import type { PreparedTransaction } from '@velaros-ai/workspace'
 
 const log = Log.tag('WorkspaceTransactionPreviewCache')
 

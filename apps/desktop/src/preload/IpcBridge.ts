@@ -1,6 +1,6 @@
+import { AppError } from '@velaros-ai/core/error'
 import type { IpcRendererEvent } from 'electron'
 
-import { AppError } from '@velaros/core/error'
 import type {
   IpcEventChannel,
   IpcEventPayload,

@@ -1,4 +1,4 @@
-import { isEmpty, isString, stringifyPretty } from '@velaros/core'
+import { isEmpty, isString, stringifyPretty } from '@velaros-ai/core'
 const MAX_PREVIEW_CHARS = 8 * 1024
 
 export function serializeDebugPreview(

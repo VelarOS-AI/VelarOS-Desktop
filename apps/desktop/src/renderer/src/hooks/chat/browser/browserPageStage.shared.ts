@@ -1,4 +1,4 @@
-import type { BrowserPageWindowState } from '@velaros/core/types'
+import type { BrowserPageWindowState } from '@velaros-ai/core/types'
 
 export type BrowserViewMode = 'desktop' | 'mobile'
 

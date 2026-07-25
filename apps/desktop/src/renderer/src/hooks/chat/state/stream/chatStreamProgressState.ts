@@ -1,4 +1,4 @@
-import { isNumber, isPresent, toNullable } from '@velaros/core'
+import { isNumber, isPresent, toNullable } from '@velaros-ai/core'
 import type {
   StreamAbortedPayload,
   StreamContextCompactionPayload,
@@ -10,7 +10,7 @@ import type {
   StreamTurnEndPayload,
   StreamTurnStartPayload,
   StreamUsageTelemetryPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 

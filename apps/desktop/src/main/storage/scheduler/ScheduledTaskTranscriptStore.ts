@@ -10,9 +10,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { ScheduledTaskRunTranscript } from '@velaros/core/types'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { ScheduledTaskRunTranscript } from '@velaros-ai/core/types'
 
 import { storagePathService } from '../core/PathService'
 

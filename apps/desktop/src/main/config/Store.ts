@@ -1,9 +1,8 @@
 import { copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { Log } from '@velaros-ai/core'
 import ElectronStoreImport from 'electron-store'
-
-import { Log } from '@velaros/core'
 
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
 import { storagePathService } from '../storage/core/PathService'

@@ -1,17 +1,16 @@
-import { z } from 'zod'
-
-import { isArray, isBlank, isBoolean, isEmpty, isNumber, isPlainObject, isString, Log,optionalWhen, toNullable } from '@velaros/core'
+import { isArray, isBlank, isBoolean, isEmpty, isNumber, isPlainObject, isString, Log,optionalWhen, toNullable } from '@velaros-ai/core'
 import {
   getToolCategoriesForPromptFeatures,
   PluginPromptFeatures,
-} from '@velaros/core/constants/promptFeatures'
+} from '@velaros-ai/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   UserActionCard,
   UserActionCardResult,
   UserActionForm,
   UserActionFormValue,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'

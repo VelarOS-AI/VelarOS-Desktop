@@ -1,8 +1,8 @@
 import {
   createKnowledgeRuntime as createKnowledgePackageRuntime,
   type KnowledgeRuntime,
-} from '@velaros/knowledge'
-import { modelAdapterRegistry } from '@velaros/model-runtime'
+} from '@velaros-ai/knowledge'
+import { modelAdapterRegistry } from '@velaros-ai/model-runtime'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { ConfigStore } from '../config/Store'

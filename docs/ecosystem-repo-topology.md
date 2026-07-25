@@ -6,7 +6,7 @@
 (11-agent 边界评审 → 7-agent 域宪章 → 5-agent 重生架构)。它回答**物理拓扑**问题,不重复内核契约
 与贡献点模型的语义定义。分工:
 
-- [docs/kernel-contract.md](kernel-contract.md)(内核契约)——定义 `@velaros/kernel-protocol`
+- [docs/kernel-contract.md](kernel-contract.md)(内核契约)——定义 `@velaros-ai/kernel-protocol`
   的方法目录、能力协商握手、五端口(Model/ContextAssembler/SessionStore/Approval/Transport)、
   记忆三端口 schema。本文只引用协议**作为拆仓依据**,不定义协议内容。
 - [docs/mod-architecture-blueprint.md](mod-architecture-blueprint.md)(贡献点/万物皆 mod,待落仓)
@@ -17,9 +17,9 @@
 - [docs/kernel-evolution-plan.md](kernel-evolution-plan.md)——本文**取代**其"长期优先级"排序
   (headless runtime / marketplace / 多产品共享内核从"长期"提为主线),继承其阶段内容目标。
 
-**当前状态**：browser、kernel、ui 与 workbench 已完成 sibling 仓单源硬切；Desktop 根仓只消费
-明确的跨仓契约与开发期 sibling 依赖，不再保存这些产品/包的第二份源码。memory 仍按其专线在本仓
-孵化，待自身数据迁移门满足后拆仓。
+**当前状态**：browser、kernel、ui、memory 与 workbench 已完成独立仓单源硬切；Desktop 根仓默认
+只消费私有 registry 的版本化包，`bun run link:local` 提供可选跨仓源码联调，不再保存这些产品/包
+的第二份源码。
 
 ---
 
@@ -30,9 +30,9 @@
 | 仓                                              | 主包                                       | 内容(全部来自现 monorepo 平移,非重写)                                                                                                                                                                                            |
 | ----------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **VelarOS-Kernel**                              | `@velaros/kernel`                          | agent 循环 + `KernelSessionController`(admit/wake/steer/answer/approve/cancel)+ 上下文治理全 27 文件 + `kernel-protocol` + `kernel-data` + `kernel-host`/serve + `memory`(记忆树本体)+ `model-runtime` + `core` + **mod-loader** |
-| **VelarOS-Browser**                             | `@velaros/browser-core` + `browser-tools`  | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发                                                                                   |
-| **VelarOS-Workbench**                           | `@velaros/workbench`                       | 已独立建仓的 IDE 产品；源码位于 `../VelarOS-Workbench`                                                                                                                                                                           |
-| **VelarOS-UI**（2026-07-24 用户裁决升格独立仓） | `@velaros/ui` + `@velaros/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法                                                                                                                      |
+| **VelarOS-Browser**                             | `@velaros-ai/browser-core` + `browser-tools`  | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发                                                                                   |
+| **VelarOS-Workbench**                           | `@velaros-ai/workbench`                       | 已独立建仓的 IDE 产品；源码位于 `../VelarOS-Workbench`                                                                                                                                                                           |
+| **VelarOS-UI**（2026-07-24 用户裁决升格独立仓） | `@velaros-ai/ui` + `@velaros-ai/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法                                                                                                                      |
 | **velaros-desktop**                             | (根仓残余)                                 | Electron 参考产品:renderer 壳 + main 宿主(窗口/托盘/safeStorage/updater/pet/onboarding)+ webview 内嵌浏览引擎(Electron 专属 capability)                                                                                          |
 
 `@velaros/kernel` 即现 `packages/agent-runtime`(215 文件、零 Electron import)**改名**,不是从零抽取——
@@ -79,15 +79,15 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 
 **包组织三原则**(用户裁决 2026-07-23,详见 [kernel-contract.md](kernel-contract.md) §12):一包一义 /
 组合式装配(原子包单一职责,组合包只做组装不含逻辑,依赖树即分层强制)/ **门面收口**——对外只保留
-少数重要分区(`@velaros/kernel`、`@velaros/kernel-protocol`、`@velaros/memory`、浏览器能力包、
-`@velaros/ui` 量级),上表中 kernel-data / kernel-host / browser-core 等**原子包是内部实现细节**,
+少数重要分区(`@velaros/kernel`、`@velaros-ai/kernel-protocol`、`@velaros-ai/memory`、浏览器能力包、
+`@velaros-ai/ui` 量级),上表中 kernel-data / kernel-host / browser-core 等**原子包是内部实现细节**,
 不进公开文档、不背 semver、外部禁止直依;semver 纪律只压在门面上。
 
 ### 铺路四规则(全部机械可查)
 
 1. **arch-guard 簇边界棘轮**——仿 `packages/arch-guard-velaros/src/checks/architecture/workbenchProductBoundary.ts`
    现成模板(本周 7dd9107e1 落地):kernel 簇禁 import electron/desktop;browser-core 簇禁 import electron 与
-   kernel 内部路径(只准 `@velaros/kernel-protocol` 与 browser-tools 契约);desktop 只准经包入口消费各簇。
+   kernel 内部路径(只准 `@velaros-ai/kernel-protocol` 与 browser-tools 契约);desktop 只准经包入口消费各簇。
    违规计数**只减不增**。
 
 2. **契约以 dist 产物交换,不以源码可达性交换**——这是**今天就会断的点**:
@@ -118,7 +118,7 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 - arch-guard `browserClusterBoundary` 零违规且**稳定 ≥2 周**;
 - `check:schemas` 消费包 **dist bundle** 而非源码;
 - `bun publish --dry-run` 双包(browser-core + browser-tools)通过;
-- **裸 `node require('@velaros/browser-core')` 不炸**——electron 急切值导入已消(engines 里 nativeImage/net.fetch/
+- **裸 `node require('@velaros-ai/browser-core')` 不炸**——electron 急切值导入已消(engines 里 nativeImage/net.fetch/
   BrowserWindow 三处值调用是侦察点名的第一个会炸的点)。
 
 完成标准:Desktop 一个完整发布周期内以发布版(registry 或钉版本 tarball)消费浏览器包,friction 门绿。
@@ -200,7 +200,7 @@ T1-T3 全完成后,根仓即 desktop 仓,无触发条件,改名收尾。
    `resolveCatalog` 的续租动词(现为 10min / 6 轮强制续租)。
 3. **滑动窗口**:kernel N 支持 pack N±1,**窗外拒载**给升级指引。同 major 内 kernel-protocol 只增不改;
    老包配新 kernel 必须能跑(协商降能力);新包配老 kernel 必须拒载。不可变的是 `BrowserPageDriver` 契约与
-   `BrowserToolContext.browser`(`@velaros/browser-tools` 的 `src/Types.ts`——该包已随拆仓迁出至 browser 仓
+   `BrowserToolContext.browser`(`@velaros-ai/browser-tools` 的 `src/Types.ts`——该包已随拆仓迁出至 browser 仓
    `../VelarOS-Browser/packages/browser-tools/src/Types.ts`,是该契约的唯一权威定义)——改它们 = protocol major。
 
 **登录态两界永不互通是物理不是 bug。** Electron `persist:velaros-browser` partition 与 CDP profile 是两套独立加密
@@ -230,15 +230,15 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
 
 - **wire 协议**:整数版本 + 能力旗(记忆三端口的方法目录);
 - **数据根格式**:代际号,**只进不退**(五物理根 + DEK 三层密钥的存储布局);
-- **npm semver**:`@velaros/memory` 包本身的发布版本。
+- **npm semver**:`@velaros-ai/memory` 包本身的发布版本。
 
-**兼容矩阵只存在于 `@velaros/memory-adapter-kernel` 的 peer 声明**——适配器归记忆产品仓所有(像数据库驱动随
+**兼容矩阵只存在于 `@velaros-ai/memory-adapter-kernel` 的 peer 声明**——适配器归记忆产品仓所有(像数据库驱动随
 数据库发行)。**kernel 对 memory 永久零 import 行**(arch-guard 棘轮锁,agent-runtime 今天已是零 import),
 所以"kernel × memory 兼容矩阵"退化为**一列**:只有适配器的 peer 区间需要维护,kernel 侧无矩阵。
 
 **四步走**:
 
-- **Step0 边界宣告（已完成）**：`@velaros/memory` 独立包 + 三端口纪律(turn-context 源注册 / 工具族注册 / 会话事件订阅)+
+- **Step0 边界宣告（已完成）**：`@velaros-ai/memory` 独立包 + 三端口纪律(turn-context 源注册 / 工具族注册 / 会话事件订阅)+
   arch-guard 零 import 棘轮。
 - **Step1 memory-tree 在产品边界内实施**:第六轮模型重构,**先杀 P0**(stable_key 碰撞砖化)再清 5 个 P1;
   DDL 收回包内(自迁移通道)。让第一份实现天生长在产品边界内,而不是先在 Desktop 里长歪再搬家。
@@ -302,5 +302,5 @@ root postinstall 的 `electron-rebuild`(Electron ABI)与 `kernel serve` 的 Node
 - **kernel 四重撞名**:`WorkbenchKernelPort` 的 Kernel(终局运行时 owner)/ `WorkbenchEmbeddedKernel`(工作台 UI 核)
   / `Kernel.tool.ts`(workspace 事务内核)/ agent 执行引擎。给独立 kernel 包命名前必须正名。
 - **memory 三重撞名**:`agent-runtime/src/agent/memory/`(编码提示词段,记忆树文档已判删)/ ContextMemory*
-  (文档明确它是"上下文工作集"不是记忆)/ `@velaros/memory`(记忆树本体)。
+  (文档明确它是"上下文工作集"不是记忆)/ `@velaros-ai/memory`(记忆树本体)。
 - `agent-runtime/src/kernel/` → `session-controller/` 消 kernel 撞名。

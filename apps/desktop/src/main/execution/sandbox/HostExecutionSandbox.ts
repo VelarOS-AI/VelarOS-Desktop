@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { toNullable } from '@velaros/core'
+import { toNullable } from '@velaros-ai/core'
 
 import { createTempScratchDir, removeTempScratchDir } from '../../storage/core/TempScratch'
 

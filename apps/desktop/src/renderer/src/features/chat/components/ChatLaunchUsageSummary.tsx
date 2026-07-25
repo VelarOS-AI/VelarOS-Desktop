@@ -1,6 +1,5 @@
 import { type ReactElement, useMemo, useState } from 'react'
-
-import { isEmpty } from '@velaros/core'
+import { isEmpty } from '@velaros-ai/core'
 
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'

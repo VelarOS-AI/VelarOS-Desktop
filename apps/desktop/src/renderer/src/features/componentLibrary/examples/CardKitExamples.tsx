@@ -7,11 +7,9 @@ import {
   WarningIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
-
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { ActionCard } from '@velaros/ui/product/layout/ActionCard'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { ActionCard } from '@velaros-ai/ui/product/layout/ActionCard'
 import {
   CardDisclosure,
   CardFooter,
@@ -20,7 +18,8 @@ import {
   CardResultBlock,
   CardStatusPill,
   CardTextButton,
-} from '@velaros/ui/product/layout/CardKit'
+} from '@velaros-ai/ui/product/layout/CardKit'
+import type { ReactElement } from 'react'
 
 const ACTION_CARD_TONES: readonly CardPillTone[] = [
   'neutral',

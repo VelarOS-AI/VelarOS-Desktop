@@ -20,40 +20,39 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
-
-import type { ChatComposerModelSelectorControl } from '@velaros/conversation-ui/composer'
-import type { ChatInputThinkingDepthControl } from '@velaros/conversation-ui/composer'
+import type { ChatComposerModelSelectorControl } from '@velaros-ai/conversation-ui/composer'
+import type { ChatInputThinkingDepthControl } from '@velaros-ai/conversation-ui/composer'
 import {
   ComposerAddMenu,
   type ComposerAddMenuFeaturesProps,
-} from '@velaros/conversation-ui/composer'
-import { ComposerFilePreview } from '@velaros/conversation-ui/composer'
-import { ComposerModelRunSelector } from '@velaros/conversation-ui/composer'
-import { useChatInputFileAttachments } from '@velaros/conversation-ui/composer'
-import { useComposerAddMenuState } from '@velaros/conversation-ui/composer'
-import { isBlank, isEmpty, isPresent, last,Log } from '@velaros/core'
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+} from '@velaros-ai/conversation-ui/composer'
+import { ComposerFilePreview } from '@velaros-ai/conversation-ui/composer'
+import { ComposerModelRunSelector } from '@velaros-ai/conversation-ui/composer'
+import { useChatInputFileAttachments } from '@velaros-ai/conversation-ui/composer'
+import { useComposerAddMenuState } from '@velaros-ai/conversation-ui/composer'
+import { isBlank, isEmpty, isPresent, last,Log } from '@velaros-ai/core'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
   ReasoningLevelValues,
-} from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { ChatPromptFeatureId } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 import type {
   ChatProviderId,
   ReasoningLevel,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskUpdateInput,
-} from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
-import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
-import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+} from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
+import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import { ChromeBrowserIcon } from '@components/brand'
 import {

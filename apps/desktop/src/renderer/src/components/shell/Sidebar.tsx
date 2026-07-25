@@ -1,13 +1,12 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import { PictureInPictureIcon, StopIcon } from '@phosphor-icons/react'
-
-import { isEmpty,Log, optionalWhenLazy } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Divider } from '@velaros/ui/primitives/layout/Divider'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { isEmpty,Log, optionalWhenLazy } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import {

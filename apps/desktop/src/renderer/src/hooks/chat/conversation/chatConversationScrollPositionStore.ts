@@ -1,6 +1,5 @@
 import { isRecord, readNumberScalar as readNumber } from '@utils'
-
-import { isNull, toNullable } from '@velaros/core'
+import { isNull, toNullable } from '@velaros-ai/core'
 
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 

@@ -15,7 +15,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui/primitives/layout/DataTable; @velaros/ui/product/layout/BusinessDataTable',
+    source: '@velaros-ai/ui/primitives/layout/DataTable; @velaros-ai/ui/product/layout/BusinessDataTable',
     usage:
       'DataTable: framed striped grid and pagination for generic dense lists. BusinessDataTable defaults to borderless for settings-style inventories; skill and memory settings extend that primitive—see Recommended usage.',
     avoid:

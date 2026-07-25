@@ -4,7 +4,7 @@
 
 **Goal:** Absorb the useful parts of the local `agent-browser` clone into VelarOS by moving the browser system toward a shared ref-based browser protocol that can support both embedded Electron WebView and a future external browser host.
 
-**Architecture:** Keep `@velaros/browser-tools` as the agent-facing tool surface. Add ref-aware browser targets, compact page snapshots, and target-action failure semantics first, then move Electron-specific page control behind a driver boundary so `WebViewDriver` and `ExternalBrowserDriver` can share the same upper runtime contract.
+**Architecture:** Keep `@velaros-ai/browser-tools` as the agent-facing tool surface. Add ref-aware browser targets, compact page snapshots, and target-action failure semantics first, then move Electron-specific page control behind a driver boundary so `WebViewDriver` and `ExternalBrowserDriver` can share the same upper runtime contract.
 
 **Tech Stack:** TypeScript, Electron `webContents`, Chromium CDP via `webContents.debugger`, Bun test, existing `BrowserSessionActionQueue`, existing browser workspace artifacts.
 

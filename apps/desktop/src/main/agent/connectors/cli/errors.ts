@@ -1,4 +1,4 @@
-import { isPresent,isString, Log } from '@velaros/core'
+import { isPresent,isString, Log } from '@velaros-ai/core'
 
 import type { CliCommandResult } from './types'
 

@@ -1,12 +1,12 @@
-import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros/agent-runtime'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros-ai/agent-runtime'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
   ThinkingDepth,
   ToolCategoryId,
   ToolSurfaceProfileId,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import {

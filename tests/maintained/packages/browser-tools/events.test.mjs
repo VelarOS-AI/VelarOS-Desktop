@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-// browser 簇拆仓(2026-07-24 B2):包产物改从 file: 安装副本消费。
-const packagePath = new URL('../../../../node_modules/@velaros/browser-tools/dist/index.js', import.meta.url)
+// browser 簇独立发布后，包产物改从 registry 安装副本消费。
+const packagePath = new URL('../../../../node_modules/@velaros-ai/browser-tools/dist/index.js', import.meta.url)
 
 function createContext(pendingEvents, options = {}) {
   return {

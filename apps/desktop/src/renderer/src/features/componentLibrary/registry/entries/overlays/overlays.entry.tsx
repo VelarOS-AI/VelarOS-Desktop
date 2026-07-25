@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Overlay',
-    source: '@velaros/ui/primitives/overlays',
+    source: '@velaros-ai/ui/primitives/overlays',
     usage:
       'Use Dialog for generic blocking flows; SettingsPanelDialog for Velar settings-style panels (soft chroming, footer band). Popover/AnchoredPopover for contextual surfaces; Tooltip for hover hints; CascadingMenu for nested menus; ImagePreviewDialog for attachment review.',
     avoid:

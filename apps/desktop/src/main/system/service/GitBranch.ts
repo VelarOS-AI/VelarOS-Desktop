@@ -1,4 +1,4 @@
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
   SystemWorkspaceGitCreateBranchResult,
@@ -7,7 +7,7 @@ import type {
   WorkspaceGitCommitResult,
   WorkspaceGitRestoreResult,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 

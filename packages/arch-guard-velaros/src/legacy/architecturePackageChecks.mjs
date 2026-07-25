@@ -68,12 +68,13 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
+  ['link:local', 'node scripts/dev/link-local-packages.mjs'],
   ['build', 'bun run check && electron-vite build'],
   ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
     // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Browser,kernel 防线归 VelarOS-Kernel。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:memory-anchors && node scripts/package-scripts/run.mjs check:memory-storage && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   [
@@ -90,34 +91,32 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   '@velaros/html-artifacts',
 ])
 // kernel 簇十包已拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2 单源硬切），ui 簇两包拆至
-// VelarOS-UI、browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2 同判），本仓经 file: 协议消费。
-// 契约（exports 面）从 node_modules 安装副本解析；包源码纯度门归各 sibling 仓自持，本仓不再扫其 src。
+// VelarOS-UI、browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2 同判），本仓经
+// GitHub Packages 私有 registry 消费。契约从 node_modules 安装副本解析；包源码纯度门归
+// 各独立仓自持，本仓不再要求 sibling checkout。
 const SIBLING_PACKAGE_REPOS = new Map([
-  ['@velaros/agent-runtime', 'VelarOS-Kernel'],
-  ['@velaros/cli', 'VelarOS-Kernel'],
-  ['@velaros/computer-runtime', 'VelarOS-Kernel'],
-  ['@velaros/computer-tools', 'VelarOS-Kernel'],
-  ['@velaros/core', 'VelarOS-Kernel'],
-  ['@velaros/kernel-protocol', 'VelarOS-Kernel'],
-  ['@velaros/model-runtime', 'VelarOS-Kernel'],
-  ['@velaros/office-tools', 'VelarOS-Kernel'],
-  ['@velaros/system-tools', 'VelarOS-Kernel'],
-  ['@velaros/workspace', 'VelarOS-Kernel'],
-  ['@velaros/conversation-ui', 'VelarOS-UI'],
-  ['@velaros/ui', 'VelarOS-UI'],
-  ['@velaros/browser-composition', 'VelarOS-Browser'],
-  ['@velaros/browser-core', 'VelarOS-Browser'],
-  ['@velaros/browser-runtime', 'VelarOS-Browser'],
-  ['@velaros/browser-tools', 'VelarOS-Browser'],
-  ['@velaros/knowledge', 'VelarOS-Memory'],
-  ['@velaros/memory', 'VelarOS-Memory'],
-  ['@velaros/memory-adapter-kernel', 'VelarOS-Memory'],
+  ['@velaros-ai/agent-runtime', 'VelarOS-Kernel'],
+  ['@velaros-ai/cli', 'VelarOS-Kernel'],
+  ['@velaros-ai/computer-runtime', 'VelarOS-Kernel'],
+  ['@velaros-ai/computer-tools', 'VelarOS-Kernel'],
+  ['@velaros-ai/core', 'VelarOS-Kernel'],
+  ['@velaros-ai/kernel-protocol', 'VelarOS-Kernel'],
+  ['@velaros-ai/model-runtime', 'VelarOS-Kernel'],
+  ['@velaros-ai/office-tools', 'VelarOS-Kernel'],
+  ['@velaros-ai/system-tools', 'VelarOS-Kernel'],
+  ['@velaros-ai/workspace', 'VelarOS-Kernel'],
+  ['@velaros-ai/conversation-ui', 'VelarOS-UI'],
+  ['@velaros-ai/ui', 'VelarOS-UI'],
+  ['@velaros-ai/browser-composition', 'VelarOS-Browser'],
+  ['@velaros-ai/browser-core', 'VelarOS-Browser'],
+  ['@velaros-ai/browser-runtime', 'VelarOS-Browser'],
+  ['@velaros-ai/browser-tools', 'VelarOS-Browser'],
+  ['@velaros-ai/knowledge', 'VelarOS-Memory'],
+  ['@velaros-ai/memory', 'VelarOS-Memory'],
+  ['@velaros-ai/memory-adapter-kernel', 'VelarOS-Memory'],
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
-// file: 相对形态：根 manifest 用 ../<repo>/…，workspace 成员 manifest 用 ../../../<repo>/…。
-function siblingFileSpecifierPattern(repoName) {
-  return new RegExp(`^file:(?:\\.\\.\\/)+${repoName}\\/packages\\/[a-z-]+$`)
-}
+const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const IMMUTABLE_ARCH_GUARD_SPECIFIER =
   /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
 // 任意外部化 @velaros 公共制品包（arch-guard / html-artifacts …）：须钉到 40 位公共仓提交。
@@ -228,7 +227,7 @@ function readPackageManifests(report) {
     }
   }
 
-  // sibling 包契约同样从 node_modules 安装副本解析（file: 安装为拷贝，含 dist+package.json）。
+  // 独立私有包契约从 node_modules 安装副本解析。
   for (const [packageName, repoName] of SIBLING_PACKAGE_REPOS) {
     const packageJsonFile = resolve(ROOT_DIR, 'node_modules', packageName, 'package.json')
     try {
@@ -241,7 +240,7 @@ function readPackageManifests(report) {
       })
     } catch (error) {
       manifestSection.add(
-        `${packageName}: sibling package manifest is unavailable (run bun install; sibling repo expected at ../${repoName}): ${
+        `${packageName}: private package manifest is unavailable (run bun install with GitHub Packages access; owning repo ${repoName}): ${
           error instanceof Error ? error.message : String(error)
         }`
       )
@@ -370,9 +369,9 @@ function checkPackageManifestShape(packageContext, report) {
           packageManifest.dependencies?.[internalDependency] ??
           packageManifest.devDependencies?.[internalDependency] ??
           packageManifest.peerDependencies?.[internalDependency]
-        if (!siblingFileSpecifierPattern(repoName).test(dependencySpecifier ?? '')) {
+        if (!PrivatePackageSpecifierPattern.test(dependencySpecifier ?? '')) {
           manifestSection.add(
-            `${relativePackageJsonFile}: ${internalDependency} must be consumed via file:../${repoName}/packages/<name> (该簇已拆仓).`
+            `${relativePackageJsonFile}: ${internalDependency} must use a versioned private-registry range such as ^0.1.0 (owning repo ${repoName}).`
           )
         }
         continue
@@ -410,7 +409,7 @@ function checkPackageBuildAndDependencyDeclarations(report) {
       )
     }
 
-    const allowsElectron = packageManifest.name === '@velaros/browser-runtime'
+    const allowsElectron = packageManifest.name === '@velaros-ai/browser-runtime'
     if (
       !allowsElectron &&
       (packageManifest.dependencies?.electron ||
@@ -418,18 +417,18 @@ function checkPackageBuildAndDependencyDeclarations(report) {
         packageManifest.peerDependencies?.electron)
     ) {
       manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: Electron must not be declared by publishable packages outside @velaros/browser-runtime; inject host capabilities instead.`
+        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: Electron must not be declared by publishable packages outside @velaros-ai/browser-runtime; inject host capabilities instead.`
       )
     }
 
     if (
       AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES.has(packageManifest.name) &&
-      (packageManifest.dependencies?.['@velaros/agent-runtime'] ||
-        packageManifest.devDependencies?.['@velaros/agent-runtime'] ||
-        packageManifest.peerDependencies?.['@velaros/agent-runtime'])
+      (packageManifest.dependencies?.['@velaros-ai/agent-runtime'] ||
+        packageManifest.devDependencies?.['@velaros-ai/agent-runtime'] ||
+        packageManifest.peerDependencies?.['@velaros-ai/agent-runtime'])
     ) {
       manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: standalone tool/domain packages must not declare @velaros/agent-runtime; main composes packages with the runtime.`
+        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: standalone tool/domain packages must not declare @velaros-ai/agent-runtime; main composes packages with the runtime.`
       )
     }
   }
@@ -444,7 +443,7 @@ function checkMainPackageImports(packageContext, report) {
 
     for (const specifier of extractImports(source)) {
       const packageName = getInternalPackageNameFromSpecifier(specifier)
-      if (!packageName || packageName === '@velaros/core') {
+      if (!packageName || packageName === '@velaros-ai/core') {
         continue
       }
 
@@ -486,7 +485,7 @@ function checkPackageSourceImports(packageContext, report) {
 
   for (const filePath of agentRuntimeSystemFiles) {
     sourceSection.add(
-      `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: system-domain logic belongs in apps/desktop/src/main/system or a dedicated system package, not @velaros/agent-runtime.`
+      `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: system-domain logic belongs in apps/desktop/src/main/system or a dedicated system package, not @velaros-ai/agent-runtime.`
     )
   }
 
@@ -508,7 +507,7 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath === 'chat/snapshots.ts'
       ) {
         sourceSection.add(
-          `${file}: Desktop chat stream transport/cache belongs in apps/desktop/src/main/chat, not @velaros/agent-runtime.`
+          `${file}: Desktop chat stream transport/cache belongs in apps/desktop/src/main/chat, not @velaros-ai/agent-runtime.`
         )
       }
 
@@ -517,7 +516,7 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath === 'config.ts'
       ) {
         sourceSection.add(
-          `${file}: Desktop settings schema/normalization belongs in apps/desktop/src/main/config, not @velaros/agent-runtime.`
+          `${file}: Desktop settings schema/normalization belongs in apps/desktop/src/main/config, not @velaros-ai/agent-runtime.`
         )
       }
 
@@ -526,13 +525,13 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath.startsWith('knowledge/')
       ) {
         sourceSection.add(
-          `${file}: memory/knowledge chunking, query, and indexing helpers belong in @velaros/memory, not @velaros/agent-runtime.`
+          `${file}: memory/knowledge chunking, query, and indexing helpers belong in @velaros-ai/memory, not @velaros-ai/agent-runtime.`
         )
       }
 
       if (/\bwebContents\b|\bBrowserWindow\b/.test(codeSource)) {
         sourceSection.add(
-          `${file}: @velaros/agent-runtime must stay host-agnostic; inject runtime events and keep window transport in the Desktop app.`
+          `${file}: @velaros-ai/agent-runtime must stay host-agnostic; inject runtime events and keep window transport in the Desktop app.`
         )
       }
     }
@@ -571,10 +570,10 @@ function checkPackageSourceImports(packageContext, report) {
 
       if (
         isAgentRuntimeDecoupledPackageSource &&
-        (specifier === '@velaros/agent-runtime' || specifier.startsWith('@velaros/agent-runtime/'))
+        (specifier === '@velaros-ai/agent-runtime' || specifier.startsWith('@velaros-ai/agent-runtime/'))
       ) {
         sourceSection.add(
-          `${file} -> ${specifier}: standalone tool/domain packages must not depend on @velaros/agent-runtime; put shared contracts in @velaros/core and runtime composition in src/main.`
+          `${file} -> ${specifier}: standalone tool/domain packages must not depend on @velaros-ai/agent-runtime; put shared contracts in @velaros-ai/core and runtime composition in src/main.`
         )
       }
 
@@ -604,15 +603,14 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       packageName: packageEntry.packageName,
     }))
     .filter((packageRoot) => existsSync(packageRoot.directory))
-  // kernel 簇拆至 sibling 仓后 core 源码哨兵改读 sibling（路径常量已指 ../VelarOS-Kernel）；
-  // sibling 缺席时不硬崩——file: 安装本身已在 bun install 阶段拦截。
+  // Kernel 源码质量门已由独立仓自持；Desktop 读取实际安装的发布产物。
   const corePackageSource = existsSync(CORE_PACKAGE_JSON_FILE)
     ? readFileSync(CORE_PACKAGE_JSON_FILE, 'utf-8')
     : ''
   const coreIndexSource = existsSync(CORE_INDEX_FILE)
     ? stripCodeComments(readFileSync(CORE_INDEX_FILE, 'utf-8'))
     : ''
-  const KERNEL_CORE_SRC = resolve(ROOT_DIR, '../VelarOS-Kernel/packages/core/src')
+  const KERNEL_CORE_SRC = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist')
   const coreIpcSourceFiles = [
     resolve(KERNEL_CORE_SRC, 'constants/ipc.ts'),
     resolve(KERNEL_CORE_SRC, 'ipc-contracts.ts'),
@@ -628,7 +626,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
   for (const filePath of coreIpcSourceFiles) {
     if (existsSync(filePath)) {
       distSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop IPC contracts must live in apps/desktop/src/shared, not @velaros/core.`
+        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop IPC contracts must live in apps/desktop/src/shared, not @velaros-ai/core.`
       )
     }
   }
@@ -636,7 +634,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
   for (const filePath of coreAppPrivateSourceFiles) {
     if (existsSync(filePath)) {
       distSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop app assets must live in apps/desktop/src/shared or renderer assets, not @velaros/core.`
+        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop app assets must live in apps/desktop/src/shared or renderer assets, not @velaros-ai/core.`
       )
     }
   }
@@ -662,7 +660,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       relativePath.startsWith('packages/core/dist/workbenchLanguageServices.')
     ) {
       distSection.add(
-        `${relativePath}: stale Desktop app-private publish artifact must be removed from @velaros/core dist.`
+        `${relativePath}: stale Desktop app-private publish artifact must be removed from @velaros-ai/core dist.`
       )
     }
 
@@ -671,13 +669,13 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       relativePath.startsWith('packages/agent-runtime/dist/chat/snapshots.')
     ) {
       distSection.add(
-        `${relativePath}: Desktop chat stream transport/cache must not be published from @velaros/agent-runtime.`
+        `${relativePath}: Desktop chat stream transport/cache must not be published from @velaros-ai/agent-runtime.`
       )
     }
 
     if (relativePath.startsWith('packages/agent-runtime/dist/config/')) {
       distSection.add(
-        `${relativePath}: Desktop settings schema/normalization must not be published from @velaros/agent-runtime.`
+        `${relativePath}: Desktop settings schema/normalization must not be published from @velaros-ai/agent-runtime.`
       )
     }
 
@@ -686,13 +684,13 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       relativePath.startsWith('packages/agent-runtime/dist/knowledge/')
     ) {
       distSection.add(
-        `${relativePath}: memory/knowledge domain helpers must not be published from @velaros/agent-runtime.`
+        `${relativePath}: memory/knowledge domain helpers must not be published from @velaros-ai/agent-runtime.`
       )
     }
 
     if (relativePath.startsWith('packages/agent-runtime/dist/system/')) {
       distSection.add(
-        `${relativePath}: system-domain logic must not be published from @velaros/agent-runtime.`
+        `${relativePath}: system-domain logic must not be published from @velaros-ai/agent-runtime.`
       )
     }
 
@@ -731,10 +729,10 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       if (
         (relativePath.startsWith('packages/browser-tools/dist/') ||
           relativePath.startsWith('packages/system-tools/dist/')) &&
-        (specifier === '@velaros/agent-runtime' || specifier.startsWith('@velaros/agent-runtime/'))
+        (specifier === '@velaros-ai/agent-runtime' || specifier.startsWith('@velaros-ai/agent-runtime/'))
       ) {
         distSection.add(
-          `${relativePath} -> ${specifier}: standalone package dist must not reference @velaros/agent-runtime.`
+          `${relativePath} -> ${specifier}: standalone package dist must not reference @velaros-ai/agent-runtime.`
         )
       }
 
@@ -746,7 +744,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
 
       if (specifier === 'electron' && !relativePath.startsWith('packages/browser-runtime/dist/')) {
         distSection.add(
-          `${relativePath} -> electron: publishable package dist must not import Electron outside @velaros/browser-runtime.`
+          `${relativePath} -> electron: publishable package dist must not import Electron outside @velaros-ai/browser-runtime.`
         )
       }
     }

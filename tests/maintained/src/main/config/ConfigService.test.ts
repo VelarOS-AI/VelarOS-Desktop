@@ -5,8 +5,8 @@ import {
   DefaultChatConfig,
   getModelProviderManifest,
   registerProviderScriptManifests,
-} from '@velaros/core/constants/chat'
-import type { ChatProviderId, ProviderScriptManifest } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/chat'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/core/types'
 
 import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../apps/desktop/src/main/config/Normalizer'
 import { ConfigService } from '../../../../../apps/desktop/src/main/config/Service'

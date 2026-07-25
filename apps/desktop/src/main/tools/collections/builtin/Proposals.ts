@@ -1,5 +1,5 @@
-import { isString, isTrue, toNullable, toOptional } from '@velaros/core'
-import type { ActiveContextArtifact, ActiveContextUpsertInput } from '@velaros/core/types'
+import { isString, isTrue, toNullable, toOptional } from '@velaros-ai/core'
+import type { ActiveContextArtifact, ActiveContextUpsertInput } from '@velaros-ai/core/types'
 
 const ProposalArtifactId = 'active-proposal'
 

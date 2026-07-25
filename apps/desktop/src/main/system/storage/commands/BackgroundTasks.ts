@@ -1,9 +1,7 @@
 import { open } from 'node:fs/promises'
 
-import type BetterSqlite3 from 'better-sqlite3'
-
-import { isArray, isEmpty, isNumber,isObject, Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isArray, isEmpty, isNumber,isObject, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -15,7 +13,8 @@ import type {
   SystemCommandScope,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../../../storage/core/Database'
 import {

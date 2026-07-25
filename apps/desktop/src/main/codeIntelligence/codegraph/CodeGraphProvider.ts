@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 
-import { isEmpty,last, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty,last, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import {
   type CodeContextRequest,
   type CodeContextResult,
@@ -40,7 +40,7 @@ import {
   type CodeUsage,
   type CodeWatchResult,
   DefaultCodeIntelligenceConfig,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { codeIntelligenceError } from '../errors'
 import type { CodeIntelligenceProvider } from '../Provider'

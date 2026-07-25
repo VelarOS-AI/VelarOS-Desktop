@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import { isString } from '@velaros/core'
+import { isString } from '@velaros-ai/core'
 
 /**
  * 数据根解析器（零 Electron）。

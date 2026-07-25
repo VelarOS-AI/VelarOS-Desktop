@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
-
-import { isPresent } from '@velaros/core'
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
+import { isPresent } from '@velaros-ai/core'
+import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
 import { useTimerScope, useUnmount } from '@hooks/generic'
 

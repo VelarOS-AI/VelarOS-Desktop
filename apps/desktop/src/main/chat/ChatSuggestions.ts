@@ -1,10 +1,9 @@
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { resolveActiveMemoryScope, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/core/memory/memoryScope'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
+import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros-ai/core/types'
+import type { MemoryRecallItem } from '@velaros-ai/memory'
 import { z } from 'zod'
-
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { resolveActiveMemoryScope, SYSTEM_MEMORY_SCOPE } from '@velaros/core/memory/memoryScope'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
-import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros/core/types'
-import type { MemoryRecallItem } from '@velaros/memory'
 
 export const MinimumNewSessionSuggestionMemoryCount = 5
 

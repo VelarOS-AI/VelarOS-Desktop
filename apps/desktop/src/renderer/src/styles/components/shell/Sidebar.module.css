@@ -679,7 +679,7 @@ button.sessionMain {
 }
 
 /*
- * 成员（工作区）行左侧图标基座 + tone（default/running/paused）已迁至 @velaros/ui
+ * 成员（工作区）行左侧图标基座 + tone（default/running/paused）已迁至 @velaros-ai/ui
  * `WorkspaceSpaceStatusIcon`（.velar-space-status-icon）。壳侧仅保留上下文 override：
  * 行选中时把默认 tone 图标染成 active-ink（running/paused 保留各自状态色，故限定 data-tone=default）。
  */
@@ -827,7 +827,7 @@ button.sessionAction:hover {
 }
 
 /*
- * 跑马灯文本本体（.sidebarMarqueeTitle*）已迁至 @velaros/ui `MarqueeText`
+ * 跑马灯文本本体（.sidebarMarqueeTitle*）已迁至 @velaros-ai/ui `MarqueeText`
  * （.velar-marquee-text*）。壳侧仅保留打字机重命名光标：MarqueeText 文本无 caret track，
  * 打字态（.sessionTitleTyping）在其文本元素右侧叠加一条闪烁光标。
  */
@@ -1146,10 +1146,10 @@ button.sessionSearchResult {
   }
 }
 
-/* 跑马灯滚动 keyframe（sidebar-title-marquee-loop）已随 MarqueeText 迁至 @velaros/ui。 */
+/* 跑马灯滚动 keyframe（sidebar-title-marquee-loop）已随 MarqueeText 迁至 @velaros-ai/ui。 */
 
 @media (prefers-reduced-motion: reduce) {
-  /* 打字机光标动画停用；MarqueeText 自身的滚动 reduced-motion 已在 @velaros/ui 内处理。 */
+  /* 打字机光标动画停用；MarqueeText 自身的滚动 reduced-motion 已在 @velaros-ai/ui 内处理。 */
   .sessionTitleTyping :global(.velar-marquee-text-item) {
     animation: none;
     border-right-color: transparent;

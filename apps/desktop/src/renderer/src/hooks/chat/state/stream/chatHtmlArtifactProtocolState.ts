@@ -1,11 +1,12 @@
-import { last } from '@velaros/core'
+import { last } from '@velaros-ai/core'
 import type {
   ChatMessage,
   ContentBlock,
   HtmlArtifactBlock,
   HtmlArtifactProtocolDiagnostic,
   HtmlArtifactRenderPatch,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+
 import type {
   HtmlArtifactDescriptor,
   HtmlArtifactProtocolEvent,

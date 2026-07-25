@@ -1,5 +1,5 @@
-import { Log } from '@velaros/core'
-import type { BrowserSearchEngineId } from '@velaros/core/types'
+import { Log } from '@velaros-ai/core'
+import type { BrowserSearchEngineId } from '@velaros-ai/core/types'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
@@ -7,7 +7,7 @@ import {
   resolveBrowserNavigationInput as resolveCoreBrowserNavigationInput,
   resolveBrowserSearchFallbackUrl as resolveCoreBrowserSearchFallbackUrl,
   resolveBrowserSearchOrNavigationInput as resolveCoreBrowserSearchOrNavigationInput,
-} from '@velaros/core/utils/BrowserAddressHelper'
+} from '@velaros-ai/core/utils/BrowserAddressHelper'
 
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
 const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])

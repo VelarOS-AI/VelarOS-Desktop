@@ -1,12 +1,13 @@
-import { toOptional } from '@velaros/core'
-import { chatStreamProtocol } from '@velaros/core/chat-stream'
-import type { SerializedError } from '@velaros/core/error'
+import { toOptional } from '@velaros-ai/core'
+import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
+import type { SerializedError } from '@velaros-ai/core/error'
 import type {
   AgentEvent,
   ChatRuntimeEvent,
   ChatStreamEvent,
   StreamErrorPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+
 import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
 import { chatStreamSnapshotStore } from '../chat/StreamSnapshots'

@@ -5,7 +5,7 @@
  * （列目录 / 读文件 / 文件名搜索 / 内容搜索）+ workspace git 摘要;
  * 预览拓展面（office 等二进制内嵌预览）走 System_ReadLocalAttachmentFile 拿字节,
  * 降级链兜底 System_OpenPath 系统默认应用打开。
- * 禁止 import @velaros/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归独立产品。
+ * 禁止 import @velaros-ai/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归独立产品。
  */
 import {
   type CSSProperties,
@@ -16,14 +16,13 @@ import {
   useState,
 } from 'react'
 import { FileCodeIcon } from '@phosphor-icons/react'
-
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
-import { isEmpty, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { SystemFileChangePreviewResult } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { Text } from '@velaros/ui/primitives/display/Text'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
+import { isEmpty, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { SystemFileChangePreviewResult } from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'

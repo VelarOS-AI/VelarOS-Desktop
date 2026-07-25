@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react'
-
-import { type ConversationActionItem, extractChatActionItems } from '@velaros/conversation-ui'
-import { isFalse, Log, optionalWhen } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
+import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/conversation-ui'
+import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { ChatMessage, WorkspaceRootEntry } from '@velaros-ai/core/types'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'

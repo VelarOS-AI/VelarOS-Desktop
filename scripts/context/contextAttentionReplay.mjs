@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 // 用途：汇总 context attention route-only replay JSONL 并输出指标。
-// kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径。
+// kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
 import {
   evaluateContextAttentionReplayRecords,
   loadContextAttentionReplayJsonl,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 function printHelp() {
   console.log(`VelarOS context attention replay harness
 

@@ -1,6 +1,6 @@
-import { isNonBlankString, isPlainObject } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { WebConversationProtocolVersion,type WebWireToolCallEnvelope } from '@velaros/core/types'
+import { isNonBlankString, isPlainObject } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { WebConversationProtocolVersion,type WebWireToolCallEnvelope } from '@velaros-ai/core/types'
 
 function requiredString(value: unknown, field: string): string {
   if (!isNonBlankString(value)) throw new AppError('VALIDATION', `网页会话工具调用缺少 ${field}。`)

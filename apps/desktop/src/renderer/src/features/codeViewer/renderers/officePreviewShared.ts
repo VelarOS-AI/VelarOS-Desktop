@@ -1,5 +1,5 @@
 /**
- * office 预览的纯判定逻辑（考古自旧 @velaros/workbench lightEditorModel,片2 撤销修正5 改嫁回来）。
+ * office 预览的纯判定逻辑（考古自旧 @velaros-ai/workbench lightEditorModel,片2 撤销修正5 改嫁回来）。
  * 拆独立文件是为了让 registration / lazy 视图 / 构造级探针三方共享,且不拖 React 与重依赖。
  */
 export type OfficePreviewKind = 'docx' | 'pptx' | 'xlsx'

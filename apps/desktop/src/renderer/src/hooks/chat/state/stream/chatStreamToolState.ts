@@ -1,4 +1,4 @@
-import { isEmpty,isNumber, isPresent, Log, optionalWhen } from '@velaros/core'
+import { isEmpty,isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 import type {
   CapabilityAutoApprovalNotice,
   ChatContextEvidenceRecord,
@@ -16,8 +16,8 @@ import type {
   ToolCategoryId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
-} from '@velaros/core/types'
-import { serializeToolResultForRecall } from '@velaros/core/utils/toolResultSerialization'
+} from '@velaros-ai/core/types'
+import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
 
 import type { ChatSession } from '@hooks/chat'
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'

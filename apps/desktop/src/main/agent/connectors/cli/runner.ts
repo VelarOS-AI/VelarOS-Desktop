@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 
-import { isPresent } from '@velaros/core'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { isPresent } from '@velaros-ai/core'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

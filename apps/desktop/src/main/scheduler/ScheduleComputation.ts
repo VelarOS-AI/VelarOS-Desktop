@@ -1,13 +1,12 @@
 import { Temporal } from '@js-temporal/polyfill'
-import { rrulestr } from 'rrule'
-
-import { isBlank,isPresent } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isBlank,isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ScheduledTask,
   ScheduledTaskRRuleSchedule,
   ScheduledTaskSchedule,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { rrulestr } from 'rrule'
 
 const MinutesPerDay = 24 * 60
 const MsPerMinute = 60_000

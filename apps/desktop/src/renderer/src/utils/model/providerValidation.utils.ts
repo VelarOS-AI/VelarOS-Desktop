@@ -1,10 +1,10 @@
-import { isBlank, isObject, Log, toNullable } from '@velaros/core'
-import { getModelProviderManifest } from '@velaros/core/constants/chat'
+import { isBlank, isObject, Log, toNullable } from '@velaros-ai/core'
+import { getModelProviderManifest } from '@velaros-ai/core/constants/chat'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   ChatProviderId,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { createLocalStorageJsonStore } from '@utils/storage'
 

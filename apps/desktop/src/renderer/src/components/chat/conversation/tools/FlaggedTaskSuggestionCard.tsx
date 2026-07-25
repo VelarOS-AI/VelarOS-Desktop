@@ -15,9 +15,8 @@ import {
   FlagPennantIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-
-import type { ContentBlock, FlaggedTaskStatus } from '@velaros/core/types'
-import { ActionCard } from '@velaros/ui/product/layout/ActionCard'
+import type { ContentBlock, FlaggedTaskStatus } from '@velaros-ai/core/types'
+import { ActionCard } from '@velaros-ai/ui/product/layout/ActionCard'
 import {
   CardDisclosure,
   CardFooter,
@@ -25,7 +24,7 @@ import {
   type CardPillTone,
   CardResultBlock,
   CardStatusPill,
-} from '@velaros/ui/product/layout/CardKit'
+} from '@velaros-ai/ui/product/layout/CardKit'
 
 import { useFlaggedTaskRecord } from '@utils/chat/flaggedTaskStore'
 import { useI18n } from '@/i18n'

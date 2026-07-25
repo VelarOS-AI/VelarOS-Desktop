@@ -5,8 +5,7 @@
  * 订阅直接绑定全局状态仓库，避免依赖组件渲染批次。
  */
 import { useEffect } from 'react'
-
-import { isEmpty } from '@velaros/core'
+import { isEmpty } from '@velaros-ai/core'
 
 import {
   persistChatSessionWorkspacePayloads,

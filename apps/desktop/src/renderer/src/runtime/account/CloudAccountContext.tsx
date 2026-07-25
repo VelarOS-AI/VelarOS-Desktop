@@ -7,10 +7,8 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { useLocation } from 'react-router-dom'
-
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   CloudAccountPageTarget,
   CloudModelBillingQuery,
@@ -18,7 +16,8 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { useLocation } from 'react-router-dom'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'

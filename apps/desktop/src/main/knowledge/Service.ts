@@ -4,8 +4,8 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@velaros/core/types'
-import type { KnowledgeDomain } from '@velaros/knowledge'
+} from '@velaros-ai/core/types'
+import type { KnowledgeDomain } from '@velaros-ai/knowledge'
 
 /**
  * 知识服务应用层。

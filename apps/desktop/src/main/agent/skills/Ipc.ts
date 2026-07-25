@@ -1,21 +1,21 @@
-import { dialog, shell } from 'electron'
-
 import type {
   BundledSkillCatalogEntry,
   SkillFileRecord,
   SkillFileStore,
   SkillMarketClient,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 import {
   formatSkillDisplayMarkdown,
   getBundledSkillSystemKind,
   isOptionalEnhancementBundledSkill,
   isSystemBoundBundledSkill,
   parseFrontmatter,
-} from '@velaros/agent-runtime'
-import { isFalse, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { SkillListRequest, SkillSummary } from '@velaros/core/types'
+} from '@velaros-ai/agent-runtime'
+import { isFalse, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { SkillListRequest, SkillSummary } from '@velaros-ai/core/types'
+import { dialog, shell } from 'electron'
+
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'

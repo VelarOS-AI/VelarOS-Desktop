@@ -1,4 +1,4 @@
-import type { Result } from '@velaros/core/result'
+import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
   AppLocale,
@@ -20,7 +20,7 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
   ThinkingDepth,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale

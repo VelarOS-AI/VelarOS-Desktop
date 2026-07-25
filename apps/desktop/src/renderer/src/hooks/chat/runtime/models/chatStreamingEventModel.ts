@@ -1,16 +1,16 @@
-import { isArray, isObject, isString } from '@velaros/core'
-import type { ChatStreamConsumer } from '@velaros/core/chat-stream'
-import { chatStreamProtocol } from '@velaros/core/chat-stream'
+import { isArray, isObject, isString } from '@velaros-ai/core'
+import type { ChatStreamConsumer } from '@velaros-ai/core/chat-stream'
+import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import {
   PluginPromptFeatures,
   RuntimeClosablePromptFeatures,
-} from '@velaros/core/constants/promptFeatures'
+} from '@velaros-ai/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,
   ChatStreamSnapshot,
   StreamTurnContextPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
 const RuntimeDisablePromptFeatureIds = new Set<ChatPromptFeatureId>(

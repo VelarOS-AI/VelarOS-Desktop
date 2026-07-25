@@ -1,6 +1,6 @@
-import { isObject, isPresent,isString } from '@velaros/core'
-import type { WorkspaceProjectInfo } from '@velaros/core/types'
-import type { WorkspaceKernel } from '@velaros/workspace'
+import { isObject, isPresent,isString } from '@velaros-ai/core'
+import type { WorkspaceProjectInfo } from '@velaros-ai/core/types'
+import type { WorkspaceKernel } from '@velaros-ai/workspace'
 
 interface WorkspaceProjectMetadataLogger {
   debug(message: string, payload?: unknown): void

@@ -15,7 +15,7 @@ import type {
   SystemRunCommandOptions,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
 import type { CommandJournal } from '../storage/commands/Journal'

@@ -1,12 +1,11 @@
-import type { ReactElement } from 'react'
-import { Streamdown } from 'streamdown'
-
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@velaros/conversation-ui/markdown/streamdownMarkdown.config'
+} from '@velaros-ai/conversation-ui/markdown/streamdownMarkdown.config'
+import type { ReactElement } from 'react'
+import { Streamdown } from 'streamdown'
 
 import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 

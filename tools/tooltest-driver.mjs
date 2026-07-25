@@ -1,9 +1,9 @@
 // 用途:直连真实 LocalSystemKernel 实测系统工具(单元级,无真实模型;agent 级用 tools/agent-lab)。
 // 系统工具实测驱动：直接走真实 LocalSystemKernel，注册「基础 + 扩展」全部系统工具。
 // 用法：bun scripts/tooltest-driver.mjs <batchName>
-// kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径。
-import { runToolCollectionCli } from '@velaros/core/cli'
-import { createLocalSystemKernel, systemExtensionTools, systemTools } from '@velaros/system-tools'
+// kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
+import { runToolCollectionCli } from '@velaros-ai/core/cli'
+import { createLocalSystemKernel, systemExtensionTools, systemTools } from '@velaros-ai/system-tools'
 
 const allSystemTools = { ...systemTools, ...systemExtensionTools }
 

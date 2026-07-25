@@ -7,7 +7,7 @@
 
 const VelarosForbiddenImports: Readonly<Record<string, string>> = {
   '@radix-ui/react-popover':
-    'Use `@velaros/ui` Popover primitives. Radix Popover is intentionally banned.',
+    'Use `@velaros-ai/ui` Popover primitives. Radix Popover is intentionally banned.',
 }
 
 const VelarosNoTailwindMarker = '@velaros-no-tailwind'
@@ -18,7 +18,7 @@ const VelarosBarrelImports: Readonly<Record<string, string>> = {
   '@/i18n/messages': '@/i18n',
 }
 
-/** App-only `@shared/*` import paths that must not be replaced with `@velaros/core/*`. */
+/** App-only `@shared/*` import paths that must not be replaced with `@velaros-ai/core/*`. */
 const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
   '@shared/constants/brandIcon',
   '@shared/constants/defaultEditor',
@@ -81,10 +81,10 @@ function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
     const modulePath = relativePath.replace(/\/index$/, '')
     const coreSpecifier =
       modulePath === 'logger'
-        ? '@velaros/core/logger'
+        ? '@velaros-ai/core/logger'
         : modulePath === 'types'
-          ? '@velaros/core/types'
-          : `@velaros/core/${modulePath}`
+          ? '@velaros-ai/core/types'
+          : `@velaros-ai/core/${modulePath}`
 
     entries[sharedSpecifier] = coreSpecifier
   }
@@ -215,7 +215,7 @@ const VelarosResponsibilityCommentDriftRules = [
       /AgentRunner.{0,24}ToolExecutor.{0,24}工具并发编排/,
     ],
     guidance:
-      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros/agent-runtime。',
+      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros-ai/agent-runtime。',
   },
 ] as const
 

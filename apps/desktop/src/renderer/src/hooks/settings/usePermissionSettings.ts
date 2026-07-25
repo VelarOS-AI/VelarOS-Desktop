@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-
-import { Log } from '@velaros/core'
-import { Result } from '@velaros/core/result'
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 import type {
   MicrophonePermissionStatus,
   ScreenRecordingPermissionStatus,
   SystemNotificationPermissionStatus,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useMemoizedFn } from '@hooks/generic'

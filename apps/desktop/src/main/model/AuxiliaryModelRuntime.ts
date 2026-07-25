@@ -1,17 +1,17 @@
 import {
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
-} from '@velaros/core/constants/chat'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
+} from '@velaros-ai/core/constants/chat'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 import type {
   AuxiliaryModelTaskId,
   ChatConfig,
   SystemConfig,
   ThinkingDepth,
-} from '@velaros/core/types'
-import { findProviderRuntimeConfig } from '@velaros/core/utils/ProviderRuntimeAvailability'
-import type { AgentModelResolver } from '@velaros/model-runtime'
+} from '@velaros-ai/core/types'
+import { findProviderRuntimeConfig } from '@velaros-ai/core/utils/ProviderRuntimeAvailability'
+import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 
 type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolver['resolve']>>
 

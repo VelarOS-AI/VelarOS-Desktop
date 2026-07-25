@@ -1,12 +1,11 @@
-import type { MutableRefObject } from 'react'
-
-import { isEmpty } from '@velaros/core'
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import { isEmpty } from '@velaros-ai/core'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
   type ChatConfig,
   type ChatPromptFeatureId,
   type StreamTurnContextPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { MutableRefObject } from 'react'
 
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'

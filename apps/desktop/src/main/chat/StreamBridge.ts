@@ -1,14 +1,14 @@
-import type { BrowserWindow } from 'electron'
-
-import { Log, toOptional } from '@velaros/core'
-import { chatStreamProtocol } from '@velaros/core/chat-stream'
-import type { SerializedError } from '@velaros/core/error'
+import { Log, toOptional } from '@velaros-ai/core'
+import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
+import type { SerializedError } from '@velaros-ai/core/error'
 import type {
   AgentEvent,
   ChatStreamEvent,
   StreamDebugPayload,
   StreamStatePayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { BrowserWindow } from 'electron'
+
 import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
 import { typedIpc } from '../ipc/TypedIpc'

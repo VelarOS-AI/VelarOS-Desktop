@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from 'node:path'
 
-import { isArray, isFiniteNumber, isNotNull } from '@velaros/core'
+import { isArray, isFiniteNumber, isNotNull } from '@velaros-ai/core'
 import type {
   CodeFileRecord,
   CodeIndexStats,
@@ -10,15 +10,15 @@ import type {
   CodeSearchResult,
   CodeSymbol,
   CodeUsage,
-} from '@velaros/core/types/codeIntelligence'
-import { toPortableRelativePath } from '@velaros/core/utils/PathContainmentHelper'
+} from '@velaros-ai/core/types/codeIntelligence'
+import { toPortableRelativePath } from '@velaros-ai/core/utils/PathContainmentHelper'
 import {
   asRecord,
   readBoolean,
   readNumber,
   readString,
   readStringArray,
-} from '@velaros/core/utils/unknownJsonRecord'
+} from '@velaros-ai/core/utils/unknownJsonRecord'
 
 function normalizeNodeKind(value: unknown): CodeNodeKind {
   const kind = readString(asRecord({ kind: value }), 'kind') ?? String(value ?? '')

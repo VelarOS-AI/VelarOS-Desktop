@@ -1,6 +1,5 @@
+import { toNullable } from '@velaros-ai/core'
 import { z } from 'zod'
-
-import { toNullable } from '@velaros/core'
 
 import { renderParameterDescription as parameterDescription } from '../ToolDescription'
 import { defineVelaTool } from '../ToolTypes'

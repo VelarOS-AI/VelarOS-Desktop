@@ -1,14 +1,13 @@
-import type { ReactNode } from 'react'
-
-import { isEmpty,toNullable } from '@velaros/core'
+import { isEmpty,toNullable } from '@velaros-ai/core'
 import {
   type AppLocale,
   type ExecutionEventRecord,
   type ExecutionPlanView,
   type StreamExecutionGraphPayload,
-} from '@velaros/core/types'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
+} from '@velaros-ai/core/types'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import type { ReactNode } from 'react'
 
 import { type ChatTraceTone, formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { translateMessage } from '@/i18n'

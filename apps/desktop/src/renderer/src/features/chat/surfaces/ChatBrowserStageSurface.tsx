@@ -23,10 +23,9 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ChatCircleIcon, SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
-
-import { optionalWhen,optionalWhenLazy, toNullable } from '@velaros/core'
-import { StyleUtils } from '@velaros/ui'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { optionalWhen,optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { StyleUtils } from '@velaros-ai/ui'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { ChromeBrowserIcon } from '@components/brand'
 import { ChatWindow } from '@components/chat/ChatWindow'

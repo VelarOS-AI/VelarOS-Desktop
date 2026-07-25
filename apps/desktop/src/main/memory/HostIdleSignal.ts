@@ -1,6 +1,5 @@
+import type { HostIdleSignalPort } from '@velaros-ai/memory-adapter-kernel'
 import { BrowserWindow, powerMonitor } from 'electron'
-
-import type { HostIdleSignalPort } from '@velaros/memory-adapter-kernel'
 
 /**
  * Desktop 的宿主空闲信号实现。

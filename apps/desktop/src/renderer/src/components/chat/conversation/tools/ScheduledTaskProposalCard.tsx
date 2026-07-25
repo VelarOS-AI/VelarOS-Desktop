@@ -7,19 +7,18 @@
  */
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
-
-import { isBlank, isPresent,toNullable } from '@velaros/core'
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
+import { isBlank, isPresent,toNullable } from '@velaros-ai/core'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatPromptFeatureId,
   ChatProviderId,
   ContentBlock,
   ReasoningLevel,
-} from '@velaros/core/types'
-import { InteractionSuggestionCard, StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+} from '@velaros-ai/core/types'
+import { InteractionSuggestionCard, StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
 import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {

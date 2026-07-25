@@ -1,6 +1,5 @@
+import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement, RefObject } from 'react'
-
-import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
   AuxiliaryModelSettingsCard,

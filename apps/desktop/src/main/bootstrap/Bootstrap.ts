@@ -1,6 +1,5 @@
+import { Log } from '@velaros-ai/core'
 import { app, dialog } from 'electron'
-
-import { Log } from '@velaros/core'
 
 import { dataRootLock } from '../storage/core/DataRootLock'
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'

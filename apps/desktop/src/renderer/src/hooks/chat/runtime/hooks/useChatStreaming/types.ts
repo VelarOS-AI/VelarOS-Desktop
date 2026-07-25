@@ -3,7 +3,7 @@ import type {
   ChatPromptFeatureId,
   SerializedMessage,
   StreamTurnContextPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 

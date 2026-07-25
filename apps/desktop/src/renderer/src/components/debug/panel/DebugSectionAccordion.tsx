@@ -1,7 +1,6 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import type { ReactElement, ReactNode } from 'react'
-
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
 import type { DebugModuleId, DebugPanelStoreScope } from '@hooks/debug/debugPanelStore'
 import { useDebugPanelStore } from '@hooks/debug/debugPanelStore'

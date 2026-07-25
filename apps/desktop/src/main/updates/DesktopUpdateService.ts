@@ -1,8 +1,8 @@
+import { isEmpty,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { DesktopUpdateChannel, DesktopUpdatePolicy } from '@velaros-ai/core/types'
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 
-import { isEmpty,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { DesktopUpdateChannel, DesktopUpdatePolicy } from '@velaros/core/types'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'

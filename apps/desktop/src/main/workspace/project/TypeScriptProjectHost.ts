@@ -2,9 +2,8 @@ import { createHash } from 'node:crypto'
 import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isEmpty, isPlainObject, isPresent } from '@velaros-ai/core'
 import * as ts from 'typescript'
-
-import { isEmpty, isPlainObject, isPresent } from '@velaros/core'
 
 const TypeScriptExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.cts', '.mts', '.cjs', '.mjs'])
 const JavaScriptExtensions = new Set(['.js', '.jsx', '.cjs', '.mjs'])

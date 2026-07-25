@@ -1,7 +1,6 @@
+import { AppError } from '@velaros-ai/core/error'
 import type { ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
-
-import { AppError } from '@velaros/core/error'
 
 import { PageDefinitionList } from './pageDefinitions'
 import {

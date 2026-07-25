@@ -20,8 +20,7 @@ import {
   useState,
 } from 'react'
 import { MicrophoneIcon } from '@phosphor-icons/react'
-
-import { Log, toNullable } from '@velaros/core'
+import { Log, toNullable } from '@velaros-ai/core'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

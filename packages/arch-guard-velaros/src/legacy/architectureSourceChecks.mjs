@@ -75,9 +75,12 @@ const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/
 const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
   // WS3-S1 的 keyring 代际协议需要 file fsync + rename + parent-dir fsync，并在每一步注入
   // 崩溃；通用 FilePersistence 只保证可见性原子，不提供持久性顺序与步骤钩子，不能替代。
-  resolve(ROOT_DIR, '../VelarOS-Memory/packages/memory/src/memory-tree/v2/storage/AtomicFile.ts'),
+  resolve(
+    ROOT_DIR,
+    'node_modules/@velaros-ai/memory/dist/memory-tree/v2/storage/AtomicFile.js'
+  ),
 ])
-// 私有架构插件不能反向依赖 @velaros/core，因此维护一份等价 helper。
+// 私有架构插件不能反向依赖 @velaros-ai/core，因此维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
 const PORTABLE_LIBRARY_PACKAGE_DIRS = [resolve(ROOT_DIR, 'packages/arch-guard-velaros')]
 const RENDERER_BARREL_ONLY_IMPORTS = new Map([
@@ -339,11 +342,11 @@ function checkForbiddenExternalImports(file, imports, report) {
     }
 
     if (
-      specifier === '@velaros/core/typeGuards' &&
+      specifier === '@velaros-ai/core/typeGuards' &&
       !relativeFile.startsWith('packages/core/src/')
     ) {
       externalSection.add(
-        `${relativeFile} -> ${specifier}: import type guard helpers from @velaros/core, or use globals in app runtime code. Do not import the core subpath.`
+        `${relativeFile} -> ${specifier}: import type guard helpers from @velaros-ai/core, or use globals in app runtime code. Do not import the core subpath.`
       )
     }
   }
@@ -431,7 +434,7 @@ function checkFilePersistenceGuardrails(file, source, report) {
     report
       .section('File persistence guardrails')
       .add(
-        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
+        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros-ai/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
       )
   }
 }

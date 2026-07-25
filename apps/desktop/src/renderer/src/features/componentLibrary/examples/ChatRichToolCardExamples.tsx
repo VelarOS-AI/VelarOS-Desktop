@@ -1,8 +1,7 @@
+import { ToolCallBlock } from '@velaros-ai/conversation-ui/tool-render/ToolCallBlock'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
-
-import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 const SESSION_ID = 'component-library-session'
 

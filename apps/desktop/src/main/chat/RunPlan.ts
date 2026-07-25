@@ -1,14 +1,14 @@
-import { resolveRunProfilePolicyForRuntime } from '@velaros/core/constants/runProfiles'
+import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/core/constants/runProfiles'
 import type {
   ChatConfig,
   ChatSendRequest,
   RunProfileRuntimePolicy,
   SystemConfig,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   resolveChatSendRequestOptions,
   type ResolvedChatSendRequestOptions,
-} from '@velaros/core/utils/resolveChatSendRequest'
+} from '@velaros-ai/core/utils/resolveChatSendRequest'
 
 import { type AgentSurfaceProfile, AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'

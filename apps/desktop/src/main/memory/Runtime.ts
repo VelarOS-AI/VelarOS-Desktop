@@ -1,7 +1,7 @@
 import {
   createMemoryRuntime as createMemoryPackageRuntime,
   type MemoryRuntime,
-} from '@velaros/memory'
+} from '@velaros-ai/memory'
 
 import { databaseManager } from '../storage/core/Database'
 

@@ -29,22 +29,26 @@ const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
 const PRELOAD_BRIDGE_FILE = resolve(SRC_DIR, 'preload/IpcBridge.ts')
 const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 
-// kernel 簇拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2）：agent-runtime 源码哨兵改读 sibling。
-const AGENT_RUNTIME_SOURCE_DIR = resolve(ROOT_DIR, '../VelarOS-Kernel/packages/agent-runtime/src')
+const AGENT_RUNTIME_SOURCE_DIR = resolve(
+  ROOT_DIR,
+  'node_modules/@velaros-ai/agent-runtime/dist'
+)
 const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
   AGENT_RUNTIME_SOURCE_DIR,
-  'tools/prompt-feature-policy.ts'
+  'tools/prompt-feature-policy.js'
 )
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
-  '@velaros/browser-tools',
-  '@velaros/memory',
-  '@velaros/system-tools',
+  '@velaros-ai/browser-tools',
+  '@velaros-ai/memory',
+  '@velaros-ai/system-tools',
 ])
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
   'browser-tools',
   'memory',
   'system-tools',
-].map((packageName) => resolve(PACKAGES_DIR, packageName, 'src'))
+].map((packageName) =>
+  resolve(ROOT_DIR, 'node_modules', '@velaros-ai', packageName, 'dist')
+)
 
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src')
 const RENDERER_IPC_DIR = resolve(RENDERER_ALIAS_DIR, 'ipc')
@@ -124,12 +128,9 @@ const RENDERER_CHAT_INPUT_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'components/chat/composer/ChatInput.tsx'
 )
-// pass-5：chatInputUtils 随 composer 组件树入包 @velaros/conversation-ui/composer；提示特性菜单选项
-// 必须走 core 单源清单的不变式仍在，只是文件搬了家。ui 簇拆至 sibling 仓 VelarOS-UI
-// （2026-07-24 U2）后哨兵改读 sibling 源码（同 kernel 判例，监督权先留本仓）。
 const RENDERER_CHAT_INPUT_UTILS_FILE = resolve(
   ROOT_DIR,
-  '../VelarOS-UI/packages/conversation-ui/src/composer/chatInputUtils.tsx'
+  'node_modules/@velaros-ai/conversation-ui/dist/composer/chatInputUtils.js'
 )
 const RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -147,14 +148,12 @@ const RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'components/chat/conversation/files/MessageFileChangeSummary.tsx'
 )
-// tool-render 原子已迁入 @velaros/conversation-ui：ToolCallBlock + 内建 registrations + renderer 住包内。
-// ui 簇拆至 sibling 仓 VelarOS-UI（2026-07-24 U2）后哨兵改读 sibling 源码。
 const RENDERER_TOOL_RENDERS_DIR = resolve(
   ROOT_DIR,
-  '../VelarOS-UI/packages/conversation-ui/src/tool-render'
+  'node_modules/@velaros-ai/conversation-ui/dist/tool-render'
 )
 const RENDERER_TOOL_RENDER_REGISTRATIONS_DIR = resolve(RENDERER_TOOL_RENDERS_DIR, 'registrations')
-const RENDERER_TOOL_CALL_BLOCK_FILE = resolve(RENDERER_TOOL_RENDERS_DIR, 'ToolCallBlock.tsx')
+const RENDERER_TOOL_CALL_BLOCK_FILE = resolve(RENDERER_TOOL_RENDERS_DIR, 'ToolCallBlock.js')
 const RENDERER_CHAT_STREAMING_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'hooks/chat/runtime/hooks/useChatStreaming.ts'
@@ -182,27 +181,24 @@ const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
 
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'apps/desktop/src/shared')
 
-// kernel 簇拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2）后，core 纯度/绑定哨兵改读 sibling 源码
-// （kernel 仓暂无 arch-guard，监督权先留本仓；arch-guard 分发到 kernel 仓后这些哨兵随之迁移）。
-const CORE_CHAT_FILE = resolve(ROOT_DIR, '../VelarOS-Kernel/packages/core/src/constants/chat.ts')
-const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, '../VelarOS-Kernel/packages/core/package.json')
-const CORE_INDEX_FILE = resolve(ROOT_DIR, '../VelarOS-Kernel/packages/core/src/index.ts')
+const CORE_CHAT_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist/constants/chat.js')
+const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/package.json')
+const CORE_INDEX_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist/index.js')
 const CORE_MODEL_PROVIDER_MANIFEST_FILE = resolve(
   ROOT_DIR,
-  '../VelarOS-Kernel/packages/core/src/constants/modelProviderManifest.ts'
+  'node_modules/@velaros-ai/core/dist/constants/modelProviderManifest.js'
 )
 const MODEL_ADAPTER_REGISTRY_FILE = resolve(
   ROOT_DIR,
-  'packages/model-runtime/src/ModelAdapterRegistry.ts'
+  'node_modules/@velaros-ai/model-runtime/dist/ModelAdapterRegistry.js'
 )
 const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/model/Service.ts')
 
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/styles')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
-// ui 簇拆至 sibling 仓 VelarOS-UI（2026-07-24 U2）：设计令牌哨兵改读 sibling 源码。
 const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
   ROOT_DIR,
-  '../VelarOS-UI/packages/ui/src/styles/tokens/design-tokens.css'
+  'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css'
 )
 const RENDERER_WORKBENCH_STYLE_FILE = resolve(
   RENDERER_STYLES_DIR,

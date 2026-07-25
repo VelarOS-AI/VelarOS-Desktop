@@ -1,8 +1,7 @@
+import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { app, dialog } from 'electron'
-
-import { ExecutionEventBus } from '@velaros/agent-runtime'
-import { isPresent, Log, toNullable, toOptional } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import type { CloudAccountService } from '../../account/CloudAccountService'
 import type { ConfigService } from '../../config/Service'

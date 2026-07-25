@@ -31,7 +31,7 @@ const workbenchProductBoundary = defineCheck({
   description: 'Desktop 必须与 Workbench 产品物理隔离，只保留聊天页轻量项目表面。',
   verifies: [
     'Desktop 仓内不存在 Workbench app、package 或产品 runtime 源码。',
-    'Desktop 源码不导入 @velaros/workbench。',
+    'Desktop 源码不导入 @velaros-ai/workbench。',
     '聊天页轻量项目表面仍由 Desktop 自持。',
   ],
   tags: ['velaros', 'workbench', 'boundary'],
@@ -52,7 +52,7 @@ const workbenchProductBoundary = defineCheck({
         if (!WorkbenchPackageImportPattern.test(source)) continue
 
         section.add(
-          `${normalizePathSeparators(relative(context.rootDir, file))}: Desktop 不得导入 @velaros/workbench。`
+          `${normalizePathSeparators(relative(context.rootDir, file))}: Desktop 不得导入 @velaros-ai/workbench。`
         )
       }
     }

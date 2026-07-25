@@ -1,5 +1,3 @@
-import type { ReactElement } from 'react'
-
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -7,7 +5,8 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ReactElement } from 'react'
 
 import { ChatDebugPanel } from '@components/debug'
 import type {

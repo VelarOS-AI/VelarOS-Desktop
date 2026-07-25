@@ -15,7 +15,7 @@ VelarOS Desktop ─── Kernel SDK / Local RPC ───┐
                                               ├─ VelarOS Kernel
 VelarOS Workbench ─ Kernel SDK / Local RPC ───┘
 
-@velaros/ui
+@velaros-ai/ui
     ├─ VelarOS Desktop
     └─ VelarOS Workbench
 ```
@@ -26,7 +26,7 @@ VelarOS Workbench ─ Kernel SDK / Local RPC ───┘
 - Workbench 产品包：`../VelarOS-Workbench/packages/workbench/**`
 - Workbench 独立构建、测试、打包与发行配置：`../VelarOS-Workbench/**`
 - Desktop 不包含 `apps/workbench/**`、`packages/workbench/**`，也不依赖或 import
-  `@velaros/workbench`。
+  `@velaros-ai/workbench`。
 
 ## Desktop 保留的项目面
 
@@ -50,7 +50,7 @@ Desktop 只保留聊天页里的轻量项目侧边栏及其必要 backend：
 `../VelarOS-Workbench`。Workbench 产品代码通过自己的 host/composition ports 接入 Kernel 与系统
 能力，不反向 import Desktop main service、renderer store、页面、CSS Module 或裸 IPC。
 
-Workbench 与 Desktop 可以共同消费 `@velaros/ui` 及稳定 Kernel contracts，但不得互相 import
+Workbench 与 Desktop 可以共同消费 `@velaros-ai/ui` 及稳定 Kernel contracts，但不得互相 import
 产品 feature。共享组件只有在状态模型已成为宿主无关契约时才进入共享 UI 包。
 
 ## 架构棘轮
@@ -58,7 +58,7 @@ Workbench 与 Desktop 可以共同消费 `@velaros/ui` 及稳定 Kernel contract
 Desktop 的 `workbench-product-boundary` 检查必须持续保证：
 
 1. 本仓不存在 `apps/workbench`、`packages/workbench` 或 Desktop 内的 workbench runtime 目录；
-2. Desktop 源码不存在 `@velaros/workbench` import；
+2. Desktop 源码不存在 `@velaros-ai/workbench` import；
 3. 聊天页轻量项目面仍有项目侧栏、文件树和 main `workspace/project` service；
 4. `ProjectSurfaceService` 不暴露写文件、重命名、删除、格式化、补全或 IDE 终端类方法。
 

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
-import type { ChatProviderId } from '@velaros/core/types'
-import { ProviderScriptRegistry } from '@velaros/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/core/types'
+import { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
-import { resolveProviderScriptContextWindow } from '@velaros/model-runtime/ProviderScriptContextWindow'
+import { resolveProviderScriptContextWindow } from '@velaros-ai/model-runtime/ProviderScriptContextWindow'
 
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 

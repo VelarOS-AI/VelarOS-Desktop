@@ -3,11 +3,11 @@ import { basename } from 'node:path'
 import {
   BrowserWorkspaceArtifactDirectoryMap,
   BrowserWorkspaceArtifactManager,
-} from '@velaros/browser-core'
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import { isPresent, stringifyPretty, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
+} from '@velaros-ai/browser-core'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import { isPresent, stringifyPretty, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 import type {
   BrowserElementSelection,
   BrowserPageNavigationResult,
@@ -34,11 +34,11 @@ import type {
   SystemExternalBrowserPageLaunchRequest,
   SystemOverview,
   WorkspaceReadFileResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
-} from '@velaros/core/utils/PathContainmentHelper'
+} from '@velaros-ai/core/utils/PathContainmentHelper'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'

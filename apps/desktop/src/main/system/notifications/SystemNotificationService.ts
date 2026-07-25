@@ -1,5 +1,5 @@
-import { isBlank,isFalse, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isBlank,isFalse, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemConfig,
   SystemNotificationPermissionStatus,
@@ -7,7 +7,7 @@ import type {
   SystemNotificationResult,
   SystemNotificationSuppressedReason,
   SystemNotificationUrgency,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 const MaxNotificationTitleLength = 120
 const MaxNotificationBodyLength = 500

@@ -73,11 +73,11 @@ return {
 
 ### P0-4 工具包模块加载即崩：对全局原型扩展的隐式依赖
 
-所有 `packages/*-tools` 在 **import 时**执行 `defineToolRuntimeSpec` → `validateToolContractExamples`（`packages/core/src/tool-contract/define.ts:122`）→ 跑 zod `safeParse` → schema 中的 `superRefine` 回调使用 `isNumber` 等**全局函数**（由 `@velaros/core/extensions` 注入）。
+所有 `packages/*-tools` 在 **import 时**执行 `defineToolRuntimeSpec` → `validateToolContractExamples`（`packages/core/src/tool-contract/define.ts:122`）→ 跑 zod `safeParse` → schema 中的 `superRefine` 回调使用 `isNumber` 等**全局函数**（由 `@velaros-ai/core/extensions` 注入）。
 
 实测：不先 import extensions 直接加载 `packages/system-tools/src/Collection.ts`，在 `Runtime.tool.ts:106` 抛 `ReferenceError: isNumber is not defined`。`cli.ts` 里靠 `ensureSystemToolsCliRuntime()` 手工补救（`packages/system-tools/src/cli.ts:107-110`），但任何第三方/测试/脚本直接 import 这些包都会崩。
 
-**修复**（二选一）：① 工具包内显式 `import '@velaros/core/extensions'` 作为副作用首行；② 禁止 schema/工具实现使用全局扩展，改为显式 import 命名函数。推荐 ②，这是包能独立发布的前提。
+**修复**（二选一）：① 工具包内显式 `import '@velaros-ai/core/extensions'` 作为副作用首行；② 禁止 schema/工具实现使用全局扩展，改为显式 import 命名函数。推荐 ②，这是包能独立发布的前提。
 
 ---
 

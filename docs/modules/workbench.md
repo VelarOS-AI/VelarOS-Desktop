@@ -29,7 +29,7 @@ Desktop 不包含 Workbench 产品或 IDE 页面。聊天页只保留轻量项�
 
 保存、变更、重命名、格式化、补全、交互终端、Git IDE 面板、本地历史查看、语法下载和编辑器
 命令桥只存在于 `../VelarOS-Workbench`。Workbench 独立构建、测试、打包和发行；Desktop 不 import
-`@velaros/workbench`。
+`@velaros-ai/workbench`。
 
 ## 入口文件
 

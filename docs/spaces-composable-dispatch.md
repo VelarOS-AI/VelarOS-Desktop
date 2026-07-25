@@ -6,7 +6,7 @@
 
 ## 单源结构（改后现状，2026-07-24 会师批落地）
 
-- **core 权威**：`@velaros/core` 的 `src/spaces/spaceDescriptors.ts`（该包已随拆仓迁出至 kernel 仓
+- **core 权威**：`@velaros-ai/core` 的 `src/spaces/spaceDescriptors.ts`（该包已随拆仓迁出至 kernel 仓
   `../VelarOS-Kernel/packages/core/src/spaces/spaceDescriptors.ts`） —— `SpaceDescriptor` 九字段 +
   `SpaceRegistry`（get/list/resolve）+ `buildWorkspaceSpaceRecord`。三预制（system/project/browser）
   是唯一的空间差异面声明。
@@ -56,7 +56,7 @@
 
 ### 留守清单
 
-- `@velaros/agent-runtime`（已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）的
+- `@velaros-ai/agent-runtime`（已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）的
   `src/prompts/segments/workspace.ts`（switch ×3）：棘轮基线唯一剩余条目。
   agent-runtime 提示词簇领地，且 B5（loop 批）在飞，非本批（renderer 会师批）领地，留给提示词簇批次。
 - 各处 `WorkspaceSpaceKind.X` **值用法**（创建默认值、`return WorkspaceSpaceKind.Browser`、

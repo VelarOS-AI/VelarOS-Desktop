@@ -1,18 +1,17 @@
 import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
-
-import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { ToolCallBlock } from '@velaros-ai/conversation-ui/tool-render/ToolCallBlock'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
 import {
   ChatInteractionNotice,
   InteractionSuggestionCard,
   SessionStickyDock,
   type SessionStickyDockItem,
-} from '@velaros/ui'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Panel } from '@velaros/ui/primitives/layout/Panel'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
+} from '@velaros-ai/ui'
+import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { Panel } from '@velaros-ai/ui/primitives/layout/Panel'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { ActionCardIconButton } from '@velaros-ai/ui/product/layout/ActionCard'
 
 import {
   type ToolResultSummaryItem,
@@ -196,7 +195,7 @@ function ChatInteractionNoticeExample() {
 }
 
 const chatInteractionNoticeExampleCode = `
-import { ChatInteractionNotice } from '@velaros/ui'
+import { ChatInteractionNotice } from '@velaros-ai/ui'
 
 export function ChatInteractionNoticeExample() {
   return (
@@ -233,7 +232,7 @@ function InteractionSuggestionCardExample() {
 const interactionSuggestionCardExampleCode = `
 import { CheckIcon } from '@phosphor-icons/react'
 
-import { InteractionSuggestionCard } from '@velaros/ui'
+import { InteractionSuggestionCard } from '@velaros-ai/ui'
 
 export function InteractionSuggestionCardExample() {
   return (
@@ -253,9 +252,9 @@ export function InteractionSuggestionCardExample() {
 `
 
 const sessionStickyDockExampleCode = `
-import { SessionStickyDock, type SessionStickyDockItem } from '@velaros/ui'
-import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { SessionStickyDock, type SessionStickyDockItem } from '@velaros-ai/ui'
+import { ToolCallBlock } from '@velaros-ai/conversation-ui/tool-render/ToolCallBlock'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
 
 const planToolBlock: ToolCallBlockType = {
   type: 'tool-call',

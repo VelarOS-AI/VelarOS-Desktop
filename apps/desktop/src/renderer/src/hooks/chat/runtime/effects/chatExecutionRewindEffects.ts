@@ -1,5 +1,5 @@
-import { Result } from '@velaros/core/result'
-import type { ChatMessage } from '@velaros/core/types'
+import { Result } from '@velaros-ai/core/result'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 import { rendererIpc } from '@/ipc'

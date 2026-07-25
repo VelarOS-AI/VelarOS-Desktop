@@ -55,7 +55,7 @@ Workbench, knowledge, workspace kernel, and agent tools consume only VelarOS typ
 
 ### Package Boundary
 
-Add a host-agnostic code intelligence domain under `@velaros/core` or a new workspace package if the implementation would otherwise pull desktop dependencies into core.
+Add a host-agnostic code intelligence domain under `@velaros-ai/core` or a new workspace package if the implementation would otherwise pull desktop dependencies into core.
 
 Recommended split:
 
@@ -66,7 +66,7 @@ Recommended split:
 - `src/main/codeIntelligence/codegraph/CodeGraphModuleResolver.ts`: optional platform-package resolution.
 - `src/main/codeIntelligence/Service.ts`: application facade for Workbench, Knowledge, Workspace, and tools.
 
-If implementation details need Node/Electron APIs, keep them in `src/main/codeIntelligence/**`. Shared result types can still live in `@velaros/core/types`.
+If implementation details need Node/Electron APIs, keep them in `src/main/codeIntelligence/**`. Shared result types can still live in `@velaros-ai/core/types`.
 
 ### Provider Contract
 

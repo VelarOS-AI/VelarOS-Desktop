@@ -4,13 +4,13 @@ import {
   type ContextUserTextRecord,
   createContextPayloadRef,
   createContextUserTextRef,
-} from '@velaros/agent-runtime'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/agent-runtime'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ChatPayloadStore } from './PayloadStore'
 

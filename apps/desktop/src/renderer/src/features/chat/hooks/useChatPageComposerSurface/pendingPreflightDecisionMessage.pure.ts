@@ -1,5 +1,5 @@
-import { isBlank } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
+import { isBlank } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import { makeTextBlock } from '@hooks/chat/state/session/chatSessionState'
 

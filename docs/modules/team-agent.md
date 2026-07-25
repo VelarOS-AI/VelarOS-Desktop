@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros/agent-runtime`、`@velaros/core` 已随拆仓迁出至 kernel 仓
+> 包位置提醒：`@velaros-ai/agent-runtime`、`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
 > `../VelarOS-Kernel/packages/<pkg>`；下方链接已改指向该 sibling 仓（假定与本仓同级检出）。
 
 - 派发器：[`apps/desktop/src/main/agent/SubAgentDispatcher.ts`](../../apps/desktop/src/main/agent/SubAgentDispatcher.ts)

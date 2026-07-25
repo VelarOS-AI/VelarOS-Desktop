@@ -2,7 +2,7 @@
 
 ## Goals
 
-- Align desktop workspace tools with `@velaros/workspace` types so advertised parameters (for example `glob`, `maxBytes`) behave as documented.
+- Align desktop workspace tools with `@velaros-ai/workspace` types so advertised parameters (for example `glob`, `maxBytes`) behave as documented.
 - Improve search quality and latency with an optional ripgrep backend and clearer truncation signals.
 - Reduce stale read snapshots in model history after edits by tracking path revisions and rewriting outdated `velaros_workspace_read` tool outputs before provider replay.
 

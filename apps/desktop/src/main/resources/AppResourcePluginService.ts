@@ -4,9 +4,9 @@ import {
   type CloakBrowserRuntimeProvider,
   cloakBrowserRuntimeResolver,
   type CloakBrowserRuntimeSpec,
-} from '@velaros/browser-core'
-import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros/computer-runtime'
-import { appResourceRuntime, isBlank, isPresent, optionalWhen } from '@velaros/core'
+} from '@velaros-ai/browser-core'
+import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros-ai/computer-runtime'
+import { appResourceRuntime, isBlank, isPresent, optionalWhen } from '@velaros-ai/core'
 import type {
   AppResourcePluginCapability,
   AppResourcePluginCatalog,
@@ -16,8 +16,8 @@ import type {
   AppResourcePluginInstallState,
   AppResourcePluginRecord,
   AppResourcePluginRuntime,
-} from '@velaros/core/types'
-import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros/office-tools'
+} from '@velaros-ai/core/types'
+import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office-tools'
 
 import {
   codeGraphBinaryResolver,

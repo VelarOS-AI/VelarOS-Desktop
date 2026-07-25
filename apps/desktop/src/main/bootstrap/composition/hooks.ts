@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { isNonBlankString } from '@velaros/core'
+import { isNonBlankString } from '@velaros-ai/core'
 
 import type { ChatService } from '../../chat/Service'
 import type { ConfigService } from '../../config/Service'

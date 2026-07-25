@@ -1,4 +1,4 @@
-import { isEmpty } from '@velaros/core'
+import { isEmpty } from '@velaros-ai/core'
 export const ActionCardGuideModules = ['basics', 'form', 'surfaces'] as const
 
 /** show_user_action_cards 可按需加载的说明模块。 */

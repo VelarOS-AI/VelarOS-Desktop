@@ -4,7 +4,7 @@ import type {
   SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootScope,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { env } from '../../EnvSchema'
 import type { WorkspaceRootService } from '../../workspace/domain'

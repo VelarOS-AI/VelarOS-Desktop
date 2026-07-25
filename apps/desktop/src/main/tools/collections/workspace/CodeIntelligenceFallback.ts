@@ -1,4 +1,4 @@
-import { isPlainObject } from '@velaros/core'
+import { isPlainObject } from '@velaros-ai/core'
 
 function withCodeGraphSource(source: 'codegraph' | 'language-service', result: unknown) {
   if (isPlainObject(result)) return { source, ...(result as Record<string, unknown>) }

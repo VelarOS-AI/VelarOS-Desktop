@@ -160,7 +160,7 @@
 
 - **`SubAgentDispatcher.ts` 内嵌 `\0` 字节**（约偏移 29321）曾致被 grep/ugrep 判 binary、`--ignore-files`
   包装下检索静默失败；侦察须 `command grep` / `rg -a`。（已可正常 grep，若复现须单独核查修复。）
-- **core dist 重建**：`approval.ts` 是 `@velaros/core/tool-contract` 门面导出，agent-runtime 从 dist 解析——
+- **core dist 重建**：`approval.ts` 是 `@velaros-ai/core/tool-contract` 门面导出，agent-runtime 从 dist 解析——
   改 approval.ts 后须 `bun run build`（core）再 typecheck agent-runtime，否则新导出不可见。
 - S9 riskScope 单源在 approval.ts；三个产出方（`tool-library/workspace/Execute.tool.ts`、system-tools
   `Primitive.tool.ts` / `atomic/WorkspaceBoundary.ts`）仍发字面串，新增危险 riskScope 必须回 approval.ts 登记。
@@ -178,11 +178,11 @@
     modelRequestOptions 透传）已由构造级探针锁住。
   - **core dist 重建**：新增 `SubAgentUsage` / `SubAgentTaskResult.usage` / `SubAgentTaskRequest`… 等 core 类型后，
     agent-runtime 从 dist 解析 core，须先 `bun run --cwd ../VelarOS-Kernel/packages/core build` 再 typecheck agent-runtime
-    （`@velaros/core`、`@velaros/agent-runtime` 均已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`）。
+    （`@velaros-ai/core`、`@velaros-ai/agent-runtime` 均已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`）。
   - effort **不进** resume identity/持久化（thin：非上下文形状定义项，resume 时按当次请求或 frontmatter 重解析）。
 - **B4 落地记（2026-07-24）**：
   - **单表家在 core**：`SubAgentTypeDescriptors` 落
-    `@velaros/core` 的 `src/constants/subAgent.ts`（已迁出至 kernel 仓
+    `@velaros-ai/core` 的 `src/constants/subAgent.ts`（已迁出至 kernel 仓
     `../VelarOS-Kernel/packages/core/src/constants/subAgent.ts`；镜像 `SpaceDescriptor` 先例：声明式单源 + 查询函数
     `getSubAgentTypeDescriptor`；`Record<SubAgentTypeId, …>` 键保证 12 类型编译期齐全）。工具面两张
     Record（`SubAgentToolCategoriesByType` / `SubAgentToolNamesByType`）连同 agent-runtime 侧

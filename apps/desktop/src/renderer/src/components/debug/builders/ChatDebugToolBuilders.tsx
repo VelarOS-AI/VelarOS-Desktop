@@ -1,8 +1,7 @@
+import { getToolDisplayName } from '@velaros-ai/conversation-ui'
+import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import { type AppLocale } from '@velaros-ai/core/types'
 import type { ReactNode } from 'react'
-
-import { getToolDisplayName } from '@velaros/conversation-ui'
-import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros/core'
-import { type AppLocale } from '@velaros/core/types'
 
 import { type ChatTraceEvent } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'

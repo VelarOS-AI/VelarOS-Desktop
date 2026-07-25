@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-
-import type { ChatInputQueuedDraft } from '@velaros/conversation-ui/composer'
-import { isEmpty, isNonBlankString, toNullable } from '@velaros/core'
+import type { ChatInputQueuedDraft } from '@velaros-ai/conversation-ui/composer'
+import { isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros/core/types'
-import type { ReasoningLevel } from '@velaros/core/types/team'
+} from '@velaros-ai/core/types'
+import type { ReasoningLevel } from '@velaros-ai/core/types/team'
 
 import { useLatest } from '@hooks/generic'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'

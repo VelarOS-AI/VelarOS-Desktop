@@ -1,6 +1,6 @@
-import { isObject, isPresent, isString, Log, mapDefined, optionalWhen,optionalWhenLazy } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { isObject, isPresent, isString, Log, mapDefined, optionalWhen,optionalWhenLazy } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { Singleton } from './Singleton'
 

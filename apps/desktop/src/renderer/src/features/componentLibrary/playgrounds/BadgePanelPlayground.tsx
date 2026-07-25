@@ -1,14 +1,13 @@
 import { type ReactElement, useState } from 'react'
-
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Panel } from '@velaros/ui/primitives/layout/Panel'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
+import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { Panel } from '@velaros-ai/ui/primitives/layout/Panel'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 
 import { useI18n } from '@/i18n'
 

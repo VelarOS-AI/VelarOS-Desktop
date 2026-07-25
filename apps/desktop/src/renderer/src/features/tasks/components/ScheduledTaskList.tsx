@@ -6,12 +6,11 @@ import {
   StopIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-
-import { isBlank, last } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { ScheduledTask } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { isBlank, last } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { ScheduledTask } from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import {

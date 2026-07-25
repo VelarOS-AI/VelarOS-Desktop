@@ -8,8 +8,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import { storagePathService } from '../core/PathService'
 

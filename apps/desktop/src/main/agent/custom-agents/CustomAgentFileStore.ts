@@ -10,17 +10,17 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { parseFrontmatter } from '@velaros/agent-runtime'
-import { isEmpty } from '@velaros/core'
-import { isSubAgentTypeId } from '@velaros/core/constants/subAgent'
-import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
-import type { ThinkingDepth, ToolCategoryId } from '@velaros/core/types'
+import { parseFrontmatter } from '@velaros-ai/agent-runtime'
+import { isEmpty } from '@velaros-ai/core'
+import { isSubAgentTypeId } from '@velaros-ai/core/constants/subAgent'
+import { ToolCategoryDefinitions } from '@velaros-ai/core/constants/toolCategories'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
+import type { ThinkingDepth, ToolCategoryId } from '@velaros-ai/core/types'
 import type {
   CustomSubAgentDefinition,
   CustomSubAgentDescriptor,
-} from '@velaros/core/types/subAgentTask'
+} from '@velaros-ai/core/types/subAgentTask'
 
 import { storagePathService } from '../../storage/core/PathService'
 

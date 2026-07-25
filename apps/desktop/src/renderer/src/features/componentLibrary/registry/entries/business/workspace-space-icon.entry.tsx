@@ -10,7 +10,7 @@ export default defineComponentLibraryEntry({
     layer: 'Business',
     status: 'ready',
     domain: 'Workspace',
-    source: '@velaros/ui',
+    source: '@velaros-ai/ui',
     origin: 'packages/ui/src/product/display/WorkspaceSpaceIcon',
     usage:
       '把 WorkspaceSpaceKind 映射为固定图标的单一来源，跨会话切换器 / 侧边栏 / 定时任务 / 归档页等复用。',

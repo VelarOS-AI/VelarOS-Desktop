@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 
-import { isFalse, isPresent,toNullable } from '@velaros/core'
+import { isFalse, isPresent,toNullable } from '@velaros-ai/core'
 import {
   TurnContextAttachDeltaCap,
   TurnContextSourcesBySpace,
-} from '@velaros/core/constants/turnContextSources'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/turnContextSources'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   TurnContextAnchor,
   TurnContextCursorVector,
@@ -14,8 +14,8 @@ import type {
   TurnContextDeltaSource,
   TurnContextPeekSnapshot,
   TurnContextSourceId,
-} from '@velaros/core/types'
-import { formatTurnContextOmittedNote } from '@velaros/core/utils/TurnContextFormat'
+} from '@velaros-ai/core/types'
+import { formatTurnContextOmittedNote } from '@velaros-ai/core/utils/TurnContextFormat'
 
 /**
  * 环境回合上下文 fan-in：唯一的聚合与 cursor 权威。

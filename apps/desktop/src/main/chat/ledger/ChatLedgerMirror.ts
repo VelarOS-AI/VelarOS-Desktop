@@ -19,7 +19,7 @@ import {
   type SessionLedgerLocator,
   SessionStore,
   truncateLedgerToEntryCount,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 import {
   branchTimelineKey,
   DEFAULT_ACTIVE_BRANCH_ID,
@@ -32,10 +32,10 @@ import {
   isString,
   Log,
   numberOrNull,
-} from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { spaceRegistry } from '@velaros/core/spaces/spaceDescriptors'
-import type { ChatSessionStateSaveSnapshot } from '@velaros/core/types'
+} from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { spaceRegistry } from '@velaros-ai/core/spaces/spaceDescriptors'
+import type { ChatSessionStateSaveSnapshot } from '@velaros-ai/core/types'
 
 import {
   type ChatLedgerProjectionSource,

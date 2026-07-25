@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { getRelativePathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
 
 const MAX_PROJECT_SOURCE_BYTES = 500_000
 

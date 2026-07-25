@@ -1,19 +1,18 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
-
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlPanelClassName,
   TopBarControlFrame,
   TopBarControlMain,
-} from '@velaros/ui/product/layout/TopBarControlFrame'
+} from '@velaros-ai/ui/product/layout/TopBarControlFrame'
 import {
   BusinessCascadingMenu,
   type BusinessCascadingMenuRenderProps,
-} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+} from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
 import {
   getWorkspaceSpaceBinding,

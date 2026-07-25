@@ -1,7 +1,7 @@
-import { assertSafeHttpFetchUrl, safeFetch } from '@velaros/agent-runtime'
-import { normalizeSnippet, truncateText } from '@velaros/agent-runtime'
-import { isEmpty,Log } from '@velaros/core'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent-runtime'
+import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
+import { isEmpty,Log } from '@velaros-ai/core'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { type CachedSource, saveCachedSource } from './WebCache'
 import { tavilyExtract } from './WebTavily'

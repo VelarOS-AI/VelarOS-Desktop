@@ -4,10 +4,9 @@
  * 把 {@link ScheduledTaskSchedule} 与「表单字段」之间互相转换，并生成人类可读摘要。
  * 全部为纯函数，便于在脱离 React 的环境中复用。
  */
+import { isBlank, isPresent, toNullable } from '@velaros-ai/core'
+import type { ScheduledTaskProposal, ScheduledTaskSchedule } from '@velaros-ai/core/types'
 import { RRule } from 'rrule'
-
-import { isBlank, isPresent, toNullable } from '@velaros/core'
-import type { ScheduledTaskProposal, ScheduledTaskSchedule } from '@velaros/core/types'
 
 /** 表单里 schedule 的模式。常用按钮会落到 RRULE，interval 保留固定间隔语义。 */
 export type ScheduleFormKind =

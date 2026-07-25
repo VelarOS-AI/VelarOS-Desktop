@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   BrowserRecipeSkeletonPreview,
   BrowserWorkspaceArtifactsOverview,
   WorkspaceReadFileResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   type BrowserWorkspaceArtifactGroups,

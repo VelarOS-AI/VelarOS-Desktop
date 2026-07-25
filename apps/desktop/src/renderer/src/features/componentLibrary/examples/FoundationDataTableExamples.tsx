@@ -1,9 +1,8 @@
 import { type ReactElement, useMemo, useState } from 'react'
-
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { type DataTableColumn, type DataTablePaginationConfig } from '@velaros/ui/primitives/layout/DataTable'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { BusinessDataTable } from '@velaros/ui/product/layout/BusinessDataTable'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { type DataTableColumn, type DataTablePaginationConfig } from '@velaros-ai/ui/primitives/layout/DataTable'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { BusinessDataTable } from '@velaros-ai/ui/product/layout/BusinessDataTable'
 
 import { useI18n } from '@/i18n'
 

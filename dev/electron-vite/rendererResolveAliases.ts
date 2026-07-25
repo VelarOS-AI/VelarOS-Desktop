@@ -8,15 +8,6 @@ import type { AliasOptions } from 'vite'
  */
 function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   const fromRoot = (...segments: string[]) => resolve(rootDir, ...segments)
-  // kernel 簇(2026-07-24 K2)/ui 簇(U2)/browser 簇(B2)拆至 sibling 仓;各簇别名指 sibling src
-  // 保 dev 即改即生效。dev server 侧需配套 fs.allow(见 electron.vite.config.ts renderer 段)。
-  const fromKernelRepo = (...segments: string[]) =>
-    resolve(rootDir, '../VelarOS-Kernel/packages', ...segments)
-  const fromUiRepo = (...segments: string[]) =>
-    resolve(rootDir, '../VelarOS-UI/packages', ...segments)
-  const fromBrowserRepo = (...segments: string[]) =>
-    resolve(rootDir, '../VelarOS-Browser/packages', ...segments)
-
   return [
     {
       find: /^@business$/,
@@ -39,44 +30,12 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     { find: '@', replacement: fromRoot('apps/desktop/src/renderer/src') },
     { find: '@shared', replacement: fromRoot('apps/desktop/src/shared') },
     {
-      find: /^@velaros\/browser-composition$/,
-      replacement: fromBrowserRepo('browser-composition/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/conversation-ui$/,
-      replacement: fromUiRepo('conversation-ui/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/conversation-ui\/(.+)$/,
-      replacement: fromUiRepo('conversation-ui/src/$1'),
-    },
-    {
-      find: /^@velaros\/core$/,
-      replacement: fromKernelRepo('core/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/core\/types$/,
-      replacement: fromKernelRepo('core/src/types/index.ts'),
-    },
-    {
-      find: /^@velaros\/core\/(.+)$/,
-      replacement: fromKernelRepo('core/src/$1'),
-    },
-    {
       find: /^@velaros\/ipc$/,
       replacement: fromRoot('packages/ipc/src/index.ts'),
     },
     {
       find: /^@velaros\/ipc\/(.+)$/,
       replacement: fromRoot('packages/ipc/src/$1'),
-    },
-    {
-      find: /^@velaros\/ui$/,
-      replacement: fromUiRepo('ui/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/ui\/(.+)$/,
-      replacement: fromUiRepo('ui/src/$1'),
     },
   ]
 }

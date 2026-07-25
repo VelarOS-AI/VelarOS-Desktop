@@ -2,8 +2,8 @@
 
 ## 当前架构状态
 
-> 包位置提醒：Kernel、Browser、UI、Memory / Knowledge 与 Workbench 均已拆到 sibling
-> 仓；Desktop 只通过公开 `file:` 包契约消费，不再拥有这些产品源码。
+> 包位置提醒：Kernel、Browser、UI、Memory / Knowledge 与 Workbench 均已拆到独立仓；
+> Desktop 只通过私有 registry 的版本化包契约消费，不再拥有这些产品源码。
 
 main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文件，收敛为按能力聚合的 `src/main/*` 加可独立安装的 `packages/*`：
 

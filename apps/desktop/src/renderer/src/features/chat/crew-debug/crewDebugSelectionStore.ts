@@ -1,4 +1,4 @@
-import type { ChatWorkspaceCrewDebugScope } from '@velaros/core/types'
+import type { ChatWorkspaceCrewDebugScope } from '@velaros-ai/core/types'
 
 // member=session：crew debug 选择按 sessionId 分区（一个会话即一个工作区）。
 interface WorkspaceCrewDebugScopeSelection {

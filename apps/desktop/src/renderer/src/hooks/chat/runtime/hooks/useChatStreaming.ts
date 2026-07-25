@@ -1,5 +1,5 @@
-import { Log } from '@velaros/core'
-import { Result } from '@velaros/core/result'
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'

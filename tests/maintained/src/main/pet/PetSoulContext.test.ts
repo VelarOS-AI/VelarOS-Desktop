@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { MemoryRecallItem } from '@velaros/memory'
+import type { MemoryRecallItem } from '@velaros-ai/memory'
 
 import { buildPetSoulContext } from '../../../../../apps/desktop/src/main/pet/PetSoulContext'
 

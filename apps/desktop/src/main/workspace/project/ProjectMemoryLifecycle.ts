@@ -12,7 +12,7 @@ import {
   Log,
   toNullable,
   toOptional,
-} from '@velaros/core'
+} from '@velaros-ai/core'
 import type {
   CodeIndexDiagnostics,
   CodeIndexStatus,
@@ -23,8 +23,8 @@ import type {
   WorkbenchProjectAiCodeIndexDiagnostics,
   WorkbenchProjectAiIndexPhase,
   WorkbenchProjectAiIndexStatus,
-} from '@velaros/core/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { isCodeIntelligenceError } from '../../codeIntelligence/errors'
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'

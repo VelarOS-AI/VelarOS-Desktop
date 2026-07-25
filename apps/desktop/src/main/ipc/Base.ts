@@ -1,6 +1,6 @@
+import { Result, type Result as ResultValue } from '@velaros-ai/core/result'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 
-import { Result, type Result as ResultValue } from '@velaros/core/result'
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
 import { validateIpcRequestArgs } from './RequestValidation'

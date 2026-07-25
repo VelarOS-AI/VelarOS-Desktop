@@ -3,7 +3,7 @@ import type {
   ChatPromptFeatureId,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
 import {

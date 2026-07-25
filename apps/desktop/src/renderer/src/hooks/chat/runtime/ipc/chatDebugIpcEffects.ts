@@ -9,7 +9,7 @@ import type {
   ChatWorkspaceCrewInstanceCancelRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

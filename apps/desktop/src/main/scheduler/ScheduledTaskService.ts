@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
 
-import { isBlank, isPresent, isString,Log, toNullable } from '@velaros/core'
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import { isBlank, isPresent, isString,Log, toNullable } from '@velaros-ai/core'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
   assertChatPromptFeatureIds,
   assertReasoningLevel,
   assertWorkspaceSpaceKind,
-} from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
+} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import type {
   ChatPromptFeatureId,
   ChatProviderId,
@@ -26,8 +26,8 @@ import type {
   ScheduledTaskUpdateInput,
   SystemNotificationRequest,
   SystemNotificationResult,
-} from '@velaros/core/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/types'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { CloudSessionAccess } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'

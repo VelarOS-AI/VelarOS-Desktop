@@ -20,7 +20,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui (ActionCard, Settings primitives)',
+    source: '@velaros-ai/ui (ActionCard, Settings primitives)',
     usage:
       'ActionCard provides compact operation feedback in chat; Badge/Panel/Settings primitives compose settings sections such as ModelSettingsSection cards.',
     avoid:

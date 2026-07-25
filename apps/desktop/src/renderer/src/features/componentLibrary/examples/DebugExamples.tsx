@@ -1,10 +1,9 @@
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react'
+import { ToolCallBlock } from '@velaros-ai/conversation-ui/tool-render/ToolCallBlock'
+import { type ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros-ai/ui/product/layout/CompactToolRow'
 import type { ReactElement } from 'react'
-
-import { ToolCallBlock } from '@velaros/conversation-ui/tool-render/ToolCallBlock'
-import { type ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 
 import type { DisclosureItem } from '@components/debug/panel/ChatDebug.shared'
 import { ChatDebugTimeline } from '@components/debug/panel/ChatDebugTimeline'

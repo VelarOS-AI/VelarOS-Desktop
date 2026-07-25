@@ -212,7 +212,7 @@ function printHelp() {
 
 用法：
   bun run scripts:help
-  bun run scripts:help -- --package @velaros/ui
+  bun run scripts:help -- --package @velaros-ai/ui
   bun run scripts:help -- --package packages/ui
   bun run scripts:help -- --category quality
   bun run scripts:help -- --audience ai

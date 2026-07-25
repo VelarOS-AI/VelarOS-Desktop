@@ -1,12 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
-
-import { isPresent } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitSummary,
   WorkspaceGitBranch,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

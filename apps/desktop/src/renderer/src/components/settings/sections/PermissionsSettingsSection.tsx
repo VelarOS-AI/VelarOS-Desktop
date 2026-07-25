@@ -1,7 +1,6 @@
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import { usePermissionSettings } from '@hooks/settings/usePermissionSettings'
 

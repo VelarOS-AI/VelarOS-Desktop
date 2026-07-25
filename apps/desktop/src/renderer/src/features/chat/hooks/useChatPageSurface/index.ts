@@ -5,15 +5,15 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import type { ChatInputSkillDetailHandler } from '@velaros/conversation-ui/composer'
-import { toNullable } from '@velaros/core'
-import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import type { ChatInputSkillDetailHandler } from '@velaros-ai/conversation-ui/composer'
+import { toNullable } from '@velaros-ai/core'
+import { WorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   BrowserSiteContext,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { type useChat } from '@hooks/chat'

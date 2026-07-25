@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatMessage } from '@velaros/core/types'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import { getVisibleMessageBlocks } from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
 import { normalizeChatComposerThinkingPreference } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/chatComposerThinkingPreference.pure'

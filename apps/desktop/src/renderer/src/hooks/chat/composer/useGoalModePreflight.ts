@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-
-import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros/core/types'
+import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { shouldRequestGoalModePreflight } from '@utils/chat/planModePromptIntent.utils'

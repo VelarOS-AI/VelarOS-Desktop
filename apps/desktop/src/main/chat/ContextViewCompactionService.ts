@@ -1,5 +1,3 @@
-import type { ModelMessage } from 'ai'
-
 import {
   AgentHistoryHelper,
   type ChatMessageHelper,
@@ -12,9 +10,9 @@ import {
   type SemanticSummaryRequest,
   type SemanticSummaryResult,
   summarizeOlderHistoryWithTitle,
-} from '@velaros/agent-runtime'
-import { isArray, isBlank, isEmpty, isNonBlankString, isPresent, isString, Log, toNullable, truncate } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/agent-runtime'
+import { isArray, isBlank, isEmpty, isNonBlankString, isPresent, isString, Log, toNullable, truncate } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatCompactContextRequest,
   ChatCompactContextResponse,
@@ -23,9 +21,10 @@ import type {
   ChatContextOSSourceGraphSnapshot,
   ChatSessionContextView,
   DebugModelMessage,
-} from '@velaros/core/types'
-import { type EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
-import { AgentModelResolver } from '@velaros/model-runtime'
+} from '@velaros-ai/core/types'
+import { type EstimateContextUsageOptions } from '@velaros-ai/core/utils/contextUsage'
+import { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'
 

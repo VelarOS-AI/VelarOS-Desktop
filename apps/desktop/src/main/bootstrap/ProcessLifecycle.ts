@@ -1,7 +1,6 @@
+import { Log } from '@velaros-ai/core'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 import { app } from 'electron'
-
-import { Log } from '@velaros/core'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 interface MainProcessLifecycleOptions {
   /** 退出前释放业务资源（服务、会话等）。 */

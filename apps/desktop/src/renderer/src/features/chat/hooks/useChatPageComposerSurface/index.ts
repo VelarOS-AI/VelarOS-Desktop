@@ -8,16 +8,15 @@
 
 import { useMemo } from 'react'
 import { readStringScalar } from '@utils'
-
-import type { ChatComposerControl } from '@velaros/conversation-ui/composer'
-import { toOptional } from '@velaros/core'
-import { getUnavailablePromptFeaturesForWorkspace } from '@velaros/core/constants/promptFeatures'
+import type { ChatComposerControl } from '@velaros-ai/conversation-ui/composer'
+import { toOptional } from '@velaros-ai/core'
+import { getUnavailablePromptFeaturesForWorkspace } from '@velaros-ai/core/constants/promptFeatures'
 import type {
   BrowserElementSelection,
   ChatMessage,
   ChatPromptFeatureId,
   UserActionCardResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'

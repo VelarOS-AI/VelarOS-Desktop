@@ -1,4 +1,4 @@
-import { isArray, isNonBlankString, isNumber,isObject, isPresent, isString } from '@velaros/core'
+import { isArray, isNonBlankString, isNumber,isObject, isPresent, isString } from '@velaros-ai/core'
 
 import { resolveWorkspaceSpaceKind } from '@components/business/workspace/workspaceSpaceDescriptors'
 

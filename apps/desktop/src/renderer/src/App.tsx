@@ -3,13 +3,12 @@
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
 import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { isFunction, optionalWhen,optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-
-import { isFunction, optionalWhen,optionalWhenLazy, toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import {
   getWorkspaceSpaceBinding,

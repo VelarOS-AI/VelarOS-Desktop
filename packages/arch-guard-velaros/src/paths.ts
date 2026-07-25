@@ -12,21 +12,21 @@ const VelarosPaths = {
   rendererAliasDir: 'apps/desktop/src/renderer/src',
   rendererComponentLibraryDir: 'apps/desktop/src/renderer/src/features/componentLibrary',
   sharedAliasDir: 'apps/desktop/src/shared',
-  // kernel 簇拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2）：core/model-runtime 哨兵文件改读
-  // sibling 源码（kernel 仓暂无 arch-guard，监督权先留本仓）。
-  coreChatFile: '../VelarOS-Kernel/packages/core/src/constants/chat.ts',
+  // 独立包内部质量门归各自仓；Desktop 只核对实际安装并参与构建的发布产物。
+  coreChatFile: 'node_modules/@velaros-ai/core/dist/constants/chat.js',
   coreModelProviderManifestFile:
-    '../VelarOS-Kernel/packages/core/src/constants/modelProviderManifest.ts',
+    'node_modules/@velaros-ai/core/dist/constants/modelProviderManifest.js',
   mainAppRuntimeConfigFile: 'apps/desktop/src/main/config/AppRuntimeConfig.ts',
   mainModelServiceFile: 'apps/desktop/src/main/model/Service.ts',
-  modelAdapterRegistryFile: '../VelarOS-Kernel/packages/model-runtime/src/ModelAdapterRegistry.ts',
+  modelAdapterRegistryFile:
+    'node_modules/@velaros-ai/model-runtime/dist/ModelAdapterRegistry.js',
   rendererI18nMessagesDir: 'apps/desktop/src/renderer/src/i18n/messages',
   rendererChatRuntimeReadmeFile: 'apps/desktop/src/renderer/src/hooks/chat/runtime/readme.md',
   mainProcessBootstrapFile: 'apps/desktop/src/main/bootstrap/Bootstrap.ts',
   rendererStylesDir: 'apps/desktop/src/renderer/src/styles',
   rendererIndexCssFile: 'apps/desktop/src/renderer/src/index.css',
-  // ui 簇拆至 sibling 仓 VelarOS-UI（2026-07-24 U2）：设计令牌哨兵改读 sibling 源码（同 kernel 判例）。
-  uiFoundationDesignTokensFile: '../VelarOS-UI/packages/ui/src/styles/tokens/design-tokens.css',
+  uiFoundationDesignTokensFile:
+    'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css',
   modulesDocsIndexFile: 'docs/modules/readme.md',
   modulesDocsDir: 'docs/modules',
 } as const

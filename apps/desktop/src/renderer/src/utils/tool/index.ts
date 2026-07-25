@@ -1,7 +1,7 @@
-// toolActivitySummary/planToolBlock/goalToolBlock 随会话渲染件迁入 @velaros/conversation-ui；此 barrel 转指包。
+// toolActivitySummary/planToolBlock/goalToolBlock 随会话渲染件迁入 @velaros-ai/conversation-ui；此 barrel 转指包。
 export {
   getMergedCommandCopyValue,
   getMergedToolDetails,
   getToolActivityGroupSummary,
   shouldRenderToolBlockCompact,
-} from '@velaros/conversation-ui'
+} from '@velaros-ai/conversation-ui'

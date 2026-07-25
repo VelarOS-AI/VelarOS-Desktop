@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-
-import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

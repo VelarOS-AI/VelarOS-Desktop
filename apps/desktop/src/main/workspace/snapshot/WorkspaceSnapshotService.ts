@@ -1,11 +1,11 @@
-import { compact, isPresent, Log, toNullable } from '@velaros/core'
+import { compact, isPresent, Log, toNullable } from '@velaros-ai/core'
 import type {
   SystemDiffWorkspaceCheckpointResult,
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointDiffFailure,
   WorkspaceCheckpointRestoreFailure,
   WorkspaceCheckpointSnapshot,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { GitShadowSnapshotEngine } from './GitShadowSnapshotEngine'
 

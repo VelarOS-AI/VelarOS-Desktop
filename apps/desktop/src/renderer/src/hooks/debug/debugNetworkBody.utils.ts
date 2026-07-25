@@ -1,4 +1,4 @@
-import { isPresent, isString, stringifyPretty } from '@velaros/core'
+import { isPresent, isString, stringifyPretty } from '@velaros-ai/core'
 const MAX_BODY_CHARS = 64 * 1024
 
 export function headersToRecord(headers: Headers): Record<string, string> {

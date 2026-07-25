@@ -3,16 +3,16 @@ import { dirname, join } from 'node:path'
 import {
   BrowserUserScriptManager,
   browserUserScriptMatchesUrl,
-} from '@velaros/browser-core'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
+} from '@velaros-ai/browser-core'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 import type {
   BrowserSiteContext,
   BrowserUserScriptLastRun,
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
   BrowserUserScriptRecord,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { createBrowserWorkspaceFileAccess } from '../BrowserWorkspaceFileAccess'
 import type { WorkspaceRootService } from '../workspace/domain'

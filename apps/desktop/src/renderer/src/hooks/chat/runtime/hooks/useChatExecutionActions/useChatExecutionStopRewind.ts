@@ -1,6 +1,6 @@
-import { isEmpty,isPresent, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { AppLocale, ChatMessage } from '@velaros/core/types'
+import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { AppLocale, ChatMessage } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {

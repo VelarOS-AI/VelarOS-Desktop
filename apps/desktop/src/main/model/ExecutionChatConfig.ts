@@ -2,11 +2,11 @@ import {
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@velaros/core/constants/chat'
-import { AppError } from '@velaros/core/error'
-import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
-import { isProviderRuntimeConfigured } from '@velaros/core/utils/ProviderRuntimeAvailability'
-import { modelAdapterRegistry } from '@velaros/model-runtime'
+} from '@velaros-ai/core/constants/chat'
+import { AppError } from '@velaros-ai/core/error'
+import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros-ai/core/types'
+import { isProviderRuntimeConfigured } from '@velaros-ai/core/utils/ProviderRuntimeAvailability'
+import { modelAdapterRegistry } from '@velaros-ai/model-runtime'
 
 interface ExecutionModelSelection {
   provider?: ChatProviderId

@@ -5,7 +5,7 @@ import { deleteLineAt } from '@velaros/arch-guard/plugin'
 
 import { getCachedSourceFile, lineOf, toRelative, walk } from './_shared'
 
-const Specifiers = new Set(['@velaros/core/extensions', '@shared/extensions'])
+const Specifiers = new Set(['@velaros-ai/core/extensions', '@shared/extensions'])
 
 /** 仅允许在这些文件内出现上述 specifier（含 re-export from）。 */
 const AllowlistedCanonicalPath = new Set([
@@ -22,16 +22,16 @@ function isAllowlisted(relativePath: string): boolean {
 }
 
 /**
- * 禁止桌面 src 业务源码 side-effect 导入 `@velaros/core/extensions` 与 `@shared/extensions`。
+ * 禁止桌面 src 业务源码 side-effect 导入 `@velaros-ai/core/extensions` 与 `@shared/extensions`。
  * packages 是独立包边界，不参与这条桌面入口装载约束。
  */
 const forbidManualCoreExtensionsImport = defineCheck({
   id: 'velaros/code-style/forbid-manual-core-extensions-import',
   title: 'Forbid manual core extensions imports',
   description:
-    '禁止在 src 普通业务文件中 import `@velaros/core/extensions` 或 `@shared/extensions`；由各进程应用入口或 `apps/desktop/src/shared/extensions` 统一加载。',
+    '禁止在 src 普通业务文件中 import `@velaros-ai/core/extensions` 或 `@shared/extensions`；由各进程应用入口或 `apps/desktop/src/shared/extensions` 统一加载。',
   verifies: [
-    '除白名单路径外，AST 中的 import / export-from 不得使用 @velaros/core/extensions、@shared/extensions',
+    '除白名单路径外，AST 中的 import / export-from 不得使用 @velaros-ai/core/extensions、@shared/extensions',
   ],
   tags: ['code-style', 'imports', 'architecture'],
   defaultSeverity: 'error',

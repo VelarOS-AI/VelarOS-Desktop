@@ -2,9 +2,8 @@
  * 设置页：分段 Tabs + Deep link（查询串驱动 tab/focus）。
  * `requestedKey` 用时间戳避免相同 tab 重复跳转时不触发滚动复位。
  */
+import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 import type { ReactElement } from 'react'
-
-import { TabsContent } from '@velaros/ui/primitives/layout/Tabs'
 
 import { SettingsTabsFrame } from '@components/settings'
 import {

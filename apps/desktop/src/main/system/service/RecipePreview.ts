@@ -1,11 +1,11 @@
-import { isArray, isBoolean, isNumber,isObject, isString, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isArray, isBoolean, isNumber,isObject, isString, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
   BrowserRecipeSkeletonStepInput,
-} from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+} from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 
 const log = Log.tag('RecipePreview')
 

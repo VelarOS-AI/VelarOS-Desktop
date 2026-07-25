@@ -1,24 +1,23 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-
-import { isEmpty, optionalWhenLazy } from '@velaros/core'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { HoverRevealRow } from '@velaros-ai/ui/primitives/layout/HoverRevealRow'
+import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlMainClassName,
   getTopBarControlPanelClassName,
   TopBarControlMain,
-} from '@velaros/ui/product/layout/TopBarControlFrame'
+} from '@velaros-ai/ui/product/layout/TopBarControlFrame'
 import {
   BusinessCascadingMenu,
   type BusinessCascadingMenuRenderProps,
   BusinessCascadingMenuSelectedIndicator,
-} from '@velaros/ui/product/menus/BusinessCascadingMenu'
+} from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'

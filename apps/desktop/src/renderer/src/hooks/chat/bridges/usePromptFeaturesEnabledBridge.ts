@@ -1,6 +1,6 @@
-import { isArray, isEmpty,isFunction, isString } from '@velaros/core'
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
-import type { ChatPromptFeatureId } from '@velaros/core/types'
+import { isArray, isEmpty,isFunction, isString } from '@velaros-ai/core'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
+import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 

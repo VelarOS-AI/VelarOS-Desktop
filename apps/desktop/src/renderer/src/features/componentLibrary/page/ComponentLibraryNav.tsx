@@ -1,6 +1,5 @@
 import { memo, type ReactElement } from 'react'
-
-import { CollapsibleNav } from '@velaros/ui/product/layout/CollapsibleNav'
+import { CollapsibleNav } from '@velaros-ai/ui/product/layout/CollapsibleNav'
 
 import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import type { ComponentLibrarySection } from '../models/componentLibraryTypes'

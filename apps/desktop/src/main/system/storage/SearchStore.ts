@@ -2,24 +2,24 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir, platform } from 'node:os'
 import { extname, join, relative, resolve } from 'node:path'
 
-import { isEmpty, isPresent } from '@velaros/core'
+import { isEmpty, isPresent } from '@velaros-ai/core'
 import {
   shouldSkipSystemSearchEntry,
   shouldSkipSystemSearchProtectedDirectory,
-} from '@velaros/core/constants/workspaceVisibility'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/workspaceVisibility'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemGlobalSearchOptions,
   SystemGlobalSearchPathMatchMode,
   SystemGlobalSearchResult,
   WorkspaceFileEntry,
   WorkspaceSearchMatch,
-} from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+} from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 import {
   createSystemSearchIgnorePolicy,
   type SystemSearchIgnorePolicy,
-} from '@velaros/core/utils/SystemSearchIgnorePolicy'
+} from '@velaros-ai/core/utils/SystemSearchIgnorePolicy'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60

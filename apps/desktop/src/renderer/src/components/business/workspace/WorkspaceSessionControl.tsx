@@ -1,14 +1,13 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
-
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import {
   getTopBarControlMainButtonClassName,
   TopBarControlActionGroup,
   TopBarControlFrame,
   TopBarControlMain,
-} from '@velaros/ui/product/layout/TopBarControlFrame'
+} from '@velaros-ai/ui/product/layout/TopBarControlFrame'
+import type { ReactElement } from 'react'
 
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { useI18n } from '@/i18n'

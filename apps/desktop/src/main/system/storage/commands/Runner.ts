@@ -3,9 +3,9 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { Log, optionalWhenLazy, toNullable, toOptional,truncate } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros/core/types'
+import { Log, optionalWhenLazy, toNullable, toOptional,truncate } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/core/types'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { shellEnvService } from '../../../storage/core/ShellEnv'

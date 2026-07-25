@@ -53,15 +53,8 @@ const server = await createServer({
     port: readPort(),
     strictPort: false,
     open: false,
-    // ui/kernel 簇拆至 sibling 仓后别名引用仓外源码;显式 allow 时默认工作区根推断被替换,
-    // 须把本仓根一并列入(与 electron.vite.config.ts renderer 段同判)。
     fs: {
-      allow: [
-        resolve('.'),
-        resolve('../VelarOS-Kernel'),
-        resolve('../VelarOS-UI'),
-        resolve('../VelarOS-Browser'),
-      ],
+      allow: [resolve('.')],
     },
   },
   resolve: {

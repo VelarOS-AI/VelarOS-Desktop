@@ -1,11 +1,11 @@
-import { isEmpty, isPresent,Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty, isPresent,Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   CliConnectorCatalog,
   CliConnectorInstallState,
   CliConnectorRecord,
   CliConnectorSetupStep,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { DEFAULT_CLI_CONNECTORS } from './builtins'
 import { probeCliConnector } from './probe'

@@ -1,12 +1,10 @@
-import type BetterSqlite3 from 'better-sqlite3'
-
-import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } from '@velaros/core'
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } from '@velaros-ai/core'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
   parseOptionalReasoningLevel,
   parseOptionalWorkspaceSpaceKind,
-} from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   ChatPromptFeatureId,
   ChatProviderId,
@@ -17,7 +15,8 @@ import type {
   ScheduledTaskRunStatus,
   ScheduledTaskSchedule,
   ScheduledTaskSerializedImageAttachment,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../storage/core/Database'
 

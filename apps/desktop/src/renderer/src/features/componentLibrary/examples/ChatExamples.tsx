@@ -1,12 +1,11 @@
 import { type ReactElement, useState } from 'react'
-
-import { ChatAwaitingInputCard } from '@velaros/conversation-ui'
-import { ChatConfirmationCard } from '@velaros/conversation-ui'
-import type { ChatInputQueuedDraft } from '@velaros/conversation-ui/composer'
-import type { ChatMessage } from '@velaros/core/types'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { ChatAwaitingInputCard } from '@velaros-ai/conversation-ui'
+import { ChatConfirmationCard } from '@velaros-ai/conversation-ui'
+import type { ChatInputQueuedDraft } from '@velaros-ai/conversation-ui/composer'
+import type { ChatMessage } from '@velaros-ai/core/types'
+import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
 import {
   BrowserLinkedChatPane,

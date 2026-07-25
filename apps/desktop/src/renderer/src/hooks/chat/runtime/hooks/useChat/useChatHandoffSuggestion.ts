@@ -12,11 +12,10 @@
  * 触发时机严格遵循「不在执行中，只在收尾/空闲时」：看门跳过一切 busy / 压缩在途的会话。
  */
 import { useEffect } from 'react'
-
-import { isBlank, isNonBlankString,isNumber, Log, toNullable, toOptional } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { AppLocale, UserActionCard } from '@velaros/core/types'
+import { isBlank, isNonBlankString,isNumber, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { AppLocale, UserActionCard } from '@velaros-ai/core/types'
 
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'

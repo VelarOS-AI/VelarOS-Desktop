@@ -6,8 +6,8 @@
 import type {
   ChatInputManualTestPromptOption,
   ChatInputSkillDetailHandler,
-} from '@velaros/conversation-ui/composer'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+} from '@velaros-ai/conversation-ui/composer'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentProviderRuntimeConfig,
@@ -18,7 +18,7 @@ import type {
   ChatPromptFeatureId,
   ChatProviderId,
   SkillSummary,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { StartNewChatOptions } from '@hooks/chat/runtime/hooks/useChat/chatContext'
 import type {

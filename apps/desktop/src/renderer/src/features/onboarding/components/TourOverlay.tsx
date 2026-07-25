@@ -34,9 +34,8 @@ import {
   TreeStructureIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { isPresent } from '@velaros/core'
-import { StyleUtils } from '@velaros/ui'
+import { isPresent } from '@velaros-ai/core'
+import { StyleUtils } from '@velaros-ai/ui'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { requestInsertChatDraft } from '@utils/chat/chatDraftInsertion.utils'

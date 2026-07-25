@@ -1,4 +1,4 @@
-import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 

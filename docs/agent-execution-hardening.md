@@ -4,7 +4,7 @@
 
 ## 1. 八条宽容铁律(工具参数设计的强制约定)
 
-模型调工具失败的最大来源不是模型,而是苛刻的 schema。以下八条来自真机实证,已代码化为 `@velaros/core` 的
+模型调工具失败的最大来源不是模型,而是苛刻的 schema。以下八条来自真机实证,已代码化为 `@velaros-ai/core` 的
 `src/utils/ForgivingSchema.ts`(该包已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts`;
 7 原语 + 8 语义锁测试),**新工具一律用这套原语拼参数,不要手写硬拒**:
 
@@ -66,8 +66,8 @@
 
 - `z.toJSONSchema` 遇到带 transform 的 schema 必须传 `{ io: 'input' }`,否则抛错并让工具**静默退化成零参数兜底**(模型看到没有参数的工具)。
 - `export type { X } from '...'` **不把名字带进本地作用域**;本文件还要用的,import 和 export 分开写。
-- `@velaros/core`（已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core`）源码改完必须
-  `cd ../VelarOS-Kernel/packages/core && bun run build`——`file:` 桥消费 dist,陈旧 dist 会让测试用旧代码。
+- `@velaros-ai/core` 的正式消费必须先在 Kernel 仓通过门禁并发布新版本；跨仓源码联调时运行
+  `bun run link:local` 后仍需先构建本地包，避免陈旧 dist 进入验证。
 - 并行开发的另一实例(codex)会把 WIP **暂存进 git index**:提交前必查 `git diff --cached --name-only`,pre-commit 钩子还会整文件重暂存,共改文件用 hunk 级过滤 + `--no-verify`。
 - renderer 的 HMR 会杀 hook 桥:headless 电池跑一半 fired=0 多半是并行实例在编辑 renderer,不是产品 bug。
 - 子 agent 的系统提示词**不进会话归档**(worker-thread-details 只存生命周期);断言提示词内容一律走段渲染层单测,别跟异步归档赛跑。

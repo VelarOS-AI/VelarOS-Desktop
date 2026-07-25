@@ -1,10 +1,9 @@
+import { ContextAttentionSessionRegistry } from '@velaros-ai/agent-runtime'
+import { appResourceRuntime } from '@velaros-ai/core'
+import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
+import { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
+import { providerScriptRegistry } from '@velaros-ai/model-runtime'
 import { BrowserWindow, Notification } from 'electron'
-
-import { ContextAttentionSessionRegistry } from '@velaros/agent-runtime'
-import { appResourceRuntime } from '@velaros/core'
-import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
-import { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
-import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
 import { ConfigService } from '../../config/Service'

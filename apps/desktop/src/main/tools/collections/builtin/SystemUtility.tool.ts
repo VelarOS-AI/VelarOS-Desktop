@@ -1,13 +1,12 @@
+import { suggestSystemToolInstallTools } from '@velaros-ai/agent-runtime'
 import { z } from 'zod'
-
-import { suggestSystemToolInstallTools } from '@velaros/agent-runtime'
 
 import {
   renderParameterDescription as parameterDescription,
 } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
 
-// suggest_system_tool_install 已迁入 @velaros/agent-runtime 的 tool-library（generic：只碰 host 无关的
+// suggest_system_tool_install 已迁入 @velaros-ai/agent-runtime 的 tool-library（generic：只碰 host 无关的
 // SystemToolSystemApi 面）。send_system_notification 依赖 Electron 宿主通知能力，留守 Desktop。
 
 /** 通过主进程系统通知中心向用户发送短提醒。 */

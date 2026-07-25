@@ -1,4 +1,4 @@
-import type { ReasoningLevel } from '@velaros/core/types/team'
+import type { ReasoningLevel } from '@velaros-ai/core/types/team'
 
 export interface ChatComposerThinkingPreference {
   thinkingDepth: ReasoningLevel

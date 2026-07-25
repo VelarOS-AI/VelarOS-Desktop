@@ -2,14 +2,14 @@
 
 ## Summary
 
-`@velaros/workspace` needs a formal CLI layer that serves both human developers and external automation. The new CLI should keep `velaros-workspace` as the package binary, replace the current handwritten command logic, and route all human-friendly commands and machine protocol commands through one shared runner.
+`@velaros-ai/workspace` needs a formal CLI layer that serves both human developers and external automation. The new CLI should keep `velaros-workspace` as the package binary, replace the current handwritten command logic, and route all human-friendly commands and machine protocol commands through one shared runner.
 
 ## Existing Behavior
 
 - `packages/workspace/package.json` already exposes `velaros-workspace` through `dist/cli.js`.
 - `packages/workspace/src/cli.ts` currently contains a small handwritten CLI with `status`, `read`, `search`, `symbols`, `resolve`, `replace`, `json-patch`, and `journal`.
 - A previous standalone local-AI entry had a machine-oriented workspace tools protocol, but that concern now belongs to the publishable workspace and unified CLI surfaces rather than a standalone script.
-- `@velaros/workspace` already exports `createRecommendedWorkspace()` and `createAgentTools()`, which are the right foundation for a package-owned CLI protocol.
+- `@velaros-ai/workspace` already exports `createRecommendedWorkspace()` and `createAgentTools()`, which are the right foundation for a package-owned CLI protocol.
 
 ## Goals
 
@@ -23,7 +23,7 @@
 ## Non-Goals
 
 - Do not redesign the workspace kernel APIs.
-- Do not move dev-workbench smoke and stress workflows into `@velaros/workspace` in the first pass.
+- Do not move dev-workbench smoke and stress workflows into `@velaros-ai/workspace` in the first pass.
 - Do not add Desktop approval or live session behavior to the package CLI.
 - Do not preserve a legacy CLI implementation alongside the new runner.
 

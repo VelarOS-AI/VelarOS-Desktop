@@ -1,10 +1,9 @@
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import type { ReactElement } from 'react'
-
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { VelarSailMark } from '@components/brand'
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'

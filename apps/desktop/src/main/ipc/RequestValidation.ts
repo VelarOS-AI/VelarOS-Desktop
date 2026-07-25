@@ -1,12 +1,12 @@
-import { z } from 'zod'
-
-import { isEmpty } from '@velaros/core'
-import { ConfigKey } from '@velaros/core/constants/config'
+import { isEmpty } from '@velaros-ai/core'
+import { ConfigKey } from '@velaros-ai/core/constants/config'
 import {
   ReasoningLevelValues,
   WorkspaceSpaceKindValues,
-} from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
+import { z } from 'zod'
+
 import type { IpcRequestArgs, IpcRequestChannel } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 

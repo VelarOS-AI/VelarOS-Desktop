@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { SkillFileStore } from '@velaros/agent-runtime'
-import { isArray } from '@velaros/core'
-import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+import type { SkillFileStore } from '@velaros-ai/agent-runtime'
+import { isArray } from '@velaros-ai/core'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../../storage/core/PathService'
 

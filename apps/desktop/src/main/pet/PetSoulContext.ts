@@ -1,5 +1,5 @@
-import { isEmpty, Log } from '@velaros/core'
-import type { MemoryDomain, MemoryRecallItem } from '@velaros/memory'
+import { isEmpty, Log } from '@velaros-ai/core'
+import type { MemoryDomain, MemoryRecallItem } from '@velaros-ai/memory'
 
 const MaxSoulContextChars = 3_600
 const MaxSoulMemories = 12

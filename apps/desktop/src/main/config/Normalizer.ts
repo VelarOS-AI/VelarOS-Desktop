@@ -1,5 +1,5 @@
-import { isArray, isBlank, isBoolean, isFalse,isFiniteNumber, isNotUndefined, isPlainObject, isPresent, isString, isTrue, toNullable } from '@velaros/core'
-import { isAppResourcePluginId } from '@velaros/core/constants/appResourcePlugins'
+import { isArray, isBlank, isBoolean, isFalse,isFiniteNumber, isNotUndefined, isPlainObject, isPresent, isString, isTrue, toNullable } from '@velaros-ai/core'
+import { isAppResourcePluginId } from '@velaros-ai/core/constants/appResourcePlugins'
 import {
   ChatProviderPresets,
   createDefaultProviderRuntimeConfigs,
@@ -9,22 +9,22 @@ import {
   getModelProviderManifest,
   getResolvedProviderModel,
   resolveChatBaseURL,
-} from '@velaros/core/constants/chat'
-import { type ConfigKey, DefaultSystemConfig } from '@velaros/core/constants/config'
+} from '@velaros-ai/core/constants/chat'
+import { type ConfigKey, DefaultSystemConfig } from '@velaros-ai/core/constants/config'
 import {
   OllamaProviderId,
   resolveOllamaBaseURL,
   resolveOllamaChatModel,
-} from '@velaros/core/constants/localModelEnv'
+} from '@velaros-ai/core/constants/localModelEnv'
 import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
   ThinkingDepthOrder,
-} from '@velaros/core/constants/team'
+} from '@velaros-ai/core/constants/team'
 import {
   assertThinkingDepth,
   resolveRunProfileSelectionId,
-} from '@velaros/core/constants/typedFieldAsserts'
+} from '@velaros-ai/core/constants/typedFieldAsserts'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
@@ -34,7 +34,7 @@ import type {
   TeamModelMatrix,
   TeamModelProviderTarget,
   TeamWorkerModelConfig,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   isSystemDefaultEditorId,

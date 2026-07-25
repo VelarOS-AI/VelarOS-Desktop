@@ -3,8 +3,8 @@
  *
  * 这是 desktop 项目区终形（kernel-contract「Desktop 项目区收窄为纯粹面」）的查看层：
  * 纯读文件树 + 只读代码视图 + 轻量 diff + 预览渲染器拓展面（注册表声明式注入,
- * 见 codeViewerPreviewRegistry）。禁止引入 @velaros/workbench——查看器内核只允许
- * 依赖 @velaros/ui 零件与 CodeMirror 只读基础包,具体预览格式(office 等)由注册的
+ * 见 codeViewerPreviewRegistry）。禁止引入 @velaros-ai/workbench——查看器内核只允许
+ * 依赖 @velaros-ai/ui 零件与 CodeMirror 只读基础包,具体预览格式(office 等)由注册的
  * 拓展渲染器承载,内核只认注册表不认格式。
  */
 import type { ReactNode } from 'react'

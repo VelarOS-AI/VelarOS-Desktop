@@ -1,11 +1,11 @@
-import { toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   WorkspaceGitFileAction,
   WorkspaceGitFileActionResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
 

@@ -1,13 +1,12 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CursorIcon, XIcon } from '@phosphor-icons/react'
-import { useSearchParams } from 'react-router-dom'
-
-import { Log } from '@velaros/core'
-import { Result } from '@velaros/core/result'
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewPointerEvent,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import { useSearchParams } from 'react-router-dom'
 
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

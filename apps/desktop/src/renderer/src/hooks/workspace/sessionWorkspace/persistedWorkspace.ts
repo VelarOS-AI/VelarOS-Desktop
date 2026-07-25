@@ -5,14 +5,13 @@
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
 import { readStringScalar } from '@utils'
-
-import { isArray, isBlank, isEmpty, isNumber, isObject, isPresent,isString, Log, optionalWhen, toNullable } from '@velaros/core'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import { isArray, isBlank, isEmpty, isNumber, isObject, isPresent,isString, Log, optionalWhen, toNullable } from '@velaros-ai/core'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
   SystemOverview,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'

@@ -11,9 +11,9 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
-import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue, numberOrNull, optionalWhen, toNullable } from '@velaros/core'
-import { DefaultSystemConfig } from '@velaros/core/constants/config'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue, numberOrNull, optionalWhen, toNullable } from '@velaros-ai/core'
+import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   ChatFolderRegistrySnapshot,
   ChatMessage,
@@ -23,8 +23,8 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
-} from '@velaros/core/types'
-import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
+} from '@velaros-ai/core/types'
+import { resolveStoredChatSessionFields } from '@velaros-ai/core/utils/resolveStoredChatSession'
 
 import {
   isRootBoundSpace,

@@ -18,18 +18,17 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-
-import { isBlank,isEmpty } from '@velaros/core'
-import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+import { isBlank,isEmpty } from '@velaros-ai/core'
+import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlMainClassName,
   getTopBarControlPanelClassName,
-} from '@velaros/ui/product/layout/TopBarControlFrame'
+} from '@velaros-ai/ui/product/layout/TopBarControlFrame'
 
 import { useI18n } from '@/i18n'
 

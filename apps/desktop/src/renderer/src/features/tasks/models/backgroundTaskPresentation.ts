@@ -1,4 +1,4 @@
-import { isBlank } from '@velaros/core'
+import { isBlank } from '@velaros-ai/core'
 type BackgroundTaskDurationTranslate = (
   key: 'status.elapsedSeconds' | 'status.elapsedMinutesSeconds' | 'status.elapsedHoursMinutes',
   params: Record<string, string | number>

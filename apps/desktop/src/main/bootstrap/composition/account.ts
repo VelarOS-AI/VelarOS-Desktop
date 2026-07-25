@@ -1,10 +1,10 @@
+import { appResourceRuntime, Log } from '@velaros-ai/core'
+import type { ChatProviderId, CloudAccountSnapshot } from '@velaros-ai/core/types'
+import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
-import { appResourceRuntime, Log } from '@velaros/core'
-import type { ChatProviderId, CloudAccountSnapshot } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
-import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros/model-runtime'
 
 import { CloudAccountService } from '../../account/CloudAccountService'
 import { CloudEndpointResolver, type CloudMarket } from '../../account/CloudEndpointResolver'

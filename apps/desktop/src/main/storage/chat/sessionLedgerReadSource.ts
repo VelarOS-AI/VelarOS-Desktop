@@ -5,7 +5,7 @@
 // handle**；缺席用 `existsSync` 区分「文件不存在（no-ledger 回退）」与「文件存在但空账本」。
 import { existsSync } from 'node:fs'
 
-import { readLedgerFile, type SessionLedgerLocator } from '@velaros/agent-runtime'
+import { readLedgerFile, type SessionLedgerLocator } from '@velaros-ai/agent-runtime'
 
 import type { SessionLedgerReadSource } from '../../chat/ledger'
 

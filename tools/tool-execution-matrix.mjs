@@ -596,12 +596,12 @@ async function main() {
     { runSystemToolsCli },
     { runWorkspaceCli },
   ] = await Promise.all([
-    import('@velaros/knowledge/cli'),
-    import('@velaros/memory/cli'),
-    // kernel 簇拆仓(2026-07-24 K2)后经 file: 安装的 dist 门面导入,不再走仓内 src 深路径。
-    import('@velaros/office-tools/cli'),
-    import('@velaros/system-tools/cli'),
-    import('@velaros/workspace/cli'),
+    import('@velaros-ai/knowledge/cli'),
+    import('@velaros-ai/memory/cli'),
+    // kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
+    import('@velaros-ai/office-tools/cli'),
+    import('@velaros-ai/system-tools/cli'),
+    import('@velaros-ai/workspace/cli'),
   ])
   const runners = {
     knowledge: runKnowledgeCli,

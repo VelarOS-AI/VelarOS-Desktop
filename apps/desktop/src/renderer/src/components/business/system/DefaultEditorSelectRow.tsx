@@ -1,8 +1,7 @@
 import { memo, type ReactElement } from 'react'
-
-import type { SystemDefaultEditorId } from '@velaros/core/types'
-import { Select } from '@velaros/ui/primitives/forms/Select'
-import { SettingsRow } from '@velaros/ui/product/layout/Settings'
+import type { SystemDefaultEditorId } from '@velaros-ai/core/types'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 
 import styles from '@/styles/components/business/system/DefaultEditorSelectRow.module.css'
 

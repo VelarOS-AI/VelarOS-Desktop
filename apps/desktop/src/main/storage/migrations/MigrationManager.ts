@@ -1,7 +1,6 @@
+import { isEmpty,last, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type BetterSqlite3 from 'better-sqlite3'
-
-import { isEmpty,last, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
 
 import type { StorageMigration } from './MigrationTypes'
 

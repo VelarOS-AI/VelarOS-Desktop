@@ -1,14 +1,14 @@
-import { isEmpty, isPresent } from '@velaros/core'
-import { TurnContextAnchorHeartbeatUserTurns } from '@velaros/core/constants/turnContextSources'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isEmpty, isPresent } from '@velaros-ai/core'
+import { TurnContextAnchorHeartbeatUserTurns } from '@velaros-ai/core/constants/turnContextSources'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatMessageTurnContext,
   ContextDeltaReceipt,
   TurnContextPeekSnapshot,
   TurnContextSourceId,
-} from '@velaros/core/types'
-import { renderTurnContextBlock } from '@velaros/core/utils/TurnContextFormat'
+} from '@velaros-ai/core/types'
+import { renderTurnContextBlock } from '@velaros-ai/core/utils/TurnContextFormat'
 
 import { groupTurnContextChips } from './turnContextChipGroups.utils'
 

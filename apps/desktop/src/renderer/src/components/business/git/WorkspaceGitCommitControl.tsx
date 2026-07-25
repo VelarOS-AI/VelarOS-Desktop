@@ -8,24 +8,23 @@ import {
   GitCommitIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-
-import { isEmpty, isPresent, optionalWhen,toNullable } from '@velaros/core'
+import { isEmpty, isPresent, optionalWhen,toNullable } from '@velaros-ai/core'
 import type {
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitSummary,
   WorkspaceGitBranch,
-} from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+} from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import {
   getTopBarControlActionButtonClassName,
   getTopBarControlMainButtonClassName,
   TopBarControlActionGroup,
   TopBarControlFrame,
   TopBarControlMain,
-} from '@velaros/ui/product/layout/TopBarControlFrame'
+} from '@velaros-ai/ui/product/layout/TopBarControlFrame'
 
 import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'

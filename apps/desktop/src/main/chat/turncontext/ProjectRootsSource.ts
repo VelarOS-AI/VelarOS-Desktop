@@ -1,11 +1,11 @@
-import { isEmpty } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isEmpty } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   TurnContextAnchor,
   TurnContextDeltaSource,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
-import { TurnContextProcessGeneration } from '@velaros/core/utils/TurnContextLedger'
+} from '@velaros-ai/core/types'
+import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'
 
 interface ProjectRootsSourceDeps {
   /** 会话是否有活跃项目根(project 空间信号)。 */

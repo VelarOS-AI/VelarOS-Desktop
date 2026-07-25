@@ -1,9 +1,9 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import { Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import {
   type AppLocale,
   type BrowserPageNavigationResult,
@@ -78,7 +78,7 @@ import {
   type WorkspaceGitRemoteAction,
   type WorkspaceGitRemoteActionOptions,
   type WorkspaceReadFileResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ConfigService } from '../../config/Service'
 import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'

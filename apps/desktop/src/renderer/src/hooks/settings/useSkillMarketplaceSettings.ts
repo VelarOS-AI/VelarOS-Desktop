@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-import { isFalse, isPresent,isUndefined, toNullable } from '@velaros/core'
-import { Result } from '@velaros/core/result'
-import type { SkillMarketCatalog, SkillMarketEntry, SkillSummary } from '@velaros/core/types'
+import { isFalse, isPresent,isUndefined, toNullable } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
+import type { SkillMarketCatalog, SkillMarketEntry, SkillSummary } from '@velaros-ai/core/types'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'

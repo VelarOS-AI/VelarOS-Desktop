@@ -1,8 +1,7 @@
+import { isEmpty } from '@velaros-ai/core'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
-
-import { isEmpty } from '@velaros/core'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'

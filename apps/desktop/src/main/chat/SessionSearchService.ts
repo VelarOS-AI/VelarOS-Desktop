@@ -2,9 +2,9 @@ import {
   chatSearchMessages,
   chatSearchRanking,
   type IndexedSessionMessage,
-} from '@velaros/agent-runtime'
-import { compact, isBlank, isFiniteNumber, truncate } from '@velaros/core'
-import { logRuntime } from '@velaros/core/logger'
+} from '@velaros-ai/agent-runtime'
+import { compact, isBlank, isFiniteNumber, truncate } from '@velaros-ai/core'
+import { logRuntime } from '@velaros-ai/core/logger'
 import type {
   ChatMessage,
   ChatSessionSearchMatch,
@@ -12,8 +12,8 @@ import type {
   ChatSessionSearchResponse,
   ChatSessionSearchResultGroup,
   StoredChatSession,
-} from '@velaros/core/types'
-import { normalizeSessionSearchText } from '@velaros/core/utils/sessionSearchText'
+} from '@velaros-ai/core/types'
+import { normalizeSessionSearchText } from '@velaros-ai/core/utils/sessionSearchText'
 
 import type { ChatStateStore } from '../storage/chat/StateStore'
 

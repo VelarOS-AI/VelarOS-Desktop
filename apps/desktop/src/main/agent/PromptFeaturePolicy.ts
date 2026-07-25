@@ -1,4 +1,4 @@
-import type { RuntimePromptFeaturePolicy } from '@velaros/agent-runtime'
+import type { RuntimePromptFeaturePolicy } from '@velaros-ai/agent-runtime'
 import {
   getPromptFeatureLabel,
   getPromptFeaturesForToolCategories,
@@ -6,7 +6,7 @@ import {
   getToolCategoriesForPromptFeatures,
   isOfficePromptFeature,
   normalizePromptFeatures,
-} from '@velaros/core/constants/promptFeatures'
+} from '@velaros-ai/core/constants/promptFeatures'
 
 /**
  * 桌面端提示词特性策略：把 core 常量层的 feature/category 映射

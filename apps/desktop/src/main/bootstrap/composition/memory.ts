@@ -1,5 +1,5 @@
-import { toNullable } from '@velaros/core'
-import { mountMemoryAdapter } from '@velaros/memory-adapter-kernel'
+import { toNullable } from '@velaros-ai/core'
+import { mountMemoryAdapter } from '@velaros-ai/memory-adapter-kernel'
 
 import type { ConfigService } from '../../config/Service'
 import { createDesktopMemoryHostIdleSignal } from '../../memory/HostIdleSignal'
@@ -10,7 +10,7 @@ export type DesktopMemoryAdapter = ReturnType<typeof mountMemoryAdapter>
 
 /**
  * 记忆适配器唯一组装入口：三端口（capture 桥 / turn-context 源 memory.recall / Dream 调度门面）
- * 在此一处接线。kernel 对 @velaros/memory 零 import——宿主只把领域服务 + 宿主空闲信号 + 配置/
+ * 在此一处接线。kernel 对 @velaros-ai/memory 零 import——宿主只把领域服务 + 宿主空闲信号 + 配置/
  * 工作区读数端口递进适配器，散在三处的策略服务 new 由此收敛为一次 mount 调用。
  */
 export function assembleMemoryAdapter(deps: {

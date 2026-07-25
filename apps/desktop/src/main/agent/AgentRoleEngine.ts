@@ -2,7 +2,7 @@ import {
   AgentRoleEngine as AgentRoleEngineCore,
   type AgentRoleToolBindings,
   type AgentSkillRepository,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 
 import { builtinTools } from '../tools/collections/builtin/Collection'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
@@ -22,7 +22,7 @@ const desktopRoleToolBindings: AgentRoleToolBindings = {
 /**
  * Desktop 智能体角色解析引擎。
  *
- * 逻辑住在内核（@velaros/agent-runtime 的 AgentRoleEngine），这里只做装配：
+ * 逻辑住在内核（@velaros-ai/agent-runtime 的 AgentRoleEngine），这里只做装配：
  * 用桌面工具集绑定构造内核引擎，保持既有 `new AgentRoleEngine(skillRepository)` 调用面不变。
  */
 class AgentRoleEngine extends AgentRoleEngineCore {
@@ -32,4 +32,4 @@ class AgentRoleEngine extends AgentRoleEngineCore {
 }
 
 export { AgentRoleEngine }
-export type { AgentRoleResolution, ResolveAgentRoleOptions } from '@velaros/agent-runtime'
+export type { AgentRoleResolution, ResolveAgentRoleOptions } from '@velaros-ai/agent-runtime'

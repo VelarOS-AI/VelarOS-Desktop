@@ -6,13 +6,12 @@ import {
   PushPinSimpleSlashIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-
-import { optionalWhen } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { MarqueeText, StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Input } from '@velaros/ui/primitives/forms/Input'
+import { optionalWhen } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { MarqueeText, StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import { useLatest, useTimerScope } from '@hooks/generic'

@@ -1,5 +1,13 @@
 // 用途：从组件库 registry 生成公开组件 API 清单。
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -13,13 +21,13 @@ const OUTPUT_PATH = resolve(
   'apps/desktop/src/renderer/src/features/componentLibrary/generated/componentApi.generated.ts'
 )
 const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/features/componentLibrary')
-// ui 簇拆至 sibling 仓 VelarOS-UI(2026-07-24 U2):组件图鉴与本检查留 desktop 侧,
-// 公开组件面改读 sibling 源码(tsconfig.web 不再 include ui src,readProgram 显式补挂)。
-const UI_REPO_SRC = resolve(ROOT_DIR, '../VelarOS-UI/packages/ui/src')
-const PUBLIC_INDEX_FILES = [resolve(UI_REPO_SRC, 'index.ts')]
+// The published UI package carries source solely as versioned build-time metadata so the
+// component library can preserve prop documentation and variant defaults without a sibling repo.
+const UI_PACKAGE_SOURCE = realpathSync(resolve(ROOT_DIR, 'node_modules/@velaros-ai/ui/src'))
+const PUBLIC_INDEX_FILES = [resolve(UI_PACKAGE_SOURCE, 'index.ts')]
 const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
-  UI_REPO_SRC,
+  UI_PACKAGE_SOURCE,
   resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/components/brand'),
 ]
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
@@ -91,15 +99,12 @@ function readProgram() {
   }
 
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT_DIR)
-  // sibling 仓的 ui 源码不在 tsconfig.web include 内,显式补进 rootNames 才能提取组件 props。
-  // 且 ui 内部的 @velaros/ui 自引用必须钉回 sibling src(缺省会经 exports 落到 dist d.ts,
-  // 继承来的 props 声明点跑出 SCAN_ROOTS,行会被静默丢弃——只影响本分析 program,不影响门)。
   const analysisOptions = {
     ...parsed.options,
     paths: {
       ...parsed.options.paths,
-      '@velaros/ui': ['../VelarOS-UI/packages/ui/src/index.ts'],
-      '@velaros/ui/*': ['../VelarOS-UI/packages/ui/src/*'],
+      '@velaros-ai/ui': ['node_modules/@velaros-ai/ui/src/index.ts'],
+      '@velaros-ai/ui/*': ['node_modules/@velaros-ai/ui/src/*'],
     },
   }
   const program = ts.createProgram(

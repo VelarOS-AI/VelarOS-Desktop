@@ -1,4 +1,4 @@
-import { isArray, isNumber, Log, toNullable } from '@velaros/core'
+import { isArray, isNumber, Log, toNullable } from '@velaros-ai/core'
 import type {
   ChatFolderRegistryEntry,
   ChatFolderRegistrySnapshot,
@@ -7,8 +7,8 @@ import type {
   VelarHookListSessionsData,
   VelarHookSessionFolderSummary,
   VelarHookSessionMemberSummary,
-} from '@velaros/core/types'
-import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
+} from '@velaros-ai/core/types'
+import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 const log = Log.tag('VelarHookSessionCatalog')
 

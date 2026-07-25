@@ -1,6 +1,6 @@
-import { getResolvedProviderModel } from '@velaros/core/constants/chat'
-import { type AppError } from '@velaros/core/error'
-import type { ChatConfig } from '@velaros/core/types'
+import { getResolvedProviderModel } from '@velaros-ai/core/constants/chat'
+import { type AppError } from '@velaros-ai/core/error'
+import type { ChatConfig } from '@velaros-ai/core/types'
 
 export type PersistStrategy = 'debounced' | 'immediate'
 

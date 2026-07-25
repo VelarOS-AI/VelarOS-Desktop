@@ -48,7 +48,7 @@ kernel 对治理只承认**数据形状**（`CompactionEntry` 等价物进协议
 
 ### 判决三：记忆与上下文是两个域，永不合并
 
-- **依赖图实证**：`agent-runtime` 对 `@velaros/memory` **零 import**，唯一粘合是 Composition.ts
+- **依赖图实证**：`agent-runtime` 对 `@velaros-ai/memory` **零 import**，唯一粘合是 Composition.ts
   约 20 行接线。
 - **裁决**：上下文治理 = provider 请求编译的一部分（会话内派生），是 kernel 内脏；记忆 = 跨会话
   持久的独立域，经**三端口**接入（turn-context 源注册 / 工具注册 / 会话事件订阅），kernel 永不知道
@@ -88,12 +88,12 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
    loop 属于核，但执行层消费者可以不触发它（web 桥只停在执行层、不用 loop，不矛盾）。
 2. **工具派发三件套 + 单信封 + ForgivingSchema**：ToolRegistry（注册 / 签名 / schema 描述）+
    ToolExecutor（enqueue / collectAll / 并发解析）+ ToolExecutionPolicy + 工具结果**单信封** +
-   ForgivingSchema 七原语（`@velaros/core` 的 `src/utils/ForgivingSchema.ts`，已迁出至 kernel 仓
+   ForgivingSchema 七原语（`@velaros-ai/core` 的 `src/utils/ForgivingSchema.ts`，已迁出至 kernel 仓
    `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts` 平移）。这是唯一被**两个面
    共同消费**的器官，web 桥实证它单独成立。
 3. **事件流**：统一 `AgentSessionEvent` 订阅（pi subscribe 模型），所有前端都是事件客户端。
 4. **六动词**：`KernelSessionController` 的 admit / wake / steer / answer / approve / cancel
-   （`@velaros/agent-runtime` 的 `src/kernel/controller.ts`，已迁出至 kernel 仓
+   （`@velaros-ai/agent-runtime` 的 `src/kernel/controller.ts`，已迁出至 kernel 仓
    `../VelarOS-Kernel/packages/agent-runtime/src/kernel/controller.ts`，现有 88 行接口，已经干净，直接当会话层骨架）。
 5. **约 15 个钩子派发点**（拦截 seam，见 §6）：派发点在 Ring 0（否则权限门可被旁路），
    扩展的**加载器 / 发现 / 热重载**在 Ring 1。
@@ -106,7 +106,7 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
 
 **明确不进 Ring 0**（pi 刀法）：会话持久化实现、compaction 实现、扩展加载器、提示词组装、记忆、
 子 agent 派发、hooks HTTP 面、任何 UI 假设、MCP。会话账本的**数据契约**（entry 类型学）进
-`@velaros/kernel-protocol`，实现不进核。
+`@velaros-ai/kernel-protocol`，实现不进核。
 
 ### Ring 1 —— 官方治理模块（默认开启，可旁路 / 可替换 / 可整体关闭）
 
@@ -180,10 +180,10 @@ project 工作区只保留**最基本能力**——对标 codex / Claude Code �
 留 editable 开关，不接保存/变更链）；**自动补全、格式化、重命名等重能力全部只在 workbench**。
 agent 工具链零损失不变：codegraph 后端 + code_* 工具 + TypeScriptProjectHost 等 agent 依赖
 全留（它们服务 agent 不服务 UI）；AI 改动审阅走聊天卡（conversation-ui 的 diff 卡），不再有
-IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros/workbench 的 UI 依赖清零。
+IDE 式 aiChanges 面板。终局效果 = desktop 对 @velaros-ai/workbench 的 UI 依赖清零。
 **落地（2026-07-24 执行片 2）**：内嵌闭包 + `/light`/`/file-history` + `runtime/workbench`
 适配层整体删除；新查看器 = `features/codeViewer/**`（纯读四通道 + workspace git 装饰,零
-@velaros/workbench import）；desktop `package.json` 依赖已清零；main 侧 Workbench_* 通道收窄为
+@velaros-ai/workbench import）；desktop `package.json` 依赖已清零；main 侧 Workbench_* 通道收窄为
 `Workspace_Project*` 通道：纯读目录/文件/搜索 + RunCommand（聊天控制台）+
 SyncCodeGraph（codegraph 同步），并统一执行 `sessionId + projectRoot` 授权。
 **修订（2026-07-24 用户裁决,撤销片 2 行为修正 5）**：office 内嵌预览（docx/xlsx/pptx）**保留
@@ -194,7 +194,7 @@ SyncCodeGraph（codegraph 同步），并统一执行 `sessionId + projectRoot` 
 未命中注册器走既有降级链（文本/二进制提示）,命中后渲染失败/超大降级系统默认应用打开
 （System_OpenPath）。拓展面未来可注册更多预览器（pdf/notebook 等）,其他宿主可不装或另装——
 与「宿主×空间按需注入」「拓展=装包不改宿主」铁律同构。agent office 工具族
-（@velaros/office-tools）与此无关,一直零损保留。composer 做成 conversation-ui 的可移植原子——功能全面
+（@velaros-ai/office-tools）与此无关,一直零损保留。composer 做成 conversation-ui 的可移植原子——功能全面
 （技能提示 / @ 提及 / 命令菜单 / 附件 / 语音 / 模式切换），全部扩展面为**具名注入点**（§12.9
 封闭集合：SkillHintProvider / MentionSource / CommandMenuItem / 动作按钮 slot 等，宿主注入
 实现），状态经 props/投影零 store 耦合——**随时复制到别的地方用**。随 conversation-ui 四原子
@@ -279,7 +279,7 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 三层分立，机制不可旁路：
 
 - **机制（Ring 0，不可旁路）**：工具定义声明 `riskClass`；**destructive 工具无已解析 approval
-  decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`@velaros/core` 的 `src/tool-contract/approval.ts`，
+  decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`@velaros-ai/core` 的 `src/tool-contract/approval.ts`，
   已迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/tool-contract/approval.ts`）：
   两动词 `awaitConfirmationDecision(message, abortSignal?, options) → ApprovalDecision` +
   终止型 `awaitConfirmation(…) → void`（拒绝抛 PERMISSION）；风险分类复用
@@ -295,7 +295,7 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 **默认实现 = deny。** 与 pi 不矛盾：核不内置权限**策略**（学 pi），但内置不可拆的**决定检查点**
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
-**现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros/workspace`
+**现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros-ai/workspace`
 （已迁出至 kernel 仓 `../VelarOS-Kernel/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
 AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
@@ -385,7 +385,7 @@ revision）与结果信封 `status:'denied'`（权限拒绝，派发后）是两
 2. **工具注册**（`save_memory` 等经 ToolContext DI，web 桥上外部大脑已实际消费）；
 3. **会话事件订阅**（capture 端口）。
 
-**永久不变量**：kernel 对 `@velaros/memory` **零 import**（arch-guard 棘轮锁死，今天已为真）。
+**永久不变量**：kernel 对 `@velaros-ai/memory` **零 import**（arch-guard 棘轮锁死，今天已为真）。
 memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定会有人想加"第四个口"（如治理管线直接
 查记忆）——必须守住：任何记忆参与上下文都走 turn-context 源这一个口，否则两域重新长死。
 
@@ -402,7 +402,7 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
   （crypto-shred，`ContentKeyService` 必须进第一版实现，**密钥体系不可后补、禁"先明文后加密"伪分期**）。
 - **BYO-Model 端口**：Dream / Sanitize / SemanticExtraction / embedding 全走 ModelProvider 端口，
   产品零模型依赖；缺席时 recall 降级 FTS + 树路径、dream 停摆。
-- **适配器归属翻转**：`@velaros/memory-adapter-kernel` 归**记忆产品仓**（数据库驱动随数据库发行），
+- **适配器归属翻转**：`@velaros-ai/memory-adapter-kernel` 归**记忆产品仓**（数据库驱动随数据库发行），
   内含 EvidenceBridge / TurnRecallCoordinator / DreamScheduler / 工具族注册。
 - **knowledge 降级**：LanceDB 向量层 = 产品内部可选派生索引（optional peer + 动态加载缺席降级 FTS），
   不是平级"域"。
@@ -485,7 +485,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 三条常设法则，新包立项与既有包重组一律先过这三问：
 
 1. **一包一义**：一个包只承载**一个概念**，包名与概念一一对应；禁止同名异义（一个词在仓内多个
-   不相干含义）与一包多义（一个包装多个域）。已按此定案：`@velaros/memory` 只装记忆树（knowledge
+   不相干含义）与一包多义（一个包装多个域）。已按此定案：`@velaros-ai/memory` 只装记忆树（knowledge
    劈出为独立包）；`ContextMemory*` 器官**直接改名**（如 `ContextWorkingSet*`），不靠文档注释
    澄清——名字本身就不该需要解释。
 2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成更大的发行单元；组合包（如
@@ -493,8 +493,8 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    会话原子依赖执行原子、工具执行只存在于执行原子——依赖树就是 §3 两层栈的实施机制，
    arch-guard 锁方向。**原子提取判据**：出现一个不需要其兄弟的独立消费者才成包（web 桥之于
    执行原子即先例）；没有独立消费者的先做包内目录模块，不预拆。
-3. **门面收口**：对外只保留**少数重要分区**（终局即 `@velaros/kernel` / `@velaros/kernel-protocol` /
-   `@velaros/memory` / 浏览器能力包 / `@velaros/ui` 这一量级），内部原子是实现细节——不进公开
+3. **门面收口**：对外只保留**少数重要分区**（终局即 `@velaros/kernel` / `@velaros-ai/kernel-protocol` /
+   `@velaros-ai/memory` / 浏览器能力包 / `@velaros-ai/ui` 这一量级），内部原子是实现细节——不进公开
    文档、不背 semver 承诺、外部消费者禁止直依（arch-guard + publishConfig 双锁）。semver 纪律
    只压在门面上，原子在门面之内自由演化。内部复杂度不对外暴露，是"原子化不变成版本地狱"的
    前提条件。
@@ -525,7 +525,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    信号，搬家不加中继。**禁重复状态**：能从权威源推导的一律推导（派生/selector），不复制
    副本；冗余字段随分片清理一并处决。类型维护量是架构质量的函数——对象分好片、状态归好家、
    边界用 zod infer 之后，手写类型面自然收缩，这是"类型烦恼"的正解，不是去 TS。
-9. **组件形态封闭**（2026-07-23，UI 法条，实施域=@velaros/ui 与聊天组件层）：组件库**不搞通用、
+9. **组件形态封闭**（2026-07-23，UI 法条，实施域=@velaros-ai/ui 与聊天组件层）：组件库**不搞通用、
    只做统一、可组合**。每个组件预设有限形态（variant 枚举），全仓共用一套；**不开
    className/style 逃生口**，不为单点需求加形态 prop（prop 爆炸=通用病征）。库分**能力层**
    （headless 状态机/交互逻辑/可组合零件，CardKit 即先例）与**外貌层**（固定形态）；单点特殊
@@ -572,14 +572,14 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 **拆封后终局（2026-07-24 用户裁决）**：全部拆封完成后进入**各包区域自治**——每包独立并行地
 重构/优化/整理（自治 backlog 归包，workstreams.json owner 认领制）；**Desktop 终态 = 冻结蓝本（2026-07-24 修正）**：
 不删除、停止维护，冻结为**参考蓝本**——后续新产品各自以它为组装范本，用组件库
-（@velaros/ui 双色种子+形态封闭零件）+ conversation-ui（会话渲染件）+ kernel-protocol
+（@velaros-ai/ui 双色种子+形态封闭零件）+ conversation-ui（会话渲染件）+ kernel-protocol
 （数据面）**组装新界面**；蓝本零投入（不修 bug 不加功能），页面壳不迁移不清扫、随蓝本封存。
 **聊天页 = Desktop 核心资产（用户裁决，2026-07-24）**："整个 desktop 最核心的就是聊天页中的
 全部内容"——收割验收线：**聊天页整页可由包件重组**（会话面板 + 消息管线 + 全部卡片 + composer +
-侧边栏会话区 + worker 线程面板，全部经 conversation-ui/@velaros/ui 组装复原，蓝本页面只剩装配
+侧边栏会话区 + worker 线程面板，全部经 conversation-ui/@velaros-ai/ui 组装复原，蓝本页面只剩装配
 调用）。这是 conversation-ui 管线（四原子+composer+侧边栏行）的终点定义。
 **可移植大件清单（用户点名，2026-07-24）**：通用聊天框（composer，第五原子）与**通用侧边栏**
-——侧边栏按能力/外貌两层切：列表骨架机器（文件夹分组/拖拽/键盘导航/搜索）归 @velaros/ui
+——侧边栏按能力/外貌两层切：列表骨架机器（文件夹分组/拖拽/键盘导航/搜索）归 @velaros-ai/ui
 通用能力，行渲染经具名 item-renderer 注入（会话行归 conversation-ui/宿主）；随收割批执行。
 
 **抽取即清扫（2026-07-23 用户裁决，主执行策略）**：仓库中一切有价值的代码**重构成新包入库**，
@@ -597,8 +597,8 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - **WS2 会话权威搬迁**（会话簇，**最危险，最强实例单独持有**）：SessionManager 立在核旁，renderer
   降级 RPC 客户端，`ChatSendRequest` 增量意图化，回旋镖拆除。**影子双跑 diff 一致才切写** + chaos
   电池每步必过（孤儿自愈等价物必须先在新权威侧长出）。
-- **WS3 memory-tree 落地**（已完成并迁至 `../VelarOS-Memory`）：`@velaros/memory` 完成 S0–S8，
-  `@velaros/knowledge` 独立承载工作区知识，`@velaros/memory-adapter-kernel` 是唯一三端口接线；Desktop
+- **WS3 memory-tree 落地**（已完成并迁至 `../VelarOS-Memory`）：`@velaros-ai/memory` 完成 S0–S8，
+  `@velaros-ai/knowledge` 独立承载工作区知识，`@velaros-ai/memory-adapter-kernel` 是唯一三端口接线；Desktop
   不再拥有产品源码、DDL 单源、CLI 或探针。
 - **WS4 治理模块化**（治理簇，**滞后 WS1 约一个契约周期**）：压缩 / ContextAttentionRouter /
   turn-context / MemoryTurnRecallCoordinator 从必装内脏改 host 装配件；`CompactionEntry` 数据契约进

@@ -1,10 +1,9 @@
-import type { ReactElement } from 'react'
-
 import {
   AskUserCarousel as AskUserCarouselContent,
   type UserActionResolution,
-} from '@velaros/conversation-ui'
-import type { ContentBlock } from '@velaros/core/types'
+} from '@velaros-ai/conversation-ui'
+import type { ContentBlock } from '@velaros-ai/core/types'
+import type { ReactElement } from 'react'
 
 import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCardViewModel'
 

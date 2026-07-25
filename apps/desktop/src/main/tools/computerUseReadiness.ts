@@ -1,6 +1,5 @@
+import { computerHelperResolver } from '@velaros-ai/computer-runtime'
 import { systemPreferences } from 'electron'
-
-import { computerHelperResolver } from '@velaros/computer-runtime'
 
 /**
  * Computer Use（桌面控制）运行态就绪判定，供工具门控同步调用。

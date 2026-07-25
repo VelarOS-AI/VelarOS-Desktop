@@ -3,13 +3,13 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { Log, optionalWhenLazy,toNullable, toOptional, truncate } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { Log, optionalWhenLazy,toNullable, toOptional, truncate } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
   WorkspaceRunCommandOptions,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'

@@ -36,7 +36,7 @@ export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
   },
 ]
 
-// SessionStickyDock / ChatInteractionNotice 已作为通用组件迁入 @velaros/ui（product 面），
+// SessionStickyDock / ChatInteractionNotice 已作为通用组件迁入 @velaros-ai/ui（product 面），
 // 不再是 components/business 领域叶子项；组件库图鉴条目见 registry/entries/business/。
 // ToolResultSummaryList / Tool Result Live Renderers（MessageToolActivity 等）已随 renderer 收官
-// pass-1 迁入 @velaros/conversation-ui（tool-render/blocks），同样退出 business 目录；图鉴条目保留指包。
+// pass-1 迁入 @velaros-ai/conversation-ui（tool-render/blocks），同样退出 business 目录；图鉴条目保留指包。

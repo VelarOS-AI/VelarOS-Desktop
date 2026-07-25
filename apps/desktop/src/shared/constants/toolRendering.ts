@@ -1,11 +1,11 @@
-// 桌面端兼容出口；工具渲染语义的规范定义来自 @velaros/core/constants/toolMetadataCatalog。
+// 桌面端兼容出口；工具渲染语义的规范定义来自 @velaros-ai/core/constants/toolMetadataCatalog。
 import {
   getDedicatedToolRenderNames,
   getToolNamesByActivityKind,
   getToolNamesByRenderKind,
   hasDedicatedToolRender,
   hasToolActivityKind,
-} from '@velaros/core/constants/toolMetadataCatalog'
+} from '@velaros-ai/core/constants/toolMetadataCatalog'
 
 const FileChangeToolNames = getToolNamesByActivityKind('file-change')
 const CommandToolNames = getToolNamesByActivityKind('command')

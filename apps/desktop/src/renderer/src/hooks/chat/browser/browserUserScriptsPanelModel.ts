@@ -1,4 +1,4 @@
-import type { BrowserUserScriptRunAt, BrowserUserScriptWorld } from '@velaros/core/types'
+import type { BrowserUserScriptRunAt, BrowserUserScriptWorld } from '@velaros-ai/core/types'
 
 export type BrowserUserScriptOrigin = 'user' | 'agent' | 'imported'
 export type BrowserUserScriptInjectionStatus = 'idle' | 'injected' | 'skipped' | 'error'

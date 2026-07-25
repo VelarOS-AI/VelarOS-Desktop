@@ -10,8 +10,7 @@
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
-
-import { Log } from '@velaros/core'
+import { Log } from '@velaros-ai/core'
 
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'

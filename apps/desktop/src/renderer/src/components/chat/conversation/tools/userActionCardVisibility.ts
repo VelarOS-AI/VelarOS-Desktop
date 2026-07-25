@@ -1,5 +1,5 @@
-import { shouldHideConsumedUserActionCard } from '@velaros/conversation-ui'
-import type { UserActionCard } from '@velaros/core/types'
+import { shouldHideConsumedUserActionCard } from '@velaros-ai/conversation-ui'
+import type { UserActionCard } from '@velaros-ai/core/types'
 
 import { isUserActionCardConsumed, isUserActionCardTimedOut } from '@utils/chat/userActionCard.utils'
 

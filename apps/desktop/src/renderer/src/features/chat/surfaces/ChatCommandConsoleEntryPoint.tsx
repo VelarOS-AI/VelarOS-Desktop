@@ -1,9 +1,8 @@
 import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
-
-import type { ChatMessage } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import type { ChatMessage } from '@velaros-ai/core/types'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { useI18n } from '@/i18n'
 

@@ -10,8 +10,8 @@
  * session.runtime.handoffSuggestion（见 recordHandoffCompactionSample），本模块只做判定，
  * 不触碰运行时状态，方便单测。
  */
-import { isBlank, isNumber,last } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
+import { isBlank, isNumber,last } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 
 import type { ChatSessionHandoffSuggestionState } from '@hooks/chat/runtime/models/chatTypes'
 

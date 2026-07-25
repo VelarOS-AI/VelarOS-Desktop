@@ -59,7 +59,7 @@ import {
   normalizeMemoryCurationInput,
 } from '@velaros/memory-knowledge'
 
-import { MemoryKinds } from '@velaros/core/constants/storage'
+import { MemoryKinds } from '@velaros-ai/core/constants/storage'
 
 test('deterministic memory curation redacts obvious secrets', () => {
   const input = normalizeMemoryCurationInput({
@@ -111,7 +111,7 @@ Expected: FAIL because `normalizeMemoryCurationInput` and `buildDeterministicMem
 Create `packages/memory-knowledge/src/memory/curation/Types.ts`:
 
 ```ts
-import type { JsonObject, MemoryKind, MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
+import type { JsonObject, MemoryKind, MemoryRecord, MemoryUpsertInput } from '@velaros-ai/core/types'
 
 export interface NormalizedMemoryCurationInput {
   id?: string
@@ -164,9 +164,9 @@ export type MemoryCurationUpsertInput = MemoryUpsertInput
 Create `packages/memory-knowledge/src/memory/curation/DeterministicCurator.ts`:
 
 ```ts
-import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
-import { isMemoryKind } from '@velaros/core/constants/storage'
-import type { JsonObject, MemoryKind, MemoryUpsertInput } from '@velaros/core/types'
+import { buildMemoryTemplateMetadata } from '@velaros-ai/core/memory/memoryTemplateContract'
+import { isMemoryKind } from '@velaros-ai/core/constants/storage'
+import type { JsonObject, MemoryKind, MemoryUpsertInput } from '@velaros-ai/core/types'
 
 import type { CuratedMemoryDraft, NormalizedMemoryCurationInput } from './Types'
 
@@ -496,7 +496,7 @@ Expected: FAIL because `findAutoMergeCandidate`, `buildMergedMemoryInput`, and `
 Create `packages/memory-knowledge/src/memory/curation/MergePolicy.ts`:
 
 ```ts
-import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros/core/types'
+import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros-ai/core/types'
 
 export interface MemoryMergeDecision {
   existing: MemoryRecord
@@ -766,7 +766,7 @@ import {
   normalizeMemoryCurationInput,
   type MemoryMergeCandidate,
 } from '@velaros/memory-knowledge'
-import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros-ai/core/types'
 ```
 
 Then append this test to the file:
@@ -851,9 +851,9 @@ Create `packages/memory-knowledge/src/memory/curation/Pipeline.ts`:
 import { randomUUID } from 'node:crypto'
 
 import type { MemoryDomain } from '../domain'
-import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
-import { isMemoryKind } from '@velaros/core/constants/storage'
-import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros-ai/core/types'
+import { isMemoryKind } from '@velaros-ai/core/constants/storage'
+import { buildMemoryTemplateMetadata } from '@velaros-ai/core/memory/memoryTemplateContract'
 
 import {
   buildDeterministicMemoryDrafts,
@@ -1137,11 +1137,11 @@ import {
   type MemoryCurationWriteOptions,
   type MemoryCurationWriteResult,
 } from '@velaros/memory-knowledge'
-import { AgentModelResolver } from '@velaros/model-runtime'
+import { AgentModelResolver } from '@velaros-ai/model-runtime'
 
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import type { MemoryDomain } from '@velaros/memory-knowledge'
-import type { MemoryUpsertInput } from '@velaros/core/types'
+import type { MemoryUpsertInput } from '@velaros-ai/core/types'
 
 import type { ConfigService } from '../config/Service'
 

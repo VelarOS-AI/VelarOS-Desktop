@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-
 import type {
   ExternalAgentBridgeStatus,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'

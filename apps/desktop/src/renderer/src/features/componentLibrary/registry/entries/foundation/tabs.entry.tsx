@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'UI',
     status: 'ready',
     domain: 'Main window',
-    source: '@velaros/ui/primitives/layout/Tabs',
+    source: '@velaros-ai/ui/primitives/layout/Tabs',
     usage:
       'Use the shared Radix Tabs for page and settings navigation. TabsList and TabsTrigger provide the canonical neutral segmented surface: gray container, white selected tile, thin border, and low elevation.',
     avoid:

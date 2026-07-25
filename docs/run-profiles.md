@@ -116,7 +116,7 @@ Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分
 
 ## 代码结构
 
-核心定义集中在 `packages/core/src/constants/runProfiles.ts`（`@velaros/core` 已随拆仓迁出至 kernel 仓
+核心定义集中在 `packages/core/src/constants/runProfiles.ts`（`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
 `../VelarOS-Kernel/packages/core`），每个 profile 只分三层：
 
 - `budget`：工具 schema 字符数、工具数量软护栏和系统提示词长度上限。

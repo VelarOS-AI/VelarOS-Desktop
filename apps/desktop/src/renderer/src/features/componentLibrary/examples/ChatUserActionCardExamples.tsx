@@ -1,7 +1,6 @@
+import type { UserActionCard, UserActionCardBlock } from '@velaros-ai/core/types'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
-
-import type { UserActionCard, UserActionCardBlock } from '@velaros/core/types'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import { UserActionCard as UserActionCardComponent } from '@components/chat/conversation/tools/UserActionCard'

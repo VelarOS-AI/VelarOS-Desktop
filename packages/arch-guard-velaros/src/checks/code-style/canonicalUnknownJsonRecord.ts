@@ -10,10 +10,10 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
 /** 权威的 JSON 「plain object」读取器 —— 唯一定义克隆入口。 */
 const CanonicalUnknownJsonRecordFile = 'packages/core/src/utils/unknownJsonRecord.ts'
 
-/** 渲染进程仅此文件允许直引 `@velaros/core/.../unknownJsonRecord`，并再 export 给业务。 */
+/** 渲染进程仅此文件允许直引 `@velaros-ai/core/.../unknownJsonRecord`，并再 export 给业务。 */
 const RendererUnknownJsonWhitelist = new Set(['apps/desktop/src/renderer/src/utils/index.ts'])
 
-const CoreUnknownJsonRecordSpecifier = '@velaros/core/utils/unknownJsonRecord'
+const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord'
 const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier, '@utils'])
 
 /** 禁止在业务源码里手写与 canonical 模块同名的局部克隆。 */
@@ -30,7 +30,7 @@ const canonicalUnknownJsonRecord = defineCheck({
     'JSON payload 收窄与字段读取必须使用 packages/core/utils/unknownJsonRecord；渲染层经由 `apps/desktop/src/renderer/src/utils/index.ts` re-export，业务从 `@utils` import。',
   verifies: [
     '除权威文件外，禁止声明名为 asRecord/readRecord 的函数、方法与同名 const 箭头克隆。',
-    'apps/desktop/src/renderer/src/ 下除 utils/index.ts 外，禁止从 @velaros/core/utils/unknownJsonRecord import（须从 `@utils` 取用 barrel re-export）。',
+    'apps/desktop/src/renderer/src/ 下除 utils/index.ts 外，禁止从 @velaros-ai/core/utils/unknownJsonRecord import（须从 `@utils` 取用 barrel re-export）。',
   ],
   tags: ['code-style', 'json', 'architecture'],
   defaultSeverity: 'error',
@@ -77,9 +77,9 @@ function reportForbiddenDuplicateDeclarations(
     ruleId: 'duplicate-unknown-json-helper',
     file: relativePath,
     line,
-    message: `${relativePath}:${line}: local "${name}" duplicates @velaros/core/utils/unknownJsonRecord — import isRecord/readRecord/asRecord from the canonical module instead (${snippetOf(sourceFile, node)}).`,
+    message: `${relativePath}:${line}: local "${name}" duplicates @velaros-ai/core/utils/unknownJsonRecord — import isRecord/readRecord/asRecord from the canonical module instead (${snippetOf(sourceFile, node)}).`,
     fingerprintInput: `${relativePath}::${line}::${name}`,
-    suggestion: `Delete this helper and use \`${name}\` from \`@velaros/core/utils/unknownJsonRecord\`, or — in renderer code — import from \`@utils\` (see apps/desktop/src/renderer/src/utils/index.ts).`,
+    suggestion: `Delete this helper and use \`${name}\` from \`@velaros-ai/core/utils/unknownJsonRecord\`, or — in renderer code — import from \`@utils\` (see apps/desktop/src/renderer/src/utils/index.ts).`,
   })
 }
 

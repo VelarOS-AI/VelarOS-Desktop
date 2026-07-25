@@ -5,16 +5,15 @@
  * 指纹（workspaceRoot + 归一化标题）支撑重复发现去重。执行过程
  * transcript 在终态时整体写入 transcript_json 供 workbench 回放。
  */
-import type BetterSqlite3 from 'better-sqlite3'
-
-import { isArray, isString } from '@velaros/core'
-import { parseOptionalWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
+import { isArray, isString } from '@velaros-ai/core'
+import { parseOptionalWorkspaceSpaceKind } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   FlaggedTaskRecord,
   FlaggedTaskStatus,
   ScheduledTaskTranscriptBlock,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../core/Database'
 

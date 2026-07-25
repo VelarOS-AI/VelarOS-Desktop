@@ -4,7 +4,7 @@
  * 在「主进程已是真源」的前提下，把最新 overview 投影回 localStorage，并通过 CustomEvent
  * 让 UI 与其它 hook 订阅同一事实；不包含与主进程对齐的 IPC 逻辑。
  */
-import type { BrowserNavigationHistoryRestore, SystemOverview } from '@velaros/core/types'
+import type { BrowserNavigationHistoryRestore, SystemOverview } from '@velaros-ai/core/types'
 
 import type { PersistedSessionWorkspace } from './persistedWorkspace'
 import {

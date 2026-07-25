@@ -1,10 +1,9 @@
 import { type ReactElement, useState } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
-
-import { isEmpty,optionalWhenLazy } from '@velaros/core'
-import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { isEmpty,optionalWhenLazy } from '@velaros-ai/core'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { useInterval } from '@hooks/generic'
 import { useI18n } from '@/i18n'

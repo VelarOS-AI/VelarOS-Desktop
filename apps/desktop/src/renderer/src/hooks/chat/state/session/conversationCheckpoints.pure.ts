@@ -1,4 +1,4 @@
-import { isBlank, last, truncate } from '@velaros/core'
+import { isBlank, last, truncate } from '@velaros-ai/core'
 
 import type {
   ConversationCheckpoint,

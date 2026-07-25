@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 
-import { AppError } from '@velaros/core/error'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import type {
   WorkspaceProjectCommandOutputEvent,
   WorkspaceProjectRunCommandRequest,

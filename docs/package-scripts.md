@@ -10,7 +10,7 @@
 velaros help
 velaros agent manifest --json
 bun run scripts:help
-bun run scripts:help -- --package @velaros/memory
+bun run scripts:help -- --package @velaros-ai/memory
 bun run scripts:help -- --category quality
 bun run scripts:help -- --audience ai
 bun run scripts:help -- --full
@@ -30,7 +30,7 @@ bun run scripts:run check:architecture:fix
 | 1.0 发布门禁     | `bun run scripts:run release:1.0` | 组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查。      |
 | 构建桌面应用     | `bun run build`                   | 会先跑完整 `check`，用于全仓清理与完整构建。                                              |
 | 一键发布三平台   | `bun run release`                 | 本机签名、公证并分通道上传 macOS，GitHub 独立构建 Windows/Linux；Desktop 与插件互不影响。 |
-| 使用统一 CLI     | `velaros help`                    | `@velaros/cli` 提供的正式命令行门面。                                                     |
+| 使用统一 CLI     | `velaros help`                    | `@velaros-ai/cli` 提供的正式命令行门面。                                                     |
 | 查看脚本说明     | `bun run scripts:help`            | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                         |
 
 ## 完整命令表
@@ -57,9 +57,9 @@ Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench �
 
 ## Packages 通用脚本
 
-绝大多数 `packages/*/package.json` 里的脚本是固定生命周期；`@velaros/ui` 额外提供组件库开发入口：
+绝大多数 `packages/*/package.json` 里的脚本是固定生命周期；`@velaros-ai/ui` 额外提供组件库开发入口：
 
-- `bun run --cwd ../VelarOS-UI/packages/ui dev`：启动独立网页版组件库（`@velaros/ui` 已随拆仓迁出至 ui 仓
+- `bun run --cwd ../VelarOS-UI/packages/ui dev`：启动独立网页版组件库（`@velaros-ai/ui` 已随拆仓迁出至 ui 仓
   `../VelarOS-UI/packages/ui`）；自动化验证可追加 `-- --no-open`。
 
 | 脚本         | 何时使用                       | 说明                                                       |
@@ -97,7 +97,7 @@ Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench �
 新增 root 或 package script 时必须同步：
 
 1. 高频人类入口才放进 `package.json` 的 `scripts`。
-2. 新增 `scripts` 下的 `.mjs` 或 `.js` 文件必须在顶部写 `// 用途：...`；不要新增 `.ts` 脚本，也不要接入 VelarOS 原型扩展、`@velaros/core/extensions` 或 `globalThis` helper。新增后通过 `bun run scripts:run check:scripts`。
+2. 新增 `scripts` 下的 `.mjs` 或 `.js` 文件必须在顶部写 `// 用途：...`；不要新增 `.ts` 脚本，也不要接入 VelarOS 原型扩展、`@velaros-ai/core/extensions` 或 `globalThis` helper。新增后通过 `bun run scripts:run check:scripts`。
 3. 低频 root 命令放进 `scripts/package-scripts/full-root-scripts.mjs`。
 4. 所有命令都要补 `scripts/package-scripts/registry.mjs` 的说明元数据。
 5. 如果改了 root `package.json`，同步 `ROOT_PACKAGE_SCRIPT_CONTRACT`。

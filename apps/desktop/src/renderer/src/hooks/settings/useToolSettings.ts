@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-
-import { Result } from '@velaros/core/result'
-import type { AppResourcePluginCatalog, ToolOverview } from '@velaros/core/types'
+import { Result } from '@velaros-ai/core/result'
+import type { AppResourcePluginCatalog, ToolOverview } from '@velaros-ai/core/types'
 
 import type { ToolCatalogCategory } from '@components/business/tool'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'

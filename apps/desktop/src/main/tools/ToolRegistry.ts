@@ -1,25 +1,24 @@
-import type { ToolSet } from 'ai'
-import { tool } from 'ai'
-import { z } from 'zod'
-
 import {
   type RegisteredTool,
   type ToolCapabilityPage,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
-} from '@velaros/agent-runtime'
-import { isEmpty,isNumber, isPresent, Log, toNullable } from '@velaros/core'
-import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
-import { isToolCategoryHiddenByWorkspaceIsolation } from '@velaros/core/constants/toolSpacePolicy'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import type { ToolSurfaceProfileId } from '@velaros/core/types'
+} from '@velaros-ai/agent-runtime'
+import { isEmpty,isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { ResidentControlToolNames } from '@velaros-ai/core/constants/residentTools'
+import { isToolCategoryHiddenByWorkspaceIsolation } from '@velaros-ai/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'
 import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
   ToolProviderDescriptor,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+import type { ToolSet } from 'ai'
+import { tool } from 'ai'
+import { z } from 'zod'
 
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 

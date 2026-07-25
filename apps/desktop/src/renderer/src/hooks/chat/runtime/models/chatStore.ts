@@ -10,12 +10,11 @@
  * 占位 folder+成员用于渲染右侧欢迎页，未实体化前不进入 `chat.folders`；
  * 用户向占位会话写入时由 {@link updateChatSession} 实体化为真实对话。
  */
+import { isEmpty,isFunction } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-
-import { isEmpty,isFunction } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import {
   createFreshFolder,

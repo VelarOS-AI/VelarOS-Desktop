@@ -1,4 +1,4 @@
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 

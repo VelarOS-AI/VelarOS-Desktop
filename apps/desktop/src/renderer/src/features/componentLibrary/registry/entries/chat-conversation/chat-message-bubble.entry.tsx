@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'Feature',
     status: 'ready',
     domain: 'Chat Conversation',
-    source: '@velaros/conversation-ui',
+    source: '@velaros-ai/conversation-ui',
     origin: 'packages/conversation-ui/src/blocks',
     exampleMode: 'fixture',
     usage:

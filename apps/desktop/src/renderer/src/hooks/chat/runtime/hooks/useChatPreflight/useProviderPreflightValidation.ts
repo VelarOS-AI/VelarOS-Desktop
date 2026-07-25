@@ -4,13 +4,12 @@
  */
 
 import { useCallback } from 'react'
-
-import type { ChatNoticeMeta } from '@velaros/conversation-ui'
-import { isBlank, optionalWhenLazy,toNullable } from '@velaros/core'
+import type { ChatNoticeMeta } from '@velaros-ai/conversation-ui'
+import { isBlank, optionalWhenLazy,toNullable } from '@velaros-ai/core'
 import {
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@velaros/core/constants/chat'
+} from '@velaros-ai/core/constants/chat'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'

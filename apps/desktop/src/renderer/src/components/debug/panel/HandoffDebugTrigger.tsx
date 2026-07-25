@@ -1,6 +1,5 @@
 import { type ReactElement, useState } from 'react'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
 import { forceArmHandoffSuggestionForActiveSession } from '@hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion'
 import { useI18n } from '@/i18n'

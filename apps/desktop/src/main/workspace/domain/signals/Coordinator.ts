@@ -1,12 +1,12 @@
 import { resolve } from 'node:path'
 
-import { toNullable } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { toNullable } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   TurnContextDeltaSource,
   WorkbenchReportAgentWorkspaceSignalsRequest,
-} from '@velaros/core/types'
-import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
+} from '@velaros-ai/core/types'
+import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import type { WorkspaceCollaborationCoordinator } from '../../collaboration'
 import type { WorkspaceRootService } from '../Roots'

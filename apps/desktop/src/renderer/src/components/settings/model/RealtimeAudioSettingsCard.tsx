@@ -1,10 +1,9 @@
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Select } from '@velaros/ui/primitives/forms/Select'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import { useRealtimeAudioSettings } from '@hooks/settings/model/useRealtimeAudioSettings'
 import { useI18n } from '@/i18n'

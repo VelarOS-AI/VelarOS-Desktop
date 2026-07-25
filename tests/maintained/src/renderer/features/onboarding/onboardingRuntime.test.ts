@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import { unionSpotlightRects } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/bubbleGeometry'
 import { resolveHookEventAfterSequence } from '../../../../../../apps/desktop/src/renderer/src/features/onboarding/model/hookEventCursor'

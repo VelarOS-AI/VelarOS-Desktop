@@ -6,7 +6,7 @@
 // 「哪些源消息已镜像成哪些账本 entry + 该消息投影的内容指纹」，开档加载重建 seen 集，写入与账本 append **同队列保序**。
 //
 // 持久化关注点隔在 storage 层（`sessionLedgerSidecarStore.ts`，原子写 + fs）；本文件零 fs——只做形状、内存态与解析。
-import { isArray, isEmpty, isNonBlankString, isNull, isRecord, isString, numberOrNull, toNullable } from '@velaros/core'
+import { isArray, isEmpty, isNonBlankString, isNull, isRecord, isString, numberOrNull, toNullable } from '@velaros-ai/core'
 
 /** 一条已镜像消息的账本落点：源消息 id + 产出的 entry id 序列 + 该消息投影 draft 的规范指纹。 */
 export interface MirrorSidecarMessage {

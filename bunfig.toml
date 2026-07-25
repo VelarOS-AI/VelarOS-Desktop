@@ -1,6 +1,4 @@
-# kernel 簇拆仓(2026-07-24 K2)后本仓经 file: 协议消费 sibling 仓 VelarOS-Kernel 的十个包。
-# 钉死 hoisted 链接器:isolated(bun 1.3 新默认之一)会把 file: 包与第三方依赖 symlink 进
-# node_modules/.bun store,realpath 解析漂移会造成 zod 等共享库双实例、electron-rebuild
-# 布局假设失效与 @codemirror/view 覆盖钉版被 store 内旧版绕过。勿改回 isolated。
+# 外部 VelarOS 包默认从 GitHub Packages 安装。钉死 hoisted 链接器，避免 isolated
+# 布局让带品牌类型的共享库被多实例加载；需要跨仓源码联调时显式运行 `bun run link:local`。
 [install]
 linker = "hoisted"

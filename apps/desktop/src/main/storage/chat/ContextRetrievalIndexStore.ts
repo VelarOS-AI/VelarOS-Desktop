@@ -9,17 +9,17 @@ import {
   type ChatContextRetrievalIndexStore,
   type ChatContextRetrievalIndexToolPayloadEntry,
   ChatContextRetrievalIndexVersion,
-} from '@velaros/agent-runtime'
-import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros/core'
+} from '@velaros-ai/agent-runtime'
+import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros-ai/core'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSourceFingerprint,
   ChatMessage,
   SerializedMessage,
-} from '@velaros/core/types'
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
-import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+} from '@velaros-ai/core/types'
+import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../core/PathService'
 

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-import { isNonBlankString } from '@velaros/core'
+import { isNonBlankString } from '@velaros-ai/core'
 import type {
   VelarHookEvent,
   VelarHookEventInput,
   VelarHookEventQuery,
   VelarHookSnapshot,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 interface VelarHookRuntimeOptions {
   retentionLimit?: number

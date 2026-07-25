@@ -37,14 +37,14 @@
 
 ```text
 MemoryDomainService
-  -> @velaros/memory / @velaros/knowledge Runtime
+  -> @velaros-ai/memory / @velaros-ai/knowledge Runtime
   -> SQLite / LanceDB / EmbeddingService
 ```
 
 ```text
 WorkspaceDomainService
   -> WorkspaceKernelRegistry
-  -> @velaros/workspace kernel
+  -> @velaros-ai/workspace kernel
   -> filesystem / plugins / transaction preview cache
 ```
 
@@ -64,14 +64,14 @@ ConfigService / runtime factories
 
 ## 当前重点
 
-- Knowledge 的 LanceDB profile/vector 存储由 `@velaros/knowledge` 独立拥有；Desktop 只注入路径、数据库、HTTP 和 embedding request factory。
+- Knowledge 的 LanceDB profile/vector 存储由 `@velaros-ai/knowledge` 独立拥有；Desktop 只注入路径、数据库、HTTP 和 embedding request factory。
 - v1 发布后不再改写基线；新增 migration 从 v2 开始追加，并按当前 schema 和 repository 语义推进。
-- workspace 文件读写/search/symbols 已由 `@velaros/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
+- workspace 文件读写/search/symbols 已由 `@velaros-ai/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
 
 ## 扩展点
 
 - 新增持久化表：schema、migration、repository、domain 顺序推进。
-- 新增 workspace 基础能力：优先判断属于 `@velaros/workspace` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
+- 新增 workspace 基础能力：优先判断属于 `@velaros-ai/workspace` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
 - 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `apps/desktop/src/main/workspace/storage/git/**`。
 - 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
 - 新增 config 字段：先同步 `apps/desktop/src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。

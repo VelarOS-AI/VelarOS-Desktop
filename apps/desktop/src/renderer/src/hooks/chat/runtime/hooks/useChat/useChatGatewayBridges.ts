@@ -6,10 +6,9 @@
  * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
  */
 import { useEffect } from 'react'
-
-import { AppError,isBlank, isPresent, Log, toNullable } from '@velaros/core'
-import { hasHtmlArtifactPromptFeature } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError,isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { hasHtmlArtifactPromptFeature } from '@velaros-ai/core/constants/promptFeatures'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AppLocale,
   ChatHookArmHandoffEvent,
@@ -22,7 +21,7 @@ import type {
   ChatMessage,
   ContextDeltaReceipt,
   SerializedMessage,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   bumpChatConversationVersion,

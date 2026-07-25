@@ -1,7 +1,6 @@
 import { ArrowClockwiseIcon, StopCircleIcon } from '@phosphor-icons/react'
+import { isEmpty,isPresent } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'
-
-import { isEmpty,isPresent } from '@velaros/core'
 
 import { useI18n } from '@/i18n'
 

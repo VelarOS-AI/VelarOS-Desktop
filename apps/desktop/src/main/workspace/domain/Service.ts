@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { isEmpty, isFalse, isNonBlankString,isPlainObject, isPositiveNumber, isPresent, Log, optionalWhen, toNullable, unique } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty, isFalse, isNonBlankString,isPlainObject, isPositiveNumber, isPresent, Log, optionalWhen, toNullable, unique } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemFileChangePreviewResult,
   SystemRestoreFileChangeResult,
@@ -36,20 +36,20 @@ import type {
   WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceWriteFileOptions,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDiffWorkspaceCheckpointResult,
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointSnapshot,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import type {
   EditIntent,
   FileListEntry,
   ReadResult,
   SearchHit,
   WorkspaceKernel,
-} from '@velaros/workspace'
+} from '@velaros-ai/workspace'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
@@ -207,7 +207,7 @@ function readObjectRecord(value: any): Record<string, any> {
 /**
  * WorkspaceDomainService
  *
- * The single façade for all workspace capabilities. After the @velaros/workspace
+ * The single façade for all workspace capabilities. After the @velaros-ai/workspace
  * integration, file mutations (write / delete / move / edit) are delegated to
  * the workspace kernel (prepareEdit → applyEdit). Every other capability —
  * Git, code symbols, impact analysis, project info, commands — continues to

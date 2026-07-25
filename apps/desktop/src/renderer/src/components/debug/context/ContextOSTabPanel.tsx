@@ -1,6 +1,4 @@
-import type { ReactElement } from 'react'
-
-import { isEmpty, isFiniteNumber, isPresent, toOptional, truncate } from '@velaros/core'
+import { isEmpty, isFiniteNumber, isPresent, toOptional, truncate } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
@@ -8,9 +6,10 @@ import type {
   AppLocale,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-} from '@velaros/core/types'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
+} from '@velaros-ai/core/types'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import type { ReactElement } from 'react'
 
 import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'

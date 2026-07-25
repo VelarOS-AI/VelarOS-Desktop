@@ -6,7 +6,7 @@ import type {
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
   ModelPricingCatalog,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 export type SoftwareBillingInterval = 'month' | 'year' | 'one-time' | 'none'
 

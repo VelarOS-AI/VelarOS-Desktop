@@ -1,6 +1,18 @@
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
+import { isBlank, isFiniteNumber, isObject,type Log, optionalWhen, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type {
+  MicrophonePermissionStatus,
+  ScreenRecordingPermissionStatus,
+  SystemBrowserScreenshotRequest,
+  SystemNotificationPermissionStatus,
+  SystemRelaunchAppRequest,
+  SystemWindowScreenshotResult,
+} from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import {
   app,
   BrowserWindow,
@@ -11,19 +23,6 @@ import {
   shell,
   systemPreferences,
 } from 'electron'
-
-import { isBlank, isFiniteNumber, isObject,type Log, optionalWhen, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type {
-  MicrophonePermissionStatus,
-  ScreenRecordingPermissionStatus,
-  SystemBrowserScreenshotRequest,
-  SystemNotificationPermissionStatus,
-  SystemRelaunchAppRequest,
-  SystemWindowScreenshotResult,
-} from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import { env } from '../EnvSchema'
 import {

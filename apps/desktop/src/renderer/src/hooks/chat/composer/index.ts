@@ -11,7 +11,7 @@ export { useGoalModePreflight } from './useGoalModePreflight'
 export { usePlanModePreflight } from './usePlanModePreflight'
 export { useQueuedComposerDrafts } from './useQueuedComposerDrafts'
 
-// pass-5：输入框零件 hooks 已入 @velaros/conversation-ui/composer；此处透明再导出，保持既有
+// pass-5：输入框零件 hooks 已入 @velaros-ai/conversation-ui/composer；此处透明再导出，保持既有
 // `@hooks/chat/composer` 消费点不破。（useChatMicrophoneSettingsAction 已被 ConversationComposerPort 取代。）
 export {
   buildChatInputComposerAddMenuProps,
@@ -25,4 +25,4 @@ export {
   type UseComposerAddMenuStateResult,
   useComposerPromptFeatures,
   useComposerSkillSelection,
-} from '@velaros/conversation-ui/composer'
+} from '@velaros-ai/conversation-ui/composer'

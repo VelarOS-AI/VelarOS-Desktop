@@ -1,11 +1,11 @@
-import { isEmpty,last } from '@velaros/core'
-import type { ChatMessage } from '@velaros/core/types'
+import { isEmpty,last } from '@velaros-ai/core'
+import type { ChatMessage } from '@velaros-ai/core/types'
 import {
   ContextUsageCompactionPercent,
   type ContextUsageEstimate,
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
-} from '@velaros/core/utils/contextUsage'
+} from '@velaros-ai/core/utils/contextUsage'
 
 import type {
   ChatContextCompactionUiStatus,

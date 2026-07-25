@@ -1,11 +1,10 @@
 import { useCallback } from 'react'
-
-import { first, Log, optionalWhen,toNullable } from '@velaros/core'
+import { first, Log, optionalWhen,toNullable } from '@velaros-ai/core'
 import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
-} from '@velaros/core/constants/chat'
-import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/chat'
+import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros-ai/core/types'
 
 import type {
   AuxiliaryModelSettingsCardProps,

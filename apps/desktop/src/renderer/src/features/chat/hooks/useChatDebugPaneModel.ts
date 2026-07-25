@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-
-import { isNonBlankString } from '@velaros/core'
+import { isNonBlankString } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceOptions,
@@ -8,7 +7,7 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatWorkspaceCrewDebugScope,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   type ActiveContextGovernanceApplyData,

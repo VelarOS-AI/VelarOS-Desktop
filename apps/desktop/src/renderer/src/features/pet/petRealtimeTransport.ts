@@ -1,13 +1,13 @@
-import { isBlank, isEmpty, isFiniteNumber, isObject, isPresent, isString, optionalWhen } from '@velaros/core'
+import { isBlank, isEmpty, isFiniteNumber, isObject, isPresent, isString, optionalWhen } from '@velaros-ai/core'
 import {
   HajimiTaskPromptFeatureGuidance,
   HajimiTaskPromptFeatureIds,
-} from '@velaros/core/constants/hajimi'
-import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
-import { ReasoningLevelValues } from '@velaros/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros/core/error'
-import type { RealtimeAudioClientSecret } from '@velaros/core/types'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/core/constants/hajimi'
+import { RunProfileSelectionIds } from '@velaros-ai/core/constants/runProfiles'
+import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
+import type { RealtimeAudioClientSecret } from '@velaros-ai/core/types'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 export interface PetRealtimeFunctionCall {
   name: string

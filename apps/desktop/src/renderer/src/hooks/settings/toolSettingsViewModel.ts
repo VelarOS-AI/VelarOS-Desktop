@@ -4,11 +4,11 @@ import {
   getToolDescriptionText,
   getToolDisplayName,
   getToolPermissionDisplayName,
-} from '@velaros/conversation-ui'
-import { isEmpty,optionalWhen, optionalWhenLazy } from '@velaros/core'
-import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
-import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
-import type { AppLocale, ToolOverview } from '@velaros/core/types'
+} from '@velaros-ai/conversation-ui'
+import { isEmpty,optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import { ToolCategoryDefinitions } from '@velaros-ai/core/constants/toolCategories'
+import { WorkspaceBundleMemberIds } from '@velaros-ai/core/constants/toolSpacePolicy'
+import type { AppLocale, ToolOverview } from '@velaros-ai/core/types'
 
 import type { ToolCatalogCategory } from '@components/business/tool'
 import type { MessageKey, TranslateParams } from '@/i18n'

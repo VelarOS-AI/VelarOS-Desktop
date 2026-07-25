@@ -33,7 +33,7 @@ import type {
   CodeTraceResult,
   CodeUsage,
   CodeWatchResult,
-} from '@velaros/core/types/codeIntelligence'
+} from '@velaros-ai/core/types/codeIntelligence'
 
 export interface CodeIntelligenceProvider {
   readonly id: string

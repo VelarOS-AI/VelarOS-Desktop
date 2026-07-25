@@ -1,17 +1,16 @@
 import { type ReactElement, useState } from 'react'
 import { FolderOpenIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-
-import { isBlank,Log } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
+import { isBlank,Log } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
+} from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace'
 import { useI18n } from '@/i18n'

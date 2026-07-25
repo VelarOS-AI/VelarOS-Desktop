@@ -1,10 +1,9 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
-
-import type { FileChangeSummaryListEntry } from '@velaros/conversation-ui'
-import { ChatTranscript } from '@velaros/conversation-ui'
-import { isEmpty } from '@velaros/core'
-import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
+import { ChatTranscript } from '@velaros-ai/conversation-ui'
+import { isEmpty } from '@velaros-ai/core'
+import type { ChatMessage, WorkspaceRootEntry } from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
 
 import type { ChatTurnContextSnapshot, ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'

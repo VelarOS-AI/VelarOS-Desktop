@@ -1,8 +1,8 @@
 import { createPublicKey, verify } from 'node:crypto'
 
-import { isArray, isBoolean,isEmpty, isPlainObject, isString, isUndefined } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
+import { isArray, isBoolean,isEmpty, isPlainObject, isString, isUndefined } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 
 export type CloudMarket = 'cn' | 'global'
 

@@ -14,7 +14,7 @@
 agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记录环形缓冲 / 主进程内存 / 独立 JSONL 文件树）
 收敛为 **一个 `ExecutionSpan` 模型 + 一条执行账本（旁账本，与会话账本并列成脊柱）**。span 覆盖
 `run/turn/model/tool/memory/policy` 六类、带 `token/cost/latency` 指标；三消费面（get_debug / agent-lab /
-未来 UI 执行时间线）终局改读同一账本。**span 数据契约作为独立 schema 追加进 `@velaros/kernel-protocol`，
+未来 UI 执行时间线）终局改读同一账本。**span 数据契约作为独立 schema 追加进 `@velaros-ai/kernel-protocol`，
 与 `SessionEntrySchema` 并列，绝不改会话 entry 类型学。**
 
 ---
@@ -47,7 +47,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 
 ## 2. span 模型
 
-### 2.1 形状（契约单源 = `@velaros/kernel-protocol`）
+### 2.1 形状（契约单源 = `@velaros-ai/kernel-protocol`）
 
 判别联合 `ExecutionSpan`（判别字段 `category`，贴 `SessionEntrySchema` 的 `type` 惯例），六变体：
 
@@ -60,10 +60,10 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
   （宪章 §11 四指标，缺席一律 `null`，宪章 §12.6）。
 - **只落已完成 span**：进行中 span 驻 recorder 内存，收敛才组装 + `ExecutionSpanSchema.parse` + 落盘。读侧无半态。
 
-契约定义在 `@velaros/kernel-protocol` 的 `src/observability.ts`（已随拆仓迁出至 kernel 仓
+契约定义在 `@velaros-ai/kernel-protocol` 的 `src/observability.ts`（已随拆仓迁出至 kernel 仓
 `../VelarOS-Kernel/packages/kernel-protocol/src/observability.ts`；`z.strictObject` + `z.discriminatedUnion('category')`，
 与 `session.ts` 的 `SessionEntrySchema` **并列独立、纯追加**）；实现域 `packages/agent-runtime/src/kernel/observability/`
-（`@velaros/agent-runtime` 同已迁出至 kernel 仓）的装配件直引其门面，不本地再定义（单源契约）。协议快照锁
+（`@velaros-ai/agent-runtime` 同已迁出至 kernel 仓）的装配件直引其门面，不本地再定义（单源契约）。协议快照锁
 原 `check:schemas` 防线④已随拆仓退役（2026-07-24 B2），改由 kernel 仓自持基线。
 
 ### 2.2 execution span 树 vs 会话 entry 树
@@ -251,7 +251,7 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
 - **D3 脱敏层**（裁决点）：审计文件若要出机，按 memory `Sanitizer` 同源加密钥态裁剪。
 - **C5 replay 离线 CLI 改读账本投影**；**C7 StreamSnapshots 持久重放侧靠账本补位**。
 - **保留/轮转策略**：对齐 C5 的 2MB/24 文件先例给执行账本 + prompt 审计侧信道接裁剪轮转。
-- **UI 执行时间线**（Ring3）：conversation-ui/@velaros/ui 组装件读 span 树渲染时间线，走壳层沙箱边界。
+- **UI 执行时间线**（Ring3）：conversation-ui/@velaros-ai/ui 组装件读 span 树渲染时间线，走壳层沙箱边界。
 
 ---
 

@@ -4,7 +4,7 @@
 
 ## 先看结论
 
-重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）和可独立安装、host 无关的 `packages/**` 簇。九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros/agent-runtime`（agent loop、执行三件套、派发、tool-library），主进程 `apps/desktop/src/main/**` 降为宿主装配壳。
+重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）和可独立安装、host 无关的 `packages/**` 簇。九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros-ai/agent-runtime`（agent loop、执行三件套、派发、tool-library），主进程 `apps/desktop/src/main/**` 降为宿主装配壳。
 
 > **包位置提醒**：拆仓单源硬切后，kernel 簇位于 sibling 仓 `../VelarOS-Kernel/packages/<pkg>`，browser 簇位于 `../VelarOS-Browser/packages/<pkg>`，UI 簇位于 `../VelarOS-UI/packages/<pkg>`，Memory / Knowledge / Adapter 位于 `../VelarOS-Memory/packages/<pkg>`，Workbench 位于 `../VelarOS-Workbench`。下文以 `packages/<pkg>` 描述的外部产品路径均指相应 sibling 仓内部结构；本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
@@ -134,7 +134,7 @@ ToolService.warmup()
   -> ToolRegistry.registerProvider()
 ```
 
-32 个 generic 工具实体（builtin/workspace/context/network/richOutput）已入包 `packages/agent-runtime/src/tool-library/**`；主进程 `apps/desktop/src/main/tools/collections/**` 降为装配壳，从 `@velaros/agent-runtime` 引入实体、按类别重组，宿主专属工具（CLI connectors、pet butler、code-intelligence 等）仍留 collection 壳。当前工具来源：
+32 个 generic 工具实体（builtin/workspace/context/network/richOutput）已入包 `packages/agent-runtime/src/tool-library/**`；主进程 `apps/desktop/src/main/tools/collections/**` 降为装配壳，从 `@velaros-ai/agent-runtime` 引入实体、按类别重组，宿主专属工具（CLI connectors、pet butler、code-intelligence 等）仍留 collection 壳。当前工具来源：
 
 | 分类                                    | 实体来源                                                                                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -147,7 +147,7 @@ ToolService.warmup()
 | knowledge                               | `../VelarOS-Memory/packages/knowledge/src/**`                                                                                                    |
 | office                                  | `packages/office-tools/src/**`                                                                                                                   |
 
-工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。执行层门面 `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`（内核宪章 §3 执行层）复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（web 桥 / 外部 agent，见 `apps/desktop/src/main/external-agent/**`）的单条工具执行路径，形状走 `@velaros/kernel-protocol`。
+工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。执行层门面 `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`（内核宪章 §3 执行层）复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（web 桥 / 外部 agent，见 `apps/desktop/src/main/external-agent/**`）的单条工具执行路径，形状走 `@velaros-ai/kernel-protocol`。
 
 - Tool capability policy directory: `packages/agent-runtime/src/tools/capability-registry.ts`
 

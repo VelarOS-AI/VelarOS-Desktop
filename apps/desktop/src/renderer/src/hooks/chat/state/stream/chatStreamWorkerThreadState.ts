@@ -1,4 +1,4 @@
-import { isObject, isPresent, isString, toNullable } from '@velaros/core'
+import { isObject, isPresent, isString, toNullable } from '@velaros-ai/core'
 import type {
   CapabilityAutoApprovalNotice,
   ChatMessage,
@@ -11,10 +11,10 @@ import type {
   ToolCallBlock,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   serializeToolResultForRecall,
-} from '@velaros/core/utils/toolResultSerialization'
+} from '@velaros-ai/core/utils/toolResultSerialization'
 
 import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 

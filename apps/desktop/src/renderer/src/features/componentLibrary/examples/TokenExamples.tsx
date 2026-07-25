@@ -1,9 +1,8 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
+import { optionalWhen } from '@velaros-ai/core'
+import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 import type { CSSProperties, ReactElement } from 'react'
-
-import { optionalWhen } from '@velaros/core'
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import { useI18n } from '@/i18n'
 

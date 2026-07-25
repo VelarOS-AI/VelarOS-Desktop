@@ -7,18 +7,17 @@ import {
   useRef,
   useState,
 } from 'react'
-
-import { isPlainObject, isPresent,isTrue, Log, optionalWhen, optionalWhenLazy } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
+import { isPlainObject, isPresent,isTrue, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 import type {
   BrowserElementSelection,
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
   BrowserViewportOptions,
-} from '@velaros/core/types'
-import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
+} from '@velaros-ai/core/types'
+import { buildBrowserScreenshotOptions } from '@velaros-ai/core/utils/BrowserScreenshotPolicy'
 
 import {
   BrowserElementPickerConsolePrefix,

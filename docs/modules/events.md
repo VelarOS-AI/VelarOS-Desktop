@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- 代码目录：`@velaros/agent-runtime` 的 `src/kernel/execution/ExecutionEventBus.ts`（已迁出至 kernel 仓
+- 代码目录：`@velaros-ai/agent-runtime` 的 `src/kernel/execution/ExecutionEventBus.ts`（已迁出至 kernel 仓
   `../VelarOS-Kernel/packages/agent-runtime/src/kernel/execution/ExecutionEventBus.ts`）
 - 上游：`AgentRunner`、`ToolExecutor`、`ExecutionService`、`SubAgentDispatcher`
 - 下游：chat stream bridge / renderer stream state

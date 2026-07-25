@@ -14,12 +14,12 @@ import {
   WorkspaceInstanceRegistry,
   WorkspaceInstanceStatus,
   WorkspaceRunStatus,
-} from '@velaros/agent-runtime'
-import { toNullable } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
+} from '@velaros-ai/agent-runtime'
+import { toNullable } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { WorkspaceCrewExecutionBridge } from './WorkspaceCrewExecutionBridge'
 import type {

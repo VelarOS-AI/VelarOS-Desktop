@@ -1,5 +1,3 @@
-import { BrowserWindow, dialog } from 'electron'
-
 import {
   AgentHistoryHelper,
   AgentMemoryHelper,
@@ -29,19 +27,21 @@ import {
   TeamModelRouter,
   TurnRunner,
   WriteLeaseCoordinator,
-} from '@velaros/agent-runtime'
-import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+} from '@velaros-ai/agent-runtime'
+import { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
 import type {
   ChatWorkspaceCrewDebugSnapshotChangedEvent,
   ExecutionRecord,
   SystemBrowserSiteChangedEvent,
   SystemBrowserViewportChangedEvent,
   SystemWorkspaceRootsChangedEvent,
-} from '@velaros/core/types'
-import { isScheduledTaskSessionId } from '@velaros/core/types'
-import type { TurnContextAppendHub } from '@velaros/core/utils/TurnContextLedger'
+} from '@velaros-ai/core/types'
+import { isScheduledTaskSessionId } from '@velaros-ai/core/types'
+import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
+import { KnowledgeContext } from '@velaros-ai/knowledge'
+import { BrowserWindow, dialog } from 'electron'
+
 import { IpcChannel } from '@velaros/ipc'
-import { KnowledgeContext } from '@velaros/knowledge'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
@@ -308,7 +308,7 @@ function createExecutionRuntime(
         args as Parameters<ToolContextBuilder['buildToolContext']>[0]
       ),
   }
-  // K2 拆仓现形(2026-07-24):@velaros/agent-runtime 改经 dist d.ts 消费后,此处泛型推断
+  // K2 拆仓现形(2026-07-24):@velaros-ai/agent-runtime 改经 dist d.ts 消费后,此处泛型推断
   // 会退化坍缩到约束默认 RunnerToolContext(src 直连时代推断为 ToolContext),连带
   // subAgentDispatcher/bindAgentRunner 两处误报不兼容。显式钉死 TToolContext=ToolContext
   // (即 src 时代的推断结果),类型语义与行为零变。

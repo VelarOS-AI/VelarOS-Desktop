@@ -1,6 +1,6 @@
-import { toNullable } from '@velaros/core'
-import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
-import { isScheduledTaskSessionId } from '@velaros/core/types'
+import { toNullable } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros-ai/core/constants/workspaceSpaces'
+import { isScheduledTaskSessionId } from '@velaros-ai/core/types'
 
 import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import type { ChatSession } from '@hooks/chat'

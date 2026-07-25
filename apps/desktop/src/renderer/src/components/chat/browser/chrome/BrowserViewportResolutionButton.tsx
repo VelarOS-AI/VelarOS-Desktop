@@ -1,12 +1,11 @@
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react'
 import { CornersOutIcon } from '@phosphor-icons/react'
-
-import type { BrowserViewportOptions } from '@velaros/core/types'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
+import type { BrowserViewportOptions } from '@velaros-ai/core/types'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useI18n } from '@/i18n'

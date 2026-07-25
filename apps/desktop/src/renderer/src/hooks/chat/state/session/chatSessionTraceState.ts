@@ -1,9 +1,9 @@
-import { last,toNullable } from '@velaros/core'
+import { last,toNullable } from '@velaros-ai/core'
 import type {
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamTurnContextPayload,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ChatTraceEvent, ChatTraceEventKind, ChatTurnContextSnapshot } from '@hooks/chat'
 

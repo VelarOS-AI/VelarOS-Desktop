@@ -1,9 +1,8 @@
 import { extname } from 'node:path'
 
+import { AppError } from '@velaros-ai/core/error'
+import type { UserActionCard } from '@velaros-ai/core/types'
 import { z } from 'zod'
-
-import { AppError } from '@velaros/core/error'
-import type { UserActionCard } from '@velaros/core/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import { defineVelaTool, type ToolContext } from '../../ToolTypes'

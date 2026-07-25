@@ -1,11 +1,11 @@
 // 工具执行上下文（Desktop host 面）。
 //
-// 核心面 KernelToolContext 已入 @velaros/agent-runtime 的 tool-library（host 无关、零 memory/browser）。
+// 核心面 KernelToolContext 已入 @velaros-ai/agent-runtime 的 tool-library（host 无关、零 memory/browser）。
 // 本文件只保留 Desktop 扩展面——记忆/知识（记忆产品域）、浏览器（Ring 2 卫星域）、定时任务/桌面控制/
 // 委派治理（宿主产品域）、host 命令沙盒（host-coupled）、以及覆盖 system 追加 Electron 通知能力——
 // 并为存量消费者从 tools 面稳定 re-export 核心面契约。
 
-import type { KernelToolContext } from '@velaros/agent-runtime'
+import type { KernelToolContext } from '@velaros-ai/agent-runtime'
 
 import type { HostExecutionSandbox } from '../execution/sandbox'
 
@@ -45,7 +45,7 @@ export type {
   WorkspaceMutationAuthorizationInput,
   WorkspaceMutationAuthorizationScope,
   WorkspaceSandboxChildInput,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 
 // ── 扩展面域 API re-export ───────────────────────────────────────────────────
 export type { ToolComputerApi } from './context/ComputerContextTypes'
@@ -69,7 +69,7 @@ export type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 // ── Desktop 宿主专属：host 命令沙盒（host-coupled 类型，留守 desktop）─────────────
 export interface HostSandboxChildInput {

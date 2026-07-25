@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react'
-
-import type { ConversationRenderSlots, UserActionResolution } from '@velaros/conversation-ui'
+import type { ConversationRenderSlots, UserActionResolution } from '@velaros-ai/conversation-ui'
 
 import { GoalDockCard, WorkspaceAutoApprovalNoticeCard } from '@components/business/session'
 import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'

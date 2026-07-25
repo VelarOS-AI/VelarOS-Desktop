@@ -2,19 +2,19 @@ import {
   AgentPermissionPolicy,
   CodingSessionTracker,
   type PrimaryAgentProfile,
-} from '@velaros/agent-runtime'
-import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros/core'
-import { getDefaultToolCategoriesForSpace } from '@velaros/core/constants/toolSpacePolicy'
-import { AppError } from '@velaros/core/error'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
+} from '@velaros-ai/agent-runtime'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
+import { getDefaultToolCategoriesForSpace } from '@velaros-ai/core/constants/toolSpacePolicy'
+import { AppError } from '@velaros-ai/core/error'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import {
   type WebConversationBinding,
   WebConversationProtocolVersion,
   type WebWireToolCallEnvelope,
   type WebWireToolCatalogSnapshot,
   type WebWireToolResultEnvelope,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   type HostProjection,
   type LeaseDenialReason,
@@ -22,9 +22,9 @@ import {
   ToolCatalogDiscoveryToolName,
   ToolCatalogSnapshotSchema,
   type ToolDescriptor,
-} from '@velaros/kernel-protocol'
-import type { KnowledgeDomain } from '@velaros/knowledge'
-import type { MemoryDomain } from '@velaros/memory'
+} from '@velaros-ai/kernel-protocol'
+import type { KnowledgeDomain } from '@velaros-ai/knowledge'
+import type { MemoryDomain } from '@velaros-ai/memory'
 
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { ConfigService } from '../config/Service'

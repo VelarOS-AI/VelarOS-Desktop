@@ -1,9 +1,8 @@
+import { isEmpty } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { ChatSuggestionItem } from '@velaros-ai/core/types'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
-
-import { isEmpty } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { ChatSuggestionItem } from '@velaros/core/types'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
 import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'

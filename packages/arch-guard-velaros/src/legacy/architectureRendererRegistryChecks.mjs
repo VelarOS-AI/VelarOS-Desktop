@@ -118,7 +118,7 @@ function checkToolRenderRegistry(context, report) {
     const source = readFileSync(file, 'utf-8')
     if (!source.includes('toolRenderToolNames')) {
       toolRenderSection.add(
-        `${file}: tool render registrations must import tool name lists from ../toolRenderToolNames (derived from @velaros/core tool metadata catalog).`
+        `${file}: tool render registrations must import tool name lists from ../toolRenderToolNames (derived from @velaros-ai/core tool metadata catalog).`
       )
     }
 
@@ -140,13 +140,13 @@ function checkPromptFeatureManifests(report) {
   )
 
   if (
-    agentRuntimePromptFeaturesSource.includes('@velaros/core/constants/promptFeatures') ||
+    agentRuntimePromptFeaturesSource.includes('@velaros-ai/core/constants/promptFeatures') ||
     /const\s+(OfficePromptFeatures|PluginPromptFeatures|ToolPromptFeatureRequirements)\b/.test(
       agentRuntimePromptFeaturesSource
     )
   ) {
     promptSection.add(
-      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros/core/constants/promptFeatures and are injected by the app layer.'
+      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros-ai/core/constants/promptFeatures and are injected by the app layer.'
     )
   }
 

@@ -1,11 +1,10 @@
 import { type FormEvent, type ReactElement, useState } from 'react'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
-
-import { isPresent, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Input } from '@velaros/ui/primitives/forms/Input'
+import { isPresent, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
+} from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { GoogleBrandIcon } from '@components/brand'
 import { useI18n } from '@/i18n'

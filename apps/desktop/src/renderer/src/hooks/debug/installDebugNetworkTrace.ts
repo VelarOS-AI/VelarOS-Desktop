@@ -1,5 +1,5 @@
-import { isFunction,isRecord, isString, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isFunction,isRecord, isString, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import { getActiveDebugChatRequestScope } from './debugChatRequestScope'
 import {

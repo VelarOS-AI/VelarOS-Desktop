@@ -2,8 +2,7 @@
 import './errors'
 
 import ReactDOM from 'react-dom/client'
-
-import { Log } from '@velaros/core'
+import { Log } from '@velaros-ai/core'
 
 import { ComponentLibraryPreviewRuntime } from './runtime/componentLibraryPreviewRuntime'
 

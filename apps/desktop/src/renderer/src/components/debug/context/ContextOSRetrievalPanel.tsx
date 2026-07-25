@@ -1,9 +1,8 @@
+import { isEmpty,isFiniteNumber, isPresent } from '@velaros-ai/core'
+import type { AppLocale, ChatContextRetrievalIndexDiagnostics } from '@velaros-ai/core/types'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
-
-import { isEmpty,isFiniteNumber, isPresent } from '@velaros/core'
-import type { AppLocale, ChatContextRetrievalIndexDiagnostics } from '@velaros/core/types'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { translateMessage } from '@/i18n'
 

@@ -19,7 +19,7 @@ const rendererStyles = defineCheck({
   verifies: [
     'renderer styles 中是否存在重复 basename 导致 CSS module 归属不清。',
     '标记 @velaros-no-tailwind 的文件是否仍使用 @reference 或 @apply。',
-    '所有 var(--ui-*) token 是否在 renderer index.css 或 @velaros/ui design-tokens.css 中声明。',
+    '所有 var(--ui-*) token 是否在 renderer index.css 或 @velaros-ai/ui design-tokens.css 中声明。',
     'CSS module class 组合是否统一通过 const cx = StyleUtils.bindCx(styles) 完成。',
   ],
   tags: ['velaros', 'styles'],

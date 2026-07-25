@@ -17,15 +17,15 @@ import {
   canonicalJsonStringify,
   isSnapshotComparableEntry,
   type SessionEntryDraft,
-} from '@velaros/agent-runtime'
-import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID, isArray, isNonBlankString, Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/agent-runtime'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID, isArray, isNonBlankString, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatMessage,
   ChatSessionStateSaveSnapshot,
   SessionLedgerReadMode,
-} from '@velaros/core/types'
-import type { SessionEntry } from '@velaros/kernel-protocol'
+} from '@velaros-ai/core/types'
+import type { SessionEntry } from '@velaros-ai/kernel-protocol'
 
 import { chatSaveSnapshotToProjectionSource } from './ChatLedgerMirror'
 import { projectChatSessionToLedgerDrafts } from './chatSessionLedgerProjection'

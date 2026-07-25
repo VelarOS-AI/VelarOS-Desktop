@@ -12,20 +12,19 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { isEmpty } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Label } from '@velaros/ui/primitives/display/Label'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
-import { Select } from '@velaros/ui/primitives/forms/Select'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+import { isEmpty } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Label } from '@velaros-ai/ui/primitives/display/Label'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
+import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import {
   type BrowserUserScriptEditorDraft,

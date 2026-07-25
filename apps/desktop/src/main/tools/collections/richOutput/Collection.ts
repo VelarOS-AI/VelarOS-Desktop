@@ -1,4 +1,4 @@
-import { gitHistoryTools } from '@velaros/agent-runtime'
+import { gitHistoryTools } from '@velaros-ai/agent-runtime'
 
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 

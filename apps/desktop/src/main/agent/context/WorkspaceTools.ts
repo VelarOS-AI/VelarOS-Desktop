@@ -1,7 +1,7 @@
 import {
   WorkspaceAuthorization,
   type WorkspaceAuthorizationArgs,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 
 import type { ToolWorkspaceApi } from '../../tools/ToolTypes'
 import type {

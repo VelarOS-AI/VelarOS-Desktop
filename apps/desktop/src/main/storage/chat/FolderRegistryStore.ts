@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
-import { isArray, isNonBlankString, isNumber, isPresent, isString, Log, numberOrNull,toNullable, trimmedStringOrEmpty } from '@velaros/core'
-import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/core/types'
+import { isArray, isNonBlankString, isNumber, isPresent, isString, Log, numberOrNull,toNullable, trimmedStringOrEmpty } from '@velaros-ai/core'
+import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
-} from '@velaros/core/utils/FilePersistence'
-import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+} from '@velaros-ai/core/utils/FilePersistence'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { storagePathService } from '../core/PathService'
 

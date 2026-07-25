@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { basename, resolve } from 'node:path'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
-import type { WebConversationWorkspaceSpace } from '@velaros/core/types'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
+import type { WebConversationWorkspaceSpace } from '@velaros-ai/core/types'
 
 import type { WorkspaceRootService } from '../workspace/domain'
 

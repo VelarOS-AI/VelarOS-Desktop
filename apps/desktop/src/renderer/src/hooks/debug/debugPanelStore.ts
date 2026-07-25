@@ -1,7 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
-
-import { isNumber, isString } from '@velaros/core'
-import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
+import { isNumber, isString } from '@velaros-ai/core'
+import { createChatStreamScopeKey } from '@velaros-ai/core/chat-stream'
 
 import {
   clampDebugPanelWidth,

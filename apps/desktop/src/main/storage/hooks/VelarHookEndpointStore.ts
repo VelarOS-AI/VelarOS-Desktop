@@ -1,8 +1,8 @@
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import { stringifyPretty } from '@velaros/core'
-import type { VelarHookHttpEndpoint } from '@velaros/core/types'
+import { stringifyPretty } from '@velaros-ai/core'
+import type { VelarHookHttpEndpoint } from '@velaros-ai/core/types'
 
 interface VelarHookEndpointRecord extends VelarHookHttpEndpoint {
   token: string

@@ -1,8 +1,7 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { CursorClickIcon } from '@phosphor-icons/react'
-
-import type { BrowserElementSelection } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import type { BrowserElementSelection } from '@velaros-ai/core/types'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useMemoizedFn } from '@hooks/generic'

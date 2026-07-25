@@ -1,8 +1,8 @@
-import { isBlank, isEmpty, isNonBlankString, isNumber, last, toNullable } from '@velaros/core'
+import { isBlank, isEmpty, isNonBlankString, isNumber, last, toNullable } from '@velaros-ai/core'
 import type {
   ChatMessage,
   SessionLineageContext,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 

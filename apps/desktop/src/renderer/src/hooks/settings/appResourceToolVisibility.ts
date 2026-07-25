@@ -1,4 +1,4 @@
-import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros/core/types'
+import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros-ai/core/types'
 
 const ResourceToolNamesByPlugin = {
   codegraph: ['code_graph'],

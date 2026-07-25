@@ -1,13 +1,12 @@
 import { memo, type ReactElement, useMemo } from 'react'
-import { Streamdown } from 'streamdown'
-
 import {
   buildStreamdownCodeFence,
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@velaros/conversation-ui/markdown'
+} from '@velaros-ai/conversation-ui/markdown'
+import { Streamdown } from 'streamdown'
 
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 

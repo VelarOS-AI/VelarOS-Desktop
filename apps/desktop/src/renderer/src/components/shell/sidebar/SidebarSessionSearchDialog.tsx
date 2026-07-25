@@ -1,20 +1,19 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-
-import { isBlank,isEmpty } from '@velaros/core'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { extractSessionSearchTerms } from '@velaros/core/utils/sessionSearchText'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { isBlank,isEmpty } from '@velaros-ai/core'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { extractSessionSearchTerms } from '@velaros-ai/core/utils/sessionSearchText'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@velaros/ui/primitives/overlays/Dialog'
+} from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import type { ChatSessionListItem } from '@hooks/chat'

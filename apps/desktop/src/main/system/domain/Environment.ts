@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs'
 import { homedir, release } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-import { isEmpty,toNullable } from '@velaros/core'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
+import { isEmpty,toNullable } from '@velaros-ai/core'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemEnvironmentInspection,
@@ -13,8 +13,8 @@ import type {
   SystemToolInstallResult,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
-} from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+} from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
 import type { WorkspaceRootService } from '../../workspace/domain'

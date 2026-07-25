@@ -1,4 +1,4 @@
-import { isString } from '@velaros/core'
+import { isString } from '@velaros-ai/core'
 
 import type { MessageKey } from '@/i18n'
 

@@ -6,7 +6,7 @@
 
 **Architecture:** Keep `ToolCategoryId` as the capability layer and add `ToolCategoryGroupId` as a discovery/import layer. Add a small access-decision module in `packages/agent-runtime/src/tools` so ToolOS resolver code can report typed gates without changing external page states. Keep implementation behavior-preserving until the explicit Office approval simplification task.
 
-**Tech Stack:** TypeScript, Bun test runner, existing ToolOS helpers in `src/main/tools/collections/builtin/Categories.ts`, `@velaros/core` constants, `@velaros/agent-runtime`.
+**Tech Stack:** TypeScript, Bun test runner, existing ToolOS helpers in `src/main/tools/collections/builtin/Categories.ts`, `@velaros-ai/core` constants, `@velaros-ai/agent-runtime`.
 
 ---
 
@@ -27,7 +27,7 @@ import {
   DefaultOpenToolCategories,
   expandToolCategoryGroups,
   ToolCategoryGroupDefinitions,
-} from '@velaros/core/constants/toolCategories'
+} from '@velaros-ai/core/constants/toolCategories'
 
 test('tool category groups expand to stable capability categories', () => {
   assert.deepEqual(expandToolCategoryGroups(['workspace-code']), ['workspace'])

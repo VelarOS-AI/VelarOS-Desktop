@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
-import { AppError,isBlank, isEmpty, isObject, isPresent, toNullable } from '@velaros/core'
+import { AppError,isBlank, isEmpty, isObject, isPresent, toNullable } from '@velaros-ai/core'
 import {
   type ChatProviderPreset,
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@velaros/core/constants/chat'
-import type { Result } from '@velaros/core/result'
+} from '@velaros-ai/core/constants/chat'
+import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ProviderModelCatalog,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   type ProviderValidationState,

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
-import { isEmpty,toNullable } from '@velaros/core'
+import { isEmpty,toNullable } from '@velaros-ai/core'
 
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'

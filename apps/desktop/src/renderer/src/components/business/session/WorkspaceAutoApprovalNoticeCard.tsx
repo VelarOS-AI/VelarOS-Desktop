@@ -1,9 +1,8 @@
 import { CheckIcon, GearIcon, XIcon } from '@phosphor-icons/react'
+import type { WorkspaceAutoApprovalNotice } from '@velaros-ai/core/types'
+import { InteractionSuggestionCard } from '@velaros-ai/ui'
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
-
-import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
-import { InteractionSuggestionCard } from '@velaros/ui'
 
 import { ActionCardIconButton } from '@components/business/chat'
 import { useI18n } from '@/i18n'

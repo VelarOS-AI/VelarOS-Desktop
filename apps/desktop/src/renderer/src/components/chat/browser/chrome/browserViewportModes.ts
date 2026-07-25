@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros/core/types'
+import type { BrowserViewportOptions } from '@velaros-ai/core/types'
 
 import type { BrowserViewMode } from '@hooks/chat/browser/browserPageStage.shared'
 

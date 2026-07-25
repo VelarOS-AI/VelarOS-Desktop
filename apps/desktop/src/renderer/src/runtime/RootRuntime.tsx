@@ -2,9 +2,8 @@
  * 根运行时：Hash 路由、启动引导序列，以及主应用分包的按需加载。
  */
 import { type ReactElement } from 'react'
+import type { AppLocale } from '@velaros-ai/core/types'
 import { HashRouter } from 'react-router-dom'
-
-import type { AppLocale } from '@velaros/core/types'
 
 import {
   AppShellRenderFailureResult,

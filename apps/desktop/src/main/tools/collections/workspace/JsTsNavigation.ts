@@ -1,10 +1,9 @@
 import nodePath from 'node:path'
 
+import { isFalse, isNumber, isPresent, isTrue, numberOrNull, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { optionalWhenLazy } from '@velaros-ai/core/utils/optionalWhen'
 import * as ts from 'typescript'
-
-import { isFalse, isNumber, isPresent, isTrue, numberOrNull, toOptional } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import {
   acquireTypeScriptLanguageService,

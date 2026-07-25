@@ -1,4 +1,4 @@
-import type { ThinkingBlock } from '@velaros/core/types'
+import type { ThinkingBlock } from '@velaros-ai/core/types'
 
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 

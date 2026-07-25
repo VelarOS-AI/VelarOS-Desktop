@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { type FSWatcher, watch } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import { isEmpty,Log } from '@velaros/core'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+import { isEmpty,Log } from '@velaros-ai/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { WorkspaceRootService } from '../Roots'
 

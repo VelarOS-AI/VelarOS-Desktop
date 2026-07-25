@@ -1,8 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 
-import { isEmpty,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { WorkspaceGitLineStats } from '@velaros/core/types'
+import { isEmpty,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { WorkspaceGitLineStats } from '@velaros-ai/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
 

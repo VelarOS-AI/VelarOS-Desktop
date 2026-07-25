@@ -1,5 +1,5 @@
-import { isEmpty, isPresent } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isEmpty, isPresent } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import {
   findArchivedFolderMember,

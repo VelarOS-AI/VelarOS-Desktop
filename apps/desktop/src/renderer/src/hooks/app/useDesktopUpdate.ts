@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 
-import { Log } from '@velaros/core'
-import { Result } from '@velaros/core/result'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

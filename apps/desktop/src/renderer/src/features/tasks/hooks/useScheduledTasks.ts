@@ -5,14 +5,13 @@
  * 所有写操作返回 boolean 表示成功与否，失败时通过 onError 回调上抛人类可读信息。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
   ScheduledTaskUpdateInput,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

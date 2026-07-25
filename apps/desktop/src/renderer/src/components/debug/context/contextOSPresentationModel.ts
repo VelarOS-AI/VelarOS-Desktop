@@ -1,4 +1,4 @@
-import { isFiniteNumber, isPresent } from '@velaros/core'
+import { isFiniteNumber, isPresent } from '@velaros-ai/core'
 import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSeverity,
@@ -10,7 +10,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalQueryTraceEntry,
   ChatSessionContextView,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
 

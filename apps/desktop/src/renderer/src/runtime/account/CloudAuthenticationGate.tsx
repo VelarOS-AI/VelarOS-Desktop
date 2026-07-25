@@ -1,6 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect } from 'react'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
 import { VelarSailMark } from '@components/brand'
 import { GlobalMessageProvider, useGlobalMessage } from '@/contexts/GlobalMessageContext'

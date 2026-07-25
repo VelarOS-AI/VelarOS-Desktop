@@ -2,11 +2,11 @@ import type { Dirent } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+import { isEmpty, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { toPortableRelativePath } from '@velaros-ai/core/utils/PathContainmentHelper'
 import { execa } from 'execa'
 
-import { isEmpty, Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { toPortableRelativePath } from '@velaros/core/utils/PathContainmentHelper'
 import type {
   WorkspaceProjectDirectoryEntry,
   WorkspaceProjectListDirectoryRequest,

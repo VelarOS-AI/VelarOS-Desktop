@@ -1,4 +1,4 @@
-import type { SerializedMessage, StreamDebugPayload } from '@velaros/core/types'
+import type { SerializedMessage, StreamDebugPayload } from '@velaros-ai/core/types'
 
 import type { ChatSession } from '@hooks/chat'
 

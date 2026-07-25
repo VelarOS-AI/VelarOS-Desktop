@@ -9,9 +9,8 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
-
-import { isEmpty,isPresent } from '@velaros/core'
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { isEmpty,isPresent } from '@velaros-ai/core'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import {
   type ReasoningLevel,
   type ScheduledTask,
@@ -21,13 +20,13 @@ import {
   type ScheduledTaskUpdateInput,
   type SerializedMessage,
   type SystemBackgroundTaskRecord,
-} from '@velaros/core/types'
-import { StyleUtils } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Spin } from '@velaros/ui/primitives/display/Spin'
-import { Title } from '@velaros/ui/primitives/display/Title'
-import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
+} from '@velaros-ai/core/types'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
+import { Title } from '@velaros-ai/ui/primitives/display/Title'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
 import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkerThreadThreadBody } from '@components/chat/conversation/worker-threads/WorkerThreadThreadBody'

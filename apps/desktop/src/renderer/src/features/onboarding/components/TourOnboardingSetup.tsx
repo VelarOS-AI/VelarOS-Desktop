@@ -1,11 +1,10 @@
 import { type ReactElement, useState } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
-import { HexColorInput, HexColorPicker } from 'react-colorful'
-
 import {
   WorkspaceSpaceKind,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
-} from '@velaros/core/constants/workspaceSpaces'
+} from '@velaros-ai/core/constants/workspaceSpaces'
+import { HexColorInput, HexColorPicker } from 'react-colorful'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'

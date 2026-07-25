@@ -14,9 +14,8 @@
  *    短时间（`DEDUPE_WINDOW_MS`）内相同指纹的通知会合并为一次展示。
  */
 import React, { createContext, useContext, useMemo } from 'react'
+import { isPresent, optionalWhen,optionalWhenLazy } from '@velaros-ai/core'
 import { toast, Toaster } from 'sonner'
-
-import { isPresent, optionalWhen,optionalWhenLazy } from '@velaros/core'
 
 import {
   type GlobalMessagePosition,

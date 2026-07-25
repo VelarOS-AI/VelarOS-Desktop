@@ -1,4 +1,4 @@
-import { isObject } from '@velaros/core'
+import { isObject } from '@velaros-ai/core'
 
 export type PetRealtimeVoiceErrorCode = 'microphone-permission-denied' | 'failed'
 

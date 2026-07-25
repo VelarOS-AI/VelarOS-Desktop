@@ -2,11 +2,11 @@ import { execFile } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { promisify } from 'node:util'
 
-import { isEmpty,Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import {parseProcessRows } from '@velaros/core/utils/SystemProcessParsers'
+import { isEmpty,Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros-ai/core/types'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import {parseProcessRows } from '@velaros-ai/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

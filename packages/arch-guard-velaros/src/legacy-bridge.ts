@@ -199,7 +199,7 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
       'renderer IPC 是否只通过 apps/desktop/src/renderer/src/ipc 分组对象表访问 preload。',
       '源码是否绕过 AppError、显式探测全局 undefined，或在 renderer 使用 globalThis 访问浏览器全局。',
       'main 应用 façade 是否把直接 node:fs 文件访问下沉到 storage/infrastructure 或明确的 bounded reader。',
-      '运行时代码是否绕过 @velaros/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
+      '运行时代码是否绕过 @velaros-ai/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
       'chat runtime 副作用是否留在对应 runtime effect/helper 文件中。',
       '源码 import 是否使用了项目明确禁用的外部库入口。',
     ],

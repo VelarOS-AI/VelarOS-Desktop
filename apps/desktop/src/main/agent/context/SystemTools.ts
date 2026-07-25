@@ -1,6 +1,6 @@
-import { restoreProjectWorkspaceToolMode } from '@velaros/agent-runtime'
-import { isNotUndefined } from '@velaros/core'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
+import { restoreProjectWorkspaceToolMode } from '@velaros-ai/agent-runtime'
+import { isNotUndefined } from '@velaros-ai/core'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 
 import type { SystemDomainService } from '../../system/domain/Service'
 import type { SystemNotificationService } from '../../system/notifications/SystemNotificationService'

@@ -58,7 +58,7 @@ shared DTO / constants
 
 ## 常见风险
 
-- `@velaros/core/types` 大桶导入让依赖和所有权不清。
+- `@velaros-ai/core/types` 大桶导入让依赖和所有权不清。
 - 把 renderer-only 字段放进跨 IPC payload。
 - 修改 DTO 后忘记 preload 或 renderer hydration。
 

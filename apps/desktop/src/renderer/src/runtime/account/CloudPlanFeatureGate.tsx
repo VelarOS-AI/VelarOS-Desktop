@@ -1,7 +1,6 @@
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Result } from '@velaros-ai/ui/primitives/display/Result'
 import type { ReactElement } from 'react'
-
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Result } from '@velaros/ui/primitives/display/Result'
 
 import { useI18n } from '@/i18n'
 

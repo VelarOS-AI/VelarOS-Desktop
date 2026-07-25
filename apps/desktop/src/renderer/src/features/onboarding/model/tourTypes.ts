@@ -1,5 +1,5 @@
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { AppResourcePluginRecord, ChatPromptFeatureId } from '@velaros/core/types'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { AppResourcePluginRecord, ChatPromptFeatureId } from '@velaros-ai/core/types'
 
 import type { SettingsFocusTarget, SettingsTab } from '@utils/settings/settingsRouteGuards'
 import type { PageId } from '@/config/pages.config'

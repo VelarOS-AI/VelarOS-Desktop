@@ -2,7 +2,8 @@ import type {
   VelarHookCommand,
   VelarHookEventQuery,
   VelarHookGuideBubbleResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+
 import { IpcChannel } from '@velaros/ipc'
 
 import type { CloudSessionAccess } from '../account/CloudSessionAccess'

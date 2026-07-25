@@ -1,7 +1,7 @@
+import { isNonBlankString } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 
-import { isNonBlankString } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
 import { typedIpc } from '../ipc/TypedIpc'

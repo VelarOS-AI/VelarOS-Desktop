@@ -1,10 +1,10 @@
 import { electronApp, is } from '@electron-toolkit/utils'
+import { isNonBlankString,isObject, Log } from '@velaros-ai/core'
+import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { providerScriptRegistry } from '@velaros-ai/model-runtime'
 import { app, session, shell } from 'electron'
 
-import { isNonBlankString,isObject, Log } from '@velaros/core'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { IpcChannel } from '@velaros/ipc'
-import { providerScriptRegistry } from '@velaros/model-runtime'
 
 import { typedIpc } from '../ipc/TypedIpc'
 import { configureMacWebAuthn } from '../security/MacWebAuthn'

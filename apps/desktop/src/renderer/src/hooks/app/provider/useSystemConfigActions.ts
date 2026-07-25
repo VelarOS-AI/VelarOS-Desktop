@@ -1,9 +1,8 @@
 import { useCallback } from 'react'
-
-import { isArray, isBoolean,isNumber, isPresent, isUndefined } from '@velaros/core'
-import { getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
-import { resolveRunProfileSelectionId } from '@velaros/core/constants/typedFieldAsserts'
-import type { Result } from '@velaros/core/result'
+import { isArray, isBoolean,isNumber, isPresent, isUndefined } from '@velaros-ai/core'
+import { getDefaultProviderRuntimeConfig } from '@velaros-ai/core/constants/chat'
+import { resolveRunProfileSelectionId } from '@velaros-ai/core/constants/typedFieldAsserts'
+import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
   AuxiliaryModelConfig,
@@ -24,7 +23,7 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
   ThinkingDepth,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'

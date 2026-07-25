@@ -1,6 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-
-import { Log, toNullable } from '@velaros/core'
+import { Log, toNullable } from '@velaros-ai/core'
 import type {
   BrowserAutomationMode,
   BrowserElementSelection,
@@ -9,7 +8,7 @@ import type {
   BrowserPageZoomOptions,
   BrowserSiteContext,
   BrowserViewportOptions,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import {
   type BrowserPageDisplayState,

@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
-
-import { Result } from '@velaros/core/result'
+import { Result } from '@velaros-ai/core/result'
 import type {
   AppLocale,
   SystemWorkspaceGitActionRequest,
@@ -9,7 +8,7 @@ import type {
   SystemWorkspaceGitCreateBranchResult,
   SystemWorkspaceGitInitializeRepositoryResult,
   SystemWorkspaceGitSwitchBranchResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { rendererIpc } from '@/ipc'
 

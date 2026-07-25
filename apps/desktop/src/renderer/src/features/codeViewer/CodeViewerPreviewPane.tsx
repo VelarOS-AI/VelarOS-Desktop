@@ -6,11 +6,10 @@
  * 内核不认具体格式:渲染组件、匹配规则全部来自 codeViewerPreviewRegistry 注册器。
  */
 import { type ReactElement, type ReactNode, Suspense } from 'react'
-
-import { RenderErrorBoundary } from '@velaros/ui'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
+import { RenderErrorBoundary } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import { useI18n } from '@/i18n'
 

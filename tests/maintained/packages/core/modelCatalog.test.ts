@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveProviderModelContextWindow } from '@velaros/core/constants/chat'
+import { resolveProviderModelContextWindow } from '@velaros-ai/core/constants/chat'
 
 void describe('provider model context window resolution', () => {
   void test('resolves the concrete Bedrock inference profile model', () => {

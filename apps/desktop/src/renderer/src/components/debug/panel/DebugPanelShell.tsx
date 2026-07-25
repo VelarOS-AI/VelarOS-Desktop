@@ -1,9 +1,8 @@
 import { useCallback } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
-
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
 import { getDebugPanelWidthCssValue } from '@hooks/debug/debugPanelStore'
 import { useI18n } from '@/i18n'

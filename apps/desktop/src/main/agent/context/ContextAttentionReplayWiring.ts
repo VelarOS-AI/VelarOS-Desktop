@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import {
   type ContextAttentionReplayRecorderFactory,
   JsonlContextAttentionReplayRecorder,
-} from '@velaros/agent-runtime'
-import { logRuntime } from '@velaros/core/logger'
+} from '@velaros-ai/agent-runtime'
+import { logRuntime } from '@velaros-ai/core/logger'
 
 import { storagePathService } from '../../storage/core/PathService'
 

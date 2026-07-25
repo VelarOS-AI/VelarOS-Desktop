@@ -1,8 +1,7 @@
+import { assertSafeHttpFetchUrl } from '@velaros-ai/agent-runtime'
+import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
+import { AppError, isBlank, isEmpty, isNumber, isPresent,optionalWhenLazy } from '@velaros-ai/core'
 import { z } from 'zod'
-
-import { assertSafeHttpFetchUrl } from '@velaros/agent-runtime'
-import { normalizeSnippet, truncateText } from '@velaros/agent-runtime'
-import { AppError, isBlank, isEmpty, isNumber, isPresent,optionalWhenLazy } from '@velaros/core'
 
 import {
   renderParameterDescription as parameterDescription,

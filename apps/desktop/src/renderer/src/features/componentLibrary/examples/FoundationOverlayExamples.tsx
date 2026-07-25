@@ -1,14 +1,13 @@
 import { type ReactElement, useState } from 'react'
 import { CheckIcon, TerminalIcon, WrenchIcon } from '@phosphor-icons/react'
-
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
-import { CollapsibleBlockFrame } from '@velaros/ui/primitives/layout/CollapsibleBlockFrame'
-import { Disclosure } from '@velaros/ui/primitives/layout/Disclosure'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
-import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Checkbox } from '@velaros-ai/ui/primitives/forms/Checkbox'
+import { CollapsibleBlockFrame } from '@velaros-ai/ui/primitives/layout/CollapsibleBlockFrame'
+import { Disclosure } from '@velaros-ai/ui/primitives/layout/Disclosure'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros-ai/ui/product/layout/CompactToolRow'
+import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
 import { useI18n } from '@/i18n'
 

@@ -1,6 +1,6 @@
-import { getToolActivitySummary, getToolDisplayName } from '@velaros/conversation-ui'
-import { isPresent, isString, Log,stringifyPretty, truncate } from '@velaros/core'
-import type { AppLocale } from '@velaros/core/types'
+import { getToolActivitySummary, getToolDisplayName } from '@velaros-ai/conversation-ui'
+import { isPresent, isString, Log,stringifyPretty, truncate } from '@velaros-ai/core'
+import type { AppLocale } from '@velaros-ai/core/types'
 
 import { type ChatTraceEvent } from '@hooks/chat'
 import { translateMessage } from '@/i18n'

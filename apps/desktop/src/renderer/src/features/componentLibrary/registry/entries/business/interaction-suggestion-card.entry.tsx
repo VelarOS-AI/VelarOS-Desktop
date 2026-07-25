@@ -12,7 +12,7 @@ export default defineComponentLibraryEntry({
     layer: 'Business',
     status: 'ready',
     domain: 'Chat Conversation',
-    source: '@velaros/ui',
+    source: '@velaros-ai/ui',
     origin: 'packages/ui/src/product/layout/InteractionSuggestionCard',
     exampleMode: 'fixture',
     usage:

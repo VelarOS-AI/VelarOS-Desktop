@@ -1,8 +1,7 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'

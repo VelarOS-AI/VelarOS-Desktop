@@ -1,12 +1,12 @@
-import { isBlank, isEmpty, toNullable } from '@velaros/core'
+import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
-} from '@velaros/core/types'
-import type { ReasoningLevel } from '@velaros/core/types/team'
+} from '@velaros-ai/core/types'
+import type { ReasoningLevel } from '@velaros-ai/core/types/team'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'

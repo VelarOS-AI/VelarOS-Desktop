@@ -1,4 +1,4 @@
-import { isEmpty, toNullable } from '@velaros/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitDiffResult,
@@ -6,7 +6,7 @@ import type {
   WorkspaceGitLineStats,
   WorkspaceGitLogEntry,
   WorkspaceGitStatusResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 // diff 默认只返回前 20k 字符，防止大型变更把响应撑得过长。
 const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000

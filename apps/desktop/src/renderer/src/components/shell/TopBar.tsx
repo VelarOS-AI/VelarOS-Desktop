@@ -1,11 +1,10 @@
 import { type ReactElement, type ReactNode } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
-
-import type { ChatStatusTone } from '@velaros/conversation-ui'
-import { StyleUtils } from '@velaros/ui'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+import type { ChatStatusTone } from '@velaros-ai/conversation-ui'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
+import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
 import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
 

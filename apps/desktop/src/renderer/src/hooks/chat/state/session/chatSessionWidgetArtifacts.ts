@@ -1,10 +1,11 @@
-import { buildHtmlPreviewDocument } from '@velaros/conversation-ui/html-preview/htmlPreviewDocument'
-import { isObject,isString } from '@velaros/core'
+import { buildHtmlPreviewDocument } from '@velaros-ai/conversation-ui/html-preview/htmlPreviewDocument'
+import { isObject,isString } from '@velaros-ai/core'
 import type {
   ChatSessionWidgetArtifactRef,
   ChatSessionWidgetArtifactVersion,
   ToolCallBlock,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
+
 import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
 
 const WidgetArtifactVersionId = 'v1'

@@ -1,28 +1,28 @@
-import { isBlank, isEmpty,isFalse } from '@velaros/core'
+import { isBlank, isEmpty,isFalse } from '@velaros-ai/core'
 import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
   getVisibleProviderModels,
-} from '@velaros/core/constants/chat'
+} from '@velaros-ai/core/constants/chat'
 import {
   OllamaProviderId,
   resolveOllamaChatModel,
   resolveOllamaVisibleChatModels,
-} from '@velaros/core/constants/localModelEnv'
+} from '@velaros-ai/core/constants/localModelEnv'
 import {
   CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
-} from '@velaros/core/constants/modelCatalog'
+} from '@velaros-ai/core/constants/modelCatalog'
 import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
   CloudManagedModelConfig,
   CloudManagedModelTier,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { MessageKey } from '@/i18n'
 

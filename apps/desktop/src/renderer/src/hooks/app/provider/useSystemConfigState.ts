@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-import { registerProviderScriptManifests } from '@velaros/core/constants/chat'
-import { DefaultSystemConfig } from '@velaros/core/constants/config'
-import type { Result } from '@velaros/core/result'
-import { Result as ResultFactory } from '@velaros/core/result'
-import type { SystemConfig } from '@velaros/core/types'
+import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
+import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
+import type { Result } from '@velaros-ai/core/result'
+import { Result as ResultFactory } from '@velaros-ai/core/result'
+import type { SystemConfig } from '@velaros-ai/core/types'
 
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 import { useMonotonicAsyncRequest } from '@hooks/generic'

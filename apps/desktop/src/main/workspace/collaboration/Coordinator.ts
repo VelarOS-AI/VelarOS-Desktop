@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { relative, resolve } from 'node:path'
 
-import { isEmpty,Log } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isEmpty,Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 

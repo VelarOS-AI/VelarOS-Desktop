@@ -3,15 +3,15 @@
 
 import { z } from 'zod'
 
-// 独立产品包一律经 file: 安装的 dist 门面导入，不再读取其它仓库的 src 深路径。
-import { runBrowserToolsCli } from '@velaros/browser-tools/cli'
-import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
-import { isStructuredToolDescription } from '@velaros/core/utils/ToolDescription'
-import { runKnowledgeCli } from '@velaros/knowledge/cli'
-import { runOfficeToolsCli } from '@velaros/office-tools/cli'
-import { runSystemToolsCli } from '@velaros/system-tools/cli'
-import { runWorkspaceCli } from '@velaros/workspace/cli'
-import { runMemoryCli } from '@velaros/memory/cli'
+// 独立产品包一律经 registry 安装的 dist 门面导入，不再读取其它仓库的 src 深路径。
+import { runBrowserToolsCli } from '@velaros-ai/browser-tools/cli'
+import { DefaultToolContractExampleRegistry } from '@velaros-ai/core/tool-contract'
+import { isStructuredToolDescription } from '@velaros-ai/core/utils/ToolDescription'
+import { runKnowledgeCli } from '@velaros-ai/knowledge/cli'
+import { runOfficeToolsCli } from '@velaros-ai/office-tools/cli'
+import { runSystemToolsCli } from '@velaros-ai/system-tools/cli'
+import { runWorkspaceCli } from '@velaros-ai/workspace/cli'
+import { runMemoryCli } from '@velaros-ai/memory/cli'
 import { ToolCollectionsByCategory } from '../../apps/desktop/src/main/tools/ToolCollections.ts'
 
 const CliRunners = {

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-import { isBoolean, isNonBlankString,isPlainObject, isPresent } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
+import { isBoolean, isNonBlankString,isPlainObject, isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type {
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventKind,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'

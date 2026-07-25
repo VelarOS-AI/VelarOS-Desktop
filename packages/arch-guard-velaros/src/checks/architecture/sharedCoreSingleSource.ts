@@ -13,7 +13,7 @@ const sharedCoreSingleSource = defineCheck({
   id: 'velaros/shared-core-single-source',
   title: 'Shared/Core Single Source',
   description:
-    'apps/desktop/src/shared 只保留 app 私有协议；核心符号从 @velaros/core/* 直接导入，不再经 @shared 兼容层。',
+    'apps/desktop/src/shared 只保留 app 私有协议；核心符号从 @velaros-ai/core/* 直接导入，不再经 @shared 兼容层。',
   verifies: [
     'apps/desktop/src/shared 内文件是否属于 app-only allowlist（含 extensions 副作用入口）。',
     '新增 apps/desktop/src/shared 文件是否被登记为 app-only 契约，避免通用实现继续沉积在 app shared。',
@@ -33,7 +33,7 @@ const sharedCoreSingleSource = defineCheck({
       }
 
       sharedSection.add(
-        `apps/desktop/src/shared/${relativePath} is not an app-only shared contract. Import core symbols from @velaros/core/* directly and remove the shim, or add it to VelarosAppSharedImplementationAllowlist with justification.`
+        `apps/desktop/src/shared/${relativePath} is not an app-only shared contract. Import core symbols from @velaros-ai/core/* directly and remove the shim, or add it to VelarosAppSharedImplementationAllowlist with justification.`
       )
     }
   },

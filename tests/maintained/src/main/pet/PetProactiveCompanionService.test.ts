@@ -5,8 +5,8 @@ import type {
   ScheduledTask,
   ScheduledTaskRun,
   SystemProactiveCompanionConfig,
-} from '@velaros/core/types'
-import type { MemoryRecallItem } from '@velaros/memory'
+} from '@velaros-ai/core/types'
+import type { MemoryRecallItem } from '@velaros-ai/memory'
 
 import { PetProactiveCompanionService } from '../../../../../apps/desktop/src/main/pet/PetProactiveCompanionService'
 import type {

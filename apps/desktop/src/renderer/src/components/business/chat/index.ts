@@ -1,1 +1,1 @@
-export { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
+export { ActionCardIconButton } from '@velaros-ai/ui/product/layout/ActionCard'

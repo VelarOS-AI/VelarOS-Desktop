@@ -1,5 +1,5 @@
-import { isPresent } from '@velaros/core'
-import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
+import { isPresent } from '@velaros-ai/core'
+import type { WorkspaceCheckpointSnapshot } from '@velaros-ai/core/types'
 
 import type {
   ChatSession,

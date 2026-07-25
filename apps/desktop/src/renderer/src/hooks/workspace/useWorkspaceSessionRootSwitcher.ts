@@ -1,5 +1,5 @@
-import { Log } from '@velaros/core'
-import type { BrowserSiteContext } from '@velaros/core/types'
+import { Log } from '@velaros-ai/core'
+import type { BrowserSiteContext } from '@velaros-ai/core/types'
 
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 

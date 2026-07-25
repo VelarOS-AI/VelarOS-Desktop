@@ -2,12 +2,12 @@
  * 浏览器页面舞台的纯逻辑层：缩放 clamp、注入脚本常量、元素选择器消息解析与归一化。
  * 全部为无副作用纯函数/常量，从 useBrowserPageStageActions 抽出以收敛 god-hook。
  */
-import { isArray, isEmpty,isFiniteNumber, isNumber, isPlainObject, isString, Log, optionalWhen } from '@velaros/core'
+import { isArray, isEmpty,isFiniteNumber, isNumber, isPlainObject, isString, Log, optionalWhen } from '@velaros-ai/core'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
   BrowserPageZoomOptions,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 export const BrowserPageZoomDefaultFactor = 1
 export const BrowserPageZoomDefaultStep = 0.1

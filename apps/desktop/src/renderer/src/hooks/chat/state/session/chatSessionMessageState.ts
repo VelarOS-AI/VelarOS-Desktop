@@ -1,16 +1,16 @@
-import { isBlank, isEmpty, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros/core'
-import { type AppError } from '@velaros/core/error'
+import { isBlank, isEmpty, isNumber, isPresent, isString, last, toNullable,truncate } from '@velaros-ai/core'
+import { type AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
   ChatMessage,
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 import {
   compactToolInputForModel,
   serializeToolResultForRecall,
-} from '@velaros/core/utils/toolResultSerialization'
+} from '@velaros-ai/core/utils/toolResultSerialization'
 
 import { translateMessage } from '@/i18n'
 

@@ -8,13 +8,13 @@ import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
-} from '@velaros/core'
-import { isArray, isBlank, isEmpty, isNumber,isObject, isPlainObject, isPresent, isString, isTrue, Log, numberOrNull } from '@velaros/core'
+} from '@velaros-ai/core'
+import { isArray, isBlank, isEmpty, isNumber,isObject, isPlainObject, isPresent, isString, isTrue, Log, numberOrNull } from '@velaros-ai/core'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
-} from '@velaros/core/utils/FilePersistence'
-import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSerialization'
+} from '@velaros-ai/core/utils/FilePersistence'
+import { compactToolResultForDisplay } from '@velaros-ai/core/utils/toolResultSerialization'
 
 import { storagePathService } from '../core/PathService'
 

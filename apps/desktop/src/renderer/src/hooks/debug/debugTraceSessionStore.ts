@@ -1,5 +1,5 @@
-import { isFalse, trimmedStringOrEmpty } from '@velaros/core'
-import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
+import { isFalse, trimmedStringOrEmpty } from '@velaros-ai/core'
+import { createChatStreamScopeKey } from '@velaros-ai/core/chat-stream'
 
 import { notifyDebugTracePersistence } from './debugTracePersistence'
 import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'

@@ -5,8 +5,8 @@
  * 两者必须通过架构检查保持同步。
  */
 
-import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
-import type { Result } from '@velaros/core/result'
+import type { AppConfigMap, ConfigKeyValue } from '@velaros-ai/core/constants/config'
+import type { Result } from '@velaros-ai/core/result'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -235,7 +235,7 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
   WorkspaceReadFileResult,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { IpcChannel } from './channels'
 import type {

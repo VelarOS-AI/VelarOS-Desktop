@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { isBlank,isString, Log } from '@velaros/core'
-import { appResourceRuntime } from '@velaros/core/appResourceRuntime'
+import { isBlank,isString, Log } from '@velaros-ai/core'
+import { appResourceRuntime } from '@velaros-ai/core/appResourceRuntime'
 
 export interface AirJellyInjectorEncryptionMetadata {
   algorithm: 'aes-256-gcm'

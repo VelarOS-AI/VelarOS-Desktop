@@ -1,12 +1,12 @@
-import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros/conversation-ui'
-import { Log } from '@velaros/core'
-import type { UserActionCard } from '@velaros/core/types'
+import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/conversation-ui'
+import { Log } from '@velaros-ai/core'
+import type { UserActionCard } from '@velaros-ai/core/types'
 
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 
 /**
  * user-action 卡的**有状态半壁**——localStorage 消费/完成/超时标记（跨会话持久）。
- * 纯呈现谓词（图标/语气/完成键/展示策略）已随 cards 原子入 `@velaros/conversation-ui`
+ * 纯呈现谓词（图标/语气/完成键/展示策略）已随 cards 原子入 `@velaros-ai/conversation-ui`
  * （`userActionCardPresentation`），本文件的 `isUserActionCardConsumed` 回引其 `shouldDisableAfterCompletion`
  * + `buildActionCompletionKey`（单源）。
  */

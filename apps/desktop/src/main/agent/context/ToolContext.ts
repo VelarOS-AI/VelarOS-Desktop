@@ -3,19 +3,19 @@ import {
   type ChatContextRetrievalService,
   type ExecutionEventBus,
   isExecutionModeSelected,
-} from '@velaros/agent-runtime'
-import type { ComputerSidecarManager } from '@velaros/computer-runtime'
-import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros/core'
-import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
-import { AppError } from '@velaros/core/error'
-import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros/core/memory/memoryScope'
-import { getSpaceDescriptor } from '@velaros/core/spaces/spaceDescriptors'
+} from '@velaros-ai/agent-runtime'
+import type { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
+import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros-ai/core'
+import { getToolSpaceCategoriesByScope } from '@velaros-ai/core/constants/toolSpacePolicy'
+import { AppError } from '@velaros-ai/core/error'
+import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros-ai/core/memory/memoryScope'
+import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import {
   type ApprovalPort,
   defaultDenyApprovalPort,
   defaultUnsupportedInteractionPort,
   type InteractionPort,
-} from '@velaros/core/tool-contract'
+} from '@velaros-ai/core/tool-contract'
 import type {
   ActiveContextGovernanceOptions,
   ActiveContextListOptions,
@@ -29,11 +29,11 @@ import type {
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
   WorkspaceVerificationPlan,
-} from '@velaros/core/types'
-import type { ToolAvailabilityScope } from '@velaros/core/types'
-import type { KnowledgeSearchResult } from '@velaros/core/types'
-import type { KnowledgeDomain } from '@velaros/knowledge'
-import type { MemoryDomain } from '@velaros/memory'
+} from '@velaros-ai/core/types'
+import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
+import type { KnowledgeSearchResult } from '@velaros-ai/core/types'
+import type { KnowledgeDomain } from '@velaros-ai/knowledge'
+import type { MemoryDomain } from '@velaros-ai/memory'
 
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'

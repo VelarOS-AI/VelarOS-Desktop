@@ -314,7 +314,7 @@ export const zhCNMessages = {
       'tool-result-live-renderers': '可调用的实时工具渲染',
       'tool-result-summary-list': '工具结果分组列表',
       'top-bar-controls': '顶栏控件',
-      'ui-foundation-tokens': 'UI 设计令牌（@velaros/ui）',
+      'ui-foundation-tokens': 'UI 设计令牌（@velaros-ai/ui）',
       'velar-sail-mark': 'VelarSailMark',
       'workspace-git-commit-control': 'Git 分支与同步操作控件',
       'workspace-session-control': '工作区切换控件',
@@ -3477,7 +3477,7 @@ export const zhCNMessages = {
       get_session_edit_log: '变更日志',
       // 代码智能（CodeGraph）
       code_graph: '代码图谱',
-      // @velaros/workspace kernel tools
+      // @velaros-ai/workspace kernel tools
       ws_read: '读取文件',
       ws_file_stat: '文件信息',
       ws_search: '搜索',

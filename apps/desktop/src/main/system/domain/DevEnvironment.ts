@@ -1,4 +1,4 @@
-import { isEmpty, isPresent, toNullable, toOptional } from '@velaros/core'
+import { isEmpty, isPresent, toNullable, toOptional } from '@velaros-ai/core'
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskRecord,
@@ -11,7 +11,7 @@ import type {
   SystemProjectContextSummary,
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { LogStore } from '../storage/Logs'
 import type { ProcessMetrics } from '../storage/process/Metrics'

@@ -1,5 +1,5 @@
-import { isEmpty, stringifyPretty } from '@velaros/core'
-import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros/core/types'
+import { isEmpty, stringifyPretty } from '@velaros-ai/core'
+import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros-ai/core/types'
 
 import { WorkerThreadEditorPanel } from '@components/chat/conversation/worker-threads/WorkerThreadEditorPanel'
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'

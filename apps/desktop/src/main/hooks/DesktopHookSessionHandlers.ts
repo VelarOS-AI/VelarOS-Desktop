@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 
+import { isEmpty, toNullable, toOptional } from '@velaros-ai/core'
+import { resolveWorkspaceSpaceKind } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { AppError } from '@velaros-ai/core/error'
+import type { UserActionCardResult } from '@velaros-ai/core/types'
 import type { BrowserWindow } from 'electron'
 
-import { isEmpty, toNullable, toOptional } from '@velaros/core'
-import { resolveWorkspaceSpaceKind } from '@velaros/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import { AppError } from '@velaros/core/error'
-import type { UserActionCardResult } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { ChatService } from '../chat/Service'

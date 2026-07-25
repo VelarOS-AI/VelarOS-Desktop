@@ -48,7 +48,7 @@ import type {
   SystemWorkspaceRootAddOptions,
   SystemWorkspaceRootScope,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ConfigStore } from '../../config/Store'
 import type { ShellEnvService } from '../../storage/core/ShellEnv'

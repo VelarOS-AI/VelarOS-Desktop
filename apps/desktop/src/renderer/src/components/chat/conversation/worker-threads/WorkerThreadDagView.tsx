@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
+import { isEmpty } from '@velaros-ai/core'
+import { StyleUtils } from '@velaros-ai/ui'
 import type { ReactElement } from 'react'
-
-import { isEmpty } from '@velaros/core'
-import { StyleUtils } from '@velaros/ui'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'

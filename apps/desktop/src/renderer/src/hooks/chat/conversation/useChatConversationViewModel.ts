@@ -1,13 +1,12 @@
 import { type RefObject, useCallback, useMemo } from 'react'
-
-import type { ConversationView } from '@velaros/conversation-ui'
-import { isBlank, isEmpty,last, optionalWhen } from '@velaros/core'
+import type { ConversationView } from '@velaros-ai/conversation-ui'
+import { isBlank, isEmpty,last, optionalWhen } from '@velaros-ai/core'
 import type {
   AppLocale,
   ChatMessage,
   ChatProviderId,
   WorkspaceRootEntry,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'

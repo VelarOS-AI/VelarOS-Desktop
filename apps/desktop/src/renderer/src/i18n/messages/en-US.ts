@@ -324,7 +324,7 @@ export const enUSMessages = {
       'tool-result-live-renderers': 'Tool Result Live Renderers',
       'tool-result-summary-list': 'Tool Result Summary List',
       'top-bar-controls': 'Top Bar Controls',
-      'ui-foundation-tokens': 'UI design tokens (@velaros/ui)',
+      'ui-foundation-tokens': 'UI design tokens (@velaros-ai/ui)',
       'velar-sail-mark': 'VelarSailMark',
       'workspace-git-commit-control': 'Workspace Git Commit Control',
       'workspace-session-control': 'Workspace Session Control',
@@ -3654,7 +3654,7 @@ export const enUSMessages = {
       get_session_edit_log: 'Edit log',
       // Code intelligence (CodeGraph)
       code_graph: 'Code graph',
-      // @velaros/workspace kernel tools
+      // @velaros-ai/workspace kernel tools
       ws_read: 'Read file',
       ws_file_stat: 'File info',
       ws_search: 'Search',
@@ -3901,7 +3901,7 @@ export const enUSMessages = {
       // Code intelligence (CodeGraph) descriptions
       code_graph:
         'Access CodeGraph index status, symbol search, graph relationships, impact analysis, and architecture maps through one action-based tool.',
-      // @velaros/workspace kernel tool descriptions
+      // @velaros-ai/workspace kernel tool descriptions
       ws_read: 'Read file content with a snapshot revision and optional line range.',
       ws_file_stat:
         'Return lightweight file metadata such as size, line count, revision, and truncation hints before reading content.',

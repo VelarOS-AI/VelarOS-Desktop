@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
-import { useChatToolRenderCapabilities } from '@velaros/conversation-ui'
-import { isEmpty, isPresent,Log, toNullable } from '@velaros/core'
-import { AppError } from '@velaros/core/error'
-import { Result } from '@velaros/core/result'
-import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
+import { useChatToolRenderCapabilities } from '@velaros-ai/conversation-ui'
+import { isEmpty, isPresent,Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
+import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros-ai/core/types'
 
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
