@@ -20,7 +20,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.13
-      - run: bun install --lockfile-only
+      - name: Rebuild lockfile from published packages
+        run: |
+          rm bun.lock
+          bun install --lockfile-only
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Commit refreshed lockfile

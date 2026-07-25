@@ -125,7 +125,7 @@
     "@velaros-ai/office-tools": "^0.1.0",
     "@velaros-ai/system-tools": "^0.1.0",
     "@velaros-ai/ui": "^0.1.0",
-    "@velaros-ai/workspace": "^0.1.0",
+    "@velaros-ai/workspace": "^1.0.0",
     "ahooks": "^3.9.7",
     "ai": "^6.0.168",
     "better-sqlite3": "^12.9.0",
