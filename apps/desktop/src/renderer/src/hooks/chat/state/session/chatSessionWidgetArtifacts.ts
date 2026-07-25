@@ -5,8 +5,7 @@ import type {
   ChatSessionWidgetArtifactVersion,
   ToolCallBlock,
 } from '@velaros-ai/core/types'
-
-import { normalizeHtmlArtifactSource } from '@velaros/html-artifacts/sandbox'
+import { normalizeHtmlArtifactSource } from '@velaros-ai/html-artifacts/sandbox'
 
 const WidgetArtifactVersionId = 'v1'
 const WidgetArtifactTitleFallback = 'Widget'

@@ -6,7 +6,7 @@
 ## 仓库边界与维护流（2026-07-19）
 
 可复用机制的权威来源已迁到公开仓库
-[`Error-Zhang/VelarOS-HTML-Artifacts`](https://github.com/Error-Zhang/VelarOS-HTML-Artifacts)：
+[`VelarOS-AI/VelarOS-HTML-Artifacts`](https://github.com/VelarOS-AI/VelarOS-HTML-Artifacts)：
 流式协议、补丁模型、沙箱文档、尺寸收敛、安全 URL 与 iframe bridge 都在公开包。Desktop 只
 保留系统 skill、prompt feature、会话状态、Electron 接线、品牌 token 和产品 UI。
 

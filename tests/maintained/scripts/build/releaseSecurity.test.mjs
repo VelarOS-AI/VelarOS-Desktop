@@ -79,11 +79,11 @@ test('rejects internal ESM workspaces externalized from the main-process bundle'
   await assert.doesNotReject(assertNoExternalizedVelarosPackages(safeRoot))
 
   const brokenRoot = await fixture({
-    'index.js': 'const artifacts=require("@velaros/html-artifacts")',
+    'index.js': 'const artifacts=require("@velaros-ai/html-artifacts")',
   })
   await assert.rejects(
     assertNoExternalizedVelarosPackages(brokenRoot),
-    /@velaros\/html-artifacts/u
+    /@velaros-ai\/html-artifacts/u
   )
 })
 

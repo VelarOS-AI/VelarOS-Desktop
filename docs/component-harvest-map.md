@@ -245,7 +245,7 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   `useIntersectionObserver` 零耦合叶子**复制**入包（宿主副本随壳退场）。`@shared/constants/toolRendering` 的
   render-kind 派生随迁为 `tool-render/toolRenderToolNames.ts`（从 `@velaros-ai/core` 元数据目录派生单源）。
 - **双折叠卡机制原样随包不合并**（backlog 保留）。
-- **widget renderer 留宿主**（heavy 耦合 htmlPreview 4 件 + `@velaros/html-artifacts` + 共享 htmlPreview CSS，
+- **widget renderer 留宿主**（heavy 耦合 htmlPreview 4 件 + `@velaros-ai/html-artifacts` + 共享 htmlPreview CSS，
   非类型层手术）：本体 + registration 留 desktop 参考壳，经 `runtime/conversation/desktopToolRenderRegistrations.ts`
   于启动向包内 `ToolRenderRegistry` 单例追加注册（registerRegistration 公共 API 即宿主扩展面）。
   `fileChange/batchEditRenderModel.ts` 是 dir 内孤儿（仅宿主 `useBatchEditPreviews` 消费 + 带 FileChangeSummaryList
@@ -327,14 +327,14 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   electron-vite build 绿。纪律：全程零 git stage（文件移动用 fs mv/cp）,禁 arch-guard run。
 - **pass-2 artifacts 接缝确认**：artifacts 原子=HtmlArtifactBlock/HtmlArtifactSourceCode + htmlArtifactCodeTokenizer/
   Presentation;硬依赖 `@components/htmlPreview/*`（5 件,即 片-1 挡住 widget renderer 的同一簇——迁它顺带解 widget
-  backlog）+ `@velaros/html-artifacts`(npm) + `@utils/dom/download.utils` + scrollBehavior（已在 react-hooks/）+
+  backlog）+ `@velaros-ai/html-artifacts`(npm) + `@utils/dom/download.utils` + scrollBehavior（已在 react-hooks/）+
   i18n seam;消费者=MessageContentBlock(pass-3)/useMessageMarkdownComponents。
 
 ## 实况修正（2026-07-24，renderer 收官五段·pass-2：artifacts 原子 + widget 闭环）
 
 - **入包**：`artifacts/`（HtmlArtifactBlock/HtmlArtifactSourceCode/htmlArtifactCodeTokenizer/Presentation）+
   `html-preview/` 六件簇（htmlPreviewDocument/Constants/Toolbar/FullscreenLayer/Frame/DesignCss + 3 CSS,含 2 个
-  `?raw` 沙箱设计 CSS）+ `tool-render/widget/`（WidgetToolRender/Shell/widgetArgs/Constants）。`@velaros/html-artifacts`
+  `?raw` 沙箱设计 CSS）+ `tool-render/widget/`（WidgetToolRender/Shell/widgetArgs/Constants）。`@velaros-ai/html-artifacts`
   加包依赖（github 钉版）;download.utils 复制入 html-preview/（5 消费者非单一）;useIntersectionObserver 归并到
   react-hooks/（单源,repoint richOutput）;i18n 走 seam。
 - **widget 渲染器闭环（片 1 欠账）**：htmlPreview/artifacts 入包后 widget 依赖尽在包内,widget 迁入 tool-render/widget/,
@@ -346,7 +346,7 @@ ui-product 1（ChatInteractionNotice）+ conversation-ui 6 纯原子（cards / a
   useWidgetPromptBridge 指 `.../html-preview/*`。
 - **publishable-package-boundaries 门（dist 级检查暴露的连锁）**：新增两 export 需真 dist——重建 conversation-ui dist
   时撞 `@velaros-ai/ui` dist 陈旧（ChatInteractionNotice 未构建,片 1.5 潜伏)与 `@velaros-ai/core` dist 陈旧
-  （spaceDescriptors,空间实例 WIP);刷新 gitignored dist 后 conversation-ui dist 成。检查另抓 `@velaros/html-artifacts`
+  （spaceDescriptors,空间实例 WIP);刷新 gitignored dist 后 conversation-ui dist 成。检查另抓 `@velaros-ai/html-artifacts`
   为外部 github 包无 workspace 契约——按既有 `@velaros/arch-guard` 先例加入 arch-guard `EXTERNALIZED_PUBLIC_PACKAGE_NAMES`
   白名单 + 泛化外部化钉版正则（arch-guard 专用正则保留);README 补两 export 文档。**必要的检查维护,非 my-domain
   越界**（同片 1 renderer-registries）。

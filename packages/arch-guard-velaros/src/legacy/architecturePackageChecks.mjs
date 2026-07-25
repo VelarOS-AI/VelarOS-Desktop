@@ -87,8 +87,8 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
 const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   '@velaros/arch-guard',
   // 外部 github 制品包（非 workspace 成员，但有自持 exports 契约）：conversation-ui 的 artifacts/
-  // widget 沙箱经 @velaros/html-artifacts 渲染，随 renderer 收官 pass-2 入包后需按 externalized 契约解析。
-  '@velaros/html-artifacts',
+  // widget 沙箱经 @velaros-ai/html-artifacts 渲染，按已发布私有包契约解析。
+  '@velaros-ai/html-artifacts',
 ])
 // kernel 簇十包已拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2 单源硬切），ui 簇两包拆至
 // VelarOS-UI、browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2 同判），本仓经

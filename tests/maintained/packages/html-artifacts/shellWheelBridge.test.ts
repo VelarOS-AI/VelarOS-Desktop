@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import {
   buildHtmlArtifactShellDocument,
   HTML_ARTIFACT_WHEEL_MESSAGE_TYPE,
-} from '@velaros/html-artifacts/sandbox'
+} from '@velaros-ai/html-artifacts/sandbox'
 
 interface FakeWheelEvent {
   cancelable: boolean
