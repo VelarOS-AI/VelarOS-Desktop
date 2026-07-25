@@ -341,6 +341,8 @@ input_fingerprint = "f2:" + hex( SHA256( UTF8( canonical({
 
 无密钥合法：输入全部为内部随机 id 与枚举，无明文语义面。`pipelineVersion` 纳入指纹：管线语义变更后旧指纹自然失效，防"同输入不同管线"的假幂等。
 
+**证明义务兑现（WS3-S4）**：`IdentityKeys.ts` 是 §4 / §5 / §6.4 的单源实现；`EvidenceIngest.ts` 在密文先落盘后以单 SQLite 事务分配连续 `ingest_sequence`、登记 blob 并写 Evidence，workspace 路径先经 `realpath` 收敛；`DreamRuns.ts` 与 `TreeStore.ts` 将 run `committed`、frontier 与树版本 CAS 放入同一事务，并为零候选批提供不伪造空 diff 的原子 no-op 提交。`ingest-dream-v2-probe.ts` 覆盖 I1–I6、可逆态再采集、fingerprint 重试、事务点 CAS 回滚、孤儿 run/blob 恢复与密文按需解封共 **65 条断言**，由 `check:memory-storage` 编入根门禁。
+
 ## §7 五物理根布局命名 + keyring 代际文件骨架（#6，终稿）
 
 ### §7.1 目录与文件命名（冻结）

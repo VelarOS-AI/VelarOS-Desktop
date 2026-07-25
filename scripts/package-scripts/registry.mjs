@@ -301,7 +301,8 @@ const ROOT_SCRIPT_METADATA = {
   'check:memory-storage': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '记忆树 v2 存储证明门：物理根、authority 与 diff/snapshot/base/checkpoint 全链探针。',
+    summary:
+      '记忆树 v2 存储证明门：物理根、authority、树版本及 Evidence/Dream CAS 全链探针。',
   },
   'check:memory-authority': {
     category: CATEGORY_LABELS.quality,

@@ -84,6 +84,29 @@ export class MemoryBlobStoreV2 {
     fsyncDirectoryV2(dirname(blobPath))
   }
 
+  /** 仅供 package-owned orphan recovery / 诊断使用；返回经过形态校验的物理 blob id。 */
+  public listBlobIds(): readonly string[] {
+    if (!existsSync(this.blobsDir)) return []
+    const ids: string[] = []
+    for (const shard of readdirSync(this.blobsDir, { withFileTypes: true })) {
+      if (!shard.isDirectory() || !/^[0-9a-f]{2}$/.test(shard.name)) continue
+      const shardDir = join(this.blobsDir, shard.name)
+      for (const entry of readdirSync(shardDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.blob')) continue
+        const blobId = entry.name.slice(0, -'.blob'.length)
+        assertMemoryBlobIdV2(blobId)
+        if (blobId.slice(0, 2) !== shard.name) {
+          throw new AppError('INVARIANT', 'blob 文件所在分片与 blob_id 不一致。', undefined, {
+            blobId,
+            shard: shard.name,
+          })
+        }
+        ids.push(blobId)
+      }
+    }
+    return ids.sort()
+  }
+
   /** 清理崩溃残留（分片目录内的 *.tmp），返回清理数量。 */
   public cleanupResidue(): number {
     let removed = removeStaleTempFilesV2(this.blobsDir)

@@ -88,6 +88,18 @@ export interface CommitMemoryTreeVersionInputV2 {
   readonly frontierEvidenceSequence: number
   readonly createdByRunId: string
   readonly createdAt?: number
+  readonly dreamRunCommit?: MemoryDreamRunCommitV2
+}
+
+export interface MemoryDreamRunCommitV2 {
+  readonly runId: string
+  readonly inputFingerprint: string
+  readonly frontierBefore: number
+  readonly tokenUsage: number
+  readonly candidateCount: number
+  readonly acceptedCount: number
+  readonly rejectedCount: number
+  readonly finishedAt?: number
 }
 
 export interface CommitMemoryTreeVersionResultV2 {
@@ -95,6 +107,13 @@ export interface CommitMemoryTreeVersionResultV2 {
   readonly treeHash: string
   readonly eventHash: string
   readonly projectionPersisted: boolean
+}
+
+export interface CommitMemoryDreamNoopInputV2 {
+  readonly expectedTreeVersion: number
+  readonly frontierEvidenceSequence: number
+  readonly dreamRunCommit: MemoryDreamRunCommitV2
+  readonly committedAt?: number
 }
 
 export interface CompactMemoryTreeHeadInputV2 {
@@ -235,6 +254,10 @@ export class MemoryTreeStoreV2 {
     assertNonEmptyV2(input.globalMainlineNodeId, 'globalMainlineNodeId')
     assertNonEmptyV2(input.createdByRunId, 'createdByRunId')
     assertNonNegativeIntegerV2(input.frontierEvidenceSequence, 'frontierEvidenceSequence')
+    assertFrontierAdvanceIsValidV2(this.authority.database, input.frontierEvidenceSequence)
+    if (input.dreamRunCommit) {
+      validateDreamRunCommitV2(input.dreamRunCommit, input.createdByRunId)
+    }
     if (input.identityChange) validateIdentityChangeV2(input.identityChange)
     if (input.identityChange && input.identityChange.epochId !== input.activeIdentityEpochId) {
       throw new AppError('VALIDATION', 'identityChange epochId 必须与 activeIdentityEpochId 一致。')
@@ -331,6 +354,16 @@ export class MemoryTreeStoreV2 {
           input.createdByRunId,
           createdAt
         )
+      if (input.dreamRunCommit) {
+        commitDreamRunRowV2(
+          this.authority.database,
+          input.dreamRunCommit,
+          input.expectedBaseVersion,
+          version,
+          input.frontierEvidenceSequence,
+          createdAt
+        )
+      }
     })
     commit()
 
@@ -352,6 +385,49 @@ export class MemoryTreeStoreV2 {
       eventHash,
       projectionPersisted,
     }
+  }
+
+  /**
+   * 一批 Evidence 被完整考虑但没有产生树事件时，树 head 保持不变；frontier 与 run
+   * 仍在同一事务推进。这个动词是 I1 对“零候选/全拒绝”批次的显式落点。
+   */
+  public commitDreamNoop(input: CommitMemoryDreamNoopInputV2): void {
+    if (input.expectedTreeVersion !== this.currentVersion) {
+      throw new AppError('CONFLICT', 'Dream no-op 树版本 CAS 失败。', undefined, {
+        expectedTreeVersion: input.expectedTreeVersion,
+        currentVersion: this.currentVersion,
+      })
+    }
+    assertNonNegativeIntegerV2(input.frontierEvidenceSequence, 'frontierEvidenceSequence')
+    assertFrontierAdvanceIsValidV2(this.authority.database, input.frontierEvidenceSequence)
+    validateDreamRunCommitV2(input.dreamRunCommit, input.dreamRunCommit.runId)
+    const committedAt = input.committedAt ?? Date.now()
+    assertNonNegativeIntegerV2(committedAt, 'committedAt')
+    const commit = this.authority.database.transaction(() => {
+      const treeVersion = readMemoryMetaV2(this.authority.database, 'tree_version')
+      if (treeVersion !== input.expectedTreeVersion) {
+        throw new AppError('CONFLICT', 'Dream no-op 在事务提交点树版本 CAS 失败。')
+      }
+      const frontier = this.authority.database
+        .prepare(
+          `UPDATE memory_meta
+           SET integer_value = MAX(integer_value, ?), updated_at = ?
+           WHERE key = 'dream_frontier'`
+        )
+        .run(input.frontierEvidenceSequence, committedAt)
+      if (frontier.changes !== 1) {
+        throw new AppError('INVARIANT', 'dream_frontier meta 缺失。')
+      }
+      commitDreamRunRowV2(
+        this.authority.database,
+        input.dreamRunCommit,
+        input.expectedTreeVersion,
+        input.expectedTreeVersion,
+        input.frontierEvidenceSequence,
+        committedAt
+      )
+    })
+    commit()
   }
 
   /**
@@ -791,5 +867,100 @@ function assertNonEmptyV2(value: string, field: string): void {
 function assertNonNegativeIntegerV2(value: number, field: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new AppError('VALIDATION', `${field} 必须是非负安全整数。`)
+  }
+}
+
+function assertFrontierAdvanceIsValidV2(
+  database: SQLiteDatabase,
+  frontierEvidenceSequence: number
+): void {
+  const current = readMemoryMetaV2(database, 'dream_frontier')
+  const ingested = readMemoryMetaV2(database, 'evidence_ingest_sequence')
+  if (frontierEvidenceSequence < current || frontierEvidenceSequence > ingested) {
+    throw new AppError(
+      'VALIDATION',
+      'frontier 必须只进不退且不得越过已采集 Evidence。',
+      undefined,
+      { current, requested: frontierEvidenceSequence, ingested }
+    )
+  }
+}
+
+function readMemoryMetaV2(database: SQLiteDatabase, key: string): number {
+  const row = database
+    .prepare(`SELECT integer_value FROM memory_meta WHERE key = ?`)
+    .get(key) as { integer_value: number } | undefined
+  if (!row) throw new AppError('INVARIANT', `memory_meta 缺少 ${key}。`)
+  return row.integer_value
+}
+
+function validateDreamRunCommitV2(
+  commit: MemoryDreamRunCommitV2,
+  createdByRunId: string
+): void {
+  assertNonEmptyV2(commit.runId, 'dreamRunCommit.runId')
+  if (commit.runId !== createdByRunId) {
+    throw new AppError('VALIDATION', 'Dream run id 必须与 tree createdByRunId 一致。')
+  }
+  if (!/^f2:[0-9a-f]{64}$/.test(commit.inputFingerprint)) {
+    throw new AppError('VALIDATION', 'Dream input fingerprint 形态非法。')
+  }
+  assertNonNegativeIntegerV2(commit.frontierBefore, 'dreamRunCommit.frontierBefore')
+  assertNonNegativeIntegerV2(commit.tokenUsage, 'dreamRunCommit.tokenUsage')
+  assertNonNegativeIntegerV2(commit.candidateCount, 'dreamRunCommit.candidateCount')
+  assertNonNegativeIntegerV2(commit.acceptedCount, 'dreamRunCommit.acceptedCount')
+  assertNonNegativeIntegerV2(commit.rejectedCount, 'dreamRunCommit.rejectedCount')
+  if (commit.acceptedCount + commit.rejectedCount !== commit.candidateCount) {
+    throw new AppError('VALIDATION', 'Dream 候选接受/拒绝计数与总数不一致。')
+  }
+  if (commit.finishedAt !== undefined) {
+    assertNonNegativeIntegerV2(commit.finishedAt, 'dreamRunCommit.finishedAt')
+  }
+}
+
+function commitDreamRunRowV2(
+  database: SQLiteDatabase,
+  commit: MemoryDreamRunCommitV2,
+  treeVersionBefore: number,
+  treeVersionAfter: number,
+  frontierAfter: number,
+  defaultFinishedAt: number
+): void {
+  const result = database
+    .prepare(
+      `UPDATE memory_dream_runs
+       SET state = 'committed',
+           frontier_after = ?,
+           token_usage = ?,
+           candidate_count = ?,
+           accepted_count = ?,
+           rejected_count = ?,
+           tree_version_after = ?,
+           finished_at = ?
+       WHERE id = ?
+         AND state = 'validating'
+         AND input_fingerprint = ?
+         AND frontier_before = ?
+         AND tree_version_before = ?`
+    )
+    .run(
+      frontierAfter,
+      commit.tokenUsage,
+      commit.candidateCount,
+      commit.acceptedCount,
+      commit.rejectedCount,
+      treeVersionAfter,
+      commit.finishedAt ?? defaultFinishedAt,
+      commit.runId,
+      commit.inputFingerprint,
+      commit.frontierBefore,
+      treeVersionBefore
+    )
+  if (result.changes !== 1) {
+    throw new AppError('CONFLICT', 'Dream run 提交 CAS 失败。', undefined, {
+      runId: commit.runId,
+      treeVersionBefore,
+      frontierBefore: commit.frontierBefore,
+    })
   }
 }
