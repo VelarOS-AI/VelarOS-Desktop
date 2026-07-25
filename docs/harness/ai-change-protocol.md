@@ -2,8 +2,8 @@
 
 ## 边界速查
 
-> 包位置提醒：下表 `packages/core/**`、`packages/agent-runtime/**`、`packages/model-runtime/**`、
-> `packages/*-tools/**`、`packages/workspace*` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；
+> 包位置提醒：Core 与 Agent 位于 `../VelarOS-Kernel`；Model 位于 `../VelarOS-Model`；
+> Workspace 与设备工具位于 `../VelarOS-Capabilities`；
 > `packages/browser-runtime/**` 已迁出至 browser 仓 `../VelarOS-Browser/packages/browser-runtime`；
 > Memory / Knowledge / Adapter 已迁出至 `../VelarOS-Memory/packages/<pkg>`。
 

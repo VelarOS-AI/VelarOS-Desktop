@@ -17,6 +17,25 @@ env:
   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+
+      - name: Resolve published package lockfile
+        run: bun install --lockfile-only
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolved-bun-lock
+          path: bun.lock
+          if-no-files-found: error
+
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 30

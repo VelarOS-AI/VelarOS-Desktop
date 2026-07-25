@@ -6,7 +6,11 @@
 
 重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）和可独立安装、host 无关的 `packages/**` 簇。九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros-ai/agent-runtime`（agent loop、执行三件套、派发、tool-library），主进程 `apps/desktop/src/main/**` 降为宿主装配壳。
 
-> **包位置提醒**：拆仓单源硬切后，kernel 簇位于 sibling 仓 `../VelarOS-Kernel/packages/<pkg>`，browser 簇位于 `../VelarOS-Browser/packages/<pkg>`，UI 簇位于 `../VelarOS-UI/packages/<pkg>`，Memory / Knowledge / Adapter 位于 `../VelarOS-Memory/packages/<pkg>`，Workbench 位于 `../VelarOS-Workbench`。下文以 `packages/<pkg>` 描述的外部产品路径均指相应 sibling 仓内部结构；本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
+> **包位置提醒**：Core、Agent 与 Kernel 四包位于 `../VelarOS-Kernel/packages/<pkg>`；Workspace、
+> Computer、System、Office、CLI 位于 `../VelarOS-Capabilities/packages/<pkg>`；Model 位于
+> `../VelarOS-Model/packages/model-runtime`。Browser、UI、Memory、Workbench 分别位于对应的
+> sibling 仓。本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。
+> 详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ```text
 renderer -> preload -> feature IPC -> feature service/runtime -> packages（kernel/memory/browser）/ main domain -> storage
@@ -33,11 +37,13 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `apps/desktop/src/main/security/`                                  | `RendererIpcAdmission.ts`、`RendererPermissionRequestGateway.ts` | renderer IPC 权限准入、defaultSession permission request 单一派发入口                            | agent tool 权限策略、browser pending permission 交互 |
 | `packages/agent-runtime/`（kernel 仓）                             | `src/index.ts`                                                   | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool execution policy | Electron / main service                              |
 | `packages/kernel-protocol/`（kernel 仓）                           | `src/index.ts`                                                   | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                            | 实现、Electron、记忆表形状                           |
-| `packages/model-runtime/`（kernel 仓）                             | `src/index.ts`                                                   | 模型解析、provider adapter、请求路由与 embedding factory                                         | prompt / tool schema                                 |
+| `packages/model-runtime/`（model 仓）                              | `src/index.ts`                                                   | 模型解析、provider adapter、请求路由与 embedding factory                                         | prompt / tool schema                                 |
+| `packages/workspace/` / `packages/workspace-agent-tools/`（capabilities 仓） | `src/index.ts` | Workspace 事务内核，以及到 Agent 的可选工具适配 | Electron / Desktop 状态 |
+| `packages/computer-*` / `packages/system-tools` / `packages/office-tools`（capabilities 仓） | `src/index.ts` | 可注入的设备、系统与 Office 能力 | Agent loop / 产品状态 |
 | `apps/desktop/src/main/tools/`                                     | `ToolCollections.ts`、`ToolRegistry.ts`                          | 工具注册、分类、AI SDK 转换、collection 装配壳                                                   | generic 工具实体（已入包）、长期业务状态             |
 | `packages/browser-tools`（browser 仓）                             | `src/Collection.ts`                                              | browser 工具集合                                                                                 | browser session 实现                                 |
 | `packages/browser-runtime` / `packages/browser-core`（browser 仓） | `src/ElectronBrowserRuntime.ts` / `src/CdpBrowserRuntime.ts`     | 内嵌 WebView / 外部 CDP browser session、脚本构建、artifact 管理（host 无关半壁在 browser-core） | LLM 工具 schema、renderer IPC 权限准入               |
-| `packages/agent-runtime/src/tool-library/workspace`（kernel 仓）   | `Collection` 导出                                                | workspace inspect/edit/execute/refactor 工具实体                                                 | workspace root/session 状态                          |
+| `packages/workspace-agent-tools/`（capabilities 仓）              | `src/index.ts`                                                   | workspace inspect/edit/execute/refactor 的可选 Agent 工具适配                                    | workspace root/session 状态                          |
 | `packages/memory` / `packages/knowledge` / `packages/memory-adapter-kernel`（memory 仓） | `src/index.ts` | 长期记忆、工作区知识与 kernel 接线三个独立产品域 | Electron IPC、Desktop main 深路径 |
 | `apps/desktop/src/main/workspace/`                                 | `Runtime.ts`、`domain/Service.ts`                                | workspace root、kernel、文件/git/命令域能力                                                      | agent prompt                                         |
 | `apps/desktop/src/main/system/`                                    | `Runtime.ts`、`domain/Service.ts`                                | 系统概览、项目发现、Git/Browser/System façade                                                    | 工具 schema                                          |
