@@ -59,18 +59,42 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // workspace preflight 已随 kernel 簇拆至 sibling 仓 VelarOS-Kernel(2026-07-24 K2),该仓自持门禁。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && bun run arch-guard run --changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
-  ['check:architecture', 'bun run arch-guard run'],
-  ['check:architecture:changed', 'bun run arch-guard run --changed'],
-  ['check:architecture:verify', 'bun run arch-guard verify'],
-  ['check:architecture:list', 'bun run arch-guard list'],
-  ['check:architecture:explain', 'bun run arch-guard explain'],
-  ['check:architecture:fix', 'bun run arch-guard run --fix --log-level info'],
-  ['check:architecture:changed:fix', 'bun run arch-guard run --changed --fix --log-level info'],
-  ['check:architecture:baseline', 'bun run arch-guard baseline update'],
+  [
+    'check:architecture',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run',
+  ],
+  [
+    'check:architecture:changed',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed',
+  ],
+  [
+    'check:architecture:verify',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard verify',
+  ],
+  [
+    'check:architecture:list',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard list',
+  ],
+  [
+    'check:architecture:explain',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard explain',
+  ],
+  [
+    'check:architecture:fix',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --log-level info',
+  ],
+  [
+    'check:architecture:changed:fix',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --fix --log-level info',
+  ],
+  [
+    'check:architecture:baseline',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard baseline update',
+  ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   // Memory 已拆至 sibling 仓；Desktop 根门调用其自持探针，不保留第二份脚本/源码。
