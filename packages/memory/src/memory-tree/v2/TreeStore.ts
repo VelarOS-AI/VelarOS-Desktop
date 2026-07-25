@@ -91,10 +91,13 @@ export interface CommitMemoryTreeVersionInputV2 {
   readonly dreamRunCommit?: MemoryDreamRunCommitV2
   /** package-owned 参与者；在 tree CAS 后、snapshot/diff 前运行，抛错即整事务回滚。 */
   readonly authorityCommit?: MemoryTreeAuthorityCommitParticipantV2
+  /** Erasure 第一段专用：即使没有投影节点命中，也推进事件版本使并发 Dream CAS 失效。 */
+  readonly erasureCommit?: boolean
 }
 
 export interface MemoryTreeAuthorityCommitParticipantV2 {
   apply(): void
+  applyAfterSnapshot?(): void
 }
 
 export interface MemoryDreamRunCommitV2 {
@@ -247,6 +250,15 @@ export class MemoryTreeStoreV2 {
     return this.projectionIndex.inspect(this.currentVersion, this.currentReplay)
   }
 
+  public rebuildProjection(): number | null {
+    if (this.currentVersion < 1) return null
+    return this.projectionIndex.persist(
+      this.currentVersion,
+      this.currentReplay,
+      this.checkpoints
+    )
+  }
+
   public commitVersion(input: CommitMemoryTreeVersionInputV2): CommitMemoryTreeVersionResultV2 {
     if (input.expectedBaseVersion !== this.currentVersion) {
       throw new AppError('CONFLICT', '树版本 CAS 失败：提交基线已过期。', undefined, {
@@ -254,8 +266,25 @@ export class MemoryTreeStoreV2 {
         currentVersion: this.currentVersion,
       })
     }
-    if (input.ops.length === 0 && !input.identityChange) {
+    if (input.ops.length === 0 && !input.identityChange && !input.erasureCommit) {
       throw new AppError('VALIDATION', '空树变更不得创建新版本。')
+    }
+    if (
+      input.erasureCommit &&
+      input.ops.some(
+        (op) =>
+          op.type !== 'redact' &&
+          !(
+            op.type === 'add' &&
+            op.after.every(
+              (node) =>
+                (node.namespace === 'identity' && node.nodeType === 'mainline') ||
+                (node.namespace === 'root' && node.nodeType === 'root')
+            )
+          )
+      )
+    ) {
+      throw new AppError('VALIDATION', 'Erasure 版本只允许 redact 与中性身份主线 add。')
     }
     assertNonEmptyV2(input.activeIdentityEpochId, 'activeIdentityEpochId')
     assertNonEmptyV2(input.globalMainlineNodeId, 'globalMainlineNodeId')
@@ -344,6 +373,7 @@ export class MemoryTreeStoreV2 {
           diffSummaryJson,
           createdAt
         )
+      input.authorityCommit?.applyAfterSnapshot?.()
       this.authority.database
         .prepare(
           `INSERT INTO memory_tree_diffs(

@@ -80,7 +80,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   // WS3-S1 五物理根、严格 keyring、信封加密与换代崩溃恢复的 136 断言证明门。
   [
     'check:memory-storage',
-    'bun run --cwd packages/memory probe:storage-v2 && bun run --cwd packages/memory probe:authority-v2 && bun run --cwd packages/memory probe:tree-store-v2 && bun run --cwd packages/memory probe:ingest-dream-v2 && bun run --cwd packages/memory probe:meaning-curation-v2',
+    'bun run --cwd packages/memory probe:storage-v2 && bun run --cwd packages/memory probe:authority-v2 && bun run --cwd packages/memory probe:tree-store-v2 && bun run --cwd packages/memory probe:ingest-dream-v2 && bun run --cwd packages/memory probe:meaning-curation-v2 && bun run --cwd packages/memory probe:erasure-saga-v2',
   ],
   // WS3-S2 独立 authority schema/open/migrate、明文零落盘与盲索引查询边界证明门。
   ['check:memory-authority', 'bun run --cwd packages/memory probe:authority-v2'],

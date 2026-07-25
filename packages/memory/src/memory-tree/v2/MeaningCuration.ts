@@ -289,6 +289,12 @@ export class MemoryMeaningCurationServiceV2 {
         input.runId,
         {
           format: 'velaros.memory.candidate-ledger.v2',
+          readSet: [
+            ...new Set([
+              ...input.proposal.candidates.flatMap((candidate) => candidate.evidenceIds),
+              ...(input.proposal.identity?.evidenceIds ?? []),
+            ]),
+          ].sort(),
           decisions: accepted.decisions,
         },
         stats

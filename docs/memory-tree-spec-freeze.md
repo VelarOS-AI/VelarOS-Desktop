@@ -345,6 +345,8 @@ input_fingerprint = "f2:" + hex( SHA256( UTF8( canonical({
 
 **证明义务兑现（WS3-S5）**：authority migration 2 追加 `memory_concept_evidence` / `memory_episode_evidence`，补齐 Concept、Episode、Claim、Relation 四类意义对象的 Evidence 谱系；`MeaningCuration.ts` 不接受模型提供的存储 id，而是重算稳定键、盲索引、信任上限、密文正文与树投影。仅由 `external_content` 支撑的用户画像候选机械拒绝，普通 Claim 封顶为 `inferred / 0.4`，敏感 Claim 必须有 `user_stated` 或 `system_observed` 支撑。意义对象、Identity Epoch、projection diff、frontier 与 run 状态通过 tree authority participant 同事务发布。`meaning-curation-v2-probe.ts` 以 **43 条断言**覆盖信任降级、谱系闭合、稳定键强化收敛、正文零落库、重开重放与 CAS 零半提交；authority 探针另覆盖 v1→v2 追加迁移。
 
+**证明义务兑现（WS3-S6）**：`ErasureSaga.ts` 以 canonical closure digest 锁定确认范围。第一段把单调 `privacy_generation`、normalized deny targets、Evidence/意义对象墓碑、只含 redact（必要时附中性 Identity 替代）的新树版本放入同一事务；被删除内容支撑当前 Identity 时，同版本结束旧 epoch、清空其正文并建立不含用户内容的中性主线，避免 active mainline 悬空。第二段幂等销毁 closure 内全部 per-blob DEK 与物理密文，重建/验证加密 projection generation 后才把 saga 标为 `verified`；Candidate Ledger 通过结构化 `readSet` 同样进入闭包。`erasure-saga-v2-probe.ts` 以 **73 条断言**覆盖即时 deny、墓碑与版本同事务、Identity 替代、候选账本闭包、crypto-shred、targets 退役后的基表兜底、幂等恢复，以及 Evidence 尚未投影时的空树擦除。
+
 ## §7 五物理根布局命名 + keyring 代际文件骨架（#6，终稿）
 
 ### §7.1 目录与文件命名（冻结）
