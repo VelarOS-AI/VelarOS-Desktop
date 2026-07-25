@@ -223,7 +223,6 @@ export {
   architectureChecks,
   browserCompositionBoundary,
   centralizedRuntimeConfig,
-  kernelClusterBoundary,
   memoryProductBoundary,
   modelProviderBindings,
   rendererStyles,

@@ -73,6 +73,11 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'workspace',
 ])
 const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
+const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
+  // WS3-S1 的 keyring 代际协议需要 file fsync + rename + parent-dir fsync，并在每一步注入
+  // 崩溃；通用 FilePersistence 只保证可见性原子，不提供持久性顺序与步骤钩子，不能替代。
+  resolve(ROOT_DIR, 'packages/memory/src/memory-tree/v2/storage/AtomicFile.ts'),
+])
 // 私有架构插件不能反向依赖 @velaros/core，因此维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
 const PORTABLE_LIBRARY_PACKAGE_DIRS = [
@@ -410,6 +415,7 @@ function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
 
 function checkFilePersistenceGuardrails(file, source, report) {
   if (isTestSourceFile(file) || file === FILE_PERSISTENCE_HELPER_FILE) return
+  if (FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES.has(file)) return
   if (PORTABLE_LIBRARY_PACKAGE_DIRS.some((dir) => isInsideDirectory(file, dir))) return
 
   const sourceText = stripCodeComments(source)
