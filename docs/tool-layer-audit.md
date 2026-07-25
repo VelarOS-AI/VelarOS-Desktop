@@ -1,7 +1,7 @@
 # 工具层综合审计报告
 
 > 审计日期：2026-06-11
-> 审计范围：所有工具集合（packages/* 与 src/main/tools/*）、工具描述（提示词）、注册/分发架构（ToolRegistry / ContextOS 工具空间 / SessionToolAllocator）、token 成本、稳定性。
+> 审计范围：所有工具集合（packages/* 与 apps/desktop/src/main/tools/*）、工具描述（提示词）、注册/分发架构（ToolRegistry / ContextOS 工具空间 / SessionToolAllocator）、token 成本、稳定性。
 > 基线说明：基于当前**未提交的工作树**（system-tools 包已部分重构为 primitive + kernel 形态，`Primitive.tool.ts` 与 `kernel/LocalSystemKernel.ts` 为新增未跟踪文件）。
 > 用途：交给执行者按优先级修复。每条问题附文件位置与建议动作。
 
@@ -37,7 +37,7 @@
 
 ### P0-1 schema 转换失败的不对称处理：估算路径捕获、暴露路径会炸整轮请求
 
-`src/main/tools/ToolSurfaceCatalog.ts`
+`apps/desktop/src/main/tools/ToolSurfaceCatalog.ts`
 
 - `estimateSurface()`（148-167 行）对 `schemaToInputSchema` 转换失败做了 try/catch + 800 字符兜底，注释明确承认"A few custom schemas cannot be converted"。
 - 但 `createInputSchema()`（60-79 行）把同一个转换包进 **lazy getter**：`jsonSchema(() => this.schemaJsonForSurface(...))`，而 `schemaJsonForSurface()`（140-146 行）**没有任何 catch**。
@@ -47,7 +47,7 @@
 
 ### P0-2 `tool_request` 假成功：申请被丢弃时仍告诉模型"已提交"
 
-`src/main/tools/collections/builtin/Categories.tool.ts:86-95`
+`packages/agent-runtime/src/tool-library/builtin/Categories.tool.ts:86-95`
 
 ```ts
 const pendingRequests = ctx.codingSession?.enqueueToolAllocatorRequest?.(request)
@@ -64,7 +64,7 @@ return {
 
 ### P0-3 运行时结构化描述校验放在每轮请求路径上，未来插件/MCP 工具会炸整轮
 
-`src/main/tools/ToolRegistry.ts:399-409`（`structureDescription`）在 `toAiTools()`（233 行）、`getDescriptor`、`listAvailable` 等**每轮调用的路径**上对描述做结构校验，不符合就 `throw AppError`。
+`apps/desktop/src/main/tools/ToolRegistry.ts:399-409`（`structureDescription`）在 `toAiTools()`（233 行）、`getDescriptor`、`listAvailable` 等**每轮调用的路径**上对描述做结构校验，不符合就 `throw AppError`。
 
 - 当前所有工具都是内置的、在 Collection 层已被 `structureToolDescriptionsForCategory` 校验过，所以这是**每轮重复校验 + 把注册期错误推迟到请求期**。
 - 一旦接入 MCP / 插件工具（`tool_batch` 描述里已经提到插件），外部工具不可能提供"描述：/适合：/禁止：…"中文七段式描述 → 注册没问题，**第一次进请求就炸**。
@@ -73,11 +73,11 @@ return {
 
 ### P0-4 工具包模块加载即崩：对全局原型扩展的隐式依赖
 
-所有 `packages/*-tools` 在 **import 时**执行 `defineToolRuntimeSpec` → `validateToolContractExamples`（`packages/core/src/tool-contract/define.ts:122`）→ 跑 zod `safeParse` → schema 中的 `superRefine` 回调使用 `isNumber` 等**全局函数**（由 `@velaros/core/extensions` 注入）。
+所有 `packages/*-tools` 在 **import 时**执行 `defineToolRuntimeSpec` → `validateToolContractExamples`（`packages/core/src/tool-contract/define.ts:122`）→ 跑 zod `safeParse` → schema 中的 `superRefine` 回调使用 `isNumber` 等**全局函数**（由 `@velaros-ai/core/extensions` 注入）。
 
 实测：不先 import extensions 直接加载 `packages/system-tools/src/Collection.ts`，在 `Runtime.tool.ts:106` 抛 `ReferenceError: isNumber is not defined`。`cli.ts` 里靠 `ensureSystemToolsCliRuntime()` 手工补救（`packages/system-tools/src/cli.ts:107-110`），但任何第三方/测试/脚本直接 import 这些包都会崩。
 
-**修复**（二选一）：① 工具包内显式 `import '@velaros/core/extensions'` 作为副作用首行；② 禁止 schema/工具实现使用全局扩展，改为显式 import 命名函数。推荐 ②，这是包能独立发布的前提。
+**修复**（二选一）：① 工具包内显式 `import '@velaros-ai/core/extensions'` 作为副作用首行；② 禁止 schema/工具实现使用全局扩展，改为显式 import 命名函数。推荐 ②，这是包能独立发布的前提。
 
 ---
 
@@ -114,7 +114,7 @@ code-intelligence（15 个 `code_*`）与 workspace-inspect 的语言服务工�
 
 ### P1-3 bash 常驻构成工作区门控旁路
 
-balanced profile 下 `bash` 常驻（`residentTools.ts:29-31`），而 workspace-execute 一侧有 commitGating（`src/main/tools/collections/workspace/commitGating.ts`）、工作区授权、截断协议等执行策略。bash 对"项目内命令"只有描述里的**建议性**一句话，没有运行时拦截。
+balanced profile 下 `bash` 常驻（`residentTools.ts:29-31`），而 workspace-execute 一侧有 commitGating（`packages/agent-runtime/src/tool-library/workspace/commitGating.ts`）、工作区授权、截断协议等执行策略。bash 对"项目内命令"只有描述里的**建议性**一句话，没有运行时拦截。
 
 后果：模型（尤其在 workspace 工具未 page-in 时）会自然用常驻的 bash 跑 `git commit`、构建、测试，**绕过全部工作区门控**，且 cwd 落在 active workspace root 时行为与 workspace 命令完全等效但无审计。
 
@@ -158,7 +158,7 @@ workspace-edit 是事务式协议：prepare_edit → amend_edit → commit_edit 
 ## 4. P2 — 次级问题
 
 1. **system-control 扩展集语义重复**：`systemExtensionTools` 同时包含旧 `atomic_*` 五件套和新 primitive（`packages/system-tools/src/Collection.ts:36-41`），同能力双名注册。旧名应该只做兼容映射并标注 deprecated，或直接删除。
-2. **`SystemToolSystemApi` 胖接口仍在**（`packages/system-tools/src/Types.ts:71-116`，~30 方法）：与宿主侧 `ToolContext['system']`（`src/main/agent/context/SystemTools.ts`）已发散（宿主多 `listProcesses`、`addWorkspaceRoot`、`installSystemTool` 等 7+ 方法）。kernel 重构应顺势把接口收敛为 kernel 实例 + HostAdapter 两块。
+2. **`SystemToolSystemApi` 胖接口仍在**（`packages/system-tools/src/Types.ts:71-116`，~30 方法）：与宿主侧 `ToolContext['system']`（`apps/desktop/src/main/agent/context/SystemTools.ts`）已发散（宿主多 `listProcesses`、`addWorkspaceRoot`、`installSystemTool` 等 7+ 方法）。kernel 重构应顺势把接口收敛为 kernel 实例 + HostAdapter 两块。
 3. **browser 类别 50 个工具**：是下一个该做"primitive 收敛"的类别（递进式：inspect/act/extract/files/recipe 五组里大量单一动作工具可合并为带 action 参数的聚合工具，参考本次 system-control 收敛的做法）。
 4. **`Categories.ts` 2658 行单文件**：自研搜索引擎（同义词组/词干/打分）+ 五个 op schema + 执行逻辑混在一个文件，建议拆分；同义词表是纯数据应外置。
 5. **每轮重复 `structureDescription` 校验**（见 P0-3，修复后此条自动消失）。

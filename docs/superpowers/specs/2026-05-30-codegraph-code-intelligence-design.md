@@ -4,7 +4,9 @@
 
 VelarOS currently has several overlapping code indexing paths:
 
-- Workbench project warmup scans text files through `src/main/workspace/workbench/SearchIndex.ts`.
+- Desktop project warmup scans text files through
+  `apps/desktop/src/main/workspace/project/SearchIndex.ts`; the independent Workbench owns its
+  corresponding product-side index in `../VelarOS-Workbench`.
 - Project AI index orchestration in `ProjectMemoryLifecycle` writes project memory and triggers knowledge sync.
 - Knowledge code ingestion uses `KnowledgeWorkspace` plus `CodeHelper` for path hints, import hints, and regex-based symbols.
 - Knowledge chunking uses the same regex symbols to split code into embedding chunks.
@@ -53,7 +55,7 @@ Workbench, knowledge, workspace kernel, and agent tools consume only VelarOS typ
 
 ### Package Boundary
 
-Add a host-agnostic code intelligence domain under `@velaros/core` or a new workspace package if the implementation would otherwise pull desktop dependencies into core.
+Add a host-agnostic code intelligence domain under `@velaros-ai/core` or a new workspace package if the implementation would otherwise pull desktop dependencies into core.
 
 Recommended split:
 
@@ -64,7 +66,7 @@ Recommended split:
 - `src/main/codeIntelligence/codegraph/CodeGraphModuleResolver.ts`: optional platform-package resolution.
 - `src/main/codeIntelligence/Service.ts`: application facade for Workbench, Knowledge, Workspace, and tools.
 
-If implementation details need Node/Electron APIs, keep them in `src/main/codeIntelligence/**`. Shared result types can still live in `@velaros/core/types`.
+If implementation details need Node/Electron APIs, keep them in `src/main/codeIntelligence/**`. Shared result types can still live in `@velaros-ai/core/types`.
 
 ### Provider Contract
 
@@ -154,30 +156,30 @@ The MCP tool descriptions are useful for model-facing tool semantics, especially
 
 Map CodeGraph library methods to provider methods:
 
-| CodeGraph API | VelarOS capability |
-| --- | --- |
-| `init`, `open`, `indexAll`, `indexFiles`, `sync`, `watch`, `unwatch`, `getPendingFiles`, `getChangedFiles` | lifecycle and freshness |
-| `getStats`, `getBackend`, `getJournalMode`, `isIndexing` | diagnostics and status |
-| `getNode`, `getNodesInFile`, `getNodesByKind`, `searchNodes`, `getIncomingEdges`, `getOutgoingEdges` | graph and symbol discovery |
-| `getContext`, `traverse`, `findPath`, `getAncestors`, `getChildren` | graph navigation |
-| `getCallGraph`, `getCallers`, `getCallees`, `findUsages`, `getImpactRadius`, `getTypeHierarchy`, `findDeadCode`, `getNodeMetrics` | code reasoning |
-| `getFile`, `getFiles`, `getFileDependencies`, `getFileDependents`, `findCircularDependencies` | file graph |
-| `getCode`, `findRelevantContext`, `buildContext` | context assembly |
-| `getRoutingManifest`, `getTopRouteFile`, `getDetectedFrameworks` | framework-aware routing |
+| CodeGraph API                                                                                                                     | VelarOS capability         |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `init`, `open`, `indexAll`, `indexFiles`, `sync`, `watch`, `unwatch`, `getPendingFiles`, `getChangedFiles`                        | lifecycle and freshness    |
+| `getStats`, `getBackend`, `getJournalMode`, `isIndexing`                                                                          | diagnostics and status     |
+| `getNode`, `getNodesInFile`, `getNodesByKind`, `searchNodes`, `getIncomingEdges`, `getOutgoingEdges`                              | graph and symbol discovery |
+| `getContext`, `traverse`, `findPath`, `getAncestors`, `getChildren`                                                               | graph navigation           |
+| `getCallGraph`, `getCallers`, `getCallees`, `findUsages`, `getImpactRadius`, `getTypeHierarchy`, `findDeadCode`, `getNodeMetrics` | code reasoning             |
+| `getFile`, `getFiles`, `getFileDependencies`, `getFileDependents`, `findCircularDependencies`                                     | file graph                 |
+| `getCode`, `findRelevantContext`, `buildContext`                                                                                  | context assembly           |
+| `getRoutingManifest`, `getTopRouteFile`, `getDetectedFrameworks`                                                                  | framework-aware routing    |
 
 Map MCP-level concepts to first-class VelarOS tools:
 
-| MCP concept | VelarOS tool intent |
-| --- | --- |
-| `codegraph_search` | find symbols by name without source |
-| `codegraph_context` | build task context |
+| MCP concept         | VelarOS tool intent                                                   |
+| ------------------- | --------------------------------------------------------------------- |
+| `codegraph_search`  | find symbols by name without source                                   |
+| `codegraph_context` | build task context                                                    |
 | `codegraph_explore` | retrieve source for several related symbols/files in one bounded call |
-| `codegraph_trace` | find a shortest flow path between two symbols |
-| `codegraph_node` | inspect one symbol with optional source and nearby graph trail |
-| `codegraph_callers` | inspect callers |
-| `codegraph_callees` | inspect callees |
-| `codegraph_impact` | analyze edit impact |
-| `codegraph_status` | inspect index health and freshness |
+| `codegraph_trace`   | find a shortest flow path between two symbols                         |
+| `codegraph_node`    | inspect one symbol with optional source and nearby graph trail        |
+| `codegraph_callers` | inspect callers                                                       |
+| `codegraph_callees` | inspect callees                                                       |
+| `codegraph_impact`  | analyze edit impact                                                   |
+| `codegraph_status`  | inspect index health and freshness                                    |
 
 ## Integration Points
 

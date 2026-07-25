@@ -2,13 +2,13 @@
 
 ## Goal
 
-Rename `@velaros/memory-knowledge` to `@velaros/memory` and refactor the package so memory and knowledge keep clear domain boundaries while sharing the duplicated repository, indexing, query, and vector-store infrastructure.
+Rename `@velaros/memory-knowledge` to `@velaros-ai/memory` and refactor the package so memory and knowledge keep clear domain boundaries while sharing the duplicated repository, indexing, query, and vector-store infrastructure.
 
 ## Scope
 
 - Rename package directory `packages/memory-knowledge` to `packages/memory`.
-- Rename npm package import surface from `@velaros/memory-knowledge` to `@velaros/memory`.
-- Keep CLI binary name `velaros-memory`; update the CLI package route to import `@velaros/memory/cli`.
+- Rename npm package import surface from `@velaros/memory-knowledge` to `@velaros-ai/memory`.
+- Keep CLI binary name `velaros-memory`; update the CLI package route to import `@velaros-ai/memory/cli`.
 - Do not keep compatibility aliases for the old package name.
 - Preserve runtime behavior, tool names, IPC behavior, database schema, vector table names, and renderer APIs.
 - Keep desktop `src/main/memory/**` and `src/main/knowledge/**` as host adapters/facades only.

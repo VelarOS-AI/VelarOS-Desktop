@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(scriptDir, '../..')
-const src = join(repoRoot, 'src/shared/types/velaros-globals.d.ts')
+const src = join(repoRoot, 'types/velaros-globals.d.ts')
 const destDir = join(process.cwd(), 'dist')
 const dest = join(destDir, 'velaros-globals.d.ts')
 

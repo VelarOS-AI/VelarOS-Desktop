@@ -97,13 +97,15 @@ function checkToolRenderRegistry(context, report) {
     }
   }
 
+  // tool-render 入包后由 tsc 构建，Vite `import.meta.glob` 不可用：改显式静态注册表
+  // （静态 import ./registrations/*.tool-render + registerRegistration 循环 + setFallback）。
   if (
-    !rendererToolCallBlockSource.includes('import.meta.glob') ||
-    !rendererToolCallBlockSource.includes('*.tool-render.tsx') ||
-    !rendererToolCallBlockSource.includes('registerRegistration')
+    !rendererToolCallBlockSource.includes('./registrations/') ||
+    !rendererToolCallBlockSource.includes('registerRegistration') ||
+    !rendererToolCallBlockSource.includes('setFallback')
   ) {
     toolRenderSection.add(
-      'ToolCallBlock must auto-discover components/debug/toolRenders/registrations/*.tool-render.tsx registrations.'
+      'ToolCallBlock must register ./registrations/*.tool-render via a static registration table (registerRegistration + setFallback).'
     )
   }
 
@@ -114,15 +116,15 @@ function checkToolRenderRegistry(context, report) {
 
   for (const file of rendererToolRenderRegistrationFiles) {
     const source = readFileSync(file, 'utf-8')
-    if (!source.includes('@shared/constants/toolRendering')) {
+    if (!source.includes('toolRenderToolNames')) {
       toolRenderSection.add(
-        `${file}: tool render registrations must import tool name lists from @shared/constants/toolRendering.`
+        `${file}: tool render registrations must import tool name lists from ../toolRenderToolNames (derived from @velaros-ai/core tool metadata catalog).`
       )
     }
 
     if (/toolNames\s*:\s*\[/.test(source)) {
       toolRenderSection.add(
-        `${file}: tool render registrations must not hard-code toolNames arrays; add the group to src/shared/constants/toolRendering.ts.`
+        `${file}: tool render registrations must not hard-code toolNames arrays; derive the group in tool-render/toolRenderToolNames.ts from the core catalog.`
       )
     }
   }
@@ -138,13 +140,13 @@ function checkPromptFeatureManifests(report) {
   )
 
   if (
-    agentRuntimePromptFeaturesSource.includes('@velaros/core/constants/promptFeatures') ||
+    agentRuntimePromptFeaturesSource.includes('@velaros-ai/core/constants/promptFeatures') ||
     /const\s+(OfficePromptFeatures|PluginPromptFeatures|ToolPromptFeatureRequirements)\b/.test(
       agentRuntimePromptFeaturesSource
     )
   ) {
     promptSection.add(
-      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros/core/constants/promptFeatures and are injected by the app layer.'
+      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros-ai/core/constants/promptFeatures and are injected by the app layer.'
     )
   }
 
@@ -346,7 +348,7 @@ function checkComponentLibraryPreviewRuntime(report) {
     !devComponentLibraryBrowserSource.includes('index.component-library.html')
   ) {
     previewSection.add(
-      'Component library must use src/renderer/index.component-library.html as the standalone browser entry.'
+      'Component library must use apps/desktop/src/renderer/index.component-library.html as the standalone browser entry.'
     )
   }
 

@@ -1,7 +1,9 @@
 # VelarOS 前端 CSS 与布局标准
 
 > **决策记录（2026-05-31）**  
-> 1. **Token 权威源**：`packages/ui/src/styles/tokens/design-tokens.css`（`@velaros/ui/styles/tokens/design-tokens.css`）。`src/renderer/src/index.css` 只做入口聚合，不再作为 token 定义处。arch-guard 已同时校验两处。
+> 1. **Token 权威源**：`@velaros-ai/ui` 的 `src/styles/tokens/design-tokens.css`——该包已随拆仓迁出至 ui 仓
+>    `../VelarOS-UI/packages/ui/src/styles/tokens/design-tokens.css`。`apps/desktop/src/renderer/src/index.css`
+>    只做入口聚合，不再作为 token 定义处。arch-guard 已同时校验两处。
 > 2. **Workbench 视觉域**：保留 `--workbench-*` IDE 域与现有观感；迁移时只把裸 px/hex 映射到 token 或 scoped workbench 变量，不引入新视觉语言。  
 > 3. **IPC 注入**：hooks 层以 `*/ipc/**` effects 模块为边界；展示组件用 capabilities context 注入（见 `ChatToolRenderCapabilitiesProvider`）。  
 > 4. **护栏**：R1–R6 按计划在 arch-guard 分批启用；存量违规走 baseline 或逐步偿还。
@@ -27,7 +29,7 @@
 
 ## 布局原语（page / feature 壳层必用）
 
-**UI 组件库**（`@velaros/ui`）：`Stack`、`Inline`、`Flex`、`Grid`、`Center`、`Panel`、`Card`、`ScrollArea`、`Title`、`Text`、`Paragraph`、`List`、`Separator`；产品壳层：`AppShell`、`BusinessSurface`、`SettingsCard`、`SettingsRow`、`SettingsSection`、`ActionCard`、`CompactToolRow`。
+**UI 组件库**（`@velaros-ai/ui`）：`Stack`、`Inline`、`Flex`、`Grid`、`Center`、`Panel`、`Card`、`ScrollArea`、`Title`、`Text`、`Paragraph`、`List`、`Separator`；产品壳层：`AppShell`、`BusinessSurface`、`SettingsCard`、`SettingsRow`、`SettingsSection`、`ActionCard`、`CompactToolRow`。
 
 **规则**：page / feature presentation 的壳层、工具栏、表单区、列表头用原语；裸 `div/span/button` 仅限叶子节点、第三方适配或动态尺寸。
 

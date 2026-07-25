@@ -12,20 +12,36 @@ import { resolveConfig } from 'electron-vite'
 import { build as esbuild } from 'esbuild'
 import { createLogger, createServer } from 'vite'
 
+import {
+  packageWebAgentBridgeForDev,
+  WebAgentBridgeSourceDir,
+  webAgentBridgeHotReloadEnabled,
+} from './webAgentBridgeHotReload.mjs'
+
 const require = createRequire(import.meta.url)
 
+// 独立包统一从当前仓 node_modules 的已构建 dist 打进 Electron CJS 主进程。
+// `bun run link:local` 可把这些目录显式切到 sibling checkout，但生产清单和默认安装
+// 始终只依赖私有 registry，不再要求固定的兄弟仓目录结构。
 const WorkspaceAliases = {
-  '@velaros/agent-runtime': './packages/agent-runtime/src',
-  '@velaros/browser-tools': './packages/browser-tools/src',
-  '@velaros/browser-runtime': './packages/browser-runtime/src',
-  '@velaros/core': './packages/core/src',
+  '@velaros-ai/agent-runtime': './node_modules/@velaros-ai/agent-runtime/dist',
+  '@velaros-ai/browser-core': './node_modules/@velaros-ai/browser-core/dist',
+  '@velaros-ai/browser-tools': './node_modules/@velaros-ai/browser-tools/dist',
+  '@velaros-ai/browser-runtime': './node_modules/@velaros-ai/browser-runtime/dist',
+  '@velaros-ai/computer-runtime': './node_modules/@velaros-ai/computer-runtime/dist',
+  '@velaros-ai/computer-tools': './node_modules/@velaros-ai/computer-tools/dist',
+  '@velaros-ai/core': './node_modules/@velaros-ai/core/dist',
   '@velaros/ipc': './packages/ipc/src',
-  '@velaros/model-runtime': './packages/model-runtime/src',
-  '@velaros/memory': './packages/memory/src',
-  '@velaros/office-tools': './packages/office-tools/src',
-  '@velaros/system-tools': './packages/system-tools/src',
-  '@velaros/workspace': './packages/workspace/src',
-  '@shared': './src/shared',
+  '@velaros-ai/kernel-protocol': './node_modules/@velaros-ai/kernel-protocol/dist',
+  '@velaros-ai/knowledge': './node_modules/@velaros-ai/knowledge/dist',
+  '@velaros-ai/model-runtime': './node_modules/@velaros-ai/model-runtime/dist',
+  '@velaros-ai/memory': './node_modules/@velaros-ai/memory/dist',
+  '@velaros-ai/memory-adapter-kernel':
+    './node_modules/@velaros-ai/memory-adapter-kernel/dist',
+  '@velaros-ai/office-tools': './node_modules/@velaros-ai/office-tools/dist',
+  '@velaros-ai/system-tools': './node_modules/@velaros-ai/system-tools/dist',
+  '@velaros-ai/workspace': './node_modules/@velaros-ai/workspace/dist',
+  '@shared': './apps/desktop/src/shared',
 }
 
 const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
@@ -131,11 +147,12 @@ function parseArgs(argv) {
 
 function parseValueOption(argv, index, arg) {
   const equalIndex = arg.indexOf('=')
-  if (arg.startsWith('--') && equalIndex !== -1) return {
-    name: arg.slice(2, equalIndex),
-    nextIndex: index,
-    value: arg.slice(equalIndex + 1),
-  }
+  if (arg.startsWith('--') && equalIndex !== -1)
+    return {
+      name: arg.slice(2, equalIndex),
+      nextIndex: index,
+      value: arg.slice(equalIndex + 1),
+    }
 
   const longOptions = new Set([
     'config',
@@ -165,11 +182,12 @@ function parseValueOption(argv, index, arg) {
     '-m': 'mode',
   }
   const shortName = shortOptions[arg]
-  if (shortName) return {
-    name: shortName,
-    nextIndex: index + 1,
-    value: argv[index + 1],
-  }
+  if (shortName)
+    return {
+      name: shortName,
+      nextIndex: index + 1,
+      value: argv[index + 1],
+    }
 
   return undefined
 }
@@ -239,9 +257,9 @@ function createAliasMap(root) {
 function createElectronWatchRoots(root) {
   const aliasMap = createAliasMap(root)
   return [
-    resolve(root, 'src/main'),
-    resolve(root, 'src/preload'),
-    resolve(root, 'src/shared'),
+    resolve(root, 'apps/desktop/src/main'),
+    resolve(root, 'apps/desktop/src/preload'),
+    resolve(root, 'apps/desktop/src/shared'),
     ...Object.values(aliasMap),
   ]
 }
@@ -320,23 +338,13 @@ async function buildElectronEntrypoints(options) {
   await Promise.all([
     esbuild({
       ...common,
-      entryPoints: ['src/main/index.ts'],
+      entryPoints: ['apps/desktop/src/main/index.ts'],
       outfile: join(outDir, 'main/index.js'),
       plugins: [createAssetPlugin(outDir)],
     }),
-    // Workbench 语言服务跑在 worker 线程里；LanguageServiceWorkerClient 通过
-    // `new Worker(__dirname/workbench-language-worker.js)` 加载它。electron.vite.config.ts
-    // 的 rollup 入口里已声明该产物，快速 dev 构建必须同样产出，否则 worker 起不来会让
-    // 诊断/补全/悬浮等全部语言服务请求静默失败（编辑器不再显示语法错误）。
     esbuild({
       ...common,
-      entryPoints: ['src/main/workspace/workbench/LanguageServiceWorker.ts'],
-      outfile: join(outDir, 'main/workbench-language-worker.js'),
-      plugins: [createAssetPlugin(outDir)],
-    }),
-    esbuild({
-      ...common,
-      entryPoints: ['src/preload/index.ts'],
+      entryPoints: ['apps/desktop/src/preload/index.ts'],
       outfile: join(outDir, 'preload/index.js'),
     }),
   ])
@@ -553,6 +561,7 @@ async function startRendererAndElectron(options) {
 
   const server = await createServer(rendererConfig)
   await server.listen()
+  if (webAgentBridgeHotReloadEnabled()) watchWebAgentBridgeExtension(options, server)
   const serverConfig = server.config.server
   const protocol = serverConfig.https ? 'https:' : 'http:'
   const host = resolveRendererHost(serverConfig.host)
@@ -609,6 +618,38 @@ async function startRendererAndElectron(options) {
   process.once('SIGTERM', () => {
     void close().finally(() => process.exit(0))
   })
+}
+
+function watchWebAgentBridgeExtension(options, server) {
+  const sourceRoot = resolve(options.root, WebAgentBridgeSourceDir)
+  server.watcher.add(sourceRoot)
+
+  let timer
+  let packageChain = Promise.resolve()
+  const schedulePackage = (filePath) => {
+    const resolvedFilePath = resolve(options.root, filePath)
+    if (resolvedFilePath !== sourceRoot && !resolvedFilePath.startsWith(sourceRoot + sep)) return
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      packageChain = packageChain
+        .catch(() => undefined)
+        .then(async () => {
+          await packageWebAgentBridgeForDev(options.root)
+          server.config.logger.info(
+            'web agent bridge extension updated; refresh the ChatGPT page to load it'
+          )
+        })
+        .catch((error) => {
+          server.config.logger.error(
+            `error updating web agent bridge extension:\n${error.stack ?? error.message}`
+          )
+        })
+    }, 100)
+  }
+
+  server.watcher.on('add', schedulePackage)
+  server.watcher.on('change', schedulePackage)
+  server.watcher.on('unlink', schedulePackage)
 }
 
 function watchElectronEntrypoints(options, server, electronRuntime) {
@@ -724,6 +765,11 @@ async function main() {
   if (!process.env.VELAROS_SKILL_MARKET_BASE?.trim()) {
     await import('../build/packageSkillMarket.mjs')
     process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(join(options.root, 'dist-skills')).href
+  }
+
+  if (webAgentBridgeHotReloadEnabled()) {
+    await packageWebAgentBridgeForDev(options.root)
+    logger.info('web agent bridge extension hot reload is active')
   }
 
   await cleanupStaleElectronProcessGroup()

@@ -3,6 +3,14 @@
 > 本文件定义 VelarOS 从当前桌面应用形态演进为个人 AI 操作系统与完整 AI 应用生态的路线，
 > VelarOS Kernel 是这条路线的共同系统根基。
 > 产品定位见 [product.md](./product.md)，工程组织规则见 [engineering.md](./engineering.md)。
+>
+> **2026-07-23 重生架构修订**：三轮 kernel 架构评审后，本文"长期优先级"中的 headless runtime、
+> 多产品共享同一内核实例已**提为主线**；内核边界的裁决权移交 [kernel-contract.md](./kernel-contract.md)
+> （四环分层 / call·session 两面 / 冻结与处决清单），仓库拆分节奏与并行工作流见
+> [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)，贡献点模型见
+> [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)。本文继续管**纵向阶段目标**
+> （Durable Execution / Capability Registry / Policy Engine / Kernel API / Memory / Planner /
+> Observability 的内容定义），阶段排序以拓扑文档的工作流为准。
 
 ## 演进目标
 
@@ -221,7 +229,7 @@ AI 应用生态”的三层路线。
 
 目标：让 memory 成为可被不同产品复用和扩展的上下文底座。
 
-桌面验证产品的权威目标形态见 [记忆树产品愿景与重构架构](./memory-tree-product-architecture.md)。Kernel 不写死树的视觉表现，但必须提供让这棵树可信生长的统一 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 模型与确定性 Tree Projection（产出版本化 TreeSnapshot / TreeDiff）。后续项目记忆、任务记忆、用户画像、兴趣与主动上下文都在这套根基上扩展，不再新增平行 memory schema。
+桌面验证产品的权威目标形态见 [Memory 产品接入](./memory-product.md) 指向的独立仓规范。Kernel 不写死树的视觉表现，但必须提供让这棵树可信生长的统一 Evidence / Concept / Episode / Claim / Relation / NutrientSignal / IdentityEpoch 模型与确定性 Tree Projection（产出版本化 TreeSnapshot / TreeDiff）。后续项目记忆、任务记忆、用户画像、兴趣与主动上下文都在这套根基上扩展，不再新增平行 memory schema。
 
 优先任务：
 

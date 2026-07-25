@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { BrowserWebAuthnAccountSelectionRequest } from '../../../../../packages/browser-runtime/src/BrowserRuntimeTypes'
+// browser 簇独立发布后经 registry 安装的包门面导入，不再走其它仓的 src 深路径。
+import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/browser-runtime'
 import {
   type BrowserWebAuthnAccountDialogOptions,
   selectBrowserWebAuthnAccount,
-} from '../../../../../src/main/security/BrowserWebAuthnAccountSelection'
+} from '../../../../../apps/desktop/src/main/security/BrowserWebAuthnAccountSelection'
 
 const request: BrowserWebAuthnAccountSelectionRequest = {
   relyingPartyId: 'accounts.example.com',

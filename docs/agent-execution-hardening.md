@@ -4,7 +4,9 @@
 
 ## 1. 八条宽容铁律(工具参数设计的强制约定)
 
-模型调工具失败的最大来源不是模型,而是苛刻的 schema。以下八条来自真机实证,已代码化为 `packages/core/src/utils/ForgivingSchema.ts`(7 原语 + 8 语义锁测试),**新工具一律用这套原语拼参数,不要手写硬拒**:
+模型调工具失败的最大来源不是模型,而是苛刻的 schema。以下八条来自真机实证,已代码化为 `@velaros-ai/core` 的
+`src/utils/ForgivingSchema.ts`(该包已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts`;
+7 原语 + 8 语义锁测试),**新工具一律用这套原语拼参数,不要手写硬拒**:
 
 1. **引用集合参数 miss 要回带有效项清单 + 可引用句柄**(1-based 序号;`buildValidItemsHint`)。别让模型瞎猜 id。
 2. **互斥参数都传时按优先序收下**(`preferFirst`);**空输入是 no-op 不是错误**(`emptyIsNoop`)。
@@ -21,6 +23,10 @@
 
 以下每一处都曾双份/多份维护并**实际发生过漂移 bug**(一边修了 bug 另一边没修)。权威定义已收敛,文件内有警示注释;想复制前先看这张表:
 
+> 包位置提醒：下表 `packages/browser-tools/**` 已随拆仓迁出至 browser 仓 `../VelarOS-Browser/packages/browser-tools`；
+> `packages/system-tools/**`、`packages/core/**`、`packages/agent-runtime/**` 已迁出至 kernel 仓
+> `../VelarOS-Kernel/packages/<pkg>`。
+
 | 契约/逻辑 | 唯一权威 | 曾经的漂移 |
 |---|---|---|
 | ToolBrowserApi / BrowserPageState | `packages/browser-tools/src/Types.ts` | getTurnContextSnapshot 单边缺失 |
@@ -28,8 +34,8 @@
 | WorkspaceAuthorizationDecision 系 | `packages/core/src/types/workspace.ts` | 四份并存,一份把 notice 退化成 unknown,一份含零读者死字段 |
 | 浏览器坐标恢复 | `packages/browser-tools/src/TargetActionRecovery.ts` | 双份双向漂移(covered 短路/异常降级/abort 检查各修一边)+ 双倍截图副作用;增强层只留纯注解 |
 | 折叠桩标记 | `packages/agent-runtime/src/agent/context/contextRefEnvelope.ts` | 曾有 8 种皮各自嗅探,互认缺失导致双重折叠 |
-| 步骤生命周期引擎 | `src/main/tools/collections/builtin/StepRefs.ts` | Plans/Goals 双份;语义差异(failed 是否算已解决)走参数 |
-| 语言导航脚手架 | `src/main/tools/collections/workspace/LanguageService.ts` | 三份助手 + 四个 driver 外壳;JsTs 曾忽略 maxDepth 入参 |
+| 步骤生命周期引擎 | `packages/agent-runtime/src/tool-library/builtin/StepRefs.ts` | Plans/Goals 双份;语义差异(failed 是否算已解决)走参数 |
+| 语言导航脚手架 | `apps/desktop/src/main/tools/collections/workspace/LanguageService.ts` | 三份助手 + 四个 driver 外壳;JsTs 曾忽略 maxDepth 入参 |
 | 工具事件发射 | `packages/agent-runtime/src/tools/Executor.ts`(emitTool*Event) | Executor/ControlToolRunner 双份 |
 
 约束两条:
@@ -41,7 +47,9 @@
 - **摩擦回归门**:`bun tools/agent-lab/run.mjs friction` —— 10 个真实任务驱动运行中的 app,覆盖 20+ 工具,基线是零调用失败。动过 agent 链路后跑一遍即知有没有弄坏。
 - **agent-lab 工作台**(`tools/agent-lab/`):连续旅程电池(单会话多轮)+ 全量归档 + 地面真值断言;`batteries/` 下加旅程即扩展(scenarios 单测层已退役,2026-07-17)。
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
-- **schema 完整性检查**:`bun run check` 链内的 `check:schemas`(tools/agent-lab/check-schemas.mjs)—— 61 个包级工具 bundle 构建不抛+零参数退化拦截+browser 40 工具模型面哈希对基线(tools/agent-lab/baselines/)。有意变化用 `SCHEMA_BASELINE_UPDATE=1` 重生成并在提交里说明。
+- **schema 完整性检查**:原 `bun run check` 链内的 `check:schemas`(`tools/agent-lab/check-schemas.mjs`)已随
+  拆仓单源硬切整链退役(2026-07-24 B2)——对应包级工具 bundle 构建校验/零参数退化拦截/browser 工具模型面哈希基线
+  现分别归 kernel 仓 `VelarOS-Kernel` 与 browser 仓 `VelarOS-Browser` 各自门禁自持,本仓 `check` 链不再包含该步骤。
 - 质量策略:重要规则内置为 check(如 `check:schemas`/架构守卫)或 agent-lab 场景;`tests/` 层按维护者决定不再维护、不要新增。
 
 ## 4. 否决判决存档(别再捡起来)
@@ -58,7 +66,8 @@
 
 - `z.toJSONSchema` 遇到带 transform 的 schema 必须传 `{ io: 'input' }`,否则抛错并让工具**静默退化成零参数兜底**(模型看到没有参数的工具)。
 - `export type { X } from '...'` **不把名字带进本地作用域**;本文件还要用的,import 和 export 分开写。
-- `packages/core` 源码改完必须 `cd packages/core && bun run build`——workspace 桥消费 dist,陈旧 dist 会让测试用旧代码。
+- `@velaros-ai/core` 的正式消费必须先在 Kernel 仓通过门禁并发布新版本；跨仓源码联调时运行
+  `bun run link:local` 后仍需先构建本地包，避免陈旧 dist 进入验证。
 - 并行开发的另一实例(codex)会把 WIP **暂存进 git index**:提交前必查 `git diff --cached --name-only`,pre-commit 钩子还会整文件重暂存,共改文件用 hunk 级过滤 + `--no-verify`。
 - renderer 的 HMR 会杀 hook 桥:headless 电池跑一半 fired=0 多半是并行实例在编辑 renderer,不是产品 bug。
 - 子 agent 的系统提示词**不进会话归档**(worker-thread-details 只存生命周期);断言提示词内容一律走段渲染层单测,别跟异步归档赛跑。

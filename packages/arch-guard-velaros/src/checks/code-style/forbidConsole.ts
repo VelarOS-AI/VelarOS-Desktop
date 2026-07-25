@@ -5,7 +5,7 @@ import { defineCheck } from '@velaros/arch-guard'
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from './_shared'
 
 const Explicitly_Allowed = new Set([
-  'src/renderer/src/utils/debug/runtimeInspectionBuffer.ts',
+  'apps/desktop/src/renderer/src/utils/debug/runtimeInspectionBuffer.ts',
 ])
 
 /**

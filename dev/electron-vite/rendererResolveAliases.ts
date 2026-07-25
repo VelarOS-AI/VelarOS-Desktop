@@ -8,40 +8,27 @@ import type { AliasOptions } from 'vite'
  */
 function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   const fromRoot = (...segments: string[]) => resolve(rootDir, ...segments)
-
   return [
     {
       find: /^@business$/,
-      replacement: fromRoot('src/renderer/src/components/business/index.ts'),
+      replacement: fromRoot('apps/desktop/src/renderer/src/components/business/index.ts'),
     },
     {
       find: /^@business\/(.+)$/,
-      replacement: fromRoot('src/renderer/src/components/business/$1'),
+      replacement: fromRoot('apps/desktop/src/renderer/src/components/business/$1'),
     },
     {
       find: /^@business-styles\/(.+)$/,
-      replacement: fromRoot('src/renderer/src/styles/components/business/$1'),
+      replacement: fromRoot('apps/desktop/src/renderer/src/styles/components/business/$1'),
     },
-    { find: '@components', replacement: fromRoot('src/renderer/src/components') },
-    { find: '@utils', replacement: fromRoot('src/renderer/src/utils') },
-    { find: '@hooks', replacement: fromRoot('src/renderer/src/hooks') },
-    { find: '@features', replacement: fromRoot('src/renderer/src/features') },
-    { find: '@pages', replacement: fromRoot('src/renderer/src/pages') },
-    { find: '@styles', replacement: fromRoot('src/renderer/src/styles') },
-    { find: '@', replacement: fromRoot('src/renderer/src') },
-    { find: '@shared', replacement: fromRoot('src/shared') },
-    {
-      find: /^@velaros\/core$/,
-      replacement: fromRoot('packages/core/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/core\/types$/,
-      replacement: fromRoot('packages/core/src/types/index.ts'),
-    },
-    {
-      find: /^@velaros\/core\/(.+)$/,
-      replacement: fromRoot('packages/core/src/$1'),
-    },
+    { find: '@components', replacement: fromRoot('apps/desktop/src/renderer/src/components') },
+    { find: '@utils', replacement: fromRoot('apps/desktop/src/renderer/src/utils') },
+    { find: '@hooks', replacement: fromRoot('apps/desktop/src/renderer/src/hooks') },
+    { find: '@features', replacement: fromRoot('apps/desktop/src/renderer/src/features') },
+    { find: '@pages', replacement: fromRoot('apps/desktop/src/renderer/src/pages') },
+    { find: '@styles', replacement: fromRoot('apps/desktop/src/renderer/src/styles') },
+    { find: '@', replacement: fromRoot('apps/desktop/src/renderer/src') },
+    { find: '@shared', replacement: fromRoot('apps/desktop/src/shared') },
     {
       find: /^@velaros\/ipc$/,
       replacement: fromRoot('packages/ipc/src/index.ts'),
@@ -49,14 +36,6 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
     {
       find: /^@velaros\/ipc\/(.+)$/,
       replacement: fromRoot('packages/ipc/src/$1'),
-    },
-    {
-      find: /^@velaros\/ui$/,
-      replacement: fromRoot('packages/ui/src/index.ts'),
-    },
-    {
-      find: /^@velaros\/ui\/(.+)$/,
-      replacement: fromRoot('packages/ui/src/$1'),
     },
   ]
 }

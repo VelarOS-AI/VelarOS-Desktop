@@ -4,16 +4,15 @@
 
 旧 services 目录模型已退场。当前 service/façade 按能力就地放置：
 
-- Chat：`src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
-- Config：`src/main/config/Service.ts`
-- Knowledge：`src/main/knowledge/Service.ts`
-- Memory：`src/main/memory/Service.ts`、`Curation.ts`
-- Model：`src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`
-- Self iteration：`src/main/execution/devWorkbench/Service.ts`
-- System：`src/main/system/service/**`
-- Tools：`src/main/tools/Service.ts`
-- Workbench：`src/main/workspace/workbench/Service.ts`
-- Solo/sub-agent execution：`src/main/execution/Solo.ts`、`src/main/execution/domain/ExecutionService.ts`、`src/main/agent/SubAgentDispatcher.ts`
+- Chat：`apps/desktop/src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
+- Config：`apps/desktop/src/main/config/Service.ts`
+- Knowledge：`../VelarOS-Memory/packages/knowledge/src/**`（产品域）、`apps/desktop/src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
+- Memory：`../VelarOS-Memory/packages/memory/src/**`（产品域）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
+- Model：`apps/desktop/src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model-runtime` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/model-runtime`）
+- System：`apps/desktop/src/main/system/service/**`
+- Tools：`apps/desktop/src/main/tools/Service.ts`
+- 聊天页项目面：`apps/desktop/src/main/workspace/project/Service.ts`
+- Solo/sub-agent execution：`packages/agent-runtime/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros-ai/agent-runtime` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
 
 ## 职责
 
@@ -41,9 +40,9 @@ chat/Ipc.ts
 
 ```text
 workspace/Ipc.ts
-  -> WorkbenchService.readFile() / saveFile() / runCommand()
-  -> createWorkbenchParts()
-  -> PathResolver / DirectoryListing / FileOperations / SearchIndex / CommandRunner
+  -> ProjectSurfaceService.readFile() / runCommand()
+  -> createProjectSurfaceParts()
+  -> PathResolver / DirectoryListing / FileReader / SearchIndex / CommandRunner
 ```
 
 ```text

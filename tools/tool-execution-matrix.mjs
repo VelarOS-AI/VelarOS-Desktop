@@ -113,9 +113,9 @@ async function collectModelSurface(cwd) {
     { ToolCollectionsByCategory },
     { ToolRegistry },
   ] = await Promise.all([
-    import('../src/main/tools/BuiltinProvider.ts'),
-    import('../src/main/tools/ToolCollections.ts'),
-    import('../src/main/tools/ToolRegistry.ts'),
+    import('../apps/desktop/src/main/tools/BuiltinProvider.ts'),
+    import('../apps/desktop/src/main/tools/ToolCollections.ts'),
+    import('../apps/desktop/src/main/tools/ToolRegistry.ts'),
   ])
   const registry = new ToolRegistry()
   registry.registerProvider(new BuiltinProvider())
@@ -501,7 +501,7 @@ function createMatrixCases(runners, cwd) {
       argv: ['tools', 'list'],
       expectedExitCode: 0,
       expectedKind: 'velaros.cli.memory.tools.list',
-      validate: expectTools('save_memory', 'search_memories', 'search_knowledge'),
+      validate: expectTools('save_memory', 'search_memories'),
     },
     {
       id: 'memory.search_memories',
@@ -509,6 +509,29 @@ function createMatrixCases(runners, cwd) {
       namespace: 'memory',
       run: runners.memory,
       argv: ['tools', 'call', 'search_memories'],
+      expectedExitCode: 1,
+      expectedErrorCode: 'HOST_CAPABILITY_REQUIRED',
+    },
+    {
+      id: 'knowledge.tools.list',
+      kind: 'list',
+      namespace: 'knowledge',
+      run: runners.knowledge,
+      argv: ['tools', 'list'],
+      expectedExitCode: 0,
+      expectedKind: 'velaros.cli.knowledge.tools.list',
+      validate: expectTools(
+        'get_knowledge_diagnostics',
+        'sync_knowledge_workspace',
+        'search_knowledge'
+      ),
+    },
+    {
+      id: 'knowledge.search_knowledge',
+      kind: 'host-required',
+      namespace: 'knowledge',
+      run: runners.knowledge,
+      argv: ['tools', 'call', 'search_knowledge'],
       expectedExitCode: 1,
       expectedErrorCode: 'HOST_CAPABILITY_REQUIRED',
     },
@@ -567,17 +590,21 @@ async function main() {
   installLogStub()
   const cwd = path.resolve(process.cwd())
   const [
+    { runKnowledgeCli },
     { runMemoryCli },
     { runOfficeToolsCli },
     { runSystemToolsCli },
     { runWorkspaceCli },
   ] = await Promise.all([
-    import('../packages/memory/src/cli.ts'),
-    import('../packages/office-tools/src/cli.ts'),
-    import('../packages/system-tools/src/cli.ts'),
-    import('../packages/workspace/src/cli/runner.ts'),
+    import('@velaros-ai/knowledge/cli'),
+    import('@velaros-ai/memory/cli'),
+    // kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
+    import('@velaros-ai/office-tools/cli'),
+    import('@velaros-ai/system-tools/cli'),
+    import('@velaros-ai/workspace/cli'),
   ])
   const runners = {
+    knowledge: runKnowledgeCli,
     memory: runMemoryCli,
     office: runOfficeToolsCli,
     system: runSystemToolsCli,

@@ -5,7 +5,7 @@ import {
   NoNextStepSuggestionHighlightIndex,
   resolveNextStepSuggestionHighlightIndex,
   resolveNextStepSuggestionKeyboardAction,
-} from '../../../../../../src/renderer/src/hooks/chat/composer/nextStepSuggestionCompletion.pure'
+} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/nextStepSuggestionCompletion.pure'
 
 void describe('next-step suggestion keyboard navigation', () => {
   void test('starts at the edge that matches the arrow direction', () => {

@@ -2,11 +2,14 @@
 
 ## 当前架构状态
 
+> 包位置提醒：Kernel、Browser、UI、Memory / Knowledge 与 Workbench 均已拆到独立仓；
+> Desktop 只通过私有 registry 的版本化包契约消费，不再拥有这些产品源码。
+
 main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文件，收敛为按能力聚合的 `src/main/*` 加可独立安装的 `packages/*`：
 
 - Agent loop / history / prompt / tool executor / team helpers：`packages/agent-runtime`
 - Model provider / resolver / provider-script runtime：`packages/model-runtime`
-- Memory / Knowledge domain、storage、tools：`packages/memory`
+- Memory / Knowledge / Adapter：`../VelarOS-Memory/packages/{memory,knowledge,memory-adapter-kernel}`
 - Browser runtime：`packages/browser-runtime`
 - Browser / Workspace / System / Office 工具：`packages/*-tools`
 - Main 宿主装配和 Electron façade：`src/main/**`
@@ -34,13 +37,13 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 - Execution：`src/main/execution/Runtime.ts`、`src/main/execution/domain/ExecutionService.ts`
 - Agent：`src/main/agent/AgentRunner.ts` + `packages/agent-runtime/src/agent/**`
 - Tool registry：`src/main/tools/ToolCollections.ts`、`src/main/tools/ToolRegistry.ts`
-- Workspace：`src/main/workspace/domain/**`、`src/main/workspace/workbench/**`
+- Workspace：`src/main/workspace/domain/**`、聊天页轻量项目面 `src/main/workspace/project/**`
 
 ## 仍偏重但不是桥接壳的文件
 
 这些后续若继续拆，应按真实能力抽包或拆协作者：
 
-- `src/main/memory/Curation.ts`
+- `apps/desktop/src/main/memory/**` 与 `apps/desktop/src/main/knowledge/**` 只保留宿主注入和 façade
 - `src/main/tools/ToolContextTypes.ts`
 - `src/main/system/domain/Project.ts`
 - `src/main/workspace/domain/Roots.ts`
@@ -50,10 +53,11 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 ## 最近验证
 
 - `bun run scripts:run typecheck:node`
-- `bun run --cwd packages/agent-runtime typecheck`
-- `bun run --cwd packages/model-runtime typecheck`
+- `bun run --cwd ../VelarOS-Kernel/packages/agent-runtime typecheck`
+- `bun run --cwd ../VelarOS-Kernel/packages/model-runtime typecheck`
+- `bun run --cwd ../VelarOS-Memory check`
 - `bun run scripts:run check:architecture`
-- 目标测试：ToolExecutor、team、workbench、tool collections/schema 等。
+- 目标测试：ToolExecutor、team、tool collections/schema 与 Memory 跨仓门禁等。
 
 ## 已知测试风险
 

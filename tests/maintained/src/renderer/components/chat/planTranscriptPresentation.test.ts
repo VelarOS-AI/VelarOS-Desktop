@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
+import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
 
 import {
   getVisibleMessageBlocks,
   partitionProcessedActivitySummarySegments,
   type MessageRenderSegment,
-} from '../../../../../../src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
-import { getLatestPlanToolCallId } from '../../../../../../src/renderer/src/utils/tool/planToolBlock.utils'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
+import { getLatestPlanToolCallId } from '../../../../../../apps/desktop/src/renderer/src/utils/tool/planToolBlock.utils'
 
 function toolBlock(toolCallId: string, toolName: string): ToolCallBlock {
   return {

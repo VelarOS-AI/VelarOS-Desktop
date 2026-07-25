@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { AppResourcePluginRecord } from '@velaros/core/types'
+import type { AppResourcePluginRecord } from '@velaros-ai/core/types'
 
-import { getMarketplacePluginRecords } from '../../../../../../src/renderer/src/hooks/settings/appResourcePluginMarketplace.pure'
+import { getMarketplacePluginRecords } from '../../../../../../apps/desktop/src/renderer/src/hooks/settings/appResourcePluginMarketplace.pure'
 
 const missingPlugin: AppResourcePluginRecord = {
   id: 'computeruse',

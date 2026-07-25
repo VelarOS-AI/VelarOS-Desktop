@@ -1,0 +1,443 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+import { StoragePaths } from '@velaros-ai/core/constants/storage'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
+import {
+  getBrowserSiteHost,
+  getBrowserUrlCandidate,
+  isLocalBrowserUrl,
+} from '@velaros-ai/core/utils/BrowserAddressHelper'
+import electron from 'electron'
+
+import { env } from '../../EnvSchema'
+
+import { resolveDataRoot } from './DataRootResolver'
+import { Singleton } from './Singleton'
+
+const { app } = electron
+
+/**
+ * 执行观测账本（旁账本）分区目录名，位于 chat 存储根下、与会话账本 ledger/ **平行**
+ * （storage/chat/execution-spans/<sessionId>.jsonl）。观测数据高频、可裁剪、非上下文权威，
+ * 走独立分区、不挤会话账本写路径（宪章 §14「脊柱 = 会话账本 + 执行账本」）。dir 名内联于本壳层
+ * 而不进 @velaros-ai/core StoragePaths（那是簇外常量；此分区是 desktop 宿主装配决定）。
+ */
+const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
+
+/**
+ * 存储路径服务。
+ *
+ * 集中生成配置、数据库、日志、向量库、执行记录、隐藏系统工作区和浏览器工作区路径。
+ *
+ * 路径方法命名约定（请保持一致，新增方法时遵循）：
+ *  - getXxxPath() —— 仅拼接路径，不触发任何文件系统操作；
+ *  - getXxxDir()  —— 拼接并 ensureDir(创建/确认目录存在)，目录创建失败仅 warn。
+ *
+ * ensureDir 失败时不再 throw：原因是 PathService 在很多 read-only 路径里被调用
+ * （日志路径、备份路径预读等），单点 mkdir 失败不应拖垮整个进程；调用方在真正
+ * 写文件时仍会因为目录缺失收到更精确的 ENOENT，自身具备恢复能力。
+ */
+class StoragePathService extends Singleton {
+  private logInstance: Nullable<ReturnType<typeof logRuntime.tag>> = null
+  /** 数据根解析一次即缓存：解析次序（flag/env/平台默认）在进程内稳定。 */
+  private resolvedDataRootDir: Nullable<string> = null
+
+  private get log(): ReturnType<typeof logRuntime.tag> {
+    if (!this.logInstance) {
+      this.logInstance = logRuntime.tag('StoragePathService')
+    }
+    return this.logInstance
+  }
+
+  constructor() {
+    super()
+  }
+
+  /** 确保目录存在并返回原路径。失败时仅记录日志，不抛错。 */
+  private ensureDir(path: string): string {
+    if (existsSync(path)) return path
+    try {
+      mkdirSync(path, { recursive: true })
+    } catch (error) {
+      this.log.warn('创建目录失败，仍返回原路径', { path, error })
+    }
+    return path
+  }
+
+  /** 判断是否处于开发环境，开发环境会把数据放到项目内的 dev storage。 */
+  private isDevelopmentEnvironment(): boolean {
+    return env.NODE_ENV === 'development' || !app?.isPackaged
+  }
+
+  /** 获取应用数据根目录，经 DataRootResolver 单源解析（flag > env > 平台默认）后缓存。 */
+  private getBaseDataDir(): string {
+    if (this.resolvedDataRootDir) return this.resolvedDataRootDir
+
+    const resolved = resolveDataRoot({
+      argv: process.argv,
+      env: process.env,
+      platformDefault: this.getPlatformDefaultDataRoot(),
+    })
+    this.resolvedDataRootDir = this.ensureDir(resolved)
+    return this.resolvedDataRootDir
+  }
+
+  /** 平台默认数据根（Electron 专属值，作为 resolver 的默认注入）：prod=userData，dev=cwd/.data。 */
+  private getPlatformDefaultDataRoot(): string {
+    return this.isDevelopmentEnvironment()
+      ? this.getDevelopmentBaseDataDir()
+      : app.getPath('userData')
+  }
+
+  /** 获取开发环境数据根。 */
+  private getDevelopmentBaseDataDir(): string {
+    return join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
+  }
+
+  /** 配置文件目录。 */
+  public getConfigDir(): string {
+    return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.CONFIG_DIR))
+  }
+
+  /** Electron userData 目录，开发环境下使用隔离目录。 */
+  public getElectronUserDataDir(): string {
+    if (this.isDevelopmentEnvironment())
+      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
+
+    return this.ensureDir(app.getPath('userData'))
+  }
+
+  /** 应用主存储根目录。 */
+  public getRootDir(): string {
+    return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
+  }
+
+  /** 数据根目录（进程级 lockfile 等运行期文件的父级）：prod=userData，dev=cwd/.data。 */
+  public getDataRootDir(): string {
+    return this.getBaseDataDir()
+  }
+
+  /** VelarOS Cloud 设备身份、登录会话与离线授权的单一加密状态文件。 */
+  public getCloudAccountSessionPath(): string {
+    return join(this.getRootDir(), 'cloud-account-session.bin')
+  }
+
+  /** v2 遗留安装身份路径；迁移到单一加密状态后删除。 */
+  public getCloudInstallationIdentityPath(): string {
+    return join(this.getRootDir(), 'cloud-installation-identity.bin')
+  }
+
+  /** 哈基米 OpenAI Realtime 长期 API Key 的系统加密存储文件。 */
+  public getRealtimeAudioCredentialPath(): string {
+    return join(this.getRootDir(), 'realtime-audio-credential.bin')
+  }
+
+  /** 网页 Agent 桥的设备级恢复令牌；使用系统安全存储加密。 */
+  public getExternalAgentBridgeCredentialPath(): string {
+    return join(this.getRootDir(), 'external-agent-bridge-credential.bin')
+  }
+
+  /** 哈吉米主动陪伴的本机决策/冷却账本。 */
+  public getPetProactiveStatePath(): string {
+    return join(this.getRootDir(), 'pet-proactive-state.json')
+  }
+
+  /** 已验签 Desktop 路由清单的本机缓存。 */
+  public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
+    return join(this.getRootDir(), `desktop-routing-${market}.json`)
+  }
+
+  /** 注意力路由回放记录目录。 */
+  public getContextReplaysDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))
+  }
+
+  /** 工作台本地历史快照根目录（按 项目根+文件路径 哈希分桶）。 */
+  public getWorkbenchLocalHistoryDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.WORKBENCH_LOCAL_HISTORY_DIR))
+  }
+
+  /** SQLite 数据库目录。 */
+  public getDatabaseDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.DATABASE_DIR))
+  }
+
+  /** SQLite 数据库文件路径。 */
+  public getDatabasePath(): string {
+    return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
+  }
+
+  /** 文件变更快照持久化路径。 */
+  public getFileChangeSnapshotPath(): string {
+    return join(this.getRootDir(), StoragePaths.FILE_CHANGE_SNAPSHOT_FILE)
+  }
+
+  /** 执行记录目录。 */
+  public getExecutionRecordsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
+  }
+
+  /** 执行记录文件路径。 */
+  public getExecutionRecordsPath(): string {
+    return join(this.getExecutionRecordsDir(), StoragePaths.EXECUTION_RECORDS_FILE)
+  }
+
+  /** 定时任务运行 transcript 目录（每个 runId 一个 JSON 文件）。 */
+  public getScheduledTaskRunsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.SCHEDULED_TASK_RUNS_DIR))
+  }
+
+  /** 单次定时任务运行 transcript 的文件路径。runId 已是 UUID，无需再清洗。 */
+  public getScheduledTaskRunTranscriptPath(runId: string): string {
+    return join(this.getScheduledTaskRunsDir(), `${runId}.json`)
+  }
+
+  /** 定时任务执行账本目录（每个 taskId 一个子目录）。 */
+  public getScheduledTaskLedgersDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.SCHEDULED_TASK_LEDGERS_DIR))
+  }
+
+  /** 单个定时任务的执行账本路径。 */
+  public getScheduledTaskLedgerPath(taskId: string): string {
+    return join(
+      this.getScheduledTaskLedgersDir(),
+      this.getSafeStorageSegment(taskId, 'task'),
+      'memory.md'
+    )
+  }
+
+  /** 用户下载安装的资源插件根目录（resolver 额外扫描根，结构 <tool>/<pkg>）。 */
+  public getPluginResourcesDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.PLUGIN_RESOURCES_DIR))
+  }
+
+  /** 用户按需下载的 workbench 语法插件根目录（结构 <id>/index.js，由 velaros-grammar:// 协议读取）。 */
+  public getLanguageGrammarsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.LANGUAGE_GRAMMARS_DIR))
+  }
+
+  /** 文件式技能目录（每个技能一个 markdown 文件）。 */
+  public getSkillsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.SKILLS_DIR))
+  }
+
+  /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件）。 */
+  public getAgentsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.AGENTS_DIR))
+  }
+
+  /** 向量存储目录。 */
+  public getVectorDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
+  }
+
+  /** LanceDB 数据库目录。 */
+  public getLanceDatabasePath(): string {
+    return this.ensureDir(join(this.getVectorDir(), StoragePaths.LANCE_DATABASE_DIR))
+  }
+
+  /** 日志目录；生产环境使用 Electron logs 目录。 */
+  public getLogsDir(): string {
+    if (this.isDevelopmentEnvironment())
+      return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
+
+    return this.ensureDir(app.getPath('logs'))
+  }
+
+  /** 主进程日志路径。 */
+  public getMainLogPath(): string {
+    return join(this.getLogsDir(), 'main.log')
+  }
+
+  /**
+   * 任务级 sandbox worktree 的 app 受管容器目录（按源根哈希分桶）。
+   * RuntimeWorkspaceStore 会在跨卷时自动回退到源根同级目录。
+   */
+  public getSandboxWorktreesBaseDir(sourceRoot: string): string {
+    const digest = createHash('sha1').update(resolve(sourceRoot)).digest('hex').slice(0, 12)
+    return this.ensureDir(
+      join(this.getRootDir(), StoragePaths.SANDBOX_WORKTREE_DIR, `repo-${digest}`)
+    )
+  }
+
+  /**
+   * chat 存储根：folders.json 注册表 + sessions/<memberId>/ 成员目录。
+   * 成员目录内三分区：archive/（app 私有存档）、workspace/（system 执行根）、browser/<site>/。
+   */
+  public getChatDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
+  }
+
+  /** folder 注册表文件路径（虚拟文件夹唯一落盘形态）。 */
+  public getChatFoldersRegistryPath(): string {
+    return join(this.getChatDir(), StoragePaths.CHAT_FOLDERS_FILE)
+  }
+
+  /** 所有成员会话容器的父目录路径（枚举用，不建目录）。 */
+  public getChatSessionsPath(): string {
+    return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_SESSIONS_DIR)
+  }
+
+  /**
+   * WS2 阶段 B 会话账本影子分区里单会话账本文件路径（storage/chat/ledger/<sessionId>.jsonl）。
+   * 与 sessions 分区物理隔离；影子镜像单写者，SessionStore 自建父目录，此处仅拼路径不建目录。
+   */
+  public getChatLedgerPath(sessionId: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.CHAT_DIR,
+      StoragePaths.CHAT_LEDGER_DIR,
+      `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
+    )
+  }
+
+  /**
+   * 单会话执行观测账本（旁账本）文件路径（storage/chat/execution-spans/<sessionId>.jsonl）。
+   * 与会话账本 ledger/ 分区物理平行；ExecutionSpanLedger 自建父目录，此处仅拼路径不建目录。
+   */
+  public getExecutionSpanLedgerPath(sessionId: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.CHAT_DIR,
+      EXECUTION_SPANS_LEDGER_DIR,
+      `${this.getSafeStorageSegment(sessionId, 'session')}.jsonl`
+    )
+  }
+
+  /**
+   * 单会话 D3 prompt 审计侧信道文件路径（storage/chat/execution-spans/<sessionId>.prompts.jsonl）。
+   * 与执行 span 账本物理平行、更重（系统提示词全文）；span 用 requestFingerprint 关联回本审计记录。
+   */
+  public getPromptAuditLedgerPath(sessionId: string): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.CHAT_DIR,
+      EXECUTION_SPANS_LEDGER_DIR,
+      `${this.getSafeStorageSegment(sessionId, 'session')}.prompts.jsonl`
+    )
+  }
+
+  /** 成员会话目录名：直接用内部生成的 sessionId，仅做文件名安全清洗。 */
+  private getMemberSessionDirectoryName(sessionId: string): string {
+    return this.getSafeStorageSegment(sessionId, 'session')
+  }
+
+  private getSafeStorageSegment(value: string, fallbackPrefix: string): string {
+    const sanitized = value
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]+/gu, '-')
+      .replace(/^[.-]+|[.-]+$/gu, '')
+    if (sanitized) return sanitized
+
+    const digest = createHash('sha1').update(value).digest('hex').slice(0, 12)
+    return `${fallbackPrefix}-${digest}`
+  }
+
+  /** 成员会话容器目录路径（archive/workspace/browser 的父级）。 */
+  public getMemberSessionPath(sessionId: string): string {
+    return join(this.getChatSessionsPath(), this.getMemberSessionDirectoryName(sessionId))
+  }
+
+  /** app 私有存档区路径（聊天 manifest/消息/载荷/索引）；在模型执行根之外，天然不可见。 */
+  public getSessionArchivePath(sessionId: string): string {
+    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_ARCHIVE_DIR)
+  }
+
+  /** 确保并返回成员存档目录。 */
+  public getSessionArchiveDir(sessionId: string): string {
+    return this.ensureDir(this.getSessionArchivePath(sessionId))
+  }
+
+  /** system 空间执行根路径（模型可见 scratch）。 */
+  public getSessionScratchPath(sessionId: string): string {
+    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_SCRATCH_DIR)
+  }
+
+  /** 确保并返回 system 空间执行根目录。 */
+  public getSessionScratchDir(sessionId: string): string {
+    return this.ensureDir(this.getSessionScratchPath(sessionId))
+  }
+
+  /** session 下浏览器 workspace 根路径（workspace/ 的兄弟目录，不在 system 执行根内）。 */
+  public getSessionBrowserWorkspacesPath(sessionId: string): string {
+    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_BROWSER_DIR)
+  }
+
+  /** 确保并返回 session 下浏览器 workspace 根目录。 */
+  public getSessionBrowserWorkspacesDir(sessionId: string): string {
+    return this.ensureDir(this.getSessionBrowserWorkspacesPath(sessionId))
+  }
+
+  /** 某个网站对应的浏览器 workspace 路径。 */
+  public getSessionBrowserSiteWorkspacePath(sessionId: string, url: string): string {
+    return join(
+      this.getSessionBrowserWorkspacesPath(sessionId),
+      this.getBrowserWorkspaceDirectoryName(url)
+    )
+  }
+
+  /** 确保并返回某个网站对应的浏览器 workspace 目录。 */
+  public getSessionBrowserSiteWorkspaceDir(sessionId: string, url: string): string {
+    return this.ensureDir(this.getSessionBrowserSiteWorkspacePath(sessionId, url))
+  }
+
+  /** 根据 URL 生成稳定且可读的网站 workspace 目录名。 */
+  private getBrowserWorkspaceDirectoryName(url: string): string {
+    const siteKey = this.normalizeBrowserWorkspaceSiteKey(url)
+    const digest = createHash('sha1').update(siteKey).digest('hex').slice(0, 10)
+    const readableName =
+      siteKey
+        .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-+|-+$/g, '')
+        .toLowerCase()
+        .slice(0, 48) || 'site'
+
+    return `${readableName}-${digest}`
+  }
+
+  /**
+   * 归一化浏览器网站 key。
+   *
+   * 本地地址按 host 区分；公网 http/https 站点按站点主域名区分；其他协议去掉 query/hash。
+   */
+  private normalizeBrowserWorkspaceSiteKey(url: string): string {
+    const rawUrl = url.trim()
+    if (!rawUrl) {
+      throw new AppError('VALIDATION', '浏览器工作区 URL 不能为空')
+    }
+
+    const normalizedUrl = this.parseBrowserWorkspaceUrl(rawUrl)
+
+    if (isLocalBrowserUrl(normalizedUrl)) return `local://${normalizedUrl.host.toLowerCase()}`
+
+    if (
+      (normalizedUrl.protocol === 'http:' || normalizedUrl.protocol === 'https:') &&
+      normalizedUrl.hostname
+    ) {
+      const siteHost = getBrowserSiteHost(normalizedUrl.hostname)
+      if (siteHost) return `site://${siteHost}${normalizedUrl.port ? `:${normalizedUrl.port}` : ''}`
+    }
+
+    normalizedUrl.hash = ''
+    normalizedUrl.search = ''
+    return normalizedUrl.toString().toLowerCase()
+  }
+
+  /** 解析用户输入 URL；缺 scheme 时本地地址默认 http，其他默认 https。 */
+  private parseBrowserWorkspaceUrl(url: string): URL {
+    const candidate = getBrowserUrlCandidate(url)
+
+    try {
+      return new URL(candidate)
+    } catch (error) {
+      throw new AppError('VALIDATION', `无效的浏览器 URL：${url}`, error)
+    }
+  }
+}
+
+export const storagePathService = new StoragePathService()
+export type { StoragePathService }

@@ -2,6 +2,9 @@
 
 ## 模块范围
 
+> 包位置提醒：`@velaros-ai/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
+> `packages/agent-runtime/**` 路径均指该仓内结构。
+
 - 代码目录：`packages/agent-runtime/src/reminders/**`
 - 上游：`SoloLoop`、`QueryLoop`、`AutoVerification`、`CodingSessionTracker`
 - 下游：agent history / model follow-up turn

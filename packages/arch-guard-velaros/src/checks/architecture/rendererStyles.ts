@@ -19,8 +19,7 @@ const rendererStyles = defineCheck({
   verifies: [
     'renderer styles 中是否存在重复 basename 导致 CSS module 归属不清。',
     '标记 @velaros-no-tailwind 的文件是否仍使用 @reference 或 @apply。',
-    '--workbench-* token 是否只出现在 workbench 或组件库视觉域。',
-    '所有 var(--ui-*) token 是否在 renderer index.css 或 @velaros/ui design-tokens.css 中声明。',
+    '所有 var(--ui-*) token 是否在 renderer index.css 或 @velaros-ai/ui design-tokens.css 中声明。',
     'CSS module class 组合是否统一通过 const cx = StyleUtils.bindCx(styles) 完成。',
   ],
   tags: ['velaros', 'styles'],
@@ -28,24 +27,11 @@ const rendererStyles = defineCheck({
   run({ context, report }) {
     const duplicateSection = report.section('Duplicate renderer style filenames')
     const noTailwindSection = report.section('No-tailwind style files')
-    const workbenchTokenSection = report.section('Workbench token scope')
     const undefinedTokenSection = report.section('Undefined UI tokens')
     const cssModuleBindingSection = report.section('CSS module class binding')
 
     const rendererAliasDir = resolve(context.rootDir, VelarosPaths.rendererAliasDir)
-    const rendererComponentLibraryDir = resolve(
-      context.rootDir,
-      VelarosPaths.rendererComponentLibraryDir
-    )
     const rendererStylesDir = resolve(context.rootDir, VelarosPaths.rendererStylesDir)
-    const rendererWorkbenchFeatureDir = resolve(
-      context.rootDir,
-      VelarosPaths.rendererWorkbenchFeatureDir
-    )
-    const rendererWorkbenchStyleFile = resolve(
-      context.rootDir,
-      VelarosPaths.rendererWorkbenchStyleFile
-    )
 
     const styleFiles = collectFiles(rendererStylesDir, StyleExtensions)
     const styleFileGroups = new Map<string, string[]>()
@@ -75,7 +61,7 @@ const rendererStyles = defineCheck({
       ),
     ])
     const rendererSourceFiles = context.files
-      .collect(['src'], SourceExtensions)
+      .collect(['apps/desktop/src'], SourceExtensions)
       .filter((file) => isInsideDirectory(file, rendererAliasDir))
     const seenRendererVisualFiles = [...new Set([...rendererSourceFiles, ...rendererStyleFiles])]
 
@@ -98,19 +84,6 @@ const rendererStyles = defineCheck({
     for (const file of seenRendererVisualFiles) {
       const source = context.cache.readSource(file)
 
-      if (
-        /--workbench-[\w-]+/.test(source) &&
-        !isAllowedWorkbenchTokenFile(file, {
-          rendererComponentLibraryDir,
-          rendererWorkbenchFeatureDir,
-          rendererWorkbenchStyleFile,
-        })
-      ) {
-        workbenchTokenSection.add(
-          `${file}: --workbench-* tokens are scoped to the workbench visual domain.`
-        )
-      }
-
       for (const match of source.matchAll(/var\(\s*(--ui-[\w-]+)/g)) {
         const tokenName = match[1]
         if (tokenName && !declaredUiTokens.has(tokenName)) {
@@ -125,21 +98,6 @@ const rendererStyles = defineCheck({
   },
 })
 
-function isAllowedWorkbenchTokenFile(
-  file: string,
-  paths: {
-    rendererComponentLibraryDir: string
-    rendererWorkbenchFeatureDir: string
-    rendererWorkbenchStyleFile: string
-  }
-): boolean {
-  return (
-    file === paths.rendererWorkbenchStyleFile ||
-    isInsideDirectory(file, paths.rendererWorkbenchFeatureDir) ||
-    isInsideDirectory(file, paths.rendererComponentLibraryDir)
-  )
-}
-
 function collectUiTokenNamesFromCssFile(
   readSource: (filePath: string) => string,
   filePath: string,
@@ -150,8 +108,8 @@ function collectUiTokenNamesFromCssFile(
   visited.add(filePath)
 
   const source = readSource(filePath)
-  const importedTokenNames = [...source.matchAll(/@import\s+['"]([^'"]+)['"]/g)]
-    .flatMap((match) => {
+  const importedTokenNames = [...source.matchAll(/@import\s+['"]([^'"]+)['"]/g)].flatMap(
+    (match) => {
       const importPath = match[1]
       if (!importPath || !importPath.startsWith('.')) return []
       return collectUiTokenNamesFromCssFile(
@@ -159,7 +117,8 @@ function collectUiTokenNamesFromCssFile(
         resolve(dirname(filePath), importPath),
         visited
       )
-    })
+    }
+  )
 
   return [
     ...importedTokenNames,
@@ -195,9 +154,11 @@ function collectCssModuleImportNames(sourceFile: ts.SourceFile): string[] {
 }
 
 function isCssModuleAccess(node: ts.Node, cssModuleNames: ReadonlySet<string>): boolean {
-  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) return cssModuleNames.has(node.expression.text)
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression))
+    return cssModuleNames.has(node.expression.text)
 
-  if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression)) return cssModuleNames.has(node.expression.text)
+  if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression))
+    return cssModuleNames.has(node.expression.text)
 
   return false
 }

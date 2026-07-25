@@ -2,9 +2,12 @@
 
 ## 模块范围
 
-- Main execution service：`src/main/execution/domain/ExecutionService.ts`
-- Main execution runtime：`src/main/execution/Runtime.ts`、`Solo.ts`、`Events.ts`
-- Sub-agent dispatch host：`src/main/agent/SubAgentDispatcher.ts`
+> 包位置提醒：`@velaros-ai/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
+> `packages/agent-runtime/**` 路径均指该仓内结构。
+
+- Execution service / runtime / event bus（执行三件套本体，已入包）：`packages/agent-runtime/src/kernel/execution/**`（`ExecutionService.ts`、`SoloExecutionService.ts`、`ManagedExecutionRunner.ts`、`ExecutionEventBus.ts`）
+- Main execution 宿主装配：`apps/desktop/src/main/execution/Runtime.ts`、`domain/KernelExecutionFacade.ts`、`sandbox/**`
+- Sub-agent dispatch host：`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
 - 通用 execution helpers：`packages/agent-runtime/src/execution/**`
 - 通用 team routing helpers：`packages/agent-runtime/src/team/**`
 
@@ -25,12 +28,13 @@
 
 ## 入口文件
 
-- `src/main/execution/domain/ExecutionService.ts`
-- `src/main/execution/Events.ts`
-- `src/main/execution/Runtime.ts`
-- `src/main/execution/Solo.ts`
-- `src/main/execution/domain/ExecutionInteractionFacade.ts`
-- `src/main/execution/domain/ToolExecutionApiFactory.ts`
+- `packages/agent-runtime/src/kernel/execution/ExecutionService.ts`
+- `packages/agent-runtime/src/kernel/execution/ExecutionEventBus.ts`
+- `apps/desktop/src/main/execution/Runtime.ts`
+- `packages/agent-runtime/src/kernel/execution/SoloExecutionService.ts`
+- `packages/agent-runtime/src/kernel/execution/ExecutionInteractionFacade.ts`
+- `packages/agent-runtime/src/kernel/execution/ToolExecutionApiFactory.ts`
+- `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`
 - `packages/agent-runtime/src/execution/Records.ts`
 - `packages/agent-runtime/src/execution/Store.ts`
 - `packages/agent-runtime/src/execution/Interactions.ts`

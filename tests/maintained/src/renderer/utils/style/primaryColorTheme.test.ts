@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   DEFAULT_PRIMARY_COLOR,
   normalizePrimaryColor,
-} from '../../../../../../src/renderer/src/utils/style/primaryColorTheme'
+} from '../../../../../../apps/desktop/src/renderer/src/utils/style/primaryColorTheme'
 
 void describe('primary color normalization', () => {
   void test('accepts arbitrary long and short hex colors', () => {

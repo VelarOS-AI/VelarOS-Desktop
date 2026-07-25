@@ -9,7 +9,7 @@
 ## 0. 链路骨架（核实后的实际结构）
 
 ```
-src/main/execution/Runtime.ts
+apps/desktop/src/main/execution/Runtime.ts
   ├─ 主聊天： SoloStreamLoop ──── 每轮 ─→ StreamTurn ─→ ProviderRequestCompiler ─→ 模型(流式)
   │                              └─ prepareSoloRunPlanForTurn (SoloRunPlanPreparer)
   └─ 子代理： SubAgentDispatcher ─→ QueryLoop ─→ QueryTurn ─→ ProviderRequestCompiler ─→ 模型

@@ -1,0 +1,48 @@
+import {
+  activeDirectiveTools,
+  agentWorkflowTools,
+  backgroundJobTools,
+  categoriesTools,
+  confirmationTools,
+  contextDistillTools,
+  contextRetrievalTools,
+  dispatchAgentTools,
+  goalTools,
+  plansTools,
+} from '@velaros-ai/agent-runtime'
+
+import { structureToolDescriptionsForCategory } from '../../ToolDescription'
+
+import { cliConnectorTools } from './CliConnectors'
+import { flagTaskTools } from './FlagTask.tool'
+import { proposalTools } from './Proposals.tool'
+import { scheduledTaskProposalTools } from './ScheduledTask.tool'
+import { systemUtilityTools } from './SystemUtility.tool'
+import { userActionCardTools } from './UserActionCard.tool'
+
+/**
+ * 通用内置工具集合。
+ *
+ * 这些工具默认归入 general 类别，负责工具发现、按需能力的启用与收回、计划同步、
+ * 用户确认以及系统工具安装申请。
+ */
+const rawBuiltinTools = {
+  ...categoriesTools,
+  ...activeDirectiveTools,
+  ...userActionCardTools,
+  ...scheduledTaskProposalTools,
+  ...flagTaskTools,
+  ...dispatchAgentTools,
+  ...agentWorkflowTools,
+  ...backgroundJobTools,
+  ...contextRetrievalTools,
+  ...contextDistillTools,
+  ...goalTools,
+  ...plansTools,
+  ...proposalTools,
+  ...systemUtilityTools,
+  ...confirmationTools,
+  ...cliConnectorTools,
+}
+
+export const builtinTools = structureToolDescriptionsForCategory(rawBuiltinTools, 'general')

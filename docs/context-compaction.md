@@ -21,6 +21,9 @@
 
 ## 入口
 
+> 包位置提醒：本文下方 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
+> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+
 压缩流程的主入口有两处：
 
 - `packages/agent-runtime/src/agent/QueryLoop.ts`
@@ -37,7 +40,7 @@
 
 - `packages/agent-runtime/src/agent/history/compaction.ts`
 - `packages/agent-runtime/src/agent/ContextPipelineFactory.ts`
-- `src/shared/utils/contextUsage.ts`
+- `packages/core/src/utils/contextUsage.ts`
 
 **手动压缩功能已移除（2026-07-18 用户裁决：压缩由内部看门自治，不暴露用户触发入口）。**
 session-level view 压缩的 IPC 入口仍是 `Chat_CompactContext`，但只有两个内部触发方：
@@ -91,7 +94,7 @@ flowchart TD
 
 ## 2. 上下文占用估算
 
-估算逻辑在 `src/shared/utils/contextUsage.ts`。
+估算逻辑在 `packages/core/src/utils/contextUsage.ts`。
 
 ### 阈值
 
@@ -293,6 +296,12 @@ flowchart TD
 > **历史变更**：之前 `minRecentTurnsToKeep = 1`，激进压缩会把"最新 tool-result + 围绕它的下一步决策"挤压成只剩单 turn，下一轮模型看到的上下文连不上 tool 输出。
 > 现在保留 2 个 recent turn 让"工具结果 → 模型基于结果做决策"这一对最少完整保留一组，显著降低 long-running coding session 中失忆型重做的概率。
 > 改这个常量需要同步 `src/test/main/agent/utils/AgentHistoryHelper.test.ts` 中的 `keptRecentTurns` 期望值与 summary 内容断言。
+
+### `keepRecentTurns = 0` 的活指令保护
+
+单 conversation 超压时，`minRecentConversationsToKeep` 会被逐级放宽到 `0`（规则路径与语义路径同）。此时 `olderTurns` 包含**当前 conversation**（含最新用户指令），而 `collectVerbatimUserAnchorMessages` 只挑首个短用户目标或显式约束（且要求 `≤1200` 字、`string` content）——超长或多 part 的活指令会只剩摘要预览。
+
+修复：`keepRecentTurns = 0` 路径**无条件逐字保留最后一条 user 消息**（全文不截、原始 content 形状），追加在摘要之后（语义路径放在 `recentMessages` 尾部）。最新用户指令是下一步执行的唯一准绳，不能因超压被折进有损摘要。实现见 `HistorySummary.collectMandatoryLastUserAnchorMessage` 与 `compaction.ts` 的 `collectMandatoryLastUserAnchors`（与已逐字保留的锚去重，避免重复注入）。
 
 ## 7. 空历史兜底
 

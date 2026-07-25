@@ -41,8 +41,8 @@ const VelarosCodeStyleFixPhase = {
   preferReadFirstString: 25,
   /** `expr ?? false` → `!!expr` */
   preferDoubleBangOverNullishFalse: 30,
-  /** `.length` 与 `0`/`1` 比较 / `!`length → **`.isEmpty`** / **`!.isEmpty`** */
-  preferPrototypeIsEmpty: 35,
+  /** `.length` 与 `0`/`1` 比较 / `!`length / `=== ''` → **`isEmpty(x)`** / **`isBlank(x)`** 具名导出 */
+  preferEmptinessHelpers: 35,
   /** `isArray(x) && !x.isEmpty` / `isNumber(x) && x > 0` → semantic guard helpers */
   preferSemanticGuardHelpers: 36,
   /** `Object.is(x, true/false)` / `readBoolean(record, key) !== true` → `isTrue(record?.key)` / `isFalse(record?.key)` */

@@ -18,7 +18,7 @@ function collectSourceFilesForCheck(
     exclude?: readonly string[]
   }
 ): string[] {
-  const roots = options.roots ?? ['src', 'packages', 'scripts']
+  const roots = options.roots ?? ['apps/desktop/src', 'packages', 'scripts']
   const extensions = new Set(options.extensions ?? ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'])
   const collected = context.files.collect(roots, extensions)
   if (!options.include && !options.exclude) return collected

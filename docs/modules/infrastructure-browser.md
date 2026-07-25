@@ -2,10 +2,14 @@
 
 ## 模块范围
 
+> 包位置提醒：本页 `packages/browser-*` 全部已随拆仓迁出至 browser 仓 `../VelarOS-Browser/packages/<pkg>`；
+> `packages/agent-runtime/**` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`。
+
 - Browser runtime package：`packages/browser-runtime/src/**`
 - Browser tools package：`packages/browser-tools/src/**`
-- Main auto snapshot bridge：`src/main/BrowserSnapshot.ts`
-- System browser façade：`src/main/system/service/SystemBrowserService.ts`
+- Browser renderer composition package：`packages/browser-composition/src/**`
+- Main auto snapshot bridge：`apps/desktop/src/main/BrowserSnapshot.ts`
+- System browser façade：`apps/desktop/src/main/system/service/SystemBrowserService.ts`
 
 ## 职责
 
@@ -45,6 +49,8 @@
 - `browser_get_network_request` 和 `browser_get_network_response_body` 基于已捕获的 CDP requestId 读取请求/响应详情和响应体，适合调试 API 返回、状态码、headers、postData 和截断后的 body；内嵌 WebView 当前不提供该能力。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
+- `@velaros-ai/browser-composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
+  page 元数据和宿主 render boundary；它不拥有 Electron、WebView、CDP、IPC 或 Chat。
 
 ## 开源参考取舍
 
@@ -63,23 +69,28 @@
 - 不决定 agent 角色或 prompt。
 - 不直接管理 workspace root 授权。
 - 不把 browser 工具注册进 ToolRegistry；注册由 main tools 完成。
+- Browser runtime 不拥有 React composition；Desktop renderer adapter 位于
+  `apps/desktop/src/renderer/src/runtime/browser/**`。
 
 ## 入口文件
 
-- `packages/browser-runtime/src/BrowserPageDriver.ts`
-- `packages/browser-runtime/src/CdpBrowserPageDriver.ts`
-- `packages/browser-runtime/src/CdpExternalBrowserLauncher.ts`
-- `packages/browser-runtime/src/CdpWebSocketTransport.ts`
+- `packages/browser-core/src/BrowserPageDriver.ts`（host 无关 driver 契约）
+- `packages/browser-runtime/src/ElectronWebContentsBrowserPageDriver.ts`（Electron webview driver 实现）
+- `packages/browser-core/src/CdpBrowserPageDriver.ts`
+- `packages/browser-core/src/CdpExternalBrowserLauncher.ts`
+- `packages/browser-core/src/CdpWebSocketTransport.ts`
 - `packages/browser-runtime/src/ElectronBrowserRuntime.ts`
-- `packages/browser-runtime/src/BrowserActivityCoordinator.ts`
+- `packages/browser-core/src/BrowserActivityCoordinator.ts`
 - `packages/browser-runtime/src/BrowserSessionManager.ts`
 - `packages/browser-runtime/src/BrowserPageWaiter.ts`
-- `packages/browser-runtime/src/BrowserWorkspaceArtifactManager.ts`
-- `src/main/agent/context/BrowserActionPolicy.ts`
+- `packages/browser-core/src/BrowserWorkspaceArtifactManager.ts`
+- `packages/agent-runtime/src/agent/run-context/BrowserActionPolicy.ts`
 - `packages/browser-tools/src/Collection.ts`
-- `packages/browser-tools/src/RecipeTools.ts`
-- `src/main/BrowserSnapshot.ts`
-- `src/main/system/service/SystemBrowserService.ts`
+- `packages/browser-tools/src/Recipe.tool.ts`
+- `packages/browser-composition/src/BrowserCompositionProvider.tsx`
+- `apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
+- `apps/desktop/src/main/BrowserSnapshot.ts`
+- `apps/desktop/src/main/system/service/SystemBrowserService.ts`
 
 ## 验证锚点
 

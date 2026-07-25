@@ -61,7 +61,7 @@ import { test } from 'bun:test'
 import {
   ContextMemoryOS,
   ContextMemoryZoneIds,
-} from '@velaros/agent-runtime/agent/context'
+} from '@velaros-ai/agent-runtime/agent/context'
 
 test('ContextMemoryOS assigns every provider-bound block to one global zone', () => {
   const os = new ContextMemoryOS()
@@ -101,7 +101,7 @@ test('ContextMemoryOS assigns every provider-bound block to one global zone', ()
 
 Run: `bun test src/test/main/agent/context/ContextMemoryOS.test.ts`
 
-Expected: fails because `@velaros/agent-runtime/agent/context` or `ContextMemoryOS` does not exist.
+Expected: fails because `@velaros-ai/agent-runtime/agent/context` or `ContextMemoryOS` does not exist.
 
 - [ ] **Step 3: Implement global zones and ledger**
 
@@ -335,7 +335,7 @@ Expected: 1 pass.
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import { ProviderRequestCompiler } from '@velaros/agent-runtime/agent/context'
+import { ProviderRequestCompiler } from '@velaros-ai/agent-runtime/agent/context'
 
 test('ProviderRequestCompiler measures final messages and tool schema blocks by zone', () => {
   const compiler = new ProviderRequestCompiler()
@@ -369,7 +369,7 @@ Create `ProviderRequestCompiler.ts`:
 ```ts
 import type { ModelMessage } from 'ai'
 
-import { estimateContextUsage, type ContextUsageEstimate } from '@velaros/core/utils/contextUsage'
+import { estimateContextUsage, type ContextUsageEstimate } from '@velaros-ai/core/utils/contextUsage'
 
 import { ContextMemoryOS } from './ContextMemoryOS'
 import type { ContextLedgerEntry } from './ContextLedger'
@@ -467,7 +467,7 @@ import { test } from 'bun:test'
 import {
   InMemoryContextPayloadStore,
   ToolResultCanonicalizer,
-} from '@velaros/agent-runtime/agent/context'
+} from '@velaros-ai/agent-runtime/agent/context'
 
 test('ToolResultCanonicalizer references duplicate serialized payloads by hash', async () => {
   const store = new InMemoryContextPayloadStore()
@@ -529,7 +529,7 @@ Expected: duplicate payload test passes.
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import { SemanticContextCompressor } from '@velaros/agent-runtime/agent/context'
+import { SemanticContextCompressor } from '@velaros-ai/agent-runtime/agent/context'
 
 test('SemanticContextCompressor accepts strict summary JSON and exposes retained handles', async () => {
   const compressor = new SemanticContextCompressor({
@@ -593,7 +593,7 @@ Expected: strict JSON test passes.
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import { ProviderRequestCompiler } from '@velaros/agent-runtime/agent/context'
+import { ProviderRequestCompiler } from '@velaros-ai/agent-runtime/agent/context'
 
 test('compiler blocks provider send when final compiled payload exceeds the gate', () => {
   const compiler = new ProviderRequestCompiler()
@@ -649,7 +649,7 @@ Expected: compiler recovery tests and existing recovery tests pass.
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import { classifyContextPressureSignal } from '@velaros/agent-runtime/agent/context'
+import { classifyContextPressureSignal } from '@velaros-ai/agent-runtime/agent/context'
 
 test('empty high-pressure stop stream is classified as recoverable context pressure', () => {
   const result = classifyContextPressureSignal({

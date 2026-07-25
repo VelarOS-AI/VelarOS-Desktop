@@ -4,9 +4,9 @@
 
 **Goal:** Introduce a backend Capability Registry as the authoritative policy directory for tool visibility, capability pages, and future Tool Contract migration while keeping current tool behavior stable.
 
-**Architecture:** Add a read-only registry mirror in `@velaros/agent-runtime`, prove parity with the current `ToolRegistryHelper`, then delegate desktop `ToolRegistry` list/category methods through it. Tool Space keeps its public protocol but starts reading capability page data from the registry instead of rebuilding all page facts in isolation.
+**Architecture:** Add a read-only registry mirror in `@velaros-ai/agent-runtime`, prove parity with the current `ToolRegistryHelper`, then delegate desktop `ToolRegistry` list/category methods through it. Tool Space keeps its public protocol but starts reading capability page data from the registry instead of rebuilding all page facts in isolation.
 
-**Tech Stack:** TypeScript, Bun test, Zod, existing `@velaros/core` tool category and prompt feature constants.
+**Tech Stack:** TypeScript, Bun test, Zod, existing `@velaros-ai/core` tool category and prompt feature constants.
 
 ---
 
@@ -48,7 +48,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
-import { ToolCapabilityRegistry, ToolRegistryHelper } from '@velaros/agent-runtime'
+import { ToolCapabilityRegistry, ToolRegistryHelper } from '@velaros-ai/agent-runtime'
 
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
@@ -173,7 +173,7 @@ Run:
 bun test src/test/tools/utils/ToolCapabilityRegistry.test.ts
 ```
 
-Expected: FAIL because `ToolCapabilityRegistry` is not exported from `@velaros/agent-runtime`.
+Expected: FAIL because `ToolCapabilityRegistry` is not exported from `@velaros-ai/agent-runtime`.
 
 - [ ] **Step 3: Add capability types**
 
@@ -185,7 +185,7 @@ import type {
   ToolCategoryId,
   ToolDescriptor,
   ToolPermission,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type {
   ToolDiscoveryAvailability,
@@ -482,7 +482,7 @@ import {
   type RegisteredTool,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
-} from '@velaros/agent-runtime'
+} from '@velaros-ai/agent-runtime'
 ```
 
 Add the field near the existing helper:

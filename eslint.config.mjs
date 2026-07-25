@@ -141,7 +141,7 @@ const commonRules = {
       groups: [
         // Side-effect imports 在插件内以 \\u0000 为前缀参与匹配（见 eslint-plugin-simple-import-sort）。
         // 扩展入口须全局最先；勿删此组以免 autofix 把 @shared/extensions 排到 ./ 相对 import 之后。
-        ['^\\u0000@shared/extensions$', '^\\u0000@velaros/core/extensions$'],
+        ['^\\u0000@shared/extensions$', '^\\u0000@velaros-ai/core/extensions$'],
         ['^\\u0000dotenv/'],
         ['^\\u0000'],
         ['^node:'],
@@ -195,12 +195,7 @@ export default [
       'scripts/**',
       '**/*.config.cjs',
       'bun.lock',
-      'src/renderer/public/**',
-      // vendor 生成产物（DevTools trace 引擎 bundle）
-      'packages/browser-runtime/vendor/**',
-      // core dist-in-src：.js/.d.ts 是 tsc 编译产物（与 .ts 源同目录提交），不是源码
-      'packages/core/src/**/*.js',
-      'packages/core/src/**/*.d.ts',
+      'apps/desktop/src/renderer/public/**',
       // agent-lab 跑分运行档案（含被测 agent 生成的临时工作区源码）
       'tools/agent-lab/runs/**',
       // dev userData / 退役测试层 / electron-vite 编译配置残留
@@ -331,27 +326,19 @@ export default [
   {
     files: [
       'scripts/**/*.{js,mjs,cjs}',
-      'packages/workspace/src/cli.ts',
-      'packages/core/src/logger/**/*.{ts,tsx}',
-      'src/renderer/src/utils/debug/**/*.{ts,tsx}',
+      'apps/desktop/src/renderer/src/utils/debug/**/*.{ts,tsx}',
     ],
     rules: {
       'no-console': 'off',
     },
   },
   {
-    files: ['packages/model-runtime/src/UserJsModelAdapter.ts'],
-    rules: {
-      '@typescript-eslint/no-implied-eval': 'off',
-    },
-  },
-  {
     files: ['**/*.{ts,tsx}'],
     ignores: [
-      'src/main/index.ts',
-      'src/main/workspace/workbench/LanguageServiceWorker.ts',
-      'src/renderer/src/main.tsx',
-      'src/shared/extensions.ts',
+      'apps/desktop/src/main/index.ts',
+      'apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts',
+      'apps/desktop/src/renderer/src/main.tsx',
+      'apps/desktop/src/shared/extensions.ts',
       'src/test/setup/bunExtensions.ts',
     ],
     rules: {
@@ -360,7 +347,7 @@ export default [
         {
           paths: [
             {
-              name: '@velaros/core/extensions',
+              name: '@velaros-ai/core/extensions',
               message:
                 '原型扩展由各进程入口统一装载（src/main/index.ts、src/renderer/src/main.tsx）；业务与库包勿 side-effect 导入。',
             },

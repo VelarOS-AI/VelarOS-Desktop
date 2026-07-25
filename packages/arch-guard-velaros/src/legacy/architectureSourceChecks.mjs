@@ -69,55 +69,60 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'scheduler',
   'settings',
   'skill',
-  'workbench',
   'workspace',
 ])
 const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
-// 私有架构插件不能反向依赖 @velaros/core，因此维护一份等价 helper。
+const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
+  // WS3-S1 的 keyring 代际协议需要 file fsync + rename + parent-dir fsync，并在每一步注入
+  // 崩溃；通用 FilePersistence 只保证可见性原子，不提供持久性顺序与步骤钩子，不能替代。
+  resolve(
+    ROOT_DIR,
+    'node_modules/@velaros-ai/memory/dist/memory-tree/v2/storage/AtomicFile.js'
+  ),
+])
+// 私有架构插件不能反向依赖 @velaros-ai/core，因此维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
-const PORTABLE_LIBRARY_PACKAGE_DIRS = [
-  resolve(ROOT_DIR, 'packages/arch-guard-velaros'),
-]
+const PORTABLE_LIBRARY_PACKAGE_DIRS = [resolve(ROOT_DIR, 'packages/arch-guard-velaros')]
 const RENDERER_BARREL_ONLY_IMPORTS = new Map([
   ['@/i18n/core/I18nProvider', '@/i18n'],
   ['@/i18n/core/i18n.shared', '@/i18n'],
   ['@/i18n/messages', '@/i18n'],
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
-  'src/main/storage/',
-  'src/main/system/domain/',
-  'src/main/system/storage/',
-  'src/main/workspace/domain/',
-  'src/main/workspace/storage/',
-  'src/main/workspace/workbench/',
-  'src/main/execution/devWorkbench/',
+  'apps/desktop/src/main/storage/',
+  'apps/desktop/src/main/system/domain/',
+  'apps/desktop/src/main/system/storage/',
+  'apps/desktop/src/main/workspace/domain/',
+  'apps/desktop/src/main/workspace/project/',
+  'apps/desktop/src/main/workspace/storage/',
+  'apps/desktop/src/main/execution/devWorkbench/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
-  'src/main/bootstrap/FileLog.ts',
-  'src/main/BrowserWorkspaceFileAccess.ts',
-  'src/main/agent/context/ContextAttentionReplayWiring.ts',
-  'src/main/agent/custom-agents/CustomAgentFileStore.ts',
-  'src/main/agent/custom-agents/CustomAgentMarketClient.ts',
-  'src/main/agent/skills/LegacySkillMigration.ts',
+  'apps/desktop/src/main/bootstrap/FileLog.ts',
+  'apps/desktop/src/main/BrowserWorkspaceFileAccess.ts',
+  'apps/desktop/src/main/agent/context/ContextAttentionReplayWiring.ts',
+  'apps/desktop/src/main/agent/custom-agents/CustomAgentFileStore.ts',
+  'apps/desktop/src/main/agent/custom-agents/CustomAgentMarketClient.ts',
+  'apps/desktop/src/main/agent/skills/LegacySkillMigration.ts',
   // 项目技能 provider 只扫描已注册项目根下的 .velaros/skills，并在读取前校验枚举资源。
-  'src/main/agent/skills/ProjectSkillProvider.ts',
-  'src/main/agent/skills/SkillFileStore.ts',
-  'src/main/agent/skills/SkillMarketClient.ts',
-  'src/main/chat/contextRetrieval/ReferenceReader.ts',
-  'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
-  'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
-  'src/main/config/Store.ts',
-  'src/main/resources/AppResourcePluginInstaller.ts',
-  'src/main/resources/LanguageGrammarInstaller.ts',
-  'src/main/resources/languageGrammarProtocol.ts',
-  'src/main/system/service/SystemService.ts',
-  'src/main/tools/collections/builtin/WaitForObservation.ts',
-  'src/main/tools/collections/builtin/WaitForObservationObservers.ts',
-  'src/main/tools/collections/builtin/WaitForObservation.tool.ts',
-  'src/main/tools/collections/richOutput/Artifacts.ts',
-  'src/main/tools/collections/richOutput/Artifacts.tool.ts',
-  'src/main/workspace/Runtime.ts',
-  'src/main/workspace/RuntimeWorkspaceStore.ts',
+  'apps/desktop/src/main/agent/skills/ProjectSkillProvider.ts',
+  'apps/desktop/src/main/agent/skills/SkillFileStore.ts',
+  'apps/desktop/src/main/agent/skills/SkillMarketClient.ts',
+  'apps/desktop/src/main/chat/contextRetrieval/ReferenceReader.ts',
+  'apps/desktop/src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
+  'apps/desktop/src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
+  'apps/desktop/src/main/config/Store.ts',
+  'apps/desktop/src/main/resources/AppResourcePluginInstaller.ts',
+  'apps/desktop/src/main/resources/LanguageGrammarInstaller.ts',
+  'apps/desktop/src/main/resources/languageGrammarProtocol.ts',
+  'apps/desktop/src/main/system/service/SystemService.ts',
+  'apps/desktop/src/main/tools/collections/builtin/WaitForObservation.ts',
+  'apps/desktop/src/main/tools/collections/builtin/WaitForObservationObservers.ts',
+  'apps/desktop/src/main/tools/collections/builtin/WaitForObservation.tool.ts',
+  'apps/desktop/src/main/tools/collections/richOutput/Artifacts.ts',
+  'apps/desktop/src/main/tools/collections/richOutput/Artifacts.tool.ts',
+  'apps/desktop/src/main/workspace/Runtime.ts',
+  'apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
@@ -226,12 +231,6 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     )
   }
 
-  if (/import\s*\{[^}]*\bStyleUtils\b[^}]*\}\s*from\s*['"]@utils['"]/.test(source)) {
-    canonicalSection.add(
-      `${file} -> @utils: import StyleUtils from @utils/style/style.utils so lazy-loaded components do not pull the utils barrel.`
-    )
-  }
-
   for (const specifier of imports) {
     const barrelImport = RENDERER_BARREL_ONLY_IMPORTS.get(specifier)
     if (barrelImport) {
@@ -253,7 +252,9 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     if (
       file !== RENDERER_CHAT_PAGE_FILE &&
       specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
+      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+        source
+      )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: useChatPageSurface is private to ChatPage. Use a dedicated agent surface hook for memory, workbench, dev console, or future surfaces.`
@@ -262,10 +263,15 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      !relativeFile.startsWith('src/renderer/src/features/chat/hooks/useChatPageComposerSurface/') &&
-      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
+      !relativeFile.startsWith(
+        'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageComposerSurface/'
+      ) &&
+      relativeFile !==
+        'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
       specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
-      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(source)
+      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
+        source
+      )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: shared surfaces must import composer wiring from @/features/agentSurface, not the ChatPage composer implementation.`
@@ -274,9 +280,12 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
+      relativeFile !==
+        'apps/desktop/src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
       specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
+      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+        source
+      )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
@@ -333,11 +342,11 @@ function checkForbiddenExternalImports(file, imports, report) {
     }
 
     if (
-      specifier === '@velaros/core/typeGuards' &&
+      specifier === '@velaros-ai/core/typeGuards' &&
       !relativeFile.startsWith('packages/core/src/')
     ) {
       externalSection.add(
-        `${relativeFile} -> ${specifier}: import type guard helpers from @velaros/core, or use globals in app runtime code. Do not import the core subpath.`
+        `${relativeFile} -> ${specifier}: import type guard helpers from @velaros-ai/core, or use globals in app runtime code. Do not import the core subpath.`
       )
     }
   }
@@ -352,7 +361,7 @@ function allowsMainDirectFileSystemImport(relativeFile) {
 
 function checkMainDirectFileSystemBoundary(file, imports, report) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  if (!relativeFile.startsWith('src/main/')) return
+  if (!relativeFile.startsWith('apps/desktop/src/main/')) return
 
   const directFileSystemImports = imports.filter((specifier) =>
     NODE_FILE_SYSTEM_IMPORTS.has(specifier)
@@ -362,16 +371,13 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
   report
     .section('主进程直接文件系统边界')
     .add(
-      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 src/main/storage/ 下，特殊有界读取需登记到白名单。`
+      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 apps/desktop/src/main/storage/ 下，特殊有界读取需登记到白名单。`
     )
 }
 
 function isTestSourceFile(file) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  return (
-    relativeFile.includes('/__tests__/') ||
-    /\.(?:test|spec)\.(?:ts|tsx)$/.test(relativeFile)
-  )
+  return relativeFile.includes('/__tests__/') || /\.(?:test|spec)\.(?:ts|tsx)$/.test(relativeFile)
 }
 
 function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
@@ -416,6 +422,7 @@ function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
 
 function checkFilePersistenceGuardrails(file, source, report) {
   if (isTestSourceFile(file) || file === FILE_PERSISTENCE_HELPER_FILE) return
+  if (FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES.has(file)) return
   if (PORTABLE_LIBRARY_PACKAGE_DIRS.some((dir) => isInsideDirectory(file, dir))) return
 
   const sourceText = stripCodeComments(source)
@@ -427,7 +434,7 @@ function checkFilePersistenceGuardrails(file, source, report) {
     report
       .section('File persistence guardrails')
       .add(
-        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
+        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros-ai/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
       )
   }
 }
@@ -470,14 +477,14 @@ function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
   for (const [memberName, count] of memberCounts) {
     if (count > 0) {
       ipcSection.add(
-        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped src/renderer/src/ipc rendererIpc object table.`
+        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped apps/desktop/src/renderer/src/ipc rendererIpc object table.`
       )
     }
   }
 
   if (RENDERER_DIRECT_ELECTRON_API_PATTERN.test(sourceText)) {
     ipcSection.add(
-      `${relativeFile}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
+      `${relativeFile}: window.electron access must stay inside apps/desktop/src/renderer/src/ipc; use grouped rendererIpc domains.`
     )
   }
 
@@ -526,9 +533,7 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
   if (
     isRendererSettingsComponent &&
-    /import\s+{[^}]*\b(useEffect|useMemo|useCallback)\b[^}]*}\s+from\s+['"]react['"]/.test(
-      source
-    )
+    /import\s+{[^}]*\b(useEffect|useMemo|useCallback)\b[^}]*}\s+from\s+['"]react['"]/.test(source)
   ) {
     settingsSection.add(
       `${file}: components/settings must stay render-only. Move state/effects/memoized view models to hooks/settings.`

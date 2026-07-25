@@ -1,0 +1,22 @@
+import { IpcChannel } from '@velaros/ipc'
+
+import { IpcEndpoint } from '../ipc/Base'
+import { typedIpc } from '../ipc/TypedIpc'
+
+import type { DesktopUpdateService } from './DesktopUpdateService'
+
+export class DesktopUpdateIpc extends IpcEndpoint {
+  public constructor(private readonly service: DesktopUpdateService) {
+    super()
+  }
+
+  protected registerHandlers(): void {
+    this.handleResult(IpcChannel.App_GetUpdateState, () => this.service.getState())
+    this.handleResult(IpcChannel.App_CheckForUpdates, () => this.service.checkForUpdates())
+    this.handleResult(IpcChannel.App_DownloadUpdate, () => this.service.downloadUpdate())
+    this.handleResult(IpcChannel.App_RestartToUpdate, () => this.service.restartToUpdate())
+    this.service.subscribe((state) => {
+      typedIpc.renderer.broadcast(IpcChannel.App_UpdateStateChanged, state)
+    })
+  }
+}

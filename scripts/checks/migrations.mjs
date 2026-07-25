@@ -3,7 +3,7 @@
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const migrationsDir = resolve(process.cwd(), 'src/main/storage/migrations')
+const migrationsDir = resolve(process.cwd(), 'apps/desktop/src/main/storage/migrations')
 const migrationFiles = readdirSync(migrationsDir)
   .filter((name) => /^Migration\d{3}[A-Za-z0-9_]*\.ts$/.test(name))
   .sort()

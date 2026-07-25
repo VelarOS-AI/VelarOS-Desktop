@@ -14,7 +14,7 @@ The desktop runtime already has useful command and workspace boundaries:
 - `run_command` can execute broader system commands.
 - Workspace paths are constrained to the active root and hide internal entries.
 - Dangerous or long-running commands already go through command policy and approval-risk handling.
-- `@velaros/workspace` exposes a `SandboxProvider` type, but the desktop bridge does not inject or call a concrete sandbox provider.
+- `@velaros-ai/workspace` exposes a `SandboxProvider` type, but the desktop bridge does not inject or call a concrete sandbox provider.
 - Sub-agents inherit workspace context today, but they do not have isolated write roots or transactional writeback.
 
 The missing layer is an execution environment that can make agent-side trial-and-error isolated when the experimental feature is explicitly enabled.
@@ -283,7 +283,7 @@ Integration points:
 - `WorkspaceSandboxService` owns creation, diff extraction, cleanup, and provider integration.
 - `WorkspaceWritebackCoordinator` owns apply locking, conflict detection, merge, verification, and rollback.
 
-The existing `SandboxProvider` type can remain small. Desktop-specific worktree behavior belongs in desktop services, not in `@velaros/workspace` core.
+The existing `SandboxProvider` type can remain small. Desktop-specific worktree behavior belongs in desktop services, not in `@velaros-ai/workspace` core.
 
 ## Lifecycle
 

@@ -8,7 +8,7 @@ const ALLOWED_NON_IPC_HANDLER_FILES = new Set([MAIN_PROCESS_BOOTSTRAP_FILE])
 const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
   [
     '@radix-ui/react-popover',
-    'Use `@velaros/ui` Popover primitives. Radix Popover is intentionally banned.',
+    'Use `@velaros-ai/ui` Popover primitives. Radix Popover is intentionally banned.',
   ],
 ])
 
@@ -20,7 +20,6 @@ const APP_SHARED_IMPORT_ALLOWLIST = new Set([
   '@shared/constants/windows',
   '@shared/constants/workspaceAgentSignals',
   '@shared/extensions',
-  '@shared/workbenchLanguageServices',
 ])
 
 function buildSharedCoreDirectImportMap() {
@@ -75,10 +74,10 @@ function buildSharedCoreDirectImportMap() {
     const modulePath = relativePath.replace(/\/index$/, '')
     const coreSpecifier =
       modulePath === 'logger'
-        ? '@velaros/core/logger'
+        ? '@velaros-ai/core/logger'
         : modulePath === 'types'
-          ? '@velaros/core/types'
-          : `@velaros/core/${modulePath}`
+          ? '@velaros-ai/core/types'
+          : `@velaros-ai/core/${modulePath}`
 
     entries.set(sharedSpecifier, coreSpecifier)
   }
@@ -99,22 +98,27 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
   'extensions.ts',
   'types/globals.d.ts',
   'types/velaros-globals.d.ts',
-  'workbenchLanguageServices.ts',
 ])
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
-  'packages/memory/src/knowledge/domain/Types.ts',
-  'src/main/Ipc.ts',
-  'src/main/bootstrap/Runtime.ts',
-  'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
-  'src/renderer/src/features/workbench/models/editor/workbenchLanguageServiceModel.ts',
-  'src/renderer/src/hooks/ahooks.ts',
-  'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
-  'src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
-  'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
-  'src/renderer/src/hooks/settings/memory/useMemoryTableViewportLayout.ts',
-  'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
-  'src/shared/extensions.ts',
+  'apps/desktop/src/main/Ipc.ts',
+  // SubAgentDispatcher 域已迁入 @velaros-ai/agent-runtime/kernel/dispatch；本文件是绞杀者兼容 shim，
+  // 消费者与 execution/Runtime.ts 接线不动，待指挥官合流时统一 rewire 后即可移除。
+  'apps/desktop/src/main/agent/SubAgentDispatcher.ts',
+  // 工作区沙箱契约（WorkspaceSandbox/Writeback*）已迁入 @velaros-ai/workspace；本文件是宿主侧稳定
+  // re-export 缝（Service/Git/WritebackCoordinator 接线不动，结构化满足契约），合流后可整体 rewire。
+  'apps/desktop/src/main/workspace/sandbox/Types.ts',
+  // Crew 工具上下文契约已迁入 @velaros-ai/agent-runtime 的 workspace-crew 域；本文件是宿主侧兼容 shim。
+  'apps/desktop/src/main/workspace/crew/WorkspaceCrewToolContext.ts',
+  'apps/desktop/src/main/bootstrap/Runtime.ts',
+  'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
+  'apps/desktop/src/renderer/src/hooks/ahooks.ts',
+  'apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
+  'apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
+  'apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
+  'apps/desktop/src/renderer/src/hooks/settings/memory/useMemoryTableViewportLayout.ts',
+  'apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
+  'apps/desktop/src/shared/extensions.ts',
 ])
 
 const STABLE_MESSAGING_HOOK_NAMES = [

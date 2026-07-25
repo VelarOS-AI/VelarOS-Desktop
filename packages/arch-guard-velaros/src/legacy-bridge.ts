@@ -52,7 +52,7 @@ const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 
 /** 为剩余 legacy check 构造它们期望的 context 形态（allSourceFiles / allTypeScriptFiles / sourceFiles）。 */
 function buildLegacyArchitectureContext(rootDir: string): LegacyArchitectureContext {
-  const srcDir = resolve(rootDir, 'src')
+  const srcDir = resolve(rootDir, 'apps/desktop/src')
   const packagesDir = resolve(rootDir, 'packages')
 
   const sourceFiles = walkDir(srcDir, SOURCE_EXTENSIONS)
@@ -196,10 +196,10 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
       'renderer 是否仍通过规范入口导入 i18n、chat feature surface 和 core contracts。',
       '全局 source 下非 index 文件是否退化成纯 re-export shim。',
       'business/settings/component-library/chat 组件是否直接调用 preload IPC 或越过 facade。',
-      'renderer IPC 是否只通过 src/renderer/src/ipc 分组对象表访问 preload。',
+      'renderer IPC 是否只通过 apps/desktop/src/renderer/src/ipc 分组对象表访问 preload。',
       '源码是否绕过 AppError、显式探测全局 undefined，或在 renderer 使用 globalThis 访问浏览器全局。',
       'main 应用 façade 是否把直接 node:fs 文件访问下沉到 storage/infrastructure 或明确的 bounded reader。',
-      '运行时代码是否绕过 @velaros/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
+      '运行时代码是否绕过 @velaros-ai/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
       'chat runtime 副作用是否留在对应 runtime effect/helper 文件中。',
       '源码 import 是否使用了项目明确禁用的外部库入口。',
     ],
@@ -229,7 +229,7 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
       'Desktop IPC 必须由 app-private contract 驱动，main/preload/channel 注册互相覆盖。',
     verifies: [
       'ipcMain.handle/on 是否只通过 typed IPC 基座或允许的 bootstrap 位置注册。',
-      'src/main/<module>/Ipc.ts 是否是模块 IPC 注册入口，helper 逻辑是否留在 IpcHelpers.ts。',
+      'apps/desktop/src/main/<module>/Ipc.ts 是否是模块 IPC 注册入口，helper 逻辑是否留在 IpcHelpers.ts。',
       'IpcChannel、@velaros/ipc contracts、main producer 和 renderer IPC object table 是否互相覆盖。',
       'main IPC Base/Registrar 是否从 @velaros/ipc 派生 handler args/responses。',
       'renderer IPC 是否用 RendererIpcApi 与 @electron-toolkit/typed-ipc renderer helper 绑定 contract。',

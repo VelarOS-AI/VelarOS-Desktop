@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the handwritten `@velaros/workspace` CLI with a formal runner layer that supports both human commands and stable machine-oriented `tools` commands.
+**Goal:** Replace the handwritten `@velaros-ai/workspace` CLI with a formal runner layer that supports both human commands and stable machine-oriented `tools` commands.
 
 **Architecture:** Keep `packages/workspace/src/cli.ts` as the binary entrypoint, but move all command parsing, execution, output formatting, and error normalization into focused `packages/workspace/src/cli/**` modules. Human commands and `tools list/call/workflow` share one workspace factory, result envelope, and runner.
 
-**Tech Stack:** TypeScript ESM, Node 20 CLI APIs, Bun test, `@velaros/workspace` kernel, `createAgentTools()`, `createRecommendedWorkspace()`.
+**Tech Stack:** TypeScript ESM, Node 20 CLI APIs, Bun test, `@velaros-ai/workspace` kernel, `createAgentTools()`, `createRecommendedWorkspace()`.
 
 ---
 
@@ -1194,7 +1194,7 @@ Replace all of `packages/workspace/src/cli.ts` with:
 
 ```ts
 #!/usr/bin/env node
-import '@velaros/core/extensions'
+import '@velaros-ai/core/extensions'
 
 import { main } from './cli/runner.js'
 

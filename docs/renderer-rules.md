@@ -1,10 +1,13 @@
 # VelarOS Desktop 渲染层规则
 
-> 本文件只放 `src/renderer/**` 相关的硬性约束与协作约定。
+> 本文件只放 `apps/desktop/src/renderer/**` 相关的硬性约束与协作约定。
 >
 > **速查**：命令、持久化摘要、`tsconfig` 别名与「CI 校验什么」见 [frontend-development.md](./frontend-development.md)。  
 > 通用规则见 [rules.md](./rules.md)，工程组织说明见 [engineering.md](./engineering.md)。  
 > Renderer 模块说明见 [modules/renderer.md](./modules/renderer.md)，AI 修改流程见 [harness/readme.md](./harness/readme.md)。
+>
+> 包位置提醒：下文 `packages/ui/**` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`，本仓 `packages/` 下
+> 已不含其源码，改动需去该 sibling 仓。
 
 ## 命名与文件名
 
@@ -17,7 +20,7 @@
 - 设置页、记忆/Skill 等业务 **弹窗内分组块** 与 **列表表格**：优先使用 `BusinessSurface`、`BusinessDataTable`，弹窗壳使用 `SettingsPanelDialog` 的 **`chroming="soft"`**；约定说明见 [ui-velar-surfaces.md](./ui-velar-surfaces.md)
 - TSX 文件禁止直接写样式 class 和内联样式
 - 每个组件对应 `组件名.module.css`
-- `src/renderer/src/styles/` 下禁止出现同名样式文件；按文件主名判定，忽略目录和扩展名，例如不允许同时存在两个 `Button.module.css`，也不允许 `Button.module.css` 与 `Button.module.scss`
+- `apps/desktop/src/renderer/src/styles/` 下禁止出现同名样式文件；按文件主名判定，忽略目录和扩展名，例如不允许同时存在两个 `Button.module.css`，也不允许 `Button.module.css` 与 `Button.module.scss`
 - 样式目录按所属代码域归档：基础控件放 `styles/ui/**`，组件样式放 `styles/components/<layer>/<domain>/**`，feature 样式放 `styles/features/<feature>/**`，页面样式放 `styles/pages/**`
 - CSS Module 首行必须写指向 `index.css` 的正确 `@reference` 路径
 - 纯 CSS 动画、品牌标识或第三方库适配样式如果明确不使用 Tailwind，文件首行使用 `/* @velaros-no-tailwind */` 标识；带该标识的文件禁止写 `@reference` / `@apply`，按纯 CSS 资产特殊处理，不受 Tailwind 上下文要求约束
@@ -65,7 +68,8 @@
 ## 组件库与可见性
 
 - dev-only 组件库页面位于 `/component-library`，用于展示基础组件、业务组件、视觉域、token 和交互状态；该入口必须保持 fixture-only，不接真实业务写入
-- 单独浏览组件库使用 `bun run --cwd packages/ui dev`；该命令归属 `@velaros/ui` package，只启动 browser-only renderer server，不启动 Electron 主窗口
+- 单独浏览组件库使用 `bun run --cwd ../VelarOS-UI/packages/ui dev`；该命令归属 `@velaros-ai/ui` package（已随拆仓迁出至
+  ui 仓 `../VelarOS-UI/packages/ui`），只启动 browser-only renderer server，不启动 Electron 主窗口
 - 组件库应保持单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；正文顺序为导入 → 适用场景 → 推荐用法（与真实源码路径一致的片段 + 实时预览；业务夹具同列）→ 通用用法（**仅**收录与推荐不重复的扩展；无内容则隐藏该节）→ Props/API，不把全部组件的统计、状态 badge 或契约表堆在同一页面
 - 组件库页面框架文案必须接入 i18n；fixture 内部样例文案可以保留为开发样例数据，只有晋升为正式用户可见组件文案时才必须本地化
 - 组件库必须支持无 Electron preload 的普通浏览器预览；该 preview 只能挂组件库所需 provider，不加载 ChatProvider/AppRuntime 或真实 IPC runtime
@@ -128,7 +132,7 @@
 
 - 渲染层不得直接依赖 `main`
 - 渲染层只通过 preload 暴露的 API 与主进程通信
-- 跨端共享类型、常量和纯工具统一从 `src/shared/` 获取
+- 跨端共享类型、常量和纯工具统一从 `apps/desktop/src/shared/` 获取
 - 页面组件不直接承载 IPC 协议细节和后端错误归一化逻辑
 - 前端重构不得静默改变 shared DTO、renderer IPC contract、IPC channel 或 stream event 语义；需要变更时按 [refactor/thread contract](./refactor/refactor-thread-contract.md) 走共享合同
 - 后端合同尚未稳定时，renderer 先用 view model 或 adapter 隔离临时字段，不把临时协议扩散进组件树

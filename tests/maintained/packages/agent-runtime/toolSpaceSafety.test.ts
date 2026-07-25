@@ -4,15 +4,15 @@ import { describe, test } from 'node:test'
 import {
   filterPromptFeaturesForWorkspace,
   getUnavailablePromptFeaturesForWorkspace,
-} from '@velaros/core/constants/promptFeatures'
+} from '@velaros-ai/core/constants/promptFeatures'
 import {
   BrowserSpaceExcludedResidentToolNames,
   BrowserSpaceResidentToolNames,
   ProjectSpaceResidentToolNames,
-} from '@velaros/core/constants/residentTools'
-import { canUseToolCategoryInSpace } from '@velaros/core/constants/toolSpacePolicy'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+} from '@velaros-ai/core/constants/residentTools'
+import { canUseToolCategoryInSpace } from '@velaros-ai/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { ToolCategoryId, ToolDescriptor } from '@velaros-ai/core/types'
 
 import { CodingSessionTracker } from '../../../../packages/agent-runtime/src/agent/CodingSessionTracker'
 import { CapabilityRunPlanner } from '../../../../packages/agent-runtime/src/agent/control-plane/CapabilityRunPlanner'

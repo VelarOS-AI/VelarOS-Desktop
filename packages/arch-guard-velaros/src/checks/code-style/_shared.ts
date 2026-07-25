@@ -19,16 +19,15 @@ import type { CheckRunContext } from '@velaros/arch-guard'
 
 /** monorepo 中"被视为运行时业务代码"的根，code-style 主要约束这部分。 */
 const RuntimeSourceRoots: readonly string[] = [
-  'src/main/',
-  'src/preload/',
-  'src/renderer/src/',
-  'src/shared/',
+  'apps/desktop/src/main/',
+  'apps/desktop/src/preload/',
+  'apps/desktop/src/renderer/src/',
+  'apps/desktop/src/shared/',
   'packages/agent-runtime/src/',
   'packages/browser-runtime/src/',
   'packages/browser-tools/src/',
   'packages/cli/src/',
   'packages/core/src/',
-  'packages/memory/src/',
   'packages/model-runtime/src/',
   'packages/office-tools/src/',
   'packages/system-tools/src/',
@@ -38,7 +37,7 @@ const RuntimeSourceRoots: readonly string[] = [
 
 /** 前端渲染层根。某些约束（如显式强转）只在 frontend 生效。 */
 const FrontendSourceRoots: readonly string[] = [
-  'src/renderer/src/',
+  'apps/desktop/src/renderer/src/',
   'packages/ui/src/',
 ]
 
@@ -106,7 +105,7 @@ function collectCodeStyleFiles(
   options: CollectCodeStyleFilesOptions = {}
 ): Array<{ absolutePath: string; relativePath: string }> {
   const extensions = new Set(['.ts', '.tsx'])
-  const collected = context.files.collect(['src', 'packages'], extensions)
+  const collected = context.files.collect(['apps/desktop/src', 'packages'], extensions)
   const skip = options.includeAuxiliary
     ? (options.extraSkipPatterns ?? [])
     : [...SkippedFilePatterns, ...(options.extraSkipPatterns ?? [])]
@@ -131,7 +130,7 @@ function collectChineseTextFiles(
   context: CheckRunContext
 ): Array<{ absolutePath: string; relativePath: string }> {
   const extensions = new Set(['.ts', '.tsx'])
-  const collected = context.files.collect(['src', 'packages'], extensions)
+  const collected = context.files.collect(['apps/desktop/src', 'packages'], extensions)
   const result: Array<{ absolutePath: string; relativePath: string }> = []
   for (const absolutePath of collected) {
     const relativePath = toRelative(context, absolutePath)

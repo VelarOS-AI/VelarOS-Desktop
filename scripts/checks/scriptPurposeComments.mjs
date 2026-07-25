@@ -10,7 +10,7 @@ const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
 const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs'])
 const FORBIDDEN_SCRIPT_EXTENSIONS = new Set(['.ts'])
 const PURPOSE_COMMENT_PATTERN = /^\/\/\s*用途：\S/u
-const CORE_PACKAGE_NAME = '@velaros/core'
+const CORE_PACKAGE_NAME = '@velaros-ai/core'
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -40,12 +40,7 @@ const FORBIDDEN_RUNTIME_PATTERNS = [
 ]
 
 // 运行时边界逐文件豁免(必须写清理由,新增豁免走 review):
-const RuntimeBoundaryAllowlist = new Map([
-  [
-    'scripts/build/packageLanguageGrammars.mjs',
-    '构建产物代码文本里写 globalThis 转发(esbuild 插件生成),脚本自身不接入 App 全局',
-  ],
-])
+const RuntimeBoundaryAllowlist = new Map()
 
 function normalizePath(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')

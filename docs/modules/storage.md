@@ -4,7 +4,7 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/storage/core/**`、`src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
+- 代码目录：`apps/desktop/src/main/storage/core/**`、`apps/desktop/src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
 - 上游：domain、services、runtime factory
 - 下游：文件系统、SQLite、LanceDB、shell、平台命令
 
@@ -24,27 +24,27 @@
 
 ## 入口文件
 
-- `src/main/storage/core/**`
-- `src/main/storage/migrations/**`
-- `src/main/config/{Store,Schema,Normalizer}.ts`
-- `src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
-- `src/main/workspace/storage/**`
-- `src/main/system/storage/**`
-- `src/main/execution/devWorkbench/{RunStore,RuntimeWorkspace,TargetWorkspace}.ts`
-- `packages/memory/src/**`
+- `apps/desktop/src/main/storage/core/**`
+- `apps/desktop/src/main/storage/migrations/**`
+- `apps/desktop/src/main/config/{Store,Schema,Normalizer}.ts`
+- `apps/desktop/src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
+- `apps/desktop/src/main/workspace/storage/**`
+- `apps/desktop/src/main/system/storage/**`
+- `apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
+- `../VelarOS-Memory/packages/{memory,knowledge}/src/**`
 
 ## 主流程示例
 
 ```text
 MemoryDomainService
-  -> packages/memory Runtime
+  -> @velaros-ai/memory / @velaros-ai/knowledge Runtime
   -> SQLite / LanceDB / EmbeddingService
 ```
 
 ```text
 WorkspaceDomainService
   -> WorkspaceKernelRegistry
-  -> @velaros/workspace kernel
+  -> @velaros-ai/workspace kernel
   -> filesystem / plugins / transaction preview cache
 ```
 
@@ -64,18 +64,17 @@ ConfigService / runtime factories
 
 ## 当前重点
 
-- `MemoryVectorStore` 只维护当前 LanceDB memory vector schema，不再运行旧 archived 字段归一化。
-- `MemoryVectorSchemaHelper` 只保留当前 scalar index descriptor 判断工具。
+- Knowledge 的 LanceDB profile/vector 存储由 `@velaros-ai/knowledge` 独立拥有；Desktop 只注入路径、数据库、HTTP 和 embedding request factory。
 - v1 发布后不再改写基线；新增 migration 从 v2 开始追加，并按当前 schema 和 repository 语义推进。
-- workspace 文件读写/search/symbols 已由 `@velaros/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
+- workspace 文件读写/search/symbols 已由 `@velaros-ai/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
 
 ## 扩展点
 
 - 新增持久化表：schema、migration、repository、domain 顺序推进。
-- 新增 workspace 基础能力：优先判断属于 `@velaros/workspace` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
-- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `src/main/workspace/storage/git/**`。
+- 新增 workspace 基础能力：优先判断属于 `@velaros-ai/workspace` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
+- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `apps/desktop/src/main/workspace/storage/git/**`。
 - 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
-- 新增 config 字段：先同步 `src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
+- 新增 config 字段：先同步 `apps/desktop/src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
 
 ## 验证锚点
 

@@ -31,8 +31,8 @@ I recommend framing the publishable algorithm as a **Context Attention Routing**
 As of 2026-06-17, the system is no longer only a research note or shadow trace. The current repository contains a working deterministic production baseline plus a first production-hardening layer:
 
 - Request construction still goes through `ProviderRequestCompiler`, which remains the send-time boundary for request invariants, fingerprinting, ledger creation, context usage estimation, and send gating.
-- `ContextMemoryOS` produces structured blocks with provenance, lifecycle, safety, recoverability, stale/expired state, payload refs, token estimates, and zone metadata.
-- `ContextMemoryOS` now also accepts real `activeTask`, `pinnedEvidence`, `user-constraint`, and `workspaceState` inputs instead of treating those zones as theoretical placeholders.
+- `ContextWorkingSetOS` produces structured blocks with provenance, lifecycle, safety, recoverability, stale/expired state, payload refs, token estimates, and zone metadata.
+- `ContextWorkingSetOS` now also accepts real `activeTask`, `pinnedEvidence`, `user-constraint`, and `workspaceState` inputs instead of treating those zones as theoretical placeholders.
 - `active-task` and `pinned-evidence` blocks are hard-retained by policy and cannot be displaced by ranking or budget optimization.
 - `ContextAttentionRouter` can run in `shadow`, `guarded`, or `active` mode.
 - `shadow` mode is trace-only.
@@ -174,16 +174,16 @@ bun run scripts:run context:benchmark -- --manifest ./replays/manifest.json --js
 - `packages/agent-runtime/src/agent/context/ProviderRequestCompiler.ts`
   - Central provider request compiler.
   - Runs tool payload dedupe/ref logic.
-  - Classifies context blocks via `ContextMemoryOS`.
+  - Classifies context blocks via `ContextWorkingSetOS`.
   - Calls `ContextAttentionRouter.route(...)` if enabled.
   - Estimates final context usage after routing.
   - Emits final ledger and attention trace.
 
-- `packages/agent-runtime/src/agent/context/ContextMemoryOS.ts`
+- `packages/agent-runtime/src/agent/context/ContextWorkingSetOS.ts`
   - Current simple block classifier.
   - Converts system prompt, provider messages, active task state, pinned evidence, user constraints, tool schema char estimates, retrieval handles, and workspace state into `ContextMemoryBlock`s.
 
-- `packages/agent-runtime/src/agent/context/ContextMemoryZones.ts`
+- `packages/agent-runtime/src/agent/context/ContextWorkingSetZones.ts`
   - Defines zone ids and current default budget policies.
 
 - `packages/agent-runtime/src/agent/context/ProviderSendRequest.ts`
@@ -200,11 +200,11 @@ bun run scripts:run context:benchmark -- --manifest ./replays/manifest.json --js
 - `packages/core/src/types/chatRuntime.ts`
   - Adds runtime event field `attentionTrace?: StreamContextAttentionTraceEntry[]`.
 
-- `src/renderer/src/components/debug/builders/ChatDebugModelContextBuilders.tsx`
+- `apps/desktop/src/renderer/src/components/debug/builders/ChatDebugModelContextBuilders.tsx`
   - Adds attention trace summary into provider request ledger details.
   - Redacts secrets in downloadable raw provider request snapshots.
 
-- `src/renderer/src/components/settings/sections/SystemSettingsSection.tsx`
+- `apps/desktop/src/renderer/src/components/settings/sections/SystemSettingsSection.tsx`
   - Adds settings-row select control for the experiment mode.
 
 ### 2.2 Settings and Configuration
@@ -251,7 +251,7 @@ The current provider send path is:
 5. Compile provider request with reclaim.
 6. Dedupe or reference large repeated tool results.
 7. Validate model history.
-8. Classify blocks with `ContextMemoryOS`.
+8. Classify blocks with `ContextWorkingSetOS`.
 9. If attention router mode is `shadow`, `guarded`, or `active`, run `ContextAttentionRouter`.
 10. Validate the routed provider messages again.
 11. Fingerprint final provider request.
@@ -1435,7 +1435,7 @@ Already done:
 
 ### Phase 1: Block Taxonomy Upgrade
 
-Implement richer block production in `ContextMemoryOS`:
+Implement richer block production in `ContextWorkingSetOS`:
 
 - `active-task` blocks from goal/task/run state
 - `pinned-evidence` blocks from user pins and evidence records
@@ -2230,7 +2230,7 @@ If research needs to map back to code, prioritize:
 - use `bun run scripts:run context:benchmark -- --manifest <manifest.json> --json` as the reproducible local gate.
 - keep the manifest outside raw private payloads; use debug downloads to map human-reviewed evidence to stable route/block ids.
 
-2. Strengthen `ContextMemoryOS.classify(...)` beyond the current baseline:
+2. Strengthen `ContextWorkingSetOS.classify(...)` beyond the current baseline:
 
 - enrich `active-task` with active files, symbols, tests, known failures, current step, and user constraints.
 - promote extracted user constraints, permission decisions, verification outputs, and failure causes into first-class pinned evidence records.

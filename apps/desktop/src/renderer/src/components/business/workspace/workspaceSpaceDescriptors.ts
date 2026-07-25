@@ -1,0 +1,99 @@
+import { isString } from '@velaros-ai/core'
+import { type WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import {
+  buildWorkspaceSpaceRecord,
+  type SpaceBinding,
+  type SpaceDescriptor,
+  spaceRegistry,
+} from '@velaros-ai/core/spaces/spaceDescriptors'
+
+import type { MessageKey } from '@/i18n'
+
+/**
+ * 工作区分类的前端视图描述符——从 core `SpaceDescriptor` 注册表**派生**（宪章 §2 空间可组装
+ * 阶段②），不再平行手写文案表：labelKey/hintKey/startTitleKey 直接取自 core descriptor 的
+ * `text` 三件套，能力位从 `binding` 语义派生。接入新工作区 = 在 core 注册一份 descriptor，
+ * 本文件零改动（图标经 `WorkspaceSpaceIcon` 的 iconName 语义名映射）。
+ */
+export interface WorkspaceSpaceDescriptor {
+  kind: WorkspaceSpaceKind
+  /** 分类名（如「日常任务」）——切换器分段、下拉条目、会话来源标签共用。 */
+  labelKey: MessageKey
+  /** 定位说明（如「处理日常事务与轻量编码」）——悬浮提示等场景使用。 */
+  hintKey: MessageKey
+  /** 空会话落地页标题——明确当前工作区的任务边界。 */
+  startTitleKey: MessageKey
+  /** 成员绑定语义（root|site|none）——空间身份判定的查表出口。 */
+  binding: SpaceBinding
+  /**
+   * 是否具备工作区文件级能力（文件变更汇总 / 回退选文件）——绑定项目根（binding=root）
+   * 的空间为真。host 无关的会话壳按此能力位分派，不再散写项目枚举判等。
+   */
+  supportsWorkspaceFiles: boolean
+  /**
+   * 是否支持目标模式（goal mode）——无绑定实体的空间（binding=none，日常任务）强制关闭，
+   * 会话创建时按此能力位归一化。
+   */
+  supportsGoalMode: boolean
+}
+
+/**
+ * core 文案 key → renderer MessageKey 的信任边界：core descriptor 是文案 key 的单源
+ * （阶段①已与 renderer 消息表逐字对齐）。未来 mod 注册空间携带未知 key 时由 i18n 读取端
+ * 兜底，这里不做运行时校验。
+ */
+const toMessageKey = (key: string): MessageKey => key as MessageKey
+
+function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescriptor {
+  return {
+    kind: descriptor.id,
+    labelKey: toMessageKey(descriptor.text.labelKey),
+    hintKey: toMessageKey(descriptor.text.hintKey),
+    startTitleKey: toMessageKey(descriptor.text.startTitleKey),
+    binding: descriptor.binding,
+    supportsWorkspaceFiles: descriptor.binding === 'root',
+    supportsGoalMode: descriptor.binding !== 'none',
+  }
+}
+
+export const WORKSPACE_SPACE_DESCRIPTORS: Readonly<
+  Record<WorkspaceSpaceKind, WorkspaceSpaceDescriptor>
+> = buildWorkspaceSpaceRecord(projectViewDescriptor)
+
+/** 工作区分类在切换器与添加菜单里的固定展示顺序（跟随 core 注册表顺序）。 */
+export const WORKSPACE_SPACE_ORDER: readonly WorkspaceSpaceKind[] = spaceRegistry
+  .list()
+  .map((descriptor) => descriptor.id)
+
+export function getWorkspaceSpaceDescriptor(kind: WorkspaceSpaceKind): WorkspaceSpaceDescriptor {
+  return WORKSPACE_SPACE_DESCRIPTORS[kind]
+}
+
+/** 空间绑定语义（root|site|none）——身份判定统一从这里查表。 */
+export function getWorkspaceSpaceBinding(kind: WorkspaceSpaceKind): SpaceBinding {
+  return WORKSPACE_SPACE_DESCRIPTORS[kind].binding
+}
+
+/** 该空间是否绑定站点（浏览器工作区语义）。取代散写的浏览器枚举判等。 */
+export function isSiteBoundSpace(kind: WorkspaceSpaceKind): boolean {
+  return getWorkspaceSpaceBinding(kind) === 'site'
+}
+
+/** 该空间是否绑定项目根（项目工作区语义）。取代散写的项目枚举判等。 */
+export function isRootBoundSpace(kind: WorkspaceSpaceKind): boolean {
+  return getWorkspaceSpaceBinding(kind) === 'root'
+}
+
+/** 该空间是否无绑定实体（日常任务工作区语义）。取代散写的系统枚举判等。 */
+export function isUnboundSpace(kind: WorkspaceSpaceKind): boolean {
+  return getWorkspaceSpaceBinding(kind) === 'none'
+}
+
+/**
+ * 宽容解析边界数据（持久化/IPC/事件 detail）里的空间值：注册空间返回其 kind，否则 null。
+ * 取代散写的枚举值三连判等守卫；新空间注册后自动合法。
+ */
+export function resolveWorkspaceSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
+  if (!isString(value)) return null
+  return spaceRegistry.resolve(value)?.id ?? null
+}

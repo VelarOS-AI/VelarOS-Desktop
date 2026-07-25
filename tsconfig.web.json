@@ -16,35 +16,40 @@
     "paths": {
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
-      "@business": ["./src/renderer/src/components/business/index.ts"],
-      "@business/*": ["./src/renderer/src/components/business/*"],
-      "@business-styles/*": ["./src/renderer/src/styles/components/business/*"],
-      "@components/*": ["./src/renderer/src/components/*"],
-      "@utils": ["./src/renderer/src/utils/index.ts"],
-      "@utils/*": ["./src/renderer/src/utils/*"],
-      "@hooks/*": ["./src/renderer/src/hooks/*"],
-      "@features/*": ["./src/renderer/src/features/*"],
-      "@pages/*": ["./src/renderer/src/pages/*"],
-      "@styles/*": ["./src/renderer/src/styles/*"],
-      "@/*": ["./src/renderer/src/*"],
-      "@shared/*": ["./src/shared/*"],
-      "@velaros/core": ["./packages/core/src/index.ts"],
-      "@velaros/core/*": ["./packages/core/src/*"],
+      "@business": ["./apps/desktop/src/renderer/src/components/business/index.ts"],
+      "@business/*": ["./apps/desktop/src/renderer/src/components/business/*"],
+      "@business-styles/*": ["./apps/desktop/src/renderer/src/styles/components/business/*"],
+      "@components/*": ["./apps/desktop/src/renderer/src/components/*"],
+      "@utils": ["./apps/desktop/src/renderer/src/utils/index.ts"],
+      "@utils/*": ["./apps/desktop/src/renderer/src/utils/*"],
+      "@hooks/*": ["./apps/desktop/src/renderer/src/hooks/*"],
+      "@features/*": ["./apps/desktop/src/renderer/src/features/*"],
+      "@pages/*": ["./apps/desktop/src/renderer/src/pages/*"],
+      "@styles/*": ["./apps/desktop/src/renderer/src/styles/*"],
+      "@/*": ["./apps/desktop/src/renderer/src/*"],
+      "@shared/*": ["./apps/desktop/src/shared/*"],
+      // ui、browser 与 kernel 簇默认经私有 registry 安装，走 node_modules dist+types
+      // 解析；源码联调需显式运行 `bun run link:local`。@velaros-ai/core 全量钉到
+      // 本仓 node_modules 单实例：
+      // ①补 kernel 仓 exports 面缺口(./types/* 与 ./appResourceRuntime);②U2/B2 后 sibling 仓
+      // (VelarOS-UI/VelarOS-Browser)的 dist d.ts 经 realpath 会把 @velaros-ai/core 解析进各自
+      // .bun store 快照,品牌类型(unique symbol)identity 分裂炸 typecheck,paths 全局钉单源。
+      "@velaros-ai/core": ["./node_modules/@velaros-ai/core/dist/index.d.ts"],
+      "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"],
+      // VelarOS-UI 仓 conversation-ui 只导出 10 个 barrel 子路径,desktop 尚有深路径消费
+      // (markdown/tool-render/html-preview 内部件)——K2 同款 exports 面缺口垫片直捅 dist,
+      // ui 仓补 exports(或 desktop 收敛到 barrel)后删。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
-      "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      "@velaros/ui": ["./packages/ui/src/index.ts"],
-      "@velaros/ui/*": ["./packages/ui/src/*"]
+      "@velaros/ipc/*": ["./packages/ipc/src/*"]
     }
   },
   "include": [
-    "src/renderer/src/**/*.ts",
-    "src/renderer/src/**/*.tsx",
-    "packages/ui/src/**/*.ts",
-    "packages/ui/src/**/*.tsx",
-    "packages/core/src/**/*.ts",
+    "types/velaros-globals.d.ts",
+    "apps/desktop/src/renderer/src/**/*.ts",
+    "apps/desktop/src/renderer/src/**/*.tsx",
     "packages/ipc/src/**/*.ts",
-    "src/preload/index.d.ts",
-    "src/shared/**/*.ts",
-    "src/shared/**/*.d.ts"
+    "apps/desktop/src/preload/index.d.ts",
+    "apps/desktop/src/shared/**/*.ts",
+    "apps/desktop/src/shared/**/*.d.ts"
   ]
 }

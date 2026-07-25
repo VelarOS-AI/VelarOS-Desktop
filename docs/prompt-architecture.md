@@ -1,5 +1,8 @@
 # Prompt Architecture
 
+> 包位置提醒：本文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
+> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+
 VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packages/agent-runtime/src/agent/PromptState.ts` 共同装配，main 侧只负责把当前宿主上下文传入 agent runtime。
 
 ## 入口
@@ -9,7 +12,7 @@ VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packa
 - `packages/agent-runtime/src/prompts/segments.ts`：标准 prompt segment 工厂。
 - `packages/agent-runtime/src/agent/ContextBuilder.ts`：组合稳定段和动态段。
 - `packages/agent-runtime/src/agent/PromptState.ts`：运行态 facts、工具索引提示、browser/plan/widget hints、recent tool failure 摘要。
-- `src/main/agent/context/RunContext.ts`：main 侧准备 memory/knowledge/workspace/system 信号。
+- `packages/agent-runtime/src/agent/run-context/RunContext.ts`：main 侧准备 memory/knowledge/workspace/system 信号。
 
 ## 段类型
 
@@ -40,8 +43,8 @@ Prompt Feature 的规范源头是 `packages/core/src/constants/promptFeatures.ts
 运行时边界：
 
 - `packages/agent-runtime` 只保留可注入的 `RuntimePromptFeaturePolicy` 合同，不直接拥有 Desktop 的 feature manifest。
-- `src/main/agent/PromptFeaturePolicy.ts` 把 core manifest 注入 agent runtime。
-- `src/shared/constants/promptFeatures.ts` 是 renderer 兼容 re-export，不能再维护第二份数组。
+- `apps/desktop/src/main/agent/PromptFeaturePolicy.ts` 把 core manifest 注入 agent runtime。
+- `packages/core/src/constants/promptFeatures.ts` 是 renderer 兼容 re-export，不能再维护第二份数组。
 - 单工具的 prompt feature gate 由 `packages/core/src/constants/toolMetadataCatalog.ts` 维护；不要在 prompt 片段、renderer 菜单或 runtime 里硬编码工具名白名单。
 
 计划能力也走同一条 feature 线，但当前可见计划优先写入 goal 的 `steps` 字段，而不是新增一套会话状态。输入框里识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户进入可审查计划流程；模型先产出简洁 steps 并等待用户确认，确认后再开始读写、执行命令或调用高影响工具。旧 `update_plan` / `get_plan` 工具保留为历史兼容和调试路径，不再作为默认 resident 入口。

@@ -12,6 +12,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:vite-main', 'node scripts/dev/devFast.mjs --vite-main'],
   ['build', 'bun run check && electron-vite build'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
+  ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
   [
     'package:mac',
     'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && electron-builder --mac --publish never && node scripts/build/verifyMacLaunch.mjs',
@@ -41,6 +42,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['context:replay', 'bun --conditions=source scripts/context/contextAttentionReplay.mjs'],
   ['context:benchmark', 'bun --conditions=source scripts/context/contextAttentionBenchmark.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
+  ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   ['component-library:api', 'node scripts/component-library/generateComponentApi.mjs'],
   ['component-library:docs', 'node scripts/checks/componentLibraryDocsFreshness.mjs'],
@@ -49,38 +51,59 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/component-library/generateComponentApi.mjs && node scripts/checks/componentLibraryDocsFreshness.mjs',
   ],
   [
+    // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 VelarOS-Browser 仓
+    // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)。
     'check',
-    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:schemas && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:memory-anchors && node scripts/package-scripts/run.mjs check:memory-storage && bun run lint && bun run typecheck',
   ],
   [
+    // workspace preflight 已随 kernel 簇拆至 sibling 仓 VelarOS-Kernel(2026-07-24 K2),该仓自持门禁。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && npm --workspace @velaros/workspace run preflight:1.0 && node scripts/package-scripts/run.mjs check:schemas && bun run arch-guard run --changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:component-library && bun run typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['check:component-library', 'node scripts/package-scripts/run.mjs component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
-  ['check:architecture', 'bun run arch-guard run'],
+  [
+    'check:architecture',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run',
+  ],
   [
     'check:architecture:changed',
-    'bun run arch-guard run --changed',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed',
   ],
-  ['check:architecture:verify', 'bun run arch-guard verify'],
-  ['check:architecture:list', 'bun run arch-guard list'],
-  ['check:architecture:explain', 'bun run arch-guard explain'],
+  [
+    'check:architecture:verify',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard verify',
+  ],
+  [
+    'check:architecture:list',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard list',
+  ],
+  [
+    'check:architecture:explain',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard explain',
+  ],
   [
     'check:architecture:fix',
-    'bun run arch-guard run --fix --log-level info',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --log-level info',
   ],
   [
     'check:architecture:changed:fix',
-    'bun run arch-guard run --changed --fix --log-level info',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --fix --log-level info',
   ],
   [
     'check:architecture:baseline',
-    'bun run arch-guard baseline update',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard baseline update',
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
-  ['check:schemas', 'bun tools/agent-lab/check-schemas.mjs'],
+  // Memory 已拆至 sibling 仓；Desktop 根门调用其自持探针，不保留第二份脚本/源码。
+  ['check:memory-anchors', 'bun run --cwd ../VelarOS-Memory probe:anchors'],
+  [
+    'check:memory-storage',
+    'bun run --cwd ../VelarOS-Memory probe:storage && bun run --cwd ../VelarOS-Memory probe:authority && bun run --cwd ../VelarOS-Memory probe:tree && bun run --cwd ../VelarOS-Memory probe:ingest && bun run --cwd ../VelarOS-Memory probe:meaning && bun run --cwd ../VelarOS-Memory probe:erasure && bun run --cwd ../VelarOS-Memory probe:replay && bun run --cwd ../VelarOS-Memory probe:query',
+  ],
+  ['check:memory-authority', 'bun run --cwd ../VelarOS-Memory probe:authority'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],

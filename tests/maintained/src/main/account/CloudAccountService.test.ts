@@ -6,15 +6,15 @@ import type {
   CloudAccountBenefitsSnapshot,
   CloudAccountSnapshot,
   CloudPasswordSession,
-} from '@velaros/core/types'
-import { AppError } from '@velaros/core/error'
+} from '@velaros-ai/core/types'
+import { AppError } from '@velaros-ai/core/error'
 
-import { CloudAccountService } from '../../../../../src/main/account/CloudAccountService'
-import { CloudSessionAccess } from '../../../../../src/main/account/CloudSessionAccess'
+import { CloudAccountService } from '../../../../../apps/desktop/src/main/account/CloudAccountService'
+import { CloudSessionAccess } from '../../../../../apps/desktop/src/main/account/CloudSessionAccess'
 import type {
   HttpClient,
   JsonRequestOptions,
-} from '../../../../../src/main/storage/core/HttpClient'
+} from '../../../../../apps/desktop/src/main/storage/core/HttpClient'
 
 const Session: CloudPasswordSession = {
   account: {

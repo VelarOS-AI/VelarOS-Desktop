@@ -5,6 +5,8 @@ import { canonicalUnknownJsonRecord } from './canonicalUnknownJsonRecord'
 import { forbidClassNameJoinArrays } from './forbidClassNameJoinArrays'
 import { forbidConsole } from './forbidConsole'
 import { forbidDoubleAsAny } from './forbidDoubleAsAny'
+import { forbidDoubleCastBridge } from './forbidDoubleCastBridge'
+import { forbidExplicitUndefinedUnion } from './forbidExplicitUndefinedUnion'
 import { forbidFieldRemap } from './forbidFieldRemap'
 import { forbidGlobalThisVelarosGlobals } from './forbidGlobalThisVelarosGlobals'
 import { forbidIsZhLocaleCopyTernary } from './forbidIsZhLocaleCopyTernary'
@@ -16,7 +18,9 @@ import { forbidRedundantElse } from './forbidRedundantElse'
 import { forbidRedundantIsNullAfterObjectGuard } from './forbidRedundantIsNullAfterObjectGuard'
 import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
 import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyConditionalSpread'
+import { forbidSwallowedErrors } from './forbidSwallowedErrors'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
+import { forbidUndefinedCoalescing } from './forbidUndefinedCoalescing'
 import { forbidUselessConditional } from './forbidUselessConditional'
 import { preferAppErrorMessage } from './preferAppErrorMessage'
 import { preferBooleanDataAttributes } from './preferBooleanDataAttributes'
@@ -24,6 +28,7 @@ import { preferBooleanLiteralGuards } from './preferBooleanLiteralGuards'
 import { preferConditionalJsxAnd } from './preferConditionalJsxAnd'
 import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
 import { preferEarlyReturn } from './preferEarlyReturn'
+import { preferEmptinessHelpers } from './preferEmptinessHelpers'
 import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
 import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
 import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
@@ -33,7 +38,6 @@ import { preferLooseOptional } from './preferLooseOptional'
 import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
 import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
 import { preferOptionalWhenOverConditionalUndefined } from './preferOptionalWhenOverConditionalUndefined'
-import { preferPrototypeExtensions } from './preferPrototypeExtensions'
 import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
 import { preferTableBranching } from './preferTableBranching'
 import { preferToolContextNonNullAssertion } from './preferToolContextNonNullAssertion'
@@ -55,6 +59,11 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidConsole,
   forbidRawTimers,
   forbidNullishChurn,
+  // —— 存量债务棘轮门（详见 docs/debt-census-2026-07.md §6 数字看板）——
+  forbidDoubleCastBridge,
+  forbidUndefinedCoalescing,
+  forbidExplicitUndefinedUnion,
+  forbidSwallowedErrors,
   preferOptionalWhenOverConditionalUndefined,
   preferDoubleBangOverNullishFalse,
   forbidRawRuntimeTypeGuards,
@@ -76,7 +85,7 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidManualCoreExtensionsImport,
   forbidIsZhLocaleCopyTernary,
   preferTableBranching,
-  preferPrototypeExtensions,
+  preferEmptinessHelpers,
   preferSemanticGuardHelpers,
   preferBooleanLiteralGuards,
   preferBooleanDataAttributes,
@@ -100,6 +109,8 @@ export {
   forbidClassNameJoinArrays,
   forbidConsole,
   forbidDoubleAsAny,
+  forbidDoubleCastBridge,
+  forbidExplicitUndefinedUnion,
   forbidFieldRemap,
   forbidGlobalThisVelarosGlobals,
   forbidIsZhLocaleCopyTernary,
@@ -111,7 +122,9 @@ export {
   forbidRedundantIsNullAfterObjectGuard,
   forbidRedundantStrictLiteralComparison,
   forbidSinglePropertyConditionalSpread,
+  forbidSwallowedErrors,
   forbidTrivialFunctionWrapper,
+  forbidUndefinedCoalescing,
   forbidUselessConditional,
   preferAppErrorMessage,
   preferBooleanDataAttributes,
@@ -119,6 +132,7 @@ export {
   preferConditionalJsxAnd,
   preferDoubleBangOverNullishFalse,
   preferEarlyReturn,
+  preferEmptinessHelpers,
   preferIsFiniteNumberGuard,
   preferIsNonBlankStringGuard,
   preferIsPlainObjectOverObjectArrayGuard,
@@ -128,7 +142,6 @@ export {
   preferMeaningfulUseMemo,
   preferNumberOrNullTernary,
   preferOptionalWhenOverConditionalUndefined,
-  preferPrototypeExtensions,
   preferSemanticGuardHelpers,
   preferTableBranching,
   preferToolContextNonNullAssertion,

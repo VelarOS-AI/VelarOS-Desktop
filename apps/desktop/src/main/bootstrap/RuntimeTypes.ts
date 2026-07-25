@@ -1,0 +1,163 @@
+import type {
+  CodingContextCoordinator,
+  KernelBackgroundJobManager,
+  PrimaryAgentProfile,
+  RunContext,
+  SkillFileStore,
+  SkillMarketClient,
+  WriteLeaseCoordinator,
+} from '@velaros-ai/agent-runtime'
+import type { ExecutionService } from '@velaros-ai/agent-runtime'
+import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import type { KnowledgeDomain, KnowledgeVectors } from '@velaros-ai/knowledge'
+import type { MemoryDomain } from '@velaros-ai/memory'
+import type { MemoryService } from '@velaros-ai/memory-adapter-kernel'
+
+import type { CloudAccountService } from '../account/CloudAccountService'
+import type { ToolContextBuilder } from '../agent/context/ToolContext'
+import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgentMarketClient'
+import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
+import type { ModelRuntime } from '../agent/ModelRuntime'
+import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
+import type { ChatService } from '../chat/Service'
+import type { ConfigService } from '../config/Service'
+import type { ExternalAgentBridgeService } from '../external-agent/ExternalAgentBridgeService'
+import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
+import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
+import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
+import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import type { KnowledgeService } from '../knowledge/Service'
+import type { ModelService } from '../model/Service'
+import type { PetProactiveCompanionService } from '../pet/PetProactiveCompanionService'
+import type { RealtimeAudioService } from '../realtimeAudio/Service'
+import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
+import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
+import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
+import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
+import type { SystemDomainService } from '../system/domain/Service'
+import type { SystemService } from '../system/service/SystemService'
+import type { ToolService } from '../tools/Service'
+import type { DesktopUpdateService } from '../updates/DesktopUpdateService'
+import type {
+  WorkspaceAgentSignalsCoordinator,
+  WorkspaceCollaborationCoordinator,
+  WorkspaceDomainService,
+  WorkspaceKernelRegistry,
+  WorkspaceRootService,
+} from '../workspace/domain'
+import type { ProjectSurfaceService } from '../workspace/project/Service'
+import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../workspace/sandbox'
+
+/** IPC 层最终会使用的应用服务集合。 */
+interface ServiceBundle {
+  /** VelarOS Cloud 登录、授权、兑换与反馈。 */
+  cloudAccountService: CloudAccountService
+  /** Desktop 新版本检查、后台下载与退出安装状态机。 */
+  desktopUpdateService: DesktopUpdateService
+  /** 配置读写与运行时配置快照。 */
+  configService: ConfigService
+  /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
+  chatService: ChatService
+  /** 外部网页模型与本地工作区之间的 loopback 扩展桥。 */
+  externalAgentBridgeService: ExternalAgentBridgeService
+  /** Velar Hooks 事件总线，供内部 UI、脚本和 Codex adapter 观察执行链路。 */
+  velarHookRuntime: VelarHookRuntime
+  /** Velar Hooks 命令网关，所有外部指令都回到正式 chat/kernel 入口。 */
+  velarHookCommandGateway: VelarHookCommandGateway
+  /** 本机 loopback 调试/联动入口。 */
+  velarHookHttpServer: VelarHookHttpServer
+  /** 动态引导气泡的应答中继（guide_op wait_result 的挂起点）。 */
+  velarHookGuideRelay: VelarHookGuideRelay
+  /** 系统能力门面：项目发现、路径打开、浏览器、Git 等。 */
+  systemService: SystemService
+  /** 聊天页的只读项目侧栏与命令台。 */
+  projectSurfaceService: ProjectSurfaceService
+  /** 项目知识库 ingestion/query/maintenance。 */
+  knowledgeService: KnowledgeService
+  /** 记忆库 mutation/query/maintenance。 */
+  memoryService: MemoryService
+  /** 模型供应商配置与校验。 */
+  modelService: ModelService
+  /** 哈基米 OpenAI Realtime 语音配置和短期凭据签发。 */
+  realtimeAudioService: RealtimeAudioService
+  /** 哈吉米主动陪伴的观察、策略、冷却与本地发声控制器。 */
+  petProactiveCompanionService: PetProactiveCompanionService
+  /** 定时任务 CRUD、调度 tick 和立即运行。 */
+  scheduledTaskService: ScheduledTaskService
+  /** 建议任务卡账本与采纳执行（flag_task 工具的服务端）。 */
+  flaggedTaskService: FlaggedTaskService
+  /** 工具注册、目录和启用状态。 */
+  toolService: ToolService
+  /** 文件式技能仓库（storage/skills）。 */
+  skillFileStore: SkillFileStore
+  /** 文件式自定义子智能体仓库（storage/agents）。 */
+  customAgentFileStore: CustomAgentFileStore
+  /** 自定义 agent 市场客户端（远端 manifest + 安装）。 */
+  customAgentMarketClient: CustomAgentMarketClient
+  /** 技能市场客户端（远端 manifest + 安装）。 */
+  skillMarketClient: SkillMarketClient
+  /** 应用托管资源插件下载安装器。 */
+  appResourcePluginInstaller: AppResourcePluginInstaller
+  /** 应用托管资源插件状态目录。 */
+  appResourcePluginService: AppResourcePluginService
+  /** 可选 Whisper 资源插件的本地语音转写服务。 */
+  whisperTranscriptionService: WhisperTranscriptionService
+  /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
+  executionService: ExecutionService
+  /** 执行 runtime：窗口关闭只清会话，主进程退出才永久释放。 */
+  executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'dispose'>
+}
+
+/** 工作区 runtime：所有文件、命令、Git、项目扫描都依赖这里的 session/root 上下文。 */
+interface WorkspaceRuntime {
+  workspaceRootService: WorkspaceRootService
+  workspaceDomainService: WorkspaceDomainService
+  workspaceKernelRegistry: WorkspaceKernelRegistry
+  workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+  workspaceCollaborationCoordinator: WorkspaceCollaborationCoordinator
+  workspaceSandboxService: WorkspaceSandboxService
+  workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
+}
+
+/** 系统 runtime：聚合 OS 进程、端口、日志、路径、项目发现等能力。 */
+interface SystemRuntime {
+  systemDomainService: SystemDomainService
+}
+
+/** 记忆 runtime：统一 Evidence -> Meaning -> Identity -> Tree 内核。 */
+interface MemoryRuntime {
+  memoryDomainService: MemoryDomain
+}
+
+/** 知识 runtime：项目文档/代码片段索引与向量库。 */
+interface KnowledgeRuntime {
+  knowledgeDomainService: KnowledgeDomain
+  knowledgeVectors: KnowledgeVectors
+}
+
+/** Agent 执行 runtime：聊天执行、子 Agent 派发和内嵌浏览器会话。 */
+interface ExecutionRuntime {
+  executionService: ExecutionService
+  soloExecutionService: SoloExecutionService
+  subAgentDispatcher: SubAgentDispatcher
+  writeLeaseCoordinator: WriteLeaseCoordinator
+  contextHelper: ToolContextBuilder
+  runContextHelper: RunContext
+  codingContextCoordinator: CodingContextCoordinator
+  runtimeHelper: ModelRuntime
+  primaryAgentProfile: PrimaryAgentProfile
+  browserRuntime: ElectronBrowserRuntime
+  backgroundJobManager: KernelBackgroundJobManager
+  dispose: () => void
+}
+
+export type {
+  ExecutionRuntime,
+  KnowledgeRuntime,
+  MemoryRuntime,
+  ServiceBundle,
+  SystemRuntime,
+  WorkspaceRuntime,
+}

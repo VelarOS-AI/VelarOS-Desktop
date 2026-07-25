@@ -199,7 +199,7 @@ The taxonomy layer may include labels, aliases, search hints, and import example
 
 ## Component Boundaries
 
-### `@velaros/core/constants/toolCategories`
+### `@velaros-ai/core/constants/toolCategories`
 
 Owns stable category definitions and taxonomy metadata:
 
@@ -208,7 +208,7 @@ Owns stable category definitions and taxonomy metadata:
 - helpers to expand group ids to category ids;
 - helpers to describe default-open categories.
 
-### `@velaros/agent-runtime/src/tools/access-decision.ts`
+### `@velaros-ai/agent-runtime/src/tools/access-decision.ts`
 
 Owns the shared decision kernel:
 
@@ -216,7 +216,7 @@ Owns the shared decision kernel:
 - returns `ToolAccessDecision`;
 - contains no UI rendering and no mutation.
 
-### `@velaros/agent-runtime/src/tools/tool-space-resolver.ts`
+### `@velaros-ai/agent-runtime/src/tools/tool-space-resolver.ts`
 
 Becomes a mapper from `ToolAccessDecision` to ToolOS page cards:
 
@@ -232,14 +232,14 @@ Uses the same decision output for:
 - grouped category output;
 - taxonomy group filters.
 
-### `@velaros/agent-runtime/src/tools/registry.ts`
+### `@velaros-ai/agent-runtime/src/tools/registry.ts`
 
 Uses the decision kernel for exposure filtering:
 
 - `scope="enabled"` exposes only decisions whose final state is `visible`;
 - broader scopes can include `loadable` or blocked entries for discovery.
 
-### `@velaros/agent-runtime/src/tools/ExecutionPolicy.ts`
+### `@velaros-ai/agent-runtime/src/tools/ExecutionPolicy.ts`
 
 Uses the decision kernel for execution preflight and final blocked failure details:
 

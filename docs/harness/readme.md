@@ -19,8 +19,8 @@ AI 修改本仓库时默认走四步：
 1. [../readme.md](../readme.md)
 2. [../rules.md](../rules.md)
 3. 与目标代码匹配的 [../modules/readme.md](../modules/readme.md)
-4. 修改 `src/main/**`、`src/preload/**`、IPC、shared 协议时读 [../service-rules.md](../service-rules.md)
-5. 修改 `src/renderer/**` 时读 [../renderer-rules.md](../renderer-rules.md)
+4. 修改 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC、shared 协议时读 [../service-rules.md](../service-rules.md)
+5. 修改 `apps/desktop/src/renderer/**` 时读 [../renderer-rules.md](../renderer-rules.md)
 6. 不清楚主流程时读 [../architecture-map.md](../architecture-map.md)
 
 ## 任务分类

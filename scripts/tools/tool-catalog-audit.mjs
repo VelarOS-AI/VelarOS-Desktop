@@ -3,17 +3,20 @@
 
 import { z } from 'zod'
 
-import { DefaultToolContractExampleRegistry } from '../../packages/core/src/tool-contract/examples.ts'
-import { isStructuredToolDescription } from '../../packages/core/src/utils/ToolDescription.ts'
-import { runBrowserToolsCli } from '../../packages/browser-tools/src/cli.ts'
-import { runMemoryCli } from '../../packages/memory/src/cli.ts'
-import { runOfficeToolsCli } from '../../packages/office-tools/src/cli.ts'
-import { runSystemToolsCli } from '../../packages/system-tools/src/cli.ts'
-import { runWorkspaceCli } from '../../packages/workspace/src/cli/runner.ts'
-import { ToolCollectionsByCategory } from '../../src/main/tools/ToolCollections.ts'
+// 独立产品包一律经 registry 安装的 dist 门面导入，不再读取其它仓库的 src 深路径。
+import { runBrowserToolsCli } from '@velaros-ai/browser-tools/cli'
+import { DefaultToolContractExampleRegistry } from '@velaros-ai/core/tool-contract'
+import { isStructuredToolDescription } from '@velaros-ai/core/utils/ToolDescription'
+import { runKnowledgeCli } from '@velaros-ai/knowledge/cli'
+import { runOfficeToolsCli } from '@velaros-ai/office-tools/cli'
+import { runSystemToolsCli } from '@velaros-ai/system-tools/cli'
+import { runWorkspaceCli } from '@velaros-ai/workspace/cli'
+import { runMemoryCli } from '@velaros-ai/memory/cli'
+import { ToolCollectionsByCategory } from '../../apps/desktop/src/main/tools/ToolCollections.ts'
 
 const CliRunners = {
   browser: runBrowserToolsCli,
+  knowledge: runKnowledgeCli,
   memory: runMemoryCli,
   office: runOfficeToolsCli,
   system: runSystemToolsCli,

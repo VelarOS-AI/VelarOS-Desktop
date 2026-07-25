@@ -11,8 +11,8 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { test } from 'node:test'
 
-import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
-import { createToolSchemaBundle } from '@velaros/core/tool-contract'
+import { WorkspaceKernelToolNames as wsTool } from '@velaros-ai/core/constants/workspaceToolNames'
+import { createToolSchemaBundle } from '@velaros-ai/core/tool-contract'
 
 import {
   asWorkspaceResult,
@@ -197,7 +197,7 @@ test('workspace status and symbols stay unique when plugins are installed more t
 
   const status = await workspace.status()
   assert.equal(
-    status.plugins.filter((name) => name === '@velaros/workspace/core').length,
+    status.plugins.filter((name) => name === '@velaros-ai/workspace/core').length,
     1
   )
   assert.equal(status.adapters.length, new Set(status.adapters).size)
@@ -2139,8 +2139,8 @@ test('recommended workspace, LSP plugin, and Velaros bridge expose optional inte
     }],
   })
   const recommendedStatus = await recommended.status()
-  assert.ok(recommendedStatus.plugins.includes('@velaros/workspace/core'))
-  assert.ok(recommendedStatus.plugins.includes('@velaros/workspace/validation'))
+  assert.ok(recommendedStatus.plugins.includes('@velaros-ai/workspace/core'))
+  assert.ok(recommendedStatus.plugins.includes('@velaros-ai/workspace/validation'))
   assert.ok(recommendedStatus.plugins.includes('test.extra-plugin'))
   assert.equal(recommendedStatus.plugins.includes('@velaros/workspace-typescript'), false)
   assert.ok(recommendedStatus.validators.includes('test.extra-validator'))

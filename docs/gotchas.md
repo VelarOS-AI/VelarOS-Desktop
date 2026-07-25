@@ -49,7 +49,7 @@
 ### 多 provider 聊天与记忆向量不是同一层能力
 - **现象**：Claude / Gemini 已经能正常聊天，但 memory 的向量索引和向量召回不一定可用
 - **根因**：当前聊天 runtime 已支持 `@ai-sdk/anthropic`、`@ai-sdk/google` 和多种 HTTP 模型服务；但 embedding 是单独能力，不是每个 provider 都兼容 `/embeddings`
-- **当前处理**：`EmbeddingService` 使用独立的 embedding provider/model；Settings 里的 Auto 保持为可见选项，并按当前供应商填入一个固定的向量模型。注入式 provider 的默认向量模型及锁定策略由脚本 manifest 提供；`memory` 和 `knowledge` 启动时也会增量重建 provider/model 过期的索引。
+- **当前处理**：`EmbeddingService` 使用独立的 embedding provider/model；Settings 里的 Auto 保持为可见选项，并按当前供应商填入一个固定的向量模型。注入式 provider 的默认向量模型及锁定策略由脚本 manifest 提供。向量按 `provider + model + dimensions` profile 隔离保存；切换模型只切 active profile，不删除、不重建、不回填旧数据，启动也不会自动补建。检索只看当前 profile，切回旧 profile 后复用原向量。
 - **兜底**：如果显式指定了不兼容的 provider 或 model，写入仍会退化成 `partial`，检索仍会自动退回文本检索，不会阻塞主聊天链路
 - **结论**：多 provider 的稳定性要分别验证聊天和 embedding 两条链路；不能误以为“模型能聊 = 向量索引也都通”
 
@@ -78,7 +78,7 @@
 
 ### `styles/**` 子目录的 `@reference` 路径
 - **现象**：`Can't resolve '../index.css'` 构建报错
-- **根因**：CSS Modules 已按 `components`、`features`、`pages`、`ui` 分目录归档，`@reference` 必须按文件深度回到 `src/renderer/src/index.css`
+- **根因**：CSS Modules 已按 `components`、`features`、`pages`、`ui` 分目录归档，`@reference` 必须按文件深度回到 `apps/desktop/src/renderer/src/index.css`
 - **解决**：移动样式文件时同步更新首行 `@reference`，例如 `styles/ui/*.module.css` 用 `../../index.css`，`styles/components/chat/conversation/*.module.css` 用 `../../../../index.css`
 
 ---
@@ -201,7 +201,7 @@
 ### `bun test` 曾静默加载 stale `dist/`，绕过 src 改动
 
 - **现象**：改完 `packages/agent-runtime/src/...` 后 typecheck / `bun run dev` 都正常生效，运行时也确认行为已变；但 `bun test` 跑出来的"行为锁"完全不感知改动——某个明知会失败的硬期断言（如 `assert.equal(getRetryDelayMs(1), 3000)` 在指数退避+jitter 后理应失败）依然 pass。
-- **根因**：`@velaros/agent-runtime` 在 workspace 内通过 `node_modules/@velaros/agent-runtime` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
+- **根因**：`@velaros-ai/agent-runtime` 在 workspace 内通过 `node_modules/@velaros-ai/agent-runtime` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
 - **错误排查方向**：不要先按"测试用例本身写错了"、"`assert` 行为有特殊语义"或"bun:test 缺陷"来排。先确认 bun 实际加载的是哪一份代码。
 - **解决**：根 `tsconfig.json` 的 `paths` 必须为每个 workspace 包都加 alias 指向其 `src/index.ts`；当前验证以 `bun run typecheck` 和 `bun run scripts:run check:architecture` 为主。
 - **冒烟办法**：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log('keys:', Object.keys(Mod).length, 'has X:', Mod.X !== undefined)`，X 是你刚加的新导出名。如果 `has X: false` 就说明 bun 在跑 dist。

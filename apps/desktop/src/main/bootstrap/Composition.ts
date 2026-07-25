@@ -1,0 +1,276 @@
+import { codeIntelligenceService } from '../codeIntelligence/Runtime'
+import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
+import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
+import { createExecutionRuntime } from '../execution/Runtime'
+import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { createKnowledgeRuntime } from '../knowledge/Runtime'
+import { KnowledgeService } from '../knowledge/Service'
+import { createMemoryRuntime } from '../memory/Runtime'
+import { ModelService } from '../model/Service'
+import { buildPetSoulContext } from '../pet/PetSoulContext'
+import { RealtimeAudioService } from '../realtimeAudio/Service'
+import { httpClient } from '../storage/core/HttpClient'
+import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
+import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
+import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
+import { SystemService } from '../system/service/SystemService'
+import { ToolService } from '../tools/Service'
+import { ProjectMemoryLifecycle } from '../workspace/project/ProjectMemoryLifecycle'
+import { ProjectSurfaceService } from '../workspace/project/Service'
+import { createWorkspaceRuntime } from '../workspace/Runtime'
+
+import { assembleAccount } from './composition/account'
+import { assembleChat } from './composition/chat'
+import { assembleChatStores } from './composition/chatStores'
+import { assembleConfigFoundation } from './composition/config'
+import { assembleExternalAgent } from './composition/externalAgent'
+import { assembleFlaggedTask } from './composition/flaggedTask'
+import { assembleHooks } from './composition/hooks'
+import { assembleMemoryAdapter } from './composition/memory'
+import { assemblePet } from './composition/pet'
+import { assembleScheduler } from './composition/scheduler'
+import { assembleSkillCatalog } from './composition/skills'
+import { assembleTools } from './composition/tools'
+import type {
+  KnowledgeRuntime,
+  MemoryRuntime,
+  ServiceBundle,
+  SystemRuntime,
+  WorkspaceRuntime,
+} from './RuntimeTypes'
+
+/**
+ * 主进程依赖组装器。
+ *
+ * `createServiceBundle` 是一个薄编排器：按依赖序调用 `composition/<domain>.ts` 的装配函数
+ * （窄输入、单域输出），再把各域产出聚合成 IPC 层消费的 {@link ServiceBundle}。构造顺序即
+ * 隐性依赖，编排器保持与拆分前一致的线性序。
+ *
+ * ## Chat 相关 wiring（见 `composition/chat.ts`）
+ * ```
+ * ChatStateStore / ChatPayloadStore / ActiveContextStore
+ *   → ContextRetrievalService(session)
+ *   → SessionSearchService(stateStore)
+ *
+ * createExecutionRuntime(…, activeContextStore, chatPayloadStore, contextRetrievalService)
+ *   → ExecutionService + SoloExecutionService + AgentRunner
+ *
+ * ChatExecutionCoordinator(solo, ChatMessageHelper, AgentPermissionPolicy, config)
+ * ChatService(execution, coordinator, stores…, contextRetrieval, sessionSearch)
+ * ```
+ *
+ * IPC 层在 MainServices 注册 {@link ChatIpc}，不经过 Composition。
+ */
+class MainComposition {
+  constructor(
+    private readonly desktopActions: SystemRuntimeDesktopActions = {},
+    private readonly deploymentConfiguration: VelarOSDeploymentConfiguration = readVelarOSDeploymentConfiguration()
+  ) {}
+
+  /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
+  public createServiceBundle(): ServiceBundle {
+    const deploymentConfiguration = this.deploymentConfiguration
+
+    // Phase 0：配置与横向基础单例（配置服务 / 注意力会话注册处 / 系统通知）。
+    const {
+      configStore,
+      configService,
+      contextAttentionSessions,
+      turnContextAppendHub,
+      systemNotificationService,
+    } = assembleConfigFoundation()
+
+    // Phase 1：账号 + 云端 + 托管资源插件（共享可变绑定收进此域，惰性只读经 getter 暴露）。
+    const account = assembleAccount({ configService, deploymentConfiguration })
+
+    // Phase 2：技能 / 自定义子智能体仓库与市场客户端。
+    const { skillFileStore, customAgentFileStore, skillMarketClient, customAgentMarketClient } =
+      assembleSkillCatalog()
+
+    // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
+    const { toolRegistry, toolBootstrap } = assembleTools()
+
+    // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
+    const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
+    const workspaceRuntime = createWorkspaceRuntime(configStore, {
+      onWorkspaceFilesChanged: (event) => {
+        if (event.source === 'file-change-transaction') {
+          projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
+        }
+      },
+      turnContextAppendHub,
+    })
+    const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
+    const memoryRuntime = createMemoryRuntime()
+    const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
+
+    // Phase 5：聊天持久化与检索层（先于执行 runtime 构造，供其直接消费）。
+    const {
+      activeContextStore,
+      chatPayloadStore,
+      chatStateStore,
+      contextRetrievalService,
+      sessionSearchService,
+    } = assembleChatStores({ contextAttentionSessions })
+
+    // Velar Hooks 事件总线：网关/HTTP 晚于 chat/scheduler 才接线，总线本身按原装配序此处构造。
+    const velarHookRuntime = new VelarHookRuntime()
+
+    // Phase 6：记忆适配器（三端口一处 mount）。
+    const { memoryAdapter } = assembleMemoryAdapter({
+      memoryRuntime,
+      configService,
+      workspaceRuntime,
+    })
+
+    // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
+    const executionRuntime = createExecutionRuntime(
+      workspaceRuntime,
+      systemRuntime,
+      memoryRuntime,
+      knowledgeRuntime,
+      configService,
+      toolRegistry,
+      activeContextStore,
+      chatPayloadStore,
+      contextRetrievalService,
+      chatStateStore,
+      contextAttentionSessions,
+      turnContextAppendHub,
+      // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
+      systemNotificationService
+    )
+
+    // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
+    const { externalAgentBridgeService } = assembleExternalAgent({
+      executionRuntime,
+      toolRegistry,
+      configService,
+      memoryRuntime,
+      knowledgeRuntime,
+      systemRuntime,
+      workspaceRuntime,
+      cloudAccountService: account.cloudAccountService,
+      getWebAgentBridgeAccess: account.getWebAgentBridgeAccess,
+    })
+
+    // Phase 8：定时任务调度（回填 scheduling 能力到执行 contextHelper）。
+    const { scheduledTaskService } = assembleScheduler({
+      executionRuntime,
+      configService,
+      workspaceRuntime,
+      systemNotificationService,
+    })
+
+    // Phase 9：建议任务卡（flag_task 账本与采纳执行）。
+    const { flaggedTaskService } = assembleFlaggedTask({
+      executionRuntime,
+      configService,
+      workspaceRuntime,
+    })
+
+    // Phase 10：聊天门面（环境回合上下文聚合 + 执行协调器 + ChatService）。
+    const { chatService } = assembleChat({
+      executionRuntime,
+      configService,
+      workspaceRuntime,
+      velarHookRuntime,
+      memoryAdapter,
+      memoryRuntime,
+      chatPayloadStore,
+      chatStateStore,
+      activeContextStore,
+      contextRetrievalService,
+      sessionSearchService,
+      turnContextAppendHub,
+    })
+
+    // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
+    const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
+      velarHookRuntime,
+      chatService,
+      scheduledTaskService,
+      appResourcePluginService: account.appResourcePluginService,
+      appResourcePluginInstaller: account.appResourcePluginInstaller,
+      configService,
+      getOfficialPluginAccess: account.getOfficialPluginAccess,
+      desktopActions: this.desktopActions,
+    })
+
+    // Phase 12：桌宠管家 + 主动陪伴。
+    const { petProactiveCompanionService } = assemblePet({
+      executionRuntime,
+      configService,
+      memoryRuntime,
+      scheduledTaskService,
+      velarHookCommandGateway,
+      desktopActions: this.desktopActions,
+      getCurrentCloudAccountSnapshot: account.getCurrentCloudAccountSnapshot,
+    })
+
+    // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
+    return {
+      cloudAccountService: account.cloudAccountService,
+      desktopUpdateService: account.desktopUpdateService,
+      configService,
+      // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
+      chatService,
+      externalAgentBridgeService,
+      velarHookRuntime,
+      velarHookCommandGateway,
+      velarHookHttpServer,
+      velarHookGuideRelay,
+      systemService: new SystemService(
+        systemRuntime.systemDomainService,
+        workspaceRuntime.workspaceRootService,
+        workspaceRuntime.workspaceDomainService,
+        executionRuntime.browserRuntime,
+        configService,
+        workspaceRuntime.workspaceCollaborationCoordinator,
+        velarHookRuntime
+      ),
+      projectSurfaceService: new ProjectSurfaceService(
+        projectMemoryLifecycle,
+        workspaceRuntime.workspaceRootService
+      ),
+      knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
+      memoryService: memoryAdapter.service,
+      modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
+      realtimeAudioService: new RealtimeAudioService(
+        configService,
+        new RealtimeAudioCredentialStore(),
+        {
+          velarClient: account.cloudAccountService,
+          companionContextProvider: () =>
+            buildPetSoulContext({
+              memoryDomain: memoryRuntime.memoryDomainService,
+              memoryEnabled: configService.systemConfig.memory.enabled,
+              ownerDisplayName: account.getCurrentCloudAccountSnapshot()?.account.displayName,
+            }),
+        }
+      ),
+      petProactiveCompanionService,
+      scheduledTaskService,
+      flaggedTaskService,
+      toolService: new ToolService(toolBootstrap, toolRegistry, configService),
+      skillFileStore,
+      customAgentFileStore,
+      customAgentMarketClient,
+      skillMarketClient,
+      appResourcePluginInstaller: account.appResourcePluginInstaller,
+      appResourcePluginService: account.appResourcePluginService,
+      whisperTranscriptionService: new WhisperTranscriptionService(),
+      // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
+      // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
+      executionService: executionRuntime.executionService,
+      executionRuntime: {
+        browserRuntime: executionRuntime.browserRuntime,
+        dispose: executionRuntime.dispose,
+      },
+    }
+  }
+}
+
+export { resolveVelarHookEndpointFilePath } from './composition/hooks'
+export type { KnowledgeRuntime, MemoryRuntime, ServiceBundle, SystemRuntime, WorkspaceRuntime }
+export { MainComposition }

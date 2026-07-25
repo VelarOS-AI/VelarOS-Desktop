@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { env } from '../../../../src/main/EnvSchema'
+import { env } from '../../../../apps/desktop/src/main/EnvSchema'
 
 void describe('main process environment', () => {
   void test('uses the production VelarOS Cloud endpoint when no override is configured', () => {

@@ -8,16 +8,17 @@ import type {
   RealtimeAudioClientSecret,
   SystemDirectRealtimeAudioProviderId,
   SystemRealtimeAudioConfig,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
-import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../src/main/config/Normalizer'
-import { ConfigService } from '../../../../../src/main/config/Service'
+import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../apps/desktop/src/main/config/Normalizer'
+import { ConfigService } from '../../../../../apps/desktop/src/main/config/Service'
 import {
   RealtimeAudioService,
   type VelarRealtimeAudioClient,
-} from '../../../../../src/main/realtimeAudio/Service'
-import type { CloudSecureStorageAdapter } from '../../../../../src/main/storage/account/CloudAccountTokenStore'
-import { RealtimeAudioCredentialStore } from '../../../../../src/main/storage/speech/RealtimeAudioCredentialStore'
+} from '../../../../../apps/desktop/src/main/realtimeAudio/Service'
+import type { SecureStorageAdapter } from '../../../../../apps/desktop/src/main/storage/core/SecureStorage'
+import { RealtimeAudioCredentialStore } from '../../../../../apps/desktop/src/main/storage/speech/RealtimeAudioCredentialStore'
+import { isBlank } from '@velaros-ai/core'
 
 class MemoryConfigStore {
   public value: ConfigStoreShape
@@ -47,7 +48,7 @@ class MemoryCredentialStore {
     value: string
   ): Promise<void> {
     const apiKey = value.trim()
-    if (apiKey.isBlank) delete this.apiKeys[provider]
+    if (isBlank(apiKey)) delete this.apiKeys[provider]
     else this.apiKeys[provider] = apiKey
   }
 }
@@ -286,7 +287,7 @@ void describe('RealtimeAudioCredentialStore', () => {
     await Promise.all(tempPaths.splice(0).map((path) => rm(path, { recursive: true, force: true })))
   })
 
-  function createSecureStorage(): CloudSecureStorageAdapter {
+  function createSecureStorage(): SecureStorageAdapter {
     return {
       isEncryptionAvailable: () => true,
       encryptString: (value) => Buffer.from(`encrypted:${[...value].reverse().join('')}`),

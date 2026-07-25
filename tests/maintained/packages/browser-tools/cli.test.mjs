@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 
-const cliPath = new URL('../../../../packages/browser-tools/dist/cli.js', import.meta.url)
+// browser 簇独立发布后，CLI 产物改从 registry 安装副本消费。
+const cliPath = new URL('../../../../node_modules/@velaros-ai/browser-tools/dist/cli.js', import.meta.url)
 
 test('browser tools cli lists tools', async () => {
   const { runBrowserToolsCli } = await import(cliPath.href)

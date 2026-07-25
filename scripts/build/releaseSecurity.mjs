@@ -228,12 +228,12 @@ async function verifyProductionBuild(root = repoRoot) {
     assertMacWebAuthnProvisioningProfile(localProvisioningProfile)
   }
 
-  const windowManager = await readFile(join(root, 'src/main/bootstrap/WindowManager.ts'), 'utf8')
+  const windowManager = await readFile(join(root, 'apps/desktop/src/main/bootstrap/WindowManager.ts'), 'utf8')
   if (!windowManager.includes('devTools: is.dev')) {
     throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
   }
   const preferencesProvider = await readFile(
-    join(root, 'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx'),
+    join(root, 'apps/desktop/src/renderer/src/hooks/app/provider/AppConfigProvider.tsx'),
     'utf8'
   )
   if (
@@ -245,7 +245,7 @@ async function verifyProductionBuild(root = repoRoot) {
     throw new Error('生产 renderer 必须把调试能力强制归一为关闭')
   }
   const systemSettings = await readFile(
-    join(root, 'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'),
+    join(root, 'apps/desktop/src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'),
     'utf8'
   )
   if (!systemSettings.includes('{import.meta.env.DEV && (')) {

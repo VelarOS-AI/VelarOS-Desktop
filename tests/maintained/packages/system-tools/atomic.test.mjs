@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-await import('@velaros/core/extensions')
 
 const packageEntryPath = new URL('../../../../packages/system-tools/dist/index.js', import.meta.url)
 

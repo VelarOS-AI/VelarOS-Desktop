@@ -1,14 +1,15 @@
 # Memory / Knowledge
 
-> 本文描述当前第一版后端架构。记忆树尚无渲染页面；产品愿景和后续演进见 [记忆树产品需求](../memory-tree-product-requirements.md) 与 [记忆树架构](../memory-tree-product-architecture.md)。
+> 本文描述 Desktop 宿主接入。产品愿景、冻结规范和后续演进统一从 [Memory 产品接入](../memory-product.md) 进入独立仓。
 
 ## 模块边界
 
-- 记忆树内核：`packages/memory/src/memory-tree/**`
-- 记忆工具：`packages/memory/src/tools/memory/**`
-- Desktop 接入：`src/main/memory/**`
-- 数据 schema：`src/main/storage/schema/MemoryTreeSchema.ts`（由 v1 存储基线引用）
-- Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/knowledge/**`
+- 记忆树内核：`../VelarOS-Memory/packages/memory/src/memory-tree/**`
+- 记忆工具：`../VelarOS-Memory/packages/memory/src/tools/memory/**`
+- Desktop 接入：`apps/desktop/src/main/memory/**`
+- 数据 schema：`../VelarOS-Memory/packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（由 v1 存储基线通过公开包导出引用）
+- Knowledge：`../VelarOS-Memory/packages/knowledge/src/**` 与 `apps/desktop/src/main/knowledge/**`
+- Kernel 接线：`../VelarOS-Memory/packages/memory-adapter-kernel/src/**`
 
 记忆与 Knowledge 共用宿主数据库，但领域模型彼此独立。Knowledge 继续使用 `knowledgeEmbedding` 配置检索工作区文档、代码和配置；记忆第一版只使用 SQLite FTS 与树路径召回，不再依赖 embedding，也不再复用旧的扁平 `MemoryRecord`、memory vector store 或 curation pipeline。
 
@@ -93,19 +94,17 @@ Chat / Execution / Workspace / Computer Use / memory tool
 
 ## 入口文件
 
-- `packages/memory/src/memory-tree/Service.ts`
-- `packages/memory/src/memory-tree/Repository.ts`
-- `packages/memory/src/memory-tree/Dream.ts`
-- `packages/memory/src/memory-tree/Recall.ts`
-- `packages/memory/src/runtime/Runtime.ts`
-- `src/main/memory/EvidenceBridge.ts`
-- `src/main/memory/DreamScheduler.ts`
-- `src/main/memory/TurnRecallCoordinator.ts`
-- `src/main/storage/schema/MemoryTreeSchema.ts`
+- `../VelarOS-Memory/packages/memory/src/memory-tree/{Service,Repository,Dream,Recall}.ts`
+- `../VelarOS-Memory/packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（记忆树 DDL 单源）
+- `../VelarOS-Memory/packages/memory/src/memory-tree/v2/{SystemRuntime,QueryFacade}.ts`
+- `../VelarOS-Memory/packages/knowledge/src/Runtime.ts`
+- `../VelarOS-Memory/packages/memory-adapter-kernel/src/mount.ts`（三端口组装入口 `mountMemoryAdapter`）
+- `../VelarOS-Memory/packages/memory-adapter-kernel/src/{EvidenceBridge,DreamScheduler,TurnRecallCoordinator,Service}.ts`
+- `apps/desktop/src/main/memory/HostIdleSignal.ts`（Electron 空闲信号端口实现，宿主胶水）
 
 ## 验证锚点
 
 - `bun run typecheck`
-- `bun run --cwd packages/memory typecheck`
+- `bun run --cwd ../VelarOS-Memory check`
 - `node scripts/package-scripts/run.mjs check:migrations`
-- `src/main/storage/schema/MemoryTreeSchema.test.ts`
+- `node scripts/package-scripts/run.mjs check:architecture`（`velaros/memory-product-boundary` 三棘轮）

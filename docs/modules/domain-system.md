@@ -2,9 +2,11 @@
 
 ## 模块范围
 
-- Main system runtime/domain/service/storage：`src/main/system/**`
+> 包位置提醒：`@velaros-ai/system-tools` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/system-tools`。
+
+- Main system runtime/domain/service/storage：`apps/desktop/src/main/system/**`
 - System tools package：`packages/system-tools/src/**`
-- Project scoring helper：`src/main/system/domain/ProjectScoring.ts`
+- Project scoring helper：`apps/desktop/src/main/system/domain/ProjectScoring.ts`
 
 ## 职责
 
@@ -21,15 +23,15 @@
 
 ## 入口文件
 
-- `src/main/system/Runtime.ts`
-- `src/main/system/domain/Service.ts`
-- `src/main/system/domain/Project.ts`
-- `src/main/system/domain/DevEnvironment.ts`
-- `src/main/system/domain/RuntimeResources.ts`
-- `src/main/system/service/SystemService.ts`
-- `src/main/system/service/SystemBrowserService.ts`
-- `src/main/system/service/WorkspaceGit.ts`
-- `src/main/system/Ipc.ts`
+- `apps/desktop/src/main/system/Runtime.ts`
+- `apps/desktop/src/main/system/domain/Service.ts`
+- `apps/desktop/src/main/system/domain/Project.ts`
+- `apps/desktop/src/main/system/domain/DevEnvironment.ts`
+- `apps/desktop/src/main/system/domain/RuntimeResources.ts`
+- `apps/desktop/src/main/system/service/SystemService.ts`
+- `apps/desktop/src/main/system/service/SystemBrowserService.ts`
+- `apps/desktop/src/main/system/service/WorkspaceGit.ts`
+- `apps/desktop/src/main/system/Ipc.ts`
 - `packages/system-tools/src/Collection.ts`
 
 ## 验证锚点

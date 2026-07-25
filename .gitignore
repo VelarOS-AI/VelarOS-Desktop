@@ -5,6 +5,22 @@ dist-plugins/
 dist-release/
 release-candidates/
 
+# 编译产物只能 emit 到 dist/，禁止提交进 packages/*/src(债务普查 2026-07 §5 波#12)。
+# .js/.js.map/.d.ts.map/编译型 .d.ts 一律忽略;手写 ambient .d.ts(每包的
+# velaros-globals.d.ts + 少量第三方类型兜底 shim)是源码,用 ! 负向豁免。
+# 新增手写 .d.ts shim 时必须在下方补一条 ! 规则,否则会被静默忽略。
+packages/*/src/**/*.js
+packages/*/src/**/*.js.map
+packages/*/src/**/*.d.ts.map
+packages/*/src/**/*.d.ts
+!packages/*/src/**/velaros-globals.d.ts
+!packages/office-tools/src/pdfjs-dist.d.ts
+!packages/workbench/src/types/tinykeys.d.ts
+!packages/workspace/src/node-shims.d.ts
+
+# 根目录 types/ 下的手写全局类型单源
+!types/velaros-globals.d.ts
+
 package-lock.json
 
 .env
@@ -47,10 +63,9 @@ build/icon.png
 build/VelarOS_Developer_ID.provisionprofile
 tools/agent-lab/runs/
 tools/agent-lab/batteries/runs/
+tools/session-ledger-lab/runs/
 # 评分卡本机历史账本(基线 baseline.json 可提交,历史不提交)
 tools/agent-lab/scoreboard/history.jsonl
-
-S
 
 # electron-vite 加载配置时的临时编译产物（崩溃残留）
 electron.vite.config.*.mjs

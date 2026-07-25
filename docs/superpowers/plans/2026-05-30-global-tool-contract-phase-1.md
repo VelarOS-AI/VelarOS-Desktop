@@ -4,9 +4,9 @@
 
 **Goal:** Extract the workspace tool authoring contract into a host-agnostic global DSL and make workspace consume it without intentional behavior changes.
 
-**Architecture:** Add `@velaros/core/tool-contract` as the source for structured tool descriptions, typed examples, concepts, and compact schema bundles. Keep existing workspace public APIs as wrappers so current workspace tests and desktop integrations continue to work while new packages can adopt the global contract incrementally.
+**Architecture:** Add `@velaros-ai/core/tool-contract` as the source for structured tool descriptions, typed examples, concepts, and compact schema bundles. Keep existing workspace public APIs as wrappers so current workspace tests and desktop integrations continue to work while new packages can adopt the global contract incrementally.
 
-**Tech Stack:** TypeScript, Zod 4, Bun tests, existing `@velaros/core` utilities, existing workspace package tests.
+**Tech Stack:** TypeScript, Zod 4, Bun tests, existing `@velaros-ai/core` utilities, existing workspace package tests.
 
 ---
 
@@ -14,7 +14,7 @@
 
 This plan implements the first slice from [Global Tool Contract Design](../specs/2026-05-30-global-tool-contract-design.md):
 
-- Add global contract primitives in `@velaros/core/tool-contract`.
+- Add global contract primitives in `@velaros-ai/core/tool-contract`.
 - Move the generic schema bundle logic out of workspace.
 - Make workspace wrappers delegate to the global primitives.
 - Preserve workspace tool names, schemas, examples, and runtime behavior.
@@ -66,8 +66,8 @@ import {
   isToolContractSpec,
   renderToolExampleInputs,
   ToolContractExampleRegistry,
-} from '@velaros/core/tool-contract'
-import { isStructuredToolDescription } from '@velaros/core/utils/ToolDescription'
+} from '@velaros-ai/core/tool-contract'
+import { isStructuredToolDescription } from '@velaros-ai/core/utils/ToolDescription'
 
 test('defineToolContract renders structured descriptions and records typed examples', () => {
   const examples = new ToolContractExampleRegistry()
@@ -126,7 +126,7 @@ Run:
 bun test src/test/shared/tool-contract/ToolContractDefinition.test.ts
 ```
 
-Expected: FAIL with an import resolution error for `@velaros/core/tool-contract`.
+Expected: FAIL with an import resolution error for `@velaros-ai/core/tool-contract`.
 
 - [ ] **Step 3: Add shared contract types**
 
@@ -428,7 +428,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
-import { createToolSchemaBundle, schemaToInputSchema } from '@velaros/core/tool-contract'
+import { createToolSchemaBundle, schemaToInputSchema } from '@velaros-ai/core/tool-contract'
 
 function collectRefs(value: unknown, refs: string[] = []): string[] {
   if (Array.isArray(value)) {
@@ -612,7 +612,7 @@ import { readFileSync } from 'node:fs'
 
 import { test } from 'bun:test'
 
-test('@velaros/core publishes the tool-contract subpath', () => {
+test('@velaros-ai/core publishes the tool-contract subpath', () => {
   const packageJson = JSON.parse(readFileSync('packages/core/package.json', 'utf8')) as {
     exports: Record<string, unknown>
   }
@@ -676,7 +676,7 @@ Expected: PASS.
 Run:
 
 ```bash
-npm --workspace @velaros/core run build
+npm --workspace @velaros-ai/core run build
 ```
 
 Expected: PASS and `packages/core/dist/tool-contract/index.js` exists.
@@ -741,7 +741,7 @@ Expected: FAIL because workspace still owns local schema bundle and factory inte
 Modify `packages/workspace/test/workspace.test.mjs` imports to include the global bundler:
 
 ```js
-import { createToolSchemaBundle } from '@velaros/core/tool-contract'
+import { createToolSchemaBundle } from '@velaros-ai/core/tool-contract'
 ```
 
 Add this test near the existing compact bundle test:
@@ -764,8 +764,8 @@ test('workspace schema bundle delegates to the global tool contract bundler', as
 Run:
 
 ```bash
-npm --workspace @velaros/core run build
-npm --workspace @velaros/workspace run test -- --test-name-pattern "workspace schema bundle delegates"
+npm --workspace @velaros-ai/core run build
+npm --workspace @velaros-ai/workspace run test -- --test-name-pattern "workspace schema bundle delegates"
 ```
 
 Expected: PASS if the generic bundle implementation already matches the local workspace output exactly; FAIL only if extraction changed output semantics. Fix any semantic mismatch before editing workspace wrappers.
@@ -782,8 +782,8 @@ import {
   ToolContractExampleRegistry,
   type NonEmptyToolContractList,
   type ToolContractDescriptionSpec,
-} from '@velaros/core/tool-contract'
-import type { ToolCategoryId } from '@velaros/core/types'
+} from '@velaros-ai/core/tool-contract'
+import type { ToolCategoryId } from '@velaros-ai/core/types'
 
 import type { AgentToolSpec } from './agent-tools.js'
 
@@ -842,7 +842,7 @@ This compatibility wrapper keeps workspace execution signatures unchanged while 
 Modify `packages/workspace/src/tool-concepts.ts`:
 
 ```ts
-import { createToolConceptLookup, defineToolConcepts } from '@velaros/core/tool-contract'
+import { createToolConceptLookup, defineToolConcepts } from '@velaros-ai/core/tool-contract'
 
 export const WorkspaceConcepts = defineToolConcepts({
   preferTargetId: '优先使用已解析 targetId；无法提前解析目标时再退回 path 定位。',
@@ -873,7 +873,7 @@ import {
   schemaToInputSchema,
   type ToolSchemaBundle,
   type ToolSchemaSource,
-} from '@velaros/core/tool-contract'
+} from '@velaros-ai/core/tool-contract'
 
 export type { ToolSchemaSource }
 export type WorkspaceToolSchemaBundle = ToolSchemaBundle
@@ -894,8 +894,8 @@ Run:
 
 ```bash
 bun test src/test/archGuard/ToolContractExtraction.test.ts
-npm --workspace @velaros/core run build
-npm --workspace @velaros/workspace test
+npm --workspace @velaros-ai/core run build
+npm --workspace @velaros-ai/workspace test
 ```
 
 Expected: PASS. If the workspace compact bundle fixture hash changes only because of deterministic shared definition naming from the extracted generic bundler, update `packages/workspace/test/fixtures/workspace-tool-schema-contract.json` after confirming `toolNames`, `editOperationTypes`, `postconditionTypes`, and `batchKinds` are unchanged.
@@ -942,7 +942,7 @@ Expected: PASS. This confirms the `.tool.ts` contract gates still accept the wor
 Run:
 
 ```bash
-npm --workspace @velaros/core run typecheck
+npm --workspace @velaros-ai/core run typecheck
 ```
 
 Expected: PASS.
@@ -952,7 +952,7 @@ Expected: PASS.
 Run:
 
 ```bash
-npm --workspace @velaros/workspace run build
+npm --workspace @velaros-ai/workspace run build
 ```
 
 Expected: PASS.
@@ -977,7 +977,7 @@ Run:
 
 ```bash
 bun test src/test/shared/tool-contract/ToolContractDefinition.test.ts src/test/shared/tool-contract/ToolSchemaBundle.test.ts
-npm --workspace @velaros/workspace test
+npm --workspace @velaros-ai/workspace test
 bun test src/test/tools/collections/WorkspaceSchemaParity.test.ts src/test/tools/collections/ToolInputBounds.test.ts src/test/archGuard/ToolFileBoundaries.test.ts src/test/archGuard/ToolContractExtraction.test.ts
 ```
 
@@ -1002,7 +1002,7 @@ Run:
 rg -n "from 'ai'|from \"ai\"|electron|ToolContext" packages/core/src/tool-contract
 ```
 
-Expected: no matches. This confirms `@velaros/core/tool-contract` remains host-agnostic.
+Expected: no matches. This confirms `@velaros-ai/core/tool-contract` remains host-agnostic.
 
 - [ ] **Step 4: Final commit if needed**
 

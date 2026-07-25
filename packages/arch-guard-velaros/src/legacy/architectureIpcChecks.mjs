@@ -47,7 +47,7 @@ function checkMainIpcRegistrationShape(context, report) {
 
       if (mainPathSegments.length > 2 && mainPathSegments[1] === 'ipc') {
         registrationSection.add(
-          `${file}: module IPC registration must stay in src/main/<module>/Ipc.ts; move helper logic to src/main/<module>/IpcHelpers.ts.`
+          `${file}: module IPC registration must stay in apps/desktop/src/main/<module>/Ipc.ts; move helper logic to apps/desktop/src/main/<module>/IpcHelpers.ts.`
         )
       }
     }
@@ -67,7 +67,7 @@ function checkMainIpcRegistrationShape(context, report) {
       file !== MAIN_IPC_BASE_FILE
     ) {
       registrationSection.add(
-        `${file}: ipcMain.on must be registered through typed sync helpers in src/main/ipc/Base.ts.`
+        `${file}: ipcMain.on must be registered through typed sync helpers in apps/desktop/src/main/ipc/Base.ts.`
       )
     }
 
@@ -133,7 +133,9 @@ function checkIpcChannelCoverage(ipcMembers, report) {
     const memberReference = `IpcChannel.${name}`
 
     if (!MAIN_ONLY_IPC_CHANNELS.has(name) && !rendererIpcSource.includes(memberReference)) {
-      coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
+      coverageSection.add(
+        `${name}: missing from apps/desktop/src/renderer/src/ipc/index.ts API wiring.`
+      )
     }
 
     if (!ipcProducerSource.includes(memberReference)) {
@@ -154,7 +156,7 @@ function checkMainIpcBaseBindings(report) {
     !mainTypedIpcSource.includes('new IpcEmitter<IpcToolkitRendererEvents>')
   ) {
     bindingSection.add(
-      'src/main/ipc/TypedIpc.ts must create the canonical @electron-toolkit/typed-ipc listener/emitter table.'
+      'apps/desktop/src/main/ipc/TypedIpc.ts must create the canonical @electron-toolkit/typed-ipc listener/emitter table.'
     )
   }
 
@@ -169,19 +171,19 @@ function checkMainIpcBaseBindings(report) {
     !mainIpcBaseSource.includes('handleSyncResult<C extends IpcRequestChannel>')
   ) {
     bindingSection.add(
-      'src/main/ipc/Base.ts must derive handler args/responses from app-private IPC contracts.'
+      'apps/desktop/src/main/ipc/Base.ts must derive handler args/responses from app-private IPC contracts.'
     )
   }
 
   if (/(?:\bipcMain|\belectron\.ipcMain)\.(?:handle|on)\s*\(/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'src/main/ipc/Base.ts must register through typedIpc.main from @electron-toolkit/typed-ipc, not raw ipcMain.'
+      'apps/desktop/src/main/ipc/Base.ts must register through typedIpc.main from @electron-toolkit/typed-ipc, not raw ipcMain.'
     )
   }
 
   if (/handle(?:Raw|Result)\s*<\s*Args\s+extends\s+unknown\[\]/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'src/main/ipc/Base.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
+      'apps/desktop/src/main/ipc/Base.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
     )
   }
 
@@ -191,7 +193,7 @@ function checkMainIpcBaseBindings(report) {
     !mainIpcRegistrarSource.includes('IpcResponse<C>')
   ) {
     bindingSection.add(
-      'src/main/ipc/Registrar.ts must expose typed route registration from app-private IPC contracts.'
+      'apps/desktop/src/main/ipc/Registrar.ts must expose typed route registration from app-private IPC contracts.'
     )
   }
 }
@@ -218,7 +220,7 @@ function checkRendererIpcBindings(report) {
     /\bapi\s*:/.test(preloadTypesSource)
   ) {
     preloadSection.add(
-      'src/preload/index.d.ts must bind Window.electron.ipcRenderer to the local narrow RendererIpcBridge.'
+      'apps/desktop/src/preload/index.d.ts must bind Window.electron.ipcRenderer to the local narrow RendererIpcBridge.'
     )
   }
 
@@ -231,7 +233,7 @@ function checkRendererIpcBindings(report) {
     preloadApiSource.includes("from '@electron-toolkit/preload'")
   ) {
     preloadSection.add(
-      'src/preload/index.ts must expose only the local narrow IPC bridge as Window.electron.ipcRenderer.'
+      'apps/desktop/src/preload/index.ts must expose only the local narrow IPC bridge as Window.electron.ipcRenderer.'
     )
   }
 
@@ -244,7 +246,7 @@ function checkRendererIpcBindings(report) {
     /\bexposeInMainWorld\s*\(/.test(preloadBridgeSource)
   ) {
     preloadSection.add(
-      'src/preload/IpcBridge.ts must own the narrow runtime IpcChannel whitelist and must not expose globals directly.'
+      'apps/desktop/src/preload/IpcBridge.ts must own the narrow runtime IpcChannel whitelist and must not expose globals directly.'
     )
   }
 
@@ -259,19 +261,19 @@ function checkRendererIpcBindings(report) {
     !rendererIpcSource.includes('satisfies RendererIpcApi')
   ) {
     preloadSection.add(
-      'src/renderer/src/ipc/index.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
+      'apps/desktop/src/renderer/src/ipc/index.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
     )
   }
 
   if (/export\s+const\s+rendererIpc\s*=\s*\{[\s\S]*\n\s{2}\.\.\./.test(rendererIpcSource)) {
     preloadSection.add(
-      'src/renderer/src/ipc/index.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
+      'apps/desktop/src/renderer/src/ipc/index.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
     )
   }
 
   if (/\bconst\s+ipcMethods\s*=/.test(rendererIpcSource)) {
     preloadSection.add(
-      'src/renderer/src/ipc/index.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
+      'apps/desktop/src/renderer/src/ipc/index.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
     )
   }
 
@@ -283,7 +285,6 @@ function checkRendererIpcBindings(report) {
     'hooks',
     'settings',
     'skill',
-    'workbench',
     'workspace',
   ]) {
     if (
@@ -291,14 +292,12 @@ function checkRendererIpcBindings(report) {
       !rendererIpcSource.includes(`  ${groupName}: {`)
     ) {
       preloadSection.add(
-        `src/renderer/src/ipc/index.ts must expose rendererIpc.${groupName} as a typed business domain.`
+        `apps/desktop/src/renderer/src/ipc/index.ts must expose rendererIpc.${groupName} as a typed business domain.`
       )
     }
   }
 
-  if (
-    /import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(rendererIpcSource)
-  ) {
+  if (/import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(rendererIpcSource)) {
     preloadSection.add(
       'renderer IPC must not import raw ipcRenderer from electron; raw ipcRenderer may only be wrapped in preload.'
     )
@@ -314,7 +313,7 @@ function checkRendererIpcBindings(report) {
     for (const specifier of extractImports(source)) {
       if (specifier.startsWith('@shared/')) {
         preloadSection.add(
-          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros/core or app-private IPC from @velaros/ipc.`
+          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros-ai/core or app-private IPC from @velaros/ipc.`
         )
       }
     }

@@ -3,6 +3,46 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.1.23",
+      "releasedAt": "2026-07-21",
+      "title": {
+        "zh": "官网会话工作区与本地工具桥",
+        "en": "Website conversation workspaces and local tool bridge"
+      },
+      "added": {
+        "zh": [
+          "网页 Agent 桥现在只需为每个本地 VelarOS 实例配对一次，可在系统、项目和浏览器分组中创建相互独立的 ChatGPT 官网会话。",
+          "浏览器扩展可同时连接开发版、Preview 和生产版 VelarOS，并通过独立设备凭据与端口恢复避免实例串线。",
+          "网页模型选择器会读取当前 ChatGPT 账号实际可用的模型、上下文容量、推理档位和原生能力。",
+          "项目官网会话可派发最多两个并行子 Agent；每个子 Agent 使用独立 ChatGPT 会话，继承同一项目工具边界且不能递归派发。"
+        ],
+        "en": [
+          "Web Agent Bridge now pairs once per local VelarOS installation and can create isolated ChatGPT website conversations inside System, Project, and Browser groups.",
+          "The browser extension can connect development, Preview, and production VelarOS installations at the same time, using independent device credentials and port-safe resume routing.",
+          "The website model selector reads the signed-in ChatGPT account's actual models, context capacities, reasoning efforts, and native capabilities.",
+          "Project website conversations can dispatch up to two parallel sub-agents; each uses an independent ChatGPT conversation, inherits the same project tool boundary, and cannot dispatch recursively."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复官方网页模型 provider 已安装并获得授权后仍因缺少 API Key 校验缓存而不出现在模型选择器中的互锁问题。",
+          "官网会话改为由 ChatGPT 原生管理历史和上下文，VelarOS 只维护工作区绑定、工具契约、权限执行和统一展示，避免重复拼接上下文。",
+          "网页搜索、图片生成和深度研究直接复用聊天框现有的“+”菜单，模型与推理档位复用统一选择器；普通工作区保持原有控制与交互。",
+          "设备恢复令牌现在使用系统安全存储加密持久化，关闭 ChatGPT 标签页或重启 VelarOS 后无需按聊天重新配对。",
+          "工具目录会按版本、轮次和租约自动续期，避免长对话只记得曾有工具却忘记当前工具名称或参数。",
+          "旧版网页模型会话会在恢复时迁移为官网会话绑定；扩展未连接或模型目录尚未就绪时，统一模型选择器会显示明确状态而不是空白控件。"
+        ],
+        "en": [
+          "Fixed an authorized and installed web provider remaining hidden because it lacked an API-key validation cache entry.",
+          "ChatGPT now owns website conversation history and context while VelarOS maintains only the workspace binding, tool contract, permissioned execution, and normalized presentation, avoiding duplicate context assembly.",
+          "Web search, image generation, and deep research now reuse the existing composer add menu, while models and reasoning reuse the shared selector without changing local workspace controls.",
+          "Device resume tokens are now encrypted with OS secure storage, so closing a ChatGPT tab or restarting VelarOS no longer requires per-chat pairing.",
+          "Tool catalogs now renew by revision, turn count, and lease time so long conversations recover when the model remembers tools exist but forgets their current names or arguments.",
+          "Legacy web-model chats now migrate into website conversation bindings during restore, while the shared model selector shows an explicit state when the extension or model catalog is not ready."
+        ]
+      }
+    },
+    {
       "version": "0.1.22",
       "releasedAt": "2026-07-21",
       "title": {

@@ -22,10 +22,11 @@ const ErrorPayloadNamePattern = /error|failure|skippedReason|diagnostics/i
 
 // 内联豁免标记：紧邻 `catch` 上一行或同一行的注释命中以下任一文本即视为显式豁免。
 // 用法：必须在豁免注释里写明原因（开发者强制让自己解释 why-silent）。
+// 单源导出：吞异常门（forbidSwallowedErrors）复用同一套标记，保证「有注解即合法」跨检查一致。
 const SilentCatchSuppressionMarkers = [
   'arch-guard-ignore require-error-logging',
   'arch-guard:silent-catch-ok',
-]
+] as const
 
 /**
  * `catch (err) { ... }` 不允许"静默吞错"：必须以下其一
@@ -207,4 +208,4 @@ function readCalleeName(expression: ts.Expression): string | undefined {
   return undefined
 }
 
-export { requireErrorLogging }
+export { requireErrorLogging, SilentCatchSuppressionMarkers }

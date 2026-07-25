@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { CloudAccountPreviewSnapshot } from '../../../../../../src/renderer/src/runtime/account/cloudAccountModel'
+import { CloudAccountPreviewSnapshot } from '../../../../../../apps/desktop/src/renderer/src/runtime/account/cloudAccountModel'
 import {
   buildVelarManagedTierOptions,
   getVelarManagedTierSelectionValue,
   toVelarManagedTierOptionValue,
-} from '../../../../../../src/renderer/src/utils/model/modelOptions.utils'
+} from '../../../../../../apps/desktop/src/renderer/src/utils/model/modelOptions.utils'
 
 const translate = (key: string): string => key
 

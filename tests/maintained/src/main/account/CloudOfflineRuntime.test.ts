@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, test } from 'node:test'
 
-import type { CloudAccountRuntimeResponse, CloudAccountSnapshot } from '@velaros/core/types'
+import type { CloudAccountRuntimeResponse, CloudAccountSnapshot } from '@velaros-ai/core/types'
 
 import {
   acceptOnlineAccountRuntime,
   canonicalizeOfflineAccountLease,
   digestCloudAccountSnapshot,
   resolveOfflineAccountSnapshot,
-} from '../../../../../src/main/account/CloudOfflineRuntime'
+} from '../../../../../apps/desktop/src/main/account/CloudOfflineRuntime'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
 

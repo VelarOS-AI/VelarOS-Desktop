@@ -63,7 +63,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { createAgentRunPlanLedgerEntry } from '@velaros/agent-runtime'
+import { createAgentRunPlanLedgerEntry } from '@velaros-ai/agent-runtime'
 
 test('createAgentRunPlanLedgerEntry builds stable entries', () => {
   const entry = createAgentRunPlanLedgerEntry({
@@ -104,7 +104,7 @@ import type {
   RunProfileId,
   ToolCategoryId,
   ToolDescriptor,
-} from '@velaros/core/types'
+} from '@velaros-ai/core/types'
 
 import type { ContextMemoryBudgetAllocation } from '../context'
 import type { ContextDegradeAction } from '../ContextDegradeLadder'
@@ -360,7 +360,7 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { planAgentIntent } from '@velaros/agent-runtime'
+import { planAgentIntent } from '@velaros-ai/agent-runtime'
 
 function user(content: string): ModelMessage {
   return { role: 'user', content }
@@ -611,7 +611,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { planContextRun, planRecoveryRun } from '@velaros/agent-runtime'
+import { planContextRun, planRecoveryRun } from '@velaros-ai/agent-runtime'
 
 test('planContextRun exposes tool-schemas char budget from ContextOS allocation', () => {
   const context = planContextRun({
@@ -661,7 +661,7 @@ Expected: FAIL because `planContextRun` and `planRecoveryRun` do not exist.
 Create `packages/agent-runtime/src/agent/control-plane/ContextRunPlanner.ts`:
 
 ```ts
-import { resolveModelContextWindow } from '@velaros/core/constants/chat'
+import { resolveModelContextWindow } from '@velaros-ai/core/constants/chat'
 
 import { ContextMemoryBudgetGovernor } from '../context'
 import type { ContextRunPlan } from './AgentRunPlan'
@@ -797,9 +797,9 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { planCapabilityRun } from '@velaros/agent-runtime'
-import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
-import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import { planCapabilityRun } from '@velaros-ai/agent-runtime'
+import { WorkspaceKernelToolNames } from '@velaros-ai/core/constants/workspaceToolNames'
+import type { ToolCategoryId, ToolDescriptor } from '@velaros-ai/core/types'
 
 const ToolSpaceTools = ['tool_reflect', 'tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace']
 
@@ -908,9 +908,9 @@ Expected: FAIL because `planCapabilityRun` does not exist.
 Create `packages/agent-runtime/src/agent/control-plane/CapabilityRunPlanner.ts`:
 
 ```ts
-import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
-import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
-import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import { expandWorkspaceBundleInCategoryList } from '@velaros-ai/core/constants/toolCategories'
+import { WorkspaceKernelToolNames } from '@velaros-ai/core/constants/workspaceToolNames'
+import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros-ai/core/types'
 
 import { resolveSoloLoopTools } from '../LoopRuntime'
 import { applyRunProfileToolExposure } from '../RunProfile'
@@ -1176,9 +1176,9 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { buildAgentRunPlan } from '@velaros/agent-runtime'
-import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
-import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import { buildAgentRunPlan } from '@velaros-ai/agent-runtime'
+import { WorkspaceKernelToolNames } from '@velaros-ai/core/constants/workspaceToolNames'
+import type { ToolCategoryId, ToolDescriptor } from '@velaros-ai/core/types'
 
 function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
   return { name, description: `${name} description`, permissions: [], categoryId, systemEnabled: true }
@@ -1247,7 +1247,7 @@ Create `packages/agent-runtime/src/agent/control-plane/AgentRunPlanner.ts`:
 ```ts
 import type { ModelMessage } from 'ai'
 
-import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros-ai/core/types'
 
 import { RunProfileDefinitions } from '../RunProfile'
 import type { AgentRunPlan, AgentRuntimePlan } from './AgentRunPlan'

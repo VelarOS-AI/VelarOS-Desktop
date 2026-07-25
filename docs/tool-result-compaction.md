@@ -21,9 +21,12 @@
 
 ## 入口
 
+> 包位置提醒：本文引用的 `packages/core/**`、`packages/agent-runtime/**` 已随拆仓迁出至 kernel 仓
+> `../VelarOS-Kernel/packages/<pkg>`。
+
 压缩逻辑集中在：
 
-- `src/shared/utils/toolResultSerialization.ts`
+- `packages/core/src/utils/toolResultSerialization.ts`
 
 当前暴露两个入口：
 
@@ -136,7 +139,7 @@
 
 工具完成时，渲染层会立刻把模型回放串写到 block 上：
 
-- `src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts`
+- `apps/desktop/src/renderer/src/hooks/chat/state/stream/chatStreamToolState.ts`
 
 写入字段：
 
@@ -149,7 +152,7 @@
 
 历史消息序列化走：
 
-- `src/renderer/src/hooks/chat/state/session/chatSessionMessageState.ts`
+- `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionMessageState.ts`
 
 规则：
 

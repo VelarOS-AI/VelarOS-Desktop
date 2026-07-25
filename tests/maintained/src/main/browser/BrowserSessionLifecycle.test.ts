@@ -4,10 +4,13 @@ import { test } from 'node:test'
 
 import type electron from 'electron'
 
-import { BrowserDiagnosticsRecorder } from '../../../../../packages/browser-runtime/src/BrowserDiagnosticsRecorder'
-import { BrowserPageWaiter } from '../../../../../packages/browser-runtime/src/BrowserPageWaiter'
-import type { BrowserPermissionRequestHandler } from '../../../../../packages/browser-runtime/src/BrowserRuntimeTypes'
-import { BrowserSessionManager } from '../../../../../packages/browser-runtime/src/BrowserSessionManager'
+// browser 簇独立发布后经 registry 安装的包门面导入，不再走其它仓的 src 深路径。
+import type { BrowserPermissionRequestHandler } from '@velaros-ai/browser-runtime'
+import {
+  BrowserDiagnosticsRecorder,
+  BrowserPageWaiter,
+  BrowserSessionManager,
+} from '@velaros-ai/browser-runtime'
 
 class FakeElectronSession extends EventEmitter {}
 

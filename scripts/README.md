@@ -19,7 +19,7 @@
 
 ## 脚本格式规范
 
-`scripts/` 下的可执行脚本只允许使用 `.mjs` 或 `.js`，不要新增 `.ts` 脚本。脚本是仓库维护入口，优先用 Node/Bun 标准 API 和本地 helper，不能接入 VelarOS 的原型扩展、`@velaros/core/extensions` 副作用入口，或通过 `globalThis` 使用全局 helper。
+`scripts/` 下的可执行脚本只允许使用 `.mjs` 或 `.js`，不要新增 `.ts` 脚本。脚本是仓库维护入口，优先用 Node/Bun 标准 API 和本地 helper，不能接入 VelarOS 的原型扩展、`@velaros-ai/core/extensions` 副作用入口，或通过 `globalThis` 使用全局 helper。
 
 每个 `scripts/**/*.mjs`、`scripts/**/*.js` 文件都必须在顶部写一行用途说明：
 

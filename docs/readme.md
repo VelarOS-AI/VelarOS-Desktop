@@ -17,21 +17,29 @@
 | ---------------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
 | [product.md](./product.md)                                                   | 现行     | VelarOS、Kernel、Desktop 与 AI 应用生态的产品层级和对外表达 |
 | [brand.md](./brand.md)                                                       | 现行     | 个人 AI 操作系统品牌、语气、视觉与禁止降维的表达规则        |
+| [free-model-website-checklist.md](./free-model-website-checklist.md)         | 执行清单 | 免费软件模式的官网文案改动清单（定价/下载/FAQ/付费插件口径） |
 | [history.md](./history.md)                                                   | 历史总览 | 产品和技术如何演进到今天                                    |
 | [design-principles.md](./design-principles.md)                               | 现行     | 新增机制前的减法与所有权原则                                |
-| [memory-tree-product-requirements.md](./memory-tree-product-requirements.md) | 专题规格 | 记忆树已确认需求；不等于全部已发布                          |
-| [memory-tree-product-architecture.md](./memory-tree-product-architecture.md) | 候选架构 | 记忆树数据模型和演进设计                                    |
+| [memory-product.md](./memory-product.md)                                     | 产品接入 | 独立 Memory 仓、三包边界、权威规范入口与 Desktop 宿主职责    |
 
 ## 2. 技术与架构
 
 | 文档                                                                               | 用途                                               |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/两面/冻结清单）   |
+| [kernel-observability.md](./kernel-observability.md)                               | 执行 span 账本：可观测性收敛（旁账本/六裁决/阶段） |
+| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：孵化簇布局、拆仓触发条件、并行工作流 |
+| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（成交稿 v4）                 |
+| [debt-census-2026-07.md](./debt-census-2026-07.md)                                 | 存量债务地图与数字看板（卫生波每批更新，只准降）   |
+| [package-extraction-map.md](./package-extraction-map.md)                           | 包抽取地图：抽取即清扫的包清单/批次/intake 标准    |
 | [architecture-map.md](./architecture-map.md)                                       | 启动、聊天执行、Agent、工具、Workspace 的主路径    |
 | [engineering.md](./engineering.md)                                                 | 目录、package 和代码归属                           |
 | [modules/readme.md](./modules/readme.md)                                           | 模块级文档总索引                                   |
 | [agent-role-execution.md](./agent-role-execution.md)                               | 角色、执行和派发边界                               |
 | [agent-surface-profiles.md](./agent-surface-profiles.md)                           | Chat、Workbench、Browser 等专用场景的隔离          |
+| [spaces-composable-dispatch.md](./spaces-composable-dispatch.md)                   | 空间可组装：分派点查表化与空间判定单源（会师记录） |
 | [workflow-orchestration.md](./workflow-orchestration.md)                           | 声明式 IR 多 Agent Workflow 编排与安全边界         |
+| [agent-chain-upgrade.md](./agent-chain-upgrade.md)                                 | Agent 链路对齐升级：能力对标/形态债/9 裁决/分批 B0-B6 |
 | [context-management-architecture.md](./context-management-architecture.md)         | 上下文治理架构                                     |
 | [context-compaction.md](./context-compaction.md)                                   | 长历史压缩与保护区                                 |
 | [tool-result-compaction.md](./tool-result-compaction.md)                           | 工具结果折叠和召回                                 |
@@ -48,7 +56,8 @@
 | [dev-environment-context-plan.md](./dev-environment-context-plan.md)               | 系统观测、项目发现与证据化推断的实施规划           |
 
 Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。它定义演进目标，
-不能替代描述当前代码 owner 的架构地图。
+不能替代描述当前代码 owner 的架构地图。内核边界分歧以 [kernel-contract.md](./kernel-contract.md) 为准，
+仓库拆分与并行工作流以 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) 为准。
 
 ## 3. 工程规范
 
@@ -66,9 +75,12 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 | [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md)             | 工具结果截断根治：预算体系、数据保全与续读契约                   |
 | [office-tools-hardening.md](./office-tools-hardening.md)                                 | Office 工具族首次验收：三个致命 bug 根治与依赖清单               |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md)                                           | Velar 浅色业务表面约定                                           |
+| [ui-color-seeds.md](./ui-color-seeds.md)                                                 | 双色种子色彩体系：两个可配置种子 + 派生语义令牌 + 预置与配置形状 |
 | [harness/readme.md](./harness/readme.md)                                                 | AI 修改、验证与交接总协议                                        |
 | [harness/documentation-sync.md](./harness/documentation-sync.md)                         | 代码变化应同步哪份文档                                           |
 | [package-scripts.md](./package-scripts.md)                                               | 根命令与 package scripts                                         |
+| [model-assignment-config.md](./model-assignment-config.md)                               | 模型分配 config 文件 schema（缺省=跟随主模型，改文件即生效）    |
+| [mcp-integration-config.md](./mcp-integration-config.md)                                 | MCP 接入通道：外部工具服务器 config schema、适配器与审批           |
 
 ## 4. 问题、排障与踩坑
 

@@ -2,11 +2,13 @@
 
 ## 模块范围
 
-- Main workspace domain：`src/main/workspace/domain/**`
-- Main workspace storage：`src/main/workspace/storage/**`
-- Workbench backend：`src/main/workspace/workbench/**`
-- Workspace kernel package：`packages/workspace/src/**`
-- Workspace tools package：`src/main/tools/collections/workspace/**`
+- Main workspace domain：`apps/desktop/src/main/workspace/domain/**`
+- Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
+- 聊天页轻量项目面 backend：`apps/desktop/src/main/workspace/project/**`
+- Workspace kernel package：`packages/workspace/src/**`（`@velaros-ai/workspace` 已迁出至 kernel 仓
+  `../VelarOS-Kernel/packages/workspace`）
+- Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`（同随 `@velaros-ai/agent-runtime` 迁出至
+  kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）；main 侧装配壳 + code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 
 ## 职责
 
@@ -15,7 +17,7 @@
 - 管理 workspace kernel 注册和 transaction preview cache。
 - 通过 workspace kernel 的 revision、transaction 和 per-file lock queue 保护并发文件写入。
 - 维护 agent signals：编辑器快照、文件 watcher、路径提示。
-- 提供 workbench 文件树、搜索、命令、终端能力。
+- 为聊天页轻量项目侧栏提供只读文件树、搜索、一次性命令与 CodeGraph 同步。
 
 ## 不负责
 
@@ -25,16 +27,16 @@
 
 ## 入口文件
 
-- `src/main/workspace/Runtime.ts`
-- `src/main/workspace/domain/Roots.ts`
-- `src/main/workspace/domain/Service.ts`
-- `src/main/workspace/domain/KernelRegistry.ts`
-- `src/main/workspace/domain/PreviewCache.ts`
-- `src/main/workspace/domain/Verification.ts`
-- `src/main/workspace/domain/signals/**`
-- `src/main/workspace/storage/**`
-- `src/main/workspace/workbench/Service.ts`
-- `src/main/tools/collections/workspace/Collection.ts`
+- `apps/desktop/src/main/workspace/Runtime.ts`
+- `apps/desktop/src/main/workspace/domain/Roots.ts`
+- `apps/desktop/src/main/workspace/domain/Service.ts`
+- `apps/desktop/src/main/workspace/domain/KernelRegistry.ts`
+- `apps/desktop/src/main/workspace/domain/PreviewCache.ts`
+- `apps/desktop/src/main/workspace/domain/Verification.ts`
+- `apps/desktop/src/main/workspace/domain/signals/**`
+- `apps/desktop/src/main/workspace/storage/**`
+- `apps/desktop/src/main/workspace/project/Service.ts`
+- `apps/desktop/src/main/tools/collections/workspace/Collection.ts`
 
 ## 主流程
 

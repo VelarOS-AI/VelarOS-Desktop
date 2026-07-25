@@ -7,7 +7,7 @@
 
 const VelarosForbiddenImports: Readonly<Record<string, string>> = {
   '@radix-ui/react-popover':
-    'Use `@velaros/ui` Popover primitives. Radix Popover is intentionally banned.',
+    'Use `@velaros-ai/ui` Popover primitives. Radix Popover is intentionally banned.',
 }
 
 const VelarosNoTailwindMarker = '@velaros-no-tailwind'
@@ -18,7 +18,7 @@ const VelarosBarrelImports: Readonly<Record<string, string>> = {
   '@/i18n/messages': '@/i18n',
 }
 
-/** App-only `@shared/*` import paths that must not be replaced with `@velaros/core/*`. */
+/** App-only `@shared/*` import paths that must not be replaced with `@velaros-ai/core/*`. */
 const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
   '@shared/constants/brandIcon',
   '@shared/constants/defaultEditor',
@@ -27,7 +27,6 @@ const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
   '@shared/constants/windows',
   '@shared/constants/workspaceAgentSignals',
   '@shared/extensions',
-  '@shared/workbenchLanguageServices',
 ] as const)
 
 function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
@@ -82,10 +81,10 @@ function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
     const modulePath = relativePath.replace(/\/index$/, '')
     const coreSpecifier =
       modulePath === 'logger'
-        ? '@velaros/core/logger'
+        ? '@velaros-ai/core/logger'
         : modulePath === 'types'
-          ? '@velaros/core/types'
-          : `@velaros/core/${modulePath}`
+          ? '@velaros-ai/core/types'
+          : `@velaros-ai/core/${modulePath}`
 
     entries[sharedSpecifier] = coreSpecifier
   }
@@ -107,7 +106,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'extensions.ts',
   'types/globals.d.ts',
   'types/velaros-globals.d.ts',
-  'workbenchLanguageServices.ts',
 ] as const)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [
@@ -122,17 +120,17 @@ const VelarosPackageReadmeRequiredSections: readonly string[] = [
  * 把现有 detectLayer + isForbiddenImport 的硬编码逻辑改写成数据驱动版本。
  */
 const VelarosLayers: Readonly<Record<string, readonly string[]>> = {
-  shared: ['src/shared/**'],
-  renderer: ['src/renderer/src/**'],
-  preload: ['src/preload/**'],
-  'main-domain': ['src/main/domain/**'],
-  'main-services': ['src/main/services/**'],
-  'main-tools': ['src/main/tools/**'],
-  'main-storage': ['src/main/storage/**'],
-  'main-agent': ['src/main/agent/**'],
-  'main-interface': ['src/main/interface/**'],
-  'main-infrastructure': ['src/main/infrastructure/**'],
-  'main-other': ['src/main/**'],
+  shared: ['apps/desktop/src/shared/**'],
+  renderer: ['apps/desktop/src/renderer/src/**'],
+  preload: ['apps/desktop/src/preload/**'],
+  'main-domain': ['apps/desktop/src/main/domain/**'],
+  'main-services': ['apps/desktop/src/main/services/**'],
+  'main-tools': ['apps/desktop/src/main/tools/**'],
+  'main-storage': ['apps/desktop/src/main/storage/**'],
+  'main-agent': ['apps/desktop/src/main/agent/**'],
+  'main-interface': ['apps/desktop/src/main/interface/**'],
+  'main-infrastructure': ['apps/desktop/src/main/infrastructure/**'],
+  'main-other': ['apps/desktop/src/main/**'],
 }
 
 const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string[] }>> = {
@@ -187,16 +185,16 @@ const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string
  * VelarOS 项目用到的 path alias 表，供 layer-boundaries 解析 @xxx 类 specifier。
  */
 const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
-  { prefix: '@', target: 'src/renderer/src' },
-  { prefix: '@shared', target: 'src/shared' },
-  { prefix: '@hooks', target: 'src/renderer/src/hooks' },
-  { prefix: '@business', target: 'src/renderer/src/components/business' },
-  { prefix: '@business-styles', target: 'src/renderer/src/styles/components/business' },
-  { prefix: '@utils', target: 'src/renderer/src/utils' },
-  { prefix: '@components', target: 'src/renderer/src/components' },
-  { prefix: '@features', target: 'src/renderer/src/features' },
-  { prefix: '@pages', target: 'src/renderer/src/pages' },
-  { prefix: '@styles', target: 'src/renderer/src/styles' },
+  { prefix: '@', target: 'apps/desktop/src/renderer/src' },
+  { prefix: '@shared', target: 'apps/desktop/src/shared' },
+  { prefix: '@hooks', target: 'apps/desktop/src/renderer/src/hooks' },
+  { prefix: '@business', target: 'apps/desktop/src/renderer/src/components/business' },
+  { prefix: '@business-styles', target: 'apps/desktop/src/renderer/src/styles/components/business' },
+  { prefix: '@utils', target: 'apps/desktop/src/renderer/src/utils' },
+  { prefix: '@components', target: 'apps/desktop/src/renderer/src/components' },
+  { prefix: '@features', target: 'apps/desktop/src/renderer/src/features' },
+  { prefix: '@pages', target: 'apps/desktop/src/renderer/src/pages' },
+  { prefix: '@styles', target: 'apps/desktop/src/renderer/src/styles' },
 ]
 
 /**
@@ -208,7 +206,7 @@ const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
 const VelarosResponsibilityCommentDriftRules = [
   {
     id: 'main-agent-runner-host-assembly',
-    scopes: ['src/main/agent/', 'src/main/execution/'],
+    scopes: ['apps/desktop/src/main/agent/', 'apps/desktop/src/main/execution/'],
     stalePatterns: [
       /AgentRunner\s*(?:是|作为).{0,24}(?:LLM\s*\+\s*tool\s*loop|Agent\s*Loop|while\s*主循环).{0,24}执行引擎/,
       /真正运行\s*LLM\s*\+\s*tool\s*loop\s*的执行引擎/,
@@ -217,7 +215,7 @@ const VelarosResponsibilityCommentDriftRules = [
       /AgentRunner.{0,24}ToolExecutor.{0,24}工具并发编排/,
     ],
     guidance:
-      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros/agent-runtime。',
+      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros-ai/agent-runtime。',
   },
 ] as const
 

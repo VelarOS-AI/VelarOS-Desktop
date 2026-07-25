@@ -1,0 +1,215 @@
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { getSpaceDescriptor, type SpaceToolScope } from '@velaros-ai/core/spaces/spaceDescriptors'
+import type {
+  BrowserActionPolicyConfig,
+  ChatPromptFeatureId,
+  ScheduledTask,
+} from '@velaros-ai/core/types'
+
+/**
+ * 定时任务使用正向工具白名单。这里没有工具发现、用户交互、窗口控制、任务管理和子 Agent；
+ * 后续新增工具不会因为落进某个大类别就自动获得无人值守权限。
+ */
+const ScheduledTaskSharedToolNames = ['web_search', 'web_read'] as const
+
+const ScheduledTaskSystemToolNames = [
+  'read',
+  'write',
+  'edit',
+  'list',
+  'grep',
+  'bash',
+  'ps',
+  'get_system_overview',
+  'list_background_tasks',
+] as const
+
+const ScheduledTaskProjectToolNames = [
+  'get_project_info',
+  'get_session_edit_log',
+  'git_status',
+  'git_diff',
+  'ws_read',
+  'ws_file_stat',
+  'ws_search',
+  'ws_list_files',
+  'ws_symbols',
+  'ws_diff',
+  'ws_edit',
+  'ws_rollback',
+  'ws_run_command',
+  'run_verification_plan',
+] as const
+
+const ScheduledTaskBrowserToolNames = [
+  'browser_get_page_state',
+  'browser_inspect_page',
+  'browser_capture_screenshot',
+  'browser_act',
+  'browser_query_elements',
+  'browser_get_page_diagnostics',
+  'browser_list_console_events',
+  'browser_list_network_events',
+  'browser_get_network_request',
+  'browser_get_network_response_body',
+  'browser_list_page_errors',
+  'browser_get_element_bounds',
+  'browser_list_pending_events',
+  'browser_list_page_targets',
+  'browser_switch_page_target',
+  'browser_handle_dialog',
+  'browser_handle_download',
+  'browser_fetch_resource',
+  'browser_list_page_resources',
+  'browser_read_page_storage',
+  'browser_evaluate_script',
+  'browser_extract',
+  'browser_export_page',
+  'browser_capture_region',
+] as const
+
+// 空间可组装（宪章 §2）：定时任务的空间基础工具集按空间的工具 scope 归集，读 descriptor.toolScope
+// 而非按枚举硬分派。既有能力组装——沿用某 scope 的新空间自动继承该 scope 的白名单。
+const ScheduledTaskToolNamesByScope = {
+  system: ScheduledTaskSystemToolNames,
+  project: ScheduledTaskProjectToolNames,
+  browser: ScheduledTaskBrowserToolNames,
+} as const satisfies Record<SpaceToolScope, readonly string[]>
+
+const ScheduledTaskPlanToolNames = ['update_plan', 'get_plan'] as const
+const ScheduledTaskGoalToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
+const ScheduledTaskOfficeToolNames = [
+  'create_word_document',
+  'create_spreadsheet',
+  'create_presentation',
+  'convert_document_to_markdown',
+  'convert_word_to_pdf',
+  'convert_pdf_to_word',
+  'create_latex_pdf',
+  'edit_pdf_document',
+] as const
+const ScheduledTaskOfficeToolNamesByFeature: Partial<
+  Record<ChatPromptFeatureId, readonly string[]>
+> = {
+  office: ScheduledTaskOfficeToolNames,
+  'office-document': ['create_word_document'],
+  'office-spreadsheet': ['create_spreadsheet'],
+  'office-presentation': ['create_presentation'],
+  'office-pdf-convert': [
+    'convert_document_to_markdown',
+    'convert_word_to_pdf',
+    'convert_pdf_to_word',
+  ],
+  'office-pdf-edit': ['edit_pdf_document'],
+  'office-latex-pdf': ['create_latex_pdf'],
+}
+const ScheduledTaskArtifactToolNames = ['produce_artifact'] as const
+
+const ScheduledTaskSupportedPromptFeatureSet = new Set<ChatPromptFeatureId>([
+  'plan',
+  'office',
+  'office-document',
+  'office-spreadsheet',
+  'office-presentation',
+  'office-pdf-convert',
+  'office-pdf-edit',
+  'office-latex-pdf',
+  'html-artifact',
+])
+
+/**
+ * Browser 聚合器仍能转发很多动作，因此工具名白名单之外再加动作白名单。
+ * 页面 show/hide、上传、权限授权、录屏、性能采集和网络模拟默认拒绝。
+ */
+const ScheduledTaskBrowserActionPolicy: BrowserActionPolicyConfig = {
+  default: 'deny',
+  allow: [
+    'state',
+    'inspect',
+    'screenshot',
+    'target_action',
+    'navigate',
+    'scroll',
+    'query',
+    'diagnostics',
+    'type',
+    'key',
+    'mouse',
+    'drag',
+    'wait',
+    'viewport',
+    'zoom',
+    'network.request',
+    'network.read_body',
+    'pending_events',
+    'targets',
+    'dialog',
+    'download',
+    'fetch_resource',
+    'resources',
+    'export_pdf',
+    'storage.read',
+    'evaluate',
+  ],
+  deny: [
+    'show',
+    'hide',
+    'upload',
+    'permission',
+    'network.configure',
+    'emulation.configure',
+    'performance',
+    'screencast',
+    'media',
+  ],
+}
+
+export interface ScheduledTaskResolvedToolPolicy {
+  tools: string[]
+  promptFeatures: ChatPromptFeatureId[]
+  browserActionPolicy?: BrowserActionPolicyConfig
+}
+
+export function resolveScheduledTaskToolPolicy(input: {
+  space: WorkspaceSpaceKind
+  promptFeatures: ScheduledTask['promptFeatures']
+  goalMode: boolean
+}): ScheduledTaskResolvedToolPolicy {
+  const promptFeatures = normalizePromptFeatures(input.promptFeatures ?? []).filter((feature) =>
+    ScheduledTaskSupportedPromptFeatureSet.has(feature)
+  )
+  const tools = new Set<string>(ScheduledTaskSharedToolNames)
+
+  const spaceToolScope = getSpaceDescriptor(input.space).toolScope
+  ScheduledTaskToolNamesByScope[spaceToolScope].forEach((toolName) => tools.add(toolName))
+
+  if (promptFeatures.includes('plan')) {
+    ScheduledTaskPlanToolNames.forEach((toolName) => tools.add(toolName))
+  }
+  if (input.goalMode) {
+    ScheduledTaskGoalToolNames.forEach((toolName) => tools.add(toolName))
+  }
+  for (const feature of promptFeatures) {
+    ScheduledTaskOfficeToolNamesByFeature[feature]?.forEach((toolName) => tools.add(toolName))
+  }
+  if (promptFeatures.includes('html-artifact')) {
+    ScheduledTaskArtifactToolNames.forEach((toolName) => tools.add(toolName))
+  }
+
+  return {
+    tools: [...tools],
+    promptFeatures,
+    ...(spaceToolScope === 'browser'
+      ? { browserActionPolicy: ScheduledTaskBrowserActionPolicy }
+      : {}),
+  }
+}
+
+export {
+  ScheduledTaskBrowserActionPolicy,
+  ScheduledTaskBrowserToolNames,
+  ScheduledTaskProjectToolNames,
+  ScheduledTaskSharedToolNames,
+  ScheduledTaskSystemToolNames,
+}

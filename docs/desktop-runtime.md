@@ -23,7 +23,7 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 文件：
 
-- `src/main/workspace/domain/Roots.ts`
+- `apps/desktop/src/main/workspace/domain/Roots.ts`
 
 职责：
 
@@ -41,13 +41,13 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 文件：
 
-- `src/main/system/domain/Service.ts`
-- `src/main/system/storage/integrations/Registry.ts`
-- `src/main/system/storage/integrations/BuiltIn.ts`
-- `src/main/system/storage/commands/Runner.ts`
-- `src/main/system/storage/commands/ProcessRunner.ts`
-- `src/main/system/storage/commands/BackgroundTasks.ts`
-- `src/main/system/storage/process/ProcessIdentity.ts`
+- `apps/desktop/src/main/system/domain/Service.ts`
+- `apps/desktop/src/main/system/storage/integrations/Registry.ts`
+- `apps/desktop/src/main/system/storage/integrations/BuiltIn.ts`
+- `apps/desktop/src/main/system/storage/commands/Runner.ts`
+- `apps/desktop/src/main/system/storage/commands/ProcessRunner.ts`
+- `apps/desktop/src/main/system/storage/commands/BackgroundTasks.ts`
+- `apps/desktop/src/main/system/storage/process/ProcessIdentity.ts`
 
 职责：
 
@@ -123,9 +123,9 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 
 文件：
 
-- `src/main/workspace/domain`
-- `src/main/workspace/storage`
-- `src/main/tools/collections/workspace/Collection.ts`
+- `apps/desktop/src/main/workspace/domain`
+- `apps/desktop/src/main/workspace/storage`
+- `apps/desktop/src/main/tools/collections/workspace/Collection.ts`
 
 职责：
 

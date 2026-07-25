@@ -8,7 +8,7 @@ The workspace tool layer has evolved beyond a set of ad hoc `VelaTool` objects. 
 - Repeated concepts live in one source of truth.
 - Examples are typed input objects that can be validated against schemas.
 - Complex multi-operation inputs expose discriminated branches instead of enum-plus-prose contracts.
-- Workspace schemas are reusable from both `@velaros/workspace` and the desktop wrapper.
+- Workspace schemas are reusable from both `@velaros-ai/workspace` and the desktop wrapper.
 - Compact schema bundles deduplicate shared JSON Schema definitions through top-level `$defs`.
 - Contract tests and architecture guards prevent accidental drift.
 
@@ -26,14 +26,14 @@ Other tool packages still mostly expose ordinary `VelaTool` collections. The goa
 
 - Do not migrate every browser, office, system, memory, and builtin tool in the first implementation slice.
 - Do not remove `VelaTool`; it remains the runtime execution shape and compatibility target.
-- Do not make `@velaros/core` depend on the AI SDK, Electron, or desktop runtime types.
+- Do not make `@velaros-ai/core` depend on the AI SDK, Electron, or desktop runtime types.
 - Do not change public workspace tool names, input semantics, or execution behavior during the extraction.
 
 ## Recommended Approach
 
 Use a staged extraction:
 
-1. Extract the workspace authoring primitives into a host-agnostic `@velaros/core/tool-contract` module.
+1. Extract the workspace authoring primitives into a host-agnostic `@velaros-ai/core/tool-contract` module.
 2. Convert workspace to use the global primitives while preserving its current fixtures and gates.
 3. Add a desktop adapter that turns selected `ToolContractSpec` entries into AI SDK tools and compact schema bundles.
 4. Migrate other tool packages category by category.
@@ -45,7 +45,7 @@ This balances safety and direction. A direct all-tool migration would have too m
 
 ### Core Contract Package
 
-Add a new export surface under `@velaros/core/tool-contract`.
+Add a new export surface under `@velaros-ai/core/tool-contract`.
 
 Primary modules:
 
@@ -56,7 +56,7 @@ Primary modules:
 - `examples.ts`: example registry and schema validation helpers.
 - `guards.ts`: reusable predicates for tests and arch guard checks.
 
-`@velaros/core/tool-contract` may depend on `zod` and existing core helpers such as type guards, `ToolDescription`, and `ToolInputBounds`. It must not depend on `ai`, desktop `ToolContext`, Electron, or package-specific APIs.
+`@velaros-ai/core/tool-contract` may depend on `zod` and existing core helpers such as type guards, `ToolDescription`, and `ToolInputBounds`. It must not depend on `ai`, desktop `ToolContext`, Electron, or package-specific APIs.
 
 ### Tool Contract Shape
 
@@ -199,7 +199,7 @@ This keeps tool files readable as contracts rather than implementation buckets.
 
 ### Phase 1: Extract Contract Primitives
 
-- Add `@velaros/core/tool-contract`.
+- Add `@velaros-ai/core/tool-contract`.
 - Move or wrap the structured description builder behind global names.
 - Extract generic schema bundle generation from workspace.
 - Add tests for description rendering, example validation, and generic bundle output.

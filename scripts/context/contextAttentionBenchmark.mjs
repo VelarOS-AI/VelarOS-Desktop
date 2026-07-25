@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
 // 用途：运行 context attention replay benchmark manifest 并输出指标。
+// kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
 import {
   evaluateContextAttentionReplayBenchmark,
   loadContextAttentionBenchmarkManifest,
-} from '../../packages/agent-runtime/src/agent/context/ContextAttentionReplayBenchmark'
+} from '@velaros-ai/agent-runtime'
 function printHelp() {
   console.log(`VelarOS context attention benchmark
 

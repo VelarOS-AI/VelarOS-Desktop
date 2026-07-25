@@ -14,8 +14,9 @@
 │  C. 测试驱动（agent-lab / 自驱测试，既有用法不变）            │
 ├─────────────────────────────────────────────────────────┤
 │ App Control Plane = VelarHookCommandGateway（主进程）      │
-│  既有 op：send_task / start_workbench_session / abort /    │
-│   guidance / input / focus / capture / status / transcript │
+│  既有 op：send_task / start_workbench_session(改判见下) /  │
+│   abort / guidance / input / focus / capture / status /    │
+│   transcript                                               │
 │   / debug / confirmation / runtime / wait / list /         │
 │   compact / handoff / create_scheduled_task / plugin_op    │
 │  新增 op 家族（本设计）：                                    │
@@ -67,7 +68,7 @@
 
 | kind            | op/参数                                                                                                                                       | 返回                                                                                                | 说明                                                                                                                              |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `navigate_page` | `page`（8 个页面 id）+ `settingsTab?`/`settingsFocus?`                                                                                        | `{navigated, route}`                                                                                | 主窗口 hash 导航（`WindowManager.focusMainWindowAtPagePath`，settings 走 `buildMainSettingsWindowRoute` 深链）                    |
+| `navigate_page` | `page`（`chat/tasks/archive/profile/token-usage/settings`）+ `settingsTab?`/`settingsFocus?`                                                  | `{navigated, route}`                                                                                | 主窗口 hash 导航（`WindowManager.focusMainWindowAtPagePath`，settings 走 `buildMainSettingsWindowRoute` 深链）                    |
 | `config_op`     | `op: get\|patch`，`key: chat\|system`，`patch?`                                                                                               | `{key, patched, config}`                                                                            | 顶层浅合并 read-merge-write；写入走 ConfigService normalizer 兜底。**已知边界**：已开窗口不会自动感知 chat 配置变化（无推送通道） |
 | `guide_op`      | `op: show`（bubble：anchorId/title/body/options≤6/allowInput/showNext/placement）；`wait_result`（bubbleId?/timeoutMs clamp 1s-300s）；`hide` | show→`{bubbleId}`；wait→`{resolved, result:{kind: option\|input\|next\|dismiss, optionId?, text?}}` | 单活跃气泡语义（新 show 顶掉旧的）；应答即收起；未知锚点降级居中                                                                  |
 
@@ -75,6 +76,22 @@
 `controlPlaneAccess` = official/administrator）→ `Onboarding_GuideCommand` 推送 /
 `Onboarding_GuideResult` 回投 → `VelarHookGuideRelay`（单 waiter + 结果缓存）。
 CLI 动词：`navigate` / `config get|patch` / `bubble show|wait|hide` / `schedule-create`。
+
+## start_workbench_session 改判（2026-07 Workbench 独立 IDE 化）
+
+desktop 已摘除 /workbench 工作台页（宪章「Workbench 独立 IDE 化」裁决），hook 的
+workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退役旧窗口先行 + C 改判合并）：
+
+- `start_workbench_session { projectRoot, message }` 不再打开 standalone Workbench 窗口，
+  而是等价 `send_task + workspaceRoot=projectRoot`：在主窗口创建/复用 project 空间的
+  chat 会话并投递任务，返回 `{ accepted, sessionId, projectRoot, surface: 'chat', windowFocused }`。
+- **可见链路铁律保全**：主窗前置聚焦 + bridge-ready 握手 + `Chat_HookFocusSession`
+  会话选中（窗口路由器统一发出），任务永不后台隐形。
+- surface 解析（`ChatService.resolveHookSessionSurface`）恒返回 `chat`；遗留
+  workbench scoped folder 只保留 projectRoot 供 send 的 workspaceRoot 回落，
+  `list_sessions` 的 `surface: 'workbench'` 过滤仅作遗留数据发现（只读兼容，归档同款）。
+- 跨 app 唤起独立 Workbench 是终局形态，挂账至 `../VelarOS-Workbench` 与 Kernel
+  具备共同会话权威后实施。
 
 ## 实施阶段
 

@@ -6,7 +6,7 @@ import type electron from 'electron'
 import {
   configureMacWebAuthn,
   MacWebAuthnKeychainAccessGroup,
-} from '../../../../../src/main/security/MacWebAuthn'
+} from '../../../../../apps/desktop/src/main/security/MacWebAuthn'
 
 type MacWebAuthnTestApp = Pick<electron.App, 'configureWebAuthn' | 'isPackaged'>
 

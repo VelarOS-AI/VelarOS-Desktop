@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { Result } from '@velaros/core/result'
+import { Result } from '@velaros-ai/core/result'
 
-import { syncBrowserWorkspaceForSelectedWorkspaceContext } from '../../../../../../../src/renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import { syncBrowserWorkspaceForSelectedWorkspaceContext } from '../../../../../../../apps/desktop/src/renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 const storage = new Map()
 Object.defineProperty(globalThis, 'window', {

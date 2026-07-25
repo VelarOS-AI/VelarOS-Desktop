@@ -4,14 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { AppError } from '@velaros/core/error'
+import { AppError } from '@velaros-ai/core/error'
 
-import {
-  CloudAccountTokenStore,
-  type CloudSecureStorageAdapter,
-} from '../../../../../src/main/storage/account/CloudAccountTokenStore'
+import { CloudAccountTokenStore } from '../../../../../apps/desktop/src/main/storage/account/CloudAccountTokenStore'
+import type { SecureStorageAdapter } from '../../../../../apps/desktop/src/main/storage/core/SecureStorage'
 
-class CountingSecureStorage implements CloudSecureStorageAdapter {
+class CountingSecureStorage implements SecureStorageAdapter {
   decryptCount = 0
   encryptCount = 0
 

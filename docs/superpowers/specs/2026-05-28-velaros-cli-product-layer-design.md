@@ -6,8 +6,8 @@
 
 ## Current Context
 
-- `@velaros/workspace` 已经有正式 `velaros-workspace` bin、CLI runner、稳定 JSON envelope 和测试。
-- `@velaros/system-tools`、`@velaros/browser-tools`、`@velaros/office-tools`、`@velaros/memory-knowledge` 已经有工具集合，但没有 package-level CLI。
+- `@velaros-ai/workspace` 已经有正式 `velaros-workspace` bin、CLI runner、稳定 JSON envelope 和测试。
+- `@velaros-ai/system-tools`、`@velaros-ai/browser-tools`、`@velaros-ai/office-tools`、`@velaros/memory-knowledge` 已经有工具集合，但没有 package-level CLI。
 - 旧的 `scripts/dev-workbench/*`、`scripts/agent/*` 和 `scripts/ai-manager/*` 入口是临时脚本形态，不再作为正式 CLI 层保留。
 - `scripts/package-scripts/*` 当前用于根 package scripts 的说明和运行，不应继续作为用户和外部系统的主入口。
 
@@ -15,12 +15,12 @@
 
 采用“总 CLI 门面 + 各包 CLI 子面”的结构。
 
-新增 `@velaros/cli` 包，暴露 `velaros` bin。各能力包补自己的 CLI runner 和 bin，`velaros` 负责统一路由和体验：
+新增 `@velaros-ai/cli` 包，暴露 `velaros` bin。各能力包补自己的 CLI runner 和 bin，`velaros` 负责统一路由和体验：
 
-- `velaros workspace ...` 委托 `@velaros/workspace`。
-- `velaros system ...` 委托 `@velaros/system-tools`。
-- `velaros browser ...` 委托 `@velaros/browser-tools`。
-- `velaros office ...` 委托 `@velaros/office-tools`。
+- `velaros workspace ...` 委托 `@velaros-ai/workspace`。
+- `velaros system ...` 委托 `@velaros-ai/system-tools`。
+- `velaros browser ...` 委托 `@velaros-ai/browser-tools`。
+- `velaros office ...` 委托 `@velaros-ai/office-tools`。
 - `velaros memory ...` 委托 `@velaros/memory-knowledge`。
 - `velaros quality ...` 正规承接现有质量入口。
 - `velaros agent ...` 作为内置 Agent CLI 门面提供 manifest 与 artifact status；`dev-workbench` 与 `ai-manager` 语义不再作为公开 CLI 命名。
@@ -52,9 +52,9 @@ export function main(argv?: string[], cwd?: string): Promise<CliRunResult>
 
 第一批补齐：
 
-- `@velaros/system-tools`: `velaros-system`
-- `@velaros/browser-tools`: `velaros-browser`
-- `@velaros/office-tools`: `velaros-office`
+- `@velaros-ai/system-tools`: `velaros-system`
+- `@velaros-ai/browser-tools`: `velaros-browser`
+- `@velaros-ai/office-tools`: `velaros-office`
 - `@velaros/memory-knowledge`: `velaros-memory`
 
 每个工具包至少支持：
@@ -84,7 +84,7 @@ export function main(argv?: string[], cwd?: string): Promise<CliRunResult>
 ```text
 user/shell
   -> velaros <namespace> tools call ...
-  -> @velaros/cli namespace router
+  -> @velaros-ai/cli namespace router
   -> package runXxxCli()
   -> package tool collection
   -> CliRunResult
@@ -95,7 +95,7 @@ user/shell
 ```text
 user/shell
   -> velaros-system tools call ...
-  -> @velaros/system-tools runSystemToolsCli()
+  -> @velaros-ai/system-tools runSystemToolsCli()
   -> system tool collection
 ```
 
@@ -103,7 +103,7 @@ workspace 保留现状：
 
 ```text
 velaros workspace ...
-  -> @velaros/workspace runWorkspaceCli()
+  -> @velaros-ai/workspace runWorkspaceCli()
 ```
 
 ## Output And Error Protocol
@@ -155,8 +155,8 @@ JSON envelope：
 ## Implementation Order
 
 1. 抽取一套小型 CLI shared helper，避免每个包重复参数解析、JSON payload、envelope 和错误格式化。
-2. 新建 `@velaros/cli` 包和 `velaros` 总入口，先接通 `workspace`。
-3. 给 `@velaros/system-tools` 增加 `velaros-system` 和 `tools list/call/workflow`。
+2. 新建 `@velaros-ai/cli` 包和 `velaros` 总入口，先接通 `workspace`。
+3. 给 `@velaros-ai/system-tools` 增加 `velaros-system` 和 `tools list/call/workflow`。
 4. 用同一模板补 `browser-tools`、`office-tools`、`memory-knowledge`。
 5. 将 Agent 和 quality 入口正规挂到 `velaros`，旧 scripts 从公开发现面移除。
 6. 更新 README 和 package script registry，让推荐入口变成 `velaros ...`。
@@ -169,7 +169,7 @@ JSON envelope：
   - `tools call` 能执行一个无需宿主能力的工具，或稳定返回 `HOST_CAPABILITY_REQUIRED`。
   - 未知命令和未知工具返回 exit code `2`。
   - inline JSON、file JSON、stdin `-` 的 payload 行为一致。
-- `@velaros/cli` 测试：
+- `@velaros-ai/cli` 测试：
   - `velaros workspace read ...` 能委托到 workspace runner。
   - `velaros system tools list` 能委托到 system runner。
   - 未知 namespace 返回稳定错误。

@@ -5,14 +5,13 @@ import { describe, test } from 'node:test'
 
 import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 
-import '@velaros/core/extensions'
 
-import { DesktopUpdateService } from '../../../../../src/main/updates/DesktopUpdateService'
+import { DesktopUpdateService } from '../../../../../apps/desktop/src/main/updates/DesktopUpdateService'
 import type {
   CurrentSoftwareReleaseArtifact,
   ResolvedSoftwareReleaseCatalog,
   SoftwareReleaseSource,
-} from '../../../../../src/main/updates/ReleaseSource'
+} from '../../../../../apps/desktop/src/main/updates/ReleaseSource'
 
 class FakeUpdater extends EventEmitter {
   public autoDownload = true

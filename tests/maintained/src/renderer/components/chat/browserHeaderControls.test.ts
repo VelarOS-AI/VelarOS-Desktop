@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveBrowserHeaderControlAvailability } from '../../../../../../src/renderer/src/components/chat/browser/chrome/browserHeaderControls.pure'
+import { resolveBrowserHeaderControlAvailability } from '../../../../../../apps/desktop/src/renderer/src/components/chat/browser/chrome/browserHeaderControls.pure'
 
 void describe('browser header controls', () => {
   void test('keeps the address input enabled on the browser home page', () => {

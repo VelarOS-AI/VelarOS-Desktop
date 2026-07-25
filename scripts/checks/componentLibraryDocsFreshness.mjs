@@ -1,6 +1,6 @@
 // 用途：检查组件库公开 API、文档和示例是否保持同步。
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -9,18 +9,19 @@ import ts from 'typescript'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
 const TSCONFIG_PATH = resolve(ROOT_DIR, 'tsconfig.web.json')
-const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'src/renderer/src/features/componentLibrary')
+const COMPONENT_LIBRARY_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/features/componentLibrary')
 const REGISTRY_ENTRIES_DIR = resolve(COMPONENT_LIBRARY_DIR, 'registry/entries')
 const EXAMPLES_DIR = resolve(COMPONENT_LIBRARY_DIR, 'examples')
 const PLAYGROUNDS_DIR = resolve(COMPONENT_LIBRARY_DIR, 'playgrounds')
 const GENERATED_API_PATH = resolve(COMPONENT_LIBRARY_DIR, 'generated/componentApi.generated.ts')
-const PUBLIC_INDEX_FILES = [
-  resolve(ROOT_DIR, 'packages/ui/src/index.ts'),
-]
+// The published UI package carries source solely as versioned build-time metadata so this check
+// sees the exact component API version consumed by Desktop without reaching into a sibling repo.
+const UI_PACKAGE_SOURCE = realpathSync(resolve(ROOT_DIR, 'node_modules/@velaros-ai/ui/src'))
+const PUBLIC_INDEX_FILES = [resolve(UI_PACKAGE_SOURCE, 'index.ts')]
 const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
-  resolve(ROOT_DIR, 'packages/ui/src'),
-  resolve(ROOT_DIR, 'src/renderer/src/components/brand'),
+  UI_PACKAGE_SOURCE,
+  resolve(ROOT_DIR, 'apps/desktop/src/renderer/src/components/brand'),
 ]
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const DOC_IMPORT_EXTENSIONS = ['.tsx', '.ts', '.md', '.mdx']
@@ -29,7 +30,7 @@ function findProjectRoot(startDir) {
   let currentDir = startDir
 
   while (true) {
-    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'src'))) {
+    if (existsSync(resolve(currentDir, 'package.json')) && existsSync(resolve(currentDir, 'apps/desktop/src'))) {
       return currentDir
     }
 
@@ -91,7 +92,18 @@ function readProgram() {
   }
 
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT_DIR)
-  const program = ts.createProgram(parsed.fileNames, parsed.options)
+  const analysisOptions = {
+    ...parsed.options,
+    paths: {
+      ...parsed.options.paths,
+      '@velaros-ai/ui': ['node_modules/@velaros-ai/ui/src/index.ts'],
+      '@velaros-ai/ui/*': ['node_modules/@velaros-ai/ui/src/*'],
+    },
+  }
+  const program = ts.createProgram(
+    [...parsed.fileNames, ...SCAN_ROOTS.flatMap(collectSourceFiles)],
+    analysisOptions
+  )
 
   return { program, checker: program.getTypeChecker() }
 }
@@ -304,7 +316,7 @@ function resolveImportPath(specifier, fromFile) {
   if (cleanSpecifier.startsWith('.')) {
     basePath = resolve(dirname(fromFile), cleanSpecifier)
   } else if (cleanSpecifier.startsWith('@/')) {
-    basePath = resolve(ROOT_DIR, 'src/renderer/src', cleanSpecifier.slice(2))
+    basePath = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src', cleanSpecifier.slice(2))
   } else {
     return null
   }

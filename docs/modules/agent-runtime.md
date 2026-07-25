@@ -2,10 +2,13 @@
 
 ## 模块范围
 
-- Main 宿主装配：`src/main/agent/**`
+> 包位置提醒：`@velaros-ai/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
+> `packages/agent-runtime/**` 路径均指该仓内结构，本仓 `packages/` 下已不含其源码。
+
+- Main 宿主装配：`apps/desktop/src/main/agent/**`
 - 可独立包：`packages/agent-runtime/src/**`
-- 上游：`src/main/execution/**`、`src/main/chat/**`
-- 下游：`packages/model-runtime`、`src/main/tools`、各 domain/runtime facade
+- 上游：`apps/desktop/src/main/execution/**`、`apps/desktop/src/main/chat/**`
+- 下游：`packages/model-runtime`、`apps/desktop/src/main/tools`、各 domain/runtime facade
 
 ## 职责
 
@@ -24,12 +27,12 @@
 
 ## 入口文件
 
-- `src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
-- `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
-- `src/main/agent/context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
-- `src/main/agent/ModelRuntime.ts`：组合 model-runtime 与 agent-runtime event helper 的 main bridge。
-- `src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
-- `src/main/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt。
+- `apps/desktop/src/main/agent/AgentRunner.ts`：main 侧 agent 执行入口和宿主上下文装配。
+- `apps/desktop/src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
+- `packages/agent-runtime/src/agent/run-context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
+- `apps/desktop/src/main/agent/ModelRuntime.ts`：组合 model-runtime 与 agent-runtime event helper 的 main bridge。
+- `apps/desktop/src/main/agent/CodingSessionTracker.ts`：给包内 tracker 注入 main 工具分类和 workspace path 规则。
+- `packages/agent-runtime/src/agent/RoleRegistry.ts`：内置角色、工具白名单和 role prompt（角色引擎已入包）；main 侧 role 桥接在 `apps/desktop/src/main/agent/AgentRoleEngine.ts`。
 - `packages/agent-runtime/src/agent/SoloLoop.ts`：solo stream loop。
 - `packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts`：把 `AgentRunPlan` 应用到 solo turn，集中处理工具暴露、bootstrap state 和 before-model reminders。
 - `packages/agent-runtime/src/agent/control-plane/**`：`AgentRunPlan`、intent/context/capability/recovery/prompt/verification planner 和 backend-only ledger。
@@ -83,7 +86,7 @@ ExecutionService / SubAgentDispatcher
 - **目标模式生命周期**：目标模式不再只是 prompt 文案或墙钟放宽。模型必须通过 `get_goal` / `create_goal` / `update_goal` 维护当前 session 的活动目标；目标存入 active-context 的 session requirement artifact（`metadata.goal=true`），因此能随 active context 注入与历史压缩保留。`update_goal({status:"complete"})` 成功或阻塞审计达标后的 `update_goal({status:"blocked"})` 成功后，Solo 收尾门才允许本次执行进入 completed。若目标缺失或仍是 active，`SoloFinishingGate` 注入内部 follow-up 并继续下一轮。
 - **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式会启用上述目标生命周期门，并放宽墙钟，但不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
 - **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
-- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `GoalExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros/core/constants/subAgent`。
+- 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `GoalExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros-ai/core/constants/subAgent`。
 
 ### 连接重试策略
 
@@ -128,7 +131,7 @@ ExecutionService / SubAgentDispatcher
 
 ### Auto-verification gate 与 abort 协作
 
-实现位置：`packages/agent-runtime/src/coding/AutoVerification.ts`、`src/main/workspace/domain/Verification.ts`。
+实现位置：`packages/agent-runtime/src/coding/AutoVerification.ts`、`apps/desktop/src/main/workspace/domain/Verification.ts`。
 
 - `runAutomaticVerification` 在入口先检查 `args.toolContext.abortSignal?.aborted`：用户在 turn 收尾后立刻取消时，gate 不再发起 verification plan，也不写 followupMessage。
 - `WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 会在每条命令之间 re-check abort：取消后剩余命令被跳过、`stoppedEarly = true`。
@@ -149,11 +152,11 @@ ExecutionService / SubAgentDispatcher
 
 ## 扩展点
 
-- 新增角色：改 `src/main/agent/RoleRegistry.ts` 和 skill provider。
+- 新增角色：改 `packages/agent-runtime/src/agent/RoleRegistry.ts` 和 skill provider。
 - 新增 prompt 段：改 `packages/agent-runtime/src/prompts/**`。
 - 新增 runtime prompt facts：改 `packages/agent-runtime/src/agent/PromptState.ts`。
 - 新增工具能力：走 `ToolRegistry`、`ToolCollections` 和对应 tool package。
-- 新增工具上下文能力：改 `src/main/agent/context/*Tools.ts` 或 `ToolContext.ts`。
+- 新增工具上下文能力：改 `apps/desktop/src/main/agent/context/*Tools.ts` 或 `ToolContext.ts`。
 - 新增动态提醒：改 `packages/agent-runtime/src/reminders/**` 加 producer，loop 入口不需要再改。
 - 调整 reminder 触发矩阵：改 `tickLoopReminders` 内部 phase → trigger 映射，loop 体保持单点调用。
 - 新增或收紧 solo coding 阶段编排：先读 [../solo-coding-workflow-orchestrator-v3.md](../solo-coding-workflow-orchestrator-v3.md)，再改 `packages/agent-runtime/src/tools/**` 和 loop/turn 入口。
@@ -171,6 +174,6 @@ ExecutionService / SubAgentDispatcher
 - prompt、role、tool visibility 相互影响，新增工具要同步角色白名单和分类映射。
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。
 - 调连接重试参数后必须同步 `AgentTurnHelper.test.ts` 的范围断言；指数退避+jitter 下硬期定值会随机假阳。
-- 如果验证结果和实际运行表现不一致，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros/agent-runtime` 等指向 `packages/*/src/index.ts`，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
+- 如果验证结果和实际运行表现不一致，注意确认根 `tsconfig.json` 的 path alias 把 `@velaros-ai/agent-runtime` 等指向 `packages/*/src/index.ts`，并同时跑 `bun run typecheck` 与 `bun run scripts:run check:architecture`。
 - 给 `runVerificationPlan` / 任何"会跑用户命令"的 helper 加 abort 时，必须把 `AbortSignal` 传到底层 command runner；只在 helper 入口或命令间检查会重新引入“取消后当前命令继续烧”的问题。
 - 修改 `ToolRegistry` 注册/卸载链路时必须配套清 `schemaSerializedCharsCache`；override 后再 restore 旧工具的路径不会走 `register()`，跳过 cache delete 会让 schema 字节估算固化在被 override 工具的体积上。

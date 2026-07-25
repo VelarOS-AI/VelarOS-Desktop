@@ -1,0 +1,1069 @@
+import { type ChatContextRetrievalService, ChatKernelSessionBridge, type KernelBackgroundJobManager } from '@velaros-ai/agent-runtime'
+import { type ExecutionService } from '@velaros-ai/agent-runtime'
+import { first,isArray, isBlank, isNonBlankString, isObject, isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
+import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { SerializedError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/core/error'
+import type {
+  ActiveContextArtifact,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceReport,
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
+  ChatAbortRequest,
+  ChatActiveContextRequest,
+  ChatApplyActiveContextGovernanceRequest,
+  ChatArchiveActiveContextRequest,
+  ChatAssessActiveContextGovernanceRequest,
+  ChatCompactContextRequest,
+  ChatCompactContextResponse,
+  ChatContextRetrievalIndexDiagnostics,
+  ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatFolderRegistrySnapshot,
+  ChatGenerateSuggestionsRequest,
+  ChatGenerateSuggestionsResponse,
+  ChatGetGoalLifecycleRequest,
+  ChatGetGoalLifecycleResponse,
+  ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
+  ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadWorkerThreadDetailRequest,
+  ChatLoadWorkerThreadDetailResponse,
+  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatSaveFolderRegistryRequest,
+  ChatSaveSessionStateRequest,
+  ChatSendRequest,
+  ChatSessionSearchRequest,
+  ChatSessionSearchResponse,
+  ChatSessionStateDiskEntry,
+  ChatSessionWorkspacePayloadSnapshot,
+  ChatStartupSessionStateResponse,
+  ChatSummarizeForHandoffRequest,
+  ChatSummarizeForHandoffResponse,
+  ChatTranslateThinkingRequest,
+  ChatTranslateThinkingResponse,
+  ChatUpdateGoalLifecycleRequest,
+  ChatUpdateGoalLifecycleResponse,
+  ChatWorkspaceCrewBrowserPreviewRequest,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewPresenceSnapshotRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionAbortSubAgentWorkerResult,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
+  ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
+  ExecutionResolveConfirmationRequest,
+  SystemSessionRequest,
+  TurnContextPeekSnapshot,
+  VelarHookListSessionsCommand,
+  VelarHookListSessionsData,
+} from '@velaros-ai/core/types'
+import type { ChatStreamSnapshotRequest } from '@velaros-ai/core/types'
+import { ChatRuntimeEvents } from '@velaros-ai/core/types'
+import {
+  findCurrentGoalArtifact,
+  goalLifecycleToUpsertInput,
+} from '@velaros-ai/core/utils/goalLifecycle'
+import type { MemoryEvidenceBridge, MemoryTurnRecallCoordinator } from '@velaros-ai/memory-adapter-kernel'
+import type { ModelRequestService, ModelRequestStreamText } from '@velaros-ai/model-runtime'
+import { type BrowserWindow } from 'electron'
+
+import { IpcChannel } from '@velaros/ipc'
+
+import type { ConfigService } from '../config/Service'
+import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { typedIpc } from '../ipc/TypedIpc'
+import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
+import { ChatFolderRegistryStore } from '../storage/chat/FolderRegistryStore'
+import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
+import type { ChatStateStore } from '../storage/chat/StateStore'
+
+import type { ChatTurnContextFanIn } from './turncontext/FanIn'
+import {
+  ChatAuxiliaryModelTasks,
+  type ChatSuggestionMemorySource,
+} from './ChatAuxiliaryModelTasks'
+import {
+  type ChatHookDebugData,
+  ChatHookInspectionService,
+  type HookSessionSurface,
+} from './ChatHookInspectionService'
+import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
+import type { ChatHookTranscriptData } from './hookProjections'
+import {
+  type ChatLedgerMirror,
+  chatSessionRecordToProjectionSnapshot,
+  type SessionLedgerReadAssembler,
+} from './ledger'
+import type { SessionSearchService } from './SessionSearchService'
+import { chatStreamSnapshotStore } from './StreamSnapshots'
+
+/** kernel 会话运行态（定型接口）+ hook 寻址回传字段。 */
+type ChatHookRuntimeStatus = Awaited<
+  ReturnType<ChatKernelSessionBridge<BrowserWindow>['runtimeStatus']>
+> & {
+  /** 区分「会话存在且空闲」与「id 不存在」。 */
+  found: boolean
+  /** 解析后的成员会话 id。 */
+  sessionId: string
+  /** 待确认时附上的确认详情（headless 批准卡结果需要真实 cardId）。 */
+  pendingConfirmation?: {
+    message: string
+    userActionCards: Array<{ id: string; title: string; blocking: boolean; actionKinds: string[] }>
+  }
+}
+
+/** 长轮询等待空闲的返回：运行态 + 等待记账。 */
+type ChatHookRuntimeIdleStatus = Awaited<
+  ReturnType<ChatKernelSessionBridge<BrowserWindow>['runtimeStatus']>
+> & {
+  found: boolean
+  sessionId: string
+  waited: boolean
+  waitedMs: number
+  timedOut: boolean
+}
+
+interface ChatServiceOptions {
+  thinkingTranslationTimeoutMs?: number
+  modelRequestService?: ModelRequestService
+  streamText?: ModelRequestStreamText
+  kernelSessionBridge?: ChatKernelSessionBridge<BrowserWindow>
+  backgroundJobManager?: KernelBackgroundJobManager
+  velarHookRuntime?: VelarHookRuntime
+  /** 环境回合上下文 fan-in：pre-send peek + accept 后 cursor 提交。 */
+  turnContextFanIn?: ChatTurnContextFanIn
+  /** 回合开始记忆自动召回：send accept 后异步触发，投递走 turn-context 协议。 */
+  memoryTurnRecall?: Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>
+  /** 主进程 Evidence 采集桥；替代 renderer 自动记忆。 */
+  memoryEvidenceBridge?: Pick<
+    MemoryEvidenceBridge,
+    'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
+  >
+  /** 推荐只读记忆源：renderer 不得直接读取 Claim。 */
+  memorySuggestionSource?: ChatSuggestionMemorySource
+  /** 阶段 B 会话账本影子镜像（纯观察者）：保存快照旁路投影成账本 entry，失败只 Log。 */
+  chatLedgerMirror?: Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>
+  /** 阶段 C 会话账本读路径装配器（读时保险）：加载时读账本对比现存快照，drift 自动回落 + 记账。 */
+  sessionLedgerReadAssembler?: Pick<
+    SessionLedgerReadAssembler,
+    'verifyRead' | 'telemetrySnapshot'
+  >
+}
+
+/**
+ * `Chat` 主进程**业务门面**（不注册 `ipcMain`，便于单测）。
+ *
+ * ## 分层
+ * ```
+ * ChatIpc（协议 + 窗口绑定）
+ *   → ChatService（本类 `handle*`）
+ *       → ExecutionCoordinator / ExecutionService / `*Store` / `ContextRetrieval` / `SessionSearch`
+ * ```
+ *
+ * ## 职责分组
+ * | 分组 | 方法 | 委托 |
+ * |------|------|------|
+ * | 执行 | `handleSend`, `handleAbort`, `handleProvide*` | `ExecutionCoordinator` / `ExecutionService` |
+ * | 上下文 | `handleCompactContext` | `ExecutionCoordinator.compactContextView` |
+ * | 流 | `handleGetStreamSnapshots` | `chatStreamSnapshotStore` |
+ * | 持久化 | `handleSave*` / `handlePersist*` / `flushPendingWrites` | `StateStore` / `PayloadStore` |
+ * | 检索 | `handleGetContextRetrieval*`, `handleSearchSessions` | `ContextRetrieval` / `SessionSearch` |
+ * | 活动上下文 | `handleList`/`Assess`/`Apply`/`Archive*` | `ActiveContextStore` |
+ * | 辅助模型任务 | `handleTranslateThinking` / `handleSummarizeForHandoff` / `handleGenerateSuggestions` | {@link ChatAuxiliaryModelTasks} |
+ * | hook 检视 | `resolveHook*` / `handleListHookSessions` / `handleLoadSession{Debug,Transcript}` | {@link ChatHookInspectionService} |
+ */
+class ChatService {
+  private readonly log = Log.tag('ChatService')
+  /** folder 注册表（虚拟文件夹元数据唯一落盘真值）；无状态，直接内部持有。 */
+  private readonly folderRegistryStore = new ChatFolderRegistryStore()
+  private readonly pendingWrites = new Set<Promise<void>>()
+  private readonly auxiliaryModelTasks: ChatAuxiliaryModelTasks
+  private readonly hookInspection: ChatHookInspectionService
+  private readonly kernelSessionBridge: ChatKernelSessionBridge<BrowserWindow>
+  private readonly velarHookRuntime: Nullable<VelarHookRuntime>
+  private readonly turnContextFanIn: Nullable<ChatTurnContextFanIn>
+  private readonly memoryTurnRecall: Nullable<
+    Pick<MemoryTurnRecallCoordinator, 'notifyUserMessage'>
+  >
+  private readonly memoryEvidenceBridge: Nullable<
+    Pick<
+      MemoryEvidenceBridge,
+      'captureUserMessage' | 'captureSessionSnapshot' | 'markSessionSourceDeleted' | 'flush'
+    >
+  >
+  private readonly chatLedgerMirror: Nullable<Pick<ChatLedgerMirror, 'mirrorSnapshot' | 'flush' | 'close'>>
+  private readonly sessionLedgerReadAssembler: Nullable<
+    Pick<SessionLedgerReadAssembler, 'verifyRead' | 'telemetrySnapshot'>
+  >
+  private readonly knownHookSessionIds = new Set<string>()
+
+  constructor(
+    /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
+    private readonly executionService: ExecutionService,
+    /** 聊天 run + 上下文压缩。 */
+    private readonly executionCoordinator: ChatExecutionCoordinator,
+    /** 工具结果 / 大 payload 的会话级 workspace 存储。 */
+    private readonly workspacePayloadStore: ChatPayloadStore,
+    /** 会话完整状态（messages、title、context view 等）磁盘权威源。 */
+    private readonly sessionStateStore: ChatStateStore,
+    /** 不随历史压缩丢弃的 artifact / governance 存储。 */
+    private readonly activeContextStore: ActiveContextStore,
+    /** 单会话 Context OS 动态检索（索引、handle retrieve、history 搜索）。 */
+    private readonly contextRetrievalService: ChatContextRetrievalService,
+    /** 跨会话关键词搜索。 */
+    private readonly sessionSearchService: SessionSearchService,
+    /** 模型与 provider 配置：仅辅助模型任务域消费，构造时下沉给 {@link ChatAuxiliaryModelTasks}。 */
+    configService: ConfigService,
+    options: ChatServiceOptions = {}
+  ) {
+    this.auxiliaryModelTasks = new ChatAuxiliaryModelTasks(
+      configService,
+      toNullable(options.memorySuggestionSource),
+      {
+        thinkingTranslationTimeoutMs: options.thinkingTranslationTimeoutMs,
+        modelRequestService: options.modelRequestService,
+        streamText: options.streamText,
+      }
+    )
+    this.hookInspection = new ChatHookInspectionService({
+      loadAllSessions: () => this.sessionStateStore.loadAllSessions(),
+      loadFolderRegistry: () => this.folderRegistryStore.load(),
+      readSessionLedgerTelemetry: () =>
+        toNullable(this.sessionLedgerReadAssembler?.telemetrySnapshot()),
+    })
+    this.velarHookRuntime = toNullable(options.velarHookRuntime)
+    this.turnContextFanIn = toNullable(options.turnContextFanIn)
+    this.memoryTurnRecall = toNullable(options.memoryTurnRecall)
+    this.memoryEvidenceBridge = toNullable(options.memoryEvidenceBridge)
+    this.chatLedgerMirror = toNullable(options.chatLedgerMirror)
+    this.sessionLedgerReadAssembler = toNullable(options.sessionLedgerReadAssembler)
+    this.kernelSessionBridge =
+      options.kernelSessionBridge ??
+      new ChatKernelSessionBridge<BrowserWindow>({
+        executionService,
+        executionCoordinator,
+        backgroundJobManager: options.backgroundJobManager,
+      })
+  }
+
+  /**
+   * 发起一轮 agent 聊天。
+   * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
+   */
+  public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
+    this.recordHookEvent('chat.send.accepted', payload.sessionId, {
+      messageCount: isArray(payload.messages) ? payload.messages.length : 0,
+      workspaceRoot: toNullable(payload.workspaceRoot),
+      agentSurfaceId: toNullable(payload.agentSurfaceId),
+      source: 'chat-service',
+    })
+    // 环境回合上下文：renderer 冻结的 receipt 在 accept 后立即提交（整向量幂等），
+    // 保证 run 第一轮的 mid-run peek 不会重复投递已冻结进消息的 delta。
+    if (payload.turnContextReceipt) {
+      this.turnContextFanIn?.commit(payload.sessionId, payload.turnContextReceipt.observedThrough)
+    }
+    this.triggerMemoryTurnRecall(payload)
+    this.memoryEvidenceBridge?.captureUserMessage(payload)
+    await this.kernelSessionBridge.send(win, payload)
+  }
+
+  /**
+   * 回合开始记忆自动召回：取本轮用户输入的首个文本块（不含冻结的环境块）作查询，
+   * 后台召回后经只对模型可见的 turn-context 投递点注入；同步返回，不影响发送。
+   */
+  private triggerMemoryTurnRecall(payload: ChatSendRequest): void {
+    if (!this.memoryTurnRecall || !isArray(payload.messages)) return
+
+    const latestUserMessage = [...payload.messages]
+      .reverse()
+      .find((message) => message?.role === 'user')
+    const query = first(latestUserMessage?.textBlocks ?? [])?.trim() ?? ''
+    if (isBlank(query)) return
+
+    this.memoryTurnRecall.notifyUserMessage({
+      sessionId: payload.sessionId,
+      query,
+      space: payload.space,
+    })
+  }
+
+  /** 环境回合上下文 pre-send peek：纯内存同步聚合，供 composer chips 渲染与发送冻结。 */
+  public handleTurnContextPeek(payload: {
+    sessionId: string
+    space: WorkspaceSpaceKind
+  }): Nullable<TurnContextPeekSnapshot> {
+    return toNullable(this.turnContextFanIn?.peek(payload.sessionId, payload.space))
+  }
+
+  /**
+   * 手动或自动触发上下文压缩，返回 {@link ChatSessionContextView} 或 skippedReason。
+   */
+  public handleCompactContext(
+    payload: ChatCompactContextRequest
+  ): Promise<ChatCompactContextResponse> {
+    return this.executionCoordinator.compactContextView(payload)
+  }
+
+  /**
+   * 恢复「等待用户输入」的执行（表单/选项卡片提交）。
+   * 按 sessionId 定位当前活跃 execution。
+   */
+  public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
+    await this.kernelSessionBridge.answer(payload)
+  }
+
+  /**
+   * 注入一条非阻塞用户引导消息，下一轮 agent loop 消费一次。
+   * 消息必须是 user role 的 ModelMessage。
+   */
+  public async handleProvideGuidance(
+    payload: ExecutionProvideGuidanceRequest,
+    authorization?: { assertCurrent(): void }
+  ): Promise<void> {
+    const [message] = this.executionCoordinator.toModelMessages([payload.message])
+    if (!message || message.role !== 'user') {
+      throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
+    }
+
+    await this.kernelSessionBridge.provideGuidance(payload, message, authorization)
+  }
+
+  /** 中断指定子智能体 worker，不影响主 execution。 */
+  public handleAbortSubAgentWorker(
+    payload: ExecutionAbortSubAgentWorkerRequest
+  ): ExecutionAbortSubAgentWorkerResult {
+    return this.executionService.abortSubAgentWorkerForSourceSession(payload)
+  }
+
+  /** 向指定子智能体 worker 直接 relay 用户引导。 */
+  public handleRelaySubAgentGuidance(
+    payload: ExecutionRelaySubAgentGuidanceRequest
+  ): ExecutionRelaySubAgentGuidanceResult {
+    return this.executionService.relaySubAgentGuidanceForSourceSession(payload)
+  }
+
+  /**
+   * 用户对 permission/confirmation 卡片的 approve/reject。
+   */
+  public async handleResolveConfirmation(
+    payload: ExecutionResolveConfirmationRequest
+  ): Promise<void> {
+    await this.kernelSessionBridge.approve(payload)
+  }
+
+  /**
+   * 查询某 session 是否存在指定 kind 的 pending interaction（UI 禁用发送等）。
+   */
+  public async handleHasPendingInteraction(
+    payload: ExecutionHasPendingInteractionRequest
+  ): Promise<ExecutionHasPendingInteractionResult> {
+    const interaction = await this.kernelSessionBridge.pendingInteraction(
+      payload.sessionId,
+      payload.kind
+    )
+    if (!interaction) return { available: false }
+
+    return {
+      available: true,
+      interaction,
+    }
+  }
+
+  /**
+   * 查询某 session 的实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job 数），
+   * 供外部 hook 实时观测与「何时该 approve」的自动放行决策。
+   */
+  public async handleRuntimeStatus(payload: {
+    sessionId: string
+  }): Promise<ChatHookRuntimeStatus> {
+    const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
+    const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+    // 待确认时附上确认详情(消息+内嵌卡片的 id/标题/动作 kind):headless 驱动要带
+    // cardResults 批准「读卡结果决定语义」的卡(proposal_review 等),没有真实 cardId
+    // 就只能瞎猜并被「卡片已过期」校验拒绝。只投影轻量字段,避免状态轮询payload膨胀。
+    let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
+    if (status.hasPendingConfirmation) {
+      const interaction = await this.kernelSessionBridge.pendingInteraction(
+        resolved.sessionId,
+        'confirmation'
+      )
+      if (interaction?.kind === 'confirmation') {
+        pendingConfirmation = {
+          message: interaction.message.slice(0, 600),
+          userActionCards: (interaction.userActionCards ?? []).map((card) => ({
+            id: card.id,
+            title: card.title,
+            blocking: card.blocking,
+            actionKinds: card.actions.map((action) => action.kind),
+          })),
+        }
+      }
+    }
+    // found 让调用方区分「会话存在且空闲」与「id 不存在」；sessionId 回传解析后的成员 id。
+    return {
+      ...status,
+      found: resolved.found,
+      sessionId: resolved.sessionId,
+      pendingConfirmation: toOptional(pendingConfirmation),
+    }
+  }
+
+  /**
+   * 长轮询等待会话空闲：服务端每 {@link PollIntervalMs} 轮询自身运行态，直到 running=false、或出现
+   * 待确认/待输入、或到达 timeoutMs（clamp 到安全上限）才返回；让 hook 调用方一条请求挂起到结束，
+   * 免客户端 sleep 轮询。返回内容同 handleRuntimeStatus，另带 waited/waitedMs/timedOut。
+   */
+  public async handleWaitForRuntimeIdle(
+    payload: {
+      sessionId: string
+      timeoutMs?: number
+    },
+    authorization?: { assertCurrent(): void }
+  ): Promise<ChatHookRuntimeIdleStatus> {
+    const DefaultWaitMs = 110_000
+    const MaxWaitMs = 300_000
+    const PollIntervalMs = 400
+    const timeoutMs = Math.min(MaxWaitMs, Math.max(1_000, payload.timeoutMs ?? DefaultWaitMs))
+    authorization?.assertCurrent()
+    const resolved = await this.hookInspection.resolveHookMemberSessionId(payload.sessionId)
+    authorization?.assertCurrent()
+    // 启动宽限：send 派发到 run 真正 running=true 之间有一小段窗口，此时 running 仍是 false，
+    // 不能误判成「已空闲」立刻返回。宽限期内即使不忙也继续等（待用户处理除外）。
+    const StartupGraceMs = 3_000
+    const startedAt = Date.now()
+
+    for (;;) {
+      authorization?.assertCurrent()
+      const status = await this.kernelSessionBridge.runtimeStatus(resolved.sessionId)
+      authorization?.assertCurrent()
+      const busy =
+        status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
+      const pendingUser = status.hasPendingConfirmation === true || status.hasPendingInput === true
+      const elapsed = Date.now() - startedAt
+      const idleSettled = !busy && elapsed >= StartupGraceMs
+      const timedOut = busy && elapsed >= timeoutMs
+
+      // 收尾条件：id 不存在 / 待用户处理 / 过启动窗口后确认空闲 / 超时。
+      if (!resolved.found || pendingUser || idleSettled || timedOut) {
+        authorization?.assertCurrent()
+        return {
+          ...status,
+          found: resolved.found,
+          sessionId: resolved.sessionId,
+          waited: true,
+          waitedMs: elapsed,
+          timedOut,
+        }
+      }
+
+      await new Promise<void>((resolve) => setTimeout(resolve, PollIntervalMs))
+      authorization?.assertCurrent()
+    }
+  }
+
+  /**
+   * 解析 hook 传入的会话 id 到「成员（工作区）会话 id」（委托 hook 检视域，索引缓存寻址）。
+   */
+  public resolveHookMemberSessionId(
+    rawSessionId: string
+  ): Promise<{ sessionId: string; found: boolean }> {
+    return this.hookInspection.resolveHookMemberSessionId(rawSessionId)
+  }
+
+  /** 解析 hook 目标会话的 surface 与项目根（委托 hook 检视域）。 */
+  public resolveHookSessionSurface(
+    rawSessionId: string
+  ): Promise<{ surface: HookSessionSurface; projectRoot: Nullable<string> }> {
+    return this.hookInspection.resolveHookSessionSurface(rawSessionId)
+  }
+
+  /** 列出 folder 及成员，并按普通聊天/Workbench 项目过滤，供 hook 发现真实成员会话 id。 */
+  public handleListHookSessions(
+    query: Pick<VelarHookListSessionsCommand, 'surface' | 'projectRoot'> = {}
+  ): Promise<VelarHookListSessionsData> {
+    return this.hookInspection.handleListHookSessions(query)
+  }
+
+  /**
+   * 中止指定 workspace context 的活跃执行；未指定 context 时按已知 scope 兜底。
+   * 若存在活跃执行，立即向发起 abort 的窗口推送 aborted/end 流事件，避免 renderer 仅依赖 agent 收尾。
+   */
+  public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
+    if (!payload?.sessionId) return
+
+    this.recordHookEvent('chat.abort.requested', payload.sessionId, {
+      source: 'chat-service',
+    })
+
+    void this.kernelSessionBridge
+      .cancel(payload)
+      .then((result) => {
+        if (result.aborted && window && !window.isDestroyed()) {
+          this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
+        }
+
+        if (window && isPresent(window.id)) {
+          this.log.info('stream abort requested', {
+            winId: window.id,
+            sessionId: payload.sessionId,
+          })
+        }
+      })
+      .catch((error) => {
+        this.log.error('kernel session cancel failed', AppError.from(error))
+      })
+  }
+
+  private emitSourceSessionStreamAborted(
+    window: BrowserWindow,
+    sourceSessionId: string,
+    message: string
+  ): void {
+    const serializeError = (payload: { message: string; code?: string }): SerializedError => ({
+      code: payload.code ?? 'UNKNOWN',
+      message: payload.message,
+    })
+    const streamEvents = chatStreamProtocol.materializeRuntimeEvents(
+      ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'),
+      serializeError
+    )
+
+    for (const event of streamEvents) {
+      typedIpc.renderer.send(
+        window.webContents,
+        IpcChannel.Chat_StreamEvent,
+        chatStreamSnapshotStore.recordEvent(sourceSessionId, event)
+      )
+    }
+  }
+
+  /** 将模型 thinking 原文翻译为界面语言（委托辅助模型任务域）。 */
+  public handleTranslateThinking(
+    payload: ChatTranslateThinkingRequest
+  ): Promise<ChatTranslateThinkingResponse> {
+    return this.auxiliaryModelTasks.translateThinking(payload)
+  }
+
+  /** 生成会话续跑简报（委托辅助模型任务域）。 */
+  public handleSummarizeForHandoff(
+    payload: ChatSummarizeForHandoffRequest
+  ): Promise<ChatSummarizeForHandoffResponse> {
+    return this.auxiliaryModelTasks.summarizeForHandoff(payload)
+  }
+
+  /** 生成聊天建议卡（委托辅助模型任务域；含记忆 scope 门与宁缺毋滥策略）。 */
+  public handleGenerateSuggestions(
+    payload: ChatGenerateSuggestionsRequest
+  ): Promise<ChatGenerateSuggestionsResponse> {
+    return this.auxiliaryModelTasks.generateSuggestions(payload)
+  }
+
+  private recordHookEvent(
+    kind: Parameters<VelarHookRuntime['recordEvent']>[0]['kind'],
+    sessionId: string,
+    payload: Record<string, unknown>
+  ): void {
+    if (!this.velarHookRuntime) return
+
+    try {
+      this.velarHookRuntime.recordEvent({
+        kind,
+        source: 'velar',
+        sessionId,
+        payload,
+      })
+    } catch (error) {
+      this.log.warn('Velar hook event recording failed', AppError.from(error))
+    }
+  }
+
+  private recordSessionSavedHookEvent(
+    sessionId: string,
+    snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>
+  ): void {
+    const known = this.knownHookSessionIds.has(sessionId)
+    this.knownHookSessionIds.add(sessionId)
+    const summary = this.summarizeSessionSaveSnapshot(snapshot)
+    this.recordHookEvent(known ? 'session.saved' : 'session.created', sessionId, {
+      source: 'session-state-save',
+      ...summary.payload,
+    })
+  }
+
+  private recordSessionLoadedHookEvent(
+    entry: ChatSessionStateDiskEntry,
+    loadSource: 'load-all' | 'startup'
+  ): void {
+    this.knownHookSessionIds.add(entry.sessionId)
+    const summary = this.summarizeSessionDiskEntry(entry)
+    this.recordHookEvent('session.loaded', entry.sessionId, {
+      source: loadSource,
+      ...summary.payload,
+    })
+  }
+
+  private summarizeSessionSaveSnapshot(
+    snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>
+  ): {
+    payload: Record<string, unknown>
+  } {
+    const session = isObject(snapshot.session) ? (snapshot.session as Record<string, unknown>) : {}
+    return {
+      payload: {
+        title: toNullable(this.normalizeHookText(session.title)),
+        kind: toNullable(this.normalizeHookText(session.kind)),
+        timelineCount: isArray(snapshot.timelines) ? snapshot.timelines.length : 0,
+      },
+    }
+  }
+
+  private summarizeSessionDiskEntry(entry: ChatSessionStateDiskEntry): {
+    payload: Record<string, unknown>
+  } {
+    const session = this.parseSessionDiskData(entry.data)
+    return {
+      payload: {
+        title: toNullable(this.normalizeHookText(session.title)),
+        kind: toNullable(this.normalizeHookText(session.kind)),
+      },
+    }
+  }
+
+  private parseSessionDiskData(data: string): Record<string, unknown> {
+    try {
+      const parsed = JSON.parse(data)
+      return isObject(parsed) ? (parsed as Record<string, unknown>) : {}
+    } catch (error) {
+      this.log.warn(
+        'failed to parse session disk entry for Velar hook summary',
+        AppError.from(error)
+      )
+      return {}
+    }
+  }
+
+  private normalizeHookText(value: unknown): Nullable<string> {
+    return isNonBlankString(value) ? value.trim() : null
+  }
+
+  /**
+   * renderer 重连或 tab 恢复时，按 cursor 拉取未消费的 stream delta/event 快照。
+   */
+  public handleGetStreamSnapshots(
+    payload?: ChatStreamSnapshotRequest
+  ): ReturnType<typeof chatStreamSnapshotStore.getSnapshots> {
+    return chatStreamSnapshotStore.getSnapshots(payload?.cursors)
+  }
+
+  /**
+   * 异步批量保存多会话 workspace payload（工具结果、serialized message 等）。
+   * 任一会话失败则整批 Promise reject。
+   */
+  public handlePersistSessionWorkspacePayloads(
+    payload: ChatPersistSessionWorkspacePayloadsRequest
+  ): Promise<void> {
+    const write = (async () => {
+      const sessions = isArray(payload?.sessions) ? payload.sessions : []
+      await Promise.all(
+        sessions.map((session) =>
+          this.workspacePayloadStore.saveSessionPayloads(session, {
+            preserveContentAddressedToolResults: true,
+          })
+        )
+      )
+    })()
+    return this.trackPendingWrite(write)
+  }
+
+  /**
+   * beforeunload 同步通道：writeFileSync 阻塞直到落盘，防止关窗丢 payload。
+   * 单会话失败只 log，不抛（避免阻塞 renderer 退出）。
+   */
+  public handlePersistSessionWorkspacePayloadsSync(
+    payload: ChatPersistSessionWorkspacePayloadsRequest
+  ): void {
+    const sessions = isArray(payload?.sessions) ? payload.sessions : []
+    for (const session of sessions) {
+      try {
+        this.workspacePayloadStore.saveSessionPayloadsSync(session, {
+          preserveContentAddressedToolResults: true,
+        })
+      } catch (error) {
+        this.log.error('workspace payload sync write failed', {
+          error,
+          sessionId: session.sessionId,
+        })
+      }
+    }
+  }
+
+  /**
+   * shutdown 时等待飞行中的异步 payload 写入。
+   * 正常关窗路径已走 sendSync；此方法等待 ChatService 已启动的异步写入。
+   */
+  public async flushPendingWrites(): Promise<void> {
+    let firstError: unknown = null
+    while (this.pendingWrites.size > 0) {
+      const results = await Promise.allSettled([...this.pendingWrites])
+      for (const result of results) {
+        if (result.status === 'rejected' && !firstError) {
+          firstError = result.reason
+        }
+      }
+    }
+
+    if (firstError) {
+      throw firstError
+    }
+    await this.memoryEvidenceBridge?.flush()
+    // 退出 flush：排空影子镜像每会话挂起的追加（每条 append 已 fsync，drain 即持久化），再关闭全部账本
+    // handle + 持久化 sidecar（P2-7：mirror.close 挂进 shutdown 链，句柄生命周期不泄漏）。
+    await this.chatLedgerMirror?.flush()
+    await this.chatLedgerMirror?.close()
+  }
+
+  // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
+
+  /** 异步保存单会话完整状态 snapshot。 */
+  public handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
+    // hook 会话索引就地更新（同步、先于落盘）：新建会话在磁盘写完成前即可被 hook 寻址。
+    if (payload.snapshot) {
+      this.hookInspection.noteSessionSaved(payload.sessionId, payload.snapshot.session)
+    }
+    const write = (async () => {
+      const input = payload.snapshot
+      if (!input) return
+      await this.sessionStateStore.saveSession(payload.sessionId, input)
+      this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
+      this.recordSessionSavedHookEvent(payload.sessionId, input)
+    })()
+    // 影子镜像旁路追加（观察者，恒不抛）：独立于主保存 promise，另行纳入 pendingWrites 供退出前 flush。
+    this.mirrorSessionSnapshot(payload)
+    return this.trackPendingWrite(write)
+  }
+
+  /** 删除单个成员 session 的聊天磁盘状态。 */
+  public handleDeleteSessionState(payload: SystemSessionRequest): Promise<void> {
+    this.hookInspection.noteSessionDeleted(payload.sessionId)
+    const write = this.sessionStateStore.deleteSession(payload.sessionId).then(() => {
+      this.memoryEvidenceBridge?.markSessionSourceDeleted(payload.sessionId)
+    })
+    return this.trackPendingWrite(write)
+  }
+
+  /** 同步保存 session state（beforeunload sendSync）。 */
+  public handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
+    if (payload.snapshot) {
+      this.hookInspection.noteSessionSaved(payload.sessionId, payload.snapshot.session)
+    }
+    try {
+      const input = payload.snapshot
+      if (!input) return
+      this.sessionStateStore.saveSessionSync(payload.sessionId, input)
+      this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
+      this.recordSessionSavedHookEvent(payload.sessionId, input)
+    } catch (error) {
+      this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
+    }
+    // 影子镜像是异步（SessionStore async）：sendSync 路径最佳努力调度，退出前 flush 保证落地。
+    this.mirrorSessionSnapshot(payload)
+  }
+
+  /**
+   * 影子镜像旁路投影：把保存快照喂给会话账本影子镜像（纯观察者）。
+   * 恒不抛（镜像内部 log-only）；返回的追加 promise 纳入 pendingWrites，退出前一并 flush。
+   */
+  private mirrorSessionSnapshot(payload: ChatSaveSessionStateRequest): void {
+    if (!this.chatLedgerMirror || !payload.snapshot) return
+    void this.trackPendingWrite(
+      this.chatLedgerMirror.mirrorSnapshot(payload.sessionId, payload.snapshot)
+    )
+  }
+
+  /**
+   * 阶段 C 读时保险：对一次「现存快照读」做账本读对照（fire-and-forget，**绝不阻塞、绝不改动 serve 的
+   * 负载**）。verify 档只把 drift 记进遥测恒 serve 快照；authoritative 一致时把账本声明为权威源（渲染负载
+   * 切换属后续工作，本阶段 renderer 一行不动）；任何 drift / 异常由装配器内部自动回落快照 + Log.error。
+   */
+  private scheduleLedgerReadVerification(entry: ChatSessionStateDiskEntry): void {
+    const assembler = this.sessionLedgerReadAssembler
+    if (!assembler) return
+    let session: Record<string, unknown>
+    try {
+      const parsed = JSON.parse(entry.data) as unknown
+      if (!isObject(parsed)) return
+      session = parsed as Record<string, unknown>
+    } catch {
+      // arch-guard:silent-catch-ok 快照 JSON 解析失败非账本问题，交既有 load 路径告警体现，读对照静默跳过
+      return
+    }
+    const snapshot = chatSessionRecordToProjectionSnapshot(session)
+    void assembler
+      .verifyRead(entry.sessionId, snapshot)
+      .catch(() => undefined /* arch-guard:silent-catch-ok verifyRead 自诺恒不抛且内部已记日志与遥测，此处仅兜住意外 rejection 防未处理告警 */)
+  }
+
+  /** 异步整表保存 folder 注册表。 */
+  public handleSaveFolderRegistry(payload: ChatSaveFolderRegistryRequest): Promise<void> {
+    return this.trackPendingWrite(this.folderRegistryStore.save(payload.snapshot))
+  }
+
+  /** 同步保存 folder 注册表（beforeunload sendSync）。 */
+  public handleSaveFolderRegistrySync(payload: ChatSaveFolderRegistryRequest): void {
+    try {
+      this.folderRegistryStore.saveSync(payload.snapshot)
+    } catch (error) {
+      this.log.error('folder registry sync write failed', { error })
+    }
+  }
+
+  /** 启动时加载 folder 注册表；缺失/损坏返回 null，renderer 走成员分组兜底。 */
+  public handleLoadFolderRegistry(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
+    return this.folderRegistryStore.load()
+  }
+
+  /** 启动时加载全部会话磁盘条目（sessionId + raw data）。 */
+  public async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
+    const entries = await this.sessionStateStore.loadAllSessions()
+    for (const entry of entries) {
+      this.recordSessionLoadedHookEvent(entry, 'load-all')
+      // 全量扫描是后台路径（PERF GUARD 已把重活归于此）：读时保险在此逐会话对照账本，fire-and-forget。
+      this.scheduleLedgerReadVerification(entry)
+    }
+    return entries
+  }
+
+  /** 读取会话调试包（委托 hook 检视域；span 账本优先、legacy turnContexts 回落）。 */
+  public handleLoadSessionDebug(payload: {
+    sessionId: string
+    limit?: number
+    full?: boolean
+  }): Promise<ChatHookDebugData> {
+    return this.hookInspection.handleLoadSessionDebug(payload)
+  }
+
+  /** 读取会话转录压缩投影（委托 hook 检视域）。 */
+  public handleLoadSessionTranscript(payload: {
+    sessionId: string
+    limit?: number
+  }): Promise<ChatHookTranscriptData> {
+    return this.hookInspection.handleLoadSessionTranscript(payload)
+  }
+
+  /** 启动首屏快速加载最近会话的可显示窗口（活跃成员由 folder 注册表决定）。 */
+  public async handleLoadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
+    const activeMemberSessionId = await this.folderRegistryStore.loadActiveMemberSessionId()
+    const response = await this.sessionStateStore.loadStartupSessionState(activeMemberSessionId)
+    if (response.activeEntry) {
+      this.recordSessionLoadedHookEvent(response.activeEntry, 'startup')
+      // 首屏活跃会话读时保险（fire-and-forget，不阻塞首帧 serve）。
+      this.scheduleLedgerReadVerification(response.activeEntry)
+    }
+    return response
+  }
+
+  /**
+   * 分页加载更早消息（虚拟滚动 / 分支）。
+   * beforeIndex、count、branchId 委托 StateStore。
+   */
+  public async handleLoadOlderMessages(
+    payload: ChatLoadOlderMessagesRequest
+  ): Promise<ChatLoadOlderMessagesResponse> {
+    return this.sessionStateStore.loadOlderMessages(
+      payload.sessionId,
+      payload.beforeIndex,
+      payload.count,
+      payload.branchId
+    )
+  }
+
+  public async handleLoadWorkerThreadDetail(
+    payload: ChatLoadWorkerThreadDetailRequest
+  ): Promise<ChatLoadWorkerThreadDetailResponse> {
+    return {
+      workerThread: await this.sessionStateStore.loadWorkerThreadDetail(
+        payload.sessionId,
+        payload.threadId
+      ),
+    }
+  }
+
+  /** 加载单会话 workspace payload 快照；空 sessionId 由 Store 返回空结构。 */
+  public async handleLoadSessionWorkspacePayloads(
+    payload: ChatLoadSessionWorkspacePayloadRequest
+  ): Promise<ChatSessionWorkspacePayloadSnapshot> {
+    return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
+  }
+
+  /** Context OS 检索索引诊断（新鲜度、构建耗时、recentQueries）。 */
+  public async handleGetContextRetrievalIndexDiagnostics(
+    payload: ChatContextRetrievalIndexDiagnosticsRequest
+  ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
+    return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
+  }
+
+  public handleGetWorkspaceCrewPresenceSnapshot(
+    payload: ChatWorkspaceCrewPresenceSnapshotRequest
+  ): Nullable<Record<string, unknown>> {
+    return this.executionCoordinator.getWorkspaceCrewPresenceSnapshot(payload.sessionId)
+  }
+
+  public handleGetWorkspaceCrewDebugSnapshot(
+    payload: ChatWorkspaceCrewDebugSnapshotRequest
+  ): Nullable<Record<string, unknown>> {
+    return this.executionCoordinator.getWorkspaceCrewDebugSnapshot(
+      payload.sessionId,
+      payload.selectedScope ?? { kind: 'crew' }
+    )
+  }
+
+  public handleCaptureWorkspaceCrewBrowserPreview(
+    payload: ChatWorkspaceCrewBrowserPreviewRequest
+  ): Promise<BrowserPagePreviewFrame> {
+    return this.executionCoordinator.captureWorkspaceCrewBrowserPreview(payload)
+  }
+
+  public handleStartWorkspaceCrewBrowserPreviewStream(
+    payload: ChatWorkspaceCrewBrowserPreviewRequest,
+    onEvent: (event: BrowserPagePreviewStreamEvent) => void
+  ): Promise<() => Promise<void>> {
+    return this.executionCoordinator.startWorkspaceCrewBrowserPreviewStream(payload, onEvent)
+  }
+
+  public handleCancelWorkspaceCrewInstance(
+    payload: ChatWorkspaceCrewInstanceCancelRequest
+  ): Array<Record<string, unknown>> {
+    return this.executionCoordinator.cancelWorkspaceCrewInstance(
+      payload.sessionId,
+      payload.instanceId,
+      toOptional(payload.reason)
+    )
+  }
+
+  public handleRetryWorkspaceCrewEnvelope(
+    payload: ChatWorkspaceCrewEnvelopeRetryRequest
+  ): Promise<Record<string, unknown>> {
+    return this.executionCoordinator.retryWorkspaceCrewEnvelope(
+      payload.sessionId,
+      payload.envelopeId,
+      toOptional(payload.reason)
+    )
+  }
+
+  public handleReconcileWorkspaceCrewSession(
+    payload: ChatWorkspaceCrewSessionReconcileRequest
+  ): Array<Record<string, unknown>> {
+    return this.executionCoordinator.reconcileWorkspaceCrewSession(
+      payload.sessionId,
+      toOptional(payload.reason)
+    )
+  }
+
+  public handleClearWorkspaceCrewSession(
+    payload: ChatWorkspaceCrewSessionClearRequest
+  ): Array<Record<string, unknown>> {
+    return this.executionCoordinator.clearWorkspaceCrewSession(
+      payload.sessionId,
+      toOptional(payload.reason)
+    )
+  }
+
+  /** 列出 session 下 status=active 的 Active Context artifact。 */
+  public async handleListActiveContext(
+    payload: ChatActiveContextRequest
+  ): Promise<ActiveContextArtifact[]> {
+    return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
+  }
+
+  /** 评估 artifact 治理建议（归档重复、完成 plan 等）。 */
+  public async handleAssessActiveContextGovernance(
+    payload: ChatAssessActiveContextGovernanceRequest
+  ): Promise<ActiveContextGovernanceReport> {
+    return this.activeContextStore.assessGovernance(payload.sessionId, payload.options ?? {})
+  }
+
+  /** 应用用户确认的治理决策。 */
+  public async handleApplyActiveContextGovernance(
+    payload: ChatApplyActiveContextGovernanceRequest
+  ): Promise<ActiveContextGovernanceApplyResult> {
+    return this.activeContextStore.applyGovernanceDecision(
+      payload.sessionId,
+      payload,
+      payload.options ?? {}
+    )
+  }
+
+  /** 按 filter 归档 artifact。 */
+  public async handleArchiveActiveContext(
+    payload: ChatArchiveActiveContextRequest
+  ): Promise<ActiveContextArtifact[]> {
+    return this.activeContextStore.archive(payload.sessionId, payload.filter)
+  }
+
+  /** 用户侧更新目标生命周期，并在非恢复动作时停止当前长跑。 */
+  public async handleUpdateGoalLifecycle(
+    window: Nullable<BrowserWindow>,
+    payload: ChatUpdateGoalLifecycleRequest
+  ): Promise<ChatUpdateGoalLifecycleResponse> {
+    const artifacts = await this.activeContextStore.listActive(payload.sessionId, {
+      status: 'all',
+      kinds: ['requirement'],
+    })
+    const goal = findCurrentGoalArtifact(artifacts)
+    if (!goal) {
+      throw new AppError('VALIDATION', 'No goal exists in this session.')
+    }
+
+    const updated = await this.activeContextStore.upsert(
+      payload.sessionId,
+      goalLifecycleToUpsertInput(goal, payload.action)
+    )
+
+    if (payload.action !== 'resume') {
+      this.handleAbort(window, { sessionId: payload.sessionId })
+    }
+
+    return { goal: updated }
+  }
+
+  public async handleGetGoalLifecycle(
+    payload: ChatGetGoalLifecycleRequest
+  ): Promise<ChatGetGoalLifecycleResponse> {
+    const artifacts = await this.activeContextStore.listActive(payload.sessionId, {
+      status: 'all',
+      kinds: ['requirement'],
+    })
+
+    return { goal: findCurrentGoalArtifact(artifacts) }
+  }
+
+  /** 跨会话关键词搜索，委托 {@link SessionSearchService}。 */
+  public async handleSearchSessions(
+    payload: ChatSessionSearchRequest
+  ): Promise<ChatSessionSearchResponse> {
+    return this.sessionSearchService.searchSessions(payload)
+  }
+
+  private trackPendingWrite(write: Promise<void>): Promise<void> {
+    this.pendingWrites.add(write)
+    write.then(
+      () => {
+        this.pendingWrites.delete(write)
+      },
+      () => {
+        this.pendingWrites.delete(write)
+      }
+    )
+    return write
+  }
+}
+export { ChatService }

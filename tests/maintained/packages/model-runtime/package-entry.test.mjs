@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 test('package entry resolves through dist exports', async () => {
-  const runtime = await import('@velaros/model-runtime')
+  const runtime = await import('@velaros-ai/model-runtime')
 
   assert.equal(typeof runtime.AgentModelRuntime, 'function')
   assert.equal(typeof runtime.AgentModelResolver, 'function')

@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
 import {
   createFreshFolder,
   getActiveSession,
   selectOrCreateFolderMemberSession,
-} from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
+} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionState'
 import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
-} from '../../../../../../src/renderer/src/features/chat/models/browserLinkWorkspaceRouting'
-import { shouldPresentBrowserWorkspaceStage } from '../../../../../../src/renderer/src/features/chat/models/browserWorkspacePresentation'
+} from '../../../../../../apps/desktop/src/renderer/src/features/chat/models/browserLinkWorkspaceRouting'
+import { shouldPresentBrowserWorkspaceStage } from '../../../../../../apps/desktop/src/renderer/src/features/chat/models/browserWorkspacePresentation'
 
 void describe('browser link workspace routing', () => {
   void test('restores the browser stage from the persisted member space alone', () => {

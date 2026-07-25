@@ -2,12 +2,12 @@
 
 ## 模块范围
 
-- Feature IPC：`src/main/chat/Ipc.ts`、`config/Ipc.ts`、`knowledge/Ipc.ts`、`memory/Ipc.ts`、`model/Ipc.ts`、`devWorkbench/Ipc.ts`、`system/Ipc.ts`、`tools/Ipc.ts`、`workspace/Ipc.ts`
-- IPC 基类：`src/main/ipc/Base.ts`、`src/main/Ipc.ts`
-- Preload：`src/preload/**`
-- Renderer IPC facade：`src/renderer/src/ipc/**`
+- Feature IPC：`apps/desktop/src/main/chat/Ipc.ts`、`config/Ipc.ts`、`knowledge/Ipc.ts`、`memory/Ipc.ts`、`model/Ipc.ts`、`system/Ipc.ts`、`tools/Ipc.ts`、`workspace/Ipc.ts`
+- IPC 基类：`apps/desktop/src/main/ipc/Base.ts`、`apps/desktop/src/main/Ipc.ts`
+- Preload：`apps/desktop/src/preload/**`
+- Renderer IPC facade：`apps/desktop/src/renderer/src/ipc/**`
 - 协议包：`packages/ipc/src/channels.ts`、`packages/ipc/src/contracts.ts`、`packages/ipc/src/rendererIpcContract.ts`
-- 业务 DTO：优先来自 `@velaros/core` 或对应能力 package，IPC 包只聚合通道 contract。
+- 业务 DTO：优先来自 `@velaros-ai/core` 或对应能力 package，IPC 包只聚合通道 contract。
 - IPC npm 管理层：`@electron-toolkit/typed-ipc` 负责 main 注册和 main-to-renderer event 发送；`@electron-toolkit/preload` 负责 preload 侧 Electron IPC 原语。
 
 ## 职责
@@ -41,7 +41,7 @@ renderer
 ## 扩展点
 
 - 新增 channel：先改 `packages/ipc/src/channels.ts` 和 `packages/ipc/src/contracts.ts`，再改 feature IPC、`rendererIpc` 分组对象表和 renderer 调用。
-- 新增 system IPC：落到 `src/main/system/Ipc.ts`，service/domain 逻辑仍留在 system service/domain。
+- 新增 system IPC：落到 `apps/desktop/src/main/system/Ipc.ts`，service/domain 逻辑仍留在 system service/domain。
 - 新增 raw/stream 通道：确认不能用普通 `handleResult` 后再加。
 
 ## 验证锚点

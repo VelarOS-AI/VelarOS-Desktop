@@ -1,0 +1,265 @@
+import type {
+  SystemFileChangePreviewResult,
+  WorkspaceCheckpointFileDiff,
+} from '@velaros-ai/core/types'
+export {
+  buildInlineWriteFileChangePreview,
+  extractMessageFileChangeDescriptors,
+  type MessageFileChangeDescriptor,
+} from '@velaros-ai/core/utils/messageFileChanges'
+
+import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/conversation-ui'
+import { isEmpty,isFalse, isUndefined, toNullable } from '@velaros-ai/core'
+
+export interface MessageFileChangeSummaryEntry {
+  key: string
+  rootPath: Nullable<string>
+  path: string
+  changeIds: string[]
+  previews: SystemFileChangePreviewResult[]
+  diffSummaries: FileDiffSummary[]
+  added: number
+  removed: number
+  created: boolean
+  rolledBack: boolean
+}
+
+export interface MessageFileChangeSummaryModel {
+  entries: MessageFileChangeSummaryEntry[]
+  changeIds: string[]
+  totalAdded: number
+  totalRemoved: number
+}
+
+interface PreviewDiffAccumulator {
+  entry: MessageFileChangeSummaryEntry
+  beforeContent: string
+  afterContent: string
+}
+
+function joinWorkspaceDiffPath(root: string, path: string): string {
+  const normalizedPath = path.replace(/^\/+/u, '')
+  if (!root) return normalizedPath
+  return `${root.replace(/\/+$/u, '')}/${normalizedPath}`
+}
+
+function buildEntryKey(rootPath: Nullable<string>, path: string): string {
+  return `${rootPath ?? ''}\0${path}`
+}
+
+function isEmptyFileDiffSummary(summary: FileDiffSummary): boolean {
+  return summary.added === 0 && summary.removed === 0
+}
+
+function createMessageFileChangeSummaryEntry(
+  key: string,
+  rootPath: Nullable<string>,
+  path: string,
+  rolledBack: boolean
+): MessageFileChangeSummaryEntry {
+  return {
+    key,
+    rootPath,
+    path,
+    changeIds: [],
+    previews: [],
+    diffSummaries: [],
+    added: 0,
+    removed: 0,
+    created: false,
+    rolledBack,
+  }
+}
+
+function applyDisplayDiffSummary(
+  entry: MessageFileChangeSummaryEntry,
+  summary: FileDiffSummary
+): void {
+  entry.diffSummaries = [summary]
+  entry.added = summary.added
+  entry.removed = summary.removed
+}
+
+export async function visitFileChangeIdsInToggleOrder(
+  changeIds: readonly string[],
+  restore: boolean,
+  visit: (changeId: string) => Promise<void>
+): Promise<void> {
+  if (restore) {
+    for (const changeId of changeIds) {
+      await visit(changeId)
+    }
+    return
+  }
+
+  for (let index = changeIds.length - 1; index >= 0; index -= 1) {
+    const changeId = changeIds[index]
+    if (isUndefined(changeId)) continue
+    await visit(changeId)
+  }
+}
+
+export function buildMessageFileChangeSummaryModel(
+  previews: SystemFileChangePreviewResult[],
+  workspaceDiffs: WorkspaceCheckpointFileDiff[] = []
+): MessageFileChangeSummaryModel {
+  const entriesByPath = new Map<string, MessageFileChangeSummaryEntry>()
+  const previewAccumulators = new Map<string, PreviewDiffAccumulator>()
+  const orderedPreviewChangeIds: string[] = []
+
+  previews.forEach((preview) => {
+    const diffSummary = buildFileDiffSummary(preview.beforeContent, preview.afterContent)
+
+    if (isEmptyFileDiffSummary(diffSummary)) return
+
+    const canToggleChange = !isFalse(preview.revertAvailable)
+    if (canToggleChange) {
+      orderedPreviewChangeIds.push(preview.changeId)
+    }
+
+    const entryKey = buildEntryKey(toNullable(preview.rootPath), preview.path)
+    const accumulator =
+      previewAccumulators.get(entryKey) ??
+      ({
+        entry: createMessageFileChangeSummaryEntry(
+          entryKey,
+          toNullable(preview.rootPath),
+          preview.path,
+          true
+        ),
+        beforeContent: preview.beforeContent,
+        afterContent: preview.afterContent,
+      } satisfies PreviewDiffAccumulator)
+
+    if (canToggleChange) {
+      accumulator.entry.changeIds.push(preview.changeId)
+    }
+    accumulator.entry.previews.push(preview)
+    accumulator.entry.rootPath = toNullable(accumulator.entry.rootPath ?? preview.rootPath)
+    accumulator.entry.created = accumulator.entry.created || preview.created
+    accumulator.entry.rolledBack = accumulator.entry.rolledBack && preview.rolledBack
+    accumulator.afterContent = preview.afterContent
+    previewAccumulators.set(entryKey, accumulator)
+  })
+
+  previewAccumulators.forEach((accumulator, entryKey) => {
+    const summary = buildFileDiffSummary(accumulator.beforeContent, accumulator.afterContent)
+    if (isEmptyFileDiffSummary(summary)) return
+
+    applyDisplayDiffSummary(accumulator.entry, summary)
+    entriesByPath.set(entryKey, accumulator.entry)
+  })
+
+  workspaceDiffs.forEach((diff) => {
+    const diffSummary = buildFileDiffSummaryFromUnifiedPatch(diff.patch, {
+      additions: diff.additions,
+      deletions: diff.deletions,
+      binary: diff.binary,
+    })
+
+    if (diffSummary.added === 0 && diffSummary.removed === 0 && !diff.binary) return
+
+    const absolutePath = joinWorkspaceDiffPath(diff.root, diff.path)
+    const entryKey = buildEntryKey(diff.root, absolutePath)
+    const fallbackEntryKey = buildEntryKey(null, absolutePath)
+    const existingKey = entriesByPath.has(entryKey)
+      ? entryKey
+      : entriesByPath.has(fallbackEntryKey)
+        ? fallbackEntryKey
+        : entryKey
+    const existing =
+      entriesByPath.get(existingKey) ??
+      createMessageFileChangeSummaryEntry(existingKey, diff.root, absolutePath, false)
+
+    applyDisplayDiffSummary(existing, diffSummary)
+    existing.rootPath = toNullable(existing.rootPath ?? diff.root)
+    existing.created = existing.created || diff.status === 'added'
+    existing.rolledBack = isEmpty(existing.changeIds) ? false : existing.rolledBack
+    entriesByPath.set(existingKey, existing)
+  })
+
+  const entries = [...entriesByPath.values()]
+  const visibleChangeIds = new Set(entries.flatMap((entry) => entry.changeIds))
+  const changeIds = orderedPreviewChangeIds.filter((changeId) => visibleChangeIds.has(changeId))
+
+  return {
+    entries,
+    changeIds,
+    totalAdded: entries.reduce((total, entry) => total + entry.added, 0),
+    totalRemoved: entries.reduce((total, entry) => total + entry.removed, 0),
+  }
+}
+
+function buildFileDiffSummaryFromUnifiedPatch(
+  patch: string,
+  options: {
+    additions: number
+    deletions: number
+    binary: boolean
+  }
+): FileDiffSummary {
+  if (options.binary) return {
+      added: options.additions,
+      removed: options.deletions,
+      rows: [
+        {
+          kind: 'context',
+          oldLineNumber: null,
+          newLineNumber: null,
+          text: 'Binary file changed',
+        },
+      ],
+    }
+
+  const rows: FileDiffSummary['rows'] = []
+  let oldLineNumber = 0
+  let newLineNumber = 0
+
+  for (const rawLine of patch.split(/\r?\n/u)) {
+    const hunkMatch = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/u.exec(rawLine)
+    if (hunkMatch) {
+      oldLineNumber = +hunkMatch[1]
+      newLineNumber = +hunkMatch[2]
+      continue
+    }
+
+    if (oldLineNumber <= 0 && newLineNumber <= 0) continue
+    if (rawLine.startsWith('+++') || rawLine.startsWith('---')) continue
+
+    if (rawLine.startsWith('+')) {
+      rows.push({
+        kind: 'add',
+        oldLineNumber: null,
+        newLineNumber: newLineNumber++,
+        text: rawLine.slice(1),
+      })
+      continue
+    }
+
+    if (rawLine.startsWith('-')) {
+      rows.push({
+        kind: 'remove',
+        oldLineNumber: oldLineNumber++,
+        newLineNumber: null,
+        text: rawLine.slice(1),
+      })
+      continue
+    }
+
+    if (rawLine.startsWith('\\')) continue
+
+    const contextText = rawLine.startsWith(' ') ? rawLine.slice(1) : rawLine
+    rows.push({
+      kind: 'context',
+      oldLineNumber: oldLineNumber++,
+      newLineNumber: newLineNumber++,
+      text: contextText,
+    })
+  }
+
+  return {
+    added: rows.filter((row) => row.kind === 'add').length || options.additions,
+    removed: rows.filter((row) => row.kind === 'remove').length || options.deletions,
+    rows,
+  }
+}

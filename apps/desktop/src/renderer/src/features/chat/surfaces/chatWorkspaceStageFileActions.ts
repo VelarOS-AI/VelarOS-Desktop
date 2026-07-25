@@ -1,0 +1,9 @@
+import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
+
+export interface ChatWorkspaceStageFileActions {
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+}
+
+export const EmptyChatWorkspaceStageFileActions: ChatWorkspaceStageFileActions = {}

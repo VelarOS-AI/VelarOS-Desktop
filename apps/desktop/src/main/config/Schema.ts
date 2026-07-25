@@ -1,0 +1,287 @@
+import { z } from 'zod'
+
+import { SystemDefaultEditorDefinitions } from '@shared/constants/defaultEditor'
+
+/** 持久化 role profile 的宽松 schema。 */
+export const PersistedRoleProfileSchema = z.object({
+  id: z.string().trim(),
+  label: z.string().trim(),
+  description: z.string().trim().default(''),
+  skillMarkdown: z.string().trim().default(''),
+  toolNames: z.array(z.string().trim()).default([]),
+  workspacePolicy: z.enum(['ignore', 'prefer', 'require']).default('ignore'),
+  allowedNextRoles: z.array(z.string().trim()).optional(),
+})
+
+/** 持久化 provider runtime 配置。 */
+export const PersistedProviderAdapterConfigSchema = z.object({
+  kind: z.literal('js').default('js'),
+  providerId: z.string().trim().default(''),
+  filename: z.string().default(''),
+  source: z.string().default(''),
+})
+
+const PersistedProviderScriptManifestSchema = z.object({
+  id: z.string().trim(),
+  label: z.string().trim(),
+  description: z.string().default(''),
+  defaultBaseURL: z.string().default(''),
+  defaultApiKey: z.string().default(''),
+  apiKeyOptional: z.boolean().default(false),
+  baseURLConfigurable: z.boolean().default(false),
+  enabledByDefault: z.boolean().default(true),
+  defaultModel: z.string().default(''),
+  models: z.array(
+    z.object({
+      id: z.string().trim(),
+      label: z.string().trim(),
+      contextWindow: z.number().int().positive().optional(),
+      available: z.boolean().optional(),
+      minPlan: z.string().trim().optional(),
+    })
+  ),
+  embeddingModel: z.string().trim().optional(),
+  embeddingModelLocked: z.boolean().optional(),
+  inlineCompletionModel: z.string().trim().optional(),
+})
+
+export const PersistedProviderRuntimeConfigSchema = z.object({
+  provider: z.string().trim(),
+  enabled: z.boolean().default(true),
+  apiKey: z.string().default(''),
+  baseURL: z.string().default(''),
+  defaultModel: z.string().default(''),
+  providerScript: PersistedProviderScriptManifestSchema.nullable().optional(),
+  adapter: PersistedProviderAdapterConfigSchema.nullable().optional(),
+})
+
+/** OpenRouter 路由配置。 */
+export const PersistedOpenRouterRoutingConfigSchema = z.object({
+  useFreeModelsForDebug: z.boolean().default(false),
+})
+
+/** 知识库向量模型配置。 */
+export const PersistedKnowledgeEmbeddingConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+})
+
+/** 上下文语义压缩摘要模型配置。 */
+export const PersistedContextSummarizerConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+})
+
+/** 后台辅助任务模型配置。 */
+export const PersistedAuxiliaryModelConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+  enabled: z.boolean().optional(),
+})
+
+/** 高级运行时控制。 */
+export const PersistedAdvancedRuntimeConfigSchema = z
+  .object({
+    // 退役档（如旧的 'tiny'）落到 undefined，等价回退 auto，不让历史配置卡住加载。
+    runProfileOverride: z
+      .enum(['auto', 'compact', 'balanced', 'expanded'])
+      .optional()
+      .catch(undefined),
+    /** 旧配置迁移入口；当前权威字段是 system.memory.enabled。 */
+    autoMemoryEnabled: z.boolean().optional(),
+    maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
+    workspaceSandboxEnabled: z.boolean().optional(),
+    systemNotificationsEnabled: z.boolean().optional(),
+    systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
+    permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
+    /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
+    cautiousPermissionMode: z.boolean().optional(),
+  })
+  .partial()
+
+/** 记忆树无界面第一版运行配置。 */
+export const PersistedMemoryConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    backgroundGrowthEnabled: z.boolean().optional(),
+    allowBatteryGrowth: z.boolean().optional(),
+    automaticDeepRecallEnabled: z.boolean().optional(),
+    capture: z
+      .object({
+        chat: z.boolean().optional(),
+        workspace: z.boolean().optional(),
+        computerUse: z.boolean().optional(),
+        execution: z.boolean().optional(),
+      })
+      .partial()
+      .optional(),
+  })
+  .partial()
+
+export const PersistedProactiveCompanionConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    voiceEnabled: z.boolean().optional(),
+    observeMemory: z.boolean().optional(),
+    quietHoursEnabled: z.boolean().optional(),
+    quietHoursStart: z.number().int().min(0).max(23).optional(),
+    quietHoursEnd: z.number().int().min(0).max(23).optional(),
+    dailyInterruptionLimit: z.number().int().min(0).max(24).optional(),
+    globalCooldownMinutes: z.number().int().min(1).max(1440).optional(),
+    topicCooldownMinutes: z.number().int().min(1).max(10080).optional(),
+    upcomingTaskLeadMinutes: z.number().int().min(1).max(1440).optional(),
+  })
+  .partial()
+
+/** 浏览器默认行为配置。 */
+export const PersistedBrowserConfigSchema = z
+  .object({
+    searchEngine: z.enum(['google', 'bing']).optional(),
+    automationMode: z.enum(['webview', 'external']).optional(),
+  })
+  .partial()
+
+/**
+ * 外部 MCP 工具服务器声明（stdio 接入；改文件即生效，客户端设置 UI 不暴露）。
+ *
+ * 宽容形状：name/command 缺失时保留空串由 Normalizer 丢弃该条，避免一个坏条目打碎整份配置。
+ */
+export const PersistedMcpServerConfigSchema = z.object({
+  name: z.string().trim().default(''),
+  command: z.string().trim().default(''),
+  args: z.array(z.string()).default([]),
+  env: z.record(z.string(), z.string()).default({}),
+  cwd: z.string().trim().nullable().default(null),
+  enabled: z.boolean().default(true),
+  autoApprove: z.union([z.boolean(), z.array(z.string().trim())]).default(false),
+})
+
+/** 应用资源插件（插件市场）配置：仅记录用户手动停用的插件。 */
+export const PersistedAppResourcePluginConfigSchema = z
+  .object({
+    disabled: z.array(z.string().trim()).optional(),
+  })
+  .partial()
+
+/** 哈基米实时语音的非敏感配置；API Key 单独进入系统安全存储。 */
+const PersistedRealtimeAudioProviderConfigSchema = z
+  .object({
+    baseURL: z.string().optional(),
+    model: z.string().optional(),
+    voice: z.string().optional(),
+    reasoningEffort: z.enum(['low', 'medium', 'high']).optional(),
+  })
+  .partial()
+
+export const PersistedRealtimeAudioConfigSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    provider: z.enum(['velar', 'openai', 'google']).optional(),
+    providers: z
+      .object({
+        openai: PersistedRealtimeAudioProviderConfigSchema.optional(),
+        google: PersistedRealtimeAudioProviderConfigSchema.optional(),
+      })
+      .partial()
+      .optional(),
+  })
+  .partial()
+
+/** 提示词段启用状态覆盖。 */
+export const PersistedPromptSegmentOverrideSchema = z.object({
+  id: z.string().trim(),
+  enabled: z.boolean().default(true),
+  reason: z.string().trim().nullable().optional(),
+  updatedAt: z.number().int().nonnegative().optional(),
+})
+
+/** 子 Agent worker 的模型配置。 */
+export const PersistedTeamWorkerModelConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+  allowedModels: z.array(z.string().trim()).optional(),
+})
+
+/** 聊天配置持久化 schema。 */
+export const PersistedChatConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  apiKey: z.string().default(''),
+  baseURL: z.string().default(''),
+  model: z.string().default(''),
+  systemPromptAppend: z.string().default(''),
+})
+
+/**
+ * 系统配置持久化 schema。
+ *
+ * looseObject 允许旧版本/未来版本字段留在文件里，真正使用时由 ConfigNormalizer 过滤。
+ */
+export const PersistedSystemConfigSchema = z.looseObject({
+  thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
+  autoTranslateThinking: z.boolean().optional(),
+  // WS2 阶段 C 会话账本读路径开关；宽容：非法值落 undefined 由 Normalizer 回落 verify，不卡配置加载。
+  sessionLedgerRead: z.enum(['off', 'verify', 'authoritative']).optional().catch(undefined),
+  defaultEditor: z
+    .enum(
+      SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
+    )
+    .optional(),
+  teamModelMatrix: z
+    .object({
+      fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+      balanced: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+      deep: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+    })
+    .optional(),
+  disabledToolNames: z.array(z.string()).optional(),
+  projectDiscovery: z
+    .object({
+      scanRoots: z.array(z.string().trim()).optional(),
+      maxDepth: z.number().int().min(0).max(12).optional(),
+      excludeNames: z.array(z.string().trim()).optional(),
+    })
+    .partial()
+    .optional(),
+  git: z
+    .object({
+      githubToken: z.string().optional(),
+      privateKeyPath: z.string().optional(),
+      sshKeyPath: z.string().optional(),
+    })
+    .partial()
+    .optional(),
+  prompt: z
+    .object({
+      segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
+    })
+    .partial()
+    .optional(),
+  providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
+  openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
+  knowledgeEmbedding: PersistedKnowledgeEmbeddingConfigSchema.optional(),
+  contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
+  auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
+  browser: PersistedBrowserConfigSchema.optional(),
+  appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
+  realtimeAudio: PersistedRealtimeAudioConfigSchema.optional(),
+  // 仅兼容读取旧客户端写入的字段；当前安装包通道由构建产物固定，不再进入 SystemConfig。
+  softwareUpdates: z
+    .object({
+      channel: z.enum(['stable', 'beta', 'canary']).optional(),
+    })
+    .partial()
+    .optional(),
+  memory: PersistedMemoryConfigSchema.optional(),
+  proactiveCompanion: PersistedProactiveCompanionConfigSchema.optional(),
+  advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
+  // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。
+  mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),
+})
+
+/** 完整 settings 文件 schema。 */
+export const PersistedConfigStoreSchema = z.looseObject({
+  chat: PersistedChatConfigSchema.optional(),
+  system: PersistedSystemConfigSchema.optional(),
+})
+
+export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>

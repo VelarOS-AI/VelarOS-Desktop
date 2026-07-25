@@ -1,0 +1,105 @@
+import { PauseIcon, PlayIcon, TargetIcon, TrashIcon } from '@phosphor-icons/react'
+import type { ChatGoalLifecycleAction } from '@velaros-ai/core/types'
+import type { GoalDockViewModel } from '@velaros-ai/core/utils/goalLifecycle'
+import { InteractionSuggestionCard } from '@velaros-ai/ui'
+import type { ReactElement } from 'react'
+
+import { ActionCardIconButton } from '@components/business/chat'
+import { useI18n } from '@/i18n'
+
+import styles from '@/styles/components/business/session/GoalDockCard.module.css'
+
+export interface GoalDockCardProps {
+  model: GoalDockViewModel
+  busy?: boolean
+  onAction: (action: ChatGoalLifecycleAction) => unknown | Promise<unknown>
+  onContinue: () => void | Promise<void>
+}
+
+function getCardTone(
+  tone: GoalDockViewModel['tone']
+): 'neutral' | 'info' | 'success' | 'warning' | 'error' {
+  switch (tone) {
+    case 'active':
+      return 'info'
+    case 'paused':
+      return 'warning'
+    case 'complete':
+      return 'success'
+    case 'blocked':
+      return 'error'
+    case 'cancelled':
+      return 'neutral'
+  }
+}
+
+export function GoalDockCard({
+  busy = false,
+  model,
+  onAction,
+  onContinue,
+}: GoalDockCardProps): ReactElement {
+  const { t } = useI18n()
+
+  return (
+    <InteractionSuggestionCard
+      className={styles.card}
+      data-goal-status={model.status}
+      tone={getCardTone(model.tone)}
+      icon={<TargetIcon size={17} weight="bold" />}
+      title={t('chat.goalDockTitle')}
+      description={
+        <span className={styles.description} title={model.objective}>
+          {model.objective}
+        </span>
+      }
+      actions={
+        <>
+          {model.actions.map((action) =>
+            action === 'pause' ? (
+              <ActionCardIconButton
+                key={action}
+                label={t('chat.goalDockActionPause')}
+                title={t('chat.goalDockActionPause')}
+                disabled={busy}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void onAction('pause')
+                }}
+              >
+                <PauseIcon size={15} weight="bold" />
+              </ActionCardIconButton>
+            ) : action === 'continue' ? (
+              <ActionCardIconButton
+                key={action}
+                label={t('chat.goalDockActionContinue')}
+                title={t('chat.goalDockActionContinue')}
+                disabled={busy}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void onContinue()
+                }}
+              >
+                <PlayIcon size={15} weight="bold" />
+              </ActionCardIconButton>
+            ) : (
+              <ActionCardIconButton
+                key={action}
+                label={t('chat.goalDockActionRemove')}
+                title={t('chat.goalDockActionRemove')}
+                disabled={busy}
+                tone="danger"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void onAction('remove')
+                }}
+              >
+                <TrashIcon size={15} weight="bold" />
+              </ActionCardIconButton>
+            )
+          )}
+        </>
+      }
+    />
+  )
+}

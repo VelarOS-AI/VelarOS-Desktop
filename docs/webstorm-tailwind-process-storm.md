@@ -60,7 +60,7 @@ WebStorm 官方文档说明：Tailwind CSS 4 下，Tailwind CSS Language Server 
 本项目的真实 Tailwind 入口是：
 
 ```text
-src/renderer/src/index.css
+apps/desktop/src/renderer/src/index.css
 ```
 
 ### 2. CSS Modules 会逐文件处理
@@ -119,8 +119,8 @@ Settings -> Languages & Frameworks -> Style Sheets -> Tailwind CSS
 
 含义：
 
-- 只把 `src/renderer/src/index.css` 作为 Tailwind v4 CSS 入口
-- 只服务 `src/renderer/src/**`
+- 只把 `apps/desktop/src/renderer/src/index.css` 作为 Tailwind v4 CSS 入口
+- 只服务 `apps/desktop/src/renderer/src/**`
 - 避免 WebStorm 自动扫描出几十个 Tailwind project
 
 配置后重启 Tailwind Language Server：

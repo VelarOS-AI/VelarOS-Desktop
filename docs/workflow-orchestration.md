@@ -3,6 +3,9 @@
 > 状态：Phase 0-3 已实现并完成定向真机验证；Phase 4 为后续增强。
 > 目标：让主 Agent 用确定性控制流组织一级子 Agent，并对结构化结果执行
 > `filter`、`dedupe`、多数票和有界循环；编排层不得获得新的执行权限。
+>
+> 包位置提醒：下文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
+> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
 
 ## 1. 设计结论
 
@@ -66,10 +69,10 @@ worker/background-job 事件治理。
 
 ```text
 run_agent_workflow tool
-  -> AgentWorkflowCoordinator             src/main/agent
+  -> AgentWorkflowCoordinator             apps/desktop/src/main/agent
       -> AgentWorkflowRuntime              packages/agent-runtime/workflow
           -> dispatch port
-              -> SubAgentDispatcher        src/main/agent
+              -> SubAgentDispatcher        apps/desktop/src/main/agent
                   -> AgentRunner.query
                       -> QueryLoop
                           -> schema validate / repair
@@ -122,7 +125,7 @@ run_agent_workflow tool
 - `packages/core/src/types/agentWorkflow.ts`：IR、结果和结构化输出契约。
 - `packages/agent-runtime/src/sub-agent/StructuredOutput.ts`：有界 schema 编译、解析和修复提示。
 - `packages/agent-runtime/src/workflow/AgentWorkflowRuntime.ts`：无宿主权限的纯 IR 解释器。
-- `src/main/agent/AgentWorkflowCoordinator.ts`：解释器到 Dispatcher 的唯一 bridge。
+- `packages/agent-runtime/src/agent/runner/AgentWorkflowCoordinator.ts`：解释器到 Dispatcher 的唯一 bridge。
 - `run_agent_workflow` 工具及 ForgivingSchema 参数面。
 
 约束变化：
@@ -347,7 +350,7 @@ Workflow 真机回归继续放在同一条 Project 连续旅程，不增加 `tes
   `fail=0 warn=0 info=0`。没有重跑 J6b、Project 全旅程或 friction 全电池。
 - 稳定性锁改动后的 `check:scripts`、`check:migrations`、`check:schemas`、全仓 lint、Node/Web
   typecheck 均通过。总 `bun run check` 在 architecture 被并行开发新建且不属于本任务的
-  `src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts` 唯一 error
+  `apps/desktop/src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts` 唯一 error
   （renderer 禁止 `globalThis.*`）挡住；该未跟踪文件未被本任务修改或带走。9.4 记录的完整
   check 全绿发生在该并行 WIP 出现之前。
 

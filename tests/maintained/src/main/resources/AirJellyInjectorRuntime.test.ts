@@ -1,4 +1,3 @@
-import '../../../../../packages/core/src/extensions'
 
 import assert from 'node:assert/strict'
 import { createCipheriv, createHash } from 'node:crypto'
@@ -7,15 +6,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { getResolvedProviderModel } from '@velaros/core/constants/chat'
-import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros/core/types'
-import { ProviderScriptRegistry } from '@velaros/model-runtime'
+import { getResolvedProviderModel } from '@velaros-ai/core/constants/chat'
+import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros-ai/core/types'
+import { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
 import {
   AirJellyDefaultChatModel,
   AirJellyInjectorRuntime,
-} from '../../../../../src/main/resources/AirJellyInjectorRuntime'
-import type { AirJellyInjectorRuntimeSpec } from '../../../../../src/main/storage/resources/AirJellyInjectorArtifactStore'
+} from '../../../../../apps/desktop/src/main/resources/AirJellyInjectorRuntime'
+import type { AirJellyInjectorRuntimeSpec } from '../../../../../apps/desktop/src/main/storage/resources/AirJellyInjectorArtifactStore'
 
 const AirJellyProviderId = 'airjelly' as ChatProviderId
 

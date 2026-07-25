@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { PetProactiveStateStore } from '../../../../../src/main/storage/pet/PetProactiveStateStore'
+import { PetProactiveStateStore } from '../../../../../apps/desktop/src/main/storage/pet/PetProactiveStateStore'
 
 void test('persists the proactive decision ledger atomically and tolerates corruption', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'velaros-pet-proactive-'))

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rename `@velaros/memory-knowledge` to `@velaros/memory` and refactor duplicated memory/knowledge infrastructure into shared package internals.
+**Goal:** Rename `@velaros/memory-knowledge` to `@velaros-ai/memory` and refactor duplicated memory/knowledge infrastructure into shared package internals.
 
 **Architecture:** Hard-cut the package name first so all subsequent work lands in `packages/memory`. Then reorganize tools/knowledge ingestion and extract shared indexing, query, vector, JSON, and text helpers behind memory/knowledge-specific adapters.
 
@@ -17,7 +17,7 @@
 - Modify dev/quality scripts: `scripts/dev/devFast.mjs`, `scripts/package-scripts/registry.mjs`, `scripts/quality/test-catalog.mjs`, `scripts/quality/test-catalog.overrides.mjs`, `scripts/quality/test-meta-generate.mjs`.
 - Modify CLI package: `packages/cli/package.json`, `packages/cli/tsconfig.json`, `packages/cli/src/router.ts`.
 - Modify arch guard: `packages/arch-guard-velaros/src/legacy/architecturePaths.mjs`, `packages/arch-guard-velaros/src/legacy/architecturePackageChecks.mjs`, `packages/arch-guard-velaros/src/legacy/architecturePolicies.mjs`, `packages/arch-guard-velaros/src/checks/code-style/_shared.ts`.
-- Modify imports in `src/main/**` and `src/test/**` from `@velaros/memory-knowledge` to `@velaros/memory`.
+- Modify imports in `src/main/**` and `src/test/**` from `@velaros/memory-knowledge` to `@velaros-ai/memory`.
 - Move package root tool files into `packages/memory/src/tools/**`.
 - Move knowledge ingestion files from `packages/memory/src/knowledge/domain/Ingestion.ts` and `packages/memory/src/knowledge/storage/WorkspaceStore.ts` into `packages/memory/src/knowledge/ingestion/**`.
 - Create shared helpers under `packages/memory/src/shared/**`.
@@ -72,13 +72,13 @@ Expected: FAIL because `packages/memory/package.json` does not exist and old pac
 
 Run: `mv packages/memory-knowledge packages/memory`
 
-Change package/config imports from `@velaros/memory-knowledge` to `@velaros/memory`, package paths from `packages/memory-knowledge` to `packages/memory`, and CLI import from `@velaros/memory-knowledge/cli` to `@velaros/memory/cli`.
+Change package/config imports from `@velaros/memory-knowledge` to `@velaros-ai/memory`, package paths from `packages/memory-knowledge` to `packages/memory`, and CLI import from `@velaros/memory-knowledge/cli` to `@velaros-ai/memory/cli`.
 
 In `packages/memory/package.json`, set:
 
 ```json
 {
-  "name": "@velaros/memory",
+  "name": "@velaros-ai/memory",
   "description": "Memory, knowledge recall, and context tool collection for VelarOS-compatible runtimes."
 }
 ```
@@ -186,7 +186,7 @@ Expected: PASS.
 Add to `src/test/domain/memory/MemoryCurationPipeline.test.ts`:
 
 ```ts
-import { buildIndexTextHash } from '@velaros/memory'
+import { buildIndexTextHash } from '@velaros-ai/memory'
 
 test('shared indexing helper produces stable sha1 hashes', () => {
   assert.equal(buildIndexTextHash('same input'), buildIndexTextHash('same input'))
@@ -211,7 +211,7 @@ Create `shared/indexing/Indexing.ts`:
 ```ts
 import { createHash } from 'node:crypto'
 
-import type { ChatProviderId } from '@velaros/core/types'
+import type { ChatProviderId } from '@velaros-ai/core/types'
 
 export interface EmbeddingRuntimeIdentity {
   provider: ChatProviderId
@@ -259,7 +259,7 @@ Expected: PASS.
 
 - [ ] **Step 1: Add failing shared hybrid merge test**
 
-Add a unit test to `src/test/domain/memory/MemoryQueryService.test.ts` importing `mergeHybridCandidates` from `@velaros/memory` and proving text/vector scores merge into `HYBRID` when ids match.
+Add a unit test to `src/test/domain/memory/MemoryQueryService.test.ts` importing `mergeHybridCandidates` from `@velaros-ai/memory` and proving text/vector scores merge into `HYBRID` when ids match.
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -272,7 +272,7 @@ Expected: FAIL because `mergeHybridCandidates` is not exported.
 Create `shared/query/HybridQuery.ts` with:
 
 ```ts
-import { MemoryConfig, MemoryMatchTypes } from '@velaros/core/constants/storage'
+import { MemoryConfig, MemoryMatchTypes } from '@velaros-ai/core/constants/storage'
 
 export interface HybridCandidate {
   id: string
@@ -324,7 +324,7 @@ Expected: PASS.
 
 - [ ] **Step 1: Add failing vector config test**
 
-Add a test proving memory and knowledge vector stores expose table metadata through a shared table stats helper. The test should import `buildVectorStoreStats` from `@velaros/memory`.
+Add a test proving memory and knowledge vector stores expose table metadata through a shared table stats helper. The test should import `buildVectorStoreStats` from `@velaros-ai/memory`.
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -418,7 +418,7 @@ Expected: PASS.
 
 - [ ] **Step 1: Update docs and arch guard references**
 
-Replace live docs/config references from `packages/memory-knowledge` and `@velaros/memory-knowledge` to `packages/memory` and `@velaros/memory`. Historical Superpowers specs/plans may keep old names.
+Replace live docs/config references from `packages/memory-knowledge` and `@velaros/memory-knowledge` to `packages/memory` and `@velaros-ai/memory`. Historical Superpowers specs/plans may keep old names.
 
 - [ ] **Step 2: Search for forbidden live references**
 

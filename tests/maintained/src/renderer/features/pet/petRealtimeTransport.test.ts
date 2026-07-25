@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, test } from 'node:test'
 
-import type { RealtimeAudioClientSecret } from '@velaros/core/types'
+import type { RealtimeAudioClientSecret } from '@velaros-ai/core/types'
 
 import {
   connectOpenAIRealtime,
   type PetRealtimeTransportCallbacks,
-} from '../../../../../../src/renderer/src/features/pet/petRealtimeTransport'
+} from '../../../../../../apps/desktop/src/renderer/src/features/pet/petRealtimeTransport'
 
 class FakeMediaStreamTrack {
   public stopped = false

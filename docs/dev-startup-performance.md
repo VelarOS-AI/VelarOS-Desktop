@@ -56,7 +56,7 @@ node scripts/dev/devFast.mjs
 
 它做三件事：
 
-1. 用 esbuild 构建 `src/main/index.ts` 和 `src/preload/index.ts`。
+1. 用 esbuild 构建 `apps/desktop/src/main/index.ts` 和 `apps/desktop/src/preload/index.ts`。
 2. 启动 renderer Vite dev server，保留原来的 Vite HMR。
 3. 启动 Electron，并注入 `ELECTRON_RENDERER_URL`。
 
@@ -77,7 +77,7 @@ node_modules：Electron 运行时按需 require/import
 - 不再在 dev 启动时解析大型第三方包。
 - tokenizer、AI SDK、Office 相关包等不再拖慢启动前构建。
 
-这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros/workspace` 实际运行需要 `diff`，现在已补到依赖声明。
+这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros-ai/workspace` 实际运行需要 `diff`，现在已补到依赖声明。
 
 ### 3. dev 默认关闭 main/preload sourcemap
 
@@ -112,7 +112,7 @@ bun run scripts:run dev:bind-data-component
 现在行为是：
 
 - renderer 改动：Vite HMR 即时生效。
-- main/preload/`src/shared`/main 使用的 `packages/*/src` 改动：自动重建 fast bundle，但不自动重启 Electron。
+- main/preload/`apps/desktop/src/shared`/main 使用的 `packages/*/src` 改动：自动重建 fast bundle，但不自动重启 Electron。
 - 终端输入 `r` 回车后，才重启 Electron 并让 main/preload 变更生效。
 
 需要传统自动重启体验时：

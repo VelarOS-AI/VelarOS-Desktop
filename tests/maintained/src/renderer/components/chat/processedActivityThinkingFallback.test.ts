@@ -6,7 +6,7 @@ import {
   partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
   type MessageRenderSegment,
-} from '../../../../../../src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
+} from '../../../../../../apps/desktop/src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
 
 function textSegment(key: string, text: string): MessageRenderSegment {
   return {

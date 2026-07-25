@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { getUnavailablePromptFeaturesForWorkspace } from '@velaros/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { getUnavailablePromptFeaturesForWorkspace } from '@velaros-ai/core/constants/promptFeatures'
+import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
-import { partitionComposerCapabilityOptions } from '../../../../../../src/renderer/src/hooks/chat/composer/buildChatInputComposerAddMenuProps'
+import { partitionComposerCapabilityOptions } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import {
   applyPromptFeatureGroupSelection,
   buildAvailablePluginOptions,
-} from '../../../../../../src/renderer/src/hooks/chat/composer/useComposerPromptFeatures.pure'
+} from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/useComposerPromptFeatures.pure'
 
 function getAvailablePluginIds(workspaceSpace: WorkspaceSpaceKind): string[] {
   return buildAvailablePluginOptions(

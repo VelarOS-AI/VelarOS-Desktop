@@ -22,7 +22,7 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve('src/main/updates/EmbeddedUpdateChannel.ts')
+const DesktopUpdateChannelModulePath = resolve('apps/desktop/src/main/updates/EmbeddedUpdateChannel.ts')
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -53,35 +53,31 @@ export default defineConfig(({ mode }) => {
         // them as CJS-compatible code for Electron's main-process require.
         externalizeDeps: {
           exclude: [
-            '@velaros/agent-runtime',
-            '@velaros/browser-tools',
-            '@velaros/browser-runtime',
-            '@velaros/computer-runtime',
-            '@velaros/computer-tools',
-            '@velaros/core',
+            '@velaros-ai/agent-runtime',
+            '@velaros-ai/browser-core',
+            '@velaros-ai/browser-tools',
+            '@velaros-ai/browser-runtime',
+            '@velaros-ai/computer-runtime',
+            '@velaros-ai/computer-tools',
+            '@velaros-ai/core',
             '@velaros/ipc',
-            '@velaros/model-runtime',
-            '@velaros/memory',
-            '@velaros/office-tools',
-            '@velaros/system-tools',
-            '@velaros/workspace',
+            '@velaros-ai/kernel-protocol',
+            '@velaros-ai/knowledge',
+            '@velaros-ai/model-runtime',
+            '@velaros-ai/memory',
+            '@velaros-ai/memory-adapter-kernel',
+            '@velaros-ai/office-tools',
+            '@velaros-ai/system-tools',
+            '@velaros-ai/workspace',
           ],
         },
         sourcemap: enableSourceMaps,
         // 生产主进程同样压缩；这不是不可逆“加密”，但能减少体积并提高直接阅读成本。
         minify: isProduction,
         reportCompressedSize: !isProduction,
-        // vendor 的 DevTools trace 引擎 bundle 里有懒加载 worker 的变量拼接 import，
-        // 运行时不会触发，跳过 dynamic-import-vars 插件的转换检查。
-        dynamicImportVarsOptions: {
-          exclude: [resolve('packages/browser-runtime/vendor/**')],
-        },
         rollupOptions: {
           input: {
-            index: resolve('src/main/index.ts'),
-            'workbench-language-worker': resolve(
-              'src/main/workspace/workbench/LanguageServiceWorker.ts'
-            ),
+            index: resolve('apps/desktop/src/main/index.ts'),
           },
           treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
@@ -94,51 +90,47 @@ export default defineConfig(({ mode }) => {
         },
       },
       resolve: {
-        // workspace 源目录仍保留历史同名 .js 生成物；源码构建必须优先命中当前 .ts/.tsx。
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          '@velaros/agent-runtime': resolve('packages/agent-runtime/src'),
-          '@velaros/browser-tools': resolve('packages/browser-tools/src'),
-          '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
-          '@velaros/computer-runtime': resolve('packages/computer-runtime/src'),
-          '@velaros/computer-tools': resolve('packages/computer-tools/src'),
-          '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
-          '@velaros/core': resolve('packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@velaros/model-runtime': resolve('packages/model-runtime/src'),
-          '@velaros/memory': resolve('packages/memory/src'),
-          '@velaros/office-tools': resolve('packages/office-tools/src'),
-          '@velaros/system-tools': resolve('packages/system-tools/src'),
-          '@velaros/workspace': resolve('packages/workspace/src'),
-          '@shared': resolve('src/shared'),
+          '@shared': resolve('apps/desktop/src/shared'),
         },
       },
     },
     preload: {
       build: {
         externalizeDeps: {
-          exclude: ['@velaros/core', '@velaros/ipc'],
+          exclude: ['@velaros-ai/core', '@velaros/ipc'],
         },
         sourcemap: enableSourceMaps,
         minify: isProduction,
         reportCompressedSize: !isProduction,
+        // src → apps/desktop/src 平移后，electron-vite 默认的 <root>/src/preload/index.ts 约定
+        // 已失效，必须显式指定入口。
+        rollupOptions: {
+          input: resolve('apps/desktop/src/preload/index.ts'),
+        },
       },
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          '@velaros/core/types': resolve('packages/core/src/types/index.ts'),
-          '@velaros/core': resolve('packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@shared': resolve('src/shared'),
+          '@shared': resolve('apps/desktop/src/shared'),
         },
       },
     },
     renderer: {
+      // src → apps/desktop/src 平移后，renderer 的 vite root 与入口不再命中 electron-vite
+      // 默认的 <root>/src/renderer 约定，必须显式指定 root 与 index.html 入口。
+      root: resolve('apps/desktop/src/renderer'),
       build: {
         // Renderer 任何模式都不输出 map；主进程/预加载仅允许显式 dev:sourcemap 调试。
         sourcemap: false,
         minify: isProduction,
         reportCompressedSize: !isProduction,
+        rollupOptions: {
+          input: resolve('apps/desktop/src/renderer/index.html'),
+        },
       },
       // STABILITY GUARD: 扫描全部 renderer 源码（含 React.lazy 的字面量动态 import）,
       // 让依赖预构建集合在 dev server 启动时一次性固化。默认只从 index.html 静态爬,
@@ -153,6 +145,9 @@ export default defineConfig(({ mode }) => {
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,
+        },
+        fs: {
+          allow: [resolve('.')],
         },
         port: 5200,
         // PERF GUARD: Chat 是默认右侧路由；提前转换这些冷启动瀑布入口，避免页面首屏后
