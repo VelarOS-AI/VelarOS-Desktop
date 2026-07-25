@@ -53,7 +53,7 @@ pages
 - `utils/**`：renderer-only 纯 helper，按 `chat`、`tool`、`browser`、`workspace`、`model`、`markdown`、`style`、`app`、`devWorkbench` 等职责分目录。
 - `styles/**`：CSS Module，按 `ui`、`components/<layer>/<domain>`、`features/<feature>`、`pages` 归档；全局 token 来自 `index.css`，视觉域 token 来自对应 scope。跨页面业务组件样式留在 `styles/components/business/<domain>/**`，不从 shell/debug/chat 上层样式复用。
 - `features/devWorkbench/**` 当前根目录保留页面 presentation/model context 和运行/验证账本装配 helper；hooks 在 `hooks/**`，dev-workbench prompt/model helper 在 `devWorkbench/**`，页面辅助模型在 `models/**`。运行/验证账本侧栏由 `components/RunVerificationSidePane.tsx` 渲染，账本数据由 `hooks/useDevWorkbenchLedger.ts` 与 `devWorkbench/devWorkbenchVerification.ts` 派生；外部 supervisor / AI Manager 控制面已整体清退，renderer 仅保留聊天全能力加上轻量运行/验证账本，外部 Agent 控制改走 `velaros agent/quality` CLI 与 `.velaros/` 制品。跨 Workbench 与 Dev Workbench 共用的项目路线、文档同步和验证基线提示放在 `utils/devWorkbench/**`。
-- `features/codeViewer/**`：聊天页轻量代码查看侧边栏——文件树 + 只读 CodeMirror 代码视图 + 轻量 diff 面 + 选项卡条 + **预览渲染器拓展面**；只消费 `Workspace_ProjectListDirectory/ReadFile/SearchEntries/SearchContent` 与 workspace git 摘要，禁止 import `@velaros/workbench`。完整 IDE 位于 sibling 仓 `../velaros-workbench`。预览拓展面 = `codeViewerPreviewRegistry.ts` 静态注册表（ToolRenderRegistry 同款先例,按扩展名/mediaType 匹配注册 pane 渲染器）+ `CodeViewerPreviewPane.tsx` 托管（Suspense + 错误边界 + maxBytes 门）；查看器内核只认注册表不认具体格式,未命中走既有降级链（文本 → 二进制提示）,命中后失败/超大降级「系统默认应用打开」（System_OpenPath）。首个注册器 = **office 内嵌预览**（`renderers/officePreviewRenderer.tsx`,docx/xlsx/pptx,lazy 引 `@file-viewer/*` 中立包独立分 chunk;字节走 System_ReadLocalAttachmentFile,desktop 装配点 = 两个 workspace stage 模块顶层 `registerDesktopCodeViewerPreviewRenderers()`）;未来 pdf/notebook 等预览器同面追加,其他宿主可不装或另装。
+- `features/codeViewer/**`：聊天页轻量代码查看侧边栏——文件树 + 只读 CodeMirror 代码视图 + 轻量 diff 面 + 选项卡条 + **预览渲染器拓展面**；只消费 `Workspace_ProjectListDirectory/ReadFile/SearchEntries/SearchContent` 与 workspace git 摘要，禁止 import `@velaros/workbench`。完整 IDE 位于 sibling 仓 `../VelarOS-Workbench`。预览拓展面 = `codeViewerPreviewRegistry.ts` 静态注册表（ToolRenderRegistry 同款先例,按扩展名/mediaType 匹配注册 pane 渲染器）+ `CodeViewerPreviewPane.tsx` 托管（Suspense + 错误边界 + maxBytes 门）；查看器内核只认注册表不认具体格式,未命中走既有降级链（文本 → 二进制提示）,命中后失败/超大降级「系统默认应用打开」（System_OpenPath）。首个注册器 = **office 内嵌预览**（`renderers/officePreviewRenderer.tsx`,docx/xlsx/pptx,lazy 引 `@file-viewer/*` 中立包独立分 chunk;字节走 System_ReadLocalAttachmentFile,desktop 装配点 = 两个 workspace stage 模块顶层 `registerDesktopCodeViewerPreviewRenderers()`）;未来 pdf/notebook 等预览器同面追加,其他宿主可不装或另装。
 - `features/chat/**` 根目录只保留 `index.ts` 和说明文档，surface 在 `surfaces/**`，页面级 composer 接线在 `hooks/**`；Chat debug pane 的 context diagnostics / governance IPC 接线在 `hooks/useChatDebugPaneModel.ts`；`features/componentLibrary/**` 根目录只保留页面入口和出口，示例、注册表、模型分别在 `examples/**`、`registry/**`、`models/**`。
 - 账号入口由 `components/shell/sidebar/SidebarAccountMenu.tsx` 提供；账户资料与权益集中在 `pages/ProfilePage.tsx`，Token 用量、费用估算、Velar Credits 余额和充值记录集中在 `pages/TokenUsagePage.tsx`。`runtime/account/CloudAccountContext.tsx` 是 main/preload 账号桥的 renderer 边界；开发预览仅在 `?accountPreview=active` 且 `import.meta.env.DEV` 时启用，生产缺少 bridge 时不得伪造已购套餐。
 - `hooks/app/**`、`hooks/settings/**`、`hooks/chat/**` 根目录不放具体实现，按 provider/navigation/preferences/result、settings domain、chat browser/composer/conversation/messages/bridges/runtime 等职责分组。
@@ -72,9 +72,9 @@ pages
 
 - 当前 dev-only 组件库页面为 `/component-library`，单组件文档的阅读顺序为：**导入方式** → **适用场景** → **推荐用法**（与仓库内真实文件一致的路径化代码片段 + 实时预览；业务夹具同列）→ **通用用法**（仅在与推荐**不重复**时展示；可缺省）→ **Props / API**。
 - 设置页 Tabs 外壳抽至 `components/settings/layout/SettingsTabsFrame.tsx`（`styles/components/settings/SettingsTabsFrame.module.css`），`SettingsPage` 只做分区数据与 `TabsContent` 装配；组件库 Tabs 条目引用同一实现，避免平行维护一套「演示用」布局。
-- 单独浏览组件库时运行 `bun run --cwd ../velaros-ui/packages/ui dev`（`@velaros/ui` 已随拆仓迁出至 ui 仓
-  `../velaros-ui/packages/ui`）；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，
-  不会拉起 Electron，自动化验证可使用 `bun run --cwd ../velaros-ui/packages/ui dev -- --no-open`。
+- 单独浏览组件库时运行 `bun run --cwd ../VelarOS-UI/packages/ui dev`（`@velaros/ui` 已随拆仓迁出至 ui 仓
+  `../VelarOS-UI/packages/ui`）；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，
+  不会拉起 Electron，自动化验证可使用 `bun run --cwd ../VelarOS-UI/packages/ui dev -- --no-open`。
 - 组件库当前包含 `Chat Conversation` feature-local section，用 fixture 展示消息气泡、runtime notice、加载骨架和 browser linked chat pane；示例不得接真实 session、open/reveal 路径、popout window 或系统安装动作。
 - 组件库示例使用 fixtures，不接真实 IPC。
 - 组件库 `Business` 层只放跨页面公开业务组件；`Feature` 层用于展示仍归属单一 feature 的稳定 surface / 状态 contract。
@@ -104,7 +104,7 @@ page/component
 - 新业务组件：先确认是否跨页面复用；跨页面放 `components/business/**`，单 feature 留在 feature 内。
 - 新视觉域：先写 token scope 和文档，再落组件。
 - 新跨端数据：先更新 shared/preload/IPC 合同，再接 renderer view model。
-- 新代码查看能力：落 `features/codeViewer/**`（纯读；编辑能力只留 editable 开关不接线）；IDE 级能力一律进 sibling 仓 `../velaros-workbench`,不回流 Desktop。
+- 新代码查看能力：落 `features/codeViewer/**`（纯读；编辑能力只留 editable 开关不接线）；IDE 级能力一律进 sibling 仓 `../VelarOS-Workbench`,不回流 Desktop。
 - 新 chat 页面 chrome / browser surface / conversation view model / composer surface / 发送链 / custom event bridge 状态：优先放 `hooks/chat/**` 或 `features/chat/**` 等对应 feature helper，页面只组合 composer、conversation、browser stage 和 popout。
 - 新 chat composer 里的系统设置、权限跳转、跨窗口动作和持久化副作用必须进 `hooks/chat/**` 或 feature action helper，`ChatInput` 只保留输入、附件、语音识别 UI 状态和回调分发。
 - 新 chat conversation 展示能力：优先按纯 render model、内容块组件、动作组件、feature-local 展示组件和 `hooks/chat/**` view model 拆分；不要把 markdown 解析、工具调用聚合、附件预览、系统建议卡片、文件变更 preview/open/rollback、路径 action view model 和副作用动作重新堆回 `MessageBubble.tsx` 或 render-only 子组件。

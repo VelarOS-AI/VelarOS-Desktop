@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros/system-tools` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/system-tools`。
+> 包位置提醒：`@velaros/system-tools` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/system-tools`。
 
 - Main system runtime/domain/service/storage：`apps/desktop/src/main/system/**`
 - System tools package：`packages/system-tools/src/**`

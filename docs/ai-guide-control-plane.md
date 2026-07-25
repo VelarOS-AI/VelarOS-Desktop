@@ -90,7 +90,7 @@ workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退�
 - surface 解析（`ChatService.resolveHookSessionSurface`）恒返回 `chat`；遗留
   workbench scoped folder 只保留 projectRoot 供 send 的 workspaceRoot 回落，
   `list_sessions` 的 `surface: 'workbench'` 过滤仅作遗留数据发现（只读兼容，归档同款）。
-- 跨 app 唤起独立 Workbench 是终局形态，挂账至 `../velaros-workbench` 与 Kernel
+- 跨 app 唤起独立 Workbench 是终局形态，挂账至 `../VelarOS-Workbench` 与 Kernel
   具备共同会话权威后实施。
 
 ## 实施阶段

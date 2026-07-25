@@ -5,7 +5,7 @@
 > `filter`、`dedupe`、多数票和有界循环；编排层不得获得新的执行权限。
 >
 > 包位置提醒：下文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
 
 ## 1. 设计结论
 

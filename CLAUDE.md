@@ -17,7 +17,7 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 ## 质量门策略
 
 质量保障两层,没有第三层:
-1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已随拆仓归 velaros-kernel/velaros-browser 各仓自持,本仓 `check:schemas` 已退役。)
+1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已随拆仓归 VelarOS-Kernel/VelarOS-Browser 各仓自持,本仓 `check:schemas` 已退役。)
 2. **agent-lab 真机跑分**(见上)。
 
 仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。
@@ -37,6 +37,6 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 ## Agent 链路开发约定
 
 - 新工具参数用宽容原语拼(`@velaros/core` 的 `src/utils/ForgivingSchema.ts`,该包已迁出至 kernel 仓
-  `../velaros-kernel/packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
+  `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
 - 合并"看起来重复"的代码前读该文档的否决判决与坑清单(io:'input'/export-from 作用域/core dist 重建等)。
 - 可能有并行开发实例(codex)在同仓工作:提交前必查 `git diff --cached --name-only`(它会把 WIP 暂存进 index,簇所有权门会拦跨簇);共改文件用 hunk 级过滤 + `--no-verify`。

@@ -11,11 +11,11 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   // kernel 簇(2026-07-24 K2)/ui 簇(U2)/browser 簇(B2)拆至 sibling 仓;各簇别名指 sibling src
   // 保 dev 即改即生效。dev server 侧需配套 fs.allow(见 electron.vite.config.ts renderer 段)。
   const fromKernelRepo = (...segments: string[]) =>
-    resolve(rootDir, '../velaros-kernel/packages', ...segments)
+    resolve(rootDir, '../VelarOS-Kernel/packages', ...segments)
   const fromUiRepo = (...segments: string[]) =>
-    resolve(rootDir, '../velaros-ui/packages', ...segments)
+    resolve(rootDir, '../VelarOS-UI/packages', ...segments)
   const fromBrowserRepo = (...segments: string[]) =>
-    resolve(rootDir, '../velaros-browser/packages', ...segments)
+    resolve(rootDir, '../VelarOS-Browser/packages', ...segments)
 
   return [
     {

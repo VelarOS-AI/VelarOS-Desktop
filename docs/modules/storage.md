@@ -31,7 +31,7 @@
 - `apps/desktop/src/main/workspace/storage/**`
 - `apps/desktop/src/main/system/storage/**`
 - `apps/desktop/src/main/workspace/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
-- `../velaros-memory/packages/{memory,knowledge}/src/**`
+- `../VelarOS-Memory/packages/{memory,knowledge}/src/**`
 
 ## 主流程示例
 

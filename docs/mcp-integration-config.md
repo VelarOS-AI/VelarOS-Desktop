@@ -6,7 +6,7 @@
 以及适配器结构。**客户端设置 UI 不暴露 MCP**（控制面收口，后续 mod 化走插件市场 / 设置贡献轴）。
 
 > 包位置提醒：下文 `packages/core/**`、`packages/agent-runtime/**` 已随拆仓迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`。
+> `../VelarOS-Kernel/packages/<pkg>`。
 
 ## 一句话
 

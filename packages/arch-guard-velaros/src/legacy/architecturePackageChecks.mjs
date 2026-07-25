@@ -71,7 +71,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['build', 'bun run check && electron-vite build'],
   ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
-    // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 velaros-browser,kernel 防线归 velaros-kernel。
+    // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Browser,kernel 防线归 VelarOS-Kernel。
     'check',
     'node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:memory-anchors && node scripts/package-scripts/run.mjs check:memory-storage && bun run lint && bun run typecheck',
   ],
@@ -89,29 +89,29 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
   // widget 沙箱经 @velaros/html-artifacts 渲染，随 renderer 收官 pass-2 入包后需按 externalized 契约解析。
   '@velaros/html-artifacts',
 ])
-// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2 单源硬切），ui 簇两包拆至
-// velaros-ui、browser 簇四包拆至 velaros-browser（2026-07-24 U2/B2 同判），本仓经 file: 协议消费。
+// kernel 簇十包已拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2 单源硬切），ui 簇两包拆至
+// VelarOS-UI、browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2 同判），本仓经 file: 协议消费。
 // 契约（exports 面）从 node_modules 安装副本解析；包源码纯度门归各 sibling 仓自持，本仓不再扫其 src。
 const SIBLING_PACKAGE_REPOS = new Map([
-  ['@velaros/agent-runtime', 'velaros-kernel'],
-  ['@velaros/cli', 'velaros-kernel'],
-  ['@velaros/computer-runtime', 'velaros-kernel'],
-  ['@velaros/computer-tools', 'velaros-kernel'],
-  ['@velaros/core', 'velaros-kernel'],
-  ['@velaros/kernel-protocol', 'velaros-kernel'],
-  ['@velaros/model-runtime', 'velaros-kernel'],
-  ['@velaros/office-tools', 'velaros-kernel'],
-  ['@velaros/system-tools', 'velaros-kernel'],
-  ['@velaros/workspace', 'velaros-kernel'],
-  ['@velaros/conversation-ui', 'velaros-ui'],
-  ['@velaros/ui', 'velaros-ui'],
-  ['@velaros/browser-composition', 'velaros-browser'],
-  ['@velaros/browser-core', 'velaros-browser'],
-  ['@velaros/browser-runtime', 'velaros-browser'],
-  ['@velaros/browser-tools', 'velaros-browser'],
-  ['@velaros/knowledge', 'velaros-memory'],
-  ['@velaros/memory', 'velaros-memory'],
-  ['@velaros/memory-adapter-kernel', 'velaros-memory'],
+  ['@velaros/agent-runtime', 'VelarOS-Kernel'],
+  ['@velaros/cli', 'VelarOS-Kernel'],
+  ['@velaros/computer-runtime', 'VelarOS-Kernel'],
+  ['@velaros/computer-tools', 'VelarOS-Kernel'],
+  ['@velaros/core', 'VelarOS-Kernel'],
+  ['@velaros/kernel-protocol', 'VelarOS-Kernel'],
+  ['@velaros/model-runtime', 'VelarOS-Kernel'],
+  ['@velaros/office-tools', 'VelarOS-Kernel'],
+  ['@velaros/system-tools', 'VelarOS-Kernel'],
+  ['@velaros/workspace', 'VelarOS-Kernel'],
+  ['@velaros/conversation-ui', 'VelarOS-UI'],
+  ['@velaros/ui', 'VelarOS-UI'],
+  ['@velaros/browser-composition', 'VelarOS-Browser'],
+  ['@velaros/browser-core', 'VelarOS-Browser'],
+  ['@velaros/browser-runtime', 'VelarOS-Browser'],
+  ['@velaros/browser-tools', 'VelarOS-Browser'],
+  ['@velaros/knowledge', 'VelarOS-Memory'],
+  ['@velaros/memory', 'VelarOS-Memory'],
+  ['@velaros/memory-adapter-kernel', 'VelarOS-Memory'],
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 // file: 相对形态：根 manifest 用 ../<repo>/…，workspace 成员 manifest 用 ../../../<repo>/…。
@@ -604,7 +604,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       packageName: packageEntry.packageName,
     }))
     .filter((packageRoot) => existsSync(packageRoot.directory))
-  // kernel 簇拆至 sibling 仓后 core 源码哨兵改读 sibling（路径常量已指 ../velaros-kernel）；
+  // kernel 簇拆至 sibling 仓后 core 源码哨兵改读 sibling（路径常量已指 ../VelarOS-Kernel）；
   // sibling 缺席时不硬崩——file: 安装本身已在 bun install 阶段拦截。
   const corePackageSource = existsSync(CORE_PACKAGE_JSON_FILE)
     ? readFileSync(CORE_PACKAGE_JSON_FILE, 'utf-8')
@@ -612,7 +612,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
   const coreIndexSource = existsSync(CORE_INDEX_FILE)
     ? stripCodeComments(readFileSync(CORE_INDEX_FILE, 'utf-8'))
     : ''
-  const KERNEL_CORE_SRC = resolve(ROOT_DIR, '../velaros-kernel/packages/core/src')
+  const KERNEL_CORE_SRC = resolve(ROOT_DIR, '../VelarOS-Kernel/packages/core/src')
   const coreIpcSourceFiles = [
     resolve(KERNEL_CORE_SRC, 'constants/ipc.ts'),
     resolve(KERNEL_CORE_SRC, 'ipc-contracts.ts'),

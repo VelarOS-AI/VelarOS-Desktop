@@ -22,7 +22,7 @@
 ## 入口
 
 > 包位置提醒：本文引用的 `packages/core/**`、`packages/agent-runtime/**` 已随拆仓迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`。
+> `../VelarOS-Kernel/packages/<pkg>`。
 
 压缩逻辑集中在：
 

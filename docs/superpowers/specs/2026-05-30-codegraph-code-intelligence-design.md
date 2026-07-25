@@ -6,7 +6,7 @@ VelarOS currently has several overlapping code indexing paths:
 
 - Desktop project warmup scans text files through
   `apps/desktop/src/main/workspace/project/SearchIndex.ts`; the independent Workbench owns its
-  corresponding product-side index in `../velaros-workbench`.
+  corresponding product-side index in `../VelarOS-Workbench`.
 - Project AI index orchestration in `ProjectMemoryLifecycle` writes project memory and triggers knowledge sync.
 - Knowledge code ingestion uses `KnowledgeWorkspace` plus `CodeHelper` for path hints, import hints, and regex-based symbols.
 - Knowledge chunking uses the same regex symbols to split code into embedding chunks.

@@ -5,27 +5,27 @@ import { defineCheck } from '@velaros/arch-guard/plugin'
 import { collectFiles } from '@velaros/arch-guard/plugin'
 import { isAbsoluteLikePath, toRelativePosix } from '@velaros/arch-guard/plugin'
 
-// kernel 簇十包已拆至 sibling 仓 velaros-kernel（2026-07-24 K2），ui 簇两包拆至 velaros-ui、
-// browser 簇四包拆至 velaros-browser（2026-07-24 U2/B2）。存量文档里指向 packages/<拆走包>/…
+// kernel 簇十包已拆至 sibling 仓 VelarOS-Kernel（2026-07-24 K2），ui 簇两包拆至 VelarOS-UI、
+// browser 簇四包拆至 VelarOS-Browser（2026-07-24 U2/B2）。存量文档里指向 packages/<拆走包>/…
 // 的相对链接改判为「在 sibling 仓同路径存在即通过」——链接不失明（目标真被删仍会红），
 // 全量文档改写为跨仓引用留待 docs 专项批。
 const SiblingPackageDirRepos = new Map([
-  ['agent-runtime', 'velaros-kernel'],
-  ['cli', 'velaros-kernel'],
-  ['computer-runtime', 'velaros-kernel'],
-  ['computer-tools', 'velaros-kernel'],
-  ['core', 'velaros-kernel'],
-  ['kernel-protocol', 'velaros-kernel'],
-  ['model-runtime', 'velaros-kernel'],
-  ['office-tools', 'velaros-kernel'],
-  ['system-tools', 'velaros-kernel'],
-  ['workspace', 'velaros-kernel'],
-  ['conversation-ui', 'velaros-ui'],
-  ['ui', 'velaros-ui'],
-  ['browser-composition', 'velaros-browser'],
-  ['browser-core', 'velaros-browser'],
-  ['browser-runtime', 'velaros-browser'],
-  ['browser-tools', 'velaros-browser'],
+  ['agent-runtime', 'VelarOS-Kernel'],
+  ['cli', 'VelarOS-Kernel'],
+  ['computer-runtime', 'VelarOS-Kernel'],
+  ['computer-tools', 'VelarOS-Kernel'],
+  ['core', 'VelarOS-Kernel'],
+  ['kernel-protocol', 'VelarOS-Kernel'],
+  ['model-runtime', 'VelarOS-Kernel'],
+  ['office-tools', 'VelarOS-Kernel'],
+  ['system-tools', 'VelarOS-Kernel'],
+  ['workspace', 'VelarOS-Kernel'],
+  ['conversation-ui', 'VelarOS-UI'],
+  ['ui', 'VelarOS-UI'],
+  ['browser-composition', 'VelarOS-Browser'],
+  ['browser-core', 'VelarOS-Browser'],
+  ['browser-runtime', 'VelarOS-Browser'],
+  ['browser-tools', 'VelarOS-Browser'],
 ])
 
 function resolveKernelSiblingFallback(rootDir: string, resolved: string): string | null {

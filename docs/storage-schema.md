@@ -5,7 +5,7 @@
 测试版发布前没有需要保留的生产数据，因此开发期的 SQLite v1–v9 链与聊天 v6 协议不进入正式发布。当前代码从一个新的 v1 基线开始：
 
 - SQLite：`apps/desktop/src/main/storage/migrations/Migration001Initial.ts` 创建不可改写的测试版 v1 基线；发布后的结构变化由后续迁移连续追加。
-- 记忆树：`../velaros-memory/packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts` 是 v1 基线的领域 schema 单源；Desktop 的 `Migration001Initial.ts` 通过 `@velaros/memory` 公开导出内联它，不建立第二条迁移链。
+- 记忆树：`../VelarOS-Memory/packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts` 是 v1 基线的领域 schema 单源；Desktop 的 `Migration001Initial.ts` 通过 `@velaros/memory` 公开导出内联它，不建立第二条迁移链。
 - 聊天：`storage/chat/folders.json` 保存 folder 注册表，每个成员会话使用 `sessions/<id>/archive/manifest.json`，manifest schema 为 v1。
 - 向量、FTS、执行日志和上下文回放都是本地派生或历史数据，本次基线重置不保留。
 

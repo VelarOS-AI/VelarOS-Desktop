@@ -14,11 +14,11 @@ const REGISTRY_ENTRIES_DIR = resolve(COMPONENT_LIBRARY_DIR, 'registry/entries')
 const EXAMPLES_DIR = resolve(COMPONENT_LIBRARY_DIR, 'examples')
 const PLAYGROUNDS_DIR = resolve(COMPONENT_LIBRARY_DIR, 'playgrounds')
 const GENERATED_API_PATH = resolve(COMPONENT_LIBRARY_DIR, 'generated/componentApi.generated.ts')
-// ui 簇拆至 sibling 仓 velaros-ui(2026-07-24 U2):组件图鉴与本检查留 desktop 侧,
+// ui 簇拆至 sibling 仓 VelarOS-UI(2026-07-24 U2):组件图鉴与本检查留 desktop 侧,
 // 公开组件面改读 sibling 源码(tsconfig.web 不再 include ui src,readProgram 显式补挂)。
 // sibling 侧改动不进本仓 git diff,「组件改了文档没跟」的增量报警对 sibling 变更失明,
 // 全量「公开组件必须有图鉴条目」防线不受影响。
-const UI_REPO_SRC = resolve(ROOT_DIR, '../velaros-ui/packages/ui/src')
+const UI_REPO_SRC = resolve(ROOT_DIR, '../VelarOS-UI/packages/ui/src')
 const PUBLIC_INDEX_FILES = [resolve(UI_REPO_SRC, 'index.ts')]
 const EXTRA_PUBLIC_COMPONENT_NAMES = new Set(['VelarSailMark'])
 const SCAN_ROOTS = [
@@ -101,8 +101,8 @@ function readProgram() {
     ...parsed.options,
     paths: {
       ...parsed.options.paths,
-      '@velaros/ui': ['../velaros-ui/packages/ui/src/index.ts'],
-      '@velaros/ui/*': ['../velaros-ui/packages/ui/src/*'],
+      '@velaros/ui': ['../VelarOS-UI/packages/ui/src/index.ts'],
+      '@velaros/ui/*': ['../VelarOS-UI/packages/ui/src/*'],
     },
   }
   const program = ts.createProgram(

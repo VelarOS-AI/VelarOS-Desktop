@@ -8,9 +8,9 @@
 > **包位置提醒**（2026-07-24 拆仓单源硬切后追记）：本文数字与 `file:line` 定位基于 2026-07-23 快照时的
 > monorepo 布局。此后 `packages/agent-runtime`、`packages/core`、`packages/model-runtime`、`packages/workspace`、
 > `packages/system-tools`、`packages/office-tools`、`packages/computer-tools`、`packages/computer-runtime`、
-> `packages/cli`、`packages/kernel-protocol` 已整体迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`；
+> `packages/cli`、`packages/kernel-protocol` 已整体迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；
 > `packages/browser-runtime`、`packages/browser-core`、`packages/browser-tools`、`packages/browser-composition`
-> 已迁出至 browser 仓 `../velaros-browser/packages/<pkg>`。下文这些包内的 `file:line` 引用已不在本仓可达，
+> 已迁出至 browser 仓 `../VelarOS-Browser/packages/<pkg>`。下文这些包内的 `file:line` 引用已不在本仓可达，
 > 现由各自 sibling 仓自持后续卫生波；本文数字本身未重新核算，只做位置说明，不代表这些债务已清。
 
 ---

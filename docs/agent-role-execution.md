@@ -7,7 +7,7 @@
 > 需要考古看 git 历史。
 >
 > **包位置提醒**：`@velaros/agent-runtime`、`@velaros/core` 已随拆仓迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`；下文链接已改指向该 sibling 仓（假定与本仓同级检出）。
+> `../VelarOS-Kernel/packages/<pkg>`；下文链接已改指向该 sibling 仓（假定与本仓同级检出）。
 
 ## 一句话现状
 
@@ -25,19 +25,19 @@
   （见 [agent-surface-profiles.md](./agent-surface-profiles.md)）。
 - 提示词段 = 技能仓库按 `primary-agent` 键合并的技能 Markdown。
 
-实现：[PrimaryAgentProfile.ts](../../velaros-kernel/packages/agent-runtime/src/agent/PrimaryAgentProfile.ts)。
+实现：[PrimaryAgentProfile.ts](../../VelarOS-Kernel/packages/agent-runtime/src/agent/PrimaryAgentProfile.ts)。
 
 ### 2. 子 Agent（QueryLoop）——恒锁定角色解析
 
 `dispatch_agent` → `SubAgentDispatcher`（查类型描述符表得 `roleId`）→ `QueryLoop.execute` →
 `roleEngine.resolve({ lockedRoleId })`。全仓**唯一** `roleEngine.resolve` 调用点在
-[QueryLoop.ts](../../velaros-kernel/packages/agent-runtime/src/agent/QueryLoop.ts)，且**恒携带 lockedRoleId**
+[QueryLoop.ts](../../VelarOS-Kernel/packages/agent-runtime/src/agent/QueryLoop.ts)，且**恒携带 lockedRoleId**
 （派发器传描述符表的 `roleId`；无显式合约时 LoopRuntime 兜 `'operator'`）。
 
 - 角色定义注册表：内置五角色 `chat / operator / architect / browser / coder`
-  （[RoleRegistry.ts](../../velaros-kernel/packages/agent-runtime/src/agent/RoleRegistry.ts)），每份定义 =
+  （[RoleRegistry.ts](../../VelarOS-Kernel/packages/agent-runtime/src/agent/RoleRegistry.ts)），每份定义 =
   默认工具面 + 职责文案 + workflow 类型 + 技能提示词段。
-- 锁定解析：[RoleRouter.ts](../../velaros-kernel/packages/agent-runtime/src/agent/RoleRouter.ts) 的
+- 锁定解析：[RoleRouter.ts](../../VelarOS-Kernel/packages/agent-runtime/src/agent/RoleRouter.ts) 的
   `resolveLockedAgentRole`——查 roleMap、返回角色 + 主 workflow + routeNote，仅此而已。
   B4 已删除从不触发的死分支：「未锁定 → 初始角色」「工作区策略不满足 → 保守回退」
   （无任何角色声明 `workspacePolicy: 'require'`，策略检查恒真；`lockedRoleId` 恒有值恒命中）。
@@ -50,7 +50,7 @@
 ## SubAgentTypeDescriptor 单表（B4）
 
 「一个内置子 agent 类型是什么」只有一张表：
-[packages/core/src/constants/subAgent.ts](../../velaros-kernel/packages/core/src/constants/subAgent.ts) 的
+[packages/core/src/constants/subAgent.ts](../../VelarOS-Kernel/packages/core/src/constants/subAgent.ts) 的
 `SubAgentTypeDescriptors`（`getSubAgentTypeDescriptor(id)` 查询）。每个内置类型一份描述符：
 
 | 字段 | 含义 | 消费点 |
@@ -73,7 +73,7 @@ switch 中转、`mapSubAgentWorkerPhase` switch，以及散落的只读默认 / 
 **自定义 agent（文件式）机制不变**：`storage/agents/<slug>.md` 声明 `base`（内置类型之一），
 路由 / 角色 / 相位 / 写租约全部沿用 base 描述符，只覆盖工具分类与只读默认，正文提示词追加在
 base `promptAppend` 之后（安全边界文案先行）。解析器：
-[SubAgentTypeRegistry.ts](../../velaros-kernel/packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
+[SubAgentTypeRegistry.ts](../../VelarOS-Kernel/packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
 （描述符 → 派发链视图 `ResolvedSubAgentTypeConfig` 的唯一转换器）。
 
 ## 执行生命周期（指针）

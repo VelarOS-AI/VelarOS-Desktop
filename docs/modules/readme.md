@@ -6,10 +6,10 @@
 > `packages/workspace/**`、`packages/system-tools/**`、`packages/office-tools/**`、`packages/browser-*/**` 等路径，
 > 对应的包已随拆仓单源硬切迁出本仓：kernel 簇（agent-runtime / model-runtime / core / workspace / system-tools /
 > office-tools / computer-tools / computer-runtime / cli / kernel-protocol）位于 sibling 仓
-> `../velaros-kernel/packages/<pkg>`；browser 簇（browser-runtime / browser-core / browser-tools /
-> browser-composition）位于 `../velaros-browser/packages/<pkg>`；Memory / Knowledge / Adapter 位于
-> `../velaros-memory/packages/<pkg>`。下文路径按这些包内部原有相对结构书写，本仓 `packages/` 下已不含其
-> 源码；Workbench 也已迁至 sibling 仓 `../velaros-workbench`。本仓只保留 `packages/ipc` 与
+> `../VelarOS-Kernel/packages/<pkg>`；browser 簇（browser-runtime / browser-core / browser-tools /
+> browser-composition）位于 `../VelarOS-Browser/packages/<pkg>`；Memory / Knowledge / Adapter 位于
+> `../VelarOS-Memory/packages/<pkg>`。下文路径按这些包内部原有相对结构书写，本仓 `packages/` 下已不含其
+> 源码；Workbench 也已迁至 sibling 仓 `../VelarOS-Workbench`。本仓只保留 `packages/ipc` 与
 > `packages/arch-guard-velaros`。详见
 > [../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)。
 
@@ -33,7 +33,7 @@
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Execution          | `apps/desktop/src/main/execution/**`、`packages/agent-runtime/src/{kernel/execution,execution}/**`                                                                         | [domain-execution.md](./domain-execution.md)             |
 | Workspace          | `apps/desktop/src/main/workspace/domain/**`、`apps/desktop/src/main/workspace/storage/**`、`packages/workspace/**`、`packages/agent-runtime/src/tool-library/workspace/**` | [domain-workspace.md](./domain-workspace.md)             |
-| Memory / Knowledge | `apps/desktop/src/main/{memory,knowledge}/**`、`../velaros-memory/packages/{memory,knowledge,memory-adapter-kernel}/src/**`                                            | [domain-memory.md](./domain-memory.md)                   |
+| Memory / Knowledge | `apps/desktop/src/main/{memory,knowledge}/**`、`../VelarOS-Memory/packages/{memory,knowledge,memory-adapter-kernel}/src/**`                                            | [domain-memory.md](./domain-memory.md)                   |
 | System             | `apps/desktop/src/main/system/**`、`packages/system-tools/src/**`                                                                                                          | [domain-system.md](./domain-system.md)                   |
 | Browser runtime    | `packages/browser-runtime/src/**`、`packages/browser-core/src/**`、`packages/browser-tools/src/**`、`packages/browser-composition/src/**`                                  | [infrastructure-browser.md](./infrastructure-browser.md) |
 | Storage            | `apps/desktop/src/main/storage/**`、feature storage 子目录                                                                                                                 | [storage.md](./storage.md)                               |
@@ -44,7 +44,7 @@
 | 模块                 | 代码范围                                                                                           | 文档                                                                                         |
 | -------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Renderer             | `apps/desktop/src/renderer/src/**`                                                                 | [renderer.md](./renderer.md) · 速查 [../frontend-development.md](../frontend-development.md) |
-| Workbench / 项目侧栏 | Workbench：`../velaros-workbench/**`；Desktop 轻量面：`apps/desktop/src/main/workspace/project/**` | [workbench.md](./workbench.md) · [产品边界](../workbench-product-architecture.md)            |
+| Workbench / 项目侧栏 | Workbench：`../VelarOS-Workbench/**`；Desktop 轻量面：`apps/desktop/src/main/workspace/project/**` | [workbench.md](./workbench.md) · [产品边界](../workbench-product-architecture.md)            |
 
 ## 使用规则
 

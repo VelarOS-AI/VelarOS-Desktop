@@ -59,7 +59,7 @@ scripts/tools/velar-hooks.mjs
 ```
 
 Agent Lab 负责可重复的场景与回归门；Hooks 负责在明确会话、权限和 Cloud 登录边界内驱动真实产品链路。
-Workbench 产品代码已迁至 sibling 仓 `../velaros-workbench`；Desktop 只在
+Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只在
 `apps/desktop/src/main/workspace/project/**` 与聊天页 `features/codeViewer/**` 保留轻量项目面。
 
 ## Packages
@@ -92,10 +92,10 @@ Workbench 产品代码已迁至 sibling 仓 `../velaros-workbench`；Desktop 只
 **簇拆仓现状**（2026-07 单源硬切）：`kernel` 簇（agent-runtime / kernel-protocol / model-runtime / workspace / system-tools /
 office-tools / computer-tools / computer-runtime / cli / core）与 `browser` 簇（browser-runtime / browser-core /
 browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已整体迁出**，物理代码分别位于 sibling 仓
-`../velaros-kernel/packages/<pkg>`、`../velaros-browser/packages/<pkg>`、`../velaros-ui/packages/<pkg>`，本仓经
+`../VelarOS-Kernel/packages/<pkg>`、`../VelarOS-Browser/packages/<pkg>`、`../VelarOS-UI/packages/<pkg>`，本仓经
 `file:` 依赖 + `package.json` `overrides` 消费，`packages/` 目录下已不存在这些包源码。本文下方沿用 `packages/agent-runtime/**`
 等相对路径描述这些包的内部结构，读到时按上表换算实际仓位置。`memory` / `memory-adapter-kernel` / `workbench` / `ipc` /
-`arch-guard(-velaros)` 仍在本仓 `packages/` 下；Workbench 已迁至 `../velaros-workbench`。
+`arch-guard(-velaros)` 仍在本仓 `packages/` 下；Workbench 已迁至 `../VelarOS-Workbench`。
 
 开发模式通过 vite alias 走 package 源码；测试通过根 `tsconfig.json` paths 走 package 源码。跨簇消费只走 dist 产物 + 协议包版本，禁 src 深路径 import（arch-guard 方向棘轮护航）。
 
@@ -122,7 +122,7 @@ browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已
 
 ## Storage
 
-`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 在 sibling `../velaros-memory/packages/{memory,knowledge}`。
+`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 在 sibling `../VelarOS-Memory/packages/{memory,knowledge}`。
 
 ## Shared
 

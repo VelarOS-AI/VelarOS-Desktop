@@ -3,9 +3,9 @@
 ## 边界速查
 
 > 包位置提醒：下表 `packages/core/**`、`packages/agent-runtime/**`、`packages/model-runtime/**`、
-> `packages/*-tools/**`、`packages/workspace*` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`；
-> `packages/browser-runtime/**` 已迁出至 browser 仓 `../velaros-browser/packages/browser-runtime`；
-> Memory / Knowledge / Adapter 已迁出至 `../velaros-memory/packages/<pkg>`。
+> `packages/*-tools/**`、`packages/workspace*` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；
+> `packages/browser-runtime/**` 已迁出至 browser 仓 `../VelarOS-Browser/packages/browser-runtime`；
+> Memory / Knowledge / Adapter 已迁出至 `../VelarOS-Memory/packages/<pkg>`。
 
 | 问题 | 代码位置 |
 | --- | --- |
@@ -17,8 +17,8 @@
 | LLM 可见工具契约 | `apps/desktop/src/main/tools/**`、`packages/*-tools/src/**` |
 | 模型 provider/gateway | `packages/model-runtime/src/**` |
 | Browser runtime | `packages/browser-runtime/src/**` |
-| Memory / Knowledge | `../velaros-memory/packages/{memory,knowledge,memory-adapter-kernel}/src/**`；Desktop façade 在 `apps/desktop/src/main/{memory,knowledge}/**` |
-| Workspace domain/storage / 聊天页轻量项目侧栏 | `apps/desktop/src/main/workspace/**`、`packages/workspace*`；完整 Workbench 只在 `../velaros-workbench` |
+| Memory / Knowledge | `../VelarOS-Memory/packages/{memory,knowledge,memory-adapter-kernel}/src/**`；Desktop façade 在 `apps/desktop/src/main/{memory,knowledge}/**` |
+| Workspace domain/storage / 聊天页轻量项目侧栏 | `apps/desktop/src/main/workspace/**`、`packages/workspace*`；完整 Workbench 只在 `../VelarOS-Workbench` |
 | Renderer | `apps/desktop/src/renderer/src/**` |
 
 ## 修改流程

@@ -26,21 +26,21 @@ const browserCompositionBoundary = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Browser composition boundary')
-    // browser 簇拆至 sibling 仓 velaros-browser(2026-07-24 B2):composition 契约哨兵改读
+    // browser 簇拆至 sibling 仓 VelarOS-Browser(2026-07-24 B2):composition 契约哨兵改读
     // sibling 源码(该仓暂无 arch-guard,监督权先留本仓,K2 core 哨兵同判)。
-    const packageDir = resolve(context.rootDir, '../velaros-browser/packages/browser-composition')
+    const packageDir = resolve(context.rootDir, '../VelarOS-Browser/packages/browser-composition')
     const sourceDir = resolve(packageDir, 'src')
 
     if (!existsSync(resolve(packageDir, 'package.json'))) {
       section.add(
-        '../velaros-browser/packages/browser-composition/package.json: Browser composition 必须具有独立包边界(sibling 仓缺席)。'
+        '../VelarOS-Browser/packages/browser-composition/package.json: Browser composition 必须具有独立包边界(sibling 仓缺席)。'
       )
       return
     }
 
     if (!existsSync(resolve(sourceDir, 'BrowserCompositionProvider.tsx'))) {
       section.add(
-        '../velaros-browser/packages/browser-composition/src/BrowserCompositionProvider.tsx: 缺少受控浏览器 composition contract。'
+        '../VelarOS-Browser/packages/browser-composition/src/BrowserCompositionProvider.tsx: 缺少受控浏览器 composition contract。'
       )
     }
 

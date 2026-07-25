@@ -3,7 +3,7 @@
 ## 当前决策
 
 VelarOS Workbench 已从 VelarOS Desktop 单源硬切，物理源码与发行入口位于 sibling 仓
-`../velaros-workbench`。它是与 Desktop 并列的第一方独立 IDE 产品，不是 Desktop 内部页面、
+`../VelarOS-Workbench`。它是与 Desktop 并列的第一方独立 IDE 产品，不是 Desktop 内部页面、
 renderer 插件或可被 Desktop import 的组件包。
 
 两款产品共同以 VelarOS Kernel 为运行时根基，并通过版本化 SDK / Local RPC 复用执行、会话、
@@ -22,9 +22,9 @@ VelarOS Workbench ─ Kernel SDK / Local RPC ───┘
 
 ## 物理归属
 
-- Workbench 独立应用：`../velaros-workbench/apps/workbench/**`
-- Workbench 产品包：`../velaros-workbench/packages/workbench/**`
-- Workbench 独立构建、测试、打包与发行配置：`../velaros-workbench/**`
+- Workbench 独立应用：`../VelarOS-Workbench/apps/workbench/**`
+- Workbench 产品包：`../VelarOS-Workbench/packages/workbench/**`
+- Workbench 独立构建、测试、打包与发行配置：`../VelarOS-Workbench/**`
 - Desktop 不包含 `apps/workbench/**`、`packages/workbench/**`，也不依赖或 import
   `@velaros/workbench`。
 
@@ -47,7 +47,7 @@ Desktop 只保留聊天页里的轻量项目侧边栏及其必要 backend：
 ## Workbench 产品职责
 
 完整编辑器、Git、交互终端、运行配置、语言服务、AI 补全、行内评论、历史与项目欢迎页只存在于
-`../velaros-workbench`。Workbench 产品代码通过自己的 host/composition ports 接入 Kernel 与系统
+`../VelarOS-Workbench`。Workbench 产品代码通过自己的 host/composition ports 接入 Kernel 与系统
 能力，不反向 import Desktop main service、renderer store、页面、CSS Module 或裸 IPC。
 
 Workbench 与 Desktop 可以共同消费 `@velaros/ui` 及稳定 Kernel contracts，但不得互相 import

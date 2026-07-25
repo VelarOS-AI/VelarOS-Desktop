@@ -77,9 +77,9 @@ export default defineConfig(({ mode }) => {
         reportCompressedSize: !isProduction,
         // vendor 的 DevTools trace 引擎 bundle 里有懒加载 worker 的变量拼接 import，
         // 运行时不会触发，跳过 dynamic-import-vars 插件的转换检查。
-        // browser 簇(2026-07-24 B2)拆至 sibling 仓 velaros-browser,vendor 随包走 sibling。
+        // browser 簇(2026-07-24 B2)拆至 sibling 仓 VelarOS-Browser,vendor 随包走 sibling。
         dynamicImportVarsOptions: {
-          exclude: [resolve('../velaros-browser/packages/browser-core/vendor/**')],
+          exclude: [resolve('../VelarOS-Browser/packages/browser-core/vendor/**')],
         },
         rollupOptions: {
           input: {
@@ -101,25 +101,25 @@ export default defineConfig(({ mode }) => {
         alias: {
           // 独立产品仓别名指 sibling src，保留同机开发的即时生效；第三方依赖仍从本仓
           // node_modules 解析，不产生双实例。
-          '@velaros/agent-runtime': resolve('../velaros-kernel/packages/agent-runtime/src'),
-          '@velaros/browser-core': resolve('../velaros-browser/packages/browser-core/src'),
-          '@velaros/browser-tools': resolve('../velaros-browser/packages/browser-tools/src'),
-          '@velaros/browser-runtime': resolve('../velaros-browser/packages/browser-runtime/src'),
-          '@velaros/computer-runtime': resolve('../velaros-kernel/packages/computer-runtime/src'),
-          '@velaros/computer-tools': resolve('../velaros-kernel/packages/computer-tools/src'),
-          '@velaros/core/types': resolve('../velaros-kernel/packages/core/src/types/index.ts'),
-          '@velaros/core': resolve('../velaros-kernel/packages/core/src'),
+          '@velaros/agent-runtime': resolve('../VelarOS-Kernel/packages/agent-runtime/src'),
+          '@velaros/browser-core': resolve('../VelarOS-Browser/packages/browser-core/src'),
+          '@velaros/browser-tools': resolve('../VelarOS-Browser/packages/browser-tools/src'),
+          '@velaros/browser-runtime': resolve('../VelarOS-Browser/packages/browser-runtime/src'),
+          '@velaros/computer-runtime': resolve('../VelarOS-Kernel/packages/computer-runtime/src'),
+          '@velaros/computer-tools': resolve('../VelarOS-Kernel/packages/computer-tools/src'),
+          '@velaros/core/types': resolve('../VelarOS-Kernel/packages/core/src/types/index.ts'),
+          '@velaros/core': resolve('../VelarOS-Kernel/packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
-          '@velaros/kernel-protocol': resolve('../velaros-kernel/packages/kernel-protocol/src'),
-          '@velaros/knowledge': resolve('../velaros-memory/packages/knowledge/src'),
-          '@velaros/model-runtime': resolve('../velaros-kernel/packages/model-runtime/src'),
+          '@velaros/kernel-protocol': resolve('../VelarOS-Kernel/packages/kernel-protocol/src'),
+          '@velaros/knowledge': resolve('../VelarOS-Memory/packages/knowledge/src'),
+          '@velaros/model-runtime': resolve('../VelarOS-Kernel/packages/model-runtime/src'),
           '@velaros/memory-adapter-kernel': resolve(
-            '../velaros-memory/packages/memory-adapter-kernel/src'
+            '../VelarOS-Memory/packages/memory-adapter-kernel/src'
           ),
-          '@velaros/memory': resolve('../velaros-memory/packages/memory/src'),
-          '@velaros/office-tools': resolve('../velaros-kernel/packages/office-tools/src'),
-          '@velaros/system-tools': resolve('../velaros-kernel/packages/system-tools/src'),
-          '@velaros/workspace': resolve('../velaros-kernel/packages/workspace/src'),
+          '@velaros/memory': resolve('../VelarOS-Memory/packages/memory/src'),
+          '@velaros/office-tools': resolve('../VelarOS-Kernel/packages/office-tools/src'),
+          '@velaros/system-tools': resolve('../VelarOS-Kernel/packages/system-tools/src'),
+          '@velaros/workspace': resolve('../VelarOS-Kernel/packages/workspace/src'),
           '@shared': resolve('apps/desktop/src/shared'),
         },
       },
@@ -141,8 +141,8 @@ export default defineConfig(({ mode }) => {
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
         alias: {
-          '@velaros/core/types': resolve('../velaros-kernel/packages/core/src/types/index.ts'),
-          '@velaros/core': resolve('../velaros-kernel/packages/core/src'),
+          '@velaros/core/types': resolve('../VelarOS-Kernel/packages/core/src/types/index.ts'),
+          '@velaros/core': resolve('../VelarOS-Kernel/packages/core/src'),
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@shared': resolve('apps/desktop/src/shared'),
         },
@@ -180,9 +180,9 @@ export default defineConfig(({ mode }) => {
         fs: {
           allow: [
             resolve('.'),
-            resolve('../velaros-kernel'),
-            resolve('../velaros-ui'),
-            resolve('../velaros-browser'),
+            resolve('../VelarOS-Kernel'),
+            resolve('../VelarOS-UI'),
+            resolve('../VelarOS-Browser'),
           ],
         },
         port: 5200,

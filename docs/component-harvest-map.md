@@ -17,12 +17,12 @@
 > 复用能力层 + 域外貌卡）· `ui-primitives`（→ `@velaros/ui` foundation/overlays/forms 基元面）· `stay-coupled`（解耦后有归宿的工单，
 > 见 §四）· `stay-provisional`（无归宿，随 apps/desktop 壳退场，零 intake，见 §五）。
 >
-> **包位置提醒**：`@velaros/conversation-ui`、`@velaros/ui` 已随拆仓迁出至 ui 仓 `../velaros-ui/packages/<pkg>`；
+> **包位置提醒**：`@velaros/conversation-ui`、`@velaros/ui` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/<pkg>`；
 > 下文各批次记录中的 `packages/conversation-ui/**`、`packages/ui/**` 路径均指该 sibling 仓内结构，本仓
 > `packages/` 下已不含其源码。
 >
 > **Workbench 考古提醒**：本文记录的 `features/workbench/**` 与 `@velaros/workbench` 条目是迁移时的
-> 收割依据；Workbench 已硬切至 sibling 仓 `../velaros-workbench`，这些路径不再是 Desktop 当前入口。
+> 收割依据；Workbench 已硬切至 sibling 仓 `../VelarOS-Workbench`，这些路径不再是 Desktop 当前入口。
 
 ---
 

@@ -10,8 +10,8 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const plugin = ResourcePlugins.find(({ id }) => id === 'web-agent-bridge')
 if (!plugin?.version) throw new Error('web-agent-bridge 版本未配置')
 
-// 拆仓过渡(2026-07-25):源码在 sibling 仓 velaros-extension(../velaros-extension),终局改 Releases 产物消费。
-const sourceRoot = join(repoRoot, '..', 'velaros-extension')
+// 拆仓过渡(2026-07-25):源码在 sibling 仓 VelarOS-Extension(../VelarOS-Extension),终局改 Releases 产物消费。
+const sourceRoot = join(repoRoot, '..', 'VelarOS-Extension')
 const extensionManifest = JSON.parse(
   await readFile(join(sourceRoot, 'manifest.json'), 'utf8')
 )

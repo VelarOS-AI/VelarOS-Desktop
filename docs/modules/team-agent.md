@@ -3,12 +3,12 @@
 ## 模块范围
 
 > 包位置提醒：`@velaros/agent-runtime`、`@velaros/core` 已随拆仓迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`；下方链接已改指向该 sibling 仓（假定与本仓同级检出）。
+> `../VelarOS-Kernel/packages/<pkg>`；下方链接已改指向该 sibling 仓（假定与本仓同级检出）。
 
 - 派发器：[`apps/desktop/src/main/agent/SubAgentDispatcher.ts`](../../apps/desktop/src/main/agent/SubAgentDispatcher.ts)
-- 子 Agent 模块：[`packages/agent-runtime/src/sub-agent/`](../../../velaros-kernel/packages/agent-runtime/src/sub-agent/)
-- 工具：[`packages/agent-runtime/src/tool-library/builtin/DispatchAgent.tool.ts`](../../../velaros-kernel/packages/agent-runtime/src/tool-library/builtin/DispatchAgent.tool.ts)
-- 类型描述符单表（B4）：[`packages/core/src/constants/subAgent.ts`](../../../velaros-kernel/packages/core/src/constants/subAgent.ts) 的 `SubAgentTypeDescriptors`；解析视图 [`packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts`](../../../velaros-kernel/packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
+- 子 Agent 模块：[`packages/agent-runtime/src/sub-agent/`](../../../VelarOS-Kernel/packages/agent-runtime/src/sub-agent/)
+- 工具：[`packages/agent-runtime/src/tool-library/builtin/DispatchAgent.tool.ts`](../../../VelarOS-Kernel/packages/agent-runtime/src/tool-library/builtin/DispatchAgent.tool.ts)
+- 类型描述符单表（B4）：[`packages/core/src/constants/subAgent.ts`](../../../VelarOS-Kernel/packages/core/src/constants/subAgent.ts) 的 `SubAgentTypeDescriptors`；解析视图 [`packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts`](../../../VelarOS-Kernel/packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
 - 子 Agent 循环：`packages/agent-runtime/src/agent/QueryLoop.ts` + `apps/desktop/src/main/agent/AgentRunner.query()`
 - 模型路由 / 写租约：`packages/agent-runtime/src/team/model-router.ts`、`WriteLease.ts`
 - 上游：`SoloStreamLoop`（主 Agent 始终在主控）

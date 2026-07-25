@@ -16,32 +16,32 @@
   },
   "clusters": {
     "kernel": {
-      "description": "已拆至 sibling 独立仓 velaros-kernel(2026-07-24 K1/K2 单源硬切):agent-runtime/kernel-protocol/core/model-runtime/workspace/system-tools/office-tools/computer-tools/computer-runtime/cli 十包只存在于该仓,本仓经 file: 协议消费。kernel 代码改动去 /Users/mac/WebstormProjects/velaros-kernel,过该仓自己的门;本簇 globs 清空仅留档。",
-      "futureRepo": "velaros-kernel（已建仓）",
+      "description": "已拆至 sibling 独立仓 VelarOS-Kernel(2026-07-24 K1/K2 单源硬切):agent-runtime/kernel-protocol/core/model-runtime/workspace/system-tools/office-tools/computer-tools/computer-runtime/cli 十包只存在于该仓,本仓经 file: 协议消费。kernel 代码改动去 /Users/mac/WebstormProjects/VelarOS-Kernel,过该仓自己的门;本簇 globs 清空仅留档。",
+      "futureRepo": "VelarOS-Kernel（已建仓）",
       "owner": "",
       "globs": []
     },
     "memory": {
-      "description": "已拆至 sibling 独立仓 velaros-memory：memory、knowledge、memory-adapter-kernel 三包只存在于该仓，Desktop 经 file: 协议消费并只保留宿主接线。",
-      "futureRepo": "velaros-memory（已建仓）",
+      "description": "已拆至 sibling 独立仓 VelarOS-Memory：memory、knowledge、memory-adapter-kernel 三包只存在于该仓，Desktop 经 file: 协议消费并只保留宿主接线。",
+      "futureRepo": "VelarOS-Memory（已建仓）",
       "owner": "",
       "globs": []
     },
     "browser": {
-      "description": "已拆至 sibling 独立仓 velaros-browser(2026-07-24 B2 单源硬切):browser-core/browser-tools/browser-composition/browser-runtime 四包只存在于该仓,本仓经 file: 协议消费。browser 代码改动去 /Users/mac/WebstormProjects/velaros-browser,过该仓自己的门;本簇 globs 清空仅留档。网页 agent 扩展已拆至独立仓 velaros-extension(2026-07-25)。",
-      "futureRepo": "velaros-browser（已建仓）",
+      "description": "已拆至 sibling 独立仓 VelarOS-Browser(2026-07-24 B2 单源硬切):browser-core/browser-tools/browser-composition/browser-runtime 四包只存在于该仓,本仓经 file: 协议消费。browser 代码改动去 /Users/mac/WebstormProjects/VelarOS-Browser,过该仓自己的门;本簇 globs 清空仅留档。网页 agent 扩展已拆至独立仓 VelarOS-Extension(2026-07-25)。",
+      "futureRepo": "VelarOS-Browser（已建仓）",
       "owner": "",
       "globs": []
     },
     "workbench": {
-      "description": "已拆至 sibling 独立仓 velaros-workbench：Workbench IDE 产品源码只存在于该仓；Desktop 不再消费其包，只自持聊天页轻量项目侧栏。",
-      "futureRepo": "velaros-workbench（已建仓）",
+      "description": "已拆至 sibling 独立仓 VelarOS-Workbench：Workbench IDE 产品源码只存在于该仓；Desktop 不再消费其包，只自持聊天页轻量项目侧栏。",
+      "futureRepo": "VelarOS-Workbench（已建仓）",
       "owner": "",
       "globs": []
     },
     "ui": {
-      "description": "已拆至 sibling 独立仓 velaros-ui(2026-07-24 U2 单源硬切):ui/conversation-ui 两包只存在于该仓,本仓经 file: 协议消费。组件库改动去 /Users/mac/WebstormProjects/velaros-ui,过该仓自己的门;本簇 globs 清空仅留档。组件图鉴(apps/desktop featureComponentLibrary)与 check:component-library 暂留 desktop 侧,读 sibling 源码。",
-      "futureRepo": "velaros-ui（已建仓）",
+      "description": "已拆至 sibling 独立仓 VelarOS-UI(2026-07-24 U2 单源硬切):ui/conversation-ui 两包只存在于该仓,本仓经 file: 协议消费。组件库改动去 /Users/mac/WebstormProjects/VelarOS-UI,过该仓自己的门;本簇 globs 清空仅留档。组件图鉴(apps/desktop featureComponentLibrary)与 check:component-library 暂留 desktop 侧,读 sibling 源码。",
+      "futureRepo": "VelarOS-UI（已建仓）",
       "owner": "",
       "globs": []
     },

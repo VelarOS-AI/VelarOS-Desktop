@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros/agent-runtime` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/agent-runtime`，下文
+> 包位置提醒：`@velaros/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
 > `packages/agent-runtime/**` 路径均指该仓内结构，本仓 `packages/` 下已不含其源码。
 
 - Main 宿主装配：`apps/desktop/src/main/agent/**`

@@ -23,7 +23,7 @@ const ForbiddenDesktopWorkbenchRoots = [
  * Workbench 拆仓后的硬边界。
  *
  * Desktop 不消费 Workbench 包，也不保留 Workbench 产品实现；项目空间只留下聊天页自有的
- * 轻量只读查看器和命令台。独立产品的内部边界由 velaros-workbench 仓自行检查。
+ * 轻量只读查看器和命令台。独立产品的内部边界由 VelarOS-Workbench 仓自行检查。
  */
 const workbenchProductBoundary = defineCheck({
   id: 'velaros/workbench-product-boundary',

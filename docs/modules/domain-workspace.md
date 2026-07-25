@@ -6,9 +6,9 @@
 - Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
 - 聊天页轻量项目面 backend：`apps/desktop/src/main/workspace/project/**`
 - Workspace kernel package：`packages/workspace/src/**`（`@velaros/workspace` 已迁出至 kernel 仓
-  `../velaros-kernel/packages/workspace`）
+  `../VelarOS-Kernel/packages/workspace`）
 - Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`（同随 `@velaros/agent-runtime` 迁出至
-  kernel 仓 `../velaros-kernel/packages/agent-runtime`）；main 侧装配壳 + code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
+  kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）；main 侧装配壳 + code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 
 ## 职责
 

@@ -59,8 +59,8 @@ Agent 和包级工具优先走正式 CLI 门面。旧的 Agent / dev-workbench �
 
 绝大多数 `packages/*/package.json` 里的脚本是固定生命周期；`@velaros/ui` 额外提供组件库开发入口：
 
-- `bun run --cwd ../velaros-ui/packages/ui dev`：启动独立网页版组件库（`@velaros/ui` 已随拆仓迁出至 ui 仓
-  `../velaros-ui/packages/ui`）；自动化验证可追加 `-- --no-open`。
+- `bun run --cwd ../VelarOS-UI/packages/ui dev`：启动独立网页版组件库（`@velaros/ui` 已随拆仓迁出至 ui 仓
+  `../VelarOS-UI/packages/ui`）；自动化验证可追加 `-- --no-open`。
 
 | 脚本         | 何时使用                       | 说明                                                       |
 | ------------ | ------------------------------ | ---------------------------------------------------------- |

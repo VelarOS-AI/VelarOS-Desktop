@@ -177,13 +177,13 @@
     SoloLoop 本地 `withSessionRuntimeContext` 已删。字节等价（sessionId runtimeContext 注入 + 原始
     modelRequestOptions 透传）已由构造级探针锁住。
   - **core dist 重建**：新增 `SubAgentUsage` / `SubAgentTaskResult.usage` / `SubAgentTaskRequest`… 等 core 类型后，
-    agent-runtime 从 dist 解析 core，须先 `bun run --cwd ../velaros-kernel/packages/core build` 再 typecheck agent-runtime
-    （`@velaros/core`、`@velaros/agent-runtime` 均已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`）。
+    agent-runtime 从 dist 解析 core，须先 `bun run --cwd ../VelarOS-Kernel/packages/core build` 再 typecheck agent-runtime
+    （`@velaros/core`、`@velaros/agent-runtime` 均已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`）。
   - effort **不进** resume identity/持久化（thin：非上下文形状定义项，resume 时按当次请求或 frontmatter 重解析）。
 - **B4 落地记（2026-07-24）**：
   - **单表家在 core**：`SubAgentTypeDescriptors` 落
     `@velaros/core` 的 `src/constants/subAgent.ts`（已迁出至 kernel 仓
-    `../velaros-kernel/packages/core/src/constants/subAgent.ts`；镜像 `SpaceDescriptor` 先例：声明式单源 + 查询函数
+    `../VelarOS-Kernel/packages/core/src/constants/subAgent.ts`；镜像 `SpaceDescriptor` 先例：声明式单源 + 查询函数
     `getSubAgentTypeDescriptor`；`Record<SubAgentTypeId, …>` 键保证 12 类型编译期齐全）。工具面两张
     Record（`SubAgentToolCategoriesByType` / `SubAgentToolNamesByType`）连同 agent-runtime 侧
     `SubAgentTypeToWorkerType` / `mapTeamWorkerRole` / `mapTeamWorkerRouteCategory` /
@@ -206,5 +206,5 @@
     叠加，单表 ≡ 旧三套映射逐字节，golden 快照取自改动前实现）+ RoleRouter 活路径/死路径/
     resolve 形状 30 项 + B1 dispatch 三探针复跑，全绿；typecheck node+web / lint / arch verify
     领地零新 error，`.arch-guard/baseline.json` 零改动。
-  - **坑**：core 常量改动后必须 `bun run --cwd ../velaros-kernel/packages/core build` 重建 dist，agent-runtime 才看得到
+  - **坑**：core 常量改动后必须 `bun run --cwd ../VelarOS-Kernel/packages/core build` 重建 dist，agent-runtime 才看得到
     新导出（B2 已记，B4 再次踩实）。

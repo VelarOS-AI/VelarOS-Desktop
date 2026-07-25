@@ -1,17 +1,17 @@
 # Memory 产品接入
 
-Memory 与 Knowledge 已从 Desktop 硬切到 sibling 仓 `../velaros-memory`：
+Memory 与 Knowledge 已从 Desktop 硬切到 sibling 仓 `../VelarOS-Memory`：
 
 - `@velaros/memory`：长期记忆树、治理、查询与迁移运行时。
 - `@velaros/knowledge`：工作区知识摄取、文本/向量检索与知识工具。
 - `@velaros/memory-adapter-kernel`：Memory 与 Kernel 三端口接线。
 
-产品规范、评审记录、测试和发布契约均以 `../velaros-memory` 为唯一事实来源：
+产品规范、评审记录、测试和发布契约均以 `../VelarOS-Memory` 为唯一事实来源：
 
-- [记忆树产品需求](../../velaros-memory/docs/memory-tree-product-requirements.md)
-- [记忆树产品架构](../../velaros-memory/docs/memory-tree-product-architecture.md)
-- [记忆树 v2 冻结规范](../../velaros-memory/docs/memory-tree-spec-freeze.md)
-- [Memory 仓说明](../../velaros-memory/README.md)
+- [记忆树产品需求](../../VelarOS-Memory/docs/memory-tree-product-requirements.md)
+- [记忆树产品架构](../../VelarOS-Memory/docs/memory-tree-product-architecture.md)
+- [记忆树 v2 冻结规范](../../VelarOS-Memory/docs/memory-tree-spec-freeze.md)
+- [Memory 仓说明](../../VelarOS-Memory/README.md)
 
 Desktop 只保留宿主 façade、数据库/路径/HTTP/provider 注入以及
 `mountMemoryAdapter` 组合接线。Desktop 不再拥有 Memory/Knowledge 产品实现、DDL

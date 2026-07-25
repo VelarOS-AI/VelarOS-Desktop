@@ -84,7 +84,7 @@ const memoryProductBoundary = defineCheck({
     const section = report.section('Memory product boundary')
 
     // 棘轮 2：记忆包 host 无关，且不反向依赖 kernel 与适配器。
-    scanPackage(context, section, '../velaros-memory/packages/memory', [
+    scanPackage(context, section, '../VelarOS-Memory/packages/memory', [
       {
         pattern: ForbiddenHostImportPattern,
         message:
@@ -105,7 +105,7 @@ const memoryProductBoundary = defineCheck({
       },
     ])
 
-    scanPackage(context, section, '../velaros-memory/packages/knowledge', [
+    scanPackage(context, section, '../VelarOS-Memory/packages/knowledge', [
       {
         pattern: ForbiddenHostImportPattern,
         message: '@velaros/knowledge 必须保持宿主无关。',
@@ -125,7 +125,7 @@ const memoryProductBoundary = defineCheck({
     ])
 
     // 棘轮 3：适配器本体 host 无关（Electron 空闲信号实现由宿主经端口注入）。
-    scanPackage(context, section, '../velaros-memory/packages/memory-adapter-kernel', [
+    scanPackage(context, section, '../VelarOS-Memory/packages/memory-adapter-kernel', [
       {
         pattern: ForbiddenHostImportPattern,
         message:

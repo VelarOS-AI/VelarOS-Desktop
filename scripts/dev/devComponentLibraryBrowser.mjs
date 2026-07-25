@@ -58,9 +58,9 @@ const server = await createServer({
     fs: {
       allow: [
         resolve('.'),
-        resolve('../velaros-kernel'),
-        resolve('../velaros-ui'),
-        resolve('../velaros-browser'),
+        resolve('../VelarOS-Kernel'),
+        resolve('../VelarOS-UI'),
+        resolve('../VelarOS-Browser'),
       ],
     },
   },

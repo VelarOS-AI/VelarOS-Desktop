@@ -5,7 +5,7 @@
 ## 1. 八条宽容铁律(工具参数设计的强制约定)
 
 模型调工具失败的最大来源不是模型,而是苛刻的 schema。以下八条来自真机实证,已代码化为 `@velaros/core` 的
-`src/utils/ForgivingSchema.ts`(该包已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/core/src/utils/ForgivingSchema.ts`;
+`src/utils/ForgivingSchema.ts`(该包已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts`;
 7 原语 + 8 语义锁测试),**新工具一律用这套原语拼参数,不要手写硬拒**:
 
 1. **引用集合参数 miss 要回带有效项清单 + 可引用句柄**(1-based 序号;`buildValidItemsHint`)。别让模型瞎猜 id。
@@ -23,9 +23,9 @@
 
 以下每一处都曾双份/多份维护并**实际发生过漂移 bug**(一边修了 bug 另一边没修)。权威定义已收敛,文件内有警示注释;想复制前先看这张表:
 
-> 包位置提醒：下表 `packages/browser-tools/**` 已随拆仓迁出至 browser 仓 `../velaros-browser/packages/browser-tools`；
+> 包位置提醒：下表 `packages/browser-tools/**` 已随拆仓迁出至 browser 仓 `../VelarOS-Browser/packages/browser-tools`；
 > `packages/system-tools/**`、`packages/core/**`、`packages/agent-runtime/**` 已迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`。
+> `../VelarOS-Kernel/packages/<pkg>`。
 
 | 契约/逻辑 | 唯一权威 | 曾经的漂移 |
 |---|---|---|
@@ -49,7 +49,7 @@
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
 - **schema 完整性检查**:原 `bun run check` 链内的 `check:schemas`(`tools/agent-lab/check-schemas.mjs`)已随
   拆仓单源硬切整链退役(2026-07-24 B2)——对应包级工具 bundle 构建校验/零参数退化拦截/browser 工具模型面哈希基线
-  现分别归 kernel 仓 `velaros-kernel` 与 browser 仓 `velaros-browser` 各自门禁自持,本仓 `check` 链不再包含该步骤。
+  现分别归 kernel 仓 `VelarOS-Kernel` 与 browser 仓 `VelarOS-Browser` 各自门禁自持,本仓 `check` 链不再包含该步骤。
 - 质量策略:重要规则内置为 check(如 `check:schemas`/架构守卫)或 agent-lab 场景;`tests/` 层按维护者决定不再维护、不要新增。
 
 ## 4. 否决判决存档(别再捡起来)
@@ -66,8 +66,8 @@
 
 - `z.toJSONSchema` 遇到带 transform 的 schema 必须传 `{ io: 'input' }`,否则抛错并让工具**静默退化成零参数兜底**(模型看到没有参数的工具)。
 - `export type { X } from '...'` **不把名字带进本地作用域**;本文件还要用的,import 和 export 分开写。
-- `@velaros/core`（已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/core`）源码改完必须
-  `cd ../velaros-kernel/packages/core && bun run build`——`file:` 桥消费 dist,陈旧 dist 会让测试用旧代码。
+- `@velaros/core`（已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core`）源码改完必须
+  `cd ../VelarOS-Kernel/packages/core && bun run build`——`file:` 桥消费 dist,陈旧 dist 会让测试用旧代码。
 - 并行开发的另一实例(codex)会把 WIP **暂存进 git index**:提交前必查 `git diff --cached --name-only`,pre-commit 钩子还会整文件重暂存,共改文件用 hunk 级过滤 + `--no-verify`。
 - renderer 的 HMR 会杀 hook 桥:headless 电池跑一半 fired=0 多半是并行实例在编辑 renderer,不是产品 bug。
 - 子 agent 的系统提示词**不进会话归档**(worker-thread-details 只存生命周期);断言提示词内容一律走段渲染层单测,别跟异步归档赛跑。

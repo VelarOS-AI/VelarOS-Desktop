@@ -28,16 +28,16 @@
       "@styles/*": ["./apps/desktop/src/renderer/src/styles/*"],
       "@/*": ["./apps/desktop/src/renderer/src/*"],
       "@shared/*": ["./apps/desktop/src/shared/*"],
-      // ui 簇(velaros-ui)与 browser 簇(velaros-browser)已于 2026-07-24 U2/B2 拆至 sibling 仓,
+      // ui 簇(VelarOS-UI)与 browser 簇(VelarOS-Browser)已于 2026-07-24 U2/B2 拆至 sibling 仓,
       // 与 kernel 簇同判:经 file: 安装走 node_modules dist+types 解析,不再映射 src。
-      // kernel 簇(2026-07-24 K2 拆至 sibling 仓 velaros-kernel)经 file: 安装走 node_modules
+      // kernel 簇(2026-07-24 K2 拆至 sibling 仓 VelarOS-Kernel)经 file: 安装走 node_modules
       // dist+types 解析,不再映射 src。@velaros/core 全量钉到本仓 node_modules 单实例:
       // ①补 kernel 仓 exports 面缺口(./types/* 与 ./appResourceRuntime);②U2/B2 后 sibling 仓
-      // (velaros-ui/velaros-browser)的 dist d.ts 经 realpath 会把 @velaros/core 解析进各自
+      // (VelarOS-UI/VelarOS-Browser)的 dist d.ts 经 realpath 会把 @velaros/core 解析进各自
       // .bun store 快照,品牌类型(unique symbol)identity 分裂炸 typecheck,paths 全局钉单源。
       "@velaros/core": ["./node_modules/@velaros/core/dist/index.d.ts"],
       "@velaros/core/*": ["./node_modules/@velaros/core/dist/*"],
-      // velaros-ui 仓 conversation-ui 只导出 10 个 barrel 子路径,desktop 尚有深路径消费
+      // VelarOS-UI 仓 conversation-ui 只导出 10 个 barrel 子路径,desktop 尚有深路径消费
       // (markdown/tool-render/html-preview 内部件)——K2 同款 exports 面缺口垫片直捅 dist,
       // ui 仓补 exports(或 desktop 收敛到 barrel)后删。运行时由 vite 别名指 sibling src 兜底。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],

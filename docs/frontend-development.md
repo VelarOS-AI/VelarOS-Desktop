@@ -1,6 +1,6 @@
 # 前端开发规范（速查）
 
-> **范围**：`apps/desktop/src/renderer/**`、`@velaros/ui`（已随拆仓迁出至 ui 仓 `../velaros-ui/packages/ui`），
+> **范围**：`apps/desktop/src/renderer/**`、`@velaros/ui`（已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`），
 > 以及 renderer 对 `apps/desktop/src/shared/**` 的消费方式。
 > **硬性细则**：[renderer-rules.md](./renderer-rules.md)。**模块地图**：[modules/renderer.md](./modules/renderer.md)。
 
@@ -23,7 +23,7 @@
 | `bun run scripts:run dev:vite-main`             | 兼容回退：使用原始 Electron Vite main/preload 构建链路                                                                                                                                                        |
 | `bun run scripts:run dev:main-build`            | 只跑 fast main/preload 构建，用于测速或验证产物                                                                                                                                                               |
 | `bun run scripts:run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
-| `bun run --cwd ../velaros-ui/packages/ui dev`   | 仅拉起组件库用的 renderer dev server（默认 `http://127.0.0.1:5201/#/component-library`），不启动 Electron 主窗口；`@velaros/ui` 已随拆仓迁出至 ui 仓 `../velaros-ui/packages/ui`                              |
+| `bun run --cwd ../VelarOS-UI/packages/ui dev`   | 仅拉起组件库用的 renderer dev server（默认 `http://127.0.0.1:5201/#/component-library`），不启动 Electron 主窗口；`@velaros/ui` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`                              |
 | `bun run scripts:run typecheck:web`             | Renderer + `@velaros/ui` + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
 | `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings/component-library 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`） |
 

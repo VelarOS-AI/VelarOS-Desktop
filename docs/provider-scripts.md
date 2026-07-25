@@ -2,7 +2,7 @@
 
 VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json` 注入自定义模型 provider 脚本。这套机制走
 `packages/model-runtime/src/ProviderScriptRegistry.ts`（`@velaros/model-runtime` 已随拆仓迁出至 kernel 仓
-`../velaros-kernel/packages/model-runtime`）。
+`../VelarOS-Kernel/packages/model-runtime`）。
 
 ## 加载位置与顺序
 

@@ -26,7 +26,7 @@ const AUDIENCE_LABELS = {
 // office-tools、computer-tools、computer-runtime、cli、kernel-protocol、browser-runtime、
 // browser-core、browser-tools、browser-composition、ui、conversation-ui、memory、knowledge、
 // memory-adapter-kernel）已随拆仓单源硬切迁出至 sibling 仓
-// velaros-kernel / velaros-browser / velaros-ui / velaros-memory（package.json 的 file: 依赖 + overrides
+// VelarOS-Kernel / VelarOS-Browser / VelarOS-UI / VelarOS-Memory（package.json 的 file: 依赖 + overrides
 // 可查实际映射）。本仓 packages/ 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
 // 不会再枚举到它们，故此处不再登记对应角色说明——登记了也是死条目。
 const PACKAGE_ROLE_HINTS = {
@@ -229,7 +229,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
     summary:
-      '运行 1.0 发布门禁：组件 API、工具 schema、全仓类型、当前差异架构和 diff 空白检查（workspace preflight 已随 kernel 簇拆至 velaros-kernel 仓）。',
+      '运行 1.0 发布门禁：组件 API、工具 schema、全仓类型、当前差异架构和 diff 空白检查（workspace preflight 已随 kernel 簇拆至 VelarOS-Kernel 仓）。',
   },
   'check:component-library': {
     category: CATEGORY_LABELS.componentLibrary,

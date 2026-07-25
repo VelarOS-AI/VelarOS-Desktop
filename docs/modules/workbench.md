@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- Workbench 产品：sibling 仓 `../velaros-workbench/**`
+- Workbench 产品：sibling 仓 `../VelarOS-Workbench/**`
 - Desktop 项目侧栏 backend：`apps/desktop/src/main/workspace/project/**`
 - Desktop IPC：`apps/desktop/src/main/workspace/Ipc.ts`
 - Desktop renderer：`apps/desktop/src/renderer/src/features/codeViewer/**` 与聊天页项目 surface
@@ -28,7 +28,7 @@ Desktop 不包含 Workbench 产品或 IDE 页面。聊天页只保留轻量项�
 ## Workbench 职责
 
 保存、变更、重命名、格式化、补全、交互终端、Git IDE 面板、本地历史查看、语法下载和编辑器
-命令桥只存在于 `../velaros-workbench`。Workbench 独立构建、测试、打包和发行；Desktop 不 import
+命令桥只存在于 `../VelarOS-Workbench`。Workbench 独立构建、测试、打包和发行；Desktop 不 import
 `@velaros/workbench`。
 
 ## 入口文件

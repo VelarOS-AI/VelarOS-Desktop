@@ -29,23 +29,23 @@
 
 | 仓                                              | 主包                                       | 内容(全部来自现 monorepo 平移,非重写)                                                                                                                                                                                            |
 | ----------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **velaros-kernel**                              | `@velaros/kernel`                          | agent 循环 + `KernelSessionController`(admit/wake/steer/answer/approve/cancel)+ 上下文治理全 27 文件 + `kernel-protocol` + `kernel-data` + `kernel-host`/serve + `memory`(记忆树本体)+ `model-runtime` + `core` + **mod-loader** |
-| **velaros-browser**                             | `@velaros/browser-core` + `browser-tools`  | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发                                                                                   |
-| **velaros-workbench**                           | `@velaros/workbench`                       | 已独立建仓的 IDE 产品；源码位于 `../velaros-workbench`                                                                                                                                                                           |
-| **velaros-ui**（2026-07-24 用户裁决升格独立仓） | `@velaros/ui` + `@velaros/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法                                                                                                                      |
+| **VelarOS-Kernel**                              | `@velaros/kernel`                          | agent 循环 + `KernelSessionController`(admit/wake/steer/answer/approve/cancel)+ 上下文治理全 27 文件 + `kernel-protocol` + `kernel-data` + `kernel-host`/serve + `memory`(记忆树本体)+ `model-runtime` + `core` + **mod-loader** |
+| **VelarOS-Browser**                             | `@velaros/browser-core` + `browser-tools`  | CDP 半壁(BrowserPageDriver/CdpBrowserPageDriver/ScriptBuilder/双 launcher)+ 新装配体 `CdpBrowserRuntime` + 浏览器工具族;以"能力包 mod"形态分发                                                                                   |
+| **VelarOS-Workbench**                           | `@velaros/workbench`                       | 已独立建仓的 IDE 产品；源码位于 `../VelarOS-Workbench`                                                                                                                                                                           |
+| **VelarOS-UI**（2026-07-24 用户裁决升格独立仓） | `@velaros/ui` + `@velaros/conversation-ui` | 统一可组合组件库(设计令牌/基础件/product 组件)+ 聊天渲染门面;组件图鉴基建随仓;形态封闭纪律(§12.9)是本仓宪法                                                                                                                      |
 | **velaros-desktop**                             | (根仓残余)                                 | Electron 参考产品:renderer 壳 + main 宿主(窗口/托盘/safeStorage/updater/pet/onboarding)+ webview 内嵌浏览引擎(Electron 专属 capability)                                                                                          |
 
 `@velaros/kernel` 即现 `packages/agent-runtime`(215 文件、零 Electron import)**改名**,不是从零抽取——
 它自带 `packages/agent-runtime/src/kernel/` 的 controller 契约,活是配数据面+协议外壳+宿主减薄。
 
-**velaros-extension 浏览器插件单开一仓**(用户裁决 2026-07-25):现 `extensions/**` 的网页 agent
+**VelarOS-Extension 浏览器插件单开一仓**(用户裁决 2026-07-25):现 `extensions/**` 的网页 agent
 扩展升格独立项目,**与内核绑定成为一个整体**(kernel-bound:消费官方执行层 wire,不自带第二真相);
 产品定位=**注入日常(system)工作区 + project 空间的轻量写码编辑子集**。宿主×空间按需注入矩阵
 与「注入轴必须保持开放可拓展」铁律见 kernel-contract.md(desktop=全三+未来自定义;workbench=
 增强 project+可能的 browser 简化版;extension=system+轻量 coding)——空间是可分发能力包,同一
 空间可按能力位裁剪成子集注入不同宿主,任何宿主不得烧死封闭枚举。
 
-**velaros-memory 已确认终局独立仓**(用户裁决 2026-07-24:"能独立的尽量都独立")。当前**同仓孵化**、
+**VelarOS-Memory 已确认终局独立仓**(用户裁决 2026-07-24:"能独立的尽量都独立")。当前**同仓孵化**、
 随 kernel 发行;拆仓前置=**记忆树重构 landing**(次序铁律不变:在有 P0 的地基上不拆第二栋楼)——
 边界已就绪(DDL 入包 ✅/adapter 包 ✅/三棘轮 ✅),重构落地即拆。knowledge(LanceDB/embedding 重依赖)
 从 memory 劈出去做可下载能力包 `packages/knowledge/`,不进最小 kernel 分发。
@@ -65,13 +65,13 @@ kernel 拆在其后,因为它压着"会话权威搬迁"这根全局长杆(见第
 
 ```
 apps/desktop/            ← 现 src/(main+renderer+preload)+ browser-runtime 的 Electron 半壁
-../velaros-workbench/    ← 已硬切的独立 Workbench 应用、产品包与发行线
+../VelarOS-Workbench/    ← 已硬切的独立 Workbench 应用、产品包与发行线
 packages/kernel/         ← agent-runtime 逐步改名 @velaros/kernel
 packages/kernel-protocol/  ← 新建:ipc 293 频道目录 + hooks /v1 + web 桥协商三面收敛
 packages/kernel-data/    ← 新建:storage host 无关部分 + 数据根 resolver/lockfile/schema 版本门
 packages/kernel-host/    ← cli serve 拼装层(hooks HTTP server 搬入)
-../velaros-memory/packages/memory/     ← 长期记忆、DDL 与治理单源
-../velaros-memory/packages/knowledge/  ← 工作区知识与向量检索
+../VelarOS-Memory/packages/memory/     ← 长期记忆、DDL 与治理单源
+../VelarOS-Memory/packages/knowledge/  ← 工作区知识与向量检索
 packages/browser-core/   ← browser-runtime host 无关半壁 + CdpBrowserRuntime
 packages/browser-tools/
 packages/model-runtime/  packages/core/  packages/ui/  …
@@ -110,7 +110,7 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 
 拆仓不是排期到点,是**触发条件全满足才拆**。触发条件是防线:任何"先拆了再补"都会把双仓漂移变成常态。
 
-### T1 拆 velaros-browser
+### T1 拆 VelarOS-Browser
 
 触发条件(全部满足):
 
@@ -123,7 +123,7 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 
 完成标准:Desktop 一个完整发布周期内以发布版(registry 或钉版本 tarball)消费浏览器包,friction 门绿。
 
-### T2 拆 velaros-kernel
+### T2 拆 VelarOS-Kernel
 
 触发条件(**会话权威墙倒掉**是长杆):
 
@@ -140,7 +140,7 @@ packages/model-runtime/  packages/core/  packages/ui/  …
 
 完成标准:干净机器(无 Electron)`npm i @velaros/kernel && velaros serve` 完成一次带工具调用的会话并落盘可恢复。
 
-### T3 拆 velaros-workbench
+### T3 拆 VelarOS-Workbench
 
 沿 [workbench-product-architecture.md](workbench-product-architecture.md) 的 **Phase 4 分仓完成标准**判定:
 产品源码零 `apps/desktop/src/main/**`·Desktop store·裸 IPC import;arch-guard 收紧到只剩 `kernel-protocol` + LSP 子协议;
@@ -151,7 +151,7 @@ workbench 一个周期。
 
 T1-T3 全完成后,根仓即 desktop 仓,无触发条件,改名收尾。
 
-### velaros-memory(禁拆条件)
+### VelarOS-Memory(禁拆条件)
 
 **记忆树重构 landing + DDL 收回包内之前,禁止拆 memory 仓。** 现行 DDL(`MemoryTreeSchema.ts` /
 `Migration001Initial.ts` 的 snapshots 表/单库/零加密)是判了死刑的旧模型;第六轮修订模型(TreeDiff 链权威/
@@ -201,7 +201,7 @@ T1-T3 全完成后,根仓即 desktop 仓,无触发条件,改名收尾。
 3. **滑动窗口**:kernel N 支持 pack N±1,**窗外拒载**给升级指引。同 major 内 kernel-protocol 只增不改;
    老包配新 kernel 必须能跑(协商降能力);新包配老 kernel 必须拒载。不可变的是 `BrowserPageDriver` 契约与
    `BrowserToolContext.browser`(`@velaros/browser-tools` 的 `src/Types.ts`——该包已随拆仓迁出至 browser 仓
-   `../velaros-browser/packages/browser-tools/src/Types.ts`,是该契约的唯一权威定义)——改它们 = protocol major。
+   `../VelarOS-Browser/packages/browser-tools/src/Types.ts`,是该契约的唯一权威定义)——改它们 = protocol major。
 
 **登录态两界永不互通是物理不是 bug。** Electron `persist:velaros-browser` partition 与 CDP profile 是两套独立加密
 存储,用户在 Desktop 登录的站点在 headless 浏览器包里就是未登录。任何"桥接"尝试都是死路,这是产品事实写进文档。
@@ -244,7 +244,7 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
   DDL 收回包内(自迁移通道)。让第一份实现天生长在产品边界内,而不是先在 Desktop 里长歪再搬家。
 - **Step2 serve 壳 + CLI**:嵌入式库装进自带迷你 host,`velaros-memory serve --mcp`。
 - **Step3 pi 扩展 + MCP 投影 + npm 公开发布**:**外部消费者出现即拆仓**。web 桥官网模型的 `save_memory` 已是
-  第一个外部大脑消费实证;第二个非 Velar 消费者出现 = 独立生命周期 + 独立营销 + 拆 `velaros-memory` 仓的触发点。
+  第一个外部大脑消费实证;第二个非 Velar 消费者出现 = 独立生命周期 + 独立营销 + 拆 `VelarOS-Memory` 仓的触发点。
 
 ---
 
@@ -256,7 +256,7 @@ rename + 热激活),下沉进 kernel mod-loader 后**补三样**:Ed25519 签名(
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | **WS1 协议 + 执行层转正**(基建簇) | 新建 kernel-protocol;从 agent-runtime 抽执行微核九件套成执行层公开 API;ApprovalPort 落地并全仓消灭 `ctx.execution!` 断言;拔两颗库化毒丸;契约租约动词从 ExternalAgentBridgeService 泛化 | 极高——web 桥今天就绕开会话层活着,抽取不动聊天链路                                                                                                                                        | 执行层信封 schema + 租约动词一旦 web 桥切换消费即冻结(v1)                                         |
 | **WS2 会话权威搬迁**(会话簇)      | SessionManager 立在核旁,renderer 降级 RPC 客户端,ChatSendRequest 增量意图化,send_task 回旋镖拆除;治理产物统一为带类型会话 entry                                                        | 中——**最危险的一条**,renderer/SessionManager 双写是数据损坏窗口;**必须影子双跑、diff 一致才切写**,chaos 电池(4 次 mid-tool-call 中止 0 brick)每步必过。**由最强实例单独持有,别拆给两人** | 会话层动词(admit/steer/wake/answer/approve/cancel + subscribe)先冻,entry 类型集开放追加不开放修改 |
-| **WS3 memory-tree 落地**(记忆簇，已完成 S0–S8 并拆仓) | `../velaros-memory` 内由 Memory / Knowledge / Adapter 三包承载；Desktop 只走公开包与宿主注入 | **最高**——产品实现与门禁已独立 | 三端口与数据红线保持冻结 |
+| **WS3 memory-tree 落地**(记忆簇，已完成 S0–S8 并拆仓) | `../VelarOS-Memory` 内由 Memory / Knowledge / Adapter 三包承载；Desktop 只走公开包与宿主注入 | **最高**——产品实现与门禁已独立 | 三端口与数据红线保持冻结 |
 | **WS4 治理模块化**(治理簇)        | 压缩 / ContextAttentionRouter / turn-context 五源 / MemoryTurnRecallCoordinator 从必装内脏改为 host 装配件;CompactionEntry 数据契约进协议包                                            | 中高——**滞后 WS1 约一个契约周期启动**(要协议包出 v0 才能挂数据契约)                                                                                                                      | 治理 entry 数据形状冻结,实现自由                                                                  |
 
 **校准常数原样搬,禁止顺手重估**:治理窗口 `min(模型窗口, 200K)`、handoff 阈值 35(两簇实测校准,原 70 是拍的)、

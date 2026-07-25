@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros/agent-runtime` 已随拆仓迁出至 kernel 仓 `../velaros-kernel/packages/agent-runtime`，下文
+> 包位置提醒：`@velaros/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
 > `packages/agent-runtime/**` 路径均指该仓内结构。
 
 - Execution service / runtime / event bus（执行三件套本体，已入包）：`packages/agent-runtime/src/kernel/execution/**`（`ExecutionService.ts`、`SoloExecutionService.ts`、`ManagedExecutionRunner.ts`、`ExecutionEventBus.ts`）

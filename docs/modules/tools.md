@@ -3,9 +3,9 @@
 ## 模块范围
 
 > 包位置提醒：`@velaros/agent-runtime`、`@velaros/system-tools`、`@velaros/office-tools`、`@velaros/core` 已随拆仓
-> 迁出至 kernel 仓 `../velaros-kernel/packages/<pkg>`；`@velaros/browser-tools` 已迁出至 browser 仓
-> `../velaros-browser/packages/browser-tools`；Memory / Knowledge 工具位于
-> `../velaros-memory/packages/{memory,knowledge}`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
+> 迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；`@velaros/browser-tools` 已迁出至 browser 仓
+> `../VelarOS-Browser/packages/browser-tools`；Memory / Knowledge 工具位于
+> `../VelarOS-Memory/packages/{memory,knowledge}`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
 
 - Main 注册与装配壳：`apps/desktop/src/main/tools/**`（collections 为装配壳 + 宿主专属工具）
 - Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent-runtime/src/tool-library/**`
@@ -13,8 +13,8 @@
 - Browser 工具：`packages/browser-tools/src/**`
 - Workspace 工具实体：`packages/agent-runtime/src/tool-library/workspace/**`（壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
 - System 工具：`packages/system-tools/src/**`
-- Memory 工具：`../velaros-memory/packages/memory/src/tools/memory/**`
-- Knowledge 工具：`../velaros-memory/packages/knowledge/src/tools/knowledge/**`
+- Memory 工具：`../VelarOS-Memory/packages/memory/src/tools/memory/**`
+- Knowledge 工具：`../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**`
 - Office 工具：`packages/office-tools/src/**`
 
 ## 职责
@@ -46,8 +46,8 @@
 | browser                                 | `packages/browser-tools/src/Collection.ts`   |
 | workspace inspect/edit/execute/refactor | `apps/desktop/src/main/tools/collections/workspace/Collection.ts` |
 | system-control                          | `packages/system-tools/src/Collection.ts`    |
-| memory / recall                         | `../velaros-memory/packages/memory/src/tools/memory/**` |
-| knowledge                               | `../velaros-memory/packages/knowledge/src/tools/knowledge/**` |
+| memory / recall                         | `../VelarOS-Memory/packages/memory/src/tools/memory/**` |
+| knowledge                               | `../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**` |
 | office                                  | `packages/office-tools/src/index.ts`         |
 
 ## 统一配置源头

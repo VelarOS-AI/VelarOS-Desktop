@@ -1,7 +1,7 @@
 # Prompt Architecture
 
 > 包位置提醒：本文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
-> `../velaros-kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
 
 VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packages/agent-runtime/src/agent/PromptState.ts` 共同装配，main 侧只负责把当前宿主上下文传入 agent runtime。
 

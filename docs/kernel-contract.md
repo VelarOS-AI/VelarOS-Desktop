@@ -89,12 +89,12 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
 2. **工具派发三件套 + 单信封 + ForgivingSchema**：ToolRegistry（注册 / 签名 / schema 描述）+
    ToolExecutor（enqueue / collectAll / 并发解析）+ ToolExecutionPolicy + 工具结果**单信封** +
    ForgivingSchema 七原语（`@velaros/core` 的 `src/utils/ForgivingSchema.ts`，已迁出至 kernel 仓
-   `../velaros-kernel/packages/core/src/utils/ForgivingSchema.ts` 平移）。这是唯一被**两个面
+   `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts` 平移）。这是唯一被**两个面
    共同消费**的器官，web 桥实证它单独成立。
 3. **事件流**：统一 `AgentSessionEvent` 订阅（pi subscribe 模型），所有前端都是事件客户端。
 4. **六动词**：`KernelSessionController` 的 admit / wake / steer / answer / approve / cancel
    （`@velaros/agent-runtime` 的 `src/kernel/controller.ts`，已迁出至 kernel 仓
-   `../velaros-kernel/packages/agent-runtime/src/kernel/controller.ts`，现有 88 行接口，已经干净，直接当会话层骨架）。
+   `../VelarOS-Kernel/packages/agent-runtime/src/kernel/controller.ts`，现有 88 行接口，已经干净，直接当会话层骨架）。
 5. **约 15 个钩子派发点**（拦截 seam，见 §6）：派发点在 Ring 0（否则权限门可被旁路），
    扩展的**加载器 / 发现 / 热重载**在 Ring 1。
 6. **ApprovalPort**（默认 deny）+ 破坏性工具决定检查（见 §5）。
@@ -151,7 +151,7 @@ ApprovalPort / 契约租约 / per-host 目录投影 / schema 锁——没有第�
 **Workbench 独立 IDE 化（2026-07-25 用户裁决）**：desktop **不再保留 workbench 工作台页面**
 （/workbench 平级页整体摘除；聊天页内嵌编辑器按聊天页组成部分另论）；workbench 自建
 **起手页**（VS Code / IDEA 式欢迎页：新建项目 / 打开项目 / 最近项目），以 sibling 仓
-`../velaros-workbench/apps/workbench` 独立应用为主体**做成真正的 IDE 产品**。desktop 侧
+`../VelarOS-Workbench/apps/workbench` 独立应用为主体**做成真正的 IDE 产品**。desktop 侧
 依赖 workbench 页面的链路（hook workbench 窗口先行 / 侧边栏入口 / 定时任务投递面）随摘除
 逐一改判去向（迁独立 app 或退役），摘除前先做依赖侦察。
 
@@ -280,7 +280,7 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 
 - **机制（Ring 0，不可旁路）**：工具定义声明 `riskClass`；**destructive 工具无已解析 approval
   decision 即拒绝执行**。ApprovalPort **已落地**（2026-07-23，`@velaros/core` 的 `src/tool-contract/approval.ts`，
-  已迁出至 kernel 仓 `../velaros-kernel/packages/core/src/tool-contract/approval.ts`）：
+  已迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/tool-contract/approval.ts`）：
   两动词 `awaitConfirmationDecision(message, abortSignal?, options) → ApprovalDecision` +
   终止型 `awaitConfirmation(…) → void`（拒绝抛 PERMISSION）；风险分类复用
   `ToolConfirmationDecisionOptions`（approvalRisk / riskScope / requireManualApproval），未造平行
@@ -296,7 +296,7 @@ kernel 只有**一套 API**，组织为严格分层的栈，**不是两个并列
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
 **现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros/workspace`
-（已迁出至 kernel 仓 `../velaros-kernel/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
+（已迁出至 kernel 仓 `../VelarOS-Kernel/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
 AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
 上线即摩擦电池全红。
@@ -597,7 +597,7 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - **WS2 会话权威搬迁**（会话簇，**最危险，最强实例单独持有**）：SessionManager 立在核旁，renderer
   降级 RPC 客户端，`ChatSendRequest` 增量意图化，回旋镖拆除。**影子双跑 diff 一致才切写** + chaos
   电池每步必过（孤儿自愈等价物必须先在新权威侧长出）。
-- **WS3 memory-tree 落地**（已完成并迁至 `../velaros-memory`）：`@velaros/memory` 完成 S0–S8，
+- **WS3 memory-tree 落地**（已完成并迁至 `../VelarOS-Memory`）：`@velaros/memory` 完成 S0–S8，
   `@velaros/knowledge` 独立承载工作区知识，`@velaros/memory-adapter-kernel` 是唯一三端口接线；Desktop
   不再拥有产品源码、DDL 单源、CLI 或探针。
 - **WS4 治理模块化**（治理簇，**滞后 WS1 约一个契约周期**）：压缩 / ContextAttentionRouter /

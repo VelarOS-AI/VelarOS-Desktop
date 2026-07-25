@@ -31,7 +31,7 @@
     "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/ipc"
   },
   "dependencies": {
-    "@velaros/core": "file:../../../velaros-kernel/packages/core"
+    "@velaros/core": "file:../../../VelarOS-Kernel/packages/core"
   },
   "devDependencies": {
     "@types/node": "^22.19.17",

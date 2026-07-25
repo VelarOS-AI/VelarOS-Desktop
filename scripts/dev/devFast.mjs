@@ -24,23 +24,23 @@ const require = createRequire(import.meta.url)
 // esbuild 不再有兜底解析，main 进程可达的独立包必须全部列在这里
 // (否则 packages:'external' 会把 ESM dist 外部化,CJS main 运行时 require 直接炸)。
 const WorkspaceAliases = {
-  '@velaros/agent-runtime': '../velaros-kernel/packages/agent-runtime/src',
-  '@velaros/browser-core': '../velaros-browser/packages/browser-core/src',
-  '@velaros/browser-tools': '../velaros-browser/packages/browser-tools/src',
-  '@velaros/browser-runtime': '../velaros-browser/packages/browser-runtime/src',
-  '@velaros/computer-runtime': '../velaros-kernel/packages/computer-runtime/src',
-  '@velaros/computer-tools': '../velaros-kernel/packages/computer-tools/src',
-  '@velaros/core': '../velaros-kernel/packages/core/src',
+  '@velaros/agent-runtime': '../VelarOS-Kernel/packages/agent-runtime/src',
+  '@velaros/browser-core': '../VelarOS-Browser/packages/browser-core/src',
+  '@velaros/browser-tools': '../VelarOS-Browser/packages/browser-tools/src',
+  '@velaros/browser-runtime': '../VelarOS-Browser/packages/browser-runtime/src',
+  '@velaros/computer-runtime': '../VelarOS-Kernel/packages/computer-runtime/src',
+  '@velaros/computer-tools': '../VelarOS-Kernel/packages/computer-tools/src',
+  '@velaros/core': '../VelarOS-Kernel/packages/core/src',
   '@velaros/ipc': './packages/ipc/src',
-  '@velaros/kernel-protocol': '../velaros-kernel/packages/kernel-protocol/src',
-  '@velaros/knowledge': '../velaros-memory/packages/knowledge/src',
-  '@velaros/model-runtime': '../velaros-kernel/packages/model-runtime/src',
-  '@velaros/memory': '../velaros-memory/packages/memory/src',
+  '@velaros/kernel-protocol': '../VelarOS-Kernel/packages/kernel-protocol/src',
+  '@velaros/knowledge': '../VelarOS-Memory/packages/knowledge/src',
+  '@velaros/model-runtime': '../VelarOS-Kernel/packages/model-runtime/src',
+  '@velaros/memory': '../VelarOS-Memory/packages/memory/src',
   '@velaros/memory-adapter-kernel':
-    '../velaros-memory/packages/memory-adapter-kernel/src',
-  '@velaros/office-tools': '../velaros-kernel/packages/office-tools/src',
-  '@velaros/system-tools': '../velaros-kernel/packages/system-tools/src',
-  '@velaros/workspace': '../velaros-kernel/packages/workspace/src',
+    '../VelarOS-Memory/packages/memory-adapter-kernel/src',
+  '@velaros/office-tools': '../VelarOS-Kernel/packages/office-tools/src',
+  '@velaros/system-tools': '../VelarOS-Kernel/packages/system-tools/src',
+  '@velaros/workspace': '../VelarOS-Kernel/packages/workspace/src',
   '@shared': './apps/desktop/src/shared',
 }
 

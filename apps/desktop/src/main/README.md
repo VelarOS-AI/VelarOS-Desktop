@@ -28,7 +28,7 @@
 - `execution/`：execution runtime、solo execution 入口、事件总线和 execution service。
 - `workspace/`：workspace root/domain/storage/workbench。
 - `system/`：系统 domain、system service、system IPC、system storage。`system/storage/commands/ProcessRunner.ts` 是 workspace/system 命令共享的 spawn、输出缓冲、完整日志、超时和后台 pid 解析核心；后台任务由 `system/storage/commands/BackgroundTasks.ts` 持久化，并通过 `system/storage/process/ProcessIdentity.ts` 按 pid + 启动时间校验真实进程。
-- `memory/`、`knowledge/`：main façade 和 runtime provider 注入；核心实现分别位于 sibling `../velaros-memory/packages/{memory,knowledge}`。
+- `memory/`、`knowledge/`：main façade 和 runtime provider 注入；核心实现分别位于 sibling `../VelarOS-Memory/packages/{memory,knowledge}`。
 - `model/`：模型配置 IPC/service；provider 实现和后端辅助模型请求服务位于 `packages/model-runtime`。业务层调用 `ModelRequestService` 的具体方法（如 thinking 翻译、Git 标题、记忆提炼），底层 AI SDK 适配只在 `AiSdkModelRequestTransport`。
 - `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。
 - `storage/`：主进程基础设施，如数据库、路径、HTTP、shell env、迁移。

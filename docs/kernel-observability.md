@@ -61,7 +61,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 - **只落已完成 span**：进行中 span 驻 recorder 内存，收敛才组装 + `ExecutionSpanSchema.parse` + 落盘。读侧无半态。
 
 契约定义在 `@velaros/kernel-protocol` 的 `src/observability.ts`（已随拆仓迁出至 kernel 仓
-`../velaros-kernel/packages/kernel-protocol/src/observability.ts`；`z.strictObject` + `z.discriminatedUnion('category')`，
+`../VelarOS-Kernel/packages/kernel-protocol/src/observability.ts`；`z.strictObject` + `z.discriminatedUnion('category')`，
 与 `session.ts` 的 `SessionEntrySchema` **并列独立、纯追加**）；实现域 `packages/agent-runtime/src/kernel/observability/`
 （`@velaros/agent-runtime` 同已迁出至 kernel 仓）的装配件直引其门面，不本地再定义（单源契约）。协议快照锁
 原 `check:schemas` 防线④已随拆仓退役（2026-07-24 B2），改由 kernel 仓自持基线。

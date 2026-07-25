@@ -9,7 +9,7 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 
 - Agent loop / history / prompt / tool executor / team helpers：`packages/agent-runtime`
 - Model provider / resolver / provider-script runtime：`packages/model-runtime`
-- Memory / Knowledge / Adapter：`../velaros-memory/packages/{memory,knowledge,memory-adapter-kernel}`
+- Memory / Knowledge / Adapter：`../VelarOS-Memory/packages/{memory,knowledge,memory-adapter-kernel}`
 - Browser runtime：`packages/browser-runtime`
 - Browser / Workspace / System / Office 工具：`packages/*-tools`
 - Main 宿主装配和 Electron façade：`src/main/**`
@@ -53,9 +53,9 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 ## 最近验证
 
 - `bun run scripts:run typecheck:node`
-- `bun run --cwd ../velaros-kernel/packages/agent-runtime typecheck`
-- `bun run --cwd ../velaros-kernel/packages/model-runtime typecheck`
-- `bun run --cwd ../velaros-memory check`
+- `bun run --cwd ../VelarOS-Kernel/packages/agent-runtime typecheck`
+- `bun run --cwd ../VelarOS-Kernel/packages/model-runtime typecheck`
+- `bun run --cwd ../VelarOS-Memory check`
 - `bun run scripts:run check:architecture`
 - 目标测试：ToolExecutor、team、tool collections/schema 与 Memory 跨仓门禁等。
 
