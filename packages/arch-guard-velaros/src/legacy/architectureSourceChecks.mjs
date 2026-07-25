@@ -26,7 +26,6 @@ import {
   RENDERER_CHAT_RUNTIME_ROOT_FILE,
   RENDERER_CHAT_SESSION_ACTIONS_FILE,
   RENDERER_CHAT_STREAMING_FILE,
-  RENDERER_COMPONENT_LIBRARY_DIR,
   RENDERER_IPC_DIR,
   RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE,
   RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE,
@@ -498,26 +497,12 @@ function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
 }
 
 function checkRendererComponentBoundaries(file, source, imports, report) {
-  const componentLibrarySection = report.section('Component library sandbox')
   const businessSection = report.section('Renderer business components')
   const settingsSection = report.section('Renderer settings components')
 
   const isRendererBusinessComponent = isInsideDirectory(file, RENDERER_BUSINESS_COMPONENTS_DIR)
   const isRendererSettingsComponent = isInsideDirectory(file, RENDERER_SETTINGS_COMPONENTS_DIR)
   const isRendererSettingsHook = isInsideDirectory(file, RENDERER_SETTINGS_HOOKS_DIR)
-  const isRendererComponentLibraryFile = isInsideDirectory(file, RENDERER_COMPONENT_LIBRARY_DIR)
-
-  if (isRendererComponentLibraryFile && /\bwindow\.api\b/.test(source)) {
-    componentLibrarySection.add(
-      `${file}: component-library fixtures must not call preload IPC directly. Use static fixtures.`
-    )
-  }
-
-  if (isRendererComponentLibraryFile && /\bwindow\.open\s*\(/.test(source)) {
-    componentLibrarySection.add(
-      `${file}: component-library fixtures must not open external windows. Keep examples in-process.`
-    )
-  }
 
   if (isRendererBusinessComponent && /\bwindow\.api\b/.test(source)) {
     businessSection.add(

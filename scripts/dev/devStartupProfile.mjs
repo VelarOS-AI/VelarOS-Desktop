@@ -32,7 +32,6 @@ const InterestingResourcePatterns = [
   /ChatConversationPane/u,
   /components\/index/u,
   /settingsPageTabs/u,
-  /ComponentLibrary/u,
   /MemoryPage/u,
 ]
 

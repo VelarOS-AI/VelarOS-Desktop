@@ -4,7 +4,6 @@ import type { AliasOptions } from 'vite'
 
 /**
  * Renderer Vite resolve.alias（与 electron.vite.config.ts renderer 段一致）。
- * 组件库独立浏览器入口与 Electron 渲染进程共用，避免 workspace 包落到 stale dist。
  */
 function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   const fromRoot = (...segments: string[]) => resolve(rootDir, ...segments)
@@ -40,9 +39,4 @@ function createRendererResolveAliases(rootDir = process.cwd()): AliasOptions {
   ]
 }
 
-/** 组件库独立浏览器与 renderer 共用 alias；组件层不 import IPC，无需 stub。 */
-function createComponentLibraryResolveAliases(rootDir = process.cwd()): AliasOptions {
-  return createRendererResolveAliases(rootDir)
-}
-
-export { createComponentLibraryResolveAliases, createRendererResolveAliases }
+export { createRendererResolveAliases }

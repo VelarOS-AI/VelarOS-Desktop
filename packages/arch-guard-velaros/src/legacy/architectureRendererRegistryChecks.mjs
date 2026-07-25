@@ -4,84 +4,30 @@ import { resolve } from 'node:path'
 import {
   collectFilesIfExists,
   extractBusinessCatalogEntries,
-  hasNamedExport,
   isInsideDirectory,
   kebabToPascalCase,
 } from './architectureFileUtils.mjs'
 import {
   AGENT_RUNTIME_PROMPT_FEATURES_FILE,
-  RENDERER_ALIAS_DIR,
   RENDERER_APP_FILE,
   RENDERER_BUSINESS_COMPONENT_CATALOG_FILE,
   RENDERER_BUSINESS_COMPONENTS_DIR,
   RENDERER_BUSINESS_COMPONENTS_INDEX_FILE,
   RENDERER_CHAT_INPUT_UTILS_FILE,
   RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
-  RENDERER_COMPONENT_LIBRARY_BUSINESS_EXAMPLES_FILE,
-  RENDERER_COMPONENT_LIBRARY_HTML_FILE,
-  RENDERER_COMPONENT_LIBRARY_MAIN_FILE,
-  RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE,
-  RENDERER_COMPONENT_LIBRARY_REGISTRY_ENTRIES_DIR,
   RENDERER_PAGE_REGISTRY_FILE,
   RENDERER_PAGE_TYPES_FILE,
   RENDERER_PAGES_CONFIG_FILE,
   RENDERER_PAGES_DIR,
-  RENDERER_ROOT_RUNTIME_FILE,
   RENDERER_SETTINGS_PAGE_FILE,
   RENDERER_SETTINGS_PAGE_TABS_FILE,
   RENDERER_SETTINGS_ROUTE_GUARDS_FILE,
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
-  RENDERER_SYSTEM_CONFIG_STATE_FILE,
   RENDERER_TOOL_CALL_BLOCK_FILE,
   RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
   RENDERER_TOOL_RENDERS_DIR,
-  ROOT_DIR,
-  SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
-
-function checkComponentLibraryRegistry(report) {
-  const registrySection = report.section('Component library registry')
-
-  for (const file of collectFilesIfExists(
-    RENDERER_COMPONENT_LIBRARY_REGISTRY_ENTRIES_DIR,
-    SOURCE_EXTENSIONS
-  )) {
-    if (!file.endsWith('.entry.tsx')) continue
-
-    const source = readFileSync(file, 'utf-8')
-    const exampleImportPattern =
-      /import\s*\{([^}]+)\}\s*from\s*['"](@\/features\/componentLibrary\/examples\/[^'"]+)['"]/g
-
-    for (const match of source.matchAll(exampleImportPattern)) {
-      const importNames = match[1]
-        .split(',')
-        .map((name) =>
-          name
-            .trim()
-            .replace(/^type\s+/, '')
-            .split(/\s+as\s+/)[0]
-            ?.trim()
-        )
-        .filter(Boolean)
-      const targetFile = resolve(RENDERER_ALIAS_DIR, `${match[2].slice('@/'.length)}.tsx`)
-
-      if (!existsSync(targetFile)) {
-        registrySection.add(
-          `${file}: imported component-library example module does not exist: ${match[2]}.`
-        )
-        continue
-      }
-
-      const targetSource = readFileSync(targetFile, 'utf-8')
-      for (const importName of importNames) {
-        if (!hasNamedExport(targetSource, importName)) {
-          registrySection.add(`${file}: ${match[2]} does not export ${importName}.`)
-        }
-      }
-    }
-  }
-}
 
 function checkToolRenderRegistry(context, report) {
   const toolRenderSection = report.section('Tool render registry')
@@ -325,98 +271,13 @@ function checkSettingsPageRegistry(report) {
   }
 }
 
-function checkComponentLibraryPreviewRuntime(report) {
-  const previewSection = report.section('Component library preview runtime')
-  const rendererComponentLibraryMainSource = existsSync(RENDERER_COMPONENT_LIBRARY_MAIN_FILE)
-    ? readFileSync(RENDERER_COMPONENT_LIBRARY_MAIN_FILE, 'utf-8')
-    : ''
-  const rendererComponentLibraryPreviewRuntimeSource = existsSync(
-    RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE
-  )
-    ? readFileSync(RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE, 'utf-8')
-    : ''
-  const devComponentLibraryBrowserSource = existsSync(
-    resolve(ROOT_DIR, 'scripts/dev/devComponentLibraryBrowser.mjs')
-  )
-    ? readFileSync(resolve(ROOT_DIR, 'scripts/dev/devComponentLibraryBrowser.mjs'), 'utf-8')
-    : ''
-  const rendererRootRuntimeSource = readFileSync(RENDERER_ROOT_RUNTIME_FILE, 'utf-8')
-  const rendererSystemConfigStateSource = readFileSync(RENDERER_SYSTEM_CONFIG_STATE_FILE, 'utf-8')
-
-  if (
-    !existsSync(RENDERER_COMPONENT_LIBRARY_HTML_FILE) ||
-    !devComponentLibraryBrowserSource.includes('index.component-library.html')
-  ) {
-    previewSection.add(
-      'Component library must use apps/desktop/src/renderer/index.component-library.html as the standalone browser entry.'
-    )
-  }
-
-  if (
-    !rendererComponentLibraryMainSource.includes('ComponentLibraryPreviewRuntime')
-  ) {
-    previewSection.add(
-      'main.component-library.tsx must mount ComponentLibraryPreviewRuntime as the standalone browser entry.'
-    )
-  }
-
-  if (
-    rendererRootRuntimeSource.includes('ComponentLibraryPreviewRuntime') ||
-    rendererRootRuntimeSource.includes('isComponentLibraryPreviewRuntime') ||
-    rendererRootRuntimeSource.includes('/component-library')
-  ) {
-    previewSection.add(
-      'RootRuntime must not embed component-library preview routing; use main.component-library.tsx instead.'
-    )
-  }
-
-  if (
-    !rendererComponentLibraryPreviewRuntimeSource.includes(
-      "import('../pages/ComponentLibraryPage')"
-    ) ||
-    !rendererComponentLibraryPreviewRuntimeSource.includes('<LazyComponentLibraryPage />') ||
-    !rendererComponentLibraryPreviewRuntimeSource.includes('<GlobalMessageProvider>')
-  ) {
-    previewSection.add(
-      'componentLibraryPreviewRuntime must lazy-load ComponentLibraryPage with GlobalMessageProvider.'
-    )
-  }
-
-  if (
-    /import\s+{[^}]*\bComponentLibraryPage\b[^}]*}\s+from\s+['"]\.\.\/pages\/ComponentLibraryPage['"]/.test(
-      rendererComponentLibraryPreviewRuntimeSource
-    )
-  ) {
-    previewSection.add(
-      'componentLibraryPreviewRuntime must lazy-load ComponentLibraryPage instead of importing it eagerly.'
-    )
-  }
-
-  if (
-    !rendererSystemConfigStateSource.includes('getSystemConfigApi') ||
-    /\bwindow\.api\.(?:getSystemConfig|setSystemConfig)\s*\(/.test(rendererSystemConfigStateSource)
-  ) {
-    previewSection.add(
-      'useSystemConfigState must guard system config IPC so no-preload component-library preview can render.'
-    )
-  }
-}
-
 function checkBusinessComponentCatalog(report) {
   const businessSection = report.section('Business component catalog')
   const businessCatalogSource = readFileSync(RENDERER_BUSINESS_COMPONENT_CATALOG_FILE, 'utf-8')
   const businessCatalogEntries = extractBusinessCatalogEntries(businessCatalogSource)
-  const businessExamplesSource = readFileSync(
-    RENDERER_COMPONENT_LIBRARY_BUSINESS_EXAMPLES_FILE,
-    'utf-8'
-  )
   const businessRootIndexSource = readFileSync(RENDERER_BUSINESS_COMPONENTS_INDEX_FILE, 'utf-8')
 
   for (const entry of businessCatalogEntries) {
-    if (!new RegExp(`['"]${entry.id}['"]\\s*:\\s*\\[`).test(businessExamplesSource)) {
-      businessSection.add(`${entry.id}: business 组件目录项必须提供组件库示例。`)
-    }
-
     if (entry.status !== 'active') {
       continue
     }
@@ -475,12 +336,10 @@ function checkBusinessComponentCatalog(report) {
 }
 
 function checkRendererRegistries(context, report) {
-  checkComponentLibraryRegistry(report)
   checkToolRenderRegistry(context, report)
   checkPromptFeatureManifests(report)
   checkRendererPageRegistry(report)
   checkSettingsPageRegistry(report)
-  checkComponentLibraryPreviewRuntime(report)
   checkBusinessComponentCatalog(report)
 }
 

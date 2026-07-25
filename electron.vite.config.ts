@@ -140,7 +140,7 @@ export default defineConfig(({ mode }) => {
       // 重复预构建产物逐字节一致,并行 dev 实例共写 node_modules/.vite 也不再互相破坏。
       // glob 相对 vite root（src/renderer）解析。
       optimizeDeps: {
-        entries: ['index.html', 'index.component-library.html', 'src/**/*.{ts,tsx}'],
+        entries: ['index.html', 'src/**/*.{ts,tsx}'],
       },
       server: {
         headers: {

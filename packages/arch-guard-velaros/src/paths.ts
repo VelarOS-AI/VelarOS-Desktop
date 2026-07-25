@@ -10,7 +10,6 @@ const VelarosPaths = {
   srcDir: 'apps/desktop/src',
   docsDir: 'docs',
   rendererAliasDir: 'apps/desktop/src/renderer/src',
-  rendererComponentLibraryDir: 'apps/desktop/src/renderer/src/features/componentLibrary',
   sharedAliasDir: 'apps/desktop/src/shared',
   // 独立包内部质量门归各自仓；Desktop 只核对实际安装并参与构建的发布产物。
   coreChatFile: 'node_modules/@velaros-ai/core/dist/constants/chat.js',

@@ -3,7 +3,6 @@ const CATEGORY_LABELS = {
   dev: 'dev',
   quality: 'quality',
   architecture: 'architecture',
-  componentLibrary: 'component-library',
   typecheck: 'typecheck',
   test: 'test',
   build: 'build',
@@ -205,36 +204,16 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 Velar hooks CLI，用于本机对话、工作区成员和运行态调试。',
   },
-  'component-library:api': {
-    category: CATEGORY_LABELS.componentLibrary,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '重新生成组件库公开 API 清单。',
-  },
-  'component-library:docs': {
-    category: CATEGORY_LABELS.componentLibrary,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '检查组件库文档和 API 清单是否同步。',
-  },
-  'component-library:verify': {
-    category: CATEGORY_LABELS.componentLibrary,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '重新生成组件 API，并验证组件库文档是否同步。',
-  },
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行完整仓库门禁：组件库、架构、脚本、migration、schema、lint 和 typecheck。',
+    summary: '运行 Desktop 仓库门禁：架构、脚本、migration、memory、lint 和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
     summary:
-      '运行 1.0 发布门禁：组件 API、工具 schema、全仓类型、当前差异架构和 diff 空白检查（workspace preflight 已随 kernel 簇拆至 VelarOS-Kernel 仓）。',
-  },
-  'check:component-library': {
-    category: CATEGORY_LABELS.componentLibrary,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '只运行组件库验证门禁。',
+      '运行 1.0 发布门禁：全仓类型、当前差异架构和 diff 空白检查（组件目录与 workspace preflight 分别由 UI / Kernel 仓自持）。',
   },
   'check:scripts': {
     category: CATEGORY_LABELS.quality,

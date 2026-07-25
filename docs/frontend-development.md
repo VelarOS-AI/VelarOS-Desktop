@@ -23,22 +23,22 @@
 | `bun run scripts:run dev:vite-main`             | 兼容回退：使用原始 Electron Vite main/preload 构建链路                                                                                                                                                        |
 | `bun run scripts:run dev:main-build`            | 只跑 fast main/preload 构建，用于测速或验证产物                                                                                                                                                               |
 | `bun run scripts:run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
-| `bun run --cwd ../VelarOS-UI/packages/ui dev`   | 仅拉起组件库用的 renderer dev server（默认 `http://127.0.0.1:5201/#/component-library`），不启动 Electron 主窗口；`@velaros-ai/ui` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`                              |
+| `bun run --cwd ../VelarOS-UI dev`              | 启动 UI 仓唯一的完整组件目录（默认 `http://127.0.0.1:5173/`），不启动 Electron 主窗口                                                                                                                        |
 | `bun run scripts:run typecheck:web`             | Renderer + `@velaros-ai/ui` + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
-| `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings/component-library 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`） |
+| `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`）                   |
 
 全量 `bun run check` 在提交前按需执行。
 
 ## TypeScript 与导入
 
-- 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer、`scripts/dev/devComponentLibraryBrowser.mjs` 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros-ai/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
+- 路径别名见 `tsconfig.web.json`（与 `electron.vite.config.ts` renderer 对齐）：`@components/*`、`@utils/*`、`@hooks/*`、**`@features/*`、 `@pages/*`、 `@styles/*`**、`@/*`、`@shared/*`、`@velaros-ai/ui`。短前缀与 `@/…` 等价（例如 `@features/chat` 与 `@/features/chat`）。
 - **不要**在 `paths` 里新增「单文件一条」的别名；统一用目录别名指向真实文件。
 - Renderer **不得**依赖 `apps/desktop/src/main/**`；与主进程通信只走 preload 暴露的 API。
 
 ## 目录与分层
 
 - [renderer-rules.md](./renderer-rules.md) 中的目录结构是 **团队约定**（pages → features → business → ui、按职责分子目录等），便于阅读与复用。
-- `check:architecture` **不**强制「utils/styles/feature 必须放在某层子目录」或「某根目录禁止放实现文件」；但脚本仍会 enforced：**导入边界**、**preload 使用边界**、**样式树内同名 CSS Module 主文件名冲突**、**token 域**、**业务组件 catalog / 组件库 fixture 规则** 等。以脚本与 `renderer-rules` 已写明的内容为准。
+- `check:architecture` **不**强制「utils/styles/feature 必须放在某层子目录」或「某根目录禁止放实现文件」；但脚本仍会 enforced：**导入边界**、**preload 使用边界**、**样式树内同名 CSS Module 主文件名冲突**、**token 域**、**业务组件 catalog** 等。以脚本与 `renderer-rules` 已写明的内容为准。
 
 ## 聊天状态与持久化（摘要）
 
@@ -49,9 +49,8 @@
 
 ## 组件库
 
-- Dev 路由：`#/component-library`。
-- **Fixture-only**：不接真实 IPC、不改真实用户数据；约束见 `renderer-rules` 与 `check:architecture`。
-- 无 preload 的浏览器预览只挂组件库所需 provider，不加载完整 App runtime。
+- Desktop 不再包含组件库路由、fixture、预览 runtime 或生成脚本。
+- 完整组件目录及 API/文档质量门由 sibling 仓 `../VelarOS-UI` 自持；运行 `bun run --cwd ../VelarOS-UI dev`。
 
 ## 开发调试（CSS / DOM）
 
