@@ -4,7 +4,7 @@ import type { WebContents } from 'electron'
  * Hook 桥就绪注册表。
  *
  * renderer 在 `onHookSendTask` 订阅挂上后上报 Chat_HookBridgeReady；主进程向某个窗口
- * 投递 hook 任务事件前先 waitFor，避免新开的 Workbench 窗口在水合完成前丢事件
+ * 投递 hook 任务事件前先 waitFor，避免主窗口在水合完成前丢事件
  * （事件是 fire-and-forget，丢了不会重试）。
  */
 export class VelarHookBridgeReadyRegistry {

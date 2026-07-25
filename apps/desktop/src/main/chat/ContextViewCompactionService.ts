@@ -11,7 +11,17 @@ import {
   type SemanticSummaryResult,
   summarizeOlderHistoryWithTitle,
 } from '@velaros-ai/agent-runtime'
-import { isArray, isBlank, isEmpty, isNonBlankString, isPresent, isString, Log, toNullable, truncate } from '@velaros-ai/core'
+import {
+  isArray,
+  isBlank,
+  isEmpty,
+  isNonBlankString,
+  isPresent,
+  isString,
+  Log,
+  toNullable,
+  truncate,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatCompactContextRequest,
@@ -23,7 +33,7 @@ import type {
   DebugModelMessage,
 } from '@velaros-ai/core/types'
 import { type EstimateContextUsageOptions } from '@velaros-ai/core/utils/contextUsage'
-import { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'
@@ -69,13 +79,7 @@ type ChatContextViewArtifactFields = Pick<
 
 type ContextViewSemanticSummary = string | SemanticSummaryResult
 type ContextViewSemanticSummaryStatus =
-  | 'applied'
-  | 'not_attempted'
-  | 'not_configured'
-  | 'empty'
-  | 'rejected'
-  | 'not_smaller'
-  | 'failed'
+  'applied' | 'not_attempted' | 'not_configured' | 'empty' | 'rejected' | 'not_smaller' | 'failed'
 
 interface ContextViewSemanticSummaryDiagnostic {
   status: ContextViewSemanticSummaryStatus
@@ -151,11 +155,11 @@ const droppedRangeReason = '较旧的源消息在保留最近轮次和固定证�
 class ContextViewCompactionService {
   private readonly log = Log.tag('ContextViewCompactionService')
   private readonly historyHelper = new AgentHistoryHelper()
-  private readonly modelResolver = new AgentModelResolver()
 
   constructor(
     private readonly messageHelper: ChatMessageHelper,
     private readonly configService: ConfigService,
+    private readonly modelResolver: AgentModelResolver,
     private readonly contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
     /** 影子镜像压缩产物入账本端口；缺省时（如纯聊天组合/测试）不写账本，旧 contextView 路径不变。 */
     private readonly compactionLedgerSink?: ChatCompactionLedgerSink

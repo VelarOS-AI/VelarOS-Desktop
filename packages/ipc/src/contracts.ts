@@ -345,7 +345,6 @@ export type PetVoiceGuideFeature =
   | 'tasks'
   | 'plugins'
   | 'models'
-  | 'workbench'
   | 'office'
   | 'widget'
   | 'html-artifact'

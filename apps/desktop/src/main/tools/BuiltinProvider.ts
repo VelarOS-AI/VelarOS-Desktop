@@ -1,3 +1,6 @@
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+
+import { createWebTools } from './collections/richOutput/Collection'
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { AllToolCollections, resolveToolCategoryId } from './ToolCollections'
 
@@ -15,13 +18,17 @@ class BuiltinProvider implements ToolProvider {
   /** 展示给设置页/诊断页的名称。 */
   readonly label = 'Built-in tools'
 
+  public constructor(private readonly providerScriptRegistry: ProviderScriptRegistry) {}
+
   /** 生成所有内置工具注册记录，并在这里套用类别覆盖规则。 */
   public listTools(): ToolRegistration[] {
     const registrations: ToolRegistration[] = []
 
     // 按类别遍历工具集合，逐个转成 Registry 能理解的 { name, tool, categoryId }。
     for (const { categoryId, tools } of AllToolCollections) {
-      for (const [name, tool] of Object.entries(tools)) {
+      const runtimeTools: Record<string, ToolRegistration['tool']> =
+        categoryId === 'web' ? createWebTools(this.providerScriptRegistry) : tools
+      for (const [name, tool] of Object.entries(runtimeTools)) {
         registrations.push({
           name,
           tool,

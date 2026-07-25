@@ -1,10 +1,9 @@
 /**
  * CodeGraph 驱动的代码智能工具（provider-neutral 名称与契约）。
  */
-import { codingAnalysisTools } from '@velaros-ai/agent-runtime'
-import { defineWorkspaceVelaTool } from '@velaros-ai/agent-runtime'
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { codingAnalysisTools, defineWorkspaceVelaTool } from '@velaros-ai/workspace-agent-tools'
 import { z } from 'zod'
 
 import { codeIntelligenceService } from '../../../codeIntelligence/Runtime'

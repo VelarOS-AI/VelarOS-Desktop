@@ -10,7 +10,7 @@ import {
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
+import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
@@ -35,10 +35,10 @@ interface PlannedSubAgentGuidanceRelay {
  */
 class SubAgentGuidanceRelayService {
   private readonly log = Log.tag('SubAgentGuidanceRelayService')
-  private readonly modelResolver = new AgentModelResolver()
 
   constructor(
     private readonly configService: ConfigService,
+    private readonly modelResolver: AgentModelResolver,
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {}
 

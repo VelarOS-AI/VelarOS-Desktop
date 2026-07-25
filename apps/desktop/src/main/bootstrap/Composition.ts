@@ -1,8 +1,11 @@
+import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
+
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import { DesktopKernelRuntime } from '../kernel/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
@@ -63,6 +66,7 @@ import type {
  */
 class MainComposition {
   constructor(
+    private readonly modelRuntime: ModelRuntimeComposition,
     private readonly desktopActions: SystemRuntimeDesktopActions = {},
     private readonly deploymentConfiguration: VelarOSDeploymentConfiguration = readVelarOSDeploymentConfiguration()
   ) {}
@@ -78,17 +82,21 @@ class MainComposition {
       contextAttentionSessions,
       turnContextAppendHub,
       systemNotificationService,
-    } = assembleConfigFoundation()
+    } = assembleConfigFoundation(this.modelRuntime.providerScriptRegistry)
 
     // Phase 1：账号 + 云端 + 托管资源插件（共享可变绑定收进此域，惰性只读经 getter 暴露）。
-    const account = assembleAccount({ configService, deploymentConfiguration })
+    const account = assembleAccount({
+      configService,
+      deploymentConfiguration,
+      providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
+    })
 
     // Phase 2：技能 / 自定义子智能体仓库与市场客户端。
     const { skillFileStore, customAgentFileStore, skillMarketClient, customAgentMarketClient } =
       assembleSkillCatalog()
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
-    const { toolRegistry, toolBootstrap } = assembleTools()
+    const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
 
     // Phase 4：领域 runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
     const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
@@ -102,7 +110,11 @@ class MainComposition {
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
     const memoryRuntime = createMemoryRuntime()
-    const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
+    const knowledgeRuntime = createKnowledgeRuntime(
+      configStore,
+      httpClient,
+      this.modelRuntime.modelAdapterRegistry
+    )
 
     // Phase 5：聊天持久化与检索层（先于执行 runtime 构造，供其直接消费）。
     const {
@@ -137,9 +149,16 @@ class MainComposition {
       chatStateStore,
       contextAttentionSessions,
       turnContextAppendHub,
+      this.modelRuntime,
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService
     )
+    const kernelRuntime = new DesktopKernelRuntime({
+      executionRuntime,
+      memoryRuntime,
+      workspaceRuntime,
+      modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
+    })
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
     const { externalAgentBridgeService } = assembleExternalAgent({
@@ -210,6 +229,7 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      kernelRuntime,
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,
@@ -226,6 +246,7 @@ class MainComposition {
         workspaceRuntime.workspaceDomainService,
         executionRuntime.browserRuntime,
         configService,
+        executionRuntime.agentModelResolver,
         workspaceRuntime.workspaceCollaborationCoordinator,
         velarHookRuntime
       ),
@@ -235,7 +256,11 @@ class MainComposition {
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: memoryAdapter.service,
-      modelService: new ModelService({ websiteOrigin: deploymentConfiguration.websiteOrigin }),
+      modelService: new ModelService({
+        websiteOrigin: deploymentConfiguration.websiteOrigin,
+        modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
+        providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
+      }),
       realtimeAudioService: new RealtimeAudioService(
         configService,
         new RealtimeAudioCredentialStore(),
@@ -265,6 +290,7 @@ class MainComposition {
       executionService: executionRuntime.executionService,
       executionRuntime: {
         browserRuntime: executionRuntime.browserRuntime,
+        agentModelResolver: executionRuntime.agentModelResolver,
         dispose: executionRuntime.dispose,
       },
     }

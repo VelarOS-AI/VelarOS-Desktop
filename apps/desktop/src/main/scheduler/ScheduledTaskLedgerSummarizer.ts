@@ -1,17 +1,17 @@
-import { isBlank,Log, toOptional } from '@velaros-ai/core'
+import { isBlank, Log, toOptional } from '@velaros-ai/core'
 import { UtilityCallRequestPolicy } from '@velaros-ai/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
-  AgentModelResolver,
+  type AgentModelResolver,
   applyModelRequestPolicy,
   ModelRequestService,
 } from '@velaros-ai/model-runtime'
 import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'
-import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 
 import {
   parseScheduledTaskLedgerModelOutput,
@@ -29,7 +29,8 @@ export interface ScheduledTaskLedgerSummarizer {
 
 interface ScheduledTaskModelLedgerSummarizerOptions {
   modelRequestService?: ModelRequestService
-  modelResolver?: AgentModelResolver
+  modelResolver: AgentModelResolver
+  resolveExecutionChatConfig: ExecutionChatConfigResolver
   timeoutMs?: number
 }
 
@@ -37,21 +38,23 @@ export class ScheduledTaskModelLedgerSummarizer implements ScheduledTaskLedgerSu
   private readonly log = Log.tag('ScheduledTaskModelLedgerSummarizer')
   private readonly modelRequestService: ModelRequestService
   private readonly modelResolver: AgentModelResolver
+  private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver
   private readonly timeoutMs: number
 
   constructor(
     private readonly configService: ConfigService,
-    options: ScheduledTaskModelLedgerSummarizerOptions = {}
+    options: ScheduledTaskModelLedgerSummarizerOptions
   ) {
     this.modelRequestService = options.modelRequestService ?? new ModelRequestService()
-    this.modelResolver = options.modelResolver ?? new AgentModelResolver()
+    this.modelResolver = options.modelResolver
+    this.resolveExecutionChatConfig = options.resolveExecutionChatConfig
     this.timeoutMs = Math.max(1, options.timeoutMs ?? DefaultLedgerSummaryTimeoutMs)
   }
 
   public async summarize(
     input: ScheduledTaskLedgerSummaryInput
   ): Promise<ScheduledTaskLedgerUpdate> {
-    const chatConfig = resolveExecutionChatConfig(
+    const chatConfig = this.resolveExecutionChatConfig(
       this.configService.chatConfig,
       this.configService.systemConfig,
       {
@@ -77,8 +80,7 @@ export class ScheduledTaskModelLedgerSummarizer implements ScheduledTaskLedgerSu
     )
     const requestOptions = {
       ...(runtime.modelRequestOptions ?? {}),
-      requestPolicy:
-        runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
+      requestPolicy: runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
     }
     const messages: ModelMessage[] = [
       {

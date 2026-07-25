@@ -27,7 +27,7 @@ interface DesktopHookSessionHandlerDependencies {
   scheduledTaskService: ScheduledTaskService
   windowRouter: DesktopHookWindowRouter
   desktopActions: SystemRuntimeDesktopActions
-  resolveHookTargetWindow: (projectRoot?: string) => Nullable<BrowserWindow>
+  resolveHookTargetWindow: () => Nullable<BrowserWindow>
 }
 
 type DesktopHookSessionAdapters = Omit<
@@ -83,43 +83,6 @@ function createDesktopHookSessionAdapters(
         accepted: true,
         sessionId,
         surface,
-        windowFocused: true,
-      }
-    },
-    startWorkbenchSession: async (command, authorization) => {
-      // Workbench 独立 IDE 化改判（B+C 合并）：desktop 已摘除 workbench 工作台页，
-      // start_workbench_session 映射为主窗口 chat 的 project 空间会话——
-      // send_task + workspaceRoot 同款通路（agent-lab 马拉松电池已验证），
-      // 「可见链路」铁律保全：主窗聚焦 + Chat_HookFocusSession（窗口路由器统一发出）。
-      // 迁独立 workbench app 的跨 app 唤起挂账终局形态。
-      const projectRoot = command.projectRoot.trim()
-      const sessionId = command.sessionId?.trim()
-      if (!sessionId) {
-        throw new AppError(
-          'VALIDATION',
-          'No generated session is available for hook start_workbench_session.'
-        )
-      }
-
-      const { window } = await resolveAndFocusHookWindow(sessionId, {
-        waitBridgeReady: true,
-        assertCurrent: () => authorization.assertCurrent(),
-      })
-      authorization.assertCurrent()
-
-      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
-        sessionId,
-        workspaceRoot: projectRoot,
-        messageId: command.id?.trim() || `hook:${randomUUID()}`,
-        message: command.message.trim(),
-        timestamp: Date.now(),
-        config: toOptional(command.config),
-      })
-      return {
-        accepted: true,
-        sessionId,
-        projectRoot,
-        surface: 'chat',
         windowFocused: true,
       }
     },

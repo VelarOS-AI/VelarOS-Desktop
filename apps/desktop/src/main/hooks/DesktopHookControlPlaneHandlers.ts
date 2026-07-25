@@ -13,7 +13,7 @@ import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginI
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { SystemRuntimeDesktopActions } from '../system/Runtime'
 
-import { HookWorkbenchBridgeReadyTimeoutMs, normalizeHookText } from './DesktopHookWindowRouting'
+import { HookRendererBridgeReadyTimeoutMs, normalizeHookText } from './DesktopHookWindowRouting'
 import { velarHookBridgeReady } from './VelarHookBridgeReady'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from './VelarHookGuideRelay'
@@ -28,7 +28,7 @@ interface DesktopHookControlPlaneHandlerDependencies {
   /** 控制面 op（navigate_page/config_op/guide_op/pet_op）的内测门控判定。 */
   controlPlaneAccess: () => boolean
   desktopActions: SystemRuntimeDesktopActions
-  resolveHookTargetWindow: (projectRoot?: string) => Nullable<BrowserWindow>
+  resolveHookTargetWindow: () => Nullable<BrowserWindow>
 }
 
 type DesktopHookControlPlaneAdapters = Pick<
@@ -153,7 +153,7 @@ function createDesktopHookControlPlaneAdapters(
 
       const ready = await velarHookBridgeReady.waitFor(
         window.webContents,
-        HookWorkbenchBridgeReadyTimeoutMs
+        HookRendererBridgeReadyTimeoutMs
       )
       authorization.assertCurrent()
       if (!ready) {

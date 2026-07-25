@@ -13,6 +13,7 @@
 //     账本对快照的**超集增补**（快照无压缩来源），不参与对比、不算 drift。
 //   - **尾对齐**：现存快照通常只是活跃 timeline 的**尾窗**（≤80 或尾 60 条），账本持全量转录；比较取账本
 //     转录 draft 的**尾 N 条**（N = 快照直投 draft 数）对齐同一段消息后缀——按整条消息投影、保序，尾切不裂组。
+import type { SessionEntry } from '@velaros-ai/agent-protocol'
 import {
   canonicalJsonStringify,
   isSnapshotComparableEntry,
@@ -25,7 +26,6 @@ import type {
   ChatSessionStateSaveSnapshot,
   SessionLedgerReadMode,
 } from '@velaros-ai/core/types'
-import type { SessionEntry } from '@velaros-ai/kernel-protocol'
 
 import { chatSaveSnapshotToProjectionSource } from './ChatLedgerMirror'
 import { projectChatSessionToLedgerDrafts } from './chatSessionLedgerProjection'

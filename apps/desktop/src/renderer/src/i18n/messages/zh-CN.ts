@@ -299,7 +299,7 @@ export const zhCNMessages = {
       'data-table': '数据表（含 BusinessDataTable）',
       'debug-timeline': '调试时间线',
       'disclosure-surfaces': '折叠与工具摘要行',
-      'editor-domain': '编辑器视觉域（工作台）',
+      'editor-domain': '编辑器视觉域',
       feedback: '徽标 / 面板 / ActionCard / 设置行',
       fields: '输入框 / Select / TextSelect / Textarea / NumberInput / Picker',
       'layout-primitives':
@@ -992,11 +992,10 @@ export const zhCNMessages = {
     searchPlaceholder: '搜索已归档文件夹和工作区',
     sectionFolders: '按文件夹查看',
     sourceChat: '对话',
-    sourceWorkbench: '工作台',
+    sourceLegacyProject: '旧版项目记录',
     folderCount: '{count} 个文件夹',
     workspaceCount: '{count} 个已归档工作区',
     sectionChat: '对话',
-    sectionWorkbench: '工作台',
     filterMemory: '记忆',
     projectSection: '项目 · {name}',
     unknownProject: '其他工作区',
@@ -1021,8 +1020,9 @@ export const zhCNMessages = {
     deleteErrorFallback: '永久删除会话时发生错误，请稍后重试。',
     restoreErrorTitle: '取消归档失败',
     restoreErrorFallback: '恢复会话时发生错误，请稍后重试。',
-    restoredToWorkbenchTitle: '已恢复到工作台',
-    restoredToWorkbenchDescription: '在工作台打开项目「{name}」后，可在其会话列表中找到该对话。',
+    restoredLegacyProjectTitle: '已恢复旧版项目记录',
+    restoredLegacyProjectDescription:
+      '项目「{name}」的数据已保留；完整 IDE 请使用独立的 VelarOS Workbench 应用。',
   },
   chat: {
     workspaceAriaLabel: '聊天区域',
@@ -1255,9 +1255,6 @@ export const zhCNMessages = {
       '开启后整个对话只做调研、提问和方案评审，不执行实现；方案批准后自动关闭。',
     composerHtmlArtifacts: 'HTML 实时预览',
     composerHtmlArtifactsHint: '适合简单页面、卡片、静态内容和轻交互。',
-    composerWorkbenchEditorControl: 'AI 操控编辑器',
-    composerWorkbenchEditorControlHint:
-      '允许 Workbench AI 搜索、打开、定位、移动和安全删除文件，并让编辑器界面实时同步。',
     composerGoalMode: '目标模式',
     composerGoalModeHint:
       '开启后本次会话不会因时间或步骤上限提前停止；模型会持续推进，直到目标完成、你手动停止或出现明确阻塞。',
@@ -2124,7 +2121,7 @@ export const zhCNMessages = {
     pluginCatalogLoading: '正在读取插件状态…',
     pluginCatalogEmpty: '暂无可展示的插件资源。',
     pluginCodeGraphTitle: 'CodeGraph',
-    pluginCodeGraphDescription: '工作台代码图谱、符号关系和代码智能工具的本地运行时。',
+    pluginCodeGraphDescription: '项目代码图谱、符号关系和代码智能工具的本地运行时。',
     pluginMarkItDownTitle: 'MarkItDown',
     pluginMarkItDownDescription: '把 Office、PDF、HTML 和文本类文件转换成 Markdown 的文档运行时。',
     pluginCloakBrowserTitle: 'CloakBrowser',
@@ -2533,7 +2530,7 @@ export const zhCNMessages = {
       },
       editorTabCompletion: {
         label: '编辑器 Tab 补全',
-        hint: '工作台编辑器里的内联代码补全，在编辑器设置里配置。',
+        hint: '独立编辑器产品使用的内联代码补全模型。',
       },
     },
     webAgentDispatchAuto: 'Auto',
@@ -2789,7 +2786,7 @@ export const zhCNMessages = {
       '模型、权限以及你选择的记忆与 Skills 都在设置中管理，插件市场位于这个板块最后。以后需要调整能力时，直接从侧边栏进入设置即可。',
     sidebarSessionsOverviewTitle: '接下来认识会话栏',
     sidebarSessionsOverviewBody:
-      '上面的四个入口负责切换对话、工作台、任务和设置；下面的会话栏负责组织真正的工作。每个文件夹都是一个会话组，可以围绕同一件事保存多个工作区、消息和状态。',
+      '上面的入口负责切换对话、任务和设置；下面的会话栏负责组织真正的工作。每个文件夹都是一个会话组，可以围绕同一件事保存多个工作区、消息和状态。',
     sidebarSessionNewFolderTitle: '文件夹会新建一个会话组',
     sidebarSessionNewFolderBody:
       '点击会话标题右侧的文件夹按钮会立即创建一个新的会话组。一个组可以围绕同一件事放入日常任务、项目开发和网页办公等多个工作区。',
@@ -2818,11 +2815,11 @@ export const zhCNMessages = {
     sidebarArchiveAccountHint: '点击左下角账户入口',
     sidebarArchiveEntryTitle: '进入归档管理页',
     sidebarArchiveEntryBody:
-      '点击“归档”，查看刚才收起的演示会话组，也可以管理其他聊天与 Workbench 归档。',
+      '点击“归档”，查看刚才收起的演示会话组，也可以管理其他聊天与旧版项目记录。',
     sidebarArchiveEntryHint: '点击“归档”',
     archiveDemoSessionTitle: '归档页保留完整会话组',
     archiveDemoSessionBody:
-      '刚才的演示组已经来到这里。归档页区分聊天与 Workbench，支持搜索；每项都可以恢复，也可以永久删除。',
+      '刚才的演示组已经来到这里。归档页保留聊天与旧版项目记录，支持搜索；每项都可以恢复，也可以永久删除。',
     archiveDemoRestoreTitle: '亲手恢复，完成归档闭环',
     archiveDemoRestoreBody:
       '点击“恢复”，演示会话组会重新出现在侧边栏并保持原来的工作区和消息。恢复成功后会自动回到会话页。',
@@ -2865,7 +2862,7 @@ export const zhCNMessages = {
       '从「+ → 渲染」开启 HTML 实时预览后，AI 会把 HTML、CSS 和 JavaScript 以流式增量写入隔离预览块，生成过程中就能看到页面逐步成形。适合原型、仪表盘和交互网页，完成后还可全屏预览、查看源码或下载 HTML。',
     modelDeepTitle: '模型配置：这几项最常用',
     modelDeepBody:
-      '「服务商」决定 AI 用谁的模型（AirJelly 已为你配好，也支持自带 API Key 的任何服务商）；「默认模型」是聊天与工作台的主力；下方「辅助模型」可以为翻译、补全、摘要这类小任务单独指定更快的模型，省钱提速。',
+      '「服务商」决定 AI 用谁的模型（AirJelly 已为你配好，也支持自带 API Key 的任何服务商）；「默认模型」是聊天与项目工作区的主力；下方「辅助模型」可以为翻译、摘要这类小任务单独指定更快的模型，省钱提速。',
     permissionTitle: '权限确认：AI 动手前问不问你',
     permissionBody:
       '这里决定 AI 执行敏感操作（改文件、跑命令）前要不要先征求确认。默认稳妥模式会弹卡片等你批准；熟悉之后可以放宽，让它更自主。旁边还有沙箱和系统通知开关。',
@@ -3311,7 +3308,7 @@ export const zhCNMessages = {
       'workspace-edit': '用于写文件、删文件、移动文件和精确补丁修改。',
       'workspace-execute': '用于运行命令、执行验证计划和获取项目级检查结果。',
       'code-intelligence':
-        '基于 CodeGraph 的符号检索、调用关系、影响面、依赖与死代码分析；仅在 Workbench 完成代码图谱构建后可用。',
+        '基于 CodeGraph 的符号检索、调用关系、影响面、依赖与死代码分析；在项目完成代码图谱构建后可用。',
     },
     permissionNames: {
       'fs:read': '文件读取',

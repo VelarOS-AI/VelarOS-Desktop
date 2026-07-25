@@ -2,7 +2,7 @@ import { ContextAttentionSessionRegistry } from '@velaros-ai/agent-runtime'
 import { appResourceRuntime } from '@velaros-ai/core'
 import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
 import { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
-import { providerScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 import { BrowserWindow, Notification } from 'electron'
 
 import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
@@ -45,7 +45,9 @@ function createSystemNotificationService(configService: ConfigService): SystemNo
  * 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到；注意力会话注册处与系统通知
  * 服务同在此基础阶段构造，供所有下游域共享同一份实例。
  */
-export function assembleConfigFoundation() {
+export function assembleConfigFoundation(
+  providerScriptRegistry: Pick<ProviderScriptRegistry, 'listProviderManifests' | 'supportsProvider'>
+) {
   // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
   registerProviderScriptManifests(providerScriptRegistry.listProviderManifests())
   const configStore = new ConfigStore()

@@ -9,9 +9,9 @@ import { typedIpc } from '../ipc/TypedIpc'
 import { velarHookBridgeReady } from './VelarHookBridgeReady'
 
 /** 新开/冷启动窗口的 renderer 完成水合并挂上 hook 桥订阅的等待上限。 */
-const HookWorkbenchBridgeReadyTimeoutMs = 15_000
+const HookRendererBridgeReadyTimeoutMs = 15_000
 
-/** desktop 已摘除 workbench 工作台页：hook 会话恒路由主窗口 chat 面。 */
+/** Desktop hook 会话恒路由主窗口聊天面。 */
 type HookSessionSurface = 'chat'
 
 function normalizeHookText(value: unknown): Nullable<string> {
@@ -24,13 +24,13 @@ interface DesktopHookWindowRouterDependencies {
     sessionId: string
   ) => Promise<{ surface: HookSessionSurface; projectRoot: Nullable<string> }>
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，由装配注入避免反向依赖 bootstrap）。 */
-  resolveHookTargetWindow: (projectRoot?: string) => Nullable<BrowserWindow>
+  resolveHookTargetWindow: () => Nullable<BrowserWindow>
 }
 
 /**
  * hook 目标窗口解析+聚焦（所有可见性操作的共同前置）。
  * 界面反馈硬要求：不论 send/focus/screenshot，都要把用户视线带到实际操作的会话上。
- * desktop 摘除 workbench 页后所有 hook 会话都路由主窗口（chat 面）。
+ * 所有 Desktop hook 会话都路由主窗口聊天面。
  * 随后 restore/show/focus，可选等 renderer hook 桥就绪（发消息前必须等，避免丢事件）。
  */
 class DesktopHookWindowRouter {
@@ -56,7 +56,7 @@ class DesktopHookWindowRouter {
     if (options.waitBridgeReady) {
       const ready = await velarHookBridgeReady.waitFor(
         window.webContents,
-        HookWorkbenchBridgeReadyTimeoutMs
+        HookRendererBridgeReadyTimeoutMs
       )
       options.assertCurrent?.()
       if (!ready) {
@@ -77,5 +77,5 @@ class DesktopHookWindowRouter {
   }
 }
 
-export { DesktopHookWindowRouter, HookWorkbenchBridgeReadyTimeoutMs, normalizeHookText }
+export { DesktopHookWindowRouter, HookRendererBridgeReadyTimeoutMs, normalizeHookText }
 export type { HookSessionSurface }

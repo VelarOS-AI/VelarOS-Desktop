@@ -38,7 +38,7 @@ import {
 
 import styles from './ArchivePage.module.css'
 
-type ArchiveSource = 'chat' | 'workbench'
+type ArchiveSource = 'chat' | 'legacy-project'
 
 interface ArchivedFolderView {
   group: SidebarFolderGroup
@@ -66,7 +66,7 @@ function basename(path: string): string {
 }
 
 function resolveSource(group: SidebarFolderGroup): ArchiveSource {
-  return group.surfaceScope?.surface === 'workbench' ? 'workbench' : 'chat'
+  return group.surfaceScope?.surface === 'workbench' ? 'legacy-project' : 'chat'
 }
 
 function resolveAllMembers(group: SidebarFolderGroup): ChatSessionListItem[] {
@@ -196,7 +196,7 @@ export default function ArchivePage(): ReactElement {
   }
 
   const sourceLabel = (source: ArchiveSource): string =>
-    t(source === 'workbench' ? 'archive.sourceWorkbench' : 'archive.sourceChat')
+    t(source === 'legacy-project' ? 'archive.sourceLegacyProject' : 'archive.sourceChat')
 
   const showActionError = (
     error: unknown,
@@ -212,15 +212,15 @@ export default function ArchivePage(): ReactElement {
     })
   }
 
-  const notifyWorkbenchRestore = (
+  const notifyLegacyProjectRestore = (
     source: ArchiveSource,
     projectName: Nullable<string>,
     fallbackTitle: string
   ): void => {
-    if (source !== 'workbench') return
+    if (source !== 'legacy-project') return
     messageLatest.current.open({
-      title: tLatest.current('archive.restoredToWorkbenchTitle'),
-      description: tLatest.current('archive.restoredToWorkbenchDescription', {
+      title: tLatest.current('archive.restoredLegacyProjectTitle'),
+      description: tLatest.current('archive.restoredLegacyProjectDescription', {
         name: projectName ?? fallbackTitle,
       }),
       tone: 'success',
@@ -238,7 +238,7 @@ export default function ArchivePage(): ReactElement {
         selectSession(folder.group.folderId, folder.members[0]?.member.memberSessionId)
         dispatchOnboardingSidebarDemoFolderRestored(folder.group.folderId)
       }
-      notifyWorkbenchRestore(folder.source, folder.projectName, folder.title)
+      notifyLegacyProjectRestore(folder.source, folder.projectName, folder.title)
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }
@@ -250,7 +250,7 @@ export default function ArchivePage(): ReactElement {
   ): Promise<void> => {
     try {
       await unarchiveWorkspace(member.memberSessionId)
-      notifyWorkbenchRestore(folder.source, folder.projectName, member.workspaceTitle)
+      notifyLegacyProjectRestore(folder.source, folder.projectName, member.workspaceTitle)
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }

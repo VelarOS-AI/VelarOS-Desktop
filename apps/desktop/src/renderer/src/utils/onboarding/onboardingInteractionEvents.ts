@@ -11,8 +11,6 @@ import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpa
 
 export const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
 export const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'
-export const OnboardingWorkbenchCodeGraphDecisionEventName =
-  'velaros:onboarding-workbench-codegraph-decision'
 export const OnboardingBrowserPageChoiceSelectedEventName =
   'velaros:onboarding-browser-page-choice-selected'
 export const OnboardingBrowserStartPageSubmittedEventName =

@@ -35,7 +35,6 @@ interface SubmitComposerDraftInput {
   goalMode: boolean
   selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
-  workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
@@ -43,7 +42,6 @@ interface SubmitComposerDraftInput {
 interface UseChatComposerSubmissionOptions {
   clearPreflightNotice: () => void
   locale: AppLocale
-  onWorkbenchActionDispatched: (actionRunId: string) => void
   resolveComposerOptionsBeforeSend?: (input: {
     input: string
     promptFeatures: ChatPromptFeatureId[]
@@ -136,7 +134,6 @@ function buildBrowserElementDisplayFallback(
 export function useChatComposerSubmission({
   clearPreflightNotice,
   locale,
-  onWorkbenchActionDispatched,
   resolveComposerOptionsBeforeSend,
   sendMessage,
   validateBeforeSend,
@@ -144,7 +141,6 @@ export function useChatComposerSubmission({
   const clearPreflightNoticeLatest = useLatest(clearPreflightNotice)
   const message = useGlobalMessage()
   const messageLatest = useLatest(message)
-  const onWorkbenchActionDispatchedLatest = useLatest(onWorkbenchActionDispatched)
   const resolveComposerOptionsBeforeSendLatest = useLatest(resolveComposerOptionsBeforeSend)
   const sendMessageLatest = useLatest(sendMessage)
   const validateBeforeSendLatest = useLatest(validateBeforeSend)
@@ -172,7 +168,6 @@ export function useChatComposerSubmission({
       goalMode,
       selectedSkillIds,
       virtualPasteReferences,
-      workbenchActionRunId,
       agentSurfaceId,
       developerContext,
     }: SubmitComposerDraftInput): Promise<boolean> => {
@@ -247,10 +242,6 @@ export function useChatComposerSubmission({
         promptFeatures: resolvedOptions.promptFeatures,
         goalMode: resolvedOptions.goalMode,
       })
-      if (workbenchActionRunId) {
-        onWorkbenchActionDispatchedLatest.current(workbenchActionRunId)
-      }
-
       return true
     },
     [locale, showLimitViolation]

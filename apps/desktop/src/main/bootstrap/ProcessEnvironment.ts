@@ -1,7 +1,7 @@
 import { electronApp, is } from '@electron-toolkit/utils'
-import { isNonBlankString,isObject, Log } from '@velaros-ai/core'
+import { isNonBlankString, isObject, Log } from '@velaros-ai/core'
 import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
-import { providerScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 import { app, session, shell } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
@@ -20,6 +20,7 @@ import { backendLogNotificationTransport, mainFileLog } from './FileLog'
 
 interface MainProcessEnvironmentOptions {
   appDisplayName: string
+  providerScriptRegistry: Pick<ProviderScriptRegistry, 'configureHost'>
 }
 
 interface PrepareAfterReadyOptions {
@@ -139,7 +140,7 @@ class MainProcessEnvironment {
   }
 
   private configureModelRuntimeHost(): void {
-    providerScriptRegistry.configureHost({
+    this.options.providerScriptRegistry.configureHost({
       openExternal: (url) => shell.openExternal(url),
       getUserDataPath: () => app.getPath('userData'),
       getAppVersion: () => app.getVersion(),

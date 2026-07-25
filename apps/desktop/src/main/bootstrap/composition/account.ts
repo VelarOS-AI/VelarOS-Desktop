@@ -1,6 +1,6 @@
 import { appResourceRuntime, Log } from '@velaros-ai/core'
 import type { ChatProviderId, CloudAccountSnapshot } from '@velaros-ai/core/types'
-import { providerScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
+import { type ProviderScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
@@ -42,8 +42,9 @@ function resolveCloudMarket(): CloudMarket {
 export function assembleAccount(deps: {
   configService: ConfigService
   deploymentConfiguration: VelarOSDeploymentConfiguration
+  providerScriptRegistry: ProviderScriptRegistry
 }) {
-  const { configService, deploymentConfiguration } = deps
+  const { configService, deploymentConfiguration, providerScriptRegistry } = deps
   const cloudMarket = resolveCloudMarket()
   const cloudRoutingManifestUrls =
     cloudMarket === 'cn'
@@ -86,9 +87,8 @@ export function assembleAccount(deps: {
     () => undefined,
     cloudSessionAccess,
     () =>
-      BrowserWindow.getAllWindows().some(
-        (window) => !window.isDestroyed() && window.isFocused()
-      ) && powerMonitor.getSystemIdleTime() < 5 * 60,
+      BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&
+      powerMonitor.getSystemIdleTime() < 5 * 60,
     (snapshot) => {
       currentCloudAccountSnapshot = snapshot
       officialPluginAccess = !!snapshot?.account.official || !!snapshot?.account.administrator
@@ -129,10 +129,10 @@ export function assembleAccount(deps: {
   const airJellyInjectorRuntime = new AirJellyInjectorRuntime({
     cloud: cloudAccountService,
     config: configService,
+    registry: providerScriptRegistry,
     onChanged: () => appResourcePluginInstaller.announceChange(),
   })
-  synchronizeOfficialPluginAccess = (allowed) =>
-    airJellyInjectorRuntime.setOfficialAccess(allowed)
+  synchronizeOfficialPluginAccess = (allowed) => airJellyInjectorRuntime.setOfficialAccess(allowed)
   synchronizeInstalledPlugin = async (id) => {
     if (id === 'airjelly-injector') {
       await airJellyInjectorRuntime.synchronize()

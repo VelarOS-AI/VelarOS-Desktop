@@ -12,7 +12,6 @@ import {
   resolveProviderWorkspaceTargets,
 } from '../../external-agent/ProviderWorkspaceCatalog'
 import { WebConversationToolService } from '../../external-agent/WebConversationToolService'
-import { resolveExecutionChatConfig } from '../../model/ExecutionChatConfig'
 import { ExternalAgentBridgeCredentialStore } from '../../storage/external-agent/ExternalAgentBridgeCredentialStore'
 import { webAgentBridgeArtifactStore } from '../../storage/resources/WebAgentBridgeArtifactStore'
 import type { ToolRegistry } from '../../tools/ToolRegistry'
@@ -70,10 +69,14 @@ export function assembleExternalAgent(deps: {
       const chatConfig =
         selection.provider === 'chat-config'
           ? configService.chatConfig
-          : resolveExecutionChatConfig(configService.chatConfig, configService.systemConfig, {
-              provider: selection.provider,
-              model: selection.model,
-            })
+          : executionRuntime.resolveExecutionChatConfig(
+              configService.chatConfig,
+              configService.systemConfig,
+              {
+                provider: selection.provider,
+                model: selection.model,
+              }
+            )
       const automatic = selection.provider === 'chat-config'
       return executionRuntime.subAgentDispatcher.dispatch({
         input: {
@@ -97,7 +100,8 @@ export function assembleExternalAgent(deps: {
     },
   })
   const externalAgentBridgeService = new ExternalAgentBridgeService({
-    isAvailable: () => getWebAgentBridgeAccess() && isPresent(webAgentBridgeArtifactStore.resolve()),
+    isAvailable: () =>
+      getWebAgentBridgeAccess() && isPresent(webAgentBridgeArtifactStore.resolve()),
     authorizeAccess: async () => {
       await cloudAccountService.authorizeWebAgentBridge()
     },

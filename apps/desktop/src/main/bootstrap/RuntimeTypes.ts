@@ -10,9 +10,11 @@ import type {
 import type { ExecutionService } from '@velaros-ai/agent-runtime'
 import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+import type { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
 import type { KnowledgeDomain, KnowledgeVectors } from '@velaros-ai/knowledge'
 import type { MemoryDomain } from '@velaros-ai/memory'
 import type { MemoryService } from '@velaros-ai/memory-adapter-kernel'
+import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
@@ -29,6 +31,7 @@ import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { KnowledgeService } from '../knowledge/Service'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ModelService } from '../model/Service'
 import type { PetProactiveCompanionService } from '../pet/PetProactiveCompanionService'
 import type { RealtimeAudioService } from '../realtimeAudio/Service'
@@ -52,6 +55,11 @@ import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
+  /** 共享微内核服务；Desktop 提供 daemon，Workbench 等产品通过本地 RPC 复用。 */
+  kernelRuntime: {
+    start(): Promise<unknown>
+    dispose(): Promise<void>
+  }
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountService
   /** Desktop 新版本检查、后台下载与退出安装状态机。 */
@@ -107,7 +115,7 @@ interface ServiceBundle {
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
   executionService: ExecutionService
   /** 执行 runtime：窗口关闭只清会话，主进程退出才永久释放。 */
-  executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'dispose'>
+  executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'agentModelResolver' | 'dispose'>
 }
 
 /** 工作区 runtime：所有文件、命令、Git、项目扫描都依赖这里的 session/root 上下文。 */
@@ -147,7 +155,10 @@ interface ExecutionRuntime {
   runContextHelper: RunContext
   codingContextCoordinator: CodingContextCoordinator
   runtimeHelper: ModelRuntime
+  agentModelResolver: AgentModelResolver
+  resolveExecutionChatConfig: ExecutionChatConfigResolver
   primaryAgentProfile: PrimaryAgentProfile
+  computerRuntime: ComputerSidecarManager
   browserRuntime: ElectronBrowserRuntime
   backgroundJobManager: KernelBackgroundJobManager
   dispose: () => void

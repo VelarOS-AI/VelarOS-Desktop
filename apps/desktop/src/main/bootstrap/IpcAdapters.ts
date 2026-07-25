@@ -113,7 +113,9 @@ const IpcDefinitions = [
     create: (services): IpcAdapter =>
       new SchedulerIpc(
         services.scheduledTaskService,
-        new ScheduleRuleGenerator(services.configService)
+        new ScheduleRuleGenerator(services.configService, {
+          modelResolver: services.executionRuntime.agentModelResolver,
+        })
       ),
   },
   {

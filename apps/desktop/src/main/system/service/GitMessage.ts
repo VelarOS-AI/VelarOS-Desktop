@@ -1,4 +1,4 @@
-import { isEmpty,Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
@@ -7,7 +7,7 @@ import type {
   WorkspaceGitStatusResult,
 } from '@velaros-ai/core/types'
 import {
-  AgentModelResolver,
+  type AgentModelResolver,
   type ModelRequestLanguageModel,
   ModelRequestService,
 } from '@velaros-ai/model-runtime'
@@ -29,12 +29,12 @@ const CommitSubjectMaxChars = 72
  */
 class GitMessageGenerator {
   private readonly log = Log.tag('GitMessageGenerator')
-  private readonly modelResolver = new AgentModelResolver()
 
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly configService: ConfigService,
+    private readonly modelResolver: AgentModelResolver,
     private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {}
 

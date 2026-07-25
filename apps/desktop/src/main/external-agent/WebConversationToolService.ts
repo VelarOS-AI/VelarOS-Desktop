@@ -1,4 +1,12 @@
 import {
+  type HostProjection,
+  type LeaseDenialReason,
+  type LeaseDeniedResponse,
+  ToolCatalogDiscoveryToolName,
+  ToolCatalogSnapshotSchema,
+  type ToolDescriptor,
+} from '@velaros-ai/agent-protocol'
+import {
   AgentPermissionPolicy,
   CodingSessionTracker,
   type PrimaryAgentProfile,
@@ -15,14 +23,6 @@ import {
   type WebWireToolCatalogSnapshot,
   type WebWireToolResultEnvelope,
 } from '@velaros-ai/core/types'
-import {
-  type HostProjection,
-  type LeaseDenialReason,
-  type LeaseDeniedResponse,
-  ToolCatalogDiscoveryToolName,
-  ToolCatalogSnapshotSchema,
-  type ToolDescriptor,
-} from '@velaros-ai/kernel-protocol'
 import type { KnowledgeDomain } from '@velaros-ai/knowledge'
 import type { MemoryDomain } from '@velaros-ai/memory'
 

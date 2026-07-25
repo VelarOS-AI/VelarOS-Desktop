@@ -96,7 +96,6 @@ const RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS = [
   resolve(RENDERER_ALIAS_DIR, 'components/settings'),
   resolve(RENDERER_ALIAS_DIR, 'components/shell'),
 ]
-const RENDERER_WORKBENCH_FEATURE_DIR = resolve(RENDERER_ALIAS_DIR, 'features/workbench')
 const RENDERER_CHAT_PAGE_FILE = resolve(RENDERER_ALIAS_DIR, 'pages/ChatPage.tsx')
 const RENDERER_CHAT_INPUT_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -173,10 +172,6 @@ const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
 const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
   ROOT_DIR,
   'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css'
-)
-const RENDERER_WORKBENCH_STYLE_FILE = resolve(
-  RENDERER_STYLES_DIR,
-  'features/workbench/WorkbenchPage.module.css'
 )
 const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
 
@@ -257,8 +252,6 @@ export {
   RENDERER_TOOL_CALL_BLOCK_FILE,
   RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
   RENDERER_TOOL_RENDERS_DIR,
-  RENDERER_WORKBENCH_FEATURE_DIR,
-  RENDERER_WORKBENCH_STYLE_FILE,
   ROOT_DIR,
   SCRIPTS_DIR,
   SHARED_ALIAS_DIR,

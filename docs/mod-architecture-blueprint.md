@@ -1,9 +1,21 @@
-# VelarOS「万物皆 Mod」架构总体重组 — 蓝图 v4
+# VelarOS「万物皆 Mod」架构总体重组 — 蓝图 v5
 
 > **文档血统**:本文 = 成交稿 v3(经两轮对抗评审、用户批准的定稿)忠实落仓 + 三轮 kernel 重生评审带来的 v4 修订。
 > v3 原文长期只存在于个人 plan 缓存(`cached-nibbling-feigenbaum.md`),从未落仓,违反本仓「团队知识一律写 docs/」的约定,并行开发实例看不到——本次落仓即为补齐。
 > **阅读约定**:v3 原有的 `【v2 …】`/`【v3 …】` 标注是两轮对抗评审的取证与裁判记录,原样保留;`【v4 修订】`/`【v4 新增】` 是本次基于三轮 kernel 重生评审的增补,**显式标注、不静默改写 v3 原意**。完整变更表见文末「附录 A:v3→v4 修订历史」。
 > **落仓关系**:本文落 `docs/mod-architecture-blueprint.md`,应挂进 `docs/readme.md` 第 2 区块「技术与架构」,与 [`kernel-evolution-plan.md`](./kernel-evolution-plan.md)(纵向分层)、[`kernel-contract.md`](./kernel-contract.md)(冻结契约清单)互相引用,三文互引不互相推翻。
+
+> **【v5 微内核终裁，覆盖 v3/v4 冲突口径】**：Kernel 是独立共享服务/微内核。Ring 0 仅包含
+> module host/lifecycle、protocol/RPC、generic session/run identity、capability registry、
+> permission broker、event stream、namespaced state、opaque `ScopeRef` / `ResourceRef`。
+> Agent/Model/Workspace/Computer/System/Office/Browser/Memory 全部是可注入模块，Desktop/Workbench
+> 只是装配者。v3/v4 中“Agent loop、turn-context、会话/Folder 存储、上下文治理、浏览器/记忆主体
+> 属于 L0/Kernel”以及“mod-loader 包含所有产品贡献语义”的说法不再有效。模块 Host 只管理通用
+> descriptor、依赖、生命周期、隔离和权限；领域 manifest/extension API 由对应模块拥有。
+>
+> 当前 landing 是兼容迁移，不是完成宣言：新 module ABI 与首批注入端口先和旧注册面并存，随后
+> 逐能力切换并删除旧直连。只有旧 import、全局 registry、硬编码装配与产品协议都被机械门清零，
+> 才能宣布该域迁移完成。
 
 ---
 
@@ -16,7 +28,8 @@
 - **砍掉 YAGNI 违规的占位**:depends/conflicts 不预置进冻结 schema(靠 manifestSchemaVersion 平滑加);engines 字段留但兼容拒载 enforcement 随 M5 激活;storagePartitionKey 映射层不塞进前置(承不住 v6 三分区非对称安全语义,且唯一消费者是不 ship 的影子实验);i18n 运行时合并链随 M5(M2 只定字段形状)。
 - **修正代码取证的矛盾**:`modId.` 点号前缀与冒号同样非法(改纯 `modId_` 下划线);permissions「走七门决策模型」是范畴错配(七门是可见性门、securityGate 恒 granted,能力 enforcement 是裁决 8 承认的未建层);`spaces` 轴含壳级图标/切换器组件引用(非纯内核级,icon 须 data 化为 icon-id);marketplace-signed 的「v1」标签误导(改「该信任级引入时/M5」);注入防护无既有缝可复用(系净新建,随 M5,不宣称复用);turn-context 有第二道门 gate2(source.spaces 硬编码,M0 工位比「只改白名单」大);孤儿数据缺 ownerModId 归属索引(需写入期打标);memoryScope 撞车给明确排序裁决(不在前置动它,推迟到记忆重构 landing 后并入 M2c)。
 
-> **【v4 修订・第三轮元结论】** 2026-07-23 三轮 kernel 重生评审(轮1 边界裁决 / 轮2 域宪章 / 轮3 重生架构,用户授权「破坏性重建 / 多人并行维护」)在 v3 骨架之上没有推翻任何一条 mod 裁决,而是回答了 v3 悬而未决的**宿主多样性与仓拓扑**问题,并据此对本蓝图作六处定点修订(见文末附录 A):① mod-loader 落点从 Desktop 下沉 kernel;② 补 partial-activation 与 engines.shell 两个多宿主 spec 洞;③ engines enforcement 提前到拆浏览器仓时;④ 贡献机制补第三件套「开放数据面」(pi 蒸馏);⑤ spaces 轴细化为「声明式 spaceId + descriptor 注册轴」,运行态推断退为派生视图;⑥ 本修订历史节。三轮评审另有若干更深的域重划(记忆/浏览器/上下文治理的 Ring 归属)超出本蓝图 mod 化职责,**未在此擅自并入,列入文末「附录 B:与三轮评审冲突而未擅自解决的点」**留待专门裁决。
+> **【v4 历史记录】** 2026-07-23 三轮 kernel 重生评审曾把更深的域重划留入附录 B 待裁决；
+> 2026-07-25 v5 已完成结案，附录 B 现在只保留结论，不再是开放问题。
 
 ---
 
@@ -29,9 +42,15 @@
 - **阶段三(用户定调,2026-07-19)**:万物皆 mod 的个人 AIOS。官方设计内核+维护壳,一切功能作为 mod 声明并经注册机组合;设置页变 mod 注册表;开放 modApi;内置三空间自身也走 mod 注册。
 
 ### 1.2 与 kernel-evolution-plan.md 的缝合
-既有《Kernel 演进计划》定义**纵向分层**(kernel core / electron shell / product API / provider-plugin)。本方案是**横向组合轴**,是其 Phase 3(Capability Registry)与 Phase 5(Kernel API/SDK 的 registerCapabilityProvider 一族)在「组合与生态」维度的施工图。贡献分两层正对应 VS Code 的 extension host vs workbench contributions:**内核级贡献**进 Capability Registry,**壳级贡献**进 Shell 贡献点注册表。两文落仓互引,不互相推翻。
+既有《Kernel 演进计划》定义**纵向分层**(Kernel Service / capability module / product shell)。本方案是
+**横向组合轴**,是其 Capability Registry 与 Kernel SDK 在「组合与生态」维度的施工图。模块先通过
+Kernel SDK 声明 `provides/requires` 与生命周期；Agent 工具、Workspace space、壳级 UI 等领域贡献
+再由所属模块自己的 registry 解释。两文落仓互引,不互相推翻。
 
-> **【v4 修订】** 三轮 kernel 重生评审给纵向分层落了更细的名字:Ring 0 执行微核(冻结区)/ Ring 1 官方治理模块(默认开可旁路)/ Ring 2 卫星产品(独立生命周期)/ Ring 3 产品壳(host)。本蓝图的「内核级 vs 壳级」两层贡献对应到 Ring 体系是「Ring 0/1 的 kernel-isomorphic 轴 vs Ring 3 的壳级轴」。mod-loader 本身在 v4 里明确归 kernel(见裁决 2 与 3.4),不再是「Desktop 壳的一个子系统」。
+> **【v5 修订】** Ring 0 是通用模块微内核，Ring 1/2 是按发布生命周期区分的能力模块，Ring 3 是
+> 产品装配者。“kernel-isomorphic”仅指 `KernelModuleDescriptor`、生命周期、权限、事件、state/ref
+> 这些通用轴；tools、promptFeatures、spaces、turnContextSources 等属于 Agent/Workspace 模块，
+> 不再被解释为 Ring 0 的领域贡献轴。
 
 ---
 
@@ -41,25 +60,36 @@
 字面「万物皆运行时插件」(Eclipse/OSGi + 版本区间求解器)输给了「封闭内核 + 声明式贡献点」(VS Code)。本方案取**万物皆声明**:mod 主体是数据,代码钩子是被严格圈定的少数例外。
 
 ### 裁决 2 — 内核线(永不 mod 化)
-1. agent 主循环(AgentRunner/SoloLoop/Stream·QueryTurn);
-2. 工具结果单信封序列化(Model/Recall/Display 三档 + 折叠桩);
-3. turn-context 协议(delta+anchors 单 cursor / 8 源 / 双投递点);
-4. 会话·Folder 持久化模型 + 存储 v6 分区(folders.json 注册表);
-5. 权限决策模型(access-decision 七门 + tool-contract concepts)与破坏性硬门;
-6. 上下文治理对外缝(ProviderRequestCompiler 出口 + residentTools 清单);
-7. ForgivingSchema 宽容原语 kit;
-8. **Mod 注册机与加载器本身**;
-9. **【v2 新增】重运行时主体作为 kernel capability**:browser-runtime(ElectronBrowserRuntime + 4 engine,约 2 万行)、workbench 编辑器内核、记忆/知识底座——这些是内核能力,不是 mod、也不是壳。空间 mod 只**声明绑定**它们,不重实现它们(见裁决 6 验收分层)。
+1. module descriptor/schema 与版本协商；
+2. capability registry 与确定性依赖解析；
+3. `register → activate → ready → suspend → dispose` 生命周期和失败回滚；
+4. protocol / RPC / SDK 与通用调用信封；
+5. generic session/run identity；
+6. permission broker（默认 deny、不可旁路）；
+7. event stream；
+8. namespaced state 与 storage projection 接口；
+9. opaque `ScopeRef` / `ResourceRef`；
+10. isolation policy（in-process / worker / sidecar）与 health。
 
-> **【v4 修订・第 8 条落点澄清】** 「Mod 注册机与加载器本身」在 v4 里明确坐落于 **kernel(Ring 0/1),不再是 Desktop 壳的子系统**。理由:第三轮实证 web 桥(c13cbbe30,provider-owned 执行嵌入)与未来 velaros serve/headless 都是**没有 Desktop 壳的宿主**,若加载器长在壳里,这些宿主就无法装载任何 mod。加载器下沉后:**注册机本体 + ModManifest schema + 内核级贡献轴**归 kernel,**壳级轴对 kernel 是不透明信封**(见 3.4)。
->
-> **【v4 冲突提示・第 9 条】** 本条把 browser-runtime / 记忆底座列为「内核能力,不是卫星产品」;而三轮重生评审(轮2 域宪章 / 轮3 重生架构)倾向把浏览器运行时、记忆库重划为 **Ring 2 独立卫星产品/可下载能力包**(浏览器独立仓、记忆库独立产品)。这一「重运行时主体的 Ring 归属」是仓拓扑级裁决,超出本蓝图 mod 化职责,**未在此擅自改写**;v4 只采纳与之直接相关且在修订清单内的一点——「browser 空间由浏览器能力包贡献 descriptor」(见 3.3)。归属分歧全文见附录 B。
+Agent 主循环、工具单信封、turn-context、会话/Folder 持久化、上下文治理、ForgivingSchema、
+browser runtime、Workbench editor、memory/knowledge 都不在本清单。它们属于各自能力模块，
+可以复用 Kernel SDK，但 Kernel 不反向 import 或解释其领域 schema。
+
+Kernel Host 内的 module loader 只负责上述通用 ABI；“安装市场资源”“解释 Agent tools/
+promptFeatures”“解释 Workspace spaces”“渲染壳级 UI”等 loader/registry 分别属于分发服务、
+Agent 模块、Workspace 模块和产品壳。旧 ModManifest 可以在兼容层被翻译为
+`KernelModuleDescriptor + domain manifests`，但不能继续长成 giant 全域 manifest。
 
 ### 裁决 3 — 冻结分级
-- **立即冻结(单源、窄缝、当前稳定)**:turn-context 协议、ForgivingSchema、工具结果单信封、存储 v6/folders.json 注册表 schema v1。
+- **Kernel 立即冻结**：module descriptor、生命周期、capability call envelope、permission decision、
+  event envelope、namespaced state、`ScopeRef` / `ResourceRef` 与 protocol version。
+- **领域协议各自冻结**：turn-context、ForgivingSchema、工具结果单信封、存储 v6/folders.json
+  注册表分别由 Agent/Workspace 等 owner module 管理，不进入 Kernel protocol。
   - **【v2 修正 C9】** 去掉「git 考古证明其稳定」的措辞(仓库历史 5 天前被 squash 封存,不足为证)。冻结依据改为:单源性 + 窄公开缝 + 当前无平行实现。冻结不等于禁改,而是「改动须走 ADR」。
-- **窄缝冻结**:上下文治理只冻 ProviderRequestCompiler 出口 + residentTools 清单(路由器内部是研究型子系统,不冻);权限只冻七门决策模型 + concepts 词汇。
-  - **【v2 修正 C13】** residentTools 清单同时被「冻结为内核」与「交给 space mod 声明常驻集」——冲突。裁决:**内核冻结的是 residentTools 的 schema 与合并算法**;space mod 贡献的是「本空间常驻集」这一**数据条目**,由内核算法消费。清单不是 mod,清单的一部分内容由 mod 贡献。
+- **窄缝冻结**：上下文治理只冻 Agent 模块的 ProviderRequestCompiler 出口 + residentTools schema；
+  权限领域词汇由 Agent/Workspace 模块维护，最终 decision 仍经 Kernel permission broker。
+  - **【v5 修正 C13】** residentTools 的 schema 与合并算法归 Agent 模块；space mod 贡献本空间
+    常驻集数据，Kernel 不解释该清单。
 - **先收敛再冻结(重组主战场,各有里程碑归属)**:
   - a) 破坏性风险判定内联散落(Execute.tool 的 dangerousReason、commitGating 各自算 risk)→ 收敛成统一 risk gate 单闸(M0);
   - b) **【v2 认领 C 归属】** 工具注册装配主链(ToolCollections 类别映射可冻,集合成员与 tool-space-resolver 仍漂移)→ 稳定注册 API 在 M1 随注册机定型;manifest 的 tools/toolCategories 贡献轴建在其稳定面上,不建在漂移内容上;
@@ -82,9 +112,13 @@
 
 ### 裁决 6 — 官方功能自食狗粮(v2 按轴分层验收)
 **【v2 修正 C1/C4】** 第一轮实锤:「官方外部同构、唯一区别签名信任级」在壳层原样失效——壳级贡献(pages/settings 渲染器/surfaces)携带 React 组件引用,是编译进 renderer 的代码,不是数据;外部 mod 贡献 UI 需要 renderer 侧代码加载+沙箱(VS Code 为此造了 extension host + webview 整套)。裁决按轴分层:
-- **内核级轴**(tools/toolCategories/promptFeatures/skills/connectors/providers/hookCommands/schedulerTasks/**turnContextSources【v4 新增轴】**):v1 即官方外部同构;验收铁标=**删除专有代码路径、纯 manifest 数据 + 白名单内钩子重建**。
+- **能力模块轴**(tools/toolCategories/promptFeatures/skills/connectors/providers/hookCommands/
+  schedulerTasks/turnContextSources):由 Agent/Workspace 等 owner module 校验和派发；验收铁标 =
+  **删除专有代码路径、纯 manifest 数据 + 白名单内钩子重建**。
 - **壳级 UI 轴**(pages/settings 自定义渲染器/surfaces/**tours【v4 归入】**):v1 **显式 bundled-only**;官方 mod 仍走「硬编码引用→注册表收集」;验收铁标=**硬编码引用路径删除、经注册表收集重建**。外部 mod 的 UI 扩展机制(代码加载/沙箱/React 版本契约)**另立项**,进待裁决,不进 v1。
-  - **【v4 修订:壳级轴对 kernel 是不透明信封】** mod-loader 下沉 kernel 后(裁决 2),壳级轴的 payload(React 组件引用等)**kernel 不解释、只校验信封并按轴路由**——kernel 认得「这是一条 pages 贡献」并把 payload 原样透传给对应产品壳的贡献点注册表落点,由壳自己解析。这样同一个 mod 的内核级轴在任意宿主可用,壳级轴只在声明兼容的壳里被落地(见 3.4 partial-activation 与 engines.shell)。
+  - **【v5 修订:壳级轴不经过 Kernel】** 壳级 payload(React 组件引用等)由产品壳的 extension
+    registry 直接解释；Kernel 只报告提供该扩展包的 module 是否 ready。这样避免 giant envelope
+    把 UI 产品语义重新灌进 Kernel protocol。
 - **settings 特例拆两档**:config schema 分片=纯数据、外部 mod 可用、schema 驱动默认渲染(VS Code 式);自定义渲染器=bundled-only。这样外部 mod 至少能贡献设置项。
 - **空间轴验收改可测双条件(C4)**:① `WorkspaceSpaceKind` 结构性硬分派点棘轮归零;② **「影子第四空间」实验**——仅用 manifest + 白名单内钩子(tool handler)+ 现有 kernel capability,不改内核一行,点亮一个假想空间(descriptor/身份策略/工具类别/常驻集/记忆前缀)。这是证明「mod 化 ≠ 枚举改名」的唯一硬实验。「删专有代码路径」指注册与分派路径(枚举 switch/硬编码引用),**不含功能的运行时主体**(browser 引擎实现不动,browser 空间 mod = 声明 + browser 工具族 handler)。
 
@@ -105,11 +139,17 @@
 
 | 机制 | 用途判据 | 形态 | 归属 |
 |---|---|---|---|
-| **① 声明贡献点** | 平台需要**索引 / 展示 / 惰性加载**的东西 | manifest 静态枚举(工具/命令/space descriptor/资源路径/渲染器) | 内核级轴 kernel-isomorphic(裁决 6/7) |
-| **② 拦截 seam** | 需要**改变运行时行为**的东西 | 约 15 个钩子,由 **kernel 派发**(tool_call 可阻断改参 / tool_result 可改写 / context 每轮改消息 / input 三态 continue\|transform\|handled / session_before_compact / before_provider_request / session 生命周期) | 派发点在 Ring 0(否则权限门可被旁路);加载/发现/热重载在 Ring 1 |
-| **③ 开放数据面** | **平台还没想到、无法预先枚举**的东西 | ⓐ custom entry(`appendEntry`,落盘、**不进上下文**,session_start 可重建);ⓑ custom message(`sendMessage`,**进上下文**参与推理);ⓒ `registerEntryRenderer`(新数据类型**自带渲染**) | 类型自 declare,内核不枚举用途;**渲染在壳层执行,须沙箱边界**(否则「为未知留空间」变「为攻击留空间」) |
+| **① 声明贡献点** | 平台需要**索引 / 展示 / 惰性加载**的东西 | manifest 静态枚举(工具/命令/space descriptor/资源路径/渲染器) | 对应 owner module 的 registry；Kernel 只看 module descriptor |
+| **② 拦截 seam** | 需要**改变运行时行为**的东西 | 约 15 个 Agent 钩子(tool_call/tool_result/context/session 等) | Agent 模块派发；Kernel permission broker 仍不可旁路 |
+| **③ 开放数据面** | **平台还没想到、无法预先枚举**的东西 | custom entry/message + renderer | Agent protocol 与产品壳；不进通用 Kernel protocol |
 
-**判据一句话**:没想到的**数据形状**走数据面;没想到的**行为**走 seam;想清楚要**索引/展示**的能力走声明贡献点。三层叠加才是完整的「万物皆 mod」贡献面。**壳层对开放数据面的处理沿用裁决 6 的不透明信封语义**:kernel 只承认数据形状(custom entry/message 的信封契约进 kernel-protocol),不解释用途;自带渲染器在壳层沙箱内执行。
+**判据一句话**:没想到的**数据形状**走数据面;没想到的**行为**走 seam;想清楚要**索引/展示**的
+能力走声明贡献点。三者由领域模块拥有，Kernel 不因为“通用转发”就吸收它们的 schema。
+
+**Pi 吸收规则（v5）**：显式注入 tools/models/session/context；每 turn 固定 generation snapshot；
+registration/runtime 两阶段；captured context 失效后 stale-reject；storage projection 与 Agent
+runtime 分离。明确不照搬 giant `ExtensionContext`、同进程无沙箱、加载顺序覆盖与全局 registry
+即时修改。
 
 ---
 
@@ -118,17 +158,27 @@
 ### 3.1 四层模型
 ```
 L3 整合包层  modpack = lockfile(成员 + 版本 + 顺序)
-L2 Mod 层    manifest + 贡献声明(内核级轴官方外部同构 / 壳级UI轴 v1 bundled-only)
-L1 壳 Shell  渲染/窗口/页面/设置/引导框架 + Shell 贡献点注册表(壳级轴不透明信封落点)
-L0 内核 Kernel  agent循环/信封/turn-context/存储/权限七门/上下文治理缝/ForgivingSchema
-              /【v4:Mod 注册机与加载器本体 + ModManifest schema + 内核级贡献轴派发】
-              /【重运行时主体:browser引擎·编辑器·记忆底座 ※Ring 归属见附录 B】+ Capability Registry
+L2 能力模块层 Agent / Model / Workspace / Computer / System / Office / Browser / Memory
+              + 各域 manifest、registry、seams 与 storage projection
+L1 产品装配层 Desktop / Workbench / Extension / CLI
+              + 页面、设置、引导、权限 UI 与 composition profile
+L0 Kernel Service  module host/lifecycle + protocol/RPC + generic session/run identity
+              + capability registry + permission broker + event stream + namespaced state
+              + opaque ScopeRef/ResourceRef
 ```
-**【v2 补 C13/归属空洞】** chat 会话栈(ChatService/chatStore/流式渲染)明确归 L0 内核域(会话·Folder 持久化模型已在裁决 2 内);它不是 mod,是内核向壳暴露的会话服务。
+chat 会话栈、工具循环与上下文治理归 Agent 模块；renderer 是 Agent capability 客户端。Workspace
+空间与存储语义归 Workspace 模块。两者都不再落 L0。
 
-> **【v4 修订:加载器落 L0,壳级轴透传 L1】** mod-loader 从「L1 壳的子系统」下沉到 **L0 内核**:注册机本体、ModManifest schema、内核级贡献轴的校验与派发都在 L0;L1 壳只保留一个**壳级贡献点注册表**接收 L0 透传的不透明信封(pages/settingsRenderers/surfaces/tours 的 payload)。宿主(L1 各产品壳)向 L0 声明自己支持的 **contribution-point capability set**;L0 据此对每个 mod 做**按轴裁剪激活**(见 3.4)。
+> **【v5 修订:两级注册】** L0 只加载 `KernelModuleDescriptor` 并管理模块生命周期；L2 owner module
+> 激活后再加载自己的领域 manifest。pages/settingsRenderers/surfaces/tours 直接交给兼容产品壳，
+> 不穿过 Kernel giant envelope。partial activation 分两级报告：Kernel 报模块/能力缺席，领域模块
+> 报其贡献轴缺席。
 
-### 3.2 统一 Mod Manifest(龙骨核心)
+### 3.2 领域 Mod Manifest（兼容龙骨，不是 Kernel Module ABI）
+
+下面形状继续服务 Agent/Workspace/产品扩展生态，但外层必须映射为窄
+`KernelModuleDescriptor { id, version, apiVersion, provides, requires, permissions, isolation }`。
+Kernel 不解析 `tools`、`spaces`、`promptFeatures` 或 React payload。
 ```
 ModManifest {
   id, version, publisher, displayName, description
@@ -146,11 +196,10 @@ ModManifest {
   battery?: <旅程电池入口>                     // 认证电池(在认证机隔离执行,见3.6)
   locale?: <mod 自带文案包>                    // i18n 字段形状 v1 定,运行时合并链随 M5(裁决 C10/3.8)
   contributes: {
-    // —— 内核级轴(kernel-isomorphic,官方外部同构,由 kernel 校验+派发)——
+    // —— 能力模块轴(由 Agent/Workspace 等 owner module 校验+派发)——
     tools?, toolCategories?, connectors?, providers?, promptFeatures?, skills?,
     hookCommands?, schedulerTasks?,
-    turnContextSources?,                     // 【v4 新增轴】贡献 per-turn 环境上下文源(memory.recall / browser.* 同款形态);
-                                             //   信封与 rendererVisible 语义进 kernel-protocol,新源不再一律"内核演进"
+    turnContextSources?,                     // Agent/Context 模块轴；信封与 rendererVisible 语义进 Agent protocol
     spaces?,                                  // 【v3】混合轴:数据部分 kernel-isomorphic,
                                              //   但 descriptor.icon/切换器分段是壳级组件引用→须 data 化(见3.3)
     // —— 壳级 UI 轴(bundled-only v1,对 kernel 是不透明信封,透传给壳)——
@@ -205,24 +254,31 @@ SpaceContribution {
 
 **【v3 修正:存储分区不塞进前置】** 第二轮实锤:单个 `storagePartitionKey` 字符串承不住 v6 三分区的**非对称安全语义**——archive/ 物理在执行根外·模型不可见(靠 resolveWithinRoot 根禁闭当安全边界)、workspace/ = 模型可见执行根、browser/&lt;site&gt;/ 按 URL 身份二级分片(PathService.ts:274-330)。这三条(是否在沙箱根内 / 是否模型可见 / 是否按成员子键分片)是安全边界不是命名偏好,扁平 key→dir map 表达不了。且三个真实空间 mod 化后按裁决 2#9 存储仍由 PathService 内核计算(运行时主体不动),故该抽象层在 v1 唯一「消费者」是不 ship 任何产品的影子第四空间实验——违反自家「不为零消费者预建」。**裁决:v1 不建 storage 分区抽象层;影子第四空间实验用非持久化或复用 system 分区验证。存储分区抽象标为「第一个真正需要持久化的第四空间落地时」的已知前置,推迟。** 存储 v6 冻结的是 folders.json 虚拟文件夹注册表 schema;成员会话内 archive/workspace/browser 三个物理目录计算(PathService)不在该 schema 内,冻结与它无关。
 
-### 3.4 注册机(Registry/Loader)
-生命周期:**discover → validate → resolve → activate → (deactivate) → (uninstall) → (migrate)**。
+### 3.4 两级注册机（Kernel Module Host + 领域 Loader）
+
+Kernel 生命周期：`register → activate → ready → suspend → dispose`。领域包分发生命周期：
+`discover → validate → resolve → activate → deactivate → uninstall → migrate`。
 - **discover**:bundled(随包)+ installed(复用 AppResourcePluginInstaller,但见下差距);把固定 6 id 闭集改为开放注册表。
   - **【v2 C12】** 诚实标注差距:现 installer 是**无版本寻址、latest-only、无签名、无回滚的单版本管道**;支撑 mod 生态需增:版本化寻址 + 签名验签 + 回滚。
   - **【v4 修订:这些增强提前到拆浏览器仓时】** v3 说「这些随 M5,v1 只对 bundled 生效」。v4 改为:**版本化寻址(去 latest-only)+ Ed25519 签名验签 + 回滚 + AppResourcePluginId 闭集开放化** 在**拆浏览器仓时先行落地**,因为浏览器能力包是第一个真外部能力包消费者(裁决 4/8)。签名挪用 `invite-code.mjs` 密码学基建。
 - **validate**:manifest schema 校验(ForgivingSchema 铁律) + `engines.velaros` + `engines.shell` 兼容拒载【v4】 + 签名/信任级校验 + 权限审查 + 工具名唯一性(裁决5)。
 - **resolve**:平铺加载;bundled 有序数组;id 重复/conflicts/工具名冲突/贡献点冲突/不兼容 → **拒载并给可读诊断,绝不静默降级**。
   - **【v2 C26】** 与全仓 fail-closed 归一化层的交互:mod 贡献的 id 若撞既有校验会被静默吞毁——validate 必须**先于**归一化层介入,冲突显式报错而非静默丢弃。
-- **activate**:分发 contributes 各轴到对应注册表;内核级轴由 kernel 直接落地;**壳级轴作为不透明信封透传给宿主壳的贡献点注册表**【v4】;**壳级贡献(React)用错误边界包裹**(C13),单贡献渲染崩溃不拖垮壳;单 mod 激活失败隔离并记入诊断面板。
+- **activate**：Kernel Host 只激活 module descriptor 与 services；ready 后由 owner module 分发
+  tools/spaces/turn-context 等领域轴，产品壳分发 pages/surfaces 等 UI 轴。壳级贡献(React)用错误
+  边界包裹，单贡献渲染崩溃不拖垮壳。
 - **【v2 新增 3.7 数据生命周期,C2】** deactivate/uninstall/migrate 见 3.7。
 
-> **【v4 新增:partial-activation 语义(多宿主 spec 洞之一)】** mod-loader 下沉 kernel 后,同一个 mod 会面对**能力不齐的宿主**(Desktop 壳有 pages/surfaces 落点,headless serve 没有;web 桥只认 call 面)。必须定义「部分轴在当前宿主不可用时怎么办」:
+> **【v5 修订:partial-activation 语义】** 同一个 module 会面对能力不齐的产品装配：
 > 1. **宿主声明 contribution-point capability set**:每个宿主向 kernel 报「我支持哪些贡献轴的落点」(如 headless 宿主不声明 pages/surfaces/tours)。
 > 2. **按轴裁剪激活(降级)**:mod 的某轴在当前宿主无落点 → **该轴静默缺席、mod 仍以 partial 态激活**,其余可用轴正常工作;诊断面板标注「N 个轴在本宿主未激活」。适用于「有更好但非必需」的壳级轴。
 > 3. **requiredAxes 拒载(硬门)**:mod 在 manifest 声明 `requiredAxes`——列出的轴若宿主不支持,**直接拒载**并给可读诊断(「本 mod 需要 pages 轴,当前 headless 宿主不提供」),不做残废激活。
-> 语义边界:内核级轴人人有(kernel 恒提供),故 partial-activation 主要发生在壳级轴与 turnContextSources 这类宿主相关轴上。
+> 语义边界：Kernel 通用轴人人有；领域轴取决于所装能力模块，因此 partial-activation 既可能发生在
+> 能力模块轴，也可能发生在壳级轴。
 
-> **【v4 新增:engines.shell 第二兼容轴(多宿主 spec 洞之二)】** v3 只有 `engines.velaros`(mod↔内核)。多宿主下壳级轴还需第二兼容轴:mod 的壳级贡献(pages/settingsRenderers/surfaces/tours)须声明**兼容的 shell 与版本区间**(`engines.shell`)。validate 阶段:壳级轴的 payload 只在**宿主 shellId 命中且版本落在区间内**时才被该壳落地,否则该轴按 partial-activation 缺席(或 requiredAxes 命中则拒载)。内核级轴不受 `engines.shell` 约束——它们对宿主壳无关。
+> **【v5 修订:engines 双轴】** `engines.velaros` 映射 Kernel module API 兼容范围；
+> `engines.shell` 只由产品壳检查 UI 贡献兼容性。能力模块自己的领域 manifest 还必须声明对应
+> capability API 版本，不能把所有兼容性挤进 `engines.velaros` 一根轴。
 
 ### 3.5 设置页 = Mod 注册表(v2 缓和用户心智)
 - **【v2 C6】** 普通用户不该被强加「mod」心智:设置页保持按功能领域组织的**用户视图**(VS Code 设置页也不叫「扩展列表」);mod 注册表是一个**开发者/高级视图入口**(类似 VS Code 的 Extensions 面板与 Settings 是两个东西)。kernel 级设置(无 mod 归属的内核配置)归入「系统/内核」固定分区,不强行套 mod 壳。
@@ -234,7 +290,8 @@ SpaceContribution {
   - `modManifestIntegrity`:bundled mod manifest 过 schema + 贡献引用存在性 + engines 字段存在;
   - `noEnumDispatchRegression`:**【v2 C29/C44 定义机械口径】** 计数 = 对 `WorkspaceSpaceKind.System|Project|Browser` 成员的直接文本引用数(AST 精确匹配,排除 .d.ts/注释/测试),基线锁定、棘轮只减不增;迁移期允许显式 `// space-dispatch-migrated` 标记豁免已收敛点,避免误伤日常开发变噪音;
   - check:schemas 扩展:mod 工具 schema 进哈希基线。
-  - **【v4 补】** 拆仓后,contribution-point capability set 与 kernel-protocol 信封(turnContextSources / 开放数据面 custom entry/message / 契约租约)也进 check:schemas 快照锁——协议一旦有第二个宿主消费者,任一侧不能单方面改形状。
+  - **【v5 补】** 拆仓后，Kernel module/capability envelope 进 `kernel-protocol` 快照；
+    turnContextSources、custom entry/message 等进入其 owner module 的协议快照，不能混成一个基线。
 - **真机认证(成本现实化,C5/C30/C49)**:friction 电池 ~45min + BYOK token + LLM 非确定性,**不可能**做到「每 mod × 每内核版本全量跑」。认证模型改为:
   - bundled 官方 mod:随主 friction 门跑(既有流程);
   - 外部 mod 上架:**官方审核 + 抽样跑电池**(非全跑),electron 打包版可跑(不止 dev 模式,需补 agent-lab 对打包版的支持,列入 M3 欠账);
@@ -291,8 +348,10 @@ mod 壳级/descriptor 文案不能全走编译期闭集 MessageKey。manifest �
    **不含**:① memoryScope 收编(排序裁决:M0 不触碰 memoryScope.ts,推迟到记忆重构 landing 后并入 M2c);② 存储分区抽象(裁决见 3.3:v1 不建,推迟)。
 
 ### M1 — 注册机骨架 + Manifest Schema(不空转,直接带首个真消费者;仅依赖 M0)
-1. 定义 ModManifest 类型 + 校验(**core/kernel 包;engines.velaros + engines.shell 字段进 schema**);
-2. 实现注册机 discover→validate→resolve→activate + 错误隔离(壳级贡献 React 错误边界包裹)+ **宿主 contribution-point capability set 声明 + partial-activation/requiredAxes 语义【v4】** + 诊断面板骨架;
+1. 在 Kernel SDK 定义窄 `KernelModuleDescriptor`；在首个 owner module 定义其 `ModManifest`，
+   两种 schema 不混放；
+2. Kernel Host 实现 register→activate→ready→suspend→dispose；owner module 实现
+   discover→validate→resolve→activate；壳级贡献由壳注册表处理；
 3. **同步迁移第一个最近的官方功能**(promptFeatures 或 tours,见 M2a)作为首个真消费者——注册机与真贡献一起上线,验收=该功能经注册机重建且行为一致 + 诊断面板可见其条目;
 4. `modManifestIntegrity` check 上线。
    (M1 与 M2a 合并推进,消除空转里程碑。关键路径:P3 → M0 → M1/M2a → M2b/c/d → M3 → M4 → M5;P1/P2 旁挂并行,不在关键路径上。)
@@ -347,8 +406,8 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 安全被推迟成开放问题 | 裁决 8 提到设计层;M5 前不落地外部代码 mod;注入防护/secret broker/签名底线写清 |
 | app 升级炸外部 mod | engines 字段 v1 预留;**enforcement 提前到拆浏览器仓时(v4)** + 可读诊断 + 孤儿态保全 |
 | **多宿主轴不齐(v4)** | partial-activation 按轴裁剪 + requiredAxes 硬拒 + engines.shell 第二兼容轴 + 诊断面板 partial 态 |
-| **加载器困在壳里、headless 装不了 mod(v4)** | mod-loader 下沉 kernel;壳级轴对 kernel 是不透明信封只透传 |
-| **「为未知留空间」变「为攻击留空间」(v4)** | 开放数据面自带渲染器在壳层沙箱内执行;custom entry/message 信封进 kernel-protocol 受校验 |
+| **加载器重新长成上帝对象(v5)** | Kernel Host 只解释 module descriptor；领域 manifest 由 owner module 解释；壳级 UI 不经过 Kernel |
+| **「为未知留空间」变「为攻击留空间」(v5)** | 开放数据面归 Agent protocol，自带渲染器只在壳层沙箱内执行 |
 | agent 质量随组合退化 | 语义治理三件套(可操作版:下划线命名/预算挂靠治理/标签仲裁) + friction 门每里程碑必过 |
 | 一人+AI 产能 | P1-P3 旁挂并行不占关键路径;里程碑内部分并行 + 串行点显式标注 + 各批独立可交付;不设截止,验收驱动 |
 | codex 踩踏 | git diff --cached 必查;memoryScope 收编推迟到记忆重构 landing 后(M2c),不在 M0 抢改 memoryScope.ts |
@@ -360,8 +419,8 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 2. 市场审核:纯签名自动化 vs 官方人工审核上架?
 3. 整合包是否允许覆盖官方 mod 版本?
 4. `marketplace-signed` 是否永久禁任意 JS handler(只给声明式+模板),还是 M5 后放开进程隔离的任意代码?
-5. **【v4 新增】** 重运行时主体(browser-runtime/记忆库/上下文治理)的 Ring 归属:v3 裁决 2#9 定为「内核能力」,三轮重生评审倾向「Ring 2 独立卫星产品/可下载能力包」。这是仓拓扑级裁决,见附录 B,需与 kernel-contract.md / ecosystem-repo-topology.md 一并定。
-   (命名口径已从待裁决**上移到 M0 必办**。)
+
+重运行时主体的 Ring 归属已由 v5 终裁解决，不再是待裁决项：它们全部是可注入能力模块。
 
 ---
 
@@ -424,22 +483,15 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 5 | **spaces 轴细化** | SpaceContribution 已声明式,但未点明运行态推断的雷 | kernel 空间原语=会话声明式 `spaceId`(一等字段)+ descriptor 注册轴;browser 空间由浏览器能力包贡献 descriptor;运行态推断(`isBrowserModeActive` 等)仅派生视图,**不得参与可见性/scope 合取**——点名 `ToolContext.ts:416` 现行雷,headless 宿主下双脑分裂必然复现 | 声明 space vs 运行态推断双脑分裂在有 Electron webview 的 Desktop 是边缘 bug,在 headless/web 桥宿主是必然;声明式必须是唯一权威 | 3.3、P3、M0 |
 | 6 | **本修订历史节** | 无 | 附录 A(变更表)+ 附录 B(未解决冲突) | 满足「团队知识落仓 + v4 修订可追溯、不静默改写 v3」 | 附录 A/B |
 
-## 附录 B:与三轮评审冲突而未擅自解决的点
+## 附录 B：历史冲突的 v5 结案
 
-以下是三轮 kernel 重生评审提出、但**超出本蓝图 mod 化职责范围**的更深裁决。它们与 v3 已批准的裁决存在张力,本次落仓**未擅自并入**。
+v3/v4 留下的四个张力点已由 2026-07-25 微内核终裁结案：
 
-> **裁决状态更新**:[kernel-contract.md](./kernel-contract.md) 已同窗落仓并对下列四点全部作出裁定
-> (Ring 2 卫星产品定性 / 治理降 Ring 1 可旁路 / 单一 API 两层栈(执行层/会话层)与会话权威下沉 /
-> ApprovalPort 默认 deny 入 Ring 0)。本附录保留为 v3 与重生架构之间的**张力记录**,内容以宪章为准。其中第 1 条与 v3 裁决 2#9
-> 并不冲突,官方口径:裁决 2#9 约束的是 **mod 轴**(mod 不得重实现浏览器引擎/编辑器/记忆底座),
-> 不约束包/仓的**物理归属**——"kernel capability" ≠ "编译进 kernel-core"。
-
-1. **重运行时主体的 Ring 归属**:v3 裁决 2#9 把 browser-runtime、记忆/知识底座定为「内核能力,不是卫星产品」。三轮评审倾向把它们重划为 **Ring 2 独立卫星产品 / 可下载能力包**(浏览器独立仓、记忆库升格「AI 应用的数据库」独立产品,经三端口 turn-context 源/工具/事件订阅接入,kernel 永久零 memory import)。这是仓拓扑级重划,不是 mod 贡献机制问题。v4 只采纳与拆浏览器仓直接相关且在修订清单内的一点——「browser 空间由浏览器能力包贡献 descriptor」(3.3),未动 browser-runtime/记忆底座本身的 Ring 归属定性。
-
-2. **上下文治理的 Ring 归属**:v3 裁决 2#6 把上下文治理列为内核(冻 ProviderRequestCompiler 出口 + residentTools 清单)。三轮评审(轮3)**推翻轮2「上下文治理是 kernel 内脏」判决**,改为:请求编译的**不变量校验**(invariants/fingerprint)留 Ring 0 地板,而编译的**策略内容**(注意力路由/压缩/记忆注入)是 Ring 1 可插拔 stage、host 可整体旁路/替换。实证=web 桥是零治理活消费者、pi 把 compaction 放产品层。这改变的是「上下文治理算不算不可拆内核」,不改变本蓝图的 mod 贡献轴设计,故未并入;但它会影响 kernel-contract.md 的冻结清单该怎么写(residentTools schema 冻、路由策略内容不冻),需在契约文档裁定。
-
-3. **两面内核(call 面 / session 面)与会话权威下沉**:三轮评审提出 kernel 应有正交两面——call 面(只借手脚的宿主,web 桥/外部编排)与 session 面(kernel 全托管会话,Desktop 聊天/serve),并把会话权威从 renderer 迁入 kernel SessionStore(pi 式 parentId 树形单文件账本)。这是 kernel 分层与会话持久化重构,与 mod 贡献机制正交,本蓝图不涉及,仅在此登记以免遗漏。
-
-4. **ApprovalPort 默认 deny 入 Ring 0**:三轮评审要求权限门的机制(可阻断 seam + ApprovalProvider 端口默认 deny + 执行器强制检查)进 Ring 0 不可旁路,策略与 UI 留 Ring 1/3;并修掉 `ctx.execution!` 非空断言导致的「null 崩溃事故式拒绝」。这与 v3 裁决 2#5「破坏性硬门在内核」同向,但落地形态(ApprovalProvider 端口化)是 kernel 契约细节,超出 mod 蓝图,登记待 kernel-contract.md 采纳。
+1. browser、memory、workspace、computer/system/office 与 Agent/Model 全是独立能力模块。
+2. 上下文治理、provider invariant、compaction 全归 Agent/Context 模块，不留 Ring 0 地板。
+3. call/session/loop 是 Agent capability 的内部层次，不是 Kernel API 分层；Kernel 只有通用模块 ABI
+   与能力调用。
+4. Ring 0 保留集中 permission broker（默认 deny）；旧 `ApprovalPort` 是 Agent 兼容适配，不是
+   Kernel 对工具域的硬编码。
 </content>
 </invoke>

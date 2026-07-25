@@ -21,7 +21,8 @@ export function assembleFlaggedTask(deps: {
         workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
       runWithRootOverride: (sessionId, rootPath, action) =>
         workspaceRuntime.workspaceRootService.runWithRootOverride(sessionId, rootPath, action),
-    }
+    },
+    executionRuntime.resolveExecutionChatConfig
   )
   bindFlaggedTaskService(flaggedTaskService)
   return { flaggedTaskService }

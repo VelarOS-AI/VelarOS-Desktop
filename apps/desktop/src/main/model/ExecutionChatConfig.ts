@@ -6,12 +6,18 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros-ai/core/types'
 import { isProviderRuntimeConfigured } from '@velaros-ai/core/utils/ProviderRuntimeAvailability'
-import { modelAdapterRegistry } from '@velaros-ai/model-runtime'
+import type { ModelAdapterRegistry } from '@velaros-ai/model-runtime'
 
-interface ExecutionModelSelection {
+export interface ExecutionModelSelection {
   provider?: ChatProviderId
   model?: LooseOptional<string>
 }
+
+export type ExecutionChatConfigResolver = (
+  chatConfig: ChatConfig,
+  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>,
+  selection: ExecutionModelSelection
+) => ChatConfig
 
 /**
  * 解析单次执行要使用的模型运行配置快照。
@@ -20,7 +26,8 @@ interface ExecutionModelSelection {
  * 服务地址和默认模型；同一供应商只覆盖本次模型编号。显式切换 provider
  * 必须先确认目标运行配置可用，避免后续 resolver 静默 fallback 到别的 provider。
  */
-export function resolveExecutionChatConfig(
+function resolveExecutionChatConfig(
+  modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>,
   chatConfig: ChatConfig,
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>,
   selection: ExecutionModelSelection
@@ -68,4 +75,11 @@ export function resolveExecutionChatConfig(
     apiKey: runtimeConfig.apiKey,
     baseURL: runtimeConfig.baseURL,
   }
+}
+
+export function createExecutionChatConfigResolver(
+  modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>
+): ExecutionChatConfigResolver {
+  return (chatConfig, systemConfig, selection) =>
+    resolveExecutionChatConfig(modelAdapterRegistry, chatConfig, systemConfig, selection)
 }

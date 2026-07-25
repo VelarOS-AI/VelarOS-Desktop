@@ -28,7 +28,7 @@ export interface UseWorkspaceGitLineStatsOptions {
   enabled?: boolean
   /** 项目挂载时拉取一次，用于顶栏识别仓库与初始 +/-。 */
   refreshOnMount?: boolean
-  /** 文件变更时防抖刷新 lineStats；Workbench 顶栏专用。 */
+  /** 文件变更时防抖刷新 lineStats。 */
   watchFileChanges?: boolean
 }
 

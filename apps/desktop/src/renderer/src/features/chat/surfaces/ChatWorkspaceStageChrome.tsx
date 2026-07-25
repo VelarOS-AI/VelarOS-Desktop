@@ -70,7 +70,7 @@ const LazyWorkerThreadEditorPanel = lazy(async () =>
 const DefaultWorkspaceStageChatRailWidth = 560
 const MinimumWorkspaceStageChatRailWidth = 352
 const MaximumWorkspaceStageChatRailWidth = 720
-const MinimumWorkspaceStageWorkbenchWidth = 420
+const MinimumWorkspaceStageSidePanelWidth = 420
 const DefaultWorkspaceStageFilePanelWidth = 300
 const MinimumWorkspaceStageFilePanelWidth = 220
 const MaximumWorkspaceStageFilePanelWidth = 440
@@ -205,7 +205,7 @@ function clampWorkspaceStageChatRailWidth(
           MinimumWorkspaceStageChatRailWidth,
           Math.min(
             MaximumWorkspaceStageChatRailWidth,
-            containerWidth - MinimumWorkspaceStageWorkbenchWidth
+            containerWidth - MinimumWorkspaceStageSidePanelWidth
           )
         )
       : MaximumWorkspaceStageChatRailWidth
@@ -225,7 +225,7 @@ function clampWorkspaceStageFilePanelWidth(
           Math.min(
             MaximumWorkspaceStageFilePanelWidth,
             isInline
-              ? stageWidth - MinimumWorkspaceStageWorkbenchWidth
+              ? stageWidth - MinimumWorkspaceStageSidePanelWidth
               : Math.floor(stageWidth * 0.82)
           )
         )

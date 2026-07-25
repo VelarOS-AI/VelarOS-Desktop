@@ -22,7 +22,9 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve('apps/desktop/src/main/updates/EmbeddedUpdateChannel.ts')
+const DesktopUpdateChannelModulePath = resolve(
+  'apps/desktop/src/main/updates/EmbeddedUpdateChannel.ts'
+)
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -69,6 +71,7 @@ export default defineConfig(({ mode }) => {
             '@velaros-ai/office-tools',
             '@velaros-ai/system-tools',
             '@velaros-ai/workspace',
+            '@velaros-ai/workspace-agent-tools',
           ],
         },
         sourcemap: enableSourceMaps,

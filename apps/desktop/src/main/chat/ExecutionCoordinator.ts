@@ -2,7 +2,20 @@ import type { ChatMessageHelper } from '@velaros-ai/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros-ai/agent-runtime'
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import { type SoloExecutionService } from '@velaros-ai/agent-runtime'
-import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isNumber, isObject,isPresent, isString, Log, toNullable, trimmedStringOrEmpty, truncate } from '@velaros-ai/core'
+import {
+  isArray,
+  isEmpty,
+  isFiniteNumber,
+  isNonBlankString,
+  isNumber,
+  isObject,
+  isPresent,
+  isString,
+  Log,
+  toNullable,
+  trimmedStringOrEmpty,
+  truncate,
+} from '@velaros-ai/core'
 import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
@@ -28,12 +41,14 @@ import {
 } from '@velaros-ai/core/utils/TurnContextFormat'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { MemoryEvidenceBridge } from '@velaros-ai/memory-adapter-kernel'
+import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
@@ -83,6 +98,8 @@ class ChatExecutionCoordinator {
     private readonly messageHelper: ChatMessageHelper,
     private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
+    modelResolver: AgentModelResolver,
+    private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
     contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
     private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
     private readonly velarHookRuntime?: VelarHookRuntime,
@@ -100,6 +117,7 @@ class ChatExecutionCoordinator {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
       configService,
+      modelResolver,
       contextSemanticSummarizer,
       compactionLedgerSink
     )
@@ -122,7 +140,11 @@ class ChatExecutionCoordinator {
     const events = new ExecutionEventBus({
       agent: (agentEvent) => {
         this.captureObservedToolEvidence(request, agentEvent, observedToolCalls)
-        this.recordExecutionHookEvent('execution.agent', request, this.summarizeAgentEvent(agentEvent))
+        this.recordExecutionHookEvent(
+          'execution.agent',
+          request,
+          this.summarizeAgentEvent(agentEvent)
+        )
         if (chatStreamProtocol.isFailureAgentEvent(agentEvent)) {
           hasStreamFailureEvent = true
         }
@@ -150,11 +172,14 @@ class ChatExecutionCoordinator {
 
     try {
       await this.runWithRequestWorkspaceRoot(request, async () => {
-        const runPlan = resolveChatRunPlan({
-          request,
-          chatConfig: this.configService.chatConfig,
-          systemConfig: this.configService.systemConfig,
-        })
+        const runPlan = resolveChatRunPlan(
+          {
+            request,
+            chatConfig: this.configService.chatConfig,
+            systemConfig: this.configService.systemConfig,
+          },
+          this.resolveExecutionChatConfig
+        )
         const {
           chatConfig: effectiveChatConfig,
           surfaceProfile,
@@ -276,26 +301,17 @@ class ChatExecutionCoordinator {
     }
   }
 
-  public getWorkspaceCrewPresenceSnapshot(
-    sessionId: string
-  ): Nullable<Record<string, unknown>> {
-    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(
-      sessionId
-    ) as Nullable<Record<string, unknown>>
+  public getWorkspaceCrewPresenceSnapshot(sessionId: string): Nullable<Record<string, unknown>> {
+    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(sessionId) as Nullable<
+      Record<string, unknown>
+    >
   }
 
-  private runWithRequestWorkspaceRoot<T>(
-    request: ChatSendRequest,
-    action: () => T
-  ): T {
+  private runWithRequestWorkspaceRoot<T>(request: ChatSendRequest, action: () => T): T {
     const workspaceRoot = request.workspaceRoot?.trim()
     if (!workspaceRoot || !this.workspaceRootService) return action()
 
-    return this.workspaceRootService.runWithRootOverride(
-      request.sessionId,
-      workspaceRoot,
-      action
-    )
+    return this.workspaceRootService.runWithRootOverride(request.sessionId, workspaceRoot, action)
   }
 
   private recordExecutionHookEvent(
@@ -351,9 +367,13 @@ class ChatExecutionCoordinator {
     if (event.type === 'tool-start') {
       if (
         event.categoryId &&
-        ['computer-control', 'workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence'].includes(
-          event.categoryId
-        )
+        [
+          'computer-control',
+          'workspace-inspect',
+          'workspace-edit',
+          'workspace-execute',
+          'code-intelligence',
+        ].includes(event.categoryId)
       ) {
         calls.set(event.toolCallId, {
           toolName: event.toolName,
@@ -385,10 +405,7 @@ class ChatExecutionCoordinator {
     this.memoryEvidenceBridge.captureWorkspaceToolObservation({
       ...base,
       categoryId: call.categoryId as
-        | 'workspace-inspect'
-        | 'workspace-edit'
-        | 'workspace-execute'
-        | 'code-intelligence',
+        'workspace-inspect' | 'workspace-edit' | 'workspace-execute' | 'code-intelligence',
       taskTitle: base.taskTitle,
     })
   }
@@ -409,9 +426,11 @@ class ChatExecutionCoordinator {
         'awaiting-confirmation',
         'awaiting-input',
       ].includes(payload.kind)
-    ) return
+    )
+      return
     const record = asRecord(payload)!
-    const detail = trimmedStringOrEmpty(record.teamPhase) ||
+    const detail =
+      trimmedStringOrEmpty(record.teamPhase) ||
       (isFiniteNumber(record.turn) ? String(record.turn) : '')
     const kind = detail ? `${payload.kind}:${detail}` : payload.kind
     const message = [...request.messages].reverse().find((item) => item.role === 'user')
@@ -430,7 +449,8 @@ class ChatExecutionCoordinator {
 
   private currentTaskTitle(request: ChatSendRequest): string {
     const message = [...request.messages].reverse().find((item) => item.role === 'user')
-    const text = message?.textBlocks.filter(isNonBlankString).join(' ').replace(/\s+/g, ' ').trim() ?? ''
+    const text =
+      message?.textBlocks.filter(isNonBlankString).join(' ').replace(/\s+/g, ' ').trim() ?? ''
     return text.length <= 80 ? text : `${text.slice(0, 79).trimEnd()}…`
   }
 
@@ -594,10 +614,7 @@ class ChatExecutionCoordinator {
     const appendedMessages = this.messageHelper.toModelMessages(
       requestMessages.slice(contextView.coveredMessageCount)
     )
-    return appendInternalFollowUps(
-      [...contextViewMessages, ...appendedMessages],
-      internalFollowUps
-    )
+    return appendInternalFollowUps([...contextViewMessages, ...appendedMessages], internalFollowUps)
   }
 
   private isUsableContextView(

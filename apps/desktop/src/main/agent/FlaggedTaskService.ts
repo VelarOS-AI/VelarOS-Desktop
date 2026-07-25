@@ -29,7 +29,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
-import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
+import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import { resolveScheduledTaskToolPolicy } from '../scheduler/ScheduledTaskToolPolicy'
 import { ScheduledTaskTranscriptRecorder } from '../scheduler/ScheduledTaskTranscriptRecorder'
 import { FlaggedTaskRepository } from '../storage/agent/FlaggedTaskRepository'
@@ -89,6 +89,7 @@ export class FlaggedTaskService {
     private readonly soloExecutionService: SoloExecutionService,
     private readonly configService: ConfigService,
     private readonly workspaceRuntime: FlaggedTaskWorkspaceRuntime,
+    private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
     private readonly repository: FlaggedTaskRepository = new FlaggedTaskRepository()
   ) {}
 
@@ -317,7 +318,7 @@ export class FlaggedTaskService {
 
   /** 照定时任务的无人值守配置组装：精确工具白名单、never-ask、独立 surface。 */
   #buildAgentConfig(suggestion: FlaggedTaskSuggestion): AgentRunnerConfig {
-    const chatConfig = resolveExecutionChatConfig(
+    const chatConfig = this.resolveExecutionChatConfig(
       this.configService.chatConfig,
       this.configService.systemConfig,
       {}

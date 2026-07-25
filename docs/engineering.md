@@ -89,13 +89,14 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/conversation-ui`       | ui           | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
 | `@velaros/ipc`                   | desktop      | IPC channel 定义与 transport 适配                                                           |
 
-**簇拆仓现状**（2026-07 单源硬切）：`kernel` 簇（agent-runtime / kernel-protocol / model-runtime / workspace / system-tools /
-office-tools / computer-tools / computer-runtime / cli / core）与 `browser` 簇（browser-runtime / browser-core /
-browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）**已整体迁出**。本仓默认从
+**簇拆仓现状**（2026-07 单源硬切）：Core、Agent 与 Kernel 四包位于 VelarOS-Kernel；
+Model Runtime 位于 VelarOS-Model；Workspace、System、Office、Computer 与 CLI 位于
+VelarOS-Capabilities；`browser` 簇（browser-runtime / browser-core /
+browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）也已整体迁出。本仓默认从
 VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:local` 只用于显式的跨仓源码联调。
 `packages/` 目录下已不存在这些包源码。本文下方沿用 `packages/agent-runtime/**`
-等相对路径描述这些包的内部结构，读到时按上表换算实际仓位置。`memory` / `memory-adapter-kernel` / `workbench` / `ipc` /
-`arch-guard(-velaros)` 仍在本仓 `packages/` 下；Workbench 已迁至独立仓。
+等相对路径描述这些包的内部结构，读到时按上表换算实际仓位置。本仓只保留 `ipc` 与
+`arch-guard-velaros`；Memory 和 Workbench 均已迁至独立仓。
 
 默认开发、测试与构建均消费版本化 dist；跨簇消费禁止 src 深路径 import。需要同时修改多个仓时，
 先在各包仓构建，再运行 `bun run link:local` 显式切换为本地链接。

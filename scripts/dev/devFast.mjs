@@ -36,11 +36,11 @@ const WorkspaceAliases = {
   '@velaros-ai/knowledge': './node_modules/@velaros-ai/knowledge/dist',
   '@velaros-ai/model-runtime': './node_modules/@velaros-ai/model-runtime/dist',
   '@velaros-ai/memory': './node_modules/@velaros-ai/memory/dist',
-  '@velaros-ai/memory-adapter-kernel':
-    './node_modules/@velaros-ai/memory-adapter-kernel/dist',
+  '@velaros-ai/memory-adapter-kernel': './node_modules/@velaros-ai/memory-adapter-kernel/dist',
   '@velaros-ai/office-tools': './node_modules/@velaros-ai/office-tools/dist',
   '@velaros-ai/system-tools': './node_modules/@velaros-ai/system-tools/dist',
   '@velaros-ai/workspace': './node_modules/@velaros-ai/workspace/dist',
+  '@velaros-ai/workspace-agent-tools': './node_modules/@velaros-ai/workspace-agent-tools/dist',
   '@shared': './apps/desktop/src/shared',
 }
 

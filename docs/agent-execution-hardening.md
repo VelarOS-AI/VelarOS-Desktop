@@ -24,7 +24,8 @@
 以下每一处都曾双份/多份维护并**实际发生过漂移 bug**(一边修了 bug 另一边没修)。权威定义已收敛,文件内有警示注释;想复制前先看这张表:
 
 > 包位置提醒：下表 `packages/browser-tools/**` 已随拆仓迁出至 browser 仓 `../VelarOS-Browser/packages/browser-tools`；
-> `packages/system-tools/**`、`packages/core/**`、`packages/agent-runtime/**` 已迁出至 kernel 仓
+> `packages/core/**`、`packages/agent-runtime/**` 位于 Kernel 仓；`packages/system-tools/**`
+> 位于 Capabilities 仓
 > `../VelarOS-Kernel/packages/<pkg>`。
 
 | 契约/逻辑 | 唯一权威 | 曾经的漂移 |

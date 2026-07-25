@@ -1,4 +1,14 @@
-import { isArray, isBlank, isEmpty, isObject, isPresent, isString, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import {
+  isArray,
+  isBlank,
+  isEmpty,
+  isObject,
+  isPresent,
+  isString,
+  Log,
+  optionalWhen,
+  optionalWhenLazy,
+} from '@velaros-ai/core'
 import {
   getModelProviderManifest,
   getProviderModelLabel,
@@ -6,7 +16,10 @@ import {
   resolveChatBaseURL,
   resolveModelContextWindow,
 } from '@velaros-ai/core/constants/chat'
-import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros-ai/core/constants/localModelEnv'
+import {
+  OllamaProviderId,
+  resolveOllamaContextWindow,
+} from '@velaros-ai/core/constants/localModelEnv'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
@@ -20,10 +33,12 @@ import {
   resolveDefaultEmbeddingModelForProvider,
 } from '@velaros-ai/core/utils/EmbeddingModelSelection'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { modelAdapterRegistry, providerScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ModelAdapterRegistry, ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
 interface ModelServiceOptions {
   websiteOrigin: string
+  modelAdapterRegistry: ModelAdapterRegistry
+  providerScriptRegistry: ProviderScriptRegistry
   providerValidationTimeoutMs?: number
 }
 
@@ -52,9 +67,13 @@ class ModelService {
   private readonly log = Log.tag('ModelService')
   private readonly providerValidationTimeoutMs: number
   private readonly websiteOrigin: string
+  private readonly modelAdapterRegistry: ModelAdapterRegistry
+  private readonly providerScriptRegistry: ProviderScriptRegistry
 
   constructor(options: ModelServiceOptions) {
     this.websiteOrigin = new URL(options.websiteOrigin).origin
+    this.modelAdapterRegistry = options.modelAdapterRegistry
+    this.providerScriptRegistry = options.providerScriptRegistry
     this.providerValidationTimeoutMs = Math.max(
       1,
       options.providerValidationTimeoutMs ?? DefaultProviderValidationTimeoutMs
@@ -151,7 +170,7 @@ class ModelService {
         return { ok: false, message: '请先上传 Custom Adapter JS 文件。' }
 
       try {
-        const factory = modelAdapterRegistry.createLanguageModelFactory({
+        const factory = this.modelAdapterRegistry.createLanguageModelFactory({
           provider: request.provider,
           apiKey: request.apiKey,
           baseURL,
@@ -165,7 +184,7 @@ class ModelService {
     }
 
     if (manifest.validationKind === 'provider-script')
-      return providerScriptRegistry.validateProviderRuntime({
+      return this.providerScriptRegistry.validateProviderRuntime({
         ...request,
         baseURL,
       })
@@ -219,7 +238,7 @@ class ModelService {
     request: ListProviderModelsRequest,
     fetchedAt: number
   ): Promise<ProviderModelCatalog> {
-    if (!providerScriptRegistry.supportsProvider(request.provider))
+    if (!this.providerScriptRegistry.supportsProvider(request.provider))
       return this.createEmptyRemoteProviderModelCatalog(
         request.provider,
         fetchedAt,
@@ -231,7 +250,7 @@ class ModelService {
       baseURL: request.baseURL,
     })
     try {
-      const models = await providerScriptRegistry.listProviderModels({
+      const models = await this.providerScriptRegistry.listProviderModels({
         ...request,
         baseURL,
       })

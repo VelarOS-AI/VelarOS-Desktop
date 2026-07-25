@@ -16,7 +16,7 @@ interface DesktopControlledBrowserSurfaceViewProps {
 }
 
 /**
- * Workbench 编辑区里的正式受控浏览器。
+ * Desktop Agent 表面的正式受控浏览器。
  *
  * 它复用聊天页 Browser Runtime 的 attach/stage/picker 链路，和 Agent 浏览器工具操作
  * 同一个 WebContents；旁边已有的本地 debug webview 仍保持独立多标签预览用途。
@@ -39,7 +39,7 @@ export function DesktopControlledBrowserSurfaceView({
   const collapsibleActions = (
     <BrowserSaveRecipeStepButton sessionId={sessionId} selection={lastSelection} />
   )
-  // Workbench 的关闭只隐藏并保留受控页面；真正的空间退出由 Agent 切换工具完成，
+  // 表面关闭只隐藏并保留受控页面；真正的空间退出由 Agent 切换工具完成，
   // 避免用户点 X 后把正在执行的 Browser 身份变成“身份仍在、context 已清空”。
   const toolbar = (
     <BrowserHeaderControls

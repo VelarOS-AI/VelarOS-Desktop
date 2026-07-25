@@ -1,7 +1,7 @@
-import { isBlank, isPresent,Log } from '@velaros-ai/core'
+import { isBlank, isPresent, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { GeneratedScheduleRule, GenerateScheduleRuleInput } from '@velaros-ai/core/types'
-import { AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
+import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
 import { z } from 'zod'
 
 import type { ConfigService } from '../config/Service'
@@ -18,7 +18,7 @@ const GeneratedRuleSchema = z.object({
 })
 
 interface ScheduleRuleGeneratorDeps {
-  modelResolver?: AgentModelResolver
+  modelResolver: AgentModelResolver
   modelRequestService?: ModelRequestService
 }
 
@@ -45,9 +45,9 @@ export class ScheduleRuleGenerator {
 
   constructor(
     private readonly configService: ConfigService,
-    deps: ScheduleRuleGeneratorDeps = {}
+    deps: ScheduleRuleGeneratorDeps
   ) {
-    this.modelResolver = deps.modelResolver ?? new AgentModelResolver()
+    this.modelResolver = deps.modelResolver
     this.modelRequestService = deps.modelRequestService ?? new ModelRequestService()
   }
 
@@ -74,12 +74,15 @@ export class ScheduleRuleGenerator {
         prompt: this.buildPrompt(text, timezone, startAt),
         schema: GeneratedRuleSchema,
         schemaName: 'generated_schedule_rule',
-        schemaDescription: 'An RFC 5545 RRULE body derived from a natural-language schedule request.',
+        schemaDescription:
+          'An RFC 5545 RRULE body derived from a natural-language schedule request.',
         maxRetries: GenerateMaxRetries,
-        mapOutput: (output) => output as { status: 'ok' | 'unknown'; rrule?: Nullable<string>; description?: string },
+        mapOutput: (output) =>
+          output as { status: 'ok' | 'unknown'; rrule?: Nullable<string>; description?: string },
       })
 
-      if (result.status !== 'ok' || !result.rrule) return {
+      if (result.status !== 'ok' || !result.rrule)
+        return {
           status: 'unknown',
           rrule: null,
           description: result.description?.trim() || '这不是一个可识别的时间/周期描述。',
@@ -91,7 +94,8 @@ export class ScheduleRuleGenerator {
         { kind: 'rrule', rrule, timezone, startAt, endAt: null },
         startAt
       )
-      if (!isPresent(nextRunAt)) return {
+      if (!isPresent(nextRunAt))
+        return {
           status: 'unknown',
           rrule: null,
           description: '生成的规则无法算出下一次触发，请换种说法再试。',

@@ -1,8 +1,17 @@
 import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
-import { isArray, isNotNull,isNumber, isObject, isString, optionalWhen, optionalWhenLazy, trimmedStringOrEmpty } from '@velaros-ai/core'
+import {
+  isArray,
+  isNotNull,
+  isNumber,
+  isObject,
+  isString,
+  optionalWhen,
+  optionalWhenLazy,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/core/types'
-import { providerScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
 import { env } from '../../../EnvSchema'
 
@@ -42,7 +51,9 @@ const TavilyDefaultBaseUrl = 'https://api.tavily.com'
 const WebSearchProviderEnvName = 'VELAROS_WEB_SEARCH_PROVIDER'
 
 /** 按环境变量选择已注入 provider script 或直连 Tavily；留空默认走脚本。 */
-function resolveTavilyTransport(): TavilyTransport {
+function resolveTavilyTransport(
+  providerScriptRegistry: Pick<ProviderScriptRegistry, 'supportsProvider'>
+): TavilyTransport {
   const configured = String(process.env[WebSearchProviderEnvName] || '')
     .trim()
     .toLowerCase()
@@ -71,18 +82,20 @@ function getTavilyBaseUrl(): string {
 
 /** 调用 Tavily；脚本模式走注入能力，tavily 模式要求外部提供 Tavily API key。 */
 async function fetchTavily<T>(
+  providerScriptRegistry: ProviderScriptRegistry,
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
-  transport: TavilyTransport = resolveTavilyTransport()
+  transport: TavilyTransport = resolveTavilyTransport(providerScriptRegistry)
 ): Promise<T> {
   return transport.kind === 'tavily'
     ? fetchTavilyApi<T>(path, body, signal)
-    : fetchTavilyProviderScript<T>(path, body, signal, transport.provider)
+    : fetchTavilyProviderScript<T>(providerScriptRegistry, path, body, signal, transport.provider)
 }
 
 /** 通过本地 provider script 调用 Tavily，登录、JWT 和签名链路由脚本实现。 */
 async function fetchTavilyProviderScript<T>(
+  providerScriptRegistry: Pick<ProviderScriptRegistry, 'fetchTavily'>,
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
@@ -142,13 +155,15 @@ async function fetchTavilyApi<T>(
 
 /** 搜索网页，返回 Tavily 的 AI-oriented snippets。 */
 export async function tavilySearch(
+  providerScriptRegistry: ProviderScriptRegistry,
   query: string,
   depth: TavilySearchDepth,
   maxResults: number,
   signal?: AbortSignal
 ): Promise<TavilySearchResponse> {
-  const transport = resolveTavilyTransport()
+  const transport = resolveTavilyTransport(providerScriptRegistry)
   const payload = await fetchTavily<RawTavilySearchResponse>(
+    providerScriptRegistry,
     '/api/tavily/search',
     {
       query,
@@ -171,8 +186,13 @@ export async function tavilySearch(
 }
 
 /** 抽取单个网页正文，供 web_read 读取更完整 source 内容。 */
-export async function tavilyExtract(url: string, signal?: AbortSignal): Promise<string> {
+export async function tavilyExtract(
+  providerScriptRegistry: ProviderScriptRegistry,
+  url: string,
+  signal?: AbortSignal
+): Promise<string> {
   const payload = await fetchTavily<RawTavilyExtractResponse>(
+    providerScriptRegistry,
     '/api/tavily/extract',
     {
       urls: [url],

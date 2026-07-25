@@ -87,6 +87,10 @@ class MainServices {
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
+    // Desktop owns the authenticated local Kernel daemon. Start it before
+    // account-bound services so independent products can discover one runtime
+    // without constructing a fallback Kernel.
+    await this.services.kernelRuntime.start()
     // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
     await this.services.cloudAccountService.ensureSecureStorageAccess()
     // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
@@ -129,6 +133,7 @@ class MainServices {
     this.services.externalAgentBridgeService.dispose()
     await this.services.toolService.disposeAsync()
     await disposeCodeIntelligenceRuntime()
+    await this.services.kernelRuntime.dispose()
     this.dispose()
   }
 
@@ -139,6 +144,9 @@ class MainServices {
     this.cloudSessionHeartbeatTimers.dispose()
     this.cloudAuthenticatedRuntime.dispose()
     this.services.externalAgentBridgeService.dispose()
+    void this.services.kernelRuntime.dispose().catch((error) => {
+      this.log.warn('Failed to dispose Kernel runtime', error)
+    })
     this.services.executionRuntime.dispose()
     this.services.knowledgeService.close()
     this.services.memoryService.close()

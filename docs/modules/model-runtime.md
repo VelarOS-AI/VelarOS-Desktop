@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/model-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/model-runtime`，下文
+> 包位置提醒：`@velaros-ai/model-runtime` 位于独立仓 `../VelarOS-Model/packages/model-runtime`，下文
 > `packages/model-runtime/**` 路径均指该仓内结构。
 
 - 可独立包：`packages/model-runtime/src/**`

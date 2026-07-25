@@ -12,7 +12,7 @@ import { systemProjectTools, systemTools } from '@velaros-ai/system-tools'
 import { builtinTools } from './collections/builtin/Collection'
 import { petButlerTools } from './collections/builtin/PetButler.tool'
 import { scheduledTaskManagementTools } from './collections/builtin/ScheduledTask.tool'
-import { richOutputTools, webTools } from './collections/richOutput/Collection'
+import { richOutputTools } from './collections/richOutput/Collection'
 import { widgetTools } from './collections/Widget.tool'
 import {
   codeIntelligenceWorkspaceTools,
@@ -63,7 +63,8 @@ const ToolCollectionsByCategory = {
     // 桌宠管家专属（isAvailable 按 pet: 会话前缀门控，普通会话不可见）。
     ...petButlerTools,
   },
-  web: webTools,
+  // Web 工具携带产品注入的 ProviderScriptRegistry，由 BuiltinProvider 在装配时创建。
+  web: {},
   browser: browserTools,
   memory: memoryTools,
   knowledge: knowledgeTools,
@@ -100,6 +101,8 @@ Object.entries(ToolCollectionsByCategory).forEach(([categoryId, tools]) => {
     )
   })
 })
+ToolCategoryNameSets.web.add('web_search')
+ToolCategoryNameSets.web.add('web_read')
 
 /** category -> 排序后的 toolName 列表，保证 UI/日志输出稳定。 */
 const ToolCategoryToolNames = Object.fromEntries(
