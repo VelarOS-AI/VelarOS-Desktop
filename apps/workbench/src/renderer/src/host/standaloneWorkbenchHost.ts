@@ -112,9 +112,12 @@ const standaloneWorkbenchHost: WorkbenchHost = {
       onWorkbenchProjectAiIndexStatusChanged: () => noopUnsubscribe,
       onWorkbenchEditorCommand: () => noopUnsubscribe,
       acknowledgeWorkbenchEditorCommand: () => notConnected(),
-      listWorkbenchLanguageGrammars: () => notConnected(),
-      installWorkbenchLanguageGrammar: () => notConnected(),
-      onWorkbenchLanguageGrammarsChanged: () => noopUnsubscribe,
+      listWorkbenchLanguageGrammars: async () =>
+        toHostResult(await window.velarosWorkbenchLanguage.listGrammars()),
+      installWorkbenchLanguageGrammar: async (request) =>
+        toHostResult(await window.velarosWorkbenchLanguage.installGrammar(request)),
+      onWorkbenchLanguageGrammarsChanged: (listener) =>
+        window.velarosWorkbenchLanguage.onGrammarsChanged(listener),
     },
     sessions: {
       listFlaggedTasksByRoot: () => notConnected(),

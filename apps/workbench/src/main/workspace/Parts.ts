@@ -20,6 +20,7 @@ interface WorkbenchAppParts {
   search: SearchIndex
   commands: CommandRunner
   terminal: TerminalSessions
+  storagePaths: WorkbenchAppStoragePaths
 }
 
 function createWorkbenchAppParts(dataRootDir: string): WorkbenchAppParts {
@@ -35,6 +36,7 @@ function createWorkbenchAppParts(dataRootDir: string): WorkbenchAppParts {
     search: new SearchIndex(paths, entries),
     commands: new CommandRunner(paths, commandHelper),
     terminal: new TerminalSessions(paths, commandHelper),
+    storagePaths,
   }
 }
 

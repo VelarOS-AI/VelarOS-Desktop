@@ -21,6 +21,7 @@ import {
   type WorkbenchTerminalBridge,
   WorkbenchTerminalChannels,
 } from '../shared/workbenchTerminal'
+import { type WorkbenchWatchBridge, WorkbenchWatchChannels } from '../shared/workbenchWatch'
 
 const projectHubBridge: WorkbenchProjectHubBridge = {
   getState: () => ipcRenderer.invoke(WorkbenchProjectHubChannels.getState),
@@ -73,6 +74,17 @@ const languageBridge: WorkbenchLanguageBridge = {
   getDocumentHighlights: (request) =>
     ipcRenderer.invoke(WorkbenchLanguageChannels.documentHighlights, request),
   getInlayHints: (request) => ipcRenderer.invoke(WorkbenchLanguageChannels.inlayHints, request),
+  listGrammars: () => ipcRenderer.invoke(WorkbenchLanguageChannels.listGrammars),
+  installGrammar: (request) =>
+    ipcRenderer.invoke(WorkbenchLanguageChannels.installGrammar, request),
+  onGrammarsChanged: (listener) =>
+    subscribe(WorkbenchLanguageChannels.grammarsChanged, listener),
+}
+
+const watchBridge: WorkbenchWatchBridge = {
+  start: (request) => ipcRenderer.invoke(WorkbenchWatchChannels.start, request),
+  stop: (request) => ipcRenderer.invoke(WorkbenchWatchChannels.stop, request),
+  onChanged: (listener) => subscribe(WorkbenchWatchChannels.changed, listener),
 }
 
 const terminalBridge: WorkbenchTerminalBridge = {
@@ -107,6 +119,7 @@ contextBridge.exposeInMainWorld('velarosWorkbenchProjectHub', projectHubBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchFs', fsBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchLanguage', languageBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchTerminal', terminalBridge)
+contextBridge.exposeInMainWorld('velarosWorkbenchWatch', watchBridge)
 contextBridge.exposeInMainWorld('velarosWorkbenchGit', gitBridge)
 
 function subscribe<TPayload>(

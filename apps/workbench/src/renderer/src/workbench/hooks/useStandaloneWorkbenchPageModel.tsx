@@ -745,7 +745,6 @@ export function useStandaloneWorkbenchPageModel(
   })
 
   useWorkspaceFilesChangedRefresh({
-    sessionId: currentSession.id,
     rootPath: workbench.activeProject?.rootPath,
     enabled: !!workbench.activeProject,
     refreshInFlightRef: workspaceFileRefreshInFlightRef,

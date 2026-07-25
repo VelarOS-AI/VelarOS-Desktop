@@ -11,6 +11,8 @@
  * 是 worker 转发的代码分析——两者生命周期、错误面与调用节奏都不同。
  */
 import type {
+  WorkbenchInstallLanguageGrammarRequest,
+  WorkbenchLanguageGrammarCatalog,
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
@@ -42,6 +44,9 @@ export const WorkbenchLanguageChannels = {
   documentSymbols: 'workbench-app:ls:document-symbols',
   documentHighlights: 'workbench-app:ls:document-highlights',
   inlayHints: 'workbench-app:ls:inlay-hints',
+  listGrammars: 'workbench-app:grammar:list',
+  installGrammar: 'workbench-app:grammar:install',
+  grammarsChanged: 'workbench-app:grammar:changed',
 } as const
 
 /** preload 通过 contextBridge 暴露给 renderer 的语言智能桥面（11 个语言服务动词）。 */
@@ -79,4 +84,9 @@ export interface WorkbenchLanguageBridge {
   getInlayHints: (
     request: WorkbenchLanguageServiceInlayHintsRequest
   ) => Promise<WorkbenchFsCallResult<WorkbenchLanguageServiceInlayHintsResult>>
+  listGrammars: () => Promise<WorkbenchFsCallResult<WorkbenchLanguageGrammarCatalog>>
+  installGrammar: (
+    request: WorkbenchInstallLanguageGrammarRequest
+  ) => Promise<WorkbenchFsCallResult<WorkbenchLanguageGrammarCatalog>>
+  onGrammarsChanged: (listener: (catalog: WorkbenchLanguageGrammarCatalog) => void) => () => void
 }

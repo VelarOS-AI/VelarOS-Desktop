@@ -74,6 +74,7 @@ import {
   EditorTabBar,
   type WorkbenchEditorAuxiliaryTabItem,
 } from './EditorTabBar'
+import { type FileHistoryMode,FileHistoryView } from './FileHistoryView'
 import { WorkbenchChatChangePreviewPanel } from './WorkbenchChatChangePreviewPanel'
 import { WorkbenchLightFilePanel } from './WorkbenchLightFilePanel'
 
@@ -199,7 +200,6 @@ export function EditorPanel({
     onReorderOpenTabs,
   },
   diff: {
-    diffWorkspaceRoot,
     activeDiffItem = null,
     chatChangePreview = null,
     auxiliaryTabs = [],
@@ -245,6 +245,7 @@ export function EditorPanel({
   const timers = useTimerScope('EditorPanel')
   const [goToLineInput, setGoToLineInput] = useState('')
   const [externalConflictDialogOpen, setExternalConflictDialogOpen] = useState(false)
+  const [fileHistoryMode, setFileHistoryMode] = useState<Nullable<FileHistoryMode>>(null)
   const [dismissedExternalConflictKey, setDismissedExternalConflictKey] =
     useState<Nullable<string>>(null)
   const [tabContextMenu, setTabContextMenu] = useState<
@@ -504,7 +505,12 @@ export function EditorPanel({
     setGoToLineInput('')
     setActiveFindIndex(0)
     setHasActiveFindSelection(false)
+    setFileHistoryMode(null)
   }, [selectedFilePath])
+
+  useEffect(() => {
+    setFileHistoryMode(null)
+  }, [activeDiffItem, activeAuxiliaryTab, lightTab])
 
   useEffect(() => {
     if (activeFindIndex >= findMatches.length) {
@@ -655,7 +661,20 @@ export function EditorPanel({
         </Dialog>
         <div className={styles.editorViewport}>
           {debugTabsLayer}
-          {activeAuxiliaryTab ? (
+          {!!fileHistoryMode && selectedFile ? (
+            <FileHistoryView
+              projectRoot={projectRoot}
+              path={selectedFile.path}
+              workbenchTheme={workbenchTheme}
+              initialMode={fileHistoryMode}
+              currentContent={editorContent}
+              onRestore={(content) => {
+                onEditorContentChange(content)
+                setFileHistoryMode(null)
+              }}
+              onClose={() => setFileHistoryMode(null)}
+            />
+          ) : activeAuxiliaryTab ? (
             <>{toNullable(activeAuxiliaryTab.content)}</>
           ) : activeDiffItem ? (
             chatChangePreview?.items.some((item) =>
@@ -767,7 +786,6 @@ export function EditorPanel({
                     <LazyCodeMirrorEditor
                       ref={editorRef}
                       projectRoot={projectRoot}
-                      sessionId={diffWorkspaceRoot}
                       path={selectedFile.path}
                       language={selectedLanguage}
                       value={editorContent}
@@ -784,6 +802,7 @@ export function EditorPanel({
                       onGoToDefinition={onGoToDefinition}
                       onApplyLanguageServiceFileChanges={onApplyLanguageServiceFileChanges}
                       onRunPackageScript={onRunPackageScript}
+                      onOpenFileHistory={setFileHistoryMode}
                       onSave={onSaveSelectedFile}
                     />
                   </Suspense>

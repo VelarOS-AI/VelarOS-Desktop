@@ -21,6 +21,10 @@ class WorkbenchAppStoragePaths {
     return this.ensureDir(join(this.dataRootDir, StoragePaths.WORKBENCH_LOCAL_HISTORY_DIR))
   }
 
+  public getLanguageGrammarsDir(): string {
+    return this.ensureDir(join(this.dataRootDir, StoragePaths.LANGUAGE_GRAMMARS_DIR))
+  }
+
   private ensureDir(path: string): string {
     mkdirSync(path, { recursive: true })
     return path

@@ -170,7 +170,6 @@ export interface CodeMirrorEditorHandle {
 
 interface CodeMirrorEditorProps {
   projectRoot: string
-  sessionId?: string
   path: Nullable<string>
   language: string
   value: string
@@ -196,6 +195,7 @@ interface CodeMirrorEditorProps {
   onGoToDefinition: (path: string, line: number, column?: number) => void
   onApplyLanguageServiceFileChanges?: (changes: WorkbenchLanguageServiceFileEdit[]) => void
   onRunPackageScript?: (command: string) => void
+  onOpenFileHistory?: (mode: 'local' | 'git') => void
   onSave: () => void
 }
 
@@ -996,7 +996,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
   function CodeMirrorEditor(
     {
       projectRoot,
-      // sessionId prop 仍在契约上（历史窗入口曾消费）；片5/片6 恢复历史查看入口前不解构。
       path,
       language,
       value,
@@ -1013,6 +1012,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       onGoToDefinition,
       onApplyLanguageServiceFileChanges,
       onRunPackageScript,
+      onOpenFileHistory,
       onSave,
     },
     ref
@@ -1033,6 +1033,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       onGoToDefinition,
       onApplyLanguageServiceFileChanges,
       onRunPackageScript,
+      onOpenFileHistory,
       onSave,
     })
     const languageCompartment = useMemo(() => new Compartment(), [])
@@ -1165,9 +1166,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       [commentCancelLabelRef, commentDeleteLabelRef, commentEditLabelRef, commentSaveLabelRef]
     )
 
-    // 片2 裁形：本地历史 / Git 历史查看入口暂缺——desktop 的独立文件历史窗已随窗体系
-    // 退役（A3），FileHistoryView 面内查看随片5/片6 复活时在此恢复右键菜单入口。
-    // （本地历史读动词已在片1 接通，仅缺查看 UI。）
+    const openFileHistory = (mode: 'local' | 'git'): void => {
+      setContextMenu(null)
+      if (path) callbacksRef.current.onOpenFileHistory?.(mode)
+    }
 
     // 按存储里的行号，把当前文件的评论重新锚定成实时块（打开文件/外部整篇替换后调用）。
     const reanchorWorkbenchComments = (view: EditorView): void => {
@@ -2148,6 +2150,22 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               {t('workbench.editorContextGoToDefinition')}
             </button>
             <div className={styles.editorContextMenuDivider} />
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!path}
+              onClick={() => openFileHistory('local')}
+            >
+              {t('workbench.editorContextLocalHistory')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!path}
+              onClick={() => openFileHistory('git')}
+            >
+              {t('workbench.editorContextGitHistory')}
+            </button>
             <button
               type="button"
               role="menuitem"

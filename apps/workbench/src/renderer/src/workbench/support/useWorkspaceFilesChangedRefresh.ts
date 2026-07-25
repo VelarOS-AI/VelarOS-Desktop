@@ -1,16 +1,10 @@
-/**
- * 独立 Workbench 应用的文件变更订阅降级实现（对位 desktop `@hooks/workspace/useWorkspaceFilesChangedRefresh`）。
- *
- * Desktop 侧经 renderer IPC 订阅主进程 fs watcher；独立应用尚无 watch 通道（W-IDE 片6 补），
- * 本 hook 保持签名不变但从不触发 `onChanged`——目录刷新走显式动作（保存 / 树变更 / 手动刷新）。
- * 片6 接上独立 main 的 watch 通道后，仅需替换本文件实现，消费方零改动。
- */
-import type { MutableRefObject } from 'react'
+import { type MutableRefObject, useEffect } from 'react'
 
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
+import { useMemoizedFn } from './genericHooks'
+
 interface UseWorkspaceFilesChangedRefreshOptions {
-  sessionId?: LooseOptional<string>
   rootPath?: LooseOptional<string>
   enabled?: boolean
   refreshInFlightRef?: MutableRefObject<boolean>
@@ -18,7 +12,42 @@ interface UseWorkspaceFilesChangedRefreshOptions {
 }
 
 export function useWorkspaceFilesChangedRefresh(
-  _options: UseWorkspaceFilesChangedRefreshOptions
+  {
+    rootPath,
+    enabled = true,
+    refreshInFlightRef,
+    onChanged,
+  }: UseWorkspaceFilesChangedRefreshOptions
 ): void {
-  // 手动刷新降级：无 watch 源，订阅为 no-op。
+  const handleChanged = useMemoizedFn((event: SystemWorkspaceFilesChangedEvent): void => {
+    if (refreshInFlightRef?.current) return
+    void onChanged(event)
+  })
+
+  useEffect(() => {
+    const workspaceRoot = rootPath?.trim()
+    if (!enabled || !workspaceRoot) return
+
+    let disposed = false
+    let subscriptionId: Nullable<string> = null
+    const unsubscribeChanged = window.velarosWorkbenchWatch.onChanged((payload) => {
+      if (disposed || payload.subscriptionId !== subscriptionId || refreshInFlightRef?.current)
+        return
+      handleChanged(payload.event)
+    })
+
+    void window.velarosWorkbenchWatch.start({ workspaceRoot }).then((result) => {
+      if (!result.ok) return
+      subscriptionId = result.value.subscriptionId
+      if (disposed) {
+        void window.velarosWorkbenchWatch.stop({ subscriptionId })
+      }
+    })
+
+    return () => {
+      disposed = true
+      unsubscribeChanged()
+      if (subscriptionId) void window.velarosWorkbenchWatch.stop({ subscriptionId })
+    }
+  }, [enabled, handleChanged, rootPath])
 }
