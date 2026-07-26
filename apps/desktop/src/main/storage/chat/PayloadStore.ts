@@ -1,15 +1,27 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm,rmdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type {
+  ChatSessionPayloadSnapshot,
+  ChatSessionToolResultPayload,
   ChatSessionWidgetArtifactVersion,
-  ChatSessionWorkspacePayloadSnapshot,
-  ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '@velaros-ai/core'
-import { isArray, isBlank, isEmpty, isNumber,isObject, isPlainObject, isPresent, isString, isTrue, Log, numberOrNull } from '@velaros-ai/core'
+import {
+  isArray,
+  isBlank,
+  isEmpty,
+  isNumber,
+  isObject,
+  isPlainObject,
+  isPresent,
+  isString,
+  isTrue,
+  Log,
+  numberOrNull,
+} from '@velaros-ai/core'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
@@ -43,7 +55,7 @@ interface StoredMessagePayloadBlob {
 interface StoredToolPayloadBlob {
   version: typeof PayloadBlobVersion
   key: string
-  payload: ChatSessionWorkspaceToolResultPayload
+  payload: ChatSessionToolResultPayload
 }
 
 /** Widget artifact 版本磁盘格式。 */
@@ -95,7 +107,7 @@ class ChatPayloadStore {
    * @param options.preserveContentAddressedToolResults 见 {@link SaveSessionPayloadOptions}
    */
   public async saveSessionPayloads(
-    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): Promise<void> {
     return this.runSerializedSessionWrite(snapshot.sessionId, () =>
@@ -104,7 +116,7 @@ class ChatPayloadStore {
   }
 
   private async saveSessionPayloadsNow(
-    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): Promise<void> {
     const normalized = await this.normalizeSnapshotForSave(snapshot, options)
@@ -117,10 +129,18 @@ class ChatPayloadStore {
     }
 
     await Promise.all([
-      mkdir(this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
-      mkdir(this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
-      mkdir(this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
-      mkdir(this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
+      mkdir(this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), {
+        recursive: true,
+      }),
+      mkdir(this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), {
+        recursive: true,
+      }),
+      mkdir(this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }), {
+        recursive: true,
+      }),
+      mkdir(this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }), {
+        recursive: true,
+      }),
     ])
 
     await Promise.all([
@@ -143,20 +163,25 @@ class ChatPayloadStore {
     ])
   }
 
-  private async runSerializedSessionWrite<T>(
-    sessionId: string,
-    fn: () => Promise<T>
-  ): Promise<T> {
+  private async runSerializedSessionWrite<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
     const key = sessionId.trim()
     const previous = this.sessionWriteQueues.get(key) ?? Promise.resolve()
     let release!: () => void
     const current = new Promise<void>((resolvePromise) => {
       release = resolvePromise
     })
-    const queued = previous.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */).then(() => current)
+    const queued = previous
+      .catch(
+        () =>
+          undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */
+      )
+      .then(() => current)
     this.sessionWriteQueues.set(key, queued)
 
-    await previous.catch(() => undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */)
+    await previous.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */
+    )
     try {
       return await fn()
     } finally {
@@ -169,7 +194,7 @@ class ChatPayloadStore {
 
   /** beforeunload 同步保存；逻辑同 {@link saveSessionPayloads}。 */
   public saveSessionPayloadsSync(
-    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions = {}
   ): void {
     const normalized = this.normalizeSnapshotForSaveSync(snapshot, options)
@@ -200,10 +225,10 @@ class ChatPayloadStore {
   }
 
   /**
-   * 加载会话全部 payload blob，组装为 {@link ChatSessionWorkspacePayloadSnapshot}。
+   * 加载会话全部 payload blob，组装为 {@link ChatSessionPayloadSnapshot}。
    * 空 sessionId 返回空三表结构。
    */
-  public async loadSessionPayloads(sessionId: string): Promise<ChatSessionWorkspacePayloadSnapshot> {
+  public async loadSessionPayloads(sessionId: string): Promise<ChatSessionPayloadSnapshot> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return this.emptySnapshot(normalizedSessionId)
 
@@ -229,7 +254,7 @@ class ChatPayloadStore {
   public async loadToolPayload(
     sessionId: string,
     key: string
-  ): Promise<Nullable<ChatSessionWorkspaceToolResultPayload>> {
+  ): Promise<Nullable<ChatSessionToolResultPayload>> {
     const normalizedSessionId = sessionId.trim()
     const normalizedKey = key.trim()
     if (!normalizedSessionId || !normalizedKey) return null
@@ -248,7 +273,7 @@ class ChatPayloadStore {
   }
 
   /** 同步加载 payload snapshot，供 beforeunload 与 normalizeSnapshotForSaveSync 使用。 */
-  private loadSessionPayloadsSync(sessionId: string): ChatSessionWorkspacePayloadSnapshot {
+  private loadSessionPayloadsSync(sessionId: string): ChatSessionPayloadSnapshot {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return this.emptySnapshot(normalizedSessionId)
 
@@ -304,7 +329,7 @@ class ChatPayloadStore {
   /** 异步写入 tool result blob 集合并清理 orphan 文件。 */
   private async writeToolBlobs(
     dir: string,
-    toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+    toolResults: Record<string, ChatSessionToolResultPayload>
   ): Promise<void> {
     const keys = new Set(Object.keys(toolResults))
     await Promise.all(
@@ -322,7 +347,7 @@ class ChatPayloadStore {
   /** {@link writeToolBlobs} 同步版。 */
   private writeToolBlobsSync(
     dir: string,
-    toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+    toolResults: Record<string, ChatSessionToolResultPayload>
   ): void {
     const keys = new Set(Object.keys(toolResults))
     for (const [key, payload] of Object.entries(toolResults)) {
@@ -381,7 +406,9 @@ class ChatPayloadStore {
         return raw ? this.normalizeMessageBlob(raw, expectedRole) : null
       })
     )
-    return Object.fromEntries(entries.filter((entry): entry is [string, SerializedMessage] => !!entry))
+    return Object.fromEntries(
+      entries.filter((entry): entry is [string, SerializedMessage] => !!entry)
+    )
   }
 
   /** {@link loadMessageBlobs} 同步版。 */
@@ -400,9 +427,7 @@ class ChatPayloadStore {
   }
 
   /** 扫描目录加载 tool result blob。 */
-  private async loadToolBlobs(
-    dir: string
-  ): Promise<Record<string, ChatSessionWorkspaceToolResultPayload>> {
+  private async loadToolBlobs(dir: string): Promise<Record<string, ChatSessionToolResultPayload>> {
     const files = await this.listBlobFiles(dir)
     const entries = await Promise.all(
       files.map(async (file) => {
@@ -411,17 +436,17 @@ class ChatPayloadStore {
       })
     )
     return Object.fromEntries(
-      entries.filter((entry): entry is [string, ChatSessionWorkspaceToolResultPayload] => !!entry)
+      entries.filter((entry): entry is [string, ChatSessionToolResultPayload] => !!entry)
     )
   }
 
   /** {@link loadToolBlobs} 同步版。 */
-  private loadToolBlobsSync(dir: string): Record<string, ChatSessionWorkspaceToolResultPayload> {
+  private loadToolBlobsSync(dir: string): Record<string, ChatSessionToolResultPayload> {
     if (!existsSync(dir)) return {}
     return Object.fromEntries(
       readdirSyncSafe(dir)
         .map((file) => this.normalizeToolBlob(readFileSync(join(dir, file), 'utf-8')))
-        .filter((entry): entry is [string, ChatSessionWorkspaceToolResultPayload] => !!entry)
+        .filter((entry): entry is [string, ChatSessionToolResultPayload] => !!entry)
     )
   }
 
@@ -465,8 +490,12 @@ class ChatPayloadStore {
         !isString(parsed.key) ||
         !parsed.message ||
         !isObject(parsed.message)
-      ) return null
-      const normalized = this.normalizeSerializedMessages({ [parsed.key]: parsed.message }, expectedRole)
+      )
+        return null
+      const normalized = this.normalizeSerializedMessages(
+        { [parsed.key]: parsed.message },
+        expectedRole
+      )
       const message = normalized[parsed.key]
       return message ? [parsed.key, message] : null
     } catch (error) {
@@ -476,7 +505,7 @@ class ChatPayloadStore {
   }
 
   /** 解析单条 tool blob JSON；必填字段缺失则丢弃。 */
-  private normalizeToolBlob(raw: string): Nullable<[string, ChatSessionWorkspaceToolResultPayload]> {
+  private normalizeToolBlob(raw: string): Nullable<[string, ChatSessionToolResultPayload]> {
     try {
       const parsed = JSON.parse(raw) as Partial<StoredToolPayloadBlob>
       if (
@@ -484,7 +513,8 @@ class ChatPayloadStore {
         !isString(parsed.key) ||
         !parsed.payload ||
         !isObject(parsed.payload)
-      ) return null
+      )
+        return null
       const payload = this.normalizeToolResultPayload(parsed.payload)
       return payload ? [parsed.key, payload] : null
     } catch (error) {
@@ -504,7 +534,8 @@ class ChatPayloadStore {
         !isString(parsed.key) ||
         !parsed.artifact ||
         !isObject(parsed.artifact)
-      ) return null
+      )
+        return null
 
       const artifact = this.normalizeWidgetArtifact(parsed.artifact)
       return artifact ? [parsed.key, artifact] : null
@@ -606,7 +637,9 @@ class ChatPayloadStore {
   }
 
   private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
-    await rmdir(storagePathService.getSessionArchivePath(sessionId)).catch(() => undefined /* arch-guard:silent-catch-ok 空会话归档目录不存在或非空时忽略 */)
+    await rmdir(storagePathService.getSessionArchivePath(sessionId)).catch(
+      () => undefined /* arch-guard:silent-catch-ok 空会话归档目录不存在或非空时忽略 */
+    )
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
@@ -618,7 +651,7 @@ class ChatPayloadStore {
   }
 
   /** 三表均为空时视为 empty snapshot，save 会 rm 整个 payloads 目录。 */
-  private isEmptySnapshot(snapshot: ChatSessionWorkspacePayloadSnapshot): boolean {
+  private isEmptySnapshot(snapshot: ChatSessionPayloadSnapshot): boolean {
     return (
       isEmpty(Object.keys(snapshot.userMessages)) &&
       isEmpty(Object.keys(snapshot.assistantMessages)) &&
@@ -628,7 +661,7 @@ class ChatPayloadStore {
   }
 
   /** 空 sessionId 时的默认 snapshot 结构。 */
-  private emptySnapshot(sessionId: string): ChatSessionWorkspacePayloadSnapshot {
+  private emptySnapshot(sessionId: string): ChatSessionPayloadSnapshot {
     return {
       sessionId,
       userMessages: {},
@@ -638,9 +671,7 @@ class ChatPayloadStore {
   }
 
   /** trim sessionId 并校验三表字段形状。 */
-  private normalizeSnapshot(
-    snapshot: ChatSessionWorkspacePayloadSnapshot
-  ): ChatSessionWorkspacePayloadSnapshot {
+  private normalizeSnapshot(snapshot: ChatSessionPayloadSnapshot): ChatSessionPayloadSnapshot {
     const widgetArtifacts = this.normalizeWidgetArtifacts(snapshot.widgetArtifacts)
     return {
       sessionId: snapshot.sessionId.trim(),
@@ -653,7 +684,7 @@ class ChatPayloadStore {
 
   private optionalWidgetArtifacts(
     widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion>
-  ): Partial<Pick<ChatSessionWorkspacePayloadSnapshot, 'widgetArtifacts'>> {
+  ): Partial<Pick<ChatSessionPayloadSnapshot, 'widgetArtifacts'>> {
     return isEmpty(Object.keys(widgetArtifacts)) ? {} : { widgetArtifacts }
   }
 
@@ -662,9 +693,9 @@ class ChatPayloadStore {
    * 则把磁盘上仍被 hash 引用的 ctx-payload 条目 merge 回 snapshot。
    */
   private async normalizeSnapshotForSave(
-    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions
-  ): Promise<ChatSessionWorkspacePayloadSnapshot> {
+  ): Promise<ChatSessionPayloadSnapshot> {
     const normalized = this.normalizeSnapshot(snapshot)
     if (!options.preserveContentAddressedToolResults) return normalized
 
@@ -674,9 +705,9 @@ class ChatPayloadStore {
 
   /** {@link normalizeSnapshotForSave} 同步版。 */
   private normalizeSnapshotForSaveSync(
-    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    snapshot: ChatSessionPayloadSnapshot,
     options: SaveSessionPayloadOptions
-  ): ChatSessionWorkspacePayloadSnapshot {
+  ): ChatSessionPayloadSnapshot {
     const normalized = this.normalizeSnapshot(snapshot)
     if (!options.preserveContentAddressedToolResults) return normalized
 
@@ -692,20 +723,23 @@ class ChatPayloadStore {
    * 原文 GC 掉,让信封上的 recall_context 指引变成死链（召回 found=false）。
    */
   private mergeContentAddressedToolResults(
-    existing: ChatSessionWorkspacePayloadSnapshot,
-    next: ChatSessionWorkspacePayloadSnapshot
-  ): ChatSessionWorkspacePayloadSnapshot {
+    existing: ChatSessionPayloadSnapshot,
+    next: ChatSessionPayloadSnapshot
+  ): ChatSessionPayloadSnapshot {
     const nextHashes = new Set(
-      Object.values(next.toolResults).map((payload) =>
-        payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
+      Object.values(next.toolResults).map(
+        (payload) => payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
       )
     )
     const referencedKeys = this.collectReferencedContextPayloadKeys(next)
     const preserved = Object.fromEntries(
-      Object.entries(existing.toolResults).filter(([key, payload]) =>
-        this.isContentAddressedToolPayload(key, payload) &&
-        (nextHashes.has(payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)) ||
-          referencedKeys.has(key))
+      Object.entries(existing.toolResults).filter(
+        ([key, payload]) =>
+          this.isContentAddressedToolPayload(key, payload) &&
+          (nextHashes.has(
+            payload.hash ?? this.hashSerializedToolResult(payload.serializedResult)
+          ) ||
+            referencedKeys.has(key))
       )
     )
 
@@ -721,9 +755,7 @@ class ChatPayloadStore {
   }
 
   /** 扫描 snapshot 各 payload 正文里仍被引用的 ctx-payload 键（折叠信封的 ref/payloadRef）。 */
-  private collectReferencedContextPayloadKeys(
-    snapshot: ChatSessionWorkspacePayloadSnapshot
-  ): Set<string> {
+  private collectReferencedContextPayloadKeys(snapshot: ChatSessionPayloadSnapshot): Set<string> {
     const referenced = new Set<string>()
     const pattern = /ctx-payload:[A-Za-z0-9%._-]+:[A-Za-z0-9]+/g
 
@@ -748,7 +780,7 @@ class ChatPayloadStore {
   /** 判断 tool blob 是否为 Context OS 内容寻址条目（键或 payloadRef 以 ctx-payload: 开头）。 */
   private isContentAddressedToolPayload(
     key: string,
-    payload: ChatSessionWorkspaceToolResultPayload
+    payload: ChatSessionToolResultPayload
   ): boolean {
     return key.startsWith('ctx-payload:') || isTrue(payload.payloadRef?.startsWith('ctx-payload:'))
   }
@@ -781,7 +813,7 @@ class ChatPayloadStore {
   /** 批量 normalize toolResults Record。 */
   private normalizeToolResults(
     toolResults: Record<string, any> | undefined
-  ): Record<string, ChatSessionWorkspaceToolResultPayload> {
+  ): Record<string, ChatSessionToolResultPayload> {
     if (!toolResults || !isObject(toolResults)) return {}
 
     return Object.fromEntries(
@@ -811,9 +843,7 @@ class ChatPayloadStore {
   }
 
   /** 单条 tool payload 校验：serializedResult + displayResult 必填，可选 hash/payloadRef。 */
-  private normalizeToolResultPayload(
-    payload: any
-  ): Nullable<ChatSessionWorkspaceToolResultPayload> {
+  private normalizeToolResultPayload(payload: any): Nullable<ChatSessionToolResultPayload> {
     if (!isPlainObject(payload)) return null
 
     const serializedResult = payload.serializedResult
@@ -822,9 +852,10 @@ class ChatPayloadStore {
       !isString(serializedResult) ||
       isBlank(serializedResult) ||
       Object.is(displayResult, undefined)
-    ) return null
+    )
+      return null
 
-    const normalized: ChatSessionWorkspaceToolResultPayload = {
+    const normalized: ChatSessionToolResultPayload = {
       serializedResult,
       displayResult: compactToolResultForDisplay(displayResult),
     }
@@ -865,7 +896,8 @@ class ChatPayloadStore {
       !createdFromMessageId ||
       !createdFromToolCallId ||
       !isNumber(createdAt)
-    ) return null
+    )
+      return null
 
     const normalized: ChatSessionWidgetArtifactVersion = {
       artifactId,

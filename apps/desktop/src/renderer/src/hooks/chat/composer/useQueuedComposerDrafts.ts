@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core'
 import type { ChatInputQueuedDraft } from '@velaros-ai/conversation-ui/composer'
 import { isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
 } from '@velaros-ai/core/types'
@@ -85,12 +85,8 @@ export function useQueuedComposerDrafts({
   submitDraft,
 }: UseQueuedComposerDraftsOptions) {
   const [draftsByScope, setDraftsByScope] = useState<Record<string, QueuedComposerDraft[]>>({})
-  const [drainingDraftIdsByScope, setDrainingDraftIdsByScope] = useState<
-    Record<string, string>
-  >({})
-  const [blockedDraftIdsByScope, setBlockedDraftIdsByScope] = useState<Record<string, string>>(
-    {}
-  )
+  const [drainingDraftIdsByScope, setDrainingDraftIdsByScope] = useState<Record<string, string>>({})
+  const [blockedDraftIdsByScope, setBlockedDraftIdsByScope] = useState<Record<string, string>>({})
   const scopeIdRef = useLatest(scopeId)
   const submitDraftLatest = useLatest(submitDraft)
   const drafts = useMemo(

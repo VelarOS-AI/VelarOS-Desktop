@@ -5,7 +5,7 @@ import type {
   WorkspaceGitFileActionResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/workspace'
 
 import type { WorkspacePaths } from '../../Paths'
 

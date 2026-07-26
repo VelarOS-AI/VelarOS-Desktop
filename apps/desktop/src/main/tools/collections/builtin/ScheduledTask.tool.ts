@@ -1,20 +1,15 @@
 import { randomUUID } from 'node:crypto'
 
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import {
-  ReasoningLevelValues,
-  WorkspaceSpaceKindValues,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ChatProviderId,
-  ReasoningLevel,
-  ScheduledTask,
-  ScheduledTaskProposal,
-  ScheduledTaskRun,
-  ScheduledTaskSchedule,
-} from '@velaros-ai/core/types'
+import type { ReasoningLevel } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 import { z } from 'zod'
+
+import type { ScheduledTask, ScheduledTaskProposal, ScheduledTaskRun, ScheduledTaskSchedule } from '@velaros/ipc'
+
+import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'

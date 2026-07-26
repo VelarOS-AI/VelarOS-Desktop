@@ -2,7 +2,7 @@ import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
 
-export async function loadChatSessionWorkspacePayloadSnapshot(sessionId: string) {
+export async function loadChatSessionPayloadSnapshot(sessionId: string) {
   return Result.unwrap(await rendererIpc.chat.loadChatSessionWorkspacePayloads(sessionId))
 }
 

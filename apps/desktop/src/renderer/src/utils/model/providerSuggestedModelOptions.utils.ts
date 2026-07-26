@@ -1,10 +1,15 @@
 import { isBlank, isFalse } from '@velaros-ai/core'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  ProviderModelCatalog,
+} from '@velaros-ai/model-runtime'
+
 import {
-  getModelProviderManifest,
-  getProviderModelLabel,
-  getVisibleProviderModels,
-} from '@velaros-ai/core/constants/chat'
-import type { ChatProviderId, ProviderModelCatalog } from '@velaros-ai/core/types'
+  getDesktopModelProviderPreset,
+  getDesktopProviderModelLabel,
+  getDesktopVisibleProviderModels,
+} from '@shared/model/DesktopModelCatalog'
 
 export interface ProviderSuggestedModelOption {
   value: string
@@ -19,7 +24,8 @@ function appendModelOption(
   provider: ChatProviderId,
   value: string,
   label?: string,
-  optionsState: { readonly disabled?: boolean; readonly description?: string } = {}
+  optionsState: { readonly disabled?: boolean; readonly description?: string } = {},
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
 ): void {
   const trimmed = value.trim()
   if (isBlank(trimmed)) return
@@ -35,7 +41,7 @@ function appendModelOption(
   seen.add(trimmed)
   options.push({
     value: trimmed,
-    label: label?.trim() || getProviderModelLabel(provider, trimmed),
+    label: label?.trim() || getDesktopProviderModelLabel(provider, trimmed, providerRuntimeConfigs),
     ...optionsState,
   })
 }
@@ -44,28 +50,40 @@ export function buildProviderSuggestedModelOptions({
   provider,
   currentModel,
   catalog,
+  providerRuntimeConfigs = [],
 }: {
   provider: ChatProviderId
   currentModel: string
   catalog: Nullable<ProviderModelCatalog>
+  providerRuntimeConfigs?: AgentProviderRuntimeConfig[]
 }): ProviderSuggestedModelOption[] {
   const options: ProviderSuggestedModelOption[] = []
   const seen = new Set<string>()
 
-  appendModelOption(options, seen, provider, currentModel)
+  appendModelOption(options, seen, provider, currentModel, undefined, {}, providerRuntimeConfigs)
 
-  getVisibleProviderModels(provider, getModelProviderManifest(provider).modelSuggestions).forEach(
-    (model) => {
-      appendModelOption(options, seen, provider, model)
-    }
-  )
+  getDesktopVisibleProviderModels(
+    provider,
+    getDesktopModelProviderPreset(provider, providerRuntimeConfigs).modelSuggestions,
+    providerRuntimeConfigs
+  ).forEach((model) => {
+    appendModelOption(options, seen, provider, model, undefined, {}, providerRuntimeConfigs)
+  })
 
   if (catalog?.provider !== provider) return options
 
   catalog.models.forEach((entry) => {
-    appendModelOption(options, seen, provider, entry.id, entry.label, {
-      disabled: isFalse(entry.available),
-    })
+    appendModelOption(
+      options,
+      seen,
+      provider,
+      entry.id,
+      entry.label,
+      {
+        disabled: isFalse(entry.available),
+      },
+      providerRuntimeConfigs
+    )
   })
 
   return options

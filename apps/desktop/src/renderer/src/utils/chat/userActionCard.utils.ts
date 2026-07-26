@@ -1,6 +1,9 @@
-import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/conversation-ui'
+import {
+  buildActionCompletionKey,
+  shouldDisableAfterCompletion,
+} from '@velaros-ai/conversation-ui'
+import type { UserActionCard } from '@velaros-ai/conversation-ui/contracts'
 import { Log } from '@velaros-ai/core'
-import type { UserActionCard } from '@velaros-ai/core/types'
 
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 

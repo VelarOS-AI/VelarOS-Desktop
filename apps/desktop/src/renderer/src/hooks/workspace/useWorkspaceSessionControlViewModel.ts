@@ -1,10 +1,8 @@
 import { useMemo } from 'react'
-import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
-import {
-  isProjectWorkspaceRootSource,
-  type WorkspaceSpaceKind,
-} from '@velaros-ai/core/constants/workspaceSpaces'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,

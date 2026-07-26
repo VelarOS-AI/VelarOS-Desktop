@@ -1,7 +1,17 @@
-import { lstat, mkdir, readdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises'
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { isNotNull, isNull,isObject } from '@velaros-ai/core'
+import { getRelativePathInsideRoot } from '@velaros-ai/browser-core'
+import { isNotNull, isNull, isObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   WorkspaceFileEntry,
@@ -9,8 +19,7 @@ import type {
   WorkspaceReadFileResult,
   WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
-} from '@velaros-ai/core/types'
-import { getRelativePathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
+} from '@velaros-ai/workspace'
 
 const DefaultListLimit = 200
 const DefaultListMaxDepth = 4
@@ -22,7 +31,12 @@ interface BrowserWorkspaceResolvedPath {
   root: string
 }
 
-function clampInteger(value: LooseOptional<number>, min: number, max: number, fallback: number): number {
+function clampInteger(
+  value: LooseOptional<number>,
+  min: number,
+  max: number,
+  fallback: number
+): number {
   if (!Number.isFinite(value)) return fallback
 
   return Math.min(Math.max(Math.trunc(value as number), min), max)
@@ -131,14 +145,19 @@ class BrowserWorkspaceFileAccess {
     const lines = content.split('\n')
     const totalLines = lines.length
     const safeStartLine = clampInteger(startLine, 1, Math.max(1, totalLines), 1)
-    const safeEndLine = clampInteger(endLine, safeStartLine, Math.max(safeStartLine, totalLines), totalLines)
+    const safeEndLine = clampInteger(
+      endLine,
+      safeStartLine,
+      Math.max(safeStartLine, totalLines),
+      totalLines
+    )
     const rangedContent = lines.slice(safeStartLine - 1, safeEndLine).join('\n')
-    const safeMaxChars = Number.isFinite(maxChars) && (maxChars as number) > 0
-      ? Math.trunc(maxChars as number)
-      : null
-    const returnedContent = safeMaxChars && rangedContent.length > safeMaxChars
-      ? rangedContent.slice(0, safeMaxChars)
-      : rangedContent
+    const safeMaxChars =
+      Number.isFinite(maxChars) && (maxChars as number) > 0 ? Math.trunc(maxChars as number) : null
+    const returnedContent =
+      safeMaxChars && rangedContent.length > safeMaxChars
+        ? rangedContent.slice(0, safeMaxChars)
+        : rangedContent
     const truncated = returnedContent.length < rangedContent.length || safeEndLine < totalLines
 
     return {

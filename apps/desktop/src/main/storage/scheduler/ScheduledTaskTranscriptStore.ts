@@ -12,7 +12,8 @@ import { dirname } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ScheduledTaskRunTranscript } from '@velaros-ai/core/types'
+
+import type { ScheduledTaskRunTranscript } from '@velaros/ipc'
 
 import { storagePathService } from '../core/PathService'
 

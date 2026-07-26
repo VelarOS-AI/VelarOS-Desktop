@@ -11,10 +11,11 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, isNumber, Log } from '@velaros-ai/core'
-import type { CloudModelBillingSummary } from '@velaros-ai/core/types'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { useNavigate } from 'react-router-dom'
+
+import type { CloudModelBillingSummary } from '@velaros/ipc'
 
 import { RedeemCodeDialog } from '@components/account/RedeemCodeDialog'
 import { SupportDialog } from '@components/account/SupportDialog'

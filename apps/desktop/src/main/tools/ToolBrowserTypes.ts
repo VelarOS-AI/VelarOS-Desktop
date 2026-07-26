@@ -1,6 +1,5 @@
 // ToolBrowserApi / BrowserPageState 的权威定义在 @velaros-ai/browser-tools(包工具与 app 共用,
 // 曾双份维护并漂移过 getTurnContextSnapshot——不要在本文件重新定义)。
-import type { BrowserPageState, ToolBrowserApi } from '@velaros-ai/browser-tools'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
@@ -84,7 +83,8 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import type { BrowserPageState, ToolBrowserApi } from '@velaros-ai/browser-tools'
 
 export type { BrowserPageState, ToolBrowserApi }
 

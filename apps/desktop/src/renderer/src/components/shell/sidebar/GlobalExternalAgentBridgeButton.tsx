@@ -7,10 +7,11 @@ import {
   PlugsIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import type { ExternalAgentBridgeStatus } from '@velaros-ai/core/types'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
+
+import type { ExternalAgentBridgeStatus } from '@velaros/ipc'
 
 import { useAvailableAppResourcePluginIds } from '@hooks/app/useAppResourcePluginAvailability'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'

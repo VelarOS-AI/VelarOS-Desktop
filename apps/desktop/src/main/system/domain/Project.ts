@@ -3,26 +3,12 @@ import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { isEmpty, isPresent, Log, optionalWhen, toNullable } from '@velaros-ai/core'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
-import type {
-  SystemActiveProjectInference,
-  SystemBackgroundTaskRecord,
-  SystemCommandRunRecord,
-  SystemDiscoveredProject,
-  SystemOpenPortInfo,
-  SystemProcessInfo,
-  SystemProcessProjectAssociation,
-  SystemProcessProjectAssociationOptions,
-  SystemProcessQueryOptions,
-  SystemProjectContextOptions,
-  SystemProjectContextSummary,
-  SystemProjectDiscoveryConfig,
-  SystemProjectDiscoveryOptions,
-  SystemProjectRescanResult,
-  SystemRecentProjectEntry,
-  WorkspaceGitFileStatusEntry,
-  WorkspaceGitStatusResult,
-} from '@velaros-ai/core/types'
+import type { SystemActiveProjectInference, SystemBackgroundTaskRecord, SystemCommandRunRecord, SystemDiscoveredProject, SystemOpenPortInfo, SystemProcessInfo, SystemProcessProjectAssociation, SystemProcessProjectAssociationOptions, SystemProcessQueryOptions, SystemProjectContextOptions, SystemProjectContextSummary, SystemProjectDiscoveryOptions, SystemRecentProjectEntry } from '@velaros-ai/system-tools'
+import type { SystemProjectRescanResult } from '@velaros-ai/system-tools'
+import type { WorkspaceGitFileStatusEntry, WorkspaceGitStatusResult } from '@velaros-ai/workspace'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+
+import type { SystemProjectDiscoveryConfig } from '@velaros/ipc'
 
 import type { ConfigStore } from '../../config/Store'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
@@ -30,10 +16,7 @@ import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
 import type { CommandJournal } from '../storage/commands/Journal'
 import type { PortStore } from '../storage/process/Ports'
 import type { ProcessStore } from '../storage/process/Processes'
-import type {
-  ProjectDiscovery,
-  ProjectDiscoveryCandidate,
-} from '../storage/Projects'
+import type { ProjectDiscovery, ProjectDiscoveryCandidate } from '../storage/Projects'
 
 import {
   createSystemActiveProjectInference,
@@ -390,7 +373,8 @@ class ProjectAnalyzer {
       return this.hydrateDiscoveredProject(sessionId, candidate)
     }
 
-    if (snapshot) return this.createActiveProjectInference(
+    if (snapshot)
+      return this.createActiveProjectInference(
         await this.buildRecentProjectsFromSnapshot(sessionId, snapshot)
       ).project
 
@@ -428,7 +412,7 @@ class ProjectAnalyzer {
           ? options.rootPaths
           : !isEmpty(projectDiscoveryConfig.scanRoots)
             ? projectDiscoveryConfig.scanRoots
-            : optionalWhen((!isEmpty(workspaceRoots)), workspaceRoots),
+            : optionalWhen(!isEmpty(workspaceRoots), workspaceRoots),
       maxDepth: options?.maxDepth ?? projectDiscoveryConfig.maxDepth,
       excludeNames:
         options?.excludeNames && !isEmpty(options.excludeNames)

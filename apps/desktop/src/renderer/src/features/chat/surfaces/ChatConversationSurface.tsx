@@ -21,9 +21,9 @@ import type {
   ConversationView,
 } from '@velaros-ai/conversation-ui'
 import { ChatConversationSkeleton } from '@velaros-ai/conversation-ui'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros-ai/core/types'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import {
@@ -34,6 +34,7 @@ import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,
 } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
+import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
@@ -150,7 +151,11 @@ export function ChatConversationSurface({
       browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       composer={composer}
       followLocked={followLocked}
-      preflightUserActionCard={preflightUserActionCard}
+      preflightUserActionCard={
+        preflightUserActionCard
+          ? projectUserActionCardForConversationUi(preflightUserActionCard)
+          : preflightUserActionCard
+      }
       scrollRef={scrollRef}
       streamSlot={streamSlot}
       variant={variant}

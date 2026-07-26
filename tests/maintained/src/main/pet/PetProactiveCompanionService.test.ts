@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
+import { ScheduledTaskRun, SystemProactiveCompanionConfig } from '@velaros/ipc'
 import { describe, test } from 'node:test'
 
-import type {
-  ScheduledTask,
-  ScheduledTaskRun,
-  SystemProactiveCompanionConfig,
-} from '@velaros-ai/core/types'
+import type { ScheduledTask } from '@velaros/ipc'
 import type { MemoryRecallItem } from '@velaros-ai/memory'
 
 import { PetProactiveCompanionService } from '../../../../../apps/desktop/src/main/pet/PetProactiveCompanionService'

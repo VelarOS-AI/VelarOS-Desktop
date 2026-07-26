@@ -2,12 +2,21 @@
  * 浏览器页面舞台的纯逻辑层：缩放 clamp、注入脚本常量、元素选择器消息解析与归一化。
  * 全部为无副作用纯函数/常量，从 useBrowserPageStageActions 抽出以收敛 god-hook。
  */
-import { isArray, isEmpty,isFiniteNumber, isNumber, isPlainObject, isString, Log, optionalWhen } from '@velaros-ai/core'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
   BrowserPageZoomOptions,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import {
+  isArray,
+  isEmpty,
+  isFiniteNumber,
+  isNumber,
+  isPlainObject,
+  isString,
+  Log,
+  optionalWhen,
+} from '@velaros-ai/core'
 
 export const BrowserPageZoomDefaultFactor = 1
 export const BrowserPageZoomDefaultStep = 0.1
@@ -86,10 +95,12 @@ export function readWebviewConsoleMessage(event: Event): string {
   return isString(message) ? message : ''
 }
 
-export function readBrowserZoomInputAction(event: Event): Nullable<BrowserPageZoomOptions['action']> {
+export function readBrowserZoomInputAction(
+  event: Event
+): Nullable<BrowserPageZoomOptions['action']> {
   const message = readWebviewConsoleMessage(event)
-  const prefix = [BrowserPageZoomInputConsolePrefix, BrowserPageZoomWheelConsolePrefix].find((item) =>
-    message.startsWith(item)
+  const prefix = [BrowserPageZoomInputConsolePrefix, BrowserPageZoomWheelConsolePrefix].find(
+    (item) => message.startsWith(item)
   )
 
   if (!prefix) return null
@@ -110,7 +121,9 @@ export function hasBrowserPageZoomModifier(event: KeyboardEvent | WheelEvent): b
 }
 
 export function isBrowserPageZoomTypingTarget(target: Nullable<EventTarget>): boolean {
-  return target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
+  return (
+    target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
+  )
 }
 
 export function readBrowserPageZoomKeyAction(

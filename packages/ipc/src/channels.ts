@@ -91,7 +91,6 @@ export enum IpcChannel {
   Chat_StartWorkspaceCrewBrowserPreviewStream = 'chat:start-workspace-crew-browser-preview-stream',
   Chat_StopWorkspaceCrewBrowserPreviewStream = 'chat:stop-workspace-crew-browser-preview-stream',
   Chat_WorkspaceCrewBrowserPreviewEvent = 'chat:workspace-crew-browser-preview-event',
-  Chat_WorkspaceCrewDebugSnapshotChanged = 'chat:workspace-crew-debug-snapshot-changed',
   Chat_CancelWorkspaceCrewInstance = 'chat:cancel-workspace-crew-instance',
   Chat_RetryWorkspaceCrewEnvelope = 'chat:retry-workspace-crew-envelope',
   Chat_ReconcileWorkspaceCrewSession = 'chat:reconcile-workspace-crew-session',

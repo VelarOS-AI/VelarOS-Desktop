@@ -1,5 +1,5 @@
 /**
- * office 内嵌预览视图（docx / xlsx / pptx）——考古自旧 WorkbenchOfficeFilePanel,
+ * Desktop 聊天项目侧栏的 office 内嵌预览视图（docx / xlsx / pptx），
  * 片2 撤销修正5 改嫁进查看器拓展面。只依赖中立三方包 @file-viewer/*,零 @velaros-ai/workbench。
  * 本文件是 lazy chunk 目标:@file-viewer 重依赖不进主包。
  */

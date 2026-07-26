@@ -1,5 +1,6 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import {
   findArchivedFolderMember,
@@ -214,7 +215,7 @@ export function areSidebarFolderGroupsEqual(
       group.title === next.title &&
       group.kind === next.kind &&
       group.surfaceScope?.surface === next.surfaceScope?.surface &&
-      group.surfaceScope?.projectRoot === next.surfaceScope?.projectRoot &&
+      group.surfaceScope?.resourceId === next.surfaceScope?.resourceId &&
       group.isPinned === next.isPinned &&
       group.archivedAt === next.archivedAt &&
       group.createdAt === next.createdAt &&

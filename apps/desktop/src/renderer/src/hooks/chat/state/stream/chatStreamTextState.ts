@@ -1,7 +1,10 @@
 import { last } from '@velaros-ai/core'
-import type { ContentBlock, StreamReasoningPayload, TextBlock, ThinkingBlock } from '@velaros-ai/core/types'
+import type { StreamReasoningPayload, TextBlock, ThinkingBlock } from '@velaros-ai/core/types'
 
+import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 import type { ChatSession } from '@hooks/chat'
+
+type ContentBlock = ProductConversationContentBlock
 
 import { makeTextBlock, makeThinkingBlock } from '../session/chatSessionState'
 

@@ -2,47 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { isEmpty, isFalse, isNonBlankString,isPlainObject, isPositiveNumber, isPresent, Log, optionalWhen, toNullable, unique } from '@velaros-ai/core'
+import {
+  isEmpty, isFalse, isNonBlankString, isPlainObject, isPositiveNumber, isPresent, Log, optionalWhen, toNullable, unique, } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  SystemFileChangePreviewResult,
-  SystemRestoreFileChangeResult,
-  SystemRollbackFileChangeResult,
-  WorkspaceCommandResult,
-  WorkspaceFileEntry,
-  WorkspaceFindFilesOptions,
-  WorkspaceGitBranch,
-  WorkspaceGitCommitResult,
-  WorkspaceGitDiffOptions,
-  WorkspaceGitDiffResult,
-  WorkspaceGitFileAction,
-  WorkspaceGitFileActionResult,
-  WorkspaceGitFileStatusEntry,
-  WorkspaceGitLineStats,
-  WorkspaceGitLogEntry,
-  WorkspaceGitLogOptions,
-  WorkspaceGitRemoteActionOptions,
-  WorkspaceGitRemoteActionResult,
-  WorkspaceGitRestoreResult,
-  WorkspaceGitStatusResult,
-  WorkspaceListOptions,
-  WorkspaceProjectInfo,
-  WorkspaceReadFileResult,
-  WorkspaceRunCommandOptions,
-  WorkspaceRunVerificationOptions,
-  WorkspaceSearchMatch,
-  WorkspaceSearchOptions,
-  WorkspaceSuggestVerificationOptions,
-  WorkspaceVerificationPlan,
-  WorkspaceVerificationRunResult,
-  WorkspaceWriteFileOptions,
-} from '@velaros-ai/core/types'
-import type {
-  SystemCaptureWorkspaceCheckpointResult,
-  SystemDiffWorkspaceCheckpointResult,
-  SystemRestoreWorkspaceCheckpointResult,
-  WorkspaceCheckpointSnapshot,
-} from '@velaros-ai/core/types'
+  WorkspaceCommandResult, WorkspaceFileEntry, WorkspaceFindFilesOptions, WorkspaceGitBranch, WorkspaceGitCommitResult, WorkspaceGitDiffOptions, WorkspaceGitDiffResult, WorkspaceGitFileAction, WorkspaceGitFileActionResult, WorkspaceGitFileStatusEntry, WorkspaceGitLineStats, WorkspaceGitLogEntry, WorkspaceGitLogOptions, WorkspaceGitRemoteActionResult, WorkspaceGitRestoreResult, WorkspaceGitStatusResult, WorkspaceListOptions, WorkspaceProjectInfo, WorkspaceReadFileResult, WorkspaceRunCommandOptions, WorkspaceRunVerificationOptions, WorkspaceSearchMatch, WorkspaceSearchOptions, WorkspaceSuggestVerificationOptions, WorkspaceVerificationPlan, WorkspaceVerificationRunResult, WorkspaceWriteFileOptions, } from '@velaros-ai/workspace'
 import type {
   EditIntent,
   FileListEntry,
@@ -50,6 +14,15 @@ import type {
   SearchHit,
   WorkspaceKernel,
 } from '@velaros-ai/workspace'
+
+import type { SystemFileChangePreviewResult } from '@velaros/ipc'
+import type {
+  SystemCaptureWorkspaceCheckpointResult,
+  SystemDiffWorkspaceCheckpointResult,
+  SystemRestoreWorkspaceCheckpointResult,
+  WorkspaceCheckpointSnapshot,
+} from '@velaros/ipc'
+import { type SystemRestoreFileChangeResult, type SystemRollbackFileChangeResult,type WorkspaceGitRemoteActionOptions } from '@velaros/ipc'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
@@ -716,7 +689,9 @@ class WorkspaceDomainService {
     if (!requestedPath) return entry.preview
 
     const normalizedRequestedPath = this.normalizePreviewPath(requestedPath, entry.rootPath)
-    const previews = isEmpty(entry.previews ?? []) ? [entry.preview] : (entry.previews ?? [entry.preview])
+    const previews = isEmpty(entry.previews ?? [])
+      ? [entry.preview]
+      : (entry.previews ?? [entry.preview])
     const match = previews.find((preview) => {
       const normalizedPreviewPath = this.normalizePreviewPath(preview.path, entry.rootPath)
       return normalizedPreviewPath === normalizedRequestedPath
@@ -879,10 +854,12 @@ class WorkspaceDomainService {
     sessionId: string,
     rootPath?: LooseOptional<string>
   ): string[] {
-    const roots = unique(this.workspaceRootService
-      .listRoots(sessionId)
-      .map((entry) => entry.path)
-      .filter((path): path is string => isNonBlankString(path)))
+    const roots = unique(
+      this.workspaceRootService
+        .listRoots(sessionId)
+        .map((entry) => entry.path)
+        .filter((path): path is string => isNonBlankString(path))
+    )
     const normalizedRootPath = rootPath?.trim()
     if (!normalizedRootPath) return roots
 

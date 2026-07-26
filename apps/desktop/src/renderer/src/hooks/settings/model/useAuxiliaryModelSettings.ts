@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import type { AuxiliaryModelTaskId } from '@velaros-ai/core/types'
+
+import type { AuxiliaryModelTaskId } from '@velaros/ipc'
 
 import type {
   AuxiliaryModelFeatureToggleItem,

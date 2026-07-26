@@ -1,6 +1,6 @@
 import { toNullable, toOptional } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionFlyoutWorkspaceState } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getBrowserWorkspaceLabel,

@@ -18,8 +18,8 @@ import {
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
-import { isNull,Log, toNullable } from '@velaros-ai/core'
-import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/core/types'
+import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/browser-core'
+import { isNull, Log, toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -183,19 +183,18 @@ export function BrowserWorkspaceStage({
       }
     }
 
-    void run()
-      .finally(() => {
-        isFlushingViewportResizeRef.current = false
-        if (isViewportResizeDisposedRef.current) return
-        if (pendingViewportResizeRef.current) {
-          flushViewportResizeQueue()
-          return
-        }
-        if (!clearViewportDraftAfterFlushRef.current) return
+    void run().finally(() => {
+      isFlushingViewportResizeRef.current = false
+      if (isViewportResizeDisposedRef.current) return
+      if (pendingViewportResizeRef.current) {
+        flushViewportResizeQueue()
+        return
+      }
+      if (!clearViewportDraftAfterFlushRef.current) return
 
-        clearViewportDraftAfterFlushRef.current = false
-        setDraftViewport(null)
-      })
+      clearViewportDraftAfterFlushRef.current = false
+      setDraftViewport(null)
+    })
   }
   const scheduleLiveViewportResize = (nextViewport: BrowserViewportOptions): void => {
     pendingViewportResizeRef.current = nextViewport
@@ -441,14 +440,7 @@ export function BrowserWorkspaceStage({
       }
       insertedCssKeys.clear()
     }
-  }, [
-    browserViewMode,
-    displayScale,
-    hasPresentedPage,
-    renderWebview,
-    webviewPartition,
-    webviewRef,
-  ])
+  }, [browserViewMode, displayScale, hasPresentedPage, renderWebview, webviewPartition, webviewRef])
 
   useEffect(() => {
     if (!onPageZoom) return

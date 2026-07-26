@@ -1,12 +1,19 @@
 import { useCallback, useMemo } from 'react'
-import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/conversation-ui'
+import {
+  type ConversationActionItem,
+  extractChatActionItems,
+} from '@velaros-ai/conversation-ui'
+import type { ChatMessage } from '@velaros-ai/conversation-ui/contracts'
 import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ChatMessage, WorkspaceRootEntry } from '@velaros-ai/core/types'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { formatWorkspacePathForDisplay, resolveWorkspacePath } from '@utils/workspace/workspacePath.utils'
+import {
+  formatWorkspacePathForDisplay,
+  resolveWorkspacePath,
+} from '@utils/workspace/workspacePath.utils'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-message-action-view-model')

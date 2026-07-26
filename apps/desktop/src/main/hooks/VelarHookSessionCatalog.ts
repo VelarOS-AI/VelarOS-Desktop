@@ -1,14 +1,14 @@
 import { isArray, isNumber, Log, toNullable } from '@velaros-ai/core'
-import type {
-  ChatFolderRegistryEntry,
-  ChatFolderRegistrySnapshot,
-  ChatSessionStateDiskEntry,
-  VelarHookListSessionsCommand,
-  VelarHookListSessionsData,
-  VelarHookSessionFolderSummary,
-  VelarHookSessionMemberSummary,
-} from '@velaros-ai/core/types'
+import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+
+import {
+  type ChatSessionStateDiskEntry,
+  type VelarHookListSessionsCommand,
+  type VelarHookListSessionsData,
+  type VelarHookSessionFolderSummary,
+  type VelarHookSessionMemberSummary,
+} from '@velaros/ipc'
 
 const log = Log.tag('VelarHookSessionCatalog')
 
@@ -49,7 +49,7 @@ function createRegistryOnlyMember(
   return {
     sessionId,
     space: folder.surfaceScope ? 'project' : null,
-    workspaceRoot: toNullable(folder.surfaceScope?.projectRoot),
+    workspaceRoot: toNullable(folder.surfaceScope?.resourceId),
     title: null,
     messageCount: 0,
     updatedAt: folder.updatedAt,
@@ -67,8 +67,7 @@ function createFolderSummary(
   // 仍指向旧成员），此时按成员 updatedAt 取最新，避免任务被投进陈旧会话。
   const freshestMember = toNullable(orderedMembers[0])
   const registryPointer = readStringScalar(registryFolder?.activeMemberSessionId)
-  const registryIsFresh =
-    (registryFolder?.updatedAt ?? 0) >= (freshestMember?.updatedAt ?? 0)
+  const registryIsFresh = (registryFolder?.updatedAt ?? 0) >= (freshestMember?.updatedAt ?? 0)
   const activeMemberSessionId =
     (registryIsFresh ? registryPointer : null) ?? freshestMember?.sessionId ?? registryPointer ?? ''
   const surfaceScope = toNullable(registryFolder?.surfaceScope)
@@ -76,7 +75,7 @@ function createFolderSummary(
   return {
     folderId,
     surface: surfaceScope ? 'workbench' : 'chat',
-    projectRoot: toNullable(surfaceScope?.projectRoot),
+    projectRoot: toNullable(surfaceScope?.resourceId),
     title: toNullable(readStringScalar(registryFolder?.title)),
     activeMemberSessionId,
     updatedAt: Math.max(registryFolder?.updatedAt ?? 0, orderedMembers[0]?.updatedAt ?? 0),
@@ -127,7 +126,11 @@ export function buildVelarHookSessionCatalog(
   const folderIds = new Set([...membersByFolder.keys(), ...registryFolders.keys()])
   const folders = [...folderIds]
     .map((folderId) =>
-      createFolderSummary(folderId, membersByFolder.get(folderId) ?? [], registryFolders.get(folderId))
+      createFolderSummary(
+        folderId,
+        membersByFolder.get(folderId) ?? [],
+        registryFolders.get(folderId)
+      )
     )
     .filter((folder) => matchesQuery(folder, query))
     .sort((left, right) => right.updatedAt - left.updatedAt)

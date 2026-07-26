@@ -1,17 +1,13 @@
-import {
-  getDefaultProviderRuntimeConfig,
-  getResolvedProviderModel,
-} from '@velaros-ai/core/constants/chat'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 import type {
-  AuxiliaryModelTaskId,
-  ChatConfig,
-  SystemConfig,
+  AgentModelResolver,
+  ModelProviderCollection,
   ThinkingDepth,
-} from '@velaros-ai/core/types'
-import { findProviderRuntimeConfig } from '@velaros-ai/core/utils/ProviderRuntimeAvailability'
-import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model-runtime'
+
+import type { AuxiliaryModelTaskId } from '@velaros/ipc'
+import { type ChatConfig, type SystemConfig } from '@velaros/ipc'
 
 type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolver['resolve']>>
 
@@ -20,6 +16,7 @@ interface ResolveAuxiliaryModelRuntimeInput {
   chatConfig: ChatConfig
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter' | 'auxiliaryModels'>
   modelResolver: AgentModelResolver
+  providerCollection: ModelProviderCollection
   thinkingDepth?: LooseOptional<ThinkingDepth>
 }
 
@@ -52,6 +49,7 @@ async function resolveAuxiliaryModelRuntime({
   chatConfig,
   systemConfig,
   modelResolver,
+  providerCollection,
   thinkingDepth,
 }: ResolveAuxiliaryModelRuntimeInput): Promise<ResolvedAuxiliaryModelRuntime> {
   const taskConfig = systemConfig.auxiliaryModels?.[taskId]
@@ -62,12 +60,14 @@ async function resolveAuxiliaryModelRuntime({
     )
 
   const providerRuntime =
-    findProviderRuntimeConfig(systemConfig.providerRuntimeConfigs, taskConfig.provider) ??
-    getDefaultProviderRuntimeConfig(taskConfig.provider)
+    providerCollection.findRuntimeConfig(
+      systemConfig.providerRuntimeConfigs,
+      taskConfig.provider
+    ) ?? providerCollection.getDefaultRuntimeConfig(taskConfig.provider)
   const configuredChatConfig: ChatConfig = {
     ...chatConfig,
     provider: taskConfig.provider,
-    model: getResolvedProviderModel(
+    model: providerCollection.resolveModel(
       taskConfig.provider,
       taskConfig.model || providerRuntime.defaultModel || undefined
     ),

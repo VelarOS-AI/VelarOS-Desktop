@@ -25,17 +25,17 @@ import {
   groupWorkerThreadsByTranscriptAnchor,
   listWorkerThreadsFromTranscriptPlacement,
 } from '@velaros-ai/conversation-ui'
-import { isEmpty, isFunction,optionalWhen, toNullable } from '@velaros-ai/core'
-import type { ChatMessage, WorkspaceRootEntry } from '@velaros-ai/core/types'
+import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
 
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import type { ChatWorkerThread } from '@hooks/chat'
+import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
@@ -43,6 +43,11 @@ import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/cha
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
 import { useI18n } from '@/i18n'
+import {
+  projectConversationWorkerThreadForUi,
+  projectProductConversationMessagesForUi,
+  restoreConversationWorkerThreadForProduct,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
@@ -235,8 +240,7 @@ function clampWorkspaceStageFilePanelWidth(
 }
 
 type ChatWorkspaceStageChromeChildren =
-  | ReactNode
-  | ((actions: ChatWorkspaceStageFileActions) => ReactNode)
+  ReactNode | ((actions: ChatWorkspaceStageFileActions) => ReactNode)
 
 interface ChatWorkspaceStageChromeProps {
   children: ChatWorkspaceStageChromeChildren
@@ -324,12 +328,23 @@ export function ChatWorkspaceStageChrome({
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
   const workspaceStageKey = `${sessionId}:${workspaceRootPath ?? 'system'}`
+  const conversationMessages = useMemo(
+    () => projectProductConversationMessagesForUi(messages),
+    [messages]
+  )
+  const conversationWorkerThreads = useMemo(
+    () => workerThreads.map(projectConversationWorkerThreadForUi),
+    [workerThreads]
+  )
   const stageWorkerThreadPlacement = useMemo(
-    () => groupWorkerThreadsByTranscriptAnchor(messages, workerThreads),
-    [messages, workerThreads]
+    () => groupWorkerThreadsByTranscriptAnchor(conversationMessages, conversationWorkerThreads),
+    [conversationMessages, conversationWorkerThreads]
   )
   const stageWorkerThreads = useMemo(
-    () => listWorkerThreadsFromTranscriptPlacement(stageWorkerThreadPlacement),
+    () =>
+      listWorkerThreadsFromTranscriptPlacement(stageWorkerThreadPlacement).map(
+        restoreConversationWorkerThreadForProduct
+      ),
     [stageWorkerThreadPlacement]
   )
   const visibleWorkerThreads = useMemo(

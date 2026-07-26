@@ -1,8 +1,8 @@
+import type { BrowserElementSelection } from '@velaros-ai/browser-core'
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
 } from '@velaros-ai/core/types'
@@ -141,8 +141,7 @@ export function useChatPageComposerDraftInteractions({
           selectedSkillIds: draft.selectedSkillIds,
           agentSurfaceId:
             queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-          developerContext:
-            queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
+          developerContext: queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
         })
         composerDraftLatest.current.clearMessageDraft()
         queuedDraftContextBridge.setPendingAgentSurfaceId(null)
@@ -168,8 +167,7 @@ export function useChatPageComposerDraftInteractions({
           selectedSkillIds: draft.selectedSkillIds,
           agentSurfaceId:
             queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-          developerContext:
-            queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
+          developerContext: queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
         })
       } finally {
         onPendingPreflightDecisionSettled?.()

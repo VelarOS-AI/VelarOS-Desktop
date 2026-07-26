@@ -1558,16 +1558,6 @@ export const enUSMessages = {
     scrollToBottom: 'Jump to bottom',
     keepFollowing: 'Keep following',
     stopFollowing: 'Stop following',
-    manualTestWorkspaceListTitle: 'Workspace list',
-    manualTestWorkspaceListDescription:
-      'Verify that the model can read the current visible workspace state.',
-    manualTestWorkspaceListPrompt:
-      'List the project workspaces currently added and identify the active project workspace.',
-    manualTestWorkspaceAddTitle: 'Project session binding',
-    manualTestWorkspaceAddDescription:
-      'Verify that project binding is handled by session navigation, not in-session root switching.',
-    manualTestWorkspaceAddPrompt:
-      'Use workspace_roots to inspect the current project root. If /tmp is not the active root, only say that the /tmp project session must be opened; do not try to switch.',
     manualTestWorkspaceReadTitle: 'Read file in current workspace',
     manualTestWorkspaceReadDescription:
       'Verify that the model prioritizes the active workspace and read actions do not require extra approval.',
@@ -3619,8 +3609,6 @@ export const enUSMessages = {
       diagnose_dev_runtime: 'Diagnose dev runtime',
       list_open_ports: 'Open ports',
       global_search: 'Global search',
-      workspace_roots: 'Workspace roots',
-      workspace_add_root: 'Add workspace root',
       refresh_shell_environment: 'Refresh shell environment',
       list_background_tasks: 'Background tasks',
       terminate_background_task: 'Terminate background task',
@@ -3862,9 +3850,6 @@ export const enUSMessages = {
         'Diagnose development runtime issues across processes, ports, logs, and config.',
       list_open_ports: 'List currently listening ports.',
       global_search: 'Search paths and file content outside the active workspace.',
-      workspace_roots: 'Read-only list of project workspace roots visible to the current session.',
-      workspace_add_root:
-        'Register a project directory into the current session (no activation or switch).',
       refresh_shell_environment: 'Reload the login shell environment and PATH.',
       list_background_tasks: 'List background commands and long-running task state.',
       terminate_background_task: 'Terminate a background task tracked by the current session.',

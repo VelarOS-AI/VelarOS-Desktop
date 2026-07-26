@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { isObject, isString,Log } from '@velaros-ai/core'
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'

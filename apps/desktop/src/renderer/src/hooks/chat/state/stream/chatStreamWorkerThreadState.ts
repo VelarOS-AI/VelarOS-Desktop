@@ -1,27 +1,20 @@
 import { isObject, isPresent, isString, toNullable } from '@velaros-ai/core'
-import type {
-  CapabilityAutoApprovalNotice,
-  ChatMessage,
-  ContentBlock,
-  StreamWorkerThreadChatEvent,
-  StreamWorkerThreadPayload,
-  SystemToolInstallSuggestion,
-  TextBlock,
-  ThinkingBlock,
-  ToolCallBlock,
-  UserActionCard,
-  WorkspaceAutoApprovalNotice,
-} from '@velaros-ai/core/types'
-import {
-  serializeToolResultForRecall,
-} from '@velaros-ai/core/utils/toolResultSerialization'
+import type { CapabilityAutoApprovalNotice, StreamWorkerThreadChatEvent, StreamWorkerThreadPayload, TextBlock, ThinkingBlock, ToolCallBlock, UserActionCard } from '@velaros-ai/core/types'
+import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
 
-import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
+import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
+import type {
+  ChatMessage,
+  ChatSession,
+  ChatWorkerThread,
+  ChatWorkerThreadWorkspaceTarget,
+} from '@hooks/chat'
+import { projectProductConversationNotice } from '@/runtime/conversation/projectProductConversationNotice'
 
 const WorkerThreadOutputMaxChars = 8000
 const WorkerThreadOutputTruncatedSuffix = '\n...'
-const WorkerThreadReconnectStatusPattern =
-  /^(?:重连中 \d+\/\d+|等待网络恢复 · 第 \d+ 次重连)$/u
+const WorkerThreadReconnectStatusPattern = /^(?:重连中 \d+\/\d+|等待网络恢复 · 第 \d+ 次重连)$/u
+type ContentBlock = ProductConversationContentBlock
 
 function resolveWorkerThreadActivationId(payload: StreamWorkerThreadPayload): string {
   return payload.activationId?.trim() || payload.threadId
@@ -29,6 +22,29 @@ function resolveWorkerThreadActivationId(payload: StreamWorkerThreadPayload): st
 
 function resolveStoredWorkerThreadActivationId(thread: ChatWorkerThread): string {
   return thread.activationId?.trim() || thread.threadId
+}
+
+function projectCapabilityTarget(
+  target: StreamWorkerThreadPayload['capabilityTarget']
+): Nullable<ChatWorkerThreadWorkspaceTarget> {
+  if (!target) return null
+
+  const resourceId = target.resourceId?.trim() || undefined
+  switch (target.scopeId) {
+    case 'project':
+      return { kind: 'project', rootPath: resourceId }
+    case 'browser': {
+      const browserSessionId =
+        typeof target.metadata?.browserSessionId === 'string'
+          ? target.metadata.browserSessionId
+          : undefined
+      return { kind: 'browser-site', browserUrl: resourceId, browserSessionId }
+    }
+    case 'system':
+      return { kind: 'system' }
+    default:
+      return { kind: 'session', rootPath: resourceId }
+  }
 }
 
 function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
@@ -89,13 +105,17 @@ function appendAssistantBlock(
 ): ChatMessage[] {
   const last = messages[messages.length - 1]
 
-  if (last?.role === 'assistant') return replaceLastMessage(messages, {
+  if (last?.role === 'assistant')
+    return replaceLastMessage(messages, {
       ...last,
       blocks: [...last.blocks, block],
       timestamp,
     })
 
-  return [...messages, createWorkerMessage(messageScopeId, 'assistant', [block], timestamp, messages)]
+  return [
+    ...messages,
+    createWorkerMessage(messageScopeId, 'assistant', [block], timestamp, messages),
+  ]
 }
 
 function appendTextDelta(
@@ -109,7 +129,8 @@ function appendTextDelta(
   const last = messages[messages.length - 1]
   const lastBlock = last?.blocks[last.blocks.length - 1]
 
-  if (last?.role === 'assistant' && lastBlock?.type === 'text') return replaceLastMessage(messages, {
+  if (last?.role === 'assistant' && lastBlock?.type === 'text')
+    return replaceLastMessage(messages, {
       ...last,
       blocks: [
         ...last.blocks.slice(0, -1),
@@ -134,10 +155,12 @@ function replaceAssistantText(
   if (!text) return messages
 
   const last = messages[messages.length - 1]
-  if (last?.role !== 'assistant') return appendAssistantBlock(messages, threadId, { type: 'text', text, tone }, timestamp)
+  if (last?.role !== 'assistant')
+    return appendAssistantBlock(messages, threadId, { type: 'text', text, tone }, timestamp)
 
   const firstTextIndex = last.blocks.findIndex((block) => block.type === 'text')
-  if (firstTextIndex < 0) return replaceLastMessage(messages, {
+  if (firstTextIndex < 0)
+    return replaceLastMessage(messages, {
       ...last,
       blocks: [{ type: 'text', text, tone }, ...last.blocks],
       timestamp,
@@ -165,7 +188,8 @@ function appendReasoningDelta(
 
   // 与主链路(chatStreamTextState)保持一致:纯按相邻判定,不看 id——
   // 仅当紧邻的最后一块是思考块时才续写;中间夹了工具/文本才拆新块。
-  if (last?.role === 'assistant' && lastBlock?.type === 'thinking') return replaceLastMessage(messages, {
+  if (last?.role === 'assistant' && lastBlock?.type === 'thinking')
+    return replaceLastMessage(messages, {
       ...last,
       blocks: [
         ...last.blocks.slice(0, -1),
@@ -202,7 +226,8 @@ function upsertRuntimeStateMessage(
     last?.role === 'assistant' &&
     lastBlock?.type === 'text' &&
     WorkerThreadReconnectStatusPattern.test(lastBlock.text)
-  ) return replaceLastMessage(messages, {
+  )
+    return replaceLastMessage(messages, {
       ...last,
       blocks: [
         ...last.blocks.slice(0, -1),
@@ -340,9 +365,33 @@ function appendNotice(
   timestamp: number
 ): ChatMessage[] {
   const payload = event.payload
-  const id = payload && isObject(payload) && isString((payload as { id?: unknown }).id)
-    ? (payload as { id: string }).id
-    : null
+  const productBlock = projectProductConversationNotice(event.kind, payload)
+  if (productBlock) {
+    const productId =
+      productBlock.type === 'scheduled-task-proposal'
+        ? productBlock.proposal.id
+        : productBlock.type === 'workspace-auto-approval'
+          ? productBlock.notice.id
+          : productBlock.suggestion.id
+    return hasNoticeBlock(messages, (block) => {
+      switch (productBlock.type) {
+        case 'scheduled-task-proposal':
+          return block.type === productBlock.type && block.proposal.id === productId
+        case 'workspace-auto-approval':
+          return block.type === productBlock.type && block.notice.id === productId
+        case 'system-tool-install-suggestion':
+        case 'flagged-task':
+          return block.type === productBlock.type && block.suggestion.id === productId
+      }
+    })
+      ? messages
+      : appendAssistantBlock(messages, threadId, productBlock, timestamp)
+  }
+
+  const id =
+    payload && isObject(payload) && isString((payload as { id?: unknown }).id)
+      ? (payload as { id: string }).id
+      : null
   if (!id) return messages
 
   switch (event.kind) {
@@ -368,33 +417,6 @@ function appendNotice(
             messages,
             threadId,
             { type: 'user-action-card', card: payload as UserActionCard },
-            timestamp
-          )
-    case 'system-tool-install':
-      return hasNoticeBlock(
-        messages,
-        (block) => block.type === 'system-tool-install-suggestion' && block.suggestion.id === id
-      )
-        ? messages
-        : appendAssistantBlock(
-            messages,
-            threadId,
-            {
-              type: 'system-tool-install-suggestion',
-              suggestion: payload as SystemToolInstallSuggestion,
-            },
-            timestamp
-          )
-    case 'workspace-auto-approval':
-      return hasNoticeBlock(
-        messages,
-        (block) => block.type === 'workspace-auto-approval' && block.notice.id === id
-      )
-        ? messages
-        : appendAssistantBlock(
-            messages,
-            threadId,
-            { type: 'workspace-auto-approval', notice: payload as WorkspaceAutoApprovalNotice },
             timestamp
           )
     default:
@@ -469,25 +491,25 @@ function createWorkerThread(payload: StreamWorkerThreadPayload): ChatWorkerThrea
   const thread = {
     threadId: payload.threadId,
     activationId: resolveWorkerThreadActivationId(payload),
-    taskId: (toNullable(payload.taskId)),
-    nodeId: (toNullable(payload.nodeId)),
+    taskId: toNullable(payload.taskId),
+    nodeId: toNullable(payload.nodeId),
     title: payload.title,
-    agentName: (toNullable(payload.agentName)),
-    roleId: (toNullable(payload.roleId)),
-    phase: (toNullable(payload.phase)),
-    status: (toNullable(payload.status)),
-    workspaceTarget: (toNullable(payload.workspaceTarget)),
-    dag: (toNullable(payload.dag)),
-    subagentType: (toNullable(payload.subagentType)),
-    customAgentName: (toNullable(payload.customAgentName)),
-    mode: (toNullable(payload.mode)),
-    model: (toNullable(payload.model)),
+    agentName: toNullable(payload.agentName),
+    roleId: toNullable(payload.roleId),
+    phase: toNullable(payload.phase),
+    status: toNullable(payload.status),
+    workspaceTarget: projectCapabilityTarget(payload.capabilityTarget),
+    dag: toNullable(payload.dag),
+    subagentType: toNullable(payload.subagentType),
+    customAgentName: toNullable(payload.customAgentName),
+    mode: toNullable(payload.mode),
+    model: toNullable(payload.model),
     startedAt: payload.timestamp,
     updatedAt: payload.timestamp,
     input: toNullable(payload.input),
-    output: limitWorkerThreadOutput((toNullable(payload.text))),
-    summary: (toNullable(payload.summary ?? payload.result?.summary)),
-    error: (toNullable(payload.error)),
+    output: limitWorkerThreadOutput(toNullable(payload.text)),
+    summary: toNullable(payload.summary ?? payload.result?.summary),
+    error: toNullable(payload.error),
     messages: [],
   }
 
@@ -517,7 +539,9 @@ function mergeWorkerThread(
     roleId: payload.roleId ?? existing.roleId,
     phase: payload.phase ?? existing.phase,
     status: payload.status ?? existing.status,
-    workspaceTarget: payload.workspaceTarget ?? existing.workspaceTarget,
+    workspaceTarget: payload.capabilityTarget
+      ? projectCapabilityTarget(payload.capabilityTarget)
+      : existing.workspaceTarget,
     dag: payload.dag ?? existing.dag,
     subagentType: payload.subagentType ?? existing.subagentType,
     customAgentName: payload.customAgentName ?? existing.customAgentName,

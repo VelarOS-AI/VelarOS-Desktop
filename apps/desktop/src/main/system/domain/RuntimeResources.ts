@@ -1,21 +1,7 @@
-import type {
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTasksChangedEvent,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
-  SystemCommandResult,
-  SystemCommandRunQueryOptions,
-  SystemCommandRunRecord,
-  SystemMetricsSnapshot,
-  SystemOpenPortInfo,
-  SystemOpenPortQueryOptions,
-  SystemProcessInfo,
-  SystemProcessQueryOptions,
-  SystemRunCommandOptions,
-  SystemSessionBackgroundTasksTerminateRequest,
-  SystemSessionBackgroundTasksTerminateResult,
-} from '@velaros-ai/core/types'
+import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemCommandResult, SystemCommandRunQueryOptions, SystemCommandRunRecord, SystemMetricsSnapshot, SystemOpenPortInfo, SystemOpenPortQueryOptions, SystemProcessInfo, SystemProcessQueryOptions, SystemRunCommandOptions } from '@velaros-ai/system-tools'
+
+import type { SystemSessionBackgroundTasksTerminateRequest, SystemSessionBackgroundTasksTerminateResult } from '@velaros/ipc'
+import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
 import type { BackgroundTasks } from '../storage/commands/BackgroundTasks'
 import type { CommandJournal } from '../storage/commands/Journal'

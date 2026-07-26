@@ -5,13 +5,24 @@
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
 import { readStringScalar } from '@utils'
-import { isArray, isBlank, isEmpty, isNumber, isObject, isPresent,isString, Log, optionalWhen, toNullable } from '@velaros-ai/core'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
-  SystemOverview,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import {
+  isArray,
+  isBlank,
+  isEmpty,
+  isNumber,
+  isObject,
+  isPresent,
+  isString,
+  Log,
+  optionalWhen,
+  toNullable,
+} from '@velaros-ai/core'
+import type { SystemOverview } from '@velaros-ai/system-tools'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
 
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
@@ -154,18 +165,21 @@ function mergeBrowserNavigationHistory(
   )
   const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
 
-  if (!normalizedNextUrl) return {
+  if (!normalizedNextUrl)
+    return {
       entries: previousEntries,
       index: previousIndex,
     }
 
-  if (previousIndex >= 0 && previousEntries[previousIndex]?.url === normalizedNextUrl) return {
+  if (previousIndex >= 0 && previousEntries[previousIndex]?.url === normalizedNextUrl)
+    return {
       entries: previousEntries,
       index: previousIndex,
     }
 
   for (let index = previousEntries.length - 1; index >= 0; index -= 1) {
-    if (previousEntries[index]?.url === normalizedNextUrl) return {
+    if (previousEntries[index]?.url === normalizedNextUrl)
+      return {
         entries: previousEntries,
         index,
       }

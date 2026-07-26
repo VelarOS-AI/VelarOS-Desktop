@@ -1,8 +1,7 @@
-import { gitHistoryTools } from '@velaros-ai/agent-runtime'
-
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { artifactTools } from './Artifacts.tool'
+import { getGitCommits } from './GitHistory.tool'
 
 /**
  * general 分类下的富输出工具。
@@ -14,7 +13,7 @@ const rawRichOutputTools = {
   /** 导出可下载、可继续打开的工作区文件。 */
   produce_artifact: artifactTools.produce_artifact,
   /** 读取 Git 提交历史（有效分类为 workspace-inspect）。 */
-  get_git_commits: gitHistoryTools.get_git_commits,
+  get_git_commits: getGitCommits,
 }
 
 export const richOutputTools = structureToolDescriptionsForCategory(rawRichOutputTools, 'general')

@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 import { isBlank } from '@velaros-ai/core'
-import { getModelProviderManifest, getVisibleProviderModels } from '@velaros-ai/core/constants/chat'
-import type { ChatProviderId } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime'
 
+import {
+  getDesktopModelProviderPreset,
+  getDesktopVisibleProviderModels,
+} from '@shared/model/DesktopModelCatalog'
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 import { useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 
@@ -10,15 +13,20 @@ export function useChatSupportedModelsGateEffect(params: {
   chatProvider: ChatProviderId
   chatModel: string
   isChatConfigReady: boolean
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 }): void {
-  const { chatProvider, chatModel, isChatConfigReady } = params
+  const { chatProvider, chatModel, isChatConfigReady, providerRuntimeConfigs } = params
   const managedModel = useCloudManagedModelConfig()
 
   useEffect(() => {
     if (!isChatConfigReady) return
 
     const supportedModels = new Set(
-      getVisibleProviderModels(chatProvider, getModelProviderManifest(chatProvider).modelSuggestions)
+      getDesktopVisibleProviderModels(
+        chatProvider,
+        getDesktopModelProviderPreset(chatProvider, providerRuntimeConfigs).modelSuggestions,
+        providerRuntimeConfigs
+      )
     )
     setChatState((prev) => {
       let didChange = false
@@ -44,7 +52,8 @@ export function useChatSupportedModelsGateEffect(params: {
           isBlank(session.selectedModel) ||
           provider !== chatProvider ||
           supportedModels.has(session.selectedModel)
-        ) return session
+        )
+          return session
 
         didChange = true
         return {
@@ -66,5 +75,5 @@ export function useChatSupportedModelsGateEffect(params: {
           }
         : prev
     })
-  }, [chatModel, chatProvider, isChatConfigReady, managedModel])
+  }, [chatModel, chatProvider, isChatConfigReady, managedModel, providerRuntimeConfigs])
 }

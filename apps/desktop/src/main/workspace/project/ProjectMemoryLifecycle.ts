@@ -4,30 +4,24 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import {
-  AppError,
-  isEmpty,
-  isNonBlankString,
-  isObject,
-  isString,
-  Log,
-  toNullable,
-  toOptional,
-} from '@velaros-ai/core'
-import type {
-  CodeIndexDiagnostics,
-  CodeIndexStatus,
-  WorkbenchGetCodeGraphRequest,
-  WorkbenchGetCodeGraphResult,
-  WorkbenchIndexedTextFile,
-  WorkbenchIndexProjectResult,
-  WorkbenchProjectAiCodeIndexDiagnostics,
-  WorkbenchProjectAiIndexPhase,
-  WorkbenchProjectAiIndexStatus,
-} from '@velaros-ai/core/types'
+  AppError, isEmpty, isNonBlankString, isObject, isString, Log, toNullable, toOptional, } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
+import type { CodeIndexDiagnostics } from '@velaros/ipc'
+import { type CodeIndexStatus } from '@velaros/ipc'
 
 import { isCodeIntelligenceError } from '../../codeIntelligence/errors'
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
+
+import type {
+  ProjectCodeGraphRequest,
+  ProjectCodeGraphResult,
+  ProjectCodeIndexDiagnostics,
+  ProjectIndexedTextFile,
+  ProjectIndexResult,
+  ProjectKnowledgeIndexPhase,
+  ProjectKnowledgeIndexStatus,
+} from './ProjectIndexContracts'
 
 const log = Log.tag('ProjectMemoryLifecycle')
 const DefaultCodeGraphSyncDebounceMs = 750
@@ -63,10 +57,10 @@ interface ProjectMemoryLifecycleOptions {
   codeGraphSyncDebounceMs?: number
 }
 
-type ProjectMemoryLifecycleStatusListener = (status: WorkbenchProjectAiIndexStatus) => void
+type ProjectMemoryLifecycleStatusListener = (status: ProjectKnowledgeIndexStatus) => void
 
 interface ProjectMemoryIndexProgress {
-  phase: WorkbenchProjectAiIndexPhase
+  phase: ProjectKnowledgeIndexPhase
   startedAt: number
   updatedAt: number
   scannedFiles: number
@@ -116,7 +110,7 @@ class ProjectMemoryLifecycle {
   }
 
   public scheduleProjectIndex(
-    result: WorkbenchIndexProjectResult,
+    result: ProjectIndexResult,
     options: ProjectMemoryIndexOptions = {}
   ): void {
     const workspaceRoot = result.projectRoot
@@ -178,7 +172,7 @@ class ProjectMemoryLifecycle {
       })
   }
 
-  public async beginProjectIndex(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
+  public async beginProjectIndex(projectRoot: string): Promise<ProjectKnowledgeIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
     this.lastFailuresByWorkspaceRoot.delete(identity.workspaceRoot)
     this.setProgress(identity.workspaceRoot, {
@@ -247,9 +241,7 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  public async getProjectAiIndexStatus(
-    projectRoot: string
-  ): Promise<WorkbenchProjectAiIndexStatus> {
+  public async getProjectAiIndexStatus(projectRoot: string): Promise<ProjectKnowledgeIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
     const progress = this.inFlightWorkspaceRoots.get(identity.workspaceRoot)
     const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
@@ -299,12 +291,10 @@ class ProjectMemoryLifecycle {
    * 文件依赖图。仅对已激活（完成 CodeGraph 构建）的项目返回数据；
    * 未激活时返回空图，绝不在聊天/未索引场景触发后端启动。
    */
-  public async getCodeGraph(
-    request: WorkbenchGetCodeGraphRequest
-  ): Promise<WorkbenchGetCodeGraphResult> {
+  public async getCodeGraph(request: ProjectCodeGraphRequest): Promise<ProjectCodeGraphResult> {
     const { mode } = request
     const identity = await this.resolveProjectIdentity(request.projectRoot)
-    const empty: WorkbenchGetCodeGraphResult = {
+    const empty: ProjectCodeGraphResult = {
       projectRoot: identity.workspaceRoot,
       mode,
       nodes: [],
@@ -345,10 +335,10 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  private readonly codeIndexCache = new Map<string, WorkbenchProjectAiCodeIndexDiagnostics>()
+  private readonly codeIndexCache = new Map<string, ProjectCodeIndexDiagnostics>()
 
   private async ensureProjectIndexed(
-    result: WorkbenchIndexProjectResult,
+    result: ProjectIndexResult,
     options: ProjectMemoryIndexOptions
   ): Promise<void> {
     const identity = await this.resolveProjectIdentity(result.projectRoot)
@@ -464,7 +454,7 @@ class ProjectMemoryLifecycle {
   private recordCodeIndexDiagnostics(
     workspaceRoot: string,
     diag: CodeIndexDiagnostics,
-    patch: Partial<WorkbenchProjectAiCodeIndexDiagnostics> = {}
+    patch: Partial<ProjectCodeIndexDiagnostics> = {}
   ): void {
     this.codeIndexCache.set(workspaceRoot, {
       providerId: diag.providerId,
@@ -692,7 +682,7 @@ class ProjectMemoryLifecycle {
 
   private buildScanProfile(
     identity: ProjectIdentity,
-    result: WorkbenchIndexProjectResult
+    result: ProjectIndexResult
   ): ProjectScanProfile {
     const packageFile = toNullable(result.files.find((file) => file.path === 'package.json'))
     const packageJson = this.parsePackageJson(packageFile)
@@ -728,9 +718,7 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  private parsePackageJson(
-    file: Nullable<WorkbenchIndexedTextFile>
-  ): Nullable<Record<string, any>> {
+  private parsePackageJson(file: Nullable<ProjectIndexedTextFile>): Nullable<Record<string, any>> {
     if (!file) return null
 
     try {
@@ -752,7 +740,7 @@ class ProjectMemoryLifecycle {
       .slice(0, 16)
   }
 
-  private detectPackageManager(files: WorkbenchIndexedTextFile[]): Nullable<string> {
+  private detectPackageManager(files: ProjectIndexedTextFile[]): Nullable<string> {
     const paths = new Set(files.map((file) => file.path))
     if (paths.has('bun.lock') || paths.has('bun.lockb')) return 'bun'
     if (paths.has('pnpm-lock.yaml')) return 'pnpm'
@@ -773,7 +761,7 @@ class ProjectMemoryLifecycle {
     return selected.map((script) => `${packageManager} run ${script}`)
   }
 
-  private detectSourceRoots(files: WorkbenchIndexedTextFile[]): string[] {
+  private detectSourceRoots(files: ProjectIndexedTextFile[]): string[] {
     const roots = new Set<string>()
     const preferred = ['src', 'packages', 'apps', 'app', 'lib', 'test', 'tests', 'docs']
 
@@ -787,7 +775,7 @@ class ProjectMemoryLifecycle {
     return [...roots].slice(0, 12)
   }
 
-  private selectKeyFiles(files: WorkbenchIndexedTextFile[]): string[] {
+  private selectKeyFiles(files: ProjectIndexedTextFile[]): string[] {
     const priority = [
       /^README\.md$/i,
       /^package\.json$/i,
@@ -813,7 +801,7 @@ class ProjectMemoryLifecycle {
       .slice(0, 16)
   }
 
-  private detectLanguages(files: WorkbenchIndexedTextFile[]): string[] {
+  private detectLanguages(files: ProjectIndexedTextFile[]): string[] {
     const counts = new Map<string, number>()
     for (const file of files) {
       const extension = file.path.split('.').pop()?.toLowerCase()

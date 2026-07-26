@@ -1,12 +1,12 @@
-import {
-  getDefaultProviderRuntimeConfig,
-  getModelProviderManifest,
-  getResolvedProviderModel,
-} from '@velaros-ai/core/constants/chat'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros-ai/core/types'
-import { isProviderRuntimeConfigured } from '@velaros-ai/core/utils/ProviderRuntimeAvailability'
-import type { ModelAdapterRegistry } from '@velaros-ai/model-runtime'
+import type {
+  ChatProviderId,
+  ModelAdapterRegistry,
+  ModelProviderCollection,
+} from '@velaros-ai/model-runtime'
+
+import type { ChatConfig } from '@velaros/ipc'
+import { type SystemConfig } from '@velaros/ipc'
 
 export interface ExecutionModelSelection {
   provider?: ChatProviderId
@@ -28,6 +28,7 @@ export type ExecutionChatConfigResolver = (
  */
 function resolveExecutionChatConfig(
   modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>,
+  providerCollection: ModelProviderCollection,
   chatConfig: ChatConfig,
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>,
   selection: ExecutionModelSelection
@@ -44,22 +45,22 @@ function resolveExecutionChatConfig(
   const providerRuntimeConfigs = systemConfig.providerRuntimeConfigs ?? []
   const runtimeConfig =
     providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
-    getDefaultProviderRuntimeConfig(requestProvider)
+    providerCollection.getDefaultRuntimeConfig(requestProvider)
 
   if (!runtimeConfig.enabled) {
-    const providerLabel = getModelProviderManifest(requestProvider).label
+    const providerLabel = providerCollection.requireOperationalManifest(requestProvider).label
     throw new AppError('VALIDATION', `${providerLabel} 未启用，不能作为本次执行的模型 provider。`)
   }
 
   if (
-    !isProviderRuntimeConfigured({
+    !providerCollection.isRuntimeConfigured({
       runtimeConfig,
       providerRuntimeConfigs,
       env: process.env,
       supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
     })
   ) {
-    const providerLabel = getModelProviderManifest(requestProvider).label
+    const providerLabel = providerCollection.requireOperationalManifest(requestProvider).label
     throw new AppError(
       'VALIDATION',
       `${providerLabel} 运行配置不可用，不能作为本次执行的模型 provider。`
@@ -71,15 +72,22 @@ function resolveExecutionChatConfig(
     provider: requestProvider,
     model:
       requestModel ||
-      getResolvedProviderModel(requestProvider, runtimeConfig.defaultModel || undefined),
+      providerCollection.resolveModel(requestProvider, runtimeConfig.defaultModel || undefined),
     apiKey: runtimeConfig.apiKey,
     baseURL: runtimeConfig.baseURL,
   }
 }
 
 export function createExecutionChatConfigResolver(
-  modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>
+  modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>,
+  providerCollection: ModelProviderCollection
 ): ExecutionChatConfigResolver {
   return (chatConfig, systemConfig, selection) =>
-    resolveExecutionChatConfig(modelAdapterRegistry, chatConfig, systemConfig, selection)
+    resolveExecutionChatConfig(
+      modelAdapterRegistry,
+      providerCollection,
+      chatConfig,
+      systemConfig,
+      selection
+    )
 }

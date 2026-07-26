@@ -8,8 +8,9 @@
  * - 应答只消费一次；wait_result 在应答已先到时立即返回（结果缓存到下一次 show）。
  */
 import { AppError } from '@velaros-ai/core/error'
-import type { VelarHookGuideBubbleResult } from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
+import type { VelarHookGuideBubbleResult } from '@velaros/ipc'
 
 const DefaultWaitTimeoutMs = 110_000
 const MaxWaitTimeoutMs = 300_000

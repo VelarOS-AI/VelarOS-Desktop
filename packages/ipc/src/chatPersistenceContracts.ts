@@ -1,0 +1,76 @@
+import { isArray, isNumber, isRecord, isString } from '@velaros-ai/core'
+
+/**
+ * 产品中立的持久化消息信封。
+ *
+ * IPC 与主进程存储只拥有消息的稳定外框；`blocks` 内部内容及其余产品字段保持不透明，
+ * 由 Desktop 等产品在各自组合边界解释。额外字段会随原对象原样序列化，不在此处投影或裁剪。
+ */
+export interface ChatPersistedMessageEnvelope {
+  id: string
+  role: string
+  blocks: unknown[]
+  timestamp: number
+}
+
+/** 持久化边界的最小结构校验；不会检查或改写不透明的产品块。 */
+export function isChatPersistedMessageEnvelope(
+  value: unknown
+): value is ChatPersistedMessageEnvelope {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isString(value.role) &&
+    isArray(value.blocks) &&
+    isNumber(value.timestamp)
+  )
+}
+
+export interface ChatPersistedMessagePaging {
+  loadedFromIndex: number
+  totalCount: number
+}
+
+export interface ChatSessionStateTimelineSnapshot {
+  key: string
+  messages: ChatPersistedMessageEnvelope[]
+  messagePaging?: LooseOptional<ChatPersistedMessagePaging>
+}
+
+export interface ChatSessionStateSaveSnapshot {
+  version: 1
+  /** 已移除时间线消息数组的产品会话元数据。 */
+  session: Record<string, unknown>
+  timelines: ChatSessionStateTimelineSnapshot[]
+  /** 产品拥有的子执行线程；主进程只负责独立持久化。 */
+  workerThreads?: unknown[]
+}
+
+export interface ChatSaveSessionStateRequest {
+  sessionId: string
+  snapshot?: LooseOptional<ChatSessionStateSaveSnapshot>
+}
+
+export interface ChatSessionStateDiskEntry {
+  sessionId: string
+  /** 产品会话快照的 JSON 字符串。 */
+  data: string
+}
+
+export interface ChatStartupSessionStateResponse {
+  activeEntry: Nullable<ChatSessionStateDiskEntry>
+  sessionCount: number
+}
+
+export interface ChatLoadOlderMessagesRequest {
+  sessionId: string
+  branchId?: LooseOptional<string>
+  beforeIndex: number
+  count: number
+}
+
+export interface ChatLoadOlderMessagesResponse {
+  messages: ChatPersistedMessageEnvelope[]
+  loadedFromIndex: number
+  hasMore: boolean
+}

@@ -6,10 +6,11 @@ import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 
 import { isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemDefaultEditorOption } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 import { app, type NativeImage } from 'electron'
 import { execa } from 'execa'
+
+import type { SystemDefaultEditorOption } from '@velaros/ipc'
 
 import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
 import {

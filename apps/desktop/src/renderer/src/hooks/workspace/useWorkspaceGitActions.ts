@@ -1,14 +1,9 @@
 import { useCallback } from 'react'
 import { Result } from '@velaros-ai/core/result'
 import type {
-  AppLocale,
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitActionResult,
-  SystemWorkspaceGitCommitResult,
-  SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitInitializeRepositoryResult,
-  SystemWorkspaceGitSwitchBranchResult,
-} from '@velaros-ai/core/types'
+  AppLocale } from '@velaros-ai/core/types'
+
+import { type SystemWorkspaceGitActionRequest, type SystemWorkspaceGitActionResult, type SystemWorkspaceGitCommitResult, type SystemWorkspaceGitCreateBranchResult, type SystemWorkspaceGitInitializeRepositoryResult, type SystemWorkspaceGitSwitchBranchResult } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 

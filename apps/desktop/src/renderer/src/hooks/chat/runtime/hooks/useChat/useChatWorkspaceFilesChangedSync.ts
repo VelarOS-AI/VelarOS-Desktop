@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { isEmpty } from '@velaros-ai/core'
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros-ai/core/types'
+
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
 
 import { setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'

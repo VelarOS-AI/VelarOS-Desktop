@@ -1,8 +1,8 @@
-// Crew 工具上下文契约的单一权威已上移到 @velaros-ai/agent-runtime 的 workspace-crew 域（与信封类型同居）。
-// 本文件保留为 desktop 宿主侧的稳定 re-export 缝——WorkspaceCrewRuntime 继续从此路径消费。
+// Crew 是 Desktop 的产品会话语义，不属于通用 Kernel。这里作为产品层稳定导出缝，
+// 实际文件、Git、命令与验证能力仍由 @velaros-ai/workspace 注入。
 
 export type {
   WorkspaceCrewDelegateRequest,
   WorkspaceCrewEnvelopeRequest,
   WorkspaceCrewToolContext,
-} from '@velaros-ai/agent-runtime'
+} from './WorkspaceCrewContracts'

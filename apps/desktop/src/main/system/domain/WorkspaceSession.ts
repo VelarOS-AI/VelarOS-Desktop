@@ -1,10 +1,8 @@
-import type {
-  SystemIntegrationDescriptor,
-  SystemOverview,
-  SystemWorkspaceRootAddOptions,
-  SystemWorkspaceRootScope,
-  WorkspaceRootEntry,
-} from '@velaros-ai/core/types'
+import type { SystemIntegrationDescriptor, SystemOverview } from '@velaros-ai/system-tools'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
+
+import type { SystemWorkspaceRootScope } from '@velaros/ipc'
+import type { SystemWorkspaceRootAddOptions } from '@velaros/ipc'
 
 import { env } from '../../EnvSchema'
 import type { WorkspaceRootService } from '../../workspace/domain'
@@ -22,9 +20,8 @@ class WorkspaceSessions {
   public getOverview(sessionId: string, providers: SystemIntegrationDescriptor[]): SystemOverview {
     const workspaceRoots = this.workspaceRootService.listRoots(sessionId)
     const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
-    const activeProjectRoot = this.workspaceRootService.getActiveRootKind(sessionId) === 'project'
-      ? activeRoot
-      : null
+    const activeProjectRoot =
+      this.workspaceRootService.getActiveRootKind(sessionId) === 'project' ? activeRoot : null
 
     return {
       providers,

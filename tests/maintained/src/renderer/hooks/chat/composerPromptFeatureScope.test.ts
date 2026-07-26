@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { getUnavailablePromptFeaturesForWorkspace } from '@velaros-ai/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { partitionComposerCapabilityOptions } from '../../../../../../apps/desktop/src/renderer/src/hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import {

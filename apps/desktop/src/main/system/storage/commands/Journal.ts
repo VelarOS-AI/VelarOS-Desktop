@@ -1,11 +1,5 @@
 import { isArray, isBoolean, isEmpty, isPresent, isString,Log, toNullable } from '@velaros-ai/core'
-import type {
-  SystemCommandResult,
-  SystemCommandRunQueryOptions,
-  SystemCommandRunRecord,
-  SystemCommandRunStatus,
-  SystemCommandScope,
-} from '@velaros-ai/core/types'
+import type { SystemCommandResult, SystemCommandRunQueryOptions, SystemCommandRunRecord, SystemCommandRunStatus, SystemCommandScope } from '@velaros-ai/system-tools'
 import type BetterSqlite3 from 'better-sqlite3'
 
 import { databaseManager } from '../../../storage/core/Database'

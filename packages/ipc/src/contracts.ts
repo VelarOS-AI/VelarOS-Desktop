@@ -5,16 +5,11 @@
  * 两者必须通过架构检查保持同步。
  */
 
-import type { AppConfigMap, ConfigKeyValue } from '@velaros-ai/core/constants/config'
-import type { Result } from '@velaros-ai/core/result'
 import type {
-  ActiveContextArtifact,
-  ActiveContextGovernanceApplyResult,
-  ActiveContextGovernanceReport,
-  AppLocale,
-  AppResourcePluginCatalog,
-  AppResourcePluginId,
-  BackendLogNotificationEvent,
+  BrowserSaveRecipeStepRequest,
+  BrowserSaveRecipeStepResult,
+} from '@velaros-ai/browser-core'
+import type {
   BrowserPageNavigationResult,
   BrowserPagePreviewFrame,
   BrowserPagePreviewStreamEvent,
@@ -24,6 +19,14 @@ import type {
   BrowserUserScriptMutationResult,
   BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
+} from '@velaros-ai/browser-core'
+import type { Result } from '@velaros-ai/core/result'
+import type {
+  ActiveContextArtifact,
+  ActiveContextGovernanceApplyResult,
+  ActiveContextGovernanceReport,
+  AppLocale,
+  BackendLogNotificationEvent,
   ChatAbortRequest,
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
@@ -34,8 +37,6 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
-  ChatGenerateSuggestionsRequest,
-  ChatGenerateSuggestionsResponse,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
@@ -45,42 +46,95 @@ import type {
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
-  ChatHookSendTaskEvent,
-  ChatLoadOlderMessagesRequest,
-  ChatLoadOlderMessagesResponse,
-  ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadSessionPayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
-  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
-  ChatSaveSessionStateRequest,
-  ChatSendRequest,
+  ChatSessionPayloadSnapshot,
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
-  ChatSessionStateDiskEntry,
-  ChatSessionWorkspacePayloadSnapshot,
-  ChatStartupSessionStateResponse,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
-  ChatSummarizeForHandoffRequest,
   ChatSummarizeForHandoffResponse,
-  ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
   ChatTurnContextChangedEvent,
-  ChatTurnContextPeekRequest,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugSnapshotChangedEvent,
-  ChatWorkspaceCrewDebugSnapshotRequest,
-  ChatWorkspaceCrewEnvelopeRetryRequest,
-  ChatWorkspaceCrewInstanceCancelRequest,
-  ChatWorkspaceCrewPresenceSnapshotRequest,
-  ChatWorkspaceCrewSessionClearRequest,
-  ChatWorkspaceCrewSessionReconcileRequest,
   CliConnectorCatalog,
+  CustomAgentMarketCatalog,
+  CustomSubAgentDescriptor,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionAbortSubAgentWorkerResult,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
+  ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
+  ExecutionResolveConfirmationRequest,
+  ModelPricingCatalog,
+  SkillListRequest,
+  SkillMarketCatalog,
+  SkillSetEnabledRequest,
+  SkillSummary,
+  ToolOverview,
+} from '@velaros-ai/core/types'
+import type {
+  KnowledgeDiagnostics,
+  KnowledgeReindexOptions,
+  KnowledgeReindexResult,
+  KnowledgeWorkspaceSyncOptions,
+  KnowledgeWorkspaceSyncResult,
+} from '@velaros-ai/knowledge'
+import type {
+  MemoryDreamRunResult as MemoryTreeDreamRunSummary,
+  MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
+} from '@velaros-ai/memory'
+import type {
+  ListProviderModelsRequest,
+  ProviderModelCatalog,
+  ValidateProviderRuntimeRequest,
+} from '@velaros-ai/model-runtime'
+import type {
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
+  SystemOpenPathResult,
+  SystemOverview,
+  SystemProjectRescanResult,
+  SystemRevealPathResult,
+  SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
+} from '@velaros-ai/system-tools'
+import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
+
+import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
+import type { IpcChannel } from './channels'
+import type {
+  ChatLoadOlderMessagesRequest,
+  ChatLoadOlderMessagesResponse,
+  ChatSaveSessionStateRequest,
+  ChatSessionStateDiskEntry,
+  ChatStartupSessionStateResponse,
+} from './chatPersistenceContracts'
+import type {
+  ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
+  ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
+  ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
+  ChatSendRequest as DesktopChatSendRequest,
+  ChatSummarizeForHandoffRequest as DesktopChatSummarizeForHandoffRequest,
+  ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
+  ChatTurnContextPeekRequest as DesktopChatTurnContextPeekRequest,
+  TurnContextPeekSnapshot as DesktopTurnContextPeekSnapshot,
+} from './desktopContracts'
+import type {
+  AppResourcePluginCatalog,
+  AppResourcePluginId,
   CloudAccountBenefitsSnapshot,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
@@ -96,40 +150,15 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
-  CustomAgentMarketCatalog,
-  CustomSubAgentDescriptor,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
-  ExecutionAbortSubAgentWorkerRequest,
-  ExecutionAbortSubAgentWorkerResult,
-  ExecutionHasPendingInteractionRequest,
-  ExecutionHasPendingInteractionResult,
-  ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
-  ExecutionResolveConfirmationRequest,
-  ExternalAgentBridgeDeviceRequest,
-  ExternalAgentBridgeEvent,
-  ExternalAgentBridgeSessionRequest,
-  ExternalAgentBridgeStatus,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
-  KnowledgeDiagnostics,
-  KnowledgeReindexOptions,
-  KnowledgeReindexResult,
-  KnowledgeWorkspaceSyncOptions,
-  KnowledgeWorkspaceSyncResult,
-  ListProviderModelsRequest,
-  MemoryTreeDiagnosticsSnapshot,
-  MemoryTreeDreamRunSummary,
   MicrophonePermissionStatus,
-  ModelPricingCatalog,
   OnboardingGuideCommandEvent,
-  ProviderModelCatalog,
   RealtimeAudioClientSecret,
   RealtimeAudioClientSecretRequest,
   RealtimeAudioSettingsSnapshot,
@@ -143,21 +172,11 @@ import type {
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
-  SkillListRequest,
-  SkillMarketCatalog,
-  SkillSetEnabledRequest,
-  SkillSummary,
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
   SystemBackgroundTasksChangedEvent,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserPageRuntimeRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
-  SystemBrowserSaveRecipeStepRequest,
-  SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
@@ -166,12 +185,7 @@ import type {
   SystemBrowserViewportRequest,
   SystemBrowserWorkspaceArtifactsRequest,
   SystemBrowserWorkspaceFileRequest,
-  SystemCaptureWorkspaceCheckpointRequest,
-  SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
-  SystemDeleteWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointResult,
   SystemExternalBrowserPageLaunchRequest,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
@@ -182,22 +196,13 @@ import type {
   SystemLocalSpeechTranscriptionRequest,
   SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
-  SystemOpenPathResult,
-  SystemOverview,
   SystemPathActionRequest,
-  SystemProjectRescanResult,
   SystemRelaunchAppRequest,
   SystemRestoreFileChangeResult,
-  SystemRestoreWorkspaceCheckpointRequest,
-  SystemRestoreWorkspaceCheckpointResult,
-  SystemRevealPathResult,
   SystemRollbackFileChangeResult,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
-  SystemShellEnvironmentRefreshResult,
-  SystemToolInstallRequest,
-  SystemToolInstallResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceFilesChangedEvent,
   SystemWorkspaceGitActionRequest,
@@ -226,18 +231,18 @@ import type {
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
   SystemWorkspaceRootsChangedEvent,
-  ToolOverview,
-  TurnContextPeekSnapshot,
-  ValidateProviderRuntimeRequest,
   VelarHookCommand,
   VelarHookCommandResult,
   VelarHookEventQuery,
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
-  WorkspaceReadFileResult,
-} from '@velaros-ai/core/types'
-
-import type { IpcChannel } from './channels'
+} from './desktopContracts'
+import type {
+  ExternalAgentBridgeDeviceRequest,
+  ExternalAgentBridgeEvent,
+  ExternalAgentBridgeSessionRequest,
+  ExternalAgentBridgeStatus,
+} from './externalAgentContracts'
 import type {
   WorkspaceProjectCodeGraphSyncRequest,
   WorkspaceProjectCodeGraphSyncResult,
@@ -253,6 +258,24 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
+import type {
+  SystemCaptureWorkspaceCheckpointRequest,
+  SystemCaptureWorkspaceCheckpointResult,
+  SystemDeleteWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointResult,
+  SystemRestoreWorkspaceCheckpointRequest,
+  SystemRestoreWorkspaceCheckpointResult,
+} from './workspaceCheckpointContracts'
+import type {
+  ChatWorkspaceCrewBrowserPreviewRequest,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewPresenceSnapshotRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
+} from './workspaceCrewContracts'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -486,29 +509,29 @@ export type IpcRequestContracts = {
   [IpcChannel.Account_OpenWebsitePage]: IpcRequestContract<CloudWebsitePageTarget, Result<void>>
   [IpcChannel.Account_OpenAccountPage]: IpcRequestContract<CloudAccountPageTarget, Result<void>>
 
-  [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
+  [IpcChannel.Chat_Send]: IpcRequestContract<DesktopChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
   [IpcChannel.Chat_HookBridgePong]: IpcRequestContract<ChatHookBridgePingEvent, void>
   [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
   [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
-    ChatTranslateThinkingRequest,
+    DesktopChatTranslateThinkingRequest,
     Result<ChatTranslateThinkingResponse>
   >
   [IpcChannel.Chat_SummarizeForHandoff]: IpcRequestContract<
-    ChatSummarizeForHandoffRequest,
+    DesktopChatSummarizeForHandoffRequest,
     Result<ChatSummarizeForHandoffResponse>
   >
   [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
-    ChatGenerateSuggestionsRequest,
-    Result<ChatGenerateSuggestionsResponse>
+    DesktopChatGenerateSuggestionsRequest,
+    Result<DesktopChatGenerateSuggestionsResponse>
   >
   [IpcChannel.Chat_CompactContext]: IpcRequestContract<
     ChatCompactContextRequest,
     Result<ChatCompactContextResponse>
   >
   [IpcChannel.Chat_TurnContextPeek]: IpcRequestContract<
-    ChatTurnContextPeekRequest,
-    Nullable<TurnContextPeekSnapshot>
+    DesktopChatTurnContextPeekRequest,
+    Nullable<DesktopTurnContextPeekSnapshot>
   >
   [IpcChannel.Chat_FlaggedTaskList]: IpcRequestContract<
     { sessionId: string },
@@ -539,16 +562,16 @@ export type IpcRequestContracts = {
     ChatStreamSnapshot[]
   >
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcRequestContract<
-    ChatPersistSessionWorkspacePayloadsRequest,
+    ChatPersistSessionPayloadsRequest,
     Result<void>
   >
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: IpcRequestContract<
-    ChatPersistSessionWorkspacePayloadsRequest,
+    ChatPersistSessionPayloadsRequest,
     void
   >
   [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcRequestContract<
-    ChatLoadSessionWorkspacePayloadRequest,
-    Result<ChatSessionWorkspacePayloadSnapshot>
+    ChatLoadSessionPayloadRequest,
+    Result<ChatSessionPayloadSnapshot>
   >
   [IpcChannel.Chat_GetContextRetrievalIndexDiagnostics]: IpcRequestContract<
     ChatContextRetrievalIndexDiagnosticsRequest,
@@ -881,8 +904,8 @@ export type IpcRequestContracts = {
     Result<BrowserRecipeSkeletonPreview>
   >
   [IpcChannel.System_SaveBrowserRecipeStepFromSelection]: IpcRequestContract<
-    SystemBrowserSaveRecipeStepRequest,
-    Result<SystemBrowserSaveRecipeStepResult>
+    BrowserSaveRecipeStepRequest,
+    Result<BrowserSaveRecipeStepResult>
   >
   [IpcChannel.System_AttachBrowserPage]: IpcRequestContract<
     SystemBrowserPagePresentationRequest,
@@ -1112,7 +1135,7 @@ export type IpcEventContracts = {
   }>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
-  [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
+  [IpcChannel.Chat_HookSendTask]: IpcEventContract<DesktopChatHookSendTaskEvent>
   [IpcChannel.Chat_HookFocusSession]: IpcEventContract<ChatHookFocusSessionEvent>
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
@@ -1124,7 +1147,6 @@ export type IpcEventContracts = {
   [IpcChannel.Onboarding_VoiceGuideFeature]: IpcEventContract<PetVoiceGuideFeatureRequest>
   [IpcChannel.Onboarding_VoiceTourCommand]: IpcEventContract<PetOnboardingTourCommandRequest>
   [IpcChannel.Pet_ChatReply]: IpcEventContract<PetChatReplyEvent>
-  [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>

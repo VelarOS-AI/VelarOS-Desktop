@@ -1,85 +1,23 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
+import type {
+  BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult, } from '@velaros-ai/browser-core'
+import type {
+  BrowserPageNavigationResult, BrowserPageWindowState, BrowserRecipeSkeletonPreview, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportResult, BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser-core'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  type AppLocale,
-  type BrowserPageNavigationResult,
-  type BrowserPageWindowState,
-  type BrowserRecipeSkeletonPreview,
-  type BrowserScreenshotArtifact,
-  type BrowserUserScriptManageRequest,
-  type BrowserUserScriptMutationResult,
-  type BrowserViewportResult,
-  type BrowserWorkspaceArtifactKind,
-  type BrowserWorkspaceArtifactsOverview,
-  type SystemBackgroundTaskQueryOptions,
-  type SystemBackgroundTaskRecord,
-  type SystemBackgroundTasksChangedEvent,
-  type SystemBackgroundTaskTerminateRequest,
-  type SystemBackgroundTaskTerminateResult,
-  type SystemBrowserPageNavigationRequest,
-  type SystemBrowserPagePresentationRequest,
-  type SystemBrowserPageRuntimeRequest,
-  type SystemBrowserSaveRecipeStepRequest,
-  type SystemBrowserSaveRecipeStepResult,
-  type SystemBrowserScreenshotRequest,
-  type SystemBrowserSiteRequest,
-  type SystemBrowserViewportRequest,
-  type SystemCaptureWorkspaceCheckpointRequest,
-  type SystemCaptureWorkspaceCheckpointResult,
-  type SystemDefaultEditorOption,
-  type SystemDeleteWorkspaceCheckpointRequest,
-  type SystemDiffWorkspaceCheckpointRequest,
-  type SystemDiffWorkspaceCheckpointResult,
-  type SystemExternalBrowserPageLaunchRequest,
-  type SystemFileChangePreviewResult,
-  type SystemFileChangeRequest,
-  type SystemLocalAttachmentFileRequest,
-  type SystemLocalAttachmentFileResult,
-  type SystemLocalAttachmentFileWriteRequest,
-  type SystemLocalAttachmentFileWriteResult,
-  type SystemOpenPathResult,
-  type SystemOverview,
-  type SystemPathActionRequest,
-  type SystemProjectRescanResult,
-  type SystemRestoreFileChangeResult,
-  type SystemRestoreWorkspaceCheckpointRequest,
-  type SystemRestoreWorkspaceCheckpointResult,
-  type SystemRevealPathResult,
-  type SystemRollbackFileChangeResult,
-  type SystemSessionBackgroundTasksTerminateRequest,
-  type SystemSessionBackgroundTasksTerminateResult,
-  type SystemShellEnvironmentRefreshResult,
-  type SystemToolInstallRequest,
-  type SystemToolInstallResult,
-  type SystemWorkspaceGitActionResult,
-  type SystemWorkspaceGitCommitMessageRequest,
-  type SystemWorkspaceGitCommitMessageResult,
-  type SystemWorkspaceGitCommitResult,
-  type SystemWorkspaceGitCreateBranchResult,
-  type SystemWorkspaceGitDiffRequest,
-  type SystemWorkspaceGitDiffResult,
-  type SystemWorkspaceGitFileActionRequest,
-  type SystemWorkspaceGitFileActionResult,
-  type SystemWorkspaceGitFileAtCommitRequest,
-  type SystemWorkspaceGitFileAtCommitResult,
-  type SystemWorkspaceGitInitializeRepositoryResult,
-  type SystemWorkspaceGitLineStatsSnapshot,
-  type SystemWorkspaceGitLogRequest,
-  type SystemWorkspaceGitLogResult,
-  type SystemWorkspaceGitSummariesResult,
-  type SystemWorkspaceGitSummary,
-  type SystemWorkspaceGitSummaryAtPathRequest,
-  type SystemWorkspaceGitSwitchBranchResult,
-  type SystemWorkspaceRootMutationRequest,
-  type WorkspaceGitRemoteAction,
-  type WorkspaceGitRemoteActionOptions,
-  type WorkspaceReadFileResult,
-} from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/core/types'
 import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemOpenPathResult, SystemOverview, SystemRevealPathResult, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult } from '@velaros-ai/system-tools'
+import type { SystemProjectRescanResult } from '@velaros-ai/system-tools'
+import type {
+  WorkspaceGitRemoteAction, WorkspaceReadFileResult, } from '@velaros-ai/workspace'
+
+import type { SystemBackgroundTasksChangedEvent, SystemBrowserPageNavigationRequest, SystemBrowserPagePresentationRequest, SystemBrowserPageRuntimeRequest, SystemBrowserScreenshotRequest, SystemBrowserSiteRequest, SystemBrowserViewportRequest, SystemDefaultEditorOption, SystemExternalBrowserPageLaunchRequest, SystemFileChangePreviewResult, SystemFileChangeRequest, SystemLocalAttachmentFileRequest, SystemLocalAttachmentFileResult, SystemLocalAttachmentFileWriteRequest, SystemLocalAttachmentFileWriteResult, SystemPathActionRequest, SystemRestoreFileChangeResult, SystemRollbackFileChangeResult, SystemSessionBackgroundTasksTerminateRequest, SystemSessionBackgroundTasksTerminateResult, SystemWorkspaceGitActionResult, SystemWorkspaceGitCommitMessageRequest, SystemWorkspaceGitCommitMessageResult, SystemWorkspaceGitCommitResult, SystemWorkspaceGitCreateBranchResult, SystemWorkspaceGitDiffRequest, SystemWorkspaceGitDiffResult, SystemWorkspaceGitFileActionRequest, SystemWorkspaceGitFileActionResult, SystemWorkspaceGitFileAtCommitRequest, SystemWorkspaceGitFileAtCommitResult, SystemWorkspaceGitInitializeRepositoryResult, SystemWorkspaceGitLineStatsSnapshot, SystemWorkspaceGitLogRequest, SystemWorkspaceGitLogResult, SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary, SystemWorkspaceGitSummaryAtPathRequest, SystemWorkspaceGitSwitchBranchResult, SystemWorkspaceRootMutationRequest,WorkspaceGitRemoteActionOptions } from '@velaros/ipc'
+import type {
+  SystemCaptureWorkspaceCheckpointRequest, SystemCaptureWorkspaceCheckpointResult, SystemDeleteWorkspaceCheckpointRequest, SystemDiffWorkspaceCheckpointRequest, SystemDiffWorkspaceCheckpointResult, SystemRestoreWorkspaceCheckpointRequest, SystemRestoreWorkspaceCheckpointResult, } from '@velaros/ipc'
 
 import type { ConfigService } from '../../config/Service'
 import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
@@ -635,8 +573,8 @@ class SystemService {
   }
 
   public async saveBrowserRecipeStepFromSelection(
-    request: SystemBrowserSaveRecipeStepRequest
-  ): Promise<SystemBrowserSaveRecipeStepResult> {
+    request: BrowserSaveRecipeStepRequest
+  ): Promise<BrowserSaveRecipeStepResult> {
     return this.browserService.saveRecipeStepFromSelection(request)
   }
 }

@@ -5,13 +5,10 @@
  * 把错误通过全局消息条上抛，并向 presentation 暴露统一的动作接口。
  */
 import { useCallback, useMemo } from 'react'
-import type {
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskUpdateInput,
-  SystemBackgroundTaskRecord,
-} from '@velaros-ai/core/types'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools'
+
+import type { ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskUpdateInput } from '@velaros/ipc'
+import type { ScheduledTask } from '@velaros/ipc'
 
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

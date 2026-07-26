@@ -2,7 +2,6 @@ import { isBlank, isEmpty, isNumber, isPresent, isString, last, toNullable,trunc
 import { type AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,
-  ChatMessage,
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
@@ -14,7 +13,11 @@ import {
 
 import { translateMessage } from '@/i18n'
 
-import type { ChatSession, ConversationCheckpoint } from '../../runtime/models/chatTypes'
+import type {
+  ChatMessage,
+  ChatSession,
+  ConversationCheckpoint,
+} from '../../runtime/models/chatTypes'
 
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
 

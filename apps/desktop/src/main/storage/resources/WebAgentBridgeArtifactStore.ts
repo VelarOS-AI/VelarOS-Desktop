@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { isArray, isNonBlankString, Log } from '@velaros-ai/core'
-import { appResourceRuntime } from '@velaros-ai/core/appResourceRuntime'
+
+import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 
 export interface WebAgentBridgeRuntimeSpec {
   packageRoot: string

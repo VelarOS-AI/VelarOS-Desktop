@@ -1,7 +1,6 @@
 import { isNonBlankString, last } from '@velaros-ai/core'
-import type { ChatMessage } from '@velaros-ai/core/types'
 
-import type { ChatSession } from '@hooks/chat'
+import type { ChatMessage, ChatSession } from '@hooks/chat'
 
 import { genId } from '../session/chatSessionState'
 

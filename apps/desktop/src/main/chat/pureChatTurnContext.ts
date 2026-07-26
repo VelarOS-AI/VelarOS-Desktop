@@ -1,5 +1,6 @@
 import { isString, toNullable } from '@velaros-ai/core'
-import type { ChatProviderId, StreamTurnContextPayload } from '@velaros-ai/core/types'
+import type { StreamTurnContextPayload } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 import type { ModelMessage } from 'ai'
 
 function serializePureChatDebugMessages(
@@ -61,7 +62,7 @@ function buildPureChatTurnContextPayload(input: {
     stableCutoff: input.systemPrompt.length,
     promptSegments: [],
     skippedPromptSegments: [],
-    recalledMemories: [],
+    capabilityContextAudit: [],
     messages: serializePureChatDebugMessages(input.messages),
     allowedTools: [],
     enabledToolCategories: [],

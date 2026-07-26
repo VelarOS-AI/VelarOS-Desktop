@@ -1,11 +1,10 @@
 import { useCallback } from 'react'
-import { isBlank, isEmpty, optionalWhenLazy, toNullable,truncate } from '@velaros-ai/core'
+import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/browser-core'
+import { isBlank, isEmpty, optionalWhenLazy, toNullable, truncate } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
-  BrowserElementSelection,
-  BrowserElementSelectionStep,
   ChatPromptFeatureId,
   RunProfileSelectionId,
 } from '@velaros-ai/core/types'
@@ -126,9 +125,10 @@ function buildBrowserElementDisplayFallback(
 ): string {
   if (isEmpty(selections)) return ''
 
-  return `已选择页面元素：${truncate(selections
-    .map((selection) => selection.label)
-    .join('、'), 120)}`
+  return `已选择页面元素：${truncate(
+    selections.map((selection) => selection.label).join('、'),
+    120
+  )}`
 }
 
 export function useChatComposerSubmission({

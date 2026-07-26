@@ -48,22 +48,33 @@ void test('waits for ordered Kernel event delivery before Agent execution settle
   }
 
   let settled = false
-  const resultPromise = runtime.execute(
-    undefined,
-    {
-      sourceSessionId: 'session-1',
-      messages: [],
-      config: {
-        provider: 'openai',
-        model: 'test',
-        apiKey: 'test',
-        baseURL: 'https://example.test',
+  const resultPromise = runtime
+    .execute(
+      undefined,
+      {
+        protocolVersion: 1,
+        execution: {
+          id: 'session-1',
+          source: {
+            productId: 'velaros.desktop',
+            sessionId: 'session-1',
+          },
+        },
+        messages: [],
+        config: {
+          modelSelection: {
+            provider: 'openai',
+            model: 'test',
+            apiKey: 'test',
+            baseURL: 'https://example.test',
+          },
+        },
       },
-    },
-    context
-  ).finally(() => {
-    settled = true
-  })
+      context
+    )
+    .finally(() => {
+      settled = true
+    })
 
   await new Promise<void>((resolve) => {
     setImmediate(resolve)
@@ -77,6 +88,9 @@ void test('waits for ordered Kernel event delivery before Agent execution settle
     {
       type: AgentExecutionEventType,
       payload: {
+        protocolVersion: 1,
+        executionId: 'session-1',
+        sourceProductId: 'velaros.desktop',
         sourceSessionId: 'session-1',
         channel: 'agent',
         payload: { type: 'text-delta', text: 'first' },
@@ -85,6 +99,9 @@ void test('waits for ordered Kernel event delivery before Agent execution settle
     {
       type: AgentExecutionEventType,
       payload: {
+        protocolVersion: 1,
+        executionId: 'session-1',
+        sourceProductId: 'velaros.desktop',
         sourceSessionId: 'session-1',
         channel: 'state',
         payload: {
@@ -94,6 +111,120 @@ void test('waits for ordered Kernel event delivery before Agent execution settle
       },
     },
   ])
+})
+
+void test('normalizes the product-neutral v1 Agent envelope and correlates events', async () => {
+  let observedRun: Parameters<SoloExecutionService['run']>[0] | undefined
+  const execution = {
+    run: async (input: Parameters<SoloExecutionService['run']>[0]) => {
+      observedRun = input
+      input.events.emitTextDelta('shared-daemon')
+      return { status: 'completed' }
+    },
+  } as unknown as SoloExecutionService
+  const runtime = new DesktopAgentCapabilityRuntime(execution)
+  const delivered: Array<{ type: string; payload: unknown }> = []
+  const context: AgentCapabilityExecutionContext = {
+    signal: new AbortController().signal,
+    publish: async (type, payload) => {
+      delivered.push({ type, payload })
+    },
+  }
+
+  const result = await runtime.execute(
+    undefined,
+    {
+      protocolVersion: 1,
+      execution: {
+        id: 'execution-1',
+        source: {
+          productId: 'velaros.workbench',
+          sessionId: 'workbench-session-1',
+          correlationId: 'correlation-1',
+        },
+        scopeMetadata: {
+          resourceId: 'project-1',
+          surface: 'project',
+        },
+      },
+      messages: [],
+      config: {
+        modelSelection: {
+          provider: 'openai',
+          model: 'test',
+          apiKey: 'workbench-key',
+          baseURL: 'https://workbench.example.test',
+        },
+      },
+    },
+    context
+  )
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(observedRun?.sourceSessionId, 'workbench-session-1')
+  assert.deepEqual(observedRun?.sourceScopeMetadata, {
+    resourceId: 'project-1',
+    surface: 'project',
+  })
+  assert.deepEqual(observedRun?.config.modelSelection, {
+    provider: 'openai',
+    model: 'test',
+    apiKey: 'workbench-key',
+    baseURL: 'https://workbench.example.test',
+  })
+  assert.equal(observedRun?.config.scope, 'project')
+  assert.equal(observedRun?.config.agentSurfaceId, 'chat')
+  assert.ok(observedRun?.config.grantedPermissions?.includes('fs:read'))
+  assert.ok(observedRun?.config.grantedPermissions?.includes('fs:write'))
+  assert.equal(observedRun?.config.permissionConfirmationMode, 'standard-open')
+  assert.equal(observedRun?.config.unattended, false)
+
+  assert.deepEqual(delivered, [
+    {
+      type: AgentExecutionEventType,
+      payload: {
+        protocolVersion: 1,
+        executionId: 'execution-1',
+        sourceProductId: 'velaros.workbench',
+        sourceSessionId: 'workbench-session-1',
+        sessionCorrelationId: 'correlation-1',
+        channel: 'agent',
+        payload: {
+          type: 'text-delta',
+          text: 'shared-daemon',
+        },
+      },
+    },
+  ])
+})
+
+void test('rejects the unpublished flat Desktop Agent execute shape', async () => {
+  const execution = {
+    run: async () => ({ status: 'completed' }),
+  } as unknown as SoloExecutionService
+  const runtime = new DesktopAgentCapabilityRuntime(execution)
+
+  await assert.rejects(
+    runtime.execute(
+      undefined,
+      {
+        sourceSessionId: 'desktop-session-1',
+        sourceWorkspaceContextId: 'legacy-project-context',
+        messages: [],
+        config: {
+          modelSelection: {
+            provider: 'openai',
+            model: 'test',
+          },
+        },
+      },
+      {
+        signal: new AbortController().signal,
+        publish: async () => undefined,
+      }
+    ),
+    /Desktop Agent execution input is invalid/
+  )
 })
 
 void test('drains later events after a delivery failure and ignores producers after close', async () => {
@@ -141,22 +272,33 @@ void test('drains accepted events before propagating Agent execution failure', a
   }
 
   let settled = false
-  const resultPromise = runtime.execute(
-    undefined,
-    {
-      sourceSessionId: 'session-error',
-      messages: [],
-      config: {
-        provider: 'openai',
-        model: 'test',
-        apiKey: 'test',
-        baseURL: 'https://example.test',
+  const resultPromise = runtime
+    .execute(
+      undefined,
+      {
+        protocolVersion: 1,
+        execution: {
+          id: 'execution-error',
+          source: {
+            productId: 'velaros.desktop',
+            sessionId: 'session-error',
+          },
+        },
+        messages: [],
+        config: {
+          modelSelection: {
+            provider: 'openai',
+            model: 'test',
+            apiKey: 'test',
+            baseURL: 'https://example.test',
+          },
+        },
       },
-    },
-    context
-  ).finally(() => {
-    settled = true
-  })
+      context
+    )
+    .finally(() => {
+      settled = true
+    })
 
   await new Promise<void>((resolve) => {
     setImmediate(resolve)

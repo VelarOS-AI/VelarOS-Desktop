@@ -37,17 +37,12 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type {
-  AppLocale,
-  ChatMessage,
-  SystemBackgroundTaskRecord,
-  ToolCallBlock,
-  WorkspaceBackgroundProcessInfo,
-  WorkspaceCommandResult,
-} from '@velaros-ai/core/types'
+import type { AppLocale, ToolCallBlock } from '@velaros-ai/core/types'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
+import type { WorkspaceBackgroundProcessInfo, WorkspaceCommandResult } from '@velaros-ai/workspace'
 
 import type {
   WorkspaceProjectCommandOutputEvent,
@@ -55,11 +50,13 @@ import type {
 } from '@velaros/ipc'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
+import type { ChatMessage } from '@hooks/chat'
 import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'
 import { useTimerScope } from '@hooks/generic'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
+import { projectToolCallBlockForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 import { resolveChatCommandConsoleProjectRoot } from './chatCommandConsoleProjectRoot'
 
@@ -280,7 +277,8 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
   const [isTerminatingBackgroundTask, setIsTerminatingBackgroundTask] = useState(false)
   const [backgroundTaskTerminated, setBackgroundTaskTerminated] = useState(false)
   const statusBlock = getStatusBlock(entry)
-  const tone = getStatusTone(statusBlock, entry.result)
+  const conversationStatusBlock = projectToolCallBlockForConversationUi(statusBlock)
+  const tone = getStatusTone(conversationStatusBlock, entry.result)
   const displayCommand = entry.command
   const titleText = displayCommand || getToolDisplayName(entry.block.toolName, locale)
   const stdoutSource = entry.stdout ?? entry.result?.stdout ?? ''
@@ -376,7 +374,7 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
         meta={cardMeta}
       >
         <CommandToolRenderDetails
-          block={statusBlock}
+          block={conversationStatusBlock}
           cwd={entry.cwd}
           result={entry.result}
           backgroundProcess={entry.backgroundProcess}

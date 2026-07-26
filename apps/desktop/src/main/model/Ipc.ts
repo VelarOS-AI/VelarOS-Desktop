@@ -1,11 +1,7 @@
 /**
  * ModelIpc — Model 相关 IPC 注册适配器
  */
-import type {
-  ListProviderModelsRequest,
-  ProviderModelCatalog,
-  ValidateProviderRuntimeRequest,
-} from '@velaros-ai/core/types'
+import type { ListProviderModelsRequest, ProviderModelCatalog, ValidateProviderRuntimeRequest } from '@velaros-ai/model-runtime'
 
 import { IpcChannel } from '@velaros/ipc'
 

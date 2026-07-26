@@ -1,8 +1,20 @@
 import { existsSync, rmdirSync, rmSync } from 'node:fs'
-import { readFile, rm,rmdir } from 'node:fs/promises'
+import { readFile, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isArray, isEmpty, isFiniteNumber, isNonBlankString, isObject, isPlainObject, isPositiveNumber, isString,Log, toNullable, trimmedStringOrEmpty } from '@velaros-ai/core'
+import {
+  isArray,
+  isEmpty,
+  isFiniteNumber,
+  isNonBlankString,
+  isObject,
+  isPlainObject,
+  isPositiveNumber,
+  isString,
+  Log,
+  toNullable,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ActiveContextApplyGovernanceDecisionInput,
@@ -67,7 +79,7 @@ interface ActiveContextGovernanceDecisionRecord {
  *
  * ## `scope`
  * - `session`：绑定 `chat session`
- * - `workspace`：绑定 `workspaceRoot`，换 `session` 仍可能相关
+ * - `workspace`：以通用 `resourceId` 绑定 Desktop 项目根，换 `session` 仍可能相关
  *
  * ## 治理流程
  * ```
@@ -115,7 +127,7 @@ class ActiveContextStore {
         scope: input.scope ?? existing?.scope ?? 'session',
         status: input.status ?? existing?.status ?? 'active',
         sessionId: normalizedSessionId,
-        workspaceRoot: toNullable(input.workspaceRoot ?? existing?.workspaceRoot),
+        resourceId: toNullable(input.resourceId ?? existing?.resourceId),
         title: input.title,
         content: input.content,
         sourceMessageId: toNullable(input.sourceMessageId ?? existing?.sourceMessageId),
@@ -156,7 +168,8 @@ class ActiveContextStore {
     const now = Date.now()
     const archived: ActiveContextArtifact[] = []
     const nextArtifacts = artifacts.map((artifact) => {
-      if (artifact.status !== 'active' || !this.matchesArchiveFilter(artifact, filter)) return artifact
+      if (artifact.status !== 'active' || !this.matchesArchiveFilter(artifact, filter))
+        return artifact
 
       const nextArtifact = {
         ...artifact,
@@ -190,7 +203,7 @@ class ActiveContextStore {
     const completedArchiveAfterMs = isPositiveNumber(options.completedArchiveAfterMs)
       ? options.completedArchiveAfterMs
       : activeContextGovernanceDefaults.completedArchiveAfterMs
-    const workspaceRoot = options.workspaceRoot?.trim() || null
+    const resourceId = options.resourceId?.trim() || null
     const artifacts = await this.loadArtifacts(normalizedSessionId)
     const activeArtifacts = artifacts.filter((artifact) => artifact.status === 'active')
     const completedArtifacts = artifacts.filter((artifact) => artifact.status === 'completed')
@@ -202,7 +215,7 @@ class ActiveContextStore {
         now,
         staleAfterMs,
         maxActiveArtifacts,
-        workspaceRoot,
+        resourceId,
       }),
     ]
       .filter((suggestion) => {
@@ -249,7 +262,8 @@ class ActiveContextStore {
     const action = this.normalizeGovernanceAction(input.action)
     const decision = this.normalizeGovernanceDecision(input.decision)
 
-    if (index < 0 || !action || !decision) return {
+    if (index < 0 || !action || !decision)
+      return {
         artifact: null,
         report: await this.assessGovernance(normalizedSessionId, options),
       }
@@ -282,10 +296,18 @@ class ActiveContextStore {
     const current = new Promise<void>((resolvePromise) => {
       release = resolvePromise
     })
-    const queued = previous.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */).then(() => current)
+    const queued = previous
+      .catch(
+        () =>
+          undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */
+      )
+      .then(() => current)
     this.sessionMutationQueues.set(key, queued)
 
-    await previous.catch(() => undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */)
+    await previous.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */
+    )
     try {
       return await fn()
     } finally {
@@ -319,7 +341,8 @@ class ActiveContextStore {
     try {
       const raw = await readFile(filePath, 'utf-8')
       const parsed = JSON.parse(raw) as Partial<StoredActiveContextFile>
-      if (parsed.version !== activeContextStoreFile.schemaVersion || !isArray(parsed.artifacts)) return []
+      if (parsed.version !== activeContextStoreFile.schemaVersion || !isArray(parsed.artifacts))
+        return []
 
       return parsed.artifacts
         .map((artifact) => this.normalizeArtifact(artifact, normalizedSessionId))
@@ -375,7 +398,12 @@ class ActiveContextStore {
 
   /** 校验并构造 ActiveContextArtifact；缺必填字段返回 null。 */
   private normalizeArtifact(
-    artifact: LooseOptional<Partial<ActiveContextArtifact>>,
+    artifact: LooseOptional<
+      Partial<ActiveContextArtifact> & {
+        /** 兼容读取迁移前的 Desktop 本地文件；保存时只写 resourceId。 */
+        workspaceRoot?: unknown
+      }
+    >,
     sessionId: string
   ): Nullable<ActiveContextArtifact> {
     if (!artifact || !isObject(artifact)) return null
@@ -395,9 +423,11 @@ class ActiveContextStore {
       scope,
       status,
       sessionId,
-      workspaceRoot: isNonBlankString(artifact.workspaceRoot)
-        ? artifact.workspaceRoot.trim()
-        : null,
+      resourceId: isNonBlankString(artifact.resourceId)
+        ? artifact.resourceId.trim()
+        : isNonBlankString(artifact.workspaceRoot)
+          ? artifact.workspaceRoot.trim()
+          : null,
       title,
       content,
       sourceMessageId: isNonBlankString(artifact.sourceMessageId)
@@ -409,39 +439,39 @@ class ActiveContextStore {
     }
   }
 
-  /** 按 status/kinds/workspaceRoot 过滤 list 结果，按 createdAt 排序。 */
+  /** 按 status/kinds/resourceId 过滤 list 结果，按 createdAt 排序。 */
   private filterArtifacts(
     artifacts: ActiveContextArtifact[],
     options: ActiveContextListOptions
   ): ActiveContextArtifact[] {
     const status = options.status ?? 'active'
     const kinds = new Set(options.kinds ?? [])
-    const workspaceRoot = options.workspaceRoot?.trim() || null
+    const resourceId = options.resourceId?.trim() || null
 
     return artifacts
       .filter((artifact) => status === 'all' || artifact.status === status)
       .filter((artifact) => !kinds.size || kinds.has(artifact.kind))
       .filter((artifact) => {
-        if (!workspaceRoot || artifact.scope !== 'workspace') return true
-        return artifact.workspaceRoot === workspaceRoot
+        if (!resourceId || artifact.scope !== 'workspace') return true
+        return artifact.resourceId === resourceId
       })
       .sort((left, right) => left.createdAt - right.createdAt)
   }
 
-  /** archive 批量操作时的 id/kind/workspaceRoot 匹配逻辑。 */
+  /** archive 批量操作时的 id/kind/resourceId 匹配逻辑。 */
   private matchesArchiveFilter(
     artifact: ActiveContextArtifact,
     filter: ActiveContextArchiveFilter
   ): boolean {
     const ids = new Set(filter.ids?.map((id) => id.trim()).filter(Boolean) ?? [])
     const kinds = new Set(filter.kinds ?? [])
-    const workspaceRoot = filter.workspaceRoot?.trim() || null
+    const resourceId = filter.resourceId?.trim() || null
 
     if (ids.size && !ids.has(artifact.id)) return false
     if (kinds.size && !kinds.has(artifact.kind)) return false
-    if (workspaceRoot && artifact.workspaceRoot !== workspaceRoot) return false
+    if (resourceId && artifact.resourceId !== resourceId) return false
 
-    return ids.size > 0 || kinds.size > 0 || !!workspaceRoot
+    return ids.size > 0 || kinds.size > 0 || !!resourceId
   }
 
   /** 对 completed 状态 artifact 超过宽限期后建议归档。 */
@@ -477,7 +507,7 @@ class ActiveContextStore {
       const key = [
         artifact.kind,
         artifact.scope,
-        artifact.workspaceRoot ?? '',
+        artifact.resourceId ?? '',
         artifact.title.toLowerCase(),
       ].join(':')
       groups.set(key, [...(groups.get(key) ?? []), artifact])
@@ -523,7 +553,7 @@ class ActiveContextStore {
       now: number
       staleAfterMs: number
       maxActiveArtifacts: number
-      workspaceRoot: Nullable<string>
+      resourceId: Nullable<string>
     }
   ): ActiveContextGovernanceSuggestion[] {
     const suggestions: ActiveContextGovernanceSuggestion[] = []
@@ -553,9 +583,9 @@ class ActiveContextStore {
 
       if (
         artifact.scope === 'workspace' &&
-        options.workspaceRoot &&
-        artifact.workspaceRoot &&
-        artifact.workspaceRoot !== options.workspaceRoot
+        options.resourceId &&
+        artifact.resourceId &&
+        artifact.resourceId !== options.resourceId
       ) {
         suggestions.push(
           this.createGovernanceSuggestion({
@@ -566,7 +596,7 @@ class ActiveContextStore {
             score: 0.72,
             reason: '工作区作用域的活动上下文属于另一个活动工作区；注入当前运行前需要复核。',
             metadata: {
-              activeWorkspaceRoot: options.workspaceRoot,
+              activeResourceId: options.resourceId,
             },
           })
         )
@@ -706,7 +736,8 @@ class ActiveContextStore {
 
       if (record.decision === 'reject') return true
 
-      if (record.decision === 'ignore' || record.decision === 'accept') return now - record.decidedAt < activeContextGovernanceDefaults.ignoreTtlMs
+      if (record.decision === 'ignore' || record.decision === 'accept')
+        return now - record.decidedAt < activeContextGovernanceDefaults.ignoreTtlMs
 
       return false
     })
@@ -777,7 +808,8 @@ class ActiveContextStore {
     activeCount: number,
     suggestions: ActiveContextGovernanceSuggestion[]
   ): string {
-    if (isEmpty(suggestions)) return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
+    if (isEmpty(suggestions))
+      return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
 
     const archiveCount = suggestions.filter((item) => item.action === 'suggest-archive').length
     const completeCount = suggestions.filter((item) => item.action === 'suggest-complete').length
@@ -801,7 +833,7 @@ class ActiveContextStore {
     if (explicitId) return explicitId
 
     const scope = input.scope ?? 'session'
-    const workspaceKey = input.workspaceRoot?.trim() ? this.slugify(input.workspaceRoot) : 'session'
+    const workspaceKey = input.resourceId?.trim() ? this.slugify(input.resourceId) : 'session'
     return `${input.kind}:${scope}:${scope === 'workspace' ? workspaceKey : sessionId}`
   }
 
@@ -814,7 +846,9 @@ class ActiveContextStore {
   }
 
   private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
-    await rmdir(storagePathService.getSessionArchivePath(sessionId.trim())).catch(() => undefined /* arch-guard:silent-catch-ok 空会话归档目录不存在或非空时忽略 */)
+    await rmdir(storagePathService.getSessionArchivePath(sessionId.trim())).catch(
+      () => undefined /* arch-guard:silent-catch-ok 空会话归档目录不存在或非空时忽略 */
+    )
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
@@ -860,7 +894,7 @@ class ActiveContextStore {
     return isFiniteNumber(value) && value > 0 ? value : Date.now()
   }
 
-  /** workspaceRoot 转稳定 slug，用于 implicit artifact id。 */
+  /** resourceId 转稳定 slug，用于 implicit artifact id。 */
   private slugify(value: string): string {
     return value
       .trim()

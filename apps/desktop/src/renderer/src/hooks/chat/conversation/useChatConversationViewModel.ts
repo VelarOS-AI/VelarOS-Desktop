@@ -1,12 +1,9 @@
 import { type RefObject, useCallback, useMemo } from 'react'
 import type { ConversationView } from '@velaros-ai/conversation-ui'
-import { isBlank, isEmpty,last, optionalWhen } from '@velaros-ai/core'
-import type {
-  AppLocale,
-  ChatMessage,
-  ChatProviderId,
-  WorkspaceRootEntry,
-} from '@velaros-ai/core/types'
+import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
+import type { AppLocale } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
@@ -16,10 +13,22 @@ import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
 } from '@utils/workspace/workspacePath.utils'
+import {
+  projectConversationMessageRunMarkerForUi,
+  projectConversationRuntimeForUi,
+  projectConversationTurnContextForUi,
+  projectConversationWorkerThreadForUi,
+  projectProductConversationMessagesForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
 import { buildSessionLineageContext } from '../runtime/hooks/useChat/pure'
-import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
+import type {
+  ChatMessage,
+  ChatRuntimeState,
+  ChatSession,
+  ChatTraceEvent,
+} from '../runtime/models/chatTypes'
 
 import {
   readChatConversationScrollPosition,
@@ -186,18 +195,21 @@ export function useChatConversationViewModel({
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
-    supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(currentSession.space).supportsWorkspaceFiles,
+    supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(currentSession.space)
+      .supportsWorkspaceFiles,
     sessionLineage: buildSessionLineageContext(currentSession),
   }
   const conversationMessageState = {
-    messages,
-    queuedMessages,
-    messageRunMarkers: currentSession.messageRunMarkers,
-    turnContexts: currentSession.turnContexts,
-    workerThreads: currentSession.workerThreads,
+    messages: projectProductConversationMessagesForUi(messages),
+    queuedMessages: projectProductConversationMessagesForUi(queuedMessages),
+    messageRunMarkers: currentSession.messageRunMarkers.map(
+      projectConversationMessageRunMarkerForUi
+    ),
+    turnContexts: currentSession.turnContexts.map(projectConversationTurnContextForUi),
+    workerThreads: currentSession.workerThreads.map(projectConversationWorkerThreadForUi),
   }
   const conversationRuntimeState = {
-    runtime,
+    runtime: projectConversationRuntimeForUi(runtime),
     isStreaming,
     streamingAssistantMessageId: streamingAssistantMessage?.id,
     hasStreamingThinkingBlock,

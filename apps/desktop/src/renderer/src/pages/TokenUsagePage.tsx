@@ -26,13 +26,14 @@ import qwenIconUrl from '@lobehub/icons-static-svg/icons/qwen-color.svg'
 import zhipuIconUrl from '@lobehub/icons-static-svg/icons/zhipu-color.svg'
 import { CaretDownIcon, CaretUpIcon, ChartLineUpIcon, SparkleIcon } from '@phosphor-icons/react'
 import { isEmpty, isPresent, Log } from '@velaros-ai/core'
-import type { CloudModelBillingSummary } from '@velaros-ai/core/types'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import {
   CalendarDateRangePicker,
   type CalendarDateRangeValue,
 } from '@velaros-ai/ui/primitives/forms/Calendar'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
+
+import type { CloudModelBillingSummary } from '@velaros/ipc'
 
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { usePetRealtimeUsageSessions } from '@/features/pet/petRealtimeUsage'

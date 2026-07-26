@@ -9,24 +9,24 @@ const modelProviderBindings = defineCheck({
   id: 'velaros/model-provider-bindings',
   title: 'Model Provider Bindings',
   description:
-    '模型 provider、adapter 和 validation 规则必须从 core manifest 派生，避免散落 provider 字符串。',
+    '模型 provider、adapter 和 validation 规则必须由独立 Model 包持有，避免散落 provider 字符串。',
   verifies: [
-    'core modelProviderManifest 是否绑定 adapterKind 和 validationKind。',
-    'core chat provider presets 是否从 provider manifest 和 model catalog 默认值派生。',
-    'model-runtime adapter registry 是否从 getModelProviderIdsByAdapterKind 装配 provider。',
-    'main ModelService 是否按 validationKind 分支，而不是 switch raw provider literal。',
+    'model-runtime ProviderManifest 是否绑定 adapterKind 和 validationKind。',
+    'model-runtime ModelProviderCollection 是否组合清单、目录与注入的 provider script。',
+    'model-runtime adapter registry 是否通过注入的 provider collection 装配 provider。',
+    'main ModelService 是否通过注入的 provider collection 按 validationKind 分支。',
   ],
   tags: ['velaros', 'model'],
   defaultSeverity: 'error',
   run({ context, report }) {
     const modelSection = report.section('Model provider manifest bindings')
-    const coreModelProviderManifestSource = readSourceIfExists(
+    const modelProviderManifestSource = readSourceIfExists(
       context.cache.readSource.bind(context.cache),
-      resolve(context.rootDir, VelarosPaths.coreModelProviderManifestFile)
+      resolve(context.rootDir, VelarosPaths.modelProviderManifestFile)
     )
-    const coreChatSource = readSourceIfExists(
+    const modelProviderCollectionSource = readSourceIfExists(
       context.cache.readSource.bind(context.cache),
-      resolve(context.rootDir, VelarosPaths.coreChatFile)
+      resolve(context.rootDir, VelarosPaths.modelProviderCollectionFile)
     )
     const modelAdapterRegistrySource = readSourceIfExists(
       context.cache.readSource.bind(context.cache),
@@ -38,38 +38,38 @@ const modelProviderBindings = defineCheck({
     )
 
     if (
-      !coreModelProviderManifestSource.includes('ModelProviderOperationalManifests') ||
-      !coreModelProviderManifestSource.includes('adapterKind') ||
-      !coreModelProviderManifestSource.includes('validationKind')
+      !modelProviderManifestSource.includes('ModelProviderOperationalManifests') ||
+      !modelProviderManifestSource.includes('adapterKind') ||
+      !modelProviderManifestSource.includes('validationKind')
     ) {
       modelSection.add(
-        'modelProviderManifest.ts must bind provider ids to adapterKind and validationKind.'
+        'model-runtime ProviderManifest must bind provider ids to adapterKind and validationKind.'
       )
     }
 
     if (
-      !coreChatSource.includes('ModelProviderManifests') ||
-      !coreChatSource.includes('getModelProviderManifest') ||
-      !coreChatSource.includes('defaultModel')
+      !modelProviderCollectionSource.includes('ModelProviderOperationalManifests') ||
+      !modelProviderCollectionSource.includes('requireCatalog') ||
+      !modelProviderCollectionSource.includes('providerScripts')
     ) {
       modelSection.add(
-        'constants/chat.ts must derive full provider manifests/presets from modelProviderManifest.ts and modelCatalog defaults.'
+        'ModelProviderCollection must compose built-in manifests, catalogs and injected provider scripts.'
       )
     }
 
     if (
-      !modelAdapterRegistrySource.includes('getModelProviderIdsByAdapterKind') ||
+      !modelAdapterRegistrySource.includes('providers.getProviderIdsByAdapterKind') ||
       modelAdapterRegistrySource.includes('DirectOpenAICompatibleProviderIds') ||
       modelAdapterRegistrySource.includes("['openrouter', 'openai']") ||
       modelAdapterRegistrySource.includes("['custom']")
     ) {
       modelSection.add(
-        'ModelAdapterRegistry must assemble adapter provider ids from getModelProviderIdsByAdapterKind.'
+        'ModelAdapterRegistry must assemble adapter provider ids from the injected provider collection.'
       )
     }
 
     if (
-      !mainModelServiceSource.includes('getModelProviderManifest') ||
+      !mainModelServiceSource.includes('providerCollection') ||
       !mainModelServiceSource.includes('validationKind') ||
       mainModelServiceSource.includes('isOpenRouterCompatibleProvider') ||
       /switch\s*\(\s*request\.provider\s*\)/.test(mainModelServiceSource)

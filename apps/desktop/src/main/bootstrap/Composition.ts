@@ -82,7 +82,10 @@ class MainComposition {
       contextAttentionSessions,
       turnContextAppendHub,
       systemNotificationService,
-    } = assembleConfigFoundation(this.modelRuntime.providerScriptRegistry)
+    } = assembleConfigFoundation(
+      this.modelRuntime.providerCollection,
+      this.modelRuntime.providerScriptRegistry
+    )
 
     // Phase 1：账号 + 云端 + 托管资源插件（共享可变绑定收进此域，惰性只读经 getter 暴露）。
     const account = assembleAccount({
@@ -113,7 +116,8 @@ class MainComposition {
     const knowledgeRuntime = createKnowledgeRuntime(
       configStore,
       httpClient,
-      this.modelRuntime.modelAdapterRegistry
+      this.modelRuntime.modelAdapterRegistry,
+      this.modelRuntime.providerCollection
     )
 
     // Phase 5：聊天持久化与检索层（先于执行 runtime 构造，供其直接消费）。
@@ -259,6 +263,7 @@ class MainComposition {
       modelService: new ModelService({
         websiteOrigin: deploymentConfiguration.websiteOrigin,
         modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
+        providerCollection: this.modelRuntime.providerCollection,
         providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
       }),
       realtimeAudioService: new RealtimeAudioService(

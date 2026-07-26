@@ -1,16 +1,22 @@
 import { readFile, rm } from 'node:fs/promises'
 
-import { isNonBlankString, isNumber, isObject, isPlainObject, isString, isUndefined, toNullable } from '@velaros-ai/core'
+import {
+  isNonBlankString,
+  isNumber,
+  isObject,
+  isPlainObject,
+  isString,
+  isUndefined,
+  toNullable,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ExternalAgentBridgeAppEdition,
-  ExternalAgentBridgeBinding,
-} from '@velaros-ai/core/types'
+import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+
+import type { ExternalAgentBridgeAppEdition, ExternalAgentBridgeBinding } from '@velaros/ipc'
 import {
   normalizeWebConversationProviderCapabilities,
   normalizeWebConversationProviderSnapshot,
-} from '@velaros-ai/core/types'
-import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+} from '@velaros/ipc'
 
 import { storagePathService } from '../core/PathService'
 import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'
@@ -75,7 +81,10 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
       })
       this.#cached = credential
     })
-    this.#mutationTail = operation.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */)
+    this.#mutationTail = operation.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */
+    )
     await operation
   }
 
@@ -84,7 +93,10 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
       await rm(this.#path, { force: true })
       this.#cached = null
     })
-    this.#mutationTail = operation.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */)
+    this.#mutationTail = operation.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 串行写队列链：真实 rejection 经 await operation 上报调用方，此处吞掉仅为不毒化队列 */
+    )
     await operation
   }
 

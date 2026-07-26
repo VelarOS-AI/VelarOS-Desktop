@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Result } from '@velaros-ai/core/result'
-import type { AppResourcePluginCatalog, AppResourcePluginId } from '@velaros-ai/core/types'
+
+import type { AppResourcePluginCatalog } from '@velaros/ipc'
+import { type AppResourcePluginId } from '@velaros/ipc'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
@@ -67,4 +69,3 @@ export function useAppResourcePluginAvailabilitySnapshot(): AppResourcePluginAva
 export function useAvailableAppResourcePluginIds(): ReadonlySet<AppResourcePluginId> {
   return useAppResourcePluginAvailabilitySnapshot().availableIds
 }
-

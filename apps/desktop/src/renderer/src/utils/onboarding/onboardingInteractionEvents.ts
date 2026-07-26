@@ -7,7 +7,8 @@ import {
   OnboardingComposerModelMenuOpenedEventName,
 } from '@velaros-ai/conversation-ui/composer'
 import { toNullable } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 export const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
 export const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'

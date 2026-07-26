@@ -4,9 +4,8 @@ import { promisify } from 'node:util'
 
 import { isEmpty,Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
-import {parseProcessRows } from '@velaros-ai/core/utils/SystemProcessParsers'
+import { systemPlatformCompatibility as platformCompatibility, type SystemProcessInfo, type SystemProcessQueryOptions } from '@velaros-ai/system-tools'
+import {parseProcessRows } from '@velaros-ai/system-tools'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

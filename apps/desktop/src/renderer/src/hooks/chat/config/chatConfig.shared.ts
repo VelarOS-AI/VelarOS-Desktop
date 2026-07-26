@@ -1,6 +1,9 @@
-import { getResolvedProviderModel } from '@velaros-ai/core/constants/chat'
 import { type AppError } from '@velaros-ai/core/error'
-import type { ChatConfig } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/model-runtime'
+
+import type { ChatConfig } from '@velaros/ipc'
+
+import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
 
 export type PersistStrategy = 'debounced' | 'immediate'
 
@@ -28,11 +31,14 @@ export interface UseChatConfigReturn {
 
 export const SaveDebounceMs = 500
 
-export function normalizeChatConfig(config: ChatConfig): ChatConfig {
+export function normalizeChatConfig(
+  config: ChatConfig,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
+): ChatConfig {
   return {
     ...config,
     baseURL: config.baseURL.trim(),
-    model: getResolvedProviderModel(config.provider, config.model),
+    model: resolveDesktopProviderModel(config.provider, config.model, providerRuntimeConfigs),
     systemPromptAppend: config.systemPromptAppend ?? '',
   }
 }

@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/core/types'
+import type { SystemOverview } from '@velaros-ai/system-tools'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 interface WorkspaceRootSyncApi {
   getSystemOverview?: (sessionId: string) => Promise<Result<SystemOverview>>

@@ -1,12 +1,6 @@
-import type {
-  CloudAccountPageTarget,
-  CloudModelBillingQuery,
-  CloudModelBillingSummary,
-  CloudSupportChatRequest,
-  CloudSupportChatResponse,
-  CloudWebsitePageTarget,
-  ModelPricingCatalog,
-} from '@velaros-ai/core/types'
+import type { ModelPricingCatalog } from '@velaros-ai/core/types'
+
+import type { CloudAccountPageTarget, CloudModelBillingQuery, CloudModelBillingSummary, CloudSupportChatRequest, CloudSupportChatResponse, CloudWebsitePageTarget } from '@velaros/ipc'
 
 export type SoftwareBillingInterval = 'month' | 'year' | 'one-time' | 'none'
 

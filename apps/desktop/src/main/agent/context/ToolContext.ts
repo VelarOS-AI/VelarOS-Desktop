@@ -4,12 +4,19 @@ import {
   type ExecutionEventBus,
   isExecutionModeSelected,
 } from '@velaros-ai/agent-runtime'
+import type { BrowserActionPolicyConfig } from '@velaros-ai/browser-core'
 import type { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
-import { isEmpty, isFalse, isNonBlankString, isPresent, Log, optionalWhen,toNullable, toOptional } from '@velaros-ai/core'
-import { getToolSpaceCategoriesByScope } from '@velaros-ai/core/constants/toolSpacePolicy'
+import {
+  isEmpty,
+  isFalse,
+  isNonBlankString,
+  isPresent,
+  Log,
+  optionalWhen,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { type MemoryScopeId, resolveActiveMemoryScope } from '@velaros-ai/core/memory/memoryScope'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import {
   type ApprovalPort,
   defaultDenyApprovalPort,
@@ -23,18 +30,24 @@ import type {
   AgentWorkflowDefinition,
   AgentWorkflowRunResult,
   ChatContextEvidenceRecord,
-  PermissionConfirmationMode,
   ToolApprovalRiskLevel,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
-  WorkspaceVerificationPlan,
 } from '@velaros-ai/core/types'
 import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
-import type { KnowledgeSearchResult } from '@velaros-ai/core/types'
-import type { KnowledgeDomain } from '@velaros-ai/knowledge'
-import type { MemoryDomain } from '@velaros-ai/memory'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/knowledge'
+import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
+import type { WorkspaceVerificationPlan } from '@velaros-ai/workspace'
 
+import { type PermissionConfirmationMode } from '@velaros/ipc'
+
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { resolveWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { getToolSpaceCategoriesByScope } from '@shared/capabilities/DesktopToolSpacePolicy'
+
+import { resolveDesktopMemoryScope } from '../../memory/DesktopMemoryScope'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
@@ -46,6 +59,7 @@ import type {
   AgentConfig,
   DelegationInspectionInput,
   DelegationInspectionResult,
+  DesktopToolCodingSessionApi,
   SubAgentDispatchInput,
   SubAgentOptions,
   ToolBrowserRuntimeApi,
@@ -104,18 +118,16 @@ interface BuildToolContextArgs {
     | 'sessionLineage'
     | 'developerContext'
     | 'agentSurfaceId'
-    | 'browserActionPolicy'
     | 'permissionConfirmationMode'
     | 'unattended'
-    | 'workspaceSandboxEnabled'
     | 'promptFeatures'
-    | 'space'
-  > &
-    Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
-      browserSessionId?: LooseOptional<string>
-    }
+    | 'modelSelection'
+  > & {
+    browserActionPolicy?: LooseOptional<BrowserActionPolicyConfig>
+    browserSessionId?: LooseOptional<string>
+  }
   /** 代码会话追踪器。 */
-  codingSession: ToolCodingSessionApi
+  codingSession: DesktopToolCodingSessionApi
   /** 角色状态延迟读取器，允许工具上下文看到最新角色解析。 */
   roleState: {
     getAllowedToolNames: () => string[]
@@ -415,15 +427,19 @@ class ToolContextBuilder {
     const planningMode = isExecutionModeSelected('plan', args.config.promptFeatures ?? [])
     const proposalMode = isExecutionModeSelected('proposal', args.config.promptFeatures ?? [])
     let runtime: ToolContext['runtime'] | undefined
-    if (args.config.provider) {
+    const modelSelection = asRecord(args.config.modelSelection)
+    if (isNonBlankString(modelSelection?.provider)) {
       runtime = {
-        provider: args.config.provider,
-        model: args.config.model ?? '',
-        apiKey: args.config.apiKey ?? '',
-        baseURL: args.config.baseURL ?? '',
+        metadata: {
+          provider: modelSelection.provider,
+          model: isNonBlankString(modelSelection.model) ? modelSelection.model : '',
+          apiKey: isNonBlankString(modelSelection.apiKey) ? modelSelection.apiKey : '',
+          baseURL: isNonBlankString(modelSelection.baseURL) ? modelSelection.baseURL : '',
+        },
       } satisfies ToolContext['runtime']
     }
-    const getActiveWorkspaceSpace = () => args.codingSession.getActiveWorkspaceSpace()
+    const getActiveWorkspaceSpace = () =>
+      resolveWorkspaceSpaceKind(args.codingSession.getActiveCapabilityScope())
     // 空间判定单源化（宪章 §2 + 声明式 space）：会话的**声明空间**是空间身份的唯一权威，
     // 绑定语义查 SpaceDescriptor（root|site|none）；运行态信号（站点已绑定/项目根已挂载）只
     // 回答「绑定实体是否就绪」的可用性问题，不再参与身份判定。历史上 `isBrowserModeActive`
@@ -445,8 +461,8 @@ class ToolContextBuilder {
     // 当前空间派生的记忆作用域：project:<root> / site:<origin> / system（惰性读，反映当前浏览/根状态）。
     // space 恒定传声明空间，browserModeActive 只是缺省回退信号——传运行态绑定值保持语义真实。
     const resolveMemoryScope = (): MemoryScopeId =>
-      resolveActiveMemoryScope({
-        space: getActiveWorkspaceSpace(),
+      resolveDesktopMemoryScope({
+        scope: getActiveWorkspaceSpace(),
         browserModeActive: isBrowserSiteBound(),
         browserSiteUrl: getBrowserContext()?.url,
         activeProjectRoot: args.workspaceRootService.getActiveRootPath(sessionId),
@@ -469,7 +485,6 @@ class ToolContextBuilder {
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
       approval,
-      execution,
       sessionId,
       codingSession: args.codingSession,
       workspaceRootService: args.workspaceRootService,
@@ -497,7 +512,6 @@ class ToolContextBuilder {
       sessionId,
       systemDomainService: args.systemDomainService,
       systemNotificationService: this.systemNotificationService,
-      codingSession: args.codingSession,
       hostSandbox: args.hostSandbox,
       allowBackgroundCommands: !args.config.unattended,
     })
@@ -561,40 +575,37 @@ class ToolContextBuilder {
 
       return rootPath.trim()
     }
-    const withActiveContextWorkspaceRoot = <
+    const withActiveContextResourceId = <
       TOptions extends ActiveContextListOptions | ActiveContextGovernanceOptions,
     >(
       options: TOptions
     ): TOptions => {
-      if (isNonBlankString(options.workspaceRoot)) return options
+      if (isNonBlankString(options.resourceId)) return options
 
       const workspaceRoot = getActiveContextWorkspaceRoot()
       if (!workspaceRoot) return options
 
-      return { ...options, workspaceRoot } as TOptions
+      return { ...options, resourceId: workspaceRoot } as TOptions
     }
     const withWorkspaceArtifactRoot = (
       input: ActiveContextUpsertInput
     ): ActiveContextUpsertInput => {
       if (input.scope !== 'workspace') return input
-      if (isNonBlankString(input.workspaceRoot)) return input
+      if (isNonBlankString(input.resourceId)) return input
 
       const workspaceRoot = getActiveContextWorkspaceRoot()
       if (!workspaceRoot) return input
 
-      return { ...input, workspaceRoot }
+      return { ...input, resourceId: workspaceRoot }
     }
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
-        this.activeContextStore.listActive(sessionId, withActiveContextWorkspaceRoot(options)),
+        this.activeContextStore.listActive(sessionId, withActiveContextResourceId(options)),
       upsertActiveContextArtifact: (input) =>
         this.activeContextStore.upsert(sessionId, withWorkspaceArtifactRoot(input)),
       archiveActiveContextArtifacts: (filter) => this.activeContextStore.archive(sessionId, filter),
       assessActiveContextGovernance: (options = {}) =>
-        this.activeContextStore.assessGovernance(
-          sessionId,
-          withActiveContextWorkspaceRoot(options)
-        ),
+        this.activeContextStore.assessGovernance(sessionId, withActiveContextResourceId(options)),
     } satisfies ToolContext['activeContext']
     const conversation = {
       searchConversationHistory: (input) => {
@@ -726,7 +737,7 @@ class ToolContextBuilder {
           markdown,
           skillKind: _skillKind,
           autoInjectPromptFeatures: _autoInjectPromptFeatures,
-          workspaceSpaces: _workspaceSpaces,
+          capabilityScopes: _capabilityScopes,
           resourcePaths,
           ...descriptor
         } = skill
@@ -793,7 +804,6 @@ class ToolContextBuilder {
       knowledge,
       skills,
       workspace,
-      workspaceSandboxEnabled: args.config.workspaceSandboxEnabled,
       workspaceSandbox: args.workspaceSandbox,
       hostSandbox: args.hostSandbox,
       browser,

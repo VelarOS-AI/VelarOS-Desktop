@@ -11,21 +11,39 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
-import { isArray, isBlank, isEmpty, isFiniteNumber, isNonBlankString, isNull, isNumber, isObject, isPresent, isString, isTrue, numberOrNull, optionalWhen, toNullable } from '@velaros-ai/core'
-import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import {
+  isArray,
+  isBlank,
+  isEmpty,
+  isFiniteNumber,
+  isNonBlankString,
+  isNull,
+  isNumber,
+  isObject,
+  isPresent,
+  isString,
+  isTrue,
+  numberOrNull,
+  optionalWhen,
+  toNullable,
+} from '@velaros-ai/core'
+import type { ChatFolderRegistrySnapshot, UserActionCard } from '@velaros-ai/core/types'
+import { resolveStoredChatSessionFields } from '@velaros-ai/core/utils/resolveStoredChatSession'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
+
 import type {
-  ChatFolderRegistrySnapshot,
-  ChatMessage,
-  ChatProviderId,
   ChatSessionStateSaveSnapshot,
   ChatSessionStateTimelineSnapshot,
-  UserActionCard,
-  WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
-} from '@velaros-ai/core/types'
-import { resolveStoredChatSessionFields } from '@velaros-ai/core/utils/resolveStoredChatSession'
+} from '@velaros/ipc'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { DefaultSystemConfig } from '@shared/constants/config'
+import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
+import type {
+  ProductConversationMessage as ChatMessage,
+  ProductConversationWorkspaceAutoApprovalNotice as WorkspaceAutoApprovalNotice,
+} from '@shared/conversation/ProductConversation'
 import {
   isRootBoundSpace,
   isSiteBoundSpace,
@@ -34,6 +52,10 @@ import {
 import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import { normalizeWorkspaceCrewArtifactRefs } from '../../runtime/ipc/chatWorkspaceCrewProjection.pure'
+import {
+  getChatFolderSurfaceActiveKey,
+  normalizeChatFolderSurfaceScope,
+} from '../../runtime/models/chatFolderSurfaceScope.pure'
 import type {
   ChatFolder,
   ChatFolderSurfaceScope,
@@ -193,7 +215,7 @@ export function restoreFoldersFromRegistry(
       entry.archivedMembers ?? [],
       entry.memberSessionIds
     ),
-    surfaceScope: entry.surfaceScope,
+    surfaceScope: normalizeChatFolderSurfaceScope(entry.surfaceScope),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     memberSessionIds: [...entry.memberSessionIds],
@@ -881,7 +903,9 @@ const WorkspaceCrewActiveEnvelopeStatuses = new Set<ChatWorkspaceCrewEnvelopeSta
 ])
 
 /** restore 语义变体：活跃态一律折叠为 interrupted（与实时投影版不同义，故不同名）。 */
-function normalizeRestoredWorkspaceCrewRunStatus(value: unknown): Nullable<ChatWorkspaceCrewRunStatus> {
+function normalizeRestoredWorkspaceCrewRunStatus(
+  value: unknown
+): Nullable<ChatWorkspaceCrewRunStatus> {
   if (!isString(value)) return null
   const status = value as ChatWorkspaceCrewRunStatus
   if (!WorkspaceCrewRunStatuses.has(status)) return null
@@ -1178,13 +1202,14 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...storedSessionFields
   } = storedWithLegacyFields
 
-  const resolvedStoredSessionFields = resolveStoredChatSessionFields({
+  const { scope: _resolvedLegacyScope, ...resolvedStoredSessionFields } =
+    resolveStoredChatSessionFields({
     kind: stored.kind,
     goalMode: stored.goalMode,
-    space: stored.space,
+    scope: stored.space,
     pureChatMode: stored.pureChatMode,
     promptFeatures: stored.promptFeatures,
-  })
+    })
   const restoredConversationBackend = restoreConversationBackend(stored)
   const restored = liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
@@ -1271,11 +1296,7 @@ function pushTimeline(
   messages: ChatMessage[],
   messagePaging: LooseOptional<ChatMessagePaging>
 ): void {
-  timelines.push({
-    key,
-    messages,
-    messagePaging: toNullable(messagePaging),
-  })
+  timelines.push(createDesktopChatTimelineSnapshot(key, messages, toNullable(messagePaging)))
 }
 
 export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
@@ -1859,7 +1880,8 @@ export function selectOrCreateFolderMemberSession(
       if (session.folderId !== folderId || session.space !== options.space) return false
       // 成员复用按绑定语义：root 绑定空间按目录去重；其余空间（含浏览器——一个会话一个
       // 浏览器工作区，不按 URL 区分成员）folder 内已有成员即复用。
-      if (isRootBoundSpace(options.space)) return toNullable(session.rootPath?.trim()) === projectRef
+      if (isRootBoundSpace(options.space))
+        return toNullable(session.rootPath?.trim()) === projectRef
       return true
     })
     if (existing) {
@@ -1963,9 +1985,7 @@ export function getActiveFolder(state: ChatState): ChatFolder {
   ) ?? state.folders.find((folder) => !isPresent(folder.archivedAt)))!
 }
 
-export function getChatFolderSurfaceActiveKey(surfaceScope: ChatFolderSurfaceScope): string {
-  return [surfaceScope.surface, surfaceScope.projectRoot.trim()].join(':')
-}
+export { getChatFolderSurfaceActiveKey }
 
 function getFolderSurfaceActiveKey(folder: Pick<ChatFolder, 'surfaceScope'>): Nullable<string> {
   return folder.surfaceScope ? getChatFolderSurfaceActiveKey(folder.surfaceScope) : null
@@ -2019,7 +2039,7 @@ export function getActiveFolderIdForSurface(
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (
     folder?.surfaceScope?.surface === scope.surface &&
-    folder.surfaceScope.projectRoot === scope.projectRoot &&
+    folder.surfaceScope.resourceId === scope.resourceId &&
     !isPresent(folder.archivedAt)
   )
     return folder.id

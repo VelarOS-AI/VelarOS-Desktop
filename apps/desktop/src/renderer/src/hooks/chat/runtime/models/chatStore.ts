@@ -11,10 +11,11 @@
  * 用户向占位会话写入时由 {@link updateChatSession} 实体化为真实对话。
  */
 import { isEmpty,isFunction } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import {
   createFreshFolder,
@@ -112,7 +113,8 @@ const scopedPlaceholderSessionCache = new Map<string, ChatSession>()
 function getScopedPlaceholderSession(surfaceScope: ChatFolderSurfaceScope): ChatSession {
   const normalizedScope: ChatFolderSurfaceScope = {
     ...surfaceScope,
-    projectRoot: surfaceScope.projectRoot.trim(),
+    surface: surfaceScope.surface.trim(),
+    resourceId: surfaceScope.resourceId?.trim(),
   }
   const surfaceKey = getChatFolderSurfaceActiveKey(normalizedScope)
   const cached = scopedPlaceholderSessionCache.get(surfaceKey)
@@ -122,8 +124,8 @@ function getScopedPlaceholderSession(surfaceScope: ChatFolderSurfaceScope): Chat
     id: `placeholder-session:${surfaceKey}`,
     folderId: `placeholder-folder:${surfaceKey}`,
     kind: 'chat',
-    space: normalizedScope.projectRoot ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
-    projectRef: normalizedScope.projectRoot || null,
+    space: normalizedScope.resourceId ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
+    projectRef: normalizedScope.resourceId || null,
     createdAt: 0,
   })
   scopedPlaceholderSessionCache.set(surfaceKey, session)

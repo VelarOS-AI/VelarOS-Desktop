@@ -9,6 +9,7 @@
  * 新增环境变量时请在 envalid schema 与 `env` 访问器中各加一处，保持单一真源。
  */
 
+import type { AgentExecutionLimitOverrides } from '@velaros-ai/agent-runtime'
 import { AppError } from '@velaros-ai/core/error'
 import { cleanEnv, str } from 'envalid'
 
@@ -18,6 +19,7 @@ const CloudMarketChoices = ['auto', 'cn', 'global'] as const
 type CloudMarketValue = (typeof CloudMarketChoices)[number]
 const DefaultVelarWebsiteUrl = 'https://velaros.cn'
 const DefaultVelarCloudUrl = 'https://8.152.209.233/api'
+const MaxAgentRuntimeTimerMs = 2_147_483_647
 
 export interface VelarOSDeploymentConfiguration {
   /** 当前国内版或国际版面向浏览器的官网 origin。 */
@@ -51,11 +53,18 @@ export function validateMainProcessEnv(): void {
     // 兼容旧开发环境；新配置统一使用 VELAROS_MARKET。
     VELAROS_CLOUD_MARKET: str({ choices: CloudMarketChoices, default: 'auto' }),
     VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON: str({ default: '' }),
+    VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS: str({ default: '' }),
+    VELAROS_AGENT_GOAL_WALL_CLOCK_TIMEOUT_MS: str({ default: '' }),
+    VELAROS_AGENT_MAX_TURNS: str({ default: '' }),
+    VELAROS_SUB_AGENT_SOFT_DEADLINE_MS: str({ default: '' }),
+    VELAROS_SUB_AGENT_MAX_TURNS: str({ default: '' }),
+    VELAROS_AGENT_STREAM_IDLE_TIMEOUT_MS: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros-ai/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
   })
   readVelarOSDeploymentConfiguration()
+  readAgentExecutionLimitOverrides()
 }
 
 function readStringEnv(value: string | undefined): string {
@@ -172,4 +181,104 @@ export const env = {
   get VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON(): string {
     return readStringEnv(process.env.VELAROS_STORAGE_MIGRATION_PUBLIC_KEYS_JSON)
   },
+  get VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS(): string {
+    return readStringEnv(process.env.VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS)
+  },
+  get VELAROS_AGENT_GOAL_WALL_CLOCK_TIMEOUT_MS(): string {
+    return readStringEnv(process.env.VELAROS_AGENT_GOAL_WALL_CLOCK_TIMEOUT_MS)
+  },
+  get VELAROS_AGENT_MAX_TURNS(): string {
+    return readStringEnv(process.env.VELAROS_AGENT_MAX_TURNS)
+  },
+  get VELAROS_SUB_AGENT_SOFT_DEADLINE_MS(): string {
+    return readStringEnv(process.env.VELAROS_SUB_AGENT_SOFT_DEADLINE_MS)
+  },
+  get VELAROS_SUB_AGENT_MAX_TURNS(): string {
+    return readStringEnv(process.env.VELAROS_SUB_AGENT_MAX_TURNS)
+  },
+  get VELAROS_AGENT_STREAM_IDLE_TIMEOUT_MS(): string {
+    return readStringEnv(process.env.VELAROS_AGENT_STREAM_IDLE_TIMEOUT_MS)
+  },
 } as const
+
+function parsePositiveAgentRuntimeInteger(
+  name: string,
+  rawValue: string,
+  maximum?: number
+): number | undefined {
+  const value = rawValue.trim()
+  if (!value) return undefined
+  if (!/^\d+$/u.test(value)) {
+    throw new AppError('VALIDATION', `${name} 必须是正整数。`)
+  }
+  const parsed = Number(value)
+  if (
+    !Number.isSafeInteger(parsed) ||
+    parsed <= 0 ||
+    (maximum !== undefined && parsed > maximum)
+  ) {
+    const upperBound = maximum === undefined ? '' : `且不大于 ${maximum}`
+    throw new AppError('VALIDATION', `${name} 必须是正整数${upperBound}。`)
+  }
+  return parsed
+}
+
+function parseAgentRuntimeMaxTurns(
+  name: string,
+  rawValue: string
+): number | null | undefined {
+  const value = rawValue.trim().toLowerCase()
+  if (!value) return undefined
+  if (value === '0' || value === 'unlimited' || value === 'none') return null
+  return parsePositiveAgentRuntimeInteger(name, value)
+}
+
+/**
+ * 读取 Desktop 宿主注入 Kernel 的执行限制覆盖。
+ *
+ * 空值沿用 Kernel 默认；轮次填 0/unlimited/none 表示无限。配置在进程启动时形成一次快照，
+ * 不改变已经开始的执行。
+ */
+export function readAgentExecutionLimitOverrides(): AgentExecutionLimitOverrides {
+  const standardExecutionWallClockTimeoutMs = parsePositiveAgentRuntimeInteger(
+    'VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS',
+    env.VELAROS_AGENT_EXECUTION_WALL_CLOCK_TIMEOUT_MS,
+    MaxAgentRuntimeTimerMs
+  )
+  const goalExecutionWallClockTimeoutMs = parsePositiveAgentRuntimeInteger(
+    'VELAROS_AGENT_GOAL_WALL_CLOCK_TIMEOUT_MS',
+    env.VELAROS_AGENT_GOAL_WALL_CLOCK_TIMEOUT_MS,
+    MaxAgentRuntimeTimerMs
+  )
+  const primaryMaxTurns = parseAgentRuntimeMaxTurns(
+    'VELAROS_AGENT_MAX_TURNS',
+    env.VELAROS_AGENT_MAX_TURNS
+  )
+  const subAgentSoftDeadlineMs = parsePositiveAgentRuntimeInteger(
+    'VELAROS_SUB_AGENT_SOFT_DEADLINE_MS',
+    env.VELAROS_SUB_AGENT_SOFT_DEADLINE_MS,
+    MaxAgentRuntimeTimerMs
+  )
+  const subAgentMaxTurns = parseAgentRuntimeMaxTurns(
+    'VELAROS_SUB_AGENT_MAX_TURNS',
+    env.VELAROS_SUB_AGENT_MAX_TURNS
+  )
+  const modelStreamIdleTimeoutMs = parsePositiveAgentRuntimeInteger(
+    'VELAROS_AGENT_STREAM_IDLE_TIMEOUT_MS',
+    env.VELAROS_AGENT_STREAM_IDLE_TIMEOUT_MS,
+    MaxAgentRuntimeTimerMs
+  )
+
+  return {
+    ...(standardExecutionWallClockTimeoutMs === undefined
+      ? {}
+      : { standardExecutionWallClockTimeoutMs }),
+    ...(goalExecutionWallClockTimeoutMs === undefined
+      ? {}
+      : { goalExecutionWallClockTimeoutMs }),
+    ...(primaryMaxTurns === undefined ? {} : { primaryMaxTurns }),
+    ...(subAgentSoftDeadlineMs === undefined ? {} : { subAgentSoftDeadlineMs }),
+    ...(subAgentMaxTurns === undefined ? {} : { subAgentMaxTurns }),
+    ...(modelStreamIdleTimeoutMs === undefined ? {} : { modelStreamIdleTimeoutMs }),
+  }
+}

@@ -1,16 +1,8 @@
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  AppLocale,
-  ModelRequestOptions,
-  WorkspaceGitLineStats,
-  WorkspaceGitStatusResult,
-} from '@velaros-ai/core/types'
-import {
-  type AgentModelResolver,
-  type ModelRequestLanguageModel,
-  ModelRequestService,
-} from '@velaros-ai/model-runtime'
+import type { AppLocale } from '@velaros-ai/core/types'
+import { type AgentModelResolver, type ModelRequestLanguageModel, type ModelRequestOptions,ModelRequestService } from '@velaros-ai/model-runtime'
+import type { WorkspaceGitLineStats, WorkspaceGitStatusResult } from '@velaros-ai/workspace'
 
 import type { ConfigService } from '../../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../../model/AuxiliaryModelRuntime'
@@ -74,6 +66,7 @@ class GitMessageGenerator {
         chatConfig,
         systemConfig,
         modelResolver: this.modelResolver,
+        providerCollection: this.configService.modelProviders,
       })
       return this.normalizeCommitMessage(
         await this.generateCommitMessageText({

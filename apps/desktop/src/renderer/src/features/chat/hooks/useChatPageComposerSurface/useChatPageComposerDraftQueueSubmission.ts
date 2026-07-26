@@ -4,19 +4,15 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { isEmpty, isPresent,optionalWhen, toNullable } from '@velaros-ai/core'
-import {
-  filterPromptFeaturesForWorkspace,
-  normalizePromptFeatures,
-} from '@velaros-ai/core/constants/promptFeatures'
+import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  ChatMessage,
   ChatPromptFeatureId,
-  ChatProviderId,
   UserActionCard,
   UserActionCardResult,
 } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
@@ -34,8 +30,10 @@ import {
   isChatInteractionRunActive,
   resolveChatInteractionState,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { consumePendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { filterDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
@@ -151,7 +149,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
   const resolveScopedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
-      filterPromptFeaturesForWorkspace(
+      filterDesktopPromptFeaturesForScope(
         mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures),
         activeWorkspaceSpace
       )
@@ -159,7 +157,7 @@ export function useChatPageComposerDraftQueueSubmission({
 
   useEffect(() => {
     const currentFeatures = composerDraftLatest.current.draft.promptFeatures
-    const scopedFeatures = filterPromptFeaturesForWorkspace(currentFeatures, activeWorkspaceSpace)
+    const scopedFeatures = filterDesktopPromptFeaturesForScope(currentFeatures, activeWorkspaceSpace)
     if (
       scopedFeatures.length === currentFeatures.length &&
       scopedFeatures.every((feature, index) => feature === currentFeatures[index])
@@ -306,7 +304,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const handlePromptFeaturesEnabled = useMemoizedFn(
     async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
       composerDraft.enablePromptFeatures(
-        filterPromptFeaturesForWorkspace(promptFeatures, activeWorkspaceSpace)
+        filterDesktopPromptFeaturesForScope(promptFeatures, activeWorkspaceSpace)
       )
     }
   )

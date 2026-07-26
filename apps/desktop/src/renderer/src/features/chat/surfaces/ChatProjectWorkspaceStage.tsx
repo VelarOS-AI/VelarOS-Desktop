@@ -20,9 +20,10 @@ import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemFileChangePreviewResult } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
+
+import type { SystemFileChangePreviewResult } from '@velaros/ipc'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'

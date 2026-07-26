@@ -16,7 +16,7 @@
   },
   "clusters": {
     "kernel": {
-      "description": "已拆至独立仓 VelarOS-Kernel：十包只存在于该仓，本仓默认经私有 registry 的版本化包消费；需要源码联调时显式运行 bun run link:local。kernel 代码改动在其独立仓完成并通过自持门禁。",
+      "description": "已拆至独立仓 VelarOS-Kernel：Core、Agent 与五个通用 Kernel host/protocol 包只存在于该仓，本仓默认经私有 registry 的版本化包消费；需要源码联调时显式运行 bun run link:local。Kernel 代码改动在其独立仓完成并通过自持门禁。",
       "futureRepo": "VelarOS-Kernel（已建仓）",
       "owner": "",
       "globs": []
@@ -28,8 +28,8 @@
       "globs": []
     },
     "browser": {
-      "description": "已拆至独立仓 VelarOS-Browser：四包只存在于该仓，本仓经私有 registry 的版本化包消费；browser 代码改动在其独立仓完成并通过自持门禁。网页 agent 扩展已拆至独立仓 VelarOS-Extension。",
-      "futureRepo": "VelarOS-Browser（已建仓）",
+      "description": "Browser 与 Workspace 已并入独立仓 VelarOS-Capabilities：Browser 四包及 Workspace 包仍保持独立发布边界，本仓只经私有 registry 消费版本化包；能力实现改动统一在 Capabilities 仓完成并通过自持门禁。网页 agent 扩展位于 VelarOS-Extension。",
+      "futureRepo": "VelarOS-Capabilities（已建仓）",
       "owner": "",
       "globs": []
     },

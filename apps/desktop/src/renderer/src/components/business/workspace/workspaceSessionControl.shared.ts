@@ -1,5 +1,6 @@
-import type { BrowserSiteContext, WorkspaceRootEntry } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import type { BrowserSiteContext } from '@velaros-ai/browser-core'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
 
 import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
 import type { MessageKey } from '@/i18n'

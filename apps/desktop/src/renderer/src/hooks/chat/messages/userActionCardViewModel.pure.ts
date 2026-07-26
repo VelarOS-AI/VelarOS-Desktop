@@ -7,22 +7,22 @@ import type {
   UserActionResolution,
 } from '@velaros-ai/conversation-ui'
 import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/conversation-ui'
-import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
-import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
+  UserActionCard,
   UserActionCardAction,
   UserActionCardActionIcon,
   UserActionCardTextInput,
-  UserActionForm,
   UserActionFormField,
   UserActionFormFieldType,
   UserActionFormValue,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/conversation-ui/contracts'
+import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
 
 import { isActionCompleted } from '@utils/chat/userActionCard.utils'
 import type { MessageKey, TranslateParams } from '@/i18n'
+import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 // 视图契约类型单源住投影层，本 hook-logic 模型消费并转出供宿主消费者复用。
 export type {
@@ -48,6 +48,8 @@ const UserActionFormFieldTypes = new Set<UserActionFormFieldType>([
   'checkbox',
   'checkboxes',
 ])
+
+type UserActionForm = NonNullable<UserActionCard['form']>
 
 export function resolveUserActionCardTimeout({
   onActionComplete,
@@ -186,7 +188,7 @@ export function validateUserActionForm(
 }
 
 export function normalizePromptFeatures(features: readonly string[]): ChatPromptFeatureId[] {
-  return normalizeKnownPromptFeatures(features as readonly ChatPromptFeatureId[])
+  return projectPromptFeaturesForConversationUi(features)
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {

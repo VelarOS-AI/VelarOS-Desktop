@@ -1,13 +1,10 @@
-import { isBlank,Log } from '@velaros-ai/core'
-import {
-  ChatProviderPresets,
-  createDefaultProviderRuntimeConfigs,
-  getModelProviderManifest,
-  getResolvedProviderModel,
-} from '@velaros-ai/core/constants/chat'
-import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros-ai/core/constants/config'
+import { isBlank, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros-ai/core/types'
+import type { ChatProviderId, ModelProviderCollection } from '@velaros-ai/model-runtime'
+
+import type { SystemConfig } from '@velaros/ipc'
+import type { ChatConfig } from '@velaros/ipc'
+import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
 
 import type { ConfigStore, ConfigStoreShape } from './Store'
 
@@ -46,9 +43,12 @@ class ConfigService {
 
   constructor(
     private readonly configStore: Pick<ConfigStore, 'store' | 'writeStore'>,
+    public readonly modelProviders: ModelProviderCollection,
     options: ConfigServiceOptions = {}
   ) {
-    this.isProviderScriptAvailable = options.isProviderScriptAvailable ?? (() => false)
+    this.isProviderScriptAvailable =
+      options.isProviderScriptAvailable
+      ?? ((provider) => this.modelProviders.listPresets().some((preset) => preset.id === provider))
     this.synchronizeProviderScriptAvailability()
   }
 
@@ -119,7 +119,7 @@ class ConfigService {
    * 从设置页安装，或安装完成时页面被切走，都会出现“脚本已安装但聊天仍沿用旧服务商”。
    */
   public selectChatProviderDefault(provider: ChatProviderId, model?: string): void {
-    const manifest = getModelProviderManifest(provider)
+    const manifest = this.modelProviders.requireOperationalManifest(provider)
     if (
       manifest.adapterKind === 'provider-script' &&
       !this.isProviderScriptAvailable(provider)
@@ -132,7 +132,10 @@ class ConfigService {
       provider,
       apiKey: manifest.defaultApiKey ?? '',
       baseURL: manifest.defaultBaseURL,
-      model: getResolvedProviderModel(provider, model?.trim() || manifest.defaultModel),
+      model: this.modelProviders.resolveModel(
+        provider,
+        model?.trim() || this.modelProviders.requireCatalog(provider).defaultModel
+      ),
     }
   }
 
@@ -205,7 +208,7 @@ class ConfigService {
   }
 
   private applyProviderScriptAvailability(store: ConfigStoreShape): ConfigStoreShape {
-    const knownProviderIds = new Set(ChatProviderPresets.map(({ id }) => id))
+    const knownProviderIds = new Set(this.modelProviders.listPresets().map(({ id }) => id))
     const currentByProvider = new Map(
       store.system.providerRuntimeConfigs
         .filter(({ provider }) => knownProviderIds.has(provider))
@@ -213,7 +216,7 @@ class ConfigService {
     )
     let providerRuntimeConfigsChanged =
       currentByProvider.size !== store.system.providerRuntimeConfigs.length
-    const providerRuntimeConfigs = createDefaultProviderRuntimeConfigs().map((fallback) => {
+    const providerRuntimeConfigs = this.modelProviders.normalizeRuntimeConfigs([]).map((fallback) => {
       const current = currentByProvider.get(fallback.provider)
       const runtimeConfig = current
         ? { ...fallback, ...current, providerScript: fallback.providerScript }
@@ -221,7 +224,7 @@ class ConfigService {
       if (!current || current.providerScript !== fallback.providerScript) {
         providerRuntimeConfigsChanged = true
       }
-      const manifest = getModelProviderManifest(runtimeConfig.provider)
+      const manifest = this.modelProviders.requireOperationalManifest(runtimeConfig.provider)
       if (manifest.adapterKind !== 'provider-script') return runtimeConfig
 
       let available = false

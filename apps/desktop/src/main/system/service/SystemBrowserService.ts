@@ -1,44 +1,18 @@
 import { basename } from 'node:path'
 
 import {
-  BrowserWorkspaceArtifactDirectoryMap,
-  BrowserWorkspaceArtifactManager,
-} from '@velaros-ai/browser-core'
+  type BrowserElementSelection, type BrowserPageNavigationResult, type BrowserPageWindowState, type BrowserRecipeSkeleton, type BrowserRecipeSkeletonPreview, type BrowserRecipeSkeletonStep, type BrowserRecipeSkeletonStepKind, type BrowserSaveRecipeStepRequest, type BrowserSaveRecipeStepResult, type BrowserScreenshotArtifact, type BrowserUserScriptManageRequest, type BrowserUserScriptMutationResult, type BrowserViewportResult, BrowserWorkspaceArtifactDirectoryMap, type BrowserWorkspaceArtifactKind, type BrowserWorkspaceArtifactListItem, BrowserWorkspaceArtifactManager, type BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser-core'
+import {
+  getRelativePathInsideRoot, toPortableRelativePath, } from '@velaros-ai/browser-core'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
 import { isPresent, stringifyPretty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
-import type {
-  BrowserElementSelection,
-  BrowserPageNavigationResult,
-  BrowserPageWindowState,
-  BrowserRecipeSkeleton,
-  BrowserRecipeSkeletonPreview,
-  BrowserRecipeSkeletonStep,
-  BrowserRecipeSkeletonStepKind,
-  BrowserScreenshotArtifact,
-  BrowserUserScriptManageRequest,
-  BrowserUserScriptMutationResult,
-  BrowserViewportResult,
-  BrowserWorkspaceArtifactKind,
-  BrowserWorkspaceArtifactListItem,
-  BrowserWorkspaceArtifactsOverview,
-  SystemBrowserPageNavigationRequest,
-  SystemBrowserPagePresentationRequest,
-  SystemBrowserPageRuntimeRequest,
-  SystemBrowserSaveRecipeStepRequest,
-  SystemBrowserSaveRecipeStepResult,
-  SystemBrowserScreenshotRequest,
-  SystemBrowserSiteRequest,
-  SystemBrowserViewportRequest,
-  SystemExternalBrowserPageLaunchRequest,
-  SystemOverview,
-  WorkspaceReadFileResult,
-} from '@velaros-ai/core/types'
-import {
-  getRelativePathInsideRoot,
-  toPortableRelativePath,
-} from '@velaros-ai/core/utils/PathContainmentHelper'
+import type { SystemOverview } from '@velaros-ai/system-tools'
+import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
+
+import type { SystemBrowserPagePresentationRequest, SystemBrowserPageRuntimeRequest, SystemBrowserScreenshotRequest, SystemBrowserSiteRequest, SystemBrowserViewportRequest, SystemExternalBrowserPageLaunchRequest } from '@velaros/ipc'
+import type { SystemBrowserPageNavigationRequest } from '@velaros/ipc'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
@@ -64,10 +38,7 @@ const BrowserWorkspacePreviewMaxChars = 1_000_000
 function clampBrowserWorkspacePreviewMaxChars(maxChars: LooseOptional<number>): number {
   if (!Number.isFinite(maxChars)) return BrowserWorkspacePreviewDefaultMaxChars
 
-  return Math.min(
-    Math.max(Math.trunc(maxChars as number), 1),
-    BrowserWorkspacePreviewMaxChars
-  )
+  return Math.min(Math.max(Math.trunc(maxChars as number), 1), BrowserWorkspacePreviewMaxChars)
 }
 
 function resolveBrowserRuntimeSessionId(request: SystemBrowserPageRuntimeRequest): string {
@@ -160,9 +131,7 @@ class SystemBrowserService {
   }
 
   /** 切换当前受控页面的真实 CSS viewport。 */
-  public setBrowserViewport(
-    request: SystemBrowserViewportRequest
-  ): Promise<BrowserViewportResult> {
+  public setBrowserViewport(request: SystemBrowserViewportRequest): Promise<BrowserViewportResult> {
     const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.getBrowserContext(request.sessionId)
     return this.browserRuntime.setViewport(runtimeSessionId, browserContext, {
@@ -286,8 +255,8 @@ class SystemBrowserService {
 
   /** 将元素选择器结果追加为 recipe step，写入 recipes/picker-steps.json（或指定路径）。 */
   public async saveRecipeStepFromSelection(
-    request: SystemBrowserSaveRecipeStepRequest
-  ): Promise<SystemBrowserSaveRecipeStepResult> {
+    request: BrowserSaveRecipeStepRequest
+  ): Promise<BrowserSaveRecipeStepResult> {
     const browserContext = this.getBrowserContext(request.sessionId)
     const recipePath = normalizeBrowserRecipePath(request.recipePath ?? 'recipes/picker-steps.json')
     const access = createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)

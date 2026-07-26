@@ -14,8 +14,7 @@
  */
 import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
-import { isBlank, isEmpty, Log } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { MemoryDomain } from '@velaros-ai/memory'
 import type { ModelMessage } from 'ai'
@@ -23,7 +22,13 @@ import type { ModelMessage } from 'ai'
 import type { PetChatReplyEvent, PetChatSendRequest, PetChatSendResult } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
+import {
+  createDesktopAgentModelSelection,
+  hasDesktopAgentModelSelection,
+} from '../agent/DesktopAgentConfig'
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
 import { PetButlerSessionPrefix, petButlerTools } from '../tools/collections/builtin/PetButler.tool'
@@ -130,7 +135,7 @@ export class PetButlerService {
       this.deps.sendReply({ kind: 'error', code: 'model-missing' })
       return
     }
-    if (isBlank(config.provider) || isBlank(config.model)) {
+    if (!hasDesktopAgentModelSelection(config)) {
       this.deps.sendReply({ kind: 'error', code: 'model-missing' })
       return
     }
@@ -195,17 +200,13 @@ export class PetButlerService {
   private buildAgentConfig(): AgentRunnerConfig {
     const chatConfig = this.configService.chatConfig
     return {
-      provider: chatConfig.provider,
-      model: chatConfig.model,
-      apiKey: chatConfig.apiKey,
-      baseURL: chatConfig.baseURL,
-      space: WorkspaceSpaceKind.System,
+      modelSelection: createDesktopAgentModelSelection(chatConfig),
+      scope: WorkspaceSpaceKind.System,
       thinkingDepth: this.configService.systemConfig.thinkingDepth,
       // 无人值守：不产生确认卡；高风险请求由 ToolContext 直接拒绝，避免后台挂起。
       permissionConfirmationMode: 'never-ask',
       unattended: true,
-      workspaceSandboxEnabled: false,
-      autoMemoryEnabled: false,
+      executionIsolationEnabled: false,
       tools: Object.keys(petButlerTools),
       agentSurfaceId: 'scheduled-task',
     }
@@ -226,8 +227,7 @@ export class PetButlerService {
     while (this.window.length > MaxWindowMessages) {
       dropped.push(...this.window.splice(0, 2))
     }
-    const totalChars = (): number =>
-      this.window.reduce((sum, turn) => sum + turn.content.length, 0)
+    const totalChars = (): number => this.window.reduce((sum, turn) => sum + turn.content.length, 0)
     while (this.window.length > 2 && totalChars() > MaxWindowChars) {
       dropped.push(...this.window.splice(0, 2))
     }

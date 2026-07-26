@@ -1,12 +1,9 @@
-import {
-  AgentPermissionPolicy,
-  type ChatContextRetrievalService,
-  ChatMessageHelper,
-} from '@velaros-ai/agent-runtime'
+import { type ChatContextRetrievalService, ChatMessageHelper } from '@velaros-ai/agent-runtime'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import { IpcChannel } from '@velaros/ipc'
 
+import { AgentPermissionPolicy } from '../../agent/AgentPermissionPolicy'
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
 import { ChatLedgerMirror, SessionLedgerReadAssembler } from '../../chat/ledger'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'

@@ -1,14 +1,13 @@
 import { isEmpty } from '@velaros-ai/core'
-import { ConfigKey } from '@velaros-ai/core/constants/config'
-import {
-  ReasoningLevelValues,
-  WorkspaceSpaceKindValues,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
+import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import { z } from 'zod'
 
 import type { IpcRequestArgs, IpcRequestChannel } from '@velaros/ipc'
+import { ConfigKey } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
+
+import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { isHighRiskRendererIpcChannel } from './SenderSecurity'
 
@@ -95,7 +94,7 @@ const ReasonRequestSchema = withSession({
   reason: OptionalStringSchema,
 })
 
-const ChatSessionWorkspacePayloadSnapshotSchema = z.looseObject({
+const ChatSessionPayloadSnapshotSchema = z.looseObject({
   sessionId: RequiredStringSchema,
   userMessages: UnknownRecordSchema,
   assistantMessages: UnknownRecordSchema,
@@ -103,8 +102,8 @@ const ChatSessionWorkspacePayloadSnapshotSchema = z.looseObject({
   widgetArtifacts: UnknownRecordSchema.optional(),
 })
 
-const ChatPersistSessionWorkspacePayloadsRequestSchema = z.looseObject({
-  sessions: z.array(ChatSessionWorkspacePayloadSnapshotSchema),
+const ChatPersistSessionPayloadsRequestSchema = z.looseObject({
+  sessions: z.array(ChatSessionPayloadSnapshotSchema),
 })
 
 const ChatSaveSessionStateRequestSchema = z.looseObject({
@@ -437,10 +436,10 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Account_OpenWebsitePage]: single(z.enum(['register', 'pricing'])),
   [IpcChannel.Account_OpenAccountPage]: single(z.enum(['manageSubscription', 'topUpApiBalance'])),
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: single(
-    ChatPersistSessionWorkspacePayloadsRequestSchema
+    ChatPersistSessionPayloadsRequestSchema
   ),
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: single(
-    ChatPersistSessionWorkspacePayloadsRequestSchema
+    ChatPersistSessionPayloadsRequestSchema
   ),
   [IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview]: single(
     ChatWorkspaceCrewBrowserPreviewRequestSchema

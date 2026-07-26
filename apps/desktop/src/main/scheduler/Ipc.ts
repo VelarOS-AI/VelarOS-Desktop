@@ -5,16 +5,7 @@
  * 业务校验/持久化仍在 service 层。每次 mutation 后向所有窗口广播 Scheduler_TasksChanged，
  * 让 renderer 的任务面板自动刷新。
  */
-import type {
-  GeneratedScheduleRule,
-  GenerateScheduleRuleInput,
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskRunTranscript,
-  ScheduledTaskUpdateInput,
-} from '@velaros-ai/core/types'
-
+import type { GeneratedScheduleRule, GenerateScheduleRuleInput, ScheduledTask, ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskRunTranscript, ScheduledTaskUpdateInput } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'

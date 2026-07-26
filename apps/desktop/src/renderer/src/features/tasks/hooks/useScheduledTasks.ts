@@ -6,12 +6,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskUpdateInput,
-} from '@velaros-ai/core/types'
+
+import type { ScheduledTask } from '@velaros/ipc'
+import { type ScheduledTaskCreateInput, type ScheduledTaskRun, type ScheduledTaskUpdateInput } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 

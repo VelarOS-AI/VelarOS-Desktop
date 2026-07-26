@@ -1,15 +1,14 @@
-
 import assert from 'node:assert/strict'
 import { connect } from 'node:net'
 import { describe, test } from 'node:test'
 import WebSocket from 'ws'
 
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   WebConversationProtocolVersion,
   type ExternalAgentBridgeBinding,
   type WebWireToolCatalogSnapshot,
-} from '@velaros-ai/core/types'
+} from '@velaros/ipc'
 
 import { ExternalAgentBridgeService } from '../../../../../apps/desktop/src/main/external-agent/ExternalAgentBridgeService'
 import type {
@@ -93,6 +92,7 @@ async function pairBridge(service: ExternalAgentBridgeService): Promise<{
       type: 'pair',
       code: status.pairingCode,
       provider: 'chatgpt',
+      capabilities: [],
       tabUrl: 'https://chatgpt.com/',
       modelLabel: 'ChatGPT Web',
       providerSnapshot: {

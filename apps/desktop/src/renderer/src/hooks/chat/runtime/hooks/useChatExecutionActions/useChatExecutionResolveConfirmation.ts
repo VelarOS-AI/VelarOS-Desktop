@@ -1,5 +1,4 @@
 import { toNullable } from '@velaros-ai/core'
-import { hasHtmlArtifactPromptFeature } from '@velaros-ai/core/constants/promptFeatures'
 import type { AppLocale, UserActionCardResult } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
@@ -8,6 +7,7 @@ import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatEx
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { translateMessage } from '@/i18n'
+import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import {
   applyConfirmationResolveToSession,
@@ -81,7 +81,7 @@ export function useChatExecutionResolveConfirmation({
       )?.promptFeatures
       prepareSessionStreamStart(sessionId, {
         // 批准恢复流同样按会话 feature 决定协议解析(曾写死 false 致协议全局失效)。
-        htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(sessionFeatures),
+        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(sessionFeatures),
       })
       markSessionStreaming(streamScopeId, true)
 

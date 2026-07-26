@@ -3,9 +3,10 @@
  * Onboarding_GuideCommand 推送的气泡，也承接 renderer 本地说明气泡；
  * 只有前者的用户应答会由 DynamicGuideHost 投回主进程。
  */
-import type { VelarHookGuideBubbleInput } from '@velaros-ai/core/types'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+
+import type { VelarHookGuideBubbleInput } from '@velaros/ipc'
 
 export interface DynamicGuideBubbleState {
   bubbleId: string

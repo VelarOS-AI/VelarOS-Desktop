@@ -51,6 +51,7 @@ Sidebar：会话列表（系统空间会话项内嵌分支树）
 **定位**：Codex/Claude 风格的"会话伴侣视图"，不是 IDE。居中 Stage 布局与 browser 一致。
 
 **包含（三件套，全部复用 workbench 现有内核）**：
+
 1. **文件树**（窄列）：目录结构 + 变更徽标（M/A/D），数据源 `ws_list_files` + `git_status`（已有）；
 2. **文件区**（主体）：CodeMirror 只读查看 + 轻量编辑（workbench 的 `workbenchCodeMirror*` 模型直接复用），保存走 `ws_edit` 同一管线（享受 checkpoint/审计）；
 3. **变更视图**：本会话 diff 列表 + 逐文件 diff（数据源 `get_session_edit_log` / `ws_diff` 已有），支持单文件回滚（`SystemRollbackFileChange` 已有）。
@@ -72,11 +73,11 @@ Sidebar：会话列表（系统空间会话项内嵌分支树）
 
 你的直觉是对的：**分支树只对自由探索型对话有价值，对线性工作流是负担**。统一抽象为 `HistoryControl`，按空间声明能力：
 
-| 空间 | 能力 | UI | 理由 |
-|---|---|---|---|
-| system | **分支树 + 回退**（完整保留现有功能）| Sidebar 会话项内展开树；顶栏 ⟲ 显示分支 pill | 探索型对话需要多线尝试 |
-| workspace | **仅回退（rewind）**：回到第 N 轮 = 对话截断 + 工作区 checkpoint 恢复（原子操作）| 顶栏 ⟲ 下拉轮次列表，标注"将同时回滚 X 个文件变更" | 改码流程是线性的；后端 `CaptureWorkspaceCheckpoint`/`RestoreWorkspaceCheckpoint`（`system.ts:1461-1477`）现成 |
-| browser | **仅回退**：对话截断（页面状态不可逆，注明）| 同上，无文件回滚标注 | 操作流线性；recipe 已承担"可重放"职责 |
+| 空间      | 能力                                                                              | UI                                                 | 理由                                                                                                          |
+| --------- | --------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| system    | **分支树 + 回退**（完整保留现有功能）                                             | Sidebar 会话项内展开树；顶栏 ⟲ 显示分支 pill       | 探索型对话需要多线尝试                                                                                        |
+| workspace | **仅回退（rewind）**：回到第 N 轮 = 对话截断 + 工作区 checkpoint 恢复（原子操作） | 顶栏 ⟲ 下拉轮次列表，标注"将同时回滚 X 个文件变更" | 改码流程是线性的；后端 `CaptureWorkspaceCheckpoint`/`RestoreWorkspaceCheckpoint`（`system.ts:1461-1477`）现成 |
+| browser   | **仅回退**：对话截断（页面状态不可逆，注明）                                      | 同上，无文件回滚标注                               | 操作流线性；recipe 已承担"可重放"职责                                                                         |
 
 **减法**：`ChatBranchControlPanel`（378 行）+ `ChatSessionBranchTopBarControl` 从全局顶栏退出，分支域逻辑（建/切/删/命名）限定 system 空间；workspace/browser 的回退是一个轻量下拉，不再加载分支树组件。
 **后端适配**：branch 类 IPC 增加空间守卫（仅 system 会话可调）；新增统一 `rewindSession(turnId, { restoreCheckpoint })` 动作（组合现有消息截断 + checkpoint restore，原子化、可遥测）。
@@ -87,13 +88,13 @@ Sidebar：会话列表（系统空间会话项内嵌分支树）
 
 固定 5 元素，全部与界面风格一致的轻量件，**禁止业务组件直挂顶栏**（arch-guard 规则固化）：
 
-| 位置 | 元素 | 形态 |
-|---|---|---|
-| 左 | ☰ sidebar 折叠 | 图标按钮 |
-| 左 | **SpaceSwitcher** | 三段胶囊（⌂ 系统 / ▣ root 名 / ◎ 站点名）；点未激活段=切换（带转场），点激活段=该空间上下文菜单（root 列表/站点管理）；运行中锁定 |
-| 右 | ⟲ 历史 | 图标按钮 → 按空间弹分支 pill / 回退下拉（§3）|
-| 右 | ◔ 上下文用量 | 微型环形指示，点开详情浮层（现 `ChatContextUsageIndicator` 瘦身）|
-| 右 | ⋯ 溢出菜单 | debug 面板、会话设置抽屉入口、（dev 工具）|
+| 位置 | 元素              | 形态                                                                                                                              |
+| ---- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 左   | ☰ sidebar 折叠   | 图标按钮                                                                                                                          |
+| 左   | **SpaceSwitcher** | 三段胶囊（⌂ 系统 / ▣ root 名 / ◎ 站点名）；点未激活段=切换（带转场），点激活段=该空间上下文菜单（root 列表/站点管理）；运行中锁定 |
+| 右   | ⟲ 历史            | 图标按钮 → 按空间弹分支 pill / 回退下拉（§3）                                                                                     |
+| 右   | ◔ 上下文用量      | 微型环形指示，点开详情浮层（现 `ChatContextUsageIndicator` 瘦身）                                                                 |
+| 右   | ⋯ 溢出菜单        | debug 面板、会话设置抽屉入口、（dev 工具）                                                                                        |
 
 git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全部迁入各自 **Stage 工具条**（browser 已有 header portal 机制，泛化为 `StageChrome` 插槽）。App.tsx 不再有任何按页面/形态的控件拼装。
 
@@ -122,10 +123,10 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 **新模型 —— 只剩两级，无模式选择**：
 
-| 级别 | 范围 | 行为 |
-|---|---|---|
-| **默认放行**（无卡片无确认）| 一切只读；工作区内写（checkpoint+git 兜底，可逆）；当前空间的对应能力（进入 browser 空间即默认开放浏览器操作 —— **切换空间本身就是授权**）；web 搜索；Settings 显式开启后的记忆读写 | 直接执行，事后可回退 |
-| **执行前确认**（一张卡）| `analyzeCommandExecution` 判定的危险命令；工作区外写路径；外发动作（push/发布/发送）；首次进入新 root/新站点（并入 SpaceSwitcher 切换流，不再单独弹授权卡）| 一次确认，本会话内同类记住 |
+| 级别                         | 范围                                                                                                                                                                                | 行为                       |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **默认放行**（无卡片无确认） | 一切只读；工作区内写（checkpoint+git 兜底，可逆）；当前空间的对应能力（进入 browser 空间即默认开放浏览器操作 —— **切换空间本身就是授权**）；web 搜索；Settings 显式开启后的记忆读写 | 直接执行，事后可回退       |
+| **执行前确认**（一张卡）     | `analyzeCommandExecution` 判定的危险命令；工作区外写路径；外发动作（push/发布/发送）；首次进入新 root/新站点（并入 SpaceSwitcher 切换流，不再单独弹授权卡）                         | 一次确认，本会话内同类记住 |
 
 **删除**：`SessionPermissionApprovalMode` 及其选择 UI；工具类别审批（旧租约时代遗物，工具层常驻化后已无意义）；`ComposerAddMenuFullAccessDialog`。
 **全局确认策略**：Settings 使用三选一「权限确认策略」：`standard-open`（标准开放，默认：低风险/可回退操作自动放行，高风险/外发/明确人工确认仍弹卡）、`never-ask`（完全放开：确认请求也自动批准）、`ask-every-time`（手动确认：所有确认请求都弹卡）。
@@ -137,19 +138,20 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 现状 session 参数包（`packages/core/src/types/agent.ts:431-451` 一带）：`autoMemoryEnabled / permissionApprovalMode / workspaceSandboxEnabled / webSearchEnabled / orchestratorMode / runProfile / pureChatMode / browserControlMode / planMode / goalMode / promptFeatures / skills...` —— 这就是"模式里掺杂隐藏设置"的根源：每个参数都要 UI、IPC、持久化、提示词分支四条链路。
 
-| 处置 | 参数 | 去向 |
-|---|---|---|
-| **删除（自动/派生/默认开）** | `pureChatMode` | = `space==='system'` 派生 |
-| | `runProfile`（会话级）| 恒为 auto（按模型窗口自动选，机制已有 `DefaultRunProfileSelectionId='auto'`）；Settings 留全局高级覆盖 |
-| | `permissionApprovalMode` | 删除，§6 两级模型替代 |
-| | `webSearchEnabled` | 删除 —— 默认放开，模型自行决定是否搜索（"不限制模型"）|
-| | `autoMemoryEnabled`（会话级）| 会话级删除；全局 Settings 开关默认关闭，显式开启后由 main 端运行配置控制 |
-| | `workspaceSandboxEnabled` | 默认开（有 checkpoint 兜底就该开）；异常时 Settings 关 |
-| | `browserControlMode` | 降为 browser Stage 工具条上的伴生控件状态，不进会话参数 |
-| **保留：会话临时态（ActionRow）** | `planMode`、`goalMode` | 高频、用户主动、影响当轮编排 |
-| **保留：会话设置（抽屉，低频）** | `promptFeatures`（插件）、`orchestratorMode`（实验，Settings 开实验后可见）、模型选择（提到 ActionRow）| 一次设置管一个会话 |
+| 处置                              | 参数                                                                                                    | 去向                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **删除（自动/派生/默认开）**      | `pureChatMode`                                                                                          | = `space==='system'` 派生                                                                              |
+|                                   | `runProfile`（会话级）                                                                                  | 恒为 auto（按模型窗口自动选，机制已有 `DefaultRunProfileSelectionId='auto'`）；Settings 留全局高级覆盖 |
+|                                   | `permissionApprovalMode`                                                                                | 删除，§6 两级模型替代                                                                                  |
+|                                   | `webSearchEnabled`                                                                                      | 删除 —— 默认放开，模型自行决定是否搜索（"不限制模型"）                                                 |
+|                                   | `autoMemoryEnabled`（会话级）                                                                           | 会话级删除；全局 Settings 开关默认关闭，显式开启后由 main 端运行配置控制                               |
+|                                   | `workspaceSandboxEnabled`                                                                               | 默认开（有 checkpoint 兜底就该开）；异常时 Settings 关                                                 |
+|                                   | `browserControlMode`                                                                                    | 降为 browser Stage 工具条上的伴生控件状态，不进会话参数                                                |
+| **保留：会话临时态（ActionRow）** | `planMode`、`goalMode`                                                                                  | 高频、用户主动、影响当轮编排                                                                           |
+| **保留：会话设置（抽屉，低频）**  | `promptFeatures`（插件）、`orchestratorMode`（实验，Settings 开实验后可见）、模型选择（提到 ActionRow） | 一次设置管一个会话                                                                                     |
 
 **后端适配清单**：
+
 1. `CodingSession` / session context 字段按上表删减；被删参数的提示词分支、IPC 通道、持久化字段同步移除（兼容期：读到旧字段忽略并迁移）。
 2. 提示词/能力选择统一以 `space` + 全局 config 为输入 —— 控制层入参从十几个布尔收敛为 `{ space, planMode, goalMode, promptFeatures }`。
 3. 工具层联动：web/memory 类别默认随空间常驻策略放开（工具层 v3 已支持）；`switch_run_profile` 工具从常驻面移除（runProfile 自动化后模型无需自调）。
@@ -159,50 +161,52 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 ## 8. 实施模块（依赖序，做完统一验证）
 
-| 模块 | 内容 | 关键交付 |
-|---|---|---|
-| M0 | SessionSpace 状态机（前后端单一字段 + switchSpace 合并授权）| `useSessionSpace`；旧布尔只读兼容 |
-| M1 | Stage/Rail 骨架 + SpaceSwitcher + 转场泛化 | browser 基线截图不变；system=全宽聊天 |
-| M2 | WorkbenchEmbeddedKernel 抽取 + WorkspaceStage 三件套 | 嵌入 contract；文件树/文件区/变更视图可用 |
-| M3 | 顶栏收敛 + StageChrome 插槽 + 伴生控件迁移 | App.tsx 零业务拼装 |
-| M4 | Composer 三件套拆分 + 差异化芯片 + 会话设置抽屉 | + 菜单 13→3；输入区零功能件 |
-| M5 | 历史控制分级（分支树限 system；rewind 原子动作）| `rewindSession` IPC；workspace 回退含 checkpoint |
-| M6 | 权限两级化 + 会话参数瘦身（§6/§7 后端清单）| 参数包收敛；确认卡单通道 |
-| M7 | 旧链路删除：PureChatToggle、WorkspaceSessionControl 三件、TopBar 分支控件、permissionApprovalMode、webSearch/autoMemory 会话开关、full access dialog、composer 旧槽位 | 删除清单逐项勾销 |
-| M8 | **统一验证** | 见下 |
+| 模块 | 内容                                                                                                                                                                  | 关键交付                                         |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| M0   | SessionSpace 状态机（前后端单一字段 + switchSpace 合并授权）                                                                                                          | `useSessionSpace`；旧布尔只读兼容                |
+| M1   | Stage/Rail 骨架 + SpaceSwitcher + 转场泛化                                                                                                                            | browser 基线截图不变；system=全宽聊天            |
+| M2   | WorkbenchEmbeddedKernel 抽取 + WorkspaceStage 三件套                                                                                                                  | 嵌入 contract；文件树/文件区/变更视图可用        |
+| M3   | 顶栏收敛 + StageChrome 插槽 + 伴生控件迁移                                                                                                                            | App.tsx 零业务拼装                               |
+| M4   | Composer 三件套拆分 + 差异化芯片 + 会话设置抽屉                                                                                                                       | + 菜单 13→3；输入区零功能件                      |
+| M5   | 历史控制分级（分支树限 system；rewind 原子动作）                                                                                                                      | `rewindSession` IPC；workspace 回退含 checkpoint |
+| M6   | 权限两级化 + 会话参数瘦身（§6/§7 后端清单）                                                                                                                           | 参数包收敛；确认卡单通道                         |
+| M7   | 旧链路删除：PureChatToggle、WorkspaceSessionControl 三件、TopBar 分支控件、permissionApprovalMode、webSearch/autoMemory 会话开关、full access dialog、composer 旧槽位 | 删除清单逐项勾销                                 |
+| M8   | **统一验证**                                                                                                                                                          | 见下                                             |
 
 **M8 统一验证**：
+
 1. 静态：`bun run check`；断言测试 —— + 菜单槽位 ≤3、顶栏元素 ≤5、App.tsx 无 chat 业务 import、session 参数类型字段数防回潮。
 2. 场景回归（真实会话）：
-   | # | 场景 | 验证点 |
-   |---|---|---|
-   | 1 | 三空间循环切换（含运行中锁定）| 转场一致、会话流保留、切换即授权（无二次卡）|
-   | 2 | workspace：模型改码 → 文件区联动高亮 → 变更视图回滚单文件 | 三件套数据正确，回滚生效 |
-   | 3 | workspace：rewind 到第 N 轮 | 对话与文件同步回退（checkpoint）|
-   | 4 | system：分支树建/切/删 | 仅 system 可见；workspace/browser 仅回退下拉 |
-   | 5 | 全默认会话发消息 | FunctionBar 隐藏、零芯片、零确认卡（只读+区内写）|
-   | 6 | 危险命令 + 工作区外写 | 各一张确认卡，同类二次不再问 |
-   | 7 | browser 基线 | 与重构前一致（范本不退化）|
-   | 8 | 插件/实验路径 | 仅抽屉可达；实验项随 Settings 总开关显隐 |
+   | #   | 场景                                                      | 验证点                                            |
+   | --- | --------------------------------------------------------- | ------------------------------------------------- |
+   | 1   | 三空间循环切换（含运行中锁定）                            | 转场一致、会话流保留、切换即授权（无二次卡）      |
+   | 2   | workspace：模型改码 → 文件区联动高亮 → 变更视图回滚单文件 | 三件套数据正确，回滚生效                          |
+   | 3   | workspace：rewind 到第 N 轮                               | 对话与文件同步回退（checkpoint）                  |
+   | 4   | system：分支树建/切/删                                    | 仅 system 可见；workspace/browser 仅回退下拉      |
+   | 5   | 全默认会话发消息                                          | FunctionBar 隐藏、零芯片、零确认卡（只读+区内写） |
+   | 6   | 危险命令 + 工作区外写                                     | 各一张确认卡，同类二次不再问                      |
+   | 7   | browser 基线                                              | 与重构前一致（范本不退化）                        |
+   | 8   | 插件/实验路径                                             | 仅抽屉可达；实验项随 Settings 总开关显隐          |
 3. 数据观测一周：`confirm_cards_per_session` 不升、`turns_per_completed_task` 不升、`space_switches_per_session` 正常分布。
 
 ## 9. 数字目标
 
-| 指标 | 现状 | 目标 |
-|---|---|---|
-| 会话参数（用户可调）| 12+ | 4（space/model/plan/goal）+ 抽屉低频 2 组 |
-| 审批概念 | 5 套面 + 模式选择 | 2 级风险 + 1 个全局三档确认策略 |
-| Composer「+」槽位 | 13 | 3 |
-| 输入框承载功能件 | 菜单+芯片+开关混杂 | 0（功能全部外置 FunctionBar/抽屉）|
-| 顶栏元素 | 条件拼装 5+ 处 | 固定 5 个轻量件 |
-| 分支树作用域 | 全局 | 仅 system 空间 |
-| 空间切换入口 | 4 组件 + 1 开关 | 1（SpaceSwitcher，切换即授权）|
+| 指标                 | 现状               | 目标                                      |
+| -------------------- | ------------------ | ----------------------------------------- |
+| 会话参数（用户可调） | 12+                | 4（space/model/plan/goal）+ 抽屉低频 2 组 |
+| 审批概念             | 5 套面 + 模式选择  | 2 级风险 + 1 个全局三档确认策略           |
+| Composer「+」槽位    | 13                 | 3                                         |
+| 输入框承载功能件     | 菜单+芯片+开关混杂 | 0（功能全部外置 FunctionBar/抽屉）        |
+| 顶栏元素             | 条件拼装 5+ 处     | 固定 5 个轻量件                           |
+| 分支树作用域         | 全局               | 仅 system 空间                            |
+| 空间切换入口         | 4 组件 + 1 开关    | 1（SpaceSwitcher，切换即授权）            |
 
 ## 10. 不动清单与风险
 
 **不动**：`hooks/chat` 模型层（换挂载点不重写）；browser 空间内核；会话流渲染与消息协议；workbench 独立页（共享内核、互不感知）；Settings 信息架构。
 
 **风险**：
+
 1. workbench 内核抽取与其活跃开发冲突 → M2 先立嵌入 contract，workbench 侧只认 contract；
 2. 权限放开的安全边界 → 危险判定沿用 `analyzeCommandExecution`；默认 `standard-open` 保持危险/外发确认，`never-ask` 作为显式完全放开策略，`ask-every-time` 作为手动确认策略；上线观测 `confirm_cards_per_session` 与误放行报告；
 3. 参数删除的隐性读点 → 兼容期派生 + arch-guard 禁新增读点（与工具层同一打法）；
@@ -213,7 +217,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 - **M0 基础字段已落地**：`ChatSendRequest`、`AgentConfig`、renderer `ChatSession` / `StoredChatSession` 已接入 `space: system | project | browser`；旧 `pureChatMode` 仅作为无 `space` 旧数据的迁移输入，显式 `space` 优先。
 - **§12.6 项目会话绑定第一层已落地**：renderer `ChatSession` / core `StoredChatSession` 已新增 `projectRef`，新会话默认为 `null`；旧磁盘会话 restore 时优先读取 `projectRef`，没有时按 legacy `workspaceSourceRoot` 回填。`bindActiveSessionProject` 只允许空绑定或同项目重入，已有不同 `projectRef` 的会话不会被改绑；`openProjectSession` 会优先跳到同 kind 的最近项目会话，否则创建一个绑定该项目的新会话，并把该会话 workspace 快照写成对应 active root。
 - **M6 参数 resolver 已落地**：`resolveChatSendRequestOptions` 将控制层入参收敛到 `space / goalMode / promptFeatures / auto runProfile`；旧 `permissionApprovalMode`、`webSearchEnabled=false`、`workspaceSandboxEnabled=false`、`autoMemoryEnabled=false`、会话级 `runProfile` 不再能关闭默认能力或覆盖 auto，也不再向执行配置透传。
-- **M6 权限语义已切到两级风险模型**：`ToolContext` 不再读取 `SessionPermissionApprovalMode` 来决定确认行为；显式 `approvalRisk: 'low'` 自动放行，未分类/高风险/`requireManualApproval` 均走现有确认卡通道。会话内跨项目 root 切换入口已从 UI/model 面退役；`WorkspaceAuthorization` 仍作为既有 mutation/cwd 兼容层复用已授权根，后续可继续收缩为绑定项目内的首次授权确认。sandbox execution root 也被视为当前 mutation workspace；危险命令仍由 `analyzeCommandExecution` 以 `approvalRisk: 'high'` 进入确认，长驻但非危险命令按低风险确认。`SubAgentDispatcher` 只做一次可写子智能体 upfront 人工确认，之后子 Agent 常规 low-risk 操作自动放行，高风险操作继续冒泡给父线程。
+- **M6 权限语义已切到两级风险模型**：`ToolContext` 不再读取 `SessionPermissionApprovalMode` 来决定确认行为；显式 `approvalRisk: 'low'` 自动放行，未分类/高风险/`requireManualApproval` 均走现有确认卡通道。Agent 的 root 增删与切换入口已退役；Desktop 产品层 `DesktopWorkspaceAuthorization` 只复用当前会话已绑定的 active/execution root，不提供切换能力。sandbox execution root 也被视为当前 mutation workspace；危险命令仍由 `analyzeCommandExecution` 以 `approvalRisk: 'high'` 进入确认，长驻但非危险命令按低风险确认。`SubAgentDispatcher` 只做一次可写子智能体 upfront 人工确认，之后子 Agent 常规 low-risk 操作自动放行，高风险操作继续冒泡给父线程。
 - **M6.1 同类风险记住已形成显式 scope 契约**：`ToolConfirmationDecisionOptions` 新增 `riskScope` / `rememberRiskScope`，`ToolCodingSessionApi` 与 `CodingSessionTracker` 提供 `confirmedRiskScopes` 会话级读写；非 manual 的高风险确认在用户批准后按 scope 记住，后续同 scope 自动放行，`requireManualApproval` 不复用该记忆。危险系统命令、workspace 命令、系统安装建议与 workspace approval provider 已传入稳定 scope。
 - **M6 确认卡遥测已落地**：`ToolContext` 只在真实展示确认卡时递增会话计数，低风险自动放行不计数；`CodingSessionTracker` 将该值并入 `ToolLayerTelemetryMetrics.confirmCardsPerSession`，对应方案里的 `confirm_cards_per_session` 观测指标。
 - **M7 权限旧链路已删除第一批**：`SessionPermissionApprovalMode` / `DefaultSessionPermissionApprovalMode` 已从 core 公共类型、typed asserts、`ChatSendRequest`、`AgentConfig`、renderer `ChatSession` 与 disk session 解析输出中删除；旧磁盘字段只在 restore/serialize 边界被显式丢弃。Composer 加号菜单、active chips、full-access dialog、permission submenu、ChatInput execution control、AgentSurface/DevWorkbench 透传、renderer send payload 和 runtime setter 已清零。
@@ -240,24 +244,24 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 ### 12.2 已确认落地
 
-| 模块 | 核查证据 |
-|---|---|
-| M0 space 字段 | `ChatSendRequest.space`、`AgentConfig.space`、renderer session/storage 均接入；`pureChatMode` 只保留旧数据迁移/兼容读取，不再作为 Composer/发送控制字段。 |
-| M1 SpaceSwitcher | `ChatSpaceSwitcher` + `chatSpaceSwitcherModel` 已替代旧 workspace session 顶栏控件，system/project/browser 三段式切换复用 root/site 管理 API。 |
-| M2 WorkspaceStage | `WorkbenchEmbeddedKernel` 抽出并被 standalone IDE 与 Stage 共享；Stage 文件树、CodeMirror 文件区、session changes、git commit 工具条与“打开完整 IDE”逃生门已落地；会话流文件引用/变更卡片可打开 Stage 文件。 |
-| M3 壳层收敛 | App shell 不再直接拼 git/browser/debug/chat 业务控件，统一挂 `ChatTopBarControls`；git commit 与 browser 伴生控件已迁入各自 Stage 工具条。 |
-| M4 Composer 拆分 | `ChatInputFunctionBar` / `ChatInputCore` / `ChatInputActionRow` 实挂；`+` 主槽位收敛为 quick prompts / attachments / skills；plan/goal 在 ActionRow 显式可达。 |
-| M5 历史控制分级 | `resolveHistoryControlCapabilities` 按 `space` 解析能力；system 保留分支树，project/browser 只走 checkpoint/timeline；`canMutateSessionBranches` 禁止 workspace/browser 分支增删改；消息级 `rewindToMessage` 通过 `rewindSessionBeforeMessage` 截断对话，并在 project 空间优先 restore workspace checkpoint。 |
-| M6 权限两级化 | `ToolContext` 不再读取旧 `SessionPermissionApprovalMode`；显式 `approvalRisk: 'low'` 自动放行，未分类/high/manual 走确认卡；UI/model 面的会话内跨项目 root 切换已退役，`workspace_roots` 只读列出 roots；`WorkspaceAuthorization.prepareWorkspaceSwitch` 暂作为 mutation/cwd 兼容层保留；危险命令由 `analyzeCommandExecution` 标 high-risk 后进入确认；`riskScope` / `confirmedRiskScopes` 已提供本会话同类记住，manual 确认不复用记忆。 |
-| M6 参数瘦身 | renderer 发送路径不再携带 permission/webSearch/autoMemory/workspaceSandbox/runProfile；`resolveChatSendRequestOptions` 忽略旧字段并派生 `space`、默认 auto runProfile。autoMemory 默认关闭并由 Settings 显式开启后进入后端运行配置；`AgentConfig` 中仍存在的同名字段是 resolver 后端运行配置，不是用户可调会话参数。 |
-| M6 遥测 | `recordConfirmationCard` 只在真实确认卡展示时计数，进入 `ToolLayerTelemetryMetrics.confirmCardsPerSession`。 |
-| M7 旧链路删除 | `SessionPermissionApprovalMode`、full access dialog、Composer permission slot、webSearch 会话开关、autoMemory/workspaceSandbox/runProfile Composer/session 控制、PureChatToggle 已清理并有防回潮测试。 |
+| 模块              | 核查证据                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 space 字段     | `ChatSendRequest.space`、`AgentConfig.space`、renderer session/storage 均接入；`pureChatMode` 只保留旧数据迁移/兼容读取，不再作为 Composer/发送控制字段。                                                                                                                                                                                                                                                         |
+| M1 SpaceSwitcher  | `ChatSpaceSwitcher` + `chatSpaceSwitcherModel` 已替代旧 workspace session 顶栏控件，system/project/browser 三段式切换复用 root/site 管理 API。                                                                                                                                                                                                                                                                    |
+| M2 WorkspaceStage | `WorkbenchEmbeddedKernel` 抽出并被 standalone IDE 与 Stage 共享；Stage 文件树、CodeMirror 文件区、session changes、git commit 工具条与“打开完整 IDE”逃生门已落地；会话流文件引用/变更卡片可打开 Stage 文件。                                                                                                                                                                                                      |
+| M3 壳层收敛       | App shell 不再直接拼 git/browser/debug/chat 业务控件，统一挂 `ChatTopBarControls`；git commit 与 browser 伴生控件已迁入各自 Stage 工具条。                                                                                                                                                                                                                                                                        |
+| M4 Composer 拆分  | `ChatInputFunctionBar` / `ChatInputCore` / `ChatInputActionRow` 实挂；`+` 主槽位收敛为 quick prompts / attachments / skills；plan/goal 在 ActionRow 显式可达。                                                                                                                                                                                                                                                    |
+| M5 历史控制分级   | `resolveHistoryControlCapabilities` 按 `space` 解析能力；system 保留分支树，project/browser 只走 checkpoint/timeline；`canMutateSessionBranches` 禁止 workspace/browser 分支增删改；消息级 `rewindToMessage` 通过 `rewindSessionBeforeMessage` 截断对话，并在 project 空间优先 restore workspace checkpoint。                                                                                                     |
+| M6 权限两级化     | `ToolContext` 不再读取旧 `SessionPermissionApprovalMode`；显式 `approvalRisk: 'low'` 自动放行，未分类/high/manual 走确认卡；root 管理由 Desktop UI/session binding 持有，Agent 不再拥有 roots 管理或切换工具；Desktop 产品授权器只允许当前 active/execution root；危险命令由 `analyzeCommandExecution` 标 high-risk 后进入确认；`riskScope` / `confirmedRiskScopes` 已提供本会话同类记住，manual 确认不复用记忆。 |
+| M6 参数瘦身       | renderer 发送路径不再携带 permission/webSearch/autoMemory/workspaceSandbox/runProfile；`resolveChatSendRequestOptions` 忽略旧字段并派生 `space`、默认 auto runProfile。autoMemory 默认关闭并由 Settings 显式开启后进入后端运行配置；`AgentConfig` 中仍存在的同名字段是 resolver 后端运行配置，不是用户可调会话参数。                                                                                              |
+| M6 遥测           | `recordConfirmationCard` 只在真实确认卡展示时计数，进入 `ToolLayerTelemetryMetrics.confirmCardsPerSession`。                                                                                                                                                                                                                                                                                                      |
+| M7 旧链路删除     | `SessionPermissionApprovalMode`、full access dialog、Composer permission slot、webSearch 会话开关、autoMemory/workspaceSandbox/runProfile Composer/session 控制、PureChatToggle 已清理并有防回潮测试。                                                                                                                                                                                                            |
 
 ### 12.3 本轮收尾状态 / 仍需明确偏差
 
 1. **同类风险记住已补齐**：确认 API 使用显式 `riskScope` / `rememberRiskScope`，会话用 `confirmedRiskScopes` 存储；危险命令与 workspace approval provider 已接入稳定 scope，并有测试覆盖“同 scope 二次自动放行”和“manual 不被记忆绕过”。
 2. **顶栏入口已收口到目标 5 件套**：`ChatTopBarControls` 承载 SpaceSwitcher、history、上下文用量微型入口和 `DotsThree` overflow；overflow 已承接 Settings 权限页入口与 debug 开关。历史入口视觉仍复用旧 branch control 的内部实现，这是 UI polish，不再阻塞控制面收敛。
-3. **项目绑定第一层已补齐**：`projectRef` 已进入会话持久化与 legacy root 回填；SpaceSwitcher 的 project root 菜单变为绑定/会话导航，不再直接切当前会话 root；`workspace_roots` schema、说明和结果副作用已改为只读 list。
+3. **项目绑定第一层已补齐**：`projectRef` 已进入会话持久化与 legacy root 回填；SpaceSwitcher 的 project root 菜单变为绑定/会话导航，不再直接切当前会话 root；模型侧 roots 管理工具已删除。
 4. **会话设置抽屉决策已明确**：低频项当前不另建 session sheet，按“默认自动 + 全局 Settings 逃生门”处理；顶栏 overflow 指向 Settings 权限页，后续如需 session sheet 应作为新产品需求，而不是本轮未完成项。
 5. **`browserControlMode` Composer 残留已清理**：Composer features、FunctionBar chip、draft/queue/submission 和 renderer send request 不再携带该字段；browser 元素选择继续作为空间伴生态随当轮提交。
 6. **命名债已清理**：`ChatBrowserWindowSurface` 已改名为 `ChatBrowserStageSurface`，并同步 ChatPage、DevWorkbench、feature export、结构测试与 renderer 架构文档。
@@ -283,6 +287,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 ### 12.2 历史层 —— 切换触发定向压缩（核心新增，积木全现成）
 
 `switchSpace` 增加钩子：对**离开空间**的历史做一次 space-scoped compaction ——
+
 - 筛选谓词：按工具类别归属空间（browser_* 结果属 browser，ws_*/文件读写属 workspace，系统原语属 system）；
 - 处理：大体积 tool results（页面快照、文件全文、命令输出）压成结构化摘要，原文落 `ContextEvidenceLedger`，模型可经 `recall_context` 回取（机制现成）；
 - 实现：复用 `enforceConversationScopedToolResultBudget`（microCompaction.ts:133）加空间谓词 + switchSpace 触发器；
@@ -294,11 +299,11 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 ### 12.4 切换场景分流（"怎么处理切换"的核心）
 
-| 场景 | 策略 |
-|---|---|
-| 同会话空间升级/往返（system↔workspace↔browser）| 默认行为：保历史 + §12.2 定向压缩 |
-| **project root 之间切换** | **会话内多 root 切换（模型 A，2026-06-12 定向修正，见 §12.6）**：一个会话挂多个 root，用户手动切 activeRoot；切换时环境（工具面/Stage/提示词）按当前 root 重建 + 对离开 root 的大工具结果做 §12.2 定向压缩 + 注入 §12.3 切换简报。对话主线连续，工作环境与工具结果上下文独立。|
-| 改码途中要查文档/操作网页 | **不切换，派子代理**（browser 子代理已有，R7）。立为使用规则：切空间 = 换工作场所；借用能力 = dispatch_agent |
+| 场景                                            | 策略                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 同会话空间升级/往返（system↔workspace↔browser） | 默认行为：保历史 + §12.2 定向压缩                                                                                                                                                                                                                                              |
+| **project root 之间切换**                       | **会话内多 root 切换（模型 A，2026-06-12 定向修正，见 §12.6）**：一个会话挂多个 root，用户手动切 activeRoot；切换时环境（工具面/Stage/提示词）按当前 root 重建 + 对离开 root 的大工具结果做 §12.2 定向压缩 + 注入 §12.3 切换简报。对话主线连续，工作环境与工具结果上下文独立。 |
+| 改码途中要查文档/操作网页                       | **不切换，派子代理**（browser 子代理已有，R7）。立为使用规则：切空间 = 换工作场所；借用能力 = dispatch_agent                                                                                                                                                                   |
 
 ### 12.5 归属与后端清单
 
@@ -310,20 +315,23 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 > ⚠️ **本节曾写成"一个项目一个上下文（会话绑定单一项目，换项目=换会话）"，方向错误，已废止。** 该设计与产品方向（一个会话可在多个工作区间切换、上下文独立）直接冲突，并曾部分落地到代码。本节记录正确模型与从半执行状态的回退路径。
 
-**正确模型（A）**：一个会话可挂多个 workspace root，用户手动切 activeRoot。切换时**工作环境与工具结果上下文独立**（工具面/Stage/提示词按当前 root 重建；离开 root 的大工具结果按 §12.2 定向压缩），但**对话主线连续**（用户意图与模型结论永不压缩）。即"一个助手跟着你在多个项目间走动"，而非"每个项目各开一个会话"。
+> 以下“模型 A”是 2026-06-12 的历史讨论，已被当前不变量取代：成员会话绑定一个产品能力作用域，Agent 不得管理或切换 workspace root；跨项目通过用户打开的 Project 会话或绑定目标项目的子 Agent 完成。
+
+**历史模型（A，已废止）**：一个会话可挂多个 workspace root，用户手动切 activeRoot。切换时**工作环境与工具结果上下文独立**（工具面/Stage/提示词按当前 root 重建；离开 root 的大工具结果按 §12.2 定向压缩），但**对话主线连续**（用户意图与模型结论永不压缩）。即"一个助手跟着你在多个项目间走动"，而非"每个项目各开一个会话"。
 
 废止理由：硬绑定单一项目会砍掉"会话跨工作区"这一核心价值；而"上下文独立"的真实痛点是避免项目 A 的代码上下文污染 B（由 §12.2 解决），不是清空对话记忆。
 
 **当前代码半执行状态甄别（2026-06-12 核实）** —— 错误方向已部分落地，需按下表回退：
 
-| 已落地的改动 | 处置 | 说明 |
-|---|---|---|
-| `workspace_roots` 工具改只读 `action=list`，移除 add/remove/switch | **保留** | 模型 A 下模型本就不该自己换项目（污染源）；只读 + 用户手动切，正合模型 A |
-| SpaceSwitcher 跨项目 → `openProjectSession` 跳转/新建会话（`navigationKind`/`targetSessionId`，App.tsx / chatSpaceSwitcherModel / useChatSessionActions）| **撤销** | 这是挡住"会话内切换"的主障碍；改回"会话内切 activeRoot（带环境重建 + 定向压缩 + 简报）" |
-| `projectRef` 进 session 类型 + 回填 | **改语义** | 从"不可变单一绑定"改为"当前 active project（可变，跟随 activeRoot）"；多 root 列表仍由 `WorkspaceSessionState.roots` 持有 |
-| 后端 `setActiveWorkspaceRoot`（17→6 处，核心健在）、`prepareWorkspaceSwitch`、`restoreProjectWorkspaceToolMode` | **保留** | 模型 A 需要的会话内切换基础设施，**不退役**（上一版"后端大幅简化"建议一并作废）|
+| 已落地的改动                                                                                                                                              | 处置       | 说明                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `workspace_roots` 工具改只读 `action=list`，移除 add/remove/switch                                                                                        | **保留**   | 模型 A 下模型本就不该自己换项目（污染源）；只读 + 用户手动切，正合模型 A                                                  |
+| SpaceSwitcher 跨项目 → `openProjectSession` 跳转/新建会话（`navigationKind`/`targetSessionId`，App.tsx / chatSpaceSwitcherModel / useChatSessionActions） | **撤销**   | 这是挡住"会话内切换"的主障碍；改回"会话内切 activeRoot（带环境重建 + 定向压缩 + 简报）"                                   |
+| `projectRef` 进 session 类型 + 回填                                                                                                                       | **改语义** | 从"不可变单一绑定"改为"当前 active project（可变，跟随 activeRoot）"；多 root 列表仍由 `WorkspaceSessionState.roots` 持有 |
+| 后端 `setActiveWorkspaceRoot`（17→6 处，核心健在）、`prepareWorkspaceSwitch`、`restoreProjectWorkspaceToolMode`                                           | **保留**   | 模型 A 需要的会话内切换基础设施，**不退役**（上一版"后端大幅简化"建议一并作废）                                           |
 
 **回到模型 A 的后端 backlog**：
+
 1. **撤销 SpaceSwitcher 跨项目跳转** → 改回调 `setActiveWorkspaceRoot`（会话内切，前端为主，后端入口已在）。
 2. **环境重建钩子（§12.1）**：`SystemTools.ts` setActiveWorkspaceRoot 钩子已存在（现挂工具模式恢复），补齐提示词/Stage 的 root 重建。大部分随 activeRoot 已生效，验证为主。
 3. **定向压缩（§12.2）—— 唯一缺前提**：工具结果消息当前**不记录 root 归属**（microCompaction 无 root 字段）。需先在工具结果上锚定执行时的 root，再让 `enforceConversationScopedToolResultBudget` 加 root 谓词、由切换钩子触发。这是模型 A 最核心的后端新工作。

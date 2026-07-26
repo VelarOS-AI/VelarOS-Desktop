@@ -1,19 +1,18 @@
 import { useCallback } from 'react'
-import { isArray, isBoolean,isNumber, isPresent, isUndefined } from '@velaros-ai/core'
-import { getDefaultProviderRuntimeConfig } from '@velaros-ai/core/constants/chat'
+import { isArray, isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
 import { resolveRunProfileSelectionId } from '@velaros-ai/core/constants/typedFieldAsserts'
 import type { Result } from '@velaros-ai/core/result'
+import type { ThinkingDepth } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
+
 import type {
-  AgentProviderRuntimeConfig,
-  AuxiliaryModelConfig,
   AuxiliaryModelTaskId,
   ContextSummarizerConfig,
   KnowledgeEmbeddingConfig,
-  OpenRouterRoutingConfig,
   SystemAdvancedRuntimeConfig,
   SystemBrowserConfig,
   SystemConfig,
-  SystemDefaultEditorId,
   SystemGitConfig,
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
@@ -22,9 +21,10 @@ import type {
   TeamModelMatrix,
   TeamWorkerModelConfig,
   TeamWorkerType,
-  ThinkingDepth,
-} from '@velaros-ai/core/types'
+} from '@velaros/ipc'
+import type { AuxiliaryModelConfig } from '@velaros/ipc'
 
+import { getDesktopDefaultProviderRuntimeConfig } from '@shared/model/DesktopModelCatalog'
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
 
@@ -246,7 +246,8 @@ export function useSystemConfigActions({
           (item) => item.provider === provider
         )
         const nextProviderConfig: AgentProviderRuntimeConfig = {
-          ...(existingConfig ?? getDefaultProviderRuntimeConfig(provider)),
+          ...(existingConfig ??
+            getDesktopDefaultProviderRuntimeConfig(provider, current.providerRuntimeConfigs)),
           ...patch,
           provider,
         }
@@ -337,7 +338,8 @@ export function useSystemConfigActions({
               systemNotificationsPermissionStatus === 'granted',
             systemNotificationsPermissionStatus,
             permissionConfirmationMode:
-              patch.permissionConfirmationMode ?? current.advancedRuntime.permissionConfirmationMode,
+              patch.permissionConfirmationMode ??
+              current.advancedRuntime.permissionConfirmationMode,
           },
         }
       }),

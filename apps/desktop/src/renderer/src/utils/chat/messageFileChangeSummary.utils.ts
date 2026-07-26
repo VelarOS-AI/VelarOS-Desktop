@@ -1,15 +1,171 @@
-import type {
-  SystemFileChangePreviewResult,
-  WorkspaceCheckpointFileDiff,
-} from '@velaros-ai/core/types'
-export {
-  buildInlineWriteFileChangePreview,
-  extractMessageFileChangeDescriptors,
-  type MessageFileChangeDescriptor,
-} from '@velaros-ai/core/utils/messageFileChanges'
-
+import { isRecord } from '@utils'
 import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/conversation-ui'
-import { isEmpty,isFalse, isUndefined, toNullable } from '@velaros-ai/core'
+import { isEmpty, isFalse, isUndefined, toNullable } from '@velaros-ai/core'
+import type { ToolCallBlock } from '@velaros-ai/core/types'
+
+import type { SystemFileChangePreviewResult } from '@velaros/ipc'
+import type { WorkspaceCheckpointFileDiff } from '@velaros/ipc'
+
+import type { ChatMessage } from '@hooks/chat'
+
+export interface MessageFileChangeDescriptor {
+  changeId: string
+  path: string
+  created: boolean
+  toolCallId: string
+  preview?: SystemFileChangePreviewResult
+}
+
+function readChangeDescriptor(
+  value: unknown,
+  toolCallId: string
+): Nullable<MessageFileChangeDescriptor> {
+  if (!isRecord(value)) return null
+  const source = isRecord(value.change) ? value.change : value
+  if (
+    typeof source.changeId !== 'string' ||
+    typeof source.path !== 'string' ||
+    typeof source.created !== 'boolean'
+  )
+    return null
+
+  return {
+    changeId: source.changeId,
+    path: source.path,
+    created: source.created,
+    toolCallId,
+  }
+}
+
+function readFirstStringValue(...values: unknown[]): Nullable<string> {
+  return (
+    values.find((value): value is string => typeof value === 'string' && !!value.trim()) ?? null
+  )
+}
+
+export function buildInlineWriteFileChangePreview(
+  block: ToolCallBlock
+): Nullable<SystemFileChangePreviewResult> {
+  if (block.toolName !== 'write' || !isRecord(block.result) || block.result.changed === false)
+    return null
+
+  const path = readFirstStringValue(block.result.path, block.args.path)
+  const content = block.args.content
+  if (!path || typeof content !== 'string') return null
+
+  const created = block.result.created === true
+  const beforeContent = created
+    ? ''
+    : typeof block.result.beforeContent === 'string'
+      ? block.result.beforeContent
+      : null
+  if (beforeContent === null) return null
+
+  return {
+    changeId: `inline:${block.toolCallId}:${path}`,
+    path,
+    created,
+    rolledBack: false,
+    revertAvailable: false,
+    beforeContent,
+    afterContent: content,
+  }
+}
+
+function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescriptor[] {
+  if (!isRecord(block.result)) return []
+
+  const result = block.result
+  const descriptors: MessageFileChangeDescriptor[] = []
+  const newRevisions = isRecord(result.newRevisions) ? result.newRevisions : null
+  const oldRevisions = isRecord(result.oldRevisions) ? result.oldRevisions : null
+  const isCreatedPath = (path: string): boolean =>
+    newRevisions?.[path] !== 'deleted' && oldRevisions !== null && oldRevisions[path] == null
+
+  if (Array.isArray(result.transactions) && newRevisions) {
+    for (const entry of result.transactions) {
+      if (!isRecord(entry) || typeof entry.transactionId !== 'string') continue
+      if (!Array.isArray(entry.changedFiles)) continue
+      for (const path of entry.changedFiles) {
+        if (typeof path !== 'string') continue
+        descriptors.push({
+          changeId: entry.transactionId,
+          path,
+          created: isCreatedPath(path),
+          toolCallId: block.toolCallId,
+        })
+      }
+    }
+    if (!isEmpty(descriptors)) return descriptors
+  }
+
+  const transactionId =
+    typeof result.transactionId === 'string'
+      ? result.transactionId
+      : Array.isArray(result.transactionIds)
+        ? result.transactionIds.find(
+            (entry): entry is string => typeof entry === 'string' && !!entry.trim()
+          )
+        : undefined
+  if (transactionId && Array.isArray(result.changedFiles) && newRevisions) {
+    for (const path of result.changedFiles) {
+      if (typeof path !== 'string') continue
+      descriptors.push({
+        changeId: transactionId,
+        path,
+        created: isCreatedPath(path),
+        toolCallId: block.toolCallId,
+      })
+    }
+    if (!isEmpty(descriptors)) return descriptors
+  }
+
+  if (Array.isArray(result.fileChanges)) {
+    for (const item of result.fileChanges) {
+      const descriptor = readChangeDescriptor(item, block.toolCallId)
+      if (descriptor) descriptors.push(descriptor)
+    }
+    if (!isEmpty(descriptors)) return descriptors
+  }
+
+  const inlineWritePreview = buildInlineWriteFileChangePreview(block)
+  if (inlineWritePreview)
+    return [
+      {
+        changeId: inlineWritePreview.changeId,
+        path: inlineWritePreview.path,
+        created: inlineWritePreview.created,
+        toolCallId: block.toolCallId,
+        preview: inlineWritePreview,
+      },
+    ]
+
+  const primaryDescriptor = readChangeDescriptor(result, block.toolCallId)
+  if (primaryDescriptor) descriptors.push(primaryDescriptor)
+
+  if (Array.isArray(result.files)) {
+    for (const file of result.files) {
+      const descriptor = readChangeDescriptor(file, block.toolCallId)
+      if (descriptor) descriptors.push(descriptor)
+    }
+  }
+
+  return descriptors
+}
+
+export function extractMessageFileChangeDescriptors(
+  message: Pick<ChatMessage, 'blocks'>
+): MessageFileChangeDescriptor[] {
+  const descriptors = new Map<string, MessageFileChangeDescriptor>()
+  for (const block of message.blocks) {
+    if (block.type !== 'tool-call') continue
+    for (const descriptor of readFileChangeDescriptors(block)) {
+      const key = `${descriptor.changeId}\0${descriptor.path}`
+      if (!descriptors.has(key)) descriptors.set(key, descriptor)
+    }
+  }
+  return [...descriptors.values()]
+}
 
 export interface MessageFileChangeSummaryEntry {
   key: string
@@ -198,7 +354,8 @@ function buildFileDiffSummaryFromUnifiedPatch(
     binary: boolean
   }
 ): FileDiffSummary {
-  if (options.binary) return {
+  if (options.binary)
+    return {
       added: options.additions,
       removed: options.deletions,
       rows: [

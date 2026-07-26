@@ -1,13 +1,10 @@
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  AppLocale,
-  SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitSummary,
-  SystemWorkspaceGitSwitchBranchResult,
-  WorkspaceGitCommitResult,
-  WorkspaceGitRestoreResult,
-  WorkspaceRootEntry,
-} from '@velaros-ai/core/types'
+  AppLocale } from '@velaros-ai/core/types'
+import type {
+  WorkspaceGitCommitResult, WorkspaceGitRestoreResult, WorkspaceRootEntry, } from '@velaros-ai/workspace'
+
+import { type SystemWorkspaceGitCreateBranchResult, type SystemWorkspaceGitSummary, type SystemWorkspaceGitSwitchBranchResult } from '@velaros/ipc'
 
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 

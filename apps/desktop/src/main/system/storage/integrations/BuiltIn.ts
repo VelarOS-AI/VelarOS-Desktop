@@ -4,16 +4,17 @@ import { access } from 'node:fs/promises'
 
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemIntegrationDescriptor,
-  SystemOpenApplicationOptions,
-  SystemOpenApplicationResult,
-  SystemOpenPathOptions,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
-} from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import {
+  type SystemIntegrationDescriptor,
+  type SystemOpenApplicationOptions,
+  type SystemOpenApplicationResult,
+  type SystemOpenPathResult,
+  systemPlatformCompatibility as platformCompatibility,
+  type SystemRevealPathResult,
+} from '@velaros-ai/system-tools'
 import { shell } from 'electron'
+
+import type { SystemOpenPathOptions } from '@velaros/ipc'
 
 import {
   getSystemDefaultEditorDefinition,
@@ -47,7 +48,10 @@ class BuiltInIntegration implements SystemIntegration {
    *
    * editor 为 system 时走 Electron shell.openPath；否则使用配置里的编辑器命令/应用打开。
    */
-  public async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
+  public async openPath(
+    path: string,
+    options: SystemOpenPathOptions = {}
+  ): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
     const editor = options.editor ?? SystemDefaultEditorSystemId
 
@@ -81,7 +85,7 @@ class BuiltInIntegration implements SystemIntegration {
       path: resolvedPath,
       opened: true,
       editor: SystemDefaultEditorSystemId,
-      application: null,
+      application: undefined,
     }
   }
 
@@ -101,7 +105,9 @@ class BuiltInIntegration implements SystemIntegration {
     application: string,
     options: SystemOpenApplicationOptions = {}
   ): Promise<SystemOpenApplicationResult> {
-    const targetPath = optionalWhenLazy(options.targetPath, () => this.systemPaths.resolvePath(options.targetPath!))
+    const targetPath = optionalWhenLazy(options.targetPath, () =>
+      this.systemPaths.resolvePath(options.targetPath!)
+    )
     const args = options.args ?? []
     const commandSpec = platformCompatibility.getOpenApplicationCommandSpec(
       application,

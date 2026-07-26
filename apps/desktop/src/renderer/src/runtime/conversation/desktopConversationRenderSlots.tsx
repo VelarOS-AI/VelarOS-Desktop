@@ -23,6 +23,12 @@ import {
 } from '@hooks/chat/runtime/hooks/useChat/handoffSuggestion.pure'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 
+import {
+  restoreConversationBlockForProduct,
+  restoreConversationMessageForProduct,
+  restoreConversationWorkerThreadForProduct,
+} from './projectProductConversationForUi'
+
 const LazyWorkerThreadPanel = lazy(async () =>
   import('@components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
     default: module.WorkerThreadPanel,
@@ -45,7 +51,7 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   browserScreenshotGroup: ({ blocks, displayMode, sessionId }) => (
     <BrowserScreenshotGroup
       key="browser-screenshots"
-      blocks={blocks}
+      blocks={blocks.map(restoreConversationBlockForProduct)}
       displayMode={displayMode}
       sessionId={sessionId}
     />
@@ -53,8 +59,7 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel
-        // ConversationWorkerThread 投影镜像宿主 ChatWorkerThread（结构等价），bridge 回面板零丢失、无强转。
-        threads={threads}
+        threads={threads.map(restoreConversationWorkerThreadForProduct)}
         sessionId={sessionId}
         variant={variant}
         selectedThreadId={selectedThreadId}
@@ -170,7 +175,11 @@ export const desktopConversationRenderSlots: ConversationRenderSlots = {
   ),
   // 窄投影 runMarker 在装配点 cast 回宿主全型：运行时对象是完整 ChatMessageRunMarker（超型），
   // MessageFileChangeSummary 的 viewmodel 读全型 workspaceCheckpointDiff。
-  messageFileChangeSummary: ({ runMarker, ...rest }) => (
-    <MessageFileChangeSummary {...rest} runMarker={runMarker as Nullable<ChatMessageRunMarker>} />
+  messageFileChangeSummary: ({ runMarker, message, ...rest }) => (
+    <MessageFileChangeSummary
+      {...rest}
+      message={restoreConversationMessageForProduct(message)}
+      runMarker={runMarker as Nullable<ChatMessageRunMarker>}
+    />
   ),
 }

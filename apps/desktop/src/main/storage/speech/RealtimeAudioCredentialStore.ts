@@ -2,8 +2,9 @@ import { readFile, rm } from 'node:fs/promises'
 
 import { isBlank, isEmpty, isObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemDirectRealtimeAudioProviderId } from '@velaros-ai/core/types'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+
+import type { SystemDirectRealtimeAudioProviderId } from '@velaros/ipc'
 
 import { storagePathService } from '../core/PathService'
 import { electronSecureStorage, type SecureStorageAdapter } from '../core/SecureStorage'

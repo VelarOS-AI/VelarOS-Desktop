@@ -1,7 +1,6 @@
 import { isBlank, isEmpty } from '@velaros-ai/core'
-import { WorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
-import type { WorkspaceRootEntry } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace'
 
 function normalizePathForMatch(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)
@@ -60,10 +59,15 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
   const suffix = readCompactPathSuffix(path)
   const normalizedRoot = workspaceRoot?.trim()
 
-  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) return null
+  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot))
+    return null
 
-  const rootSegments = normalizePathForMatch(normalizedRoot).split('/').filter((value) => !!value)
-  const suffixSegments = normalizePathForMatch(suffix).split('/').filter((value) => !!value)
+  const rootSegments = normalizePathForMatch(normalizedRoot)
+    .split('/')
+    .filter((value) => !!value)
+  const suffixSegments = normalizePathForMatch(suffix)
+    .split('/')
+    .filter((value) => !!value)
   const maxOverlap = Math.min(rootSegments.length, suffixSegments.length)
 
   for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
@@ -102,7 +106,8 @@ export function resolveWorkspacePath(
     /^~[\\/]/.test(normalizedPath) ||
     looksLikeShellCommandText(normalizedPath) ||
     !normalizedRoot
-  ) return normalizedPath
+  )
+    return normalizedPath
 
   return platformCompatibility.joinPathText(
     normalizedRoot,
@@ -140,11 +145,14 @@ export function findWorkspaceRootForPath(
     !normalizedPath ||
     looksLikeShellCommandText(normalizedPath) ||
     !platformCompatibility.isAbsolutePathText(normalizedPath)
-  ) return null
+  )
+    return null
 
-  return getSortedWorkspaceRoots(workspaceRoots, source).find(
-    (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
-  ) ?? null
+  return (
+    getSortedWorkspaceRoots(workspaceRoots, source).find(
+      (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
+    ) ?? null
+  )
 }
 
 function getRelativePath(path: string, root: string): string {
@@ -247,7 +255,8 @@ export function formatWorkspacePathForDisplay(
     !normalizedPath ||
     looksLikeShellCommandText(normalizedPath) ||
     !platformCompatibility.isAbsolutePathText(normalizedPath)
-  ) return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
+  )
+    return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
 
   const projectRoot = findWorkspaceRootForPath(
     normalizedPath,

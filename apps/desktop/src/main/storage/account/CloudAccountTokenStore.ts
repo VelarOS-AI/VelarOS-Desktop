@@ -5,8 +5,9 @@ import { promisify } from 'node:util'
 
 import { isObject, isString,Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { CloudPasswordSession } from '@velaros-ai/core/types'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+
+import type { CloudPasswordSession } from '@velaros/ipc'
 
 import type { CloudOfflineRuntimeCache } from '../../account/CloudOfflineRuntime'
 import { storagePathService } from '../core/PathService'

@@ -1,9 +1,8 @@
-import { isBlank,isString } from '@velaros-ai/core'
+import { isBlank, isString } from '@velaros-ai/core'
 import type {
-  ExecutionEventRecord,
-  ExecutionRecord,
-  SystemNotificationRequest,
-} from '@velaros-ai/core/types'
+  ExecutionEventRecord, ExecutionRecord } from '@velaros-ai/core/types'
+
+import { type SystemNotificationRequest } from '@velaros/ipc'
 
 const DefaultCompletedExecutionNotificationTitle = 'Agent run completed'
 const DefaultAttentionExecutionNotificationTitle = 'Agent run needs attention'

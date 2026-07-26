@@ -6,7 +6,7 @@ import type {
   WorkspaceGitLineStats,
   WorkspaceGitLogEntry,
   WorkspaceGitStatusResult,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/workspace'
 
 // diff 默认只返回前 20k 字符，防止大型变更把响应撑得过长。
 const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000
@@ -25,7 +25,8 @@ class GitParser {
       .map((line) => line.trimEnd())
       .filter(Boolean)
 
-    if (isEmpty(lines)) return {
+    if (isEmpty(lines))
+      return {
         branch: null,
         upstream: null,
         ahead: 0,
@@ -232,7 +233,8 @@ class GitParser {
       status[0] === 'R' || status[0] === 'C' || status[1] === 'R' || status[1] === 'C'
     const renamePath = isRenameLike ? this.parseRenamePath(rawPath) : null
 
-    if (renamePath) return {
+    if (renamePath)
+      return {
         indexStatus: status[0] ?? ' ',
         workTreeStatus: status[1] ?? ' ',
         path: renamePath.path,

@@ -17,37 +17,6 @@ export interface ChatManualSmokeTestConfigEntry extends ChatManualTestPrompt {
 
 export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
   {
-    id: 'workspace-list',
-    scope: 'workspace',
-    title: '工作区列表',
-    description: '验证模型能读取当前可见工作区状态。',
-    useWhen:
-      '修改工作区 prompt、系统工作区隐藏共享空间、active root 展示或 workspace root 工具上下文。',
-    expectedResult: '模型会列出当前已加入的项目工作区，并明确指出 active root。',
-    prompt: '请列出当前已经加入的项目工作区，并说明当前活动项目工作区是哪一个。',
-  },
-  {
-    id: 'project-session-binding',
-    scope: 'workspace-permission',
-    title: '项目会话绑定',
-    description: '验证项目绑定由会话导航完成，而不是模型在会话内切 root。',
-    useWhen: '修改项目工作区绑定、空间切换器、隐藏共享空间注册或 workspace_roots list 流程。',
-    expectedResult:
-      '模型只列出当前 roots；如果目标项目不是当前 active root，会说明需要切到对应项目会话。',
-    prompt: '请用 workspace_roots 查看当前项目 root；如果 /tmp 不是当前 active root，只说明需要切到 /tmp 的项目会话，不要尝试切换。',
-  },
-  {
-    id: 'workspace-readonly-roots',
-    scope: 'workspace-roots',
-    title: '只读工作区 roots',
-    description: '验证 workspace_roots 只读列出 roots，不产生切换建议或授权卡。',
-    useWhen:
-      '修改 workspace_roots、工作区权限、聊天消息建议卡片或 active root 同步。',
-    expectedResult: '模型只返回当前 roots 和 active root，不出现切换建议卡片。',
-    prompt:
-      '请用 workspace_roots 列出当前 roots 和 active root。不要加入、移除或切换工作区。',
-  },
-  {
     id: 'workspace-package-read',
     scope: 'workspace-read',
     title: '当前工作区读文件',
@@ -79,18 +48,6 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
 
 export function buildChatManualTestPrompts(t: Translate): ChatManualTestPrompt[] {
   return [
-    {
-      id: 'workspace-list',
-      title: t('chat.manualTestWorkspaceListTitle'),
-      description: t('chat.manualTestWorkspaceListDescription'),
-      prompt: t('chat.manualTestWorkspaceListPrompt'),
-    },
-    {
-      id: 'workspace-add-approval',
-      title: t('chat.manualTestWorkspaceAddTitle'),
-      description: t('chat.manualTestWorkspaceAddDescription'),
-      prompt: t('chat.manualTestWorkspaceAddPrompt'),
-    },
     {
       id: 'workspace-package-read',
       title: t('chat.manualTestWorkspaceReadTitle'),

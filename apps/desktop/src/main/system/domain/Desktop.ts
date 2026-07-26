@@ -1,13 +1,8 @@
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemDefaultEditorOption,
-  SystemIntegrationDescriptor,
-  SystemOpenApplicationOptions,
-  SystemOpenApplicationResult,
-  SystemOpenPathOptions,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
-} from '@velaros-ai/core/types'
+import type { SystemIntegrationDescriptor, SystemOpenApplicationOptions, SystemOpenApplicationResult, SystemOpenPathResult, SystemRevealPathResult } from '@velaros-ai/system-tools'
+
+import type { SystemOpenPathOptions } from '@velaros/ipc'
+import type { SystemDefaultEditorOption } from '@velaros/ipc'
 
 import type { ConfigStore } from '../../config/Store'
 import type { DefaultEditorStore } from '../storage/integrations/DefaultEditor'

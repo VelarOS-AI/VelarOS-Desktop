@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
+import { SystemDirectRealtimeAudioProviderId, SystemRealtimeAudioConfig } from '@velaros/ipc'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, test } from 'node:test'
 
-import type {
-  RealtimeAudioClientSecret,
-  SystemDirectRealtimeAudioProviderId,
-  SystemRealtimeAudioConfig,
-} from '@velaros-ai/core/types'
+import type { RealtimeAudioClientSecret } from '@velaros/ipc'
 
-import { ConfigNormalizer, type ConfigStoreShape } from '../../../../../apps/desktop/src/main/config/Normalizer'
+import {
+  ConfigNormalizer,
+  type ConfigStoreShape,
+} from '../../../../../apps/desktop/src/main/config/Normalizer'
 import { ConfigService } from '../../../../../apps/desktop/src/main/config/Service'
 import {
   RealtimeAudioService,
@@ -19,6 +19,7 @@ import {
 import type { SecureStorageAdapter } from '../../../../../apps/desktop/src/main/storage/core/SecureStorage'
 import { RealtimeAudioCredentialStore } from '../../../../../apps/desktop/src/main/storage/speech/RealtimeAudioCredentialStore'
 import { isBlank } from '@velaros-ai/core'
+import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {
   public value: ConfigStoreShape
@@ -65,7 +66,8 @@ function createFixture(
   credentialStore: MemoryCredentialStore
   configStore: MemoryConfigStore
 } {
-  const defaults = new ConfigNormalizer().defaultStore
+  const modelProviders = createTestModelProviderCollection()
+  const defaults = new ConfigNormalizer(modelProviders).defaultStore
   const configStore = new MemoryConfigStore({
     ...defaults,
     system: {
@@ -79,7 +81,7 @@ function createFixture(
   })
   const credentialStore = new MemoryCredentialStore()
   const service = new RealtimeAudioService(
-    new ConfigService(configStore),
+    new ConfigService(configStore, modelProviders),
     credentialStore as unknown as RealtimeAudioCredentialStore,
     { fetch: options.fetch, velarClient: options.velarClient }
   )
@@ -87,7 +89,7 @@ function createFixture(
 }
 
 void test('enables realtime voice by default without overriding an explicit opt-out', () => {
-  const normalizer = new ConfigNormalizer()
+  const normalizer = new ConfigNormalizer(createTestModelProviderCollection())
   const defaults = normalizer.defaultStore
   assert.equal(defaults.system.realtimeAudio.enabled, true)
   assert.equal(defaults.system.realtimeAudio.providers.openai.voice, 'marin')

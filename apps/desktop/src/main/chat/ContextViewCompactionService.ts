@@ -234,7 +234,7 @@ class ContextViewCompactionService {
     const profile: ContextPipelineProfileId = 'auto-conservative'
     const reconciledEvidenceLedger = contextEvidenceLedger.reconcileEvidenceFreshness(
       request.evidenceLedger ?? [],
-      request.workspaceTruth
+      request.capabilityTruth
     )
     const evidenceLedger = contextEvidenceLedger.selectCompactionEvidence(reconciledEvidenceLedger)
     const retrievalHandles = contextRetrievalPlanner.buildHandles({
@@ -616,15 +616,20 @@ class ContextViewCompactionService {
               sessionId: input.sessionId,
             },
           }),
-        summarizer: systemConfig.contextSummarizer,
-        providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
-        resolveConfigured: async (target) => {
+        resolveCandidate: async () => {
+          const target = systemConfig.contextSummarizer
+          if (target.provider === 'chat-config') return undefined
+          const providerRuntime = systemConfig.providerRuntimeConfigs.find(
+            (entry) => entry.provider === target.provider
+          )
+          if (!providerRuntime?.enabled) return undefined
           const resolved = await this.modelResolver.resolve(
             {
+              ...chatConfig,
               provider: target.provider,
-              model: target.model,
-              apiKey: target.apiKey,
-              baseURL: target.baseURL,
+              model: target.model || providerRuntime.defaultModel,
+              apiKey: providerRuntime.apiKey,
+              baseURL: providerRuntime.baseURL,
               thinkingDepth: systemConfig.thinkingDepth,
             },
             systemConfig
@@ -642,7 +647,6 @@ class ContextViewCompactionService {
             resolutionSource: resolved.resolutionSource,
           }
         },
-        log: this.log,
       })
 
       const summary = await summarizeOlderHistoryWithTitle({

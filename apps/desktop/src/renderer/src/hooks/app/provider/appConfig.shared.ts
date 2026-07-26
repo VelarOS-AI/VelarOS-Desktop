@@ -1,4 +1,4 @@
-import type { RendererPreferences, SystemConfig } from '@velaros-ai/core/types'
+import type { RendererPreferences, SystemConfig } from '@velaros/ipc'
 
 export type RendererPreferencesUpdater = (
   current: RendererPreferences

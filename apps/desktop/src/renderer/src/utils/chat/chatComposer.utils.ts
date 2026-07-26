@@ -3,12 +3,14 @@ import { isBlank, isEmpty,isPresent, optionalWhen, truncate } from '@velaros-ai/
 import type {
   AppLocale,
   ChatAttachmentMeta,
-  ChatMessage,
   SerializedImageAttachment,
   SerializedMessage,
 } from '@velaros-ai/core/types'
 
-import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatComposerSubmission,
+  ChatMessage,
+} from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
 import {

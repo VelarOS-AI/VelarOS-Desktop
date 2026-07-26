@@ -7,7 +7,8 @@
  */
 import { useSyncExternalStore } from 'react'
 import { toNullable } from '@velaros-ai/core'
-import type { FlaggedTaskRecord } from '@velaros-ai/core/types'
+
+import type { FlaggedTaskRecord } from '@velaros/ipc'
 
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
@@ -64,4 +65,3 @@ export function useFlaggedTaskRecord(
   hydrateSession(sessionId)
   return useSyncExternalStore(subscribe, () => toNullable(records.get(taskId)))
 }
-

@@ -1,11 +1,12 @@
+import type { BrowserActionPolicyConfig } from '@velaros-ai/browser-core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import { getSpaceDescriptor, type SpaceToolScope } from '@velaros-ai/core/spaces/spaceDescriptors'
-import type {
-  BrowserActionPolicyConfig,
-  ChatPromptFeatureId,
-  ScheduledTask,
-} from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
+
+import { type ScheduledTask } from '@velaros/ipc'
+
+import {
+  getSpaceDescriptor, type SpaceToolScope, } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 /**
  * 定时任务使用正向工具白名单。这里没有工具发现、用户交互、窗口控制、任务管理和子 Agent；

@@ -1,17 +1,18 @@
 import { useCallback, useRef, useState } from 'react'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitSummary,
-  WorkspaceGitBranch,
-} from '@velaros-ai/core/types'
+import type { WorkspaceGitBranch } from '@velaros-ai/workspace'
+
+import type { SystemWorkspaceGitActionRequest } from '@velaros/ipc'
+import { type SystemWorkspaceGitSummary } from '@velaros/ipc'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
-export type GitPendingAction = Nullable<'commit' | 'switch' | 'create' | 'fetch' | 'update' | 'upload'>
+export type GitPendingAction = Nullable<
+  'commit' | 'switch' | 'create' | 'fetch' | 'update' | 'upload'
+>
 
 const DefaultNewBranchPrefix = 'velar/'
 

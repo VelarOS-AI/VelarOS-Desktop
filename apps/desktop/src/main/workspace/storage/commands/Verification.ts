@@ -2,7 +2,7 @@ import type {
   WorkspaceVerificationKind,
   WorkspaceVerificationStatus,
   WorkspaceVerificationSummary,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/workspace'
 
 // 验证输出里只摘取前几条疑似问题，避免把完整日志塞回模型上下文。
 const MAX_VERIFICATION_ISSUES = 8
@@ -39,13 +39,15 @@ class CommandVerification {
       normalized.includes(' typecheck') ||
       normalized.includes('tsc') ||
       normalized.includes('vue-tsc')
-    ) return 'typecheck'
+    )
+      return 'typecheck'
 
     if (
       normalized.includes(' eslint') ||
       normalized.includes(' lint') ||
       normalized.includes('biome')
-    ) return 'lint'
+    )
+      return 'lint'
 
     if (
       normalized.includes(' test') ||
@@ -54,7 +56,8 @@ class CommandVerification {
       normalized.includes('mocha') ||
       normalized.includes('playwright') ||
       normalized.includes('cypress')
-    ) return 'test'
+    )
+      return 'test'
 
     if (
       normalized.includes(' dev') ||
@@ -63,7 +66,8 @@ class CommandVerification {
       normalized.includes('tsup') ||
       normalized.includes('webpack') ||
       normalized.includes('rollup')
-    ) return 'build'
+    )
+      return 'build'
 
     return 'unknown'
   }

@@ -13,7 +13,8 @@ import {
 } from '@velaros-ai/agent-runtime'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { McpServerConfig } from '@velaros-ai/core/types'
+
+import type { McpServerConfig } from '@velaros/ipc'
 
 import type { ToolRegistry } from '../ToolRegistry'
 

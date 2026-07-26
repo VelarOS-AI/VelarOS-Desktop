@@ -1,11 +1,7 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { isEmpty, isFalse, isPresent, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 import type {
   ApplyResult,
   PreparedPatch,
@@ -25,15 +21,13 @@ import { treeSitterPlugin } from '@velaros-ai/workspace/plugins/tree-sitter'
 import type { VelarosWorkspaceBridge } from '@velaros-ai/workspace/velaros'
 import { installApprovalProvider } from '@velaros-ai/workspace/velaros'
 
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
+
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { WorkspacePaths } from '../Paths'
-import { projectLocalHistoryStore } from '../project/LocalHistoryStore'
 import type { CommandRunner } from '../storage/commands/Runner'
 
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
-
-/** AI/工具改动记录本地历史时的单文件大小上限（约 2MB），超过则跳过，保持轻量。 */
-const LOCAL_HISTORY_MAX_BYTES = 2_000_000
 
 /** 内核修订计算策略：元数据模式轻量快速，内容模式读取全文做内容哈希。 */
 export type WorkspaceRevisionStrategy = 'metadata' | 'content'
@@ -214,7 +208,6 @@ class WorkspaceKernelRegistry {
         if (!isEmpty(newFiles)) {
           await this.trackNewFiles(rootPath, newFiles)
         }
-        this.captureLocalHistoryForApply(rootPath, result, log)
         this.emitWorkspaceFilesChangedForApplyResult(rootPath, result)
       },
     })
@@ -229,26 +222,6 @@ class WorkspaceKernelRegistry {
         this.newFilesByTransactionId.delete(result.transactionId)
       },
     })
-  }
-
-  /**
-   * AI/工具（kernel applyEdit）改动后，为每个改动文件记录一份本地历史快照。
-   * 与用户手打不同，这里不节流——AI 的每一步改动都留档，便于逐步回溯。
-   * 用户手动保存的节流在工作台保存路径（FileOperations）单独处理。
-   */
-  private captureLocalHistoryForApply(rootPath: string, result: ApplyResult, log: Logger): void {
-    for (const relativePath of result.changedFiles) {
-      if (result.newRevisions[relativePath] === 'deleted') continue
-      try {
-        const absolutePath = join(rootPath, relativePath)
-        if (!existsSync(absolutePath)) continue
-        const stats = statSync(absolutePath)
-        if (!stats.isFile() || stats.size > LOCAL_HISTORY_MAX_BYTES) continue
-        projectLocalHistoryStore.capture(rootPath, relativePath, readFileSync(absolutePath, 'utf8'))
-      } catch (error) {
-        log.debug('记录 AI 改动本地历史失败，跳过该文件', { rootPath, path: relativePath, error })
-      }
-    }
   }
 
   private emitWorkspaceFilesChangedForApplyResult(rootPath: string, result: ApplyResult): void {

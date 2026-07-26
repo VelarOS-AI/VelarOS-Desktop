@@ -3,13 +3,8 @@ import { promisify } from 'node:util'
 
 import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemOpenPortInfo,
-  SystemOpenPortQueryOptions,
-  SystemProcessInfo,
-} from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
-import { parseOpenPortEntries, type RawPortEntry } from '@velaros-ai/core/utils/SystemProcessParsers'
+import { type SystemOpenPortInfo, type SystemOpenPortQueryOptions, systemPlatformCompatibility as platformCompatibility, type SystemProcessInfo } from '@velaros-ai/system-tools'
+import { parseOpenPortEntries, type RawPortEntry } from '@velaros-ai/system-tools'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

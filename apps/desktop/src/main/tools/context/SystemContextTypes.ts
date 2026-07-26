@@ -1,8 +1,6 @@
-import type {
-  SystemNotificationRequest,
-  SystemNotificationResult,
-} from '@velaros-ai/core/types'
 import type { SystemToolSystemApi } from '@velaros-ai/system-tools'
+
+import type { SystemNotificationRequest, SystemNotificationResult } from '@velaros/ipc'
 
 /**
  * 工具访问系统层能力的 API。

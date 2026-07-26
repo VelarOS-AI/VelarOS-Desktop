@@ -1,7 +1,7 @@
 import { opendir, realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
-import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/workspace'
 
 import type { WorkspaceProjectDirectoryEntry } from '@velaros/ipc'
 
@@ -77,4 +77,4 @@ class DirectoryEntries {
   }
 }
 
-export { DirectoryEntries, DirectoryEntries as WorkbenchDirectoryEntryHelper }
+export { DirectoryEntries }

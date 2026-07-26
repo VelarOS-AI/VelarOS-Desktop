@@ -1,6 +1,5 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import {
@@ -14,6 +13,7 @@ import {
   type BusinessCascadingMenuRenderProps,
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,

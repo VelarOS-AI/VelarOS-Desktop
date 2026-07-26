@@ -24,7 +24,7 @@ export function createTraceEvent(
 function createTurnContextSnapshot(payload: StreamTurnContextPayload): ChatTurnContextSnapshot {
   return {
     ...payload,
-    recalledMemories: payload.recalledMemories ?? [],
+    recalledMemories: payload.capabilityContextAudit,
     id: genTraceId(),
     timestamp: Date.now(),
     clientRequest: null,

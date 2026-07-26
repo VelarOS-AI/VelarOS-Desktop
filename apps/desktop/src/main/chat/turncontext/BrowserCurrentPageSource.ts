@@ -1,11 +1,9 @@
-import { isEmpty,isPresent, optionalWhen } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type {
-  BrowserTurnContextSnapshot,
-  TurnContextAnchor,
-  TurnContextDeltaSource,
-} from '@velaros-ai/core/types'
+import type { BrowserTurnContextSnapshot } from '@velaros-ai/browser-core'
+import { isEmpty, isPresent, optionalWhen } from '@velaros-ai/core'
+import type { TurnContextAnchor, TurnContextDeltaSource } from '@velaros-ai/core/types'
 import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 interface BrowserCurrentPageSourceDeps {
   /** 会话当前是否处于浏览器网站工作区。 */
@@ -20,11 +18,11 @@ interface BrowserCurrentPageSourceDeps {
  * （renderer 冻结进消息、按消息持久化），main 不再另存正文副本。
  */
 export function createBrowserCurrentPageSource(
-  deps: BrowserCurrentPageSourceDeps,
+  deps: BrowserCurrentPageSourceDeps
 ): TurnContextDeltaSource {
   return {
     id: 'browser.current-page',
-    spaces: [WorkspaceSpaceKind.Browser],
+    scopes: [WorkspaceSpaceKind.Browser],
     peekCached: (input) => ({
       generation: TurnContextProcessGeneration,
       headSeq: 1,
@@ -52,13 +50,15 @@ function buildAnchors(deps: BrowserCurrentPageSourceDeps, sessionId: string): Tu
   ]
 
   const pending = describePendingEvents(snapshot)
-  if (pending) anchors.push({
+  if (pending)
+    anchors.push({
       sourceId: 'browser.current-page',
       key: 'pending-events',
       text: `待处理阻塞事件：${pending}（先 browser_list_pending_events，再 browser_handle_* 处理）`,
     })
 
-  if (snapshot.recentErrorCount > 0) anchors.push({
+  if (snapshot.recentErrorCount > 0)
+    anchors.push({
       sourceId: 'browser.current-page',
       key: 'recent-errors',
       text: `近 5 分钟页面 error 级诊断：${snapshot.recentErrorCount} 条（browser_get_page_diagnostics 可查）`,
@@ -87,10 +87,13 @@ function describeViewport(snapshot: BrowserTurnContextSnapshot): string {
 function describePendingEvents(snapshot: BrowserTurnContextSnapshot): Nullable<string> {
   const parts = [
     optionalWhen(snapshot.pendingEvents.dialog > 0, `dialog ${snapshot.pendingEvents.dialog}`),
-    optionalWhen(snapshot.pendingEvents.download > 0, `download ${snapshot.pendingEvents.download}`),
+    optionalWhen(
+      snapshot.pendingEvents.download > 0,
+      `download ${snapshot.pendingEvents.download}`
+    ),
     optionalWhen(
       snapshot.pendingEvents.permission > 0,
-      `permission ${snapshot.pendingEvents.permission}`,
+      `permission ${snapshot.pendingEvents.permission}`
     ),
   ].filter(isPresent)
 

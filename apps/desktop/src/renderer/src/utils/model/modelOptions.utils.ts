@@ -1,29 +1,25 @@
-import { isBlank, isEmpty,isFalse } from '@velaros-ai/core'
+import { isBlank, isEmpty, isFalse } from '@velaros-ai/core'
 import {
-  ChatProviderPresets,
-  getDefaultProviderRuntimeConfig,
-  getModelProviderManifest,
-  getResolvedProviderModel,
-  getVisibleProviderModels,
-} from '@velaros-ai/core/constants/chat'
-import {
-  OllamaProviderId,
-  resolveOllamaChatModel,
-  resolveOllamaVisibleChatModels,
-} from '@velaros-ai/core/constants/localModelEnv'
-import {
+  type AgentProviderRuntimeConfig,
+  type ChatProviderId,
   CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
+  OllamaProviderId,
   OpenRouterFreeModelId,
-} from '@velaros-ai/core/constants/modelCatalog'
-import type {
-  AgentProviderRuntimeConfig,
-  ChatConfig,
-  ChatProviderId,
-  CloudManagedModelConfig,
-  CloudManagedModelTier,
-} from '@velaros-ai/core/types'
+  resolveOllamaChatModel,
+  resolveOllamaVisibleChatModels,
+} from '@velaros-ai/model-runtime'
 
+import type { CloudManagedModelConfig, CloudManagedModelTier } from '@velaros/ipc'
+import type { ChatConfig } from '@velaros/ipc'
+
+import {
+  getDesktopDefaultProviderRuntimeConfig,
+  getDesktopModelProviderPreset,
+  getDesktopVisibleProviderModels,
+  listDesktopModelProviderPresets,
+  resolveDesktopProviderModel,
+} from '@shared/model/DesktopModelCatalog'
 import type { MessageKey } from '@/i18n'
 
 import {
@@ -98,11 +94,13 @@ export function buildVelarManagedTierOptions(
 export function createModelSelectOption(
   provider: ChatProviderId,
   model: string,
-  t: Translate
+  t: Translate,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
 ): ModelSelectOption {
-  const injectedModel = getModelProviderManifest(provider).providerScript?.models.find(
-    (entry) => entry.id === model
-  )
+  const injectedModel = getDesktopModelProviderPreset(
+    provider,
+    providerRuntimeConfigs
+  ).providerScript?.models.find((entry) => entry.id === model)
   if (injectedModel)
     return {
       value: model,
@@ -139,10 +137,13 @@ function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: strin
   )
 }
 
-function isProviderRuntimeSelectableInChat(runtimeConfig: AgentProviderRuntimeConfig): boolean {
+function isProviderRuntimeSelectableInChat(
+  runtimeConfig: AgentProviderRuntimeConfig,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+): boolean {
   if (!runtimeConfig.enabled) return false
 
-  const manifest = getModelProviderManifest(runtimeConfig.provider)
+  const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
   if (manifest.adapterKind === 'custom-js') return !isBlank(runtimeConfig.adapter?.source ?? '')
 
   if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
@@ -160,14 +161,16 @@ function isProviderRuntimeSelectableInChat(runtimeConfig: AgentProviderRuntimeCo
 
 function mergeChatConfigRuntime(
   runtimeConfig: AgentProviderRuntimeConfig,
-  config: ChatConfig
+  config: ChatConfig,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): AgentProviderRuntimeConfig {
   if (runtimeConfig.provider !== config.provider) return runtimeConfig
 
   return {
     ...runtimeConfig,
     enabled:
-      getModelProviderManifest(runtimeConfig.provider).adapterKind === 'provider-script'
+      getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs).adapterKind ===
+      'provider-script'
         ? runtimeConfig.enabled
         : true,
     apiKey: config.apiKey || runtimeConfig.apiKey,
@@ -181,12 +184,12 @@ export function isProviderAvailableForModelSelection(
   provider: ChatProviderId,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): boolean {
-  const manifest = getModelProviderManifest(provider)
+  const manifest = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
   if (manifest.adapterKind !== 'provider-script') return true
 
   return (
     providerRuntimeConfigs.find((runtimeConfig) => runtimeConfig.provider === provider) ??
-    getDefaultProviderRuntimeConfig(provider)
+    getDesktopDefaultProviderRuntimeConfig(provider, providerRuntimeConfigs)
   ).enabled
 }
 
@@ -197,15 +200,18 @@ function resolveRuntimeConfig(
 ): AgentProviderRuntimeConfig {
   const runtimeConfig =
     providerRuntimeConfigs.find((item) => item.provider === provider) ??
-    getDefaultProviderRuntimeConfig(provider)
+    getDesktopDefaultProviderRuntimeConfig(provider, providerRuntimeConfigs)
 
-  return mergeChatConfigRuntime(runtimeConfig, config)
+  return mergeChatConfigRuntime(runtimeConfig, config, providerRuntimeConfigs)
 }
 
-export function isProviderRuntimeVisibleInChat(runtimeConfig: AgentProviderRuntimeConfig): boolean {
-  if (!isProviderRuntimeSelectableInChat(runtimeConfig)) return false
+export function isProviderRuntimeVisibleInChat(
+  runtimeConfig: AgentProviderRuntimeConfig,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [runtimeConfig]
+): boolean {
+  if (!isProviderRuntimeSelectableInChat(runtimeConfig, providerRuntimeConfigs)) return false
 
-  const manifest = getModelProviderManifest(runtimeConfig.provider)
+  const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
   const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
   if (isBlank(effectiveApiKey)) return false
 
@@ -240,7 +246,11 @@ export function resolveEffectiveProviderModelSelection({
   const requestedModel = staleConfigModel ? defaultModel : selectedModelValue || defaultModel
   return {
     provider,
-    model: getResolvedProviderModel(provider, requestedModel || undefined),
+    model: resolveDesktopProviderModel(
+      provider,
+      requestedModel || undefined,
+      providerRuntimeConfigs
+    ),
   }
 }
 
@@ -266,53 +276,63 @@ export function buildAvailableProviderModelOptions({
     selectedModel,
   })
 
-  return ChatProviderPresets.flatMap((preset): ProviderModelSelectOption[] => {
-    const runtimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
-    const isEffectiveSelectionProvider = effectiveSelection.provider === preset.id
-    if (
-      !isProviderRuntimeVisibleInChat(runtimeConfig) &&
-      (!isEffectiveSelectionProvider || !isProviderRuntimeSelectableInChat(runtimeConfig))
-    )
-      return []
+  return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap(
+    (preset): ProviderModelSelectOption[] => {
+      const runtimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+      const isEffectiveSelectionProvider = effectiveSelection.provider === preset.id
+      if (
+        !isProviderRuntimeVisibleInChat(runtimeConfig, providerRuntimeConfigs) &&
+        (!isEffectiveSelectionProvider ||
+          !isProviderRuntimeSelectableInChat(runtimeConfig, providerRuntimeConfigs))
+      )
+        return []
 
-    const defaultModel = getResolvedProviderModel(
-      preset.id,
-      runtimeConfig.defaultModel || preset.defaultModel || undefined
-    )
-    const selectedProviderModel =
-      effectiveSelection.provider === preset.id ? effectiveSelection.model : ''
-    const modelValues =
-      preset.id === OllamaProviderId
-        ? resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
-        : [
-            shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
-            ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
-          ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
-    const baseOptions =
-      preset.id === 'velar' && managedModel
-        ? buildVelarManagedTierOptions(managedModel, t)
-        : modelValues.map((model) => createModelSelectOption(preset.id, model, t))
-    const models = buildComposerModelOptions({
-      provider: preset.id,
-      defaultModel,
-      selectedModel:
-        effectiveSelection.provider === preset.id ? effectiveSelection.model : defaultModel,
-      options: baseOptions,
-    })
+      const defaultModel = resolveDesktopProviderModel(
+        preset.id,
+        runtimeConfig.defaultModel || preset.defaultModel || undefined,
+        providerRuntimeConfigs
+      )
+      const selectedProviderModel =
+        effectiveSelection.provider === preset.id ? effectiveSelection.model : ''
+      const modelValues =
+        preset.id === OllamaProviderId
+          ? resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
+          : [
+              shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
+              ...getDesktopVisibleProviderModels(
+                preset.id,
+                preset.modelSuggestions,
+                providerRuntimeConfigs
+              ),
+            ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
+      const baseOptions =
+        preset.id === 'velar' && managedModel
+          ? buildVelarManagedTierOptions(managedModel, t)
+          : modelValues.map((model) =>
+              createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
+            )
+      const models = buildComposerModelOptions({
+        provider: preset.id,
+        defaultModel,
+        selectedModel:
+          effectiveSelection.provider === preset.id ? effectiveSelection.model : defaultModel,
+        options: baseOptions,
+      })
 
-    if (isEmpty(models)) return []
+      if (isEmpty(models)) return []
 
-    return [
-      {
-        value: preset.id,
-        label: preset.label,
-        description: preset.description,
-        defaultModel:
-          preset.id === 'velar' && managedModel
-            ? getVelarManagedTierSelectionValue(managedModel)
-            : defaultModel,
-        models,
-      },
-    ]
-  })
+      return [
+        {
+          value: preset.id,
+          label: preset.label,
+          description: preset.description,
+          defaultModel:
+            preset.id === 'velar' && managedModel
+              ? getVelarManagedTierSelectionValue(managedModel)
+              : defaultModel,
+          models,
+        },
+      ]
+    }
+  )
 }

@@ -20,11 +20,11 @@
 
 ## Profile 等级
 
-| Profile | 用户文案 | 适用对象 | 默认行为 | 工具/提示词 |
-| --- | --- | --- | --- | --- |
-| `tiny` | 极简 | 低于 128k 上下文模型 | fast + preset tools + solo + 实验关 | 64k schema chars，12 个工具软护栏，12k prompt chars |
-| `compact` | 轻量 | 128k-192k 上下文模型 | fast + guided tools + solo + 实验关 | 140k schema chars，36 个工具软护栏，40k prompt chars |
-| `balanced` | 均衡 | 192k-1M 上下文模型的稳定档 | balanced + direct tools + solo + 实验关 | 240k schema chars，96 个工具软护栏，140k prompt chars |
+| Profile    | 用户文案 | 适用对象                           | 默认行为                                                      | 工具/提示词                                                                                |
+| ---------- | -------- | ---------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `tiny`     | 极简     | 低于 128k 上下文模型               | fast + preset tools + solo + 实验关                           | 64k schema chars，12 个工具软护栏，12k prompt chars                                        |
+| `compact`  | 轻量     | 128k-192k 上下文模型               | fast + guided tools + solo + 实验关                           | 140k schema chars，36 个工具软护栏，40k prompt chars                                       |
+| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档         | balanced + direct tools + solo + 实验关                       | 240k schema chars，96 个工具软护栏，140k prompt chars                                      |
 | `expanded` | 实验模式 | 1M+ 上下文模型或显式选择的终极形态 | deep + expert tools + solo，默认开启实验编排，Team 可手动开启 | run-profile 层不限制工具数量、schema chars 或 prompt chars，并自动启用 `web` / `knowledge` |
 
 用户侧默认选择是 `auto`，运行时再按模型上下文窗口解析成实际 profile：
@@ -47,7 +47,7 @@
 `tiny` 不承担复杂执行，不注入大段工具链说明，不默认暴露 workspace、browser、office、shell、插件或专家入口。它只保留少量高频控制工具；复杂工具以 ContextOS 工具页摘要存在，需要时通过轻量工具目录查询和换入：
 
 - ToolOS 内核：`tool_map` / `tool_replace`
-- 基础工作区与命令入口：`read` / `list` / `grep` / `bash` / `workspace_roots` / `ws_edit`
+- 基础工作区与命令入口：`read` / `list` / `grep` / `bash` / `get_project_info` / `ws_edit`
 - 目标模式入口：`get_goal` / `create_goal` / `update_goal`
 
 复杂任务需要项目、命令、浏览器或插件时，先用 `tool_map` 查询工具页状态、完整工具名索引和 activation 信息；需要一类能力或某个 loadable 工具时，用 `tool_replace` 换入目标页，下一轮 AI SDK tools 再真实暴露目标工具和完整参数 schema。主模型路径不暴露隐藏读页和反射代理入口。

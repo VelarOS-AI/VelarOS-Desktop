@@ -1,9 +1,9 @@
-import { appResourceRuntime, Log } from '@velaros-ai/core'
-import type { ChatProviderId, CloudAccountSnapshot } from '@velaros-ai/core/types'
-import { type ProviderScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
+import { Log } from '@velaros-ai/core'
+import { type ChatProviderId,type ProviderScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
+import type { CloudAccountSnapshot } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { CloudAccountService } from '../../account/CloudAccountService'
@@ -19,6 +19,7 @@ import {
 } from '../../resources/AirJellyInjectorRuntime'
 import { AppResourcePluginInstaller } from '../../resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../../resources/AppResourcePluginService'
+import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 import { CloudAccountTokenStore } from '../../storage/account/CloudAccountTokenStore'
 import { DesktopRoutingManifestStore } from '../../storage/account/DesktopRoutingManifestStore'
 import { httpClient } from '../../storage/core/HttpClient'

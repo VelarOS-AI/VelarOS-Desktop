@@ -2,11 +2,9 @@ import { createHash, createPublicKey, verify } from 'node:crypto'
 
 import { isArray, isPlainObject, isUndefined } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  CloudAccountRuntimeResponse,
-  CloudAccountSnapshot,
-  CloudSignedOfflineAccountLease,
-} from '@velaros-ai/core/types'
+
+import type { CloudAccountRuntimeResponse } from '@velaros/ipc'
+import { type CloudAccountSnapshot, type CloudSignedOfflineAccountLease } from '@velaros/ipc'
 
 export interface CloudOfflineRuntimeCache {
   readonly snapshot: CloudAccountSnapshot

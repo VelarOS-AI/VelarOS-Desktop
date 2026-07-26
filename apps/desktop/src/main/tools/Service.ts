@@ -1,11 +1,11 @@
 import { Log } from '@velaros-ai/core'
-import { AllToolCategories } from '@velaros-ai/core/constants/toolCategories'
 import type { ToolOverview } from '@velaros-ai/core/types'
 
 import type { ConfigService } from '../config/Service'
 
 import { McpServerManager } from './mcp/McpServerManager'
 import type { ToolBootstrap } from './ToolBootstrap'
+import { ToolCategoryToolNames } from './ToolCollections'
 import type { ToolRegistry } from './ToolRegistry'
 
 class ToolService {
@@ -41,12 +41,12 @@ class ToolService {
   public getOverview(): ToolOverview {
     const systemConfig = this.configService.systemConfig
     const disabledToolNames = systemConfig.disabledToolNames
+    const knownCategories = new Set(Object.keys(ToolCategoryToolNames))
     const categories = this.toolRegistry.getOverviewWithDisabledTools(disabledToolNames)
     const enabledCategories = categories
       .filter(
         (entry) =>
-          AllToolCategories.includes(entry.category.id) &&
-          entry.tools.some((tool) => tool.systemEnabled)
+          knownCategories.has(entry.category.id) && entry.tools.some((tool) => tool.systemEnabled)
       )
       .map((entry) => entry.category.id)
     const overview: ToolOverview = {

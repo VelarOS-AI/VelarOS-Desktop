@@ -3,9 +3,9 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { Log, optionalWhenLazy, toNullable, toOptional,truncate } from '@velaros-ai/core'
+import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/core/types'
+import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/system-tools'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { shellEnvService } from '../../../storage/core/ShellEnv'
@@ -76,7 +76,8 @@ class SystemCommands {
     })
 
     // 后台命令只负责启动和登记，不在请求里等待业务进程退出。
-    if (options.background) return this.runBackgroundCommand(
+    if (options.background)
+      return this.runBackgroundCommand(
         runId,
         normalizedCommand,
         cwdPath,
@@ -128,7 +129,7 @@ class SystemCommands {
       signal: processResult.signal,
       stdout: processResult.stdout,
       stderr: processResult.stderr,
-      logPath: processResult.logPath,
+      logPath: toOptional(processResult.logPath),
       durationMs: processResult.durationMs,
       timedOut: processResult.timedOut,
       aborted: processResult.aborted,
@@ -290,13 +291,13 @@ class SystemCommands {
       signal: null,
       stdout,
       stderr: failureStderr,
-      logPath,
+      logPath: toOptional(logPath),
       durationMs: Date.now() - startedAt,
       timedOut: false,
       aborted: false,
       truncated,
       success: false,
-      backgroundProcess: optionalWhenLazy(background, () => null),
+      backgroundProcess: optionalWhenLazy(background, () => undefined),
       verification: this.commandVerification.summarize(
         command,
         stdout,

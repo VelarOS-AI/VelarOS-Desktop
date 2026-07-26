@@ -1,26 +1,9 @@
 import type { Result } from '@velaros-ai/core/result'
-import type {
-  AgentProviderRuntimeConfig,
-  AppLocale,
-  AuxiliaryModelConfig,
-  AuxiliaryModelConfigs,
-  AuxiliaryModelTaskId,
-  ContextSummarizerConfig,
-  KnowledgeEmbeddingConfig,
-  OpenRouterRoutingConfig,
-  SystemAdvancedRuntimeConfig,
-  SystemBrowserConfig,
-  SystemDefaultEditorId,
-  SystemGitConfig,
-  SystemMemoryCaptureConfig,
-  SystemMemoryConfig,
-  SystemProactiveCompanionConfig,
-  SystemProjectDiscoveryConfig,
-  TeamModelMatrix,
-  TeamWorkerModelConfig,
-  TeamWorkerType,
-  ThinkingDepth,
-} from '@velaros-ai/core/types'
+import type { AppLocale, ThinkingDepth } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
+
+import type { AuxiliaryModelConfig, AuxiliaryModelConfigs, AuxiliaryModelTaskId, ContextSummarizerConfig, KnowledgeEmbeddingConfig, SystemAdvancedRuntimeConfig, SystemBrowserConfig, SystemGitConfig, SystemMemoryCaptureConfig, SystemMemoryConfig, SystemProactiveCompanionConfig, SystemProjectDiscoveryConfig, TeamModelMatrix, TeamWorkerModelConfig, TeamWorkerType } from '@velaros/ipc'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale

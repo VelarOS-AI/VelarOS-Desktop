@@ -12,6 +12,10 @@ import { isPresent,optionalWhen } from '@velaros-ai/core'
 import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros-ai/core/types'
 
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
+import {
+  projectPromptFeaturesForConversationUi,
+  projectTurnContextDeltasForConversationUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
@@ -189,13 +193,19 @@ export function buildChatPageComposerControl({
       }),
       features: {
         browserElementSelections: draft.browserElementSelections,
-        unavailablePromptFeatures: promptFeatureAvailability?.unavailablePromptFeatures,
+        unavailablePromptFeatures: promptFeatureAvailability
+          ? projectPromptFeaturesForConversationUi(
+              promptFeatureAvailability.unavailablePromptFeatures
+            )
+          : undefined,
         resourceAvailabilityResolved: promptFeatureAvailability?.resourceAvailabilityResolved,
         localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
-        turnContextDeltas,
+        turnContextDeltas: turnContextDeltas
+          ? projectTurnContextDeltasForConversationUi(turnContextDeltas)
+          : undefined,
         onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
-        lockedPromptFeatures,
-        promptFeatures: draft.promptFeatures,
+        lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
+        promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),
         availableSkills: wiring.composerOptions.availableSkillOptions,
         selectedSkillIds: draft.selectedSkillIds,
         manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),

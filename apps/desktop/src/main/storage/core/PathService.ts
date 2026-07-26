@@ -2,15 +2,16 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { StoragePaths } from '@velaros-ai/core/constants/storage'
-import { AppError } from '@velaros-ai/core/error'
-import { logRuntime } from '@velaros-ai/core/logger'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
   isLocalBrowserUrl,
-} from '@velaros-ai/core/utils/BrowserAddressHelper'
+} from '@velaros-ai/browser-core'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 import electron from 'electron'
+
+import { StoragePaths } from '@shared/constants/storage'
 
 import { env } from '../../EnvSchema'
 
@@ -153,11 +154,6 @@ class StoragePathService extends Singleton {
   /** 注意力路由回放记录目录。 */
   public getContextReplaysDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))
-  }
-
-  /** 工作台本地历史快照根目录（按 项目根+文件路径 哈希分桶）。 */
-  public getWorkbenchLocalHistoryDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.WORKBENCH_LOCAL_HISTORY_DIR))
   }
 
   /** SQLite 数据库目录。 */

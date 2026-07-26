@@ -1,5 +1,7 @@
 import { type Result } from '@velaros-ai/core/result'
-import type { AgentProviderRuntimeConfig, ChatConfig, OpenRouterRoutingConfig } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime'
+
+import type { ChatConfig } from '@velaros/ipc'
 
 import type { MessageKey } from '@/i18n'
 

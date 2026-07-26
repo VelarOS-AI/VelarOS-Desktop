@@ -1,95 +1,21 @@
-import { isBlank, isString, isTrue, Log } from '@velaros-ai/core'
-import { isAppResourcePluginId } from '@velaros-ai/core/constants/appResourcePlugins'
-import { AppError } from '@velaros-ai/core/error'
 import type {
-  AppResourcePluginCatalog,
-  BrowserPageNavigationResult,
-  BrowserPageWindowState,
-  BrowserRecipeSkeletonPreview,
-  BrowserScreenshotArtifact,
-  BrowserUserScriptMutationResult,
-  BrowserViewportResult,
-  BrowserWorkspaceArtifactsOverview,
-  CliConnectorCatalog,
-  MicrophonePermissionStatus,
-  ScreenRecordingPermissionStatus,
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
-  SystemBrowserPageNavigationRequest,
-  SystemBrowserPagePresentationRequest,
-  SystemBrowserPageRuntimeRequest,
-  SystemBrowserRecipeSkeletonPreviewRequest,
-  SystemBrowserSaveRecipeStepRequest,
-  SystemBrowserSaveRecipeStepResult,
-  SystemBrowserScreenshotRequest,
-  SystemBrowserSiteRequest,
-  SystemBrowserUserScriptsRequest,
-  SystemBrowserViewportRequest,
-  SystemBrowserWorkspaceArtifactsRequest,
-  SystemBrowserWorkspaceFileRequest,
-  SystemCaptureWorkspaceCheckpointRequest,
-  SystemCaptureWorkspaceCheckpointResult,
-  SystemDefaultEditorOption,
-  SystemDeleteWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointRequest,
-  SystemDiffWorkspaceCheckpointResult,
-  SystemExternalBrowserPageLaunchRequest,
-  SystemFileChangePreviewResult,
-  SystemFileChangeRequest,
-  SystemLocalAttachmentFileRequest,
-  SystemLocalAttachmentFileResult,
-  SystemLocalAttachmentFileWriteRequest,
-  SystemLocalAttachmentFileWriteResult,
-  SystemLocalSpeechTranscriptionRequest,
-  SystemLocalSpeechTranscriptionResult,
-  SystemNotificationPermissionStatus,
-  SystemOpenPathResult,
-  SystemOverview,
-  SystemPathActionRequest,
-  SystemProjectRescanResult,
-  SystemRelaunchAppRequest,
-  SystemRestoreFileChangeResult,
-  SystemRestoreWorkspaceCheckpointRequest,
-  SystemRestoreWorkspaceCheckpointResult,
-  SystemRevealPathResult,
-  SystemRollbackFileChangeResult,
-  SystemSessionBackgroundTasksTerminateRequest,
-  SystemSessionBackgroundTasksTerminateResult,
-  SystemSessionRequest,
-  SystemShellEnvironmentRefreshResult,
-  SystemToolInstallRequest,
-  SystemToolInstallResult,
-  SystemWindowScreenshotResult,
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitActionResult,
-  SystemWorkspaceGitCommitMessageRequest,
-  SystemWorkspaceGitCommitMessageResult,
-  SystemWorkspaceGitCommitRequest,
-  SystemWorkspaceGitCommitResult,
-  SystemWorkspaceGitCreateBranchRequest,
-  SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitDiffRequest,
-  SystemWorkspaceGitDiffResult,
-  SystemWorkspaceGitFileActionRequest,
-  SystemWorkspaceGitFileActionResult,
-  SystemWorkspaceGitFileAtCommitRequest,
-  SystemWorkspaceGitFileAtCommitResult,
-  SystemWorkspaceGitInitializeRepositoryResult,
-  SystemWorkspaceGitLineStatsSnapshot,
-  SystemWorkspaceGitLogRequest,
-  SystemWorkspaceGitLogResult,
-  SystemWorkspaceGitSummariesResult,
-  SystemWorkspaceGitSummary,
-  SystemWorkspaceGitSummaryAtPathRequest,
-  SystemWorkspaceGitSwitchBranchRequest,
-  SystemWorkspaceGitSwitchBranchResult,
-  SystemWorkspaceRootMutationRequest,
-  WorkspaceReadFileResult,
-} from '@velaros-ai/core/types'
+  BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult, } from '@velaros-ai/browser-core'
+import type {
+  BrowserPageNavigationResult, BrowserPageWindowState, BrowserRecipeSkeletonPreview, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult, BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser-core'
+import { isBlank, isString, isTrue, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { CliConnectorCatalog } from '@velaros-ai/core/types'
+import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemOpenPathResult, SystemOverview, SystemRevealPathResult, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult } from '@velaros-ai/system-tools'
+import type { SystemProjectRescanResult } from '@velaros-ai/system-tools'
+import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
 
+import type { MicrophonePermissionStatus, ScreenRecordingPermissionStatus, SystemBrowserPageNavigationRequest, SystemBrowserPagePresentationRequest, SystemBrowserPageRuntimeRequest, SystemBrowserRecipeSkeletonPreviewRequest, SystemBrowserScreenshotRequest, SystemBrowserSiteRequest, SystemBrowserUserScriptsRequest, SystemBrowserViewportRequest, SystemBrowserWorkspaceArtifactsRequest, SystemBrowserWorkspaceFileRequest, SystemDefaultEditorOption, SystemExternalBrowserPageLaunchRequest, SystemFileChangePreviewResult, SystemFileChangeRequest, SystemLocalAttachmentFileRequest, SystemLocalAttachmentFileResult, SystemLocalAttachmentFileWriteRequest, SystemLocalAttachmentFileWriteResult, SystemLocalSpeechTranscriptionRequest, SystemLocalSpeechTranscriptionResult, SystemNotificationPermissionStatus, SystemPathActionRequest, SystemRelaunchAppRequest, SystemRestoreFileChangeResult, SystemRollbackFileChangeResult, SystemSessionBackgroundTasksTerminateRequest, SystemSessionBackgroundTasksTerminateResult, SystemSessionRequest, SystemWindowScreenshotResult, SystemWorkspaceGitActionRequest, SystemWorkspaceGitActionResult, SystemWorkspaceGitCommitMessageRequest, SystemWorkspaceGitCommitMessageResult, SystemWorkspaceGitCommitRequest, SystemWorkspaceGitCommitResult, SystemWorkspaceGitCreateBranchRequest, SystemWorkspaceGitCreateBranchResult, SystemWorkspaceGitDiffRequest, SystemWorkspaceGitDiffResult, SystemWorkspaceGitFileActionRequest, SystemWorkspaceGitFileActionResult, SystemWorkspaceGitFileAtCommitRequest, SystemWorkspaceGitFileAtCommitResult, SystemWorkspaceGitInitializeRepositoryResult, SystemWorkspaceGitLineStatsSnapshot, SystemWorkspaceGitLogRequest, SystemWorkspaceGitLogResult, SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary, SystemWorkspaceGitSummaryAtPathRequest, SystemWorkspaceGitSwitchBranchRequest, SystemWorkspaceGitSwitchBranchResult, SystemWorkspaceRootMutationRequest } from '@velaros/ipc'
+import type {
+  SystemCaptureWorkspaceCheckpointRequest, SystemCaptureWorkspaceCheckpointResult, SystemDeleteWorkspaceCheckpointRequest, SystemDiffWorkspaceCheckpointRequest, SystemDiffWorkspaceCheckpointResult, SystemRestoreWorkspaceCheckpointRequest, SystemRestoreWorkspaceCheckpointResult, } from '@velaros/ipc'
+import type { AppResourcePluginCatalog } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
+
+import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
 
 import { getCliConnectorService } from '../agent/connectors/cli'
 import type { ConfigService } from '../config/Service'
@@ -188,10 +114,8 @@ class SystemIpc extends IpcEndpoint {
   private registerCliConnectorIpc(): void {
     this.cliConnectorService.subscribe(() => this.broadcastCliConnectorsChanged())
 
-    this.handleResult(
-      IpcChannel.System_ListCliConnectors,
-      (_event, request): CliConnectorCatalog =>
-        this.cliConnectorService.getCatalog({ refresh: request?.refresh })
+    this.handleResult(IpcChannel.System_ListCliConnectors, (_event, request): CliConnectorCatalog =>
+      this.cliConnectorService.getCatalog({ refresh: request?.refresh })
     )
 
     this.handleResult(IpcChannel.System_InstallCliConnector, (_event, request) => {
@@ -231,9 +155,8 @@ class SystemIpc extends IpcEndpoint {
       (): Promise<SystemDefaultEditorOption[]> => this.systemService.listDefaultEditors()
     )
 
-    this.handleResult(
-      IpcChannel.System_ListAppResourcePlugins,
-      (): AppResourcePluginCatalog => this.appResourcePluginService.listCatalog()
+    this.handleResult(IpcChannel.System_ListAppResourcePlugins, (): AppResourcePluginCatalog =>
+      this.appResourcePluginService.listCatalog()
     )
 
     this.handleResult(
@@ -364,10 +287,7 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_SaveBrowserRecipeStepFromSelection,
-      (
-        event,
-        request: SystemBrowserSaveRecipeStepRequest
-      ): Promise<SystemBrowserSaveRecipeStepResult> =>
+      (event, request: BrowserSaveRecipeStepRequest): Promise<BrowserSaveRecipeStepResult> =>
         this.systemService.saveBrowserRecipeStepFromSelection(
           withResolvedSystemSession(event, request)
         )
@@ -510,9 +430,8 @@ class SystemIpc extends IpcEndpoint {
   private registerAppIpc(): void {
     const log = Log.tag('SystemAppIpc')
 
-    this.handleResult(
-      IpcChannel.System_GetDevelopmentWorkspaceRoot,
-      (): Nullable<string> => this.systemService.getDevelopmentWorkspaceRoot()
+    this.handleResult(IpcChannel.System_GetDevelopmentWorkspaceRoot, (): Nullable<string> =>
+      this.systemService.getDevelopmentWorkspaceRoot()
     )
 
     this.handleResult(
@@ -526,9 +445,8 @@ class SystemIpc extends IpcEndpoint {
         relaunchDevelopmentApp(log, request || undefined)
     )
 
-    this.handleResult(
-      IpcChannel.System_OpenMicrophoneSettings,
-      (): Promise<void> => openMicrophoneSettings()
+    this.handleResult(IpcChannel.System_OpenMicrophoneSettings, (): Promise<void> =>
+      openMicrophoneSettings()
     )
 
     this.handleResult(
@@ -572,20 +490,17 @@ class SystemIpc extends IpcEndpoint {
       getAccessibilityPermissionStatus()
     )
 
-    this.handleResult(
-      IpcChannel.System_RequestAccessibilityPermission,
-      (): Promise<boolean> => requestAccessibilityPermission()
+    this.handleResult(IpcChannel.System_RequestAccessibilityPermission, (): Promise<boolean> =>
+      requestAccessibilityPermission()
     )
 
-    this.handleResult(
-      IpcChannel.System_PickDirectory,
-      (): Promise<Nullable<string>> => pickDirectory(log)
+    this.handleResult(IpcChannel.System_PickDirectory, (): Promise<Nullable<string>> =>
+      pickDirectory(log)
     )
 
     this.handleResult(
       IpcChannel.System_CreateProjectDirectory,
-      (_event, request: { name: string }): Promise<string> =>
-        createProjectDirectory(request.name)
+      (_event, request: { name: string }): Promise<string> => createProjectDirectory(request.name)
     )
   }
 

@@ -1,10 +1,11 @@
 import { isBlank, isEmpty, isNonBlankString, isNumber, last, toNullable } from '@velaros-ai/core'
+import type { SessionLineageContext } from '@velaros-ai/core/types'
+
 import type {
   ChatMessage,
-  SessionLineageContext,
-} from '@velaros-ai/core/types'
-
-import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
+  ChatSession,
+  QueuedChatSubmission,
+} from '@hooks/chat/runtime/models/chatTypes'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 export const PromptFeaturesDisabledEventName = 'velaros:prompt-features-disabled'

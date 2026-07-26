@@ -12,8 +12,6 @@ import { basename, join } from 'node:path'
 
 import { parseFrontmatter } from '@velaros-ai/agent-runtime'
 import { isEmpty } from '@velaros-ai/core'
-import { isSubAgentTypeId } from '@velaros-ai/core/constants/subAgent'
-import { ToolCategoryDefinitions } from '@velaros-ai/core/constants/toolCategories'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 import type { ThinkingDepth, ToolCategoryId } from '@velaros-ai/core/types'
@@ -23,6 +21,7 @@ import type {
 } from '@velaros-ai/core/types/subAgentTask'
 
 import { storagePathService } from '../../storage/core/PathService'
+import { AllDesktopToolCategoryIds, isDesktopSubAgentTypeId } from '../DesktopAgentRuntimePolicy'
 
 interface CustomAgentFileStoreDependencies {
   agentsDir?: () => string
@@ -41,7 +40,7 @@ function slugify(name: string): string {
 function parseToolCategories(raw: LooseOptional<string>): Nullable<ToolCategoryId[]> {
   const trimmed = raw?.trim()
   if (!trimmed) return null
-  const known = new Set(Object.keys(ToolCategoryDefinitions))
+  const known = new Set<string>(AllDesktopToolCategoryIds)
   const categories = trimmed
     .split(/[,，]/)
     .map((item) => item.trim())
@@ -150,7 +149,7 @@ class CustomAgentFileStore {
     if (!data.description?.trim()) {
       throw new AppError('VALIDATION', 'agent-frontmatter-description-missing')
     }
-    if (data.base && !isSubAgentTypeId(data.base.trim())) {
+    if (data.base && !isDesktopSubAgentTypeId(data.base.trim())) {
       throw new AppError('VALIDATION', `agent-base-invalid: ${data.base}`)
     }
     if (body.trim() === '') {
@@ -161,7 +160,7 @@ class CustomAgentFileStore {
     if (!id) {
       throw new AppError('VALIDATION', 'agent-id-invalid')
     }
-    if (isSubAgentTypeId(id)) {
+    if (isDesktopSubAgentTypeId(id)) {
       throw new AppError('VALIDATION', `agent-id-conflicts-builtin: ${id}`)
     }
 
@@ -232,7 +231,7 @@ class CustomAgentFileStore {
       const { data, body } = parseFrontmatter(readFileSync(filePath, 'utf8'))
       const id = basename(filePath, '.md')
       // 与内置类型同名的文件直接忽略：内置语义永远优先，避免"影子内置类型"。
-      if (isSubAgentTypeId(id)) {
+      if (isDesktopSubAgentTypeId(id)) {
         this.log.warn('自定义子智能体 id 与内置类型冲突，忽略该文件', { id })
         return null
       }
@@ -246,7 +245,7 @@ class CustomAgentFileStore {
         id,
         name: data.name?.trim() || id,
         description,
-        base: rawBase && isSubAgentTypeId(rawBase) ? rawBase : 'general',
+        base: rawBase && isDesktopSubAgentTypeId(rawBase) ? rawBase : 'general',
         toolCategories: parseToolCategories(data.tools),
         model: data.model?.trim() || null,
         effort: parseEffort(data.effort),

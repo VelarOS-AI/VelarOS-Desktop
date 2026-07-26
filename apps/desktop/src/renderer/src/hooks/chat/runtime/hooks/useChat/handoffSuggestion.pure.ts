@@ -11,9 +11,11 @@
  * 不触碰运行时状态，方便单测。
  */
 import { isBlank, isNumber,last } from '@velaros-ai/core'
-import type { ChatMessage } from '@velaros-ai/core/types'
 
-import type { ChatSessionHandoffSuggestionState } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatMessage,
+  ChatSessionHandoffSuggestionState,
+} from '@hooks/chat/runtime/models/chatTypes'
 
 /** 转交建议卡片 id 前缀：渲染层据此识别渲染层自有卡并走 onActionComplete 解析。 */
 export const HandoffSuggestionCardIdPrefix = 'handoff-suggestion:'

@@ -222,6 +222,7 @@ export { VelarosPaths, velarosPlugin }
 export {
   architectureChecks,
   browserCompositionBoundary,
+  capabilityOwnershipBoundary,
   centralizedRuntimeConfig,
   memoryProductBoundary,
   modelProviderBindings,

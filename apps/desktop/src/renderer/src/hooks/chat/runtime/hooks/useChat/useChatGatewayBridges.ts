@@ -7,8 +7,6 @@
  */
 import { useEffect } from 'react'
 import { AppError,isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
-import { hasHtmlArtifactPromptFeature } from '@velaros-ai/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
   AppLocale,
   ChatHookArmHandoffEvent,
@@ -17,12 +15,13 @@ import type {
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
   ChatHookResolveHandoffEvent,
-  ChatHookSendTaskEvent,
-  ChatMessage,
   ContextDeltaReceipt,
   SerializedMessage,
 } from '@velaros-ai/core/types'
 
+import type { ChatHookSendTaskEvent } from '@velaros/ipc'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   bumpChatConversationVersion,
   getChatState,
@@ -31,13 +30,19 @@ import {
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatFolder, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatFolder,
+  ChatMessage,
+  ChatSession,
+  ChatState,
+} from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
 } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
+import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 import {
   applyTurnContextFreezeToMessage,
   freezeTurnContextForSend,
@@ -278,7 +283,7 @@ export function useChatGatewayBridges({
 
     prepareSessionStreamStart(memberId, {
       // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
-      htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(effectivePromptFeatures),
+      htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
     })
     markSessionStreaming(streamScopeId, true)
     setPendingClientRequest(streamScopeId, requestPayload)
@@ -425,7 +430,7 @@ export function useChatGatewayBridges({
         sessionId,
       })?.promptFeatures
       prepareSessionStreamStart(sessionId, {
-        htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(sessionFeatures),
+        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(sessionFeatures),
       })
       markSessionStreaming(streamScopeId, true)
     }

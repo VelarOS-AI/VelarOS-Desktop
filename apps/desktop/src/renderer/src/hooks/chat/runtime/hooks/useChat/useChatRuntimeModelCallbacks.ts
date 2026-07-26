@@ -1,16 +1,15 @@
 import { isEmpty } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import {
-  type ChatConfig,
-  type ChatPromptFeatureId,
-  type StreamTurnContextPayload,
-} from '@velaros-ai/core/types'
+import { type ChatPromptFeatureId, type StreamTurnContextPayload } from '@velaros-ai/core/types'
 import type { MutableRefObject } from 'react'
+
+import { type ChatConfig } from '@velaros/ipc'
 
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { recordPendingDisabledPromptFeatures } from '@hooks/chat/runtime/models/pendingDisabledPromptFeatures'
 import { useMemoizedFn } from '@hooks/generic'
+import { projectModelChatProviderId } from '@/runtime/conversation/projectProductConversationForUi'
 
 import { PromptFeaturesDisabledEventName, PromptFeaturesEnabledEventName } from './pure'
 
@@ -25,7 +24,10 @@ export function applyRuntimeModelFallbackToSession({
 }): ChatSession {
   if (!runtimeModel) return session
 
-  const selectedProvider = runtimeModel.provider === currentProvider ? null : runtimeModel.provider
+  const selectedProvider =
+    runtimeModel.provider === currentProvider
+      ? null
+      : projectModelChatProviderId(runtimeModel.provider)
   if (session.selectedProvider === selectedProvider && session.selectedModel === runtimeModel.model)
     return session
 

@@ -3,9 +3,9 @@ import { isAbsolute, resolve } from 'node:path'
 
 import { isEmpty, isObject,isPresent, Log } from '@velaros-ai/core'
 import {
-  getRelativePathInsideRoot,
-  toPortableRelativePath,
-} from '@velaros-ai/core/utils/PathContainmentHelper'
+  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
+  toPortableWorkspaceRelativePath as toPortableRelativePath,
+} from '@velaros-ai/workspace'
 import { execa } from 'execa'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'

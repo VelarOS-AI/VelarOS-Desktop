@@ -1,7 +1,9 @@
-import { toNullable } from '@velaros-ai/core'
 import { mountMemoryAdapter } from '@velaros-ai/memory-adapter-kernel'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
 import type { ConfigService } from '../../config/Service'
+import { resolveDesktopMemoryHostScope } from '../../memory/DesktopMemoryScope'
 import { createDesktopMemoryHostIdleSignal } from '../../memory/HostIdleSignal'
 import type { MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
 
@@ -33,13 +35,21 @@ export function assembleMemoryAdapter(deps: {
       isComputerUseCaptureEnabled: () => configService.systemConfig.memory.capture.computerUse,
       isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
     },
-    workspace: {
-      isBrowserModeActive: (sessionId) =>
-        workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
-      getBrowserSiteUrl: (sessionId) =>
-        toNullable(workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url),
-      getActiveProjectRoot: (sessionId) =>
-        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+    hostContext: {
+      turnContextScopes: Object.values(WorkspaceSpaceKind),
+      resolveScope: ({ sessionId, workspaceRoot, contextId }) =>
+        resolveDesktopMemoryHostScope({
+          scope:
+            contextId && Object.values(WorkspaceSpaceKind).includes(contextId as WorkspaceSpaceKind)
+              ? (contextId as WorkspaceSpaceKind)
+              : undefined,
+          browserModeActive: workspaceRuntime.workspaceRootService.isBrowserModeActive(sessionId),
+          browserSiteUrl:
+            workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url,
+          activeProjectRoot:
+            workspaceRoot ?? workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+        }),
+      environmentContextBlockOpenTag: '<environment-context>',
     },
   })
   return { memoryAdapter }

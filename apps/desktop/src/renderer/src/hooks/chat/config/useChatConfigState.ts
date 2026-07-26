@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isBlank } from '@velaros-ai/core'
-import {
-  DefaultChatConfig, getModelProviderManifest, getVisibleProviderModels, } from '@velaros-ai/core/constants/chat'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 import {
   CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
-} from '@velaros-ai/core/constants/modelCatalog'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
-import type { ChatConfig } from '@velaros-ai/core/types'
+} from '@velaros-ai/model-runtime'
 
+import type { ChatConfig } from '@velaros/ipc'
+
+import { DefaultChatConfig } from '@shared/constants/config'
+import {
+  getDesktopModelProviderPreset,
+  getDesktopVisibleProviderModels,
+} from '@shared/model/DesktopModelCatalog'
 import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
@@ -18,9 +22,15 @@ import { createModelSelectOption } from '@utils/model/modelOptions.utils'
 import { rendererIpc } from '@/ipc'
 
 import {
-  normalizeChatConfig, serializeChatConfig, type UseChatConfigReturn, } from './chatConfig.shared'
+  normalizeChatConfig,
+  serializeChatConfig,
+  type UseChatConfigReturn,
+} from './chatConfig.shared'
 import {
-  buildLoadedChatConfig, type ChatConfigUpdateOptions, type UseChatConfigStateOptions, } from './chatConfigState.shared'
+  buildLoadedChatConfig,
+  type ChatConfigUpdateOptions,
+  type UseChatConfigStateOptions,
+} from './chatConfigState.shared'
 
 export function useChatConfigState({
   openRouter,
@@ -44,6 +54,7 @@ export function useChatConfigState({
     useChatConfigPersistence({
       t,
       onErrorChange: setError,
+      providerRuntimeConfigs,
     })
   const { completeIfActive, isActive, start: startRefreshGeneration } = useMonotonicAsyncRequest()
   const scheduleProviderRuntimeSync = useChatConfigProviderSync({
@@ -53,7 +64,7 @@ export function useChatConfigState({
 
   const replaceConfig = useCallback(
     async (nextConfig: ChatConfig, options?: ChatConfigUpdateOptions): Promise<void> => {
-      const normalizedConfig = normalizeChatConfig(nextConfig)
+      const normalizedConfig = normalizeChatConfig(nextConfig, providerRuntimeConfigs)
       const currentSerialized = serializeChatConfig(configRef.current)
       const nextSerialized = serializeChatConfig(normalizedConfig)
 
@@ -64,7 +75,7 @@ export function useChatConfigState({
       scheduleProviderRuntimeSync(normalizedConfig)
       await persistByStrategy(normalizedConfig, options?.persist ?? 'debounced')
     },
-    [persistByStrategy, scheduleProviderRuntimeSync, setConfigState]
+    [persistByStrategy, providerRuntimeConfigs, scheduleProviderRuntimeSync, setConfigState]
   )
 
   const updateConfig = useCallback(
@@ -117,7 +128,7 @@ export function useChatConfigState({
       const result = await rendererIpc.settings.getChatConfig()
       const data = Result.unwrap(result)
       const loadedConfig = buildLoadedChatConfig(data)
-      const normalizedConfig = normalizeChatConfig(loadedConfig)
+      const normalizedConfig = normalizeChatConfig(loadedConfig, providerRuntimeConfigs)
 
       if (!isActive(generation)) return
 
@@ -141,6 +152,7 @@ export function useChatConfigState({
     completeIfActive,
     isActive,
     persistConfig,
+    providerRuntimeConfigs,
     rememberPersistedConfig,
     scheduleProviderRuntimeSync,
     setConfigState,
@@ -151,27 +163,30 @@ export function useChatConfigState({
     void refresh()
   }, [refresh])
 
-  // 插件事件先由 SystemConfigProvider 注册 renderer 侧 provider manifest，再更新这里的
-  // runtime config。每一次运行时配置同步后都重读 chat：安装完成会连续产生「脚本就绪」
-  // 和「激活事务完成」两次同步，后一次才保证主进程已经持久化 AirJelly 默认档位。
+  // Provider scripts 由 SystemConfig 中的序列化运行时配置直接投影。每次插件配置同步后
+  // 重读 chat，后一次同步才保证主进程已经持久化 AirJelly 默认档位。
   useEffect(() => {
     if (!isReady || !providerRuntimeConfigs.some(({ provider }) => provider === 'airjelly')) return
     void refresh()
   }, [isReady, providerRuntimeConfigs, refresh])
 
   const modelOptions = useMemo(() => {
-    const preset = getModelProviderManifest(config.provider)
+    const preset = getDesktopModelProviderPreset(config.provider, providerRuntimeConfigs)
     const values = [
-      CustomModelProviderIds.includes(
-        config.provider as (typeof CustomModelProviderIds)[number]
-      )
+      CustomModelProviderIds.includes(config.provider as (typeof CustomModelProviderIds)[number])
         ? config.model
         : '',
-      ...getVisibleProviderModels(config.provider, preset.modelSuggestions),
+      ...getDesktopVisibleProviderModels(
+        config.provider,
+        preset.modelSuggestions,
+        providerRuntimeConfigs
+      ),
     ].filter((model, index, list) => !isBlank(model) && list.indexOf(model) === index)
 
-    return values.map((model) => createModelSelectOption(config.provider, model, t))
-  }, [config.model, config.provider, t])
+    return values.map((model) =>
+      createModelSelectOption(config.provider, model, t, providerRuntimeConfigs)
+    )
+  }, [config.model, config.provider, providerRuntimeConfigs, t])
 
   const updateModel = useCallback(
     async (model: string): Promise<void> => {

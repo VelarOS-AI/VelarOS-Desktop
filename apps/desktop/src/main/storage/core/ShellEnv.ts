@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 
 import { isBlank,isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 
 import { Singleton } from './Singleton'
 

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChatToolRenderCapabilities } from '@velaros-ai/conversation-ui'
-import { isEmpty, isPresent,Log, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros-ai/core/types'
 
-import type { ChatMessageRunMarker } from '@hooks/chat'
+import { type SystemFileChangePreviewResult } from '@velaros/ipc'
+
+import type { ChatMessage, ChatMessageRunMarker } from '@hooks/chat'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
@@ -145,9 +146,12 @@ export function useMessageFileChangeSummaryViewModel({
         previewTasks.push(
           (async () => {
             try {
-              return Result.unwrap(
-                await getFileChangePreview(sessionId, descriptor.changeId, descriptor.path)
+              const previewResult = await getFileChangePreview(
+                sessionId,
+                descriptor.changeId,
+                descriptor.path
               )
+              return await Result.unwrap(previewResult)
             } catch (error) {
               log.debug('加载消息文件变更预览失败，跳过该预览', {
                 sessionId,

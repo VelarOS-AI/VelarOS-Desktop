@@ -8,11 +8,10 @@ import {
 import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import { FileChangeSummaryList } from '@velaros-ai/conversation-ui'
 import { isEmpty } from '@velaros-ai/core'
-import type { ChatMessage } from '@velaros-ai/core/types'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import type { ChatMessageRunMarker } from '@hooks/chat'
+import type { ChatMessage, ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n'
 

@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/core/types'
+import type { BrowserViewportOptions } from '@velaros-ai/browser-core'
 
 const EmulatedViewportGutter = 32
 const FitViewportWidth = 1365

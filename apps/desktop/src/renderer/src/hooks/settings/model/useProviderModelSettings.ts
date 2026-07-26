@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppError,isBlank, isEmpty, isObject, isPresent, toNullable } from '@velaros-ai/core'
-import {
-  type ChatProviderPreset,
-  ChatProviderPresets,
-  getDefaultProviderRuntimeConfig,
-  getModelProviderManifest,
-  getResolvedProviderModel,
-} from '@velaros-ai/core/constants/chat'
+import { AppError, isBlank, isEmpty, isObject, isPresent, toNullable } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
+  ModelProviderPreset,
   ProviderModelCatalog,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/model-runtime'
 
+import {
+  getDesktopDefaultProviderRuntimeConfig,
+  getDesktopModelProviderPreset,
+  listDesktopModelProviderPresets,
+  resolveDesktopProviderModel,
+} from '@shared/model/DesktopModelCatalog'
 import {
   type ProviderValidationState,
   useProviderValidation,
@@ -114,15 +114,20 @@ function resolveRuntimeConfig(
 ): AgentProviderRuntimeConfig {
   return (
     providerRuntimeConfigs.find((item) => item.provider === provider) ??
-    getDefaultProviderRuntimeConfig(provider)
+    getDesktopDefaultProviderRuntimeConfig(provider, providerRuntimeConfigs)
   )
 }
 
 function resolveRuntimeDefaultModel(
   provider: ChatProviderId,
-  runtimeConfig: AgentProviderRuntimeConfig
+  runtimeConfig: AgentProviderRuntimeConfig,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): string {
-  return getResolvedProviderModel(provider, runtimeConfig.defaultModel || undefined)
+  return resolveDesktopProviderModel(
+    provider,
+    runtimeConfig.defaultModel || undefined,
+    providerRuntimeConfigs
+  )
 }
 
 function hashModelCatalogSignaturePart(value: string): string {
@@ -245,14 +250,14 @@ export function buildProviderPresetChatConfigPatch(
   provider: ChatProviderId,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): ProviderPresetChatConfigPatch {
-  const providerPreset = getModelProviderManifest(provider)
+  const providerPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
   const runtimeConfig = resolveRuntimeConfig(provider, providerRuntimeConfigs)
 
   return {
     provider,
     apiKey: runtimeConfig.apiKey || providerPreset.defaultApiKey || '',
     baseURL: runtimeConfig.baseURL || providerPreset.defaultBaseURL,
-    model: resolveRuntimeDefaultModel(provider, runtimeConfig),
+    model: resolveRuntimeDefaultModel(provider, runtimeConfig, providerRuntimeConfigs),
   }
 }
 
@@ -263,7 +268,7 @@ export function buildProviderSettingsOptions({
   includeDebugProviders,
   includeManagedProviders = false,
 }: {
-  presets: readonly ChatProviderPreset[]
+  presets: readonly ModelProviderPreset[]
   selectedProvider: ChatProviderId
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   includeDebugProviders: boolean
@@ -296,7 +301,7 @@ export function useProviderModelSettings({
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
-  const providerPreset = getModelProviderManifest(selectedProvider)
+  const providerPreset = getDesktopModelProviderPreset(selectedProvider, providerRuntimeConfigs)
   const runtimeConfig = useMemo(
     () => resolveRuntimeConfig(selectedProvider, providerRuntimeConfigs),
     [providerRuntimeConfigs, selectedProvider]
@@ -306,12 +311,16 @@ export function useProviderModelSettings({
     applyProviderValidationState,
     hydrateProviderValidationState,
     runProviderValidation,
-  } = useProviderValidation(t)
+  } = useProviderValidation(t, providerRuntimeConfigs)
   const currentProviderValidationState = getProviderValidationState(selectedProvider)
   const shouldUsePassiveProviderValidation = !providerPreset.apiKeyOptional
   const apiKeyValue = runtimeConfig.apiKey || providerPreset.defaultApiKey || ''
   const baseURLValue = runtimeConfig.baseURL || providerPreset.defaultBaseURL
-  const defaultModel = resolveRuntimeDefaultModel(selectedProvider, runtimeConfig)
+  const defaultModel = resolveRuntimeDefaultModel(
+    selectedProvider,
+    runtimeConfig,
+    providerRuntimeConfigs
+  )
   const modelInputDisabled = shouldDisableProviderModelSelection({
     apiKey: apiKeyValue,
     apiKeyOptional: providerPreset.apiKeyOptional,
@@ -319,7 +328,8 @@ export function useProviderModelSettings({
   const [modelDraft, setModelDraft] = useState(() =>
     resolveRuntimeDefaultModel(
       initialProvider,
-      resolveRuntimeConfig(initialProvider, providerRuntimeConfigs)
+      resolveRuntimeConfig(initialProvider, providerRuntimeConfigs),
+      providerRuntimeConfigs
     )
   )
   const [modelCatalogState, setModelCatalogState] = useState<ProviderModelCatalogState>({
@@ -333,7 +343,7 @@ export function useProviderModelSettings({
   const didRunInitialModelCatalogLoadRef = useRef(false)
 
   const providerOptions = buildProviderSettingsOptions({
-    presets: ChatProviderPresets,
+    presets: listDesktopModelProviderPresets(providerRuntimeConfigs),
     selectedProvider,
     providerRuntimeConfigs,
     includeDebugProviders,
@@ -401,8 +411,9 @@ export function useProviderModelSettings({
         provider: selectedProvider,
         currentModel: modelDraft,
         catalog: activeModelCatalog,
+        providerRuntimeConfigs,
       }),
-    [activeModelCatalog, modelDraft, selectedProvider]
+    [activeModelCatalog, modelDraft, providerRuntimeConfigs, selectedProvider]
   )
 
   const loadModelSuggestions = useCallback(
@@ -513,7 +524,7 @@ export function useProviderModelSettings({
 
   const applyProviderPreset = useCallback(
     (provider: ChatProviderId): void => {
-      const nextPreset = getModelProviderManifest(provider)
+      const nextPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
       const nextRuntimeConfig = resolveRuntimeConfig(provider, providerRuntimeConfigs)
       const nextApiKey = nextRuntimeConfig.apiKey || nextPreset.defaultApiKey || ''
       const nextBaseURL = nextRuntimeConfig.baseURL || nextPreset.defaultBaseURL
@@ -609,7 +620,7 @@ export function useProviderModelSettings({
     (nextModelDraft?: string): Nullable<string> => {
       const nextModel =
         (nextModelDraft ?? modelDraft).trim() ||
-        getResolvedProviderModel(selectedProvider, undefined)
+        resolveDesktopProviderModel(selectedProvider, undefined, providerRuntimeConfigs)
       if (nextModel === defaultModel) {
         setModelDraft(nextModel)
         return null
@@ -619,7 +630,13 @@ export function useProviderModelSettings({
       persistCurrentRuntimeConfig({ defaultModel: nextModel })
       return nextModel
     },
-    [defaultModel, modelDraft, persistCurrentRuntimeConfig, selectedProvider]
+    [
+      defaultModel,
+      modelDraft,
+      persistCurrentRuntimeConfig,
+      providerRuntimeConfigs,
+      selectedProvider,
+    ]
   )
 
   const handleApiKeyBlur = useCallback((): void => {

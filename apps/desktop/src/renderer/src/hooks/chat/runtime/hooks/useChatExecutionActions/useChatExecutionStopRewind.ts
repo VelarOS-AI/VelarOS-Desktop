@@ -1,6 +1,6 @@
 import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale, ChatMessage } from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
@@ -11,6 +11,7 @@ import { rollbackRemovedMessageFileChanges } from '@hooks/chat/runtime/effects/c
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
 import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatHistoryRewind.utils'
 

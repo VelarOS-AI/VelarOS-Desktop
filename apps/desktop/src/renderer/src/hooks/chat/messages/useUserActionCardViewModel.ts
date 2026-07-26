@@ -6,8 +6,8 @@ import {
   shouldHideConsumedUserActionCard,
   type UserActionCardView,
 } from '@velaros-ai/conversation-ui'
+import type { ContentBlock } from '@velaros-ai/conversation-ui/contracts'
 import { isBlank,isEmpty, isNotNull, isUndefined, optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import type { ContentBlock } from '@velaros-ai/core/types'
 
 import { useTimerScope } from '@hooks/generic'
 import {

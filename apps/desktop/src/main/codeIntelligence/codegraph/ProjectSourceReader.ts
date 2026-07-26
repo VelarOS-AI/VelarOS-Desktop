@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { getRelativePathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
+import { getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot } from '@velaros-ai/workspace'
 
 const MAX_PROJECT_SOURCE_BYTES = 500_000
 

@@ -7,9 +7,9 @@
  * 这里只保留当前版本的步骤定义，不维护旧版步骤分支；引擎与 UI 不感知具体步骤。
  * 内容大改时更新 version，让旧完成记录失效并重新展示当前版。
  */
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { resolveWorkspaceSpaceKind } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   OnboardingBrowserElementPickerFinishedEventName,

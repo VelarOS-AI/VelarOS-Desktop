@@ -18,8 +18,7 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-import { isBlank,isEmpty } from '@velaros-ai/core'
-import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros-ai/core/types'
+import { isBlank, isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
@@ -29,6 +28,9 @@ import {
   getTopBarControlMainClassName,
   getTopBarControlPanelClassName,
 } from '@velaros-ai/ui/product/layout/TopBarControlFrame'
+import type { WorkspaceGitBranch } from '@velaros-ai/workspace'
+
+import type { SystemWorkspaceGitSummary } from '@velaros/ipc'
 
 import { useI18n } from '@/i18n'
 

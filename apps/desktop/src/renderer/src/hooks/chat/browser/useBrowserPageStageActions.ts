@@ -7,17 +7,24 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isPlainObject, isPresent,isTrue, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import {
+  type BrowserElementSelection,
+  type BrowserPageNavigationAction,
+  type BrowserPageZoomOptions,
+  type BrowserSiteContext,
+  type BrowserViewportOptions,
+  buildBrowserScreenshotOptions,
+} from '@velaros-ai/browser-core'
+import {
+  isPlainObject,
+  isPresent,
+  isTrue,
+  Log,
+  optionalWhen,
+  optionalWhenLazy,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type {
-  BrowserElementSelection,
-  BrowserPageNavigationAction,
-  BrowserPageZoomOptions,
-  BrowserSiteContext,
-  BrowserViewportOptions,
-} from '@velaros-ai/core/types'
-import { buildBrowserScreenshotOptions } from '@velaros-ai/core/utils/BrowserScreenshotPolicy'
 
 import {
   BrowserElementPickerConsolePrefix,
@@ -934,14 +941,10 @@ export function useBrowserPageStageActions({
       try {
         setNavigationAction(action)
         const result = Result.unwrap(
-          await rendererIpc.browser.navigateBrowserPage(
-            targetSessionId,
-            targetScopeId,
-            {
-              action,
-              url: optionalWhen((action === 'goto'), nextUrl),
-            }
-          )
+          await rendererIpc.browser.navigateBrowserPage(targetSessionId, targetScopeId, {
+            action,
+            url: optionalWhen(action === 'goto', nextUrl),
+          })
         )
 
         if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
@@ -1080,32 +1083,30 @@ export function useBrowserPageStageActions({
     }
   )
 
-  const stopPickingElement = useMemoizedFn(
-    async (): Promise<Nullable<BrowserElementSelection>> => {
-      if (!isPickingElementRef.current) return null
+  const stopPickingElement = useMemoizedFn(async (): Promise<Nullable<BrowserElementSelection>> => {
+    if (!isPickingElementRef.current) return null
 
-      const targetSessionId = sessionId
-      const targetScopeId = scopeId
-      const webview = webviewRef.current
-      if (!webview?.executeJavaScript) return null
+    const targetSessionId = sessionId
+    const targetScopeId = scopeId
+    const webview = webviewRef.current
+    if (!webview?.executeJavaScript) return null
 
-      try {
-        const result = await Promise.resolve(
-          webview.executeJavaScript(
-            "(() => { const finish = window.__velarosElementPickerFinish; return typeof finish === 'function' ? finish('manual') : null; })()",
-            true
-          )
+    try {
+      const result = await Promise.resolve(
+        webview.executeJavaScript(
+          "(() => { const finish = window.__velarosElementPickerFinish; return typeof finish === 'function' ? finish('manual') : null; })()",
+          true
         )
+      )
 
-        if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return null
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return null
 
-        return normalizeBrowserElementSelection(result)
-      } catch (error) {
-        log.debug('读取浏览器元素选择器最终状态失败', { error: String(error) })
-        return null
-      }
+      return normalizeBrowserElementSelection(result)
+    } catch (error) {
+      log.debug('读取浏览器元素选择器最终状态失败', { error: String(error) })
+      return null
     }
-  )
+  })
 
   const dismissZoomOverlay = useMemoizedFn((): void => {
     zoomOverlayTimerRef.current?.cancel()
@@ -1276,7 +1277,9 @@ export function useBrowserPageStageActions({
     if (!webview?.executeJavaScript) return
 
     try {
-      await Promise.resolve(webview.executeJavaScript(buildBrowserPageZoomInputBridgeScript(), true))
+      await Promise.resolve(
+        webview.executeJavaScript(buildBrowserPageZoomInputBridgeScript(), true)
+      )
     } catch (error) {
       Log.tag('useBrowserPageStageActions').debug('注入浏览器缩放输入桥接失败', {
         error,
@@ -1309,10 +1312,9 @@ export function useBrowserPageStageActions({
       )
     }
 
-    const readHostWheelAction = (
-      event: WheelEvent
-    ): Nullable<BrowserPageZoomOptions['action']> => {
-      if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target)) return null
+    const readHostWheelAction = (event: WheelEvent): Nullable<BrowserPageZoomOptions['action']> => {
+      if (!hasBrowserPageZoomModifier(event) || isBrowserPageZoomTypingTarget(event.target))
+        return null
 
       const delta = normalizeBrowserPageZoomWheelDelta(event)
       const absDelta = Math.abs(delta)
@@ -1333,7 +1335,8 @@ export function useBrowserPageStageActions({
       if (
         hostWheelDeltaBucket < BrowserPageZoomWheelThreshold ||
         now - hostLastWheelEmitAt < BrowserPageZoomWheelCooldownMs
-      ) return null
+      )
+        return null
 
       hostWheelDeltaBucket = 0
       hostLastWheelEmitAt = now

@@ -12,6 +12,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { Log } from '@velaros-ai/core'
 
+import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
@@ -116,7 +117,7 @@ export function useChatMessagePaging({
       const { messages: rawMessages, loadedFromIndex: newFrom, hasMore } = result.data
 
       // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（动态数组）
-      const olderMessages = rawMessages
+      const olderMessages = restoreDesktopConversationMessages(rawMessages)
 
       startTransition(() => {
         updateChatSession(sessionId, (prev) =>

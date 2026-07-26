@@ -1,13 +1,12 @@
+import { type ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import {
+  type BrowserActionPolicyConfig,
   type BrowserActionPolicyRequest,
+  type BrowserSiteContext,
   checkBrowserActionPolicy,
-  enterBrowserToolMode,
-  type ExecutionEventBus,
-  leaveBrowserToolMode,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/browser-core'
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { BrowserActionPolicyConfig, BrowserSiteContext } from '@velaros-ai/core/types'
 import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 
 import { BrowserUserScriptService } from '../../browser/BrowserUserScriptService'
@@ -19,6 +18,7 @@ import type {
   ToolExecutionApi,
 } from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
+import { synchronizeActiveCapabilityToolMode } from '../CapabilityToolMode'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
@@ -105,7 +105,12 @@ class BrowserToolContext {
           url
         )
         if (args.codingSession) {
-          enterBrowserToolMode(args.codingSession, '已进入浏览器网站工作区，自动切换浏览器工具模式')
+          synchronizeActiveCapabilityToolMode(args.codingSession, {
+            hasProjectWorkspace: args.workspaceRootService.hasActiveProjectRoot(
+              args.projectSessionId
+            ),
+            reason: '已进入浏览器站点，按当前能力作用域同步工具模式',
+          })
         }
         return context
       },
@@ -115,11 +120,11 @@ class BrowserToolContext {
         }
         args.workspaceRootService.clearBrowserSiteContext(args.browserSessionId)
         if (args.codingSession) {
-          leaveBrowserToolMode(args.codingSession, {
+          synchronizeActiveCapabilityToolMode(args.codingSession, {
             hasProjectWorkspace: args.workspaceRootService.hasActiveProjectRoot(
               args.projectSessionId
             ),
-            reason: '已退出浏览器网站工作区，自动恢复项目工具模式',
+            reason: '已退出浏览器站点，按当前能力作用域同步工具模式',
           })
         }
       },

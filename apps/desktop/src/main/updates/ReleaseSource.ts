@@ -45,4 +45,4 @@ export interface SoftwareReleaseSource {
     init?: RequestInit
   ): Promise<Response>
 }
-import type { DesktopUpdatePolicy } from '@velaros-ai/core/types'
+import type { DesktopUpdatePolicy } from '@velaros/ipc'

@@ -87,6 +87,7 @@ class SubAgentGuidanceRelayService {
       chatConfig,
       systemConfig,
       modelResolver: this.modelResolver,
+      providerCollection: this.configService.modelProviders,
     })
     return this.modelRequestService.planSubAgentGuidanceRelay<unknown>({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),

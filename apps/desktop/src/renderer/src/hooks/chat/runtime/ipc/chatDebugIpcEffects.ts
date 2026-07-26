@@ -4,12 +4,15 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
+} from '@velaros-ai/core/types'
+
+import type {
   ChatWorkspaceCrewDebugScope,
   ChatWorkspaceCrewEnvelopeRetryRequest,
   ChatWorkspaceCrewInstanceCancelRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
-} from '@velaros-ai/core/types'
+} from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 

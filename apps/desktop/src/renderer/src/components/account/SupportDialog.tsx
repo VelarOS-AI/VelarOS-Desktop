@@ -1,14 +1,12 @@
 import { type KeyboardEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import { ArrowUpIcon, RobotIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { isArray, isBoolean, isEmpty, isString, Log } from '@velaros-ai/core'
-import type {
-  CloudSupportChatResponse,
-  UserActionCard as UserActionCardType,
-  UserActionFormValue,
-} from '@velaros-ai/core/types'
+import type { UserActionCard as UserActionCardType, UserActionFormValue } from '@velaros-ai/core/types'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
+
+import type { CloudSupportChatResponse } from '@velaros/ipc'
 
 import { AskUserCarousel } from '@components/chat/conversation/tools/AskUserCarousel'
 import {
@@ -17,6 +15,7 @@ import {
 } from '@components/chat/conversation/tools/UserActionCard'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
+import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 import styles from '@/styles/components/account/SupportDialog.module.css'
 
@@ -187,7 +186,10 @@ export function SupportDialog({
                   </span>
                 )}
                 {message.response?.interaction?.cards.map((card) => {
-                  const block = { type: 'user-action-card' as const, card }
+                  const block = {
+                    type: 'user-action-card' as const,
+                    card: projectUserActionCardForConversationUi(card),
+                  }
                   return (
                     <div key={card.id} className={styles.interactionCard}>
                       {card.form?.presentation === 'wizard' ? (

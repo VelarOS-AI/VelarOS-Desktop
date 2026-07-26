@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
 import os from 'node:os'
+import { CloudAccountSnapshot, CloudPasswordSession } from '@velaros/ipc'
 import { describe, test } from 'node:test'
 
-import type {
-  CloudAccountBenefitsSnapshot,
-  CloudAccountSnapshot,
-  CloudPasswordSession,
-} from '@velaros-ai/core/types'
+import type { CloudAccountBenefitsSnapshot } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/core/error'
 
 import { CloudAccountService } from '../../../../../apps/desktop/src/main/account/CloudAccountService'

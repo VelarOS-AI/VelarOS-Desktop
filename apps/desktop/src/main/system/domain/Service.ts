@@ -1,54 +1,9 @@
-import type {
-  SystemActiveProjectInference,
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTasksChangedEvent,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
-  SystemCommandResult,
-  SystemCommandRunQueryOptions,
-  SystemCommandRunRecord,
-  SystemDefaultEditorOption,
-  SystemDevEnvironmentSummary,
-  SystemDevEnvironmentSummaryOptions,
-  SystemDevRuntimeDiagnosis,
-  SystemDevRuntimeDiagnosisOptions,
-  SystemDiscoveredProject,
-  SystemEnvironmentInspection,
-  SystemGlobalSearchOptions,
-  SystemGlobalSearchResult,
-  SystemMetricsSnapshot,
-  SystemOpenApplicationOptions,
-  SystemOpenApplicationResult,
-  SystemOpenPathOptions,
-  SystemOpenPathResult,
-  SystemOpenPortInfo,
-  SystemOpenPortQueryOptions,
-  SystemOverview,
-  SystemProcessInfo,
-  SystemProcessProjectAssociation,
-  SystemProcessProjectAssociationOptions,
-  SystemProcessQueryOptions,
-  SystemProjectContextOptions,
-  SystemProjectContextSummary,
-  SystemProjectDiscoveryOptions,
-  SystemProjectRescanResult,
-  SystemRecentLogEntry,
-  SystemRecentLogQueryOptions,
-  SystemRecentProjectEntry,
-  SystemRevealPathResult,
-  SystemRunCommandOptions,
-  SystemSessionBackgroundTasksTerminateRequest,
-  SystemSessionBackgroundTasksTerminateResult,
-  SystemShellEnvironmentRefreshResult,
-  SystemToolInstallRequest,
-  SystemToolInstallResult,
-  SystemToolInstallSuggestion,
-  SystemToolPromptHint,
-  SystemWorkspaceRootAddOptions,
-  SystemWorkspaceRootScope,
-  WorkspaceRootEntry,
-} from '@velaros-ai/core/types'
+import type { SystemActiveProjectInference, SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemCommandResult, SystemCommandRunQueryOptions, SystemCommandRunRecord, SystemDevEnvironmentSummary, SystemDevEnvironmentSummaryOptions, SystemDevRuntimeDiagnosis, SystemDevRuntimeDiagnosisOptions, SystemDiscoveredProject, SystemEnvironmentInspection, SystemGlobalSearchOptions, SystemGlobalSearchResult, SystemMetricsSnapshot, SystemOpenApplicationOptions, SystemOpenApplicationResult, SystemOpenPathResult, SystemOpenPortInfo, SystemOpenPortQueryOptions, SystemOverview, SystemProcessInfo, SystemProcessProjectAssociation, SystemProcessProjectAssociationOptions, SystemProcessQueryOptions, SystemProjectContextOptions, SystemProjectContextSummary, SystemProjectDiscoveryOptions, SystemRecentLogEntry, SystemRecentLogQueryOptions, SystemRecentProjectEntry, SystemRevealPathResult, SystemRunCommandOptions, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult, SystemToolInstallSuggestion, SystemToolPromptHint } from '@velaros-ai/system-tools'
+import type { SystemProjectRescanResult } from '@velaros-ai/system-tools'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
+
+import type { SystemDefaultEditorOption, SystemOpenPathOptions, SystemSessionBackgroundTasksTerminateRequest, SystemSessionBackgroundTasksTerminateResult, SystemWorkspaceRootAddOptions, SystemWorkspaceRootScope } from '@velaros/ipc'
+import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
 import type { ConfigStore } from '../../config/Store'
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
@@ -131,11 +86,7 @@ class SystemDomainService {
       systemCommandJournalStore,
       configStore
     )
-    this.devEnvironment = new DevEnvironmentAnalyzer(
-      this.projectAnalyzer,
-      metrics,
-      logs
-    )
+    this.devEnvironment = new DevEnvironmentAnalyzer(this.projectAnalyzer, metrics, logs)
     this.desktopOperator = new DesktopOperator(
       integrations,
       configStore,
@@ -147,10 +98,7 @@ class SystemDomainService {
       shellEnvService,
       systemCommands
     )
-    this.searchAnalyzer = new GlobalSearchAnalyzer(
-      workspaceRootService,
-      systemSearchStore
-    )
+    this.searchAnalyzer = new GlobalSearchAnalyzer(workspaceRootService, systemSearchStore)
     this.runtimeResources = new RuntimeResources(
       systemCommands,
       processes,
@@ -404,7 +352,9 @@ class SystemDomainService {
   }
 
   /** 执行系统工具安装请求。 */
-  public async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
+  public async installSystemTool(
+    request: SystemToolInstallRequest
+  ): Promise<SystemToolInstallResult> {
     return this.environmentAnalyzer.installSystemTool(request)
   }
 

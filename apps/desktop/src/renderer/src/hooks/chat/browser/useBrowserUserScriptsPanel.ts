@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { isPresent,optionalWhen, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import type {
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
   BrowserUserScriptOverview,
   BrowserUserScriptRecord,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import {
   type BrowserUserScriptEditorDraft,
@@ -40,8 +40,7 @@ function mapBrowserUserScriptRecord(
     excludeMatches: script.excludeMatch ?? [],
     runAt: script.runAt,
     world: script.world,
-    origin:
-      script.source === 'agent' ? 'agent' : script.source === 'user' ? 'user' : 'imported',
+    origin: script.source === 'agent' ? 'agent' : script.source === 'user' ? 'user' : 'imported',
     updatedAt: script.updatedAt,
     injectionStatus: !lastRunOnCurrentPage
       ? 'idle'
@@ -120,11 +119,15 @@ export function useBrowserUserScriptsPanel(
   }, [manage, options.enabled])
 
   useEffect(() => {
-    void refresh().catch(() => undefined /* arch-guard:silent-catch-ok 面板初次加载尽力而为：失败显示空态，后续操作会重新拉取 */)
+    void refresh().catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 面板初次加载尽力而为：失败显示空态，后续操作会重新拉取 */
+    )
   }, [refresh])
 
   const overview = useMemo<BrowserUserScriptsOverview>(() => {
-    if (!rawOverview) return {
+    if (!rawOverview)
+      return {
         globalEnabled: true,
         currentUrl: toOptional(options.currentUrl),
         scripts: [],

@@ -1,12 +1,10 @@
-import assert from 'node:assert/strict'
-import { afterEach, describe, test } from 'node:test'
-
-import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
 import type {
   ChatProviderId,
   ProviderModelCatalog,
   ProviderScriptManifest,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/model-runtime'
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
 
 import { buildProviderSuggestedModelOptions } from '../../../../../../../apps/desktop/src/renderer/src/utils/model/providerSuggestedModelOptions.utils'
 
@@ -28,10 +26,7 @@ const Manifest: ProviderScriptManifest = {
 }
 
 void describe('injected provider model availability', () => {
-  afterEach(() => registerProviderScriptManifests([]))
-
   void test('remote availability overrides the initial manifest option', () => {
-    registerProviderScriptManifests([Manifest])
     const catalog: ProviderModelCatalog = {
       provider: ProviderId,
       source: 'remote',
@@ -46,6 +41,16 @@ void describe('injected provider model availability', () => {
       provider: ProviderId,
       currentModel: 'automatic',
       catalog,
+      providerRuntimeConfigs: [
+        {
+          provider: ProviderId,
+          enabled: true,
+          apiKey: '',
+          baseURL: Manifest.defaultBaseURL,
+          defaultModel: Manifest.defaultModel,
+          providerScript: Manifest,
+        },
+      ],
     })
 
     assert.equal(options.find((option) => option.value === 'automatic')?.disabled, false)

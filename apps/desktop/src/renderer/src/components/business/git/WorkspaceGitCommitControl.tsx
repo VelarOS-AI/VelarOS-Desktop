@@ -1,19 +1,7 @@
 import { type ReactElement } from 'react'
 import {
-  ArrowDownIcon,
-  ArrowDownLeftIcon,
-  ArrowUpIcon,
-  CaretDownIcon,
-  GitBranchIcon,
-  GitCommitIcon,
-  SpinnerGapIcon,
-} from '@phosphor-icons/react'
-import { isEmpty, isPresent, optionalWhen,toNullable } from '@velaros-ai/core'
-import type {
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitSummary,
-  WorkspaceGitBranch,
-} from '@velaros-ai/core/types'
+  ArrowDownIcon, ArrowDownLeftIcon, ArrowUpIcon, CaretDownIcon, GitBranchIcon, GitCommitIcon, SpinnerGapIcon, } from '@phosphor-icons/react'
+import { isEmpty, isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -25,6 +13,10 @@ import {
   TopBarControlFrame,
   TopBarControlMain,
 } from '@velaros-ai/ui/product/layout/TopBarControlFrame'
+import type { WorkspaceGitBranch } from '@velaros-ai/workspace'
+
+import type { SystemWorkspaceGitActionRequest } from '@velaros/ipc'
+import { type SystemWorkspaceGitSummary } from '@velaros/ipc'
 
 import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'

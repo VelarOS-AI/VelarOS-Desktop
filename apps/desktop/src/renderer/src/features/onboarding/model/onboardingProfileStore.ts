@@ -1,6 +1,6 @@
 import { isArray, isNumber,isObject, isString } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 import type { OnboardingOptionalFeature } from './onboardingOptionalFeatures'

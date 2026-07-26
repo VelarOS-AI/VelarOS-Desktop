@@ -1,5 +1,3 @@
-import { getSystemSkillCatalog } from '@velaros-ai/agent-runtime'
-
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
 import { FlaggedTaskIpc } from '../agent/FlaggedTaskIpc'
@@ -70,7 +68,7 @@ const IpcDefinitions = [
   {
     id: 'skill',
     create: (services): IpcAdapter =>
-      new SkillIpc(services.skillFileStore, services.skillMarketClient, getSystemSkillCatalog),
+      new SkillIpc(services.skillFileStore, services.skillMarketClient),
   },
   {
     id: 'custom-agent',

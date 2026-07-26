@@ -6,29 +6,33 @@ import {
   ToolCatalogSnapshotSchema,
   type ToolDescriptor,
 } from '@velaros-ai/agent-protocol'
-import {
-  AgentPermissionPolicy,
-  CodingSessionTracker,
-  type PrimaryAgentProfile,
-} from '@velaros-ai/agent-runtime'
+import { type PrimaryAgentProfile } from '@velaros-ai/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
-import { getDefaultToolCategoriesForSpace } from '@velaros-ai/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros-ai/core/error'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
+import type { KnowledgeDomain } from '@velaros-ai/knowledge'
+import type { MemoryDomain } from '@velaros-ai/memory'
+
 import {
   type WebConversationBinding,
   WebConversationProtocolVersion,
   type WebWireToolCallEnvelope,
   type WebWireToolCatalogSnapshot,
   type WebWireToolResultEnvelope,
-} from '@velaros-ai/core/types'
-import type { KnowledgeDomain } from '@velaros-ai/knowledge'
-import type { MemoryDomain } from '@velaros-ai/memory'
+} from '@velaros/ipc'
 
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { getDefaultToolCategoriesForSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
+
+import { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
+import { CodingSessionTracker } from '../agent/CodingSessionTracker'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
+import { createDesktopAgentModelSelection } from '../agent/DesktopAgentConfig'
 import type { ConfigService } from '../config/Service'
-import { type KernelExecutionBinding,KernelExecutionFacade } from '../execution/domain/KernelExecutionFacade'
+import {
+  type KernelExecutionBinding,
+  KernelExecutionFacade,
+} from '../execution/domain/KernelExecutionFacade'
 import type { SystemDomainService } from '../system/domain/Service'
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import { compactStructuredToolDescription } from '../tools/ToolDescription'
@@ -174,7 +178,9 @@ export class WebConversationToolService {
     return this.toWireCatalog(tools, catalogRevision)
   }
 
-  public async execute(input: ExecuteWebConversationToolOptions): Promise<WebWireToolResultEnvelope> {
+  public async execute(
+    input: ExecuteWebConversationToolOptions
+  ): Promise<WebWireToolResultEnvelope> {
     const runtime = this.resolveRuntime(input.sessionId, input.workspaceSpace)
     const outcome = await this.facade.executeTool(runtime.binding, input.call, {
       readOnly: isTrue(input.readOnly),
@@ -223,15 +229,10 @@ export class WebConversationToolService {
     const spaceBinding = getSpaceDescriptor(workspaceSpace).binding
     const allowSubAgents = spaceBinding === 'root' && !!this.options.dispatchSubAgent
     const resolution = this.options.primaryAgentProfile.resolve({
-      browserModeActive: spaceBinding === 'site',
       knownToolNames: this.options.toolRegistry.names,
-      hasWorkspaceRoot:
-        spaceBinding === 'root' &&
-        this.options.workspaceRootService.hasActiveProjectRoot(normalizedSessionId),
       selectedSkillIds: [],
       promptFeatures: [],
-      activeWorkspaceSpace: workspaceSpace,
-      allowRuntimeWorkspaceSwitching: false,
+      activeCapabilityScope: workspaceSpace,
       hiddenToolNames: [...WebConversationHiddenToolNames],
       allowSubAgents,
     })
@@ -245,9 +246,8 @@ export class WebConversationToolService {
         selectedSkillIds: [],
         permissionConfirmationMode: systemConfig.advancedRuntime.permissionConfirmationMode,
         unattended: false,
-        workspaceSandboxEnabled: false,
         promptFeatures: [],
-        space: workspaceSpace,
+        modelSelection: createDesktopAgentModelSelection(this.options.configService.chatConfig),
         agentSurfaceId: 'chat',
       },
       codingSession,
@@ -305,7 +305,10 @@ export class WebConversationToolService {
   }
 
   // 对外快照仍用 `revision` 字段名（映射门面的 catalogRevision），不破坏已部署插件。
-  private toWireCatalog(tools: ToolDescriptor[], catalogRevision: string): WebWireToolCatalogSnapshot {
+  private toWireCatalog(
+    tools: ToolDescriptor[],
+    catalogRevision: string
+  ): WebWireToolCatalogSnapshot {
     return { protocolVersion: WebConversationProtocolVersion, revision: catalogRevision, tools }
   }
 

@@ -1,5 +1,4 @@
-import { Log } from '@velaros-ai/core'
-import type { BrowserSearchEngineId } from '@velaros-ai/core/types'
+import type { BrowserSearchEngineId } from '@velaros-ai/browser-core'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
@@ -7,7 +6,8 @@ import {
   resolveBrowserNavigationInput as resolveCoreBrowserNavigationInput,
   resolveBrowserSearchFallbackUrl as resolveCoreBrowserSearchFallbackUrl,
   resolveBrowserSearchOrNavigationInput as resolveCoreBrowserSearchOrNavigationInput,
-} from '@velaros-ai/core/utils/BrowserAddressHelper'
+} from '@velaros-ai/browser-core'
+import { Log } from '@velaros-ai/core'
 
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
 const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])
@@ -27,10 +27,8 @@ export function normalizeBrowserDisplayUrl(url?: LooseOptional<string>): LooseOp
   if (!value || BrowserInvalidUrlLiterals.has(value.toLowerCase())) return undefined
 
   const normalizedValue = value.toLowerCase()
-  if (
-    BrowserPlaceholderUrls.has(normalizedValue) ||
-    normalizedValue.startsWith('chrome-error://')
-  ) return undefined
+  if (BrowserPlaceholderUrls.has(normalizedValue) || normalizedValue.startsWith('chrome-error://'))
+    return undefined
 
   return value
 }
@@ -122,9 +120,7 @@ export function areBrowserSiteUrlsEquivalent(
   return !!leftKey && leftKey === rightKey
 }
 
-function normalizeBrowserPageUrlForComparison(
-  url?: LooseOptional<string>
-): LooseOptional<string> {
+function normalizeBrowserPageUrlForComparison(url?: LooseOptional<string>): LooseOptional<string> {
   const displayUrl = normalizeBrowserDisplayUrl(url)
   if (!displayUrl) return undefined
 
@@ -156,7 +152,8 @@ export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: 
 
   try {
     const parsedUrl = new URL(displayUrl)
-    if (parsedUrl.protocol === 'file:') return formatFileAddressPath(parsedUrl) || parsedUrl.href || fallback
+    if (parsedUrl.protocol === 'file:')
+      return formatFileAddressPath(parsedUrl) || parsedUrl.href || fallback
     if (parsedUrl.host) return parsedUrl.host
     if (parsedUrl.origin && parsedUrl.origin !== 'null') return parsedUrl.origin
 

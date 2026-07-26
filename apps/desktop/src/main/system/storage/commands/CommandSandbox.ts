@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { isFalse } from '@velaros-ai/core'
-import type { CommandSpec } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import type { CommandSpec } from '@velaros-ai/system-tools'
 
 type CommandSandboxMode = 'off' | 'workspace-write'
 type CommandSandboxReason =

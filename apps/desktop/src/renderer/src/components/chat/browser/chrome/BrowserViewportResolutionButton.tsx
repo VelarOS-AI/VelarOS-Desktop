@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react'
 import { CornersOutIcon } from '@phosphor-icons/react'
-import type { BrowserViewportOptions } from '@velaros-ai/core/types'
+import type { BrowserViewportOptions } from '@velaros-ai/browser-core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
@@ -107,9 +107,7 @@ export function BrowserViewportResolutionButton({
                 onClick={() => applyViewport(preset)}
               >
                 <span className={styles.viewportResolutionPresetContent}>
-                  <Text className={styles.viewportResolutionPresetName}>
-                    {t(preset.nameKey)}
-                  </Text>
+                  <Text className={styles.viewportResolutionPresetName}>{t(preset.nameKey)}</Text>
                   <Text className={styles.viewportResolutionPresetSize}>{preset.label}</Text>
                 </span>
               </Button>

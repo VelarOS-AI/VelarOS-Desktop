@@ -1,8 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 
-import { isEmpty,Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceGitLineStats } from '@velaros-ai/core/types'
+import type { WorkspaceGitLineStats } from '@velaros-ai/workspace'
 
 import type { WorkspacePaths } from '../../Paths'
 
@@ -121,14 +121,16 @@ class GitLineStats {
       const fileStat = await stat(resolvedPath)
       if (!fileStat.isFile()) return emptyStats
 
-      if (fileStat.size > MAX_UNTRACKED_LINE_STAT_BYTES) return {
+      if (fileStat.size > MAX_UNTRACKED_LINE_STAT_BYTES)
+        return {
           ...emptyStats,
           changedFiles: 1,
           binaryFiles: 1,
         }
 
       const content = await readFile(resolvedPath)
-      if (content.includes(0)) return {
+      if (content.includes(0))
+        return {
           ...emptyStats,
           changedFiles: 1,
           binaryFiles: 1,

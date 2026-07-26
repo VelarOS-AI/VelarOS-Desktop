@@ -9,17 +9,17 @@ import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
 import { isBlank, isPresent,toNullable } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ChatPromptFeatureId,
-  ChatProviderId,
-  ContentBlock,
-  ReasoningLevel,
-} from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 import { InteractionSuggestionCard, StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import type {
+  ProductConversationScheduledTaskProposal,
+  ProductConversationScheduledTaskProposalBlock,
+} from '@shared/conversation/ProductConversation'
 import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   buildScheduledTaskAttachmentPayload,
@@ -46,7 +46,7 @@ function ScheduledTaskProposalCardInner({
   consumed = false,
   onConsumed,
 }: {
-  block: Extract<ContentBlock, { type: 'scheduled-task-proposal' }>
+  block: ProductConversationScheduledTaskProposalBlock
   consumed?: boolean
   onConsumed?: (proposalId: string) => void
 }): ReactElement {
@@ -187,11 +187,12 @@ function ScheduledTaskProposalCardInner({
   )
 }
 
-function inferProposalSpace(proposal: {
-  space?: LooseOptional<WorkspaceSpaceKind>
-  browserUrl?: LooseOptional<string>
-  workspaceRoot?: LooseOptional<string>
-}): WorkspaceSpaceKind {
+function inferProposalSpace(
+  proposal: Pick<
+    ProductConversationScheduledTaskProposal,
+    'browserUrl' | 'space' | 'workspaceRoot'
+  >
+): WorkspaceSpaceKind {
   return (
     proposal.space ??
     (proposal.browserUrl

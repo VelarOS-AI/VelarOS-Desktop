@@ -1,4 +1,5 @@
-import type { DesktopUpdateChannel, ExternalAgentBridgeAppEdition } from '@velaros-ai/core/types'
+import type { DesktopUpdateChannel } from '@velaros/ipc'
+import type { ExternalAgentBridgeAppEdition } from '@velaros/ipc'
 
 const PackagedAppDisplayName = 'VelarOS Desktop'
 const DevelopmentAppDisplayName = 'VelarOS Desktop Dev'

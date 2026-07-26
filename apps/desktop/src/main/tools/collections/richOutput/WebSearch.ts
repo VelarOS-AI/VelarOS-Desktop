@@ -1,12 +1,5 @@
-
-
-
-
-import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
-
-import {
-  normalizeUrlForDedup,
-} from './WebCache'
+import { normalizeUrlForDedup } from './WebCache'
+import { normalizeSnippet, truncateText } from './WebText'
 
 export const WebSearchMaxResultsHardLimit = 8
 export const WebSearchScoreThreshold = 0.12

@@ -1,4 +1,4 @@
-import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/core/constants/workspaceVisibility'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/workspace'
 
 /**
  * 归一化用于智能体信号记录的工作区相对路径。

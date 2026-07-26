@@ -1,14 +1,19 @@
 import { estimateSessionCost } from '@velaros-ai/conversation-ui'
 import { isEmpty, isFiniteNumber, isPresent } from '@velaros-ai/core'
-import { ChatProviderPresets } from '@velaros-ai/core/constants/chat'
 import type {
   AppLocale,
-  ChatProviderId,
   ModelPricingCatalog,
   StreamUsageTelemetryPayload,
 } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 
+import { BuiltInDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import {
+  projectConversationTurnContextForUi,
+  projectModelChatProviderId,
+  projectUsageTelemetryForConversationUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 export type TokenUsageRangePreset = 'day' | 'week' | 'month'
 export type TokenUsageRangeMode = TokenUsageRangePreset | 'custom'
@@ -204,8 +209,10 @@ function resolveRange(
 }
 
 function formatProviderLabel(provider: string): string {
-  const injectedLabel = ChatProviderPresets.find((preset) => preset.id === provider)?.label
-  if (injectedLabel) return injectedLabel
+  const knownLabel = BuiltInDesktopModelProviderPresets.find(
+    (preset) => preset.id === provider
+  )?.label
+  if (knownLabel) return knownLabel
 
   const labels: Record<string, string> = {
     anthropic: 'Anthropic',
@@ -281,7 +288,9 @@ function resolveRuntimeModel(
   if (!matchedByTurn && closestDistance > RuntimeModelMatchWindowMs) closestContext = null
 
   const runtimeModel = closestContext?.roleRuntimeModel
-  const provider = usage.provider ?? runtimeModel?.provider ?? session.selectedProvider
+  const provider = projectModelChatProviderId(
+    usage.provider ?? runtimeModel?.provider ?? session.selectedProvider
+  )
   const providerModel = runtimeModel?.providerModel?.trim() ?? ''
   const model =
     providerModel ||
@@ -328,8 +337,10 @@ function resolveUsageRecord(
         model: resolvedModel.model,
         pricingCatalog,
         messages: [],
-        turnContexts: resolvedModel.context ? [resolvedModel.context] : [],
-        usageTelemetry: [usageWithResolvedModel],
+        turnContexts: resolvedModel.context
+          ? [projectConversationTurnContextForUi(resolvedModel.context)]
+          : [],
+        usageTelemetry: [projectUsageTelemetryForConversationUi(usageWithResolvedModel)],
       })
     : null
   const reportedCost = isFiniteNumber(usage.costUsd) ? Math.max(0, usage.costUsd) : null

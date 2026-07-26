@@ -1,8 +1,9 @@
 import { asRecord, readBoolean, readFirstString, readNumber, readRecordsArray, readString } from '@utils'
 import { isArray, isFalse, isTrue } from '@velaros-ai/core'
-import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
+import type { ToolCallBlock } from '@velaros-ai/core/types'
 
 import { isFileChangeToolName } from '@shared/constants/toolRendering'
+import type { ChatMessage } from '@hooks/chat'
 
 /** 会话改动清单条目（原 workbench 内嵌内核投影,随内嵌 workbench 摘除收编到 chat 层）。 */
 export interface ChatWorkspaceStageSessionChangeEntry {

@@ -8,7 +8,6 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 import { isEmpty,isPresent } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -22,6 +21,7 @@ import {
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getWorkspaceSpaceBinding,
   isRootBoundSpace,
@@ -66,7 +66,7 @@ function basename(path: string): string {
 }
 
 function resolveSource(group: SidebarFolderGroup): ArchiveSource {
-  return group.surfaceScope?.surface === 'workbench' ? 'legacy-project' : 'chat'
+  return group.surfaceScope ? 'legacy-project' : 'chat'
 }
 
 function resolveAllMembers(group: SidebarFolderGroup): ChatSessionListItem[] {
@@ -83,7 +83,7 @@ function resolveProjectName(
   members: readonly ChatSessionListItem[]
 ): Nullable<string> {
   const projectRoot =
-    group.surfaceScope?.projectRoot ??
+    group.surfaceScope?.resourceId ??
     members.find(
       (member) => isRootBoundSpace(member.workspaceSpace) && !!member.workspaceRoot
     )?.workspaceRoot

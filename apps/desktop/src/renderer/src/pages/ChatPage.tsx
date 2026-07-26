@@ -7,9 +7,9 @@
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 import type { ChatInputSkillOption } from '@velaros-ai/conversation-ui/composer'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
@@ -338,14 +338,14 @@ function LocalChatPage({
       <LazyChatWorkspaceStageChrome
         debugOpen={debug.open}
         isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
-        messages={conversation.conversationState.messages}
+        messages={session.messages}
         requestedWorkspacePath={activeRequestedWorkspacePath}
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
         requestedSkillPreview={requestedSkillPreview}
         sessionId={session.id}
         selectedWorkerThreadId={selectedWorkerThreadId}
         workerThreadOpenRequestKey={workerThreadOpenRequestKey}
-        workerThreads={conversation.conversationState.workerThreads}
+        workerThreads={session.workerThreads}
         workspaceRoots={workspace.projectRoots}
         workspaceRootPath={workspace.activeProjectRootPath}
         onDebugOpenChange={debug.onOpenChange}
@@ -386,7 +386,7 @@ function LocalChatPage({
     <>
       <ChatCommandConsoleEntryPoint
         activeProjectRootPath={workspace.activeProjectRootPath}
-        messages={conversation.conversationState.messages}
+        messages={session.messages}
         sessionId={session.id}
         sessionRootPath={session.rootPath}
       />

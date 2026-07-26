@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { CloudAccountSnapshot } from '@velaros/ipc'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, test } from 'node:test'
 
-import type { CloudAccountRuntimeResponse, CloudAccountSnapshot } from '@velaros-ai/core/types'
+import type { CloudAccountRuntimeResponse } from '@velaros/ipc'
 
 import {
   acceptOnlineAccountRuntime,

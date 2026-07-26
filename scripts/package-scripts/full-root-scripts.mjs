@@ -45,7 +45,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [
-    // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 VelarOS-Browser 仓
+    // check:schemas 已整链退役(2026-07-24 B2):防线①③随 browser 簇归 VelarOS-Capabilities 仓
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
     // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',

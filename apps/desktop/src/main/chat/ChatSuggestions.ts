@@ -1,9 +1,11 @@
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import { resolveActiveMemoryScope, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/core/memory/memoryScope'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import type { ChatSuggestionItem, ChatSuggestionPhase } from '@velaros-ai/core/types'
-import type { MemoryRecallItem } from '@velaros-ai/memory'
+import { type MemoryRecallItem, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/memory'
 import { z } from 'zod'
+
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
+import { resolveDesktopMemoryScope } from '../memory/DesktopMemoryScope'
 
 export const MinimumNewSessionSuggestionMemoryCount = 5
 
@@ -34,8 +36,8 @@ export function resolveChatSuggestionMemoryScope(input: {
       : input.workspaceRoot?.trim()
         ? WorkspaceSpaceKind.Project
         : WorkspaceSpaceKind.System)
-  const scopeId = resolveActiveMemoryScope({
-    space,
+  const scopeId = resolveDesktopMemoryScope({
+    scope: space,
     browserModeActive: !!input.browserSiteUrl?.trim(),
     browserSiteUrl: input.browserSiteUrl,
     activeProjectRoot: input.workspaceRoot,

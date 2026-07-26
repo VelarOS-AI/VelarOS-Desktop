@@ -3,13 +3,13 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { Log, optionalWhenLazy,toNullable, toOptional, truncate } from '@velaros-ai/core'
+import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
   WorkspaceRunCommandOptions,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/workspace'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'
@@ -113,18 +113,19 @@ class CommandRunner {
       })
 
       // 后台命令走独立路径：返回 pid、日志路径和终止命令，而不是长时间占住请求。
-      if (options.background) return await this.runBackgroundCommand(
-        runId,
-        normalizedCommand,
-        cwdPath,
-        absoluteCwd,
-        shellEnv,
-        shellPath,
-        startedAt,
-        options.maxOutputChars,
-        absoluteCwd,
-        sessionId
-      )
+      if (options.background)
+        return await this.runBackgroundCommand(
+          runId,
+          normalizedCommand,
+          cwdPath,
+          absoluteCwd,
+          shellEnv,
+          shellPath,
+          startedAt,
+          options.maxOutputChars,
+          absoluteCwd,
+          sessionId
+        )
 
       const logBaseDir = await this.resolveCommandLogDir()
       const processResult = await this.processRunner.runForeground({
@@ -404,9 +405,7 @@ class CommandRunner {
       ports: [],
       reason: null,
       terminateCommand: pid ? this.commandHelper.buildTerminateCommand(pid) : null,
-      forceTerminateCommand: pid
-        ? this.commandHelper.buildTerminateCommand(pid, true)
-        : null,
+      forceTerminateCommand: pid ? this.commandHelper.buildTerminateCommand(pid, true) : null,
       fallbackTerminateCommand: this.commandHelper.buildFallbackTerminateCommand(command),
       requested: true,
       autoStarted: false,
@@ -471,7 +470,12 @@ class CommandRunner {
   /** 记录命令结束；和开始记录一样，失败只写 warn。 */
   private safeCompleteCommandRun(runId: string, result: WorkspaceCommandResult): void {
     try {
-      systemCommandJournalStore.completeCommandRun(runId, result)
+      systemCommandJournalStore.completeCommandRun(runId, {
+        ...result,
+        logPath: toOptional(result.logPath),
+        backgroundProcess: toOptional(result.backgroundProcess),
+        systemToolSuggestion: toOptional(result.systemToolSuggestion),
+      })
     } catch (error) {
       log.warn('failed to complete workspace command journal record', error)
     }
@@ -490,7 +494,12 @@ class CommandRunner {
         runId,
         scope: 'workspace',
         startedAt,
-        result,
+        result: {
+          ...result,
+          logPath: toOptional(result.logPath),
+          backgroundProcess: toOptional(result.backgroundProcess),
+          systemToolSuggestion: toOptional(result.systemToolSuggestion),
+        },
       })
     } catch (error) {
       log.warn('failed to record workspace background task', error)

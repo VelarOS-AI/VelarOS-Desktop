@@ -11,11 +11,11 @@ import {
   PlayIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { isEmpty } from '@velaros-ai/core'
 import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import { isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

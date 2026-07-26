@@ -8,21 +8,18 @@
 
 import { useMemo } from 'react'
 import { readStringScalar } from '@utils'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core'
 import type { ChatComposerControl } from '@velaros-ai/conversation-ui/composer'
 import { toOptional } from '@velaros-ai/core'
-import { getUnavailablePromptFeaturesForWorkspace } from '@velaros-ai/core/constants/promptFeatures'
-import type {
-  BrowserElementSelection,
-  ChatMessage,
-  ChatPromptFeatureId,
-  UserActionCardResult,
-} from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/core/types'
 
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
+import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
+import { getUnavailableDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import { type ChatSuggestionsState, useChatSuggestions } from '../useChatSuggestions'
 
@@ -66,7 +63,7 @@ export function useChatPageComposerSurface(
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
   const unavailablePromptFeatures = useMemo(() => {
     const unavailable = new Set<ChatPromptFeatureId>(
-      getUnavailablePromptFeaturesForWorkspace(composerWorkspaceSpace)
+      getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace)
     )
     if (!appResourcePlugins.availableIds.has('computeruse')) unavailable.add('computer-use')
     return [...unavailable]
