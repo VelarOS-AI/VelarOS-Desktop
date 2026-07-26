@@ -129,7 +129,7 @@ bun run release --channel canary --replace-existing
 
 ## 资源插件打包（全部按需下载）
 
-`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper`、`airjelly-injector` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
+`codegraph`、`markitdown`、`cloakbrowser`、`computeruse`、`whisper`、`airjelly-injector`、`web-agent-bridge` 全部与 Desktop 主程序分离，不进入应用包。根 `build` 只构建 Desktop；资源插件通过 `plugins:build [ids...]` 单独生成，再通过 `plugins:archive [ids...]` 归档。Whisper 的源码、编译产物和模型仍复用 `out/.whisper-build/` 缓存，但缓存和最终 runtime 都不会进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 
@@ -150,6 +150,18 @@ bun run release --channel canary --replace-existing
 bun run scripts:run plugins:build             # 或在后面追加指定插件 id
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
+
+`web-agent-bridge` 的正式构建只消费 VelarOS-Extension Release 生成的 zip，不读取
+固定相邻源码目录：
+
+```bash
+VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
+  node scripts/build/buildResourcePlugins.mjs web-agent-bridge
+```
+
+只有本地联调需要源码热更新时才显式设置
+`VELAROS_WEB_AGENT_BRIDGE_SOURCE=/absolute/path/to/VelarOS-Extension`；未设置时 Desktop
+开发启动不会查找或监听 Extension checkout。
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询私有 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件；其余变化插件继续构建；全部插件都一致时整条 Plugins 工作流不触发。缺失版本先在本机生成并 staged 上传 `darwin-arm64`，再由独立的 Windows/Linux plugin job 构建另外两个平台。Cloud 保存 tag + asset ID，使用只读 GitHub 凭据取得下载响应；Desktop 固定通过 `/v1/plugins/*` 下载，不保存或推断上游地址。
 

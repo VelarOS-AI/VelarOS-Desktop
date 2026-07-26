@@ -1,30 +1,27 @@
+// 用途：验证私有包锁按 manifest 更新并拒绝版本、来源和 manifest 漂移。
 import { afterEach, describe, expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { PrivatePackageLockRefresher } from './refreshPrivatePackageLock.mjs'
+import { PrivatePackageLockRefresher } from '../../../../scripts/ci/refreshPrivatePackageLock.mjs'
 
-const temporaryDirectories: string[] = []
+const temporaryDirectories = []
 const bunRuntime = Reflect.get(globalThis, 'Bun')
 
 afterEach(async () => {
   await Promise.all(
-    temporaryDirectories.splice(0).map((directory) =>
-      rm(directory, { force: true, recursive: true })
-    )
+    temporaryDirectories
+      .splice(0)
+      .map((directory) => rm(directory, { force: true, recursive: true }))
   )
 })
 
 describe('PrivatePackageLockRefresher', () => {
   test('updates exact private dependencies from each declaring manifest directory', async () => {
     const repositoryRoot = await createFixture()
-    const commands: Array<{
-      args: string[]
-      command: string
-      cwd: string
-    }> = []
+    const commands = []
     const refresher = createRefresher(repositoryRoot, {
       runCommand: (command, args, options) => {
         commands.push({ args, command, cwd: options.cwd })
@@ -34,18 +31,10 @@ describe('PrivatePackageLockRefresher', () => {
 
     const result = await refresher.run()
 
-    expect(result.packageNames).toEqual([
-      '@velaros-ai/core',
-      '@velaros-ai/ui',
-    ])
+    expect(result.packageNames).toEqual(['@velaros-ai/core', '@velaros-ai/ui'])
     expect(commands).toEqual([
       {
-        args: [
-          'update',
-          '@velaros-ai/core',
-          '--lockfile-only',
-          '--ignore-scripts',
-        ],
+        args: ['update', '@velaros-ai/core', '--lockfile-only', '--ignore-scripts'],
         command: 'bun',
         cwd: repositoryRoot,
       },
@@ -63,18 +52,14 @@ describe('PrivatePackageLockRefresher', () => {
     ])
     expect(commands.flatMap(({ args }) => args)).not.toContain('--recursive')
     expect(commands[0]?.args).not.toContain('@velaros-ai/ui')
-    expect(commands.flatMap(({ args }) => args)).not.toContain(
-      '@velaros-ai/local'
-    )
+    expect(commands.flatMap(({ args }) => args)).not.toContain('@velaros-ai/local')
   })
 
   test('rejects a canonical resolution outside the declared semantic range', async () => {
     const repositoryRoot = await createFixture({ coreVersion: '0.2.9' })
     const refresher = createRefresher(repositoryRoot)
 
-    await expect(refresher.run({ validateOnly: true })).rejects.toThrow(
-      'does not satisfy ^0.3.0'
-    )
+    await expect(refresher.run({ validateOnly: true })).rejects.toThrow('does not satisfy ^0.3.0')
   })
 
   test('rejects private packages resolved outside GitHub Packages', async () => {
@@ -102,16 +87,12 @@ describe('PrivatePackageLockRefresher', () => {
   })
 })
 
-function createRefresher(
-  repositoryRoot: string,
-  overrides: Partial<ConstructorParameters<typeof PrivatePackageLockRefresher>[0]> = {}
-) {
+function createRefresher(repositoryRoot, overrides = {}) {
   return new PrivatePackageLockRefresher({
     repositoryRoot,
     parseLockfile: JSON.parse,
     runCommand: () => ({ status: 0 }),
-    satisfiesRange: (version, range) =>
-      bunRuntime.semver.satisfies(version, range),
+    satisfiesRange: (version, range) => bunRuntime.semver.satisfies(version, range),
     ...overrides,
   })
 }
@@ -119,13 +100,8 @@ function createRefresher(
 async function createFixture({
   coreRegistryUrl = githubPackagesUrl('@velaros-ai/core', '0.3.0'),
   coreVersion = '0.3.0',
-}: {
-  coreRegistryUrl?: string
-  coreVersion?: string
 } = {}) {
-  const repositoryRoot = await mkdtemp(
-    path.join(tmpdir(), 'velaros-private-lock-test-')
-  )
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'velaros-private-lock-test-'))
   temporaryDirectories.push(repositoryRoot)
   const localPackageDirectory = path.join(repositoryRoot, 'packages/local')
   await mkdir(localPackageDirectory, { recursive: true })
@@ -157,14 +133,8 @@ async function createFixture({
       },
     },
     packages: {
-      '@velaros-ai/core': [
-        `@velaros-ai/core@${coreVersion}`,
-        coreRegistryUrl,
-      ],
-      '@velaros-ai/ui': [
-        '@velaros-ai/ui@0.2.1',
-        githubPackagesUrl('@velaros-ai/ui', '0.2.1'),
-      ],
+      '@velaros-ai/core': [`@velaros-ai/core@${coreVersion}`, coreRegistryUrl],
+      '@velaros-ai/ui': ['@velaros-ai/ui@0.2.1', githubPackagesUrl('@velaros-ai/ui', '0.2.1')],
     },
   }
 
@@ -177,14 +147,11 @@ async function createFixture({
       path.join(localPackageDirectory, 'package.json'),
       `${JSON.stringify(localManifest, null, 2)}\n`
     ),
-    writeFile(
-      path.join(repositoryRoot, 'bun.lock'),
-      `${JSON.stringify(lockfile, null, 2)}\n`
-    ),
+    writeFile(path.join(repositoryRoot, 'bun.lock'), `${JSON.stringify(lockfile, null, 2)}\n`),
   ])
   return repositoryRoot
 }
 
-function githubPackagesUrl(packageName: string, version: string) {
+function githubPackagesUrl(packageName, version) {
   return `https://npm.pkg.github.com/download/${packageName}/${version}/test-package-id`
 }

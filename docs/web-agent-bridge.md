@@ -116,15 +116,19 @@ not bypass authentication, usage policy or provider-side risk controls.
 ## Packaging and local testing
 
 ```bash
-node scripts/build/buildResourcePlugins.mjs web-agent-bridge
+VELAROS_WEB_AGENT_BRIDGE_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
+  node scripts/build/buildResourcePlugins.mjs web-agent-bridge
 node scripts/build/packagePluginArtifacts.mjs web-agent-bridge
 ```
 
 Until a browser-store release exists, load the extension directory from `chrome://extensions` with
 **Load unpacked**. Provider-specific transport stays under
-`extensions/velaros-web-agent/providers/` and
-`extensions/velaros-web-agent/content/chatgpt-network-main.js`. Website-only card rendering stays
-in `extensions/velaros-web-agent/content/provider-surface-ui.js`.
+`providers/` and `content/chatgpt-network-main.js` in the VelarOS-Extension repository.
+Website-only card rendering stays in `content/provider-surface-ui.js`.
+
+Desktop development does not assume that repository is adjacent. To opt into source hot reload,
+set `VELAROS_WEB_AGENT_BRIDGE_SOURCE` to its absolute checkout path before `bun run dev`; otherwise
+the independently installed resource plugin path remains in use.
 
 Provider APIs remain private and may change. New Claude, Gemini, Kimi or GLM adapters must preserve
 the single-surface-owner invariant and the same local Kernel security boundary.

@@ -17,5 +17,16 @@ Desktop 只保留宿主 façade、数据库/路径/HTTP/provider 注入以及
 `mountMemoryAdapter` 组合接线。Desktop 不再拥有 Memory/Knowledge 产品实现、DDL
 常量、CLI、产品探针或规范正文。
 
+`bun run check` 只验证 Desktop 本仓和已安装的正式包，不要求相邻目录存在
+VelarOS-Memory checkout。需要做跨仓集成回归时，显式运行：
+
+```bash
+VELAROS_MEMORY_REPOSITORY=/absolute/path/to/VelarOS-Memory \
+  bun run scripts:run check:integration:memory
+```
+
+该命令调用 Memory 仓自己的完整 `check`，不复制其产品探针，也不进入 Desktop
+安装、开发、构建或默认检查链。
+
 权威切换与旧表删除仍受双闸门约束：只有在同一报告摘要上完成精确 parity、真机回执，
 并得到用户明确签字后，才允许切换 authority pointer；旧库在此之前始终只读保留。
