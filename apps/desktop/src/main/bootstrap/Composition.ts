@@ -92,6 +92,7 @@ class MainComposition {
       configService,
       deploymentConfiguration,
       providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
+      velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
 
     // Phase 2：技能 / 自定义子智能体仓库与市场客户端。

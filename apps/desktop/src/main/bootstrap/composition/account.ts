@@ -1,5 +1,9 @@
 import { Log } from '@velaros-ai/core'
-import { type ChatProviderId,type ProviderScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
+import {
+  type ChatProviderId,
+  type ProviderScriptRegistry,
+  type VelarCloudModelRuntime,
+} from '@velaros-ai/model-runtime'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
@@ -44,8 +48,14 @@ export function assembleAccount(deps: {
   configService: ConfigService
   deploymentConfiguration: VelarOSDeploymentConfiguration
   providerScriptRegistry: ProviderScriptRegistry
+  velarCloudRuntime: VelarCloudModelRuntime
 }) {
-  const { configService, deploymentConfiguration, providerScriptRegistry } = deps
+  const {
+    configService,
+    deploymentConfiguration,
+    providerScriptRegistry,
+    velarCloudRuntime,
+  } = deps
   const cloudMarket = resolveCloudMarket()
   const cloudRoutingManifestUrls =
     cloudMarket === 'cn'
@@ -105,7 +115,7 @@ export function assembleAccount(deps: {
     currentVersion: app.getVersion(),
     isPackaged: app.isPackaged,
   })
-  velarCloudModelRuntime.register({
+  velarCloudRuntime.register({
     baseURL: cloudAccountService.getManagedModelBaseUrl(),
     fetch: (input, init) => cloudAccountService.fetchManagedModel(input, init),
   })
