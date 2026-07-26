@@ -28,27 +28,27 @@ jobs:
       - name: Clone the requested branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh repo clone "$GITHUB_REPOSITORY" source -- --branch "$GITHUB_REF_NAME" --single-branch
+        run: gh repo clone "$GITHUB_REPOSITORY" "source-$GITHUB_RUN_ID" -- --branch "$GITHUB_REF_NAME" --single-branch
 
       - name: Generate the registry-backed lockfile
-        working-directory: source
+        working-directory: source-${{ github.run_id }}
         run: bun install --lockfile-only --ignore-scripts
 
       - name: Verify the frozen lockfile on a clean install
-        working-directory: source
+        working-directory: source-${{ github.run_id }}
         run: |
           rm -rf node_modules
           bun install --frozen-lockfile --ignore-scripts
 
       - name: Verify extracted package boundaries
-        working-directory: source
+        working-directory: source-${{ github.run_id }}
         run: |
           bun run scripts:run typecheck:node
           bun run scripts:run typecheck:web
           bun run scripts:run check:architecture
 
       - name: Commit the generated lockfile
-        working-directory: source
+        working-directory: source-${{ github.run_id }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
