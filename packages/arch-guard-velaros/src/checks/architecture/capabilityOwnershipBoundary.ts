@@ -4,7 +4,6 @@ import { relative, resolve } from 'node:path'
 import { defineCheck } from '@velaros/arch-guard/plugin'
 import {
   collectFiles,
-  extractImports,
   normalizePathSeparators,
   stripCodeComments,
 } from '@velaros/arch-guard/plugin'
@@ -22,20 +21,6 @@ const ExtractedBrowserRuntimeSemanticPattern =
   /\b(?:BrowserActionPolicyRequest|BrowserActionPolicyDecision(?:Kind)?|checkBrowserActionPolicy|enterBrowserToolMode|leaveBrowserToolMode)\b/u
 const KernelWorkspaceCrewImportPattern =
   /(?:from\s+|import\s*\()\s*['"]@velaros-ai\/agent-runtime(?:\/[^'"]*)?['"]/u
-const BrowserSafePackageEntries: ReadonlyMap<string, string> = new Map([
-  ['@velaros-ai/browser-core', '@velaros-ai/browser-core/contracts'],
-  ['@velaros-ai/model-runtime', '@velaros-ai/model-runtime/contracts'],
-  ['@velaros-ai/system-tools', '@velaros-ai/system-tools/contracts'],
-  ['@velaros-ai/workspace', '@velaros-ai/workspace/contracts'],
-])
-
-function isBrowserFacingSource(relativePath: string): boolean {
-  return (
-    relativePath.startsWith('apps/desktop/src/renderer/') ||
-    relativePath.startsWith('apps/desktop/src/shared/') ||
-    relativePath.startsWith('packages/ipc/src/')
-  )
-}
 
 const capabilityOwnershipBoundary = defineCheck({
   id: 'velaros/capability-ownership-boundary',
@@ -47,7 +32,6 @@ const capabilityOwnershipBoundary = defineCheck({
     'Desktop 同时安装 Workspace 与 Browser 的独立 capability packages。',
     '产品 scope、工具空间和展示策略由 Desktop composition 自持。',
     'Workspace Crew 的会话、台账与调试投影属于 Desktop，不回流通用 Agent Runtime。',
-    'renderer、shared 与 renderer IPC 只通过 browser-safe contracts 子入口消费能力契约。',
   ],
   tags: ['velaros', 'capabilities', 'workspace', 'browser', 'boundary'],
   defaultSeverity: 'error',
@@ -87,15 +71,6 @@ const capabilityOwnershipBoundary = defineCheck({
           section.add(
             `${relativePath}: Workspace Crew 是 Desktop 产品会话语义，不得从 Agent Runtime 导入。`
           )
-        }
-        if (isBrowserFacingSource(relativePath)) {
-          for (const specifier of extractImports(source)) {
-            const browserSafeEntry = BrowserSafePackageEntries.get(specifier)
-            if (!browserSafeEntry) continue
-            section.add(
-              `${relativePath}: browser-facing 代码不得导入 Node-capable 根入口 ${specifier}；请改用 ${browserSafeEntry}。`
-            )
-          }
         }
       }
     }

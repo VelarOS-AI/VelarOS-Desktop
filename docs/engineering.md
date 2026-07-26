@@ -78,7 +78,8 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/computer-runtime`      | capabilities | 桌面控制运行时                                                                              |
 | `@velaros-ai/cli`                   | capabilities | CLI 入口                                                                                    |
 | `@velaros-ai/core`                  | kernel       | logger/error/types/shared utilities、ForgivingSchema                                        |
-| `@velaros-ai/memory`                | memory       | memory tree 引擎（Evidence / Dream / TreeDiff）、knowledge、storage、tools                  |
+| `@velaros-ai/memory`                | memory       | `/contracts` 跨进程类型 + memory tree、storage、tools                                       |
+| `@velaros-ai/knowledge`             | memory       | `/contracts` 跨进程类型 + knowledge 索引、检索与同步                                        |
 | `@velaros-ai/memory-adapter-kernel` | memory       | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
 | `@velaros-ai/browser-runtime`       | capabilities | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
 | `@velaros-ai/browser-core`          | capabilities | `/contracts` 浏览器契约与纯 helper + Node 侧 CDP runtime、脚本 builder 族                    |
@@ -110,6 +111,10 @@ Capabilities 包采用显式的跨环境入口。renderer、`apps/desktop/src/sh
 `@velaros-ai/system-tools/contracts` 读取类型和纯 helper；系统路径兼容逻辑使用
 `@velaros-ai/system-tools/platform-compatibility`。这些区域不得导入三个包的 Node-capable
 根入口，架构门禁会直接拒绝回退。Electron main 按需使用根入口完成宿主装配。
+
+Memory 与 Knowledge 同样把跨进程 DTO 放在
+`@velaros-ai/memory/contracts`、`@velaros-ai/knowledge/contracts`；renderer 和 renderer
+IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Tools
 

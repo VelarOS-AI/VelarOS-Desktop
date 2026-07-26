@@ -84,11 +84,11 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/knowledge'
+} from '@velaros-ai/knowledge/contracts'
 import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
-} from '@velaros-ai/memory'
+} from '@velaros-ai/memory/contracts'
 import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,

@@ -4,7 +4,7 @@ import { Result } from '@velaros-ai/core/result'
 import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
-} from '@velaros-ai/memory'
+} from '@velaros-ai/memory/contracts'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
