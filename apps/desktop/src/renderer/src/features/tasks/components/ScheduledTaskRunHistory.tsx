@@ -1,9 +1,11 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { CheckCircleIcon, ProhibitIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { isEmpty } from '@velaros-ai/core'
-import type { ScheduledTaskRun, ScheduledTaskRunStatus } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
+
+import type { ScheduledTaskRun } from '@velaros/ipc'
+import { type ScheduledTaskRunStatus } from '@velaros/ipc'
 
 import { useI18n } from '@/i18n'
 

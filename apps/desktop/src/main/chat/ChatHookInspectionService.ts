@@ -7,12 +7,13 @@ import {
 } from '@velaros-ai/agent-runtime'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ChatFolderRegistrySnapshot,
-  ChatSessionStateDiskEntry,
-  VelarHookListSessionsCommand,
-  VelarHookListSessionsData,
-} from '@velaros-ai/core/types'
+import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
+
+import {
+  type ChatSessionStateDiskEntry,
+  type VelarHookListSessionsCommand,
+  type VelarHookListSessionsData,
+} from '@velaros/ipc'
 
 import { buildVelarHookSessionCatalog } from '../hooks/VelarHookSessionCatalog'
 import { storagePathService } from '../storage/core/PathService'
@@ -129,7 +130,8 @@ class ChatHookInspectionService {
     const index = await this.ensureSessionIndex()
     const registry = await this.deps.loadFolderRegistry()
     // 会话所属 folder：索引里的 folderId，孤儿成员自身即 folder。
-    const memberFolderId = index.get(sessionId)?.folderId ?? (index.has(sessionId) ? sessionId : null)
+    const memberFolderId =
+      index.get(sessionId)?.folderId ?? (index.has(sessionId) ? sessionId : null)
     for (const folder of registry?.folders ?? []) {
       const isMember =
         folder.id === memberFolderId ||
@@ -137,7 +139,7 @@ class ChatHookInspectionService {
         folder.memberSessionIds.includes(sessionId)
       if (!isMember) continue
       const surfaceScope = toNullable(folder.surfaceScope)
-      return { surface: 'chat', projectRoot: toNullable(surfaceScope?.projectRoot) }
+      return { surface: 'chat', projectRoot: toNullable(surfaceScope?.resourceId) }
     }
     // 不在注册表任何 folder 里（含纯磁盘孤儿 folder）：chat surface。
     return { surface: 'chat', projectRoot: null }
@@ -253,7 +255,8 @@ class ChatHookInspectionService {
     let best: Nullable<{ id: string; updatedAt: number }> = null
     for (const [memberSessionId, entry] of index) {
       if (entry.folderId !== sessionId) continue
-      if (!best || entry.updatedAt > best.updatedAt) best = { id: memberSessionId, updatedAt: entry.updatedAt }
+      if (!best || entry.updatedAt > best.updatedAt)
+        best = { id: memberSessionId, updatedAt: entry.updatedAt }
     }
     return best ? { sessionId: best.id, found: true } : null
   }

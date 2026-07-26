@@ -1,10 +1,10 @@
 import { type ReactElement } from 'react'
-import { type WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import {
   WorkspaceSpaceStatusIcon as UiWorkspaceSpaceStatusIcon,
   type WorkspaceSpaceStatusTone,
 } from '@velaros-ai/ui'
 
+import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@components/brand'
 
 interface WorkspaceSpaceStatusIconProps {

@@ -1,7 +1,8 @@
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { app, dialog } from 'electron'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { CloudAccountService } from '../../account/CloudAccountService'
 import type { ConfigService } from '../../config/Service'
@@ -89,12 +90,16 @@ export function assembleExternalAgent(deps: {
         parentCtx,
         events: ExecutionEventBus.noop(),
         config: {
-          ...chatConfig,
+          modelSelection: {
+            provider: chatConfig.provider,
+            model: chatConfig.model,
+            apiKey: chatConfig.apiKey,
+            baseURL: chatConfig.baseURL,
+          },
           sessionId: parentCtx.sessionId,
-          space: WorkspaceSpaceKind.Project,
+          scope: WorkspaceSpaceKind.Project,
           agentSurfaceId: 'chat',
           thinkingDepth: configService.systemConfig.thinkingDepth,
-          teamModelMatrix: configService.systemConfig.teamModelMatrix,
         },
       })
     },

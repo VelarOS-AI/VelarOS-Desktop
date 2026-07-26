@@ -1,11 +1,11 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CursorIcon, XIcon } from '@phosphor-icons/react'
-import { Log } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewPointerEvent,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 import { useSearchParams } from 'react-router-dom'
 
 import { useTimerScope } from '@hooks/generic'

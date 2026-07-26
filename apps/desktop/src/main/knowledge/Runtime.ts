@@ -1,8 +1,15 @@
 import {
   createKnowledgeRuntime as createKnowledgePackageRuntime,
+  type EmbeddingRequestFactory,
+  type KnowledgeEmbeddingRuntime,
   type KnowledgeRuntime,
 } from '@velaros-ai/knowledge'
-import type { ModelAdapterRegistry } from '@velaros-ai/model-runtime'
+import {
+  type ChatProviderId,
+  type ModelAdapterRegistry,
+  type ModelProviderCollection,
+  resolveDefaultEmbeddingModelForProvider,
+} from '@velaros-ai/model-runtime'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { ConfigStore } from '../config/Store'
@@ -23,23 +30,86 @@ import { storagePathService } from '../storage/core/PathService'
 function createKnowledgeRuntime(
   configStore: ConfigStore,
   httpClient: HttpClient,
-  modelAdapterRegistry: ModelAdapterRegistry
+  modelAdapterRegistry: ModelAdapterRegistry,
+  providerCollection: ModelProviderCollection
 ): KnowledgeRuntime {
   return createKnowledgePackageRuntime({
-    configStore: {
-      get store() {
-        return configStore.store
-      },
-      getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
+    embeddingConfig: {
+      resolveEmbeddingRuntime: () =>
+        resolveKnowledgeEmbeddingRuntime(configStore, providerCollection),
       isManualEmbeddingAllowed: () => embeddingChatProviderContext.isManualEmbeddingAllowed(),
       isAnswerEmbeddingAllowed: () => embeddingChatProviderContext.isAnswerEmbeddingAllowed(),
     },
     httpClient,
     databaseProvider: () => databaseManager.getInstance(),
     storagePathProvider: storagePathService,
-    embeddingRequestFactory: modelAdapterRegistry,
+    embeddingRequestFactory: createKnowledgeEmbeddingRequestFactory(modelAdapterRegistry),
     codeIntelligence: codeIntelligenceService,
   })
+}
+
+function resolveKnowledgeEmbeddingRuntime(
+  configStore: ConfigStore,
+  providerCollection: ModelProviderCollection
+): KnowledgeEmbeddingRuntime {
+  const store = configStore.store
+  const target = store.system.knowledgeEmbedding.provider
+  const provider =
+    target === 'auto' || target === 'chat-config'
+      ? (embeddingChatProviderContext.getProvider() ?? store.chat.provider)
+      : target
+  const runtime = providerCollection.findRuntimeConfig(
+    store.system.providerRuntimeConfigs,
+    provider
+  )
+  const requestedModel = store.system.knowledgeEmbedding.model.trim()
+  const model =
+    requestedModel || resolveDefaultEmbeddingModelForProvider(providerCollection, provider)
+
+  return {
+    provider,
+    model,
+    apiKey: runtime?.apiKey ?? '',
+    baseURL: runtime?.baseURL ?? '',
+    configured:
+      !!runtime &&
+      providerCollection.isRuntimeConfigured({
+        runtimeConfig: runtime,
+        providerRuntimeConfigs: store.system.providerRuntimeConfigs,
+        env: process.env,
+      }) &&
+      credentialMatchesProvider(provider, runtime.apiKey, runtime.baseURL),
+    providerLabel: providerCollection.requireOperationalManifest(provider).label,
+  }
+}
+
+function credentialMatchesProvider(
+  provider: ChatProviderId,
+  apiKey: string,
+  baseURL: string
+): boolean {
+  if (provider !== 'openai') return true
+  if (baseURL.trim().replace(/\/+$/u, '') !== 'https://api.openai.com/v1') return true
+  const token = apiKey.trim()
+  return !(
+    token.startsWith('eyJ') || /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u.test(token)
+  )
+}
+
+function createKnowledgeEmbeddingRequestFactory(
+  modelAdapterRegistry: ModelAdapterRegistry
+): EmbeddingRequestFactory {
+  return {
+    createEmbeddingRequest: (config, model, texts) =>
+      modelAdapterRegistry.createEmbeddingRequest(
+        {
+          ...config,
+          provider: config.provider as ChatProviderId,
+        },
+        model,
+        texts
+      ),
+  }
 }
 
 export { createKnowledgeRuntime }

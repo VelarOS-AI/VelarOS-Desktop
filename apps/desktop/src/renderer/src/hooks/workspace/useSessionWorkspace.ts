@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/core/types'
+import type { SystemOverview } from '@velaros-ai/system-tools'
 
 import {
   useEventListener,

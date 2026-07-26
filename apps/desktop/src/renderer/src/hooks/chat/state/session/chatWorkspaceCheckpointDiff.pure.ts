@@ -1,4 +1,4 @@
-import type { WorkspaceCheckpointSnapshot } from '@velaros-ai/core/types'
+import type { WorkspaceCheckpointSnapshot } from '@velaros/ipc'
 
 import type {
   ChatMessageWorkspaceCheckpointDiff,
@@ -50,7 +50,9 @@ export function applyWorkspaceCheckpointDiffToRunMarker(
   messageId: string,
   diff: ChatMessageWorkspaceCheckpointDiff
 ): ChatSession {
-  const markerIndex = session.messageRunMarkers.findIndex((marker) => marker.messageId === messageId)
+  const markerIndex = session.messageRunMarkers.findIndex(
+    (marker) => marker.messageId === messageId
+  )
   if (markerIndex < 0) return session
 
   const marker = session.messageRunMarkers[markerIndex]

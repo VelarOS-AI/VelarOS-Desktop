@@ -1,7 +1,7 @@
-import { isEmpty,Log } from '@velaros-ai/core'
-import type { ChatMessage } from '@velaros-ai/core/types'
+import { isEmpty, Log } from '@velaros-ai/core'
 
 import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
+import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import type { UseMonotonicAsyncRequestResult } from '@hooks/useMonotonicAsyncRequest'
 import {

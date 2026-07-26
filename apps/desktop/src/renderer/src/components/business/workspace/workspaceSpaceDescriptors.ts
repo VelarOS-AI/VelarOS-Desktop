@@ -1,12 +1,12 @@
 import { isString } from '@velaros-ai/core'
-import { type WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+
 import {
   buildWorkspaceSpaceRecord,
   type SpaceBinding,
   type SpaceDescriptor,
   spaceRegistry,
-} from '@velaros-ai/core/spaces/spaceDescriptors'
-
+} from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { MessageKey } from '@/i18n'
 
 /**

@@ -4,6 +4,10 @@ import {
   type KernelBackgroundJobManager,
 } from '@velaros-ai/agent-runtime'
 import { type ExecutionService } from '@velaros-ai/agent-runtime'
+import type {
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
+} from '@velaros-ai/browser-core'
 import {
   first,
   isArray,
@@ -11,20 +15,19 @@ import {
   isNonBlankString,
   isObject,
   isPresent,
+  isRecord,
+  isString,
   Log,
   toNullable,
   toOptional,
 } from '@velaros-ai/core'
 import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
-  BrowserPagePreviewFrame,
-  BrowserPagePreviewStreamEvent,
   ChatAbortRequest,
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
@@ -35,37 +38,20 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
-  ChatGenerateSuggestionsRequest,
-  ChatGenerateSuggestionsResponse,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
-  ChatLoadOlderMessagesRequest,
-  ChatLoadOlderMessagesResponse,
-  ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadSessionPayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
-  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
-  ChatSaveSessionStateRequest,
-  ChatSendRequest,
+  ChatSessionPayloadSnapshot,
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
-  ChatSessionStateDiskEntry,
-  ChatSessionWorkspacePayloadSnapshot,
-  ChatStartupSessionStateResponse,
-  ChatSummarizeForHandoffRequest,
   ChatSummarizeForHandoffResponse,
-  ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugSnapshotRequest,
-  ChatWorkspaceCrewEnvelopeRetryRequest,
-  ChatWorkspaceCrewInstanceCancelRequest,
-  ChatWorkspaceCrewPresenceSnapshotRequest,
-  ChatWorkspaceCrewSessionClearRequest,
-  ChatWorkspaceCrewSessionReconcileRequest,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -75,10 +61,6 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
-  SystemSessionRequest,
-  TurnContextPeekSnapshot,
-  VelarHookListSessionsCommand,
-  VelarHookListSessionsData,
 } from '@velaros-ai/core/types'
 import type { ChatStreamSnapshotRequest } from '@velaros-ai/core/types'
 import { ChatRuntimeEvents } from '@velaros-ai/core/types'
@@ -88,6 +70,8 @@ import {
 } from '@velaros-ai/core/utils/goalLifecycle'
 import type {
   MemoryEvidenceBridge,
+  MemoryHostSessionSnapshot,
+  MemoryHostUserMessageEvent,
   MemoryTurnRecallCoordinator,
 } from '@velaros-ai/memory-adapter-kernel'
 import type {
@@ -97,7 +81,34 @@ import type {
 } from '@velaros-ai/model-runtime'
 import { type BrowserWindow } from 'electron'
 
+import type {
+  ChatWorkspaceCrewBrowserPreviewRequest,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewPresenceSnapshotRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
+} from '@velaros/ipc'
+import {
+  type ChatGenerateSuggestionsRequest,
+  type ChatGenerateSuggestionsResponse,
+  type ChatLoadOlderMessagesRequest,
+  type ChatLoadOlderMessagesResponse,
+  type ChatSaveSessionStateRequest,
+  type ChatSendRequest,
+  type ChatSessionStateDiskEntry,
+  type ChatStartupSessionStateResponse,
+  type ChatSummarizeForHandoffRequest,
+  type ChatTranslateThinkingRequest,
+  type SystemSessionRequest,
+  type TurnContextPeekSnapshot,
+  type VelarHookListSessionsCommand,
+  type VelarHookListSessionsData,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
@@ -294,7 +305,7 @@ class ChatService {
       this.turnContextFanIn?.commit(payload.sessionId, payload.turnContextReceipt.observedThrough)
     }
     this.triggerMemoryTurnRecall(payload)
-    this.memoryEvidenceBridge?.captureUserMessage(payload)
+    this.memoryEvidenceBridge?.captureUserMessage(this.toMemoryUserMessageEvent(payload))
     await this.kernelSessionBridge.send(win, payload)
   }
 
@@ -314,8 +325,56 @@ class ChatService {
     this.memoryTurnRecall.notifyUserMessage({
       sessionId: payload.sessionId,
       query,
-      space: payload.space,
+      workspaceRoot: payload.workspaceRoot,
+      contextId: payload.space,
     })
+  }
+
+  private toMemoryUserMessageEvent(payload: ChatSendRequest): MemoryHostUserMessageEvent {
+    return {
+      sessionId: payload.sessionId,
+      workspaceRoot: payload.workspaceRoot,
+      contextId: payload.space,
+      agentSurfaceId: payload.agentSurfaceId,
+      messages: payload.messages.map((message) => ({
+        role: message.role,
+        textBlocks: message.textBlocks,
+        messageId: message.messageId,
+        timestamp: message.timestamp,
+      })),
+    }
+  }
+
+  private toMemorySessionSnapshot(
+    sessionId: string,
+    snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>
+  ): MemoryHostSessionSnapshot {
+    const session = isObject(snapshot.session) ? snapshot.session : {}
+    return {
+      sessionId,
+      title: isString(session.title) ? session.title : undefined,
+      workspaceRoot: isString(session.rootPath) ? session.rootPath : undefined,
+      contextId: isString(session.scope)
+        ? session.scope
+        : isString(session.space)
+          ? session.space
+          : undefined,
+      messages: snapshot.timelines.flatMap((timeline) =>
+        timeline.messages.flatMap((message) => {
+          if (message.role !== 'user' && message.role !== 'assistant') return []
+          return [
+            {
+              id: message.id,
+              role: message.role,
+              textBlocks: message.blocks.flatMap((block) =>
+                isRecord(block) && isString(block.text) && block.type === 'text' ? [block.text] : []
+              ),
+              timestamp: message.timestamp,
+            },
+          ]
+        })
+      ),
+    }
   }
 
   /** 环境回合上下文 pre-send peek：纯内存同步聚合，供 composer chips 渲染与发送冻结。 */
@@ -689,7 +748,7 @@ class ChatService {
    * 任一会话失败则整批 Promise reject。
    */
   public handlePersistSessionWorkspacePayloads(
-    payload: ChatPersistSessionWorkspacePayloadsRequest
+    payload: ChatPersistSessionPayloadsRequest
   ): Promise<void> {
     const write = (async () => {
       const sessions = isArray(payload?.sessions) ? payload.sessions : []
@@ -709,7 +768,7 @@ class ChatService {
    * 单会话失败只 log，不抛（避免阻塞 renderer 退出）。
    */
   public handlePersistSessionWorkspacePayloadsSync(
-    payload: ChatPersistSessionWorkspacePayloadsRequest
+    payload: ChatPersistSessionPayloadsRequest
   ): void {
     const sessions = isArray(payload?.sessions) ? payload.sessions : []
     for (const session of sessions) {
@@ -763,7 +822,9 @@ class ChatService {
       const input = payload.snapshot
       if (!input) return
       await this.sessionStateStore.saveSession(payload.sessionId, input)
-      this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
+      this.memoryEvidenceBridge?.captureSessionSnapshot(
+        this.toMemorySessionSnapshot(payload.sessionId, input)
+      )
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     })()
     // 影子镜像旁路追加（观察者，恒不抛）：独立于主保存 promise，另行纳入 pendingWrites 供退出前 flush。
@@ -789,7 +850,9 @@ class ChatService {
       const input = payload.snapshot
       if (!input) return
       this.sessionStateStore.saveSessionSync(payload.sessionId, input)
-      this.memoryEvidenceBridge?.captureSessionSnapshot(payload.sessionId, input)
+      this.memoryEvidenceBridge?.captureSessionSnapshot(
+        this.toMemorySessionSnapshot(payload.sessionId, input)
+      )
       this.recordSessionSavedHookEvent(payload.sessionId, input)
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
@@ -922,8 +985,8 @@ class ChatService {
 
   /** 加载单会话 workspace payload 快照；空 sessionId 由 Store 返回空结构。 */
   public async handleLoadSessionWorkspacePayloads(
-    payload: ChatLoadSessionWorkspacePayloadRequest
-  ): Promise<ChatSessionWorkspacePayloadSnapshot> {
+    payload: ChatLoadSessionPayloadRequest
+  ): Promise<ChatSessionPayloadSnapshot> {
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
   }
 

@@ -9,35 +9,32 @@ import {
   optionalWhen,
   optionalWhenLazy,
 } from '@velaros-ai/core'
-import {
-  getModelProviderManifest,
-  getProviderModelLabel,
-  type ModelProviderValidationKind,
-  resolveChatBaseURL,
-  resolveModelContextWindow,
-} from '@velaros-ai/core/constants/chat'
-import {
-  OllamaProviderId,
-  resolveOllamaContextWindow,
-} from '@velaros-ai/core/constants/localModelEnv'
 import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
+  ModelAdapterRegistry,
   ProviderModelCatalog,
   ProviderModelCatalogEntry,
+  ProviderScriptRegistry,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/model-runtime'
 import {
   filterEmbeddingModelCandidates,
+  type ModelProviderCollection,
+  type ModelProviderPreset,
+  type ModelProviderValidationKind,
+  OllamaProviderId,
   resolveDefaultEmbeddingModelForProvider,
-} from '@velaros-ai/core/utils/EmbeddingModelSelection'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ModelAdapterRegistry, ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+  resolveModelContextWindow,
+  resolveOllamaContextWindow,
+} from '@velaros-ai/model-runtime'
 
 interface ModelServiceOptions {
   websiteOrigin: string
   modelAdapterRegistry: ModelAdapterRegistry
+  providerCollection: ModelProviderCollection
   providerScriptRegistry: ProviderScriptRegistry
   providerValidationTimeoutMs?: number
 }
@@ -68,11 +65,13 @@ class ModelService {
   private readonly providerValidationTimeoutMs: number
   private readonly websiteOrigin: string
   private readonly modelAdapterRegistry: ModelAdapterRegistry
+  private readonly providerCollection: ModelProviderCollection
   private readonly providerScriptRegistry: ProviderScriptRegistry
 
   constructor(options: ModelServiceOptions) {
     this.websiteOrigin = new URL(options.websiteOrigin).origin
     this.modelAdapterRegistry = options.modelAdapterRegistry
+    this.providerCollection = options.providerCollection
     this.providerScriptRegistry = options.providerScriptRegistry
     this.providerValidationTimeoutMs = Math.max(
       1,
@@ -87,12 +86,12 @@ class ModelService {
     const fetchedAt = Date.now()
     const { provider } = request
 
-    const manifest = getModelProviderManifest(provider)
+    const manifest = this.getProviderPreset(provider)
     if (manifest.validationKind === 'provider-script')
       return this.listProviderScriptModels(request, fetchedAt)
 
     if (this.canListRemoteProviderModels(manifest.validationKind)) {
-      const baseURL = resolveChatBaseURL({
+      const baseURL = this.providerCollection.resolveBaseURL({
         provider,
         baseURL: request.baseURL,
       })
@@ -134,6 +133,15 @@ class ModelService {
     return this.createEmptyRemoteProviderModelCatalog(provider, fetchedAt)
   }
 
+  private getProviderPreset(provider: ChatProviderId): ModelProviderPreset {
+    const preset = this.providerCollection
+      .listPresets()
+      .find((candidate) => candidate.id === provider)
+    if (preset) return preset
+    this.providerCollection.requireOperationalManifest(provider)
+    throw new AppError('VALIDATION', `未知模型 provider：${provider}`)
+  }
+
   private createEmptyRemoteProviderModelCatalog(
     provider: ChatProviderId,
     fetchedAt: number,
@@ -157,10 +165,10 @@ class ModelService {
     request: ValidateProviderRuntimeRequest
   ): Promise<{ ok: boolean; message: Nullable<string> }> {
     // apiKey 必填的 provider 如果没填，直接返回不可用，不发网络请求。
-    const manifest = getModelProviderManifest(request.provider)
+    const manifest = this.getProviderPreset(request.provider)
     if (isBlank(request.apiKey) && !manifest.apiKeyOptional) return { ok: false, message: null }
 
-    const baseURL = resolveChatBaseURL({
+    const baseURL = this.providerCollection.resolveBaseURL({
       provider: request.provider,
       baseURL: request.baseURL,
     })
@@ -209,14 +217,14 @@ class ModelService {
           }),
         {
           label: `model.provider.validate:${request.provider}`,
-          timeoutMessage: `${getModelProviderManifest(request.provider).label} 校验请求超时`,
+          timeoutMessage: `${this.getProviderPreset(request.provider).label} 校验请求超时`,
         }
       )
     } catch (error) {
       if (this.isTimeoutOrAbortError(error))
         return {
           ok: false,
-          message: `${getModelProviderManifest(request.provider).label} 校验请求超时`,
+          message: `${this.getProviderPreset(request.provider).label} 校验请求超时`,
         }
 
       throw error
@@ -245,7 +253,7 @@ class ModelService {
         `${request.provider} provider script 未注入。`
       )
 
-    const baseURL = resolveChatBaseURL({
+    const baseURL = this.providerCollection.resolveBaseURL({
       provider: request.provider,
       baseURL: request.baseURL,
     })
@@ -285,10 +293,13 @@ class ModelService {
     fetchedAt: number,
     purpose: ListProviderModelsRequest['purpose'] = 'chat'
   ): ProviderModelCatalog {
-    const manifest = getModelProviderManifest(provider)
+    const manifest = this.getProviderPreset(provider)
     const modelSuggestions =
       purpose === 'embedding'
-        ? [resolveDefaultEmbeddingModelForProvider(provider), ...manifest.modelSuggestions]
+        ? [
+            resolveDefaultEmbeddingModelForProvider(this.providerCollection, provider),
+            ...manifest.modelSuggestions,
+          ]
         : manifest.modelSuggestions
 
     return {
@@ -342,14 +353,14 @@ class ModelService {
           }),
         {
           label: `model.provider.models:${request.provider}`,
-          timeoutMessage: `${getModelProviderManifest(request.provider).label} 模型列表请求超时`,
+          timeoutMessage: `${this.getProviderPreset(request.provider).label} 模型列表请求超时`,
         }
       )
     } catch (error) {
       if (this.isTimeoutOrAbortError(error)) {
         throw new AppError(
           'TIMEOUT',
-          `${getModelProviderManifest(request.provider).label} 模型列表请求超时`
+          `${this.getProviderPreset(request.provider).label} 模型列表请求超时`
         )
       }
 
@@ -495,7 +506,7 @@ class ModelService {
     status: number,
     rawText: string
   ): string {
-    const invalidLabel = `${getModelProviderManifest(provider).label} API Key 不可用`
+    const invalidLabel = `${this.getProviderPreset(provider).label} API Key 不可用`
     const text = rawText.trim()
 
     try {
@@ -550,7 +561,9 @@ class ModelService {
 
     return normalizedValues.map((value) => ({
       id: value,
-      label: getProviderModelLabel(provider, value),
+      label:
+        this.getProviderPreset(provider).providerScript?.models.find((entry) => entry.id === value)
+          ?.label ?? value,
       contextWindow:
         provider === OllamaProviderId
           ? (resolveOllamaContextWindow(resolveModelContextWindow(value)) ??

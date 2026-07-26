@@ -5,12 +5,12 @@
 
 import { useCallback } from 'react'
 import type { ChatNoticeMeta } from '@velaros-ai/conversation-ui'
-import { isBlank, optionalWhenLazy,toNullable } from '@velaros-ai/core'
-import {
-  getModelProviderManifest,
-  getResolvedProviderModel,
-} from '@velaros-ai/core/constants/chat'
+import { isBlank, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 
+import {
+  getDesktopModelProviderPreset,
+  resolveDesktopProviderModel,
+} from '@shared/model/DesktopModelCatalog'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
@@ -42,8 +42,8 @@ export function useProviderPreflightValidation(): {
     const effectiveProvider = currentSession.selectedProvider ?? config.provider
     const isCurrentChatProvider = effectiveProvider === config.provider
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === effectiveProvider)
-    const providerPreset = getModelProviderManifest(effectiveProvider)
-    const providerManifest = getModelProviderManifest(effectiveProvider)
+    const providerPreset = getDesktopModelProviderPreset(effectiveProvider, providerRuntimeConfigs)
+    const providerManifest = providerPreset
     const effectiveApiKey =
       (isCurrentChatProvider ? config.apiKey : '') ||
       runtimeConfig?.apiKey ||
@@ -51,12 +51,13 @@ export function useProviderPreflightValidation(): {
       ''
     const effectiveBaseURL =
       (isCurrentChatProvider ? config.baseURL : '') || runtimeConfig?.baseURL || ''
-    const effectiveModel = getResolvedProviderModel(
+    const effectiveModel = resolveDesktopProviderModel(
       effectiveProvider,
       currentSession.selectedModel ||
         (isCurrentChatProvider ? config.model : '') ||
         runtimeConfig?.defaultModel ||
-        ''
+        '',
+      providerRuntimeConfigs
     )
     const signature = getProviderValidationSignature(
       effectiveProvider,
@@ -83,7 +84,8 @@ export function useProviderPreflightValidation(): {
         }
     }
 
-    if (isBlank(effectiveApiKey) && !providerPreset.apiKeyOptional) return {
+    if (isBlank(effectiveApiKey) && !providerPreset.apiKeyOptional)
+      return {
         focus: 'provider',
         notice: {
           tone: 'error',
@@ -95,7 +97,8 @@ export function useProviderPreflightValidation(): {
     if (
       providerManifest.validationKind === 'custom-adapter-source' &&
       isBlank(runtimeConfig?.adapter?.source ?? '')
-    ) return {
+    )
+      return {
         focus: 'provider',
         notice: {
           tone: 'error',
@@ -107,7 +110,8 @@ export function useProviderPreflightValidation(): {
     if (
       providerPreset.apiKeyOptional &&
       providerManifest.validationKind !== 'custom-adapter-source'
-    ) return { focus: 'provider' }
+    )
+      return { focus: 'provider' }
 
     const cachedValidation = getCachedProviderValidation(signature)
     let providerAvailable = cachedValidation?.status === 'valid'
@@ -135,17 +139,17 @@ export function useProviderPreflightValidation(): {
       rememberProviderValidation(
         signature,
         result.ok ? 'valid' : 'invalid',
-        (toNullable(providerMessage))
+        toNullable(providerMessage)
       )
     }
 
     const providerPreflight: ProviderPreflightResult = {
       focus: 'provider',
       notice: optionalWhenLazy(!providerAvailable, () => ({
-            tone: 'error',
-            title: t('chat.preflightProviderTitle'),
-            description: providerMessage || t('chat.preflightProviderInvalidDescription'),
-          })),
+        tone: 'error',
+        title: t('chat.preflightProviderTitle'),
+        description: providerMessage || t('chat.preflightProviderInvalidDescription'),
+      })),
     }
     if (providerPreflight.notice) return providerPreflight
 

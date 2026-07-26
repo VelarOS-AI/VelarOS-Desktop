@@ -6,18 +6,13 @@
  *
  * 组件按 bubbleId 重挂载（宿主传 key），内部状态天然复位。
  */
-import {
-  type CSSProperties,
-  type ReactElement,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useRef, useState, } from 'react'
 import { createPortal } from 'react-dom'
 import { isEmpty } from '@velaros-ai/core'
-import type { VelarHookGuideBubbleInput, VelarHookGuideResultKind } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
+
+import type { VelarHookGuideBubbleInput } from '@velaros/ipc'
+import { type VelarHookGuideResultKind } from '@velaros/ipc'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

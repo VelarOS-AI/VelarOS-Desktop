@@ -2,6 +2,7 @@ import { copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
+import type { ModelProviderCollection } from '@velaros-ai/model-runtime'
 import ElectronStoreImport from 'electron-store'
 
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
@@ -27,9 +28,10 @@ class ConfigStore {
   private readonly log = Log.tag('ConfigStore')
   private readonly configDir: string
   private readonly electronStore: ElectronStoreImport<PersistedConfigStoreInput>
-  private readonly normalizer = new ConfigStoreNormalizer()
+  private readonly normalizer: ConfigStoreNormalizer
 
-  constructor() {
+  constructor(providerCollection: ModelProviderCollection) {
+    this.normalizer = new ConfigStoreNormalizer(providerCollection)
     this.configDir = storagePathService.getConfigDir()
     this.electronStore = new ElectronStoreCtor<PersistedConfigStoreInput>({
       accessPropertiesByDotNotation: false,

@@ -1,5 +1,5 @@
-import { isObject, isPresent,isString } from '@velaros-ai/core'
-import type { WorkspaceProjectInfo } from '@velaros-ai/core/types'
+import { isObject, isPresent, isString } from '@velaros-ai/core'
+import type { WorkspaceProjectInfo } from '@velaros-ai/workspace'
 import type { WorkspaceKernel } from '@velaros-ai/workspace'
 
 interface WorkspaceProjectMetadataLogger {
@@ -82,7 +82,4 @@ function createUnknownWorkspaceProjectInfo(): WorkspaceProjectInfo {
   }
 }
 
-export {
-  createUnknownWorkspaceProjectInfo,
-  readWorkspacePackageJson,
-}
+export { createUnknownWorkspaceProjectInfo, readWorkspacePackageJson }

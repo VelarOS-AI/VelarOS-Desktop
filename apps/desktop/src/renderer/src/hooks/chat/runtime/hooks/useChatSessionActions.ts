@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
 import { isBlank,isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { AppLocale, ChatProviderId } from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceBinding,
@@ -82,7 +83,7 @@ function areChatFolderSurfaceScopesEqual(
 
   return (
     normalizedLeft.surface === normalizedRight.surface &&
-    normalizedLeft.projectRoot === normalizedRight.projectRoot
+    normalizedLeft.resourceId === normalizedRight.resourceId
   )
 }
 

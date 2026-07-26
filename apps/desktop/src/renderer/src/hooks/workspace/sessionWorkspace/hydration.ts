@@ -9,13 +9,12 @@
  * 对齐结束后写回本地存储并通知订阅方。
  */
 import { isEmpty } from '@velaros-ai/core'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
 import { Result, type Result as ResultValue } from '@velaros-ai/core/result'
-import type {
-  SystemOverview,
-  SystemWorkspaceRootAddOptions,
-  SystemWorkspaceRootScope,
-} from '@velaros-ai/core/types'
+import type { SystemOverview } from '@velaros-ai/system-tools'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+
+import type { SystemWorkspaceRootScope } from '@velaros/ipc'
+import type { SystemWorkspaceRootAddOptions } from '@velaros/ipc'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'

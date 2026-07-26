@@ -1,4 +1,4 @@
-import type { CloudAccountSnapshot } from '@velaros-ai/core/types'
+import type { CloudAccountSnapshot } from '@velaros/ipc'
 
 import type { ConfigService } from '../../config/Service'
 import type { VelarHookCommandGateway } from '../../hooks/VelarHookCommandGateway'

@@ -3,14 +3,12 @@ import type { ChatComposerModelSelectorControl } from '@velaros-ai/conversation-
 import type { ChatInputExecutionControl } from '@velaros-ai/conversation-ui/composer'
 import type { ChatInputSkillOption } from '@velaros-ai/conversation-ui/composer'
 import { isEmpty, Log } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type {
-  AgentProviderRuntimeConfig,
-  ChatConfig,
-  ChatProviderId,
-  SkillSummary,
-} from '@velaros-ai/core/types'
+import type { SkillSummary } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime'
 
+import type { ChatConfig } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   buildAvailableProviderModelOptions,
   getVelarManagedTierSelectionValue,
@@ -44,8 +42,8 @@ function isSkillAllowedInWorkspace(
   skill: SkillSummary,
   workspaceSpace: WorkspaceSpaceKind
 ): boolean {
-  const workspaceSpaces = skill.workspaceSpaces ?? []
-  return isEmpty(workspaceSpaces) || workspaceSpaces.includes(workspaceSpace)
+  const capabilityScopes = skill.capabilityScopes ?? []
+  return isEmpty(capabilityScopes) || capabilityScopes.includes(workspaceSpace)
 }
 
 function isUserSelectableSkill(skill: SkillSummary, workspaceSpace: WorkspaceSpaceKind): boolean {

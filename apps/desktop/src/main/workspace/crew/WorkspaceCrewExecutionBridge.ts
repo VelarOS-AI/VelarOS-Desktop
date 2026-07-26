@@ -2,7 +2,7 @@ import type {
   WorkspaceEnvelope,
   WorkspaceEnvelopeResult,
   WorkspaceInstance,
-} from '@velaros-ai/agent-runtime'
+} from './WorkspaceCrewContracts'
 
 interface WorkspaceCrewDelegateExecutionInput {
   envelope: WorkspaceEnvelope
@@ -18,9 +18,7 @@ interface WorkspaceCrewDelegateExecutionInput {
 }
 
 interface WorkspaceCrewExecutionBridge {
-  runDelegate: (
-    input: WorkspaceCrewDelegateExecutionInput
-  ) => Promise<WorkspaceEnvelopeResult>
+  runDelegate: (input: WorkspaceCrewDelegateExecutionInput) => Promise<WorkspaceEnvelopeResult>
 }
 
 export type { WorkspaceCrewDelegateExecutionInput, WorkspaceCrewExecutionBridge }

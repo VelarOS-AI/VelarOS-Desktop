@@ -3,12 +3,16 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { isEmpty,Log, toNullable } from '@velaros-ai/core'
-import { WorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { BrowserSearchEngineId, BrowserSiteContext } from '@velaros-ai/browser-core'
+import { resolveBrowserSearchOrNavigationInput } from '@velaros-ai/browser-core'
+import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AgentSurfaceId, BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros-ai/core/types'
-import { resolveBrowserSearchOrNavigationInput } from '@velaros-ai/core/utils/BrowserAddressHelper'
-import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
+import type { AgentSurfaceId } from '@velaros-ai/core/types'
+import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace'
+import {
+  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
+  isPathInsideWorkspaceRoot as isPathInsideRoot,
+} from '@velaros-ai/workspace'
 
 import { storagePathService } from '../../storage/core/PathService'
 
@@ -20,7 +24,7 @@ const log = Log.tag('WorkspaceRootService')
  * v6 模型不变量（Folder+Session）：一个成员会话 = 一个创建即固定的工作区
  * （space + 身份键），会话内不存在工作区切换——「切换」发生在 folder 层
  * （切到另一个成员会话）。据此：
- * - roots 是「授权备选」列表（workspace_add_root 登记，供派发子 agent 用），
+ * - roots 是由 UI 与会话装配登记的「授权备选」列表，供派发子 agent 使用，
  *   正常成员至多持有一个与 binding 对应的项目根；
  * - activeRoot 即该成员 binding 的项目根（system/browser 成员为 null）；
  * - executionRootOverride/sandboxRootOverride 是单次执行的临时覆盖，不属于 binding。
@@ -180,9 +184,10 @@ class WorkspaceRootService {
     options: ForkWorkspaceSessionContextOptions = {}
   ): void {
     const contextState = this.contextStorage.getStore()
-    const sourceState = contextState?.sessionId === sourceSessionId
-      ? contextState
-      : this.ensureSessionState(sourceSessionId)
+    const sourceState =
+      contextState?.sessionId === sourceSessionId
+        ? contextState
+        : this.ensureSessionState(sourceSessionId)
     const targetState = this.ensureSessionState(targetSessionId)
 
     if (sourceSessionId !== targetSessionId) {
@@ -417,12 +422,12 @@ class WorkspaceRootService {
   public findProjectRootForPath(sessionId: string, path: string): Nullable<string> {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
-    return (
-      toNullable(state.roots
+    return toNullable(
+      state.roots
         .map((rootPath) => resolve(rootPath))
         .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
         .filter((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
-        .sort((left, right) => right.length - left.length)[0])
+        .sort((left, right) => right.length - left.length)[0]
     )
   }
 
@@ -614,7 +619,8 @@ class WorkspaceRootService {
     canonicalState: WorkspaceSessionState
   ): void {
     const scopedState = this.contextStorage.getStore()
-    if (!scopedState || scopedState.sessionId !== sessionId || scopedState === canonicalState) return
+    if (!scopedState || scopedState.sessionId !== sessionId || scopedState === canonicalState)
+      return
 
     scopedState.roots = [...canonicalState.roots]
     scopedState.activeRoot = canonicalState.activeRoot
@@ -668,40 +674,25 @@ class WorkspaceRootService {
    * 只保存额外授权范围，避免 removeRoot 后残留重复状态。
    */
   private listProjectWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
-    return [
-      ...state.roots,
-      state.executionRootOverride,
-      state.sandboxRootOverride,
-    ]
+    return [...state.roots, state.executionRootOverride, state.sandboxRootOverride]
       .filter((rootPath): rootPath is string => !!rootPath)
       .map((rootPath) => resolve(rootPath))
       .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
   }
 
   private listMutationWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
-    return [
-      state.systemWorkspaceRoot,
-      ...this.listProjectWorkspaceAuthorizationRoots(state),
-    ]
+    return [state.systemWorkspaceRoot, ...this.listProjectWorkspaceAuthorizationRoots(state)]
       .filter((rootPath): rootPath is string => !!rootPath)
       .map((rootPath) => resolve(rootPath))
       .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
   }
 
-  private hasWorkspaceAuthorizationInRoots(
-    rootPaths: string[],
-    resolvedPath: string
-  ): boolean {
-    return rootPaths.some((rootPath) =>
-      this.isSameOrChild(rootPath, resolvedPath)
-    )
+  private hasWorkspaceAuthorizationInRoots(rootPaths: string[], resolvedPath: string): boolean {
+    return rootPaths.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
   }
 
   /** 移除指定 root 范围内的额外授权；注册 root 本身由 roots/branch state 动态提供。 */
-  private revokeWorkspaceAuthorizationScope(
-    state: WorkspaceSessionState,
-    path: string
-  ): void {
+  private revokeWorkspaceAuthorizationScope(state: WorkspaceSessionState, path: string): void {
     const resolvedPath = resolve(path)
     const keepOutsideScope = (rootPath: string): boolean =>
       !this.isSameOrChild(resolvedPath, resolve(rootPath))
@@ -759,26 +750,26 @@ class WorkspaceRootService {
   }
 
   /** 按持久状态判断 root 来源，避免把系统/浏览器/沙箱目录当成项目。 */
-  private classifyRootKind(state: WorkspaceSessionState, path: Nullable<string>): WorkspaceRootKind {
+  private classifyRootKind(
+    state: WorkspaceSessionState,
+    path: Nullable<string>
+  ): WorkspaceRootKind {
     if (!path) return 'detached'
 
     const resolvedPath = resolve(path)
     if (
       state.browserSiteContext &&
       this.isSameOrChild(state.browserSiteContext.workspaceRoot, resolvedPath)
-    ) return 'browser'
+    )
+      return 'browser'
 
-    if (
-      state.sandboxRootOverride &&
-      this.isSameOrChild(state.sandboxRootOverride, resolvedPath)
-    ) return 'sandbox'
+    if (state.sandboxRootOverride && this.isSameOrChild(state.sandboxRootOverride, resolvedPath))
+      return 'sandbox'
 
     if (state.roots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))) return 'project'
 
-    if (
-      state.systemWorkspaceRoot &&
-      this.isSameOrChild(state.systemWorkspaceRoot, resolvedPath)
-    ) return 'system'
+    if (state.systemWorkspaceRoot && this.isSameOrChild(state.systemWorkspaceRoot, resolvedPath))
+      return 'system'
 
     return 'detached'
   }
@@ -793,18 +784,15 @@ class WorkspaceRootService {
   }
 
   private resolveActiveWorkspaceRoot(state: WorkspaceSessionState): WorkspaceResolvedRoot {
-    if (state.activeRoot) return this.createResolvedRoot(
-        state,
-        state.activeRoot,
-        'active-root',
-        'active-root-selected'
-      )
+    if (state.activeRoot)
+      return this.createResolvedRoot(state, state.activeRoot, 'active-root', 'active-root-selected')
 
     return this.createResolvedRoot(state, null, 'none', 'root-unavailable')
   }
 
   private resolveExecutionWorkspaceRoot(state: WorkspaceSessionState): WorkspaceResolvedRoot {
-    if (state.sandboxRootOverride) return this.createResolvedRoot(
+    if (state.sandboxRootOverride)
+      return this.createResolvedRoot(
         state,
         state.sandboxRootOverride,
         'sandbox-root',
@@ -812,7 +800,8 @@ class WorkspaceRootService {
       )
 
     if (state.executionRootOverride) {
-      if (this.isBrowserWorkspaceRoot(state, state.executionRootOverride)) return this.createResolvedRoot(
+      if (this.isBrowserWorkspaceRoot(state, state.executionRootOverride))
+        return this.createResolvedRoot(
           state,
           state.executionRootOverride,
           'browser-workspace',
@@ -876,10 +865,7 @@ class WorkspaceRootService {
 
     return {
       url: normalizedUrl,
-      workspaceRoot: storagePathService.getSessionBrowserSiteWorkspaceDir(
-        sessionId,
-        normalizedUrl
-      ),
+      workspaceRoot: storagePathService.getSessionBrowserSiteWorkspaceDir(sessionId, normalizedUrl),
     }
   }
 

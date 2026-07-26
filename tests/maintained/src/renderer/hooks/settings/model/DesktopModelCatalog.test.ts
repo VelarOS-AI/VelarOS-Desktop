@@ -1,0 +1,53 @@
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  ProviderScriptManifest,
+} from '@velaros-ai/model-runtime'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  getDesktopModelProviderPreset,
+  listDesktopModelProviderPresets,
+  resolveDesktopProviderModel,
+} from '../../../../../../../apps/desktop/src/shared/model/DesktopModelCatalog'
+
+function createInjectedRuntime(id: string, model: string): AgentProviderRuntimeConfig {
+  const provider = id as ChatProviderId
+  const providerScript: ProviderScriptManifest = {
+    id: provider,
+    label: id,
+    description: `${id} fixture`,
+    defaultBaseURL: 'https://example.invalid/v1',
+    defaultApiKey: '',
+    apiKeyOptional: true,
+    baseURLConfigurable: false,
+    enabledByDefault: true,
+    defaultModel: model,
+    models: [{ id: model, label: model }],
+  }
+  return {
+    provider,
+    enabled: true,
+    apiKey: '',
+    baseURL: providerScript.defaultBaseURL,
+    defaultModel: model,
+    providerScript,
+  }
+}
+
+void test('provider-script projection is isolated to the supplied Desktop config snapshot', () => {
+  const first = createInjectedRuntime('fixture-first', 'first-model')
+  const second = createInjectedRuntime('fixture-second', 'second-model')
+
+  assert.equal(
+    listDesktopModelProviderPresets([first]).some((preset) => preset.id === second.provider),
+    false
+  )
+  assert.equal(
+    listDesktopModelProviderPresets([second]).some((preset) => preset.id === first.provider),
+    false
+  )
+  assert.equal(getDesktopModelProviderPreset(first.provider, [first]).defaultModel, 'first-model')
+  assert.equal(resolveDesktopProviderModel(second.provider, undefined, [second]), 'second-model')
+})

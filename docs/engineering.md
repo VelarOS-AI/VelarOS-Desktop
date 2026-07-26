@@ -71,7 +71,7 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/agent-runtime`         | kernel       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
 | `@velaros-ai/kernel-protocol`       | kernel       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
 | `@velaros-ai/model-runtime`         | model        | model resolver、provider adapter、请求路由、embedding factory                               |
-| `@velaros-ai/workspace`             | workspace    | workspace 单一包；根能力 + `/agent` 可选适配                                                |
+| `@velaros-ai/workspace`             | capabilities | workspace 独立包；根能力 + `/agent` 可选适配                                                |
 | `@velaros-ai/system-tools`          | capabilities | system-control tools                                                                        |
 | `@velaros-ai/office-tools`          | capabilities | office/document tools                                                                       |
 | `@velaros-ai/computer-tools`        | capabilities | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
@@ -80,19 +80,18 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/core`                  | kernel       | logger/error/types/shared utilities、ForgivingSchema                                        |
 | `@velaros-ai/memory`                | memory       | memory tree 引擎（Evidence / Dream / TreeDiff）、knowledge、storage、tools                  |
 | `@velaros-ai/memory-adapter-kernel` | memory       | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
-| `@velaros-ai/browser-runtime`       | browser      | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
-| `@velaros-ai/browser-core`          | browser      | host 无关 CDP 半壁 + CdpBrowserRuntime + 脚本 builder 族                                    |
-| `@velaros-ai/browser-tools`         | browser      | browser LLM tools                                                                           |
-| `@velaros-ai/browser-composition`   | browser      | renderer 无关的浏览器组合协议                                                               |
+| `@velaros-ai/browser-runtime`       | capabilities | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
+| `@velaros-ai/browser-core`          | capabilities | host 无关 CDP 半壁 + CdpBrowserRuntime + 脚本 builder 族                                    |
+| `@velaros-ai/browser-tools`         | capabilities | browser LLM tools                                                                           |
+| `@velaros-ai/browser-composition`   | capabilities | renderer 无关的浏览器组合协议                                                               |
 | `@velaros-ai/workbench`             | workbench    | 独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）                  |
 | `@velaros-ai/ui`                    | ui           | 统一可组合组件库（双色种子 + 形态封闭零件）                                                 |
 | `@velaros-ai/conversation-ui`       | ui           | 会话渲染门面（tool-render / stream / status / render-slots / i18n）                         |
 | `@velaros/ipc`                   | desktop      | IPC channel 定义与 transport 适配                                                           |
 
 **簇拆仓现状**（2026-07 单源硬切）：Core、Agent 与 Kernel 四包位于 VelarOS-Kernel；
-Model Runtime 位于 VelarOS-Model；Workspace、System、Office、Computer 与 CLI 位于
-VelarOS-Capabilities；`browser` 簇（browser-runtime / browser-core /
-browser-tools / browser-composition）、`ui` 簇（ui / conversation-ui）也已整体迁出。本仓默认从
+Model Runtime 位于 VelarOS-Model；Workspace、Browser、System、Office、Computer 与 CLI 位于
+VelarOS-Capabilities，其中每项仍保持独立包与独立版本；`ui` 簇（ui / conversation-ui）也已整体迁出。本仓默认从
 VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:local` 只用于显式的跨仓源码联调。
 `packages/` 目录下已不存在这些包源码。本文下方沿用 `packages/agent-runtime/**`
 等相对路径描述这些包的内部结构，读到时按上表换算实际仓位置。本仓只保留 `ipc` 与

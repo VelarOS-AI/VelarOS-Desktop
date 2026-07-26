@@ -1,12 +1,17 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
+import type { ConversationTurnContextView, FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import { ChatTranscript } from '@velaros-ai/conversation-ui'
+import type { ChatMessage } from '@velaros-ai/conversation-ui/contracts'
 import { isEmpty } from '@velaros-ai/core'
-import type { ChatMessage, WorkspaceRootEntry } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
 
-import type { ChatTurnContextSnapshot, ChatWorkerThread } from '@hooks/chat'
+import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
+import {
+  projectProductConversationMessageForUi,
+  projectProductConversationMessagesForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 import { WorkerThreadGuidanceInput } from './WorkerThreadGuidanceInput'
 import { createWorkerThreadTranscriptMessages } from './workerThreadPresentation.pure'
@@ -14,7 +19,7 @@ import { createWorkerThreadTranscriptMessages } from './workerThreadPresentation
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
+const EmptyRuntimeCostContexts: ConversationTurnContextView[] = []
 
 export interface WorkerThreadThreadBodyProps {
   sessionId: string
@@ -52,7 +57,9 @@ export function WorkerThreadThreadBody({
   }, [])
 
   const threadMessages = useMemo(() => {
-    const baseMessages = createWorkerThreadTranscriptMessages(thread, t)
+    const baseMessages = projectProductConversationMessagesForUi(
+      createWorkerThreadTranscriptMessages(thread, t)
+    )
 
     if (isEmpty(localGuidanceMessages)) return baseMessages
 
@@ -87,7 +94,9 @@ export function WorkerThreadThreadBody({
         <WorkerThreadGuidanceInput
           sessionId={sessionId}
           thread={thread}
-          onGuidanceSent={handleGuidanceSent}
+          onGuidanceSent={(message) =>
+            handleGuidanceSent(projectProductConversationMessageForUi(message))
+          }
           onSendGuidance={onSendGuidance}
         />
       )}

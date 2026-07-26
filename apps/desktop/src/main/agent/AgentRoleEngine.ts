@@ -7,6 +7,8 @@ import {
 import { builtinTools } from '../tools/collections/builtin/Collection'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 
+import { DesktopAgentRoleProvider } from './DesktopAgentRoles'
+
 /**
  * Desktop 装配点提供的角色工具集绑定。
  *
@@ -27,7 +29,11 @@ const desktopRoleToolBindings: AgentRoleToolBindings = {
  */
 class AgentRoleEngine extends AgentRoleEngineCore {
   constructor(skillRepository: AgentSkillRepository) {
-    super(skillRepository, desktopRoleToolBindings)
+    super(
+      skillRepository,
+      desktopRoleToolBindings,
+      new DesktopAgentRoleProvider(skillRepository, desktopRoleToolBindings)
+    )
   }
 }
 

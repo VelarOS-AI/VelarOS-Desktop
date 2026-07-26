@@ -7,18 +7,15 @@ import {
 } from '@velaros-ai/agent-runtime'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  ChatSessionWorkspacePayloadSnapshot,
-  ChatSessionWorkspaceToolResultPayload,
+  ChatSessionPayloadSnapshot,
+  ChatSessionToolResultPayload,
   SerializedMessage,
 } from '@velaros-ai/core/types'
 
 import type { ChatPayloadStore } from './PayloadStore'
 
 /** 适配器只需 load/save，不依赖 PayloadStore 的 sync 路径。 */
-type ChatPayloadStoreLike = Pick<
-  ChatPayloadStore,
-  'loadSessionPayloads' | 'saveSessionPayloads'
->
+type ChatPayloadStoreLike = Pick<ChatPayloadStore, 'loadSessionPayloads' | 'saveSessionPayloads'>
 
 /**
  * {@link ContextPayloadStore.findByHash} 命中后的内部结构。
@@ -26,7 +23,7 @@ type ChatPayloadStoreLike = Pick<
  */
 interface ResolvedStoredContextPayload {
   key: string
-  payload: ChatSessionWorkspaceToolResultPayload
+  payload: ChatSessionToolResultPayload
 }
 
 /**
@@ -96,9 +93,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
   }
 
   /** 批量写入 content-addressed payload；同一 session 最多 load 一次、save 一次。 */
-  public async putMany(
-    records: readonly ContextPayloadRecord[]
-  ): Promise<ContextPayloadRecord[]> {
+  public async putMany(records: readonly ContextPayloadRecord[]): Promise<ContextPayloadRecord[]> {
     const results: Array<Nullable<ContextPayloadRecord>> = Array.from(
       { length: records.length },
       () => null
@@ -120,7 +115,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
         const record = records[index]
         if (!record) continue
 
-        const workingSnapshot: ChatSessionWorkspacePayloadSnapshot = {
+        const workingSnapshot: ChatSessionPayloadSnapshot = {
           ...snapshot,
           sessionId,
           toolResults,
@@ -165,10 +160,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
 
     return results.map((record) => {
       if (!record) {
-        throw new AppError(
-          'INVARIANT',
-          'ChatContextPayloadStoreAdapter.putMany missed a record'
-        )
+        throw new AppError('INVARIANT', 'ChatContextPayloadStoreAdapter.putMany missed a record')
       }
       return record
     })
@@ -183,9 +175,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
 
     return Object.entries(snapshot.toolResults)
       .filter(([, payload]) => Boolean(payload.payloadRef && payload.hash))
-      .map(([key, payload]) =>
-        this.toContextPayloadRecord(snapshot.sessionId, { key, payload })
-      )
+      .map(([key, payload]) => this.toContextPayloadRecord(snapshot.sessionId, { key, payload }))
   }
 
   public async findUserTextByHash(
@@ -202,7 +192,8 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     }
 
     const toolPayload = this.findStoredPayloadByHash(snapshot, hash)
-    if (toolPayload?.payload.toolName === '__context_user_text__') return {
+    if (toolPayload?.payload.toolName === '__context_user_text__')
+      return {
         sessionId,
         hash,
         payloadRef: toolPayload.payload.payloadRef || toolPayload.key,
@@ -218,7 +209,10 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
   public async putUserText(record: ContextUserTextRecord): Promise<ContextUserTextRecord> {
     const [stored] = await this.putUserTextMany([record])
     if (!stored) {
-      throw new AppError('INVARIANT', 'ChatContextPayloadStoreAdapter.putUserText expected one record')
+      throw new AppError(
+        'INVARIANT',
+        'ChatContextPayloadStoreAdapter.putUserText expected one record'
+      )
     }
     return stored
   }
@@ -316,7 +310,7 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
 
   /** 在 snapshot.toolResults 中按 hash 解析存储条目。 */
   private findStoredPayloadByHash(
-    snapshot: ChatSessionWorkspacePayloadSnapshot,
+    snapshot: ChatSessionPayloadSnapshot,
     hash: string
   ): Nullable<ResolvedStoredContextPayload> {
     const payloadRef = createContextPayloadRef(snapshot.sessionId, hash)

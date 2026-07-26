@@ -1,11 +1,8 @@
 import { isEmpty, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ScheduledTask,
-  ScheduledTaskRunStatus,
-  ScheduledTaskRunTranscript,
-  ScheduledTaskTranscriptBlock,
-} from '@velaros-ai/core/types'
+
+import type { ScheduledTask } from '@velaros/ipc'
+import { type ScheduledTaskRunStatus, type ScheduledTaskRunTranscript, type ScheduledTaskTranscriptBlock } from '@velaros/ipc'
 
 export type ScheduledTaskLedgerStatus =
   | 'success'

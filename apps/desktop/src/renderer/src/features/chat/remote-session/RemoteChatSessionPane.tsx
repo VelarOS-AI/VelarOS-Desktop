@@ -1,11 +1,17 @@
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 import type { ConversationView } from '@velaros-ai/conversation-ui'
 import { toOptional } from '@velaros-ai/core'
-import type { ChatMessage, ExternalAgentRemoteSession, ToolCallBlock } from '@velaros-ai/core/types'
+import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
+
+import type { ExternalAgentRemoteSession } from '@velaros/ipc'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
+import {
+  projectConversationRuntimeForUi,
+  projectProductConversationMessagesForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 function remoteSessionMessages(session: ExternalAgentRemoteSession): ChatMessage[] {
   const textMessages = session.messages.map(
@@ -59,9 +65,9 @@ export function RemoteChatSessionPane({
       activeMemberSessionId: session.id,
       supportsWorkspaceFiles: getWorkspaceSpaceDescriptor(session.workspaceSpace)
         .supportsWorkspaceFiles,
-      messages: remoteSessionMessages(session),
+      messages: projectProductConversationMessagesForUi(remoteSessionMessages(session)),
       messageRunMarkers: [],
-      runtime,
+      runtime: projectConversationRuntimeForUi(runtime),
       isStreaming: session.phase === 'running',
       hasStreamingThinkingBlock: false,
       runningLabel: '远程会话执行中',

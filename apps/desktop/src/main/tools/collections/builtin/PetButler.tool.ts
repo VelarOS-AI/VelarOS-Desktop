@@ -6,22 +6,31 @@
  * navigate/guide/config 三类 op 在 gateway 侧有 official/administrator 门控，
  * 普通账号会收到 FEATURE_GATED——工具把它原样透传给模型向用户解释。
  */
-import { isBoolean, isEmpty, isFiniteNumber, isNonBlankString, optionalWhen, toOptional } from '@velaros-ai/core'
+import {
+  isBoolean,
+  isEmpty,
+  isFiniteNumber,
+  isNonBlankString,
+  optionalWhen,
+  toOptional,
+} from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { z } from 'zod'
+
+import type { ScheduledTaskSchedule } from '@velaros/ipc'
+import {
+  type VelarHookCommand,
+  type VelarHookCommandResult,
+  type VelarHookNavigatePageId,
+  type VelarHookSendTaskConfig,
+} from '@velaros/ipc'
+
 import {
   HajimiTaskPromptFeatureGuidance,
   normalizeHajimiReasoningLevel,
   normalizeHajimiRunProfile,
   normalizeHajimiTaskPromptFeatures,
-} from '@velaros-ai/core/constants/hajimi'
-import { AppError } from '@velaros-ai/core/error'
-import type {
-  ScheduledTaskSchedule,
-  VelarHookCommand,
-  VelarHookCommandResult,
-  VelarHookNavigatePageId,
-  VelarHookSendTaskConfig,
-} from '@velaros-ai/core/types'
-import { z } from 'zod'
+} from '@shared/capabilities/DesktopHajimiTaskPolicy'
 
 import { searchProductManual } from '../../../pet/ProductManual'
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
@@ -199,7 +208,11 @@ const petDispatchTask = defineVelaTool<{
       .optional()
       .describe(parameterDescription({ description: '目标项目根目录绝对路径（项目类任务）。' })),
     browser_site_url: z.string().optional(),
-    prompt_features: z.array(z.string()).optional().catch([]).describe(HajimiTaskPromptFeatureGuidance),
+    prompt_features: z
+      .array(z.string())
+      .optional()
+      .catch([])
+      .describe(HajimiTaskPromptFeatureGuidance),
     run_profile: z.string().optional(),
     reasoning_level: z.string().optional(),
     goal_mode: z.boolean().optional(),

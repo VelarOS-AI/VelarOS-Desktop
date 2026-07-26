@@ -1,5 +1,4 @@
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 
 /**

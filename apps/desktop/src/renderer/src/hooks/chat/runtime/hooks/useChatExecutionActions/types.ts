@@ -1,9 +1,10 @@
 import type { AppLocale } from '@velaros-ai/core/types'
-import type { ChatMessage, SerializedMessage, UserActionCardResult } from '@velaros-ai/core/types'
+import type { SerializedMessage, UserActionCardResult } from '@velaros-ai/core/types'
 
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import type {
   ChatComposerSubmission,
+  ChatMessage,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 

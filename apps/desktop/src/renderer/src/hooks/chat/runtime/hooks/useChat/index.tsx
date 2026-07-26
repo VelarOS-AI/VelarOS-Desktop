@@ -6,8 +6,7 @@
  * ChatRuntimeActionsContext 下发；挂接副作用（磁盘水合、持久化、压缩看门、网关桥接）。
  */
 import React, { useCallback, useContext, useEffect, useMemo } from 'react'
-import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
-import type { ChatMessage } from '@velaros-ai/core/types'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -34,7 +33,11 @@ import {
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatFolderSurfaceScope, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatFolderSurfaceScope,
+  ChatMessage,
+  ChatSession,
+} from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
@@ -94,7 +97,7 @@ function useCurrentChatSession(surfaceScope?: LooseOptional<ChatFolderSurfaceSco
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
-  const { execution } = useSystemConfig()
+  const { execution, modelProvider } = useSystemConfig()
   const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
   const chatConfigRef = useLatest(chatConfig)
@@ -189,9 +192,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const rewindToMessage = useCallback(
     async (
       messageId: string,
-      options?: { restoreFiles?: boolean }
+      options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
     ): Promise<Nullable<ChatMessage>> => {
-      const sessionId = getChatState().activeFolderId
+      const sessionId = options?.sessionId?.trim() || getChatState().activeFolderId
       const rewoundMessage = await rewindSessionToMessage(messageId, options)
       clearQueuedChatSubmissionsForSession(sessionId)
 
@@ -264,6 +267,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     chatProvider: chatConfig.provider,
     chatModel: chatConfig.model,
     isChatConfigReady,
+    providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
   })
 
   // 等磁盘会话水合完成再同步 workspace root，否则启动期的占位会话会被当成用户切换会话，

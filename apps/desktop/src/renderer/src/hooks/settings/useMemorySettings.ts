@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type {
-  MemoryTreeDiagnosticsSnapshot,
-  MemoryTreeDreamRunSummary,
-} from '@velaros-ai/core/types'
+  MemoryDreamRunResult as MemoryTreeDreamRunSummary,
+  MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
+} from '@velaros-ai/memory'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'

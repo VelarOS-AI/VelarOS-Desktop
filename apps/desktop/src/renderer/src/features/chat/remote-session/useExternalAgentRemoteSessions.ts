@@ -1,4 +1,4 @@
-import type { ExternalAgentRemoteSession } from '@velaros-ai/core/types'
+import type { ExternalAgentRemoteSession } from '@velaros/ipc'
 
 import { useExternalAgentBridgeStatus } from '@hooks/chat/composer/useExternalAgentProviderSnapshot'
 

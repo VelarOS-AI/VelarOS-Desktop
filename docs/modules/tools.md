@@ -3,10 +3,10 @@
 ## 模块范围
 
 > 包位置提醒：`@velaros-ai/agent-runtime` 与 `@velaros-ai/core` 位于
-> `../VelarOS-Kernel`；Workspace 位于 `../VelarOS-Workspace`，System/Office/Computer
+> `../VelarOS-Kernel`；Workspace、Browser、System、Office、Computer
 > 工具位于 `../VelarOS-Capabilities`；
-> `@velaros-ai/browser-tools` 位于 browser 仓
-> `../VelarOS-Browser/packages/browser-tools`；Memory / Knowledge 工具位于
+> `@velaros-ai/browser-tools` 位于
+> `../VelarOS-Capabilities/packages/browser-tools`；Memory / Knowledge 工具位于
 > `../VelarOS-Memory/packages/{memory,knowledge}`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
 
 - Main 注册与装配壳：`apps/desktop/src/main/tools/**`（collections 为装配壳 + 宿主专属工具）
@@ -42,15 +42,15 @@
 
 ## 工具来源
 
-| 分类                                    | 来源                                         |
-| --------------------------------------- | -------------------------------------------- |
-| general / widget / rich output          | `apps/desktop/src/main/tools/collections/**`              |
-| browser                                 | `packages/browser-tools/src/Collection.ts`   |
+| 分类                                    | 来源                                                              |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| general / widget / rich output          | `apps/desktop/src/main/tools/collections/**`                      |
+| browser                                 | `packages/browser-tools/src/Collection.ts`                        |
 | workspace inspect/edit/execute/refactor | `apps/desktop/src/main/tools/collections/workspace/Collection.ts` |
-| system-control                          | `packages/system-tools/src/Collection.ts`    |
-| memory / recall                         | `../VelarOS-Memory/packages/memory/src/tools/memory/**` |
-| knowledge                               | `../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**` |
-| office                                  | `packages/office-tools/src/index.ts`         |
+| system-control                          | `packages/system-tools/src/Collection.ts`                         |
+| memory / recall                         | `../VelarOS-Memory/packages/memory/src/tools/memory/**`           |
+| knowledge                               | `../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**`     |
+| office                                  | `packages/office-tools/src/index.ts`                              |
 
 ## 统一配置源头
 
@@ -144,7 +144,7 @@ ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心�
 
 如果最近几轮 planning telemetry 持续出现 schema 预算裁剪，会话级 adaptive governor 会降低下一轮 `toolSchemaBudgetScale`，让工具驻留集更保守。这个 scale 只收缩 ContextOS 分配给工具 schema 的字符预算，不改变 ToolOS 分类状态、权限审批、插件安装状态或 catalog/runtime grant 边界；压力解除后恢复到 `1`。
 
-Workspace、Browser、System 是三套并列且互斥的运行域。进入 browser site 时，`browser` 分类会自动挂载，并挂起 workspace/system/office/code-intelligence 等本地分类；通过 `workspace_roots` 或其它工作区授权路径切回项目 root 时，会清理 active browser context，卸载 `browser` 分类，并按当前项目 root 恢复 workspace bundle 与进入 browser 前被自动挂起的本地分类。System 工具默认作用于当前系统工作区；需要跨区使用其它空间能力时，优先派发子 Agent，或先切换工作重心。
+Workspace、Browser、System 是 Desktop 组装的三套并列能力作用域。进入 browser site 时，`browser` 分类会自动挂载，并挂起 workspace/system/office/code-intelligence 等本地分类；切换到用户打开的 Project 会话时，会清理 active browser context，卸载 `browser` 分类，并按该会话绑定的项目 root 恢复 workspace bundle。Agent 不拥有新增、删除或切换 workspace root 的系统工具；跨区任务应派发绑定目标能力的子 Agent，或由用户切换产品会话。
 
 ### `ToolExecutionPolicy` 单实例化
 

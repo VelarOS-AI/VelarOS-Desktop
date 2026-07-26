@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react'
-import { AppError,isBlank } from '@velaros-ai/core'
-import { getModelProviderManifest, getResolvedProviderModel } from '@velaros-ai/core/constants/chat'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/core/types'
+import { AppError, isBlank } from '@velaros-ai/core'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime'
 
+import {
+  getDesktopModelProviderPreset,
+  resolveDesktopProviderModel,
+} from '@shared/model/DesktopModelCatalog'
 import { useStableGlobalMessageWithProvidedT } from '@hooks/useStableMessaging'
 import {
   getCachedProviderValidation,
@@ -38,7 +41,10 @@ export interface UseProviderValidationReturn {
   runProviderValidation: (runtimeConfig: AgentProviderRuntimeConfig) => Promise<void>
 }
 
-export function useProviderValidation(t: Translate): UseProviderValidationReturn {
+export function useProviderValidation(
+  t: Translate,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
+): UseProviderValidationReturn {
   const { messageLatest: globalMessageLatest, tLatest } = useStableGlobalMessageWithProvidedT(t)
   const [providerValidationStates, setProviderValidationStates] = useState<
     Partial<Record<ChatProviderId, ProviderValidationState>>
@@ -79,7 +85,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
 
       if (
         isBlank(runtimeConfig.apiKey) &&
-        !getModelProviderManifest(runtimeConfig.provider).apiKeyOptional
+        !getDesktopModelProviderPreset(runtimeConfig.provider, [runtimeConfig]).apiKeyOptional
       ) {
         setProviderValidationStates((previous) => ({
           ...previous,
@@ -127,8 +133,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
           })
         }
       } catch (validationError: any) {
-        const message =
-          AppError.getMessage(validationError)
+        const message = AppError.getMessage(validationError)
         const nextMessage = isBlank(message)
           ? tLatest.current('settings.providerValidationInvalid')
           : message
@@ -161,7 +166,8 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
     ): void => {
       const signature = getProviderValidationSignature(provider, apiKey, baseURL)
 
-      if (isBlank(apiKey) && !getModelProviderManifest(provider).apiKeyOptional) {
+      const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
+      if (isBlank(apiKey) && !preset.apiKeyOptional) {
         applyProviderValidationState(provider, apiKey, baseURL, {
           status: 'idle',
           message: null,
@@ -195,11 +201,12 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
           enabled: true,
           apiKey,
           baseURL,
-          defaultModel: getResolvedProviderModel(provider, undefined),
+          defaultModel: resolveDesktopProviderModel(provider, undefined, providerRuntimeConfigs),
+          providerScript: preset.providerScript,
         })
       }
     },
-    [applyProviderValidationState, runProviderValidation, t]
+    [applyProviderValidationState, providerRuntimeConfigs, runProviderValidation, t]
   )
 
   return {

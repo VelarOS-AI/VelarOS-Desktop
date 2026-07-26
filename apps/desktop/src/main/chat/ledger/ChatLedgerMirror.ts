@@ -34,8 +34,10 @@ import {
   numberOrNull,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { spaceRegistry } from '@velaros-ai/core/spaces/spaceDescriptors'
-import type { ChatSessionStateSaveSnapshot } from '@velaros-ai/core/types'
+
+import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
+
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 import {
   type ChatLedgerProjectionSource,
@@ -101,7 +103,10 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
   private readonly states = new Map<string, SessionMirrorState>()
   /** 正在驱逐/关闭的会话 → 其关闭 promise：re-open 必须排在关闭之后，避免双开断言（P1-10）撞车。 */
   private readonly closing = new Map<string, Promise<void>>()
-  private readonly telemetry: ChatLedgerMirrorTelemetry = { blindSpotSkips: 0, fingerprintMutations: 0 }
+  private readonly telemetry: ChatLedgerMirrorTelemetry = {
+    blindSpotSkips: 0,
+    fingerprintMutations: 0,
+  }
 
   constructor(deps: {
     locator: SessionLedgerLocator
@@ -128,11 +133,16 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
    * 镜像一次会话快照保存：追加 active timeline 的新**终态**消息并登记 sidecar。恒 resolve（失败只 Log）。
    * 返回的 Promise 供 ChatService 纳入 pendingWrites，退出前一并 flush。
    */
-  public mirrorSnapshot(sessionId: string, snapshot: Nullable<ChatSessionStateSaveSnapshot>): Promise<void> {
+  public mirrorSnapshot(
+    sessionId: string,
+    snapshot: Nullable<ChatSessionStateSaveSnapshot>
+  ): Promise<void> {
     if (!isNonBlankString(sessionId) || !snapshot) return Promise.resolve()
     // 会话声明式 spaceId（宪章 §2 阶段①）：从快照成员元数据取固定空间身份，新账本首触时写头 entry。
     const declaredSpaceId = resolveDeclaredSpaceId(snapshot)
-    const sessionStreaming = readBoolean(isRecord(snapshot.session) ? snapshot.session.isStreaming : null)
+    const sessionStreaming = readBoolean(
+      isRecord(snapshot.session) ? snapshot.session.isStreaming : null
+    )
     const source = chatSaveSnapshotToProjectionSource(sessionId, snapshot)
     return this.enqueue(sessionId, async (open) => {
       await this.ensureSessionInfoEntry(open, declaredSpaceId)
@@ -236,17 +246,23 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
         return { ledger, sidecar: MutableMirrorSidecar.from(persisted) }
       }
       // sidecar 越界领先账本（双重故障：账本尾行修复删掉了 sidecar 记过的 entry）→ 截空重镜像（安全回退）。
-      this.log.warn('mirror sidecar ahead of ledger on open (double fault); resetting to re-mirror', {
-        sessionId,
-        sidecarCount: persisted.ledgerEntryCount,
-        ledgerCount,
-      })
+      this.log.warn(
+        'mirror sidecar ahead of ledger on open (double fault); resetting to re-mirror',
+        {
+          sessionId,
+          sidecarCount: persisted.ledgerEntryCount,
+          ledgerCount,
+        }
+      )
     } else if (ledgerCount > 0) {
       // 迁移：存量老账本无 sidecar → 截空，从当前窗口重镜像（影子非权威，读对照按尾窗对齐，损失前缀会自愈重积累）。
-      this.log.warn('reset sidecar-less ledger on open (migration: re-mirror from current window)', {
-        sessionId,
-        ledgerCount,
-      })
+      this.log.warn(
+        'reset sidecar-less ledger on open (migration: re-mirror from current window)',
+        {
+          sessionId,
+          ledgerCount,
+        }
+      )
     }
     await truncateLedgerToEntryCount(path, 0)
     const ledger = await this.store.openOrCreate(sessionId)
@@ -260,7 +276,10 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
    *
    * 只在账本为空且空间已声明时写；append-only 账本不给既有会话回插头（缺席 = 旧会话按运行态推断，双轨零迁移）。
    */
-  private async ensureSessionInfoEntry(open: OpenSession, spaceId: Nullable<string>): Promise<void> {
+  private async ensureSessionInfoEntry(
+    open: OpenSession,
+    spaceId: Nullable<string>
+  ): Promise<void> {
     if (!spaceId) return
     if (!isEmpty(open.ledger.getEntries())) return
     await open.ledger.append({ type: 'session-info', spaceId })
@@ -288,7 +307,8 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
     if (anchorIndex === -1 && !sidecar.isEmpty) {
       // 已镜像过但窗口无一命中 = 窗口与已镜像集不相交（分页翻到很上面）→ 全窗口记盲区、绝不乱序追加。
       for (const message of messages) {
-        if (isNonBlankString(message.id) && !sidecar.has(message.id)) this.telemetry.blindSpotSkips += 1
+        if (isNonBlankString(message.id) && !sidecar.has(message.id))
+          this.telemetry.blindSpotSkips += 1
       }
       if (messages.length > 0) {
         this.log.warn('mirror window disjoint from mirrored set; skipping (paged-away history)', {
@@ -318,7 +338,8 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
         continue
       }
       if (sidecar.has(messageId)) continue // 防御：锚点之后理应全未见
-      if (!isMessageTerminal(message, { isLast: i === messages.length - 1, sessionStreaming })) break
+      if (!isMessageTerminal(message, { isLast: i === messages.length - 1, sessionStreaming }))
+        break
 
       const projection = projectChatMessageToDrafts(message)
       const entryIds: string[] = []
@@ -331,7 +352,10 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
   }
 
   /** 锚点消息若指纹变异（已镜像内容后被改），只 Log + 计数（append-only 账本不追更正，数据完整性靠读对照回落）。 */
-  private detectAnchorMutation(message: ProjectableChatMessage, sidecar: MutableMirrorSidecar): void {
+  private detectAnchorMutation(
+    message: ProjectableChatMessage,
+    sidecar: MutableMirrorSidecar
+  ): void {
     const messageId = isNonBlankString(message.id) ? message.id : null
     if (!messageId) return
     const previous = sidecar.fingerprintOf(messageId)
@@ -339,10 +363,13 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
     const current = canonicalJsonStringify(projectChatMessageToDrafts(message).drafts)
     if (current === previous) return
     this.telemetry.fingerprintMutations += 1
-    this.log.warn('mirror detected fingerprint mutation on already-mirrored message (terminal gate breach)', {
-      sessionId: sidecar.sessionId,
-      messageId,
-    })
+    this.log.warn(
+      'mirror detected fingerprint mutation on already-mirrored message (terminal gate breach)',
+      {
+        sessionId: sidecar.sessionId,
+        messageId,
+      }
+    )
   }
 
   /** 以真实账本条数为准持久化 sidecar（脏才写）；恒不抛（失败在 op 的 catch 里被 Log）。 */
@@ -360,7 +387,9 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
     if (existing) return existing
     const openPromise = this.openSession(sessionId)
     // 标记为已处理，避免未被任何 op 消费时的 unhandled rejection；op 仍 await 原 promise 取真值/错误。
-    void openPromise.catch((error) => this.log.error('open session ledger failed', AppError.from(error)))
+    void openPromise.catch((error) =>
+      this.log.error('open session ledger failed', AppError.from(error))
+    )
     const state: SessionMirrorState = {
       openPromise,
       tail: Promise.resolve(),
@@ -452,7 +481,9 @@ export function chatSaveSnapshotToProjectionSource(
   const timelineKeys = timelines
     .map((timeline) => (isRecord(timeline) && isString(timeline.key) ? timeline.key : ''))
     .filter((key) => !isEmpty(key))
-  const active = timelines.find((timeline) => isRecord(timeline) && timeline.key === activeTimelineKey)
+  const active = timelines.find(
+    (timeline) => isRecord(timeline) && timeline.key === activeTimelineKey
+  )
   const messages = active && isArray(active.messages) ? toProjectableMessages(active.messages) : []
   const runMarkers = session.messageRunMarkers
   const hasRuntimeMarkers = isArray(runMarkers) && runMarkers.length > 0

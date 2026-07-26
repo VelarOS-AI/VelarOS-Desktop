@@ -1,13 +1,7 @@
 import { toNullable } from '@velaros-ai/core'
-import type {
-  SystemCapabilityId,
-  SystemIntegrationDescriptor,
-  SystemOpenApplicationOptions,
-  SystemOpenApplicationResult,
-  SystemOpenPathOptions,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
-} from '@velaros-ai/core/types'
+import type { SystemCapabilityId, SystemIntegrationDescriptor, SystemOpenApplicationOptions, SystemOpenApplicationResult, SystemOpenPathResult, SystemRevealPathResult } from '@velaros-ai/system-tools'
+
+import type { SystemOpenPathOptions } from '@velaros/ipc'
 
 interface SystemIntegration {
   readonly descriptor: SystemIntegrationDescriptor

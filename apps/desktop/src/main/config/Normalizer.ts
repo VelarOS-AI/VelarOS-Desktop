@@ -1,45 +1,31 @@
-import { isArray, isBlank, isBoolean, isFalse,isFiniteNumber, isNotUndefined, isPlainObject, isPresent, isString, isTrue, toNullable } from '@velaros-ai/core'
-import { isAppResourcePluginId } from '@velaros-ai/core/constants/appResourcePlugins'
+import { isArray, isBlank, isBoolean, isFalse, isFiniteNumber, isNotUndefined, isPlainObject, isPresent, isString, isTrue, toNullable } from '@velaros-ai/core'
 import {
-  ChatProviderPresets,
-  createDefaultProviderRuntimeConfigs,
-  DefaultChatConfig,
-  getChatProviderApiKeyEnv,
-  getDefaultProviderRuntimeConfig,
-  getModelProviderManifest,
-  getResolvedProviderModel,
-  resolveChatBaseURL,
-} from '@velaros-ai/core/constants/chat'
-import { type ConfigKey, DefaultSystemConfig } from '@velaros-ai/core/constants/config'
+  assertThinkingDepth, resolveRunProfileSelectionId, } from '@velaros-ai/core/constants/typedFieldAsserts'
 import {
+  type AgentProviderAdapterConfig,
+  type AgentProviderRuntimeConfig,
+  type ChatProviderId,
+  type ModelProviderCollection,
   OllamaProviderId,
   resolveOllamaBaseURL,
   resolveOllamaChatModel,
-} from '@velaros-ai/core/constants/localModelEnv'
-import {
-  createDefaultTeamModelMatrix,
-  TeamWorkerOrder,
-  ThinkingDepthOrder,
-} from '@velaros-ai/core/constants/team'
-import {
-  assertThinkingDepth,
-  resolveRunProfileSelectionId,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
-import type {
-  AgentProviderAdapterConfig,
-  AgentProviderRuntimeConfig,
-  ChatConfig,
-  ChatProviderId,
-  SystemConfig,
-  TeamModelMatrix,
-  TeamModelProviderTarget,
-  TeamWorkerModelConfig,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/model-runtime'
 
+import type { SystemConfig, TeamModelMatrix, TeamModelProviderTarget, TeamWorkerModelConfig } from '@velaros/ipc'
+import type { ChatConfig } from '@velaros/ipc'
+import { type ConfigKey } from '@velaros/ipc'
+
+import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
+import { DefaultChatConfig, DefaultSystemConfig } from '@shared/constants/config'
 import {
   isSystemDefaultEditorId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
+import {
+  createDefaultTeamModelMatrix,
+  TeamWorkerOrder,
+  ThinkingDepthOrder,
+} from '@shared/constants/team'
 
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 
@@ -91,6 +77,8 @@ export interface ConfigStoreShape {
  * 补默认值、过滤未知 provider/role、规范模型矩阵、从环境变量补 API Key。
  */
 class ConfigNormalizer {
+  constructor(private readonly providerCollection: ModelProviderCollection) {}
+
   /** 返回默认配置。 */
   get defaultStore(): ConfigStoreShape {
     return {
@@ -204,7 +192,7 @@ class ConfigNormalizer {
       baseURL: shouldUsePersistedFields
         ? this.normalizeRuntimeBaseURL(provider, input?.baseURL || providerDefaults.baseURL)
         : providerDefaults.baseURL,
-      model: getResolvedProviderModel(
+      model: this.providerCollection.resolveModel(
         provider,
         shouldUsePersistedFields
           ? input?.model || providerDefaults.defaultModel
@@ -436,7 +424,7 @@ class ConfigNormalizer {
 
   /** 默认 provider runtime 配置，同时应用 API Key 环境变量兜底。 */
   private get defaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
-    return createDefaultProviderRuntimeConfigs().map((config) =>
+    return this.providerCollection.normalizeRuntimeConfigs([]).map((config) =>
       this.applyApiKeyFallback(this.applyProviderEnvFallback(config))
     )
   }
@@ -523,7 +511,7 @@ class ConfigNormalizer {
         fallback.provider,
         input?.baseURL || this.applyProviderEnvFallback(fallback).baseURL
       ),
-      defaultModel: getResolvedProviderModel(
+      defaultModel: this.providerCollection.resolveModel(
         fallback.provider,
         input?.defaultModel || this.applyProviderEnvFallback(fallback).defaultModel
       ),
@@ -539,7 +527,7 @@ class ConfigNormalizer {
       enabled: true,
       apiKey: envAwareBaseConfig.apiKey || chatConfig.apiKey,
       baseURL: chatConfig.baseURL || envAwareBaseConfig.baseURL,
-      defaultModel: getResolvedProviderModel(
+      defaultModel: this.providerCollection.resolveModel(
         envAwareBaseConfig.provider,
         chatConfig.model || envAwareBaseConfig.defaultModel
       ),
@@ -573,14 +561,14 @@ class ConfigNormalizer {
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
     if (!isString(providerId) || isBlank(providerId)) return null
 
-    return ChatProviderPresets.some((preset) => preset.id === providerId)
+    return this.providerCollection.listPresets().some((preset) => preset.id === providerId)
       ? (providerId as ChatProviderId)
       : null
   }
 
   /** 根据 provider 规则修正 baseURL。 */
   private normalizeRuntimeBaseURL(provider: ChatProviderId, baseURL: string): string {
-    return resolveChatBaseURL({
+    return this.providerCollection.resolveBaseURL({
       provider,
       baseURL,
     })
@@ -853,7 +841,7 @@ class ConfigNormalizer {
 
   /** 获取 provider 默认运行配置。 */
   private getProviderRuntimeDefaults(provider: ChatProviderId): AgentProviderRuntimeConfig {
-    return this.applyProviderEnvFallback(getDefaultProviderRuntimeConfig(provider))
+    return this.applyProviderEnvFallback(this.providerCollection.getDefaultRuntimeConfig(provider))
   }
 
   /** 应用本地模型环境变量，避免用户必须进设置页手填 Ollama 细节。 */
@@ -863,7 +851,7 @@ class ConfigNormalizer {
     return {
       ...config,
       baseURL: resolveOllamaBaseURL(config.baseURL),
-      defaultModel: getResolvedProviderModel(
+      defaultModel: this.providerCollection.resolveModel(
         config.provider,
         resolveOllamaChatModel(config.defaultModel)
       ),
@@ -884,8 +872,8 @@ class ConfigNormalizer {
   private resolveApiKey(provider: ChatProviderId, apiKey: string): string {
     if (!isBlank(apiKey)) return apiKey
 
-    const preset = getModelProviderManifest(provider)
-    const envName = getChatProviderApiKeyEnv(provider)
+    const preset = this.providerCollection.requireOperationalManifest(provider)
+    const envName = this.providerCollection.getApiKeyEnvironmentName(provider)
     return envName ? process.env[envName] || preset.defaultApiKey || '' : preset.defaultApiKey || ''
   }
 }

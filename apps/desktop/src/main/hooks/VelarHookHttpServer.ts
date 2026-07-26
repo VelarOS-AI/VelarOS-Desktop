@@ -1,14 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 
-import { isBlank,toOptional } from '@velaros-ai/core'
+import { isBlank, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  VelarHookCommand,
-  VelarHookEventKind,
-  VelarHookEventQuery,
-  VelarHookHttpEndpoint,
-} from '@velaros-ai/core/types'
+
+import type { VelarHookCommand } from '@velaros/ipc'
+import { type VelarHookEventKind, type VelarHookEventQuery, type VelarHookHttpEndpoint } from '@velaros/ipc'
 
 import type { CloudSessionAccess, CloudSessionLease } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'

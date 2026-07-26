@@ -1481,14 +1481,6 @@ export const zhCNMessages = {
     scrollToBottom: '跳到底部',
     keepFollowing: '保持跟随',
     stopFollowing: '解除跟随',
-    manualTestWorkspaceListTitle: '工作区列表',
-    manualTestWorkspaceListDescription: '验证模型能读取当前可见工作区状态。',
-    manualTestWorkspaceListPrompt:
-      '请列出当前已经加入的项目工作区，并说明当前活动项目工作区是哪一个。',
-    manualTestWorkspaceAddTitle: '项目会话绑定',
-    manualTestWorkspaceAddDescription: '验证项目绑定由会话导航完成，而不是模型在会话内切 root。',
-    manualTestWorkspaceAddPrompt:
-      '请用 workspace_roots 查看当前项目 root；如果 /tmp 不是当前 active root，只说明需要切到 /tmp 的项目会话，不要尝试切换。',
     manualTestWorkspaceReadTitle: '当前工作区读文件',
     manualTestWorkspaceReadDescription: '验证模型优先操作当前工作区，读操作不需要额外授权。',
     manualTestWorkspaceReadPrompt:
@@ -3443,8 +3435,6 @@ export const zhCNMessages = {
       diagnose_dev_runtime: '开发环境诊断',
       list_open_ports: '开放端口',
       global_search: '全局搜索',
-      workspace_roots: '工作区 roots',
-      workspace_add_root: '加入工作区 root',
       refresh_shell_environment: '刷新 Shell 环境',
       list_background_tasks: '后台任务',
       terminate_background_task: '终止后台任务',
@@ -3631,8 +3621,6 @@ export const zhCNMessages = {
       diagnose_dev_runtime: '针对开发运行时问题做综合诊断。',
       list_open_ports: '列出当前正在监听的端口。',
       global_search: '在工作区之外做全局路径和内容搜索。',
-      workspace_roots: '只读列出当前会话可见的项目工作区 root。',
-      workspace_add_root: '把项目目录登记进当前会话（不激活、不切换）。',
       refresh_shell_environment: '重新加载登录 shell 环境和 PATH。',
       list_background_tasks: '列出后台命令和长期任务状态。',
       terminate_background_task: '终止当前会话记录的后台任务。',

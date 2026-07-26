@@ -6,8 +6,9 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
-  ChatWorkspaceCrewDebugScope,
 } from '@velaros-ai/core/types'
+
+import type { ChatWorkspaceCrewDebugScope } from '@velaros/ipc'
 
 import {
   type ActiveContextGovernanceApplyData,
@@ -69,9 +70,7 @@ export function useChatDebugPaneModel({
   const [workspaceCrewDebugSnapshot, setWorkspaceCrewDebugSnapshot] =
     useState<Nullable<CrewDebugSnapshot>>(null)
   const [selectedWorkspaceCrewDebugScope, setSelectedWorkspaceCrewDebugScope] =
-    useState<ChatWorkspaceCrewDebugScope>(() =>
-      getSelectedWorkspaceCrewDebugScope(sessionId)
-    )
+    useState<ChatWorkspaceCrewDebugScope>(() => getSelectedWorkspaceCrewDebugScope(sessionId))
   const [stoppingWorkspaceCrewInstanceIds, setStoppingWorkspaceCrewInstanceIds] = useState<
     string[]
   >([])
@@ -86,7 +85,7 @@ export function useChatDebugPaneModel({
   const buildGovernanceOptions = useCallback((): ActiveContextGovernanceOptions | undefined => {
     const normalizedWorkspaceRoot = workspaceRoot?.trim()
     if (!normalizedWorkspaceRoot) return undefined
-    return { workspaceRoot: normalizedWorkspaceRoot }
+    return { resourceId: normalizedWorkspaceRoot }
   }, [workspaceRoot])
   const scopeWorkspaceCrewDebugSnapshot = useCallback(
     (snapshot: Nullable<Record<string, unknown>>): Nullable<CrewDebugSnapshot> => {
@@ -156,11 +155,7 @@ export function useChatDebugPaneModel({
         setRetryingWorkspaceCrewEnvelopeIds((ids) => ids.filter((id) => id !== envelopeId))
       }
     },
-    [
-      refreshWorkspaceCrewDebugSnapshot,
-      scopeWorkspaceCrewDebugSnapshot,
-      sessionId,
-    ]
+    [refreshWorkspaceCrewDebugSnapshot, scopeWorkspaceCrewDebugSnapshot, sessionId]
   )
 
   const recoverWorkspaceCrewSession = useCallback(async (): Promise<void> => {
@@ -244,23 +239,22 @@ export function useChatDebugPaneModel({
     return () => {
       active = false
     }
-  }, [
-    open,
-    scopeWorkspaceCrewDebugSnapshot,
-    selectedWorkspaceCrewDebugScope,
-    sessionId,
-  ])
+  }, [open, scopeWorkspaceCrewDebugSnapshot, selectedWorkspaceCrewDebugScope, sessionId])
 
   useEffect(() => {
     setSelectedWorkspaceCrewDebugScope(getSelectedWorkspaceCrewDebugScope(sessionId))
   }, [sessionId])
 
-  useEffect(() => subscribeWorkspaceCrewDebugScopeSelection((selection) => {
-      const expectedKey = createWorkspaceCrewDebugSelectionKey(sessionId)
-      const selectionKey = createWorkspaceCrewDebugSelectionKey(selection.sessionId)
-      if (selectionKey !== expectedKey) return
-      setSelectedWorkspaceCrewDebugScope(selection.scope)
-    }), [sessionId])
+  useEffect(
+    () =>
+      subscribeWorkspaceCrewDebugScopeSelection((selection) => {
+        const expectedKey = createWorkspaceCrewDebugSelectionKey(sessionId)
+        const selectionKey = createWorkspaceCrewDebugSelectionKey(selection.sessionId)
+        if (selectionKey !== expectedKey) return
+        setSelectedWorkspaceCrewDebugScope(selection.scope)
+      }),
+    [sessionId]
+  )
 
   useEffect(() => {
     if (!open) {

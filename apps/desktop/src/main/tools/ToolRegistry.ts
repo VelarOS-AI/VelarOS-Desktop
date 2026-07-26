@@ -4,10 +4,7 @@ import {
   ToolCapabilityRegistry,
   ToolRegistryHelper,
 } from '@velaros-ai/agent-runtime'
-import { isEmpty,isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
-import { ResidentControlToolNames } from '@velaros-ai/core/constants/residentTools'
-import { isToolCategoryHiddenByWorkspaceIsolation } from '@velaros-ai/core/constants/toolSpacePolicy'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { isEmpty, isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'
 import type {
@@ -19,6 +16,13 @@ import type {
 import type { ToolSet } from 'ai'
 import { tool } from 'ai'
 import { z } from 'zod'
+
+import {
+  resolveWorkspaceSpaceKind,
+  WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+import { ResidentControlToolNames } from '@shared/capabilities/DesktopResidentTools'
+import { isToolCategoryHiddenByWorkspaceIsolation } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
@@ -311,13 +315,14 @@ class ToolRegistry {
     // 把 browser 工具整族剥掉且无法自举（绑站点本身需要 browser 工具）。
     const browserModeActive = !!ctx.isBrowserModeActive?.()
     const hasProjectWorkspace = ctx.hasWorkspaceRoot?.() ?? true
-    const activeSpace =
-      ctx.codingSession?.getActiveWorkspaceSpace?.() ??
-      (browserModeActive
+    const activeSpace = resolveWorkspaceSpaceKind(
+      ctx.codingSession?.getActiveCapabilityScope?.(),
+      browserModeActive
         ? WorkspaceSpaceKind.Browser
         : hasProjectWorkspace
           ? WorkspaceSpaceKind.Project
-          : WorkspaceSpaceKind.System)
+          : WorkspaceSpaceKind.System
+    )
     for (const [name, entry] of entries) {
       if (
         isToolCategoryHiddenByWorkspaceIsolation(entry.categoryId, {
@@ -376,9 +381,8 @@ class ToolRegistry {
     )
     if (historyToolNames.size === 0) return
 
-    const requestOrder = allowList ?? [...historyToolNames].sort((left, right) =>
-      left.localeCompare(right)
-    )
+    const requestOrder =
+      allowList ?? [...historyToolNames].sort((left, right) => left.localeCompare(right))
     for (const toolName of requestOrder) {
       if (!historyToolNames.has(toolName) || tools[toolName]) continue
 
@@ -463,9 +467,7 @@ class ToolRegistry {
     entries: Array<[string, ToolRegistryEntry]>,
     allowList?: string[]
   ): Array<[string, ToolRegistryEntry]> {
-    const order = allowList
-      ? new Map(allowList.map((toolName, index) => [toolName, index]))
-      : null
+    const order = allowList ? new Map(allowList.map((toolName, index) => [toolName, index])) : null
     const residentOrder = new Map<string, number>(
       ResidentControlToolNames.map((toolName, index) => [toolName, index])
     )
@@ -560,12 +562,7 @@ class ToolRegistry {
       allowList,
       'enabled'
     )) {
-      hashesByName[name] = this.surfaceCatalog.hashForContext(
-        name,
-        entry.tool,
-        ctx,
-        activeProfile
-      )
+      hashesByName[name] = this.surfaceCatalog.hashForContext(name, entry.tool, ctx, activeProfile)
     }
 
     return hashesByName
@@ -684,20 +681,20 @@ class ToolRegistry {
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolCategoryOverview[] {
-    return this.capabilities.listCategories(this.registry, ctx, { allowList, scope }).map((entry) => ({
-      ...entry,
-      tools: entry.tools.map((descriptor) => this.structureDescriptorDescription(descriptor)),
-    }))
+    return this.capabilities
+      .listCategories(this.registry, ctx, { allowList, scope })
+      .map((entry) => ({
+        ...entry,
+        tools: entry.tools.map((descriptor) => this.structureDescriptorDescription(descriptor)),
+      }))
   }
 
   /** 列出能力注册表产出的 Tool Space 工具页，作为运行时页表的工具源。 */
   public listCapabilityPages(ctx: ToolContext, allowList?: string[]): ToolCapabilityPage[] {
-    return this.capabilities
-      .listCapabilityPages(this.registry, ctx, { allowList })
-      .map((page) => ({
-        ...page,
-        descriptor: this.structureDescriptorDescription(page.descriptor),
-      }))
+    return this.capabilities.listCapabilityPages(this.registry, ctx, { allowList }).map((page) => ({
+      ...page,
+      descriptor: this.structureDescriptorDescription(page.descriptor),
+    }))
   }
 
   /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */

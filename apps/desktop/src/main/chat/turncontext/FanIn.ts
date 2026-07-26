@@ -1,21 +1,23 @@
 import { createHash } from 'node:crypto'
 
-import { isFalse, isPresent,toNullable } from '@velaros-ai/core'
-import {
-  TurnContextAttachDeltaCap,
-  TurnContextSourcesBySpace,
-} from '@velaros-ai/core/constants/turnContextSources'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { isFalse, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   TurnContextAnchor,
   TurnContextCursorVector,
   TurnContextDelta,
   TurnContextDeltaSource,
-  TurnContextPeekSnapshot,
   TurnContextSourceId,
 } from '@velaros-ai/core/types'
 import { formatTurnContextOmittedNote } from '@velaros-ai/core/utils/TurnContextFormat'
+
+import type { TurnContextPeekSnapshot } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  TurnContextAttachDeltaCap,
+  TurnContextSourcesBySpace,
+} from '@shared/capabilities/DesktopTurnContextPolicy'
 
 /**
  * 环境回合上下文 fan-in：唯一的聚合与 cursor 权威。
@@ -48,7 +50,7 @@ export class ChatTurnContextFanIn {
 
     for (const sourceId of TurnContextSourcesBySpace[space]) {
       const source = this.sources.get(sourceId)
-      if (!source || !source.spaces.includes(space)) continue
+      if (!source || !source.scopes.includes(space)) continue
       if (isFalse(source.rendererVisible) && !options.includeModelOnly) continue
 
       const sourceCursor = cursor[sourceId]
@@ -73,8 +75,7 @@ export class ChatTurnContextFanIn {
     }
 
     merged.sort(
-      (a, b) =>
-        a.occurredAt - b.occurredAt || a.sourceId.localeCompare(b.sourceId) || a.seq - b.seq,
+      (a, b) => a.occurredAt - b.occurredAt || a.sourceId.localeCompare(b.sourceId) || a.seq - b.seq
     )
     anchors.sort((a, b) => a.sourceId.localeCompare(b.sourceId) || a.key.localeCompare(b.key))
 

@@ -1,11 +1,12 @@
 import { compact, isPresent, Log, toNullable } from '@velaros-ai/core'
+
 import type {
   SystemDiffWorkspaceCheckpointResult,
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointDiffFailure,
   WorkspaceCheckpointRestoreFailure,
   WorkspaceCheckpointSnapshot,
-} from '@velaros-ai/core/types'
+} from '@velaros/ipc'
 
 import { GitShadowSnapshotEngine } from './GitShadowSnapshotEngine'
 
@@ -46,7 +47,9 @@ class WorkspaceSnapshotService {
   private readonly log = Log.tag('WorkspaceSnapshotService')
   private readonly availability = new Map<string, boolean>()
 
-  constructor(private readonly gitEngine: GitShadowSnapshotEngine = new GitShadowSnapshotEngine()) {}
+  constructor(
+    private readonly gitEngine: GitShadowSnapshotEngine = new GitShadowSnapshotEngine()
+  ) {}
 
   /** 某根是否支持文件级快照（是否 git 工作树；结果按根目录缓存）。 */
   public async isSupported(root: string): Promise<boolean> {
@@ -63,7 +66,7 @@ class WorkspaceSnapshotService {
    * 非 git 根跳过；单根捕获失败不阻断其余根（记录原因）。返回的 `roots` 为空表示无任何可快照根。
    */
   public async capture(input: CaptureCheckpointInput): Promise<WorkspaceCheckpointSnapshot> {
-    const roots = compact((
+    const roots = compact(
       await Promise.all(
         input.roots.map(async (root) => {
           if (!(await this.isSupported(root))) return null
@@ -87,7 +90,7 @@ class WorkspaceSnapshotService {
           }
         })
       )
-    ))
+    )
     return { roots }
   }
 

@@ -4,25 +4,23 @@
  * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
 import type {
-  ChatInputManualTestPromptOption,
-  ChatInputSkillDetailHandler,
-} from '@velaros-ai/conversation-ui/composer'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+  ChatInputManualTestPromptOption, ChatInputSkillDetailHandler, } from '@velaros-ai/conversation-ui/composer'
 import type {
   AgentDeveloperContext,
-  AgentProviderRuntimeConfig,
   AgentSurfaceId,
   AppLocale,
-  ChatConfig,
-  ChatMessage,
   ChatPromptFeatureId,
-  ChatProviderId,
   SkillSummary,
 } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime'
 
+import type { ChatConfig } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { StartNewChatOptions } from '@hooks/chat/runtime/hooks/useChat/chatContext'
 import type {
   ChatComposerSubmission,
+  ChatMessage,
   ChatRuntimeState,
   ChatSession,
 } from '@hooks/chat/runtime/models/chatTypes'

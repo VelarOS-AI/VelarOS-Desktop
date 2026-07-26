@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@velaros-ai/core/types'
+
+import type { SystemWorkspaceGitSummariesResult } from '@velaros/ipc'
+import { type SystemWorkspaceGitSummary } from '@velaros/ipc'
 
 import { useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'

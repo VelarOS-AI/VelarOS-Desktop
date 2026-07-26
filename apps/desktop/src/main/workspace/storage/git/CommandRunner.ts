@@ -1,9 +1,9 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { isObject,isPresent, Log, truncate } from '@velaros-ai/core'
+import { isObject, isPresent, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceGitRemoteActionOptions } from '@velaros-ai/core/types'
+import type { WorkspaceGitRemoteActionOptions } from '@velaros-ai/workspace'
 import { execa } from 'execa'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
@@ -41,9 +41,7 @@ export function applyGitHubTokenAuthEnv(
   const githubToken = options.githubToken?.trim() ?? ''
   if (!githubToken) return env
 
-  const baseIndex = Number.isFinite(Number(env.GIT_CONFIG_COUNT))
-    ? Number(env.GIT_CONFIG_COUNT)
-    : 0
+  const baseIndex = Number.isFinite(Number(env.GIT_CONFIG_COUNT)) ? Number(env.GIT_CONFIG_COUNT) : 0
   const encodedToken = encodeURIComponent(githubToken)
 
   return {

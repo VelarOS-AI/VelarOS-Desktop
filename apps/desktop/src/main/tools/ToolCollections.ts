@@ -1,13 +1,14 @@
 import { browserTools } from '@velaros-ai/browser-tools'
 import { computerTools } from '@velaros-ai/computer-tools'
-import { getToolMetadataCategoryId } from '@velaros-ai/core/constants/toolMetadataCatalog'
-import { expandToolSpaceCategoryList } from '@velaros-ai/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolCategoryId } from '@velaros-ai/core/types'
 import { knowledgeTools } from '@velaros-ai/knowledge'
 import { memoryTools } from '@velaros-ai/memory'
 import { officeTools } from '@velaros-ai/office-tools'
 import { systemProjectTools, systemTools } from '@velaros-ai/system-tools'
+
+import { getToolCategoryOverride } from '@shared/capabilities/DesktopToolCategoryOverrides'
+import { expandToolSpaceCategoryList } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { petButlerTools } from './collections/builtin/PetButler.tool'
@@ -80,12 +81,12 @@ const ToolCollectionsByCategory = {
   'code-intelligence': codeIntelligenceWorkspaceTools,
 } satisfies Record<ToolCategoryId, ToolCollection>
 
-/** 根据核心 metadata 解析工具最终类别；没有覆盖时使用集合所属类别。 */
+/** 根据产品装配覆盖解析工具最终类别；没有覆盖时使用能力集合所属类别。 */
 function resolveToolCategoryId(
   toolName: string,
   fallbackCategoryId: ToolCategoryId
 ): ToolCategoryId {
-  return getToolMetadataCategoryId(toolName) ?? fallbackCategoryId
+  return getToolCategoryOverride(toolName) ?? fallbackCategoryId
 }
 
 /** 先为每个类别建 Set，后续扫描工具集合时避免重名工具重复进入列表。 */

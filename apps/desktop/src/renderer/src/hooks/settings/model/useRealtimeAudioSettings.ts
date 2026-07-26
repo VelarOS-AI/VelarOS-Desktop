@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { isBlank,Log } from '@velaros-ai/core'
-import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
-import type {
-  RealtimeAudioSettingsSnapshot,
-  RealtimeAudioSettingsUpdateRequest,
-  SystemDirectRealtimeAudioProviderId,
-  SystemRealtimeAudioConfig,
-  SystemRealtimeAudioProviderConfig,
-  SystemRealtimeAudioProviderId,
-} from '@velaros-ai/core/types'
+import { isBlank, Log } from '@velaros-ai/core'
 
+import type { RealtimeAudioSettingsSnapshot } from '@velaros/ipc'
+import { type RealtimeAudioSettingsUpdateRequest, type SystemDirectRealtimeAudioProviderId, type SystemRealtimeAudioConfig, type SystemRealtimeAudioProviderConfig, type SystemRealtimeAudioProviderId } from '@velaros/ipc'
+
+import { DefaultSystemConfig } from '@shared/constants/config'
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

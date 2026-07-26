@@ -3,23 +3,10 @@ import { homedir, platform } from 'node:os'
 import { extname, join, relative, resolve } from 'node:path'
 
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import {
-  shouldSkipSystemSearchEntry,
-  shouldSkipSystemSearchProtectedDirectory,
-} from '@velaros-ai/core/constants/workspaceVisibility'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemGlobalSearchOptions,
-  SystemGlobalSearchPathMatchMode,
-  SystemGlobalSearchResult,
-  WorkspaceFileEntry,
-  WorkspaceSearchMatch,
-} from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
-import {
-  createSystemSearchIgnorePolicy,
-  type SystemSearchIgnorePolicy,
-} from '@velaros-ai/core/utils/SystemSearchIgnorePolicy'
+import { createSystemSearchIgnorePolicy, shouldSkipSystemSearchEntry, shouldSkipSystemSearchProtectedDirectory, type SystemGlobalSearchOptions, type SystemGlobalSearchPathMatchMode, type SystemGlobalSearchResult,type SystemSearchIgnorePolicy } from '@velaros-ai/system-tools'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import type { WorkspaceFileEntry, WorkspaceSearchMatch } from '@velaros-ai/workspace'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60
@@ -74,7 +61,8 @@ class SystemSearch {
       throw new AppError('VALIDATION', `搜索根目录不存在：${rootPath}`)
     }
 
-    if (mode === 'content') return this.searchContent(rootPath, normalizedQuery, options, abortSignal)
+    if (mode === 'content')
+      return this.searchContent(rootPath, normalizedQuery, options, abortSignal)
 
     return this.searchPaths(rootPath, normalizedQuery, options, abortSignal)
   }
@@ -89,8 +77,8 @@ class SystemSearch {
     abortSignal?.throwIfAborted()
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_PATH_MAX_DEPTH)
-    const includeHidden =!!options.includeHidden
-    const unrestricted =!!options.unrestricted
+    const includeHidden = !!options.includeHidden
+    const unrestricted = !!options.unrestricted
     const extensions = this.createExtensionSet(options.extensions)
     const entryTypes = this.normalizeEntryTypes(options.entryTypes)
     const pathMatchMode = options.pathMatchMode ?? DEFAULT_PATH_MATCH_MODE
@@ -149,15 +137,15 @@ class SystemSearch {
     abortSignal?.throwIfAborted()
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_CONTENT_MAX_DEPTH)
-    const includeHidden =!!options.includeHidden
-    const unrestricted =!!options.unrestricted
+    const includeHidden = !!options.includeHidden
+    const unrestricted = !!options.unrestricted
     const extensions = this.createExtensionSet(options.extensions)
     const maxResultsPerFile = Math.max(
       1,
       Math.min(options.maxResultsPerFile ?? DEFAULT_MAX_RESULTS_PER_FILE, 20)
     )
-    const caseSensitive =!!options.caseSensitive
-    const regex =!!options.regex
+    const caseSensitive = !!options.caseSensitive
+    const regex = !!options.regex
     const matcher = regex ? new RegExp(query, caseSensitive ? 'g' : 'gi') : null
     const ignorePolicy = await createSystemSearchIgnorePolicy(rootPath, {
       unrestricted: options.unrestricted,
@@ -294,7 +282,8 @@ class SystemSearch {
       entryType === 'file' &&
       args.extensions.size > 0 &&
       !args.extensions.has(extname(entryPath).toLowerCase())
-    ) return
+    )
+      return
 
     const relativePath = platformCompatibility.toPortablePathText(
       relative(args.rootPath, entryPath)
@@ -349,10 +338,8 @@ class SystemSearch {
     if (!currentStats) return false
 
     if (currentStats.isFile()) {
-      if (
-        args.extensions.size > 0 &&
-        !args.extensions.has(extname(args.currentPath).toLowerCase())
-      ) return false
+      if (args.extensions.size > 0 && !args.extensions.has(extname(args.currentPath).toLowerCase()))
+        return false
       await this.searchFile(args)
       return args.results.length >= args.limit
     }

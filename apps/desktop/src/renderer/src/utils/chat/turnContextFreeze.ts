@@ -1,14 +1,16 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import { TurnContextAnchorHeartbeatUserTurns } from '@velaros-ai/core/constants/turnContextSources'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
-  ChatMessage,
   ChatMessageTurnContext,
   ContextDeltaReceipt,
-  TurnContextPeekSnapshot,
   TurnContextSourceId,
 } from '@velaros-ai/core/types'
 import { renderTurnContextBlock } from '@velaros-ai/core/utils/TurnContextFormat'
+
+import type { TurnContextPeekSnapshot } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { TurnContextAnchorHeartbeatUserTurns } from '@shared/capabilities/DesktopTurnContextPolicy'
+import type { ChatMessage } from '@hooks/chat'
 
 import { groupTurnContextChips } from './turnContextChipGroups.utils'
 
@@ -39,7 +41,9 @@ interface FreezeTurnContextInput {
  *
  * 返回 null 表示本条消息完全不附加（无 delta、无 anchors 重发、无 dismissed 需推进）。
  */
-export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullable<TurnContextFreezeResult> {
+export function freezeTurnContextForSend(
+  input: FreezeTurnContextInput
+): Nullable<TurnContextFreezeResult> {
   const { snapshot, space, contextViewId, history, messageId } = input
   if (!snapshot || snapshot.space !== space) return null
 
@@ -59,7 +63,12 @@ export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullabl
       countUserTurnsSinceCarrier(history, lastReceipt.anchorCarrierMessageId) >=
         TurnContextAnchorHeartbeatUserTurns)
 
-  if (isEmpty(included) && isEmpty(snapshot.overflowNotes) && !resendAnchors && isEmpty(dismissedDeltaIds))
+  if (
+    isEmpty(included) &&
+    isEmpty(snapshot.overflowNotes) &&
+    !resendAnchors &&
+    isEmpty(dismissedDeltaIds)
+  )
     return null
 
   const textBlock = renderTurnContextBlock({
@@ -75,7 +84,7 @@ export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullabl
     anchorGeneration,
     anchorCarrierMessageId: resendAnchors
       ? messageId
-      : lastReceipt?.anchorCarrierMessageId ?? messageId,
+      : (lastReceipt?.anchorCarrierMessageId ?? messageId),
   }
 
   return {
@@ -93,7 +102,7 @@ export function freezeTurnContextForSend(input: FreezeTurnContextInput): Nullabl
 /** 把冻结结果应用到刚构建的 user 消息（不可变更新）。 */
 export function applyTurnContextFreezeToMessage(
   message: ChatMessage,
-  freeze: Nullable<TurnContextFreezeResult>,
+  freeze: Nullable<TurnContextFreezeResult>
 ): ChatMessage {
   if (!freeze) return message
 
@@ -118,7 +127,7 @@ function findLastReceipt(history: readonly ChatMessage[]): Nullable<ContextDelta
 
 function hasSourceGenerationChanged(
   lastReceipt: ContextDeltaReceipt,
-  snapshot: TurnContextPeekSnapshot,
+  snapshot: TurnContextPeekSnapshot
 ): boolean {
   return (
     Object.entries(snapshot.observedThrough) as Array<
@@ -133,7 +142,7 @@ function hasSourceGenerationChanged(
 /** 载体消息之后的 user 轮数；载体已被裁剪找不到时视为超限（强制重发）。 */
 function countUserTurnsSinceCarrier(
   history: readonly ChatMessage[],
-  carrierMessageId: string,
+  carrierMessageId: string
 ): number {
   let count = 0
   for (let index = history.length - 1; index >= 0; index -= 1) {

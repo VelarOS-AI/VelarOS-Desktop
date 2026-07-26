@@ -7,11 +7,13 @@ import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import { fileURLToPath } from 'node:url'
 
-import { isNull,Log, toNullable } from '@velaros-ai/core'
+import { isNull, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppResourcePluginId, AppResourcePluginInstallState } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import * as tar from 'tar'
+
+import type { AppResourcePluginId } from '@velaros/ipc'
+import { type AppResourcePluginInstallState } from '@velaros/ipc'
 
 import { storagePathService } from '../storage/core/PathService'
 

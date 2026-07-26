@@ -9,13 +9,7 @@
  */
 import { memo, type ReactElement } from 'react'
 import {
-  CheckCircleIcon,
-  CircleNotchIcon,
-  FileTextIcon,
-  FlagPennantIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
-import type { ContentBlock, FlaggedTaskStatus } from '@velaros-ai/core/types'
+  CheckCircleIcon, CircleNotchIcon, FileTextIcon, FlagPennantIcon, WarningCircleIcon, } from '@phosphor-icons/react'
 import { ActionCard } from '@velaros-ai/ui/product/layout/ActionCard'
 import {
   CardDisclosure,
@@ -26,6 +20,9 @@ import {
   CardStatusPill,
 } from '@velaros-ai/ui/product/layout/CardKit'
 
+import { type FlaggedTaskStatus } from '@velaros/ipc'
+
+import type { ProductConversationFlaggedTaskBlock } from '@shared/conversation/ProductConversation'
 import { useFlaggedTaskRecord } from '@utils/chat/flaggedTaskStore'
 import { useI18n } from '@/i18n'
 
@@ -58,7 +55,7 @@ function FlaggedTaskSuggestionCardInner({
   block,
   sessionId,
 }: {
-  block: Extract<ContentBlock, { type: 'flagged-task' }>
+  block: ProductConversationFlaggedTaskBlock
   sessionId: string
 }): ReactElement {
   const { t } = useI18n()

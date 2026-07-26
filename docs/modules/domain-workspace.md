@@ -5,7 +5,8 @@
 - Main workspace domain：`apps/desktop/src/main/workspace/domain/**`
 - Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
 - 聊天页轻量项目面 backend：`apps/desktop/src/main/workspace/project/**`
-- Workspace 独立单包：`../VelarOS-Workspace/src/**`；可选 Agent 工具适配从
+- Desktop 产品级 Workspace Crew 会话与调试投影：`apps/desktop/src/main/workspace/crew/**`
+- Workspace 是 Capabilities 仓中的独立包：`../VelarOS-Capabilities/packages/workspace/src/**`；可选 Agent 工具适配从
   `@velaros-ai/workspace/agent` 导入，不存在第二个 `workspace-agent-tools` 包。main 侧只保留产品装配与
   code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 
@@ -17,6 +18,8 @@
 - 通过 workspace kernel 的 revision、transaction 和 per-file lock queue 保护并发文件写入。
 - 维护 agent signals：编辑器快照、文件 watcher、路径提示。
 - 为聊天页轻量项目侧栏提供只读文件树、搜索、一次性命令与 CodeGraph 同步。
+- 在 Desktop 内维护 Workspace Crew 的实例、信封台账、presence 与调试投影；具体文件、Git、命令和
+  验证继续调用 `@velaros-ai/workspace`，不在产品层复制能力实现。
 
 ## 不负责
 

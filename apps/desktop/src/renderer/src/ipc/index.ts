@@ -1,15 +1,11 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
 import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@velaros-ai/core'
-import { ConfigKey } from '@velaros-ai/core/constants/config'
 import type { Result } from '@velaros-ai/core/result'
-import type {
-  ChatConfig,
-  SkillListRequest,
-  SystemConfig,
-  SystemOpenPathOptions,
-  SystemWorkspaceRootAddOptions,
-} from '@velaros-ai/core/types'
+import type { SkillListRequest } from '@velaros-ai/core/types'
 
+import type { ChatConfig } from '@velaros/ipc'
+import { type SystemConfig, type SystemOpenPathOptions, type SystemWorkspaceRootAddOptions } from '@velaros/ipc'
+import { ConfigKey } from '@velaros/ipc'
 import {
   IpcChannel,
   type IpcEventChannel,
@@ -246,8 +242,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream),
     onWorkspaceCrewBrowserPreviewEvent: (listener) =>
       onIpc(IpcChannel.Chat_WorkspaceCrewBrowserPreviewEvent, listener),
-    onWorkspaceCrewDebugSnapshotChanged: (listener) =>
-      onIpc(IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged, listener),
     cancelWorkspaceCrewInstance: (request) =>
       invokeIpc(IpcChannel.Chat_CancelWorkspaceCrewInstance, request),
     retryWorkspaceCrewEnvelope: (request) =>

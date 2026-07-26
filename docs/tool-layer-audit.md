@@ -11,25 +11,25 @@
 
 通过脚本实际加载各 Collection 统计（描述字符数为发给模型的 `description` 实际长度）：
 
-| 类别 | 工具数 | 描述总字符 | 备注 |
-|---|---|---|---|
-| general/builtin | 26 | 10,723 | 含 10 个"元工具"（工具管理工具） |
-| general/widget | 2 | 573 | |
-| general/richOutput | 2 | 523 | |
-| web | 2 | 447 | |
-| browser | 50 | 12,224 | 工具数全系统最多 |
-| office | 8 | 2,241 | |
-| memory | 8 | 1,728 | |
-| knowledge | 3 | 635 | |
-| system-control（默认面）| 10 | 3,326 | 重构后 primitive 集 |
-| workspace-inspect | 21 | 4,863 | |
-| workspace-edit | 10 | 2,774 | 事务式编辑协议 |
-| workspace-execute | 2 | 617 | |
-| code-intelligence | 15 | 2,409 | 与 workspace-inspect 语言服务工具重叠 |
-| **合计** | **≈159** | **≈43,000 字符** | schema 序列化体量另计，通常 ≥ 描述体量 |
+| 类别                     | 工具数   | 描述总字符       | 备注                                   |
+| ------------------------ | -------- | ---------------- | -------------------------------------- |
+| general/builtin          | 26       | 10,723           | 含 10 个"元工具"（工具管理工具）       |
+| general/widget           | 2        | 573              |                                        |
+| general/richOutput       | 2        | 523              |                                        |
+| web                      | 2        | 447              |                                        |
+| browser                  | 50       | 12,224           | 工具数全系统最多                       |
+| office                   | 8        | 2,241            |                                        |
+| memory                   | 8        | 1,728            |                                        |
+| knowledge                | 3        | 635              |                                        |
+| system-control（默认面） | 10       | 3,326            | 重构后 primitive 集                    |
+| workspace-inspect        | 21       | 4,863            |                                        |
+| workspace-edit           | 10       | 2,774            | 事务式编辑协议                         |
+| workspace-execute        | 2        | 617              |                                        |
+| code-intelligence        | 15       | 2,409            | 与 workspace-inspect 语言服务工具重叠  |
+| **合计**                 | **≈159** | **≈43,000 字符** | schema 序列化体量另计，通常 ≥ 描述体量 |
 
-默认驻留集（balanced profile，见 `packages/core/src/constants/residentTools.ts`）：
-6 个元工具（tool_request/tool_batch/tool_map/tool_find/tool_page/tool_replace）+ workspace_roots、show_user_action_cards、switch_run_profile、bash、suggest_system_tool_install = **11 个常驻工具**。其余全部按"租约"由 SessionToolAllocator 动态发放。
+默认驻留集由 Desktop composition 的 resident-tools 策略提供：
+6 个元工具（tool_request/tool_batch/tool_map/tool_find/tool_page/tool_replace）+ show_user_action_cards、switch_run_profile、bash、suggest_system_tool_install = **10 个常驻工具**。工作区 roots 由产品会话绑定注入，不再暴露模型工具；其余工具按"租约"由 SessionToolAllocator 动态发放。
 
 ---
 
@@ -92,6 +92,7 @@ return {
 - 前缀缓存是严格前缀匹配：工具集合任何中部变化 → **整个工具块缓存失效**，下一轮全额重写缓存。换页越活跃（这正是设计鼓励的），缓存命中越差。"租约省 token"的收益被缓存击穿的成本吃掉甚至倒贴。
 
 **修复方向**（按收益排序）：
+
 1. 会话内已发放工具默认**只增不减**（additive lease），page-out 只在上下文压力大时批量执行一次；
 2. 工具输出顺序改为「常驻集（稳定前缀）→ 动态集（按发放时间追加）」，让变化只发生在尾部，常驻段前缀可以单独打断点持续命中；
 3. 工具变更轮与不变轮分开统计缓存命中率，量化验证。
@@ -100,13 +101,13 @@ return {
 
 实测对比描述（节选自实际加载结果）：
 
-| 意图 | 候选工具 | 划界状态 |
-|---|---|---|
-| 正文搜索 | `grep`(system) / `velaros_workspace_search` / `global_search`(扩展集) | grep 说"系统路径"，workspace_search 说"文件正文"，没有一条提到对方、没说工作区内该用谁 |
-| 符号搜索 | `find_symbols`(语言服务) / `code_search_symbols`(CodeGraph) | 仅 code_ 侧单向提到"字面量请用 velaros_workspace_search"；两者均说"定位函数/类/符号"，模型无从判断（后者还需要先建索引）|
-| 命令执行 | `bash`(常驻) / `velaros_workspace_run_command` / `run_command`(扩展集) | bash 用"属于当前项目的命令优先使用 workspace-execute"划界——**引用的是类别名不是工具名**（见 P1-5）|
-| 文件读取 | `read` / `velaros_workspace_read` / `browser_read_file` / `tool_read` / `read_tool_payload` / `read_evidence` | 六个 read 系工具，名字相近、域不同，描述未交叉引用 |
-| 影响分析 | `analyze_symbol_impact`(inspect) / `code_impact`(code-intel) | 完全平行的两套 |
+| 意图     | 候选工具                                                                                                      | 划界状态                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 正文搜索 | `grep`(system) / `velaros_workspace_search` / `global_search`(扩展集)                                         | grep 说"系统路径"，workspace_search 说"文件正文"，没有一条提到对方、没说工作区内该用谁                                   |
+| 符号搜索 | `find_symbols`(语言服务) / `code_search_symbols`(CodeGraph)                                                   | 仅 code_ 侧单向提到"字面量请用 velaros_workspace_search"；两者均说"定位函数/类/符号"，模型无从判断（后者还需要先建索引） |
+| 命令执行 | `bash`(常驻) / `velaros_workspace_run_command` / `run_command`(扩展集)                                        | bash 用"属于当前项目的命令优先使用 workspace-execute"划界——**引用的是类别名不是工具名**（见 P1-5）                       |
+| 文件读取 | `read` / `velaros_workspace_read` / `browser_read_file` / `tool_read` / `read_tool_payload` / `read_evidence` | 六个 read 系工具，名字相近、域不同，描述未交叉引用                                                                       |
+| 影响分析 | `analyze_symbol_impact`(inspect) / `code_impact`(code-intel)                                                  | 完全平行的两套                                                                                                           |
 
 code-intelligence（15 个 `code_*`）与 workspace-inspect 的语言服务工具（`find_references`/`find_importers`/`find_imports`/`find_unused_exports`/`list_exports`/`read_symbol`/`analyze_symbol_impact`）是**两套平行的代码智能面**，约 8 个工具语义重叠。
 
@@ -178,21 +179,21 @@ workspace-edit 是事务式协议：prepare_edit → amend_edit → commit_edit 
 
 ## 6. 修复优先级总表
 
-| # | 优先级 | 问题 | 位置 | 动作 |
-|---|---|---|---|---|
-| 1 | P0 | schema 转换失败在请求期抛错 | ToolSurfaceCatalog.ts:140 | lazy getter 加 catch，失败工具拒绝 page-in |
-| 2 | P0 | tool_request 假成功 | Categories.tool.ts:86 | queued=false 时返回失败 hint |
-| 3 | P0 | 描述校验在每轮请求路径 throw | ToolRegistry.ts:399 | 移到 register()，运行时降级 |
-| 4 | P0 | 包 import 即崩（全局扩展依赖） | 各 packages/*-tools | schema/实现禁用全局扩展，显式 import |
-| 5 | P1 | 动态换页击穿前缀缓存 | ToolRegistry.ts:250 + ContextOS | additive lease + 常驻段/动态段分离排序 |
-| 6 | P1 | 重叠工具描述不划界 | 见 §3 P1-2 表 | 双向划界条款；中期合并代码智能双轨 |
-| 7 | P1 | bash 旁路工作区门控 | residentTools.ts + Primitive.tool.ts | cwd 落在 workspace root 时拦截/重定向 |
-| 8 | P1 | 元层过重 + advisor 双脑 + 提示词三处重复 | builtin/Categories.tool.ts、ToolAllocatorModelAdvisor.ts、segments.ts | 元工具收敛到 2 个；advisor 改 structured output 且按需触发；提示词单源化 |
-| 9 | P1 | 描述引用类别名/未驻留工具/实现细节 | Primitive.tool.ts 等 | 全量描述走查（§3 P1-5 清单） |
-| 10 | P1 | compact 描述未默认启用 | ToolSurfaceCatalog + 各 Collection | 发放面默认 compact，full 留给 tool_read |
-| 11 | P1 | name 与注册键双轨 | define.ts / ToolRegistry.register | spec 保留 name + register 时 assert |
-| 12 | P1 | 事务编辑协议轮次税 | workspace/Kernel.tool.ts | 提供单步 ws_edit 聚合工具 |
-| 13 | P2 | atomic_* 与 primitive 双名 | system-tools/Collection.ts | 删除或标注 deprecated |
-| 14 | P2 | velaros_workspace_* 长名 | workspaceToolNames | 改 ws_* 短前缀 |
-| 15 | P2 | browser 50 工具未收敛 | browser-tools | 按 system-control 模式做 primitive 收敛 |
-| 16 | P2 | Categories.ts 2658 行 | builtin/Categories.ts | 拆文件、同义词表外置 |
+| #   | 优先级 | 问题                                     | 位置                                                                  | 动作                                                                     |
+| --- | ------ | ---------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 1   | P0     | schema 转换失败在请求期抛错              | ToolSurfaceCatalog.ts:140                                             | lazy getter 加 catch，失败工具拒绝 page-in                               |
+| 2   | P0     | tool_request 假成功                      | Categories.tool.ts:86                                                 | queued=false 时返回失败 hint                                             |
+| 3   | P0     | 描述校验在每轮请求路径 throw             | ToolRegistry.ts:399                                                   | 移到 register()，运行时降级                                              |
+| 4   | P0     | 包 import 即崩（全局扩展依赖）           | 各 packages/*-tools                                                   | schema/实现禁用全局扩展，显式 import                                     |
+| 5   | P1     | 动态换页击穿前缀缓存                     | ToolRegistry.ts:250 + ContextOS                                       | additive lease + 常驻段/动态段分离排序                                   |
+| 6   | P1     | 重叠工具描述不划界                       | 见 §3 P1-2 表                                                         | 双向划界条款；中期合并代码智能双轨                                       |
+| 7   | P1     | bash 旁路工作区门控                      | residentTools.ts + Primitive.tool.ts                                  | cwd 落在 workspace root 时拦截/重定向                                    |
+| 8   | P1     | 元层过重 + advisor 双脑 + 提示词三处重复 | builtin/Categories.tool.ts、ToolAllocatorModelAdvisor.ts、segments.ts | 元工具收敛到 2 个；advisor 改 structured output 且按需触发；提示词单源化 |
+| 9   | P1     | 描述引用类别名/未驻留工具/实现细节       | Primitive.tool.ts 等                                                  | 全量描述走查（§3 P1-5 清单）                                             |
+| 10  | P1     | compact 描述未默认启用                   | ToolSurfaceCatalog + 各 Collection                                    | 发放面默认 compact，full 留给 tool_read                                  |
+| 11  | P1     | name 与注册键双轨                        | define.ts / ToolRegistry.register                                     | spec 保留 name + register 时 assert                                      |
+| 12  | P1     | 事务编辑协议轮次税                       | workspace/Kernel.tool.ts                                              | 提供单步 ws_edit 聚合工具                                                |
+| 13  | P2     | atomic_* 与 primitive 双名               | system-tools/Collection.ts                                            | 删除或标注 deprecated                                                    |
+| 14  | P2     | velaros_workspace_* 长名                 | workspaceToolNames                                                    | 改 ws_* 短前缀                                                           |
+| 15  | P2     | browser 50 工具未收敛                    | browser-tools                                                         | 按 system-control 模式做 primitive 收敛                                  |
+| 16  | P2     | Categories.ts 2658 行                    | builtin/Categories.ts                                                 | 拆文件、同义词表外置                                                     |

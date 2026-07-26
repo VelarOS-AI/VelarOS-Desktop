@@ -1,18 +1,13 @@
 import { createElement, type ReactElement, useEffect, useId, useMemo, useState } from 'react'
+import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/browser-core'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type {
-  AppLocale,
-  BrowserAutomationMode,
-  BrowserSearchEngineId,
-  PermissionConfirmationMode,
-  SystemAdvancedRuntimeConfig,
-  SystemDefaultEditorId,
-  SystemDefaultEditorOption,
-  SystemNotificationPermissionStatus,
-} from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/core/types'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
+
+import type { PermissionConfirmationMode, SystemAdvancedRuntimeConfig, SystemDefaultEditorOption, SystemNotificationPermissionStatus } from '@velaros/ipc'
 
 import {
   SystemDefaultEditorLightId,

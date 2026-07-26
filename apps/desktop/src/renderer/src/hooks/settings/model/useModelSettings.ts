@@ -1,11 +1,15 @@
 import { useCallback } from 'react'
-import { first, Log, optionalWhen,toNullable } from '@velaros-ai/core'
-import {
-  getModelProviderIdsByAdapterKind,
-  getModelProviderManifest,
-} from '@velaros-ai/core/constants/chat'
-import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros-ai/core/types'
+import { first, Log, optionalWhen, toNullable } from '@velaros-ai/core'
+import type {
+  AgentProviderAdapterConfig,
+  ChatProviderId,
+  ModelProviderAdapterKind,
+} from '@velaros-ai/model-runtime'
 
+import {
+  getDesktopModelProviderPreset,
+  listDesktopModelProviderPresets,
+} from '@shared/model/DesktopModelCatalog'
 import type {
   AuxiliaryModelSettingsCardProps,
   ModelProviderConfigCardControl,
@@ -78,12 +82,21 @@ export function useModelSettings(): UseModelSettingsReturn {
     includeManagedProviders: cloudFeatures.managedModel,
     t,
   })
-  const providerPreset = getModelProviderManifest(providerSettings.provider.selected)
-  const providerManifest = getModelProviderManifest(providerSettings.provider.selected)
+  const providerPresets = listDesktopModelProviderPresets(providerRuntimeConfigs)
+  const providerPreset = getDesktopModelProviderPreset(
+    providerSettings.provider.selected,
+    providerRuntimeConfigs
+  )
+  const providerManifest = providerPreset
   const managedByCloud = !!providerManifest.managedByCloud
   const managedTierOptions = managedModel ? buildVelarManagedTierOptions(managedModel, t) : []
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
-  const customAdapterProviderId = first(getModelProviderIdsByAdapterKind('custom-js')) ?? 'custom'
+  const customAdapterProviderId =
+    first(
+      providerPresets
+        .filter((preset) => preset.adapterKind === ('custom-js' satisfies ModelProviderAdapterKind))
+        .map((preset) => preset.id)
+    ) ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
   const canConfigureBaseURL = isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
   const customRuntimeConfig = providerRuntimeConfigs.find(
@@ -94,7 +107,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
       providerSettings.provider.applyPreset(provider)
-      const preset = getModelProviderManifest(provider)
+      const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
       if (preset.managedByCloud) {
         void setProviderRuntimeConfig(provider, {
           enabled: true,

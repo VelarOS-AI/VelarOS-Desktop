@@ -1,10 +1,10 @@
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { ChatSuggestionItem } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement, ReactNode } from 'react'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 
 import { EmptyState } from './EmptyState'

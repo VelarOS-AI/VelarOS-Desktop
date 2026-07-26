@@ -1,8 +1,8 @@
 import { type ReactElement } from 'react'
 import { type IconWeight } from '@phosphor-icons/react'
-import { type WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros-ai/ui'
 
+import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@components/brand'
 
 interface WorkspaceSpaceIconProps {

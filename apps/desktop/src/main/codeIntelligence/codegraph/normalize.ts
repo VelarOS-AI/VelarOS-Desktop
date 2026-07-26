@@ -1,6 +1,15 @@
 import { dirname, join, resolve } from 'node:path'
 
 import { isArray, isFiniteNumber, isNotNull } from '@velaros-ai/core'
+import {
+  asRecord,
+  readBoolean,
+  readNumber,
+  readString,
+  readStringArray,
+} from '@velaros-ai/core/utils/unknownJsonRecord'
+import { toPortableWorkspaceRelativePath as toPortableRelativePath } from '@velaros-ai/workspace'
+
 import type {
   CodeFileRecord,
   CodeIndexStats,
@@ -10,15 +19,7 @@ import type {
   CodeSearchResult,
   CodeSymbol,
   CodeUsage,
-} from '@velaros-ai/core/types/codeIntelligence'
-import { toPortableRelativePath } from '@velaros-ai/core/utils/PathContainmentHelper'
-import {
-  asRecord,
-  readBoolean,
-  readNumber,
-  readString,
-  readStringArray,
-} from '@velaros-ai/core/utils/unknownJsonRecord'
+} from '@velaros/ipc'
 
 function normalizeNodeKind(value: unknown): CodeNodeKind {
   const kind = readString(asRecord({ kind: value }), 'kind') ?? String(value ?? '')
@@ -306,4 +307,3 @@ export function inferFrameworkLabels(paths: string[]): string[] {
   }
   return [...labels]
 }
-

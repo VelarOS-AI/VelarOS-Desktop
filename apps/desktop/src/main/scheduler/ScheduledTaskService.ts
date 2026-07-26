@@ -1,33 +1,19 @@
 import { randomUUID } from 'node:crypto'
 
-import { isBlank, isPresent, isString,Log, toNullable } from '@velaros-ai/core'
+import { isBlank, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
-  assertChatPromptFeatureIds,
-  assertReasoningLevel,
-  assertWorkspaceSpaceKind,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+  assertChatPromptFeatureIds, assertReasoningLevel, } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
-import type {
-  ChatPromptFeatureId,
-  ChatProviderId,
-  ReasoningLevel,
-  ScheduledTask,
-  ScheduledTaskAttachment,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskRunner,
-  ScheduledTaskRunStatus,
-  ScheduledTaskRunTranscript,
-  ScheduledTaskSchedule,
-  ScheduledTaskSerializedImageAttachment,
-  ScheduledTaskUpdateInput,
-  SystemNotificationRequest,
-  SystemNotificationResult,
-} from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
+
+import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskRunner, ScheduledTaskRunStatus, ScheduledTaskRunTranscript, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment, ScheduledTaskUpdateInput, SystemNotificationRequest, SystemNotificationResult } from '@velaros/ipc'
+
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import {
+  assertWorkspaceSpaceKind, WorkspaceSpaceKind, } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { CloudSessionAccess } from '../account/CloudSessionAccess'
 import { cloudSessionAccess } from '../account/CloudSessionAccess'

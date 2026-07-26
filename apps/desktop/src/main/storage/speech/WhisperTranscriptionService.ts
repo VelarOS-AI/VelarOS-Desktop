@@ -5,11 +5,10 @@ import { join } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemLocalSpeechTranscriptionRequest,
-  SystemLocalSpeechTranscriptionResult,
-} from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
+import type { SystemLocalSpeechTranscriptionRequest } from '@velaros/ipc'
+import { type SystemLocalSpeechTranscriptionResult } from '@velaros/ipc'
 
 import {
   whisperRuntimeResolver,

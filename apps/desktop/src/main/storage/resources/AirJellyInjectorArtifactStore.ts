@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { isBlank,isString, Log } from '@velaros-ai/core'
-import { appResourceRuntime } from '@velaros-ai/core/appResourceRuntime'
+
+import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 
 export interface AirJellyInjectorEncryptionMetadata {
   algorithm: 'aes-256-gcm'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, test } from 'node:test'
 
-import type { RealtimeAudioClientSecret } from '@velaros-ai/core/types'
+import type { RealtimeAudioClientSecret } from '@velaros/ipc'
 
 import {
   connectOpenAIRealtime,

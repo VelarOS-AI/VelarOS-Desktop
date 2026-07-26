@@ -1,8 +1,16 @@
 import { useCallback, useRef, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatConfig } from '@velaros-ai/core/types'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/model-runtime'
 
-import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest, useUnmount } from '@hooks/generic'
+import type { ChatConfig } from '@velaros/ipc'
+
+import {
+  useDebounceFn,
+  useLatest,
+  useMemoizedFn,
+  useMonotonicAsyncRequest,
+  useUnmount,
+} from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -17,6 +25,7 @@ import type { ChatConfigPersistOptions, Translate } from './chatConfigState.shar
 interface UseChatConfigPersistenceOptions {
   t: Translate
   onErrorChange: (error: Nullable<AppError>) => void
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 }
 
 export interface UseChatConfigPersistenceReturn {
@@ -30,6 +39,7 @@ export interface UseChatConfigPersistenceReturn {
 export function useChatConfigPersistence({
   t,
   onErrorChange,
+  providerRuntimeConfigs,
 }: UseChatConfigPersistenceOptions): UseChatConfigPersistenceReturn {
   const [isSaving, setIsSaving] = useState(false)
   const [saveState, setSaveState] = useState<ChatConfigSaveState>({
@@ -47,7 +57,7 @@ export function useChatConfigPersistence({
 
   const persistConfig = useCallback(
     async (nextConfig: ChatConfig, options?: ChatConfigPersistOptions): Promise<boolean> => {
-      const normalizedConfig = normalizeChatConfig(nextConfig)
+      const normalizedConfig = normalizeChatConfig(nextConfig, providerRuntimeConfigs)
       const serialized = serializeChatConfig(normalizedConfig)
 
       if (serialized === lastPersistedConfigRef.current) {
@@ -114,7 +124,7 @@ export function useChatConfigPersistence({
         completeIfActive(generation, () => setIsSaving(false))
       }
     },
-    [completeIfActive, isActive, start, t]
+    [completeIfActive, isActive, providerRuntimeConfigs, start, t]
   )
 
   const persistConfigLatest = useLatest(persistConfig)

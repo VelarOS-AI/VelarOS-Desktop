@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-> 包位置提醒：本页 `packages/browser-*` 全部已随拆仓迁出至 browser 仓 `../VelarOS-Browser/packages/<pkg>`；
+> 包位置提醒：本页 `packages/browser-*` 均位于 `../VelarOS-Capabilities/packages/<pkg>`，保持独立包与独立版本；
 > `packages/agent-runtime/**` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`。
 
 - Browser runtime package：`packages/browser-runtime/src/**`

@@ -24,23 +24,26 @@ import type {
   ChatAssessActiveContextGovernanceRequest,
   ChatCompactContextRequest,
   ChatContextRetrievalIndexDiagnosticsRequest,
-  ChatGenerateSuggestionsRequest,
   ChatGetGoalLifecycleRequest,
   ChatHookBridgePingEvent,
-  ChatLoadOlderMessagesRequest,
-  ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadSessionPayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
-  ChatPersistSessionWorkspacePayloadsRequest,
+  ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
-  ChatSaveSessionStateRequest,
-  ChatSendRequest,
+  ChatSessionPayloadSnapshot,
   ChatSessionSearchRequest,
-  ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
-  ChatSummarizeForHandoffRequest,
-  ChatTranslateThinkingRequest,
-  ChatTurnContextPeekRequest,
   ChatUpdateGoalLifecycleRequest,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionProvideGuidanceRequest,
+  ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionResolveConfirmationRequest,
+} from '@velaros-ai/core/types'
+import { BrowserWindow } from 'electron'
+
+import type {
   ChatWorkspaceCrewBrowserPreviewRequest,
   ChatWorkspaceCrewDebugSnapshotRequest,
   ChatWorkspaceCrewEnvelopeRetryRequest,
@@ -48,16 +51,17 @@ import type {
   ChatWorkspaceCrewPresenceSnapshotRequest,
   ChatWorkspaceCrewSessionClearRequest,
   ChatWorkspaceCrewSessionReconcileRequest,
-  ExecutionAbortSubAgentWorkerRequest,
-  ExecutionHasPendingInteractionRequest,
-  ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionResolveConfirmationRequest,
-  SystemSessionRequest,
-} from '@velaros-ai/core/types'
-import { BrowserWindow } from 'electron'
-
+} from '@velaros/ipc'
+import {
+  type ChatGenerateSuggestionsRequest,
+  type ChatLoadOlderMessagesRequest,
+  type ChatSaveSessionStateRequest,
+  type ChatSendRequest,
+  type ChatSummarizeForHandoffRequest,
+  type ChatTranslateThinkingRequest,
+  type ChatTurnContextPeekRequest,
+  type SystemSessionRequest,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
@@ -157,10 +161,8 @@ class ChatIpc extends IpcEndpoint {
       (_event, payload: ChatCompactContextRequest) => this.chatService.handleCompactContext(payload)
     )
 
-    this.handleRaw(
-      IpcChannel.Chat_TurnContextPeek,
-      (_event, payload: ChatTurnContextPeekRequest) =>
-        this.chatService.handleTurnContextPeek(payload)
+    this.handleRaw(IpcChannel.Chat_TurnContextPeek, (_event, payload: ChatTurnContextPeekRequest) =>
+      this.chatService.handleTurnContextPeek(payload)
     )
 
     // hook 桥就绪上报：主进程据此决定何时可以向该窗口投递 Chat_HookSendTask。
@@ -188,24 +190,21 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Chat_PersistSessionWorkspacePayloads,
-      (_event, payload: ChatPersistSessionWorkspacePayloadsRequest): Promise<void> =>
+      (_event, payload: ChatPersistSessionPayloadsRequest): Promise<void> =>
         this.chatService.handlePersistSessionWorkspacePayloads(payload)
     )
 
     /** beforeunload：须同步 writeFileSync，returnValue 解除阻塞前必须写完。 */
     this.handleSync(
       IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
-      (_event, payload: ChatPersistSessionWorkspacePayloadsRequest): void => {
+      (_event, payload: ChatPersistSessionPayloadsRequest): void => {
         this.chatService.handlePersistSessionWorkspacePayloadsSync(payload)
       }
     )
 
     this.handleResult(
       IpcChannel.Chat_LoadSessionWorkspacePayloads,
-      (
-        _event,
-        payload: ChatLoadSessionWorkspacePayloadRequest
-      ): Promise<ChatSessionWorkspacePayloadSnapshot> =>
+      (_event, payload: ChatLoadSessionPayloadRequest): Promise<ChatSessionPayloadSnapshot> =>
         this.chatService.handleLoadSessionWorkspacePayloads(payload)
     )
 
@@ -255,7 +254,9 @@ class ChatIpc extends IpcEndpoint {
         }
         this.browserPreviewStreamStops.set(senderId, stop)
         event.sender.once('destroyed', () => {
-          void this.stopBrowserPreviewStream(senderId).catch(() => undefined /* arch-guard:silent-catch-ok sender 已销毁，停止预览流是尽力而为 */)
+          void this.stopBrowserPreviewStream(senderId).catch(
+            () => undefined /* arch-guard:silent-catch-ok sender 已销毁，停止预览流是尽力而为 */
+          )
         })
       }
     )

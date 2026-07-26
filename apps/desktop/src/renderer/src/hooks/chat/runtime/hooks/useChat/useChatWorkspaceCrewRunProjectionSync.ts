@@ -5,7 +5,6 @@ import { getWorkspaceCrewDebugSnapshot } from '@hooks/chat/runtime/ipc/chatDebug
 import { applyWorkspaceCrewDebugSnapshotToSession } from '@hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { rendererIpc } from '@/ipc'
 
 export function selectWorkspaceCrewProjectionSessionIds({
   activeSessionId,
@@ -52,7 +51,6 @@ export function useChatWorkspaceCrewRunProjectionSyncEffect({
     let active = true
     let inFlight = false
     const sessionIds = sessionIdsKey.split('\n').filter(isNonBlankString)
-    const sessionIdSet = new Set(sessionIds)
 
     const refresh = async (requestedSessionIds = sessionIds): Promise<void> => {
       if (inFlight) return
@@ -71,14 +69,9 @@ export function useChatWorkspaceCrewRunProjectionSyncEffect({
     }
 
     void refresh()
-    const unsubscribe = rendererIpc.chat.onWorkspaceCrewDebugSnapshotChanged((event) => {
-      if (!sessionIdSet.has(event.sessionId)) return
-      void refresh([event.sessionId])
-    })
 
     return () => {
       active = false
-      unsubscribe()
     }
   }, [enabled, sessionIdsKey])
 }

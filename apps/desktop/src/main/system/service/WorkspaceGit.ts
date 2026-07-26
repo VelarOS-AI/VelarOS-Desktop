@@ -1,37 +1,14 @@
 import { randomUUID } from 'node:crypto'
 
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
-import {
-  isProjectWorkspaceRootSource,
-  WorkspaceRootSource,
-} from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  AppLocale,
-  SystemOverview,
-  SystemWorkspaceGitActionResult,
-  SystemWorkspaceGitCommitMessageRequest,
-  SystemWorkspaceGitCommitMessageResult,
-  SystemWorkspaceGitCommitResult,
-  SystemWorkspaceGitCreateBranchResult,
-  SystemWorkspaceGitDiffRequest,
-  SystemWorkspaceGitDiffResult,
-  SystemWorkspaceGitFileActionRequest,
-  SystemWorkspaceGitFileActionResult,
-  SystemWorkspaceGitFileAtCommitRequest,
-  SystemWorkspaceGitFileAtCommitResult,
-  SystemWorkspaceGitInitializeRepositoryResult,
-  SystemWorkspaceGitLineStatsSnapshot,
-  SystemWorkspaceGitLogRequest,
-  SystemWorkspaceGitLogResult,
-  SystemWorkspaceGitSummariesResult,
-  SystemWorkspaceGitSummary,
-  SystemWorkspaceGitSwitchBranchResult,
-  WorkspaceGitRemoteAction,
-  WorkspaceGitRemoteActionOptions,
-  WorkspaceRootEntry,
-} from '@velaros-ai/core/types'
+import type { AppLocale } from '@velaros-ai/core/types'
 import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { SystemOverview } from '@velaros-ai/system-tools'
+import {
+  isProjectWorkspaceRootSource, type WorkspaceGitRemoteAction, type WorkspaceRootEntry, WorkspaceRootSource, } from '@velaros-ai/workspace'
+
+import type { SystemWorkspaceGitActionResult, SystemWorkspaceGitCommitMessageRequest, SystemWorkspaceGitCommitMessageResult, SystemWorkspaceGitCommitResult, SystemWorkspaceGitCreateBranchResult, SystemWorkspaceGitDiffRequest, SystemWorkspaceGitDiffResult, SystemWorkspaceGitFileActionRequest, SystemWorkspaceGitFileActionResult, SystemWorkspaceGitFileAtCommitRequest, SystemWorkspaceGitFileAtCommitResult, SystemWorkspaceGitInitializeRepositoryResult, SystemWorkspaceGitLineStatsSnapshot, SystemWorkspaceGitLogRequest, SystemWorkspaceGitLogResult, SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary, SystemWorkspaceGitSwitchBranchResult,WorkspaceGitRemoteActionOptions } from '@velaros/ipc'
 
 import type { ConfigService } from '../../config/Service'
 import { storagePathExistsSync } from '../../storage/core/FileSystem'

@@ -1,14 +1,13 @@
-import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/core/constants/runProfiles'
-import type {
-  ChatConfig,
-  ChatSendRequest,
-  RunProfileRuntimePolicy,
-  SystemConfig,
-} from '@velaros-ai/core/types'
+import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/agent-runtime'
+import type { RunProfileRuntimePolicy } from '@velaros-ai/core/types'
 import {
   resolveChatSendRequestOptions,
-  type ResolvedChatSendRequestOptions,
+  type ResolvedChatSendRequestOptions as KernelResolvedChatSendRequestOptions,
 } from '@velaros-ai/core/utils/resolveChatSendRequest'
+
+import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { type AgentSurfaceProfile, AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
@@ -17,6 +16,15 @@ interface ResolveChatRunPlanInput {
   request: ChatSendRequest
   chatConfig: ChatConfig
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'advancedRuntime' | 'memory'>
+}
+
+interface ResolvedChatSendRequestOptions extends Omit<
+  KernelResolvedChatSendRequestOptions,
+  'scope'
+> {
+  space: WorkspaceSpaceKind
+  autoMemoryEnabled: boolean
+  workspaceSandboxEnabled: boolean
 }
 
 interface ChatRunPlan {
@@ -39,9 +47,14 @@ function resolveChatRunPlan(
     model: request.model,
   }
   const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, modelSelection)
-  const requestOptions = resolveChatSendRequestOptions(request)
+  const kernelRequestOptions = resolveChatSendRequestOptions({
+    ...request,
+    resourceId: request.workspaceRoot,
+    scope: request.space,
+  })
   const resolvedRequestOptions: ResolvedChatSendRequestOptions = {
-    ...requestOptions,
+    ...kernelRequestOptions,
+    space: request.space ?? 'project',
     autoMemoryEnabled: systemConfig.memory.enabled,
     workspaceSandboxEnabled: systemConfig.advancedRuntime.workspaceSandboxEnabled,
   }

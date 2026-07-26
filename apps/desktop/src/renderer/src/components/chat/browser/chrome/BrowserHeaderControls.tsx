@@ -22,7 +22,7 @@ import {
   FolderOpenIcon,
   HouseIcon,
 } from '@phosphor-icons/react'
-import type { BrowserPageNavigationAction } from '@velaros-ai/core/types'
+import type { BrowserPageNavigationAction } from '@velaros-ai/browser-core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -103,8 +103,7 @@ function BrowserHeaderControlsInner({
   const [siteMenuOpen, setSiteMenuOpen] = useState(false)
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false)
   const [toolbarWidth, setToolbarWidth] = useState(0)
-  const browserControlsBusy =
-    isCapturing || isExiting || isNavigating || isSwitchingBrowserSite
+  const browserControlsBusy = isCapturing || isExiting || isNavigating || isSwitchingBrowserSite
   const { addressDisabled, pageActionsDisabled } = resolveBrowserHeaderControlAvailability(
     !!browserContext,
     browserControlsBusy
@@ -124,9 +123,7 @@ function BrowserHeaderControlsInner({
     return savedBrowserSiteUrls.filter((url) => getBrowserSiteKey(url) !== activeSiteKey)
   }, [activeSiteKey, savedBrowserSiteUrls])
   const canOpenSiteMenu =
-    !!onSelectBrowserSite &&
-    !!switchableBrowserSiteUrls.length &&
-    !addressDisabled
+    !!onSelectBrowserSite && !!switchableBrowserSiteUrls.length && !addressDisabled
 
   useEffect(() => {
     if (!isAddressEditing) {

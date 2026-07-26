@@ -3,24 +3,39 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { branchTimelineKey as branchTimelineKeyOf, DEFAULT_ACTIVE_BRANCH_ID, isArray, isBlank, isEmpty, isNumber,isObject, isPresent, isString, Log, numberOrNull, toNullable } from '@velaros-ai/core'
+import {
+  branchTimelineKey as branchTimelineKeyOf,
+  DEFAULT_ACTIVE_BRANCH_ID,
+  isArray,
+  isBlank,
+  isEmpty,
+  isNumber,
+  isObject,
+  isPresent,
+  isString,
+  Log,
+  numberOrNull,
+  toNullable,
+} from '@velaros-ai/core'
 import { CHAT_STORAGE_SCHEMA_VERSION } from '@velaros-ai/core/constants/chatStorage'
-import { StoragePaths } from '@velaros-ai/core/constants/storage'
-import type {
-  ChatContextEvidenceRecord,
-  ChatLoadOlderMessagesResponse,
-  ChatMessage,
-  ChatSessionContextView,
-  ChatSessionStateDiskEntry,
-  ChatSessionStateSaveSnapshot,
-  ChatSessionStateTimelineSnapshot,
-  ChatStartupSessionStateResponse,
-} from '@velaros-ai/core/types'
+import type { ChatContextEvidenceRecord, ChatSessionContextView } from '@velaros-ai/core/types'
 import {
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
 } from '@velaros-ai/core/utils/FilePersistence'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+
+import {
+  type ChatLoadOlderMessagesResponse,
+  type ChatPersistedMessageEnvelope,
+  type ChatSessionStateDiskEntry,
+  type ChatSessionStateSaveSnapshot,
+  type ChatSessionStateTimelineSnapshot,
+  type ChatStartupSessionStateResponse,
+  isChatPersistedMessageEnvelope,
+} from '@velaros/ipc'
+
+import { StoragePaths } from '@shared/constants/storage'
 
 import { storagePathService } from '../core/PathService'
 
@@ -93,7 +108,7 @@ interface StoredMessageChunk {
   chunkId: string
   start: number
   end: number
-  messages: ChatMessage[]
+  messages: ChatPersistedMessageEnvelope[]
 }
 
 interface StoredWorkerThreadsFile {
@@ -121,7 +136,7 @@ interface StoredSessionContextSnapshot {
 /** save 路径上的中间计划：manifest + 各 timeline 完整 messages。 */
 interface SessionSavePlan {
   manifest: SessionManifest
-  timelines: Map<string, ChatMessage[]>
+  timelines: Map<string, ChatPersistedMessageEnvelope[]>
   workerThreads: Array<Record<string, unknown>>
   workerThreadSummaries: Array<Record<string, unknown>>
 }
@@ -129,7 +144,7 @@ interface SessionSavePlan {
 /** renderer 传入的单条 timeline 窗口（支持 partial + messagePaging 合并）。 */
 interface TimelineSaveInput {
   key: string
-  messages: ChatMessage[]
+  messages: ChatPersistedMessageEnvelope[]
   /** partial 模式下已加载窗口的起始 index。 */
   loadedStart: number
   totalCount: Nullable<number>
@@ -139,7 +154,7 @@ interface TimelineSaveInput {
 
 /** load 时 rehydrate 给 renderer 的 messages + 可选 paging。 */
 interface TimelineWindow {
-  messages: ChatMessage[]
+  messages: ChatPersistedMessageEnvelope[]
   messagePaging: Nullable<{ loadedFromIndex: number; totalCount: number }>
 }
 
@@ -161,7 +176,7 @@ interface EvidenceLedgerCandidate {
  * ```
  * manifest.json             ← 轻量元数据 + `timeline`/`chunk` 索引
  * messages/{hash(timelineKey)}/
- *   00000000.json             ← 最多 64 条 `ChatMessage`
+ *   00000000.json             ← 最多 64 条产品中立消息信封
  *   00000064.json
  * payloads/                   ← 见 `ChatPayloadStore`
  * ```
@@ -189,13 +204,8 @@ class ChatStateStore {
    *
    * 无内容变化（manifest fingerprint 相同）时 early return，不写盘。
    */
-  public async saveSession(
-    sessionId: string,
-    input: ChatSessionStateSaveSnapshot
-  ): Promise<void> {
-    return this.runSerializedSessionWrite(sessionId, () =>
-      this.saveSessionNow(sessionId, input)
-    )
+  public async saveSession(sessionId: string, input: ChatSessionStateSaveSnapshot): Promise<void> {
+    return this.runSerializedSessionWrite(sessionId, () => this.saveSessionNow(sessionId, input))
   }
 
   private async saveSessionNow(
@@ -247,20 +257,25 @@ class ChatStateStore {
     }
   }
 
-  private async runSerializedSessionWrite<T>(
-    sessionId: string,
-    fn: () => Promise<T>
-  ): Promise<T> {
+  private async runSerializedSessionWrite<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
     const key = sessionId.trim()
     const previous = this.sessionWriteQueues.get(key) ?? Promise.resolve()
     let release!: () => void
     const current = new Promise<void>((resolvePromise) => {
       release = resolvePromise
     })
-    const queued = previous.catch(() => undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */).then(() => current)
+    const queued = previous
+      .catch(
+        () =>
+          undefined /* arch-guard:silent-catch-ok 串行写队列链：前序 rejection 由其自身 awaiter 上报，此处吞掉仅为保持队列续跑 */
+      )
+      .then(() => current)
     this.sessionWriteQueues.set(key, queued)
 
-    await previous.catch(() => undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */)
+    await previous.catch(
+      () =>
+        undefined /* arch-guard:silent-catch-ok 等待前序任务落定即可，其 rejection 已由自身 awaiter 上报 */
+    )
     try {
       return await fn()
     } finally {
@@ -272,10 +287,7 @@ class ChatStateStore {
   }
 
   /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */
-  public saveSessionSync(
-    sessionId: string,
-    input: ChatSessionStateSaveSnapshot
-  ): void {
+  public saveSessionSync(sessionId: string, input: ChatSessionStateSaveSnapshot): void {
     const parsed = this.parseSessionSaveInput(sessionId, input)
     if (!parsed) return
 
@@ -403,7 +415,8 @@ class ChatStateStore {
   ): Promise<ChatLoadOlderMessagesResponse> {
     const manifest = await this.loadManifest(sessionId)
     const timeline = manifest ? this.resolveTimelineRef(manifest, branchId) : null
-    if (!manifest || !timeline || timeline.messageCount <= 0) return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
+    if (!manifest || !timeline || timeline.messageCount <= 0)
+      return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
 
     const targetEnd = Math.min(beforeIndex, timeline.messageCount)
     if (targetEnd <= 0) return { messages: [], loadedFromIndex: 0, hasMore: false }
@@ -440,16 +453,16 @@ class ChatStateStore {
     )
     if (detail) return detail
 
-    const summary = (await this.loadWorkerThreadSummariesFromPath(
-      this.getWorkerThreadsPathInDir(dir)
-    )).find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
+    const summary = (
+      await this.loadWorkerThreadSummariesFromPath(this.getWorkerThreadsPathInDir(dir))
+    ).find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
     if (summary) return summary
 
     return null
   }
 
   /** 加载活跃 timeline 的全部消息（索引构建、payload retrieve 用）。 */
-  public async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
+  public async loadSessionMessages(sessionId: string): Promise<ChatPersistedMessageEnvelope[]> {
     const manifest = await this.loadManifest(sessionId)
     const timeline = manifest ? this.resolveTimelineRef(manifest) : null
     return manifest && timeline
@@ -461,7 +474,7 @@ class ChatStateStore {
   public async loadSessionMessage(
     sessionId: string,
     index: number
-  ): Promise<Nullable<ChatMessage>> {
+  ): Promise<Nullable<ChatPersistedMessageEnvelope>> {
     if (!Number.isSafeInteger(index) || index < 0) return null
 
     const manifest = await this.loadManifest(sessionId)
@@ -481,17 +494,20 @@ class ChatStateStore {
   ): Promise<StoredSessionContextSnapshot> {
     const manifest = await this.loadManifest(sessionId)
     const snapshotSource = manifest?.session
-    const runtime = snapshotSource?.runtime && isObject(snapshotSource.runtime)
-      ? snapshotSource.runtime as Record<string, unknown>
-      : null
+    const runtime =
+      snapshotSource?.runtime && isObject(snapshotSource.runtime)
+        ? (snapshotSource.runtime as Record<string, unknown>)
+        : null
     const evidenceLedger = isArray(runtime?.evidenceLedger)
-      ? runtime.evidenceLedger.filter((item: unknown): item is ChatContextEvidenceRecord =>
-          !!item && isObject(item) && isString((item as EvidenceLedgerCandidate).id)
+      ? runtime.evidenceLedger.filter(
+          (item: unknown): item is ChatContextEvidenceRecord =>
+            !!item && isObject(item) && isString((item as EvidenceLedgerCandidate).id)
         )
       : []
-    const contextView = snapshotSource?.contextView && isObject(snapshotSource.contextView)
-      ? snapshotSource.contextView as ChatSessionContextView
-      : null
+    const contextView =
+      snapshotSource?.contextView && isObject(snapshotSource.contextView)
+        ? (snapshotSource.contextView as ChatSessionContextView)
+        : null
 
     return {
       contextView,
@@ -504,7 +520,8 @@ class ChatStateStore {
     sessionId: string,
     input: ChatSessionStateSaveSnapshot
   ): Nullable<ParsedSessionSaveInput> {
-    if (!input || input.version !== SessionStateSchemaVersion || !isObject(input.session)) return null
+    if (!input || input.version !== SessionStateSchemaVersion || !isObject(input.session))
+      return null
     const session = this.withSessionId(input.session as Record<string, any>, sessionId)
 
     const timelines = isArray(input.timelines)
@@ -541,13 +558,15 @@ class ChatStateStore {
   private normalizeTimelineSaveInput(value: ChatSessionStateTimelineSnapshot): TimelineSaveInput[] {
     if (!value || !isString(value.key) || isBlank(value.key)) return []
     const paging = this.normalizeMessagePaging(value.messagePaging)
-    return [{
-      key: value.key,
-      messages: this.normalizeMessages(value.messages),
-      loadedStart: paging?.loadedFromIndex ?? 0,
-      totalCount: toNullable(paging?.totalCount),
-      partial: !!paging,
-    }]
+    return [
+      {
+        key: value.key,
+        messages: this.normalizeMessages(value.messages),
+        loadedStart: paging?.loadedFromIndex ?? 0,
+        totalCount: toNullable(paging?.totalCount),
+        partial: !!paging,
+      },
+    ]
   }
 
   /**
@@ -562,7 +581,7 @@ class ChatStateStore {
   }): Promise<SessionSavePlan> {
     const existingTimelines = args.existing
       ? await this.loadTimelineMessagesForPartialInputs(args.existing, args.timelineInputs)
-      : new Map<string, ChatMessage[]>()
+      : new Map<string, ChatPersistedMessageEnvelope[]>()
     const timelines = this.buildNextTimelineMessages(
       args.timelineInputs,
       existingTimelines,
@@ -585,7 +604,7 @@ class ChatStateStore {
   }): SessionSavePlan {
     const existingTimelines = args.existing
       ? this.loadTimelineMessagesForPartialInputsSync(args.existing, args.timelineInputs)
-      : new Map<string, ChatMessage[]>()
+      : new Map<string, ChatPersistedMessageEnvelope[]>()
     const timelines = this.buildNextTimelineMessages(
       args.timelineInputs,
       existingTimelines,
@@ -602,7 +621,7 @@ class ChatStateStore {
   /** 从 session 元数据 + 各 timeline 消息条数生成 manifest 根结构。 */
   private buildManifest(
     session: Record<string, any>,
-    timelines: Map<string, ChatMessage[]>
+    timelines: Map<string, ChatPersistedMessageEnvelope[]>
   ): SessionManifest {
     const metadata = this.stripMessagesFromSession(session)
     const sessionId = readStringScalar(session.id) ?? ''
@@ -626,7 +645,7 @@ class ChatStateStore {
   private createChunkRefs(
     sessionId: string,
     timelineKey: string,
-    messages: ChatMessage[]
+    messages: ChatPersistedMessageEnvelope[]
   ): MessageChunkRef[] {
     const refs: MessageChunkRef[] = []
     for (let start = 0; start < messages.length; start += MessageChunkSize) {
@@ -645,15 +664,15 @@ class ChatStateStore {
 
   /** partial save：把 loaded 窗口按 loadedStart 索引 merge 进已有 timeline 数组。 */
   private mergeLoadedMessages(
-    existing: ChatMessage[],
-    loaded: ChatMessage[],
+    existing: ChatPersistedMessageEnvelope[],
+    loaded: ChatPersistedMessageEnvelope[],
     loadedStart: number
-  ): ChatMessage[] {
+  ): ChatPersistedMessageEnvelope[] {
     const next = [...existing]
     loaded.forEach((message, index) => {
       next[loadedStart + index] = message
     })
-    return next.filter((message): message is ChatMessage => !!message)
+    return next.filter(isChatPersistedMessageEnvelope)
   }
 
   /**
@@ -662,17 +681,16 @@ class ChatStateStore {
    */
   private buildNextTimelineMessages(
     inputs: TimelineSaveInput[],
-    existing: Map<string, ChatMessage[]>,
+    existing: Map<string, ChatPersistedMessageEnvelope[]>,
     manifest: Nullable<SessionManifest>
-  ): Map<string, ChatMessage[]> {
-    const timelines = new Map<string, ChatMessage[]>()
+  ): Map<string, ChatPersistedMessageEnvelope[]> {
+    const timelines = new Map<string, ChatPersistedMessageEnvelope[]>()
     for (const input of inputs) {
       const existingMessages = existing.get(input.key)
-      const existingCount = manifest?.timelines.find((timeline) => timeline.key === input.key)?.messageCount ?? 0
+      const existingCount =
+        manifest?.timelines.find((timeline) => timeline.key === input.key)?.messageCount ?? 0
       const hasPartialGap =
-        input.partial &&
-        isPresent(existingMessages) &&
-        input.loadedStart > existingMessages.length
+        input.partial && isPresent(existingMessages) && input.loadedStart > existingMessages.length
       if (hasPartialGap) {
         Log.tag('ChatStateStore').warn('ignored partial session snapshot with message index gap', {
           timelineKey: input.key,
@@ -753,9 +771,9 @@ class ChatStateStore {
       : null
   }
 
-  /** 过滤掉非对象的 message 条目，保留 ChatMessage 形状。 */
-  private normalizeMessages(value: unknown): ChatMessage[] {
-    return isArray(value) ? (value.filter((item) => !!item && isObject(item)) as ChatMessage[]) : []
+  /** 校验消息稳定外框；块及产品扩展字段保持不透明且不做裁剪。 */
+  private normalizeMessages(value: unknown): ChatPersistedMessageEnvelope[] {
+    return isArray(value) ? value.filter(isChatPersistedMessageEnvelope) : []
   }
 
   /** 过滤掉无 threadId 的子 Agent 线程，并保留原始详情形状。 */
@@ -1089,11 +1107,12 @@ class ChatStateStore {
   ): Nullable<MessageChunkRef> {
     const timeline = manifest?.timelines.find((entry) => entry.key === timelineKey)
     return toNullable(
-      timeline?.chunks.find((chunk) =>
-        chunk.id === ref.id &&
-        chunk.start === ref.start &&
-        chunk.end === ref.end &&
-        chunk.count === ref.count
+      timeline?.chunks.find(
+        (chunk) =>
+          chunk.id === ref.id &&
+          chunk.start === ref.start &&
+          chunk.end === ref.end &&
+          chunk.count === ref.count
       )
     )
   }
@@ -1107,15 +1126,12 @@ class ChatStateStore {
     timeline: Nullable<MessageTimelineRef>
   ): Promise<TimelineWindow> {
     if (!timeline || timeline.messageCount <= 0) return { messages: [], messagePaging: null }
-    const start = timeline.messageCount <= 80
-      ? 0
-      : Math.max(0, timeline.messageCount - 60)
+    const start = timeline.messageCount <= 80 ? 0 : Math.max(0, timeline.messageCount - 60)
     const messages = await this.loadMessageRange(manifest, timeline, start, timeline.messageCount)
     return {
       messages,
-      messagePaging: start > 0
-        ? { loadedFromIndex: start, totalCount: timeline.messageCount }
-        : null,
+      messagePaging:
+        start > 0 ? { loadedFromIndex: start, totalCount: timeline.messageCount } : null,
     }
   }
 
@@ -1125,16 +1141,18 @@ class ChatStateStore {
     timeline: MessageTimelineRef,
     start: number,
     end: number
-  ): Promise<ChatMessage[]> {
+  ): Promise<ChatPersistedMessageEnvelope[]> {
     const refs = timeline.chunks.filter((chunk) => chunk.end > start && chunk.start < end)
     const chunks = await Promise.all(
       refs.map((ref) => this.loadChunk(manifest.sessionId, timeline.key, ref))
     )
     return chunks
-      .flatMap((chunk) => chunk.messages.map((message, offset) => ({
-        index: chunk.start + offset,
-        message,
-      })))
+      .flatMap((chunk) =>
+        chunk.messages.map((message, offset) => ({
+          index: chunk.start + offset,
+          message,
+        }))
+      )
       .filter((entry) => entry.index >= start && entry.index < end)
       .sort((left, right) => left.index - right.index)
       .map((entry) => entry.message)
@@ -1144,19 +1162,20 @@ class ChatStateStore {
   private async loadTimelineMessagesForPartialInputs(
     manifest: SessionManifest,
     inputs: TimelineSaveInput[]
-  ): Promise<Map<string, ChatMessage[]>> {
-    const partialKeys = new Set(
-      inputs
-        .filter((input) => input.partial)
-        .map((input) => input.key)
-    )
+  ): Promise<Map<string, ChatPersistedMessageEnvelope[]>> {
+    const partialKeys = new Set(inputs.filter((input) => input.partial).map((input) => input.key))
     if (partialKeys.size === 0) return new Map()
 
     const entries = await Promise.all(
-      manifest.timelines.filter((timeline) => partialKeys.has(timeline.key)).map(async (timeline) => [
-        timeline.key,
-        await this.loadMessageRange(manifest, timeline, 0, timeline.messageCount),
-      ] as const)
+      manifest.timelines
+        .filter((timeline) => partialKeys.has(timeline.key))
+        .map(
+          async (timeline) =>
+            [
+              timeline.key,
+              await this.loadMessageRange(manifest, timeline, 0, timeline.messageCount),
+            ] as const
+        )
     )
     return new Map(entries)
   }
@@ -1165,12 +1184,8 @@ class ChatStateStore {
   private loadTimelineMessagesForPartialInputsSync(
     manifest: SessionManifest,
     inputs: TimelineSaveInput[]
-  ): Map<string, ChatMessage[]> {
-    const partialKeys = new Set(
-      inputs
-        .filter((input) => input.partial)
-        .map((input) => input.key)
-    )
+  ): Map<string, ChatPersistedMessageEnvelope[]> {
+    const partialKeys = new Set(inputs.filter((input) => input.partial).map((input) => input.key))
     if (partialKeys.size === 0) return new Map()
 
     return new Map(
@@ -1180,10 +1195,12 @@ class ChatStateStore {
           timeline.key,
           timeline.chunks
             .flatMap((ref) =>
-              this.loadChunkSync(manifest.sessionId, timeline.key, ref).messages.map((message, offset) => ({
-                index: ref.start + offset,
-                message,
-              }))
+              this.loadChunkSync(manifest.sessionId, timeline.key, ref).messages.map(
+                (message, offset) => ({
+                  index: ref.start + offset,
+                  message,
+                })
+              )
             )
             .sort((left, right) => left.index - right.index)
             .map((entry) => entry.message),
@@ -1258,14 +1275,15 @@ class ChatStateStore {
 
     try {
       return readdirSync(sessionsBaseDir, { withFileTypes: true })
-        .filter((entry) =>
-          entry.isDirectory() &&
-          existsSync(
-            join(
-              this.getArchiveDirForMemberDirName(sessionsBaseDir, entry.name),
-              ChatSessionStateFileName
+        .filter(
+          (entry) =>
+            entry.isDirectory() &&
+            existsSync(
+              join(
+                this.getArchiveDirForMemberDirName(sessionsBaseDir, entry.name),
+                ChatSessionStateFileName
+              )
             )
-          )
         )
         .map((entry) => entry.name)
     } catch (error) {
@@ -1291,7 +1309,8 @@ class ChatStateStore {
         !isArray(parsed.timelines) ||
         !parsed.session ||
         !isObject(parsed.session)
-      ) return null
+      )
+        return null
 
       return {
         version: SessionStateSchemaVersion,
@@ -1316,12 +1335,15 @@ class ChatStateStore {
       !isString(record.key) ||
       !isNumber(record.messageCount) ||
       !isArray(record.chunks)
-    ) return []
-    return [{
-      key: record.key,
-      messageCount: Math.max(0, Math.floor(record.messageCount)),
-      chunks: record.chunks.flatMap((chunk) => this.normalizeChunkRef(chunk)),
-    }]
+    )
+      return []
+    return [
+      {
+        key: record.key,
+        messageCount: Math.max(0, Math.floor(record.messageCount)),
+        chunks: record.chunks.flatMap((chunk) => this.normalizeChunkRef(chunk)),
+      },
+    ]
   }
 
   /** 单条 chunk ref 字段校验。 */
@@ -1334,14 +1356,17 @@ class ChatStateStore {
       !isNumber(record.end) ||
       !isNumber(record.count) ||
       !isString(record.hash)
-    ) return []
-    return [{
-      id: record.id,
-      start: record.start,
-      end: record.end,
-      count: record.count,
-      hash: record.hash,
-    }]
+    )
+      return []
+    return [
+      {
+        id: record.id,
+        start: record.start,
+        end: record.end,
+        count: record.count,
+        hash: record.hash,
+      },
+    ]
   }
 
   /** 异步读取单个 chunk 文件。 */
@@ -1464,7 +1489,9 @@ class ChatStateStore {
     timelines: MessageTimelineRef[]
   ): Promise<void> {
     const root = this.getMessageChunkDir(sessionDir)
-    const referenced = new Set(timelines.map((timeline) => this.timelineDirectoryName(timeline.key)))
+    const referenced = new Set(
+      timelines.map((timeline) => this.timelineDirectoryName(timeline.key))
+    )
     const names = await readdir(root, { withFileTypes: true }).catch(() => [])
     await Promise.all(
       names
@@ -1474,10 +1501,15 @@ class ChatStateStore {
   }
 
   /** {@link deleteUnreferencedTimelines} 同步版。 */
-  private deleteUnreferencedTimelinesSync(sessionDir: string, timelines: MessageTimelineRef[]): void {
+  private deleteUnreferencedTimelinesSync(
+    sessionDir: string,
+    timelines: MessageTimelineRef[]
+  ): void {
     const root = this.getMessageChunkDir(sessionDir)
     if (!existsSync(root)) return
-    const referenced = new Set(timelines.map((timeline) => this.timelineDirectoryName(timeline.key)))
+    const referenced = new Set(
+      timelines.map((timeline) => this.timelineDirectoryName(timeline.key))
+    )
     for (const entry of readdirSync(root, { withFileTypes: true })) {
       if (entry.isDirectory() && !referenced.has(entry.name)) {
         rmSync(join(root, entry.name), { recursive: true, force: true })
@@ -1522,10 +1554,10 @@ class ChatStateStore {
     branchId?: LooseOptional<string>
   ): Nullable<MessageTimelineRef> {
     const normalizedBranchId = branchId?.trim()
-    if (normalizedBranchId) return this.resolveTimelineRefByKey(manifest, this.branchTimelineKey(normalizedBranchId))
+    if (normalizedBranchId)
+      return this.resolveTimelineRefByKey(manifest, this.branchTimelineKey(normalizedBranchId))
     return toNullable(
-      this.resolveTimelineRefByKey(manifest, manifest.activeTimelineKey)
-        ?? manifest.timelines[0]
+      this.resolveTimelineRefByKey(manifest, manifest.activeTimelineKey) ?? manifest.timelines[0]
     )
   }
 
@@ -1594,7 +1626,6 @@ class ChatStateStore {
   private getSessionsBaseDir(): string {
     return storagePathService.getChatSessionsPath()
   }
-
 }
 
 export {

@@ -1,6 +1,6 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { CursorClickIcon } from '@phosphor-icons/react'
-import type { BrowserElementSelection } from '@velaros-ai/core/types'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
@@ -25,7 +25,9 @@ export function BrowserElementPickerButton({
   onPicked,
 }: BrowserElementPickerButtonProps): ReactElement {
   const { t } = useI18n()
-  const title = stage.isPickingElement ? t('browser.finishPickingElement') : t('browser.pickElement')
+  const title = stage.isPickingElement
+    ? t('browser.finishPickingElement')
+    : t('browser.pickElement')
   const deliveredSelectionIdsRef = useRef(new Set<string>())
 
   const deliverSelection = useMemoizedFn((selection: BrowserElementSelection): void => {
@@ -48,7 +50,8 @@ export function BrowserElementPickerButton({
     }
 
     window.addEventListener(OnboardingStopBrowserElementPickerEventName, stopPicking)
-    return () => window.removeEventListener(OnboardingStopBrowserElementPickerEventName, stopPicking)
+    return () =>
+      window.removeEventListener(OnboardingStopBrowserElementPickerEventName, stopPicking)
   }, [stage, deliverSelection, notifyPickerFinished])
 
   return (

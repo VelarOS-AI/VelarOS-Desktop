@@ -7,6 +7,9 @@ on:
       - codex/inject-extracted-capabilities
     paths:
       - .github/workflows/private-lock.yml
+      - apps/**
+      - packages/**
+      - package.json
 
 permissions:
   contents: write

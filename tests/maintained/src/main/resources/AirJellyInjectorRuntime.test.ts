@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict'
 import { createCipheriv, createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -6,9 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { getResolvedProviderModel } from '@velaros-ai/core/constants/chat'
-import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros-ai/core/types'
-import { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { CloudOfficialPluginUnlock } from '@velaros/ipc'
+import {
+  ModelProviderCollection,
+  ProviderScriptRegistry,
+  type ChatProviderId,
+} from '@velaros-ai/model-runtime'
 
 import {
   AirJellyDefaultChatModel,
@@ -103,7 +105,10 @@ void describe('AirJellyInjectorRuntime', () => {
       await runtime.setOfficialAccess(true)
       assert.equal(registry.supportsProvider(AirJellyProviderId), true)
       assert.equal(
-        getResolvedProviderModel(AirJellyProviderId, AirJellyDefaultChatModel),
+        new ModelProviderCollection(registry).resolveModelSelection(
+          AirJellyProviderId,
+          AirJellyDefaultChatModel
+        ).model,
         'ultra'
       )
       assert.equal(refreshes, 1)

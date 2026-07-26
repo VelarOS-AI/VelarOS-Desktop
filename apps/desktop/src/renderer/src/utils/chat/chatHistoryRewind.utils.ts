@@ -1,5 +1,4 @@
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 
 export interface HistoryMessageRewindContext {

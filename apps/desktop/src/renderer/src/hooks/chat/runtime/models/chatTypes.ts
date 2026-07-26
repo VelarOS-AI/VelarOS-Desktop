@@ -1,39 +1,22 @@
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextCompactionTrigger, ChatContextEvidenceRecord, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextAttentionTraceEntry, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
+import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
+
 import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  BrowserElementSelection,
-  ChatAttachmentMeta,
-  ChatContextCompactionTrigger,
-  ChatContextEvidenceRecord,
-  ChatMessage,
-  ChatPromptFeatureId,
-  ChatProviderId,
-  ChatSessionContextView,
-  ChatSessionContextViewStore,
-  ChatSuggestionItem,
-  RunProfileSelectionId,
-  SerializedMessage,
-  StreamAssistantRawPayload,
-  StreamContextAttentionTraceEntry,
-  StreamContextUsageEstimateSource,
-  StreamContextUsageLedgerEntry,
-  StreamContextUsagePressureKind,
-  StreamContextUsageZoneDiagnostic,
-  StreamExecutionGraphPayload,
-  StreamTurnContextPayload,
-  StreamUsageTelemetryPayload,
-  StreamWorkerThreadPayload,
-  ToolSurfaceProfileId,
-  UserActionCard,
-  WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointDiffFailure,
   WorkspaceCheckpointFileDiff,
   WorkspaceCheckpointSnapshot,
-} from '@velaros-ai/core/types'
-import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
+} from '@velaros/ipc'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import type {
+  ProductConversationMessage,
+  ProductConversationWorkspaceAutoApprovalNotice,
+} from '@shared/conversation/ProductConversation'
 import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
+
+export type ChatMessage = ProductConversationMessage
 
 export type ChatRunStatus =
   | 'idle'
@@ -48,12 +31,14 @@ export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'runnin
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatSessionKind = 'chat'
 export interface ChatFolderSurfaceScope {
-  surface: 'workbench'
-  projectRoot: string
+  /** 产品表面 id；Desktop 不再枚举 Workbench。 */
+  surface: string
+  /** 表面拥有的不透明资源标识；项目表面当前使用规范化项目根目录。 */
+  resourceId?: string
+  metadata?: Record<string, unknown>
 }
 export type ChatRuntimeContextUsageEstimateSource =
-  | StreamContextUsageEstimateSource
-  | 'context-view-compaction'
+  StreamContextUsageEstimateSource | 'context-view-compaction'
 
 export interface ChatMessageWorkspaceCheckpointDiff {
   capturedAt: number
@@ -98,12 +83,7 @@ export interface ChatRuntimeContextUsageEstimate {
 }
 
 export type ChatContextCompactionUiStatus =
-  | 'idle'
-  | 'auto-armed'
-  | 'pending-after-run'
-  | 'compacting'
-  | 'completed'
-  | 'failed'
+  'idle' | 'auto-armed' | 'pending-after-run' | 'compacting' | 'completed' | 'failed'
 
 export interface ChatRuntimeContextCompactionState {
   status: ChatContextCompactionUiStatus
@@ -155,7 +135,7 @@ export interface StickyDockWorkspaceAutoApprovalItem {
   kind: 'workspace-auto-approval'
   id: string
   createdAt: number
-  notice: WorkspaceAutoApprovalNotice
+  notice: ProductConversationWorkspaceAutoApprovalNotice
 }
 
 export interface StickyDockPlanUpdateItem {
@@ -173,9 +153,7 @@ export interface StickyDockUserActionCardItem {
 }
 
 export type StickyDockItem =
-  | StickyDockWorkspaceAutoApprovalItem
-  | StickyDockPlanUpdateItem
-  | StickyDockUserActionCardItem
+  StickyDockWorkspaceAutoApprovalItem | StickyDockPlanUpdateItem | StickyDockUserActionCardItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -253,7 +231,7 @@ export interface ChatTurnContextSnapshot {
   stableCutoff: number
   promptSegments: StreamTurnContextPayload['promptSegments']
   skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
-  recalledMemories: StreamTurnContextPayload['recalledMemories']
+  recalledMemories: StreamTurnContextPayload['capabilityContextAudit']
   messages: StreamTurnContextPayload['messages']
   allowedTools: string[]
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
@@ -276,7 +254,7 @@ export interface ChatWorkerThread {
   roleId: Nullable<StreamWorkerThreadPayload['roleId']>
   phase: Nullable<StreamWorkerThreadPayload['phase']>
   status: Nullable<StreamWorkerThreadPayload['status']>
-  workspaceTarget: Nullable<StreamWorkerThreadPayload['workspaceTarget']>
+  workspaceTarget: Nullable<ChatWorkerThreadWorkspaceTarget>
   dag: Nullable<StreamWorkerThreadPayload['dag']>
   subagentType: Nullable<string>
   customAgentName: Nullable<string>
@@ -291,6 +269,17 @@ export interface ChatWorkerThread {
   messages: ChatMessage[]
 }
 
+/**
+ * Core 只传递不透明 capabilityTarget；Desktop 在入站边界把它投影成自身工作区展示目标。
+ * conversation-ui 再从该 Desktop DTO 获取封闭的展示联合，不反向拥有 Core capability 语义。
+ */
+export interface ChatWorkerThreadWorkspaceTarget {
+  kind: 'session' | 'project' | 'browser-site' | 'system'
+  rootPath?: LooseOptional<string>
+  browserUrl?: LooseOptional<string>
+  browserSessionId?: LooseOptional<string>
+}
+
 export type ChatWorkspaceCrewRunStatus =
   | 'idle'
   | 'running'
@@ -302,13 +291,7 @@ export type ChatWorkspaceCrewRunStatus =
   | 'failed'
 
 export type ChatWorkspaceCrewEnvelopeStatus =
-  | 'accepted'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'timeout'
-  | 'rejected'
-  | 'cancelled'
+  'accepted' | 'running' | 'completed' | 'failed' | 'timeout' | 'rejected' | 'cancelled'
 
 export interface ChatWorkspaceCrewArtifactRef {
   artifactId: string

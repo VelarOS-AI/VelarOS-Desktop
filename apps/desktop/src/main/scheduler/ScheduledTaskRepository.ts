@@ -1,22 +1,14 @@
 import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
-import {
-  parseOptionalReasoningLevel,
-  parseOptionalWorkspaceSpaceKind,
-} from '@velaros-ai/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type {
-  ChatPromptFeatureId,
-  ChatProviderId,
-  ReasoningLevel,
-  ScheduledTask,
-  ScheduledTaskAttachment,
-  ScheduledTaskRun,
-  ScheduledTaskRunStatus,
-  ScheduledTaskSchedule,
-  ScheduledTaskSerializedImageAttachment,
-} from '@velaros-ai/core/types'
+import { parseOptionalReasoningLevel } from '@velaros-ai/core/constants/typedFieldAsserts'
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 import type BetterSqlite3 from 'better-sqlite3'
+
+import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskRun, ScheduledTaskRunStatus, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment } from '@velaros/ipc'
+
+import {
+  parseOptionalWorkspaceSpaceKind, WorkspaceSpaceKind, } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { databaseManager } from '../storage/core/Database'
 

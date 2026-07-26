@@ -1,8 +1,15 @@
-import { isArray, isBlank, isBoolean, isEmpty, isNumber, isPlainObject, isString, Log,optionalWhen, toNullable } from '@velaros-ai/core'
 import {
-  getToolCategoriesForPromptFeatures,
-  PluginPromptFeatures,
-} from '@velaros-ai/core/constants/promptFeatures'
+  isArray,
+  isBlank,
+  isBoolean,
+  isEmpty,
+  isNumber,
+  isPlainObject,
+  isString,
+  Log,
+  optionalWhen,
+  toNullable,
+} from '@velaros-ai/core'
 import type {
   ChatPromptFeatureId,
   UserActionCard,
@@ -11,6 +18,11 @@ import type {
   UserActionFormValue,
 } from '@velaros-ai/core/types'
 import { z } from 'zod'
+
+import {
+  DesktopPluginPromptFeatures,
+  getDesktopToolCategoriesForPromptFeatures,
+} from '@shared/capabilities/DesktopPromptFeatures'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
@@ -22,7 +34,7 @@ interface ParsedUserActionCardResults {
 }
 
 export const promptFeatureSchema = z.enum(
-  PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
+  DesktopPluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
 )
 export const cardToneSchema = z.enum(['info', 'warning', 'success', 'danger']).default('info')
 export const cardIconSchema = z
@@ -149,7 +161,9 @@ export const cardActionSchema = z.discriminatedUnion('kind', [
       .describe(parameterDescription({ description: '按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
     icon: actionIconSchema.describe(
-      parameterDescription({ description: '按钮图标；省略时按动作语义自动选。取值见 action_card_read_me。' })
+      parameterDescription({
+        description: '按钮图标；省略时按动作语义自动选。取值见 action_card_read_me。',
+      })
     ),
     promptFeatures: z
       .array(promptFeatureSchema)
@@ -720,7 +734,7 @@ export function enablePromptFeatureActions(
 
   if (isEmpty(features)) return ctx.codingSession.getEnabledPromptFeatures()
 
-  const categories = getToolCategoriesForPromptFeatures(features)
+  const categories = getDesktopToolCategoriesForPromptFeatures(features)
   if (!isEmpty(categories)) {
     ctx.codingSession.enableToolCategories(categories, '用户确认动作卡组')
   }

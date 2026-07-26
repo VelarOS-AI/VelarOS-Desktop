@@ -1,7 +1,10 @@
 import type { ChatMessageHelper } from '@velaros-ai/agent-runtime'
-import { type AgentPermissionPolicy } from '@velaros-ai/agent-runtime'
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import { type SoloExecutionService } from '@velaros-ai/agent-runtime'
+import type {
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewStreamEvent,
+} from '@velaros-ai/browser-core'
 import {
   isArray,
   isEmpty,
@@ -18,18 +21,12 @@ import {
 } from '@velaros-ai/core'
 import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   AgentEvent,
-  BrowserPagePreviewFrame,
-  BrowserPagePreviewStreamEvent,
   ChatCompactContextRequest,
   ChatCompactContextResponse,
   ChatSendContextView,
-  ChatSendRequest,
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugScope,
   SerializedMessage,
   StreamExecutionGraphPayload,
   StreamStatePayload,
@@ -45,6 +42,15 @@ import type { AgentModelResolver } from '@velaros-ai/model-runtime'
 import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 
+import type { ChatSendRequest } from '@velaros/ipc'
+import type {
+  ChatWorkspaceCrewBrowserPreviewRequest,
+  ChatWorkspaceCrewDebugScope,
+} from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
+import type { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
@@ -226,19 +232,29 @@ class ChatExecutionCoordinator {
 
         const executionParams = {
           sourceSessionId: request.sessionId,
+          sourceScopeMetadata: {
+            resourceId: request.workspaceRoot,
+            capabilityScope: resolved.space,
+          },
           messages: modelMessages,
           config: {
-            provider: effectiveChatConfig.provider,
-            model: effectiveChatConfig.model,
-            apiKey: effectiveChatConfig.apiKey,
-            baseURL: effectiveChatConfig.baseURL,
+            modelSelection: {
+              provider: effectiveChatConfig.provider,
+              model: effectiveChatConfig.model,
+              apiKey: effectiveChatConfig.apiKey,
+              baseURL: effectiveChatConfig.baseURL,
+              reasoningLevel: resolved.reasoningLevel,
+              thinkingDepth: resolved.reasoningLevel
+                ? reasoningLevelToThinkingDepth(resolved.reasoningLevel)
+                : runProfilePolicy.defaults.thinkingDepth,
+            },
             locale: request.locale,
             sessionId: request.sessionId,
             windowId: window.id,
             promptFeatures: resolved.promptFeatures,
-            workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
+            executionIsolationEnabled: resolved.workspaceSandboxEnabled,
             goalMode: resolved.goalMode,
-            space: resolved.space,
+            scope: resolved.space,
             // 思考力度 5 档（off/low/medium/high/ultra）与运行模式解耦：
             // reasoningLevel 透传给 adapter 决定 reasoning 开关/力度/预算；
             // 同时映射回团队 3 档 thinkingDepth，供 prompt 段/编码追踪等既有运行时消费方使用。
@@ -248,7 +264,6 @@ class ChatExecutionCoordinator {
             thinkingDepth: resolved.reasoningLevel
               ? reasoningLevelToThinkingDepth(resolved.reasoningLevel)
               : runProfilePolicy.defaults.thinkingDepth,
-            autoMemoryEnabled: resolved.autoMemoryEnabled,
             sessionLineage: request.sessionLineage,
             selectedSkillIds: request.selectedSkillIds,
             // $ARGUMENTS 参数化：选中技能时，携带选择的那条用户消息文本即调用参数
@@ -302,9 +317,8 @@ class ChatExecutionCoordinator {
   }
 
   public getWorkspaceCrewPresenceSnapshot(sessionId: string): Nullable<Record<string, unknown>> {
-    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(sessionId) as Nullable<
-      Record<string, unknown>
-    >
+    void sessionId
+    return null
   }
 
   private runWithRequestWorkspaceRoot<T>(request: ChatSendRequest, action: () => T): T {
@@ -396,7 +410,7 @@ class ChatExecutionCoordinator {
       workspaceRoot: request.workspaceRoot,
       occurredAt: Date.now(),
       taskTitle: this.currentTaskTitle(request),
-      space: request.space,
+      contextId: request.space,
     }
     if (call.categoryId === 'computer-control') {
       this.memoryEvidenceBridge.captureComputerUseObservation(base)
@@ -443,7 +457,7 @@ class ChatExecutionCoordinator {
       workspaceRoot: request.workspaceRoot,
       executionId,
       occurredAt: Date.now(),
-      space: request.space,
+      contextId: request.space,
     })
   }
 
@@ -488,23 +502,25 @@ class ChatExecutionCoordinator {
     sessionId: string,
     selectedScope: ChatWorkspaceCrewDebugScope
   ): Nullable<Record<string, unknown>> {
-    return this.soloExecutionService.getWorkspaceCrewDebugSnapshot(
-      sessionId,
-      selectedScope
-    ) as Nullable<Record<string, unknown>>
+    void sessionId
+    void selectedScope
+    return null
   }
 
   public captureWorkspaceCrewBrowserPreview(
     request: ChatWorkspaceCrewBrowserPreviewRequest
   ): Promise<BrowserPagePreviewFrame> {
-    return this.soloExecutionService.captureWorkspaceCrewBrowserPreview(request)
+    void request
+    throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 浏览器预览。')
   }
 
   public startWorkspaceCrewBrowserPreviewStream(
     request: ChatWorkspaceCrewBrowserPreviewRequest,
     onEvent: (event: BrowserPagePreviewStreamEvent) => void
   ): Promise<() => Promise<void>> {
-    return this.soloExecutionService.startWorkspaceCrewBrowserPreviewStream(request, onEvent)
+    void request
+    void onEvent
+    throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 浏览器预览流。')
   }
 
   public cancelWorkspaceCrewInstance(
@@ -512,10 +528,10 @@ class ChatExecutionCoordinator {
     instanceId: string,
     reason?: string
   ): Array<Record<string, unknown>> {
-    return this.soloExecutionService
-      .cancelWorkspaceCrewInstance(sessionId, instanceId, reason)
-      .map((envelope) => asRecord(envelope))
-      .filter(isPresent)
+    void sessionId
+    void instanceId
+    void reason
+    return []
   }
 
   public retryWorkspaceCrewEnvelope(
@@ -523,29 +539,28 @@ class ChatExecutionCoordinator {
     envelopeId: string,
     reason?: string
   ): Promise<Record<string, unknown>> {
-    return this.soloExecutionService
-      .retryWorkspaceCrewEnvelope(sessionId, envelopeId, reason)
-      .then((envelope) => asRecord(envelope)!)
+    void sessionId
+    void envelopeId
+    void reason
+    throw new AppError('UNAVAILABLE', 'Desktop 不再提供 Workspace Crew 重试。')
   }
 
   public reconcileWorkspaceCrewSession(
     sessionId: string,
     reason?: string
   ): Array<Record<string, unknown>> {
-    return this.soloExecutionService
-      .reconcileWorkspaceCrewSession(sessionId, reason)
-      .map((record) => asRecord(record))
-      .filter(isPresent)
+    void sessionId
+    void reason
+    return []
   }
 
   public clearWorkspaceCrewSession(
     sessionId: string,
     reason?: string
   ): Array<Record<string, unknown>> {
-    return this.soloExecutionService
-      .clearWorkspaceCrewSession(sessionId, reason)
-      .map((envelope) => asRecord(envelope))
-      .filter(isPresent)
+    void sessionId
+    void reason
+    return []
   }
 
   public compactContextView(

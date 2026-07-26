@@ -1,18 +1,20 @@
 import { access, copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
-import { toolRequiresWorkspace } from '@velaros-ai/agent-runtime'
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { z } from 'zod'
 
-import {
-  renderParameterDescription as parameterDescription,
-} from '../../ToolDescription'
+import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
 
 import type { ProduceArtifactInput } from './Artifacts'
-import { artifactTypeSchema, normalizeArtifactType, resolveArtifactPath, resolveSourcePath } from './Artifacts'
+import {
+  artifactTypeSchema,
+  normalizeArtifactType,
+  resolveArtifactPath,
+  resolveSourcePath,
+} from './Artifacts'
 
 /** 把生成内容或已有文件导出到工作区交付目录。 */
 const produceArtifact = defineVelaTool<ProduceArtifactInput>({
@@ -26,17 +28,15 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
     '不要用它生成聊天内的 HTML 实时预览；HTML 实时预览必须直接输出 <artifact>/<patch> 协议。',
   ],
   usage: ['传 content 或 source_path；可传 type、filename、title、encoding。'],
-  examples: [{ type: "html", filename: "report.html", content: "<h1>Report</h1>" }],
+  examples: [{ type: 'html', filename: 'report.html', content: '<h1>Report</h1>' }],
   notes: ['文件写入当前工作区的导出目录。'],
   schema: z.object({
-    type: artifactTypeSchema
-      .optional()
-      .describe(
-        parameterDescription({
-          description: '导出文件类型。',
-          notes: ['省略时从 filename 推断。'],
-        })
-      ),
+    type: artifactTypeSchema.optional().describe(
+      parameterDescription({
+        description: '导出文件类型。',
+        notes: ['省略时从 filename 推断。'],
+      })
+    ),
     filename: z
       .string()
       .min(1)
@@ -48,11 +48,16 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
           notes: ['路径分隔符会被忽略。'],
         })
       ),
-    title: z.string().min(1).max(120).optional().describe(
-      parameterDescription({
-        description: '面向用户的文件标题。',
-      })
-    ),
+    title: z
+      .string()
+      .min(1)
+      .max(120)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '面向用户的文件标题。',
+        })
+      ),
     content: z
       .string()
       .max(700_000)
@@ -85,18 +90,14 @@ const produceArtifact = defineVelaTool<ProduceArtifactInput>({
       ),
   }),
   permissions: ['fs:read', 'fs:write'],
-  isAvailable: (ctx) =>
-    toolRequiresWorkspace(ctx) || (ctx.proposalMode && !ctx.browser.isActive()),
+  isAvailable: (ctx) => ctx.hasWorkspaceRoot() || (ctx.proposalMode && !ctx.browser.isActive()),
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
 
     // content 和 source_path 至少提供一个；两者都空时没有可产出的内容。
     if (!input.content && !input.source_path) {
-      throw new AppError(
-        'VALIDATION',
-        'produce_artifact requires either content or source_path.'
-      )
+      throw new AppError('VALIDATION', 'produce_artifact requires either content or source_path.')
     }
 
     const rootPath = ctx.workspace.getRootPath()

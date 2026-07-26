@@ -73,7 +73,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['build', 'bun run check && electron-vite build'],
   ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
-    // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Browser,kernel 防线归 VelarOS-Kernel。
+    // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Capabilities,kernel 防线归 VelarOS-Kernel。
     'check',
     'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck',
   ],
@@ -103,13 +103,13 @@ const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/model-runtime', 'VelarOS-Model'],
   ['@velaros-ai/office-tools', 'VelarOS-Capabilities'],
   ['@velaros-ai/system-tools', 'VelarOS-Capabilities'],
-  ['@velaros-ai/workspace', 'VelarOS-Workspace'],
+  ['@velaros-ai/workspace', 'VelarOS-Capabilities'],
   ['@velaros-ai/conversation-ui', 'VelarOS-UI'],
   ['@velaros-ai/ui', 'VelarOS-UI'],
-  ['@velaros-ai/browser-composition', 'VelarOS-Browser'],
-  ['@velaros-ai/browser-core', 'VelarOS-Browser'],
-  ['@velaros-ai/browser-runtime', 'VelarOS-Browser'],
-  ['@velaros-ai/browser-tools', 'VelarOS-Browser'],
+  ['@velaros-ai/browser-composition', 'VelarOS-Capabilities'],
+  ['@velaros-ai/browser-core', 'VelarOS-Capabilities'],
+  ['@velaros-ai/browser-runtime', 'VelarOS-Capabilities'],
+  ['@velaros-ai/browser-tools', 'VelarOS-Capabilities'],
   ['@velaros-ai/knowledge', 'VelarOS-Memory'],
   ['@velaros-ai/memory', 'VelarOS-Memory'],
   ['@velaros-ai/memory-adapter-kernel', 'VelarOS-Memory'],

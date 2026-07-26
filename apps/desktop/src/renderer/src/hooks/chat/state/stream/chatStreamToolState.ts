@@ -1,32 +1,24 @@
-import { isEmpty,isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
-import type {
-  CapabilityAutoApprovalNotice,
-  ChatContextEvidenceRecord,
-  ChatStreamNoticeEvent,
-  ContentBlock,
-  FlaggedTaskSuggestion,
-  ScheduledTaskProposal,
-  StreamAssistantGeneratedFilePayload,
-  StreamAssistantSourcePayload,
-  StreamToolMetadataPayload,
-  StreamToolProgressPayload,
-  StreamToolResultEffects,
-  SystemToolInstallSuggestion,
-  ToolCallBlock,
-  ToolCategoryId,
-  UserActionCard,
-  WorkspaceAutoApprovalNotice,
-} from '@velaros-ai/core/types'
+import { isEmpty, isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
+import type { CapabilityAutoApprovalNotice, ChatContextEvidenceRecord, ChatStreamNoticeEvent, StreamAssistantGeneratedFilePayload, StreamAssistantSourcePayload, StreamToolMetadataPayload, StreamToolProgressPayload, StreamToolResultEffects, ToolCallBlock, ToolCategoryId, UserActionCard } from '@velaros-ai/core/types'
 import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
 
+import type {
+  ProductConversationContentBlock,
+  ProductConversationFlaggedTaskSuggestion,
+  ProductConversationScheduledTaskProposal,
+  ProductConversationSystemToolInstallSuggestion,
+} from '@shared/conversation/ProductConversation'
 import type { ChatSession } from '@hooks/chat'
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
+import { projectProductConversationNotice } from '@/runtime/conversation/projectProductConversationNotice'
 
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 import { attachWidgetArtifactSnapshot } from '../session/chatSessionWidgetArtifacts'
 
 import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
+
+type ContentBlock = ProductConversationContentBlock
 
 /** 自动批准类提示卡片全局只展示一次（跨会话），后续静默丢弃对应 notice。 */
 const LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE =
@@ -109,7 +101,7 @@ function markNoticeGloballyShown(): void {
 
 function hasShownSystemToolSuggestion(
   session: ChatSession,
-  suggestion: SystemToolInstallSuggestion
+  suggestion: ProductConversationSystemToolInstallSuggestion
 ): boolean {
   return session.messages.some((message) =>
     message.blocks.some(
@@ -121,7 +113,7 @@ function hasShownSystemToolSuggestion(
 
 function hasShownScheduledTaskProposal(
   session: ChatSession,
-  proposal: ScheduledTaskProposal
+  proposal: ProductConversationScheduledTaskProposal
 ): boolean {
   return session.messages.some((message) =>
     message.blocks.some(
@@ -132,7 +124,7 @@ function hasShownScheduledTaskProposal(
 
 function hasShownFlaggedTaskSuggestion(
   session: ChatSession,
-  suggestion: FlaggedTaskSuggestion
+  suggestion: ProductConversationFlaggedTaskSuggestion
 ): boolean {
   return session.messages.some((message) =>
     message.blocks.some(
@@ -180,8 +172,10 @@ function hasToolCallBlockInCurrentTurn(session: ChatSession, toolCallId: string)
   )
 }
 
-function dedupeToolCallBlocks(blocks: ContentBlock[]): ContentBlock[] {
-  const deduped: ContentBlock[] = []
+function dedupeToolCallBlocks(
+  blocks: ProductConversationContentBlock[]
+): ProductConversationContentBlock[] {
+  const deduped: ProductConversationContentBlock[] = []
   const seenIndexes = new Map<string, number>()
 
   blocks.forEach((block) => {
@@ -370,7 +364,8 @@ export function applyToolResultToSession(
   const toolName = latestTraceMatch?.toolName
   const effects = payload.effects ?? {}
 
-  const shouldRefreshWorkspace = !payload.error && !!effects.workspaceRefresh
+  const shouldRefreshWorkspace =
+    !payload.error && !!(effects.contextInvalidated || effects.resourceChanged)
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = !isPresent(nextTurn) ? {} : { turn: nextTurn }
   // 旧实现：`slice(-100)` 简单 FIFO，可能把 turn 早期的关键 pinned/high evidence
@@ -445,6 +440,45 @@ export function applyNoticeToSession(
   session: ChatSession,
   event: ChatStreamNoticeEvent
 ): ChatSession {
+  const productBlock = projectProductConversationNotice(event.kind, event.payload)
+  if (productBlock) {
+    switch (productBlock.type) {
+      case 'workspace-auto-approval': {
+        const { notice } = productBlock
+        if (session.runtime.stickyDockItems.some((item) => item.kind === productBlock.type))
+          return session
+        return {
+          ...session,
+          updatedAt: Date.now(),
+          runtime: {
+            ...session.runtime,
+            stickyDockItems: [
+              ...session.runtime.stickyDockItems,
+              {
+                kind: 'workspace-auto-approval',
+                id: `workspace-auto-approval:${notice.id}`,
+                createdAt: notice.approvedAt,
+                notice,
+              },
+            ],
+          },
+        }
+      }
+      case 'system-tool-install-suggestion':
+        return hasShownSystemToolSuggestion(session, productBlock.suggestion)
+          ? session
+          : appendAssistantBlock(session, productBlock)
+      case 'scheduled-task-proposal':
+        return hasShownScheduledTaskProposal(session, productBlock.proposal)
+          ? session
+          : appendAssistantBlock(session, productBlock)
+      case 'flagged-task':
+        return hasShownFlaggedTaskSuggestion(session, productBlock.suggestion)
+          ? session
+          : appendAssistantBlock(session, productBlock)
+    }
+  }
+
   switch (event.kind) {
     case 'assistant-generated-file': {
       const file = event.payload as StreamAssistantGeneratedFilePayload
@@ -495,29 +529,6 @@ export function applyNoticeToSession(
       return appendAssistantBlock(session, { type: 'capability-auto-approval', notice })
     }
 
-    case 'workspace-auto-approval': {
-      const notice = event.payload as WorkspaceAutoApprovalNotice
-      if (!notice?.id) return session
-      if (session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval'))
-        return session
-      return {
-        ...session,
-        updatedAt: Date.now(),
-        runtime: {
-          ...session.runtime,
-          stickyDockItems: [
-            ...session.runtime.stickyDockItems,
-            {
-              kind: 'workspace-auto-approval',
-              id: `workspace-auto-approval:${notice.id}`,
-              createdAt: notice.approvedAt,
-              notice,
-            },
-          ],
-        },
-      }
-    }
-
     case 'user-action-card': {
       const card = event.payload as UserActionCard
       if (!card?.id) return session
@@ -554,33 +565,6 @@ export function applyNoticeToSession(
       return appendAssistantBlock(session, {
         type: 'user-action-card',
         card,
-      })
-    }
-
-    case 'system-tool-install': {
-      const suggestion = event.payload as SystemToolInstallSuggestion
-      if (!suggestion?.id || hasShownSystemToolSuggestion(session, suggestion)) return session
-      return appendAssistantBlock(session, {
-        type: 'system-tool-install-suggestion',
-        suggestion,
-      })
-    }
-
-    case 'scheduled-task-proposal': {
-      const proposal = event.payload as ScheduledTaskProposal
-      if (!proposal?.id || hasShownScheduledTaskProposal(session, proposal)) return session
-      return appendAssistantBlock(session, {
-        type: 'scheduled-task-proposal',
-        proposal,
-      })
-    }
-
-    case 'flagged-task': {
-      const suggestion = event.payload as FlaggedTaskSuggestion
-      if (!suggestion?.id || hasShownFlaggedTaskSuggestion(session, suggestion)) return session
-      return appendAssistantBlock(session, {
-        type: 'flagged-task',
-        suggestion,
       })
     }
 

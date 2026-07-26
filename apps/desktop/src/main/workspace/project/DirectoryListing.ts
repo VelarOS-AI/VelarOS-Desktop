@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { toPortableRelativePath } from '@velaros-ai/core/utils/PathContainmentHelper'
+import { toPortableWorkspaceRelativePath as toPortableRelativePath } from '@velaros-ai/workspace'
 import { execa } from 'execa'
 
 import type {

@@ -1,16 +1,7 @@
-import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
-import type {
-  SystemActiveProjectInference,
-  SystemBackgroundTaskRecord,
-  SystemCommandRunRecord,
-  SystemDiscoveredProject,
-  SystemOpenPortInfo,
-  SystemProcessInfo,
-  SystemProcessProjectAssociation,
-  SystemRecentProjectEntry,
-  WorkspaceGitStatusResult,
-} from '@velaros-ai/core/types'
-import { isPathInsideRoot } from '@velaros-ai/core/utils/PathContainmentHelper'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
+import type { SystemActiveProjectInference, SystemBackgroundTaskRecord, SystemCommandRunRecord, SystemDiscoveredProject, SystemOpenPortInfo, SystemProcessInfo, SystemProcessProjectAssociation, SystemRecentProjectEntry } from '@velaros-ai/system-tools'
+import type { WorkspaceGitStatusResult } from '@velaros-ai/workspace'
+import { isPathInsideWorkspaceRoot as isPathInsideRoot } from '@velaros-ai/workspace'
 
 /** 创建最近项目条目时需要的系统信号。 */
 interface CreateSystemRecentProjectEntryInput {
@@ -37,7 +28,7 @@ interface CreateSystemProcessProjectAssociationInput {
 function createSystemActiveProjectInference(
   recentProjects: SystemRecentProjectEntry[]
 ): SystemActiveProjectInference {
-  const project = (toNullable(recentProjects[0]))
+  const project = toNullable(recentProjects[0])
   const alternativeProjects = recentProjects.slice(1, 4)
   const confidence = project
     ? Math.max(
@@ -79,7 +70,9 @@ function createSystemRecentProjectEntry(
     null
   )
   if (isPresent(newestCommandAt)) {
-    lastActiveAt = !isPresent(lastActiveAt) ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
+    lastActiveAt = !isPresent(lastActiveAt)
+      ? newestCommandAt
+      : Math.max(lastActiveAt, newestCommandAt)
     const ageMs = Date.now() - newestCommandAt
     if (ageMs <= 30 * 60 * 1000) {
       score += 40
@@ -139,7 +132,7 @@ function createSystemRecentProjectEntry(
     evidence,
     runningTaskCount,
     hasUncommittedChanges: !!gitStatus && !gitStatus.isClean,
-    gitBranch: (toNullable(gitStatus?.branch)),
+    gitBranch: toNullable(gitStatus?.branch),
   }
 }
 
@@ -232,7 +225,8 @@ function suggestSystemProjectNextStep(
 ): Nullable<string> {
   if (failedCommandCount > 0) return '最近有失败命令，建议先查看最近一次失败输出。'
 
-  if (runningTaskCount > 0 && openPortCount > 0) return '项目服务正在运行，建议先查看端口和后台任务是否符合预期。'
+  if (runningTaskCount > 0 && openPortCount > 0)
+    return '项目服务正在运行，建议先查看端口和后台任务是否符合预期。'
 
   if (gitStatus && !gitStatus.isClean) return '工作区有未提交改动，建议先检查改动文件和当前分支。'
 

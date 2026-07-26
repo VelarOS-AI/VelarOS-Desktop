@@ -1,12 +1,7 @@
 import { open, stat } from 'node:fs/promises'
 
 import { isEmpty } from '@velaros-ai/core'
-import type {
-  SystemCommandRunRecord,
-  SystemRecentLogEntry,
-  SystemRecentLogLevel,
-  SystemRecentLogQueryOptions,
-} from '@velaros-ai/core/types'
+import type { SystemCommandRunRecord, SystemRecentLogEntry, SystemRecentLogLevel, SystemRecentLogQueryOptions } from '@velaros-ai/system-tools'
 
 import { storagePathService } from '../../storage/core/PathService'
 

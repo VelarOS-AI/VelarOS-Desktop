@@ -1,11 +1,11 @@
-import { isArray, isBoolean, isNumber,isObject, isString, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
   BrowserRecipeSkeletonStepInput,
-} from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+} from '@velaros-ai/browser-core'
+import { isArray, isBoolean, isNumber, isObject, isString, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 
 const log = Log.tag('RecipePreview')
 
@@ -67,8 +67,13 @@ function parseRecipeInputs(value: any): BrowserRecipeSkeletonStepInput[] {
       if (!input || !isObject(input)) return null
 
       const record = input as Partial<BrowserRecipeSkeletonStepInput>
-      if (!isString(record.name) ||!isString(record.label) ||!isString(record.type) ||!isBoolean(record.required)
-      ) return null
+      if (
+        !isString(record.name) ||
+        !isString(record.label) ||
+        !isString(record.type) ||
+        !isBoolean(record.required)
+      )
+        return null
 
       return {
         name: record.name,
@@ -84,7 +89,10 @@ function parseRecipeInputs(value: any): BrowserRecipeSkeletonStepInput[] {
 function buildRecipeSkeletonPreview(path: string, content: string): BrowserRecipeSkeletonPreview {
   const parsed = JSON.parse(content) as Partial<BrowserRecipeSkeleton>
   if (
-    parsed.version !== 1 ||!isString(parsed.url) ||!isString(parsed.title) ||!isString(parsed.summary)
+    parsed.version !== 1 ||
+    !isString(parsed.url) ||
+    !isString(parsed.title) ||
+    !isString(parsed.summary)
   ) {
     throw new AppError('VALIDATION', 'recipe skeleton 格式无效。')
   }
@@ -99,10 +107,10 @@ function buildRecipeSkeletonPreview(path: string, content: string): BrowserRecip
     title: parsed.title,
     summary: parsed.summary,
     inputs,
-    stepCount:isArray(parsed.suggestedSteps) ? parsed.suggestedSteps.length : 0,
+    stepCount: isArray(parsed.suggestedSteps) ? parsed.suggestedSteps.length : 0,
     requiredInputNames,
     optionalInputNames,
-    generatedAt:isNumber(parsed.generatedAt) ? parsed.generatedAt : 0,
+    generatedAt: isNumber(parsed.generatedAt) ? parsed.generatedAt : 0,
   }
 }
 

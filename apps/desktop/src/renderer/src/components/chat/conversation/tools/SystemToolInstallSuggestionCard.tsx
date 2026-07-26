@@ -1,7 +1,7 @@
 import { SystemToolInstallSuggestionCard as SystemToolInstallSuggestionCardView } from '@velaros-ai/conversation-ui'
-import type { ContentBlock } from '@velaros-ai/core/types'
 import type { ReactElement } from 'react'
 
+import type { ProductConversationSystemToolInstallBlock } from '@shared/conversation/ProductConversation'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 
 /**
@@ -11,7 +11,7 @@ import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/us
 export function SystemToolInstallSuggestionCard({
   block,
 }: {
-  block: Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>
+  block: ProductConversationSystemToolInstallBlock
 }): ReactElement {
   const view = useSystemToolInstallSuggestionViewModel({ suggestion: block.suggestion })
 

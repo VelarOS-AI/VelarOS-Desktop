@@ -5,9 +5,20 @@
 // 委派治理（宿主产品域）、host 命令沙盒（host-coupled）、以及覆盖 system 追加 Electron 通知能力——
 // 并为存量消费者从 tools 面稳定 re-export 核心面契约。
 
-import type { KernelToolContext } from '@velaros-ai/agent-runtime'
+import type {
+  CodingSessionSnapshot,
+  KernelToolContext,
+  ToolCodingSessionApi,
+} from '@velaros-ai/agent-runtime'
+import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
+import type {
+  WorkspaceToolCodingSessionApi,
+  WorkspaceToolContext,
+  WorkspaceToolWorkspaceApi,
+} from '@velaros-ai/workspace/agent'
 
 import type { HostExecutionSandbox } from '../execution/sandbox'
+import type { WorkspaceCrewToolContext } from '../workspace/crew/WorkspaceCrewContracts'
 
 import type { ToolComputerApi } from './context/ComputerContextTypes'
 import type { ToolGovernanceApi } from './context/GovernanceContextTypes'
@@ -21,7 +32,6 @@ import type { ToolBrowserApi } from './ToolBrowserTypes'
 export type {
   CancelToolBackgroundJobInput,
   CodingSessionSnapshot,
-  CodingVerificationFailure,
   KernelToolContext,
   ReadToolBackgroundJobOutputInput,
   SubAgentDispatchInput,
@@ -37,15 +47,17 @@ export type {
   ToolRuntimeApi,
   ToolRuntimeEvidenceApi,
   ToolSkillsApi,
-  ToolWorkspaceApi,
-  ToolWorkspaceSandboxApi,
-  ToolWorkspaceSandboxMode,
   WaitToolBackgroundJobsInput,
+} from '@velaros-ai/agent-runtime'
+export type {
+  WorkspaceSandboxMode as ToolWorkspaceSandboxMode,
   WorkspaceAuthorizationDecision,
   WorkspaceMutationAuthorizationInput,
   WorkspaceMutationAuthorizationScope,
   WorkspaceSandboxChildInput,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/workspace'
+
+export type ToolWorkspaceSandboxApi = NonNullable<WorkspaceToolContext['workspaceSandbox']>
 
 // ── 扩展面域 API re-export ───────────────────────────────────────────────────
 export type { ToolComputerApi } from './context/ComputerContextTypes'
@@ -70,6 +82,29 @@ export type {
   ToolExecutionApi,
   ToolPermission,
 } from '@velaros-ai/core/types'
+
+export interface DesktopToolWorkspaceApi extends WorkspaceToolWorkspaceApi {
+  readFile: (
+    path: string,
+    startLine?: number,
+    endLine?: number,
+    maxChars?: number
+  ) => Promise<WorkspaceReadFileResult>
+  readFiles: (
+    paths: string[],
+    startLine?: number,
+    endLine?: number,
+    maxChars?: number
+  ) => Promise<WorkspaceReadFileResult[]>
+}
+
+export type ToolWorkspaceApi = DesktopToolWorkspaceApi
+
+export type DesktopToolCodingSessionApi = Omit<ToolCodingSessionApi, 'getSnapshot'> &
+  Omit<WorkspaceToolCodingSessionApi, 'getSnapshot'> & {
+    getSnapshot: () => CodingSessionSnapshot &
+      ReturnType<WorkspaceToolCodingSessionApi['getSnapshot']>
+  }
 
 // ── Desktop 宿主专属：host 命令沙盒（host-coupled 类型，留守 desktop）─────────────
 export interface HostSandboxChildInput {
@@ -96,6 +131,16 @@ export interface ToolHostSandboxApi {
  * 各自包的工具本就绑自己的上下文切片，不受本分层影响。
  */
 export interface DesktopToolContextExtensions {
+  /** Workspace 能力由 Desktop 组装根注入，不属于 Kernel 核心上下文。 */
+  workspace: DesktopToolWorkspaceApi
+  /** Workspace 沙箱同样由能力宿主注入，Kernel 不拥有其生命周期。 */
+  workspaceSandbox?: ToolWorkspaceSandboxApi
+  /** Desktop 多项目 Crew 的产品委托端口；只向 principal 运行注入。 */
+  workspaceCrew?: WorkspaceCrewToolContext
+  /** 当前产品作用域是否已绑定项目根。 */
+  hasWorkspaceRoot: () => boolean
+  /** 当前产品作用域是否有可用的 Browser site runtime。 */
+  isBrowserModeActive: () => boolean
   /** 记忆 API。 */
   memory: ToolMemoryApi
   /** 知识 API。 */
@@ -121,4 +166,7 @@ export interface DesktopToolContextExtensions {
  * ToolExecutor / ToolRegistry 及全部工具运行期仍拿到这一份完整上下文；核心面绑定的 generic 工具装配
  * 进本上下文靠 TContext 逆变无摩擦兼容。
  */
-export type ToolContext = Omit<KernelToolContext, 'system'> & DesktopToolContextExtensions
+export type ToolContext = Omit<KernelToolContext, 'system' | 'codingSession'> &
+  DesktopToolContextExtensions & {
+    codingSession: DesktopToolCodingSessionApi
+  }

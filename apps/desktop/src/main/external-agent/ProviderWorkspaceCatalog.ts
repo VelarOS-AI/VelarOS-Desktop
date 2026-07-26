@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { basename, resolve } from 'node:path'
 
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
-import type { WebConversationWorkspaceSpace } from '@velaros-ai/core/types'
+import type { WebConversationWorkspaceSpace } from '@velaros/ipc'
+
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { WorkspaceRootService } from '../workspace/domain'
 
@@ -102,7 +103,9 @@ export async function bindProviderWorkspaceTarget(
   target: ProviderWorkspaceTarget
 ): Promise<void> {
   // provider-owned session 没有需要保留的 Desktop 对话状态；重绑前清掉旧授权根和站点。
-  await workspaceRootService.deleteSession(sessionId).catch(() => undefined /* arch-guard:silent-catch-ok 重绑前清旧授权根是尽力而为，缺失时忽略 */)
+  await workspaceRootService
+    .deleteSession(sessionId)
+    .catch(() => undefined /* arch-guard:silent-catch-ok 重绑前清旧授权根是尽力而为，缺失时忽略 */)
   // 空间可组装（宪章 §2）：按目标空间的绑定语义（root|site）落地，读 descriptor.binding，
   // 不再按枚举硬分派。逐字节等价于按 space 判等。
   const targetBinding = getSpaceDescriptor(target.space).binding

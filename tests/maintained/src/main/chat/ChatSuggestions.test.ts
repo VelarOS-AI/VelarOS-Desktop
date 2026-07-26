@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { MemoryRecallItem } from '@velaros-ai/memory'
 import {
   resolveChatSuggestionMemoryScope,

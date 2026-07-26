@@ -5,21 +5,16 @@ import type {
 } from '@velaros-ai/conversation-ui'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ContentBlock } from '@velaros-ai/core/types'
 
+import type { ProductConversationSystemToolInstallSuggestion } from '@shared/conversation/ProductConversation'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
 export type { SystemToolInstallSuggestionStatus }
 
-type SystemToolInstallSuggestion = Extract<
-  ContentBlock,
-  { type: 'system-tool-install-suggestion' }
->['suggestion']
-
 interface UseSystemToolInstallSuggestionViewModelOptions {
-  suggestion: SystemToolInstallSuggestion
+  suggestion: ProductConversationSystemToolInstallSuggestion
 }
 
 /** 宿主 hook 的输出即投影层 `SystemToolInstallSuggestionView`（单源）。 */

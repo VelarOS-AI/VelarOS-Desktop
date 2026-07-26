@@ -4,7 +4,7 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
   WorkspaceVerificationSuggestion,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/workspace'
 
 import type { CommandRunner } from '../storage/commands/Runner'
 
@@ -21,16 +21,20 @@ class WorkspaceVerificationService {
     private readonly getProjectScripts: () => Promise<Record<string, string>>,
     // 项目包管理器（按 lock 文件探测）。缺省回落 null → `npm run`，因为 npm 在装了 node 的
     // 机器上普遍可用；旧版硬编码 `bun run` 会在没装 bun / 非 bun 项目上直接失败。
-    private readonly getPackageManager: () => Promise<Nullable<string>> = async () => null,
+    private readonly getPackageManager: () => Promise<Nullable<string>> = async () => null
   ) {}
 
   /** 按包管理器拼验证命令；未探测到包管理器时回落到 npm。 */
   private runCommandFor(scriptName: string, packageManager: Nullable<string>): string {
     switch (packageManager) {
-      case 'bun': return `bun run ${scriptName}`
-      case 'pnpm': return `pnpm ${scriptName}`
-      case 'yarn': return `yarn ${scriptName}`
-      default: return `npm run ${scriptName}`
+      case 'bun':
+        return `bun run ${scriptName}`
+      case 'pnpm':
+        return `pnpm ${scriptName}`
+      case 'yarn':
+        return `yarn ${scriptName}`
+      default:
+        return `npm run ${scriptName}`
     }
   }
 
@@ -42,7 +46,7 @@ class WorkspaceVerificationService {
    */
   public async runVerificationPlan(
     options: WorkspaceRunVerificationOptions = {},
-    abortSignal?: AbortSignal,
+    abortSignal?: AbortSignal
   ): Promise<WorkspaceVerificationRunResult> {
     const plan = await this.buildPlan(options)
     const maxCommands = this.normalizeMaxCommands(options.maxCommands, plan.goal)
@@ -60,11 +64,9 @@ class WorkspaceVerificationService {
       overallStatus = this.mergeStatus(overallStatus, result.verification.status)
       if (
         (options.stopOnFailure ?? true) &&
-        (
-          result.verification.status === 'aborted' ||
+        (result.verification.status === 'aborted' ||
           result.verification.status === 'failed' ||
-          result.verification.status === 'timed-out'
-        )
+          result.verification.status === 'timed-out')
       ) {
         stoppedEarly = true
         break
@@ -75,11 +77,15 @@ class WorkspaceVerificationService {
   }
 
   /** 返回建议的验证计划，但不执行任何命令。 */
-  public async suggestPlan(options: WorkspaceRunVerificationOptions = {}): Promise<WorkspaceVerificationPlan> {
+  public async suggestPlan(
+    options: WorkspaceRunVerificationOptions = {}
+  ): Promise<WorkspaceVerificationPlan> {
     return this.buildPlan(options)
   }
 
-  private async buildPlan(options: WorkspaceRunVerificationOptions): Promise<WorkspaceVerificationPlan> {
+  private async buildPlan(
+    options: WorkspaceRunVerificationOptions
+  ): Promise<WorkspaceVerificationPlan> {
     const goal = options.goal ?? 'standard'
     const scripts = await this.getProjectScripts()
     const packageManager = await this.getPackageManager()
@@ -88,17 +94,11 @@ class WorkspaceVerificationService {
     const suggestions: WorkspaceVerificationSuggestion[] = []
 
     // 优先使用目标脚本，否则退回标准脚本名。
-    const typecheck = scripts['typecheck'] ? run('typecheck')
-      : scripts['tsc'] ? run('tsc')
-      : null
+    const typecheck = scripts['typecheck'] ? run('typecheck') : scripts['tsc'] ? run('tsc') : null
 
-    const test = scripts['test'] ? run('test')
-      : scripts['test:unit'] ? run('test:unit')
-      : null
+    const test = scripts['test'] ? run('test') : scripts['test:unit'] ? run('test:unit') : null
 
-    const lint = scripts['lint'] ? run('lint')
-      : scripts['eslint'] ? run('eslint')
-      : null
+    const lint = scripts['lint'] ? run('lint') : scripts['eslint'] ? run('eslint') : null
 
     const build = scripts['build'] ? run('build') : null
 
@@ -110,16 +110,25 @@ class WorkspaceVerificationService {
     return { goal, suggestions, notes: [] }
   }
 
-  private normalizeMaxCommands(maxCommands: number | undefined, goal: 'quick' | 'standard' | 'thorough'): number {
+  private normalizeMaxCommands(
+    maxCommands: number | undefined,
+    goal: 'quick' | 'standard' | 'thorough'
+  ): number {
     if (maxCommands) return Math.min(Math.max(maxCommands, 1), 10)
     switch (goal) {
-      case 'quick': return 1
-      case 'thorough': return 4
-      default: return 2
+      case 'quick':
+        return 1
+      case 'thorough':
+        return 4
+      default:
+        return 2
     }
   }
 
-  private mergeStatus(current: WorkspaceVerificationStatus, next: WorkspaceVerificationStatus): WorkspaceVerificationStatus {
+  private mergeStatus(
+    current: WorkspaceVerificationStatus,
+    next: WorkspaceVerificationStatus
+  ): WorkspaceVerificationStatus {
     if (current === 'aborted' || next === 'aborted') return 'aborted'
     if (current === 'timed-out' || next === 'timed-out') return 'timed-out'
     if (current === 'failed' || next === 'failed') return 'failed'

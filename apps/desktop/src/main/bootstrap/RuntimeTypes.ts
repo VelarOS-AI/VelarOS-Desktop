@@ -1,5 +1,4 @@
 import type {
-  CodingContextCoordinator,
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
   RunContext,
@@ -153,7 +152,6 @@ interface ExecutionRuntime {
   writeLeaseCoordinator: WriteLeaseCoordinator
   contextHelper: ToolContextBuilder
   runContextHelper: RunContext
-  codingContextCoordinator: CodingContextCoordinator
   runtimeHelper: ModelRuntime
   agentModelResolver: AgentModelResolver
   resolveExecutionChatConfig: ExecutionChatConfigResolver

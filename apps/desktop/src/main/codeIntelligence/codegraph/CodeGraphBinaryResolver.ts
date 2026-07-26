@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
-import { appResourceRuntime, Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/core'
 import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
+
+import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 
 export interface CodeGraphLaunchSpec {
   command: string

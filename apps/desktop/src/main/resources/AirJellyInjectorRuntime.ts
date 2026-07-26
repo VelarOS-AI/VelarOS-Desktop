@@ -1,9 +1,9 @@
 import { createDecipheriv, createHash } from 'node:crypto'
 
-import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId, CloudOfficialPluginUnlock } from '@velaros-ai/core/types'
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ChatProviderId,ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+
+import type { CloudOfficialPluginUnlock } from '@velaros/ipc'
 
 import type { ConfigService } from '../config/Service'
 import {
@@ -148,7 +148,6 @@ export class AirJellyInjectorRuntime {
   }
 
   #publishRegistryChange(): void {
-    registerProviderScriptManifests(this.#registry.listProviderManifests())
     this.#config.refreshProviderScriptAvailability()
     this.#onChanged()
   }

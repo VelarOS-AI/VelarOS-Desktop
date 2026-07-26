@@ -1,13 +1,8 @@
 import { first,isBlank, isEmpty, isNonBlankString, isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import { hasHtmlArtifactPromptFeature } from '@velaros-ai/core/constants/promptFeatures'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type {
-  AppLocale,
-  ChatMessage,
-  ChatProviderId,
-  ChatSendContextView,
-} from '@velaros-ai/core/types'
+import type { AppLocale, ChatSendContextView } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
@@ -37,6 +32,7 @@ import {
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatComposerSubmission,
+  ChatMessage,
   ChatSession,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
@@ -48,6 +44,7 @@ import {
 } from '@utils/chat/turnContextFreeze'
 import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import {
   applyAwaitingInputSubmitToSession,
@@ -308,7 +305,7 @@ export function useChatExecutionSendMessage({
           )
         )
         prepareSessionStreamStart(sessionId, {
-          htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(
+          htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(
             sessionForStreamingChecks.promptFeatures
           ),
         })
@@ -359,7 +356,7 @@ export function useChatExecutionSendMessage({
 
       prepareSessionStreamStart(sessionId, {
         // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
-        htmlArtifactProtocolEnabled: hasHtmlArtifactPromptFeature(effectivePromptFeatures),
+        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
       })
       markSessionStreaming(streamScopeId, true)
       updateChatSession(sessionId, (session) =>

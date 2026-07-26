@@ -1,5 +1,6 @@
 import { isArray, isFiniteNumber, isObject, isString } from '@velaros-ai/core'
-import type { AppLocale, ChatProviderId, ChatSuggestionItem } from '@velaros-ai/core/types'
+import type { AppLocale, ChatSuggestionItem } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 
 import type { ChatSessionNextStepSuggestionCache } from '../../runtime/models/chatTypes'
 

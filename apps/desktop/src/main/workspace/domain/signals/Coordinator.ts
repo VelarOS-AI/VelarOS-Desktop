@@ -1,6 +1,7 @@
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type { TurnContextDeltaSource } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { WorkspaceCollaborationCoordinator } from '../../collaboration'
 import type { WorkspaceRootService } from '../Roots'
@@ -57,12 +58,12 @@ class WorkspaceAgentSignalsCoordinator {
    */
   public createTurnContextSources(): TurnContextDeltaSource[] {
     const store = this.store
-    const spaces = [WorkspaceSpaceKind.Project] as const
+    const scopes = [WorkspaceSpaceKind.Project] as const
 
     return [
       {
         id: 'workspace.filesystem-touches',
-        spaces,
+        scopes,
         peekCached: (input) => ({
           ...store.peekTurnContextDeltas('workspace.filesystem-touches', input.sessionId, input),
           anchors: [],

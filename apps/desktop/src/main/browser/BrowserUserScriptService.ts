@@ -1,18 +1,15 @@
 import { dirname, join } from 'node:path'
 
-import {
-  BrowserUserScriptManager,
-  browserUserScriptMatchesUrl,
-} from '@velaros-ai/browser-core'
-import { AppError } from '@velaros-ai/core/error'
-import { logRuntime } from '@velaros-ai/core/logger'
 import type {
   BrowserSiteContext,
   BrowserUserScriptLastRun,
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
   BrowserUserScriptRecord,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import { BrowserUserScriptManager, browserUserScriptMatchesUrl } from '@velaros-ai/browser-core'
+import { AppError } from '@velaros-ai/core/error'
+import { logRuntime } from '@velaros-ai/core/logger'
 
 import { createBrowserWorkspaceFileAccess } from '../BrowserWorkspaceFileAccess'
 import type { WorkspaceRootService } from '../workspace/domain'
@@ -130,11 +127,11 @@ class BrowserUserScriptService {
               scriptId: current.script.id,
             })
           }
-          const run = await this.browserRuntime.runUserScript(
-            sessionId,
-            context,
-            { script: current.script, code: current.code, force: true }
-          )
+          const run = await this.browserRuntime.runUserScript(sessionId, context, {
+            script: current.script,
+            code: current.code,
+            force: true,
+          })
           await manager.recordRun(current.script.id, run)
           return {
             overview: await manager.getOverview(context),
@@ -198,7 +195,10 @@ class BrowserUserScriptService {
         await runSerializedBrowserUserScriptMutation(
           resolveBrowserUserScriptStorageRoot(context.workspaceRoot),
           () => manager.recordRun(candidate.script.id, failure)
-        ).catch(() => undefined /* arch-guard:silent-catch-ok 记录运行结果是尽力而为的遥测，脚本真实错误已在 failure 中 */)
+        ).catch(
+          () =>
+            undefined /* arch-guard:silent-catch-ok 记录运行结果是尽力而为的遥测，脚本真实错误已在 failure 中 */
+        )
         this.log.warn('浏览器用户脚本注入异常已隔离', {
           sessionId,
           url,

@@ -1,7 +1,5 @@
 import { last } from '@velaros-ai/core'
 import type {
-  ChatMessage,
-  ContentBlock,
   HtmlArtifactBlock,
   HtmlArtifactProtocolDiagnostic,
   HtmlArtifactRenderPatch,
@@ -19,7 +17,10 @@ import {
   finalizeHtmlArtifactProtocol,
 } from '@velaros-ai/html-artifacts/protocol'
 
-import type { ChatSession } from '@hooks/chat'
+import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
+import type { ChatMessage, ChatSession } from '@hooks/chat'
+
+type ContentBlock = ProductConversationContentBlock
 
 import {
   appendAssistantBlock,

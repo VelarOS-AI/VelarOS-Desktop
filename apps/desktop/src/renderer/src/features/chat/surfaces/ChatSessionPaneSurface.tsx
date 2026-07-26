@@ -15,17 +15,17 @@ import { ChatToolRenderCapabilitiesProvider } from '@velaros-ai/conversation-ui'
 import { ChatThinkingVisibilityProvider } from '@velaros-ai/conversation-ui'
 import { ChatComposer, type ChatComposerControl } from '@velaros-ai/conversation-ui/composer'
 import { optionalWhen } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import type {
-  ChatMessage,
   ChatSuggestionItem,
   UserActionCard,
   UserActionCardResult,
 } from '@velaros-ai/core/types'
 
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'

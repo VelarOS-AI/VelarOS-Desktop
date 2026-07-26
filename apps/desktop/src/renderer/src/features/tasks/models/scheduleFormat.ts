@@ -5,8 +5,10 @@
  * 全部为纯函数，便于在脱离 React 的环境中复用。
  */
 import { isBlank, isPresent, toNullable } from '@velaros-ai/core'
-import type { ScheduledTaskProposal, ScheduledTaskSchedule } from '@velaros-ai/core/types'
 import { RRule } from 'rrule'
+
+import type { ScheduledTaskProposal } from '@velaros/ipc'
+import { type ScheduledTaskSchedule } from '@velaros/ipc'
 
 /** 表单里 schedule 的模式。常用按钮会落到 RRULE，interval 保留固定间隔语义。 */
 export type ScheduleFormKind =

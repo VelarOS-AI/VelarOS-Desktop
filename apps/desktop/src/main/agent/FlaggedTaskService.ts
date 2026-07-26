@@ -14,18 +14,15 @@ import { createHash } from 'node:crypto'
 
 import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
-import { isBlank, isEmpty, isString, Log } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+import { isEmpty, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  FlaggedTaskDetail,
-  FlaggedTaskRecord,
-  FlaggedTaskStatus,
-  FlaggedTaskSuggestion,
-} from '@velaros-ai/core/types'
 import type { ModelMessage } from 'ai'
 
+import type { FlaggedTaskDetail } from '@velaros/ipc'
+import { type FlaggedTaskRecord, type FlaggedTaskStatus, type FlaggedTaskSuggestion } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
@@ -35,6 +32,10 @@ import { ScheduledTaskTranscriptRecorder } from '../scheduler/ScheduledTaskTrans
 import { FlaggedTaskRepository } from '../storage/agent/FlaggedTaskRepository'
 
 import type { AgentRunnerConfig } from './AgentRunner'
+import {
+  createDesktopAgentModelSelection,
+  hasDesktopAgentModelSelection,
+} from './DesktopAgentConfig'
 
 const log = Log.tag('FlaggedTaskService')
 
@@ -263,7 +264,7 @@ export class FlaggedTaskService {
   async #run(record: FlaggedTaskRecord): Promise<void> {
     const { suggestion } = record
     const config = this.#buildAgentConfig(suggestion)
-    if (isBlank(config.provider) || isBlank(config.model)) {
+    if (!hasDesktopAgentModelSelection(config)) {
       this.#transition(suggestion.id, 'failed', '尚未配置模型供应商或模型，无法执行修复。')
       return
     }
@@ -330,16 +331,12 @@ export class FlaggedTaskService {
       goalMode: false,
     })
     return {
-      provider: chatConfig.provider,
-      model: chatConfig.model,
-      apiKey: chatConfig.apiKey,
-      baseURL: chatConfig.baseURL,
-      space,
+      modelSelection: createDesktopAgentModelSelection(chatConfig),
+      scope: space,
       thinkingDepth: this.configService.systemConfig.thinkingDepth,
       permissionConfirmationMode: 'never-ask',
       unattended: true,
-      workspaceSandboxEnabled: false,
-      autoMemoryEnabled: false,
+      executionIsolationEnabled: false,
       promptFeatures: toolPolicy.promptFeatures,
       goalMode: false,
       tools: toolPolicy.tools,
@@ -438,7 +435,7 @@ function createSummaryRecorder(): {
       if (event.type !== 'reasoning-delta') activeText = false
     },
     read: () => {
-      const last = segments.findLast((segment) => !isBlank(segment.trim()))
+      const last = segments.findLast((segment) => segment.trim() !== '')
       return last ? last.trim() : null
     },
   }

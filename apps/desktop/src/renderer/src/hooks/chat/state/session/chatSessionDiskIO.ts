@@ -1,7 +1,7 @@
 import { isBlank, isEmpty,isObject, isString, Log } from '@velaros-ai/core'
-import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 
+import { DefaultSystemConfig } from '@shared/constants/config'
 import { rendererIpc } from '@/ipc'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'

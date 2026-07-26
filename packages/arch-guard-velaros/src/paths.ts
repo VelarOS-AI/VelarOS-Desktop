@@ -12,20 +12,18 @@ const VelarosPaths = {
   rendererAliasDir: 'apps/desktop/src/renderer/src',
   sharedAliasDir: 'apps/desktop/src/shared',
   // 独立包内部质量门归各自仓；Desktop 只核对实际安装并参与构建的发布产物。
-  coreChatFile: 'node_modules/@velaros-ai/core/dist/constants/chat.js',
-  coreModelProviderManifestFile:
-    'node_modules/@velaros-ai/core/dist/constants/modelProviderManifest.js',
+  modelProviderCollectionFile:
+    'node_modules/@velaros-ai/model-runtime/dist/ModelProviderCollection.js',
+  modelProviderManifestFile: 'node_modules/@velaros-ai/model-runtime/dist/ProviderManifest.js',
   mainAppRuntimeConfigFile: 'apps/desktop/src/main/config/AppRuntimeConfig.ts',
   mainModelServiceFile: 'apps/desktop/src/main/model/Service.ts',
-  modelAdapterRegistryFile:
-    'node_modules/@velaros-ai/model-runtime/dist/ModelAdapterRegistry.js',
+  modelAdapterRegistryFile: 'node_modules/@velaros-ai/model-runtime/dist/ModelAdapterRegistry.js',
   rendererI18nMessagesDir: 'apps/desktop/src/renderer/src/i18n/messages',
   rendererChatRuntimeReadmeFile: 'apps/desktop/src/renderer/src/hooks/chat/runtime/readme.md',
   mainProcessBootstrapFile: 'apps/desktop/src/main/bootstrap/Bootstrap.ts',
   rendererStylesDir: 'apps/desktop/src/renderer/src/styles',
   rendererIndexCssFile: 'apps/desktop/src/renderer/src/index.css',
-  uiFoundationDesignTokensFile:
-    'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css',
+  uiFoundationDesignTokensFile: 'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css',
   modulesDocsIndexFile: 'docs/modules/readme.md',
   modulesDocsDir: 'docs/modules',
 } as const

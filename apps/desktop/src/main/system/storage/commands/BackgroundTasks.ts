@@ -1,20 +1,12 @@
 import { open } from 'node:fs/promises'
 
-import { isArray, isEmpty, isNumber,isObject, Log, toNullable } from '@velaros-ai/core'
+import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTasksChangedEvent,
-  SystemBackgroundTaskStatus,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
-  SystemCommandResult,
-  SystemCommandScope,
-  SystemSessionBackgroundTasksTerminateRequest,
-  SystemSessionBackgroundTasksTerminateResult,
-} from '@velaros-ai/core/types'
+import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskStatus, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemCommandResult, SystemCommandScope } from '@velaros-ai/system-tools'
 import type BetterSqlite3 from 'better-sqlite3'
+
+import type { SystemSessionBackgroundTasksTerminateRequest, SystemSessionBackgroundTasksTerminateResult } from '@velaros/ipc'
+import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
 import { databaseManager } from '../../../storage/core/Database'
 import {

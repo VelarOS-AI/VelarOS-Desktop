@@ -6,12 +6,10 @@ import { join } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  analyzeCommandExecution,
-  shouldReapForegroundProcessGroupAfterExit,
-} from '@velaros-ai/core/utils/CommandExecutionPolicy'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { shouldReapForegroundProcessGroupAfterExit } from '@velaros-ai/system-tools'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { analyzeCommandExecution } from '@velaros-ai/workspace'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
 const DEFAULT_COMMAND_OUTPUT_CHARS = 20_000

@@ -1,16 +1,9 @@
 import { resolve } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
-import {
-  type CodeGraphViewRequest,
-  type CodeIndexStatus,
-  type CodeIntelligenceConfig,
-  type CodeIntelligenceHostApi,
-  type CodeProjectInput,
-  type CodeProjectWarmupInput,
-  type CodeSubgraph,
-  DefaultCodeIntelligenceConfig,
-} from '@velaros-ai/core/types'
+
+import { type CodeIndexStatus, type CodeIntelligenceConfig, type CodeIntelligenceHostApi, type CodeProjectInput, type CodeProjectWarmupInput, type CodeSubgraph, DefaultCodeIntelligenceConfig } from '@velaros/ipc'
+import { type CodeGraphViewRequest } from '@velaros/ipc'
 
 import { codeIntelligenceError } from './errors'
 import type { CodeIntelligenceProvider } from './Provider'

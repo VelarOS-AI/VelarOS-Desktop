@@ -15,7 +15,7 @@ import type {
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/workspace'
 
 import type { WorkspacePaths } from '../../Paths'
 
@@ -61,7 +61,9 @@ class GitStore {
   /** 读取当前分支名；比完整 status 更轻，供顶栏 lineStats 快照使用。 */
   public async getCurrentBranchName(): Promise<Nullable<string>> {
     try {
-      const branch = (await this.gitCommandRunner.runGit(['rev-parse', '--abbrev-ref', 'HEAD'])).trim()
+      const branch = (
+        await this.gitCommandRunner.runGit(['rev-parse', '--abbrev-ref', 'HEAD'])
+      ).trim()
       return branch === 'HEAD' ? null : branch
     } catch {
       // arch-guard:silent-catch-ok 非 git 仓库或 detached 探测失败按无分支处理
@@ -130,7 +132,8 @@ class GitStore {
         message.includes('does not have any commits') ||
         message.includes('bad revision') ||
         message.includes('unknown revision')
-      ) return []
+      )
+        return []
 
       throw error
     }

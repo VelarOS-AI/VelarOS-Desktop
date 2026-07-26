@@ -7,42 +7,35 @@ import {
   sessionNeedsWorkspacePayloadHydration,
 } from '../../../state/session/chatSessionState'
 
-export function useEnsureSessionWorkspacePayloadsHydrated(): (
-  sessionId: string
-) => Promise<void> {
+export function useEnsureSessionWorkspacePayloadsHydrated(): (sessionId: string) => Promise<void> {
   const workspacePayloadHydrationRef = useRef(new Map<string, Promise<void>>())
 
-  return useCallback(
-    async (sessionId: string): Promise<void> => {
-      const existingPromise = workspacePayloadHydrationRef.current.get(sessionId)
-      if (existingPromise) {
-        await existingPromise
-        return
-      }
+  return useCallback(async (sessionId: string): Promise<void> => {
+    const existingPromise = workspacePayloadHydrationRef.current.get(sessionId)
+    if (existingPromise) {
+      await existingPromise
+      return
+    }
 
-      const session = getChatState().sessions.find((entry) => entry.id === sessionId)
-      if (!session || !sessionNeedsWorkspacePayloadHydration(session)) return
+    const session = getChatState().sessions.find((entry) => entry.id === sessionId)
+    if (!session || !sessionNeedsWorkspacePayloadHydration(session)) return
 
-      const hydrationPromise = (async () => {
-        const { loadChatSessionWorkspacePayloadSnapshot } = await import(
-          '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
-        )
-        const snapshot = await loadChatSessionWorkspacePayloadSnapshot(sessionId)
+    const hydrationPromise = (async () => {
+      const { loadChatSessionPayloadSnapshot } =
+        await import('@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects')
+      const snapshot = await loadChatSessionPayloadSnapshot(sessionId)
 
-        setChatState((prev) => ({
-          ...prev,
-          sessions: prev.sessions.map((entry) =>
-            entry.id === sessionId ? applyWorkspacePayloadSnapshotToSession(entry, snapshot) : entry
-          ),
-        }))
-      })().finally(() => {
-        workspacePayloadHydrationRef.current.delete(sessionId)
-      })
+      setChatState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((entry) =>
+          entry.id === sessionId ? applyWorkspacePayloadSnapshotToSession(entry, snapshot) : entry
+        ),
+      }))
+    })().finally(() => {
+      workspacePayloadHydrationRef.current.delete(sessionId)
+    })
 
-      workspacePayloadHydrationRef.current.set(sessionId, hydrationPromise)
-      await hydrationPromise
-    },
-    []
-  )
+    workspacePayloadHydrationRef.current.set(sessionId, hydrationPromise)
+    await hydrationPromise
+  }, [])
 }
-

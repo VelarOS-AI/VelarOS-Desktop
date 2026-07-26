@@ -1,13 +1,13 @@
 import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
-import { isPositiveNumber,isPresent, Log, optionalWhen } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
 import type {
   BrowserAutomationMode,
   BrowserNavigationHistoryRestore,
   BrowserPageWindowState,
   BrowserViewportOptions,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
+import { isPositiveNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
 import type {

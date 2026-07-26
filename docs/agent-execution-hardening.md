@@ -23,7 +23,7 @@
 
 以下每一处都曾双份/多份维护并**实际发生过漂移 bug**(一边修了 bug 另一边没修)。权威定义已收敛,文件内有警示注释;想复制前先看这张表:
 
-> 包位置提醒：下表 `packages/browser-tools/**` 已随拆仓迁出至 browser 仓 `../VelarOS-Browser/packages/browser-tools`；
+> 包位置提醒：下表 `packages/browser-tools/**` 位于 `../VelarOS-Capabilities/packages/browser-tools`；
 > `packages/core/**`、`packages/agent-runtime/**` 位于 Kernel 仓；`packages/system-tools/**`
 > 位于 Capabilities 仓
 > `../VelarOS-Kernel/packages/<pkg>`。
@@ -50,7 +50,7 @@
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
 - **schema 完整性检查**:原 `bun run check` 链内的 `check:schemas`(`tools/agent-lab/check-schemas.mjs`)已随
   拆仓单源硬切整链退役(2026-07-24 B2)——对应包级工具 bundle 构建校验/零参数退化拦截/browser 工具模型面哈希基线
-  现分别归 kernel 仓 `VelarOS-Kernel` 与 browser 仓 `VelarOS-Browser` 各自门禁自持,本仓 `check` 链不再包含该步骤。
+  现分别归 kernel 仓 `VelarOS-Kernel` 与 capabilities 仓 `VelarOS-Capabilities` 各自门禁自持,本仓 `check` 链不再包含该步骤。
 - 质量策略:重要规则内置为 check(如 `check:schemas`/架构守卫)或 agent-lab 场景;`tests/` 层按维护者决定不再维护、不要新增。
 
 ## 4. 否决判决存档(别再捡起来)

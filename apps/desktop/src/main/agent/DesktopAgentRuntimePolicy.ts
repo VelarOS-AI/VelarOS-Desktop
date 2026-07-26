@@ -1,0 +1,426 @@
+import type {
+  AgentRuntimeCapabilityPorts,
+  AgentSurfaceProfile,
+  AgentSurfaceProfileProvider,
+  DeriveSurfaceRunPolicyInput,
+  ResolveAgentSurfaceInput,
+  SubAgentTypeDescriptor,
+  SubAgentTypeProvider,
+  TeamModelRoutingPort,
+} from '@velaros-ai/agent-runtime'
+import type { AgentSurfaceId, ToolCategoryDefinition, ToolCategoryId } from '@velaros-ai/core/types'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
+
+import {
+  resolveWorkspaceSpaceKind,
+  WorkspaceSpaceKind as Scope,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  filterDesktopPromptFeaturesForScope,
+  getDesktopToolCategoriesForPromptFeatures,
+} from '@shared/capabilities/DesktopPromptFeatures'
+import { ResidentControlToolNames } from '@shared/capabilities/DesktopResidentTools'
+import {
+  canUseToolCategoryInSpace,
+  expandToolSpaceCategoryList,
+  getDefaultToolCategoriesForSpace,
+} from '@shared/capabilities/DesktopToolSpacePolicy'
+
+import { getToolNamesForCategories, ToolCategoryToolNames } from '../tools/ToolCollections'
+
+const AllDesktopToolCategoryIds = Object.keys(ToolCategoryToolNames) as ToolCategoryId[]
+
+function category(
+  id: ToolCategoryId,
+  label: string,
+  description: string,
+  domain: string,
+  defaultState: ToolCategoryDefinition['toolOs']['defaultState'] = 'loadable'
+): ToolCategoryDefinition {
+  return { id, label, description, toolOs: { domain, defaultState } }
+}
+
+const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
+  category('general', 'General', '通用对话、计划、交互和产物工具。', 'agent', 'resident'),
+  category('web', 'Web', '公开网页搜索与读取。', 'network'),
+  category('browser', 'Browser', '浏览器页面观察和操作。', 'browser'),
+  category('memory', 'Memory', '长期记忆检索与管理。', 'memory'),
+  category('knowledge', 'Knowledge', '知识库检索与索引。', 'knowledge'),
+  category('office', 'Office', '文档、表格、演示和 PDF 产物。', 'office'),
+  category('system-control', 'System', '桌面系统、文件和进程操作。', 'system'),
+  category('computer-control', 'Computer', '屏幕观察与原生输入控制。', 'computer'),
+  category('scheduling', 'Scheduling', '后台定时任务管理。', 'scheduler'),
+  category('workspace', 'Workspace', '工作区能力集合。', 'workspace'),
+  category('workspace-inspect', 'Workspace inspect', '项目文件和版本状态读取。', 'workspace'),
+  category('workspace-edit', 'Workspace edit', '项目文件修改和回滚。', 'workspace'),
+  category('workspace-execute', 'Workspace execute', '项目命令执行和验证。', 'workspace'),
+  category('code-intelligence', 'Code intelligence', '项目符号和依赖关系分析。', 'workspace'),
+]
+
+const DesktopAgentCapabilityPorts: AgentRuntimeCapabilityPorts = {
+  extensions: [
+    {
+      descriptor: {
+        id: 'velaros.desktop.general',
+        toolNames: [...ToolCategoryToolNames.general, ...ToolCategoryToolNames.web],
+        categories: DesktopToolCategories.filter(({ id }) => id === 'general' || id === 'web'),
+      },
+    },
+    {
+      descriptor: {
+        id: 'velaros.workspace',
+        toolNames: getToolNamesForCategories([
+          'workspace-inspect',
+          'workspace-edit',
+          'workspace-execute',
+          'code-intelligence',
+        ]),
+        categories: DesktopToolCategories.filter(({ id }) =>
+          [
+            'workspace',
+            'workspace-inspect',
+            'workspace-edit',
+            'workspace-execute',
+            'code-intelligence',
+          ].includes(id)
+        ),
+      },
+    },
+    {
+      descriptor: {
+        id: 'velaros.browser',
+        toolNames: [...ToolCategoryToolNames.browser],
+        categories: DesktopToolCategories.filter(({ id }) => id === 'browser'),
+      },
+    },
+    ...(
+      ['memory', 'knowledge', 'office', 'system-control', 'computer-control', 'scheduling'] as const
+    ).map((categoryId) => ({
+      descriptor: {
+        id: `velaros.${categoryId}`,
+        toolNames: [...ToolCategoryToolNames[categoryId]],
+        categories: DesktopToolCategories.filter(({ id }) => id === categoryId),
+      },
+    })),
+  ],
+  scopePolicy: {
+    resolveScopeId: (facts) => resolveWorkspaceSpaceKind(facts.scopeId),
+    decideCategory: (categoryId, facts) => {
+      const activeSpace = resolveWorkspaceSpaceKind(facts.scopeId)
+      const decision = canUseToolCategoryInSpace(categoryId, {
+        activeSpace,
+        hasProjectWorkspace: activeSpace === Scope.Project,
+      })
+      return decision.allowed
+        ? { allowed: true }
+        : {
+            allowed: false,
+            reasonCode: decision.reason ?? 'scope-denied',
+            message: `能力类别 ${categoryId} 不属于当前 ${activeSpace} 作用域。`,
+          }
+    },
+    expandCategoryIds: expandToolSpaceCategoryList,
+    getDefaultCategoryIds: (facts) =>
+      getDefaultToolCategoriesForSpace(resolveWorkspaceSpaceKind(facts.scopeId)),
+    getResidency: (facts) => {
+      const scope = resolveWorkspaceSpaceKind(facts.scopeId)
+      const defaultCategories = getDefaultToolCategoriesForSpace(scope)
+      return {
+        residentToolNames: [
+          ...new Set([
+            ...ResidentControlToolNames,
+            ...getToolNamesForCategories(defaultCategories),
+          ]),
+        ],
+        excludedToolNames: getToolNamesForCategories(
+          AllDesktopToolCategoryIds.filter(
+            (categoryId) =>
+              !canUseToolCategoryInSpace(categoryId, {
+                activeSpace: scope,
+                hasProjectWorkspace: scope === Scope.Project,
+              }).allowed
+          )
+        ),
+      }
+    },
+  },
+  delegationPolicy: {
+    blockedToolNames: [
+      'dispatch_agent',
+      'run_agent_workflow',
+      'create_goal',
+      'update_goal',
+      'update_plan',
+      'request_confirmation',
+      'show_user_action_cards',
+      'read_background_job_output',
+      'wait_background_jobs',
+      'cancel_background_job',
+    ],
+  },
+}
+
+const ChatProfile: AgentSurfaceProfile = {
+  id: 'chat',
+  toolPolicy: {
+    baseCategories: ['general'],
+    allowedCategories: AllDesktopToolCategoryIds,
+    includePromptFeatureCategories: true,
+    restoreApprovedCategories: true,
+  },
+  allowSubAgents: true,
+}
+
+const BrowserControlProfile: AgentSurfaceProfile = {
+  id: 'browser-control',
+  toolPolicy: {
+    baseCategories: ['general', 'browser'],
+    allowedCategories: ['general', 'browser', 'web'],
+    includePromptFeatureCategories: false,
+    restoreApprovedCategories: false,
+    hiddenToolNames: ['dispatch_agent', 'run_agent_workflow'],
+  },
+  allowSubAgents: false,
+}
+
+const ScheduledTaskProfile: AgentSurfaceProfile = {
+  id: 'scheduled-task',
+  toolPolicy: {
+    baseCategories: ['general'],
+    allowedCategories: [
+      'general',
+      'web',
+      'browser',
+      'office',
+      'system-control',
+      'workspace-inspect',
+      'workspace-edit',
+      'workspace-execute',
+    ],
+    includePromptFeatureCategories: true,
+    restoreApprovedCategories: false,
+    hiddenToolNames: ['dispatch_agent', 'run_agent_workflow'],
+  },
+  allowSubAgents: false,
+}
+
+const DesktopSurfaceProfiles = new Map<AgentSurfaceId, AgentSurfaceProfile>([
+  [ChatProfile.id, ChatProfile],
+  [BrowserControlProfile.id, BrowserControlProfile],
+  [ScheduledTaskProfile.id, ScheduledTaskProfile],
+])
+
+function uniqueCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  return [...new Set(categories)]
+}
+
+function filterCategoriesForScope(
+  categories: readonly ToolCategoryId[],
+  scope: WorkspaceSpaceKind,
+  allowedCategories: LooseOptional<readonly ToolCategoryId[]>
+): ToolCategoryId[] {
+  return expandToolSpaceCategoryList(categories).filter(
+    (categoryId) =>
+      (!allowedCategories || allowedCategories.includes(categoryId)) &&
+      canUseToolCategoryInSpace(categoryId, {
+        activeSpace: scope,
+        hasProjectWorkspace: scope === Scope.Project,
+      }).allowed
+  )
+}
+
+/** Desktop 的产品 Surface 策略；不含 Workbench 语义。 */
+class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider {
+  public resolve(input: ResolveAgentSurfaceInput): AgentSurfaceProfile {
+    const surfaceId = input.agentSurfaceId ?? 'chat'
+    return DesktopSurfaceProfiles.get(surfaceId) ?? ChatProfile
+  }
+
+  public deriveRunPolicy(input: DeriveSurfaceRunPolicyInput) {
+    const activeSpace = resolveWorkspaceSpaceKind(input.declaredScope)
+    const allowedCategories = input.profile.toolPolicy.allowedCategories
+    const promptFeatures = input.profile.toolPolicy.includePromptFeatureCategories
+      ? filterDesktopPromptFeaturesForScope(input.promptFeatures, activeSpace)
+      : []
+    const defaultCategories = getDefaultToolCategoriesForSpace(activeSpace)
+    const restoredApprovedCategories = input.profile.toolPolicy.restoreApprovedCategories
+      ? filterCategoriesForScope(input.previousApprovedCategories, activeSpace, allowedCategories)
+      : []
+    const initialToolCategories = uniqueCategories(
+      filterCategoriesForScope(
+        [
+          ...input.profile.toolPolicy.baseCategories,
+          ...defaultCategories,
+          ...getDesktopToolCategoriesForPromptFeatures(promptFeatures),
+          ...restoredApprovedCategories,
+        ],
+        activeSpace,
+        allowedCategories
+      )
+    )
+
+    return {
+      activeSpace,
+      initialToolCategories,
+      initialActiveToolCategories: initialToolCategories.filter(
+        (categoryId) => !restoredApprovedCategories.includes(categoryId)
+      ),
+      initialPromptFeatures: promptFeatures,
+      restoredApprovedCategories,
+      allowedToolCategories: allowedCategories ? [...allowedCategories] : undefined,
+      allowSubAgents: input.profile.allowSubAgents && activeSpace === Scope.Project,
+    }
+  }
+}
+
+const ReadonlyWorkspaceBoundary =
+  '只读边界：不得创建、修改、删除或移动项目文件；命令仅用于观察，返回证据和建议。'
+
+const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
+  {
+    id: 'explore',
+    workerType: 'scout',
+    roleId: 'operator',
+    routeCategory: 'scout',
+    workerPhase: 'researching',
+    toolCategories: ['workspace-inspect', 'web', 'code-intelligence', 'general'],
+    toolNames: [],
+    resourceLeaseScope: null,
+    readonlyDefault: true,
+    promptAppend: `只读探索：快速搜索、阅读和归纳代码结构。\n${ReadonlyWorkspaceBoundary}`,
+  },
+  {
+    id: 'edit',
+    workerType: 'coder',
+    roleId: 'coder',
+    routeCategory: 'writer',
+    workerPhase: 'executing',
+    toolCategories: [
+      'workspace-inspect',
+      'workspace-edit',
+      'workspace-execute',
+      'code-intelligence',
+      'general',
+    ],
+    toolNames: [],
+    resourceLeaseScope: 'workspace-mutate',
+    readonlyDefault: false,
+    promptAppend: null,
+  },
+  {
+    id: 'verify',
+    workerType: 'verifier',
+    roleId: 'coder',
+    routeCategory: 'verifier',
+    workerPhase: 'verifying',
+    toolCategories: ['workspace-inspect', 'workspace-execute', 'general'],
+    toolNames: [],
+    resourceLeaseScope: null,
+    readonlyDefault: true,
+    promptAppend: `验证模式：运行能证明结果的检查并报告命令证据；不要修改项目文件。\n${ReadonlyWorkspaceBoundary}`,
+  },
+  {
+    id: 'general',
+    workerType: 'synthesizer',
+    roleId: 'chat',
+    routeCategory: 'synthesizer',
+    workerPhase: 'executing',
+    toolCategories: ['general', 'web', 'workspace-inspect'],
+    toolNames: [],
+    resourceLeaseScope: null,
+    readonlyDefault: false,
+    promptAppend: null,
+  },
+  {
+    id: 'browser',
+    workerType: 'browser',
+    roleId: 'browser',
+    routeCategory: 'browser',
+    workerPhase: 'executing-tool',
+    toolCategories: ['browser', 'web', 'general'],
+    toolNames: [],
+    resourceLeaseScope: null,
+    readonlyDefault: false,
+    promptAppend: null,
+  },
+  {
+    id: 'shell',
+    workerType: 'executor',
+    roleId: 'operator',
+    routeCategory: 'writer',
+    workerPhase: 'executing-tool',
+    toolCategories: ['workspace-inspect', 'workspace-execute', 'general'],
+    toolNames: [],
+    resourceLeaseScope: null,
+    readonlyDefault: false,
+    promptAppend: '专注终端和命令执行；改动必须最小且可解释。',
+  },
+  {
+    id: 'review',
+    workerType: 'verifier',
+    roleId: 'coder',
+    routeCategory: 'verifier',
+    workerPhase: 'verifying',
+    toolCategories: ['workspace-inspect', 'code-intelligence', 'general'],
+    toolNames: [],
+    resourceLeaseScope: null,
+    readonlyDefault: true,
+    promptAppend: `代码审查模式：按严重度报告 findings，不修改文件。\n${ReadonlyWorkspaceBoundary}`,
+  },
+]
+
+const DesktopSubAgentTypeIds = DesktopSubAgentDescriptors.map(({ id }) => id)
+
+function isDesktopSubAgentTypeId(id: string): boolean {
+  return DesktopSubAgentTypeIds.includes(id)
+}
+
+class DesktopSubAgentTypeProvider implements SubAgentTypeProvider {
+  public readonly defaultTypeId = 'general'
+  private readonly byId = new Map(
+    DesktopSubAgentDescriptors.map((descriptor) => [descriptor.id, descriptor])
+  )
+
+  public listDescriptors(): readonly SubAgentTypeDescriptor[] {
+    return DesktopSubAgentDescriptors
+  }
+
+  public getDescriptor(id: string): Nullable<SubAgentTypeDescriptor> {
+    return this.byId.get(id) ?? null
+  }
+}
+
+/** 把 Desktop 当前模型选择适配成 Kernel 的同步团队路由端口。 */
+function createDesktopTeamModelRoutingPort(
+  modelRuntime: ModelRuntimeComposition
+): TeamModelRoutingPort {
+  return {
+    resolve: ({ selection, workerType, category }) => {
+      const record = asRecord(selection)
+      const providerId =
+        typeof record?.provider === 'string' && record.provider.trim() ? record.provider : 'unknown'
+      const model =
+        typeof record?.model === 'string' && record.model.trim() ? record.model : 'unknown'
+      return {
+        runtimeOverride: {
+          provider: modelRuntime.agentModelRuntime.createAgentProvider(selection),
+          providerId,
+          model,
+        },
+        trace: { source: 'desktop-current-selection', workerType, category, providerId, model },
+      }
+    },
+  }
+}
+
+export {
+  AllDesktopToolCategoryIds,
+  createDesktopTeamModelRoutingPort,
+  DesktopAgentCapabilityPorts,
+  DesktopAgentSurfaceProfileProvider,
+  DesktopSubAgentTypeIds,
+  DesktopSubAgentTypeProvider,
+  isDesktopSubAgentTypeId,
+}

@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import { ChatSpaceSwitcher } from './ChatSpaceSwitcher'
 import type { ChatSpaceSwitcherSessionContext } from './chatSpaceSwitcherModel'

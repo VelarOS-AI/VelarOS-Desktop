@@ -1,18 +1,17 @@
-import {
-  WorkspaceAuthorization,
-  type WorkspaceAuthorizationArgs,
-} from '@velaros-ai/agent-runtime'
 import type { ApprovalPort } from '@velaros-ai/core/tool-contract'
 import { withApprovalContext } from '@velaros-ai/workspace/velaros'
 
-import type { ToolWorkspaceApi } from '../../tools/ToolTypes'
+import type { DesktopToolWorkspaceApi } from '../../tools/ToolTypes'
 import type {
+  DesktopWorkspaceAuthorizationArgs,
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
 } from '../../workspace/domain'
+import { DesktopWorkspaceAuthorization } from '../../workspace/domain'
 
-interface BuildWorkspaceToolContextArgs extends WorkspaceAuthorizationArgs {
+interface BuildWorkspaceToolContextArgs extends DesktopWorkspaceAuthorizationArgs {
+  abortSignal: AbortSignal
   /** 当前执行的审批端口；Workspace mutation 只能在这个动态作用域内运行。 */
   approval: ApprovalPort
   /** 桌面根服务具体面（授权端口之外仍需 runWithRootOverride 等宿主方法）。 */
@@ -28,13 +27,14 @@ interface BuildWorkspaceToolContextArgs extends WorkspaceAuthorizationArgs {
  * 授权逻辑委派给工作区授权器；本类只保留主要工作区能力表面，便于扫读。
  */
 class WorkspaceToolContext {
-  constructor(private readonly authorization = new WorkspaceAuthorization()) {}
+  constructor(private readonly authorization = new DesktopWorkspaceAuthorization()) {}
 
-  public buildWorkspace(args: BuildWorkspaceToolContextArgs): ToolWorkspaceApi {
+  public buildWorkspace(args: BuildWorkspaceToolContextArgs): DesktopToolWorkspaceApi {
     const authorization = this.authorization.build(args)
 
     return {
       getRootPath: () => args.workspaceDomainService.getRootPath(),
+      listRoots: () => args.workspaceRootService.listRoots(args.sessionId),
       runInDirectory: (path, action) =>
         args.workspaceRootService.runWithRootOverride(args.sessionId, path, action),
       runWithApproval: (action) =>
@@ -52,12 +52,12 @@ class WorkspaceToolContext {
         return args.workspaceKernelRegistry.getOrCreate(rootPath)
       },
       kernelForRoot: (rootPath) => args.workspaceKernelRegistry.getOrCreate(rootPath),
-      prepareWorkspaceSwitch: authorization.prepareWorkspaceSwitch,
       prepareMutationWorkspace: authorization.prepareMutationWorkspace,
       listFiles: (options) => args.workspaceDomainService.listFiles(options),
       findFiles: (options) => args.workspaceDomainService.findFiles(options),
       getProjectInfo: () => args.workspaceDomainService.getProjectInfo(),
-      getProjectInfoForRoot: (rootPath) => args.workspaceDomainService.getProjectInfoForRoot(rootPath),
+      getProjectInfoForRoot: (rootPath) =>
+        args.workspaceDomainService.getProjectInfoForRoot(rootPath),
       runVerificationPlan: (options, abortSignal) =>
         args.workspaceDomainService.runVerificationPlan(options, abortSignal ?? args.abortSignal),
       readFile: (path, startLine, endLine, maxChars) =>

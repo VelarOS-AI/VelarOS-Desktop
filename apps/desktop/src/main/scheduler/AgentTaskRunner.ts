@@ -13,24 +13,26 @@
  */
 import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
 import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
-import { isBlank, isEmpty, isString, Log, toOptional } from '@velaros-ai/core'
+import { isEmpty, isString, Log, toOptional } from '@velaros-ai/core'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
-import type {
-  ScheduledTask,
-  ScheduledTaskRunStatus,
-  StreamWorkerThreadPayload,
-} from '@velaros-ai/core/types'
-import type {
-  ScheduledTaskRunTranscript,
-  ScheduledTaskTranscriptBlock,
-} from '@velaros-ai/core/types'
-import { ChatRuntimeEvents, ScheduledTaskSessionPrefix } from '@velaros-ai/core/types'
+import type { StreamWorkerThreadPayload } from '@velaros-ai/core/types'
+import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import type { ModelMessage } from 'ai'
 
+import type { ScheduledTaskRunStatus } from '@velaros/ipc'
+import type { ScheduledTask } from '@velaros/ipc'
+import type { ScheduledTaskRunTranscript, ScheduledTaskTranscriptBlock } from '@velaros/ipc'
+import { ScheduledTaskSessionPrefix } from '@velaros/ipc'
+
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
+import {
+  createDesktopAgentModelSelection,
+  hasDesktopAgentModelSelection,
+} from '../agent/DesktopAgentConfig'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ScheduledTaskLedgerStore } from '../storage/scheduler/ScheduledTaskLedgerStore'
@@ -104,7 +106,7 @@ export class AgentScheduledTaskRunner {
       }
 
       const config = this.buildAgentConfig(task)
-      const hasModelConfig = !isBlank(config.provider) && !isBlank(config.model)
+      const hasModelConfig = hasDesktopAgentModelSelection(config)
       const missingModelDetail = '尚未配置模型供应商或模型，已跳过本次定时任务。'
       if (!hasModelConfig) {
         this.persistTranscript(task, runId, startedAt, 'skipped', missingModelDetail, recorder)
@@ -359,7 +361,7 @@ export class AgentScheduledTaskRunner {
         roleId: null,
         phase: null,
         status,
-        workspaceTarget: null,
+        capabilityTarget: null,
         dag: null,
         timestamp,
         input: event === 'started' ? task.prompt : undefined,
@@ -396,11 +398,13 @@ export class AgentScheduledTaskRunner {
     })
 
     return {
-      provider: chatConfig.provider,
-      model: chatConfig.model,
-      apiKey: chatConfig.apiKey,
-      baseURL: chatConfig.baseURL,
-      space: this.resolveTaskSpace(task),
+      modelSelection: createDesktopAgentModelSelection(chatConfig, {
+        reasoningLevel,
+        thinkingDepth: reasoningLevel
+          ? reasoningLevelToThinkingDepth(reasoningLevel)
+          : this.configService.systemConfig.thinkingDepth,
+      }),
+      scope: this.resolveTaskSpace(task),
       reasoningLevel,
       thinkingDepth: reasoningLevel
         ? reasoningLevelToThinkingDepth(reasoningLevel)
@@ -410,8 +414,7 @@ export class AgentScheduledTaskRunner {
       permissionConfirmationMode: 'never-ask',
       // 无 UI 应答确认卡：低风险可自动批准，高风险/人工确认由 ToolContext 直接拒绝。
       unattended: true,
-      workspaceSandboxEnabled: false,
-      autoMemoryEnabled: false,
+      executionIsolationEnabled: false,
       promptFeatures: toolPolicy.promptFeatures,
       goalMode,
       tools: toolPolicy.tools,
@@ -646,8 +649,8 @@ export class AgentScheduledTaskRunner {
 }
 
 function getAbortDetail(signal: AbortSignal): string {
-  if (isString(signal.reason) && !isBlank(signal.reason.trim())) return signal.reason
-  if (signal.reason instanceof Error && !isBlank(signal.reason.message.trim()))
+  if (isString(signal.reason) && signal.reason.trim() !== '') return signal.reason
+  if (signal.reason instanceof Error && signal.reason.message.trim() !== '')
     return signal.reason.message
   return ScheduledTaskTerminatedDetail
 }

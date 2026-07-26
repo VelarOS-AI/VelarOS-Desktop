@@ -1,6 +1,7 @@
 import { isString,Log } from '@velaros-ai/core'
-import { MemoryConfig } from '@velaros-ai/core/constants/storage'
 import BetterSqlite3 from 'better-sqlite3'
+
+import { MemoryConfig } from '@shared/constants/storage'
 
 import { StorageMigrations } from '../migrations'
 import { MigrationManager, type MigrationStatus } from '../migrations/MigrationManager'

@@ -30,22 +30,17 @@ import { ComposerFilePreview } from '@velaros-ai/conversation-ui/composer'
 import { ComposerModelRunSelector } from '@velaros-ai/conversation-ui/composer'
 import { useChatInputFileAttachments } from '@velaros-ai/conversation-ui/composer'
 import { useComposerAddMenuState } from '@velaros-ai/conversation-ui/composer'
+import type { ChatPromptFeatureId as ConversationPromptFeatureId } from '@velaros-ai/conversation-ui/contracts'
 import { isBlank, isEmpty, isPresent, last,Log } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
   ReasoningLevelValues,
 } from '@velaros-ai/core/constants/typedFieldAsserts'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
-import type {
-  ChatProviderId,
-  ReasoningLevel,
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskUpdateInput,
-} from '@velaros-ai/core/types'
+import type { ReasoningLevel } from '@velaros-ai/core/types'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
@@ -54,6 +49,9 @@ import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePrev
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
+import type { ScheduledTask, ScheduledTaskCreateInput, ScheduledTaskUpdateInput } from '@velaros/ipc'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@components/brand'
 import {
   getWorkspaceSpaceBinding,
@@ -80,6 +78,7 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount, useCloudManagedModelConfig } from '@/runtime/account/CloudAccountContext'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
+import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 import {
   defaultScheduleFormDraft,
@@ -399,7 +398,10 @@ export function ScheduledTaskComposerBody({
   })
   const planModeActive = promptFeatures.includes('plan')
   const selectedPromptFeatures = useMemo(
-    () => new Set<ChatPromptFeatureId>(promptFeatures),
+    () =>
+      new Set<ConversationPromptFeatureId>(
+        projectPromptFeaturesForConversationUi(promptFeatures)
+      ),
     [promptFeatures]
   )
   const handleAttachmentLimitViolation = useCallback(

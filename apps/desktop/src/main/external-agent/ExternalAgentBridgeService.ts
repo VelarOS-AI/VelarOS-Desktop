@@ -1,8 +1,23 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 
-import { isNonBlankString, isNumber, isPlainObject, isPresent, isString, Log, toNullable } from '@velaros-ai/core'
+import {
+  ExternalAgentBridgeProtocolDescriptor,
+  ExternalAgentBridgeProtocolVersion,
+  parseExternalAgentBridgeClientMessage,
+} from '@velaros-ai/agent-protocol/external-agent-bridge'
+import {
+  isNonBlankString,
+  isPlainObject,
+  isPresent,
+  isString,
+  Log,
+  toNullable,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { type RawData, WebSocket, WebSocketServer } from 'ws'
+
 import type {
   ExternalAgentBridgeAppEdition,
   ExternalAgentBridgeBinding,
@@ -19,15 +34,13 @@ import type {
   WebWireToolCallEnvelope,
   WebWireToolCatalogSnapshot,
   WebWireToolResultEnvelope,
-} from '@velaros-ai/core/types'
+} from '@velaros/ipc'
 import {
   createWebConversationBinding,
   normalizeWebConversationProviderCapabilities,
   normalizeWebConversationProviderSnapshot,
   WebConversationProtocolVersion,
-} from '@velaros-ai/core/types'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { type RawData, WebSocket, WebSocketServer } from 'ws'
+} from '@velaros/ipc'
 
 import type {
   ExternalAgentBridgeCredential,
@@ -40,10 +53,10 @@ import { normalizeWebWireToolCallEnvelope } from './WebConversationProtocol'
 const BridgeHost = '127.0.0.1'
 const BridgePortStart = 43_137
 const BridgePortEnd = 43_147
-const BridgeTransportProtocolVersion = 2
+const BridgeTransportProtocolVersion = ExternalAgentBridgeProtocolVersion
 const PairingLifetimeMs = 5 * 60_000
 const MaxSocketPayloadBytes = 32 * 1_024 * 1_024
-const SocketPath = '/v1/external-agent/ws'
+const SocketPath = ExternalAgentBridgeProtocolDescriptor.socketPath
 const ToolContractRenewAfterMs = 10 * 60_000
 const ToolContractRenewAfterTurns = 6
 const MaxProviderOwnedSurfaces = 32
@@ -124,23 +137,6 @@ interface ExtensionEvent {
   message?: unknown
   error?: unknown
   call?: unknown
-}
-
-interface ExtensionSocketMessage {
-  version?: number
-  type?: string
-  code?: string
-  token?: string
-  deviceId?: string
-  after?: number
-  sequence?: number
-  eventId?: string
-  provider?: string
-  capabilities?: unknown
-  tabUrl?: string
-  modelLabel?: string
-  providerSnapshot?: unknown
-  event?: unknown
 }
 
 type BridgeEventListener = (event: ExternalAgentBridgeEvent) => void
@@ -247,11 +243,9 @@ export class ExternalAgentBridgeService {
       disposeWebConversationToolSession?: (sessionId: string) => void
       disposeWebConversationTools?: () => void
       resolveProviderWorkspaceTargets?: () =>
-        | ProviderWorkspaceTarget[]
-        | Promise<ProviderWorkspaceTarget[]>
+        ProviderWorkspaceTarget[] | Promise<ProviderWorkspaceTarget[]>
       pickProviderProjectWorkspace?: () =>
-        | Nullable<ProviderWorkspaceTarget>
-        | Promise<Nullable<ProviderWorkspaceTarget>>
+        Nullable<ProviderWorkspaceTarget> | Promise<Nullable<ProviderWorkspaceTarget>>
       bindProviderWorkspaceTarget?: (input: {
         sessionId: string
         target: ProviderWorkspaceTarget
@@ -547,21 +541,18 @@ export class ExternalAgentBridgeService {
     isBinary: boolean
   ): Promise<Nullable<BridgeDeviceRuntime>> {
     if (isBinary) throw new AppError('VALIDATION', '扩展不能向本地桥发送未声明的二进制帧。')
-    let message: ExtensionSocketMessage
+    let message: ReturnType<typeof parseExternalAgentBridgeClientMessage>
     try {
-      message = JSON.parse(data.toString()) as ExtensionSocketMessage
+      message = parseExternalAgentBridgeClientMessage(JSON.parse(data.toString()))
     } catch (error) {
-      throw new AppError('VALIDATION', 'WebSocket 消息不是有效 JSON。', error)
-    }
-    if (message.version !== BridgeTransportProtocolVersion || !isNonBlankString(message.type)) {
-      throw new AppError('VALIDATION', '扩展协议已经升级，请重新加载 VelarOS 网页 Agent 桥扩展。')
+      throw new AppError('VALIDATION', 'WebSocket 消息不符合外部 Agent Bridge 协议。', error)
     }
 
     if (message.type === 'probe') {
       this.sendSocket(socket, {
         version: BridgeTransportProtocolVersion,
         type: 'hello',
-        service: 'velaros-external-agent',
+        service: ExternalAgentBridgeProtocolDescriptor.service,
         protocol: BridgeTransportProtocolVersion,
         pairingAvailable: Boolean(this.pairing),
         deviceId: toNullable(this.device?.public.id),
@@ -599,8 +590,7 @@ export class ExternalAgentBridgeService {
         throw new AppError('UNAVAILABLE', '当前账号或本地插件未启用网页 Agent 桥。')
       }
       await this.options.authorizeAccess?.()
-      const requestedAfter =
-        isNumber(message.after) && Number.isInteger(message.after) ? message.after : 0
+      const requestedAfter = message.after
       if (requestedAfter < 0) {
         throw new AppError('VALIDATION', 'WebSocket 恢复序号超出当前命令范围。')
       }
@@ -632,8 +622,7 @@ export class ExternalAgentBridgeService {
       return currentDevice
     }
     if (message.type === 'ack') {
-      const sequence =
-        isNumber(message.sequence) && Number.isInteger(message.sequence) ? message.sequence : 0
+      const sequence = message.sequence
       if (sequence < 0 || sequence > currentDevice.commandSequence) {
         throw new AppError('VALIDATION', 'WebSocket ACK 序号超出当前命令范围。')
       }
@@ -643,8 +632,6 @@ export class ExternalAgentBridgeService {
       return currentDevice
     }
     if (message.type === 'event') {
-      if (!isNonBlankString(message.eventId))
-        throw new AppError('VALIDATION', '扩展事件缺少 eventId。')
       if (currentDevice.processedEventIds.has(message.eventId)) {
         this.sendSocket(socket, {
           version: BridgeTransportProtocolVersion,
@@ -673,7 +660,7 @@ export class ExternalAgentBridgeService {
       this.emitDeviceStatus()
       return null
     }
-    throw new AppError('VALIDATION', `未知的 WebSocket 消息：${message.type}`)
+    throw new AppError('VALIDATION', '未知的 WebSocket 消息。')
   }
 
   private attachSocket(device: BridgeDeviceRuntime, socket: WebSocket): void {
@@ -1329,4 +1316,3 @@ export class ExternalAgentBridgeService {
     for (const listener of this.listeners) listener(event)
   }
 }
-

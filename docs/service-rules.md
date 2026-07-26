@@ -2,9 +2,8 @@
 
 > 本文件约束 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC 和共享协议边界。模块职责见 [modules/readme.md](./modules/readme.md)。
 >
-> 包位置提醒：Core、Agent 与 Kernel 四包位于 `../VelarOS-Kernel`；Workspace、Computer、System、
-> Office、CLI 位于 `../VelarOS-Capabilities`；Model 位于 `../VelarOS-Model`；Browser 位于
-> `../VelarOS-Browser`。Memory / Knowledge /
+> 包位置提醒：Core、Agent 与 Kernel 四包位于 `../VelarOS-Kernel`；Workspace、Browser、Computer、
+> System、Office、CLI 位于 `../VelarOS-Capabilities`；Model 位于 `../VelarOS-Model`。Memory / Knowledge /
 > Adapter 位于 `../VelarOS-Memory/packages/<pkg>`，本仓只保留 `packages/ipc` 与架构门。详见
 > [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
@@ -58,8 +57,8 @@
 | 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**`                                                                   |
 | 模型 provider/gateway/resolver                  | `../VelarOS-Model/packages/model-runtime/src/**`                                                  |
 | memory/knowledge domain/storage/tools           | `../VelarOS-Memory/packages/{memory,knowledge}/src/**`                                  |
-| browser runtime                                 | `packages/browser-runtime/src/**`                                                                 |
+| browser runtime                                 | `../VelarOS-Capabilities/packages/browser-runtime/src/**`                                         |
 | workspace/system/office/computer 工具            | `../VelarOS-Capabilities/packages/<pkg>/src/**`                                                   |
-| browser 工具与运行时                            | `../VelarOS-Browser/packages/<pkg>/src/**`                                                        |
+| browser 工具与运行时                            | `../VelarOS-Capabilities/packages/browser-<pkg>/src/**`                                           |
 | 文件、命令、数据库等 main 基础设施              | `apps/desktop/src/main/storage/**` 或 feature storage                                                          |
 | 页面、组件、hooks、渲染状态                     | `apps/desktop/src/renderer/src/**`                                                                             |

@@ -75,7 +75,6 @@ Desktop 是 VelarOS Kernel 的第一款验证产品和 reference product，也�
 - `list_processes`
 - `list_open_ports`
 - `global_search`
-- `workspace_roots`
 - `open_path`
 - `reveal_path`
 - `open_application`

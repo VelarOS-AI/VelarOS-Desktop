@@ -6,11 +6,10 @@
 
 重生批次后，代码分成两半：Electron 宿主壳 `apps/desktop/src/**`（批 0b 由旧 `src/` 平移而来）和可独立安装、host 无关的 `packages/**` 簇。九大装配件 + 32 个 generic 工具实体已吸收进 `@velaros-ai/agent-runtime`（agent loop、执行三件套、派发、tool-library），主进程 `apps/desktop/src/main/**` 降为宿主装配壳。
 
-> **包位置提醒**：Core、Agent 与 Kernel 七包位于 `../VelarOS-Kernel/packages/<pkg>`；Workspace
-> 位于 `../VelarOS-Workspace`；Computer、System、Office、CLI 位于
-> `../VelarOS-Capabilities/packages/<pkg>`；Model 位于
-> `../VelarOS-Model/packages/model-runtime`。Browser、UI、Memory、Workbench 分别位于对应的
-> sibling 仓。本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。
+> **包位置提醒**：Core、Agent 与 Kernel 七包位于 `../VelarOS-Kernel/packages/<pkg>`；Workspace、
+> Browser、Computer、System、Office、CLI 位于 `../VelarOS-Capabilities/packages/<pkg>`；Model
+> 位于 `../VelarOS-Model/packages/model-runtime`。UI、Memory、Workbench 分别位于对应的 sibling
+> 仓。本仓只保留 Desktop 宿主与 `packages/ipc`、`packages/arch-guard-velaros`。
 > 详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ```text
@@ -39,13 +38,14 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `packages/agent-runtime/`（kernel 仓）                             | `src/index.ts`                                                   | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool execution policy | Electron / main service                              |
 | `packages/kernel-protocol/`（kernel 仓）                           | `src/index.ts`                                                   | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                            | 实现、Electron、记忆表形状                           |
 | `packages/model-runtime/`（model 仓）                              | `src/index.ts`                                                   | 模型解析、provider adapter、请求路由与 embedding factory                                         | prompt / tool schema                                 |
-| `VelarOS-Workspace` 独立仓 / `@velaros-ai/workspace` | `src/index.ts`、`src/agent-runtime/index.ts` | Workspace 事务内核与 `/agent` 可选适配；单仓单包 | Electron / Desktop 状态 |
+| `packages/workspace`（capabilities 仓） / `@velaros-ai/workspace` | `src/index.ts`、`src/agent-runtime/index.ts` | Workspace 事务内核与 `/agent` 可选适配；保持独立包 | Electron / Desktop 状态 |
 | `packages/computer-*` / `packages/system-tools` / `packages/office-tools`（capabilities 仓） | `src/index.ts` | 可注入的设备、系统与 Office 能力 | Agent loop / 产品状态 |
 | `apps/desktop/src/main/tools/`                                     | `ToolCollections.ts`、`ToolRegistry.ts`                          | 工具注册、分类、AI SDK 转换、collection 装配壳                                                   | generic 工具实体（已入包）、长期业务状态             |
-| `packages/browser-tools`（browser 仓）                             | `src/Collection.ts`                                              | browser 工具集合                                                                                 | browser session 实现                                 |
-| `packages/browser-runtime` / `packages/browser-core`（browser 仓） | `src/ElectronBrowserRuntime.ts` / `src/CdpBrowserRuntime.ts`     | 内嵌 WebView / 外部 CDP browser session、脚本构建、artifact 管理（host 无关半壁在 browser-core） | LLM 工具 schema、renderer IPC 权限准入               |
+| `packages/browser-tools`（capabilities 仓）                        | `src/Collection.ts`                                              | browser 工具集合                                                                                 | browser session 实现                                 |
+| `packages/browser-runtime` / `packages/browser-core`（capabilities 仓） | `src/ElectronBrowserRuntime.ts` / `src/CdpBrowserRuntime.ts` | 内嵌 WebView / 外部 CDP browser session、脚本构建、artifact 管理（host 无关半壁在 browser-core） | LLM 工具 schema、renderer IPC 权限准入               |
 | `packages/memory` / `packages/knowledge` / `packages/memory-adapter-kernel`（memory 仓） | `src/index.ts` | 长期记忆、工作区知识与 kernel 接线三个独立产品域 | Electron IPC、Desktop main 深路径 |
 | `apps/desktop/src/main/workspace/`                                 | `Runtime.ts`、`domain/Service.ts`                                | workspace root、kernel、文件/git/命令域能力                                                      | agent prompt                                         |
+| `apps/desktop/src/main/workspace/crew/`                            | `WorkspaceCrewRuntime.ts`、`WorkspaceCrewContracts.ts`           | Desktop 的跨工作区会话、信封台账、presence 与调试投影；执行能力由 Capabilities 注入              | Workspace 文件/Git/命令实现、通用 Agent loop         |
 | `apps/desktop/src/main/system/`                                    | `Runtime.ts`、`domain/Service.ts`                                | 系统概览、项目发现、Git/Browser/System façade                                                    | 工具 schema                                          |
 | `apps/desktop/src/renderer/`                                       | `pages/ChatPage.tsx`、feature hooks                              | 产品 UI、stream 状态归并、工具结果展示                                                           | 直接读写 main/domain                                 |
 

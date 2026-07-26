@@ -1,7 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
-import { isArray, isNonBlankString, isNumber, isPresent, isString, Log, numberOrNull,toNullable, trimmedStringOrEmpty } from '@velaros-ai/core'
+import {
+  isArray,
+  isNonBlankString,
+  isNumber,
+  isPresent,
+  isString,
+  Log,
+  numberOrNull,
+  toNullable,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/core'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 import {
   writeJsonFileAtomically,
@@ -168,9 +178,10 @@ class ChatFolderRegistryStore {
 
   private normalizeSurfaceScope(value: unknown): ChatFolderRegistryEntry['surfaceScope'] {
     const record = asRecord(value)
-    if (!record || record.surface !== 'workbench') return null
-    const projectRoot = trimmedStringOrEmpty(record.projectRoot)
-    return projectRoot ? { surface: 'workbench', projectRoot } : null
+    if (!record) return null
+    const resourceId =
+      trimmedStringOrEmpty(record.resourceId) || trimmedStringOrEmpty(record.projectRoot)
+    return resourceId ? { surface: 'project', resourceId } : null
   }
 }
 

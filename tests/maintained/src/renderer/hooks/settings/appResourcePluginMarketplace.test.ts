@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { AppResourcePluginRecord } from '@velaros-ai/core/types'
+import type { AppResourcePluginRecord } from '@velaros/ipc'
 
 import { getMarketplacePluginRecords } from '../../../../../../apps/desktop/src/renderer/src/hooks/settings/appResourcePluginMarketplace.pure'
 

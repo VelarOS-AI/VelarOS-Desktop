@@ -1,11 +1,11 @@
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 
-import { isEmpty,isPresent, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import {
   shouldSkipProjectDiscoveryDirectory,
   WorkspaceHiddenDirectoryAllowlist,
-} from '@velaros-ai/core/constants/workspaceVisibility'
+} from '@velaros-ai/workspace'
 
 // 默认扫描深度和数量要保守，避免从 home 目录开始时遍历过多内容。
 const DEFAULT_MAX_DEPTH = 5
@@ -80,7 +80,8 @@ class ProjectDiscovery {
     const cacheKey = JSON.stringify({ roots, maxDepth, excludeNames })
     const cached = this.cache.get(cacheKey)
 
-    if (!options.refresh && cached && cached.expiresAt > Date.now()) return cached.candidates.slice(0, limit)
+    if (!options.refresh && cached && cached.expiresAt > Date.now())
+      return cached.candidates.slice(0, limit)
 
     const results: ProjectDiscoveryCandidate[] = []
     const seenPaths = new Set<string>()
@@ -197,7 +198,7 @@ class ProjectDiscovery {
       )
     )
     const values = stats
-      .map((entry) => (toNullable(entry?.mtimeMs)))
+      .map((entry) => toNullable(entry?.mtimeMs))
       .filter((value): value is number => isPresent(value) && Number.isFinite(value))
 
     return !isEmpty(values) ? Math.max(...values) : null

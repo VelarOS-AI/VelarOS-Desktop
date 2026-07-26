@@ -1,13 +1,13 @@
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/core/constants/workspaceVisibility'
 import { AppError } from '@velaros-ai/core/error'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { shouldSkipWorkspaceToolDirectory } from '@velaros-ai/workspace'
 import {
-  getRelativePathInsideRoot,
-  toPortableRelativePath,
-} from '@velaros-ai/core/utils/PathContainmentHelper'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+  getRelativePathInsideWorkspaceRoot as getRelativePathInsideRoot,
+  toPortableWorkspaceRelativePath as toPortableRelativePath,
+} from '@velaros-ai/workspace'
 
 import type { WorkspaceRootService } from './domain'
 

@@ -3,11 +3,6 @@ import { resolve } from 'node:path'
 
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  WorkbenchIndexedTextFile,
-  WorkbenchIndexProjectRequest,
-  WorkbenchIndexProjectResult,
-} from '@velaros-ai/core/types'
 
 import type {
   WorkspaceProjectContentSearchMatch,
@@ -20,6 +15,11 @@ import type {
 
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver } from './PathResolver'
+import type {
+  ProjectIndexedTextFile,
+  ProjectIndexRequest,
+  ProjectIndexResult,
+} from './ProjectIndexContracts'
 import { isLikelyTextFile } from './TextFile'
 
 const DEFAULT_SEARCH_LIMIT = 50
@@ -65,7 +65,7 @@ interface ProjectSearchCandidate {
   score: number
 }
 
-interface WorkbenchIndexCandidate {
+interface ProjectIndexCandidate {
   requestedPath: string
   relativePath: string
   realPath: string
@@ -74,9 +74,9 @@ interface WorkbenchIndexCandidate {
   isProfile: boolean
 }
 
-interface WorkbenchIndexCollectionState {
-  files: WorkbenchIndexedTextFile[]
-  candidates: WorkbenchIndexCandidate[]
+interface ProjectIndexCollectionState {
+  files: ProjectIndexedTextFile[]
+  candidates: ProjectIndexCandidate[]
   scannedFiles: number
   skippedFiles: number
   truncated: boolean
@@ -95,9 +95,7 @@ class SearchIndex {
     private readonly entryHelper: DirectoryEntries
   ) {}
 
-  public async indexProject(
-    request: WorkbenchIndexProjectRequest
-  ): Promise<WorkbenchIndexProjectResult> {
+  public async indexProject(request: ProjectIndexRequest): Promise<ProjectIndexResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const indexRoot = await this.pathResolver.resolveInsideProject(projectRoot, request.path ?? '.')
     const indexRootStats = await stat(indexRoot.realPath)
@@ -106,7 +104,7 @@ class SearchIndex {
       throw new AppError('VALIDATION', '工作台索引目标必须是目录。')
     }
 
-    const state: WorkbenchIndexCollectionState = {
+    const state: ProjectIndexCollectionState = {
       files: [],
       candidates: [],
       scannedFiles: 0,
@@ -565,7 +563,7 @@ class SearchIndex {
     maxFiles: number
     maxFileBytes: number
     maxCharsPerFile: number
-    state: WorkbenchIndexCollectionState
+    state: ProjectIndexCollectionState
   }): Promise<void> {
     const sorted = [...options.state.candidates].sort((left, right) => {
       if (left.isProfile !== right.isProfile) return left.isProfile ? -1 : 1
@@ -613,7 +611,7 @@ class SearchIndex {
     maxFiles: number
     maxFileBytes: number
     depth: number
-    state: WorkbenchIndexCollectionState
+    state: ProjectIndexCollectionState
   }): Promise<void> {
     if (options.state.candidates.length >= MAX_INDEX_CANDIDATES) {
       options.state.truncated = true
@@ -705,7 +703,7 @@ class SearchIndex {
     size: number
     modifiedAt: number
     maxCharsPerFile: number
-  }): Promise<Nullable<WorkbenchIndexedTextFile>> {
+  }): Promise<Nullable<ProjectIndexedTextFile>> {
     const buffer = await readFile(options.realPath).catch(() => null)
     if (!buffer || !isLikelyTextFile(buffer)) return null
 

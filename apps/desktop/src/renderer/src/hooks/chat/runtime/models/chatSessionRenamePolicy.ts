@@ -1,5 +1,4 @@
-import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros-ai/core/constants/workspaceSpaces'
-
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 
 export interface WorkspaceSessionRenameTarget {

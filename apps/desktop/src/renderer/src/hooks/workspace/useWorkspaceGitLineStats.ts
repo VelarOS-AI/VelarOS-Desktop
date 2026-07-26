@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemWorkspaceGitLineStatsSnapshot } from '@velaros-ai/core/types'
+
+import type { SystemWorkspaceGitLineStatsSnapshot } from '@velaros/ipc'
 
 import { useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'

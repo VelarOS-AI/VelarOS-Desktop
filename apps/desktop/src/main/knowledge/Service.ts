@@ -1,11 +1,11 @@
 import type {
   KnowledgeDiagnostics,
+  KnowledgeDomain,
   KnowledgeReindexOptions,
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/core/types'
-import type { KnowledgeDomain } from '@velaros-ai/knowledge'
+} from '@velaros-ai/knowledge'
 
 /**
  * 知识服务应用层。

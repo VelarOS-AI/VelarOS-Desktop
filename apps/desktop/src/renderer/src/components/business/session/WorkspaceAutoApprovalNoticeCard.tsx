@@ -1,14 +1,14 @@
 import { CheckIcon, GearIcon, XIcon } from '@phosphor-icons/react'
-import type { WorkspaceAutoApprovalNotice } from '@velaros-ai/core/types'
 import { InteractionSuggestionCard } from '@velaros-ai/ui'
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import type { ProductConversationWorkspaceAutoApprovalNotice } from '@shared/conversation/ProductConversation'
 import { ActionCardIconButton } from '@components/business/chat'
 import { useI18n } from '@/i18n'
 
 export interface WorkspaceAutoApprovalNoticeCardProps {
-  notice?: WorkspaceAutoApprovalNotice
+  notice?: ProductConversationWorkspaceAutoApprovalNotice
   formatPathForDisplay?: (path: string) => string
   /** 关闭回调（例如顶栏 dock 逐条关闭）；不传则不显示关闭按钮。 */
   onDismiss?: () => void

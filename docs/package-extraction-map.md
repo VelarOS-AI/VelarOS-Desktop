@@ -9,10 +9,8 @@
 | 所有者仓库 | 包 |
 | --- | --- |
 | VelarOS-Kernel | core、agent-protocol、agent-runtime、kernel-protocol、kernel-sdk、kernel-host、kernel-service |
-| VelarOS-Workspace | workspace（含 `/agent` 可选子路径） |
-| VelarOS-Capabilities | computer-runtime、computer-tools、system-tools、office-tools、cli |
+| VelarOS-Capabilities | workspace（含 `/agent` 可选子路径）、browser-runtime、browser-core、browser-tools、browser-composition、computer-runtime、computer-tools、system-tools、office-tools、cli |
 | VelarOS-Model | model-runtime |
-| VelarOS-Browser | browser-runtime、browser-core、browser-tools、browser-composition |
 | VelarOS-Memory | memory、knowledge、memory-adapter-kernel |
 | VelarOS-UI | ui、conversation-ui 及 UI 相关独立包 |
 | VelarOS-Workbench | Workbench 产品与其产品组合包 |
@@ -31,11 +29,11 @@ Desktop 中维护。
 ## 新代码归属
 
 - Core 契约、Agent loop/context/tool execution：VelarOS-Kernel。
-- 文件/项目事务、Workspace module 与可选 Agent 工具适配：VelarOS-Workspace 的单一
+- 文件/项目事务、Workspace module 与可选 Agent 工具适配：VelarOS-Capabilities 中独立发布的
   `@velaros-ai/workspace` 包；Agent 适配从 `/agent` 子路径导入。
-- Computer/System/Office/CLI：VelarOS-Capabilities。
+- Browser/Computer/System/Office/CLI：VelarOS-Capabilities 中各自独立发布的能力包。
 - Provider 与模型请求：VelarOS-Model。
-- 浏览器、记忆、UI、Workbench：各自所有者仓库。
+- 记忆、UI、Workbench：各自所有者仓库。
 - Electron 或产品交互装配：VelarOS-Desktop。
 
 跨界新增代码必须先定义端口或 module descriptor，再由产品装配；禁止通过复制源码、深路径 import

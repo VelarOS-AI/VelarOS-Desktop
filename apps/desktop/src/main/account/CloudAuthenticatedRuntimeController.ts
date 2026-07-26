@@ -1,4 +1,4 @@
-import type { VelarHookHttpEndpoint } from '@velaros-ai/core/types'
+import type { VelarHookHttpEndpoint } from '@velaros/ipc'
 
 import type { CloudSessionAccess } from './CloudSessionAccess'
 

@@ -3,10 +3,10 @@
 > 本目录记录当前真实模块边界。重生批次后代码分成 Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 平移而来)与 host 无关的 `packages/**` 簇;旧的 services/domain/infrastructure 目录模型早已收敛为按能力聚合的 `apps/desktop/src/main/*`。
 >
 > **包位置提醒**：下表与各模块文档里的 `packages/<pkg>/**` 表示所有者仓内路径。Core、Agent 和
-> Kernel 四包位于 `../VelarOS-Kernel/packages/<pkg>`；Workspace、Computer、System、Office、CLI
+> Kernel 四包位于 `../VelarOS-Kernel/packages/<pkg>`；Workspace、Browser、Computer、System、Office、CLI
 > 位于 `../VelarOS-Capabilities/packages/<pkg>`；Model 位于 `../VelarOS-Model/packages/model-runtime`。
 > browser 簇（browser-runtime / browser-core / browser-tools /
-> browser-composition）位于 `../VelarOS-Browser/packages/<pkg>`；Memory / Knowledge / Adapter 位于
+> browser-composition）也由 Capabilities 仓按独立包发布；Memory / Knowledge / Adapter 位于
 > `../VelarOS-Memory/packages/<pkg>`。下文路径按这些包内部原有相对结构书写，本仓 `packages/` 下已不含其
 > 源码；Workbench 也已迁至 sibling 仓 `../VelarOS-Workbench`。本仓只保留 `packages/ipc` 与
 > `packages/arch-guard-velaros`。详见
@@ -31,7 +31,7 @@
 | 模块               | 代码范围                                                                                                                                                                   | 文档                                                     |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Execution          | `apps/desktop/src/main/execution/**`、`packages/agent-runtime/src/{kernel/execution,execution}/**`                                                                         | [domain-execution.md](./domain-execution.md)             |
-| Workspace          | `apps/desktop/src/main/workspace/domain/**`、`apps/desktop/src/main/workspace/storage/**`、`../VelarOS-Workspace/src/**` | [domain-workspace.md](./domain-workspace.md)             |
+| Workspace          | `apps/desktop/src/main/workspace/domain/**`、`apps/desktop/src/main/workspace/storage/**`、`../VelarOS-Capabilities/packages/workspace/src/**` | [domain-workspace.md](./domain-workspace.md)             |
 | Memory / Knowledge | `apps/desktop/src/main/{memory,knowledge}/**`、`../VelarOS-Memory/packages/{memory,knowledge,memory-adapter-kernel}/src/**`                                            | [domain-memory.md](./domain-memory.md)                   |
 | System             | `apps/desktop/src/main/system/**`、`packages/system-tools/src/**`                                                                                                          | [domain-system.md](./domain-system.md)                   |
 | Browser runtime    | `packages/browser-runtime/src/**`、`packages/browser-core/src/**`、`packages/browser-tools/src/**`、`packages/browser-composition/src/**`                                  | [infrastructure-browser.md](./infrastructure-browser.md) |

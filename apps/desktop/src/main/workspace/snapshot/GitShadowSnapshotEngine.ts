@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
-import { isEmpty, isObject, Log,truncate } from '@velaros-ai/core'
+import { isEmpty, isObject, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceCheckpointFileDiff } from '@velaros-ai/core/types'
 import { execa } from 'execa'
+
+import type { WorkspaceCheckpointFileDiff } from '@velaros/ipc'
 
 import { ensureStorageDirectory } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
@@ -53,7 +54,11 @@ interface GitSnapshotDiffInput {
 }
 
 /** 低层 git 执行器签名（可注入，便于测试与按平台解析 PATH）。 */
-type GitRunner = (root: string, args: string[], extraEnv?: Record<string, string>) => Promise<string>
+type GitRunner = (
+  root: string,
+  args: string[],
+  extraEnv?: Record<string, string>
+) => Promise<string>
 
 /**
  * 生产默认 git 执行器：通过登录 shell 环境解析 PATH（macOS GUI 进程 PATH 极简），
@@ -219,23 +224,20 @@ class GitShadowSnapshotEngine {
         const [adds, dels, filePath] = line.split('\t')
         if (!filePath) return []
         const binary = adds === '-' && dels === '-'
-        return [{
-          additions: binary ? 0 : parseNonNegativeInteger(adds ?? '0'),
-          binary,
-          deletions: binary ? 0 : parseNonNegativeInteger(dels ?? '0'),
-          path: filePath,
-          status: statusByPath.get(filePath) ?? 'modified',
-        }]
+        return [
+          {
+            additions: binary ? 0 : parseNonNegativeInteger(adds ?? '0'),
+            binary,
+            deletions: binary ? 0 : parseNonNegativeInteger(dels ?? '0'),
+            path: filePath,
+            status: statusByPath.get(filePath) ?? 'modified',
+          },
+        ]
       })
 
     const changes: WorkspaceCheckpointFileDiff[] = []
     for (const row of rows) {
-      const patch = row.binary
-        ? ''
-        : await this.runGit(input.root, [
-            ...baseArgs,
-            row.path,
-          ])
+      const patch = row.binary ? '' : await this.runGit(input.root, [...baseArgs, row.path])
       changes.push({
         root: input.root,
         path: row.path,

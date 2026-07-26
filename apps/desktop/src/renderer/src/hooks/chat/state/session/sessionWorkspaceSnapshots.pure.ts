@@ -1,10 +1,8 @@
 import { isPresent } from '@velaros-ai/core'
-import type { WorkspaceCheckpointSnapshot } from '@velaros-ai/core/types'
 
-import type {
-  ChatSession,
-  ConversationBranchState,
-} from '../../runtime/models/chatTypes'
+import type { WorkspaceCheckpointSnapshot } from '@velaros/ipc'
+
+import type { ChatSession, ConversationBranchState } from '../../runtime/models/chatTypes'
 
 export interface EvictedWorkspaceSnapshot {
   checkpointId: string

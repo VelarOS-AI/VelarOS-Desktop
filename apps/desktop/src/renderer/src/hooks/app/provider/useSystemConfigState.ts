@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { registerProviderScriptManifests } from '@velaros-ai/core/constants/chat'
-import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
 import type { Result } from '@velaros-ai/core/result'
 import { Result as ResultFactory } from '@velaros-ai/core/result'
-import type { SystemConfig } from '@velaros-ai/core/types'
 
+import type { SystemConfig } from '@velaros/ipc'
+
+import { DefaultSystemConfig } from '@shared/constants/config'
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
@@ -62,11 +62,6 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
           if (!isHydrateGenerationActive(generation)) return
 
           if (result.ok) {
-            registerProviderScriptManifests(
-              result.data.providerRuntimeConfigs.flatMap((config) =>
-                config.providerScript ? [config.providerScript] : []
-              )
-            )
             runtimeConfigRef.current = result.data
             setRuntimeConfig(result.data)
           }

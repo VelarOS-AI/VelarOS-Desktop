@@ -9,20 +9,21 @@ import {
   splitInlineReasoningTagDelta,
 } from '@velaros-ai/agent-runtime'
 import { Log } from '@velaros-ai/core'
-import { UtilityCallRequestPolicy } from '@velaros-ai/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
-import type { AppLocale, ChatProviderId, ExecutionRecord } from '@velaros-ai/core/types'
+import type { AppLocale, ExecutionRecord } from '@velaros-ai/core/types'
 import { ChatRuntimeEvents } from '@velaros-ai/core/types'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import {
   type AgentModelResolver,
   applyModelRequestPolicy,
+  type ChatProviderId,
   ModelRequestService,
 } from '@velaros-ai/model-runtime'
 import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'
+import { DesktopUtilityCallRequestPolicy } from '../model/DesktopModelRequestPolicies'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 
 import { buildPureChatSystemPrompt } from './pureChatSystemPrompt'
@@ -78,7 +79,9 @@ class PureChatExecutionService {
   public async run(params: RunPureChatExecutionParams): Promise<ExecutionRecord> {
     return this.executionService.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
-      sourceWorkspaceContextId: params.sourceWorkspaceContextId,
+      sourceScopeMetadata: params.sourceWorkspaceContextId
+        ? { resourceId: params.sourceWorkspaceContextId }
+        : undefined,
       messages: params.messages,
       events: params.events,
       run: async ({ abortController, events }) => {
@@ -100,13 +103,13 @@ class PureChatExecutionService {
               systemConfig.thinkingDepth,
               'pureChat.thinkingDepth'
             ),
-            runProfile: 'compact',
           },
           systemConfig
         )
         const pureChatModelRequestOptions = {
           ...(runtime.modelRequestOptions ?? {}),
-          requestPolicy: runtime.modelRequestOptions?.requestPolicy ?? UtilityCallRequestPolicy,
+          requestPolicy:
+            runtime.modelRequestOptions?.requestPolicy ?? DesktopUtilityCallRequestPolicy,
         }
         events.emitRuntime(ChatRuntimeEvents.phase('building-prompt'))
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)

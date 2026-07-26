@@ -21,12 +21,13 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
-// 注：kernel/browser/ui/memory 簇的包（agent-runtime、core、model-runtime、workspace、system-tools、
+// 注：Kernel/Capabilities/UI/Memory/Model 簇的包（agent-runtime、core、model-runtime、workspace、system-tools、
 // office-tools、computer-tools、computer-runtime、cli、kernel-protocol、browser-runtime、
 // browser-core、browser-tools、browser-composition、ui、conversation-ui、memory、knowledge、
 // memory-adapter-kernel）已随拆仓单源硬切迁出至 sibling 仓
-// VelarOS-Kernel / VelarOS-Browser / VelarOS-UI / VelarOS-Memory（package.json 的 file: 依赖 + overrides
-// 可查实际映射）。本仓 packages/ 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
+// VelarOS-Kernel / VelarOS-Capabilities / VelarOS-UI / VelarOS-Memory / VelarOS-Model。Desktop 默认
+// 只消费私有 registry 的正式版本；`link:local` 仅是显式源码联调入口。本仓 packages/ 目录下已不存在
+// 这些包的 package.json，collectPackageJsonFiles()
 // 不会再枚举到它们，故此处不再登记对应角色说明——登记了也是死条目。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',

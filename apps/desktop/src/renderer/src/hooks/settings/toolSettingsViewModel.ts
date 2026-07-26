@@ -5,13 +5,17 @@ import {
   getToolDisplayName,
   getToolPermissionDisplayName,
 } from '@velaros-ai/conversation-ui'
-import { isEmpty,optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
-import { ToolCategoryDefinitions } from '@velaros-ai/core/constants/toolCategories'
-import { WorkspaceBundleMemberIds } from '@velaros-ai/core/constants/toolSpacePolicy'
+import { isEmpty, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type { AppLocale, ToolOverview } from '@velaros-ai/core/types'
 
+import { DesktopWorkspaceToolCategoryPresentation } from '@shared/capabilities/DesktopToolCategoryOverrides'
+import { WorkspaceBundleMemberIds } from '@shared/capabilities/DesktopToolSpacePolicy'
 import type { ToolCatalogCategory } from '@components/business/tool'
 import type { MessageKey, TranslateParams } from '@/i18n'
+import {
+  projectToolCategoriesForConversationUi,
+  projectToolPermissionsForConversationUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 type ToolOverviewCategory = ToolOverview['categories'][number]
 type ToolOverviewItem = ToolOverviewCategory['tools'][number]
@@ -37,7 +41,12 @@ function formatPermissionMeta(
   return optionalWhen(
     permissions.length,
     `${t('tools.permissionLabel')}：${permissions
-      .map((permission) => getToolPermissionDisplayName(permission, locale))
+      .map((permission) => {
+        const projectedPermission = projectToolPermissionsForConversationUi([permission])[0]
+        return projectedPermission
+          ? getToolPermissionDisplayName(projectedPermission, locale)
+          : permission
+      })
       .join(' · ')}`
   )
 }
@@ -110,6 +119,7 @@ function buildCatalogCategory(
     | 'setToolEnabled'
   >
 ): ToolCatalogCategory {
+  const categoryId = projectToolCategoriesForConversationUi([entry.category.id])[0]
   const tools = entry.tools
     .filter((tool) => !args.hiddenToolNames?.has(tool.name))
     .map((tool) => buildToolCatalogItem(tool, args))
@@ -117,10 +127,13 @@ function buildCatalogCategory(
 
   return {
     id: entry.category.id,
-    title: getToolCategoryLabel(entry.category.id, args.locale, entry.category.label),
+    title: categoryId
+      ? getToolCategoryLabel(categoryId, args.locale, entry.category.label)
+      : entry.category.label || entry.category.id,
     description:
-      getToolCategoryDescription(entry.category.id, args.locale, entry.category.description) ||
-      undefined,
+      (categoryId
+        ? getToolCategoryDescription(categoryId, args.locale, entry.category.description)
+        : entry.category.description) || undefined,
     meta: formatCategoryCount(enabledCount, tools.length, args.t),
     tools,
   }
@@ -158,7 +171,7 @@ function buildWorkspaceCatalogCategory(
 
   const tools = groups.flatMap((group) => group.tools)
   const enabledCount = tools.filter((tool) => tool.enabled && !tool.overridden).length
-  const category = ToolCategoryDefinitions.workspace
+  const category = DesktopWorkspaceToolCategoryPresentation
 
   return {
     id: category.id,

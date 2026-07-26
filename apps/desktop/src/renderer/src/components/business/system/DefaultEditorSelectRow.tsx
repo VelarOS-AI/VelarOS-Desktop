@@ -1,5 +1,5 @@
 import { memo, type ReactElement } from 'react'
-import type { SystemDefaultEditorId } from '@velaros-ai/core/types'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 

@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel } from '@velaros-ai/core/types'
+import type { DesktopUpdateChannel } from '@velaros/ipc'
 
 type SidebarEditionChannel = DesktopUpdateChannel | 'beta' | 'test'
 

@@ -1,4 +1,4 @@
-import type { ChatWorkspaceCrewDebugScope } from '@velaros-ai/core/types'
+import type { ChatWorkspaceCrewDebugScope } from '@velaros/ipc'
 
 // member=session：crew debug 选择按 sessionId 分区（一个会话即一个工作区）。
 interface WorkspaceCrewDebugScopeSelection {
@@ -31,10 +31,7 @@ function selectWorkspaceCrewDebugScopeForSession(
   scope: ChatWorkspaceCrewDebugScope
 ): void {
   const nextScope = scope ?? DefaultWorkspaceCrewDebugScope
-  SelectedWorkspaceCrewDebugScopes.set(
-    createWorkspaceCrewDebugSelectionKey(sessionId),
-    nextScope
-  )
+  SelectedWorkspaceCrewDebugScopes.set(createWorkspaceCrewDebugSelectionKey(sessionId), nextScope)
   const selection = { sessionId, scope: nextScope }
   for (const listener of [...WorkspaceCrewDebugScopeSelectionListeners]) listener(selection)
 }

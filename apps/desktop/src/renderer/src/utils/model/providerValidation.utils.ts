@@ -1,11 +1,11 @@
 import { isBlank, isObject, Log, toNullable } from '@velaros-ai/core'
-import { getModelProviderManifest } from '@velaros-ai/core/constants/chat'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   ChatProviderId,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/model-runtime'
 
+import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 export type CachedProviderValidation = {
@@ -40,16 +40,18 @@ export async function validateProviderRuntimeConfig(
   runtimeConfig: AgentProviderRuntimeConfig,
   messages: ProviderRuntimeValidationMessages = {}
 ): Promise<{ ok: boolean; message: Nullable<string> }> {
-  if (getModelProviderManifest(runtimeConfig.provider).validationKind === 'custom-adapter-source') {
+  const preset = getDesktopModelProviderPreset(runtimeConfig.provider, [runtimeConfig])
+  if (preset.validationKind === 'custom-adapter-source') {
     const hasAdapterSource = !isBlank(runtimeConfig.adapter?.source ?? '')
-    if (!hasAdapterSource) return {
+    if (!hasAdapterSource)
+      return {
         ok: false,
         message: messages.customAdapterMissing ?? 'Upload the Custom Adapter JS file first.',
       }
   }
 
-  const preset = getModelProviderManifest(runtimeConfig.provider)
-  if (!runtimeConfig.enabled || (isBlank(runtimeConfig.apiKey) && !preset.apiKeyOptional)) return { ok: false, message: null }
+  if (!runtimeConfig.enabled || (isBlank(runtimeConfig.apiKey) && !preset.apiKeyOptional))
+    return { ok: false, message: null }
 
   const { rendererIpc } = await import('@/ipc')
   const result = await rendererIpc.settings.validateProviderRuntime({
@@ -60,7 +62,8 @@ export async function validateProviderRuntimeConfig(
     adapter: runtimeConfig.adapter,
   })
 
-  if (!result.ok) return {
+  if (!result.ok)
+    return {
       ok: false,
       message: result.error.message,
     }

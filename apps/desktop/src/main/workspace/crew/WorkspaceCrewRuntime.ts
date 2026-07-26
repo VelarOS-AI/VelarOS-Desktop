@@ -1,27 +1,32 @@
-import {
-  type AgentRunRecord,
-  createWorkspaceEnvelopeResult,
-  type CrewDebugSnapshot,
-  isTerminalWorkspaceEnvelopeStatus,
-  type WorkspaceCrewDebugEvent,
-  type WorkspaceCrewDebugScope,
-  type WorkspaceCrewPresenceSnapshot,
-  type WorkspaceEnvelope,
-  WorkspaceEnvelopeLedger,
-  type WorkspaceEnvelopeResult,
-  WorkspaceEnvelopeStatus,
-  type WorkspaceInstance,
-  WorkspaceInstanceRegistry,
-  WorkspaceInstanceStatus,
-  WorkspaceRunStatus,
-} from '@velaros-ai/agent-runtime'
 import { toNullable } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
 import { AppError } from '@velaros-ai/core/error'
-import { getSpaceDescriptor } from '@velaros-ai/core/spaces/spaceDescriptors'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
+import type {
+  AgentRunRecord,
+  CrewDebugSnapshot,
+  WorkspaceCrewDebugEvent,
+  WorkspaceCrewDebugScope,
+  WorkspaceCrewPresenceSnapshot,
+  WorkspaceEnvelope,
+  WorkspaceEnvelopeResult,
+  WorkspaceInstance,
+} from './WorkspaceCrewContracts'
+import {
+  isTerminalWorkspaceEnvelopeStatus,
+  WorkspaceEnvelopeStatus,
+  WorkspaceInstanceStatus,
+  WorkspaceRunStatus,
+} from './WorkspaceCrewContracts'
+import {
+  createWorkspaceEnvelopeResult,
+  WorkspaceEnvelopeLedger,
+} from './WorkspaceCrewEnvelopeLedger'
 import type { WorkspaceCrewExecutionBridge } from './WorkspaceCrewExecutionBridge'
+import { WorkspaceInstanceRegistry } from './WorkspaceCrewInstanceRegistry'
 import type {
   WorkspaceCrewDelegateRequest,
   WorkspaceCrewEnvelopeRequest,
@@ -119,11 +124,13 @@ class WorkspaceCrewRuntime {
   constructor(options: WorkspaceCrewRuntimeOptions = {}) {
     this.now = options.now ?? Date.now
     this.registry = options.registry ?? new WorkspaceInstanceRegistry({ now: this.now })
-    this.ledger = options.ledger ?? new WorkspaceEnvelopeLedger({
-      registry: this.registry,
-      now: this.now,
-      onDebugEvent: options.onDebugEvent,
-    })
+    this.ledger =
+      options.ledger ??
+      new WorkspaceEnvelopeLedger({
+        registry: this.registry,
+        now: this.now,
+        onDebugEvent: options.onDebugEvent,
+      })
     this.workspaceRootService = toNullable(options.workspaceRootService)
     this.executionBridge = toNullable(options.executionBridge)
     this.createEnvelopeId = options.createEnvelopeId ?? (() => this.createStableId('crew-env'))
@@ -199,8 +206,7 @@ class WorkspaceCrewRuntime {
     if (this.hasInstance(input.instanceId)) return
 
     const laneSourceSessionId =
-      input.laneSourceSessionId ??
-      `${input.parentCrewSessionId}:workspace-lane:${input.instanceId}`
+      input.laneSourceSessionId ?? `${input.parentCrewSessionId}:workspace-lane:${input.instanceId}`
     const workspaceRoot = input.workspaceRoot?.trim() ? input.workspaceRoot : null
 
     if (getSpaceDescriptor(input.spaceKind).binding === 'site') {
@@ -231,7 +237,10 @@ class WorkspaceCrewRuntime {
     this.scheduleIdleSuspendForInstance(input.instanceId)
   }
 
-  public createToolContext(instanceId: string, principal: boolean): {
+  public createToolContext(
+    instanceId: string,
+    principal: boolean
+  ): {
     isPrincipal: () => boolean
     listInstances: () => ReturnType<WorkspaceInstanceRegistry['listInstancesByCrew']>
     delegate: (input: WorkspaceCrewDelegateRequest) => Promise<WorkspaceEnvelopeResult>
@@ -266,10 +275,7 @@ class WorkspaceCrewRuntime {
   ): WorkspaceEnvelopeResult {
     const inFlight = this.inFlightDelegates.get(envelopeId)
     if (inFlight) this.abortInFlightDelegate(inFlight, reason)
-    return this.settleEnvelope(
-      envelopeId,
-      this.createCancelledResult(envelopeId, reason)
-    )
+    return this.settleEnvelope(envelopeId, this.createCancelledResult(envelopeId, reason))
   }
 
   public cancelInstance(
@@ -307,7 +313,8 @@ class WorkspaceCrewRuntime {
         status: WorkspaceEnvelopeStatus.Rejected,
         summary: 'Workspace envelope is not retryable.',
         code: 'workspace-envelope-not-retryable',
-        message: 'Only failed, timed out, rejected, or cancelled workspace envelopes can be retried.',
+        message:
+          'Only failed, timed out, rejected, or cancelled workspace envelopes can be retried.',
       })
 
     const retryEnvelope = this.createRetryEnvelope(originalEnvelope)
@@ -344,7 +351,8 @@ class WorkspaceCrewRuntime {
       activeInFlightInstanceIds.add(inFlight.toInstanceId)
     }
 
-    if (activeInFlightInstanceIds.size === 0) return this.registry.reconcileOrphanLanes(parentCrewSessionId)
+    if (activeInFlightInstanceIds.size === 0)
+      return this.registry.reconcileOrphanLanes(parentCrewSessionId)
 
     const reconciled: AgentRunRecord[] = []
     for (const instance of this.registry.listInstancesByCrew(parentCrewSessionId)) {
@@ -352,7 +360,8 @@ class WorkspaceCrewRuntime {
       if (
         instance.status !== WorkspaceInstanceStatus.Running &&
         instance.status !== WorkspaceInstanceStatus.Blocked
-      ) continue
+      )
+        continue
 
       this.registry.setInstanceStatus(instance.instanceId, WorkspaceInstanceStatus.Suspended, {
         runStatus: WorkspaceRunStatus.Interrupted,
@@ -394,10 +403,7 @@ class WorkspaceCrewRuntime {
     if (submitted.kind === 'duplicate') {
       const existingWaiter = this.waitersByEnvelopeId.get(submitted.existingEnvelopeId)
       if (envelope.verb !== 'notify' && existingWaiter) {
-        this.ledger.blockRequesterOnEnvelope(
-          envelope.fromInstanceId,
-          submitted.existingEnvelopeId
-        )
+        this.ledger.blockRequesterOnEnvelope(envelope.fromInstanceId, submitted.existingEnvelopeId)
         try {
           return await existingWaiter.promise
         } finally {
@@ -409,7 +415,8 @@ class WorkspaceCrewRuntime {
     }
 
     const executionBridge = this.executionBridge
-    if (!executionBridge) return this.settleEnvelope(
+    if (!executionBridge)
+      return this.settleEnvelope(
         envelope.envelopeId,
         this.createExecutionBridgeUnavailableResult(envelope)
       )
@@ -616,7 +623,8 @@ class WorkspaceCrewRuntime {
 
   private createCancelledResult(envelopeId: string, reason: string): WorkspaceEnvelopeResult {
     const envelope = this.ledger.getEnvelope(envelopeId)
-    if (envelope) return createWorkspaceEnvelopeResult({
+    if (envelope)
+      return createWorkspaceEnvelopeResult({
         envelope,
         status: WorkspaceEnvelopeStatus.Cancelled,
         summary: reason,
@@ -702,7 +710,9 @@ class WorkspaceCrewRuntime {
     cancel()
   }
 
-  private createExecutionBridgeUnavailableResult(envelope: WorkspaceEnvelope): WorkspaceEnvelopeResult {
+  private createExecutionBridgeUnavailableResult(
+    envelope: WorkspaceEnvelope
+  ): WorkspaceEnvelopeResult {
     return createWorkspaceEnvelopeResult({
       envelope,
       status: WorkspaceEnvelopeStatus.Failed,

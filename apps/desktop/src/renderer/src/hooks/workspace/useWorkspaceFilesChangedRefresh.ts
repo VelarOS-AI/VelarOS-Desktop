@@ -1,5 +1,6 @@
 import { type MutableRefObject, useEffect } from 'react'
-import type { SystemWorkspaceFilesChangedEvent } from '@velaros-ai/core/types'
+
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'

@@ -1,11 +1,9 @@
 import { isEmpty } from '@velaros-ai/core'
-import { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type {
-  TurnContextAnchor,
-  TurnContextDeltaSource,
-  WorkspaceRootEntry,
-} from '@velaros-ai/core/types'
+import type { TurnContextAnchor, TurnContextDeltaSource } from '@velaros-ai/core/types'
 import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
+
+import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 interface ProjectRootsSourceDeps {
   /** 会话是否有活跃项目根(project 空间信号)。 */
@@ -19,14 +17,14 @@ const MaxInlineRootAnchors = 5
 /**
  * 项目工作区 roots anchors-only source。
  *
- * 实证(288 会话审计):48% 会话开局用 1-2 个 roundtrip 调 workspace_roots/get_project_info
+ * 实证(288 会话审计):48% 会话开局用 1-2 个 roundtrip 查询工作区根/get_project_info
  * 查纯静态信息。把活跃根+注册根直接作为 anchors 随首条消息注入 <environment-context>,
  * 模型开局即知"我在哪个项目、还有哪些根",探测仪式整段省掉。
  */
 export function createProjectRootsSource(deps: ProjectRootsSourceDeps): TurnContextDeltaSource {
   return {
     id: 'workspace.project-roots',
-    spaces: [WorkspaceSpaceKind.Project],
+    scopes: [WorkspaceSpaceKind.Project],
     peekCached: (input) => ({
       generation: TurnContextProcessGeneration,
       headSeq: 1,
@@ -51,7 +49,7 @@ function buildAnchors(deps: ProjectRootsSourceDeps, sessionId: string): TurnCont
     anchors.push({
       sourceId: 'workspace.project-roots',
       key: 'active-root',
-      text: `当前活跃项目根：${active.path}${active.exists ? '' : '（目录当前不存在）'}。已确认，无需再调用 workspace_roots 查询。`,
+      text: `当前活跃项目根：${active.path}${active.exists ? '' : '（目录当前不存在）'}。已确认，无需再次查询工作区根。`,
     })
   }
 

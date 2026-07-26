@@ -1,16 +1,5 @@
-import type {
-  BundledSkillCatalogEntry,
-  SkillFileRecord,
-  SkillFileStore,
-  SkillMarketClient,
-} from '@velaros-ai/agent-runtime'
-import {
-  formatSkillDisplayMarkdown,
-  getBundledSkillSystemKind,
-  isOptionalEnhancementBundledSkill,
-  isSystemBoundBundledSkill,
-  parseFrontmatter,
-} from '@velaros-ai/agent-runtime'
+import type { SkillFileRecord, SkillFileStore, SkillMarketClient } from '@velaros-ai/agent-runtime'
+import { formatSkillDisplayMarkdown } from '@velaros-ai/agent-runtime'
 import { isFalse, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SkillListRequest, SkillSummary } from '@velaros-ai/core/types'
@@ -20,9 +9,6 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'
-
-
-type BundledSkillCatalogSource = () => readonly BundledSkillCatalogEntry[]
 
 function toSummary(record: SkillFileRecord): SkillSummary {
   return {
@@ -37,29 +23,6 @@ function toSummary(record: SkillFileRecord): SkillSummary {
     toggleable: true,
     deletable: true,
     revealable: true,
-  }
-}
-
-function toBundledSummary(
-  entry: BundledSkillCatalogEntry,
-  persistedEnabled: boolean
-): SkillSummary {
-  const { data } = parseFrontmatter(entry.content)
-  const optionalEnhancement = isOptionalEnhancementBundledSkill(entry)
-  return {
-    id: entry.id,
-    name: data.name?.trim() || entry.id,
-    description: data.description?.trim() ?? '',
-    version: data.version?.trim() || entry.version,
-    updatedAt: 0,
-    sourceKind: 'builtin',
-    systemKind: getBundledSkillSystemKind(entry),
-    userVisible: optionalEnhancement,
-    enabled: optionalEnhancement ? persistedEnabled : true,
-    toggleable: optionalEnhancement,
-    deletable: false,
-    revealable: false,
-    workspaceSpaces: entry.workspaceSpaces ? [...entry.workspaceSpaces] : [],
   }
 }
 
@@ -79,8 +42,7 @@ function shouldIncludeSkillSummary(
 class SkillIpc extends IpcEndpoint {
   constructor(
     private readonly store: SkillFileStore,
-    private readonly market: SkillMarketClient,
-    private readonly bundledSkills: BundledSkillCatalogSource = () => []
+    private readonly market: SkillMarketClient
   ) {
     super()
   }
@@ -100,19 +62,12 @@ class SkillIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Skill_Delete, (_event, request): SkillSummary[] => {
       const id = this.requireId(request)
-      if (this.getBundledSkill(id)) {
-        throw new AppError('VALIDATION', 'builtin-skill-readonly')
-      }
       this.store.remove(id)
       return this.listSummaries()
     })
 
     this.handleResult(IpcChannel.Skill_SetEnabled, (_event, request): SkillSummary[] => {
       const id = this.requireId(request)
-      const bundled = this.getBundledSkill(id)
-      if (bundled && isSystemBoundBundledSkill(bundled)) {
-        throw new AppError('VALIDATION', 'builtin-skill-readonly')
-      }
       this.store.setSkillEnabled(id, request.enabled)
       return this.listSummaries({ includeDisabled: true })
     })
@@ -144,9 +99,6 @@ class SkillIpc extends IpcEndpoint {
 
     this.handleResult(IpcChannel.Skill_RevealInFolder, (_event, request): void => {
       const id = this.requireId(request)
-      if (this.getBundledSkill(id)) {
-        throw new AppError('VALIDATION', 'builtin-skill-readonly')
-      }
       const record = this.store.get(id)
       if (!record) {
         throw new AppError('VALIDATION', 'skill-not-found')
@@ -171,28 +123,13 @@ class SkillIpc extends IpcEndpoint {
   }
 
   private listSummaries(request?: LooseOptional<SkillListRequest>): SkillSummary[] {
-    return [
-      ...this.getBundledSkills().map((entry) =>
-        toBundledSummary(entry, this.store.isSkillEnabled(entry.id))
-      ),
-      ...this.store
-        .list()
-        .filter((record) => !this.getBundledSkill(record.id))
-        .map(toSummary),
-    ].filter((summary) => shouldIncludeSkillSummary(summary, request))
-  }
-
-  private getBundledSkills(): readonly BundledSkillCatalogEntry[] {
-    return this.bundledSkills()
-  }
-
-  private getBundledSkill(id: string): Nullable<BundledSkillCatalogEntry> {
-    return toNullable(this.getBundledSkills().find((skill) => skill.id === id))
+    return this.store
+      .list()
+      .map(toSummary)
+      .filter((summary) => shouldIncludeSkillSummary(summary, request))
   }
 
   private readRaw(id: string): string {
-    const bundled = this.getBundledSkill(id)
-    if (bundled) return bundled.content
     return this.store.readRaw(id)
   }
 

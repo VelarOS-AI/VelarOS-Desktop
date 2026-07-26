@@ -3,9 +3,8 @@ import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { promisify } from 'node:util'
 
 import { isPresent,Log, toNullable } from '@velaros-ai/core'
-import type { SystemMetricLevel, SystemMetricsSnapshot } from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
-import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros-ai/core/utils/SystemProcessParsers'
+import { type SystemMetricLevel, type SystemMetricsSnapshot,systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros-ai/system-tools'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

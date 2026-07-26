@@ -1,15 +1,16 @@
-import { isObject,toNullable } from '@velaros-ai/core'
-import type {
-  SystemEnvironmentCommandAvailability,
-  SystemToolInstallSuggestion,
-  SystemToolPromptHint,
-} from '@velaros-ai/core/types'
-import { tokenizeShellCommand } from '@velaros-ai/core/utils/CommandParsingHelper'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { isObject, toNullable } from '@velaros-ai/core'
+import {
+  type SystemEnvironmentCommandAvailability,
+  systemPlatformCompatibility as platformCompatibility,
+  type SystemToolInstallSuggestion,
+  type SystemToolPromptHint,
+} from '@velaros-ai/system-tools'
 import ElectronStoreImport from 'electron-store'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { Singleton } from '../../../storage/core/Singleton'
+
+import { tokenizeShellCommand } from './ShellCommandTokenizer'
 
 /** 一个系统工具的定义和安装提示。 */
 interface SystemToolDefinition {
@@ -161,7 +162,8 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     label: 'Pipe Viewer (pv)',
     commands: ['pv'],
     packageName: 'pv',
-    prompt: '需要观察长时间管道或文件流进度时可以使用 pv；只在任务确实需要流量/进度反馈时建议安装。',
+    prompt:
+      '需要观察长时间管道或文件流进度时可以使用 pv；只在任务确实需要流量/进度反馈时建议安装。',
     installCommands: {
       darwin: 'brew install pv',
       linux: createLinuxInstallCommand({
@@ -311,7 +313,9 @@ class ToolEnvironment extends Singleton {
    *
    * 可用工具会记录为 available；缺失工具会记录 missing，便于之后生成安装建议。
    */
-  public getPromptHints(availability: SystemEnvironmentCommandAvailability[]): SystemToolPromptHint[] {
+  public getPromptHints(
+    availability: SystemEnvironmentCommandAvailability[]
+  ): SystemToolPromptHint[] {
     const byName = new Map(availability.map((entry) => [entry.name, entry]))
     const hints: SystemToolPromptHint[] = []
 
@@ -409,8 +413,8 @@ class ToolEnvironment extends Singleton {
       command,
       path: available ? path : null,
       lastCheckedAt: now,
-      lastMissingAt: available ? ((toNullable(existing?.lastMissingAt))) : now,
-      lastInstalledAt: (toNullable(existing?.lastInstalledAt)),
+      lastMissingAt: available ? toNullable(existing?.lastMissingAt) : now,
+      lastInstalledAt: toNullable(existing?.lastInstalledAt),
       updatedAt: now,
     })
   }
@@ -425,7 +429,7 @@ class ToolEnvironment extends Singleton {
       command,
       path,
       lastCheckedAt: now,
-      lastMissingAt: (toNullable(existing?.lastMissingAt)),
+      lastMissingAt: toNullable(existing?.lastMissingAt),
       lastInstalledAt: now,
       updatedAt: now,
     })
@@ -436,8 +440,8 @@ class ToolEnvironment extends Singleton {
     const normalized = commandName.trim()
     if (!normalized) return null
 
-    return (
-      toNullable(SystemToolDefinitions.find((definition) => definition.commands.includes(normalized)))
+    return toNullable(
+      SystemToolDefinitions.find((definition) => definition.commands.includes(normalized))
     )
   }
 
@@ -575,5 +579,5 @@ class ToolEnvironment extends Singleton {
 const systemToolEnvironmentStore = new ToolEnvironment()
 
 export { systemToolEnvironmentStore }
-export type { ToolEnvironment as SystemToolEnvironmentStore,ToolEnvironment }
+export type { ToolEnvironment as SystemToolEnvironmentStore, ToolEnvironment }
 export type { SystemToolDefinition }

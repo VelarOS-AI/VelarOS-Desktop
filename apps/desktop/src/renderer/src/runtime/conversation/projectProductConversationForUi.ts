@@ -1,0 +1,692 @@
+import type {
+  ConversationMessageRunMarker,
+  ConversationRuntimeView,
+  ConversationTurnContextView,
+  ConversationWorkerThread,
+} from '@velaros-ai/conversation-ui'
+import type {
+  ChatMessage as ConversationChatMessage,
+  ChatPromptFeatureId as ConversationPromptFeatureId,
+  ChatProviderId as ConversationChatProviderId,
+  ChatStreamEvent as ConversationChatStreamEvent,
+  ContentBlock as ConversationContentBlock,
+  StreamToolResultEffects as ConversationToolResultEffects,
+  TeamExecutionPhase as ConversationTeamExecutionPhase,
+  ToolCallBlock as ConversationToolCallBlock,
+  ToolCategoryId as ConversationToolCategoryId,
+  ToolPermission as ConversationToolPermission,
+  TurnContextDelta as ConversationTurnContextDelta,
+  UserActionCard as ConversationUserActionCard,
+  UserActionCardAction as ConversationUserActionCardAction,
+  UserActionCardActionIcon as ConversationUserActionCardActionIcon,
+  UserActionCardIcon as ConversationUserActionCardIcon,
+} from '@velaros-ai/conversation-ui/contracts'
+import { isBlank, isString, toNullable } from '@velaros-ai/core'
+import type {
+  ChatStreamEvent,
+  StreamToolResultEffects,
+  ToolCallBlock,
+  TurnContextDelta,
+  UserActionCard,
+  UserActionCardAction,
+} from '@velaros-ai/core/types'
+import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model-runtime'
+
+import type {
+  ProductConversationContentBlock,
+  ProductConversationMessage,
+} from '@shared/conversation/ProductConversation'
+import type {
+  ChatMessageRunMarker,
+  ChatRuntimeState,
+  ChatTurnContextSnapshot,
+  ChatWorkerThread,
+} from '@hooks/chat/runtime/models/chatTypes'
+
+const ConversationPromptFeatureIds = new Set<ConversationPromptFeatureId>([
+  'plan',
+  'proposal',
+  'office',
+  'office-document',
+  'office-spreadsheet',
+  'office-presentation',
+  'office-pdf-convert',
+  'office-pdf-edit',
+  'office-latex-pdf',
+  'computer-use',
+  'html-artifact',
+  'workbench-editor',
+  'widget',
+])
+
+const ConversationToolCategoryIds = new Set<ConversationToolCategoryId>([
+  'general',
+  'web',
+  'browser',
+  'memory',
+  'knowledge',
+  'office',
+  'system-control',
+  'computer-control',
+  'scheduling',
+  'workspace',
+  'workspace-inspect',
+  'workspace-edit',
+  'workspace-execute',
+  'code-intelligence',
+])
+
+const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>([
+  'creating-task',
+  'collecting-context',
+  'preparing-tools',
+  'building-prompt',
+  'requesting-model',
+  'preparing',
+  'understanding',
+  'planning',
+  'researching',
+  'executing',
+  'executing-tool',
+  'waiting-user-browser',
+  'capturing-browser-screenshot',
+  'verifying',
+  'synthesizing',
+  'waiting-confirmation',
+  'completed',
+])
+
+const ConversationToolPermissions = new Set<ConversationToolPermission>([
+  'fs:read',
+  'fs:write',
+  'process:exec',
+  'process:exec:unsafe',
+  'system:open',
+  'system:app',
+  'workspace:root',
+  'screen:capture',
+  'window:track',
+  'input:control',
+  'network',
+  'memory:read',
+  'memory:write',
+])
+
+const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId']>>([
+  'chat',
+  'operator',
+  'architect',
+  'coder',
+  'browser',
+  'primary-agent',
+])
+
+const ConversationTurnContextSourceIds = new Set<
+  NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId']
+>([
+  'workspace.editor-focus',
+  'workspace.editor-selection',
+  'workspace.filesystem-touches',
+  'workspace.project-roots',
+  'task.lifecycle',
+  'browser.manual-activity',
+  'browser.current-page',
+  'memory.recall',
+])
+
+const ConversationUserActionCardIcons = new Set<ConversationUserActionCardIcon>([
+  'info',
+  'warning',
+  'success',
+  'danger',
+  'plugin',
+  'plan',
+  'target',
+  'tool',
+  'workspace',
+  'memory',
+])
+
+const ConversationUserActionCardActionIcons = new Set<ConversationUserActionCardActionIcon>([
+  'confirm',
+  'plugin',
+  'plan',
+  'target',
+  'open',
+  'send',
+  'reject',
+  'input',
+  'tool',
+  'workspace',
+  'memory',
+])
+
+function isConversationPromptFeatureId(value: string): value is ConversationPromptFeatureId {
+  return ConversationPromptFeatureIds.has(value as ConversationPromptFeatureId)
+}
+
+function isConversationChatProviderId(value: unknown): value is ConversationChatProviderId {
+  return isString(value) && !isBlank(value)
+}
+
+export function projectModelChatProviderId(value: unknown): Nullable<ModelChatProviderId> {
+  if (!isString(value) || isBlank(value)) return null
+  return value as ModelChatProviderId
+}
+
+function isConversationToolCategoryId(value: string): value is ConversationToolCategoryId {
+  return ConversationToolCategoryIds.has(value as ConversationToolCategoryId)
+}
+
+function isConversationTeamExecutionPhase(value: string): value is ConversationTeamExecutionPhase {
+  return ConversationTeamExecutionPhases.has(value as ConversationTeamExecutionPhase)
+}
+
+function isConversationRoleId(
+  value: string
+): value is NonNullable<ConversationWorkerThread['roleId']> {
+  return ConversationRoleIds.has(value as NonNullable<ConversationWorkerThread['roleId']>)
+}
+
+function isConversationTurnContextSourceId(
+  value: string
+): value is NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId'] {
+  return ConversationTurnContextSourceIds.has(
+    value as NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId']
+  )
+}
+
+function isConversationUserActionCardIcon(value: string): value is ConversationUserActionCardIcon {
+  return ConversationUserActionCardIcons.has(value as ConversationUserActionCardIcon)
+}
+
+function isConversationUserActionCardActionIcon(
+  value: string
+): value is ConversationUserActionCardActionIcon {
+  return ConversationUserActionCardActionIcons.has(value as ConversationUserActionCardActionIcon)
+}
+
+export function projectPromptFeaturesForConversationUi(
+  features: readonly string[]
+): ConversationPromptFeatureId[] {
+  return features.filter(isConversationPromptFeatureId)
+}
+
+export function projectToolCategoriesForConversationUi(
+  categories: readonly string[]
+): ConversationToolCategoryId[] {
+  return categories.filter(isConversationToolCategoryId)
+}
+
+export function projectToolPermissionsForConversationUi(
+  permissions: readonly string[]
+): ConversationToolPermission[] {
+  return permissions.filter((permission): permission is ConversationToolPermission =>
+    ConversationToolPermissions.has(permission as ConversationToolPermission)
+  )
+}
+
+export function projectTurnContextDeltasForConversationUi(
+  deltas: readonly TurnContextDelta[]
+): ConversationTurnContextDelta[] {
+  const projected: ConversationTurnContextDelta[] = []
+  for (const delta of deltas) {
+    if (!isConversationTurnContextSourceId(delta.sourceId)) continue
+    projected.push({ ...delta, sourceId: delta.sourceId })
+  }
+  return projected
+}
+
+function projectUserActionCardActionForUi(
+  action: UserActionCardAction
+): ConversationUserActionCardAction {
+  const icon =
+    action.icon && isConversationUserActionCardActionIcon(action.icon) ? action.icon : undefined
+  const shared = {
+    label: action.label,
+    completedLabel: action.completedLabel,
+    icon,
+    completedDescription: action.completedDescription,
+    disableAfterClick: action.disableAfterClick,
+  }
+
+  switch (action.kind) {
+    case 'enable_prompt_features':
+      return {
+        ...shared,
+        kind: action.kind,
+        promptFeatures: action.promptFeatures,
+      }
+    case 'reject':
+      return { ...shared, kind: action.kind, input: action.input }
+    case 'submit_input':
+      return { ...shared, kind: action.kind, input: action.input }
+    case 'submit_form':
+    case 'acknowledge':
+      return { ...shared, kind: action.kind }
+  }
+}
+
+export function projectUserActionCardForConversationUi(
+  card: UserActionCard
+): ConversationUserActionCard {
+  return {
+    id: card.id,
+    title: card.title,
+    description: card.description,
+    tone: card.tone,
+    icon: isConversationUserActionCardIcon(card.icon) ? card.icon : 'info',
+    blocking: card.blocking,
+    actions: card.actions.map(projectUserActionCardActionForUi),
+    artifact: card.artifact,
+    form: card.form,
+    timeoutMs: card.timeoutMs,
+    createdAt: card.createdAt,
+  }
+}
+
+export function projectToolResultEffectsForConversationUi(
+  effects?: StreamToolResultEffects
+): ConversationToolResultEffects | undefined {
+  if (!effects) return undefined
+
+  return {
+    workspaceRefresh: effects.contextInvalidated,
+    fileChanged: effects.resourceChanged,
+    workspaceMutated: effects.resourceChanged,
+    changedRoot: effects.changedResourceId,
+  }
+}
+
+export function projectChatStreamEventForConversationUi(
+  event: ChatStreamEvent
+): ConversationChatStreamEvent {
+  switch (event.type) {
+    case 'reasoning':
+    case 'tool-progress':
+    case 'tool-metadata':
+    case 'notice':
+    case 'end':
+    case 'error':
+      return event
+    case 'tool-call':
+      return {
+        ...event,
+        payload: {
+          ...event.payload,
+          categoryId:
+            event.payload.categoryId && isConversationToolCategoryId(event.payload.categoryId)
+              ? event.payload.categoryId
+              : undefined,
+        },
+      }
+    case 'tool-result':
+      return {
+        ...event,
+        payload: {
+          ...event.payload,
+          effects: projectToolResultEffectsForConversationUi(event.payload.effects),
+        },
+      }
+    case 'state':
+    case 'debug':
+      return { type: event.type, payload: { kind: event.payload.kind } }
+    case 'worker-thread': {
+      const target = event.payload.capabilityTarget
+      const resourceId = target?.resourceId?.trim() || undefined
+      const workspaceTarget = !target
+        ? undefined
+        : target.scopeId === 'project'
+          ? { kind: 'project' as const, rootPath: resourceId }
+          : target.scopeId === 'browser'
+            ? {
+                kind: 'browser-site' as const,
+                browserUrl: resourceId,
+                browserSessionId: isString(target.metadata?.browserSessionId)
+                  ? target.metadata.browserSessionId
+                  : undefined,
+              }
+            : target.scopeId === 'system'
+              ? { kind: 'system' as const }
+              : { kind: 'session' as const, rootPath: resourceId }
+
+      return {
+        type: event.type,
+        payload: {
+          ...event.payload,
+          roleId:
+            event.payload.roleId && isConversationRoleId(event.payload.roleId)
+              ? event.payload.roleId
+              : undefined,
+          phase:
+            event.payload.phase && isConversationTeamExecutionPhase(event.payload.phase)
+              ? event.payload.phase
+              : undefined,
+          workspaceTarget,
+        },
+      }
+    }
+  }
+}
+
+export function projectToolCallBlockForConversationUi(
+  block: ToolCallBlock
+): ConversationToolCallBlock {
+  return {
+    type: block.type,
+    toolCallId: block.toolCallId,
+    toolName: block.toolName,
+    args: block.args,
+    categoryId:
+      block.categoryId && isConversationToolCategoryId(block.categoryId)
+        ? block.categoryId
+        : undefined,
+    result: block.result,
+    serializedResult: block.serializedResult,
+    resultStoredInWorkspace: block.resultStoredExternally,
+    error: block.error,
+    isRunning: block.isRunning,
+    startedAt: block.startedAt,
+    finishedAt: block.finishedAt,
+    progress: block.progress,
+    title: block.title,
+    metadata: block.metadata,
+    effects: projectToolResultEffectsForConversationUi(block.effects),
+    widgetArtifact: block.widgetArtifact,
+    widgetArtifactSnapshot: block.widgetArtifactSnapshot,
+    modelImage: block.modelImage,
+  }
+}
+
+export function projectProductConversationBlockForUi(
+  block: ProductConversationContentBlock
+): ConversationContentBlock {
+  switch (block.type) {
+    case 'tool-call':
+      return projectToolCallBlockForConversationUi(block)
+    case 'assistant-generated-file':
+      return {
+        ...block,
+        storedInWorkspace: block.storedExternally,
+      }
+    case 'capability-auto-approval':
+      return {
+        ...block,
+        notice: {
+          ...block.notice,
+          categories: projectToolCategoriesForConversationUi(block.notice.categories),
+        },
+      }
+    case 'user-action-card':
+      return {
+        type: block.type,
+        card: projectUserActionCardForConversationUi(block.card),
+      }
+    case 'text':
+    case 'thinking':
+    case 'html-artifact':
+    case 'assistant-source':
+    case 'workspace-auto-approval':
+    case 'system-tool-install-suggestion':
+    case 'scheduled-task-proposal':
+    case 'flagged-task':
+      return block
+  }
+
+  throw new TypeError(`Unsupported conversation block: ${String(block)}`)
+}
+
+function projectTurnContextForUi(
+  turnContext: NonNullable<ProductConversationMessage['turnContext']>
+): NonNullable<ConversationChatMessage['turnContext']> {
+  const observedThrough: NonNullable<
+    ConversationChatMessage['turnContext']
+  >['receipt']['observedThrough'] = {}
+
+  for (const [sourceId, cursor] of Object.entries(turnContext.receipt.observedThrough)) {
+    if (cursor && isConversationTurnContextSourceId(sourceId)) observedThrough[sourceId] = cursor
+  }
+
+  return {
+    receipt: {
+      ...turnContext.receipt,
+      observedThrough,
+    },
+    chips: turnContext.chips.flatMap((chip) =>
+      isConversationTurnContextSourceId(chip.sourceId)
+        ? [{ sourceId: chip.sourceId, label: chip.label }]
+        : []
+    ),
+  }
+}
+
+export function projectProductConversationMessageForUi(
+  message: ProductConversationMessage
+): ConversationChatMessage {
+  return {
+    id: message.id,
+    role: message.role,
+    runId: message.runId,
+    turnId: message.turnId,
+    blocks: message.blocks.map(projectProductConversationBlockForUi),
+    attachments: message.attachments,
+    browserElementSelections: message.browserElementSelections,
+    turnContext: message.turnContext ? projectTurnContextForUi(message.turnContext) : undefined,
+    serialized: message.serialized,
+    serializedStoredInWorkspace:
+      message.serializedStoredExternally ?? message.serializedStoredInWorkspace,
+    guidanceStatus: message.guidanceStatus,
+    timestamp: message.timestamp,
+  }
+}
+
+export function projectProductConversationMessagesForUi(
+  messages: readonly ProductConversationMessage[]
+): ConversationChatMessage[] {
+  return messages.map(projectProductConversationMessageForUi)
+}
+
+function restoreConversationToolCallBlockForProduct(
+  block: ConversationToolCallBlock
+): ToolCallBlock {
+  return {
+    type: block.type,
+    toolCallId: block.toolCallId,
+    toolName: block.toolName,
+    args: block.args,
+    categoryId: block.categoryId,
+    result: block.result,
+    serializedResult: block.serializedResult,
+    resultStoredExternally: block.resultStoredInWorkspace,
+    error: block.error,
+    isRunning: block.isRunning,
+    startedAt: block.startedAt,
+    finishedAt: block.finishedAt,
+    progress: block.progress,
+    title: block.title,
+    metadata: block.metadata,
+    effects: block.effects
+      ? {
+          contextInvalidated: block.effects.workspaceRefresh,
+          resourceChanged: block.effects.fileChanged ?? block.effects.workspaceMutated,
+          changedResourceId: block.effects.changedRoot,
+        }
+      : undefined,
+    widgetArtifact: block.widgetArtifact,
+    widgetArtifactSnapshot: block.widgetArtifactSnapshot,
+    modelImage: block.modelImage,
+  }
+}
+
+export function restoreConversationBlockForProduct(
+  block: ConversationContentBlock
+): ProductConversationContentBlock {
+  switch (block.type) {
+    case 'tool-call':
+      return restoreConversationToolCallBlockForProduct(block)
+    case 'assistant-generated-file':
+      return {
+        ...block,
+        storedExternally: block.storedInWorkspace,
+      }
+    case 'text':
+    case 'thinking':
+    case 'html-artifact':
+    case 'assistant-source':
+    case 'capability-auto-approval':
+    case 'user-action-card':
+    case 'workspace-auto-approval':
+    case 'system-tool-install-suggestion':
+    case 'scheduled-task-proposal':
+    case 'flagged-task':
+      return block
+  }
+
+  throw new TypeError(`Unsupported conversation block: ${String(block)}`)
+}
+
+export function restoreConversationMessageForProduct(
+  message: ConversationChatMessage
+): ProductConversationMessage {
+  return {
+    id: message.id,
+    role: message.role,
+    runId: message.runId,
+    turnId: message.turnId,
+    blocks: message.blocks.map(restoreConversationBlockForProduct),
+    attachments: message.attachments,
+    browserElementSelections: message.browserElementSelections,
+    turnContext: message.turnContext
+      ? {
+          receipt: message.turnContext.receipt,
+          chips: message.turnContext.chips,
+        }
+      : undefined,
+    serialized: message.serialized,
+    serializedStoredExternally: message.serializedStoredInWorkspace,
+    guidanceStatus: message.guidanceStatus,
+    timestamp: message.timestamp,
+  }
+}
+
+export function projectConversationMessageRunMarkerForUi(
+  marker: ChatMessageRunMarker
+): ConversationMessageRunMarker {
+  return {
+    messageId: marker.messageId,
+    status: marker.status,
+    detail: marker.detail,
+    turnCount: marker.turnCount,
+    turnKind: marker.turnKind,
+    goalMode: marker.goalMode,
+    workspaceCheckpointDiff: marker.workspaceCheckpointDiff,
+    timestamp: marker.timestamp,
+  }
+}
+
+export function projectConversationTurnContextForUi(
+  snapshot: ChatTurnContextSnapshot
+): ConversationTurnContextView {
+  const roleRuntimeModel = snapshot.roleRuntimeModel
+
+  return {
+    turn: snapshot.turn,
+    timestamp: snapshot.timestamp,
+    roleRuntimeModel: roleRuntimeModel
+      ? {
+          provider: roleRuntimeModel.provider,
+          model: roleRuntimeModel.model,
+          providerModel: roleRuntimeModel.providerModel,
+          contextWindow: roleRuntimeModel.contextWindow,
+          resolutionSource:
+            roleRuntimeModel.resolutionSource === 'chat-config' ? 'chat-config' : 'provider-pool',
+          resolutionTrace: [],
+          fallbackReason: roleRuntimeModel.fallbackReason,
+        }
+      : null,
+  }
+}
+
+export function projectConversationWorkerThreadForUi(
+  thread: ChatWorkerThread
+): ConversationWorkerThread {
+  return {
+    threadId: thread.threadId,
+    activationId: thread.activationId,
+    taskId: thread.taskId,
+    nodeId: thread.nodeId,
+    title: thread.title,
+    agentName: thread.agentName,
+    roleId: thread.roleId && isConversationRoleId(thread.roleId) ? thread.roleId : null,
+    phase: thread.phase && isConversationTeamExecutionPhase(thread.phase) ? thread.phase : null,
+    status: thread.status,
+    workspaceTarget: thread.workspaceTarget,
+    dag: thread.dag,
+    subagentType: thread.subagentType,
+    customAgentName: thread.customAgentName,
+    mode: thread.mode,
+    model: thread.model,
+    startedAt: thread.startedAt,
+    updatedAt: thread.updatedAt,
+    input: thread.input,
+    output: thread.output,
+    summary: thread.summary,
+    error: thread.error,
+    messages: projectProductConversationMessagesForUi(thread.messages),
+  }
+}
+
+export function restoreConversationWorkerThreadForProduct(
+  thread: ConversationWorkerThread
+): ChatWorkerThread {
+  return {
+    ...thread,
+    workspaceTarget: toNullable(thread.workspaceTarget),
+    messages: thread.messages.map(restoreConversationMessageForProduct),
+  }
+}
+
+export function projectConversationRuntimeForUi(
+  runtime: ChatRuntimeState
+): ConversationRuntimeView {
+  return {
+    status: runtime.status,
+    teamPhase:
+      runtime.teamPhase && isConversationTeamExecutionPhase(runtime.teamPhase)
+        ? runtime.teamPhase
+        : null,
+    activeTurn: runtime.activeTurn,
+    completedTurns: runtime.completedTurns,
+    isContextCompacting: runtime.isContextCompacting,
+    lastContextCompactionAt: runtime.lastContextCompactionAt,
+    lastError: runtime.lastError,
+    connectionRetryAttempt: runtime.connectionRetryAttempt,
+    connectionRetryMaxAttempts: runtime.connectionRetryMaxAttempts,
+    lastRunStartedAt: runtime.lastRunStartedAt,
+    awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,
+    awaitingInputQuestion: runtime.awaitingInputQuestion,
+    stickyDockItems: runtime.stickyDockItems.map((item) =>
+      item.kind === 'user-action-card'
+        ? { ...item, card: projectUserActionCardForConversationUi(item.card) }
+        : item
+    ),
+    awaitingConfirmationUserActionCards: runtime.awaitingConfirmationUserActionCards.map(
+      projectUserActionCardForConversationUi
+    ),
+    awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
+    lastRunFinishedAt: runtime.lastRunFinishedAt,
+    usageTelemetry: runtime.usageTelemetry.map(projectUsageTelemetryForConversationUi),
+  }
+}
+
+export function projectUsageTelemetryForConversationUi(
+  telemetry: ChatRuntimeState['usageTelemetry'][number]
+): ConversationRuntimeView['usageTelemetry'][number] {
+  return {
+    ...telemetry,
+    provider:
+      telemetry.provider && isConversationChatProviderId(telemetry.provider)
+        ? telemetry.provider
+        : undefined,
+  }
+}

@@ -1,0 +1,281 @@
+/** Desktop-owned persisted configuration and settings IPC contracts. */
+
+import type { AppLocale, RunProfileSelectionId } from '@velaros-ai/core/types'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  OpenRouterRoutingConfig,
+  ThinkingDepth,
+} from '@velaros-ai/model-runtime'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
+
+import type { AppResourcePluginId } from './desktopAppResourceContracts'
+
+export interface ChatConfig {
+  provider: ChatProviderId
+  apiKey: string
+  baseURL: string
+  model: string
+  systemPromptAppend: string
+}
+
+export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
+export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
+export type AuxiliaryModelTaskId =
+  | 'thinkingTranslation'
+  | 'gitCommitMessage'
+  | 'subAgentGuidanceRelay'
+  | 'sessionHandoffBrief'
+  | 'chatSuggestions'
+  | 'webAgentDispatch'
+  | 'editorTabCompletion'
+
+export type TeamWorkerType =
+  | 'intake'
+  | 'planner'
+  | 'scout'
+  | 'browser'
+  | 'executor'
+  | 'coder'
+  | 'verifier'
+  | 'synthesizer'
+export type TeamModelProviderTarget = 'auto' | 'chat-config' | ChatProviderId
+export interface TeamWorkerModelConfig {
+  provider: TeamModelProviderTarget
+  model: string
+  allowedModels: string[]
+}
+export type ThinkingDepthModelConfig = Record<TeamWorkerType, TeamWorkerModelConfig>
+export type TeamModelMatrix = Record<ThinkingDepth, ThinkingDepthModelConfig>
+
+export interface KnowledgeEmbeddingConfig {
+  provider: EmbeddingProviderTarget
+  model: string
+}
+export type ContextSummarizerProviderTarget = 'chat-config' | ChatProviderId
+export interface ContextSummarizerConfig {
+  provider: ContextSummarizerProviderTarget
+  model: string
+}
+export interface AuxiliaryModelConfig {
+  provider: AuxiliaryModelProviderTarget
+  model: string
+  enabled?: boolean
+}
+export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
+
+export interface SystemProjectDiscoveryConfig {
+  scanRoots: string[]
+  maxDepth: number
+  excludeNames: string[]
+}
+export interface PromptSegmentOverride {
+  id: string
+  enabled: boolean
+  reason: Nullable<string>
+  updatedAt: number
+}
+export interface SystemPromptConfig {
+  segmentOverrides: PromptSegmentOverride[]
+}
+export interface SystemGitConfig {
+  githubToken: string
+  privateKeyPath: string
+  /** @deprecated Use privateKeyPath. */
+  sshKeyPath: string
+}
+export type BrowserSearchEngineId = 'google' | 'bing'
+export type BrowserAutomationMode = 'webview' | 'external'
+export interface SystemBrowserConfig {
+  searchEngine: BrowserSearchEngineId
+  automationMode: BrowserAutomationMode
+}
+export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
+export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
+export type SystemNotificationSource =
+  | 'tool'
+  | 'scheduled-task'
+  | 'execution'
+  | 'background-execution'
+export type SystemNotificationUrgency = 'normal' | 'attention'
+export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
+export type MicrophonePermissionStatus =
+  | 'granted'
+  | 'denied'
+  | 'not-determined'
+  | 'restricted'
+  | 'unknown'
+export type ScreenRecordingPermissionStatus =
+  | 'granted'
+  | 'denied'
+  | 'not-determined'
+  | 'restricted'
+  | 'unknown'
+export interface SystemLocalSpeechTranscriptionRequest {
+  audioBase64: string
+  locale: string
+}
+export interface SystemLocalSpeechTranscriptionResult {
+  text: string
+}
+export type SystemNotificationSuppressedReason =
+  | 'disabled'
+  | 'app-focused'
+  | 'unsupported'
+  | 'permission-denied'
+  | 'invalid-request'
+  | 'send-failed'
+export interface SystemNotificationRequest {
+  title: string
+  body?: LooseOptional<string>
+  source: SystemNotificationSource
+  urgency?: SystemNotificationUrgency
+  focusMainWindowOnClick?: boolean
+}
+export interface SystemNotificationResult {
+  sent: boolean
+  suppressedReason: Nullable<SystemNotificationSuppressedReason>
+  message: string
+}
+export interface SystemAppResourcePluginConfig {
+  disabled: AppResourcePluginId[]
+}
+export interface SystemAdvancedRuntimeConfig {
+  runProfileOverride: RunProfileSelectionId
+  maxConcurrentSubAgents: number
+  workspaceSandboxEnabled: boolean
+  systemNotificationsEnabled: boolean
+  systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
+  permissionConfirmationMode: PermissionConfirmationMode
+}
+export interface SystemMemoryCaptureConfig {
+  chat: boolean
+  workspace: boolean
+  computerUse: boolean
+  execution: boolean
+}
+export interface SystemMemoryConfig {
+  enabled: boolean
+  backgroundGrowthEnabled: boolean
+  allowBatteryGrowth: boolean
+  automaticDeepRecallEnabled: boolean
+  capture: SystemMemoryCaptureConfig
+}
+export interface SystemProactiveCompanionConfig {
+  enabled: boolean
+  voiceEnabled: boolean
+  observeMemory: boolean
+  quietHoursEnabled: boolean
+  quietHoursStart: number
+  quietHoursEnd: number
+  dailyInterruptionLimit: number
+  globalCooldownMinutes: number
+  topicCooldownMinutes: number
+  upcomingTaskLeadMinutes: number
+}
+export type SystemOpenAIRealtimeAudioVoice =
+  | 'alloy'
+  | 'ash'
+  | 'ballad'
+  | 'coral'
+  | 'echo'
+  | 'sage'
+  | 'shimmer'
+  | 'verse'
+  | 'marin'
+  | 'cedar'
+export type SystemRealtimeAudioReasoningEffort = 'low' | 'medium' | 'high'
+export type SystemRealtimeAudioProviderId = 'velar' | 'openai' | 'google'
+export type SystemDirectRealtimeAudioProviderId = Exclude<SystemRealtimeAudioProviderId, 'velar'>
+export type SystemRealtimeAudioTransport =
+  | 'openai-webrtc'
+  | 'velar-openai-webrtc'
+  | 'gemini-live-websocket'
+export interface SystemRealtimeAudioProviderConfig {
+  baseURL: string
+  model: string
+  voice: string
+  reasoningEffort: SystemRealtimeAudioReasoningEffort
+}
+export type SystemRealtimeAudioProviderConfigs = Record<
+  SystemDirectRealtimeAudioProviderId,
+  SystemRealtimeAudioProviderConfig
+>
+export interface SystemRealtimeAudioConfig {
+  enabled: boolean
+  provider: SystemRealtimeAudioProviderId
+  providers: SystemRealtimeAudioProviderConfigs
+}
+export interface RealtimeAudioSettingsSnapshot extends SystemRealtimeAudioConfig {
+  apiKeyConfigured: Record<SystemDirectRealtimeAudioProviderId, boolean>
+}
+export interface RealtimeAudioSettingsUpdateRequest {
+  config: SystemRealtimeAudioConfig
+  apiKey?: string
+  apiKeyProvider?: SystemDirectRealtimeAudioProviderId
+  clearApiKey?: boolean
+}
+export interface RealtimeAudioClientSecretRequest {
+  safetyIdentifier?: string
+}
+export interface RealtimeAudioClientSecret {
+  provider: SystemRealtimeAudioProviderId
+  transport: SystemRealtimeAudioTransport
+  value: string
+  expiresAt: number
+  realtimeEndpoint: string
+  model: string
+  voice: string
+  reasoningEffort: SystemRealtimeAudioReasoningEffort
+  accountId?: string
+  companionContext?: string
+}
+export interface RealtimeAudioWebRtcCallRequest {
+  sdp: string
+  safetyIdentifier?: string
+}
+export interface RealtimeAudioWebRtcCallResponse {
+  sdp: string
+}
+export type DesktopUpdateChannel = 'stable' | 'canary'
+export type DesktopUpdatePolicy = 'optional' | 'required'
+export interface McpServerConfig {
+  name: string
+  command: string
+  args: string[]
+  env: Record<string, string>
+  cwd: Nullable<string>
+  enabled: boolean
+  autoApprove: boolean | string[]
+}
+export type SessionLedgerReadMode = 'off' | 'verify' | 'authoritative'
+export interface SystemConfig {
+  thinkingDepth: ThinkingDepth
+  reasoningLanguage: ReasoningLanguagePreference
+  autoTranslateThinking: boolean
+  defaultEditor: SystemDefaultEditorId
+  sessionLedgerRead: SessionLedgerReadMode
+  teamModelMatrix: TeamModelMatrix
+  disabledToolNames: string[]
+  projectDiscovery: SystemProjectDiscoveryConfig
+  git: SystemGitConfig
+  prompt: SystemPromptConfig
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  openRouter: OpenRouterRoutingConfig
+  knowledgeEmbedding: KnowledgeEmbeddingConfig
+  contextSummarizer: ContextSummarizerConfig
+  auxiliaryModels: AuxiliaryModelConfigs
+  browser: SystemBrowserConfig
+  appResourcePlugins: SystemAppResourcePluginConfig
+  realtimeAudio: SystemRealtimeAudioConfig
+  memory: SystemMemoryConfig
+  proactiveCompanion: SystemProactiveCompanionConfig
+  advancedRuntime: SystemAdvancedRuntimeConfig
+  mcpServers: McpServerConfig[]
+}
+export interface RendererPreferences {
+  locale: AppLocale
+  debugFeaturesEnabled: boolean
+  showTranslationKeys: boolean
+  primaryColor: string
+}

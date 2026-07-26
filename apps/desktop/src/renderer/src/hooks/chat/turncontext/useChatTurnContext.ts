@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { toNullable } from '@velaros-ai/core'
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type { TurnContextPeekSnapshot } from '@velaros-ai/core/types'
 
+import type { TurnContextPeekSnapshot } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { rendererIpc } from '@/ipc'
 
 /**
@@ -19,7 +20,7 @@ export function readTurnContextSnapshot(sessionId: string): Nullable<TurnContext
 
 export function useChatTurnContext(
   sessionId: string,
-  space: LooseOptional<WorkspaceSpaceKind>,
+  space: LooseOptional<WorkspaceSpaceKind>
 ): Nullable<TurnContextPeekSnapshot> {
   const [snapshot, setSnapshot] = useState<Nullable<TurnContextPeekSnapshot>>(() =>
     readTurnContextSnapshot(sessionId)

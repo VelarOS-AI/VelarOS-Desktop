@@ -1,12 +1,8 @@
 import {
   AgentHistoryHelper,
-  AgentMemoryHelper,
   AgentRunner,
   AgentSkillRepository,
-  BuiltinRoleProvider,
-  BundledSkillProvider,
   type ChatContextRetrievalService,
-  CodingContextCoordinator,
   type ContextAttentionSessionRegistry,
   ContextBuilder,
   type ExecutionEventBus,
@@ -17,8 +13,8 @@ import {
   LedgerExecutionSpanScopeFactory,
   ModelRuntime,
   PrimaryAgentProfile,
-  ProjectSkillProvider,
   QueryLoop,
+  resolveAgentExecutionLimits,
   RunContext,
   type RunnerToolContextBuilder,
   SoloExecutionService,
@@ -30,25 +26,30 @@ import {
 } from '@velaros-ai/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
 import { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
-import type {
-  ChatWorkspaceCrewDebugSnapshotChangedEvent,
-  ExecutionRecord,
-  SystemBrowserSiteChangedEvent,
-  SystemBrowserViewportChangedEvent,
-  SystemWorkspaceRootsChangedEvent,
-} from '@velaros-ai/core/types'
-import { isScheduledTaskSessionId } from '@velaros-ai/core/types'
+import type { ExecutionRecord } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
-import { KnowledgeContext } from '@velaros-ai/knowledge'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
 import { BrowserWindow, dialog } from 'electron'
 
+import {
+  type SystemBrowserSiteChangedEvent,
+  type SystemBrowserViewportChangedEvent,
+  type SystemWorkspaceRootsChangedEvent,
+} from '@velaros/ipc'
+import { isScheduledTaskSessionId } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import {
+  createDesktopTeamModelRoutingPort,
+  DesktopAgentCapabilityPorts,
+  DesktopAgentSurfaceProfileProvider,
+  DesktopSubAgentTypeProvider,
+} from '../agent/DesktopAgentRuntimePolicy'
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 import { skillFileStore } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
@@ -63,6 +64,7 @@ import type {
 import { BrowserUserScriptService } from '../browser/BrowserUserScriptService'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
 import type { ConfigService } from '../config/Service'
+import { readAgentExecutionLimitOverrides } from '../EnvSchema'
 import { typedIpc } from '../ipc/TypedIpc'
 import { createExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import { selectBrowserWebAuthnAccount } from '../security/BrowserWebAuthnAccountSelection'
@@ -83,17 +85,41 @@ import {
 } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
-import { WorkspaceCrewBrowserLeaseCoordinator } from '../workspace/crew/WorkspaceCrewBrowserLease'
-import { WorkspaceCrewRuntime } from '../workspace/crew/WorkspaceCrewRuntime'
 import {
   normalizeWorkspaceRelativePath,
   WorkspaceKernelExternalTouchCooldownMs,
 } from '../workspace/domain/signals'
 
 import { buildExecutionNotificationRequest } from './NotificationPresentation'
-import { HostExecutionSandboxService } from './sandbox'
 
 const KernelBackgroundJobStalledAfterMs = 120_000
+
+/**
+ * Model 包返回的角色运行时不携带 Kernel 运行档语义。
+ *
+ * Agent Runtime 的通用端口允许宿主附加未知字段；Desktop 在这里把具体 Model
+ * 实现收窄成实际返回类型，避免未知扩展字段污染 SoloLoop 合约。
+ */
+class DesktopModelRuntime extends ModelRuntime {
+  constructor(
+    private readonly desktopModelCapability: ModelRuntimeComposition['agentModelRuntime']
+  ) {
+    super(desktopModelCapability)
+  }
+
+  public override createAgentProvider(selection: unknown) {
+    return this.desktopModelCapability.createAgentProvider(
+      asRecord(selection)?.modelSelection ?? selection
+    )
+  }
+
+  public override resolveRoleRuntime(selection: unknown, runtimeContext?: unknown) {
+    return this.desktopModelCapability.resolveRoleRuntime(
+      asRecord(selection)?.modelSelection ?? selection,
+      asRecord(runtimeContext)?.modelRuntimeContext ?? runtimeContext
+    )
+  }
+}
 
 /** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
 function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
@@ -108,13 +134,6 @@ function emitBrowserViewportChanged(event: SystemBrowserViewportChangedEvent): v
 /** 把模型工具或主进程触发的 workspace root 变化广播给 renderer。 */
 function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): void {
   typedIpc.renderer.broadcast(IpcChannel.System_WorkspaceRootsChanged, event)
-}
-
-/** 把 workspace crew runtime 状态变化广播给 renderer，用事件驱动刷新薄投影。 */
-function emitWorkspaceCrewDebugSnapshotChanged(
-  event: ChatWorkspaceCrewDebugSnapshotChangedEvent
-): void {
-  typedIpc.renderer.broadcast(IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged, event)
 }
 
 /**
@@ -151,15 +170,11 @@ function createExecutionRuntime(
   modelRuntime: ModelRuntimeComposition,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
 ): ExecutionRuntime {
+  const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   const contextBuilder = new ContextBuilder()
+  const skillRoleIds = ['primary-agent', 'chat', 'operator', 'architect', 'browser', 'coder']
   const skillRepository = new AgentSkillRepository([
-    new BuiltinRoleProvider(),
-    new BundledSkillProvider(skillFileStore),
-    new FileSkillProvider(skillFileStore),
-    // 项目级技能（.velaros/skills，随仓库走）注册在全局文件技能之后：同 id 时项目覆盖全局。
-    new ProjectSkillProvider(() =>
-      workspaceRuntime.workspaceRootService.listRoots().map((entry) => entry.path)
-    ),
+    new FileSkillProvider(skillFileStore, skillRoleIds),
   ])
   const contextHelper = new ToolContextBuilder(
     toolRegistry,
@@ -172,20 +187,32 @@ function createExecutionRuntime(
   if (systemNotificationService) {
     contextHelper.attachSystemNotificationService(systemNotificationService)
   }
-  const memoryHelper = new AgentMemoryHelper()
-  const knowledgeHelper = new KnowledgeContext()
-  const codingContextCoordinator = new CodingContextCoordinator(
-    memoryHelper,
-    knowledgeRuntime.knowledgeDomainService,
-    workspaceRuntime.workspaceDomainService
-  )
   const historyHelper = new AgentHistoryHelper()
   // Model is an injected capability owned by the product composition root.
   // Agent Runtime no longer imports or discovers a concrete provider registry.
-  const runtimeHelper = new ModelRuntime(modelRuntime.agentModelRuntime)
+  const runtimeHelper = new DesktopModelRuntime(modelRuntime.agentModelRuntime)
   const turnHelper = new TurnRunner(toolRegistry, contextAttentionSessions)
   const roleEngine = new AgentRoleEngine(skillRepository)
-  const primaryAgentProfile = new PrimaryAgentProfile(skillRepository, { getToolCategoryId })
+  const primaryAgentProfile = new PrimaryAgentProfile(
+    {
+      getSkillMarkdownForRole: (roleId, selectedSkillIds, promptFeatures, capabilityScope) =>
+        skillRepository.getSkillMarkdownForRole(
+          roleId,
+          selectedSkillIds,
+          promptFeatures,
+          capabilityScope
+        ),
+      listSkillsForRole: (roleId, selectedSkillIds, capabilityScope, promptFeatures) =>
+        skillRepository.listSkillsForRole(
+          roleId,
+          selectedSkillIds,
+          capabilityScope,
+          undefined,
+          promptFeatures
+        ),
+    },
+    { getToolCategoryId }
+  )
   // Desktop composition owns one Computer singleton. Agent tool contexts and
   // the injected Kernel capability both receive this same runtime instance.
   const computerRuntime = new ComputerSidecarManager()
@@ -248,29 +275,53 @@ function createExecutionRuntime(
         return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)
       }),
   })
-  const runContextHelper = new RunContext(
-    contextBuilder,
-    contextHelper,
-    memoryHelper,
-    knowledgeHelper,
-    workspaceRuntime.workspaceAgentSignals,
-    DesktopPromptFeaturePolicy,
-    () =>
-      customAgentFileStore.listDescriptors().map((descriptor) => ({
-        id: descriptor.id,
-        description: descriptor.description,
-        base: descriptor.base,
-      }))
+  const runContextHelper = new RunContext(contextBuilder, DesktopPromptFeaturePolicy, () =>
+    customAgentFileStore.listDescriptors().map((descriptor) => ({
+      id: descriptor.id,
+      description: descriptor.description,
+      base: descriptor.base,
+    }))
   )
-  const modelRouter = new TeamModelRouter()
+  const modelRouter = new TeamModelRouter(createDesktopTeamModelRoutingPort(modelRuntime))
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
   const guidanceRelayService = new SubAgentGuidanceRelayService(
     configService,
     modelRuntime.agentModelResolver
   )
+  const agentRuntimeConfigService = {
+    get chatConfig() {
+      const chatConfig = configService.chatConfig
+      return {
+        modelSelection: {
+          provider: chatConfig.provider,
+          model: chatConfig.model,
+          apiKey: chatConfig.apiKey,
+          baseURL: chatConfig.baseURL,
+        },
+        systemPromptAppend: chatConfig.systemPromptAppend,
+      }
+    },
+    get systemConfig() {
+      const systemConfig = configService.systemConfig
+      return {
+        thinkingDepth: systemConfig.thinkingDepth,
+        reasoningLanguage: systemConfig.reasoningLanguage,
+        disabledToolNames: systemConfig.disabledToolNames,
+        prompt: systemConfig.prompt,
+        advancedRuntime: {
+          maxConcurrentSubAgents: systemConfig.advancedRuntime.maxConcurrentSubAgents,
+        },
+        modelRuntimeContext: {
+          providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
+          openRouter: systemConfig.openRouter,
+        },
+      }
+    },
+  }
   const executionChatConfigResolver = createExecutionChatConfigResolver(
-    modelRuntime.modelAdapterRegistry
+    modelRuntime.modelAdapterRegistry,
+    modelRuntime.providerCollection
   )
   const backgroundJobManager = new KernelBackgroundJobManager({
     stalledAfterMs: KernelBackgroundJobStalledAfterMs,
@@ -292,11 +343,13 @@ function createExecutionRuntime(
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,
     writeLeaseCoordinator,
-    configService,
+    agentRuntimeConfigService,
     guidanceRelayRegistry,
-    workspaceRuntime.workspaceCollaborationCoordinator,
+    new DesktopSubAgentTypeProvider(),
+    DesktopAgentCapabilityPorts,
     backgroundJobManager,
-    customAgentFileStore
+    customAgentFileStore,
+    executionLimits
   )
   // 执行观测旁账本工厂（D6 端口纪律）：与会话账本并列的执行账本，数据根下 storage/chat/execution-spans/
   // 平行分区，每会话一文件 append-only。注入主 Agent SoloStreamLoop → 产 run/turn/model/tool span；
@@ -306,18 +359,37 @@ function createExecutionRuntime(
     // D3：prompt 审计侧信道与 span 账本平行分区（<sessionId>.prompts.jsonl，系统提示词全文之家）。
     resolvePromptAuditPath: (sessionId) => storagePathService.getPromptAuditLedgerPath(sessionId),
   })
-  // D4：注意力 outcome 回学旁路镜像成 memory span（只写不读，落同一会话执行账本；LRU 运行时机制零动）。
-  // 失败隔离在 factory 内部；registry 侧的 record 也吞异常，绝不伤回学热路径。
-  contextAttentionSessions.setOutcomeMirror({
-    recordAttentionOutcomeMirror: (sessionId, input) =>
-      executionSpanScopeFactory.recordAttentionOutcomeMirror(sessionId, input),
+  // Desktop 把注意力 outcome 映射成通用 capability observation；Kernel 只持有不透明能力元数据，
+  // 不解释 memory/attention 领域语义。失败隔离在 factory 内部，绝不伤回学热路径。
+  contextAttentionSessions.setOutcomeObserver({
+    recordContextAttentionOutcome: (sessionId, input) =>
+      executionSpanScopeFactory.recordCapabilitySpan(sessionId, {
+        name: 'attention-outcome',
+        capabilityId: 'velaros.desktop.context-attention',
+        operationId: 'outcome.recorded',
+        metadata: {
+          blockId: input.blockId,
+          found: input.found,
+          retainedUtility: input.retainedUtility,
+        },
+      }),
   })
   // 工具上下文构建器适配到运行器端口：运行器只经窄端口装配，宿主域服务（system/workspace 等）对
   // 运行器不透明。此薄适配层把端口入参（Desktop BuildToolContextArgs 的超集）单向收窄回具体入参，
   // 令运行器无需把 Desktop 具体服务类型拖进内核契约（glue 层允许单次 as 桥接）。
   const runnerContextHelper: RunnerToolContextBuilder<ToolContext> = {
     buildToolContext: (args) =>
-      contextHelper.buildToolContext(args as Parameters<ToolContextBuilder['buildToolContext']>[0]),
+      contextHelper.buildToolContext({
+        ...args,
+        memoryDomainService: memoryRuntime.memoryDomainService,
+        knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
+        systemDomainService: systemRuntime.systemDomainService,
+        workspaceRootService: workspaceRuntime.workspaceRootService,
+        workspaceDomainService: workspaceRuntime.workspaceDomainService,
+        workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
+        browserRuntime,
+        computerRuntime,
+      } as Parameters<ToolContextBuilder['buildToolContext']>[0]),
   }
   // K2 拆仓现形(2026-07-24):@velaros-ai/agent-runtime 改经 dist d.ts 消费后,此处泛型推断
   // 会退化坍缩到约束默认 RunnerToolContext(src 直连时代推断为 ToolContext),连带
@@ -327,14 +399,14 @@ function createExecutionRuntime(
     {
       runtimeHelper,
       contextHelper: runnerContextHelper,
-      codingContextCoordinator,
       primaryAgentStreamLoop: new SoloStreamLoop<ToolContext, ExecutionEventBus>(
         runtimeHelper,
         turnHelper,
         historyHelper,
         runContextHelper,
         toolRegistry,
-        executionSpanScopeFactory
+        executionSpanScopeFactory,
+        executionLimits
       ),
       queryLoop: new QueryLoop<ToolContext, ExecutionEventBus, CodingContextSignals>(
         runtimeHelper,
@@ -345,61 +417,64 @@ function createExecutionRuntime(
         toolRegistry,
         getToolNamesForCategories,
         // 观测（#37 阶段 C 片 2）：子 Agent 委派产独立顶层 run span，落父会话同一执行 span 账本。
-        executionSpanScopeFactory
+        executionSpanScopeFactory,
+        executionLimits
       ),
       primaryAgentProfile,
       subAgentDispatcher,
     },
     {
-      memoryDomainService: memoryRuntime.memoryDomainService,
-      knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
-      systemDomainService: systemRuntime.systemDomainService,
-      workspaceRootService: workspaceRuntime.workspaceRootService,
-      workspaceDomainService: workspaceRuntime.workspaceDomainService,
-      workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
-      workspaceSandboxService: workspaceRuntime.workspaceSandboxService,
-      workspaceWritebackCoordinator: workspaceRuntime.workspaceWritebackCoordinator,
+      executionEnvironment: {
+        run: ({ sessionId }, action) =>
+          workspaceRuntime.workspaceRootService.runWithSessionContext(sessionId, () =>
+            action({
+              resourceId:
+                workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId) ??
+                workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)
+                  ?.workspaceRoot ??
+                workspaceRuntime.workspaceRootService.getSystemWorkspaceRootPath(sessionId),
+              metadata: {
+                browserSiteUrl:
+                  workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.url,
+              },
+            })
+          ),
+      },
     },
     {
-      browserRuntime,
-      computerRuntime,
-      configService,
+      capabilityPorts: DesktopAgentCapabilityPorts,
+      executionLimitOverrides: executionLimits,
+      configService: agentRuntimeConfigService,
       toolRegistry,
       chatStateStore,
-      hostSandboxService: new HostExecutionSandboxService(),
       // 桌面编码会话策略束（原 Desktop CodingSessionTracker 子类硬编码值，改为宿主注入基类追踪器）。
       codingSessionPolicy: {
         promptFeaturePolicy: DesktopPromptFeaturePolicy,
         toolCategoryToolNames: ToolCategoryToolNames,
-        workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
-        normalizeWorkspaceRelativePath,
+        externalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
+        normalizeResourceId: normalizeWorkspaceRelativePath,
       },
-      // Crew 运行时与浏览器租约工厂：本体留 Desktop workspace/crew，运行器只经端口装配。
-      createWorkspaceCrewRuntime: (options) =>
-        new WorkspaceCrewRuntime({
-          workspaceRootService: workspaceRuntime.workspaceRootService,
-          onDebugEvent: options.onDebugEvent,
-        }),
-      createWorkspaceCrewBrowserLeaseCoordinator: (options) =>
-        new WorkspaceCrewBrowserLeaseCoordinator(options),
-      onWorkspaceCrewDebugSnapshotChanged: emitWorkspaceCrewDebugSnapshotChanged,
+      surfaceProfileProvider: new DesktopAgentSurfaceProfileProvider(),
     }
   )
   subAgentDispatcher.bindAgentRunner(agentRunner)
-  const removeCrewSessionDeleteListener =
-    systemRuntime.systemDomainService.addSessionDeleteListener((sessionId) => {
-      agentRunner.clearWorkspaceCrewSession(sessionId, 'Workspace session deleted.')
-    })
 
   const executionService = new ExecutionService(
-    workspaceRuntime.workspaceRootService,
+    {
+      getActiveResourceId: (sessionId) =>
+        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId),
+      getExecutionResourceId: (sessionId) =>
+        workspaceRuntime.workspaceRootService.getActiveRootPath(sessionId) ??
+        workspaceRuntime.workspaceRootService.getBrowserSiteContext(sessionId)?.workspaceRoot ??
+        workspaceRuntime.workspaceRootService.getSystemWorkspaceRootPath(sessionId),
+    },
     workspaceRuntime.workspaceAgentSignals,
     {
       authGate: cloudSessionAccess,
       executionRecordsPath: storagePathService,
       guidanceRelayRegistry,
       guidanceRelayService,
-      workspaceCollaborationCoordinator: workspaceRuntime.workspaceCollaborationCoordinator,
+      collaborationCoordinator: workspaceRuntime.workspaceCollaborationCoordinator,
       notifyTerminalExecution: (execution) => {
         notifyExecutionFinished(systemNotificationService, execution)
       },
@@ -414,7 +489,6 @@ function createExecutionRuntime(
     writeLeaseCoordinator,
     contextHelper,
     runContextHelper,
-    codingContextCoordinator,
     runtimeHelper,
     agentModelResolver: modelRuntime.agentModelResolver,
     resolveExecutionChatConfig: executionChatConfigResolver,
@@ -423,7 +497,6 @@ function createExecutionRuntime(
     browserRuntime,
     backgroundJobManager,
     dispose: () => {
-      removeCrewSessionDeleteListener()
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       computerRuntime.dispose()

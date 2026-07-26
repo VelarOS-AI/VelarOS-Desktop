@@ -1,10 +1,8 @@
-import {isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
+import { isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
 import type {
-  ChatMessage,
+  ChatSessionPayloadSnapshot,
+  ChatSessionToolResultPayload,
   ChatSessionWidgetArtifactVersion,
-  ChatSessionWorkspacePayloadSnapshot,
-  ChatSessionWorkspaceToolResultPayload,
-  ContentBlock,
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
@@ -15,11 +13,16 @@ import {
   serializeToolResultForRecall,
 } from '@velaros-ai/core/utils/toolResultSerialization'
 
+import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
+
 import type {
+  ChatMessage,
   ChatSession,
   ChatTraceEvent,
   ChatWorkspaceContext,
 } from '../../runtime/models/chatTypes'
+
+type ContentBlock = ProductConversationContentBlock
 
 import {
   attachWidgetArtifactSnapshot,
@@ -29,8 +32,7 @@ import {
 } from './chatSessionWidgetArtifacts'
 
 type SessionStorageShape =
-  | Omit<ChatSession, 'turnContexts' | 'executionGraph' | 'workerThreads'>
-  | ChatSession
+  Omit<ChatSession, 'turnContexts' | 'executionGraph' | 'workerThreads'> | ChatSession
 
 function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
   if (isEmpty(message.toolCalls)) return message
@@ -70,7 +72,7 @@ function getMessageText(message: ChatMessage): string {
 }
 
 function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
-  if (message.serializedStoredInWorkspace) return true
+  if (message.serializedStoredExternally || message.serializedStoredInWorkspace) return true
 
   if (!message.serialized) return false
 
@@ -93,37 +95,37 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 
 function hydrateToolResultBlock(
   block: ToolCallBlock,
-  toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>,
+  toolResults: Record<string, ChatSessionToolResultPayload>,
   widgetArtifacts?: Record<string, ChatSessionWidgetArtifactVersion>
 ): ToolCallBlock {
   const widgetHydratedBlock = hydrateWidgetArtifactSnapshot(block, widgetArtifacts)
 
-  if (!widgetHydratedBlock.resultStoredInWorkspace) return widgetHydratedBlock
+  if (!widgetHydratedBlock.resultStoredExternally) return widgetHydratedBlock
 
   if (isPresent(widgetHydratedBlock.result) || isPresent(widgetHydratedBlock.serializedResult))
     return {
       ...widgetHydratedBlock,
-      resultStoredInWorkspace: undefined,
+      resultStoredExternally: undefined,
     }
 
   const storedResult = toolResults[widgetHydratedBlock.toolCallId]
   if (!storedResult)
     return {
       ...widgetHydratedBlock,
-      resultStoredInWorkspace: undefined,
+      resultStoredExternally: undefined,
     }
 
   return {
     ...widgetHydratedBlock,
     result: storedResult.displayResult,
     serializedResult: storedResult.serializedResult,
-    resultStoredInWorkspace: undefined,
+    resultStoredExternally: undefined,
   }
 }
 
 function hydrateToolResultEvent(
   event: ChatTraceEvent,
-  toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+  toolResults: Record<string, ChatSessionToolResultPayload>
 ): ChatTraceEvent {
   if (event.kind !== 'tool-finish' || !event.resultStoredInWorkspace || !event.toolCallId)
     return event
@@ -156,9 +158,8 @@ export function sanitizeSessionModelPayloads(session: SessionStorageShape): Sess
       serialized: message.serialized
         ? sanitizeSerializedMessageToolInputs(message.serialized)
         : message.serialized,
-      blocks: message.blocks.map(
-        (block): ContentBlock =>
-          block.type === 'tool-call' ? sanitizeToolCallBlockInput(block) : block
+      blocks: message.blocks.map((block): ContentBlock =>
+        block.type === 'tool-call' ? sanitizeToolCallBlockInput(block) : block
       ),
     })),
     trace: session.trace.map((event) => sanitizeTraceEventToolInput(event)),
@@ -168,7 +169,7 @@ export function sanitizeSessionModelPayloads(session: SessionStorageShape): Sess
 function buildStoredToolResult(
   result: any,
   serializedResult?: string
-): ChatSessionWorkspaceToolResultPayload {
+): ChatSessionToolResultPayload {
   return {
     // 全保真持久化:serializedResult 是 recall_context 唯一数据源,预算收敛在读取/回放侧。
     serializedResult: serializedResult ?? serializeToolResultForRecall(result),
@@ -178,8 +179,8 @@ function buildStoredToolResult(
 
 function collectToolResults(
   scope: Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>
-): Record<string, ChatSessionWorkspaceToolResultPayload> {
-  const toolResults: Record<string, ChatSessionWorkspaceToolResultPayload> = {}
+): Record<string, ChatSessionToolResultPayload> {
+  const toolResults: Record<string, ChatSessionToolResultPayload> = {}
 
   scope.messages.forEach((message) => {
     message.blocks.forEach((block) => {
@@ -202,8 +203,8 @@ function collectToolResults(
 
 function collectGeneratedFiles(
   scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>
-): NonNullable<ChatSessionWorkspacePayloadSnapshot['generatedFiles']> {
-  const generatedFiles: NonNullable<ChatSessionWorkspacePayloadSnapshot['generatedFiles']> = {}
+): NonNullable<ChatSessionPayloadSnapshot['generatedFiles']> {
+  const generatedFiles: NonNullable<ChatSessionPayloadSnapshot['generatedFiles']> = {}
 
   scope.messages.forEach((message) => {
     message.blocks.forEach((block) => {
@@ -320,13 +321,14 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
     (scope) =>
       scope.messages.some(
         (message) =>
-          (message.serializedStoredInWorkspace && !message.serialized) ||
+          ((message.serializedStoredExternally || message.serializedStoredInWorkspace) &&
+            !message.serialized) ||
           message.blocks.some((block) => {
             if (block.type === 'assistant-generated-file')
-              return !!block.storedInWorkspace && !block.data
+              return !!block.storedExternally && !block.data
             return (
               block.type === 'tool-call' &&
-              ((block.resultStoredInWorkspace && !isPresent(block.result)) ||
+              ((block.resultStoredExternally && !isPresent(block.result)) ||
                 (!!block.widgetArtifact && !block.widgetArtifactSnapshot))
             )
           })
@@ -363,7 +365,7 @@ export function buildSessionWorkspacePayloadFingerprint(session: ChatSession): s
 
 export function buildSessionWorkspacePayloadSnapshot(
   session: ChatSession
-): ChatSessionWorkspacePayloadSnapshot {
+): ChatSessionPayloadSnapshot {
   return {
     sessionId: session.id,
     userMessages: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectUserMessages)),
@@ -380,7 +382,7 @@ export function buildSessionWorkspacePayloadSnapshot(
 
 export function applyWorkspacePayloadSnapshotToSession(
   session: ChatSession,
-  snapshot: ChatSessionWorkspacePayloadSnapshot
+  snapshot: ChatSessionPayloadSnapshot
 ): ChatSession {
   let didChange = false
 
@@ -392,7 +394,10 @@ export function applyWorkspacePayloadSnapshotToSession(
     const messages = scope.messages.map((message) => {
       let nextMessage = message
 
-      if (message.serializedStoredInWorkspace && !message.serialized) {
+      if (
+        (message.serializedStoredExternally || message.serializedStoredInWorkspace) &&
+        !message.serialized
+      ) {
         // 按 role 从对应存储桶恢复 serialized
         const serialized =
           message.role === 'assistant'
@@ -401,12 +406,17 @@ export function applyWorkspacePayloadSnapshotToSession(
         nextMessage = {
           ...nextMessage,
           serialized,
+          serializedStoredExternally: undefined,
           serializedStoredInWorkspace: undefined,
         }
         didChange = true
-      } else if (message.serializedStoredInWorkspace && message.serialized) {
+      } else if (
+        (message.serializedStoredExternally || message.serializedStoredInWorkspace) &&
+        message.serialized
+      ) {
         nextMessage = {
           ...nextMessage,
+          serializedStoredExternally: undefined,
           serializedStoredInWorkspace: undefined,
         }
         didChange = true
@@ -415,11 +425,11 @@ export function applyWorkspacePayloadSnapshotToSession(
       let didChangeBlocks = false
       const nextBlocks = nextMessage.blocks.map((block): ContentBlock => {
         if (block.type === 'assistant-generated-file') {
-          if (!block.storedInWorkspace) return block
+          if (!block.storedExternally) return block
           if (block.data) {
             didChange = true
             didChangeBlocks = true
-            return { ...block, storedInWorkspace: undefined }
+            return { ...block, storedExternally: undefined }
           }
 
           const storedFile = snapshot.generatedFiles?.[block.id]
@@ -432,7 +442,7 @@ export function applyWorkspacePayloadSnapshotToSession(
             data: storedFile.data,
             size: storedFile.size,
             filename: storedFile.filename ?? block.filename,
-            storedInWorkspace: undefined,
+            storedExternally: undefined,
           }
         }
 
@@ -486,7 +496,7 @@ export function applyWorkspacePayloadSnapshotToSession(
  */
 export function buildPersistableSessionWorkspacePayloads(
   sessions: ChatSession[]
-): ChatSessionWorkspacePayloadSnapshot[] {
+): ChatSessionPayloadSnapshot[] {
   return sessions
     .filter((session) => !sessionNeedsWorkspacePayloadHydration(session))
     .map((session) => buildSessionWorkspacePayloadSnapshot(session))

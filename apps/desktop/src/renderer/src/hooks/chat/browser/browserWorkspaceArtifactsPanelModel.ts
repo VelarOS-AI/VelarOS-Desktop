@@ -1,7 +1,7 @@
 import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
-} from '@velaros-ai/core/types'
+} from '@velaros-ai/browser-core'
 
 const BrowserWorkspaceArtifactKindLabelKeys = {
   page: 'browser.workspaceArtifactKindPage',

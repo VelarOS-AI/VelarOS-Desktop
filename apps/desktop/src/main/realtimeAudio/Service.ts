@@ -1,26 +1,28 @@
 import { createHash } from 'node:crypto'
 
-import { isBlank, isFiniteNumber,isPresent, isString, Log } from '@velaros-ai/core'
-import { DefaultSystemConfig } from '@velaros-ai/core/constants/config'
+import { isBlank, isFiniteNumber, isPresent, isString, Log } from '@velaros-ai/core'
+import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
+import { AppError } from '@velaros-ai/core/error'
+
+import type { RealtimeAudioClientSecret } from '@velaros/ipc'
+import {
+  type RealtimeAudioClientSecretRequest,
+  type RealtimeAudioSettingsSnapshot,
+  type RealtimeAudioSettingsUpdateRequest,
+  type RealtimeAudioWebRtcCallRequest,
+  type RealtimeAudioWebRtcCallResponse,
+  type SystemDirectRealtimeAudioProviderId,
+  type SystemRealtimeAudioConfig,
+  type SystemRealtimeAudioProviderConfig,
+  type SystemRealtimeAudioProviderId,
+} from '@velaros/ipc'
+
 import {
   HajimiTaskPromptFeatureGuidance,
   HajimiTaskPromptFeatureIds,
-} from '@velaros-ai/core/constants/hajimi'
-import { RunProfileSelectionIds } from '@velaros-ai/core/constants/runProfiles'
-import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
-import { AppError } from '@velaros-ai/core/error'
-import type {
-  RealtimeAudioClientSecret,
-  RealtimeAudioClientSecretRequest,
-  RealtimeAudioSettingsSnapshot,
-  RealtimeAudioSettingsUpdateRequest,
-  RealtimeAudioWebRtcCallRequest,
-  RealtimeAudioWebRtcCallResponse,
-  SystemDirectRealtimeAudioProviderId,
-  SystemRealtimeAudioConfig,
-  SystemRealtimeAudioProviderConfig,
-  SystemRealtimeAudioProviderId,
-} from '@velaros-ai/core/types'
+  RunProfileSelectionIds,
+} from '@shared/capabilities/DesktopHajimiTaskPolicy'
+import { DefaultSystemConfig } from '@shared/constants/config'
 
 import type { ConfigService } from '../config/Service'
 import type { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'

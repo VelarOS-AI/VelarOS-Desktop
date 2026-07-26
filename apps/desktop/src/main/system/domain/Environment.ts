@@ -2,19 +2,10 @@ import { existsSync } from 'node:fs'
 import { homedir, release } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-import { isEmpty,toNullable } from '@velaros-ai/core'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/core/constants/workspaceSpaces'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  SystemEnvironmentCommandAvailability,
-  SystemEnvironmentInspection,
-  SystemShellEnvironmentRefreshResult,
-  SystemToolInstallRequest,
-  SystemToolInstallResult,
-  SystemToolInstallSuggestion,
-  SystemToolPromptHint,
-} from '@velaros-ai/core/types'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { type SystemEnvironmentCommandAvailability, type SystemEnvironmentInspection, systemPlatformCompatibility as platformCompatibility, type SystemShellEnvironmentRefreshResult, type SystemToolInstallRequest, type SystemToolInstallResult, type SystemToolInstallSuggestion, type SystemToolPromptHint } from '@velaros-ai/system-tools'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
 
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
 import type { WorkspaceRootService } from '../../workspace/domain'
@@ -72,7 +63,9 @@ class EnvironmentAnalyzer {
    *
    * 安装命令执行后会刷新 shell 环境，并重新探测该工具是否已经可用。
    */
-  public async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
+  public async installSystemTool(
+    request: SystemToolInstallRequest
+  ): Promise<SystemToolInstallResult> {
     const suggestion = systemToolEnvironmentStore.getSuggestionById(request.suggestionId)
     if (!suggestion) {
       throw new AppError('VALIDATION', `未知的系统工具安装建议：${request.suggestionId}`)
@@ -97,9 +90,11 @@ class EnvironmentAnalyzer {
     const pathEntries = this.resolvePathEntries(shellEnv)
     const definition = systemToolEnvironmentStore.findDefinitionByCommand(suggestion.command)
     const availability = definition
-      ? (toNullable(definition.commands
-          .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
-          .find((entry) => entry.available)))
+      ? toNullable(
+          definition.commands
+            .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
+            .find((entry) => entry.available)
+        )
       : this.inspectCommand(suggestion.command, pathEntries, shellEnv.PATHEXT)
     const installed = !!availability?.available
 
@@ -123,7 +118,7 @@ class EnvironmentAnalyzer {
       installCommand: suggestion.installCommand,
       commandResult,
       installed,
-      path: (toNullable(availability?.path)),
+      path: toNullable(availability?.path),
       message: installed
         ? `${suggestion.label} 已安装并可用。`
         : `${suggestion.label} 安装命令已执行，但当前 shell 仍未找到对应命令。`,

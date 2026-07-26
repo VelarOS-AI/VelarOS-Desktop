@@ -1,4 +1,3 @@
-import { normalizeSnippet, truncateText } from '@velaros-ai/agent-runtime'
 import {
   isArray,
   isNotNull,
@@ -10,10 +9,11 @@ import {
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId } from '@velaros-ai/core/types'
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ChatProviderId,ProviderScriptRegistry } from '@velaros-ai/model-runtime'
 
 import { env } from '../../../EnvSchema'
+
+import { normalizeSnippet, truncateText } from './WebText'
 
 type TavilySearchDepth = 'basic' | 'advanced'
 type TavilyTransport = { kind: 'provider-script'; provider?: ChatProviderId } | { kind: 'tavily' }
@@ -95,14 +95,18 @@ async function fetchTavily<T>(
 
 /** 通过本地 provider script 调用 Tavily，登录、JWT 和签名链路由脚本实现。 */
 async function fetchTavilyProviderScript<T>(
-  providerScriptRegistry: Pick<ProviderScriptRegistry, 'fetchTavily'>,
+  providerScriptRegistry: Pick<ProviderScriptRegistry, 'fetchTavily' | 'listProviderManifests'>,
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
   provider?: ChatProviderId
 ): Promise<T> {
   try {
-    return (await providerScriptRegistry.fetchTavily(path, body, signal, provider)) as T
+    const selectedProvider = provider ?? providerScriptRegistry.listProviderManifests()[0]?.id
+    if (!selectedProvider) {
+      throw new AppError('VALIDATION', 'No injected provider supports web search.')
+    }
+    return (await providerScriptRegistry.fetchTavily(path, body, selectedProvider, signal)) as T
   } catch (error) {
     throw new AppError(
       'NETWORK',

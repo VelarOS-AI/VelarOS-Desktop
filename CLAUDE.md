@@ -17,7 +17,7 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 ## 质量门策略
 
 质量保障两层,没有第三层:
-1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已随拆仓归 VelarOS-Kernel/VelarOS-Browser 各仓自持,本仓 `check:schemas` 已退役。)
+1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已随拆仓归 VelarOS-Kernel/VelarOS-Capabilities 各仓自持,本仓 `check:schemas` 已退役。)
 2. **agent-lab 真机跑分**(见上)。
 
 仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。

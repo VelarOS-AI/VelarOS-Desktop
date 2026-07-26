@@ -1,6 +1,8 @@
-import type { WorkspaceSpaceKind } from '@velaros-ai/core/constants/workspaceSpaces'
-import type { AppResourcePluginRecord, ChatPromptFeatureId } from '@velaros-ai/core/types'
+import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 
+import type { AppResourcePluginRecord } from '@velaros/ipc'
+
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SettingsFocusTarget, SettingsTab } from '@utils/settings/settingsRouteGuards'
 import type { PageId } from '@/config/pages.config'
 import type { MessageKey } from '@/i18n'

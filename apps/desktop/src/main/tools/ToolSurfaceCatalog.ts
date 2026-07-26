@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 
-import { isArray, isEmpty, isFalse, isNumber,isPlainObject, isString, Log } from '@velaros-ai/core'
-import { getToolSurfaceFallbackChain } from '@velaros-ai/core/constants/toolSurfaceProfiles'
+import { isArray, isEmpty, isFalse, isNumber, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
-import { canonicalizeProviderInputSchema, schemaToInputSchema } from '@velaros-ai/core/tool-contract'
+import {
+  canonicalizeProviderInputSchema,
+  schemaToInputSchema,
+} from '@velaros-ai/core/tool-contract'
 import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'
 import { jsonSchema } from 'ai'
 import type { z } from 'zod'
@@ -22,8 +24,14 @@ interface SelectedToolSurface {
 
 const ManifestFirstSurfaceThresholdChars = 6_000
 const ManifestFirstSurfaceFallbacks: readonly ToolSurfaceProfileId[] = ['preset', 'guided']
+const ToolSurfaceFallbackChains: Record<ToolSurfaceProfileId, readonly ToolSurfaceProfileId[]> = {
+  preset: ['preset', 'guided', 'direct'],
+  guided: ['guided', 'preset', 'direct'],
+  direct: ['direct'],
+  expert: ['expert', 'direct'],
+}
 const ProviderUnsupportedTopLevelCompositionKeys = ['anyOf', 'oneOf', 'allOf'] as const
-type TopLevelCompositionKey = typeof ProviderUnsupportedTopLevelCompositionKeys[number]
+type TopLevelCompositionKey = (typeof ProviderUnsupportedTopLevelCompositionKeys)[number]
 
 const UnsupportedToolInputJsonSchema = Object.freeze({
   type: 'object',
@@ -33,6 +41,12 @@ const UnsupportedToolInputJsonSchema = Object.freeze({
     'unsupported tool input schema; this tool cannot be safely serialized into provider JSON schema',
 })
 const toolSurfaceCatalogLog = Log.tag('ToolSurfaceCatalog')
+
+function getToolSurfaceFallbackChain(
+  profile: ToolSurfaceProfileId
+): readonly ToolSurfaceProfileId[] {
+  return ToolSurfaceFallbackChains[profile] ?? ToolSurfaceFallbackChains.guided
+}
 
 function schemaObjectRequiredFields(schema: JsonSchemaObject): string[] {
   return isArray(schema.required) ? schema.required.filter(isString) : []
@@ -78,7 +92,9 @@ function uniqueSchemaValues(values: readonly unknown[]): unknown[] {
     try {
       key = JSON.stringify(value)
     } catch (error) {
-      toolSurfaceCatalogLog.debug('序列化 schema 枚举值失败，使用字符串形式去重', { error: String(error) })
+      toolSurfaceCatalogLog.debug('序列化 schema 枚举值失败，使用字符串形式去重', {
+        error: String(error),
+      })
       key = String(value)
     }
     if (seen.has(key)) continue
@@ -99,7 +115,9 @@ function jsonSchemaValuesEqual(left: unknown, right: unknown): boolean {
   try {
     return JSON.stringify(left) === JSON.stringify(right)
   } catch (error) {
-    toolSurfaceCatalogLog.debug('比较 JSON schema 值失败，回退到引用相等比较', { error: String(error) })
+    toolSurfaceCatalogLog.debug('比较 JSON schema 值失败，回退到引用相等比较', {
+      error: String(error),
+    })
     return left === right
   }
 }
@@ -125,10 +143,7 @@ function mergePropertySchema(left: unknown, right: unknown): unknown {
   }
 }
 
-function mergeSchemaProperties(
-  target: JsonSchemaObject,
-  source: unknown
-): void {
+function mergeSchemaProperties(target: JsonSchemaObject, source: unknown): void {
   if (!isPlainObject(source)) return
   for (const [key, value] of Object.entries(source)) {
     target[key] = Object.hasOwn(target, key) ? mergePropertySchema(target[key], value) : value
@@ -220,15 +235,11 @@ class ToolSurfaceCatalog {
    * JSON schema 本体已经缓存；这个包装器也稳定，缓存后每轮暴露工具时不用为每个工具
    * 重建读取和校验闭包。
    */
-  private readonly inputSchemaCache = new Map<string, ReturnType<typeof jsonSchema>>
+  private readonly inputSchemaCache = new Map<string, ReturnType<typeof jsonSchema>>()
 
   constructor(private readonly log: Pick<Logger, 'warn'> = toolSurfaceCatalogLog) {}
 
-  public selectForContext(
-    name: string,
-    vela: AnyVelaTool,
-    ctx: ToolContext
-  ): SelectedToolSurface {
+  public selectForContext(name: string, vela: AnyVelaTool, ctx: ToolContext): SelectedToolSurface {
     const activeProfile = ctx.codingSession.getToolSurfaceProfile()
     return this.selectForContextProfile(name, vela, activeProfile, ctx)
   }
@@ -356,9 +367,13 @@ class ToolSurfaceCatalog {
     return computed
   }
 
-  private providerSchemaJsonForSurface(name: string, selectedSurface: SelectedToolSurface): unknown {
+  private providerSchemaJsonForSurface(
+    name: string,
+    selectedSurface: SelectedToolSurface
+  ): unknown {
     const cacheKey = `${name}:${selectedSurface.profileId}`
-    if (this.providerSchemaJsonCache.has(cacheKey)) return this.providerSchemaJsonCache.get(cacheKey)
+    if (this.providerSchemaJsonCache.has(cacheKey))
+      return this.providerSchemaJsonCache.get(cacheKey)
 
     const computed = canonicalizeProviderInputSchema(
       sanitizeProviderTopLevelInputSchema(this.schemaJsonForSurface(name, selectedSurface))
@@ -410,7 +425,8 @@ class ToolSurfaceCatalog {
     ctx: ToolContext
   ): SelectedToolSurface {
     const selectedSurface = this.selectForProfile(vela, activeProfile)
-    if (!this.shouldUseManifestFirstSurface(name, vela, activeProfile, selectedSurface, ctx)) return selectedSurface
+    if (!this.shouldUseManifestFirstSurface(name, vela, activeProfile, selectedSurface, ctx))
+      return selectedSurface
 
     return this.selectManifestFirstSurface(vela) ?? selectedSurface
   }
@@ -421,7 +437,8 @@ class ToolSurfaceCatalog {
   ): SelectedToolSurface {
     for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
       const surface = vela.surfaces?.[profileId]
-      if (surface) return {
+      if (surface)
+        return {
           profileId,
           description: surface.description,
           schema: surface.schema,
@@ -452,7 +469,8 @@ class ToolSurfaceCatalog {
   private selectManifestFirstSurface(vela: AnyVelaTool): Nullable<SelectedToolSurface> {
     for (const profileId of ManifestFirstSurfaceFallbacks) {
       const surface = vela.surfaces?.[profileId]
-      if (surface) return {
+      if (surface)
+        return {
           profileId,
           description: surface.description,
           schema: surface.schema,

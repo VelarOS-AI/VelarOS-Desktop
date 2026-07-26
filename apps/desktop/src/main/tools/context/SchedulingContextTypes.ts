@@ -1,8 +1,4 @@
-import type {
-  ScheduledTask,
-  ScheduledTaskRun,
-  ScheduledTaskUpdateInput,
-} from '@velaros-ai/core/types'
+import type { ScheduledTask, ScheduledTaskRun, ScheduledTaskUpdateInput } from '@velaros/ipc'
 
 /**
  * 工具管理已存在定时任务的最小 API。

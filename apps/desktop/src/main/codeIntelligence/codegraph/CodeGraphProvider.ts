@@ -1,46 +1,10 @@
 import { resolve } from 'node:path'
 
-import { isEmpty,last, toNullable } from '@velaros-ai/core'
+import { isEmpty, last, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import {
-  type CodeContextRequest,
-  type CodeContextResult,
-  type CodeDeadCodeRequest,
-  type CodeDefinitionRequest,
-  type CodeEdge,
-  type CodeExploreRequest,
-  type CodeExploreResult,
-  type CodeFileNodeRequest,
-  type CodeFileRequest,
-  type CodeFileSymbolRequest,
-  CodeGraphProviderCapabilities,
-  type CodeGraphViewRequest,
-  type CodeIndexDiagnostics,
-  type CodeIndexResult,
-  type CodeIndexStatus,
-  type CodeIntelligenceConfig,
-  type CodeLocation,
-  type CodeNode,
-  type CodeNodeDepthRequest,
-  type CodeNodeRequest,
-  type CodeNodeSearchRequest,
-  type CodeProjectInput,
-  type CodeProjectWarmupInput,
-  type CodeProjectWatchInput,
-  type CodeReferenceRequest,
-  type CodeRelevantContextRequest,
-  type CodeRoutingManifest,
-  type CodeRoutingManifestRequest,
-  type CodeSearchResult,
-  type CodeSubgraph,
-  type CodeSymbol,
-  type CodeSyncResult,
-  type CodeTraceRequest,
-  type CodeTraceResult,
-  type CodeUsage,
-  type CodeWatchResult,
-  DefaultCodeIntelligenceConfig,
-} from '@velaros-ai/core/types'
+
+import { type CodeContextResult, type CodeDeadCodeRequest, type CodeDefinitionRequest, type CodeEdge, type CodeExploreRequest, type CodeExploreResult, type CodeFileNodeRequest, type CodeFileRequest, type CodeFileSymbolRequest, CodeGraphProviderCapabilities, type CodeGraphViewRequest, type CodeIndexDiagnostics, type CodeIndexResult, type CodeIndexStatus, type CodeIntelligenceConfig, type CodeLocation, type CodeNode, type CodeNodeDepthRequest, type CodeNodeRequest, type CodeNodeSearchRequest, type CodeProjectInput, type CodeProjectWarmupInput, type CodeProjectWatchInput, type CodeReferenceRequest, type CodeRelevantContextRequest, type CodeRoutingManifest, type CodeRoutingManifestRequest, type CodeSearchResult, type CodeSubgraph, type CodeSymbol, type CodeSyncResult, type CodeTraceRequest, type CodeTraceResult, type CodeUsage, type CodeWatchResult, DefaultCodeIntelligenceConfig } from '@velaros/ipc'
+import { type CodeContextRequest } from '@velaros/ipc'
 
 import { codeIntelligenceError } from '../errors'
 import type { CodeIntelligenceProvider } from '../Provider'

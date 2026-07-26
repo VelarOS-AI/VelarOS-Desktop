@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { RendererPreferences } from '@velaros-ai/core/types'
+
+import type { RendererPreferences } from '@velaros/ipc'
 
 import {
   loadRendererPreferences,

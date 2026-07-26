@@ -12,6 +12,10 @@ const exists = async (file) => access(file).then(
   () => true,
   () => false
 )
+const entryExists = async (file) => lstat(file).then(
+  () => true,
+  () => false
+)
 const packageManifests = []
 
 for (const entry of await readdir(path.join(root, 'packages'), { withFileTypes: true })) {
@@ -47,15 +51,29 @@ for (const manifest of manifests) {
 }
 
 const available = new Map()
+const registerAvailablePackage = (manifest, directory) => {
+  if (!manifest.name?.startsWith(scope)) return
+
+  const candidate = {
+    directory,
+    version: manifest.version ?? '0.0.0',
+  }
+  const current = available.get(manifest.name)
+  if (
+    !current ||
+    current.version.localeCompare(candidate.version, undefined, { numeric: true }) < 0
+  ) {
+    available.set(manifest.name, candidate)
+  }
+}
+
 for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
   if (!repo.isDirectory() || !repo.name.startsWith('VelarOS-')) continue
   const siblingRoot = path.join(projectsRoot, repo.name)
   const rootManifestPath = path.join(siblingRoot, 'package.json')
   if (await exists(rootManifestPath)) {
     const manifest = await readJson(rootManifestPath)
-    if (manifest.name?.startsWith(scope)) {
-      available.set(manifest.name, siblingRoot)
-    }
+    registerAvailablePackage(manifest, siblingRoot)
   }
 
   const siblingPackages = path.join(siblingRoot, 'packages')
@@ -64,9 +82,7 @@ for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
     const manifestPath = path.join(siblingPackages, entry.name, 'package.json')
     if (!entry.isDirectory() || !(await exists(manifestPath))) continue
     const manifest = await readJson(manifestPath)
-    if (manifest.name?.startsWith(scope)) {
-      available.set(manifest.name, path.dirname(manifestPath))
-    }
+    registerAvailablePackage(manifest, path.dirname(manifestPath))
   }
 }
 
@@ -80,7 +96,7 @@ const run = (args, cwd) => {
 const linkIntoProject = async (base, name, directory) => {
   const target = path.join(base, 'node_modules', ...name.split('/'))
   await mkdir(path.dirname(target), { recursive: true })
-  if (await exists(target)) {
+  if (await entryExists(target)) {
     const stat = await lstat(target)
     if (stat.isSymbolicLink()) {
       const current = path.resolve(path.dirname(target), await readlink(target))
@@ -97,17 +113,17 @@ for (const item of packageManifests) {
 }
 
 for (const name of externalNames) {
-  const directory = available.get(name)
-  if (!directory) throw new Error(`No sibling checkout provides ${name}`)
-  run(['link'], directory)
-  await linkIntoProject(root, name, directory)
+  const candidate = available.get(name)
+  if (!candidate) throw new Error(`No sibling checkout provides ${name}`)
+  run(['link'], candidate.directory)
+  await linkIntoProject(root, name, candidate.directory)
 }
 
 for (const item of packageManifests) {
   const dependencies = { ...item.manifest.dependencies, ...item.manifest.optionalDependencies }
   for (const name of Object.keys(dependencies)) {
-    const directory = available.get(name)
-    if (directory) await linkIntoProject(item.directory, name, directory)
+    const candidate = available.get(name)
+    if (candidate) await linkIntoProject(item.directory, name, candidate.directory)
   }
 }
 

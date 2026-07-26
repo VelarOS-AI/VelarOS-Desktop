@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 
 import { isBlank, isNonBlankString,Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { platformCompatibility } from '@velaros-ai/core/utils/PlatformCompatibilityHelper'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
 
 import { shellEnvService } from '../storage/core/ShellEnv'
 

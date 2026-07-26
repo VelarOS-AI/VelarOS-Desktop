@@ -1,10 +1,6 @@
 import { isArray, isObject, isString } from '@velaros-ai/core'
 import type { ChatStreamConsumer } from '@velaros-ai/core/chat-stream'
 import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
-import {
-  PluginPromptFeatures,
-  RuntimeClosablePromptFeatures,
-} from '@velaros-ai/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,
@@ -12,9 +8,14 @@ import type {
   StreamTurnContextPayload,
 } from '@velaros-ai/core/types'
 
-const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
+import {
+  DesktopPluginPromptFeatures,
+  DesktopRuntimeClosablePromptFeatures,
+} from '@/runtime/conversation/desktopPromptFeaturePolicy'
+
+const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(DesktopPluginPromptFeatures)
 const RuntimeDisablePromptFeatureIds = new Set<ChatPromptFeatureId>(
-  RuntimeClosablePromptFeatures
+  DesktopRuntimeClosablePromptFeatures
 )
 
 export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[] {
