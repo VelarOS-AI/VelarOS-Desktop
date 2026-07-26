@@ -123,7 +123,7 @@ VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:loc
 
 ## Storage
 
-`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 在 sibling `../VelarOS-Memory/packages/{memory,knowledge}`。
+`apps/desktop/src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `apps/desktop/src/main/workspace/storage/**`，memory/knowledge storage 由已发布的 `@velaros-ai/memory` 与 `@velaros-ai/knowledge` 包提供；Desktop 只保留宿主接线。
 
 ## Shared
 
