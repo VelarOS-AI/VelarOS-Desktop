@@ -1,8 +1,4 @@
 import { isBlank, isEmpty, isFalse } from '@velaros-ai/core'
-import type {
-  AgentProviderRuntimeConfig,
-  ChatProviderId,
-} from '@velaros-ai/model-runtime/contracts'
 import {
   CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
@@ -11,6 +7,10 @@ import {
   resolveOllamaChatModel,
   resolveOllamaVisibleChatModels,
 } from '@velaros-ai/model-runtime/catalog'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+} from '@velaros-ai/model-runtime/contracts'
 
 import type { CloudManagedModelConfig, CloudManagedModelTier } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'

@@ -1,11 +1,4 @@
 import { first, isBlank } from '@velaros-ai/core'
-import type {
-  AgentProviderRuntimeConfig,
-  ChatProviderId,
-  ModelProviderPreset,
-  ModelSelection,
-  ProviderScriptManifest,
-} from '@velaros-ai/model-runtime/contracts'
 import {
   DefaultProviderModels,
   getModelProviderOperationalManifest,
@@ -14,6 +7,13 @@ import {
   getVisibleProviderModels,
   ModelProviderOperationalManifests,
 } from '@velaros-ai/model-runtime/catalog'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  ModelProviderPreset,
+  ModelSelection,
+  ProviderScriptManifest,
+} from '@velaros-ai/model-runtime/contracts'
 
 function createInjectedPreset(manifest: ProviderScriptManifest): ModelProviderPreset {
   return {
