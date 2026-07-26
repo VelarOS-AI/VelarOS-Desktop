@@ -209,7 +209,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
     summary:
-      '运行 Desktop 独立仓库门禁：架构、脚本、migration、sibling-source 边界、lint 和 typecheck。',
+      '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界、lint 和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
@@ -277,6 +277,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary:
       '验证 Desktop 运行、开发和默认检查只消费已发布包，不读取相邻仓库源码。',
+  },
+  'check:renderer-model': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '真实打包 Model 浏览器入口，阻止 renderer 引入 Node 专属子路径或内建模块。',
   },
   'check:integration:memory': {
     category: CATEGORY_LABELS.quality,

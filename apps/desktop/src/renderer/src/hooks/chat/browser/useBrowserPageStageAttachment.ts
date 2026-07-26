@@ -4,7 +4,7 @@ import type {
   BrowserNavigationHistoryRestore,
   BrowserPageWindowState,
   BrowserViewportOptions,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import { isPositiveNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'

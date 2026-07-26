@@ -9,7 +9,10 @@ import {
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId,ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type {
+  ChatProviderId,
+  ProviderScriptRegistryPort,
+} from '@velaros-ai/model-runtime'
 
 import { env } from '../../../EnvSchema'
 
@@ -52,7 +55,7 @@ const WebSearchProviderEnvName = 'VELAROS_WEB_SEARCH_PROVIDER'
 
 /** 按环境变量选择已注入 provider script 或直连 Tavily；留空默认走脚本。 */
 function resolveTavilyTransport(
-  providerScriptRegistry: Pick<ProviderScriptRegistry, 'supportsProvider'>
+  providerScriptRegistry: Pick<ProviderScriptRegistryPort, 'supportsProvider'>
 ): TavilyTransport {
   const configured = String(process.env[WebSearchProviderEnvName] || '')
     .trim()
@@ -82,7 +85,7 @@ function getTavilyBaseUrl(): string {
 
 /** 调用 Tavily；脚本模式走注入能力，tavily 模式要求外部提供 Tavily API key。 */
 async function fetchTavily<T>(
-  providerScriptRegistry: ProviderScriptRegistry,
+  providerScriptRegistry: ProviderScriptRegistryPort,
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
@@ -95,7 +98,10 @@ async function fetchTavily<T>(
 
 /** 通过本地 provider script 调用 Tavily，登录、JWT 和签名链路由脚本实现。 */
 async function fetchTavilyProviderScript<T>(
-  providerScriptRegistry: Pick<ProviderScriptRegistry, 'fetchTavily' | 'listProviderManifests'>,
+  providerScriptRegistry: Pick<
+    ProviderScriptRegistryPort,
+    'fetchTavily' | 'listProviderManifests'
+  >,
   path: '/api/tavily/search' | '/api/tavily/extract',
   body: Record<string, any>,
   signal?: AbortSignal,
@@ -159,7 +165,7 @@ async function fetchTavilyApi<T>(
 
 /** 搜索网页，返回 Tavily 的 AI-oriented snippets。 */
 export async function tavilySearch(
-  providerScriptRegistry: ProviderScriptRegistry,
+  providerScriptRegistry: ProviderScriptRegistryPort,
   query: string,
   depth: TavilySearchDepth,
   maxResults: number,
@@ -191,7 +197,7 @@ export async function tavilySearch(
 
 /** 抽取单个网页正文，供 web_read 读取更完整 source 内容。 */
 export async function tavilyExtract(
-  providerScriptRegistry: ProviderScriptRegistry,
+  providerScriptRegistry: ProviderScriptRegistryPort,
   url: string,
   signal?: AbortSignal
 ): Promise<string> {

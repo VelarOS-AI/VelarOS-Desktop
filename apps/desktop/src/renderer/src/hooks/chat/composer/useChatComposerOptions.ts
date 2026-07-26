@@ -4,7 +4,7 @@ import type { ChatInputExecutionControl } from '@velaros-ai/conversation-ui/comp
 import type { ChatInputSkillOption } from '@velaros-ai/conversation-ui/composer'
 import { isEmpty, Log } from '@velaros-ai/core'
 import type { SkillSummary } from '@velaros-ai/core/types'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type { ChatConfig } from '@velaros/ipc'
 

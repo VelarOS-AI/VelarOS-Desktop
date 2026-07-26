@@ -5,7 +5,7 @@ import type {
   ModelPricingCatalog,
   StreamUsageTelemetryPayload,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'

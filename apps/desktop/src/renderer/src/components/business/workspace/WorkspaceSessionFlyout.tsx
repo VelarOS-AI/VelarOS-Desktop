@@ -17,7 +17,7 @@ import {
   type BusinessCascadingMenuRenderProps,
   BusinessCascadingMenuSelectedIndicator,
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'

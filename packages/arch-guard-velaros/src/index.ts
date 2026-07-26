@@ -226,6 +226,7 @@ export {
   centralizedRuntimeConfig,
   memoryProductBoundary,
   modelProviderBindings,
+  rendererPortablePackageBoundary,
   rendererStyles,
   sharedCoreSingleSource,
   toolFileBoundaries,

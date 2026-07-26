@@ -13,7 +13,7 @@ import {
   TopBarControlFrame,
   TopBarControlMain,
 } from '@velaros-ai/ui/product/layout/TopBarControlFrame'
-import type { WorkspaceGitBranch } from '@velaros-ai/workspace'
+import type { WorkspaceGitBranch } from '@velaros-ai/workspace/contracts'
 
 import type { SystemWorkspaceGitActionRequest } from '@velaros/ipc'
 import { type SystemWorkspaceGitSummary } from '@velaros/ipc'

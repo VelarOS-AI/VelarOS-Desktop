@@ -29,7 +29,7 @@ import { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
 import type { ExecutionRecord } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
+import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime/node'
 import { BrowserWindow, dialog } from 'electron'
 
 import {

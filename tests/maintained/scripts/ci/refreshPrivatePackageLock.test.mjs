@@ -19,7 +19,7 @@ afterEach(async () => {
 })
 
 describe('PrivatePackageLockRefresher', () => {
-  test('updates exact private dependencies from each declaring manifest directory', async () => {
+  test('resolves every workspace manifest without mutating dependency declarations', async () => {
     const repositoryRoot = await createFixture()
     const commands = []
     const refresher = createRefresher(repositoryRoot, {
@@ -34,25 +34,13 @@ describe('PrivatePackageLockRefresher', () => {
     expect(result.packageNames).toEqual(['@velaros-ai/core', '@velaros-ai/ui'])
     expect(commands).toEqual([
       {
-        args: ['update', '@velaros-ai/core', '--lockfile-only', '--ignore-scripts'],
+        args: ['install', '--lockfile-only', '--ignore-scripts'],
         command: 'bun',
         cwd: repositoryRoot,
       },
-      {
-        args: [
-          'update',
-          '@velaros-ai/core',
-          '@velaros-ai/ui',
-          '--lockfile-only',
-          '--ignore-scripts',
-        ],
-        command: 'bun',
-        cwd: path.join(repositoryRoot, 'packages/local'),
-      },
     ])
     expect(commands.flatMap(({ args }) => args)).not.toContain('--recursive')
-    expect(commands[0]?.args).not.toContain('@velaros-ai/ui')
-    expect(commands.flatMap(({ args }) => args)).not.toContain('@velaros-ai/local')
+    expect(commands.flatMap(({ args }) => args)).not.toContain('update')
   })
 
   test('rejects a canonical resolution outside the declared semantic range', async () => {

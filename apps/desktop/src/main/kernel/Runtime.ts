@@ -21,7 +21,10 @@ import {
   KernelService,
 } from '@velaros-ai/kernel-service'
 import { createMemoryKernelModule } from '@velaros-ai/memory-adapter-kernel'
-import { createModelKernelModule, type ModelAdapterRegistry } from '@velaros-ai/model-runtime'
+import {
+  createModelKernelModule,
+  type ModelAdapterRegistryPort,
+} from '@velaros-ai/model-runtime'
 import { createOfficeToolsKernelModule } from '@velaros-ai/office-tools'
 import { createSystemToolsKernelModule } from '@velaros-ai/system-tools'
 import { createWorkspaceKernelModule, type WorkspaceBridgeResolver } from '@velaros-ai/workspace'
@@ -385,7 +388,7 @@ interface CreateDesktopKernelRuntimeOptions {
   executionRuntime: ExecutionRuntime
   memoryRuntime: MemoryRuntime
   workspaceRuntime: WorkspaceRuntime
-  modelAdapterRegistry: ModelAdapterRegistry
+  modelAdapterRegistry: ModelAdapterRegistryPort
   daemonPaths?: KernelDaemonPaths
 }
 

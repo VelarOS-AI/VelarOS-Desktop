@@ -3,7 +3,7 @@ import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   ChatProviderId,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model-runtime/contracts'
 
 import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { createLocalStorageJsonStore } from '@utils/storage'

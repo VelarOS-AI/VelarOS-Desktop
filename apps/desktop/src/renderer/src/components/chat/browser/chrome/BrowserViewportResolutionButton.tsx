@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react'
 import { CornersOutIcon } from '@phosphor-icons/react'
-import type { BrowserViewportOptions } from '@velaros-ai/browser-core'
+import type { BrowserViewportOptions } from '@velaros-ai/browser-core/contracts'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { BrowserElementSelection } from '@velaros-ai/browser-core'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
 import type { ChatInputQueuedDraft } from '@velaros-ai/conversation-ui/composer'
 import { isEmpty, isNonBlankString, toNullable } from '@velaros-ai/core'
 import type {

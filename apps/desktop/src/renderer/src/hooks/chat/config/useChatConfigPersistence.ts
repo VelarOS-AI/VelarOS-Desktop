@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
-import type { AgentProviderRuntimeConfig } from '@velaros-ai/model-runtime'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/model-runtime/contracts'
 
 import type { ChatConfig } from '@velaros/ipc'
 

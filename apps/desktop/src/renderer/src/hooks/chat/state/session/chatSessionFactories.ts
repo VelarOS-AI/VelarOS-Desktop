@@ -1,7 +1,7 @@
 import { isObject, toNullable, toOptional } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type { ChatMessage, ChatPromptFeatureId, TextBlock, ThinkingBlock, ThinkingDepth } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import {
   WorkspaceSpaceKind,

@@ -1,7 +1,7 @@
-import type { BrowserElementSelection } from '@velaros-ai/browser-core'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
 import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextCompactionTrigger, ChatContextEvidenceRecord, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextAttentionTraceEntry, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
 import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type {
   WorkspaceCheckpointDiffFailure,

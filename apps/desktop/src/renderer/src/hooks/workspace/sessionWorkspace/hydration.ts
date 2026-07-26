@@ -10,8 +10,8 @@
  */
 import { isEmpty } from '@velaros-ai/core'
 import { Result, type Result as ResultValue } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/system-tools'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import type { SystemWorkspaceRootScope } from '@velaros/ipc'
 import type { SystemWorkspaceRootAddOptions } from '@velaros/ipc'

@@ -1,4 +1,4 @@
-import type { BrowserElementSelection } from '@velaros-ai/browser-core'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,

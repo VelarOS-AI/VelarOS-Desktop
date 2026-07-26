@@ -30,8 +30,17 @@
 - `system/`：系统 domain、system service、system IPC、system storage。`system/storage/commands/ProcessRunner.ts` 是 workspace/system 命令共享的 spawn、输出缓冲、完整日志、超时和后台 pid 解析核心；后台任务由 `system/storage/commands/BackgroundTasks.ts` 持久化，并通过 `system/storage/process/ProcessIdentity.ts` 按 pid + 启动时间校验真实进程。
 - `memory/`、`knowledge/`：main façade 和 runtime provider 注入；领域实现通过已发布的
   `@velaros-ai/memory`、`@velaros-ai/knowledge` 与 `@velaros-ai/memory-adapter-kernel`
-  包接入，Desktop 不读取 Memory 仓源码。
-- `model/`：模型配置 IPC/service；provider 实现和后端辅助模型请求服务位于 `packages/model-runtime`。业务层调用 `ModelRequestService` 的具体方法（如 thinking 翻译、Git 标题、记忆提炼），底层 AI SDK 适配只在 `AiSdkModelRequestTransport`。
+  包接入，Desktop 不读取 Memory 仓源码。renderer 与 IPC 只读取两个包的 `/contracts`
+  子入口。
+- `model/`：模型配置 IPC/service；跨进程类型来自
+  `@velaros-ai/model-runtime/contracts`，纯目录查询来自
+  `@velaros-ai/model-runtime/catalog`；主进程专属 composition、adapter registry 与
+  provider-script 宿主来自 `@velaros-ai/model-runtime/node`。renderer 禁止导入包根入口和
+  Node 专属子路径。
+- renderer、`src/shared` 与 renderer IPC 只从
+  `@velaros-ai/workspace/contracts`、`@velaros-ai/browser-core/contracts` 和
+  `@velaros-ai/system-tools/contracts` 读取跨进程契约；平台路径规则使用
+  `@velaros-ai/system-tools/platform-compatibility`。能力包根入口保留给主进程及 Node 宿主。
 - `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。
 - `storage/`：主进程基础设施，如数据库、路径、HTTP、shell env、迁移。
 

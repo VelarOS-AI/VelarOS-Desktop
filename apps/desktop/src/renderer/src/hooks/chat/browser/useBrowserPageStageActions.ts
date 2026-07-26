@@ -14,7 +14,7 @@ import {
   type BrowserSiteContext,
   type BrowserViewportOptions,
   buildBrowserScreenshotOptions,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import {
   isPlainObject,
   isPresent,

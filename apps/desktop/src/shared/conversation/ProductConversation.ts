@@ -1,11 +1,11 @@
-import type { BrowserElementSelection } from '@velaros-ai/browser-core'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
 import type {
   ChatMessage as KernelChatMessage,
   ChatPromptFeatureId,
   ContentBlock as KernelContentBlock,
   ReasoningLevel,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type { WorkspaceSpaceKind } from '../capabilities/DesktopCapabilityScopes'
 

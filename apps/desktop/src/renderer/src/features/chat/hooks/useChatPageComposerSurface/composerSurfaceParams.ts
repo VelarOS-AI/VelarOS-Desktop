@@ -12,7 +12,7 @@ import type {
   ChatPromptFeatureId,
   SkillSummary,
 } from '@velaros-ai/core/types'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type { ChatConfig } from '@velaros/ipc'
 
