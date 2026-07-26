@@ -2,6 +2,11 @@ name: Private package lock
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex/inject-extracted-capabilities
+    paths:
+      - .github/workflows/private-lock.yml
 
 permissions:
   contents: read
