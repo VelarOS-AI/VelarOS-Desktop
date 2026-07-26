@@ -1,4 +1,4 @@
-import { WorkspaceKernelToolNames } from '@velaros-ai/workspace'
+import { WorkspaceKernelToolNames } from '@velaros-ai/workspace/contracts'
 
 /**
  * Desktop 专用的展示分组。

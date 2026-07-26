@@ -71,8 +71,8 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/agent-runtime`         | kernel       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
 | `@velaros-ai/kernel-protocol`       | kernel       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
 | `@velaros-ai/model-runtime`         | model        | model resolver、provider adapter、请求路由、embedding factory                               |
-| `@velaros-ai/workspace`             | capabilities | workspace 独立包；根能力 + `/agent` 可选适配                                                |
-| `@velaros-ai/system-tools`          | capabilities | system-control tools                                                                        |
+| `@velaros-ai/workspace`             | capabilities | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
+| `@velaros-ai/system-tools`          | capabilities | system-control tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用            |
 | `@velaros-ai/office-tools`          | capabilities | office/document tools                                                                       |
 | `@velaros-ai/computer-tools`        | capabilities | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
 | `@velaros-ai/computer-runtime`      | capabilities | 桌面控制运行时                                                                              |
@@ -81,7 +81,7 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/memory`                | memory       | memory tree 引擎（Evidence / Dream / TreeDiff）、knowledge、storage、tools                  |
 | `@velaros-ai/memory-adapter-kernel` | memory       | 记忆库对 kernel 的接线（三端口：turn-recall / evidence / dream）                            |
 | `@velaros-ai/browser-runtime`       | capabilities | Electron 内嵌 WebView browser session、脚本构建、artifact 管理                              |
-| `@velaros-ai/browser-core`          | capabilities | host 无关 CDP 半壁 + CdpBrowserRuntime + 脚本 builder 族                                    |
+| `@velaros-ai/browser-core`          | capabilities | `/contracts` 浏览器契约与纯 helper + Node 侧 CDP runtime、脚本 builder 族                    |
 | `@velaros-ai/browser-tools`         | capabilities | browser LLM tools                                                                           |
 | `@velaros-ai/browser-composition`   | capabilities | renderer 无关的浏览器组合协议                                                               |
 | `@velaros-ai/workbench`             | workbench    | 独立 IDE 产品（编辑器 / git / 运行控制台 / AI 补全 / 行内评论 / 语言服务）                  |
@@ -103,6 +103,12 @@ VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:loc
 Model 的默认入口 `@velaros-ai/model-runtime` 是 renderer/browser 安全的契约、目录与
 纯计算面；Electron main 才能使用 `@velaros-ai/model-runtime/node`。默认门禁会把前者
 真实打成 browser bundle，并拒绝任何 `node:*` 传递依赖或 renderer 对 Node 子路径的导入。
+
+Capabilities 包采用显式的跨环境入口。renderer、`apps/desktop/src/shared` 与 renderer IPC
+必须从 `@velaros-ai/workspace/contracts`、`@velaros-ai/browser-core/contracts`、
+`@velaros-ai/system-tools/contracts` 读取类型和纯 helper；系统路径兼容逻辑使用
+`@velaros-ai/system-tools/platform-compatibility`。这些区域不得导入三个包的 Node-capable
+根入口，架构门禁会直接拒绝回退。Electron main 按需使用根入口完成宿主装配。
 
 ## Tools
 

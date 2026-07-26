@@ -4,7 +4,7 @@ import { resolveRunProfileSelectionId } from '@velaros-ai/core/constants/typedFi
 import type { Result } from '@velaros-ai/core/result'
 import type { ThinkingDepth } from '@velaros-ai/core/types'
 import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime'
-import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
 
 import type {
   AuxiliaryModelTaskId,

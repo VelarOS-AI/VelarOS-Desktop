@@ -34,6 +34,10 @@
 - `model/`：模型配置 IPC/service；通用契约、目录和辅助请求客户端来自
   `@velaros-ai/model-runtime`，主进程专属 composition、adapter registry 与 provider-script
   宿主来自 `@velaros-ai/model-runtime/node`。renderer 禁止导入 Node 专属子路径。
+- renderer、`src/shared` 与 renderer IPC 只从
+  `@velaros-ai/workspace/contracts`、`@velaros-ai/browser-core/contracts` 和
+  `@velaros-ai/system-tools/contracts` 读取跨进程契约；平台路径规则使用
+  `@velaros-ai/system-tools/platform-compatibility`。能力包根入口保留给主进程及 Node 宿主。
 - `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。
 - `storage/`：主进程基础设施，如数据库、路径、HTTP、shell env、迁移。
 

@@ -22,7 +22,7 @@ import {
   FolderOpenIcon,
   HouseIcon,
 } from '@phosphor-icons/react'
-import type { BrowserPageNavigationAction } from '@velaros-ai/browser-core'
+import type { BrowserPageNavigationAction } from '@velaros-ai/browser-core/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

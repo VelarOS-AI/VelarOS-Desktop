@@ -8,7 +8,7 @@ import { readStringScalar } from '@utils'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import {
   isArray,
   isBlank,
@@ -21,8 +21,8 @@ import {
   optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
-import type { SystemOverview } from '@velaros-ai/system-tools'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'

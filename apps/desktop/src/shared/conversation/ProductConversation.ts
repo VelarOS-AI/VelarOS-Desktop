@@ -1,4 +1,4 @@
-import type { BrowserElementSelection } from '@velaros-ai/browser-core'
+import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
 import type {
   ChatMessage as KernelChatMessage,
   ChatPromptFeatureId,

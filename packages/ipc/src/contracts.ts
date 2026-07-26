@@ -8,7 +8,7 @@
 import type {
   BrowserSaveRecipeStepRequest,
   BrowserSaveRecipeStepResult,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import type {
   BrowserPageNavigationResult,
   BrowserPagePreviewFrame,
@@ -19,7 +19,7 @@ import type {
   BrowserUserScriptMutationResult,
   BrowserViewportResult,
   BrowserWorkspaceArtifactsOverview,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   ActiveContextArtifact,
@@ -110,8 +110,8 @@ import type {
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
   SystemToolInstallResult,
-} from '@velaros-ai/system-tools'
-import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
+} from '@velaros-ai/system-tools/contracts'
+import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type { IpcChannel } from './channels'

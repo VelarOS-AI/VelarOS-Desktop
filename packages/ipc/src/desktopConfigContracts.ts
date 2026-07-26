@@ -7,7 +7,7 @@ import type {
   OpenRouterRoutingConfig,
   ThinkingDepth,
 } from '@velaros-ai/model-runtime'
-import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
 
 import type { AppResourcePluginId } from './desktopAppResourceContracts'
 
