@@ -28,7 +28,7 @@ import {
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import {
   getWorkerThreadStatusLabel,

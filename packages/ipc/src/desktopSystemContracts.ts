@@ -9,13 +9,13 @@ import type {
   BrowserUserScriptManageRequest,
   BrowserViewportOptions,
   BrowserWorkspaceArtifactKind,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import type { AppLocale } from '@velaros-ai/core/types'
 import type {
   SystemBackgroundTaskTerminateResult,
   SystemDefaultEditorId,
   SystemOverview,
-} from '@velaros-ai/system-tools'
+} from '@velaros-ai/system-tools/contracts'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
@@ -30,7 +30,7 @@ import type {
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
-} from '@velaros-ai/workspace'
+} from '@velaros-ai/workspace/contracts'
 
 export interface SystemDefaultEditorOption {
   id: SystemDefaultEditorId

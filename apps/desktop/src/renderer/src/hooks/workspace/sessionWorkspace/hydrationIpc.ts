@@ -1,4 +1,4 @@
-import type { SystemOverview } from '@velaros-ai/system-tools'
+import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
 
 import { rendererIpc } from '@/ipc'
 

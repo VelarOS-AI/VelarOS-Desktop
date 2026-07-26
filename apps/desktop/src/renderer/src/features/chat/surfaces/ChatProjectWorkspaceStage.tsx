@@ -20,7 +20,7 @@ import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import type { SystemFileChangePreviewResult } from '@velaros/ipc'

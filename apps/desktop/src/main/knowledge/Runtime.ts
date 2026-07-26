@@ -6,7 +6,7 @@ import {
 } from '@velaros-ai/knowledge'
 import {
   type ChatProviderId,
-  type ModelAdapterRegistry,
+  type ModelAdapterRegistryPort,
   type ModelProviderCollection,
   resolveDefaultEmbeddingModelForProvider,
 } from '@velaros-ai/model-runtime'
@@ -30,7 +30,7 @@ import { storagePathService } from '../storage/core/PathService'
 function createKnowledgeRuntime(
   configStore: ConfigStore,
   httpClient: HttpClient,
-  modelAdapterRegistry: ModelAdapterRegistry,
+  modelAdapterRegistry: ModelAdapterRegistryPort,
   providerCollection: ModelProviderCollection
 ): KnowledgeRuntime {
   return createKnowledgePackageRuntime({
@@ -97,7 +97,7 @@ function credentialMatchesProvider(
 }
 
 function createKnowledgeEmbeddingRequestFactory(
-  modelAdapterRegistry: ModelAdapterRegistry
+  modelAdapterRegistry: ModelAdapterRegistryPort
 ): EmbeddingRequestFactory {
   return {
     createEmbeddingRequest: (config, model, texts) =>

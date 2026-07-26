@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {

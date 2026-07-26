@@ -7,6 +7,7 @@ import { memoryProductBoundary } from './memoryProductBoundary'
 import { modelProviderBindings } from './modelProviderBindings'
 import { modelRuntimeComposition } from './modelRuntimeComposition'
 import { noEnumDispatchRegression } from './noEnumDispatchRegression'
+import { rendererPortablePackageBoundary } from './rendererPortablePackageBoundary'
 import { rendererStyles } from './rendererStyles'
 import { requireApprovalPortForConfirmation } from './requireApprovalPortForConfirmation'
 import { sharedCoreSingleSource } from './sharedCoreSingleSource'
@@ -25,6 +26,7 @@ const architectureChecks: readonly Check[] = [
   modelProviderBindings,
   modelRuntimeComposition,
   noEnumDispatchRegression,
+  rendererPortablePackageBoundary,
   rendererStyles,
   requireApprovalPortForConfirmation,
   sharedCoreSingleSource,
@@ -42,6 +44,7 @@ export {
   modelProviderBindings,
   modelRuntimeComposition,
   noEnumDispatchRegression,
+  rendererPortablePackageBoundary,
   rendererStyles,
   requireApprovalPortForConfirmation,
   sharedCoreSingleSource,

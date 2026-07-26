@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
-import type { WorkspaceGitBranch } from '@velaros-ai/workspace'
+import type { WorkspaceGitBranch } from '@velaros-ai/workspace/contracts'
 import type { ReactElement } from 'react'
 
 import { type SystemWorkspaceGitSummary } from '@velaros/ipc'

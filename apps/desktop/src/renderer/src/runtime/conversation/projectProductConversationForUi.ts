@@ -30,7 +30,7 @@ import type {
   UserActionCard,
   UserActionCardAction,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type {
   ProductConversationContentBlock,

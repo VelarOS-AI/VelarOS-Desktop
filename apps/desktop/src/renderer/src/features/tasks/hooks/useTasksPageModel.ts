@@ -5,7 +5,7 @@
  * 把错误通过全局消息条上抛，并向 presentation 暴露统一的动作接口。
  */
 import { useCallback, useMemo } from 'react'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
 
 import type { ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskUpdateInput } from '@velaros/ipc'
 import type { ScheduledTask } from '@velaros/ipc'

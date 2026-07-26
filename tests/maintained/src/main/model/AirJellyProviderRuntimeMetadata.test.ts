@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
-import { ProviderScriptRegistry, type ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'
 
 import { resolveProviderScriptContextWindow } from '@velaros-ai/model-runtime/ProviderScriptContextWindow'
 

@@ -1,5 +1,6 @@
 import { Log } from '@velaros-ai/core'
-import { type ChatProviderId,type ProviderScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
+import { type ChatProviderId, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 

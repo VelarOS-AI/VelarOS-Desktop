@@ -1,4 +1,4 @@
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
 
 import { createWebTools } from './collections/richOutput/Collection'
 import type { ToolProvider, ToolRegistration } from './Provider'
@@ -18,7 +18,7 @@ class BuiltinProvider implements ToolProvider {
   /** 展示给设置页/诊断页的名称。 */
   readonly label = 'Built-in tools'
 
-  public constructor(private readonly providerScriptRegistry: ProviderScriptRegistry) {}
+  public constructor(private readonly providerScriptRegistry: ProviderScriptRegistryPort) {}
 
   /** 生成所有内置工具注册记录，并在这里套用类别覆盖规则。 */
   public listTools(): ToolRegistration[] {

@@ -1,7 +1,7 @@
 import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent-runtime'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
 
 import { type CachedSource, saveCachedSource } from './WebCache'
 import { tavilyExtract } from './WebTavily'
@@ -102,7 +102,7 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
 
 /** 确保缓存 source 已加载完整正文和 chunk。 */
 export async function loadFullSourceContent(
-  providerScriptRegistry: ProviderScriptRegistry,
+  providerScriptRegistry: ProviderScriptRegistryPort,
   cached: CachedSource,
   signal?: AbortSignal
 ): Promise<void> {

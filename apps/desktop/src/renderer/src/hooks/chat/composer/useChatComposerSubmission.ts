@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/browser-core'
+import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/browser-core/contracts'
 import { isBlank, isEmpty, optionalWhenLazy, toNullable, truncate } from '@velaros-ai/core'
 import type {
   AgentDeveloperContext,

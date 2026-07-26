@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/browser-core'
+import type { BrowserViewportOptions } from '@velaros-ai/browser-core/contracts'
 
 export interface BrowserViewportResolutionPreset extends BrowserViewportOptions {
   id: string

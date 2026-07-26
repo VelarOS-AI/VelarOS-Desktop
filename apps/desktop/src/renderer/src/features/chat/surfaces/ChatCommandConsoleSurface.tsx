@@ -38,11 +38,11 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { AppLocale, ToolCallBlock } from '@velaros-ai/core/types'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
-import type { WorkspaceBackgroundProcessInfo, WorkspaceCommandResult } from '@velaros-ai/workspace'
+import type { WorkspaceBackgroundProcessInfo, WorkspaceCommandResult } from '@velaros-ai/workspace/contracts'
 
 import type {
   WorkspaceProjectCommandOutputEvent,

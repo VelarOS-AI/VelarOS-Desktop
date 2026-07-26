@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { WorkspaceGitBranch } from '@velaros-ai/workspace'
+import type { WorkspaceGitBranch } from '@velaros-ai/workspace/contracts'
 
 import type { SystemWorkspaceGitActionRequest } from '@velaros/ipc'
 import { type SystemWorkspaceGitSummary } from '@velaros/ipc'

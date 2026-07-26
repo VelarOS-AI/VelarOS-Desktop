@@ -12,7 +12,7 @@ import type {
   UserActionCard,
   UserActionCardResult,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isArray, isFiniteNumber, isObject, isPresent, isString, optionalWhen } from '@velaros-ai/core'
 import type { StreamUsageTelemetryPayload } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type { PetRealtimeUsage } from './petRealtimeTransport'
 

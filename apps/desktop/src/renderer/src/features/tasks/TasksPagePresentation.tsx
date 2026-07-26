@@ -3,7 +3,7 @@ import {
   ArrowClockwiseIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, StopIcon, TrashIcon, XIcon, } from '@phosphor-icons/react'
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/core/types'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools'
+import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/system-tools'
+import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 

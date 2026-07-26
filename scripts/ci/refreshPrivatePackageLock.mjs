@@ -54,7 +54,7 @@ export class PrivatePackageLockRefresher {
         'No external @velaros-ai packages were found in repository manifests.'
       )
     }
-    if (!validateOnly) await this.updateByManifest(requirements, manifests)
+    if (!validateOnly) await this.installFromManifests(manifests)
     await this.validateLockfile(requirements)
 
     return { packageNames, requirementCount: requirements.length }
@@ -130,38 +130,23 @@ export class PrivatePackageLockRefresher {
     )
   }
 
-  async updateByManifest(requirements, manifests) {
-    const packageNamesByManifest = new Map()
-    for (const { manifestPath, packageName } of requirements) {
-      const packageNames = packageNamesByManifest.get(manifestPath) ?? new Set()
-      packageNames.add(packageName)
-      packageNamesByManifest.set(manifestPath, packageNames)
-    }
-
-    const manifestUpdates = [...packageNamesByManifest.entries()].sort(
-      ([leftManifest], [rightManifest]) =>
-        leftManifest.localeCompare(rightManifest)
-    )
-    for (const [manifestPath, packageNameSet] of manifestUpdates) {
-      const packageNames = [...packageNameSet].sort()
-      const result = this.runCommand(
-        'bun',
-        ['update', ...packageNames, '--lockfile-only', '--ignore-scripts'],
-        {
-          cwd: path.dirname(manifestPath),
-          env: process.env,
-          stdio: 'inherit',
-        }
-      )
-      if (result.status !== 0) {
-        const manifest = path.relative(this.repositoryRoot, manifestPath)
-        const outcome = result.signal
-          ? `signal ${result.signal}`
-          : `exit code ${String(result.status)}`
-        throw new Error(`bun update failed for ${manifest} with ${outcome}.`)
+  async installFromManifests(manifests) {
+    const result = this.runCommand(
+      'bun',
+      ['install', '--lockfile-only', '--ignore-scripts'],
+      {
+        cwd: this.repositoryRoot,
+        env: process.env,
+        stdio: 'inherit',
       }
-      await this.assertManifestSourcesUnchanged(manifests)
+    )
+    if (result.status !== 0) {
+      const outcome = result.signal
+        ? `signal ${result.signal}`
+        : `exit code ${String(result.status)}`
+      throw new Error(`bun install failed with ${outcome}.`)
     }
+    await this.assertManifestSourcesUnchanged(manifests)
   }
 
   async assertManifestSourcesUnchanged(manifests) {

@@ -1,5 +1,5 @@
 import { toNullable } from '@velaros-ai/core'
-import type { SystemDefaultEditorId } from '@velaros-ai/system-tools'
+import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
 
 import { VelarSailIconDataUrl } from './brandIcon'
 

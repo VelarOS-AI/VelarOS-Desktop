@@ -1,5 +1,5 @@
 import { type Result } from '@velaros-ai/core/result'
-import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime'
+import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime/contracts'
 
 import type { ChatConfig } from '@velaros/ipc'
 

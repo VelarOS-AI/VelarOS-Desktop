@@ -6,7 +6,7 @@
  */
 import { createContext } from 'react'
 import type { StreamExecutionGraphPayload, UserActionCardResult } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 import type React from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'

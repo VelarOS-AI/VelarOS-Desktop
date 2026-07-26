@@ -4,7 +4,7 @@ import type {
   BrowserUserScriptMutationResult,
   BrowserUserScriptOverview,
   BrowserUserScriptRecord,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser-core/contracts'
 import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 

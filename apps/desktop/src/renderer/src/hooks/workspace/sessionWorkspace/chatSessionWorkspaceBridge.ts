@@ -4,8 +4,8 @@
  */
 import { isEmpty, isPresent, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { SystemOverview } from '@velaros-ai/system-tools'
-import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace'
+import type { SystemOverview } from '@velaros-ai/system-tools/contracts'
+import { isProjectWorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'

@@ -1,5 +1,5 @@
 import { type AppError } from '@velaros-ai/core/error'
-import type { AgentProviderRuntimeConfig } from '@velaros-ai/model-runtime'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/model-runtime/contracts'
 
 import type { ChatConfig } from '@velaros/ipc'
 

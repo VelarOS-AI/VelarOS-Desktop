@@ -5,11 +5,11 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import type { BrowserSiteContext } from '@velaros-ai/browser-core'
+import type { BrowserSiteContext } from '@velaros-ai/browser-core/contracts'
 import type { ChatInputSkillDetailHandler } from '@velaros-ai/conversation-ui/composer'
 import { toNullable } from '@velaros-ai/core'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
-import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace'
+import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { type useChat } from '@hooks/chat'

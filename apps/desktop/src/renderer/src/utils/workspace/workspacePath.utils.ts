@@ -1,6 +1,6 @@
 import { isBlank, isEmpty } from '@velaros-ai/core'
-import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'
-import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace'
+import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
+import { type WorkspaceRootEntry, WorkspaceRootSource } from '@velaros-ai/workspace/contracts'
 
 function normalizePathForMatch(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)

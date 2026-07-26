@@ -4,7 +4,7 @@ import { ChatTranscript } from '@velaros-ai/conversation-ui'
 import type { ChatMessage } from '@velaros-ai/conversation-ui/contracts'
 import { isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
-import type { WorkspaceRootEntry } from '@velaros-ai/workspace'
+import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
