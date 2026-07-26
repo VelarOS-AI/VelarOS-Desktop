@@ -1,0 +1,40 @@
+name: Private package lock
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  lock:
+    runs-on:
+      - self-hosted
+      - velaros-desktop-lock-20260726-1104
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate the registry-backed lockfile
+        run: bun install --lockfile-only --ignore-scripts
+
+      - name: Verify the frozen lockfile on a clean install
+        run: |
+          rm -rf node_modules
+          bun install --frozen-lockfile --ignore-scripts
+
+      - name: Verify extracted package boundaries
+        run: |
+          bun run scripts:run typecheck:node
+          bun run scripts:run typecheck:web
+          bun run scripts:run check:architecture
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-private-lock
+          path: bun.lock
+          if-no-files-found: error
