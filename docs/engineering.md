@@ -100,6 +100,10 @@ VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:loc
 默认开发、测试与构建均消费版本化 dist；跨簇消费禁止 src 深路径 import。需要同时修改多个仓时，
 先在各包仓构建，再运行 `bun run link:local` 显式切换为本地链接。
 
+Model 的默认入口 `@velaros-ai/model-runtime` 是 renderer/browser 安全的契约、目录与
+纯计算面；Electron main 才能使用 `@velaros-ai/model-runtime/node`。默认门禁会把前者
+真实打成 browser bundle，并拒绝任何 `node:*` 传递依赖或 renderer 对 Node 子路径的导入。
+
 ## Tools
 
 `apps/desktop/src/main/tools/ToolCollections.ts` 是工具分类的唯一聚合点。generic 工具实体已入包 `packages/agent-runtime/src/tool-library/**`；main collection 壳从 `@velaros-ai/agent-runtime` 引入实体并按类别重组，只有宿主专属工具（CLI connectors、pet butler、code-intelligence 等）真正定义在 collection 里。新增工具时：

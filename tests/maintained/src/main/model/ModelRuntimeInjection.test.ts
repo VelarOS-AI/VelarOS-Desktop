@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
 
 import {
   tavilyExtract,
   tavilySearch,
 } from '../../../../../apps/desktop/src/main/tools/collections/richOutput/WebTavily'
 
-function createProviderScriptRegistry(label: string, calls: string[]): ProviderScriptRegistry {
+function createProviderScriptRegistry(
+  label: string,
+  calls: string[]
+): ProviderScriptRegistryPort {
   return {
     supportsProvider: () => true,
+    listProviderManifests: () => [
+      {
+        id: `${label}-provider`,
+      },
+    ],
     fetchTavily: async (path: string) => {
       calls.push(`${label}:${path}`)
       if (path.endsWith('/extract')) {
@@ -31,7 +39,7 @@ function createProviderScriptRegistry(label: string, calls: string[]): ProviderS
         ],
       }
     },
-  } as unknown as ProviderScriptRegistry
+  } as unknown as ProviderScriptRegistryPort
 }
 
 void test('Tavily helpers use only the explicitly injected provider registry', async () => {

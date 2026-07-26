@@ -1,7 +1,7 @@
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
-  ModelAdapterRegistry,
+  ModelAdapterRegistryPort,
   ModelProviderCollection,
 } from '@velaros-ai/model-runtime'
 
@@ -27,7 +27,7 @@ export type ExecutionChatConfigResolver = (
  * 必须先确认目标运行配置可用，避免后续 resolver 静默 fallback 到别的 provider。
  */
 function resolveExecutionChatConfig(
-  modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>,
+  modelAdapterRegistry: Pick<ModelAdapterRegistryPort, 'supportsProvider'>,
   providerCollection: ModelProviderCollection,
   chatConfig: ChatConfig,
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>,
@@ -79,7 +79,7 @@ function resolveExecutionChatConfig(
 }
 
 export function createExecutionChatConfigResolver(
-  modelAdapterRegistry: Pick<ModelAdapterRegistry, 'supportsProvider'>,
+  modelAdapterRegistry: Pick<ModelAdapterRegistryPort, 'supportsProvider'>,
   providerCollection: ModelProviderCollection
 ): ExecutionChatConfigResolver {
   return (chatConfig, systemConfig, selection) =>

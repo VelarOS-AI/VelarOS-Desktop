@@ -1,5 +1,9 @@
 import { Log } from '@velaros-ai/core'
-import { type ChatProviderId,type ProviderScriptRegistry, velarCloudModelRuntime } from '@velaros-ai/model-runtime'
+import {
+  type ChatProviderId,
+  type ProviderScriptRegistryPort,
+  velarCloudModelRuntime,
+} from '@velaros-ai/model-runtime'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 import { autoUpdater } from 'electron-updater'
 
@@ -43,7 +47,7 @@ function resolveCloudMarket(): CloudMarket {
 export function assembleAccount(deps: {
   configService: ConfigService
   deploymentConfiguration: VelarOSDeploymentConfiguration
-  providerScriptRegistry: ProviderScriptRegistry
+  providerScriptRegistry: ProviderScriptRegistryPort
 }) {
   const { configService, deploymentConfiguration, providerScriptRegistry } = deps
   const cloudMarket = resolveCloudMarket()

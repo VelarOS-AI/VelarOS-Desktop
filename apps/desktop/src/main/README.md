@@ -31,7 +31,9 @@
 - `memory/`、`knowledge/`：main façade 和 runtime provider 注入；领域实现通过已发布的
   `@velaros-ai/memory`、`@velaros-ai/knowledge` 与 `@velaros-ai/memory-adapter-kernel`
   包接入，Desktop 不读取 Memory 仓源码。
-- `model/`：模型配置 IPC/service；provider 实现和后端辅助模型请求服务位于 `packages/model-runtime`。业务层调用 `ModelRequestService` 的具体方法（如 thinking 翻译、Git 标题、记忆提炼），底层 AI SDK 适配只在 `AiSdkModelRequestTransport`。
+- `model/`：模型配置 IPC/service；通用契约、目录和辅助请求客户端来自
+  `@velaros-ai/model-runtime`，主进程专属 composition、adapter registry 与 provider-script
+  宿主来自 `@velaros-ai/model-runtime/node`。renderer 禁止导入 Node 专属子路径。
 - `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。
 - `storage/`：主进程基础设施，如数据库、路径、HTTP、shell env、迁移。
 

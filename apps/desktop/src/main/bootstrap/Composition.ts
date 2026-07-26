@@ -1,4 +1,4 @@
-import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
+import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime/node'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'

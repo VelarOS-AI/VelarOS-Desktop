@@ -6,11 +6,8 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
 import type { CloudOfficialPluginUnlock } from '@velaros/ipc'
-import {
-  ModelProviderCollection,
-  ProviderScriptRegistry,
-  type ChatProviderId,
-} from '@velaros-ai/model-runtime'
+import { ModelProviderCollection, type ChatProviderId } from '@velaros-ai/model-runtime'
+import { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'
 
 import {
   AirJellyDefaultChatModel,

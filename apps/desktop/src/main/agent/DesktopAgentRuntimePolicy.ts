@@ -10,7 +10,7 @@ import type {
 } from '@velaros-ai/agent-runtime'
 import type { AgentSurfaceId, ToolCategoryDefinition, ToolCategoryId } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime'
+import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime/node'
 
 import {
   resolveWorkspaceSpaceKind,

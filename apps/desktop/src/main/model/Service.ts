@@ -14,10 +14,10 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
-  ModelAdapterRegistry,
+  ModelAdapterRegistryPort,
   ProviderModelCatalog,
   ProviderModelCatalogEntry,
-  ProviderScriptRegistry,
+  ProviderScriptRegistryPort,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model-runtime'
 import {
@@ -33,9 +33,9 @@ import {
 
 interface ModelServiceOptions {
   websiteOrigin: string
-  modelAdapterRegistry: ModelAdapterRegistry
+  modelAdapterRegistry: ModelAdapterRegistryPort
   providerCollection: ModelProviderCollection
-  providerScriptRegistry: ProviderScriptRegistry
+  providerScriptRegistry: ProviderScriptRegistryPort
   providerValidationTimeoutMs?: number
 }
 
@@ -64,9 +64,9 @@ class ModelService {
   private readonly log = Log.tag('ModelService')
   private readonly providerValidationTimeoutMs: number
   private readonly websiteOrigin: string
-  private readonly modelAdapterRegistry: ModelAdapterRegistry
+  private readonly modelAdapterRegistry: ModelAdapterRegistryPort
   private readonly providerCollection: ModelProviderCollection
-  private readonly providerScriptRegistry: ProviderScriptRegistry
+  private readonly providerScriptRegistry: ProviderScriptRegistryPort
 
   constructor(options: ModelServiceOptions) {
     this.websiteOrigin = new URL(options.websiteOrigin).origin

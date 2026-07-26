@@ -10,7 +10,7 @@ import type { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
 import type { ConnectedKernelDaemon, KernelDaemonPaths } from '@velaros-ai/kernel-service'
 import { connectToKernelDaemon } from '@velaros-ai/kernel-service'
 import type { MemoryDomain } from '@velaros-ai/memory'
-import type { ModelAdapterRegistry } from '@velaros-ai/model-runtime'
+import type { ModelAdapterRegistryPort } from '@velaros-ai/model-runtime'
 
 import type {
   ExecutionRuntime,
@@ -250,7 +250,7 @@ function createWorkspaceRuntime(
   } as unknown as WorkspaceRuntime
 }
 
-function createModelAdapterRegistry(): ModelAdapterRegistry {
+function createModelAdapterRegistry(): ModelAdapterRegistryPort {
   return {
     supportsProvider: (provider: string) => provider === 'openai',
     createLanguageModelFactory: () => {
@@ -259,7 +259,7 @@ function createModelAdapterRegistry(): ModelAdapterRegistry {
     createEmbeddingRequest: () => {
       throw new Error('Embedding construction is outside this readiness test')
     },
-  } as unknown as ModelAdapterRegistry
+  } as unknown as ModelAdapterRegistryPort
 }
 
 function listStandardCapabilities(connection: ConnectedKernelDaemon): string[] {

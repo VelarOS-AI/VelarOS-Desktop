@@ -1,6 +1,6 @@
 import { assertSafeHttpFetchUrl } from '@velaros-ai/agent-runtime'
 import { AppError, isBlank, isEmpty, isNumber, isPresent, optionalWhenLazy } from '@velaros-ai/core'
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
 import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
@@ -24,7 +24,7 @@ import {
 import { tavilySearch } from './WebTavily'
 import { normalizeSnippet, truncateText } from './WebText'
 
-function createWebTools(providerScriptRegistry: ProviderScriptRegistry) {
+function createWebTools(providerScriptRegistry: ProviderScriptRegistryPort) {
   /** 搜索网页并返回带 source_id 的紧凑结果。 */
   const webSearch = defineVelaTool<WebSearchInput>({
     name: 'web_search',

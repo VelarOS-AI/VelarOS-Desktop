@@ -1,6 +1,9 @@
 import { ContextAttentionSessionRegistry } from '@velaros-ai/agent-runtime'
 import { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
-import type { ModelProviderCollection, ProviderScriptRegistry } from '@velaros-ai/model-runtime'
+import type {
+  ModelProviderCollection,
+  ProviderScriptRegistryPort,
+} from '@velaros-ai/model-runtime'
 import { BrowserWindow, Notification } from 'electron'
 
 import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
@@ -46,7 +49,7 @@ function createSystemNotificationService(configService: ConfigService): SystemNo
  */
 export function assembleConfigFoundation(
   providerCollection: ModelProviderCollection,
-  providerScriptRegistry: Pick<ProviderScriptRegistry, 'supportsProvider'>
+  providerScriptRegistry: Pick<ProviderScriptRegistryPort, 'supportsProvider'>
 ) {
   // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
   const configStore = new ConfigStore(providerCollection)
