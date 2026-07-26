@@ -6,7 +6,7 @@ import type {
   ChatProviderId,
   ModelProviderPreset,
   ProviderModelCatalog,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model-runtime/contracts'
 
 import {
   getDesktopDefaultProviderRuntimeConfig,

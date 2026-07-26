@@ -22,8 +22,9 @@ const ExtractedBrowserRuntimeSemanticPattern =
   /\b(?:BrowserActionPolicyRequest|BrowserActionPolicyDecision(?:Kind)?|checkBrowserActionPolicy|enterBrowserToolMode|leaveBrowserToolMode)\b/u
 const KernelWorkspaceCrewImportPattern =
   /(?:from\s+|import\s*\()\s*['"]@velaros-ai\/agent-runtime(?:\/[^'"]*)?['"]/u
-const BrowserSafeCapabilityEntries: ReadonlyMap<string, string> = new Map([
+const BrowserSafePackageEntries: ReadonlyMap<string, string> = new Map([
   ['@velaros-ai/browser-core', '@velaros-ai/browser-core/contracts'],
+  ['@velaros-ai/model-runtime', '@velaros-ai/model-runtime/contracts'],
   ['@velaros-ai/system-tools', '@velaros-ai/system-tools/contracts'],
   ['@velaros-ai/workspace', '@velaros-ai/workspace/contracts'],
 ])
@@ -89,7 +90,7 @@ const capabilityOwnershipBoundary = defineCheck({
         }
         if (isBrowserFacingSource(relativePath)) {
           for (const specifier of extractImports(source)) {
-            const browserSafeEntry = BrowserSafeCapabilityEntries.get(specifier)
+            const browserSafeEntry = BrowserSafePackageEntries.get(specifier)
             if (!browserSafeEntry) continue
             section.add(
               `${relativePath}: browser-facing 代码不得导入 Node-capable 根入口 ${specifier}；请改用 ${browserSafeEntry}。`

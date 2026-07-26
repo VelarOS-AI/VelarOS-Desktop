@@ -97,7 +97,7 @@ import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model-runtime/contracts'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,

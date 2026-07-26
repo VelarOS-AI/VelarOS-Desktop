@@ -2,7 +2,7 @@ import { type RefObject, useCallback, useMemo } from 'react'
 import type { ConversationView } from '@velaros-ai/conversation-ui'
 import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
 import type { AppLocale } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'

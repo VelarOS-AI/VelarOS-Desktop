@@ -35,7 +35,7 @@
     "@velaros-ai/core": "^0.3.2",
     "@velaros-ai/knowledge": "^0.3.4",
     "@velaros-ai/memory": "^0.3.4",
-    "@velaros-ai/model-runtime": "^0.4.4",
+    "@velaros-ai/model-runtime": "^0.4.5",
     "@velaros-ai/system-tools": "^0.2.8",
     "@velaros-ai/workspace": "^1.2.5"
   },

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// 用途：保证 renderer 只消费 Model 的浏览器安全入口，并用真实 browser bundle 阻止 Node 内建模块泄漏。
+// 用途：保证 renderer 只消费 Model 的显式浏览器入口，并用真实 browser bundle 阻止 Node 内建模块泄漏。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { build } from 'esbuild'
 
-const BrowserModelRuntimeSpecifier = '@velaros-ai/model-runtime'
+const BrowserModelRuntimeSpecifiers = new Set([
+  '@velaros-ai/model-runtime/catalog',
+  '@velaros-ai/model-runtime/contracts',
+])
 const RendererFacingSourceDirectories = Object.freeze([
   'apps/desktop/src/renderer',
   'apps/desktop/src/shared',
@@ -43,10 +46,10 @@ export class RendererModelBoundaryCheck {
       const source = readFileSync(filePath, 'utf8')
       return [...source.matchAll(ModelRuntimeSpecifierPattern)].flatMap((match) => {
         const specifier = match[1]
-        if (specifier === BrowserModelRuntimeSpecifier) return []
+        if (BrowserModelRuntimeSpecifiers.has(specifier)) return []
         const line = source.slice(0, match.index).split(/\r?\n/u).length
         return [
-          `${this.normalizePath(filePath)}:${line} imports ${specifier}; renderer-facing code must use ${BrowserModelRuntimeSpecifier}.`,
+          `${this.normalizePath(filePath)}:${line} imports ${specifier}; renderer-facing code must use @velaros-ai/model-runtime/contracts or @velaros-ai/model-runtime/catalog.`,
         ]
       })
     })
@@ -63,8 +66,9 @@ export class RendererModelBoundaryCheck {
         platform: 'browser',
         stdin: {
           contents:
-            `import * as ModelRuntime from '${BrowserModelRuntimeSpecifier}';\n` +
-            'console.log(Object.keys(ModelRuntime));\n',
+            "import * as ModelCatalog from '@velaros-ai/model-runtime/catalog';\n" +
+            "import * as ModelContracts from '@velaros-ai/model-runtime/contracts';\n" +
+            'console.log(Object.keys(ModelCatalog), Object.keys(ModelContracts));\n',
           loader: 'js',
           resolveDir: this.repositoryRoot,
           sourcefile: 'renderer-model-boundary-entry.mjs',
@@ -115,6 +119,6 @@ if (process.argv[1] && resolve(process.argv[1]) === currentFile) {
   const repositoryRoot = resolve(currentFile, '../../..')
   const result = await new RendererModelBoundaryCheck({ repositoryRoot }).run()
   console.log(
-    `OK: ${result.scannedFiles} renderer-facing files use the browser-safe Model entry; ${result.bundledInputs} bundle inputs contain no Node builtins.`
+    `OK: ${result.scannedFiles} renderer-facing files use explicit browser-safe Model entries; ${result.bundledInputs} bundle inputs contain no Node builtins.`
   )
 }

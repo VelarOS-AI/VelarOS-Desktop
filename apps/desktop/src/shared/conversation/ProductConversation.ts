@@ -5,7 +5,7 @@ import type {
   ContentBlock as KernelContentBlock,
   ReasoningLevel,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
 
 import type { WorkspaceSpaceKind } from '../capabilities/DesktopCapabilityScopes'
 

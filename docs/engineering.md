@@ -70,7 +70,7 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | -------------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
 | `@velaros-ai/agent-runtime`         | kernel       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
 | `@velaros-ai/kernel-protocol`       | kernel       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
-| `@velaros-ai/model-runtime`         | model        | model resolver、provider adapter、请求路由、embedding factory                               |
+| `@velaros-ai/model-runtime`         | model        | `/contracts` 类型、`/catalog` 纯目录查询与 Node 侧 model runtime                            |
 | `@velaros-ai/workspace`             | capabilities | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
 | `@velaros-ai/system-tools`          | capabilities | system-control tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用            |
 | `@velaros-ai/office-tools`          | capabilities | office/document tools                                                                       |
@@ -100,9 +100,10 @@ VelarOS-AI 组织的私有 GitHub Packages 按 semver 安装；`bun run link:loc
 默认开发、测试与构建均消费版本化 dist；跨簇消费禁止 src 深路径 import。需要同时修改多个仓时，
 先在各包仓构建，再运行 `bun run link:local` 显式切换为本地链接。
 
-Model 的默认入口 `@velaros-ai/model-runtime` 是 renderer/browser 安全的契约、目录与
-纯计算面；Electron main 才能使用 `@velaros-ai/model-runtime/node`。默认门禁会把前者
-真实打成 browser bundle，并拒绝任何 `node:*` 传递依赖或 renderer 对 Node 子路径的导入。
+Model 的 renderer/browser 面由 `@velaros-ai/model-runtime/contracts` 与
+`@velaros-ai/model-runtime/catalog` 显式组成；Electron main 才能使用
+`@velaros-ai/model-runtime/node`。默认门禁会把两个 browser 子入口一起真实打包，并拒绝
+任何 `node:*` 传递依赖，以及 renderer 对根入口或其他子路径的导入。
 
 Capabilities 包采用显式的跨环境入口。renderer、`apps/desktop/src/shared` 与 renderer IPC
 必须从 `@velaros-ai/workspace/contracts`、`@velaros-ai/browser-core/contracts`、
