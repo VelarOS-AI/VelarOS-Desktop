@@ -14,7 +14,7 @@ import { createLogger, createServer } from 'vite'
 
 import {
   packageWebAgentBridgeForDev,
-  WebAgentBridgeSourceDir,
+  resolveWebAgentBridgeHotReloadSource,
   webAgentBridgeHotReloadEnabled,
 } from './webAgentBridgeHotReload.mjs'
 
@@ -561,7 +561,9 @@ async function startRendererAndElectron(options) {
 
   const server = await createServer(rendererConfig)
   await server.listen()
-  if (webAgentBridgeHotReloadEnabled()) watchWebAgentBridgeExtension(options, server)
+  if (webAgentBridgeHotReloadEnabled(options.root)) {
+    watchWebAgentBridgeExtension(options, server)
+  }
   const serverConfig = server.config.server
   const protocol = serverConfig.https ? 'https:' : 'http:'
   const host = resolveRendererHost(serverConfig.host)
@@ -621,7 +623,7 @@ async function startRendererAndElectron(options) {
 }
 
 function watchWebAgentBridgeExtension(options, server) {
-  const sourceRoot = resolve(options.root, WebAgentBridgeSourceDir)
+  const sourceRoot = resolveWebAgentBridgeHotReloadSource(options.root)
   server.watcher.add(sourceRoot)
 
   let timer
@@ -767,7 +769,7 @@ async function main() {
     process.env.VELAROS_SKILL_MARKET_BASE = pathToFileURL(join(options.root, 'dist-skills')).href
   }
 
-  if (webAgentBridgeHotReloadEnabled()) {
+  if (webAgentBridgeHotReloadEnabled(options.root)) {
     await packageWebAgentBridgeForDev(options.root)
     logger.info('web agent bridge extension hot reload is active')
   }

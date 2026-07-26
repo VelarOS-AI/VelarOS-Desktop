@@ -1,8 +1,7 @@
-/* ui 簇拆至 sibling 仓 VelarOS-UI(2026-07-24 U2):组件库样式改相对路径直读 sibling src
- * (tailwind 的 @import 走 enhanced-resolve,不吃 vite 别名;dev/build 均需 fs.allow 已配)。 */
-@import '../../../../../../../../VelarOS-UI/packages/ui/src/styles/tokens/design-tokens.css';
-@import '../../../../../../../../VelarOS-UI/packages/ui/src/styles/components/index.css';
-@import '../../../../../../../../VelarOS-UI/packages/ui/src/styles/components/product.css';
+/* UI 样式只消费 @velaros-ai/ui 的正式 CSS exports，安装、开发和构建均不读取相邻仓库源码。 */
+@import '@velaros-ai/ui/styles/tokens/design-tokens.css';
+@import '@velaros-ai/ui/styles/components/index.css';
+@import '@velaros-ai/ui/styles/components/product.css';
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 @source "../../../../../../../node_modules/streamdown/dist/*.js";

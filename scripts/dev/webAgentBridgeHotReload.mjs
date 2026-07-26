@@ -5,9 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// 拆仓过渡(2026-07-25):扩展源码已拆至 sibling 仓 VelarOS-Extension,暂经同机相对路径消费;
-// 待该仓建立 Releases 产物链后改为产物消费。
-export const WebAgentBridgeSourceDir = join('..', 'VelarOS-Extension')
+import { WebAgentBridgeInput } from '../build/webAgentBridgeInput.mjs'
 
 const DevGenerationFile = join(
   'out',
@@ -19,12 +17,18 @@ const DevGenerationFile = join(
   'dev-generation.json'
 )
 
-export function webAgentBridgeHotReloadEnabled() {
-  const value = process.env.VELAROS_WEB_AGENT_BRIDGE_HOT_RELOAD
-  return value !== '0' && value?.toLowerCase() !== 'false'
+export function webAgentBridgeHotReloadEnabled(root) {
+  return new WebAgentBridgeInput({ repositoryRoot: root }).hotReloadRequested()
+}
+
+export function resolveWebAgentBridgeHotReloadSource(root) {
+  return new WebAgentBridgeInput({
+    repositoryRoot: root,
+  }).requireHotReloadSource()
 }
 
 export async function packageWebAgentBridgeForDev(root) {
+  resolveWebAgentBridgeHotReloadSource(root)
   const packageScript = pathToFileURL(
     join(root, 'scripts', 'build', 'packageWebAgentBridgeResources.mjs')
   )
@@ -43,7 +47,7 @@ export async function packageWebAgentBridgeForDev(root) {
 }
 
 function startStandaloneWatcher(root) {
-  const sourceRoot = resolve(root, WebAgentBridgeSourceDir)
+  const sourceRoot = resolveWebAgentBridgeHotReloadSource(root)
   let timer
   let packageChain = Promise.resolve()
   const schedule = () => {

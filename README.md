@@ -100,6 +100,10 @@ bun run scripts:help
 bun run check
 ```
 
+`bun run check` 只依赖当前 Desktop checkout 与 `bun install` 安装的正式包，不要求
+VelarOS-UI、VelarOS-Memory 等相邻源码仓存在。跨仓集成门禁必须通过显式的
+`scripts:run check:integration:*` 命令执行。
+
 ## 开发约定
 
 - 前端实现先看 [docs/renderer-rules.md](./docs/renderer-rules.md)

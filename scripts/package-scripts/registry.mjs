@@ -208,7 +208,8 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行 Desktop 仓库门禁：架构、脚本、migration、memory、lint 和 typecheck。',
+    summary:
+      '运行 Desktop 独立仓库门禁：架构、脚本、migration、sibling-source 边界、lint 和 typecheck。',
   },
   'release:1.0': {
     category: CATEGORY_LABELS.quality,
@@ -271,21 +272,17 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '验证数据库 migration 编号和命名。',
   },
-  'check:memory-anchors': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '记忆树 v2 canonical/双哈希逐字节回归门：复跑冻结 fixture 的 46 断言。',
-  },
-  'check:memory-storage': {
+  'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '记忆树 v2 证明门：物理根、authority、树版本、Evidence/Dream、意义层、Erasure Saga、旧库重灌与同步查询组合根。',
+      '验证 Desktop 运行、开发和默认检查只消费已发布包，不读取相邻仓库源码。',
   },
-  'check:memory-authority': {
+  'check:integration:memory': {
     category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '记忆树 v2 权威库证明门：schema/open/migrate、明文零落盘与等值查询边界。',
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary:
+      '显式指定 VelarOS-Memory checkout 后运行其自持完整门禁；不属于 Desktop 默认检查。',
   },
   lint: {
     category: CATEGORY_LABELS.quality,

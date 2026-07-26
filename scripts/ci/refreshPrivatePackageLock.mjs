@@ -1,3 +1,4 @@
+// 用途：按 manifest 更新私有包锁，并验证版本、来源和 manifest 不变性。
 import { spawnSync } from 'node:child_process'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'

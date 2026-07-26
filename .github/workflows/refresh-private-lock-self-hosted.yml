@@ -44,7 +44,7 @@ jobs:
         with:
           bun-version: 1.3.13
       - name: Test private package lock refresher
-        run: bun test scripts/ci/refreshPrivatePackageLock.test.ts
+        run: bun test tests/maintained/scripts/ci/refreshPrivatePackageLock.test.mjs
       - name: Resolve private package versions
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
