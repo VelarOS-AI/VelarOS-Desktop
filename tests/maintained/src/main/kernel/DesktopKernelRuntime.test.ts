@@ -5,24 +5,27 @@ import { DesktopKernelRuntime } from '../../../../../apps/desktop/src/main/kerne
 
 void test('disposes the Desktop Kernel runtime once across async and sync shutdown paths', async () => {
   let clientDisposeCount = 0
-  let daemonDisposeCount = 0
+  let launcherStopCount = 0
   let releaseClientDispose!: () => void
   const clientDisposeGate = new Promise<void>((resolve) => {
     releaseClientDispose = resolve
   })
   const runtime = Object.create(DesktopKernelRuntime.prototype) as DesktopKernelRuntime
   Object.assign(runtime, {
-    descriptor: { endpoint: 'test' },
-    client: {
-      dispose: async () => {
-        clientDisposeCount += 1
-        await clientDisposeGate
+    connection: {
+      started: true,
+      client: {
+        dispose: async () => {
+          clientDisposeCount += 1
+          await clientDisposeGate
+        },
       },
     },
-    daemon: {
-      dispose: async () => {
-        daemonDisposeCount += 1
+    launcher: {
+      stop: async () => {
+        launcherStopCount += 1
       },
+      dispose: async () => undefined,
     },
   })
 
@@ -31,13 +34,12 @@ void test('disposes the Desktop Kernel runtime once across async and sync shutdo
 
   assert.strictEqual(syncShutdown, asyncShutdown)
   assert.equal(clientDisposeCount, 1)
-  assert.equal(daemonDisposeCount, 0)
-  assert.equal(Reflect.get(runtime, 'descriptor'), undefined)
+  assert.equal(launcherStopCount, 0)
 
   releaseClientDispose()
   await Promise.all([asyncShutdown, syncShutdown])
   await runtime.dispose()
 
   assert.equal(clientDisposeCount, 1)
-  assert.equal(daemonDisposeCount, 1)
+  assert.equal(launcherStopCount, 1)
 })

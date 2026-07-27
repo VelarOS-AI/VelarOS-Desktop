@@ -54,7 +54,7 @@ import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
-  /** 共享微内核服务；Desktop 提供 daemon，Workbench 等产品通过本地 RPC 复用。 */
+  /** Shared Kernel client lifecycle — discovers or starts the Kernel process. */
   kernelRuntime: {
     start(): Promise<unknown>
     dispose(): Promise<void>

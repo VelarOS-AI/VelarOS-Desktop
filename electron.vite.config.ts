@@ -65,7 +65,6 @@ export default defineConfig(({ mode }) => {
             '@velaros/ipc',
             '@velaros-ai/kernel-client',
             '@velaros-ai/kernel-sdk',
-            'velaros-kernel',
             '@velaros-ai/knowledge',
             '@velaros-ai/model-runtime',
             '@velaros-ai/memory',
