@@ -10,16 +10,12 @@ import { createBrowserKernelModule } from '@velaros-ai/browser-runtime'
 import { createComputerKernelModule } from '@velaros-ai/computer-runtime'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { KernelModuleHost } from '@velaros-ai/kernel-host'
-import type { KernelPermissionBroker, KernelPermissionRequest } from '@velaros-ai/kernel-sdk'
 import {
-  InProcessKernelTransport,
   KernelClient,
   type KernelDaemonEndpointDescriptor,
   type KernelDaemonPaths,
-  KernelLocalDaemon,
-  KernelService,
-} from '@velaros-ai/kernel-service'
+} from '@velaros-ai/kernel-client'
+import type { KernelPermissionBroker, KernelPermissionRequest } from '@velaros-ai/kernel-sdk'
 import { createMemoryKernelModule } from '@velaros-ai/memory-adapter-kernel'
 import {
   createModelKernelModule,
@@ -29,6 +25,10 @@ import { createOfficeToolsKernelModule } from '@velaros-ai/office-tools'
 import { createSystemToolsKernelModule } from '@velaros-ai/system-tools'
 import { createWorkspaceKernelModule, type WorkspaceBridgeResolver } from '@velaros-ai/workspace'
 import type { ModelMessage } from 'ai'
+import { KernelLocalDaemon } from 'velaros-kernel/daemon'
+import { KernelModuleHost } from 'velaros-kernel/host'
+import { InProcessKernelTransport } from 'velaros-kernel/internal'
+import { KernelService } from 'velaros-kernel/runtime'
 import { z } from 'zod'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
