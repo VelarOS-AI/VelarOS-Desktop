@@ -6,24 +6,28 @@
 //  ① 合法 manifest 装载 → 贡献进 sink（tools / promptSegments 两个 v1 落点）；
 //  ② 非法 manifest（engines range 不可解析）拒载，给可读诊断；
 //  ③ requiredAxes 声明了但 contributes 未贡献该轴 → 拒载；
-//  ④ Desktop 未接线轴（如 skills）装载成功但记 `desktop.mod.axis-unrouted` 诊断；
+//  ④ Desktop 未接线轴（如 toolCategories）装载成功但记 `desktop.mod.axis-unrouted` 诊断；
 //  ⑤ 零 pack / pack 清单读不动 → 只装 builtin，`degradedReason` 透出（P3b 起 pack 清单
 //     owner 是本地 pack store，「Kernel 缺席」这一降级源已随回旋镖拓扑退役）；
 //  ⑥ builtin 投影 ≡ 直连消费（工具载荷逐项 === 同一对象 / 段 id 顺序一致 / 执行模式 id 一致）；
 //  ⑦ mod 门面四态视图（本地清单 × 装载报告）+ 进程内启停免重启（P3b 单 owner）；
 //  ⑧ 分节信封的 `ui` 节由产品壳解释：激活态才物化设置声明，停用即消失、落盘值不动
-//     （蓝图 §3.5 修订第 2 条「装了才出现」；DSL 本身的解析语义归 check:settings-registry）。
+//     （蓝图 §3.5 修订第 2 条「装了才出现」；DSL 本身的解析语义归 check:settings-registry）；
+//  ⑨ skills 轴（P5 首刀接线）：mod 技能进技能库 / 停用即消失 / 与本地文件技能重名时本地赢并留诊断 /
+//     缺绑定与 role 档降级留诊断 / 随包内置 mod 不声明 skills。
 //
 // 混装批次（①②③④在同一次 assemble 内一起装）顺带验证「一个 pack 拒载不牵连其余 pack」。
 import assert from 'node:assert/strict'
 
 import {
+  AgentSkillRepository,
   BuiltinAgentModId,
   collectBuiltinAgentModTools,
   createBuiltInPromptSegments,
   listExecutionModes,
 } from '@velaros-ai/agent'
 
+import { ModSkillProvider } from '../../apps/desktop/src/main/agent/skills/ModSkillProvider.ts'
 import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
 import { DesktopModService } from '../../apps/desktop/src/main/kernel/ModService.ts'
 
@@ -126,7 +130,7 @@ const RequiredAxesBindings = {
   tools: { 'probe.required-axes.tool': fakeTool('probe.required-axes.tool') },
 }
 
-// ─── fixture: Desktop 未接线轴（skills）（④） ─────────────────────────────────
+// ─── fixture: Desktop 未接线轴（toolCategories）（④） ─────────────────────────
 const UnroutedDirectory = '/virtual/probe-unrouted'
 const UnroutedManifest = {
   id: 'probe.unrouted',
@@ -135,7 +139,7 @@ const UnroutedManifest = {
   engines: { velaros: '*' },
   trust: 'bundled-official',
   contributes: {
-    skills: [{ id: 'probe.skill', name: 'Probe Skill' }],
+    toolCategories: [{ id: 'probe.category', label: 'Probe Category' }],
   },
 }
 
@@ -213,12 +217,12 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     )
   })
 
-  step('④ 未接线轴（skills）装载成功但记入 axis-unrouted 账', () => {
+  step('④ 未接线轴（toolCategories）装载成功但记入 axis-unrouted 账', () => {
     const summary = findMod('probe.unrouted')
     assert.ok(summary, 'probe.unrouted 应出现在 overview.mods')
     assert.equal(summary.status, 'active')
-    assert.ok(summary.activeAxes.includes('skills'))
-    assert.ok(summary.unroutedAxes.includes('skills'))
+    assert.ok(summary.activeAxes.includes('toolCategories'))
+    assert.ok(summary.unroutedAxes.includes('toolCategories'))
   })
 
   step('④ axis-unrouted 诊断可读且指名 mod 与轴', () => {
@@ -226,7 +230,17 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       (entry) => entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.unrouted'
     )
     assert.ok(diagnostic, '应存在 probe.unrouted 的 desktop.mod.axis-unrouted 诊断')
-    assert.ok(diagnostic.message.includes('skills'))
+    assert.ok(diagnostic.message.includes('toolCategories'))
+  })
+
+  step('④ skills 已接线，不再记入 axis-unrouted 账（P5 首刀）', () => {
+    assert.ok(
+      !overview.diagnostics.some(
+        (entry) =>
+          entry.code === 'desktop.mod.axis-unrouted' && entry.path === 'contributes.skills'
+      ),
+      'skills 轴接线后不应再出现 axis-unrouted 诊断'
+    )
   })
 
   step('混装批次：一个 pack 拒载不牵连其余 pack（隔离性）', () => {
@@ -282,6 +296,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     const projectedSegmentIds = projection.promptSegments.map((segment) => segment.id)
     assert.deepEqual(projectedSegmentIds, directSegmentIds)
     assert.ok(directSegmentIds.length > 0)
+  })
+
+  step('⑥ 内置 mod 不声明 skills（技能由宿主两来源供，声明空轴只会造零消费者假贡献）', () => {
+    assert.equal(projection.skills.length, 0)
   })
 
   step('⑥ 执行模式 id 一致', () => {
@@ -405,6 +423,191 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.equal(degraded.registryAvailable, false)
     assert.ok(degraded.degradedReason.includes('unreadable'))
     assert.ok(degraded.bundled.length > 0)
+  })
+}
+
+// ─── ⑨：skills 轴接线（P5 首刀） ───────────────────────────────────────────────
+{
+  const SkillsDirectory = '/virtual/probe-skills'
+  const SkillsManifest = {
+    id: 'probe.skills',
+    version: '1.0.0',
+    manifestSchemaVersion: 1,
+    engines: { velaros: '*' },
+    trust: 'bundled-official',
+    contributes: {
+      skills: [
+        { id: 'probe.mod-skill', name: 'Mod Skill', description: 'mod 贡献的技能', priority: 40 },
+        { id: 'probe.shadowed', name: 'Mod Shadowed Skill' },
+        { id: 'probe.role-skill', name: 'Role Skill', skillKind: 'role' },
+        { id: 'probe.unbound', name: 'Unbound Skill' },
+      ],
+    },
+  }
+  // mod 的绑定故意自报来源与角色：宿主必须盖章覆写（sourceId 是技能库回查供应方的路由键）。
+  const modSkillBinding = (id, markdown) => ({
+    id: `${id}.binding-claimed-id`,
+    label: `${id} binding label`,
+    sourceKind: 'global',
+    sourceId: 'mod-self-declared',
+    roleIds: [],
+    priority: 100,
+    userVisible: true,
+    enabled: true,
+    markdown,
+    skillKind: 'capability',
+    autoInjectPromptFeatures: [],
+    capabilityScopes: [],
+    baseDir: '/virtual/probe-skills/probe.mod-skill',
+    resourcePaths: ['reference.md'],
+  })
+  const SkillsBindings = {
+    skills: {
+      'probe.mod-skill': modSkillBinding('probe.mod-skill', 'MOD_SKILL_BODY'),
+      'probe.shadowed': modSkillBinding('probe.shadowed', 'MOD_SHADOWED_BODY'),
+      'probe.role-skill': modSkillBinding('probe.role-skill', 'ROLE_SKILL_BODY'),
+    },
+  }
+
+  // 本地文件技能供应方的替身：只出一条与 mod 同名的技能（重名裁决的另一半）。
+  const localFileSkill = {
+    id: 'probe.shadowed',
+    label: '本地文件版',
+    sourceKind: 'global',
+    sourceId: 'skill-files',
+    roleIds: ['chat'],
+    priority: 60,
+    userVisible: true,
+    enabled: true,
+    markdown: 'LOCAL_FILE_BODY',
+    skillKind: 'capability',
+    autoInjectPromptFeatures: [],
+    capabilityScopes: [],
+  }
+  const fileSkillProvider = {
+    id: 'skill-files',
+    kind: 'global',
+    label: '技能文件',
+    listSkills: () => [localFileSkill],
+    getVersion: () => 'probe-file-skills:1',
+  }
+
+  const modSkillProvider = new ModSkillProvider({
+    roleIds: ['chat', 'primary-agent'],
+    listLocalSkillIds: () => fileSkillProvider.listSkills().map((skill) => skill.id),
+  })
+  // 装配序即重名裁决：mod 在前、本地文件在后（技能库后注册者覆盖先注册者）。
+  const skillRepository = new AgentSkillRepository([modSkillProvider, fileSkillProvider])
+
+  const runtime = createProbeRuntime({
+    [SkillsDirectory]: { manifest: envelope(SkillsManifest), bindings: SkillsBindings },
+  })
+  runtime.bindSinks({ skills: (records) => modSkillProvider.setContributions(records) })
+  await runtime.assemble({ packs: [packDescriptor('probe.skills', SkillsDirectory)] })
+  const overview = runtime.getOverview()
+  const findDiagnostic = (code, path) =>
+    overview.diagnostics.find((entry) => entry.code === code && entry.path === path)
+
+  step('⑨ mod 技能经 skills 轴进技能库，角色可见（与文件式技能同库）', () => {
+    const descriptors = skillRepository.listSkillsForRole('chat')
+    const descriptor = descriptors.find((entry) => entry.id === 'probe.mod-skill')
+    assert.ok(descriptor, 'probe.mod-skill 应对 chat 角色可见')
+    assert.equal(descriptor.label, 'Mod Skill')
+  })
+
+  step('⑨ 声明是权威、来源由宿主盖章（mod 自报的 id/label/来源一律被覆写）', () => {
+    const skill = skillRepository.readSkillForRole('chat', 'probe.mod-skill')
+    assert.ok(skill, 'probe.mod-skill 应可 tool_read')
+    assert.equal(skill.id, 'probe.mod-skill')
+    assert.equal(skill.sourceKind, 'plugin')
+    assert.equal(skill.sourceId, 'agent-mods')
+    assert.equal(skill.markdown, 'MOD_SKILL_BODY')
+    // 目录式资源不对 mod 开放：读不出来的指针一律不下发给模型。
+    assert.equal(skill.resourcePaths, undefined)
+    assert.equal(skill.baseDir, undefined)
+  })
+
+  step('⑨ role 档不对 mod 开放：降级成 capability 且正文不进系统提示', () => {
+    const skill = skillRepository.readSkillForRole('chat', 'probe.role-skill')
+    assert.equal(skill.skillKind, 'capability')
+    const markdown = skillRepository.getSkillMarkdownForRole('chat')
+    assert.ok(
+      !markdown.includes('ROLE_SKILL_BODY'),
+      'mod 技能正文不得随角色全文常驻注入'
+    )
+    const diagnostic = findDiagnostic(
+      'desktop.mod.skill-kind-downgraded',
+      'contributes.skills.probe.role-skill.skillKind'
+    )
+    assert.ok(diagnostic, '应留 role 档降级诊断')
+  })
+
+  step('⑨ 重名裁决：本地文件技能赢，mod 那条留诊断不静默', () => {
+    const skill = skillRepository.readSkillForRole('chat', 'probe.shadowed')
+    assert.equal(skill.markdown, 'LOCAL_FILE_BODY')
+    assert.equal(skill.sourceId, 'skill-files')
+    const diagnostic = findDiagnostic(
+      'desktop.mod.skill-shadowed-by-local-file',
+      'contributes.skills.probe.shadowed'
+    )
+    assert.ok(diagnostic, '应留重名被本地文件盖住的诊断')
+    assert.ok(diagnostic.message.includes('probe.skills'))
+  })
+
+  step('⑨ 只写 manifest 不给绑定 → 技能不进库，但留可读诊断', () => {
+    assert.equal(skillRepository.readSkillForRole('chat', 'probe.unbound'), null)
+    const diagnostic = findDiagnostic(
+      'desktop.mod.skill-binding-missing',
+      'contributes.skills.probe.unbound'
+    )
+    assert.ok(diagnostic, '应留缺绑定诊断')
+  })
+
+  step('⑨ 设置页视图带来源标注（mod id），且只读', () => {
+    const entry = modSkillProvider.listCatalog().find((item) => item.id === 'probe.mod-skill')
+    assert.ok(entry)
+    assert.equal(entry.modId, 'probe.skills')
+    assert.equal(entry.name, 'Mod Skill')
+    assert.equal(modSkillProvider.readMarkdown('probe.mod-skill'), 'MOD_SKILL_BODY')
+  })
+
+  const skillsModService = new DesktopModService(
+    {
+      list: async () => [
+        {
+          id: 'probe.skills',
+          kind: 'user',
+          displayName: 'probe.skills pack',
+          version: '1.0.0',
+          enabled: true,
+          provides: ['velaros.agent'],
+          specifier: SkillsDirectory,
+        },
+      ],
+      setEnabled: async () => true,
+    },
+    runtime
+  )
+  const skillsPackView = (await skillsModService.getOverview()).packs.find(
+    (pack) => pack.id === 'probe.skills'
+  )
+
+  step('⑨ 技能轴诊断在 mod 注册表页可见（并进该 mod 那一行的 reasons）', () => {
+    assert.ok(skillsPackView, 'probe.skills 应出现在 mod 注册表视图')
+    assert.equal(skillsPackView.status, 'active')
+    assert.ok(
+      skillsPackView.reasons.some((reason) => reason.includes('本地文件版本')),
+      `重名诊断应出现在该 mod 行，实际：${JSON.stringify(skillsPackView.reasons)}`
+    )
+    assert.ok(skillsPackView.reasons.some((reason) => reason.includes('capability')))
+  })
+
+  step('⑨ 停用 mod → 技能当场从库中消失（免重启），本地文件技能不受牵连', () => {
+    assert.equal(runtime.deactivate('probe.skills'), true)
+    assert.equal(skillRepository.readSkillForRole('chat', 'probe.mod-skill'), null)
+    assert.equal(modSkillProvider.listCatalog().length, 0)
+    const survivor = skillRepository.readSkillForRole('chat', 'probe.shadowed')
+    assert.equal(survivor.markdown, 'LOCAL_FILE_BODY')
   })
 }
 
