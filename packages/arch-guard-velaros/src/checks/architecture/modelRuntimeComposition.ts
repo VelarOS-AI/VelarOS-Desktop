@@ -6,11 +6,11 @@ import {
   defineCheck,
   normalizePathSeparators,
   stripCodeComments,
-} from '@velaros/arch-guard/plugin'
+} from '@velaros-ai/arch-guard/plugin'
 
 const SourceExtensions = new Set(['.ts'])
 const ModelRuntimeImportPattern =
-  /import\s*\{(?<bindings>[\s\S]*?)\}\s*from\s*['"]@velaros-ai\/model-runtime['"]/gu
+  /import\s*\{(?<bindings>[\s\S]*?)\}\s*from\s*['"]@velaros-ai\/model['"]/gu
 const ForbiddenGlobalBindings = ['modelAdapterRegistry', 'providerScriptRegistry'] as const
 
 /**
@@ -45,7 +45,7 @@ const modelRuntimeComposition = defineCheck({
         for (const binding of ForbiddenGlobalBindings) {
           if (new RegExp(`\\b${binding}\\b`, 'u').test(bindings)) {
             section.add(
-              `${relativePath}: 不得从 @velaros-ai/model-runtime 导入 global ${binding}。`
+              `${relativePath}: 不得从 @velaros-ai/model 导入 global ${binding}。`
             )
           }
         }

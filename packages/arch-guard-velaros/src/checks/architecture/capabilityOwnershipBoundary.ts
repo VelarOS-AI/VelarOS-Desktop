@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
 import {
   collectFiles,
   normalizePathSeparators,
   stripCodeComments,
-} from '@velaros/arch-guard/plugin'
+} from '@velaros-ai/arch-guard/plugin'
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 const LegacyCoreCapabilityImportPattern =
@@ -16,11 +16,11 @@ const CoreTypesImportBlockPattern =
 const ExtractedCapabilityTypePattern =
   /\b(?:BrowserActionPolicyConfig|BrowserAutomationMode|WorkspaceGitRemoteActionOptions|WorkspaceRootEntry|WorkspaceCheckpointDiffFailure|WorkspaceCheckpointFileDiff|WorkspaceCheckpointRestoreFailure|WorkspaceCheckpointSnapshot|SystemCaptureWorkspaceCheckpoint(?:Request|Result)|SystemDeleteWorkspaceCheckpointRequest|SystemDiffWorkspaceCheckpoint(?:Request|Result)|SystemRestoreWorkspaceCheckpoint(?:Request|Result)|ChatWorkspaceCrew\w+)\b/u
 const AgentRuntimeImportBlockPattern =
-  /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@velaros-ai\/agent-runtime(?:\/[^'"]*)?['"]/gu
+  /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@velaros-ai\/agent(?:\/[^'"]*)?['"]/gu
 const ExtractedBrowserRuntimeSemanticPattern =
   /\b(?:BrowserActionPolicyRequest|BrowserActionPolicyDecision(?:Kind)?|checkBrowserActionPolicy|enterBrowserToolMode|leaveBrowserToolMode)\b/u
 const KernelWorkspaceCrewImportPattern =
-  /(?:from\s+|import\s*\()\s*['"]@velaros-ai\/agent-runtime(?:\/[^'"]*)?['"]/u
+  /(?:from\s+|import\s*\()\s*['"]@velaros-ai\/agent(?:\/[^'"]*)?['"]/u
 
 const capabilityOwnershipBoundary = defineCheck({
   id: 'velaros/capability-ownership-boundary',
@@ -80,9 +80,7 @@ const capabilityOwnershipBoundary = defineCheck({
     const packageSource = context.cache.readSource(packageJsonPath)
     for (const packageName of [
       '@velaros-ai/workspace',
-      '@velaros-ai/browser-core',
-      '@velaros-ai/browser-runtime',
-      '@velaros-ai/browser-tools',
+      '@velaros-ai/browser',
     ]) {
       if (packageSource.includes(`"${packageName}"`)) continue
       section.add(`package.json: Desktop 缺少注入能力包 ${packageName}。`)

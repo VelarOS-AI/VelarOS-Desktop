@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
 import {
   collectFiles,
   normalizePathSeparators,
   stripCodeComments,
-} from '@velaros/arch-guard/plugin'
+} from '@velaros-ai/arch-guard/plugin'
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 const WorkbenchPackageImportPattern =

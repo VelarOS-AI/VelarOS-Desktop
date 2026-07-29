@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { collectFiles } from '@velaros/arch-guard/plugin'
-import { isAbsoluteLikePath, toRelativePosix } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { collectFiles } from '@velaros-ai/arch-guard/plugin'
+import { isAbsoluteLikePath, toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 /**
  * 通用规则：Markdown 内部链接必须可解析到真实文件。

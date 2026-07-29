@@ -1,7 +1,6 @@
+import { defineCheck } from '@velaros-ai/arch-guard'
+import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
-
-import { defineCheck } from '@velaros/arch-guard'
-import type { FixContext } from '@velaros/arch-guard/plugin'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 import {

@@ -31,23 +31,24 @@ const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 
 const AGENT_RUNTIME_SOURCE_DIR = resolve(
   ROOT_DIR,
-  'node_modules/@velaros-ai/agent-runtime/dist'
+  'node_modules/@velaros-ai/agent/dist'
 )
 const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
   AGENT_RUNTIME_SOURCE_DIR,
   'tools/prompt-feature-policy.js'
 )
+// 合包后按发布包根名比对 manifest.name；工具产物 dist 子目录（browser 的 tools 域）随之下沉。
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
-  '@velaros-ai/browser-tools',
+  '@velaros-ai/browser',
   '@velaros-ai/memory',
   '@velaros-ai/system-tools',
 ])
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
-  'browser-tools',
-  'memory',
-  'system-tools',
-].map((packageName) =>
-  resolve(ROOT_DIR, 'node_modules', '@velaros-ai', packageName, 'dist')
+  'browser/dist/tools',
+  'memory/dist',
+  'system-tools/dist',
+].map((packageDistPath) =>
+  resolve(ROOT_DIR, 'node_modules', '@velaros-ai', packageDistPath)
 )
 
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'apps/desktop/src/renderer/src')
@@ -103,7 +104,7 @@ const RENDERER_CHAT_INPUT_FILE = resolve(
 )
 const RENDERER_CHAT_INPUT_UTILS_FILE = resolve(
   ROOT_DIR,
-  'node_modules/@velaros-ai/conversation-ui/dist/composer/chatInputUtils.js'
+  'node_modules/@velaros-ai/ui/dist/conversation/composer/chatInputUtils.js'
 )
 const RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE = resolve(
   RENDERER_ALIAS_DIR,
@@ -123,7 +124,7 @@ const RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE = resolve(
 )
 const RENDERER_TOOL_RENDERS_DIR = resolve(
   ROOT_DIR,
-  'node_modules/@velaros-ai/conversation-ui/dist/tool-render'
+  'node_modules/@velaros-ai/ui/dist/conversation/tool-render'
 )
 const RENDERER_TOOL_RENDER_REGISTRATIONS_DIR = resolve(RENDERER_TOOL_RENDERS_DIR, 'registrations')
 const RENDERER_TOOL_CALL_BLOCK_FILE = resolve(RENDERER_TOOL_RENDERS_DIR, 'ToolCallBlock.js')
@@ -163,7 +164,7 @@ const CORE_MODEL_PROVIDER_MANIFEST_FILE = resolve(
 )
 const MODEL_ADAPTER_REGISTRY_FILE = resolve(
   ROOT_DIR,
-  'node_modules/@velaros-ai/model-runtime/dist/ModelAdapterRegistry.js'
+  'node_modules/@velaros-ai/model/dist/ModelAdapterRegistry.js'
 )
 const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/model/Service.ts')
 

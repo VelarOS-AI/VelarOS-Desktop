@@ -1,7 +1,7 @@
 import { extname } from 'node:path'
 
-import type { CheckRunContext } from '@velaros/arch-guard/plugin'
-import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import type { CheckRunContext } from '@velaros-ai/arch-guard/plugin'
+import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 /**
  * 内部规则统一的源文件收集器。

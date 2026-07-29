@@ -1,13 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import ts from 'typescript'
-
 import {
   getPropertyNameText,
   parseSourceFile,
   unwrapExpression,
-} from '@velaros/arch-guard/plugin'
+} from '@velaros-ai/arch-guard/plugin'
+import ts from 'typescript'
 
 /**
  * 解析一个 TS locale 文件，返回 `{ key path → text }` 平铺映射。

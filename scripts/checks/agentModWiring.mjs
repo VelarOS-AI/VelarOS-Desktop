@@ -20,7 +20,7 @@ import {
   collectBuiltinAgentModTools,
   createBuiltInPromptSegments,
   listExecutionModes,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 
 import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
 import { DesktopModService } from '../../apps/desktop/src/main/kernel/ModService.ts'

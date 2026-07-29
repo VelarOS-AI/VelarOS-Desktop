@@ -24,20 +24,19 @@ const require = createRequire(import.meta.url)
 // `bun run link:local` 可把这些目录显式切到 sibling checkout，但生产清单和默认安装
 // 始终只依赖私有 registry，不再要求固定的兄弟仓目录结构。
 const WorkspaceAliases = {
-  '@velaros-ai/agent-runtime': './node_modules/@velaros-ai/agent-runtime/dist',
-  '@velaros-ai/browser-core': './node_modules/@velaros-ai/browser-core/dist',
-  '@velaros-ai/browser-tools': './node_modules/@velaros-ai/browser-tools/dist',
-  '@velaros-ai/browser-runtime': './node_modules/@velaros-ai/browser-runtime/dist',
-  '@velaros-ai/computer-runtime': './node_modules/@velaros-ai/computer-runtime/dist',
-  '@velaros-ai/computer-tools': './node_modules/@velaros-ai/computer-tools/dist',
+  // 合包后一包一 dist 根：子路径（browser/core、memory/knowledge、agent/protocol …）
+  // 由 esbuild alias 的前缀匹配自动落到同名 dist 子目录，只有 dist 布局与导出子路径
+  // 不同名的 agent/chat-stream 需要显式条目（esbuild 取最长匹配）。
+  '@velaros-ai/agent/chat-stream': './node_modules/@velaros-ai/agent/dist/chat/stream',
+  '@velaros-ai/agent': './node_modules/@velaros-ai/agent/dist',
+  '@velaros-ai/browser': './node_modules/@velaros-ai/browser/dist',
+  '@velaros-ai/computer': './node_modules/@velaros-ai/computer/dist',
   '@velaros-ai/core': './node_modules/@velaros-ai/core/dist',
   '@velaros/ipc': './packages/ipc/src',
   '@velaros-ai/kernel-client': './node_modules/@velaros-ai/kernel-client/dist',
   '@velaros-ai/kernel-sdk': './node_modules/@velaros-ai/kernel-sdk/dist',
-  '@velaros-ai/knowledge': './node_modules/@velaros-ai/knowledge/dist',
-  '@velaros-ai/model-runtime': './node_modules/@velaros-ai/model-runtime/dist',
+  '@velaros-ai/model': './node_modules/@velaros-ai/model/dist',
   '@velaros-ai/memory': './node_modules/@velaros-ai/memory/dist',
-  '@velaros-ai/memory-adapter-kernel': './node_modules/@velaros-ai/memory-adapter-kernel/dist',
   '@velaros-ai/office-tools': './node_modules/@velaros-ai/office-tools/dist',
   '@velaros-ai/system-tools': './node_modules/@velaros-ai/system-tools/dist',
   '@velaros-ai/workspace/agent': './node_modules/@velaros-ai/workspace/dist/agent-runtime',

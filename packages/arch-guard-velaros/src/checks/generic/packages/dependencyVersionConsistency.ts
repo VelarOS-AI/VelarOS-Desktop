@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 import { isStringArray, readOption } from '../_helpers'
 

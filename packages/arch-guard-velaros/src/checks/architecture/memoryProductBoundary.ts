@@ -3,10 +3,10 @@
  * docs/package-extraction-map.md 批 4）。
  *
  * 记忆是 kernel 卫星域，经三端口接入、对 kernel 零 import。本检查锁死三条方向棘轮，基线零违规：
- *   1. kernel（`@velaros-ai/agent-runtime`）禁 import `@velaros-ai/memory` 与 `@velaros-ai/memory-adapter-kernel`
+ *   1. kernel（`@velaros-ai/agent`）禁 import `@velaros-ai/memory` 与 `@velaros-ai/memory/adapter-kernel`
  *      ——kernel 永不知道记忆存在（§7 永久不变量）。
- *   2. sibling `@velaros-ai/memory` 与 `@velaros-ai/knowledge` 必须 host 无关且互不反向混入。
- *   3. sibling `@velaros-ai/memory-adapter-kernel`（唯一合法粘合点）本体 host 无关：禁 import electron /
+ *   2. sibling `@velaros-ai/memory` 与 `@velaros-ai/memory/knowledge` 必须 host 无关且互不反向混入。
+ *   3. sibling `@velaros-ai/memory/adapter-kernel`（唯一合法粘合点）本体 host 无关：禁 import electron /
  *      Desktop 传输 / renderer/main / apps/desktop——Electron 空闲信号实现由宿主经端口注入。
  *
  * 适配器是唯一被允许 import `@velaros-ai/memory` 的 kernel 侧包（它不在棘轮 1 的扫描集内），
@@ -15,9 +15,9 @@
 import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import type { CheckReportSection, CheckRunContext } from '@velaros/arch-guard/plugin'
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { collectFiles, normalizePathSeparators, stripCodeComments } from '@velaros/arch-guard/plugin'
+import type { CheckReportSection, CheckRunContext } from '@velaros-ai/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { collectFiles, normalizePathSeparators, stripCodeComments } from '@velaros-ai/arch-guard/plugin'
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 
@@ -26,34 +26,38 @@ const SourceExtensions = new Set(['.ts', '.tsx'])
 const ForbiddenHostImportPattern =
   /(?:from\s+|import\s*\(|require\()\s*['"](?:electron(?:\/[^'"]*)?|@electron\/[^'"]*|@velaros\/ipc(?:\/[^'"]*)?|@(?:components|features|hooks|pages|styles|shared)\/[^'"]*|@\/[^'"]*|@preload|@main\/[^'"]*|(?:\.\.\/)*apps\/desktop\/[^'"]*)['"]/
 
-// 仅适配器包（`@velaros-ai/memory-adapter-kernel`）。用于 memory 禁反向依赖适配器。
+// 仅适配器域（`@velaros-ai/memory/adapter-kernel`）。用于 memory 禁反向依赖适配器。
 const ForbiddenAdapterImportPattern =
-  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/memory-adapter-kernel(?:\/[^'"]*)?['"]/
+  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/memory\/adapter-kernel(?:\/[^'"]*)?['"]/
 
 const ForbiddenKnowledgeImportPattern =
-  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/knowledge(?:\/[^'"]*)?['"]/
+  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/memory\/knowledge(?:\/[^'"]*)?['"]/
 
 const ForbiddenMemoryImportPattern =
   /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/memory(?:\/[^'"]*)?['"]/
 
-// kernel 门面 `@velaros-ai/agent-runtime`。用于 memory 禁反向依赖 kernel。
+// kernel 门面 `@velaros-ai/agent`。用于 memory 禁反向依赖 kernel。
 const ForbiddenKernelImportPattern =
-  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/agent-runtime(?:\/[^'"]*)?['"]/
+  /(?:from\s+|import\s*\(|require\()\s*['"]@velaros-ai\/agent(?:\/[^'"]*)?['"]/
 
 interface BoundaryProbe {
   readonly pattern: RegExp
   readonly message: string
 }
 
-function scanPackage(
+/**
+ * P7 合包后 memory / knowledge / adapter-kernel 三域住进同一个 `@velaros-ai/memory` 发布件，
+ * 域坐标从「包名」降级为「dist 子树」，扫描口径随之改成 node_modules 相对产物路径。
+ */
+function scanDistribution(
   context: CheckRunContext,
   section: CheckReportSection,
-  packageName: string,
+  distributionPath: string,
   probes: readonly BoundaryProbe[]
 ): void {
-  const distributionDir = resolve(context.rootDir, 'node_modules', packageName, 'dist')
+  const distributionDir = resolve(context.rootDir, 'node_modules', distributionPath)
   if (!existsSync(distributionDir)) {
-    section.add(`node_modules/${packageName}/dist: 私有包未安装或缺少发布产物。`)
+    section.add(`node_modules/${distributionPath}: 私有包未安装或缺少发布产物。`)
     return
   }
 
@@ -77,9 +81,9 @@ const memoryProductBoundary = defineCheck({
   description:
     '记忆域三端口接入、对 kernel 零 import：kernel 禁 import 记忆/适配器；记忆包 host 无关且不反向依赖 kernel/适配器；适配器本体 host 无关。基线零违规，锁死现状。',
   verifies: [
-    'kernel（agent-runtime）是否 import @velaros-ai/memory 或 @velaros-ai/memory-adapter-kernel。',
-    '@velaros-ai/memory 与 @velaros-ai/knowledge 是否保持宿主无关和双域分立。',
-    '@velaros-ai/memory-adapter-kernel 是否 import electron / Desktop 传输 / renderer/main / apps/desktop。',
+    'kernel（agent-runtime）是否 import @velaros-ai/memory 或 @velaros-ai/memory/adapter-kernel。',
+    '@velaros-ai/memory 与 @velaros-ai/memory/knowledge 是否保持宿主无关和双域分立。',
+    '@velaros-ai/memory/adapter-kernel 是否 import electron / Desktop 传输 / renderer/main / apps/desktop。',
   ],
   tags: ['velaros', 'memory', 'boundary'],
   defaultSeverity: 'error',
@@ -87,7 +91,7 @@ const memoryProductBoundary = defineCheck({
     const section = report.section('Memory product boundary')
 
     // 棘轮 2：记忆包 host 无关，且不反向依赖 kernel 与适配器。
-    scanPackage(context, section, '@velaros-ai/memory', [
+    scanDistribution(context, section, '@velaros-ai/memory/dist', [
       {
         pattern: ForbiddenHostImportPattern,
         message:
@@ -95,44 +99,44 @@ const memoryProductBoundary = defineCheck({
       },
       {
         pattern: ForbiddenKernelImportPattern,
-        message: '@velaros-ai/memory 禁反向依赖 kernel：不得 import @velaros-ai/agent-runtime。',
+        message: '@velaros-ai/memory 禁反向依赖 kernel：不得 import @velaros-ai/agent。',
       },
       {
         pattern: ForbiddenAdapterImportPattern,
         message:
-          '@velaros-ai/memory 禁反向依赖适配器：不得 import @velaros-ai/memory-adapter-kernel（粘合方向为 adapter→memory 单向）。',
+          '@velaros-ai/memory 禁反向依赖适配器：不得 import @velaros-ai/memory/adapter-kernel（粘合方向为 adapter→memory 单向）。',
       },
       {
         pattern: ForbiddenKnowledgeImportPattern,
-        message: '@velaros-ai/memory 不得反向混入 @velaros-ai/knowledge。',
+        message: '@velaros-ai/memory 不得反向混入 @velaros-ai/memory/knowledge。',
       },
     ])
 
-    scanPackage(context, section, '@velaros-ai/knowledge', [
+    scanDistribution(context, section, '@velaros-ai/memory/dist/knowledge', [
       {
         pattern: ForbiddenHostImportPattern,
-        message: '@velaros-ai/knowledge 必须保持宿主无关。',
+        message: '@velaros-ai/memory/knowledge 必须保持宿主无关。',
       },
       {
         pattern: ForbiddenKernelImportPattern,
-        message: '@velaros-ai/knowledge 禁反向依赖 kernel。',
+        message: '@velaros-ai/memory/knowledge 禁反向依赖 kernel。',
       },
       {
         pattern: ForbiddenMemoryImportPattern,
-        message: '@velaros-ai/knowledge 不得反向混入 @velaros-ai/memory。',
+        message: '@velaros-ai/memory/knowledge 不得反向混入 @velaros-ai/memory。',
       },
       {
         pattern: ForbiddenAdapterImportPattern,
-        message: '@velaros-ai/knowledge 不得依赖 memory adapter。',
+        message: '@velaros-ai/memory/knowledge 不得依赖 memory adapter。',
       },
     ])
 
     // 棘轮 3：适配器本体 host 无关（Electron 空闲信号实现由宿主经端口注入）。
-    scanPackage(context, section, '@velaros-ai/memory-adapter-kernel', [
+    scanDistribution(context, section, '@velaros-ai/memory/dist/adapter-kernel', [
       {
         pattern: ForbiddenHostImportPattern,
         message:
-          '@velaros-ai/memory-adapter-kernel 必须 host 无关：禁 import electron/@electron、Desktop 传输（@velaros/ipc）或 renderer/main/apps/desktop 路径（HostIdleSignalPort 的 Electron 实现留在 apps/desktop 胶水）。',
+          '@velaros-ai/memory/adapter-kernel 必须 host 无关：禁 import electron/@electron、Desktop 传输（@velaros/ipc）或 renderer/main/apps/desktop 路径（HostIdleSignalPort 的 Electron 实现留在 apps/desktop 胶水）。',
       },
     ])
   },

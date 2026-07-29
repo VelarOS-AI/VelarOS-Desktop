@@ -596,7 +596,7 @@ async function main() {
     { runSystemToolsCli },
     { runWorkspaceCli },
   ] = await Promise.all([
-    import('@velaros-ai/knowledge/cli'),
+    import('@velaros-ai/memory/knowledge/cli'),
     import('@velaros-ai/memory/cli'),
     // kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
     import('@velaros-ai/office-tools/cli'),

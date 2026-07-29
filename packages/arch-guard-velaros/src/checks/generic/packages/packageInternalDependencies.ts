@@ -1,7 +1,7 @@
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { collectFiles } from '@velaros/arch-guard/plugin'
-import { extractImports } from '@velaros/arch-guard/plugin'
-import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { collectFiles } from '@velaros-ai/arch-guard/plugin'
+import { extractImports } from '@velaros-ai/arch-guard/plugin'
+import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 import { isStringArray, readOption } from '../_helpers'
 

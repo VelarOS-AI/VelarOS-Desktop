@@ -114,13 +114,13 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   'apps/desktop/src/main/Ipc.ts',
-  // SubAgentDispatcher 域已迁入 @velaros-ai/agent-runtime/kernel/dispatch；本文件是绞杀者兼容 shim，
+  // SubAgentDispatcher 域已迁入 @velaros-ai/agent/kernel/dispatch；本文件是绞杀者兼容 shim，
   // 消费者与 execution/Runtime.ts 接线不动，待指挥官合流时统一 rewire 后即可移除。
   'apps/desktop/src/main/agent/SubAgentDispatcher.ts',
   // 工作区沙箱契约（WorkspaceSandbox/Writeback*）已迁入 @velaros-ai/workspace；本文件是宿主侧稳定
   // re-export 缝（Service/Git/WritebackCoordinator 接线不动，结构化满足契约），合流后可整体 rewire。
   'apps/desktop/src/main/workspace/sandbox/Types.ts',
-  // Crew 工具上下文契约已迁入 @velaros-ai/agent-runtime 的 workspace-crew 域；本文件是宿主侧兼容 shim。
+  // Crew 工具上下文契约已迁入 @velaros-ai/agent 的 workspace-crew 域；本文件是宿主侧兼容 shim。
   'apps/desktop/src/main/workspace/crew/WorkspaceCrewToolContext.ts',
   'apps/desktop/src/main/bootstrap/Runtime.ts',
   'apps/desktop/src/renderer/src/features/chat/hooks/useChatPageSurface.ts',

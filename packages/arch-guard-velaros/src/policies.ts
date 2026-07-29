@@ -1,7 +1,7 @@
 /**
  * VelarOS 项目特有策略表。
  *
- * 这里只描述"配置型"策略；真正的扫描逻辑由 @velaros/arch-guard 的内置规则承担。
+ * 这里只描述"配置型"策略；真正的扫描逻辑由 @velaros-ai/arch-guard 的内置规则承担。
  * 项目专属逻辑（IPC 绑定、Renderer Registries 等）以单独 check 形式存在于 ./checks/。
  */
 
@@ -234,7 +234,7 @@ const VelarosResponsibilityCommentDriftRules = [
       /AgentRunner.{0,24}ToolExecutor.{0,24}工具并发编排/,
     ],
     guidance:
-      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros-ai/agent-runtime。',
+      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros-ai/agent。',
   },
 ] as const
 

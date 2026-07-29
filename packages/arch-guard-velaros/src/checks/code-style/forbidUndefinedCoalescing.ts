@@ -1,6 +1,5 @@
+import { defineCheck } from '@velaros-ai/arch-guard'
 import ts from 'typescript'
-
-import { defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, unwrapParensExpression, walk } from './_shared'
 

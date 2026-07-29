@@ -7,7 +7,7 @@ import {
   extractImports,
   normalizePathSeparators,
   stripCodeComments,
-} from '@velaros/arch-guard/plugin'
+} from '@velaros-ai/arch-guard/plugin'
 
 const SourceExtensions = new Set(['.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'])
 const RendererFacingSourceDirectories = Object.freeze([
@@ -16,10 +16,10 @@ const RendererFacingSourceDirectories = Object.freeze([
   'packages/ipc/src',
 ])
 const PortablePackageEntries: ReadonlyMap<string, string> = new Map([
-  ['@velaros-ai/browser-core', '@velaros-ai/browser-core/contracts'],
-  ['@velaros-ai/knowledge', '@velaros-ai/knowledge/contracts'],
+  ['@velaros-ai/browser/core', '@velaros-ai/browser/core/contracts'],
+  ['@velaros-ai/memory/knowledge', '@velaros-ai/memory/knowledge/contracts'],
   ['@velaros-ai/memory', '@velaros-ai/memory/contracts'],
-  ['@velaros-ai/model-runtime', '@velaros-ai/model-runtime/contracts'],
+  ['@velaros-ai/model', '@velaros-ai/model/contracts'],
   ['@velaros-ai/system-tools', '@velaros-ai/system-tools/contracts'],
   ['@velaros-ai/workspace', '@velaros-ai/workspace/contracts'],
 ])

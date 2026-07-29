@@ -9,8 +9,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { matchesAnyGlob, normalizePathSeparators } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { matchesAnyGlob, normalizePathSeparators } from '@velaros-ai/arch-guard/plugin'
 
 interface WorkstreamWhitelist {
   readonly rootLevelFilesAreShared: boolean

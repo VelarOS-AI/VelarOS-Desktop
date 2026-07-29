@@ -4,10 +4,10 @@
 import { z } from 'zod'
 
 // 独立产品包一律经 registry 安装的 dist 门面导入，不再读取其它仓库的 src 深路径。
-import { runBrowserToolsCli } from '@velaros-ai/browser-tools/cli'
+import { runBrowserToolsCli } from '@velaros-ai/browser/tools/cli'
 import { DefaultToolContractExampleRegistry } from '@velaros-ai/core/tool-contract'
 import { isStructuredToolDescription } from '@velaros-ai/core/utils/ToolDescription'
-import { runKnowledgeCli } from '@velaros-ai/knowledge/cli'
+import { runKnowledgeCli } from '@velaros-ai/memory/knowledge/cli'
 import { runOfficeToolsCli } from '@velaros-ai/office-tools/cli'
 import { runSystemToolsCli } from '@velaros-ai/system-tools/cli'
 import { runWorkspaceCli } from '@velaros-ai/workspace/cli'

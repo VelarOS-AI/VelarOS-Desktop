@@ -1,6 +1,5 @@
+import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
 import ts from 'typescript'
-
-import { type CheckReportSection, defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 

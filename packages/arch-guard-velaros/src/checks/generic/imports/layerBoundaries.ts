@@ -1,7 +1,7 @@
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { matchesAnyGlob } from '@velaros/arch-guard/plugin'
-import { createAliasResolver, extractImports, type ImportAlias } from '@velaros/arch-guard/plugin'
-import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { matchesAnyGlob } from '@velaros-ai/arch-guard/plugin'
+import { createAliasResolver, extractImports, type ImportAlias } from '@velaros-ai/arch-guard/plugin'
+import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 import { collectSourceFilesForCheck, readOption } from '../_helpers'
 

@@ -10,7 +10,7 @@
 //  ⑤ dispose 幂等且把能力摘干净。
 import assert from 'node:assert/strict'
 
-import { AgentCapability, createAgentKernelModule } from '@velaros-ai/agent-runtime'
+import { AgentCapability, createAgentKernelModule } from '@velaros-ai/agent'
 
 import {
   createDesktopBrowserKernelModule,

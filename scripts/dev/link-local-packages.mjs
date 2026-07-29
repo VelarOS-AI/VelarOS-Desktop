@@ -97,10 +97,23 @@ for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
   const siblingPackages = path.join(siblingRoot, 'packages')
   if (!(await exists(siblingPackages))) continue
   for (const entry of await readdir(siblingPackages, { withFileTypes: true })) {
-    const manifestPath = path.join(siblingPackages, entry.name, 'package.json')
-    if (!entry.isDirectory() || !(await exists(manifestPath))) continue
-    const manifest = await readJson(manifestPath)
-    registerAvailablePackage(manifest, path.dirname(manifestPath), repo.name)
+    if (!entry.isDirectory()) continue
+    const packageDir = path.join(siblingPackages, entry.name)
+    const manifestPath = path.join(packageDir, 'package.json')
+    if (await exists(manifestPath)) {
+      registerAvailablePackage(await readJson(manifestPath), packageDir, repo.name)
+      continue
+    }
+    // packages/<分组>/<包> 二级布局（Platform 的 packages/capabilities/* 即此形态）。
+    for (const nested of await readdir(packageDir, { withFileTypes: true })) {
+      const nestedManifestPath = path.join(packageDir, nested.name, 'package.json')
+      if (!nested.isDirectory() || !(await exists(nestedManifestPath))) continue
+      registerAvailablePackage(
+        await readJson(nestedManifestPath),
+        path.join(packageDir, nested.name),
+        repo.name
+      )
+    }
   }
 }
 

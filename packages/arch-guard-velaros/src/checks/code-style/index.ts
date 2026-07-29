@@ -1,4 +1,4 @@
-import type { Check } from '@velaros/arch-guard'
+import type { Check } from '@velaros-ai/arch-guard'
 
 import { canonicalCoercion } from './canonicalCoercion'
 import { canonicalUnknownJsonRecord } from './canonicalUnknownJsonRecord'

@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // kernel 簇独立发布后经 registry 安装的 dist 门面导入，不再走其它仓的 src 深路径。
-import { canonicalJsonStringify, completeLineByteLength, isSnapshotComparableEntry, readLedgerFile, SessionStore, truncateLedgerToEntryCount } from '@velaros-ai/agent-runtime'
+import { canonicalJsonStringify, completeLineByteLength, isSnapshotComparableEntry, readLedgerFile, SessionStore, truncateLedgerToEntryCount } from '@velaros-ai/agent'
 
 import {
   ChatLedgerMirror,

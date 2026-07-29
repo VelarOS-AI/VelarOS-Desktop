@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 
-import { type Check, defineCheck } from '@velaros/arch-guard'
+import { type Check, defineCheck } from '@velaros-ai/arch-guard'
 
 /**
  * Legacy architecture-check 适配桥。

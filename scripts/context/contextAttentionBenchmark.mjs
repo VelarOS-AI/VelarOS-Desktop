@@ -4,7 +4,7 @@
 import {
   evaluateContextAttentionReplayBenchmark,
   loadContextAttentionBenchmarkManifest,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 function printHelp() {
   console.log(`VelarOS context attention benchmark
 

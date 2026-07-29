@@ -1,5 +1,5 @@
-import { type Check, definePlugin, type SeverityLevel } from '@velaros/arch-guard'
-import { crossFileDuplication, duplicationChecks } from '@velaros/arch-guard/checks/duplication'
+import { type Check, definePlugin, type SeverityLevel } from '@velaros-ai/arch-guard'
+import { crossFileDuplication, duplicationChecks } from '@velaros-ai/arch-guard/checks/duplication'
 
 import { architectureChecks } from './checks/architecture'
 import { velarosCodeStyleChecks } from './checks/code-style'

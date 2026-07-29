@@ -1,6 +1,6 @@
-import type { CheckReportSection } from '@velaros/arch-guard/plugin'
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { toRelativePosix } from '@velaros/arch-guard/plugin'
+import type { CheckReportSection } from '@velaros-ai/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 import { isStringArray, readOption } from '../_helpers'
 

@@ -1,4 +1,4 @@
-import type { Check } from '@velaros/arch-guard'
+import type { Check } from '@velaros-ai/arch-guard'
 
 import { browserCompositionBoundary } from './browserCompositionBoundary'
 import { capabilityOwnershipBoundary } from './capabilityOwnershipBoundary'

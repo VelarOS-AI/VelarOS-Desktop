@@ -1,5 +1,5 @@
-import { defineCheck } from '@velaros/arch-guard/plugin'
-import { extractImports, replaceModuleSpecifierLiterals } from '@velaros/arch-guard/plugin'
+import { defineCheck } from '@velaros-ai/arch-guard/plugin'
+import { extractImports, replaceModuleSpecifierLiterals } from '@velaros-ai/arch-guard/plugin'
 
 import { collectSourceFilesForCheck, isStringRecord, readOption, rel } from '../_helpers'
 
