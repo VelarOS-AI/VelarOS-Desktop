@@ -55,7 +55,10 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 随包 mod `velaros.agent.builtin` 恒加载，但它的三轴贡献 Desktop 早已直连消费
 （`tools/collections/builtin/Collection.ts` 等），因此 **sink 只喂 pack 贡献**，内置载荷绝不
 二次注册。等价性由构造级探针把守（工具名集合相等 + 载荷逐项 `===` 同一对象 + 段 id/顺序一致 +
-执行模式 id 一致）。
+执行模式 id 一致）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
+（`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
+覆盖本文六条接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、Kernel 缺席降级、
+builtin 投影同一性）；不再是一次性构造探针。
 
 ## 四、降级语义
 

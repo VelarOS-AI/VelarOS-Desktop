@@ -49,7 +49,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
     // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
@@ -96,6 +96,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/checks/noSiblingSourceDependencies.mjs',
   ],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
+  // 构造级探针：Desktop AgentModRuntime 两级注册机接线六契约点(零 Electron/IO 全注入)，bun 直驱 TS。
+  ['check:agent-mods', 'bun scripts/checks/agentModWiring.mjs'],
   // Memory 产品探针由其所属仓自持；跨仓验证必须显式提供仓库路径，不进入 Desktop 默认门禁。
   [
     'check:integration:memory',

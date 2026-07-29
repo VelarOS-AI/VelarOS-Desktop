@@ -1,0 +1,276 @@
+#!/usr/bin/env bun
+// 用途：构造级探针——校验 Desktop AgentModRuntime（两级注册机宿主侧接缝）六条接线契约；
+// 零 Electron、零真实文件系统，IO 全靠内存 fixture 注入，bun 直驱源码（含 TS）不建产物。
+//
+// 覆盖点（对齐 docs/desktop-agent-mod-wiring.md）：
+//  ① 合法 manifest 装载 → 贡献进 sink（tools / promptSegments 两个 v1 落点）；
+//  ② 非法 manifest（engines range 不可解析）拒载，给可读诊断；
+//  ③ requiredAxes 声明了但 contributes 未贡献该轴 → 拒载；
+//  ④ Desktop 未接线轴（如 skills）装载成功但记 `desktop.mod.axis-unrouted` 诊断；
+//  ⑤ Kernel 缺席 → 只装 builtin，`degradedReason` 透出；
+//  ⑥ builtin 投影 ≡ 直连消费（工具载荷逐项 === 同一对象 / 段 id 顺序一致 / 执行模式 id 一致）。
+//
+// 混装批次（①②③④在同一次 assemble 内一起装）顺带验证「一个 pack 拒载不牵连其余 pack」。
+import assert from 'node:assert/strict'
+
+import {
+  BuiltinAgentModId,
+  collectBuiltinAgentModTools,
+  createBuiltInPromptSegments,
+  listExecutionModes,
+} from '@velaros-ai/agent-runtime'
+
+import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
+
+let assertions = 0
+function step(name, fn) {
+  fn()
+  assertions += 1
+  console.log(`  ok - ${name}`)
+}
+
+function fakeTool(name) {
+  return {
+    name,
+    description: `probe fixture tool ${name}`,
+    parameters: {},
+    execute: async () => ({ ok: true }),
+  }
+}
+
+/** 内存 pack 读取端口：按 packDirectory 查 fixture 表，读不到即抛（镜像真实 reader 的拒载语义）。 */
+function createFixtureReader(fixturesByDirectory) {
+  return {
+    readManifest: ({ packDirectory }) => {
+      const fixture = fixturesByDirectory[packDirectory]
+      if (!fixture) throw new Error(`agentModWiring probe: no fixture registered for ${packDirectory}`)
+      return fixture.manifest
+    },
+    loadBindings: ({ packDirectory }) => fixturesByDirectory[packDirectory]?.bindings,
+  }
+}
+
+function packDescriptor(id, specifier) {
+  return { id, version: '1.0.0', enabled: true, provides: ['velaros.agent'], specifier, kind: 'user' }
+}
+
+function createProbeRuntime(fixturesByDirectory) {
+  return new DesktopAgentModRuntime({
+    versions: { velarosVersion: '0.3.0', agentApiVersion: '1.0.0', shellVersion: '1.0.0' },
+    reader: createFixtureReader(fixturesByDirectory),
+  })
+}
+
+// ─── fixture: 合法 pack（① 贡献进 sink） ──────────────────────────────────────
+const LegalDirectory = '/virtual/probe-legal'
+const LegalManifest = {
+  id: 'probe.legal',
+  version: '1.0.0',
+  manifestSchemaVersion: 1,
+  engines: { velaros: '*', agent: '*' },
+  trust: 'bundled-official',
+  contributes: {
+    tools: [{ name: 'probe.echo' }],
+    promptSegments: [
+      { id: 'probe.segment', stability: 'stable', priority: 500, text: 'PROBE_SEGMENT_TEXT' },
+    ],
+  },
+}
+const legalTool = fakeTool('probe.echo')
+const LegalBindings = { tools: { 'probe.echo': legalTool } }
+
+// ─── fixture: 非法 manifest（② engines.velaros 不是可解析 semver range） ──────
+const IllegalDirectory = '/virtual/probe-illegal'
+const IllegalManifest = {
+  id: 'probe.illegal',
+  version: '1.0.0',
+  manifestSchemaVersion: 1,
+  engines: { velaros: 'not-a-semver-range' },
+  trust: 'bundled-official',
+  contributes: {},
+}
+
+// ─── fixture: requiredAxes 声明了未贡献的轴（③） ──────────────────────────────
+const RequiredAxesDirectory = '/virtual/probe-required-axes'
+const RequiredAxesManifest = {
+  id: 'probe.required-axes',
+  version: '1.0.0',
+  manifestSchemaVersion: 1,
+  engines: { velaros: '*' },
+  trust: 'bundled-official',
+  requiredAxes: ['skills'],
+  contributes: {
+    tools: [{ name: 'probe.required-axes.tool' }],
+  },
+}
+const RequiredAxesBindings = {
+  tools: { 'probe.required-axes.tool': fakeTool('probe.required-axes.tool') },
+}
+
+// ─── fixture: Desktop 未接线轴（skills）（④） ─────────────────────────────────
+const UnroutedDirectory = '/virtual/probe-unrouted'
+const UnroutedManifest = {
+  id: 'probe.unrouted',
+  version: '1.0.0',
+  manifestSchemaVersion: 1,
+  engines: { velaros: '*' },
+  trust: 'bundled-official',
+  contributes: {
+    skills: [{ id: 'probe.skill', name: 'Probe Skill' }],
+  },
+}
+
+console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
+
+// ─── ①②③④：混装一批 pack，一次 assemble ──────────────────────────────────────
+{
+  const capturedTools = {}
+  const capturedPromptSegments = []
+  const runtime = createProbeRuntime({
+    [LegalDirectory]: { manifest: LegalManifest, bindings: LegalBindings },
+    [IllegalDirectory]: { manifest: IllegalManifest },
+    [RequiredAxesDirectory]: { manifest: RequiredAxesManifest, bindings: RequiredAxesBindings },
+    [UnroutedDirectory]: { manifest: UnroutedManifest },
+  })
+  runtime.bindSinks({
+    tools: (tools) => Object.assign(capturedTools, tools),
+    promptSegments: (segments) => capturedPromptSegments.push(...segments),
+  })
+
+  await runtime.assemble({
+    packs: [
+      packDescriptor('probe.legal', LegalDirectory),
+      packDescriptor('probe.illegal', IllegalDirectory),
+      packDescriptor('probe.required-axes', RequiredAxesDirectory),
+      packDescriptor('probe.unrouted', UnroutedDirectory),
+    ],
+  })
+  const overview = runtime.getOverview()
+  const findMod = (modId) => overview.mods.find((mod) => mod.modId === modId)
+
+  step('① 合法 pack 激活为 active，工具轴入 activeAxes', () => {
+    const summary = findMod('probe.legal')
+    assert.ok(summary, 'probe.legal 应出现在 overview.mods')
+    assert.equal(summary.status, 'active')
+    assert.ok(summary.activeAxes.includes('tools'))
+    assert.ok(summary.activeAxes.includes('promptSegments'))
+  })
+
+  step('① 合法 pack 的工具贡献经 sink 落地，且是同一个工具对象', () => {
+    assert.ok(Object.hasOwn(capturedTools, 'probe.echo'))
+    assert.equal(capturedTools['probe.echo'], legalTool)
+  })
+
+  step('① 合法 pack 的提示词段贡献经 sink 落地，text 原样可渲染', () => {
+    const segment = capturedPromptSegments.find((entry) => entry.id === 'probe.segment')
+    assert.ok(segment, 'probe.segment 应出现在 sink 收到的 promptSegments 里')
+    assert.equal(segment.render({}), 'PROBE_SEGMENT_TEXT')
+  })
+
+  step('① sink 只喂 pack 贡献，内置工具不经 sink 二次注册', () => {
+    const builtinToolNames = Object.keys(collectBuiltinAgentModTools())
+    assert.ok(builtinToolNames.length > 0, '内置工具集合不应为空（fixture 前提）')
+    assert.ok(
+      builtinToolNames.every((name) => !Object.hasOwn(capturedTools, name)),
+      'sink 收到的工具集合里不应出现任何内置工具名'
+    )
+  })
+
+  step('② 非法 manifest 拒载，给可读诊断', () => {
+    const summary = findMod('probe.illegal')
+    assert.ok(summary, 'probe.illegal 应出现在 overview.mods（拒载态）')
+    assert.equal(summary.status, 'rejected')
+    assert.ok(summary.reasons.length > 0)
+    assert.ok(summary.reasons.every((reason) => typeof reason === 'string' && reason.trim().length > 0))
+  })
+
+  step('③ requiredAxes 声明了未贡献的轴 → 拒载', () => {
+    const summary = findMod('probe.required-axes')
+    assert.ok(summary, 'probe.required-axes 应出现在 overview.mods（拒载态）')
+    assert.equal(summary.status, 'rejected')
+    assert.ok(
+      summary.reasons.some((reason) => reason.includes('requiredAxes')),
+      `拒载原因应提及 requiredAxes，实际：${JSON.stringify(summary.reasons)}`
+    )
+  })
+
+  step('④ 未接线轴（skills）装载成功但记入 axis-unrouted 账', () => {
+    const summary = findMod('probe.unrouted')
+    assert.ok(summary, 'probe.unrouted 应出现在 overview.mods')
+    assert.equal(summary.status, 'active')
+    assert.ok(summary.activeAxes.includes('skills'))
+    assert.ok(summary.unroutedAxes.includes('skills'))
+  })
+
+  step('④ axis-unrouted 诊断可读且指名 mod 与轴', () => {
+    const diagnostic = overview.diagnostics.find(
+      (entry) => entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.unrouted'
+    )
+    assert.ok(diagnostic, '应存在 probe.unrouted 的 desktop.mod.axis-unrouted 诊断')
+    assert.ok(diagnostic.message.includes('skills'))
+  })
+
+  step('混装批次：一个 pack 拒载不牵连其余 pack（隔离性）', () => {
+    assert.equal(findMod('probe.legal').status, 'active')
+    assert.equal(findMod('probe.unrouted').status, 'active')
+    assert.equal(overview.mods.length, 5) // builtin + legal + illegal + required-axes + unrouted
+  })
+}
+
+// ─── ⑤⑥：Kernel 缺席只装 builtin + 投影同一性 ─────────────────────────────────
+{
+  const degradedReason = 'agentModWiring probe: kernel unreachable'
+  const runtime = createProbeRuntime({})
+  await runtime.assembleWithoutKernel(degradedReason)
+  const overview = runtime.getOverview()
+
+  step('⑤ Kernel 缺席只装 builtin，degradedReason 透出', () => {
+    assert.equal(overview.assembled, true)
+    assert.equal(overview.degradedReason, degradedReason)
+    assert.equal(overview.mods.length, 1)
+    assert.equal(overview.mods[0].modId, BuiltinAgentModId)
+    assert.equal(overview.mods[0].status, 'active')
+  })
+
+  step('⑤ 内置 mod 三轴齐活、无未接线诊断（Desktop 自报九轴全支持）', () => {
+    const summary = overview.mods[0]
+    assert.deepEqual(
+      [...summary.activeAxes].sort(),
+      ['executionModes', 'promptSegments', 'tools'].sort()
+    )
+    assert.equal(summary.absentAxes.length, 0)
+    assert.equal(summary.unroutedAxes.length, 0)
+  })
+
+  const projection = runtime.projectBuiltinContributions()
+
+  step('⑥ 工具名集合相等', () => {
+    const directToolNames = Object.keys(collectBuiltinAgentModTools()).sort()
+    const projectedToolNames = Object.keys(projection.tools).sort()
+    assert.deepEqual(projectedToolNames, directToolNames)
+    assert.ok(directToolNames.length > 0)
+  })
+
+  step('⑥ 工具载荷逐项 === 同一对象（Loader 未复制未包装）', () => {
+    const directTools = collectBuiltinAgentModTools()
+    for (const [name, tool] of Object.entries(directTools)) {
+      assert.equal(projection.tools[name], tool, `工具「${name}」载荷应与直连引用同一对象`)
+    }
+  })
+
+  step('⑥ 提示词段 id 与顺序一致', () => {
+    const directSegmentIds = createBuiltInPromptSegments().map((segment) => segment.id)
+    const projectedSegmentIds = projection.promptSegments.map((segment) => segment.id)
+    assert.deepEqual(projectedSegmentIds, directSegmentIds)
+    assert.ok(directSegmentIds.length > 0)
+  })
+
+  step('⑥ 执行模式 id 一致', () => {
+    const directModeIds = listExecutionModes().map((mode) => mode.id)
+    const projectedModeIds = projection.executionModes.map((mode) => mode.id)
+    assert.deepEqual(projectedModeIds, directModeIds)
+    assert.ok(directModeIds.length > 0)
+  })
+}
+
+console.log(`OK: agentModWiring 探针全绿，共 ${assertions} 个断言点。`)

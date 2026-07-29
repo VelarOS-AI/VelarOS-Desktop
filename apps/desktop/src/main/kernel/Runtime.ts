@@ -76,6 +76,31 @@ function defaultKernelEntryPoint(): string | undefined {
   return undefined
 }
 
+/**
+ * `VELAROS_PACKAGES_ROOT` 的兜底与 {@link defaultKernelEntryPoint} 刻意不同形：那边已经
+ * 去掉 sibling 猜测（缺席即 undefined、可读降级），这边**保留**猜测，原因是侦察过 sibling
+ * 仓 VelarOS-Kernel 的消费面，结论是"缺席不安全"，不是"忘了改"：
+ *
+ * - 这个 env 只有一个消费者：`packs/pack-resolve.mjs` 的 `resolvePackagesRoot()`，被
+ *   `workspace.entry.mjs`（system pack `system.workspace`，**非 optional**，默认恒
+ *   enabled）以及 computer/system-tools（optional）用来定位 `VelarOS-Capabilities/packages/*
+ *   /dist` 的 sibling dist。
+ * - 它自己的兜底在该 env 缺席时算的是 `resolve(dirname(entryFileUrl), '..')`——从
+ *   `VelarOS-Kernel/packs/` 只上一级，落在 `VelarOS-Kernel` 仓根，比真正需要的
+ *   WebstormProjects 少一级（与该函数注释「parent of Kernel package」自相矛盾），于是
+ *   `importSibling()` 找不到 `VelarOS-Kernel/VelarOS-Capabilities/...`（少一层 `..`）而 ENOENT。
+ * - `workspace.entry.mjs` 的 `importSibling()` 是模块顶层 await，失败即整个 entry 模块加载
+ *   失败；`KernelModLoader.loadEnabled()`（`src/daemon/mod-loader.ts`）逐 pack `await
+ *   loadPackModule()` 没有 try/catch，一个必装 pack 炸就直接冒穿 `bootKernelDaemon()`；
+ *   `main.ts` 顶层 `await bootKernelDaemon(...)` 也没兜，等于**整个 Kernel 进程启动崩溃**——
+ *   不是「只影响 pack 发现」的优雅降级，波及面比 Desktop 这边「Kernel 不可达」的既有降级
+ *   语义严重得多（不是少一个 pack，是整个共享 Kernel 直接不起来）。
+ *
+ * 因此这里暂不比照 kernel entry point 改 env-only：Kernel 自身兜底修好之前（把
+ * `resolvePackagesRoot()` 的兜底再上一级，或者让 `loadEnabled()` 对必装 pack 的导入失败
+ * 逐 pack 兜底降级而不是让整个 daemon 陪葬）,Desktop 撤掉这份猜测 = 把「没配置」从静默正确
+ * 变成硬崩溃。真正的修法在 VelarOS-Kernel 那侧，本仓改不了、也不该在这里绕过去猜别的路径。
+ */
 function defaultPackagesRoot(): string {
   const configured = process.env.VELAROS_PACKAGES_ROOT?.trim()
   if (configured !== undefined && configured.length > 0) return configured

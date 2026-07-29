@@ -1,6 +1,6 @@
 # Checks
 
-这个目录现在只放仓库级的两个轻量检查脚本——**架构检查已经全部迁到 `@velaros/arch-guard` 包里**，不要再往这里加 architecture 相关的 `.mjs`。
+这个目录现在只放仓库级的轻量检查脚本（含构造级探针）——**架构检查已经全部迁到 `@velaros/arch-guard` 包里**，不要再往这里加 architecture 相关的 `.mjs`。
 
 ## 当前入口
 
@@ -8,6 +8,7 @@
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrations.mjs`                    | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run scripts:run check:migrations` 调用。                                                     |
 | `scriptPurposeComments.mjs`         | 校验 `scripts` 下的 `.mjs` 或 `.js` 是否符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。由 `bun run scripts:run check:scripts` 调用。 |
+| `agentModWiring.mjs`                | 构造级探针：`DesktopAgentModRuntime`（两级注册机 Desktop 宿主面）六条接线契约——合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、Kernel 缺席降级、builtin 投影同一性。零 Electron、IO 全注入，`bun` 直驱源码（含 TS，不建产物）。由 `bun run scripts:run check:agent-mods` 调用；详见 [`docs/desktop-agent-mod-wiring.md`](../../docs/desktop-agent-mod-wiring.md)。 |
 
 ## 架构检查在哪里
 
