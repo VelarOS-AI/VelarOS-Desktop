@@ -946,6 +946,17 @@ W1 落地(shellContributionRegistry 一族)时把五处 10.1-10.4 留白的细�
 
 W1 已知未迁面(非欠账,10.6 范围外):BrowserHeaderControls 独立簇(与注册表共用宿主 div 可共存)、ChatSpaceSwitcher topbar 变体。
 
+### 10.11 W2 实现级判决补记(2026-07-30 落地时定形,升格为契约)
+
+1. **T1 文本位 = 字面量 | `{bind,fallback}`**,点分路径非表达式,根位闭集(result/args/status/error/progress/toolName),非标量/取不到恒回落。为什么:表达式=代码进 manifest 不可静态审计;非标量 stringify 会把整个工具结果糊上卡。
+2. **未知子件→`unsupported` 占位子件不整卡拒载**,嵌套上限 4 层,`kind`/`type` 双收。为什么:词表向前长,老壳遇新词条整卡消失是最坏失败模式。
+3. **卡 tone 缺省按运行态推导**(工具卡 running=info/error=error/done=success,面板 neutral),不给 mod「跟随状态」开关。
+4. **`toolCards` 无 `order`/`when`、不放行 T3、单工具单 owner 两层判定**(mod 间先到先得+内置工具名不可占);停用即回落=空注册表驱动 ToolCallBlock 原语义,禁 `clear()`。
+5. **T2 载荷双形态(inline/entry)+五道越界防线**(相对路径/目录包含/.html 白名单/512KiB/空读拒);载荷在主进程解析完再下发,**不开渲染层读 pack 文件的 IPC**(第二条跨进程读盘通道=第二组越界面)。
+6. **渲染档梯子是共享词汇**:`sidePanels` 与 `toolCards` 共用一个描述符与一个分派点(类型名去轴)。
+7. **10.7 的缝落在 `ToolRenderRegistry`**,不在 `ConversationRenderSlots` 开新洞(§12.9 封闭具名集合是另一场判决,本判决不动它)。
+8. **主控裁决两项留白**:T2 沙箱不注入工具结果数据(静态 HTML 为界)——向 iframe 注入结果需扩 html-artifacts 协议(公开包),**等真实 mod 消费者出现再裁**(与 L3/市场同期),先例数据不足不扩协议;T1 **不加 `repeat`/条件词条**——列表场景走 T2,T1 保持纯声明简单性(词表封闭是它免沙箱的资格)。
+
 ---
 
 ## 附录 A:v3→v4 修订历史
