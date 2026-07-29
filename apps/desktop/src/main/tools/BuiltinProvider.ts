@@ -1,4 +1,4 @@
-import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import { createWebTools } from './collections/richOutput/Collection'
 import type { ToolProvider, ToolRegistration } from './Provider'

@@ -2,7 +2,7 @@
 
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 import type { RunProfileSelectionId } from '@velaros-ai/core/types'
-import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { ScheduledTaskSchedule } from './desktopScheduledTaskContracts'
 

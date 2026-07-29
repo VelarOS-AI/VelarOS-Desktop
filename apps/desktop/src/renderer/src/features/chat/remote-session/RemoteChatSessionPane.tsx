@@ -1,7 +1,7 @@
 import { type ReactElement, useMemo, useRef, useState } from 'react'
-import type { ConversationView } from '@velaros-ai/conversation-ui'
 import { toOptional } from '@velaros-ai/core'
 import type { ChatMessage, ToolCallBlock } from '@velaros-ai/core/types'
+import type { ConversationView } from '@velaros-ai/ui/conversation'
 
 import type { ExternalAgentRemoteSession } from '@velaros/ipc'
 

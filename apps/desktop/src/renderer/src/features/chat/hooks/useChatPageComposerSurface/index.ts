@@ -8,10 +8,10 @@
 
 import { useMemo } from 'react'
 import { readStringScalar } from '@utils'
-import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
-import type { ChatComposerControl } from '@velaros-ai/conversation-ui/composer'
+import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import { toOptional } from '@velaros-ai/core'
 import type { ChatPromptFeatureId, UserActionCardResult } from '@velaros-ai/core/types'
+import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'

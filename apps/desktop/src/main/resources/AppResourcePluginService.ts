@@ -1,8 +1,8 @@
 import { join, normalize, sep } from 'node:path'
 
 import {
-  type CloakBrowserRuntimeProvider, cloakBrowserRuntimeResolver, type CloakBrowserRuntimeSpec, } from '@velaros-ai/browser-core'
-import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros-ai/computer-runtime'
+  type CloakBrowserRuntimeProvider, cloakBrowserRuntimeResolver, type CloakBrowserRuntimeSpec, } from '@velaros-ai/browser/core'
+import { type ComputerHelperLaunchSpec, computerHelperResolver } from '@velaros-ai/computer/runtime'
 import { isBlank, isPresent, optionalWhen } from '@velaros-ai/core'
 import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from '@velaros-ai/office-tools'
 

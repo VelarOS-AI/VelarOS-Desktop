@@ -1,4 +1,4 @@
-import type { AuthGatePort } from '@velaros-ai/agent-runtime'
+import type { AuthGatePort } from '@velaros-ai/agent'
 import { AppError } from '@velaros-ai/core/error'
 
 type CloudSessionAccessListener = (authenticated: boolean) => void | Promise<void>

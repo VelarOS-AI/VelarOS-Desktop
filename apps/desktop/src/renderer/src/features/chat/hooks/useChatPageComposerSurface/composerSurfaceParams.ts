@@ -4,15 +4,15 @@
  * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
 import type {
-  ChatInputManualTestPromptOption, ChatInputSkillDetailHandler, } from '@velaros-ai/conversation-ui/composer'
-import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
   ChatPromptFeatureId,
   SkillSummary,
 } from '@velaros-ai/core/types'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model-runtime/contracts'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
+import type {
+  ChatInputManualTestPromptOption, ChatInputSkillDetailHandler, } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatConfig } from '@velaros/ipc'
 

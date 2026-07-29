@@ -1,11 +1,11 @@
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
-import { useChatToolRenderCapabilities } from '@velaros-ai/conversation-ui'
 import { isArray, isBoolean, isEmpty, isFalse, isFiniteNumber, isNumber, isPresent,isRecord, isTrue, Log, optionalWhenLazy } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/core/types'
 import { StyleUtils } from '@velaros-ai/ui'
+import { useChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
 import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'
 
 import type { ProductConversationContentBlock as ContentBlock } from '@shared/conversation/ProductConversation'
@@ -14,7 +14,7 @@ import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMe
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@velaros-ai/conversation-ui/blocks/MessageBubble.module.css'
+import styles from '@velaros-ai/ui/conversation/blocks/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('browser-screenshot-group')

@@ -1,12 +1,12 @@
 
 import React, { createContext, useCallback, useContext, useMemo } from 'react'
+import type { AppLocale } from '@velaros-ai/core/types'
 import {
   ConversationActionPortProvider,
   ConversationBlockHooksProvider,
   ConversationRenderSlotsProvider,
-} from '@velaros-ai/conversation-ui'
-import { ConversationLocalizationProvider } from '@velaros-ai/conversation-ui/i18n'
-import type { AppLocale } from '@velaros-ai/core/types'
+} from '@velaros-ai/ui/conversation'
+import { ConversationLocalizationProvider } from '@velaros-ai/ui/conversation/i18n'
 import {
   type UiLocalizationMessages,
   UiLocalizationProvider,

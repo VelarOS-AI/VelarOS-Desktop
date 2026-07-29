@@ -1,9 +1,9 @@
-import { createAgentKernelModule } from '@velaros-ai/agent-runtime'
+import { createAgentKernelModule } from '@velaros-ai/agent'
 import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/core/utils/TurnContextFormat'
-import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime/node'
+import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { app } from 'electron'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'

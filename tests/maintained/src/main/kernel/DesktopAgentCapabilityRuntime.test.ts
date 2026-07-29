@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type {
   AgentCapabilityExecutionContext,
   SoloExecutionService,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 
 import {
   AgentExecutionEventType,

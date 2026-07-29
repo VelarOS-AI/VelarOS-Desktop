@@ -9,8 +9,8 @@ import {
   StreamTurn,
   type StreamTurnToolContext,
   type StreamTurnToolRegistry,
-} from '@velaros-ai/agent-runtime'
-import type { AgentConnectionRetryHelper } from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
+import type { AgentConnectionRetryHelper } from '@velaros-ai/agent'
 
 void describe('StreamTurn provider request cancellation', () => {
   void test('aborts the provider attempt when an idle stream times out', async () => {

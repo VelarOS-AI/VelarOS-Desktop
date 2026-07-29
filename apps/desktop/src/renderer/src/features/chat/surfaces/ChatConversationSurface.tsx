@@ -15,13 +15,13 @@ import {
   type RefObject,
   useEffect,
 } from 'react'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
+import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros-ai/core/types'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type {
   ChatConversationPaneProps,
   ConversationView,
-} from '@velaros-ai/conversation-ui'
-import { ChatConversationSkeleton } from '@velaros-ai/conversation-ui'
-import type { ChatSuggestionItem, UserActionCard, UserActionCardResult } from '@velaros-ai/core/types'
+} from '@velaros-ai/ui/conversation'
+import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'

@@ -3,13 +3,13 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import type { ChatComposerControl } from '@velaros-ai/conversation-ui/composer'
+import { isPresent,optionalWhen } from '@velaros-ai/core'
+import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros-ai/core/types'
+import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type {
   ChatInputManualTestPromptOption,
   ChatInputSkillDetailHandler,
-} from '@velaros-ai/conversation-ui/composer'
-import { isPresent,optionalWhen } from '@velaros-ai/core'
-import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros-ai/core/types'
+} from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import {

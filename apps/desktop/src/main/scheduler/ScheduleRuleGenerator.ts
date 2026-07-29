@@ -1,6 +1,6 @@
 import { isBlank, isPresent, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
+import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model'
 import { z } from 'zod'
 
 import type { GeneratedScheduleRule } from '@velaros/ipc'

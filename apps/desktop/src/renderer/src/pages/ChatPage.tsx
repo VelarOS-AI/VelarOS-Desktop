@@ -5,9 +5,9 @@
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
-import type { ChatInputSkillOption } from '@velaros-ai/conversation-ui/composer'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/core/types'
+import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'

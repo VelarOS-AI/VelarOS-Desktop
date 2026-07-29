@@ -7,7 +7,7 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model'
 
 import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskCreateInput, ScheduledTaskRun, ScheduledTaskRunner, ScheduledTaskRunStatus, ScheduledTaskRunTranscript, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment, ScheduledTaskUpdateInput, SystemNotificationRequest, SystemNotificationResult } from '@velaros/ipc'
 

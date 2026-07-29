@@ -1,3 +1,4 @@
+import { type PrimaryAgentProfile } from '@velaros-ai/agent'
 import {
   type HostProjection,
   type LeaseDenialReason,
@@ -5,13 +6,12 @@ import {
   ToolCatalogDiscoveryToolName,
   ToolCatalogSnapshotSchema,
   type ToolDescriptor,
-} from '@velaros-ai/agent-protocol'
-import { type PrimaryAgentProfile } from '@velaros-ai/agent-runtime'
-import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+} from '@velaros-ai/agent/protocol'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { KnowledgeDomain } from '@velaros-ai/knowledge'
 import type { MemoryDomain } from '@velaros-ai/memory'
+import type { KnowledgeDomain } from '@velaros-ai/memory/knowledge'
 
 import {
   type WebConversationBinding,

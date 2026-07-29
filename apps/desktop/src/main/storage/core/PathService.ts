@@ -6,7 +6,7 @@ import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
   isLocalBrowserUrl,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 import electron from 'electron'

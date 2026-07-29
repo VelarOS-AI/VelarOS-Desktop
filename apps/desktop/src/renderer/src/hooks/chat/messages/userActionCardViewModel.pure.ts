@@ -1,3 +1,4 @@
+import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
 import type {
   FormDraftValue,
   FormDraftValues,
@@ -5,8 +6,8 @@ import type {
   UserActionCardTimeoutHandlers,
   UserActionEntry,
   UserActionResolution,
-} from '@velaros-ai/conversation-ui'
-import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/conversation-ui'
+} from '@velaros-ai/ui/conversation'
+import { buildActionCompletionKey, shouldDisableAfterCompletion } from '@velaros-ai/ui/conversation'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
@@ -17,8 +18,7 @@ import type {
   UserActionFormField,
   UserActionFormFieldType,
   UserActionFormValue,
-} from '@velaros-ai/conversation-ui/contracts'
-import { isArray, isBlank, isBoolean, isEmpty, isNonBlankString, isNull, isNumber, isPresent, isRecord, isString, numberOrNull, optionalWhen, optionalWhenLazy, toNullable,toOptional, trimmedStringOrEmpty } from '@velaros-ai/core'
+} from '@velaros-ai/ui/conversation/contracts'
 
 import { isActionCompleted } from '@utils/chat/userActionCard.utils'
 import type { MessageKey, TranslateParams } from '@/i18n'

@@ -6,11 +6,11 @@ import {
   parseGuidanceRelayPlan,
   resolveMainAgentGuidanceMessage,
   type SubAgentGuidanceRelayWorkerSnapshot,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model-runtime'
+import { type AgentModelResolver, ModelRequestService } from '@velaros-ai/model'
 
 import type { ConfigService } from '../config/Service'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'

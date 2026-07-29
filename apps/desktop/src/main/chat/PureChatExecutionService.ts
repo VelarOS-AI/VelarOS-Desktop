@@ -1,5 +1,5 @@
-import type { ExecutionService } from '@velaros-ai/agent-runtime'
-import type { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import type { ExecutionService } from '@velaros-ai/agent'
+import type { ExecutionEventBus } from '@velaros-ai/agent'
 import {
   createInlineReasoningTagSplitState,
   flushInlineReasoningTagTail,
@@ -7,7 +7,7 @@ import {
   readGeneratedFilePayload,
   readSourcePayload,
   splitInlineReasoningTagDelta,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
 import { resolveThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
@@ -19,7 +19,7 @@ import {
   applyModelRequestPolicy,
   type ChatProviderId,
   ModelRequestService,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'

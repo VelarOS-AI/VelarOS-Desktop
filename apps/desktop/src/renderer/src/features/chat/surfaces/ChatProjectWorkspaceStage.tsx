@@ -16,11 +16,11 @@ import {
   useState,
 } from 'react'
 import { FileCodeIcon } from '@phosphor-icons/react'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import type { SystemFileChangePreviewResult } from '@velaros/ipc'

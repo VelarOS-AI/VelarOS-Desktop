@@ -8,7 +8,7 @@ import { readStringScalar } from '@utils'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import {
   isArray,
   isBlank,

@@ -55,18 +55,13 @@ export default defineConfig(({ mode }) => {
         // them as CJS-compatible code for Electron's main-process require.
         externalizeDeps: {
           exclude: [
-            '@velaros-ai/agent-runtime',
-            '@velaros-ai/browser-core',
-            '@velaros-ai/browser-tools',
-            '@velaros-ai/browser-runtime',
-            '@velaros-ai/computer-runtime',
-            '@velaros-ai/computer-tools',
+            '@velaros-ai/agent',
+            '@velaros-ai/browser',
+            '@velaros-ai/computer',
             '@velaros-ai/core',
             '@velaros/ipc',
-            '@velaros-ai/knowledge',
-            '@velaros-ai/model-runtime',
             '@velaros-ai/memory',
-            '@velaros-ai/memory-adapter-kernel',
+            '@velaros-ai/model',
             '@velaros-ai/office-tools',
             '@velaros-ai/system-tools',
             '@velaros-ai/workspace',

@@ -7,7 +7,7 @@ import type {
   BrowserPageZoomOptions,
   BrowserSiteContext,
   BrowserViewportOptions,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import { Log, toNullable } from '@velaros-ai/core'
 
 import {

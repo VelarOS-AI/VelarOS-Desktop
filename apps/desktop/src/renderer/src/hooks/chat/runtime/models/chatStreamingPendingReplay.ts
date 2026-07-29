@@ -1,4 +1,4 @@
-import type { ChatStreamConsumer, ChatStreamLogEntry } from '@velaros-ai/agent-runtime/chat-stream'
+import type { ChatStreamConsumer, ChatStreamLogEntry } from '@velaros-ai/agent/chat-stream'
 
 interface ReplayAcceptedPendingLogEntriesOptions {
   consumer: Pick<ChatStreamConsumer, 'drainPending'>

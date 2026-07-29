@@ -7,7 +7,7 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/knowledge'
+} from '@velaros-ai/memory/knowledge'
 
 import { IpcChannel } from '@velaros/ipc'
 

@@ -4,7 +4,7 @@ import {
   type ContextUserTextRecord,
   createContextPayloadRef,
   createContextUserTextRef,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatSessionPayloadSnapshot,

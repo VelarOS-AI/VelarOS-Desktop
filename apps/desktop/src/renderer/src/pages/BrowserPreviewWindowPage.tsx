@@ -3,7 +3,7 @@ import { CursorIcon, XIcon } from '@phosphor-icons/react'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewPointerEvent,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 import { useSearchParams } from 'react-router-dom'

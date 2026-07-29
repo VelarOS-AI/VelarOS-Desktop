@@ -6,11 +6,11 @@ import {
   OpenRouterFreeModelId,
   resolveOllamaChatModel,
   resolveOllamaVisibleChatModels,
-} from '@velaros-ai/model-runtime/catalog'
+} from '@velaros-ai/model/catalog'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
-} from '@velaros-ai/model-runtime/contracts'
+} from '@velaros-ai/model/contracts'
 
 import type { CloudManagedModelConfig, CloudManagedModelTier } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'

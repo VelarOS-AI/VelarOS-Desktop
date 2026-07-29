@@ -1,4 +1,4 @@
-import type { RuntimePromptFeaturePolicy } from '@velaros-ai/agent-runtime'
+import type { RuntimePromptFeaturePolicy } from '@velaros-ai/agent'
 
 import {
   getDesktopPromptFeatureLabel,

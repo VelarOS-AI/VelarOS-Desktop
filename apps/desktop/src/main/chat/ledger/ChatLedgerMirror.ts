@@ -19,7 +19,7 @@ import {
   type SessionLedgerLocator,
   SessionStore,
   truncateLedgerToEntryCount,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import {
   branchTimelineKey,
   DEFAULT_ACTIVE_BRANCH_ID,

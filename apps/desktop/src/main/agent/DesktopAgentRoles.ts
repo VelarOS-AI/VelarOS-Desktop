@@ -4,7 +4,7 @@ import type {
   AgentRoleDescriptorProviderContext,
   AgentRoleToolBindings,
   AgentSkillRepository,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import type { AgentRoleId, ToolCategoryId } from '@velaros-ai/core/types'
 
 interface DesktopRoleTemplate {

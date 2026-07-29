@@ -4,7 +4,7 @@ import {
   type AgentExecutionConfig,
   ExecutionEventBus,
   type SoloExecutionService,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelMessage } from 'ai'

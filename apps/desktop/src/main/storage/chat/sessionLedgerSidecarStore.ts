@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
-import { type SessionLedgerLocator } from '@velaros-ai/agent-runtime'
+import { type SessionLedgerLocator } from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
 import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 

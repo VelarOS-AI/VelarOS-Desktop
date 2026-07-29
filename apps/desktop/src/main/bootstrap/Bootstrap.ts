@@ -2,7 +2,7 @@ import { Log } from '@velaros-ai/core'
 import {
   createModelRuntimeComposition,
   type ModelRuntimeComposition,
-} from '@velaros-ai/model-runtime/node'
+} from '@velaros-ai/model/node'
 import { app, dialog } from 'electron'
 
 import { dataRootLock } from '../storage/core/DataRootLock'

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'
+import { ProviderScriptRegistry } from '@velaros-ai/model/node'
 
 void describe('ProviderScriptRegistry manifest injection', () => {
   void test('loads provider identity, defaults, models, and capabilities from the script', () => {

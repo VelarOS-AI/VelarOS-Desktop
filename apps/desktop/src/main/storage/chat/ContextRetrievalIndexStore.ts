@@ -9,7 +9,7 @@ import {
   type ChatContextRetrievalIndexStore,
   type ChatContextRetrievalIndexToolPayloadEntry,
   ChatContextRetrievalIndexVersion,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { isArray, isEmpty,isNumber, isPresent, isString, Log, numberOrNull, toNullable, toOptional } from '@velaros-ai/core'
 import type {
   ChatContextEvidenceRecord,

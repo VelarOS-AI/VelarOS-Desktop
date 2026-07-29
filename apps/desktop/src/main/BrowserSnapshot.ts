@@ -1,9 +1,9 @@
-import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros-ai/browser-core'
+import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros-ai/browser/core'
 import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
-} from '@velaros-ai/browser-core'
-import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
+import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros-ai/browser/core'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'

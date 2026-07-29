@@ -1,4 +1,4 @@
-import { ReflectToolCallToolName } from '@velaros-ai/agent-runtime'
+import { ReflectToolCallToolName } from '@velaros-ai/agent'
 import { AppError } from '@velaros-ai/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'

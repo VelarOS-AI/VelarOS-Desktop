@@ -1,11 +1,11 @@
-import { estimateSessionCost } from '@velaros-ai/conversation-ui'
 import { isEmpty, isFiniteNumber, isPresent } from '@velaros-ai/core'
 import type {
   AppLocale,
   ModelPricingCatalog,
   StreamUsageTelemetryPayload,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { estimateSessionCost } from '@velaros-ai/ui/conversation'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'

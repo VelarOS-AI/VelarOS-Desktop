@@ -2,7 +2,7 @@ import type {
   BrowserAutomationMode,
   BrowserNavigationHistoryEntry,
   BrowserSiteContext,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 

@@ -19,13 +19,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { isRecord } from '@utils'
-import { getToolDisplayName } from '@velaros-ai/conversation-ui'
-import { truncateLocalizedCommandOutput } from '@velaros-ai/conversation-ui'
-import {
-  getStatusTone,
-  normalizeArgs,
-} from '@velaros-ai/conversation-ui/tool-render/command/commandToolRender.shared'
-import { CommandToolRenderDetails } from '@velaros-ai/conversation-ui/tool-render/command/CommandToolRenderDetails'
 import {
   isBoolean,
   isEmpty,
@@ -39,6 +32,13 @@ import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { AppLocale, ToolCallBlock } from '@velaros-ai/core/types'
 import type { SystemBackgroundTaskRecord } from '@velaros-ai/system-tools/contracts'
+import { getToolDisplayName } from '@velaros-ai/ui/conversation'
+import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
+import {
+  getStatusTone,
+  normalizeArgs,
+} from '@velaros-ai/ui/conversation/tool-render/command/commandToolRender.shared'
+import { CommandToolRenderDetails } from '@velaros-ai/ui/conversation/tool-render/command/CommandToolRenderDetails'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'

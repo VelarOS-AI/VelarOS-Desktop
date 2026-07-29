@@ -8,13 +8,13 @@ import {
   TrashIcon,
   UploadSimpleIcon,
 } from '@phosphor-icons/react'
+import { isEmpty } from '@velaros-ai/core'
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@velaros-ai/conversation-ui/markdown/streamdownMarkdown.config'
-import { isEmpty } from '@velaros-ai/core'
+} from '@velaros-ai/ui/conversation/markdown/streamdownMarkdown.config'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'

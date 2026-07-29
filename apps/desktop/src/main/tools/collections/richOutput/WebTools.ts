@@ -1,6 +1,6 @@
-import { assertSafeHttpFetchUrl } from '@velaros-ai/agent-runtime'
+import { assertSafeHttpFetchUrl } from '@velaros-ai/agent'
 import { AppError, isBlank, isEmpty, isNumber, isPresent, optionalWhenLazy } from '@velaros-ai/core'
-import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'

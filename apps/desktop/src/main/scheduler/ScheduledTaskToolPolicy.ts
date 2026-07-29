@@ -1,4 +1,4 @@
-import type { BrowserActionPolicyConfig } from '@velaros-ai/browser-core'
+import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 

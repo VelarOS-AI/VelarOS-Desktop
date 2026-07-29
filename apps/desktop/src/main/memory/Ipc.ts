@@ -2,7 +2,7 @@ import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
 } from '@velaros-ai/memory'
-import type { MemoryService } from '@velaros-ai/memory-adapter-kernel'
+import type { MemoryService } from '@velaros-ai/memory/adapter-kernel'
 
 import { IpcChannel } from '@velaros/ipc'
 

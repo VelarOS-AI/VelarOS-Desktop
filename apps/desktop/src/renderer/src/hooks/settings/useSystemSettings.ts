@@ -1,5 +1,5 @@
 import { createElement, type ReactElement, useEffect, useId, useMemo, useState } from 'react'
-import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/browser-core/contracts'
+import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/browser/core/contracts'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'

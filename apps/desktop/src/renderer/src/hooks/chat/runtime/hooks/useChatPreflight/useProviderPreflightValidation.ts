@@ -4,8 +4,8 @@
  */
 
 import { useCallback } from 'react'
-import type { ChatNoticeMeta } from '@velaros-ai/conversation-ui'
 import { isBlank, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import type { ChatNoticeMeta } from '@velaros-ai/ui/conversation'
 
 import {
   getDesktopModelProviderPreset,

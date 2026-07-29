@@ -7,7 +7,7 @@
  */
 
 import { useEffect } from 'react'
-import type { ChatNoticeMeta } from '@velaros-ai/conversation-ui'
+import type { ChatNoticeMeta } from '@velaros-ai/ui/conversation'
 
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

@@ -4,7 +4,7 @@ import type {
   AgentModelResolver,
   ModelProviderCollection,
   ThinkingDepth,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 import type { AuxiliaryModelTaskId } from '@velaros/ipc'
 import { type ChatConfig, type SystemConfig } from '@velaros/ipc'

@@ -2,7 +2,7 @@ import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
   BrowserRecipeSkeletonStepInput,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
 import { isArray, isBoolean, isNumber, isObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools'

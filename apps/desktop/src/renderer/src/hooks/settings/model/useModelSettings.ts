@@ -4,7 +4,7 @@ import type {
   AgentProviderAdapterConfig,
   ChatProviderId,
   ModelProviderAdapterKind,
-} from '@velaros-ai/model-runtime/contracts'
+} from '@velaros-ai/model/contracts'
 
 import {
   getDesktopModelProviderPreset,

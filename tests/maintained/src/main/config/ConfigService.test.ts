@@ -1,4 +1,4 @@
-import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model-runtime'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 

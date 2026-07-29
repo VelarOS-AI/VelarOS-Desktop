@@ -9,7 +9,7 @@ import type {
   BrowserUserScriptManageRequest,
   BrowserViewportOptions,
   BrowserWorkspaceArtifactKind,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import type { AppLocale } from '@velaros-ai/core/types'
 import type {
   SystemBackgroundTaskTerminateResult,

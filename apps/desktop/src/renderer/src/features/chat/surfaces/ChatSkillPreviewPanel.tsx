@@ -3,7 +3,7 @@ import {
   STREAMDOWN_MARKDOWN_CONTROLS,
   STREAMDOWN_MARKDOWN_LINK_SAFETY,
   STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@velaros-ai/conversation-ui/markdown/streamdownMarkdown.config'
+} from '@velaros-ai/ui/conversation/markdown/streamdownMarkdown.config'
 import type { ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
 

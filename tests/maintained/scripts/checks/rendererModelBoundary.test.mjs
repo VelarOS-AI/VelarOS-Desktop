@@ -23,8 +23,8 @@ describe('RendererModelBoundaryCheck', () => {
       contractsSource: 'export const browserSafeContract = true\n',
       catalogSource: 'export const browserSafeCatalog = true\n',
       rendererSource:
-        "import { browserSafeContract } from '@velaros-ai/model-runtime/contracts'\n" +
-        "import { browserSafeCatalog } from '@velaros-ai/model-runtime/catalog'\n" +
+        "import { browserSafeContract } from '@velaros-ai/model/contracts'\n" +
+        "import { browserSafeCatalog } from '@velaros-ai/model/catalog'\n" +
         'void browserSafeContract\nvoid browserSafeCatalog\n',
     })
 
@@ -40,7 +40,7 @@ describe('RendererModelBoundaryCheck', () => {
   it('rejects renderer imports from the Node-only Model entry', async () => {
     const repositoryRoot = await createFixture({
       rendererSource:
-        "import { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'\nvoid ProviderScriptRegistry\n",
+        "import { ProviderScriptRegistry } from '@velaros-ai/model/node'\nvoid ProviderScriptRegistry\n",
     })
 
     await assert.rejects(
@@ -49,13 +49,13 @@ describe('RendererModelBoundaryCheck', () => {
           repositoryRoot,
           sourceDirectories: ['renderer'],
         }).run(),
-      /must use @velaros-ai\/model-runtime\/contracts or @velaros-ai\/model-runtime\/catalog/u
+      /must use @velaros-ai\/model\/contracts or @velaros-ai\/model\/catalog/u
     )
   })
 
   it('rejects side-effect imports from a Node-only Model subpath', async () => {
     const repositoryRoot = await createFixture({
-      rendererSource: "import '@velaros-ai/model-runtime/node'\n",
+      rendererSource: "import '@velaros-ai/model/node'\n",
     })
 
     await assert.rejects(
@@ -64,14 +64,14 @@ describe('RendererModelBoundaryCheck', () => {
           repositoryRoot,
           sourceDirectories: ['renderer'],
         }).run(),
-      /must use @velaros-ai\/model-runtime\/contracts or @velaros-ai\/model-runtime\/catalog/u
+      /must use @velaros-ai\/model\/contracts or @velaros-ai\/model\/catalog/u
     )
   })
 
   it('rejects the Model root entry in renderer-facing code', async () => {
     const repositoryRoot = await createFixture({
       rendererSource:
-        "import { legacyRootValue } from '@velaros-ai/model-runtime'\nvoid legacyRootValue\n",
+        "import { legacyRootValue } from '@velaros-ai/model'\nvoid legacyRootValue\n",
     })
 
     await assert.rejects(
@@ -80,7 +80,7 @@ describe('RendererModelBoundaryCheck', () => {
           repositoryRoot,
           sourceDirectories: ['renderer'],
         }).run(),
-      /must use @velaros-ai\/model-runtime\/contracts or @velaros-ai\/model-runtime\/catalog/u
+      /must use @velaros-ai\/model\/contracts or @velaros-ai\/model\/catalog/u
     )
   })
 
@@ -89,7 +89,7 @@ describe('RendererModelBoundaryCheck', () => {
       contractsSource:
         "import { createRequire } from 'node:module'\nexport const requireFromHost = createRequire(import.meta.url)\n",
       rendererSource:
-        "import { requireFromHost } from '@velaros-ai/model-runtime/contracts'\nvoid requireFromHost\n",
+        "import { requireFromHost } from '@velaros-ai/model/contracts'\nvoid requireFromHost\n",
     })
 
     await assert.rejects(
@@ -111,7 +111,7 @@ async function createFixture({
   const repositoryRoot = await mkdtemp(join(tmpdir(), 'velaros-renderer-model-boundary-'))
   temporaryDirectories.push(repositoryRoot)
 
-  const packageRoot = join(repositoryRoot, 'node_modules/@velaros-ai/model-runtime')
+  const packageRoot = join(repositoryRoot, 'node_modules/@velaros-ai/model')
   await Promise.all([
     mkdir(packageRoot, { recursive: true }),
     mkdir(join(repositoryRoot, 'renderer'), { recursive: true }),
@@ -121,7 +121,7 @@ async function createFixture({
       join(packageRoot, 'package.json'),
       `${JSON.stringify(
         {
-          name: '@velaros-ai/model-runtime',
+          name: '@velaros-ai/model',
           type: 'module',
           exports: {
             '.': './index.js',

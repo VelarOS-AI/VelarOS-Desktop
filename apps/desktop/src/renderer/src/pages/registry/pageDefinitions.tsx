@@ -7,7 +7,7 @@ import {
   ListChecksIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
-import { ChatConversationSkeleton } from '@velaros-ai/conversation-ui'
+import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import TasksPage from '../TasksPage'
 

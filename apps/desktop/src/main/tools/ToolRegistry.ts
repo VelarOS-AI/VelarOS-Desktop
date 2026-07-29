@@ -3,7 +3,7 @@ import {
   type ToolCapabilityPage,
   ToolCapabilityRegistry,
   ToolRegistryHelper,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { isEmpty, isNumber, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolSurfaceProfileId } from '@velaros-ai/core/types'

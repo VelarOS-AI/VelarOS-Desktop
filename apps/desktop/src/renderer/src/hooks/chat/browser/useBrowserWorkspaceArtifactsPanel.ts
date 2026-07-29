@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   BrowserRecipeSkeletonPreview,
   BrowserWorkspaceArtifactsOverview,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import { AppError } from '@velaros-ai/core/error'
 import type { WorkspaceReadFileResult } from '@velaros-ai/workspace/contracts'
 

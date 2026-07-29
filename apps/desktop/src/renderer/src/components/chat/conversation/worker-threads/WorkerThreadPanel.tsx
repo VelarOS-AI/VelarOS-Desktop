@@ -7,12 +7,12 @@ import {
   StopIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { ToolActivityDisclosure } from '@velaros-ai/conversation-ui'
-import { useQueuedLiveStatusText } from '@velaros-ai/conversation-ui'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { StyleUtils } from '@velaros-ai/ui'
+import { ToolActivityDisclosure } from '@velaros-ai/ui/conversation'
+import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 

@@ -1,8 +1,8 @@
 import type {
   CapabilityValidationRunResult,
   CodingSessionSnapshot,
-} from '@velaros-ai/agent-runtime'
-import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
+import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros-ai/agent'
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,

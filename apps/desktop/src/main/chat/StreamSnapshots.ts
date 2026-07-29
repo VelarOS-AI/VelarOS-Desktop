@@ -1,4 +1,4 @@
-import { ChatStreamSessionLog } from '@velaros-ai/agent-runtime'
+import { ChatStreamSessionLog } from '@velaros-ai/agent'
 import { isEmpty } from '@velaros-ai/core'
 import type {
   ChatStreamDeltaEnvelope,

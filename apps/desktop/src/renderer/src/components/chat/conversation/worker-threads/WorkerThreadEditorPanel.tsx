@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
 import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
 import type { ChatWorkerThread } from '@hooks/chat'

@@ -1,7 +1,7 @@
 import type {
-  BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult, } from '@velaros-ai/browser-core'
+  BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult, } from '@velaros-ai/browser/core'
 import type {
-  BrowserPageNavigationResult, BrowserPageWindowState, BrowserRecipeSkeletonPreview, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult, BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser-core'
+  BrowserPageNavigationResult, BrowserPageWindowState, BrowserRecipeSkeletonPreview, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult, BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser/core'
 import { isBlank, isString, isTrue, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { CliConnectorCatalog } from '@velaros-ai/core/types'

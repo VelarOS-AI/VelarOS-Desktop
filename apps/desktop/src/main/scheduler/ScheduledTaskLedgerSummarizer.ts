@@ -6,7 +6,7 @@ import {
   type AgentModelResolver,
   applyModelRequestPolicy,
   ModelRequestService,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'

@@ -3,9 +3,9 @@ import {
   type ChatContextRetrievalService,
   type ExecutionEventBus,
   isExecutionModeSelected,
-} from '@velaros-ai/agent-runtime'
-import type { BrowserActionPolicyConfig } from '@velaros-ai/browser-core'
-import type { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
+} from '@velaros-ai/agent'
+import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
+import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import {
   isEmpty,
   isFalse,
@@ -37,8 +37,8 @@ import type {
 } from '@velaros-ai/core/types'
 import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/knowledge'
 import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
+import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
 import type { WorkspaceVerificationPlan } from '@velaros-ai/workspace'
 
 import { type PermissionConfirmationMode } from '@velaros/ipc'

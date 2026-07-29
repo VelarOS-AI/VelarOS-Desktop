@@ -1,6 +1,6 @@
 import { first,isBlank, isEmpty, isNonBlankString, isNumber, isPresent, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { AppLocale, ChatSendContextView } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'

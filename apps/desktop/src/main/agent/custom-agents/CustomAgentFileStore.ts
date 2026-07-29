@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { parseFrontmatter } from '@velaros-ai/agent-runtime'
+import { parseFrontmatter } from '@velaros-ai/agent'
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'

@@ -12,8 +12,8 @@
  * 以 conversation 证据写进记忆树（global 作用域，稳定 sourceId 幂等防重），
  * 语义归并交给 MemoryDream，这里不做二次蒸馏调用。
  */
-import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
-import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import type { SoloExecutionService } from '@velaros-ai/agent'
+import { ExecutionEventBus } from '@velaros-ai/agent'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { MemoryDomain } from '@velaros-ai/memory'

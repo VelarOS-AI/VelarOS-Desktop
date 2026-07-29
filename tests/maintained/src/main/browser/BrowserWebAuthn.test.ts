@@ -9,7 +9,7 @@ import {
   BrowserDiagnosticsRecorder,
   BrowserPageWaiter,
   BrowserSessionManager,
-} from '@velaros-ai/browser-runtime'
+} from '@velaros-ai/browser/runtime'
 
 class FakeElectronSession extends EventEmitter {}
 

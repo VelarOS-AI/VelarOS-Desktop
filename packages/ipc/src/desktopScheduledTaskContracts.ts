@@ -8,7 +8,7 @@
  * 作为常用预设保留，UI 可映射到 rrule 也可独立计算。
  */
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
-import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope as WorkspaceSpaceKind } from './desktopCapabilityContracts'
 

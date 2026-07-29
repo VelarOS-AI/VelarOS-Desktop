@@ -9,7 +9,7 @@
  * 新增环境变量时请在 envalid schema 与 `env` 访问器中各加一处，保持单一真源。
  */
 
-import type { AgentExecutionLimitOverrides } from '@velaros-ai/agent-runtime'
+import type { AgentExecutionLimitOverrides } from '@velaros-ai/agent'
 import { AppError } from '@velaros-ai/core/error'
 import { cleanEnv, str } from 'envalid'
 

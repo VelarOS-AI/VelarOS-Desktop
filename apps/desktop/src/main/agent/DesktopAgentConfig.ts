@@ -1,7 +1,7 @@
-import type { AgentRunnerConfig } from '@velaros-ai/agent-runtime'
-import type { BrowserActionPolicyConfig } from '@velaros-ai/browser-core'
+import type { AgentRunnerConfig } from '@velaros-ai/agent'
+import type { BrowserActionPolicyConfig } from '@velaros-ai/browser/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ModelSelection, ReasoningLevel, ThinkingDepth } from '@velaros-ai/model-runtime'
+import type { ModelSelection, ReasoningLevel, ThinkingDepth } from '@velaros-ai/model'
 
 import type { ChatConfig } from '@velaros/ipc'
 

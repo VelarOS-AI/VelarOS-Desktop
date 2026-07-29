@@ -1,4 +1,4 @@
-import type { BrowserTurnContextSnapshot } from '@velaros-ai/browser-core'
+import type { BrowserTurnContextSnapshot } from '@velaros-ai/browser/core'
 import { isEmpty, isPresent, optionalWhen } from '@velaros-ai/core'
 import type { TurnContextAnchor, TurnContextDeltaSource } from '@velaros-ai/core/types'
 import { TurnContextProcessGeneration } from '@velaros-ai/core/utils/TurnContextLedger'

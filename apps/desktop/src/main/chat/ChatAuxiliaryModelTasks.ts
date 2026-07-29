@@ -15,7 +15,7 @@ import {
   type ModelRequestOptions,
   ModelRequestService,
   type ModelRequestStreamText,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 import type {
   AuxiliaryModelTaskId,

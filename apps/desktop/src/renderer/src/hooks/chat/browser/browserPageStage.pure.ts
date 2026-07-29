@@ -6,7 +6,7 @@ import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
   BrowserPageZoomOptions,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import {
   isArray,
   isEmpty,

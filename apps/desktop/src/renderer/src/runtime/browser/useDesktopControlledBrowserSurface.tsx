@@ -3,7 +3,7 @@ import type {
   ControlledBrowserSurface,
   ControlledBrowserSurfaceInput,
   ControlledBrowserSurfaceRenderOptions,
-} from '@velaros-ai/browser-composition'
+} from '@velaros-ai/browser/composition'
 import { toNullable } from '@velaros-ai/core'
 
 import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface'

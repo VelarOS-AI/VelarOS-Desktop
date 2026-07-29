@@ -2,12 +2,12 @@ import {
   type ChatContextRetrievalService,
   ChatKernelSessionBridge,
   type KernelBackgroundJobManager,
-} from '@velaros-ai/agent-runtime'
-import { chatStreamProtocol, type ExecutionService } from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
+import { chatStreamProtocol, type ExecutionService } from '@velaros-ai/agent'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewStreamEvent,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
 import {
   first,
   isArray,
@@ -72,12 +72,12 @@ import type {
   MemoryHostSessionSnapshot,
   MemoryHostUserMessageEvent,
   MemoryTurnRecallCoordinator,
-} from '@velaros-ai/memory-adapter-kernel'
+} from '@velaros-ai/memory/adapter-kernel'
 import type {
   AgentModelResolver,
   ModelRequestService,
   ModelRequestStreamText,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 import { type BrowserWindow } from 'electron'
 
 import type {

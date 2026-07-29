@@ -1,7 +1,7 @@
 import { isRecord } from '@utils'
-import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/conversation-ui'
 import { isEmpty, isFalse, isUndefined, toNullable } from '@velaros-ai/core'
 import type { ToolCallBlock } from '@velaros-ai/core/types'
+import { buildFileDiffSummary, type FileDiffSummary } from '@velaros-ai/ui/conversation'
 
 import type { SystemFileChangePreviewResult } from '@velaros/ipc'
 import type { WorkspaceCheckpointFileDiff } from '@velaros/ipc'

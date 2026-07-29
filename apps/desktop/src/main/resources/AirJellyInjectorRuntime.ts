@@ -1,8 +1,8 @@
 import { createDecipheriv, createHash } from 'node:crypto'
 
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
-import type { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'
+import type { ChatProviderId } from '@velaros-ai/model'
+import type { ProviderScriptRegistry } from '@velaros-ai/model/node'
 
 import type { CloudOfficialPluginUnlock } from '@velaros/ipc'
 

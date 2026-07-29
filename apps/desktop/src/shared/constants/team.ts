@@ -1,4 +1,4 @@
-import type { ThinkingDepth } from '@velaros-ai/model-runtime/contracts'
+import type { ThinkingDepth } from '@velaros-ai/model/contracts'
 
 import type {
   TeamModelMatrix,

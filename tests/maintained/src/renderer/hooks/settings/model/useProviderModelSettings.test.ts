@@ -2,7 +2,7 @@ import type {
   ChatProviderId,
   ProviderModelCatalog,
   ProviderScriptManifest,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 

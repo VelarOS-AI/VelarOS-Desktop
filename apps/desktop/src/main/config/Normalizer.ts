@@ -9,7 +9,7 @@ import {
   OllamaProviderId,
   resolveOllamaBaseURL,
   resolveOllamaChatModel,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 import type { SystemConfig, TeamModelMatrix, TeamModelProviderTarget, TeamWorkerModelConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'

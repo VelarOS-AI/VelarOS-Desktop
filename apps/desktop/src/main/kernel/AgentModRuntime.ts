@@ -1,10 +1,4 @@
 import type {
-  AgentModContributionAxisName,
-  AgentModDiagnostic,
-  AgentModSpaceContribution,
-  AgentModTurnContextSourceContribution,
-} from '@velaros-ai/agent-protocol'
-import type {
   AgentModActivationStatus,
   AgentModHostProfile,
   AgentModPackDescriptorLike,
@@ -16,7 +10,7 @@ import type {
   PromptSegmentDefinition,
   SubAgentTypeDescriptor,
   VelaTool,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import {
   AgentModLoader,
   assembleAgentMods,
@@ -29,14 +23,20 @@ import {
   projectAgentModToolCategories,
   projectAgentModTools,
   projectAgentModTurnContextSources,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
+import type {
+  AgentModContributionAxisName,
+  AgentModDiagnostic,
+  AgentModSpaceContribution,
+  AgentModTurnContextSourceContribution,
+} from '@velaros-ai/agent/protocol'
 import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
 
 /**
  * 两级注册机的宿主侧接缝（Desktop）。
  *
  * 第一级本地 pack store 只报窄 pack 描述符；本模块把它折算成 Agent 领域候选包，
- * 交给 `@velaros-ai/agent-runtime` 的领域 Loader 装载，再把注册表投影喂给 Desktop
+ * 交给 `@velaros-ai/agent` 的领域 Loader 装载，再把注册表投影喂给 Desktop
  * 既有的装配入口（工具注册表 / 提示词段注册表 / 技能仓库 / 子 agent 类型表）。
  *
  * 三条设计约束：

@@ -1,10 +1,10 @@
 import { basename } from 'node:path'
 
 import {
-  type BrowserElementSelection, type BrowserPageNavigationResult, type BrowserPageWindowState, type BrowserRecipeSkeleton, type BrowserRecipeSkeletonPreview, type BrowserRecipeSkeletonStep, type BrowserRecipeSkeletonStepKind, type BrowserSaveRecipeStepRequest, type BrowserSaveRecipeStepResult, type BrowserScreenshotArtifact, type BrowserUserScriptManageRequest, type BrowserUserScriptMutationResult, type BrowserViewportResult, BrowserWorkspaceArtifactDirectoryMap, type BrowserWorkspaceArtifactKind, type BrowserWorkspaceArtifactListItem, BrowserWorkspaceArtifactManager, type BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser-core'
+  type BrowserElementSelection, type BrowserPageNavigationResult, type BrowserPageWindowState, type BrowserRecipeSkeleton, type BrowserRecipeSkeletonPreview, type BrowserRecipeSkeletonStep, type BrowserRecipeSkeletonStepKind, type BrowserSaveRecipeStepRequest, type BrowserSaveRecipeStepResult, type BrowserScreenshotArtifact, type BrowserUserScriptManageRequest, type BrowserUserScriptMutationResult, type BrowserViewportResult, BrowserWorkspaceArtifactDirectoryMap, type BrowserWorkspaceArtifactKind, type BrowserWorkspaceArtifactListItem, BrowserWorkspaceArtifactManager, type BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser/core'
 import {
-  getRelativePathInsideRoot, toPortableRelativePath, } from '@velaros-ai/browser-core'
-import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+  getRelativePathInsideRoot, toPortableRelativePath, } from '@velaros-ai/browser/core'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { isPresent, stringifyPretty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'

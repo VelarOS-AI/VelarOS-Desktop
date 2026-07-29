@@ -29,7 +29,7 @@ import {
 } from '@velaros-ai/core'
 import type { ChatFolderRegistrySnapshot, UserActionCard } from '@velaros-ai/core/types'
 import { resolveStoredChatSessionFields } from '@velaros-ai/core/utils/resolveStoredChatSession'
-import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type {
   ChatSessionStateSaveSnapshot,

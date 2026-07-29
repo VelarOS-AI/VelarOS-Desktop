@@ -25,14 +25,14 @@ import {
   TeamModelRouter,
   TurnRunner,
   WriteLeaseCoordinator,
-} from '@velaros-ai/agent-runtime'
-import { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
-import { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
+} from '@velaros-ai/agent'
+import { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
+import { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import { toNullable } from '@velaros-ai/core'
 import type { ExecutionRecord } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime/node'
+import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { BrowserWindow, dialog } from 'electron'
 
 import {
@@ -402,7 +402,7 @@ function createExecutionRuntime(
         computerRuntime,
       } as Parameters<ToolContextBuilder['buildToolContext']>[0]),
   }
-  // K2 拆仓现形(2026-07-24):@velaros-ai/agent-runtime 改经 dist d.ts 消费后,此处泛型推断
+  // K2 拆仓现形(2026-07-24):@velaros-ai/agent 改经 dist d.ts 消费后,此处泛型推断
   // 会退化坍缩到约束默认 RunnerToolContext(src 直连时代推断为 ToolContext),连带
   // subAgentDispatcher/bindAgentRunner 两处误报不兼容。显式钉死 TToolContext=ToolContext
   // (即 src 时代的推断结果),类型语义与行为零变。

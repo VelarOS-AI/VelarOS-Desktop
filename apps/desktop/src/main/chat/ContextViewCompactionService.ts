@@ -10,7 +10,7 @@ import {
   type SemanticSummaryRequest,
   type SemanticSummaryResult,
   summarizeOlderHistoryWithTitle,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import {
   isArray,
   isBlank,
@@ -33,7 +33,7 @@ import type {
   DebugModelMessage,
 } from '@velaros-ai/core/types'
 import { type EstimateContextUsageOptions } from '@velaros-ai/core/utils/contextUsage'
-import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { AgentModelResolver } from '@velaros-ai/model'
 import type { ModelMessage } from 'ai'
 
 import type { ConfigService } from '../config/Service'

@@ -1,4 +1,4 @@
-import type { VelaTool } from '@velaros-ai/agent-runtime'
+import type { VelaTool } from '@velaros-ai/agent'
 import type { ToolCategoryId } from '@velaros-ai/core/types'
 
 import type { ToolProvider, ToolRegistration } from './Provider'

@@ -1,7 +1,7 @@
-import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent-runtime'
+import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import { type CachedSource, saveCachedSource } from './WebCache'
 import { tavilyExtract } from './WebTavily'

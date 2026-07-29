@@ -2,7 +2,7 @@ import { isArray, isBlank, isFiniteNumber, isObject, isString, optionalWhen } fr
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import { parseOptionalReasoningLevel } from '@velaros-ai/core/constants/typedFieldAsserts'
 import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model'
 import type BetterSqlite3 from 'better-sqlite3'
 
 import type { ScheduledTask, ScheduledTaskAttachment, ScheduledTaskRun, ScheduledTaskRunStatus, ScheduledTaskSchedule, ScheduledTaskSerializedImageAttachment } from '@velaros/ipc'

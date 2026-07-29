@@ -3,7 +3,7 @@ import type {
   ChatProviderId,
   ModelAdapterRegistryPort,
   ModelProviderCollection,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 import type { ChatConfig } from '@velaros/ipc'
 import { type SystemConfig } from '@velaros/ipc'

@@ -2,14 +2,14 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import type {
-  BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult, } from '@velaros-ai/browser-core'
+  BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult, } from '@velaros-ai/browser/core'
 import type {
-  BrowserPageNavigationResult, BrowserPageWindowState, BrowserRecipeSkeletonPreview, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportResult, BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser-core'
-import type { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
+  BrowserPageNavigationResult, BrowserPageWindowState, BrowserRecipeSkeletonPreview, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportResult, BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactsOverview, } from '@velaros-ai/browser/core'
+import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { AppLocale } from '@velaros-ai/core/types'
-import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { AgentModelResolver } from '@velaros-ai/model'
 import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemOpenPathResult, SystemOverview, SystemRevealPathResult, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult } from '@velaros-ai/system-tools'
 import type { SystemProjectRescanResult } from '@velaros-ai/system-tools'
 import type {

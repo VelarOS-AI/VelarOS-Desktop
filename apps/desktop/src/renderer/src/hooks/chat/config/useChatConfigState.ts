@@ -6,7 +6,7 @@ import {
   CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
-} from '@velaros-ai/model-runtime/catalog'
+} from '@velaros-ai/model/catalog'
 
 import type { ChatConfig } from '@velaros/ipc'
 

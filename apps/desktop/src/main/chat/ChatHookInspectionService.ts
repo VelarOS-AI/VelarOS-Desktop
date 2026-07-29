@@ -4,7 +4,7 @@ import {
   type PromptAuditRecord,
   readPromptAuditFile,
   readSpanLedgerFile,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'

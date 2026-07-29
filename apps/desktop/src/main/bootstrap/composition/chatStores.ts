@@ -1,7 +1,7 @@
 import {
   ChatContextRetrievalService,
   type ContextAttentionSessionRegistry,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 
 import { SessionSearchService } from '../../chat/SessionSearchService'
 import { ActiveContextStore } from '../../storage/chat/ActiveContextStore'

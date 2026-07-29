@@ -11,8 +11,8 @@
  * NOTE（未验证）：实时模型执行链路无法在无 Electron 运行时下端到端验证；
  * 此处只保证「构造配置 + 调用 SoloExecutionService + 全量兜底」在类型与防御层面正确。
  */
-import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
-import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import type { SoloExecutionService } from '@velaros-ai/agent'
+import { ExecutionEventBus } from '@velaros-ai/agent'
 import { isEmpty, isString, Log, toOptional } from '@velaros-ai/core'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'

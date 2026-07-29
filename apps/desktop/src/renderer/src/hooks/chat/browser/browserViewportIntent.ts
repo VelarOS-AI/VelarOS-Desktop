@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/browser-core/contracts'
+import type { BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
 
 function areBrowserViewportDimensionsEqual(
   left: Nullable<BrowserViewportOptions>,

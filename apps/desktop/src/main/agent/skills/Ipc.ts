@@ -1,5 +1,5 @@
-import type { SkillFileRecord, SkillFileStore, SkillMarketClient } from '@velaros-ai/agent-runtime'
-import { formatSkillDisplayMarkdown } from '@velaros-ai/agent-runtime'
+import type { SkillFileRecord, SkillFileStore, SkillMarketClient } from '@velaros-ai/agent'
+import { formatSkillDisplayMarkdown } from '@velaros-ai/agent'
 import { isFalse, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SkillListRequest, SkillSummary } from '@velaros-ai/core/types'

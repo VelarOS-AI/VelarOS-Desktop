@@ -1,10 +1,10 @@
-import type { ChatMessageHelper } from '@velaros-ai/agent-runtime'
-import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent-runtime'
-import { type SoloExecutionService } from '@velaros-ai/agent-runtime'
+import type { ChatMessageHelper } from '@velaros-ai/agent'
+import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent'
+import { type SoloExecutionService } from '@velaros-ai/agent'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewStreamEvent,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
 import {
   isArray,
   isEmpty,
@@ -36,8 +36,8 @@ import {
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/core/utils/TurnContextFormat'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { MemoryEvidenceBridge } from '@velaros-ai/memory-adapter-kernel'
-import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { MemoryEvidenceBridge } from '@velaros-ai/memory/adapter-kernel'
+import type { AgentModelResolver } from '@velaros-ai/model'
 import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 

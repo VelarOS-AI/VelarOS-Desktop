@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react'
-import type { BrowserElementSelection } from '@velaros-ai/browser-core/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
 import { toNullable } from '@velaros-ai/core'
 
 import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'

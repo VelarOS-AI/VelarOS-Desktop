@@ -1,4 +1,4 @@
-import type { BrowserSiteContext } from '@velaros-ai/browser-core/contracts'
+import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
 import { systemPlatformCompatibility as platformCompatibility } from '@velaros-ai/system-tools/platform-compatibility'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 

@@ -1,4 +1,4 @@
-import type { BrowserSearchEngineId } from '@velaros-ai/browser-core/contracts'
+import type { BrowserSearchEngineId } from '@velaros-ai/browser/core/contracts'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
@@ -6,7 +6,7 @@ import {
   resolveBrowserNavigationInput as resolveCoreBrowserNavigationInput,
   resolveBrowserSearchFallbackUrl as resolveCoreBrowserSearchFallbackUrl,
   resolveBrowserSearchOrNavigationInput as resolveCoreBrowserSearchOrNavigationInput,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import { Log } from '@velaros-ai/core'
 
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])

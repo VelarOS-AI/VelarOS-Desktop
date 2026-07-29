@@ -1,4 +1,4 @@
-import { mountMemoryAdapter } from '@velaros-ai/memory-adapter-kernel'
+import { mountMemoryAdapter } from '@velaros-ai/memory/adapter-kernel'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 

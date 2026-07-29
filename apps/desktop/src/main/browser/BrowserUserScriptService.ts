@@ -6,8 +6,8 @@ import type {
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
   BrowserUserScriptRecord,
-} from '@velaros-ai/browser-core'
-import { BrowserUserScriptManager, browserUserScriptMatchesUrl } from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
+import { BrowserUserScriptManager, browserUserScriptMatchesUrl } from '@velaros-ai/browser/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 

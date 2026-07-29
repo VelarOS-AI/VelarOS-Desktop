@@ -1,4 +1,4 @@
-import type { ChatToolRenderCapabilities } from '@velaros-ai/conversation-ui'
+import type { ChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
 
 import { rendererIpc } from '@/ipc'
 

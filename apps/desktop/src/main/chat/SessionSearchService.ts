@@ -2,7 +2,7 @@ import {
   chatSearchMessages,
   chatSearchRanking,
   type IndexedSessionMessage,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent'
 import { compact, isBlank, isFiniteNumber, truncate } from '@velaros-ai/core'
 import { logRuntime } from '@velaros-ai/core/logger'
 import type {

@@ -1,4 +1,4 @@
-import type { ModelRequestPolicy } from '@velaros-ai/model-runtime'
+import type { ModelRequestPolicy } from '@velaros-ai/model'
 
 /** Desktop 辅助模型调用的低温短输出策略。 */
 export const DesktopUtilityCallRequestPolicy: ModelRequestPolicy = {

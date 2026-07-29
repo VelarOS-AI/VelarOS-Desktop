@@ -1,4 +1,4 @@
-import type { ChatStreamConsumer } from '@velaros-ai/agent-runtime/chat-stream'
+import type { ChatStreamConsumer } from '@velaros-ai/agent/chat-stream'
 import type {
   ChatPromptFeatureId,
   ChatStreamDeltaEnvelope,

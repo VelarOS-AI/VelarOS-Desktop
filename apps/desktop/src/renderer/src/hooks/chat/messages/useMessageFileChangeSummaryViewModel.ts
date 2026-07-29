@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useChatToolRenderCapabilities } from '@velaros-ai/conversation-ui'
 import { isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
+import { useChatToolRenderCapabilities } from '@velaros-ai/ui/conversation'
 
 import { type SystemFileChangePreviewResult } from '@velaros/ipc'
 

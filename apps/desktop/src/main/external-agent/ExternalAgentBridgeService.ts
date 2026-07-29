@@ -5,7 +5,7 @@ import {
   ExternalAgentBridgeProtocolDescriptor,
   ExternalAgentBridgeProtocolVersion,
   parseExternalAgentBridgeClientMessage,
-} from '@velaros-ai/agent-protocol/external-agent-bridge'
+} from '@velaros-ai/agent/protocol/external-agent-bridge'
 import {
   isNonBlankString,
   isPlainObject,

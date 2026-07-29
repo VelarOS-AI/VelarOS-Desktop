@@ -10,7 +10,7 @@ import {
 } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { getRelativePathInsideRoot } from '@velaros-ai/browser-core'
+import { getRelativePathInsideRoot } from '@velaros-ai/browser/core'
 import { isNotNull, isNull, isObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {

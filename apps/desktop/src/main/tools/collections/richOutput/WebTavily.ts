@@ -12,7 +12,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
   ProviderScriptRegistryPort,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 import { env } from '../../../EnvSchema'
 

@@ -1,9 +1,9 @@
-import { browserTools } from '@velaros-ai/browser-tools'
-import { computerTools } from '@velaros-ai/computer-tools'
+import { browserTools } from '@velaros-ai/browser/tools'
+import { computerTools } from '@velaros-ai/computer/tools'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolCategoryId } from '@velaros-ai/core/types'
-import { knowledgeTools } from '@velaros-ai/knowledge'
 import { memoryTools } from '@velaros-ai/memory'
+import { knowledgeTools } from '@velaros-ai/memory/knowledge'
 import { officeTools } from '@velaros-ai/office-tools'
 import { systemProjectTools, systemTools } from '@velaros-ai/system-tools'
 

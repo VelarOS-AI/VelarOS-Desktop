@@ -12,8 +12,8 @@
  */
 import { createHash } from 'node:crypto'
 
-import type { SoloExecutionService } from '@velaros-ai/agent-runtime'
-import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import type { SoloExecutionService } from '@velaros-ai/agent'
+import { ExecutionEventBus } from '@velaros-ai/agent'
 import { isEmpty, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelMessage } from 'ai'

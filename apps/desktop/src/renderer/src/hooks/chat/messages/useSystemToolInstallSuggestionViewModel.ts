@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
+import { AppError } from '@velaros-ai/core/error'
+import { Result } from '@velaros-ai/core/result'
 import type {
   SystemToolInstallSuggestionStatus,
   SystemToolInstallSuggestionView,
-} from '@velaros-ai/conversation-ui'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
+} from '@velaros-ai/ui/conversation'
 
 import type { ProductConversationSystemToolInstallSuggestion } from '@shared/conversation/ProductConversation'
 import { useLatest, useLockFn } from '@hooks/generic'

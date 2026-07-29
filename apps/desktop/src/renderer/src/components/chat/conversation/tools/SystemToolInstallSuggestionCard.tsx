@@ -1,4 +1,4 @@
-import { SystemToolInstallSuggestionCard as SystemToolInstallSuggestionCardView } from '@velaros-ai/conversation-ui'
+import { SystemToolInstallSuggestionCard as SystemToolInstallSuggestionCardView } from '@velaros-ai/ui/conversation'
 import type { ReactElement } from 'react'
 
 import type { ProductConversationSystemToolInstallBlock } from '@shared/conversation/ProductConversation'

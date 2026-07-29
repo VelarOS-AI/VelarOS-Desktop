@@ -1,4 +1,3 @@
-import { buildHtmlPreviewDocument } from '@velaros-ai/conversation-ui/html-preview/htmlPreviewDocument'
 import { isObject,isString } from '@velaros-ai/core'
 import type {
   ChatSessionWidgetArtifactRef,
@@ -6,6 +5,7 @@ import type {
   ToolCallBlock,
 } from '@velaros-ai/core/types'
 import { normalizeHtmlArtifactSource } from '@velaros-ai/html-artifacts/sandbox'
+import { buildHtmlPreviewDocument } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewDocument'
 
 const WidgetArtifactVersionId = 'v1'
 const WidgetArtifactTitleFallback = 'Widget'

@@ -1,4 +1,4 @@
-import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { ExecutionEventBus } from '@velaros-ai/agent'
 import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { app, dialog } from 'electron'
 

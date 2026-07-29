@@ -1,10 +1,10 @@
-import { type ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { type ExecutionEventBus } from '@velaros-ai/agent'
 import {
   type BrowserActionPolicyConfig,
   type BrowserActionPolicyRequest,
   type BrowserSiteContext,
   checkBrowserActionPolicy,
-} from '@velaros-ai/browser-core'
+} from '@velaros-ai/browser/core'
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { ChatRuntimeEvents } from '@velaros-ai/core/types'

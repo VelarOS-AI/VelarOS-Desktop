@@ -19,13 +19,13 @@ import {
   SidebarSimpleIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
+import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import {
   findWorkerThreadReplacementForDispatchPlaceholder,
   groupWorkerThreadsByTranscriptAnchor,
   listWorkerThreadsFromTranscriptPlacement,
-} from '@velaros-ai/conversation-ui'
-import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
+} from '@velaros-ai/ui/conversation'
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'

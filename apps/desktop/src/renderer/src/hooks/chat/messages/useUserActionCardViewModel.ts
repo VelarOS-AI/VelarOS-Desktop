@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { isBlank,isEmpty, isNotNull, isUndefined, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import {
   cardHasRejectAction as hasRejectActionEntry,
   shouldDisableAfterCompletion,
   shouldForceDisableConsumedUserActionCard,
   shouldHideConsumedUserActionCard,
   type UserActionCardView,
-} from '@velaros-ai/conversation-ui'
-import type { ContentBlock } from '@velaros-ai/conversation-ui/contracts'
-import { isBlank,isEmpty, isNotNull, isUndefined, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+} from '@velaros-ai/ui/conversation'
+import type { ContentBlock } from '@velaros-ai/ui/conversation/contracts'
 
 import { useTimerScope } from '@hooks/generic'
 import {

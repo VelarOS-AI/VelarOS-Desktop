@@ -1,4 +1,4 @@
-import type { ProviderScriptRegistryPort } from '@velaros-ai/model-runtime'
+import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import { BuiltinProvider } from '../../tools/BuiltinProvider'
 import { ToolBootstrap } from '../../tools/ToolBootstrap'

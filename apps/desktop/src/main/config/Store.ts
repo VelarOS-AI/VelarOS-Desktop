@@ -2,7 +2,7 @@ import { copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { Log } from '@velaros-ai/core'
-import type { ModelProviderCollection } from '@velaros-ai/model-runtime'
+import type { ModelProviderCollection } from '@velaros-ai/model'
 import ElectronStoreImport from 'electron-store'
 
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'

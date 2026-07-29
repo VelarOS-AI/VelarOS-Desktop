@@ -1,7 +1,7 @@
 import {
   configureConversationTranslator,
   type ConversationI18nContextValue,
-} from '@velaros-ai/conversation-ui'
+} from '@velaros-ai/ui/conversation'
 
 import { type I18nContextValue, type MessageKey, readMessageOrNull, translateMessage } from '@/i18n'
 

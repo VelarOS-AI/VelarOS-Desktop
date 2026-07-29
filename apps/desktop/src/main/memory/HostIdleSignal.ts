@@ -1,4 +1,4 @@
-import type { HostIdleSignalPort } from '@velaros-ai/memory-adapter-kernel'
+import type { HostIdleSignalPort } from '@velaros-ai/memory/adapter-kernel'
 import { BrowserWindow, powerMonitor } from 'electron'
 
 /**

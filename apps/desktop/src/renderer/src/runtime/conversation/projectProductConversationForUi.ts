@@ -1,9 +1,19 @@
+import { isBlank, isString, toNullable } from '@velaros-ai/core'
+import type {
+  ChatStreamEvent,
+  StreamToolResultEffects,
+  ToolCallBlock,
+  TurnContextDelta,
+  UserActionCard,
+  UserActionCardAction,
+} from '@velaros-ai/core/types'
+import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model/contracts'
 import type {
   ConversationMessageRunMarker,
   ConversationRuntimeView,
   ConversationTurnContextView,
   ConversationWorkerThread,
-} from '@velaros-ai/conversation-ui'
+} from '@velaros-ai/ui/conversation'
 import type {
   ChatMessage as ConversationChatMessage,
   ChatPromptFeatureId as ConversationPromptFeatureId,
@@ -20,17 +30,7 @@ import type {
   UserActionCardAction as ConversationUserActionCardAction,
   UserActionCardActionIcon as ConversationUserActionCardActionIcon,
   UserActionCardIcon as ConversationUserActionCardIcon,
-} from '@velaros-ai/conversation-ui/contracts'
-import { isBlank, isString, toNullable } from '@velaros-ai/core'
-import type {
-  ChatStreamEvent,
-  StreamToolResultEffects,
-  ToolCallBlock,
-  TurnContextDelta,
-  UserActionCard,
-  UserActionCardAction,
-} from '@velaros-ai/core/types'
-import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model-runtime/contracts'
+} from '@velaros-ai/ui/conversation/contracts'
 
 import type {
   ProductConversationContentBlock,

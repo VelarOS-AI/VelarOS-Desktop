@@ -1,4 +1,4 @@
-import { computerHelperResolver } from '@velaros-ai/computer-runtime'
+import { computerHelperResolver } from '@velaros-ai/computer/runtime'
 import { systemPreferences } from 'electron'
 
 /**

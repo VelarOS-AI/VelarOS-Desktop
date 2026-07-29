@@ -8,7 +8,7 @@ import type {
   ChatTurnContextPeekRequest as KernelChatTurnContextPeekRequest,
   TurnContextPeekSnapshot as KernelTurnContextPeekSnapshot,
 } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'

@@ -5,9 +5,9 @@ import {
   MagnifyingGlassIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import type { FileChangeSummaryListEntry } from '@velaros-ai/conversation-ui'
-import { FileChangeSummaryList } from '@velaros-ai/conversation-ui'
 import { isEmpty } from '@velaros-ai/core'
+import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
+import { FileChangeSummaryList } from '@velaros-ai/ui/conversation'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 

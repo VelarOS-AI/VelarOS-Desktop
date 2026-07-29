@@ -14,7 +14,7 @@ import {
 import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import { isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

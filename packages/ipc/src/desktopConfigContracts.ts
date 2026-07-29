@@ -6,7 +6,7 @@ import type {
   ChatProviderId,
   OpenRouterRoutingConfig,
   ThinkingDepth,
-} from '@velaros-ai/model-runtime/contracts'
+} from '@velaros-ai/model/contracts'
 import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
 
 import type { AppResourcePluginId } from './desktopAppResourceContracts'

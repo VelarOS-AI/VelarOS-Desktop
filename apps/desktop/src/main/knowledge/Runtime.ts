@@ -3,13 +3,13 @@ import {
   type EmbeddingRequestFactory,
   type KnowledgeEmbeddingRuntime,
   type KnowledgeRuntime,
-} from '@velaros-ai/knowledge'
+} from '@velaros-ai/memory/knowledge'
 import {
   type ChatProviderId,
   type ModelAdapterRegistryPort,
   type ModelProviderCollection,
   resolveDefaultEmbeddingModelForProvider,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { ConfigStore } from '../config/Store'

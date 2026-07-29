@@ -1,7 +1,7 @@
 import type {
   BrowserSaveRecipeStepRequest,
   BrowserSaveRecipeStepResult,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserNavigationHistoryRestore,
@@ -18,7 +18,7 @@ import type {
   BrowserViewportResult,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
-} from '@velaros-ai/browser-core/contracts'
+} from '@velaros-ai/browser/core/contracts'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   ActiveContextArtifact,
@@ -79,21 +79,21 @@ import type {
   ToolOverview,
 } from '@velaros-ai/core/types'
 import type {
+  MemoryDreamRunResult as MemoryTreeDreamRunSummary,
+  MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
+} from '@velaros-ai/memory/contracts'
+import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/knowledge/contracts'
-import type {
-  MemoryDreamRunResult as MemoryTreeDreamRunSummary,
-  MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
-} from '@velaros-ai/memory/contracts'
+} from '@velaros-ai/memory/knowledge/contracts'
 import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/model-runtime/contracts'
+} from '@velaros-ai/model/contracts'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,

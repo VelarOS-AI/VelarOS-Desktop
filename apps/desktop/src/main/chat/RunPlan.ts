@@ -1,4 +1,4 @@
-import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/agent-runtime'
+import { resolveRunProfilePolicyForRuntime } from '@velaros-ai/agent'
 import type { RunProfileRuntimePolicy } from '@velaros-ai/core/types'
 import {
   resolveChatSendRequestOptions,

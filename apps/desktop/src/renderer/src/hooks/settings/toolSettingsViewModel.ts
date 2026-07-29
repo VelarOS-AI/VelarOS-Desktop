@@ -1,12 +1,12 @@
+import { isEmpty, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import type { AppLocale, ToolOverview } from '@velaros-ai/core/types'
 import {
   getToolCategoryDescription,
   getToolCategoryLabel,
   getToolDescriptionText,
   getToolDisplayName,
   getToolPermissionDisplayName,
-} from '@velaros-ai/conversation-ui'
-import { isEmpty, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
-import type { AppLocale, ToolOverview } from '@velaros-ai/core/types'
+} from '@velaros-ai/ui/conversation'
 
 import { DesktopWorkspaceToolCategoryPresentation } from '@shared/capabilities/DesktopToolCategoryOverrides'
 import { WorkspaceBundleMemberIds } from '@shared/capabilities/DesktopToolSpacePolicy'

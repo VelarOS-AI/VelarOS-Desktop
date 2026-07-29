@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 // browser 簇独立发布后经 registry 安装的包门面导入，不再走其它仓的 src 深路径。
-import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/browser-runtime'
+import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/browser/runtime'
 import {
   type BrowserWebAuthnAccountDialogOptions,
   selectBrowserWebAuthnAccount,

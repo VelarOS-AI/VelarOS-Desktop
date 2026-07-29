@@ -1,4 +1,4 @@
-import { type ChatContextRetrievalService, ChatMessageHelper } from '@velaros-ai/agent-runtime'
+import { type ChatContextRetrievalService, ChatMessageHelper } from '@velaros-ai/agent'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 
 import { IpcChannel } from '@velaros/ipc'

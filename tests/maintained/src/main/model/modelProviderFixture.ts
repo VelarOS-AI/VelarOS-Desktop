@@ -1,5 +1,5 @@
-import { ModelProviderCollection, type ProviderScriptManifest } from '@velaros-ai/model-runtime'
-import { ProviderScriptRegistry } from '@velaros-ai/model-runtime/node'
+import { ModelProviderCollection, type ProviderScriptManifest } from '@velaros-ai/model'
+import { ProviderScriptRegistry } from '@velaros-ai/model/node'
 
 export function createTestModelProviderCollection(
   manifests: readonly ProviderScriptManifest[] = []

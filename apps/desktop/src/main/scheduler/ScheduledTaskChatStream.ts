@@ -1,4 +1,4 @@
-import { chatStreamProtocol } from '@velaros-ai/agent-runtime'
+import { chatStreamProtocol } from '@velaros-ai/agent'
 import { toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import type {

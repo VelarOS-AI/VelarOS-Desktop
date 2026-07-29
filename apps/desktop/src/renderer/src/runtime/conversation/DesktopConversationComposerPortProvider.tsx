@@ -1,10 +1,10 @@
 import { type ReactElement, type ReactNode, useMemo } from 'react'
+import { optionalWhenLazy } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
 import {
   type ConversationComposerPort,
   ConversationComposerPortProvider,
-} from '@velaros-ai/conversation-ui/composer'
-import { optionalWhenLazy } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+} from '@velaros-ai/ui/conversation/composer'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n'

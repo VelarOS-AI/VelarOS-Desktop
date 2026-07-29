@@ -1,12 +1,12 @@
-// composer ↔ 引导的 DOM 事件名契约收敛到 @velaros-ai/conversation-ui/composer 单源（pass-5）。
+// composer ↔ 引导的 DOM 事件名契约收敛到 @velaros-ai/ui/conversation/composer 单源（pass-5）。
+import { toNullable } from '@velaros-ai/core'
 import {
   dispatchOnboardingComposerAddMenuOpened,
   dispatchOnboardingComposerModelMenuOpened,
   OnboardingCloseComposerMenusEventName,
   OnboardingComposerAddMenuOpenedEventName,
   OnboardingComposerModelMenuOpenedEventName,
-} from '@velaros-ai/conversation-ui/composer'
-import { toNullable } from '@velaros-ai/core'
+} from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 

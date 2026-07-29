@@ -20,17 +20,6 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
-import type { ChatComposerModelSelectorControl } from '@velaros-ai/conversation-ui/composer'
-import type { ChatInputThinkingDepthControl } from '@velaros-ai/conversation-ui/composer'
-import {
-  ComposerAddMenu,
-  type ComposerAddMenuFeaturesProps,
-} from '@velaros-ai/conversation-ui/composer'
-import { ComposerFilePreview } from '@velaros-ai/conversation-ui/composer'
-import { ComposerModelRunSelector } from '@velaros-ai/conversation-ui/composer'
-import { useChatInputFileAttachments } from '@velaros-ai/conversation-ui/composer'
-import { useComposerAddMenuState } from '@velaros-ai/conversation-ui/composer'
-import type { ChatPromptFeatureId as ConversationPromptFeatureId } from '@velaros-ai/conversation-ui/contracts'
 import { isBlank, isEmpty, isPresent, last,Log } from '@velaros-ai/core'
 import { normalizePromptFeatures } from '@velaros-ai/core/constants/promptFeatures'
 import {
@@ -40,8 +29,19 @@ import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 import type { ReasoningLevel } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime/contracts'
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
+import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
+import type { ChatInputThinkingDepthControl } from '@velaros-ai/ui/conversation/composer'
+import {
+  ComposerAddMenu,
+  type ComposerAddMenuFeaturesProps,
+} from '@velaros-ai/ui/conversation/composer'
+import { ComposerFilePreview } from '@velaros-ai/ui/conversation/composer'
+import { ComposerModelRunSelector } from '@velaros-ai/ui/conversation/composer'
+import { useChatInputFileAttachments } from '@velaros-ai/ui/conversation/composer'
+import { useComposerAddMenuState } from '@velaros-ai/ui/conversation/composer'
+import type { ChatPromptFeatureId as ConversationPromptFeatureId } from '@velaros-ai/ui/conversation/contracts'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'

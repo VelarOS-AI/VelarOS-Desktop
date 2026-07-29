@@ -1,4 +1,4 @@
-import { KnowledgeEmbeddingProfileIsolationMigration } from '@velaros-ai/knowledge'
+import { KnowledgeEmbeddingProfileIsolationMigration } from '@velaros-ai/memory/knowledge'
 
 import type { StorageMigration } from './MigrationTypes'
 

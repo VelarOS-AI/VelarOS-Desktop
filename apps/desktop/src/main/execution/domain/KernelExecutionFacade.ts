@@ -1,11 +1,17 @@
 // 域：kernel 执行层门面（宪章 §3 执行层——给"只借手脚"的 host 的无状态工具执行栈）。
 //
 // 这是**全内核唯一的工具执行路径**：把 web 桥历史上手搓的「目录解析 + 单调用执行 +
-// catalogRevision 计算」收口成一处，形状全部走 @velaros-ai/agent-protocol 的类型与常量。
+// catalogRevision 计算」收口成一处，形状全部走 @velaros-ai/agent/protocol 的类型与常量。
 // 门面复用既有 ToolRegistry / ToolExecutionPolicy / ToolExecutor，不重写它们；host 只需
 // 组装好一份 {@link KernelExecutionBinding}（ToolContext + 允许工具名 + 投影 + 会话作用域）。
 import { createHash } from 'node:crypto'
 
+import {
+  ToolExecutionPolicy,
+  ToolExecutor,
+  type ToolExecutorEvents,
+  type ToolResult,
+} from '@velaros-ai/agent'
 import {
   AgentProtocolVersion,
   type DescribeToolSchemaResponse,
@@ -18,13 +24,7 @@ import {
   ToolSchemaDiscoveryToolName,
   type VelarToolCallEnvelope,
   type VelarToolResultEnvelope,
-} from '@velaros-ai/agent-protocol'
-import {
-  ToolExecutionPolicy,
-  ToolExecutor,
-  type ToolExecutorEvents,
-  type ToolResult,
-} from '@velaros-ai/agent-runtime'
+} from '@velaros-ai/agent/protocol'
 import { isArray, isEmpty, isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolDescriptor as RegistryToolDescriptor } from '@velaros-ai/core/types'

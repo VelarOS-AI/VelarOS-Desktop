@@ -19,7 +19,7 @@ import type {
   ProviderModelCatalogEntry,
   ProviderScriptRegistryPort,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 import {
   filterEmbeddingModelCandidates,
   type ModelProviderCollection,
@@ -29,7 +29,7 @@ import {
   resolveDefaultEmbeddingModelForProvider,
   resolveModelContextWindow,
   resolveOllamaContextWindow,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 
 interface ModelServiceOptions {
   websiteOrigin: string

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { AppLocale } from '@velaros-ai/core/types'
-import type { AgentModelResolver } from '@velaros-ai/model-runtime'
+import type { AgentModelResolver } from '@velaros-ai/model'
 import type { SystemOverview } from '@velaros-ai/system-tools'
 import {
   isProjectWorkspaceRootSource, type WorkspaceGitRemoteAction, type WorkspaceRootEntry, WorkspaceRootSource, } from '@velaros-ai/workspace'

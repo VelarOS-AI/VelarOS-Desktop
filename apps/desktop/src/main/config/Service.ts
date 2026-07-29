@@ -1,6 +1,6 @@
 import { isBlank, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId, ModelProviderCollection } from '@velaros-ai/model-runtime'
+import type { ChatProviderId, ModelProviderCollection } from '@velaros-ai/model'
 
 import type { SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'

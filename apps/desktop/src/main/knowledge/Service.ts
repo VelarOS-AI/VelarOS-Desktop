@@ -5,7 +5,7 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/knowledge'
+} from '@velaros-ai/memory/knowledge'
 
 /**
  * 知识服务应用层。

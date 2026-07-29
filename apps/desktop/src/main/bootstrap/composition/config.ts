@@ -1,9 +1,9 @@
-import { ContextAttentionSessionRegistry } from '@velaros-ai/agent-runtime'
+import { ContextAttentionSessionRegistry } from '@velaros-ai/agent'
 import { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import type {
   ModelProviderCollection,
   ProviderScriptRegistryPort,
-} from '@velaros-ai/model-runtime'
+} from '@velaros-ai/model'
 import { BrowserWindow, Notification } from 'electron'
 
 import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'

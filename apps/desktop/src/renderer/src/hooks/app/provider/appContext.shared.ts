@@ -1,6 +1,6 @@
 import type { Result } from '@velaros-ai/core/result'
 import type { AppLocale, ThinkingDepth } from '@velaros-ai/core/types'
-import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model-runtime/contracts'
+import type { AgentProviderRuntimeConfig, OpenRouterRoutingConfig } from '@velaros-ai/model/contracts'
 import type { SystemDefaultEditorId } from '@velaros-ai/system-tools/contracts'
 
 import type { AuxiliaryModelConfig, AuxiliaryModelConfigs, AuxiliaryModelTaskId, ContextSummarizerConfig, KnowledgeEmbeddingConfig, SystemAdvancedRuntimeConfig, SystemBrowserConfig, SystemGitConfig, SystemMemoryCaptureConfig, SystemMemoryConfig, SystemProactiveCompanionConfig, SystemProjectDiscoveryConfig, TeamModelMatrix, TeamWorkerModelConfig, TeamWorkerType } from '@velaros/ipc'

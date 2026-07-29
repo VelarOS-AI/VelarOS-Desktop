@@ -1,4 +1,4 @@
-import type { RetrievalStateStorePort } from '@velaros-ai/agent-runtime'
+import type { RetrievalStateStorePort } from '@velaros-ai/agent'
 import { isRecord, isString } from '@velaros-ai/core'
 import type { ChatMessage, ContentBlock } from '@velaros-ai/core/types'
 

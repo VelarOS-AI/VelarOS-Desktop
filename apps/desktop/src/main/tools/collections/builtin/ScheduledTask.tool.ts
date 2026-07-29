@@ -4,7 +4,7 @@ import { isEmpty, isPresent } from '@velaros-ai/core'
 import { ReasoningLevelValues } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import type { ReasoningLevel } from '@velaros-ai/core/types'
-import type { ChatProviderId } from '@velaros-ai/model-runtime'
+import type { ChatProviderId } from '@velaros-ai/model'
 import { z } from 'zod'
 
 import type { ScheduledTask, ScheduledTaskProposal, ScheduledTaskRun, ScheduledTaskSchedule } from '@velaros/ipc'
