@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const projectsRoot = path.dirname(root)
-const scope = '@velaros-ai/'
+// @velaros-ai/* 住 Platform 火车;@velaros/*(arch-guard 等)是个人开源独立仓,同样吃本地副本不吃 github。
+const scopes = ['@velaros-ai/', '@velaros/']
+const inLinkScopes = (name) => scopes.some((scope) => name?.startsWith(scope))
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'))
 const exists = async (file) =>
   access(file).then(
@@ -45,21 +47,22 @@ for (const manifest of manifests) {
     'optionalDependencies',
   ]) {
     for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
-      if (name.startsWith(scope) && !ownNames.has(name) && spec !== 'workspace:*') {
+      if (inLinkScopes(name) && !ownNames.has(name) && spec !== 'workspace:*') {
         externalNames.add(name)
       }
     }
   }
 }
 
-// 理想架构迁移 P3a（2026-07-29）：VelarOS-Platform 是 host 无关包的唯一权威单仓。
-// 同名包同时存在于 Platform 与旧独立仓（Core/Agent/Kernel/Model/Memory/UI/…）时一律优先 Platform；
-// 旧仓仅作过渡回落，P6 完成拆仓收编后连同本常量一并删除。
+// VelarOS-Platform 是 @velaros-ai/* 的唯一权威单仓,同名包一律优先 Platform
+// （如 html-artifacts 在火车与个人开源仓各有一份,火车赢）。
+// 其余 VelarOS-* sibling（Arch-Guard 等）是正牌独立仓,不是过渡回落——旧领域七仓已于
+// 2026-07-29 归档删除。
 const canonicalRepoName = 'VelarOS-Platform'
 
 const available = new Map()
 const registerAvailablePackage = (manifest, directory, repoName) => {
-  if (!manifest.name?.startsWith(scope)) return
+  if (!inLinkScopes(manifest.name)) return
 
   const candidate = {
     directory,
@@ -142,8 +145,6 @@ for (const item of packageManifests) {
   }
 }
 
-const fallbackNames = [...externalNames].filter((name) => !available.get(name)?.canonical)
-
 console.log(
   `Registered ${ownNames.size} local package(s); linked ${externalNames.size} external package(s).`
 )
@@ -152,7 +153,4 @@ for (const name of [...externalNames].sort()) {
   console.log(
     `  ${name} -> ${candidate.repoName} (${path.relative(projectsRoot, candidate.directory)})`
   )
-}
-if (fallbackNames.length > 0) {
-  console.log(`Legacy-repo fallback still in use for: ${fallbackNames.sort().join(', ')}`)
 }

@@ -39,7 +39,7 @@
     "@types/ws": "8.18.1",
     "@typescript-eslint/eslint-plugin": "^8.59.3",
     "@typescript-eslint/parser": "^8.59.3",
-    "@velaros/arch-guard": "github:Error-Zhang/VelarOS-Arch-Guard#a1912e6c824922cfe9b5c75e44a0a47dd9af15cf",
+    "@velaros/arch-guard": "file:../VelarOS-Arch-Guard",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@vitejs/plugin-react": "^4.3.0",
     "bun-types": "^1.3.13",
