@@ -74,7 +74,6 @@ files:
   - '!node_modules/react-router/**'
   - '!node_modules/react-day-picker/**'
   - '!node_modules/katex/**'
-  - '!node_modules/d3/**'
 
 # 资源插件和 Desktop 主体完全分离：codegraph / markitdown / cloakbrowser /
 # computer-use / whisper 都不进入应用包。它们由独立插件构建上传到 GitHub Release，

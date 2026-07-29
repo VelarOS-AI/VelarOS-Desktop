@@ -1,5 +1,5 @@
-import { defineConfig } from '@velaros/arch-guard'
-import velaros from '@velaros/arch-guard-velaros'
+import { defineConfig } from '@velaros-ai/arch-guard'
+import velaros from '@velaros-ai/arch-guard-velaros'
 
 /**
  * VelarOS Desktop 仓库的 arch-guard 配置入口。

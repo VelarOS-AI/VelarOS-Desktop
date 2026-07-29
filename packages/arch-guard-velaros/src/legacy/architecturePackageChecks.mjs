@@ -87,7 +87,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
 ])
 
 const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
-  '@velaros/arch-guard',
+  '@velaros-ai/arch-guard',
   // 外部 github 制品包（非 workspace 成员，但有自持 exports 契约）：conversation-ui 的 artifacts/
   // widget 沙箱经 @velaros-ai/html-artifacts 渲染，按已发布私有包契约解析。
   '@velaros-ai/html-artifacts',
@@ -133,8 +133,9 @@ const AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS = new Set([
   'workspaceKernelTools',
   'wsTool',
 ])
-const IMMUTABLE_ARCH_GUARD_SPECIFIER = /^github:Error-Zhang\/VelarOS-Arch-Guard#[0-9a-f]{40}$/
-// 任意外部化 @velaros 公共制品包（arch-guard / html-artifacts …）：须钉到 40 位公共仓提交。
+// arch-guard 已独立发布公开 npm（2026-07-29 @velaros-ai/arch-guard）：spec 改判 semver range,
+// github 40 位钉死时代结束;本地开发解析走 link 脚本。
+// 任意外部化 @velaros 公共制品包（html-artifacts …）：须钉到 40 位公共仓提交。
 const IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER = /^github:Error-Zhang\/VelarOS-[A-Za-z-]+#[0-9a-f]{40}$/
 
 const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
@@ -867,10 +868,10 @@ function checkRootDependencyPolicy(report) {
     packageJson.peerDependencies ?? {},
   ]
 
-  const archGuardSpecifier = packageJson.devDependencies?.['@velaros/arch-guard']
-  if (!IMMUTABLE_ARCH_GUARD_SPECIFIER.test(archGuardSpecifier ?? '')) {
+  const archGuardSpecifier = packageJson.devDependencies?.['@velaros-ai/arch-guard']
+  if (!PrivatePackageSpecifierPattern.test(archGuardSpecifier ?? '')) {
     dependencySection.add(
-      '@velaros/arch-guard: root devDependency must be pinned to a 40-character public repository commit.'
+      '@velaros-ai/arch-guard: root devDependency must use a versioned npm range such as ^0.1.0.'
     )
   }
 
