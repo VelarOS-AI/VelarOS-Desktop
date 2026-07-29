@@ -957,6 +957,18 @@ W1 已知未迁面(非欠账,10.6 范围外):BrowserHeaderControls 独立簇(与
 7. **10.7 的缝落在 `ToolRenderRegistry`**,不在 `ConversationRenderSlots` 开新洞(§12.9 封闭具名集合是另一场判决,本判决不动它)。
 8. **主控裁决两项留白**:T2 沙箱不注入工具结果数据(静态 HTML 为界)——向 iframe 注入结果需扩 html-artifacts 协议(公开包),**等真实 mod 消费者出现再裁**(与 L3/市场同期),先例数据不足不扩协议;T1 **不加 `repeat`/条件词条**——列表场景走 T2,T1 保持纯声明简单性(词表封闭是它免沙箱的资格)。
 
+### 10.12 W3 实现级判决补记(2026-07-30 落地时定形,升格为契约;壳 UI mod 化 W0-W3 全案闭环)
+
+1. **T3 信任级门开在解析期**,trust 由激活态描述符传入解析器必填(无默认值——安全门有默认值会让「忘了接线」与「不受信」长得一样);非白名单信任级的 T3 载荷不存在于任何下发数据。
+2. **T3 装载=主进程读源+Blob 动态 import**;红线:零 eval/零渲染层读 pack IPC/Blob 用完即撤/缓存键带源码指纹;react/jsx-runtime 经版本化全局桥取(禁第二份 React)。
+3. **`code-handler` 限轴项**(dock/actions),永不进 T1 词表;与 T3 渲染档同一道信任门。
+4. **`invoke-capability` 必带 `operation`**(callable capability 是操作表,默认操作没有正确猜法);结果四态封闭,`denied`≠`unavailable`。
+5. **broker 判定链单点**:激活态回查→能力解析→操作元数据→Ring 0 逐权限位→invoke→单条审计;宿主不注入策略=DenyAll 是**设计地板**不是待办;origin.modId 是审计线索非许可证。
+6. **槽位争抢=整格回落官方**(判据:工具卡是「新增」先到先得,槽位是「替换产品核心件」,失败方向必须安全且与加载顺序无关)。
+7. **槽位替换件必 t3**;props 契约由真实组件收窄并版本化(ModShellSlotContractVersion),不透传内核类型。
+8. **ShellSlotHostMounts 是宿主真实挂载表,不许虚挂**;现为空——待 Platform ui 开导出面(推荐:ConversationRenderSlots 增 messageMarkdown/messageCodeBlock 两具名 slot),开面后 Desktop 挂载即成,注册表零改动。
+9. **W3 残余登记**:T3 源码随 listMods 快照下发(多 T3 mod 时改按需拉取,仍须主进程读完再下发);真机自证建议=一个 bundled 样板 mod(t3 面板+code-handler+零权限能力调用),归 QE。
+
 ---
 
 ## 附录 A:v3→v4 修订历史
