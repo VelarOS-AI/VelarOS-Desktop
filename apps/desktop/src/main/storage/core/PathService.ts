@@ -225,7 +225,7 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.AGENTS_DIR))
   }
 
-  /** mod pack 安装根目录（每个 pack 一个子目录，内含 velaros.agent.mod.json）。 */
+  /** mod pack 安装根目录（每个 pack 一个子目录，内含 velaros.mod.json）。 */
   public getModPacksDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.MODS_DIR))
   }

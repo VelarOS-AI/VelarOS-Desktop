@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 
-import { AgentModPackManifestFileName, AgentModPackProvidesId } from '@velaros-ai/agent-protocol'
+import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent-protocol'
 import type { AgentModPackDescriptorLike, AgentModPackReader } from '@velaros-ai/agent-runtime'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -45,12 +45,17 @@ interface DesktopAgentModPackManifest {
 
 function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgentModPackManifest {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new AppError('VALIDATION', `${packDirectory} 的 mod manifest 不是对象`)
+    throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 不是对象`)
   }
-  const manifest = raw as Record<string, unknown>
+  // 分节信封(velaros.mod.json):身份住 module 节;宿主只读 module 节,agent 节归领域 Loader。
+  const moduleSection = (raw as Record<string, unknown>).module
+  if (typeof moduleSection !== 'object' || moduleSection === null || Array.isArray(moduleSection)) {
+    throw new AppError('VALIDATION', `${packDirectory} 的 velaros.mod.json 缺少 module 节`)
+  }
+  const manifest = moduleSection as Record<string, unknown>
   const id = manifest.id
   if (typeof id !== 'string' || id.trim().length === 0) {
-    throw new AppError('VALIDATION', `${packDirectory} 的 mod manifest 缺少 id`)
+    throw new AppError('VALIDATION', `${packDirectory} 的 module 节缺少 id`)
   }
   return {
     id,
@@ -166,7 +171,7 @@ class DesktopAgentModPackStore {
   }
 
   private async readManifest(packDirectory: string): Promise<unknown> {
-    const raw = await readFile(join(packDirectory, AgentModPackManifestFileName), 'utf8')
+    const raw = await readFile(join(packDirectory, VelarosModManifestFileName), 'utf8')
     return JSON.parse(raw)
   }
 
