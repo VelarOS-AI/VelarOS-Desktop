@@ -400,3 +400,60 @@ export interface SystemSessionBackgroundTasksTerminateResult {
   terminatedCount: number
   results: SystemBackgroundTaskTerminateResult[]
 }
+
+/** pack 在设置页的四态：加载 / 部分加载（有轴缺席） / 拒载 / 未装载（含被停用）。 */
+export type SystemModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
+
+export interface SystemModPackDescriptor {
+  id: string
+  kind: 'system' | 'user' | 'contrib'
+  version: string
+  enabled: boolean
+  provides: readonly string[]
+  specifier: string
+  /** provides 含 `velaros.agent`，即该 pack 走 Agent 领域 Loader。 */
+  agentAxis: boolean
+  status: SystemModStatus
+  /** 已落地的贡献轴。 */
+  activeAxes: readonly string[]
+  /** 宿主无落点被裁剪的轴（partial 的原因）。 */
+  absentAxes: readonly string[]
+  /** 已装载但宿主还没接到消费面的轴。 */
+  unroutedAxes: readonly string[]
+  contributionCount: number
+  /** 拒载 / 跳过原因（可读诊断正文）。 */
+  reasons: readonly string[]
+}
+
+export interface SystemModOverview {
+  /** Kernel 可达且 pack 清单读到了。 */
+  kernelAvailable: boolean
+  /** Kernel 不可达或领域轴未装载时的降级说明。 */
+  degradedReason: Nullable<string>
+  packs: readonly SystemModPackDescriptor[]
+  /** 随包 mod（不经 Kernel ModStore，恒加载）。 */
+  bundled: readonly SystemModPackDescriptor[]
+  /** 注册表 generation，用于诊断装载轮次。 */
+  generation: number
+}
+
+export interface SystemSetModEnabledRequest {
+  id: string
+  enabled: boolean
+}
+
+export interface SystemSetModEnabledResult {
+  ok: boolean
+  /** 启停只改 ModStore 持久状态；领域轴要等重载才完全生效。 */
+  reloadRequired: boolean
+}
+
+export interface SystemInstallModFromDirectoryRequest {
+  /** 缺省时由主进程弹目录选择器。 */
+  directory?: string
+}
+
+export interface SystemInstallModResult {
+  packId: string
+  reloadRequired: boolean
+}

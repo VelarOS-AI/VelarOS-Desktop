@@ -1,0 +1,397 @@
+import type {
+  AgentModContributionAxisName,
+  AgentModDiagnostic,
+  AgentModSpaceContribution,
+  AgentModTurnContextSourceContribution,
+} from '@velaros-ai/agent-protocol'
+import type {
+  AgentModActivationStatus,
+  AgentModHostProfile,
+  AgentModPackDescriptorLike,
+  AgentModPackReader,
+  AgentModRegistrySnapshot,
+  AgentModSeamDispatcher,
+  AgentSkillDefinition,
+  ExecutionModeDescriptor,
+  PromptSegmentDefinition,
+  SubAgentTypeDescriptor,
+  VelaTool,
+} from '@velaros-ai/agent-runtime'
+import {
+  AgentModLoader,
+  assembleAgentMods,
+  BuiltinAgentModId,
+  projectAgentModExecutionModes,
+  projectAgentModPromptSegments,
+  projectAgentModSkills,
+  projectAgentModSpaces,
+  projectAgentModSubAgentTypes,
+  projectAgentModToolCategories,
+  projectAgentModTools,
+  projectAgentModTurnContextSources,
+} from '@velaros-ai/agent-runtime'
+import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
+
+/**
+ * 两级注册机的宿主侧接缝（Desktop）。
+ *
+ * 第一级 Kernel Module Host 只报窄 pack 描述符；本模块把它折算成 Agent 领域候选包，
+ * 交给 `@velaros-ai/agent-runtime` 的领域 Loader 装载，再把注册表投影喂给 Desktop
+ * 既有的装配入口（工具注册表 / 提示词段注册表 / 技能仓库 / 子 agent 类型表）。
+ *
+ * 三条设计约束：
+ *  1. **零 Electron、零 Desktop 运行时依赖**：落点全部经 {@link DesktopAgentModSinks}
+ *     回调注入，本文件因此可被 bun 直驱当构造级探针跑。
+ *  2. **内置行为零变化**：随包官方 mod（`velaros.agent.builtin`）恒加载，但它的贡献
+ *     Desktop 早已直连消费（`tools/collections/builtin` 等），所以只有 **pack 贡献**
+ *     才会经 sink 二次落地——内置载荷绝不重复注册。
+ *  3. **优雅降级**：Kernel 不可用 / 零 pack 时只装 builtin，装配链照常起。
+ */
+
+/** Desktop 自报支持全部九轴落点：内置 mod 因此恒为 `active` 而非 `partial`。 */
+const DesktopAgentModSupportedAxes: readonly AgentModContributionAxisName[] = [
+  'tools',
+  'toolCategories',
+  'promptSegments',
+  'skills',
+  'spaces',
+  'subAgentTypes',
+  'turnContextSources',
+  'executionModes',
+  'hooks',
+]
+
+/**
+ * v1 尚未接到 live 消费面的轴。
+ *
+ * 内置 mod 的这些贡献 Desktop 早已直连消费（类别表 / 执行模式表 / 技能仓库随包或随文件式供应方），
+ * 但**外部 pack** 的同轴贡献目前无处落地：类别表与执行模式表是随包常量，技能与子 agent 类型
+ * 需要运行态绑定，空间与 turn-context 源仍是 Desktop 硬编码枚举。
+ * 声明支持是为了让内置 mod 保持 active；pack 一旦贡献这些轴，装配层补
+ * `desktop.mod.axis-unrouted` 诊断在设置页显式告知，绝不静默吞掉。
+ */
+const DesktopAgentModUnroutedAxes: ReadonlySet<AgentModContributionAxisName> = new Set([
+  'toolCategories',
+  'skills',
+  'subAgentTypes',
+  'executionModes',
+  'spaces',
+  'turnContextSources',
+])
+
+/** Agent 轴 pack 的 provides 令牌（与 `AgentCapability` 同值）。 */
+const DesktopAgentModPackProvidesId = 'velaros.agent'
+
+interface DesktopAgentModHostVersions {
+  /** 对 `engines.velaros`：Kernel module API 兼容轴。 */
+  velarosVersion: string
+  /** 对 `engines.agent`：Agent capability API 兼容轴。 */
+  agentApiVersion: string
+  /** 对 `engines.shell.desktop`：产品壳兼容第二轴。 */
+  shellVersion: string
+}
+
+function createDesktopAgentModHostProfile(
+  versions: DesktopAgentModHostVersions
+): AgentModHostProfile {
+  return {
+    hostId: 'desktop',
+    velarosVersion: versions.velarosVersion,
+    agentApiVersion: versions.agentApiVersion,
+    shellId: 'desktop',
+    shellVersion: versions.shellVersion,
+    supportedAxes: DesktopAgentModSupportedAxes,
+    // fail-closed：市场签名与本地开发信任级随各自里程碑开闸，v1 只放行随包官方 mod。
+    allowedTrustLevels: ['bundled-official'],
+  }
+}
+
+/**
+ * 投影落点：装配层把 Desktop 既有注册面包成回调交进来。
+ *
+ * 只列 v1 真接得住的两轴（工具注册表 / 提示词段注册表）；其余轴见
+ * {@link DesktopAgentModUnroutedAxes}，接住之前只报诊断不假装落地。
+ */
+interface DesktopAgentModSinks {
+  tools?(tools: Readonly<Record<string, VelaTool<any>>>): void
+  promptSegments?(segments: readonly PromptSegmentDefinition[]): void
+}
+
+interface DesktopAgentModPackSummary {
+  modId: string
+  version: string
+  displayName: string
+  /** pack 目录或 bundled 标识。 */
+  origin: string
+  source: 'bundled' | 'pack'
+  trust: string
+  status: AgentModActivationStatus | 'rejected'
+  /** 已落地的贡献轴。 */
+  activeAxes: readonly AgentModContributionAxisName[]
+  /** 宿主无落点、被裁剪掉的轴（partial 的原因）。 */
+  absentAxes: readonly AgentModContributionAxisName[]
+  /** 声明了、但 Desktop v1 还没接到 live 消费面的轴。 */
+  unroutedAxes: readonly AgentModContributionAxisName[]
+  contributionCount: number
+  /** 拒载原因（可读诊断正文）。 */
+  reasons: readonly string[]
+}
+
+interface DesktopAgentModOverview {
+  generation: number
+  /** Kernel 可达且已完成一次装载。 */
+  assembled: boolean
+  /** 装载被跳过的原因（Kernel 不可用等）；为空表示装载正常。 */
+  degradedReason: Nullable<string>
+  mods: readonly DesktopAgentModPackSummary[]
+  diagnostics: readonly AgentModDiagnostic[]
+}
+
+interface DesktopAgentModProjection {
+  tools: Readonly<Record<string, VelaTool<any>>>
+  toolCategories: Readonly<Record<string, ToolCategoryDefinition>>
+  promptSegments: readonly PromptSegmentDefinition[]
+  skills: readonly AgentSkillDefinition[]
+  subAgentTypes: readonly SubAgentTypeDescriptor[]
+  executionModes: readonly ExecutionModeDescriptor[]
+  spaces: readonly AgentModSpaceContribution[]
+  turnContextSources: readonly AgentModTurnContextSourceContribution[]
+}
+
+/** 按 mod 归属把快照劈成「内置」与「pack」两半（内置贡献 Desktop 已直连，不重复落地）。 */
+function partitionSnapshotByOwner(
+  snapshot: AgentModRegistrySnapshot,
+  keep: (modId: string) => boolean
+): AgentModRegistrySnapshot {
+  return {
+    generation: snapshot.generation,
+    tools: snapshot.tools.filter((record) => keep(record.modId)),
+    toolCategories: snapshot.toolCategories.filter((record) => keep(record.modId)),
+    promptSegments: snapshot.promptSegments.filter((record) => keep(record.modId)),
+    skills: snapshot.skills.filter((record) => keep(record.modId)),
+    spaces: snapshot.spaces.filter((record) => keep(record.modId)),
+    subAgentTypes: snapshot.subAgentTypes.filter((record) => keep(record.modId)),
+    turnContextSources: snapshot.turnContextSources.filter((record) => keep(record.modId)),
+    executionModes: snapshot.executionModes.filter((record) => keep(record.modId)),
+    hooks: snapshot.hooks.filter((record) => keep(record.modId)),
+  }
+}
+
+function projectAgentModSnapshot(snapshot: AgentModRegistrySnapshot): DesktopAgentModProjection {
+  return {
+    tools: projectAgentModTools(snapshot),
+    toolCategories: projectAgentModToolCategories(snapshot),
+    promptSegments: projectAgentModPromptSegments(snapshot),
+    skills: projectAgentModSkills(snapshot),
+    subAgentTypes: projectAgentModSubAgentTypes(snapshot),
+    executionModes: projectAgentModExecutionModes(snapshot),
+    spaces: projectAgentModSpaces(snapshot),
+    turnContextSources: projectAgentModTurnContextSources(snapshot),
+  }
+}
+
+/** 该 mod 声明了哪些「Desktop v1 还接不住」的轴。 */
+function listUnroutedAxes(
+  axes: readonly AgentModContributionAxisName[]
+): readonly AgentModContributionAxisName[] {
+  return axes.filter((axis) => DesktopAgentModUnroutedAxes.has(axis))
+}
+
+/**
+ * Desktop 的 Agent mod 运行时。
+ *
+ * Loader 在构造期就位（`seams` / `registry` 立即可注入装配链），`assemble()` 才做 IO：
+ * 装配顺序因此与 Kernel 启动解耦——先接好线，Kernel 起来后再把 pack 装进同一个 Loader。
+ */
+class DesktopAgentModRuntime {
+  public readonly loader: AgentModLoader
+
+  private readonly host: AgentModHostProfile
+  private readonly reader: AgentModPackReader
+  private readonly hostDiagnostics: AgentModDiagnostic[] = []
+  private sinks: DesktopAgentModSinks = {}
+  private assembled = false
+  private degradedReason: Nullable<string> = null
+
+  public constructor(options: {
+    versions: DesktopAgentModHostVersions
+    /** pack 目录读取端口（IO 全注入；缺省实现住 storage 层）。 */
+    reader: AgentModPackReader
+    onDiagnostic?: (diagnostic: AgentModDiagnostic) => void
+  }) {
+    this.host = createDesktopAgentModHostProfile(options.versions)
+    this.reader = options.reader
+    this.loader = new AgentModLoader({
+      host: this.host,
+      ...(options.onDiagnostic ? { onDiagnostic: options.onDiagnostic } : {}),
+    })
+  }
+
+  /**
+   * 绑定投影落点。
+   *
+   * 与构造分离是因为落点（工具注册表 / 提示词段注册表）要等执行 runtime 装配完才存在，
+   * 而 Loader 的 seam 派发器必须在装配**之前**就位。
+   */
+  public bindSinks(sinks: DesktopAgentModSinks): void {
+    this.sinks = sinks
+  }
+
+  /** 拦截 seam 派发器：构造期即可注入 ContextBuilder / ExecutionService。 */
+  public get seams(): AgentModSeamDispatcher {
+    return this.loader.seams
+  }
+
+  /**
+   * 装载一批 Kernel pack（内置 mod 恒加载）。
+   *
+   * `packs` 缺省或为空即只装 builtin：Kernel 不可达时 Desktop 行为与旧直连逐项一致。
+   */
+  public async assemble(input: { packs?: readonly AgentModPackDescriptorLike[] } = {}): Promise<
+    DesktopAgentModOverview
+  > {
+    const packs = (input.packs ?? []).filter((pack) =>
+      pack.provides.includes(DesktopAgentModPackProvidesId)
+    )
+    await assembleAgentMods({
+      host: this.host,
+      loader: this.loader,
+      ...(packs.length > 0 ? { packs, reader: this.reader } : {}),
+    })
+    this.assembled = true
+    this.applyProjection()
+    return this.getOverview()
+  }
+
+  /** Kernel 不可达时的降级留痕：只装 builtin，装配链照常起。 */
+  public async assembleWithoutKernel(reason: string): Promise<DesktopAgentModOverview> {
+    this.degradedReason = reason
+    return this.assemble()
+  }
+
+  /** 停用一个 mod：贡献摘除，持久化数据按孤儿保全语义保留。 */
+  public deactivate(modId: string): boolean {
+    const removed = this.loader.deactivate(modId)
+    if (removed) this.applyProjection()
+    return removed
+  }
+
+  public getOverview(): DesktopAgentModOverview {
+    const report = this.loader.getReport()
+    const rejectedReasons = new Map<string, string[]>()
+    for (const rejection of report.rejected) {
+      const key = rejection.modId ?? rejection.origin
+      const reasons = rejection.diagnostics.map((diagnostic) => diagnostic.message)
+      rejectedReasons.set(key, [...(rejectedReasons.get(key) ?? []), ...reasons])
+    }
+
+    const mods: DesktopAgentModPackSummary[] = report.activated.map((state) => ({
+      modId: state.modId,
+      version: state.version,
+      displayName: state.modId,
+      origin: state.origin,
+      source: state.source,
+      trust: state.trust,
+      status: state.status,
+      activeAxes: state.activeAxes,
+      absentAxes: state.absentAxes,
+      unroutedAxes:
+        state.modId === BuiltinAgentModId ? [] : listUnroutedAxes(state.activeAxes),
+      contributionCount: state.contributionCount,
+      reasons: [],
+    }))
+    for (const rejection of report.rejected) {
+      mods.push({
+        modId: rejection.modId ?? rejection.origin,
+        version: '',
+        displayName: rejection.modId ?? rejection.origin,
+        origin: rejection.origin,
+        source: 'pack',
+        trust: '',
+        status: 'rejected',
+        activeAxes: [],
+        absentAxes: [],
+        unroutedAxes: [],
+        contributionCount: 0,
+        reasons: rejection.diagnostics.map((diagnostic) => diagnostic.message),
+      })
+    }
+
+    return {
+      generation: report.generation,
+      assembled: this.assembled,
+      degradedReason: this.degradedReason,
+      mods,
+      diagnostics: [...report.diagnostics, ...this.hostDiagnostics],
+    }
+  }
+
+  /** 内置贡献 Desktop 已直连消费；只有 pack 贡献经 sink 落地（等价性由构造级探针把守）。 */
+  public projectPackContributions(): DesktopAgentModProjection {
+    return projectAgentModSnapshot(
+      partitionSnapshotByOwner(this.loader.snapshot(), (modId) => modId !== BuiltinAgentModId)
+    )
+  }
+
+  /** 内置 mod 那一半投影：与旧直连逐项等价，探针据此断言载荷对象同一性。 */
+  public projectBuiltinContributions(): DesktopAgentModProjection {
+    return projectAgentModSnapshot(
+      partitionSnapshotByOwner(this.loader.snapshot(), (modId) => modId === BuiltinAgentModId)
+    )
+  }
+
+  private applyProjection(): void {
+    const projection = this.projectPackContributions()
+    this.recordUnroutedAxes()
+    // 逐轴隔离：一个轴的落地失败（如工具名撞上 Desktop 原生工具）只废掉该轴并留诊断，
+    // 不牵连其余轴，也不把整次装载拖成失败。
+    this.applyAxis('tools', () => this.sinks.tools?.(projection.tools))
+    this.applyAxis('promptSegments', () => this.sinks.promptSegments?.(projection.promptSegments))
+  }
+
+  private applyAxis(axis: AgentModContributionAxisName, apply: () => void): void {
+    try {
+      apply()
+    } catch (error) {
+      this.hostDiagnostics.push({
+        code: 'desktop.mod.axis-landing-failed',
+        message: `${axis} 轴投影落地失败，该轴本次不生效：${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        path: `contributes.${axis}`,
+      })
+    }
+  }
+
+  /** 外部 pack 贡献了 Desktop 还接不住的轴：留可读诊断，绝不静默吞掉。 */
+  private recordUnroutedAxes(): void {
+    this.hostDiagnostics.length = 0
+    for (const state of this.loader.getReport().activated) {
+      if (state.modId === BuiltinAgentModId) continue
+      for (const axis of listUnroutedAxes(state.activeAxes)) {
+        this.hostDiagnostics.push({
+          code: 'desktop.mod.axis-unrouted',
+          message: `mod「${state.modId}」的 ${axis} 轴已装载，但 Desktop 目前没有把该轴接到消费面，本次不生效。`,
+          path: `contributes.${axis}`,
+          modId: state.modId,
+          origin: state.origin,
+        })
+      }
+    }
+  }
+}
+
+export {
+  createDesktopAgentModHostProfile,
+  DesktopAgentModPackProvidesId,
+  DesktopAgentModRuntime,
+  DesktopAgentModSupportedAxes,
+  DesktopAgentModUnroutedAxes,
+}
+export type {
+  DesktopAgentModHostVersions,
+  DesktopAgentModOverview,
+  DesktopAgentModPackSummary,
+  DesktopAgentModProjection,
+  DesktopAgentModSinks,
+}

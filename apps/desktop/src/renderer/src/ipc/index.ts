@@ -356,6 +356,10 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.RealtimeAudio_CreateWebRtcCall, request),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
+    listMods: () => invokeIpc(IpcChannel.System_ListMods),
+    setModEnabled: (request) => invokeIpc(IpcChannel.System_SetModEnabled, request),
+    installModFromDirectory: (request?) =>
+      invokeIpc(IpcChannel.System_InstallModFromDirectory, request ?? {}),
     installAppResourcePlugin: (request) =>
       invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),
     setAppResourcePluginEnabled: (request) =>

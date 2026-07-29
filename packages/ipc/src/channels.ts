@@ -222,6 +222,9 @@ export enum IpcChannel {
 
   // System
   System_GetOverview = 'system:get-overview',
+  System_ListMods = 'system:list-mods',
+  System_SetModEnabled = 'system:set-mod-enabled',
+  System_InstallModFromDirectory = 'system:install-mod-from-directory',
   System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
   System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
   System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',

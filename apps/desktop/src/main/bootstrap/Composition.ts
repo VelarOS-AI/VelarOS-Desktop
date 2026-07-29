@@ -1,11 +1,28 @@
+import {
+  renderTurnContextBlock,
+  TurnContextMidRunNoteLead,
+} from '@velaros-ai/core/utils/TurnContextFormat'
 import type { ModelRuntimeComposition } from '@velaros-ai/model-runtime/node'
+import { app } from 'electron'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import type { VelarOSDeploymentConfiguration } from '../EnvSchema'
 import { readVelarOSDeploymentConfiguration } from '../EnvSchema'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
-import { DesktopKernelRuntime } from '../kernel/Runtime'
+import {
+  createDesktopAgentExecutionScope,
+  DesktopAgentCapabilityRuntime,
+} from '../kernel/AgentCapabilityRuntime'
+import { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
+import {
+  createAgentHostBridgeHandler,
+  createBrowserHostBridgeHandler,
+  createModelHostBridgeHandler,
+  DesktopHostBridgeServer,
+} from '../kernel/HostBridge'
+import { DesktopModService } from '../kernel/ModService'
+import { DesktopAgentCapabilityApiVersion, DesktopKernelRuntime } from '../kernel/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
@@ -13,10 +30,12 @@ import { ModelService } from '../model/Service'
 import { buildPetSoulContext } from '../pet/PetSoulContext'
 import { RealtimeAudioService } from '../realtimeAudio/Service'
 import { httpClient } from '../storage/core/HttpClient'
+import { createDesktopAgentModPackReader } from '../storage/kernel/AgentModPackStore'
 import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
 import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
+import { ModToolProvider } from '../tools/ModToolProvider'
 import { ToolService } from '../tools/Service'
 import { ProjectMemoryLifecycle } from '../workspace/project/ProjectMemoryLifecycle'
 import { ProjectSurfaceService } from '../workspace/project/Service'
@@ -140,6 +159,21 @@ class MainComposition {
       workspaceRuntime,
     })
 
+    // Phase 6.5：Agent 领域 mod 装载器。
+    //
+    // 构造在执行 runtime **之前**：Loader 的拦截 seam 派发器必须先就位才能注入
+    // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 Kernel 起来后
+    // 由 MainServices.warmup 调 `modService.assembleAgentAxis()` 触发。
+    const kernelRuntime = new DesktopKernelRuntime()
+    const agentModRuntime = new DesktopAgentModRuntime({
+      versions: {
+        velarosVersion: kernelRuntime.version,
+        agentApiVersion: DesktopAgentCapabilityApiVersion,
+        shellVersion: app.getVersion(),
+      },
+      reader: createDesktopAgentModPackReader(),
+    })
+
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
@@ -156,9 +190,38 @@ class MainComposition {
       turnContextAppendHub,
       this.modelRuntime,
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
-      systemNotificationService
+      systemNotificationService,
+      agentModRuntime.seams
     )
-    const kernelRuntime = new DesktopKernelRuntime()
+    // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
+    // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
+    const modToolProvider = new ModToolProvider()
+    const registeredModSegmentIds = new Set<string>()
+    agentModRuntime.bindSinks({
+      tools: (tools) => {
+        modToolProvider.setTools(tools)
+        toolRegistry.registerProvider(modToolProvider)
+      },
+      promptSegments: (segments) => {
+        const nextIds = new Set(segments.map((segment) => segment.id))
+        for (const id of registeredModSegmentIds) {
+          if (!nextIds.has(id)) executionRuntime.promptRegistry.suppress(id, 'mod deactivated')
+        }
+        for (const id of nextIds) executionRuntime.promptRegistry.restore(id)
+        executionRuntime.promptRegistry.registerMany([...segments])
+        registeredModSegmentIds.clear()
+        for (const id of nextIds) registeredModSegmentIds.add(id)
+      },
+    })
+    const hostBridgeServer = new DesktopHostBridgeServer()
+    hostBridgeServer.register(
+      'velaros.model',
+      createModelHostBridgeHandler(this.modelRuntime.modelAdapterRegistry),
+    )
+    hostBridgeServer.register(
+      'velaros.browser',
+      createBrowserHostBridgeHandler(executionRuntime.browserRuntime),
+    )
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
     const { externalAgentBridgeService } = assembleExternalAgent({
@@ -189,7 +252,7 @@ class MainComposition {
     })
 
     // Phase 10：聊天门面（环境回合上下文聚合 + 执行协调器 + ChatService）。
-    const { chatService } = assembleChat({
+    const { chatService, turnContextFanIn } = assembleChat({
       executionRuntime,
       configService,
       workspaceRuntime,
@@ -202,8 +265,59 @@ class MainComposition {
       contextRetrievalService,
       sessionSearchService,
       turnContextAppendHub,
+      kernelRuntime,
     })
 
+    hostBridgeServer.register(
+      'velaros.agent',
+      createAgentHostBridgeHandler(
+        new DesktopAgentCapabilityRuntime(
+          executionRuntime.soloExecutionService,
+          createDesktopAgentExecutionScope(workspaceRuntime),
+          {
+            buildConsumeTurnContextNote: (sessionId, space) => () => {
+                const snapshot = turnContextFanIn.peek(sessionId, space, {
+                  includeModelOnly: true,
+                })
+                if (snapshot.deltas.length === 0 && snapshot.overflowNotes.length === 0) return null
+                const block = renderTurnContextBlock({
+                  anchors: [],
+                  overflowNotes: snapshot.overflowNotes,
+                  deltas: snapshot.deltas,
+                })
+                if (!block) return null
+                turnContextFanIn.commit(sessionId, snapshot.observedThrough)
+                return `${TurnContextMidRunNoteLead}\n${block}`
+              },
+            bindBackgroundJobs: (sessionId) => {
+              const jobs = executionRuntime.backgroundJobManager
+              return {
+                awaitPendingBackgroundJobs: async () => {
+                  const snapshots = await jobs.waitForSession(sessionId, {})
+                  return snapshots.length > 0
+                },
+                readBackgroundJobOutput: async (input) => {
+                  const record = input as { jobId: string; mode: 'incremental' | 'snapshot' }
+                  const reader =
+                    record.mode === 'snapshot'
+                      ? jobs.snapshotOutputForSession.bind(jobs)
+                      : jobs.readOutputForSession.bind(jobs)
+                  return reader(sessionId, record.jobId)
+                },
+                waitBackgroundJobs: async (input) =>
+                  jobs.waitForSession(sessionId, input as never),
+                cancelBackgroundJob: async (input) => {
+                  const record = input as { jobId: string }
+                  const job = jobs.cancelForSession(sessionId, record.jobId)
+                  if (!job) return null
+                  return jobs.snapshotOutputForSession(sessionId, job.id)
+                },
+              }
+            },
+          },
+        ),
+      ),
+    )
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
       velarHookRuntime,
@@ -230,6 +344,9 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       kernelRuntime,
+      hostBridgeServer,
+      agentModRuntime,
+      modService: new DesktopModService(kernelRuntime, agentModRuntime),
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,
@@ -286,8 +403,8 @@ class MainComposition {
       appResourcePluginInstaller: account.appResourcePluginInstaller,
       appResourcePluginService: account.appResourcePluginService,
       whisperTranscriptionService: new WhisperTranscriptionService(),
-      // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
-      // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
+      // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘；
+      // Agent 聊天走 chatService -> ChatExecutionCoordinator -> Kernel session.call。
       executionService: executionRuntime.executionService,
       executionRuntime: {
         browserRuntime: executionRuntime.browserRuntime,

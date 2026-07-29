@@ -237,6 +237,13 @@ import type {
   VelarHookSnapshot,
 } from './desktopContracts'
 import type {
+  SystemInstallModFromDirectoryRequest,
+  SystemInstallModResult,
+  SystemModOverview,
+  SystemSetModEnabledRequest,
+  SystemSetModEnabledResult,
+} from './desktopSystemContracts'
+import type {
   ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
   ExternalAgentBridgeSessionRequest,
@@ -563,6 +570,11 @@ export interface RendererIpcMethodTable {
   // System
   getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
+  listMods: () => Promise<Result<SystemModOverview>>
+  setModEnabled: (request: SystemSetModEnabledRequest) => Promise<Result<SystemSetModEnabledResult>>
+  installModFromDirectory: (
+    request?: SystemInstallModFromDirectoryRequest
+  ) => Promise<Result<SystemInstallModResult>>
   listSkills: (request?: SkillListRequest) => Promise<Result<SkillSummary[]>>
   readSkill: (request: SkillIdRequest) => Promise<Result<string>>
   deleteSkill: (request: SkillIdRequest) => Promise<Result<SkillSummary[]>>
@@ -1022,6 +1034,9 @@ export interface RendererIpcApi {
     | 'createRealtimeAudioWebRtcCall'
     | 'getToolOverview'
     | 'listAppResourcePlugins'
+    | 'listMods'
+    | 'setModEnabled'
+    | 'installModFromDirectory'
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'

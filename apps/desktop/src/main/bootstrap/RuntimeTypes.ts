@@ -1,6 +1,7 @@
 import type {
   KernelBackgroundJobManager,
   PrimaryAgentProfile,
+  PromptRegistry,
   RunContext,
   SkillFileStore,
   SkillMarketClient,
@@ -29,6 +30,9 @@ import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
 import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
+import type { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
+import type { DesktopHostBridgeServer } from '../kernel/HostBridge'
+import type { DesktopModService } from '../kernel/ModService'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ModelService } from '../model/Service'
@@ -58,7 +62,14 @@ interface ServiceBundle {
   kernelRuntime: {
     start(): Promise<unknown>
     dispose(): Promise<void>
+    setHostBridgeEndpoint?(path: string): void
   }
+  /** 产品侧 HostBridge：把本机能力暴露给 Kernel sidecar pack。 */
+  hostBridgeServer: DesktopHostBridgeServer
+  /** mod 门面：Kernel pack 管理 + Agent 轴装载报告。 */
+  modService: DesktopModService
+  /** Agent 领域 mod 装载器（两级注册机第二级的宿主侧）。 */
+  agentModRuntime: DesktopAgentModRuntime
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountService
   /** Desktop 新版本检查、后台下载与退出安装状态机。 */
@@ -148,6 +159,8 @@ interface KnowledgeRuntime {
 interface ExecutionRuntime {
   executionService: ExecutionService
   soloExecutionService: SoloExecutionService
+  /** 提示词段注册表（ContextBuilder 的那一份）；mod 装载后往里追加声明段。 */
+  promptRegistry: PromptRegistry
   subAgentDispatcher: SubAgentDispatcher
   writeLeaseCoordinator: WriteLeaseCoordinator
   contextHelper: ToolContextBuilder

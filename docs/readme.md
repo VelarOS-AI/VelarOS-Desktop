@@ -30,6 +30,7 @@
 | [kernel-observability.md](./kernel-observability.md)                               | 执行 span 账本：可观测性收敛（旁账本/六裁决/阶段） |
 | [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：孵化簇布局、拆仓触发条件、并行工作流 |
 | [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（成交稿 v4）                 |
+| [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)                       | Desktop 侧 Agent mod 接线：宿主自述/投影落点/降级  |
 | [debt-census-2026-07.md](./debt-census-2026-07.md)                                 | 存量债务地图与数字看板（卫生波每批更新，只准降）   |
 | [package-extraction-map.md](./package-extraction-map.md)                           | 包抽取地图：抽取即清扫的包清单/批次/intake 标准    |
 | [architecture-map.md](./architecture-map.md)                                       | 启动、聊天执行、Agent、工具、Workspace 的主路径    |

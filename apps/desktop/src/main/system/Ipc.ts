@@ -21,6 +21,7 @@ import { getCliConnectorService } from '../agent/connectors/cli'
 import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { DesktopModService } from '../kernel/ModService'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
@@ -49,7 +50,8 @@ class SystemIpc extends IpcEndpoint {
     private readonly appResourcePluginService: AppResourcePluginService,
     private readonly appResourcePluginInstaller: AppResourcePluginInstaller,
     private readonly configService: ConfigService,
-    private readonly whisperTranscriptionService: WhisperTranscriptionService
+    private readonly whisperTranscriptionService: WhisperTranscriptionService,
+    private readonly modService: DesktopModService
   ) {
     super()
   }
@@ -58,6 +60,7 @@ class SystemIpc extends IpcEndpoint {
 
   protected registerHandlers(): void {
     this.registerAppResourcePluginIpc()
+    this.registerModIpc()
     this.registerCliConnectorIpc()
     this.registerBackgroundTaskPushEvents()
     this.registerOverviewIpc()
@@ -103,6 +106,34 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_AppResourcePluginsChanged,
       catalog ?? this.appResourcePluginService.listCatalog()
     )
+  }
+
+  /**
+   * mod 注册表链路（设置页开发者视图）。
+   *
+   * 列表把两级注册机合成一份视图：Kernel ModStore 的 pack 清单 × Agent 领域轴装载结果。
+   * Kernel 不可达时不报错，返回带 degradedReason 的降级视图，页面照常渲染随包 mod。
+   */
+  private registerModIpc(): void {
+    const log = Log.tag('SystemIpc')
+    this.handleResult(IpcChannel.System_ListMods, () => this.modService.getOverview())
+    this.handleResult(IpcChannel.System_SetModEnabled, (_event, request) => {
+      if (!isString(request?.id) || isBlank(request.id)) {
+        throw new AppError('VALIDATION', 'Mod id is required')
+      }
+      return this.modService.setEnabled(request.id, isTrue(request.enabled))
+    })
+    this.handleResult(IpcChannel.System_InstallModFromDirectory, async (_event, request) => {
+      const directory =
+        isString(request?.directory) && !isBlank(request.directory)
+          ? request.directory
+          : await pickDirectory(log)
+      if (!directory) {
+        throw new AppError('VALIDATION', 'Mod install directory selection cancelled')
+      }
+      const result = await this.modService.installFromDirectory(directory)
+      return { packId: result.pack.id, reloadRequired: result.reloadRequired }
+    })
   }
 
   /**

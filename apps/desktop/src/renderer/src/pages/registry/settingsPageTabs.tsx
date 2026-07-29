@@ -8,6 +8,7 @@ import {
   CustomAgentSettingsPanel,
   MemorySettingsSection,
   ModelSettingsSection,
+  ModsSettingsSection,
   PermissionsSettingsSection,
   SkillSettingsPanel,
   SystemSettingsSection,
@@ -64,6 +65,7 @@ const SettingsTabRenderers = {
       <ToolSettingsPanel />
     </SettingsSection>
   ),
+  mods: () => <ModsSettingsSection />,
 } satisfies Record<SettingsTab, (context: SettingsTabRenderContext) => ReactElement>
 
 export const SettingsTabDefinitions = SettingsTabRouteDefinitions.map((definition) => ({

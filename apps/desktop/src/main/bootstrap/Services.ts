@@ -87,10 +87,13 @@ class MainServices {
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
-    // Desktop owns the authenticated local Kernel daemon. Start it before
-    // account-bound services so independent products can discover one runtime
-    // without constructing a fallback Kernel.
+    // Start HostBridge before Kernel so sidecar packs can bind product runtimes.
+    const bridgePath = await this.services.hostBridgeServer.start()
+    this.services.kernelRuntime.setHostBridgeEndpoint?.(bridgePath)
     await this.services.kernelRuntime.start()
+    // 两级注册机第二级：Kernel 报的 pack 清单 → Agent 领域 Loader。
+    // Kernel 不可达或零 pack 时只装随包内置轴 mod，装配链照常起，绝不 brick 启动。
+    await this.assembleAgentMods()
     // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
     await this.services.cloudAccountService.ensureSecureStorageAccess()
     // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
@@ -107,6 +110,26 @@ class MainServices {
       this.services.knowledgeService.warmup(),
       this.services.memoryService.warmup(),
     ])
+  }
+
+  /** 装载 Agent 领域 mod；任何失败都降级为「只装内置轴」，不阻断启动。 */
+  private async assembleAgentMods(): Promise<void> {
+    try {
+      const overview = await this.services.modService.assembleAgentAxis()
+      this.log.info('Agent mods assembled', {
+        generation: overview.generation,
+        activated: overview.mods.filter((mod) => mod.status !== 'rejected').length,
+        rejected: overview.mods.filter((mod) => mod.status === 'rejected').length,
+        degradedReason: overview.degradedReason,
+      })
+    } catch (error) {
+      this.log.warn('Agent mod assembly failed; falling back to bundled axes only', error)
+      await this.services.agentModRuntime
+        .assembleWithoutKernel(error instanceof Error ? error.message : String(error))
+        .catch((fallbackError) => {
+          this.log.warn('Bundled agent mod assembly failed', fallbackError)
+        })
+    }
   }
 
   /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */
@@ -134,6 +157,7 @@ class MainServices {
     await this.services.toolService.disposeAsync()
     await disposeCodeIntelligenceRuntime()
     await this.services.kernelRuntime.dispose()
+    await this.services.hostBridgeServer.dispose().catch(() => undefined)
     this.dispose()
   }
 
@@ -146,6 +170,10 @@ class MainServices {
     this.services.externalAgentBridgeService.dispose()
     void this.services.kernelRuntime.dispose().catch((error) => {
       this.log.warn('Failed to dispose Kernel runtime', error)
+    })
+    // HostBridge 与 Kernel 同生命周期：同步释放路径也必须挂断，别把 socket 留给下次启动。
+    void this.services.hostBridgeServer.dispose().catch((error) => {
+      this.log.warn('Failed to dispose HostBridge server', error)
     })
     this.services.executionRuntime.dispose()
     this.services.knowledgeService.close()

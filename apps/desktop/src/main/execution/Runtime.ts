@@ -1,10 +1,12 @@
 import {
   AgentHistoryHelper,
+  type AgentModSeamDispatcher,
   AgentRunner,
   AgentSkillRepository,
   type ChatContextRetrievalService,
   type ContextAttentionSessionRegistry,
   ContextBuilder,
+  createBuiltInPromptRegistry,
   type ExecutionEventBus,
   ExecutionService,
   FileSkillProvider,
@@ -26,6 +28,7 @@ import {
 } from '@velaros-ai/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros-ai/browser-runtime'
 import { ComputerSidecarManager } from '@velaros-ai/computer-runtime'
+import { toNullable } from '@velaros-ai/core'
 import type { ExecutionRecord } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
@@ -168,10 +171,18 @@ function createExecutionRuntime(
   contextAttentionSessions: ContextAttentionSessionRegistry,
   turnContextAppendHub: TurnContextAppendHub,
   modelRuntime: ModelRuntimeComposition,
-  systemNotificationService?: Pick<SystemNotificationService, 'send'>
+  systemNotificationService?: Pick<SystemNotificationService, 'send'>,
+  /**
+   * Agent mod 拦截 seam 派发器（机制②）。
+   *
+   * 缺省不注入时全链 no-op，上下文组装与会话生命周期逐字节不变。
+   */
+  agentModSeams?: AgentModSeamDispatcher
 ): ExecutionRuntime {
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
-  const contextBuilder = new ContextBuilder()
+  // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
+  const promptRegistry = createBuiltInPromptRegistry()
+  const contextBuilder = new ContextBuilder(promptRegistry, undefined, toNullable(agentModSeams))
   const skillRoleIds = ['primary-agent', 'chat', 'operator', 'architect', 'browser', 'coder']
   const skillRepository = new AgentSkillRepository([
     new FileSkillProvider(skillFileStore, skillRoleIds),
@@ -478,6 +489,8 @@ function createExecutionRuntime(
       notifyTerminalExecution: (execution) => {
         notifyExecutionFinished(systemNotificationService, execution)
       },
+      // session:start / session:end 拦截 seam；未注入时 ExecutionService 走原路径。
+      ...(agentModSeams ? { seams: agentModSeams } : {}),
     }
   )
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
@@ -485,6 +498,7 @@ function createExecutionRuntime(
   return {
     executionService,
     soloExecutionService,
+    promptRegistry,
     subAgentDispatcher,
     writeLeaseCoordinator,
     contextHelper,

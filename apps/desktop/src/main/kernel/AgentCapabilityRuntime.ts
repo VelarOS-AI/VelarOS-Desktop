@@ -68,7 +68,9 @@ interface DesktopAgentExecuteInput {
   source: DesktopAgentExecutionSource
   sourceScopeMetadata?: Record<string, unknown>
   messages: ModelMessage[]
-  config: Pick<AgentExecutionConfig, 'modelSelection'>
+  config: AgentExecutionConfig & {
+    surfaceProfile?: unknown
+  }
 }
 
 const DesktopAgentModelSelectionSchema = z
@@ -77,12 +79,34 @@ const DesktopAgentModelSelectionSchema = z
     model: z.string().trim().min(1).max(512),
     apiKey: z.string().max(16_384).optional(),
     baseURL: z.string().max(4_096).optional(),
+    reasoningLevel: z.string().optional(),
+    thinkingDepth: z.string().optional(),
   })
   .strict()
 
 const DesktopAgentConfigSchema = z
   .object({
     modelSelection: DesktopAgentModelSelectionSchema,
+    locale: z.string().optional(),
+    sessionId: z.string().trim().min(1).max(512).optional(),
+    windowId: z.number().int().optional(),
+    promptFeatures: z.array(z.string()).optional(),
+    executionIsolationEnabled: z.boolean().optional(),
+    goalMode: z.boolean().optional(),
+    scope: z.string().optional(),
+    reasoningLevel: z.string().optional(),
+    thinkingDepth: z.string().optional(),
+    selectedSkillIds: z.array(z.string()).optional(),
+    skillArguments: z.string().optional(),
+    toolSurfaceProfile: z.string().optional(),
+    runProfile: z.string().optional(),
+    permissionConfirmationMode: z.string().optional(),
+    unattended: z.boolean().optional(),
+    agentSurfaceId: z.string().optional(),
+    developerContext: z.unknown().optional(),
+    sessionLineage: z.unknown().optional(),
+    surfaceProfile: z.unknown().optional(),
+    grantedPermissions: z.array(z.string()).optional(),
   })
   .strict()
 
@@ -92,6 +116,9 @@ const DesktopAgentExecutionScopeSchema = z
     surface: z
       .enum([WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser, WorkspaceSpaceKind.System])
       .optional(),
+    capabilityScope: z
+      .enum([WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser, WorkspaceSpaceKind.System])
+      .optional(),
   })
   .passthrough()
 
@@ -99,6 +126,19 @@ const DesktopAgentConfigObjectSchema = z.custom<Record<string, unknown>>(
   (input) => typeof input === 'object' && input !== null && !Array.isArray(input),
   { message: 'Desktop Agent config is invalid' }
 )
+
+export interface DesktopAgentCapabilityHooks {
+  buildConsumeTurnContextNote?(
+    sessionId: string,
+    space: WorkspaceSpaceKind,
+  ): (() => string | null) | undefined
+  bindBackgroundJobs?(sessionId: string): {
+    awaitPendingBackgroundJobs?: () => Promise<boolean>
+    readBackgroundJobOutput?: (input: unknown) => Promise<unknown>
+    waitBackgroundJobs?: (input: unknown) => Promise<unknown>
+    cancelBackgroundJob?: (input: unknown) => Promise<unknown>
+  }
+}
 
 function requireBoundedIdentifier(value: unknown, label: string, maxLength = 512): string {
   if (
@@ -119,15 +159,14 @@ function parseAgentMessages(value: unknown): ModelMessage[] {
   return value as ModelMessage[]
 }
 
-function parseAgentConfig(value: unknown): Pick<AgentExecutionConfig, 'modelSelection'> {
+function parseAgentConfig(value: unknown): DesktopAgentExecuteInput['config'] {
   const configObject = DesktopAgentConfigObjectSchema.safeParse(value)
   if (!configObject.success) {
     throw new AppError('VALIDATION', 'Desktop Agent execution input is invalid')
   }
   if (
     'abortController' in configObject.data ||
-    'execution' in configObject.data ||
-    'sessionId' in configObject.data
+    'execution' in configObject.data
   ) {
     throw new AppError('PERMISSION', 'Desktop Agent execution input cannot inject runtime state')
   }
@@ -135,7 +174,7 @@ function parseAgentConfig(value: unknown): Pick<AgentExecutionConfig, 'modelSele
   if (!parsedConfig.success) {
     throw new AppError('VALIDATION', 'Desktop Agent execution input is invalid')
   }
-  return parsedConfig.data
+  return parsedConfig.data as DesktopAgentExecuteInput['config']
 }
 
 function parseSourceScopeMetadata(value: unknown): Record<string, unknown> | undefined {
@@ -251,7 +290,8 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
 
   public constructor(
     private readonly execution: SoloExecutionService,
-    private readonly executionScope?: DesktopAgentExecutionScope
+    private readonly executionScope?: DesktopAgentExecutionScope,
+    private readonly hooks?: DesktopAgentCapabilityHooks,
   ) {}
 
   public async execute(
@@ -285,14 +325,42 @@ class DesktopAgentCapabilityRuntime implements AgentCapabilityRuntime {
       debug: (payload) => publish('debug', payload),
     })
     const scope = DesktopAgentExecutionScopeSchema.parse(input.sourceScopeMetadata ?? {})
+    const space =
+      scope.surface
+      ?? scope.capabilityScope
+      ?? (typeof input.config.scope === 'string'
+        ? (input.config.scope as WorkspaceSpaceKind)
+        : WorkspaceSpaceKind.System)
+    const backgroundHooks = this.hooks?.bindBackgroundJobs?.(input.source.sessionId) ?? {}
+    const consumeTurnContextNote = this.hooks?.buildConsumeTurnContextNote?.(
+      input.source.sessionId,
+      space,
+    )
+    const {
+      surfaceProfile,
+      grantedPermissions: requestedPermissions,
+      permissionConfirmationMode: requestedConfirmation,
+      unattended: requestedUnattended,
+      agentSurfaceId: requestedSurfaceId,
+      ...restConfig
+    } = input.config
     const config: AgentExecutionConfig = {
-      ...input.config,
-      scope: scope.surface ?? WorkspaceSpaceKind.System,
-      agentSurfaceId: 'chat',
-      grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
-      permissionConfirmationMode: 'standard-open',
-      unattended: false,
-    }
+      ...restConfig,
+      ...(surfaceProfile === undefined ? {} : { surfaceProfile: surfaceProfile as never }),
+      scope: space,
+      agentSurfaceId: (requestedSurfaceId as AgentExecutionConfig['agentSurfaceId']) ?? 'chat',
+      grantedPermissions:
+        (requestedPermissions as AgentExecutionConfig['grantedPermissions'])
+        ?? this.permissionPolicy.resolveGrantedPermissions(),
+      permissionConfirmationMode:
+        (requestedConfirmation as AgentExecutionConfig['permissionConfirmationMode'])
+        ?? 'standard-open',
+      unattended: requestedUnattended ?? false,
+      ...(consumeTurnContextNote === undefined
+        ? {}
+        : { consumeTurnContextNote }),
+      ...backgroundHooks,
+    } as AgentExecutionConfig
     const run = () =>
       this.execution.run({
         sourceSessionId: input.source.sessionId,

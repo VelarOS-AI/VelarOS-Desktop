@@ -189,12 +189,15 @@ import type {
   SystemExternalBrowserPageLaunchRequest,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
+  SystemInstallModFromDirectoryRequest,
+  SystemInstallModResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
   SystemLocalSpeechTranscriptionRequest,
   SystemLocalSpeechTranscriptionResult,
+  SystemModOverview,
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
   SystemRelaunchAppRequest,
@@ -203,6 +206,8 @@ import type {
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
+  SystemSetModEnabledRequest,
+  SystemSetModEnabledResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceFilesChangedEvent,
   SystemWorkspaceGitActionRequest,
@@ -863,6 +868,15 @@ export type IpcRequestContracts = {
   >
 
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
+  [IpcChannel.System_ListMods]: IpcRequestContract<void, Result<SystemModOverview>>
+  [IpcChannel.System_SetModEnabled]: IpcRequestContract<
+    SystemSetModEnabledRequest,
+    Result<SystemSetModEnabledResult>
+  >
+  [IpcChannel.System_InstallModFromDirectory]: IpcRequestContract<
+    SystemInstallModFromDirectoryRequest,
+    Result<SystemInstallModResult>
+  >
   [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
     void,
     Result<AppResourcePluginCatalog>

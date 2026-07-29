@@ -46,6 +46,12 @@ export const SettingsTabRouteDefinitions = [
     labelKey: 'settings.tabTools',
     debugOnly: true,
   },
+  {
+    // mod 注册表按蓝图 §3.5 走开发者视图：普通设置页不强加 mod 心智。
+    value: 'mods',
+    labelKey: 'settings.tabMods',
+    debugOnly: true,
+  },
 ] as const satisfies readonly SettingsTabRouteDefinitionBase[]
 
 export type SettingsTab = (typeof SettingsTabRouteDefinitions)[number]['value']
