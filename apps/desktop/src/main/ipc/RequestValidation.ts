@@ -15,6 +15,18 @@ type IpcRequestArgsSchema = z.ZodType<unknown[]>
 
 const UnknownRecordSchema = z.record(z.string(), z.unknown())
 const LooseRecordSchema = z.looseObject({})
+
+/**
+ * mod 设置分片写入：值只认三种原语（对象/数组没有对应的声明式控件，进来即拒）。
+ *
+ * 这是「形态宽容 / 语义零宽容」的写入侧：读取路径对磁盘上的陈旧值极度宽容（原样保真），
+ * 但**新写入的值必须合法**——否则宽容读会把非法值一路带回磁盘，孤儿保全就变成垃圾沉淀。
+ */
+const ModSettingValueSchema = z.union([z.boolean(), z.string(), z.number().finite()])
+const ModSettingsPatchRequestSchema = z.object({
+  modId: z.string().trim().min(1),
+  values: z.record(z.string().min(1), ModSettingValueSchema),
+})
 const RequiredStringSchema = z.string().min(1)
 const OptionalStringSchema = z.string().nullish()
 const OptionalNumberSchema = z.number().finite().nullish()
@@ -474,6 +486,8 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_SaveFolderRegistry]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Chat_SaveFolderRegistrySync]: single(ChatSaveFolderRegistryRequestSchema),
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),
+  [IpcChannel.Config_GetModSettings]: EmptyArgsSchema,
+  [IpcChannel.Config_PatchModSettings]: single(ModSettingsPatchRequestSchema),
   [IpcChannel.RealtimeAudio_GetSettings]: EmptyArgsSchema,
   [IpcChannel.RealtimeAudio_UpdateSettings]: single(RealtimeAudioSettingsUpdateRequestSchema),
   [IpcChannel.RealtimeAudio_CreateClientSecret]: optionalSingle(

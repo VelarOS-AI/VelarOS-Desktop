@@ -1,5 +1,7 @@
 import { Log } from '@velaros-ai/core'
 
+import type { ModSettingsDeclaration } from '@velaros/ipc'
+
 import type {
   DesktopAgentModPackRecord,
   DesktopAgentModPackStore,
@@ -11,6 +13,7 @@ import type {
   DesktopAgentModRuntime,
 } from './AgentModRuntime'
 import { DesktopAgentModPackProvidesId } from './AgentModRuntime'
+import { parseModUiSettings } from './ModUiSettings'
 
 type DesktopModPack = DesktopAgentModPackRecord
 
@@ -20,6 +23,8 @@ type DesktopModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
 interface DesktopModPackView {
   id: string
   kind: DesktopModPack['kind']
+  /** 设置页「来自 <mod>」来源标注取此值；缺省回落 id。 */
+  displayName: string
   version: string
   enabled: boolean
   provides: readonly string[]
@@ -36,6 +41,14 @@ interface DesktopModPackView {
   contributionCount: number
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
+  /**
+   * 该 mod 声明的设置分区（壳解析 `ui.settings` 的结果）。
+   *
+   * **装了才出现**（蓝图 §3.5 修订第 2 条）：只有激活态（active / partial）才带声明；
+   * 停用 / 拒载即为 null，设置区随之从注册表消失。**落盘值一律不动**——「看不见」与
+   * 「被删掉」是两件事（§3.7 orphaned-but-preserved）。
+   */
+  settings: Nullable<ModSettingsDeclaration>
 }
 
 interface DesktopModOverview {
@@ -53,6 +66,7 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
   return {
     id: summary.modId,
     kind: 'system',
+    displayName: summary.displayName,
     version: summary.version,
     enabled: true,
     provides: [DesktopAgentModPackProvidesId],
@@ -64,6 +78,8 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: summary.reasons,
+    // 随包内置轴 mod 的贡献 Desktop 早已直连消费，不经声明式设置 DSL。
+    settings: null,
   }
 }
 
@@ -75,6 +91,7 @@ function toPackView(
   const base = {
     id: pack.id,
     kind: pack.kind,
+    displayName: pack.displayName,
     version: pack.version,
     enabled: pack.enabled,
     provides: pack.provides,
@@ -89,15 +106,25 @@ function toPackView(
       unroutedAxes: [],
       contributionCount: 0,
       reasons: [],
+      // 停用 / 未装载：设置区不渲染，但 `mods.<modId>.*` 的落盘值原样留着。
+      settings: null,
     }
+  const status = summary.status === 'rejected' ? 'rejected' : summary.status
+  // `ui` 节由壳独家解释（loader 把它当不透明信封放行）；解析诊断并入 reasons，
+  // 在 mod 注册表页可见——坏声明必须能被 mod 作者看见，不许静默吞。
+  const parsed =
+    status === 'active' || status === 'partial'
+      ? parseModUiSettings(pack.ui)
+      : { declaration: null, diagnostics: [] as readonly string[] }
   return {
     ...base,
-    status: summary.status === 'rejected' ? 'rejected' : summary.status,
+    status,
     activeAxes: summary.activeAxes,
     absentAxes: summary.absentAxes,
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
-    reasons: summary.reasons,
+    reasons: [...summary.reasons, ...parsed.diagnostics],
+    settings: parsed.declaration,
   }
 }
 

@@ -2199,6 +2199,7 @@ export const enUSMessages = {
     tabAgents: 'Agents',
     tabPlugins: 'Plugins',
     tabConnectors: 'CLI',
+    tabExtensions: 'Extensions',
     tabTools: 'Tools',
     tabMods: 'Mods',
     modsTitle: 'Mod registry',
@@ -2221,6 +2222,9 @@ export const enUSMessages = {
     modsReloadRequired: 'Saved, but reloading in place failed. Restart the app to apply.',
     modsRegistryUnavailable: 'Pack registry unavailable; only bundled mods were loaded: {reason}',
     modsNonAgentPack: 'Not an agent-axis pack; loaded by its owning module.',
+    modsOpenSettings: 'Open settings',
+    modSettingsSource: 'From {mod}',
+    contributionRenderFailed: 'Settings section from "{source}" failed to render and was skipped: {reason}',
     pluginMarketplaceTitle: 'Plugin marketplace',
     pluginMarketplaceDescription:
       'Built-in optional enhancement plugins, integrated from open-source projects. Without a download the built-in fallback applies; download and enable to unlock the full enhancement, and disable any time to fall back.',

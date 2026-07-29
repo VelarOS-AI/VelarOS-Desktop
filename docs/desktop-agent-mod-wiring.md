@@ -99,7 +99,7 @@ builtin 投影同一性、mod 门面四态 + 进程内启停免重启）；不�
 
 ## 五、pack 布局与代码绑定
 
-pack 目录里必须有 `velaros.agent.mod.json`。读写端口住 `storage/kernel/AgentModPackStore.ts`：
+pack 目录里必须有 `velaros.mod.json`（分节信封：`module` / `agent` / `ui` 三节，各有唯一 owner）。读写端口住 `storage/kernel/AgentModPackStore.ts`：
 
 | 面 | 语义 |
 | --- | --- |
@@ -120,3 +120,38 @@ Loader 拒载并给可读诊断（这是设计行为，不是 bug）。
 **启停免重启（P3b）**：先落本地注册表持久位，再当场生效——停用走 `loader.deactivate(id)`
 （贡献摘除，数据按孤儿保全语义保留），启用走 `activatePack()` 增量装载进同一个 Loader。
 `reloadRequired` 因此收窄成「进程内没接住」的信号（拒载 / 不在清单里），只有那时才提示重启。
+
+## 七、`ui.settings` 与设置页分区注册表（蓝图 §3.5 的 2026-07-29 实施细则修订）
+
+**谁读 `ui` 节**：分节信封里 `ui` 对 Kernel 与 Agent 主干是 `z.unknown()` 不透明载荷。宿主侧
+唯一读 manifest 的地方是 `AgentModPackStore`，它把 `ui` 节**原样**放进 `DesktopAgentModPackRecord.ui`
+（自己绝不解析，那是壳的产品语义），由 `main/kernel/ModUiSettings.ts` 的
+`parseModUiSettings()` 独家解释。DSL 形状住 `packages/ipc/src/desktopModSettingsContracts.ts`
+——那是 Desktop 自己的 main↔renderer 契约，不是 mod 生态的通用协议。
+
+**装了才出现**：`ModService.toPackView()` 只在 `status` 为 `active` / `partial` 时物化
+`settings`；停用 / 拒载恒为 `null`，设置区随之从注册表消失。渲染侧
+（`collectModSettingsGroupBindings`）再判一次同样的激活态——两侧同判，任一侧回归都不会漏。
+**落盘值一律不动**（§3.7 orphaned-but-preserved）：「看不见」与「被删掉」是两件事。
+
+**一套注册机制两类分区**：硬编码的 `SettingsTabRenderers` 穷举 map 已物理删除。builtin 分区
+（`components/settings/registry/builtinSettingsContributions.tsx`）与 mod 贡献分区
+（`modSettingsContributions.tsx`）都经同一个 `defineSettingsContribution(...)` 出口注册；
+`buildSettingsContributionIndex()` 折成「领域 → 有序分区」，对 id 重复 / 未知领域 /
+非豁免领域零分区 fail-fast（形状照抄 `pageRegistry.buildPageDefinitions`）。
+用户视图仍按**功能领域**组织：mod 分区归入声明的领域区并带「来自 <mod>」来源标注，
+声明缺省或不认识的领域回落 `extensions`（扩展区，零贡献时整个 tab 不渲染）。
+
+**注册清单的合成落在页面层**（`pages/SettingsPage.tsx`）：架构守卫两侧夹逼——
+`hooks/settings` 不得 import `components/settings`，`components/settings` 必须保持 render-only。
+
+**per-mod 配置分片**：值落 `settings.json` 的 `mods.<modId>.*`。持久层刻意存 `unknown` 原值
+（孤儿保全），类型归一发生在渲染取值那一刻（`resolveModSettingValue`，钳制不拒绝、永不抛）。
+写路径是分片 patch（`Config_PatchModSettings`），只碰一个 mod 的命名空间——`mods` 是多 owner
+共享容器，整块替换会让两个设置区的并发保存互相覆盖。一次性迁移器住
+`main/config/migrations/`（游标 `configSchemaVersion`，编号纪律与 sqlite 车道同受 `check:migrations` 把守）。
+
+**门**：构造级探针 `scripts/checks/settingsRegistryWiring.mjs`（`check:settings-registry`）覆盖
+注册表收集 / builtin 覆盖等价 / 声明物化与激活态 / 分片存储 / 宽容解析 / 迁移器六组；
+`ui` 节到设置视图的端到端接线由 `agentModWiring.mjs` 的 ⑧ 组把守。
+

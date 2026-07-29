@@ -1,17 +1,19 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 import {
+  buildSettingsTabContributionIndex,
   DefaultSettingsTab,
   getSettingsFocusElement,
   getSettingsTabForFocusTarget,
   isSettingsTabVisible,
+  type SettingsContribution,
   type SettingsFocusTarget,
   type SettingsTab,
+  type SettingsTabVisibilityContext,
 } from '@/pages/registry/settingsPageTabs'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
-import type { CloudFeatureAccessSnapshot } from '@/runtime/account/cloudAccountModel'
 
 type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
 
@@ -19,13 +21,20 @@ interface UseSettingsPageModelInput {
   requestedTab?: SettingsTab
   requestedFocus?: SettingsFocusTarget
   requestedKey?: number
+  /**
+   * 全部注册分区（builtin + 激活 mod 贡献）。
+   *
+   * 由页面注入而不是本 hook 自取：`hooks/settings` 不得 import `components/settings`
+   * （架构守卫的目录边界），而注册清单天然住在组件树那侧（见 `useSettingsContributions`）。
+   */
+  contributions: readonly SettingsContribution[]
 }
 
 interface SettingsPageModel {
   activeTab: SettingsTab
-  debugFeaturesEnabled: boolean
-  featureAccess: CloudFeatureAccessSnapshot
   providerCardRef: ProviderCardRef
+  /** 领域 → 分区序列 + 可见性输入，供页面折成 tab 与内容。 */
+  visibility: SettingsTabVisibilityContext
   setActiveTab(tab: SettingsTab): void
 }
 
@@ -33,24 +42,32 @@ export function useSettingsPageModel({
   requestedTab,
   requestedFocus,
   requestedKey = 0,
+  contributions,
 }: UseSettingsPageModelInput): SettingsPageModel {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const featureAccess = useCloudFeatureAccess()
   const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
   const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
-  // 关闭调试能力时若仍停在 tools 分页，强制回到 system，避免出现空路由。
+  const visibility = useMemo<SettingsTabVisibilityContext>(
+    () => ({
+      debugFeaturesEnabled,
+      featureAccess,
+      contributionIndex: buildSettingsTabContributionIndex(contributions),
+    }),
+    [contributions, debugFeaturesEnabled, featureAccess]
+  )
+
+  // 关闭调试能力、或停用了扩展区最后一个 mod 时，当前 tab 会变不可见：拉回默认，避免空路由。
   useEffect(() => {
-    if (!isSettingsTabVisible(activeTab, debugFeaturesEnabled, featureAccess)) {
-      setActiveTab(DefaultSettingsTab)
-    }
-  }, [activeTab, debugFeaturesEnabled, featureAccess])
+    if (!isSettingsTabVisible(activeTab, visibility)) setActiveTab(DefaultSettingsTab)
+  }, [activeTab, visibility])
 
   useEffect(() => {
     const nextTab =
       requestedTab ?? (requestedFocus ? getSettingsTabForFocusTarget(requestedFocus) : null)
 
-    if (!nextTab || !isSettingsTabVisible(nextTab, debugFeaturesEnabled, featureAccess)) return
+    if (!nextTab || !isSettingsTabVisible(nextTab, visibility)) return
 
     setActiveTab(nextTab)
 
@@ -58,13 +75,12 @@ export function useSettingsPageModel({
     if (requestedFocus) {
       requestScrollIntoView(() => getSettingsFocusElement(requestedFocus, { providerCardRef }))
     }
-  }, [debugFeaturesEnabled, featureAccess, requestedFocus, requestedKey, requestedTab])
+  }, [requestedFocus, requestedKey, requestedTab, visibility])
 
   return {
     activeTab,
-    debugFeaturesEnabled,
-    featureAccess,
     providerCardRef,
+    visibility,
     setActiveTab,
   }
 }

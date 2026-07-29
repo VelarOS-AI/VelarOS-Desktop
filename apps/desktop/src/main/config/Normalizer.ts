@@ -11,7 +11,7 @@ import {
   resolveOllamaChatModel,
 } from '@velaros-ai/model'
 
-import type { SystemConfig, TeamModelMatrix, TeamModelProviderTarget, TeamWorkerModelConfig } from '@velaros/ipc'
+import type { ModSettingsValuesByMod, SystemConfig, TeamModelMatrix, TeamModelProviderTarget, TeamWorkerModelConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type ConfigKey } from '@velaros/ipc'
 
@@ -27,6 +27,7 @@ import {
   ThinkingDepthOrder,
 } from '@shared/constants/team'
 
+import { LatestConfigSchemaVersion } from './migrations'
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 
 type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
@@ -64,10 +65,39 @@ function isSessionLedgerReadMode(value: unknown): value is SystemConfig['session
   return value === 'off' || value === 'verify' || value === 'authoritative'
 }
 
+/**
+ * mod 设置分片的归一化：只做形态兜底，**不碰内容**。
+ *
+ * 宽容解析铁律（形态宽容 / 语义零宽容）在持久层的落法——分片整体不是对象就回落空容器，
+ * 单个 mod 的分片不是对象就跳过那一个（不牵连其余 mod）；能认出是对象的，键值**逐字保留**，
+ * 包括当前没有任何字段声明认领的孤儿值。
+ */
+function normalizeModSettingsShards(
+  input: PersistedConfigStoreInput['mods']
+): ModSettingsValuesByMod {
+  if (!isPlainObject(input)) return {}
+  const shards: Record<string, Readonly<Record<string, unknown>>> = {}
+  for (const [modId, shard] of Object.entries(input)) {
+    if (!isPlainObject(shard)) continue
+    shards[modId] = shard as Readonly<Record<string, unknown>>
+  }
+  return shards
+}
+
 /** 主进程内部使用的完整配置形状。 */
 export interface ConfigStoreShape {
   [ConfigKey.CHAT]: ChatConfig
   [ConfigKey.SYSTEM]: SystemConfig
+  /**
+   * mod 设置值分片：`mods.<modId>.<key>`。
+   *
+   * **必须原样穿过归一化**：`normalizeStore` 的返回值就是写回磁盘的内容，这里少带一个键，
+   * 停用 mod 的值就会在下一次隐性写回时被抹掉——那正是 §3.7「orphaned-but-preserved」
+   * 明令禁止的事。值一律 `unknown`，归一化不碰内容，只保证容器存在。
+   */
+  mods: ModSettingsValuesByMod
+  /** 已应用到的配置迁移游标（见 config/migrations）。 */
+  configSchemaVersion: number
 }
 
 /**
@@ -84,6 +114,8 @@ class ConfigNormalizer {
     return {
       chat: this.defaultChatConfig,
       system: this.defaultSystemConfig,
+      mods: {},
+      configSchemaVersion: LatestConfigSchemaVersion,
     }
   }
 
@@ -96,6 +128,12 @@ class ConfigNormalizer {
     return {
       chat,
       system,
+      // 原样透传：归一化对 mod 分片的内容零意见，只保证容器存在（见 ConfigStoreShape.mods）。
+      mods: normalizeModSettingsShards(input.mods),
+      configSchemaVersion:
+        typeof input.configSchemaVersion === 'number'
+          ? input.configSchemaVersion
+          : LatestConfigSchemaVersion,
     }
   }
 

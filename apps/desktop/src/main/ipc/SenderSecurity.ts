@@ -58,6 +58,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Chat_SaveFolderRegistry,
   IpcChannel.Chat_SaveFolderRegistrySync,
   IpcChannel.Config_Set,
+  IpcChannel.Config_PatchModSettings,
   IpcChannel.RealtimeAudio_UpdateSettings,
   IpcChannel.RealtimeAudio_CreateClientSecret,
   IpcChannel.RealtimeAudio_CreateWebRtcCall,

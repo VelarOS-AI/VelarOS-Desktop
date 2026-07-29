@@ -1,5 +1,6 @@
 import { DownloadSimpleIcon } from '@phosphor-icons/react'
 import { isEmpty } from '@velaros-ai/core'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
@@ -7,9 +8,11 @@ import type { ReactElement } from 'react'
 
 import type { SystemModPackDescriptor, SystemModStatus } from '@velaros/ipc'
 
+import { hasModSettingsGroups } from '@components/settings/registry/modSettingsModel'
 import { useModSettings } from '@hooks/settings/useModSettings'
 import type { MessageKey, TranslateParams } from '@/i18n'
 import { useI18n } from '@/i18n'
+import type { SettingsTab } from '@/pages/registry/settingsRouteContract'
 
 type Translate = (key: MessageKey, params?: TranslateParams) => string
 
@@ -40,13 +43,25 @@ function describePack(pack: SystemModPackDescriptor, t: Translate): string {
   return parts.join(' · ')
 }
 
+interface ModsSettingsSectionProps {
+  /**
+   * 跳到该 mod 设置分区所在的领域区。
+   *
+   * mod 注册表是**高级视图**（§3.5 C6），用户视图按功能领域组织——所以这里不内嵌设置控件，
+   * 只提供一个「去它待着的那个领域区」的入口。
+   */
+  onOpenSettingsDomain?: (domain: SettingsTab) => void
+}
+
 /**
  * Mod 注册表（设置页开发者视图）。
  *
  * 蓝图 §3.5：设置页即注册表，但不给普通用户强加 mod 心智——本页挂在 debugOnly 标签下。
  * 展示两级注册机的合并结果：本地 pack 清单 × Agent 领域轴装载四态。
  */
-export function ModsSettingsSection(): ReactElement {
+export function ModsSettingsSection({
+  onOpenSettingsDomain,
+}: ModsSettingsSectionProps = {}): ReactElement {
   const { t } = useI18n()
   const { overview, busy, message, installFromDirectory, setEnabled } = useModSettings()
   const packs = overview?.packs ?? []
@@ -89,6 +104,18 @@ export function ModsSettingsSection(): ReactElement {
             title={`${pack.id} (${pack.kind})`}
             description={describePack(pack, t)}
           >
+            {!!onOpenSettingsDomain && hasModSettingsGroups(pack) && (
+              <Button
+                variant="link"
+                onClick={() =>
+                  onOpenSettingsDomain(
+                    (pack.settings?.groups[0]?.domain ?? 'extensions') as SettingsTab
+                  )
+                }
+              >
+                {t('settings.modsOpenSettings')}
+              </Button>
+            )}
             <Switch
               checked={pack.enabled}
               disabled={busy}

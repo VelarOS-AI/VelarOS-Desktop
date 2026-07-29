@@ -24,10 +24,20 @@ interface DesktopAgentModPackRecord extends AgentModPackDescriptorLike {
   readonly id: string
   readonly kind: 'system' | 'user' | 'contrib'
   readonly version: string
+  /** `module.displayName`，缺省回落 id；设置页的来源标注取此值。 */
+  readonly displayName: string
   readonly enabled: boolean
   readonly provides: readonly string[]
   /** pack 目录绝对路径（Loader 据此读 manifest）。 */
   readonly specifier: string
+  /**
+   * manifest 的 **`ui` 节**原始载荷（未解析）。
+   *
+   * §8.3 分节信封：`module` 归 Kernel、`agent` 归领域 Loader、**`ui` 归产品壳**。本 store
+   * 是宿主侧唯一读 manifest 的地方，因此顺手把 `ui` 节**原样**带出来交给壳去解释——
+   * 它绝不在这里被解析（那就成了存储层替壳定义 UI 语义），也绝不为它再开第二次文件读取。
+   */
+  readonly ui: unknown
 }
 
 interface DesktopAgentModRegistryFile {
@@ -40,7 +50,9 @@ interface DesktopAgentModRegistryFile {
 interface DesktopAgentModPackManifest {
   id: string
   version?: string
-  contributes?: Record<string, unknown>
+  displayName?: string
+  /** `ui` 节原始载荷：本层只搬运不解释。 */
+  ui?: unknown
 }
 
 function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgentModPackManifest {
@@ -60,6 +72,9 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   return {
     id,
     ...(typeof manifest.version === 'string' ? { version: manifest.version } : {}),
+    ...(typeof manifest.displayName === 'string' ? { displayName: manifest.displayName } : {}),
+    // `ui` 是信封的兄弟节，不在 module 节内——从 raw 顶层取，原样透传。
+    ui: (raw as Record<string, unknown>).ui,
   }
 }
 
@@ -139,9 +154,11 @@ class DesktopAgentModPackStore {
       id: identity.id,
       kind: alreadyScanned ? 'user' : 'contrib',
       version: identity.version ?? '0.0.0',
+      displayName: identity.displayName ?? identity.id,
       enabled: !disabled.has(identity.id),
       provides: [AgentModPackProvidesId],
       specifier: packDirectory,
+      ui: identity.ui,
     }
   }
 
@@ -156,9 +173,11 @@ class DesktopAgentModPackStore {
         id: identity.id,
         kind,
         version: identity.version ?? '0.0.0',
+        displayName: identity.displayName ?? identity.id,
         enabled: !disabled.has(identity.id),
         provides: [AgentModPackProvidesId],
         specifier: packDirectory,
+        ui: identity.ui,
       }
     } catch (error) {
       // 目录里没有 Agent 轴 manifest（或读不动）不是错误：它不属本清单，留 debug 痕即可。

@@ -173,6 +173,8 @@ import type {
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   MicrophonePermissionStatus,
+  ModSettingsPatchRequest,
+  ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
   RealtimeAudioClientSecret,
   RealtimeAudioClientSecretRequest,
@@ -520,6 +522,10 @@ export interface RendererIpcMethodTable {
   setChatConfig: (config: ChatConfig) => Promise<Result<void>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
   setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
+  /** mod 设置值全量分片（`mods.<modId>.*`）；值原样保真，类型归一在渲染取值那一刻。 */
+  getModSettings: () => Promise<Result<ModSettingsValuesByMod>>
+  /** 只合并进一个 mod 的分片，回写后的全量视图当返回值，免二次拉取。 */
+  patchModSettings: (request: ModSettingsPatchRequest) => Promise<Result<ModSettingsValuesByMod>>
   getRealtimeAudioSettings: () => Promise<Result<RealtimeAudioSettingsSnapshot>>
   updateRealtimeAudioSettings: (
     request: RealtimeAudioSettingsUpdateRequest
@@ -1028,6 +1034,8 @@ export interface RendererIpcApi {
     | 'setSystemConfig'
     | 'getChatConfig'
     | 'setChatConfig'
+    | 'getModSettings'
+    | 'patchModSettings'
     | 'getRealtimeAudioSettings'
     | 'updateRealtimeAudioSettings'
     | 'createRealtimeAudioClientSecret'

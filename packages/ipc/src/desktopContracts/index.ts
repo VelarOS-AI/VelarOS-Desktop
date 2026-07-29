@@ -7,5 +7,7 @@ export * from '../desktopCodeIntelligenceContracts'
 export type * from '../desktopConfigContracts'
 export type * from '../desktopFlaggedTaskContracts'
 export type * from '../desktopHookContracts'
+// 值导出（领域闭集常量），故非 `export type *`。
+export * from '../desktopModSettingsContracts'
 export * from '../desktopScheduledTaskContracts'
 export type * from '../desktopSystemContracts'

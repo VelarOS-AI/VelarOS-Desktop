@@ -175,6 +175,10 @@ export enum IpcChannel {
   // Config
   Config_Get = 'config:get',
   Config_Set = 'config:set',
+  // mod 设置值分片（`mods.<modId>.*`）：整读一次、按 mod 分片写，
+  // 免得两个 mod 的写入互相覆盖（chat/system 那种整块替换在这里会丢别人的值）。
+  Config_GetModSettings = 'config:get-mod-settings',
+  Config_PatchModSettings = 'config:patch-mod-settings',
 
   // 哈基米 OpenAI Realtime 语音（长期 Key 只在主进程）
   RealtimeAudio_GetSettings = 'realtime-audio:get-settings',

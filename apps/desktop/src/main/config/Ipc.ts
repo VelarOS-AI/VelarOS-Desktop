@@ -1,7 +1,12 @@
 /**
  * ConfigIpc — Config 相关 IPC 注册适配器
  */
-import type { AppConfigMap, ConfigKeyValue } from '@velaros/ipc'
+import type {
+  AppConfigMap,
+  ConfigKeyValue,
+  ModSettingsPatchRequest,
+  ModSettingsValuesByMod,
+} from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
@@ -24,6 +29,17 @@ class ConfigIpc extends IpcEndpoint {
       // value 来自 renderer，传入服务层做 schema 归一化。
       this.configService.setConfigByKeyPublic(key, value)
     })
+
+    this.handleResult(IpcChannel.Config_GetModSettings, (): ModSettingsValuesByMod =>
+      this.configService.getModSettings()
+    )
+
+    this.handleResult(
+      IpcChannel.Config_PatchModSettings,
+      (_event, request: ModSettingsPatchRequest): ModSettingsValuesByMod =>
+        // 分片写：只碰 request.modId 这一格，回写后的全量视图当返回值供渲染层直接落状态。
+        this.configService.patchModSettings(request.modId, request.values)
+    )
   }
 }
 

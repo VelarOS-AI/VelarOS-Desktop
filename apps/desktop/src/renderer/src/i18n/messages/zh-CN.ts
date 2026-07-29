@@ -2106,6 +2106,7 @@ export const zhCNMessages = {
     tabAgents: 'Agents',
     tabPlugins: '插件',
     tabConnectors: 'CLI',
+    tabExtensions: '扩展',
     tabTools: '工具',
     tabMods: 'Mods',
     modsTitle: 'Mod 注册表',
@@ -2128,6 +2129,9 @@ export const zhCNMessages = {
     modsReloadRequired: '已保存，但本次未能重新装载，重启应用后生效。',
     modsRegistryUnavailable: 'pack 注册表不可用，当前只装载了随包 mod：{reason}',
     modsNonAgentPack: '非 Agent 轴 pack，由其所属模块装载。',
+    modsOpenSettings: '打开设置',
+    modSettingsSource: '来自 {mod}',
+    contributionRenderFailed: '「{source}」的设置区渲染失败，本次未显示：{reason}',
     pluginMarketplaceTitle: '插件市场',
     pluginMarketplaceDescription:
       '内置可选增强插件，均整合自开源项目：未下载时使用内置兜底能力，下载启用后获得完整增强，可随时停用回到兜底。',

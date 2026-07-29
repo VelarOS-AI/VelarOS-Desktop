@@ -32,6 +32,8 @@ import type {
   WorkspaceGitStatusResult,
 } from '@velaros-ai/workspace/contracts'
 
+import type { ModSettingsDeclaration } from './desktopModSettingsContracts'
+
 export interface SystemDefaultEditorOption {
   id: SystemDefaultEditorId
   label: string
@@ -407,6 +409,8 @@ export type SystemModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
 export interface SystemModPackDescriptor {
   id: string
   kind: 'system' | 'user' | 'contrib'
+  /** manifest `module.displayName`；缺省时回落 id。设置页的「来自 <mod>」来源标注取此值。 */
+  displayName: string
   version: string
   enabled: boolean
   provides: readonly string[]
@@ -423,6 +427,14 @@ export interface SystemModPackDescriptor {
   contributionCount: number
   /** 拒载 / 跳过原因（可读诊断正文）。 */
   reasons: readonly string[]
+  /**
+   * 该 mod 声明的设置分区（`ui.settings` 由产品壳解析，见 desktopModSettingsContracts）。
+   *
+   * **装了才出现**（蓝图 §3.5 修订第 2 条）：只有 `active` / `partial` 的 mod 才带此字段，
+   * 停用 / 拒载的 mod 恒为 null——设置区因此随激活态增删，而**落盘值一律不清**
+   * （orphaned-but-preserved，§3.7）。「看不见」与「被删掉」是两件事。
+   */
+  settings: Nullable<ModSettingsDeclaration>
 }
 
 export interface SystemModOverview {

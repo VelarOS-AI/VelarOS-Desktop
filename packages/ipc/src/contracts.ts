@@ -158,6 +158,8 @@ import type {
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   MicrophonePermissionStatus,
+  ModSettingsPatchRequest,
+  ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
   RealtimeAudioClientSecret,
   RealtimeAudioClientSecretRequest,
@@ -741,6 +743,11 @@ export type IpcRequestContracts = {
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
     Result<void>
+  >
+  [IpcChannel.Config_GetModSettings]: IpcRequestContract<void, Result<ModSettingsValuesByMod>>
+  [IpcChannel.Config_PatchModSettings]: IpcRequestContract<
+    ModSettingsPatchRequest,
+    Result<ModSettingsValuesByMod>
   >
   [IpcChannel.RealtimeAudio_GetSettings]: IpcRequestContract<
     undefined,

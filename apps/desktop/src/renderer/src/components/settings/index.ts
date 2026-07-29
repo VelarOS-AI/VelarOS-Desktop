@@ -1,5 +1,6 @@
 export * from './layout/SettingsTabsFrame'
 export * from './model/ModelSettingsSection'
+export * from './registry'
 export * from './sections/AppResourcePluginMarketplacePanel'
 export * from './sections/CliConnectorMarketplacePanel'
 export * from './sections/CustomAgentSettingsPanel'

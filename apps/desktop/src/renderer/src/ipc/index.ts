@@ -347,6 +347,8 @@ export const rendererIpc = {
     getChatConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
+    getModSettings: () => invokeIpc(IpcChannel.Config_GetModSettings),
+    patchModSettings: (request) => invokeIpc(IpcChannel.Config_PatchModSettings, request),
     getRealtimeAudioSettings: () => invokeIpc(IpcChannel.RealtimeAudio_GetSettings),
     updateRealtimeAudioSettings: (request) =>
       invokeIpc(IpcChannel.RealtimeAudio_UpdateSettings, request),

@@ -278,10 +278,33 @@ export const PersistedSystemConfigSchema = z.looseObject({
   mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),
 })
 
+/**
+ * mod 设置值分片：`mods.<modId>.<key>`（蓝图 §3.5 修订第 4 条）。
+ *
+ * 值刻意留 `z.unknown()`——**不在持久层做类型收敛**：
+ *  - 停用 / 卸载后按 §3.7 走 orphaned-but-preserved，字段声明消失了值也**不得被写回抹掉**；
+ *  - 字段类型改版（toggle→select）时旧值同样要保住，等用户或迁移器处置。
+ * 类型归一只发生在渲染取值那一刻（renderer 的 `resolveModSettingValue` 宽容解析）。
+ * 每个 mod 一格 record：一个 mod 的分片坏掉不牵连别的 mod。
+ */
+export const PersistedModSettingsShardSchema = z
+  .record(z.string(), z.unknown())
+  .optional()
+  .catch(undefined)
+
 /** 完整 settings 文件 schema。 */
 export const PersistedConfigStoreSchema = z.looseObject({
   chat: PersistedChatConfigSchema.optional(),
   system: PersistedSystemConfigSchema.optional(),
+  // 分片容器：per-mod 命名空间，避免单体 schema 成为跨 mod 共改热点。
+  mods: z.record(z.string(), PersistedModSettingsShardSchema).optional().catch(undefined),
+  /**
+   * 已应用到的配置迁移版本号（沿用 storage/migrations 的编号惯例：001 起连续）。
+   *
+   * 与 sqlite 的 `schema_migrations` 同语义、不同介质：settings.json 只需一个单调游标就能
+   * 回答「这条一次性迁移跑过没有」——没有它，删除 / 搬迁类迁移会在每次启动复活旧数据。
+   */
+  configSchemaVersion: z.number().int().min(0).optional().catch(undefined),
 })
 
 export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>

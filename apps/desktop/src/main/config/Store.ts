@@ -8,6 +8,7 @@ import ElectronStoreImport from 'electron-store'
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
 import { storagePathService } from '../storage/core/PathService'
 
+import { runConfigMigrations } from './migrations'
 import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'
 import { type PersistedConfigStoreInput,PersistedConfigStoreSchema } from './Schema'
 
@@ -48,7 +49,7 @@ class ConfigStore {
    */
   get store(): ConfigStoreShape {
     try {
-      const parsed = this.persistedStore
+      const parsed = this.runMigrations(this.persistedStore)
       const normalized = this.normalizer.normalizeStore(parsed)
 
       if (this.normalizer.hasNormalizationChanges(parsed, normalized)) {
@@ -69,6 +70,19 @@ class ConfigStore {
       }
       return this.normalizer.cloneValue(defaults)
     }
+  }
+
+  /**
+   * 按 `configSchemaVersion` 游标补跑一次性迁移。
+   *
+   * 落点选在归一化**之前**：迁移写的是持久化形状，归一化只负责把它折成强类型运行态；
+   * 迁移改动经既有的 `hasNormalizationChanges` 差异检测触发写回，不额外开写盘路径
+   * （数据根代际门因此照样管得住迁移写入）。
+   */
+  private runMigrations(parsed: PersistedConfigStoreInput): PersistedConfigStoreInput {
+    const { store, applied } = runConfigMigrations(parsed)
+    if (applied.length > 0) this.log.info('config migrations applied', { applied })
+    return store
   }
 
   /** 配置损坏时把现有 settings.json 备份；备份失败不影响主流程。 */
