@@ -17,12 +17,23 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
+  isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import {
+  buildChatSpaceDockContributions,
+  getShellContributionSpaceIconId,
+  materializeModShellDockContributions,
+  resolveVisibleShellContributions,
+  ShellDockContributionCell,
+  useShellIntentPorts,
+  useShellModOverview,
+} from '@/features/shell/contributions'
 
 import {
   type ChatSpaceSwitcherItem,
@@ -89,6 +100,9 @@ export function ChatSpaceSwitcher({
 }: ChatSpaceSwitcherProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
+  const { debugFeaturesEnabled } = useRendererPreferences()
+  const shellIntentPorts = useShellIntentPorts()
+  const modShellOverview = useShellModOverview()
 
   useEffect(() => {
     const closeWorkspaceMenus = (): void => {
@@ -344,6 +358,64 @@ export function ChatSpaceSwitcher({
     </BusinessCascadingMenu>
   )
 
+  /**
+   * 官方空间项的 Dock 单元格（带级联菜单）—— 注册项的 `render` 位。
+   *
+   * 单元格里的菜单是**空间切换器的产品语义**，声明式词表表达不了；它是 bundled-official，
+   * 按 10.1 属 T3 档，允许直接进渲染树。mod 的 Dock 项走注册表的声明式默认渲染。
+   */
+  const renderSpaceDockCell = (item: ChatSpaceSwitcherItem): ReactElement => (
+    <div
+      className={cx('workspaceCell', isUnboundSpace(item.space) && 'workspaceCellSystem')}
+      data-menu-kind={item.space}
+      data-tour-id={`workspace-dock-${item.space}`}
+    >
+      {!readOnly
+        ? renderSegmentMenu({
+            actions: menuActionsForSpace(item.space),
+            item,
+            open: openDockMenuSpace === item.space,
+            setOpen: (open) => setOpenDockMenuSpace(open ? item.space : null),
+            title: t(getWorkspaceSpaceDescriptor(item.space).labelKey),
+          })
+        : renderSegmentButton(item)}
+    </div>
+  )
+  /**
+   * **应用头部 Dock 的唯一渲染来源**（蓝图 §10.6 第一行）。
+   *
+   * `resolveChatSpaceSwitcherItems()` 保留为注册来源（它算的是「当前会话有哪些空间、各自
+   * 什么状态」），但渲染侧不再 `items.map(...)`：官方空间项与 mod 的 Dock 项排在同一张
+   * 有序注册表里，同一套 id 唯一性与错误边界。
+   *
+   * 条件求值上下文：Dock 表面只掌握**空间**与调试档两条事实；舞台相关的条件键
+   * （stageVisible / stageOpen）在这里恒为 false，声明了它们的 Dock 项因此不显示（fail-closed）。
+   */
+  const dockContributions = resolveVisibleShellContributions(
+    [
+      ...buildChatSpaceDockContributions({
+        items,
+        getSpace: (item) => item.space,
+        getLabel: (item) => item.label,
+        getTooltip: (item) => `${item.detail}: ${item.label}`,
+        isActive: (item) => item.active,
+        isDisabled: (item) => readOnly || (item.disabled && !item.active),
+        getIconId: getShellContributionSpaceIconId,
+        renderCell: renderSpaceDockCell,
+        onSelect: switchSpace,
+      }),
+      ...materializeModShellDockContributions(modShellOverview),
+    ],
+    'dock',
+    {
+      space: currentSession.space,
+      stageVisible: false,
+      stageOpen: false,
+      hasProjectStage: isRootBoundSpace(currentSession.space),
+      debugFeatures: debugFeaturesEnabled,
+    }
+  )
+
   return (
     <TopBarControlFrame
       className={styles.root}
@@ -355,26 +427,16 @@ export function ChatSpaceSwitcher({
       <TopBarControlMain className={styles.main}>
         <div className={styles.segmentGroup} role="group" aria-label={t('workspace.select')}>
           {variant === 'dock' ? (
-            items.map((item) => (
-              <div
-                key={item.space}
-                className={cx(
-                  'workspaceCell',
-                  isUnboundSpace(item.space) && 'workspaceCellSystem'
-                )}
-                data-menu-kind={item.space}
-                data-tour-id={`workspace-dock-${item.space}`}
-              >
-                {!readOnly
-                  ? renderSegmentMenu({
-                      actions: menuActionsForSpace(item.space),
-                      item,
-                      open: openDockMenuSpace === item.space,
-                      setOpen: (open) => setOpenDockMenuSpace(open ? item.space : null),
-                      title: t(getWorkspaceSpaceDescriptor(item.space).labelKey),
-                    })
-                  : renderSegmentButton(item)}
-              </div>
+            dockContributions.map((contribution) => (
+              <ShellDockContributionCell
+                key={contribution.id}
+                contribution={contribution}
+                ports={shellIntentPorts}
+                cellClassName={cx('workspaceCell')}
+                glyphClassName={styles.segmentGlyph}
+                labelClassName={styles.segmentLabel}
+                buttonClassName={getTopBarControlMainButtonClassName(cx('segment'))}
+              />
             ))
           ) : (
             <>

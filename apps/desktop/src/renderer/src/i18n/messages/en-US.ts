@@ -2184,6 +2184,10 @@ export const enUSMessages = {
     collapseDetails: 'Hide details',
     planUpdateTitle: 'Plan updated',
   },
+  shell: {
+    contributionRendererPending:
+      'The panel from "{source}" uses the {tier} rendering tier, which this build does not implement yet.',
+  },
   capabilityAutoApproval: {
     title: 'Auto-approve enabled',
     description: 'The current session permission mode allowed this capability request.',

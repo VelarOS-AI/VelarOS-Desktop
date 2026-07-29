@@ -1,6 +1,6 @@
 import { Log } from '@velaros-ai/core'
 
-import type { ModSettingsDeclaration } from '@velaros/ipc'
+import type { ModSettingsDeclaration, ModShellContributionDeclaration } from '@velaros/ipc'
 
 import type {
   DesktopAgentModPackRecord,
@@ -13,6 +13,7 @@ import type {
   DesktopAgentModRuntime,
 } from './AgentModRuntime'
 import { DesktopAgentModPackProvidesId } from './AgentModRuntime'
+import { parseModShellContributions } from './ModShellContributions'
 import { parseModUiSettings } from './ModUiSettings'
 
 type DesktopModPack = DesktopAgentModPackRecord
@@ -49,6 +50,13 @@ interface DesktopModPackView {
    * 「被删掉」是两件事（§3.7 orphaned-but-preserved）。
    */
   settings: Nullable<ModSettingsDeclaration>
+  /**
+   * 该 mod 声明的壳 UI 贡献（壳解析 `ui.dock` / `ui.actions` / `ui.sidePanels` 的结果）。
+   *
+   * 与 {@link DesktopModPackView.settings} 同一条「装了才出现」语义：只有激活态（active /
+   * partial）才带声明；停用 / 拒载即为 null，三轴注册项随之从界面消失。
+   */
+  shellContributions: Nullable<ModShellContributionDeclaration>
 }
 
 interface DesktopModOverview {
@@ -78,8 +86,9 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: summary.reasons,
-    // 随包内置轴 mod 的贡献 Desktop 早已直连消费，不经声明式设置 DSL。
+    // 随包内置轴 mod 的贡献 Desktop 早已直连消费，不经声明式设置 / 壳 UI DSL。
     settings: null,
+    shellContributions: null,
   }
 }
 
@@ -106,16 +115,20 @@ function toPackView(
       unroutedAxes: [],
       contributionCount: 0,
       reasons: [],
-      // 停用 / 未装载：设置区不渲染，但 `mods.<modId>.*` 的落盘值原样留着。
+      // 停用 / 未装载：设置区与壳 UI 贡献都不渲染，但 `mods.<modId>.*` 的落盘值原样留着。
       settings: null,
+      shellContributions: null,
     }
   const status = summary.status === 'rejected' ? 'rejected' : summary.status
   // `ui` 节由壳独家解释（loader 把它当不透明信封放行）；解析诊断并入 reasons，
   // 在 mod 注册表页可见——坏声明必须能被 mod 作者看见，不许静默吞。
-  const parsed =
-    status === 'active' || status === 'partial'
-      ? parseModUiSettings(pack.ui)
-      : { declaration: null, diagnostics: [] as readonly string[] }
+  const active = status === 'active' || status === 'partial'
+  const parsed = active
+    ? parseModUiSettings(pack.ui)
+    : { declaration: null, diagnostics: [] as readonly string[] }
+  const parsedShell = active
+    ? parseModShellContributions(pack.ui)
+    : { declaration: null, diagnostics: [] as readonly string[] }
   return {
     ...base,
     status,
@@ -123,8 +136,9 @@ function toPackView(
     absentAxes: summary.absentAxes,
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
-    reasons: [...summary.reasons, ...parsed.diagnostics],
+    reasons: [...summary.reasons, ...parsed.diagnostics, ...parsedShell.diagnostics],
     settings: parsed.declaration,
+    shellContributions: parsedShell.declaration,
   }
 }
 

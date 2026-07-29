@@ -33,6 +33,7 @@ import type {
 } from '@velaros-ai/workspace/contracts'
 
 import type { ModSettingsDeclaration } from './desktopModSettingsContracts'
+import type { ModShellContributionDeclaration } from './desktopModShellContracts'
 
 export interface SystemDefaultEditorOption {
   id: SystemDefaultEditorId
@@ -435,6 +436,14 @@ export interface SystemModPackDescriptor {
    * （orphaned-but-preserved，§3.7）。「看不见」与「被删掉」是两件事。
    */
   settings: Nullable<ModSettingsDeclaration>
+  /**
+   * 该 mod 声明的壳 UI 贡献（`ui.dock` / `ui.actions` / `ui.sidePanels`，见
+   * desktopModShellContracts）。
+   *
+   * 与 {@link SystemModPackDescriptor.settings} 同一条「装了才出现」语义：只有 `active` /
+   * `partial` 的 mod 才带声明，停用 / 拒载恒为 null——三轴注册项随激活态增删。
+   */
+  shellContributions: Nullable<ModShellContributionDeclaration>
 }
 
 export interface SystemModOverview {

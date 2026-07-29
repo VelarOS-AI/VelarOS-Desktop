@@ -9,14 +9,19 @@
  */
 import type { ReactNode } from 'react'
 
-/** 编辑区右侧附加选项卡（worker 线程面板 / 技能预览等,内容由宿主注入）。 */
+/**
+ * 编辑区右侧附加选项卡（worker 线程面板 / 技能预览 / mod 面板）。
+ *
+ * 这是**壳 `ui.sidePanels` 注册表的投影**（蓝图 §10.6），不是宿主随手拼的数组：
+ * 唯一的生产者是 `projectShellSidePanelsToAuxiliaryTabs`。
+ * （随迁移删掉了自由字符串 `kind`——它从来没有消费者，注册项的身份现在由贡献 id 与 `source` 承担。）
+ */
 export interface CodeViewerAuxiliaryTab {
   id: string
   title: string
   label: ReactNode
   icon?: ReactNode
   active: boolean
-  kind?: string
   onSelect: () => void
   onClose: () => void
   content: ReactNode

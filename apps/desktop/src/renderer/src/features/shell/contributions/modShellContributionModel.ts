@@ -1,0 +1,204 @@
+import { toNullable, toOptional } from '@velaros-ai/core'
+
+import type {
+  ModShellActionItem,
+  ModShellCommand,
+  ModShellContributionDeclaration,
+  ModShellDockItem,
+  ModShellSidePanelItem,
+  ModShellSidePanelRenderer,
+  ModShellWhenCondition,
+  SystemModOverview,
+  SystemModPackDescriptor,
+} from '@velaros/ipc'
+
+import {
+  isWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+
+import type { ShellCommand } from './shellContributionIntents'
+import {
+  defineShellActionContribution,
+  defineShellDockContribution,
+  defineShellSidePanelContribution,
+  FallbackShellContributionIconId,
+  type ShellActionContribution,
+  type ShellContributionWhen,
+  type ShellDockContribution,
+  type ShellSidePanelContribution,
+  type ShellSidePanelRenderer,
+} from './shellContributionRegistry'
+
+/**
+ * mod 壳 UI 声明的**物化层**：`ui.dock` / `ui.actions` / `ui.sidePanels` → 三轴注册项。
+ *
+ * 与 builtin 注册项走同一个 `defineShell*Contribution` 出口——两类贡献在注册表里没有任何结构
+ * 差别，只有 `source`（来源标注）不同。这就是「一套注册机制，两类贡献」（蓝图 §10.6 / §3.5 同构）。
+ *
+ * 零 React、纯模型：构造级探针要断言的正是这一层（激活态感知 / 来源标注 / 停用即消失 /
+ * 意图闭集不被绕过），不该被组件图绑架（形状照抄 `modSettingsModel`）。
+ *
+ * 免重启：输入是 `SystemModOverview` 快照，启停 mod 会刷新它，注册项随之增删
+ * （ModService 的 activatePack / deactivate 已是进程内即时生效）。
+ */
+
+/** 一条待物化的 mod 壳贡献：声明 + 它属于谁。 */
+export interface ModShellContributionBinding {
+  modId: string
+  modName: string
+  declaration: ModShellContributionDeclaration
+}
+
+/** 激活态：只有这两态的 mod 会出现在界面上（蓝图 §3.5 修订第 2 条「装了才出现」）。 */
+function isActivePack(pack: SystemModPackDescriptor): boolean {
+  return pack.status === 'active' || pack.status === 'partial'
+}
+
+/**
+ * 从 mod 总览里收集所有该渲染的壳贡献。
+ *
+ * 三条不变式（与设置轴逐字同构）：
+ *  ① **激活态感知**：非 active/partial 的 pack 一律不出贡献。主进程已经在 `status` 不对时把
+ *     `shellContributions` 置 null，这里再判一次是把「装了才出现」写死在两侧，任一侧改坏都不会漏；
+ *  ② **停用不清值**：这里只影响「渲染什么」，从不触碰该 mod 的落盘数据（§3.7 孤儿保全）；
+ *  ③ 随包内置轴 mod（`bundled`）不参与：它的贡献 Desktop 早已直连消费。
+ */
+export function collectModShellContributionBindings(
+  overview: Nullable<SystemModOverview>
+): readonly ModShellContributionBinding[] {
+  if (!overview) return []
+  const bindings: ModShellContributionBinding[] = []
+  for (const pack of overview.packs) {
+    if (!isActivePack(pack)) continue
+    const declaration = pack.shellContributions
+    if (!declaration) continue
+    bindings.push({
+      modId: pack.id,
+      modName: pack.displayName || pack.id,
+      declaration,
+    })
+  }
+  return bindings
+}
+
+function buildContributionId(modId: string, itemId: string): string {
+  return `mod.${modId}.${itemId}`
+}
+
+/**
+ * 命令直传 —— manifest 里的四条意图与运行时意图是**同一个闭集**，物化只做形状归一。
+ *
+ * 这里刻意不留任何「翻译」空间：解析器已经把闭集外的 kind 丢掉了，物化再翻一次就会出现
+ * 第二处闭集定义，两边迟早漂移（§8.4 收敛铁律）。
+ */
+function toShellCommand(command: ModShellCommand): ShellCommand {
+  if (command.kind === 'invoke-capability') return {
+      kind: 'invoke-capability',
+      capabilityId: command.capabilityId,
+      input: command.input ? { ...command.input } : null,
+    }
+  return command
+}
+
+/**
+ * 条件归一：`space` 里不认识的字面量**丢弃而不是忽略整条条件**。
+ *
+ * 为什么丢弃后允许留下空数组：空 `space` 数组求值恒为 false，贡献不显示——这是 fail-closed。
+ * 反过来把整条 `when` 扔掉会让贡献在**所有**空间显示，等于把 mod 的可见性声明放大，
+ * 那才是危险的宽容。
+ */
+function toShellWhen(when: LooseOptional<ModShellWhenCondition>): Nullable<ShellContributionWhen> {
+  if (!when) return null
+  const spaces: LooseOptional<WorkspaceSpaceKind[]> = when.space?.filter(isWorkspaceSpaceKind)
+  const normalized: ShellContributionWhen = {
+    space: toOptional(spaces),
+    stageVisible: when.stageVisible,
+    stageOpen: when.stageOpen,
+    hasProjectStage: when.hasProjectStage,
+    debugFeatures: when.debugFeatures,
+  }
+  const hasAnyCondition = Object.values(normalized).some((value) => value !== undefined)
+  return hasAnyCondition ? normalized : null
+}
+
+function materializeDockItem(
+  binding: ModShellContributionBinding,
+  item: ModShellDockItem
+): ShellDockContribution {
+  return defineShellDockContribution({
+    id: buildContributionId(binding.modId, item.id),
+    iconId: item.iconId ?? FallbackShellContributionIconId,
+    label: item.label,
+    order: item.order,
+    command: toShellCommand(item.command),
+    source: { modId: binding.modId, modName: binding.modName },
+    tooltip: item.tooltip,
+    badge: item.badge,
+    when: toOptional(toShellWhen(item.when)),
+  })
+}
+
+function materializeActionItem(
+  binding: ModShellContributionBinding,
+  item: ModShellActionItem
+): ShellActionContribution {
+  return defineShellActionContribution({
+    id: buildContributionId(binding.modId, item.id),
+    iconId: item.iconId ?? FallbackShellContributionIconId,
+    tooltip: item.tooltip,
+    order: item.order,
+    command: toShellCommand(item.command),
+    source: { modId: binding.modId, modName: binding.modName },
+    when: toOptional(toShellWhen(item.when)),
+  })
+}
+
+/** 渲染档描述符归一：协议侧用可选字段，注册表侧一律 null 化（渲染侧不必判两种缺席）。 */
+function toShellSidePanelRenderer(renderer: ModShellSidePanelRenderer): ShellSidePanelRenderer {
+  if (renderer.tier !== 't3') return renderer
+
+  return { tier: 't3', moduleId: renderer.moduleId, exportName: toNullable(renderer.exportName) }
+}
+
+function materializeSidePanelItem(
+  binding: ModShellContributionBinding,
+  item: ModShellSidePanelItem
+): ShellSidePanelContribution {
+  return defineShellSidePanelContribution({
+    id: buildContributionId(binding.modId, item.id),
+    title: item.title,
+    order: item.order,
+    // 渲染档只带**描述符**：T1 解析器与 T2 沙箱接线在 W2，T3 远程模块在 W3；
+    // W1 的渲染侧一律出「未实装渲染档」占位，绝不静默出一个空面板。
+    renderer: toShellSidePanelRenderer(item.renderer),
+    source: { modId: binding.modId, modName: binding.modName },
+    label: item.label,
+    iconId: item.iconId,
+    when: toOptional(toShellWhen(item.when)),
+  })
+}
+
+export function materializeModShellDockContributions(
+  overview: Nullable<SystemModOverview>
+): readonly ShellDockContribution[] {
+  return collectModShellContributionBindings(overview).flatMap((binding) =>
+    binding.declaration.dock.map((item) => materializeDockItem(binding, item))
+  )
+}
+
+export function materializeModShellActionContributions(
+  overview: Nullable<SystemModOverview>
+): readonly ShellActionContribution[] {
+  return collectModShellContributionBindings(overview).flatMap((binding) =>
+    binding.declaration.actions.map((item) => materializeActionItem(binding, item))
+  )
+}
+
+export function materializeModShellSidePanelContributions(
+  overview: Nullable<SystemModOverview>
+): readonly ShellSidePanelContribution[] {
+  return collectModShellContributionBindings(overview).flatMap((binding) =>
+    binding.declaration.sidePanels.map((item) => materializeSidePanelItem(binding, item))
+  )
+}

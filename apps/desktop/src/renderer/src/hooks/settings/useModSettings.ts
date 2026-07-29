@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SystemModOverview } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'
+import { notifyShellModContributionsChanged } from '@utils/shell/shellContributionEvents'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -35,6 +36,9 @@ export function useModSettings(): ModSettingsViewModel {
       return
     }
     setOverview(result.data)
+    // 壳三轴（Dock / 右侧按钮 / 右侧栏）也吃这份快照：启停 mod 后界面上的注册项当场增删，
+    // 不用重启，也不用第二条通知链（蓝图 §10.6「装了才出现」在壳轴上的落法）。
+    notifyShellModContributionsChanged()
   }, [])
 
   useEffect(() => {

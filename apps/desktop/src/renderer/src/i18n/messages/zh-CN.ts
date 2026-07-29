@@ -2091,6 +2091,9 @@ export const zhCNMessages = {
     collapseDetails: '隐藏详细信息',
     planUpdateTitle: '计划已更新',
   },
+  shell: {
+    contributionRendererPending: '「{source}」的面板使用了 {tier} 渲染档，当前版本尚未实装。',
+  },
   capabilityAutoApproval: {
     title: '已开启自动批准',
     description: '当前会话权限模式已允许这次能力请求。',
