@@ -917,3 +917,22 @@ Kernel SDK/Protocol 与模块 capability protocol：
   走市场安装链路，作为 **mod 市场链路的首个真样板**。
   **为什么**：官方功能自食狗粮（blueprint 裁决 6）——市场链路要么有真消费者，要么就是幻觉；用
   「可选、可卸、卸了不丢数据」的记忆索引当首样板，同时验证 §3.7 生命周期契约。
+
+### 15.8 壳 UI 贡献轴族（2026-07-29）
+
+**本节对内核边界的全部内容是一句既有铁律的重申**：聊天壳的 UI 贡献轴——顶部 Dock（`ui.dock`）、
+右侧按钮区（`ui.actions`）、右侧栏选项卡（`ui.sidePanels`）、设置（`ui.settings`）与三档渲染梯
+（声明式卡片 DSL / 沙箱 HTML / 原生 React）——**全部住 `velaros.mod.json` 的 `ui` 节，由产品壳定义、
+解析与版本化；Kernel 与 Agent 主干对该节保持不透明（§15.1 原则四「各 owner 只读各节」）**。
+故本节**零内核变更、零 Agent 轴变更**，也不新增任何 Kernel protocol 字段。
+
+**为什么写进宪章而不只写蓝图**：UI 语义是最容易被「顺手灌回内核」的一类（一个渲染档枚举、一个
+图标注册表、一个可见性条件表，都长得像"通用能力"）。此处显式登记边界，后续任何把渲染档 /
+槽位清单 / 卡片词表塞进通用协议的提案，**开工前即判红**。
+
+两条不可旁路的接缝：① UI 轴的 `invoke-capability` 意图**必过 Ring 0 permission broker**（§4，
+默认 deny）——UI 不是绕开权限门的后门；② 自定义 entry/message 的**数据形状**仍走 §6「开放数据面」
+（Agent capability protocol，不进 Kernel protocol），**渲染**走壳的三档梯——两者是正交的两条缝。
+
+判决全文、词表与真实代码对照、槽位清单与实施波次见
+[mod-architecture-blueprint.md §十](./mod-architecture-blueprint.md#十壳-ui-贡献轴族2026-07-29-判决)。

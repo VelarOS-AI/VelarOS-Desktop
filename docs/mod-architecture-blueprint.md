@@ -331,6 +331,13 @@ Kernel 生命周期：`register → activate → ready → suspend → dispose`�
 > **正名(非改判)**:3.2 `contributes.settingsSchema?`(混合轴)的落点正名为 `ui` 节的
 > **`ui.settings`**;裁决 6「settings 拆两档」(纯数据 schema 分片 = 外部 mod 可用 / 自定义渲染器 =
 > bundled-only)**语义一字不变**,只是归位到分节 manifest 的 `ui` 节。
+>
+> **【2026-07-29 同日补:与 §十 壳 UI 轴族的接缝】** 本块的「两档」正是 **§十 三档渲染信任梯**在
+> 设置轴上的实例:**纯数据字段 DSL = T1**(任何信任级),**自定义渲染器 = T3**(仅
+> `bundled-official` / `marketplace-signed`);中间的 **T2 沙箱 HTML** 档对设置轴同样可用。
+> **为什么登记这条**:`ui.settings` 与 `ui.dock`/`ui.actions`/`ui.sidePanels` 必须共用**同一把
+> 梯子**——设置轴另立一套档位,就是在同一个 `ui` 节里长出第二套信任语义。第 3 条的「一套注册机制
+> 两类分区」与 §10.6「内置件走同一注册表」是**同一条自食狗粮判决**在两根轴上的落法。
 
 ### 3.6 质量门与生态认证(v2 现实化成本)
 - **构建期 arch-guard 新检查**(惯例:packages/arch-guard-velaros/.../checks/architecture/ 下 defineCheck 挂 architectureChecks 数组):
@@ -563,7 +570,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
   | --- | --- | --- |
   | `module` | **Kernel** | id/version/apiVersion/provides/requires/permissions/**isolation**/engines.velaros/trust |
   | `agent` | **Agent 主干** | 能力模块轴:tools / toolCategories / skills / subAgentTypes / executionModes / spaces / turnContextSources / promptSegments / hooks + budget + battery |
-  | `ui` | **产品壳** | 壳级轴:pages / settingsRenderers / surfaces / tours + engines.shell<br>【2026-07-29 补】+ **`ui.settings`**(声明式设置分组/字段 DSL,schema 由壳定义与解析,见 §3.5 修订) |
+  | `ui` | **产品壳** | 壳级轴:pages / settingsRenderers / surfaces / tours + engines.shell<br>【2026-07-29 补】+ **`ui.settings`**(声明式设置分组/字段 DSL,schema 由壳定义与解析,见 §3.5 修订)<br>【2026-07-29 补】+ **`ui.dock`** / **`ui.actions`** / **`ui.sidePanels`**(应用头部 Dock 项 / 右侧按钮区 / 右侧栏选项卡,全声明式;`command` = 声明式意图闭集)<br>【2026-07-29 补】+ **渲染档**:凡本节轴的内容渲染,一律取 **T1 声明式卡片 DSL / T2 沙箱 HTML / T3 原生 React** 三档之一(T3 限 bundled-official + marketplace-signed);见 **§十** |
 
 - **各 owner 只读各节。** 「不透明信封」语义因此**变强**:不再是「kernel 透传 payload」,而是
   **kernel 根本不读那一节**。
@@ -582,7 +589,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | **自定义 agent** | 文件式 subagent 定义 + dispatch,独立定义面 | `agent` 节 `subAgentTypes` 轴 | 随 **M2c** 同批(与 skills 同一 registry 归一工位) |
 | **插件市场 / AppResourcePlugin** | 固定 id 闭集 + latest-only、无签名、无回滚的安装器 | **唯一安装器**(版本化寻址 + 签名 + 回滚)+ 唯一注册表 | 安装器基建随**第一个非 bundled 消费者**落地(v4 修订 3 的时点判决不变);id 闭集开放化随 **M2c** |
 | **agent pack** | `velaros.agent.mod.json` + Kernel ModStore 持久状态,自成一套 pack 面 | 折叠进分节单文件 `velaros.mod.json` 的 `agent` 节 | 随 **§8.3 落地批**——manifest 一分节,该系统即消失 |
-| **壳级扩展** (pages/settingsRenderers/surfaces/tours) | bundled-only,硬编码引用 → 注册表收集 | `ui` 节,产品壳注册表解释 | 沿用**裁决 6**:v1 bundled-only;外部 UI 扩展机制随 **M5** |
+| **壳级扩展** (pages/settingsRenderers/surfaces/tours) | bundled-only,硬编码引用 → 注册表收集 | `ui` 节,产品壳注册表解释 | 沿用**裁决 6**:v1 bundled-only;外部 UI 扩展机制随 **M5**<br>【2026-07-29 改判,见 §十 10.1/10.9】「bundled-only」由**轴级**降为**档级**:T1/T2 渲染档对任何信任级开放,仅 **T3**(原生 React / 槽位替换)保留信任级限定 |
 
 - **为什么收敛**:五套并行系统 = 五份发现/校验/信任级/生命周期/孤儿语义,每加一个能力域成本 ×5,
   且五份安全门里**最弱的那份**决定实际安全水位。
@@ -699,6 +706,233 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 「记忆库**本体 = 嵌入式记忆树引擎**」(memory-tree 即记忆后端本身) | kernel-contract §8「形态:双态一核」 | memory-tree = **未来后端档**;默认后端 = `memory-files`(§15.7 裁决四 / 9.1) |
 | 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础;coding-agent-v1-baseline §3(已冻结基线,不改只登记) | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
 | 「记忆域向量层是**产品内部件**(随记忆产品发行)」 | §8 knowledge 降级一条在记忆域的外推 | 记忆域向量层 = **独立可选 mod**;knowledge 自身向量层不在本判决范围(§15.7 裁决三) |
+
+---
+
+## 十、壳 UI 贡献轴族(2026-07-29 判决)
+
+> **上游权威**:本文 §8.3 分节 manifest 的 **`ui` 节**(产品壳读、kernel 与 Agent 主干不读)+
+> 裁决 6(官方功能自食狗粮)+ 裁决 8(信任级)+ 裁决 9(贡献三件套)。
+> **性质**:**零内核变更、零 agent 轴变更**。九轴一字不动;新增的三根轴全部住 `ui` 节,与刚判的
+> `ui.settings`(§3.5 修订)同构。唯一的**改判**是壳级 UI「v1 一律 bundled-only」→ 按**渲染档**
+> 分级开放(见 10.1 与 10.9)。
+> **边界**:本节写**裁决 + 词表**,不写实现;词表里的每个名字都对得上当前真实代码(10.2 / 10.3
+> 给出逐条对照),**不许发明不存在的组件名**。
+>
+> **互引分工**(三处,别写重):① **本节 = 判决源**(为什么这样分档、哪些不许做、取代了什么);
+> ② **§3.5 修订 = `ui.settings` 的同构细则**(设置轴按同一梯子取渲染档,存储与孤儿语义在那边);
+> ③ **mod-dev 文档套件(任务 #7)= 面向开发者的壳轴参考章**(逐字段表、DSL 词条全文、示例 mod、
+> `engines.shell` 版本矩阵)。**为什么拆**:判决会被引用与推翻,参考章会被逐版本改——把它们塞进
+> 一篇,判决就会随文档更新被稀释成教程。
+
+### 10.1 裁决一 —— 渲染开放 = 三档信任梯(核心裁决)
+
+「让 mod 在聊天页画东西」不是一个开关,是**三档**。档位由「谁写渲染代码 + 崩了炸到谁」决定,
+不由功能大小决定。
+
+| 档 | 形态 | 谁写渲染代码 | 信任级门 | 隔离 | 失败模式 | 用途判据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **T1** | **声明式卡片 DSL**:用壳的 CardKit 词汇表(10.2)拼卡,mod 只交**数据** | **壳**(mod 零渲染代码) | **任何信任级**(含 local-dev) | 天然——mod 代码从不进渲染树 | 词条不认识 → 该词条降级为纯文本,卡不碎 | 结构化结果、状态、行动卡——**九成 mod 需求** |
+| **T2** | **沙箱 HTML**:复用 `@velaros-ai/html-artifacts` 的 iframe 流式运行时 | mod(HTML/JS) | **任何信任级** | iframe + blob URL + 既有 sandbox/security 面 | 沙箱内崩溃/超时 → 框内显错,壳无感 | 任意 UI、图表、小交互——壳词表表达不了的 |
+| **T3** | **原生 React 模块**:远程模块装载,直接进壳渲染树 | mod(React) | **仅 `bundled-official` / `marketplace-signed`** | **无**——同进程同渲染树 | 逐贡献错误边界 + lazy 分包;单贡献崩溃不拖垮壳 | 深度集成件(可替换槽位、复杂面板)——**例外,不是默认** |
+
+- **为什么是三档而不是一档**:一档必然选错——只给 T3,等于把渲染树开给任意 local-dev 代码
+  (裁决 8 的信任级形同虚设);只给 T1,mod 做不出壳没想到的 UI(裁决 9 ③ 开放数据面就白开了)。
+- **为什么 T1 是默认档**:视觉一致性**只能靠词表保证,不能靠规范文档保证**。mod 一旦能写 CSS,
+  「我们的产品长什么样」就变成一百个 mod 各自的审美投票。**「以我们为主体」的机械落点就是词表。**
+- **为什么 T2 不设信任级门**:iframe 沙箱是**机制性**隔离,不是**承诺性**隔离——它不需要信任
+  发布者。这也是 T2 存在的全部意义:让不可信代码也能画任意 UI。
+- **为什么 T3 卡死在两档信任级**:同进程同渲染树 = 没有隔离,只有**责任**。错误边界(§3.4
+  activate 条既有铁律)防的是 bug,防不了恶意;防恶意只能靠签名与审核。
+- **渲染档与轴正交**:三档是**怎么画**,三轴(10.3)是**画在哪**。任何一轴的内容渲染器都可以是
+  T1/T2/T3 之一;`ui.settings`(§3.5)同样按这张梯子取档。
+
+**跨档共同铁律(三条,违反即拒载):**
+1. **不得自带揭示层**:mod 渲染件**禁止**自带打字机/逐字揭示动画。屏显节奏的唯一权威是
+   `ChatStreamPacer`([frontend/chat-stream-serial-rendering.md](./frontend/chat-stream-serial-rendering.md)
+   的串行铁律)。**为什么**:两个节奏源 = 两套时间线,必然错位——组件级影子打字机已被删过一次。
+2. **重件必 lazy**:T2/T3 渲染件一律动态 import 单独分 chunk(现成先例:`HtmlArtifactBlock` 带
+   显式 PERF GUARD 注释,禁止静态 import)。**为什么**:壳的首屏预算不该被没装的 mod 抵押。
+3. **逐贡献错误边界**:每个贡献独立包边界(沿用 §3.4)。**为什么**:mod 崩溃是常态事件,不是异常
+   事件——一个 mod 的坏渲染不许把会话变白屏。
+
+### 10.2 T1 词表 = 壳既有 CardKit 词汇(不新造视觉语汇)
+
+T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投影**。词表是**封闭集合、由官方演进**
+(沿用 §3.2「贡献点是封闭集合,mod 不能发明新贡献点」)。
+
+**物理落点**:零件盒住 `@velaros-ai/ui`(源码在 sibling 仓 `VelarOS-Platform/packages/ui/src/`),
+不在 Desktop renderer 内——写 mod-dev 文档时按包名引用,不按 Desktop 路径引用。
+
+| DSL 词条(建议名) | 真实组件 | 真实 props / 封闭枚举 |
+| --- | --- | --- |
+| **卡容器** | `ActionCard`(`@velaros-ai/ui/product/layout/ActionCard`) | `icon` / `title`(必填) / `description` / `actions` / `onDismiss` + `dismissLabel` / `muted`;cva 封闭三轴:`tone` = `neutral\|info\|success\|warning\|error`、`layout` = `row\|stack`、`density` = `default\|compact` |
+| `statusPill` | **`CardStatusPill`** | `tone: CardPillTone`(`neutral\|info\|success\|warning\|error`)、`size`(`default\|mini`) |
+| `meta` | **`CardMeta`** | `icon?` + children |
+| `disclosure` | **`CardDisclosure`** | `summary`、`defaultOpen?`(原生 `<details>/<summary>` + 自动 caret) |
+| `footer` | **`CardFooter`** | `align`(`right\|between`) |
+| `textButton` | **`CardTextButton`** | `tone: CardTextButtonTone`(`approve\|reject\|neutral`)、`icon?` |
+| `resultBlock` | **`CardResultBlock`** | `tone: CardPillTone` |
+| `code` / `text` | `ActionCardCode` / `ActionCardText` | 同名薄封装(`<code>` / `<div>` props) |
+
+- **真名带 `Card` 前缀**:是 `CardStatusPill` / `CardMeta` / `CardDisclosure` / `CardFooter` /
+  `CardResultBlock`,**不是** `StatusPill` / `Meta` / …。历史记录里的简称是口语,**DSL 词表按真名
+  对齐**——否则 mod-dev 文档写出来的名字在代码里搜不到。
+- **配色不给自由度**:`tone` 是封闭五值,经 CSS 变量 `--action-card-accent` /
+  `--action-card-accent-soft`(定义在 `packages/ui/src/styles/components/product.css`)取色。
+  **为什么**:主题/明暗/对比度是壳的责任;放开颜色 = 放开无障碍与暗色模式的责任。
+- **样板消费者**(实施时照抄的形状):`FlaggedTaskSuggestionCard.tsx`
+  (`apps/desktop/src/renderer/src/components/chat/conversation/tools/`)——其文件头注释已写死
+  「卡片形态全部由 CardKit 零件组合」。
+- **词表演进通道**:新词条 = 官方演进(壳 API 版本 + `engines.shell` 兼容轴,§3.2/3.4),**不是 mod
+  能力**。mod 觉得词表不够用 → 走 T2,不走「加个自定义词条」。
+
+**T2 的既有基建(不新建)**:运行时 `@velaros-ai/html-artifacts`(`sandbox` / `protocol` / `runtime`
+/ `shell` / `security` / `frame-fit` / `height-controller`);壳侧挂载点 `HtmlPreviewFrame`
+(`packages/ui/src/conversation/html-preview/`,iframe + blob URL + IntersectionObserver 懒挂 +
+`resolveHtmlArtifactFrameFit` 缩放);现有消费者 `HtmlArtifactBlock`、`WidgetToolRender`。
+**为什么复用而不是新建**:沙箱的安全面**只能有一份**——第二份沙箱意味着第二组逃逸面,且两份里
+最弱的那份决定实际水位(§8.4 收敛铁律在渲染层的同一句话)。
+
+### 10.3 裁决二 —— 三根新壳轴(全声明式,住 `ui` 节)
+
+| 轴 | 贡献什么 | 描述符(v1 形状) | 内容渲染 |
+| --- | --- | --- | --- |
+| **`ui.dock`** | **应用头部 Dock 项** | `id` / `iconId` / `label`(i18n key) / `command`(意图,10.4) / `badge?` / `order?` / `when?`(可见性条件) | 无(Dock 项只有图标+标签+徽标) |
+| **`ui.actions`** | **右侧按钮区图标按钮** | `id` / `iconId` / `tooltip` / `command` / `order?` / `when?`(空间 / 舞台态 / 调试档等闭集条件) | 无 |
+| **`ui.sidePanels`** | **右侧栏选项卡** | `id` / `title` / `iconId` / `order?` / `when?` / **`renderer`**(取 T1/T2/T3 之一) | **走三档梯** |
+
+- **`iconId` 不是组件引用**:沿用 §3.3 对 `SpaceContribution.iconId` 的同一条修正(icon 须 data
+  化,打进 bundled 图标注册表)。**为什么**:组件引用一进 manifest,声明式就破了,`ui` 节也就不再是
+  纯数据信封。
+- **`when?` 是闭集条件表达式,不是谓词函数**:v1 只认已登记的条件键(如 `space` / `stageVisible` /
+  `debugFeatures`)。**为什么**:函数进 manifest = 代码钩子越过 §3.2 的四处白名单。
+- **命名去歧义(重要)**:本轴的 **Dock = 应用头部 Dock**(`App.tsx` 里 `TopBar` 的兄弟层),
+  **不是**会话内的 `SessionStickyDock`(投影类型 `ConversationStickyDockItem`,内容经 render slot
+  `stickyDockItemContent` 注入)。两个「dock」今天同时存在于代码里,文档与实施必须始终带限定词。
+
+**今天的真实形态(迁移起点,逐条对照):**
+
+| 轴 | 今天在哪 | 今天是什么形状 |
+| --- | --- | --- |
+| `ui.dock` | `App.tsx` 局部常量 `chatSpaceDock`(`styles.chatSpaceDock`)→ `ChatTopBarControls`(`region: 'actions' \| 'dock'`)→ `ChatSpaceSwitcher`(`variant: 'topbar' \| 'dock'`) | **计算数组**:`resolveChatSpaceSwitcherItems()`(`chatSpaceSwitcherModel.ts`)按 `WorkspaceSpaceKind` 算项,**无注册表**;`TopBar` 对外只有 `actions.rightSlot` 一个洞 |
+| `ui.actions` | `ChatWorkspaceStageChrome.tsx` 局部常量 `topBarControls`(L799),经 `createPortal` 投进 `App.tsx` 的宿主 div `ChatWorkspaceStageTopBarControlsId`(`'chat-workspace-stage-topbar-controls'`) | **手写内联 JSX**:4 个 `IconButton`(`variant="ghost"` / `size="icon-sm"` / `data-active`),可见性靠 `hasProjectStage`、`debugFeaturesEnabled` 内联合取;浏览器另有独立簇 `BrowserHeaderControls` |
+| `ui.sidePanels` | 选项卡条 `CodeViewerTabBar`;外层 `ChatWindow` 的 `sidePane` 槽今天只被 `ChatDebugSplitSurface` / `ChatBrowserStageSurface` 用 | **两族并存**:内容页签 `CodeViewerContentTab` = 判别联合(`file\|diff\|preview`);辅助页签 `CodeViewerAuxiliaryTab` = **自由 string id + `kind`** 的运行时数组,由 `buildChatWorkspaceStageAuxiliaryTabs()` 在 chrome 内构建,现有 kind **只有** `worker-thread` / `skill` |
+
+> **事实校正(防实施者按想象编码)**:右侧栏**今天没有** browser / memory / artifact 选项卡;
+> 「右侧按钮区」**今天不是一个组件**,是一段内联 JSX + 一个 portal 宿主 div。三轴的第一份工作是
+> **把这三处硬编码变成注册表**(10.6),不是在既有注册表上加字段——注册表还不存在。
+
+- **为什么恰好是这三根**:它们是聊天页**唯一三处「壳愿意让别人放东西」的常驻表面**(头部 / 右侧
+  动作 / 右栏)。少一根,mod 就得靠塞进消息流冒充 UI;多一根,就开始把壳的布局权让渡出去。
+- **为什么不开「任意挂载点」轴**:那等于 Eclipse 式运行时插件(裁决 1 反对的路线)——挂载点一旦
+  开放,壳的每一次布局重构都变成生态破坏性变更。
+
+### 10.4 裁决三 —— 命令路由 = 声明式意图集(封闭四条)
+
+三轴的 `command` 字段**不是函数**,是**意图**。v1 闭集:
+
+| 意图 | 语义 | 为什么它在集合里 |
+| --- | --- | --- |
+| `send-prompt` | 往当前会话投递一条预置提示词(可带参数模板) | mod 想「做点什么」的绝大多数场景,本质是**驱动 agent**,不是驱动 UI |
+| `open-panel` | 打开本 mod 声明的 `ui.sidePanels` 项 / 已注册页面 | 唯一的「导航」原语;不给任意路由跳转,防 mod 把用户拽出上下文 |
+| `invoke-capability` | 调用一个能力(**必过 Ring 0 permission broker**,默认 deny) | 需要真副作用时的唯一出口——**且必须是那条被审计的出口** |
+| `open-url` | 外链(交宿主 URL 策略,不在应用内导航) | 文档/购买/登录页是真实需求;不给它,mod 就会用 T2 沙箱里的 `window.open` 绕 |
+
+- **为什么是意图不是回调**:回调 = 代码进 manifest;而**声明式意图可被索引、可被权限审计、可在
+  headless 宿主上不激活**——这正是裁决 9 判据里「要索引/展示的东西走声明贡献点」的原句。
+- **`invoke-capability` 不得旁路 broker**:沿用 kernel-contract §4 与裁决 9 的既有铁律,此处只是
+  重申其在 UI 轴上的落点——**UI 不是绕开权限门的后门**。
+- **代码 handler 仅 T3**:T3 档的贡献可以挂真 handler(它本来就在渲染树里跑代码);T1/T2 永远只有
+  意图。**为什么**:handler 的信任级门与 T3 的信任级门是同一道门,不该有第二道语义。
+
+### 10.5 裁决四 —— 「修改内置组件」= 具名可替换槽位注册表,禁运行时 monkey-patch
+
+- **裁决**:**禁止**任何形式的运行时打补丁(改原型、覆盖导出、拦截 render、全局 registry 即时改写)。
+  「换掉内置件」的**唯一合法通道** = 壳**枚举一张具名槽位清单**,mod 按 `slotId` 声明替换,
+  **`bundled-official` / `marketplace-signed` 限定(= T3 档)**。
+- **为什么**:这是裁决 1(VS Code 式,不是 Eclipse/OSGi 式)的直接推论,也是 §9「明确不吸收」里
+  「加载顺序覆盖与全局 registry 即时修改」的同一条。monkey-patch 的代价不在装的那天,在壳重构的
+  那天——被打补丁的内部件没有契约,壳每次改内部实现都在无声地炸生态。
+- **「以我们为主体」的机械落点就是这张清单**:清单外的东西不可替换,且**这是一份可以拒绝加长的
+  清单**——每加一格,壳就多一处对外冻结的内部形状。
+
+**槽位铁律(四条):**
+1. **封闭集合**,由官方演进;版本化为**壳 API**,兼容性走 `engines.shell`(§3.2 双轴)。
+2. **单槽位单 owner**:两个 mod 抢同一槽 → **拒载并给可读诊断**(沿用 §3.4 resolve:拒载优先于
+   静默降级,C26)。**为什么**:静默「后者胜」会让用户看到的界面取决于加载顺序,不可复现。
+3. **替换件按 T3 规矩**:lazy 分包 + 逐贡献错误边界;**边界降级 = 回落官方实现**,不是空白。
+4. **槽位缺席可接受**:宿主不提供某槽 → partial-activation 语义(§3.4 v5 修订),不残废激活。
+
+**首批槽位候选(实施时定案,现列的是真实落点):**
+
+| 候选 slotId | 今天的实现 | 备注 |
+| --- | --- | --- |
+| `message.markdown` | `MessageMarkdownBlock` / `StreamingTextBlock` / `ThinkingBlock`(`packages/ui/src/conversation/blocks/MessageMarkdownBlocks.tsx`,内部 `MessageStreamdown` 包 `Streamdown`) | 替换件必须服从 10.1 铁律 1(不得自带揭示层) |
+| `message.codeBlock` | `useMessageMarkdownComponents(...)`(同目录),内含 `ExpandableCodeBlockFrame` / `RenderableHtmlCodeBlockFrame`,及闭集 `NonExpandableCodeBlockLanguages`(`mermaid`)/ `RenderableHtmlCodeBlockLanguages`(`html`,`htm`) | 代码块是 mod 最想改的一格(高亮/图表/可运行) |
+
+**已经是注册表的先例(不需要新造槽位,照抄形状即可):**
+- `ToolRenderRegistry`(`packages/ui/src/conversation/tool-render/`):`ToolRendererRegistry` 类 +
+  `ToolRenderRegistration { toolNames, component }`,未注册工具回落默认 `ToolCallBlock`。
+- `CodeViewerPreviewRendererRegistry`(`apps/desktop/src/renderer/src/features/codeViewer/`):
+  `defineCodeViewerPreviewRenderer({ id, extensions, matchesMediaType?, maxBytes?, component })`,
+  由 `CodeViewerPreviewPane` 以 **Suspense + 错误边界**托管,未命中走既有降级链。
+- `ConversationRenderSlots` / `desktopConversationRenderSlots`:其源码注释已写死
+  「**有限具名集合**,非任意 children 洞」,缺注入时各 slot 默认渲染 `null`。
+  **这就是本裁决要的形状,已经在仓里跑了**——槽位注册表是把它**正名 + 版本化 + 对外开放**,
+  不是从零发明一套机制。
+
+### 10.6 裁决五 —— 自食狗粮:内置件走同一注册表
+
+沿用裁决 6(官方功能自食狗粮)在壳层的应用,与 §3.5 修订第 3 条(builtin 设置分区经同一注册机制)
+**同构**。验收线不是「注册表能用」,而是**专有代码路径被删掉**。
+
+| 内置面 | 今天 | 迁移后 |
+| --- | --- | --- |
+| 空间切换器 Dock | `resolveChatSpaceSwitcherItems()` 计算数组 | 官方 `ui.dock` 贡献项(空间 mod 各自贡献自己的 Dock 项) |
+| 舞台四按钮(展开/文件树/显隐/调试) | `ChatWorkspaceStageChrome` 内联 JSX + portal | 官方 `ui.actions` 贡献项,`when` 表达既有的 `hasProjectStage` / `debugFeaturesEnabled` |
+| 辅助页签(worker-thread / skill) | `buildChatWorkspaceStageAuxiliaryTabs()` 运行时数组 | 官方 `ui.sidePanels` 贡献项;`CodeViewerContentTab` 判别联合(file/diff/preview)**保持内核形状不动** |
+| 卡片渲染 | 各卡件直接 import CardKit | 官方卡逐步改走 T1 词表(**先做新卡,不为迁移而迁移**) |
+
+- **为什么内容页签不迁**:`file/diff/preview` 是查看器**内核形状**,不是贡献点——它有判别联合和
+  专属 pane,迁进注册表只会把类型安全换成字符串。**自食狗粮不等于什么都塞进注册表。**
+- **为什么卡片迁移排最后**:卡是**存量最大、行为资产最密**的一片(§10 守护清单口径);先用新卡
+  验证词表够不够用,再谈存量。
+
+### 10.7 与裁决 9 ③「开放数据面」的缝合(缝在哪要写死)
+
+裁决 9 ③ 只说了「custom entry / custom message + renderer,渲染在壳层须沙箱」。本节把那句话拆成
+**两条正交的缝**:
+
+- **数据形状** → 走 **Agent protocol 的开放数据面**(custom entry 落盘不进上下文 / custom message
+  进上下文),**不进通用 Kernel protocol**(裁决 9 原判,一字不改)。
+- **渲染** → 走**本节三档梯**。「renderer 须沙箱」**正名**为:沙箱 = **T2 档**;T1 因为 mod 零渲染
+  代码而**天然免沙箱**;T3 **不沙箱但换成信任级门 + 错误边界**。
+- **为什么要写死这条缝**:否则实施者会把「自定义 entry 的渲染器」理解成第四种渲染机制,于是壳里
+  长出第二套 iframe 与第二套错误边界——正是 §8.4 刚收敛掉的五套并行系统的复发路径。
+
+### 10.8 实施波次(全押 **P7b 门复绿**)
+
+| 波 | 交付 | 完成判据 |
+| --- | --- | --- |
+| **W0**(本批) | **契约并入**:本节 + §8.3 `ui` 节表补三轴与渲染档 + kernel-contract §15.8 一句话 + 索引 | 单源无二义;取代表述**显式登记**(10.9);**零代码** |
+| **W1** | **三轴注册表 + T1 档骨架 + builtin 迁移**:`ui.dock` / `ui.actions` / `ui.sidePanels` 注册表落地,官方 Dock/按钮/辅助页签**改走注册表并删旧硬编码** | 绞杀者验收:`chatSpaceDock` / `topBarControls` / `buildChatWorkspaceStageAuxiliaryTabs` 的专有路径**物理删除**,不留双脑 |
+| **W2** | **渲染档**:T1 卡片 DSL 解析器(词表 10.2)+ T2 沙箱渲染器接线(复用 `HtmlPreviewFrame`) | 一个 local-dev mod 能同时出 T1 卡与 T2 面板;T2 内崩溃不影响会话 |
+| **W3** | **T3 档 + 槽位 + 命令总线**:远程模块装载(信任级门)、首批槽位(10.5)、意图路由四条 | 槽位替换件崩溃**回落官方实现**;`invoke-capability` 经 broker 有审计记录 |
+
+- **为什么 W1 先做轴而不是先做渲染**:三轴是**结构**,三档是**内容**。结构不落地,渲染档没有落点,
+  只能先做成 demo——而 demo 不是自食狗粮。
+- **与在飞批次的错开**:W1 与 **§3.5 设置页重构批**同碰 `pages/registry/` 与壳装配点,
+  **不同窗推进**;与**记忆批一**无文件交集,可并行。
+
+### 10.9 被本节取代 / 补充的表述
+
+| 表述 | 出处 | 现判决 |
+| --- | --- | --- |
+| 「壳级扩展 **v1 bundled-only**;外部 UI 扩展机制随 M5」 | 裁决 6、§8.4 表末行、3.4 activate 条 | **改判为按渲染档分级**:T1/T2 **对任何信任级开放**;**仅 T3 档**(原生 React / 槽位替换)保留 `bundled-official`+`marketplace-signed` 限定(10.1)。「bundled-only」从**轴级**降为**档级**约束 |
+| 壳级轴清单 = `pages` / `settingsRenderers` / `surfaces` / `tours` | §3.2、§8.3 `ui` 节表、v4 修订 1 | **补充**三根轴 `ui.dock` / `ui.actions` / `ui.sidePanels`(+ 已判的 `ui.settings`);其余壳级轴语义**一字不改** |
+| 「custom entry/message + **renderer**,渲染在壳层**须沙箱**」 | 裁决 9 ③ | **正名不改判**:沙箱 = T2 档;T1 天然免沙箱(零 mod 代码),T3 以信任级门 + 错误边界替代沙箱(10.7) |
+| (从未许可但需显式否决)「mod 可覆盖/打补丁内置组件」 | 无正式出处,属实施者常见遐想 | **显式禁止**;唯一通道 = 具名可替换槽位注册表,T3 限定(10.5) |
 
 ---
 

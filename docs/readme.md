@@ -26,10 +26,10 @@
 
 | 文档                                                                               | 用途                                               |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
-| [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/冻结清单/§15 进程拓扑判决：库优先·唯一主干·四仓/§15.7 记忆后端 mod 化） |
+| [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/冻结清单/§15 进程拓扑判决：库优先·唯一主干·四仓/§15.7 记忆后端 mod 化/§15.8 壳 UI 轴归产品壳） |
 | [kernel-observability.md](./kernel-observability.md)                               | 执行 span 账本：可观测性收敛（旁账本/六裁决/阶段） |
 | [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：四仓终局、迁移中间态去向表、发布纪律 |
-| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（蓝图 v6：单 mod 轴/分节 manifest；§3.5 设置页 mod 化；§九 记忆后端三档） |
+| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（蓝图 v6：单 mod 轴/分节 manifest；§3.5 设置页 mod 化；§九 记忆后端三档；**§十 壳 UI 贡献轴族**：三档渲染信任梯/dock·actions·sidePanels 三轴/可替换槽位） |
 | [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)                       | Desktop 侧 Agent mod 接线：宿主自述/投影落点/降级  |
 | [debt-census-2026-07.md](./debt-census-2026-07.md)                                 | 存量债务地图与数字看板（卫生波每批更新，只准降）   |
 | [package-extraction-map.md](./package-extraction-map.md)                           | 包抽取地图：抽取即清扫的包清单/批次/intake 标准    |
@@ -67,13 +67,19 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 > [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)。本区块其余文档凡出现
 > 「Kernel Service / daemon / 按领域分仓」字样，除非明确指 serve 部署模式，一律按 §15 重读。
 >
-> **同日两项配套判决（用同一根 mod 轴，零新机制）**：①**记忆后端 mod 化**——后端三档
+> **同日三项配套判决（用同一根 mod 轴，零新机制）**：①**记忆后端 mod 化**——后端三档
 > `memory-files`（bundled 默认恒装·权威层）/ `memory-vector`（市场可选·派生索引，卸载只删索引）/
 > `memory-tree`（未来档）；向量库降位为可选派生索引，项目记忆随 git 住 `.velaros/memory/`
 > （[§15.7](./kernel-contract.md#157-记忆后端-mod-化2026-07-29) + [蓝图 §九](./mod-architecture-blueprint.md#九记忆后端-mod2026-07-29-判决)）。
 > ②**设置页 mod 化**——mod 经 `ui.settings` 声明式贡献设置、产品壳解析、装了才出现、停用不清值；
 > 用户视图仍按功能领域组织（[蓝图 §3.5 修订](./mod-architecture-blueprint.md#35-设置页--mod-注册表v2-缓和用户心智)）。
-> 凡文档出现「LanceDB / 向量层是记忆底座」「记忆库本体 = 记忆树引擎」字样，一律按 §15.7 重读。
+> ③**聊天壳 UI 开放**——三根新壳轴 `ui.dock` / `ui.actions` / `ui.sidePanels` + **三档渲染信任梯**
+> （T1 声明式卡片 DSL·任何信任级 / T2 沙箱 HTML·任何信任级 / T3 原生 React·仅 bundled-official
+> 与 marketplace-signed）；「改内置组件」= **具名可替换槽位注册表，禁运行时 monkey-patch**
+> （[蓝图 §十](./mod-architecture-blueprint.md#十壳-ui-贡献轴族2026-07-29-判决) +
+> [§15.8](./kernel-contract.md#158-壳-ui-贡献轴族2026-07-29)）。
+> 凡文档出现「LanceDB / 向量层是记忆底座」「记忆库本体 = 记忆树引擎」字样，一律按 §15.7 重读；
+> 凡出现「壳级 UI 扩展一律 bundled-only」字样，按 §十 10.1/10.9 重读（该约束已由**轴级**降为**档级**）。
 
 ## 3. 工程规范
 
