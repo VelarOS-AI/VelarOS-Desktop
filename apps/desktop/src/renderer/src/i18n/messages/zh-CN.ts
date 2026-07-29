@@ -2125,8 +2125,8 @@ export const zhCNMessages = {
     modsAxesAbsent: '缺席轴：{axes}',
     modsAxesUnrouted: '未接线轴：{axes}',
     modsContributionCount: '{count} 项贡献',
-    modsReloadRequired: '已保存，重启应用后生效。',
-    modsKernelUnavailable: 'Kernel 不可用，当前只装载了随包 mod：{reason}',
+    modsReloadRequired: '已保存，但本次未能重新装载，重启应用后生效。',
+    modsRegistryUnavailable: 'pack 注册表不可用，当前只装载了随包 mod：{reason}',
     modsNonAgentPack: '非 Agent 轴 pack，由其所属模块装载。',
     pluginMarketplaceTitle: '插件市场',
     pluginMarketplaceDescription:

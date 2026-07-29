@@ -26,6 +26,8 @@ export const StoragePaths = {
   LANGUAGE_GRAMMARS_DIR: 'language-grammars',
   SKILLS_DIR: 'skills',
   AGENTS_DIR: 'agents',
+  MODS_DIR: 'mods',
+  MOD_REGISTRY_FILE: 'mod-registry.json',
   CONTEXT_REPLAYS_DIR: 'context-replays',
 } as const
 

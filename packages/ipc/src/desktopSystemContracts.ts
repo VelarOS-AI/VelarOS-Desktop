@@ -426,12 +426,12 @@ export interface SystemModPackDescriptor {
 }
 
 export interface SystemModOverview {
-  /** Kernel 可达且 pack 清单读到了。 */
-  kernelAvailable: boolean
-  /** Kernel 不可达或领域轴未装载时的降级说明。 */
+  /** 本地 pack 清单读到了。 */
+  registryAvailable: boolean
+  /** 清单不可读或领域轴未装载时的降级说明。 */
   degradedReason: Nullable<string>
   packs: readonly SystemModPackDescriptor[]
-  /** 随包 mod（不经 Kernel ModStore，恒加载）。 */
+  /** 随包 mod（不经 pack 注册表，恒加载）。 */
   bundled: readonly SystemModPackDescriptor[]
   /** 注册表 generation，用于诊断装载轮次。 */
   generation: number
@@ -444,7 +444,7 @@ export interface SystemSetModEnabledRequest {
 
 export interface SystemSetModEnabledResult {
   ok: boolean
-  /** 启停只改 ModStore 持久状态；领域轴要等重载才完全生效。 */
+  /** 进程内重新装载没接住（拒载 / 不在清单里）才为真，此时要重启才生效。 */
   reloadRequired: boolean
 }
 

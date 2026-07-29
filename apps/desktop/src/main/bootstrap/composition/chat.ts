@@ -16,7 +16,6 @@ import { TurnContextChangedBroadcaster } from '../../chat/turncontext/TurnContex
 import type { ConfigService } from '../../config/Service'
 import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
 import { typedIpc } from '../../ipc/TypedIpc'
-import type { DesktopKernelRuntime } from '../../kernel/Runtime'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import { createSessionLedgerReadSource } from '../../storage/chat/sessionLedgerReadSource'
@@ -46,10 +45,6 @@ export function assembleChat(deps: {
   contextRetrievalService: ChatContextRetrievalService
   sessionSearchService: SessionSearchService
   turnContextAppendHub: TurnContextAppendHub
-  kernelRuntime?: Pick<
-    DesktopKernelRuntime,
-    'callCapability' | 'subscribeEvent' | 'hasCapability'
-  >
 }) {
   const {
     executionRuntime,
@@ -64,7 +59,6 @@ export function assembleChat(deps: {
     contextRetrievalService,
     sessionSearchService,
     turnContextAppendHub,
-    kernelRuntime,
   } = deps
 
   const turnContextFanIn = new ChatTurnContextFanIn()
@@ -131,8 +125,7 @@ export function assembleChat(deps: {
     velarHookRuntime,
     turnContextFanIn,
     memoryAdapter.evidenceBridge,
-    chatLedgerMirror,
-    kernelRuntime,
+    chatLedgerMirror
   )
   const chatService = new ChatService(
     executionRuntime.executionService,

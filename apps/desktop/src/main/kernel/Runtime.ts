@@ -1,39 +1,6 @@
-import { randomUUID } from 'node:crypto'
-
 import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import {
-  type CapabilityRequireItem,
-  type CapabilitySession,
-  createDefaultKernelDaemonPaths,
-  type KernelClient,
-  type KernelClientEventHandler,
-  type KernelDaemonEndpointDescriptor,
-  type KernelDaemonPaths,
-  type KernelEventSubscription,
-  KernelLauncher,
-  type KernelLaunchResult,
-  KernelProtocolVersion,
-} from '@velaros-ai/kernel-client'
-
-import { kernelEntryPointExists } from '../storage/kernel/KernelEntryPointProbe'
-
-export type { DesktopAgentCapabilityHooks } from './AgentCapabilityRuntime'
-export {
-  AgentExecutionEventType,
-  createDesktopAgentExecutionScope,
-  DesktopAgentCapabilityRuntime,
-  DesktopWorkspaceScopeOwner,
-  OrderedKernelEventPublisher,
-} from './AgentCapabilityRuntime'
-export {
-  createAgentHostBridgeHandler,
-  createBrowserHostBridgeHandler,
-  createModelHostBridgeHandler,
-  defaultDesktopHostBridgeSocketPath,
-  DesktopHostBridgeServer,
-  type HostBridgeCapabilityHandler,
-} from './HostBridge'
+import type { CapabilityToken, KernelModuleDefinition } from '@velaros-ai/core/kernel/abi'
+import { KernelModuleHost, type KernelModuleSnapshot } from '@velaros-ai/core/kernel/host'
 
 const DesktopKernelVersion = '0.3.0'
 /**
@@ -42,216 +9,63 @@ const DesktopKernelVersion = '0.3.0'
  * 领域轴的兼容判定用它，与 Kernel module API 轴（{@link DesktopKernelVersion}）分开演进。
  */
 const DesktopAgentCapabilityApiVersion = '1.0.0'
+/** module ABI 轴：manifest 的 `apiVersion` 必须与之相等才准注册。 */
+const DesktopKernelModuleApiVersion = 1
 const log = Log.tag('DesktopKernelRuntime')
 
-interface CreateDesktopKernelRuntimeOptions {
-  readonly daemonPaths?: KernelDaemonPaths
-  readonly kernelEntryPoint?: string
-  readonly packagesRoot?: string
-  readonly workspaceRoot?: string
-  /** HostBridge Unix socket path — Kernel sidecar packs connect here. */
-  readonly hostBridgeEndpoint?: string
-}
-
-export interface DesktopCapabilityCallInput {
-  readonly capabilityId: string
-  readonly operation: string
-  readonly input: unknown
-  readonly scope?: unknown
-  readonly signal?: AbortSignal
-  readonly callId?: string
-}
-
 /**
- * Kernel 入口只认显式配置：`VELAROS_KERNEL_ENTRY` 或组装期注入。
- * 不做 sibling 仓兜底（check:sibling-sources 边界）；缺席时 start() 抛可读错误,
- * 上层按「共享 Kernel 不可用」降级(本进程 Solo 回退,聊天不受影响)。
- * 打包版经 kernel-updater 托管安装解析入口,属 kernel 迁移批接线。
+ * Desktop 的进程内 Kernel。
+ *
+ * kernel-contract §15.1 原则一（库优先，进程可选）+ §15.2 层间铁律：完整宿主**进程内装栈**，
+ * 不经 kernel-client、不拉 daemon 进程、不架 HostBridge。本类是 Kernel 库
+ * （`@velaros-ai/core/kernel` 的 module host）在 Desktop 侧的门面：
+ * 组装期 {@link registerModule} 把能力模块注册进来，`warmup` 期 {@link start} 一次性
+ * activate + ready，之后能力经服务注册表进程内直取。
+ *
+ * 能力模块起不来不 brick 启动：{@link start} 吞掉失败并留可读日志，
+ * {@link hasCapability} 随之为假，装配链照常走（能力缺席只影响需要它的 mod）。
  */
-function defaultKernelEntryPoint(): string | undefined {
-  const configured = process.env.VELAROS_KERNEL_ENTRY
-  if (configured !== undefined && configured.trim().length > 0) return configured
-  return undefined
-}
-
-/**
- * `VELAROS_PACKAGES_ROOT` 与 {@link defaultKernelEntryPoint} 同形:env 显式或不传。
- * 缺席时不注入该 env,由 Kernel 自身兜底解析(VelarOS-Kernel aa9fdfc 起兜底落点正确、
- * 且单 pack 加载失败逐 pack 隔离不再拖崩 daemon,故缺席安全)。
- * 打包版必须显式配置——安装态下任何兜底都指不到真实 capability 位置,属 kernel 迁移批接线。
- */
-function defaultPackagesRoot(): string | undefined {
-  const configured = process.env.VELAROS_PACKAGES_ROOT?.trim()
-  if (configured !== undefined && configured.length > 0) return configured
-  return undefined
-}
-
 class DesktopKernelRuntime {
-  private readonly paths: KernelDaemonPaths
-  private readonly entryPoint: string | undefined
-  private readonly packagesRoot: string | undefined
-  private readonly workspaceRoot?: string
-  private hostBridgeEndpoint?: string
-  private launcher?: KernelLauncher
-  private connection?: KernelLaunchResult
-  private capabilitySession?: CapabilitySession
-  private readonly boundCapabilityIds = new Set<string>()
+  private readonly host = new KernelModuleHost({
+    apiVersion: DesktopKernelModuleApiVersion,
+  })
+  private startPromise?: Promise<void>
   private disposePromise?: Promise<void>
-
-  public constructor(options: CreateDesktopKernelRuntimeOptions = {}) {
-    this.paths = options.daemonPaths ?? createDefaultKernelDaemonPaths()
-    this.entryPoint = options.kernelEntryPoint ?? defaultKernelEntryPoint()
-    this.packagesRoot = options.packagesRoot ?? defaultPackagesRoot()
-    this.workspaceRoot = options.workspaceRoot
-    this.hostBridgeEndpoint = options.hostBridgeEndpoint
-  }
-
-  public setHostBridgeEndpoint(path: string): void {
-    this.hostBridgeEndpoint = path
-  }
+  private started = false
 
   /** Kernel module API 版本；mod manifest 的 `engines.velaros` 对它判定兼容。 */
   public get version(): string {
     return DesktopKernelVersion
   }
 
-  /** 该能力是否已在当前 capability session 里绑定；未绑定的调用方应走本进程回退路径。 */
+  /** 注册一个能力模块；必须在 {@link start} 之前调用（host 只从 registered 态启动）。 */
+  public registerModule(definition: KernelModuleDefinition): void {
+    this.host.registerModule(definition)
+  }
+
+  public async start(): Promise<void> {
+    this.startPromise ??= this.startOnce()
+    return this.startPromise
+  }
+
+  /** 该能力当前是否有活跃提供者；进程内注册表查询，无远端往返。 */
   public hasCapability(capabilityId: string): boolean {
-    return this.boundCapabilityIds.has(capabilityId)
-  }
-
-  public get client(): KernelClient {
-    if (this.connection === undefined) {
-      throw new AppError('INVARIANT', 'Desktop Kernel runtime has not started')
-    }
-    return this.connection.client
-  }
-
-  public async start(): Promise<KernelDaemonEndpointDescriptor> {
-    if (this.connection !== undefined) return this.connection.descriptor
-
-    if (this.entryPoint === undefined) {
-      log.warn('kernel.entry_not_configured', {
-        hint: 'Set VELAROS_KERNEL_ENTRY to a Kernel runtime entry (e.g. an installed dist/main.js); Desktop degrades to in-process execution until configured.',
-      })
-      throw new AppError(
-        'NOT_FOUND',
-        'Desktop Kernel entry point is not configured (set VELAROS_KERNEL_ENTRY)',
-      )
-    }
-    const entryPoint = this.entryPoint
-    if (!kernelEntryPointExists(entryPoint)) {
-      log.warn('kernel.entry_missing', {
-        entryPoint,
-        hint: 'Build the Kernel runtime at that path or update VELAROS_KERNEL_ENTRY',
-      })
-    }
-
-    this.launcher = new KernelLauncher({
-      paths: this.paths,
-      resolver: {
-        resolveActiveVersion: async () => ({
-          version: DesktopKernelVersion,
-          entryPoint,
-          env: {
-            VELAROS_KERNEL_VERSION: DesktopKernelVersion,
-            VELAROS_KERNEL_AUTO_SYSTEM_PACKS: '1',
-            ...(this.packagesRoot === undefined
-              ? {}
-              : { VELAROS_PACKAGES_ROOT: this.packagesRoot }),
-            ...(this.hostBridgeEndpoint === undefined
-              ? {}
-              : { VELAROS_HOST_BRIDGE_ENDPOINT: this.hostBridgeEndpoint }),
-            ...(this.workspaceRoot === undefined
-              ? {}
-              : { VELAROS_WORKSPACE_ROOT: this.workspaceRoot }),
-          },
-        }),
-      },
-    })
-    this.connection = await this.launcher.ensureRunning()
-    await this.capabilitySession?.dispose().catch(() => undefined)
-    this.capabilitySession = undefined
-    await this.launcher.verifyHealthy(this.connection)
-    await this.bindAvailableCapabilities().catch((error) => {
-      log.warn('kernel.capability_session_deferred', {
-        error: error instanceof Error ? error.message : String(error),
-      })
-    })
-    return this.connection.descriptor
-  }
-
-  public async bindAvailableCapabilities(): Promise<CapabilitySession | undefined> {
-    const handshake = await this.client.handshake()
-    const requires: CapabilityRequireItem[] = handshake.modules.flatMap(
+    return this.listModules().some(
       (module) =>
-        module.provides.map((capability) => ({
-          capabilityId: capability.id,
-          operations: null,
-          scope: null,
-        })),
+        module.status === 'ready'
+        && module.manifest.provides.some((capability) => capability.id === capabilityId)
     )
-    if (requires.length === 0) return undefined
-    return this.openCapabilitySession(requires)
   }
 
-  public async openCapabilitySession(
-    requires: readonly CapabilityRequireItem[],
-  ): Promise<CapabilitySession> {
-    if (this.capabilitySession !== undefined) {
-      await this.capabilitySession.dispose().catch(() => undefined)
-      this.capabilitySession = undefined
-      this.boundCapabilityIds.clear()
-    }
-    this.capabilitySession = await this.client.openCapabilitySession({ requires })
-    for (const item of requires) this.boundCapabilityIds.add(item.capabilityId)
-    return this.capabilitySession
+  /** 取一个已注册能力的服务；未注册（或模块未起）时返回 undefined，调用方自行降级。 */
+  public getCapability<TService extends object>(
+    token: CapabilityToken<TService>
+  ): TService | undefined {
+    return this.host.getOptionalService(token)
   }
 
-  public getCapabilitySession(): CapabilitySession | undefined {
-    return this.capabilitySession
-  }
-
-  public async ensureCapabilitySession(): Promise<CapabilitySession> {
-    if (this.capabilitySession !== undefined) return this.capabilitySession
-    const session = await this.bindAvailableCapabilities()
-    if (session === undefined) {
-      throw new AppError('NOT_FOUND', 'No Kernel capabilities are available to bind')
-    }
-    return session
-  }
-
-  public async callCapability(input: DesktopCapabilityCallInput): Promise<unknown> {
-    const session = await this.ensureCapabilitySession()
-    const response = await session.call(
-      {
-        protocolVersion: KernelProtocolVersion,
-        callId: input.callId ?? `desktop-${Date.now().toString(36)}-${randomUUID()}`,
-        capabilityId: input.capabilityId,
-        operation: input.operation,
-        scope: (input.scope ?? null) as never,
-        input: input.input,
-      },
-      input.signal,
-    )
-    if (response.status === 'error') {
-      throw new AppError(response.error.code, response.error.message, undefined, {
-        retryable: response.error.retryable,
-        details: response.error.details,
-      })
-    }
-    return response.output
-  }
-
-  public subscribeEvent(
-    eventType: string,
-    handler: KernelClientEventHandler,
-  ): Promise<KernelEventSubscription> {
-    return this.client.subscribe(eventType, handler)
-  }
-
-  public getDescriptor(): KernelDaemonEndpointDescriptor | undefined {
-    return this.connection?.descriptor
+  public listModules(): readonly KernelModuleSnapshot[] {
+    return this.started ? this.host.listModules() : []
   }
 
   public dispose(): Promise<void> {
@@ -259,18 +73,25 @@ class DesktopKernelRuntime {
     return this.disposePromise
   }
 
+  private async startOnce(): Promise<void> {
+    try {
+      await this.host.start()
+      this.started = true
+    } catch (error) {
+      log.warn('kernel.module_host_start_failed', {
+        error: error instanceof Error ? error.message : String(error),
+        hint: 'Desktop continues without in-process Kernel capabilities; mods requiring them stay inactive.',
+      })
+    }
+  }
+
   private async disposeOnce(): Promise<void> {
-    const session = this.capabilitySession
-    this.capabilitySession = undefined
-    this.boundCapabilityIds.clear()
-    await session?.dispose().catch(() => undefined)
-    const connection = this.connection
-    this.connection = undefined
-    await Promise.resolve(connection?.client.dispose()).catch(() => undefined)
-    const launcher = this.launcher
-    this.launcher = undefined
-    if (connection?.started) await launcher?.stop().catch(() => undefined)
-    await launcher?.dispose().catch(() => undefined)
+    this.started = false
+    await this.host.dispose().catch((error) => {
+      log.warn('kernel.module_host_dispose_failed', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    })
   }
 }
 

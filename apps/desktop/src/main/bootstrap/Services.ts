@@ -87,12 +87,10 @@ class MainServices {
       userDataRoot: storagePathService.getElectronUserDataDir(),
       velarHookEndpointFilePath: resolveVelarHookEndpointFilePath(),
     })
-    // Start HostBridge before Kernel so sidecar packs can bind product runtimes.
-    const bridgePath = await this.services.hostBridgeServer.start()
-    this.services.kernelRuntime.setHostBridgeEndpoint?.(bridgePath)
+    // 进程内 Kernel：能力模块 activate + ready（失败只降级，不 brick 启动）。
     await this.services.kernelRuntime.start()
-    // 两级注册机第二级：Kernel 报的 pack 清单 → Agent 领域 Loader。
-    // Kernel 不可达或零 pack 时只装随包内置轴 mod，装配链照常起，绝不 brick 启动。
+    // 两级注册机第二级：本地 pack 清单 → Agent 领域 Loader。
+    // 清单读不动或零 pack 时只装随包内置轴 mod，装配链照常起，绝不 brick 启动。
     await this.assembleAgentMods()
     // 必须在创建主窗口前完成钥匙串授权；用户拒绝时立即退出，下次启动重新申请。
     await this.services.cloudAccountService.ensureSecureStorageAccess()
@@ -125,7 +123,7 @@ class MainServices {
     } catch (error) {
       this.log.warn('Agent mod assembly failed; falling back to bundled axes only', error)
       await this.services.agentModRuntime
-        .assembleWithoutKernel(error instanceof Error ? error.message : String(error))
+        .assembleDegraded(error instanceof Error ? error.message : String(error))
         .catch((fallbackError) => {
           this.log.warn('Bundled agent mod assembly failed', fallbackError)
         })
@@ -157,7 +155,6 @@ class MainServices {
     await this.services.toolService.disposeAsync()
     await disposeCodeIntelligenceRuntime()
     await this.services.kernelRuntime.dispose()
-    await this.services.hostBridgeServer.dispose().catch(() => undefined)
     this.dispose()
   }
 
@@ -170,10 +167,6 @@ class MainServices {
     this.services.externalAgentBridgeService.dispose()
     void this.services.kernelRuntime.dispose().catch((error) => {
       this.log.warn('Failed to dispose Kernel runtime', error)
-    })
-    // HostBridge 与 Kernel 同生命周期：同步释放路径也必须挂断，别把 socket 留给下次启动。
-    void this.services.hostBridgeServer.dispose().catch((error) => {
-      this.log.warn('Failed to dispose HostBridge server', error)
     })
     this.services.executionRuntime.dispose()
     this.services.knowledgeService.close()

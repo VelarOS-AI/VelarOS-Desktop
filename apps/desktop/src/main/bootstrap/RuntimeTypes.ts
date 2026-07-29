@@ -31,7 +31,6 @@ import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
-import type { DesktopHostBridgeServer } from '../kernel/HostBridge'
 import type { DesktopModService } from '../kernel/ModService'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
@@ -58,15 +57,12 @@ import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
-  /** Shared Kernel client lifecycle — discovers or starts the Kernel process. */
+  /** 进程内 Kernel：能力模块 host 的生命周期（组装期注册 → warmup 期 start）。 */
   kernelRuntime: {
-    start(): Promise<unknown>
+    start(): Promise<void>
     dispose(): Promise<void>
-    setHostBridgeEndpoint?(path: string): void
   }
-  /** 产品侧 HostBridge：把本机能力暴露给 Kernel sidecar pack。 */
-  hostBridgeServer: DesktopHostBridgeServer
-  /** mod 门面：Kernel pack 管理 + Agent 轴装载报告。 */
+  /** mod 门面：本地 pack 管理 + Agent 轴装载报告。 */
   modService: DesktopModService
   /** Agent 领域 mod 装载器（两级注册机第二级的宿主侧）。 */
   agentModRuntime: DesktopAgentModRuntime

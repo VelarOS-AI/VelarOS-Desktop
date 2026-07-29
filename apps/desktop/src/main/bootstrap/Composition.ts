@@ -1,3 +1,4 @@
+import { createAgentKernelModule } from '@velaros-ai/agent-runtime'
 import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
@@ -16,11 +17,9 @@ import {
 } from '../kernel/AgentCapabilityRuntime'
 import { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
 import {
-  createAgentHostBridgeHandler,
-  createBrowserHostBridgeHandler,
-  createModelHostBridgeHandler,
-  DesktopHostBridgeServer,
-} from '../kernel/HostBridge'
+  createDesktopBrowserKernelModule,
+  createDesktopModelKernelModule,
+} from '../kernel/CapabilityModules'
 import { DesktopModService } from '../kernel/ModService'
 import { DesktopAgentCapabilityApiVersion, DesktopKernelRuntime } from '../kernel/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
@@ -30,7 +29,10 @@ import { ModelService } from '../model/Service'
 import { buildPetSoulContext } from '../pet/PetSoulContext'
 import { RealtimeAudioService } from '../realtimeAudio/Service'
 import { httpClient } from '../storage/core/HttpClient'
-import { createDesktopAgentModPackReader } from '../storage/kernel/AgentModPackStore'
+import {
+  createDesktopAgentModPackReader,
+  DesktopAgentModPackStore,
+} from '../storage/kernel/AgentModPackStore'
 import { RealtimeAudioCredentialStore } from '../storage/speech/RealtimeAudioCredentialStore'
 import { WhisperTranscriptionService } from '../storage/speech/WhisperTranscriptionService'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
@@ -159,11 +161,11 @@ class MainComposition {
       workspaceRuntime,
     })
 
-    // Phase 6.5：Agent 领域 mod 装载器。
+    // Phase 6.5：进程内 Kernel + Agent 领域 mod 装载器。
     //
-    // 构造在执行 runtime **之前**：Loader 的拦截 seam 派发器必须先就位才能注入
-    // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 Kernel 起来后
-    // 由 MainServices.warmup 调 `modService.assembleAgentAxis()` 触发。
+    // Loader 构造在执行 runtime **之前**：拦截 seam 派发器必须先就位才能注入
+    // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 MainServices.warmup
+    // 调 `modService.assembleAgentAxis()` 触发（pack 清单 owner 是本地 pack store）。
     const kernelRuntime = new DesktopKernelRuntime()
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
@@ -173,6 +175,7 @@ class MainComposition {
       },
       reader: createDesktopAgentModPackReader(),
     })
+    const agentModPackStore = new DesktopAgentModPackStore()
 
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
@@ -213,15 +216,12 @@ class MainComposition {
         for (const id of nextIds) registeredModSegmentIds.add(id)
       },
     })
-    const hostBridgeServer = new DesktopHostBridgeServer()
-    hostBridgeServer.register(
-      'velaros.model',
-      createModelHostBridgeHandler(this.modelRuntime.modelAdapterRegistry),
+    // 能力模块进程内注册（kernel-contract §15.2）：model / browser 的实现本体不变，
+    // 只是从 HostBridge socket handler 换成进程内 module host 的 callable capability。
+    kernelRuntime.registerModule(
+      createDesktopModelKernelModule(this.modelRuntime.modelAdapterRegistry)
     )
-    hostBridgeServer.register(
-      'velaros.browser',
-      createBrowserHostBridgeHandler(executionRuntime.browserRuntime),
-    )
+    kernelRuntime.registerModule(createDesktopBrowserKernelModule(executionRuntime.browserRuntime))
 
     // Phase 7：外部网页模型 loopback 桥（web 会话工具目录/执行 + 扩展安装桥）。
     const { externalAgentBridgeService } = assembleExternalAgent({
@@ -265,13 +265,14 @@ class MainComposition {
       contextRetrievalService,
       sessionSearchService,
       turnContextAppendHub,
-      kernelRuntime,
     })
 
-    hostBridgeServer.register(
-      'velaros.agent',
-      createAgentHostBridgeHandler(
-        new DesktopAgentCapabilityRuntime(
+    // velaros.agent 能力：进程内 module host 的 Agent 模块，实现仍是本进程
+    // SoloExecutionService（唯一执行路）。聊天不经这里——它直连 Solo；本模块服务的是
+    // 需要「以 agent 身份执行一次」的 mod 与外部能力消费者。
+    kernelRuntime.registerModule(
+      createAgentKernelModule({
+        runtime: new DesktopAgentCapabilityRuntime(
           executionRuntime.soloExecutionService,
           createDesktopAgentExecutionScope(workspaceRuntime),
           {
@@ -316,7 +317,7 @@ class MainComposition {
             },
           },
         ),
-      ),
+      })
     )
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
@@ -344,9 +345,8 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       kernelRuntime,
-      hostBridgeServer,
       agentModRuntime,
-      modService: new DesktopModService(kernelRuntime, agentModRuntime),
+      modService: new DesktopModService(agentModPackStore, agentModRuntime),
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,

@@ -582,9 +582,6 @@ class ChatService {
       source: 'chat-service',
     })
 
-    // Propagate cancel into Kernel session.call → HostBridge cancel frame.
-    this.executionCoordinator.abortKernelCapabilityCall(payload.sessionId)
-
     void this.kernelSessionBridge
       .cancel(payload)
       .then((result) => {

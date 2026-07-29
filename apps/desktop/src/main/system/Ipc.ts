@@ -111,8 +111,8 @@ class SystemIpc extends IpcEndpoint {
   /**
    * mod 注册表链路（设置页开发者视图）。
    *
-   * 列表把两级注册机合成一份视图：Kernel ModStore 的 pack 清单 × Agent 领域轴装载结果。
-   * Kernel 不可达时不报错，返回带 degradedReason 的降级视图，页面照常渲染随包 mod。
+   * 列表把两级注册机合成一份视图：本地 pack 清单 × Agent 领域轴装载结果。
+   * 清单读不动时不报错，返回带 degradedReason 的降级视图，页面照常渲染随包 mod。
    */
   private registerModIpc(): void {
     const log = Log.tag('SystemIpc')

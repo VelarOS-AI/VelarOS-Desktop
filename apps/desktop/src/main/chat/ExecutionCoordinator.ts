@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-
 import type { ChatMessageHelper } from '@velaros-ai/agent-runtime'
 import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import { type SoloExecutionService } from '@velaros-ai/agent-runtime'
@@ -54,7 +52,6 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import type { ConfigService } from '../config/Service'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
-import { AgentExecutionEventType, type DesktopKernelRuntime } from '../kernel/Runtime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
 import type { ToolContext } from '../tools/ToolTypes'
@@ -79,9 +76,6 @@ interface ChatExecutionCoordinatorRunOptions {
   cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
 }
 
-/** Kernel 侧 Agent 能力 id（与 Agent 轴 pack 的 provides 令牌同值）。 */
-const KernelAgentCapabilityId = 'velaros.agent'
-
 /**
  * 聊天执行协调：run 链路 + context view 压缩。
  *
@@ -91,8 +85,12 @@ const KernelAgentCapabilityId = 'velaros.agent'
  *   → ChatExecutionCoordinator.run(window, request)
  *       → resolveChatRunPlan
  *       → buildRequestModelMessages
- *       → ChatStreamBridge + ExecutionEventBus → Kernel session.call(agent.execute)
+ *       → ChatStreamBridge + ExecutionEventBus → SoloExecutionService.run
  * ```
+ *
+ * 执行路只有这一条（kernel-contract §15.3「双执行路径合一，Solo 即唯一」）：
+ * 曾经的 `hasCapability('velaros.agent')` 分叉走 Kernel 进程再回旋到本进程，
+ * P3b 起随 HostBridge 一并退役。
  *
  * ## compact 链路
  * ```
@@ -102,8 +100,6 @@ const KernelAgentCapabilityId = 'velaros.agent'
 class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
   private readonly contextViewCompaction: ContextViewCompactionService
-  /** In-flight Kernel `session.call` aborts keyed by source session id. */
-  private readonly kernelCallAborts = new Map<string, AbortController>()
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
@@ -125,17 +121,7 @@ class ChatExecutionCoordinator {
       | 'captureExecutionObservation'
     >,
     /** 阶段 B 影子镜像压缩产物入账本端口；缺省时不写账本（旧 contextView 路径不变）。 */
-    compactionLedgerSink?: ChatCompactionLedgerSink,
-    /**
-     * Kernel 运行时；注入后聊天走 `session.call(agent.execute)`。
-     *
-     * 只有 `hasCapability('velaros.agent')` 为真才切过去；Kernel 不可达或未装 agent
-     * 模块时自动回落本进程 SoloExecutionService，聊天不因此不可用。
-     */
-    private readonly kernelRuntime?: Pick<
-      DesktopKernelRuntime,
-      'callCapability' | 'subscribeEvent' | 'hasCapability'
-    >,
+    compactionLedgerSink?: ChatCompactionLedgerSink
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
@@ -302,12 +288,6 @@ class ChatExecutionCoordinator {
         await embeddingChatProviderContext.runWithAnswerProvider(
           effectiveChatConfig.provider,
           async () => {
-            // Kernel 的 agent 能力真绑上了才走 session.call；没绑（Kernel 不可达 / 未装
-            // agent 模块）就回本进程直连路径——聊天绝不因 Kernel 缺席而不可用。
-            if (this.kernelRuntime?.hasCapability(KernelAgentCapabilityId) === true) {
-              await this.runAgentViaKernelSession(request.sessionId, executionParams, events)
-              return
-            }
             await this.soloExecutionService.run({
               ...executionParams,
               config: {
@@ -340,92 +320,6 @@ class ChatExecutionCoordinator {
   public getWorkspaceCrewPresenceSnapshot(sessionId: string): Nullable<Record<string, unknown>> {
     void sessionId
     return null
-  }
-
-  /**
-   * Abort an in-flight Kernel `session.call` for the source session.
-   * Complements `ExecutionService.abortSourceSession` so cancel frames reach HostBridge.
-   */
-  public abortKernelCapabilityCall(sessionId: string, reason = '用户停止了运行。'): boolean {
-    const controller = this.kernelCallAborts.get(sessionId)
-    if (controller === undefined) return false
-    if (!controller.signal.aborted) controller.abort(reason)
-    return true
-  }
-
-  private async runAgentViaKernelSession(
-    sessionId: string,
-    executionParams: {
-      sourceSessionId: string
-      sourceScopeMetadata?: Record<string, unknown>
-      messages: ModelMessage[]
-      config: Record<string, unknown>
-    },
-    events: ExecutionEventBus,
-  ): Promise<void> {
-    const kernel = this.kernelRuntime
-    if (kernel === undefined) {
-      throw new AppError('INVARIANT', 'Kernel runtime is required for session.call agent path')
-    }
-    const executionId = `desktop-exec-${Date.now().toString(36)}-${randomUUID()}`
-    const abortController = new AbortController()
-    this.kernelCallAborts.get(sessionId)?.abort('运行被新的请求取代。')
-    this.kernelCallAborts.set(sessionId, abortController)
-    const subscription = await kernel.subscribeEvent(
-      AgentExecutionEventType,
-      (event: { payload?: unknown }) => {
-        const payload = asRecord(event.payload)
-        if (payload == null) return
-        if (payload.executionId !== executionId) return
-        if (payload.sourceSessionId !== sessionId) return
-        const channel = payload.channel
-        const channelPayload = payload.payload
-        if (channel === 'agent' && isPresent(channelPayload)) {
-          events.emitAgent(channelPayload as AgentEvent)
-          return
-        }
-        if (channel === 'state' && isPresent(channelPayload)) {
-          events.emitState(channelPayload as StreamStatePayload)
-          return
-        }
-        if (channel === 'debug' && isPresent(channelPayload)) {
-          events.emitDebug(channelPayload as StreamExecutionGraphPayload)
-        }
-      },
-    )
-    try {
-      const {
-        consumeTurnContextNote: _note,
-        awaitPendingBackgroundJobs: _awaitJobs,
-        readBackgroundJobOutput: _readJobs,
-        waitBackgroundJobs: _waitJobs,
-        cancelBackgroundJob: _cancelJobs,
-        ...serializableConfig
-      } = executionParams.config
-      await kernel.callCapability({
-        capabilityId: KernelAgentCapabilityId,
-        operation: 'execute',
-        input: {
-          protocolVersion: 1,
-          execution: {
-            id: executionId,
-            source: {
-              productId: 'velaros.desktop',
-              sessionId: executionParams.sourceSessionId,
-            },
-            scopeMetadata: executionParams.sourceScopeMetadata,
-          },
-          messages: executionParams.messages,
-          config: serializableConfig,
-        },
-        signal: abortController.signal,
-      })
-    } finally {
-      if (this.kernelCallAborts.get(sessionId) === abortController) {
-        this.kernelCallAborts.delete(sessionId)
-      }
-      await Promise.resolve(subscription.dispose()).catch(() => undefined)
-    }
   }
 
   private runWithRequestWorkspaceRoot<T>(request: ChatSendRequest, action: () => T): T {

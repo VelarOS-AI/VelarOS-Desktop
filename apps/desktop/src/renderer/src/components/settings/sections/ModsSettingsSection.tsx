@@ -44,7 +44,7 @@ function describePack(pack: SystemModPackDescriptor, t: Translate): string {
  * Mod 注册表（设置页开发者视图）。
  *
  * 蓝图 §3.5：设置页即注册表，但不给普通用户强加 mod 心智——本页挂在 debugOnly 标签下。
- * 展示两级注册机的合并结果：Kernel pack 清单 × Agent 领域轴装载四态。
+ * 展示两级注册机的合并结果：本地 pack 清单 × Agent 领域轴装载四态。
  */
 export function ModsSettingsSection(): ReactElement {
   const { t } = useI18n()
@@ -73,7 +73,7 @@ export function ModsSettingsSection(): ReactElement {
         {overview === null && <SettingsRow title={t('settings.modsLoading')} />}
         {!!overview?.degradedReason && (
           <SettingsRow
-            title={t('settings.modsKernelUnavailable', { reason: overview.degradedReason })}
+            title={t('settings.modsRegistryUnavailable', { reason: overview.degradedReason })}
           />
         )}
         {bundled.map((pack) => (

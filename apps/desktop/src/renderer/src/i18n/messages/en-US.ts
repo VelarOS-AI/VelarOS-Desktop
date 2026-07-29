@@ -2218,8 +2218,8 @@ export const enUSMessages = {
     modsAxesAbsent: 'Absent axes: {axes}',
     modsAxesUnrouted: 'Unrouted axes: {axes}',
     modsContributionCount: '{count} contributions',
-    modsReloadRequired: 'Saved. Restart the app to apply.',
-    modsKernelUnavailable: 'Kernel unavailable; only bundled mods were loaded: {reason}',
+    modsReloadRequired: 'Saved, but reloading in place failed. Restart the app to apply.',
+    modsRegistryUnavailable: 'Pack registry unavailable; only bundled mods were loaded: {reason}',
     modsNonAgentPack: 'Not an agent-axis pack; loaded by its owning module.',
     pluginMarketplaceTitle: 'Plugin marketplace',
     pluginMarketplaceDescription:

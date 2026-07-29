@@ -16,7 +16,6 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import { AgentPermissionPolicy } from '../agent/AgentPermissionPolicy'
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 
-const DesktopWorkspaceScopeOwner = 'velaros.desktop.workspace-scope'
 const AgentExecutionEventType = 'velaros.agent.execution'
 
 type KernelEventPublish = (type: string, payload: unknown) => Promise<void>
@@ -385,6 +384,5 @@ export {
   AgentExecutionEventType,
   createDesktopAgentExecutionScope,
   DesktopAgentCapabilityRuntime,
-  DesktopWorkspaceScopeOwner,
   OrderedKernelEventPublisher,
 }

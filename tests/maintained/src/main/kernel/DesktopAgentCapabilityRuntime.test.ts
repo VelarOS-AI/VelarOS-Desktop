@@ -10,7 +10,7 @@ import {
   AgentExecutionEventType,
   DesktopAgentCapabilityRuntime,
   OrderedKernelEventPublisher,
-} from '../../../../../apps/desktop/src/main/kernel/Runtime'
+} from '../../../../../apps/desktop/src/main/kernel/AgentCapabilityRuntime'
 
 function deferred(): {
   promise: Promise<void>

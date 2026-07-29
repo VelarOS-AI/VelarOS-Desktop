@@ -19,8 +19,8 @@ export interface ModSettingsViewModel {
 /**
  * mod 注册表设置页的视图模型。
  *
- * 读的是两级注册机的合并视图；启停与安装都只改 Kernel ModStore 的持久状态，
- * 领域轴要等重载才完全生效，因此 reloadRequired 一律转成用户可见提示。
+ * 读的是两级注册机的合并视图；启停与安装先落本地注册表再当场重新装载，
+ * 只有装载没接住才回 reloadRequired，此时转成用户可见的重启提示。
  */
 export function useModSettings(): ModSettingsViewModel {
   const { t } = useI18n()

@@ -35,7 +35,7 @@ import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
 /**
  * 两级注册机的宿主侧接缝（Desktop）。
  *
- * 第一级 Kernel Module Host 只报窄 pack 描述符；本模块把它折算成 Agent 领域候选包，
+ * 第一级本地 pack store 只报窄 pack 描述符；本模块把它折算成 Agent 领域候选包，
  * 交给 `@velaros-ai/agent-runtime` 的领域 Loader 装载，再把注册表投影喂给 Desktop
  * 既有的装配入口（工具注册表 / 提示词段注册表 / 技能仓库 / 子 agent 类型表）。
  *
@@ -45,7 +45,7 @@ import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
  *  2. **内置行为零变化**：随包官方 mod（`velaros.agent.builtin`）恒加载，但它的贡献
  *     Desktop 早已直连消费（`tools/collections/builtin` 等），所以只有 **pack 贡献**
  *     才会经 sink 二次落地——内置载荷绝不重复注册。
- *  3. **优雅降级**：Kernel 不可用 / 零 pack 时只装 builtin，装配链照常起。
+ *  3. **优雅降级**：pack 清单读不动 / 零 pack 时只装 builtin，装配链照常起。
  */
 
 /** Desktop 自报支持全部九轴落点：内置 mod 因此恒为 `active` 而非 `partial`。 */
@@ -139,9 +139,9 @@ interface DesktopAgentModPackSummary {
 
 interface DesktopAgentModOverview {
   generation: number
-  /** Kernel 可达且已完成一次装载。 */
+  /** 已完成一次装载。 */
   assembled: boolean
-  /** 装载被跳过的原因（Kernel 不可用等）；为空表示装载正常。 */
+  /** 装载降级的原因（pack 清单读不动等）；为空表示装载正常。 */
   degradedReason: Nullable<string>
   mods: readonly DesktopAgentModPackSummary[]
   diagnostics: readonly AgentModDiagnostic[]
@@ -201,7 +201,7 @@ function listUnroutedAxes(
  * Desktop 的 Agent mod 运行时。
  *
  * Loader 在构造期就位（`seams` / `registry` 立即可注入装配链），`assemble()` 才做 IO：
- * 装配顺序因此与 Kernel 启动解耦——先接好线，Kernel 起来后再把 pack 装进同一个 Loader。
+ * 装配顺序因此与存储读取解耦——先接好线，warmup 期再把 pack 装进同一个 Loader。
  */
 class DesktopAgentModRuntime {
   public readonly loader: AgentModLoader
@@ -243,9 +243,9 @@ class DesktopAgentModRuntime {
   }
 
   /**
-   * 装载一批 Kernel pack（内置 mod 恒加载）。
+   * 装载一批本地 pack（内置 mod 恒加载）。
    *
-   * `packs` 缺省或为空即只装 builtin：Kernel 不可达时 Desktop 行为与旧直连逐项一致。
+   * `packs` 缺省或为空即只装 builtin：零 pack 时 Desktop 行为与旧直连逐项一致。
    */
   public async assemble(input: { packs?: readonly AgentModPackDescriptorLike[] } = {}): Promise<
     DesktopAgentModOverview
@@ -263,10 +263,33 @@ class DesktopAgentModRuntime {
     return this.getOverview()
   }
 
-  /** Kernel 不可达时的降级留痕：只装 builtin，装配链照常起。 */
-  public async assembleWithoutKernel(reason: string): Promise<DesktopAgentModOverview> {
+  /** pack 清单读不动时的降级留痕：只装 builtin，装配链照常起。 */
+  public async assembleDegraded(reason: string): Promise<DesktopAgentModOverview> {
     this.degradedReason = reason
     return this.assemble()
+  }
+
+  /**
+   * 增量装载一个 pack（启用 / 安装的当场生效路径）。
+   *
+   * Loader 的 `load()` 在既有注册表之上追加，因此这里只喂这一个 pack、显式关掉 bundled，
+   * 已激活的 mod 不会被重复注册。返回是否真的进了激活表——没进（拒载 / 不含 Agent 轴）
+   * 由调用方回落「重启后生效」提示。
+   */
+  public async activatePack(pack: AgentModPackDescriptorLike): Promise<boolean> {
+    if (!pack.provides.includes(DesktopAgentModPackProvidesId)) return false
+    await assembleAgentMods({
+      host: this.host,
+      loader: this.loader,
+      bundled: [],
+      packs: [pack],
+      reader: this.reader,
+    })
+    this.assembled = true
+    this.applyProjection()
+    return this.loader
+      .getReport()
+      .activated.some((state) => state.origin === pack.specifier)
   }
 
   /** 停用一个 mod：贡献摘除，持久化数据按孤儿保全语义保留。 */

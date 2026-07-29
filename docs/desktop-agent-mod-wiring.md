@@ -3,40 +3,52 @@
 > 上游权威：[mod-architecture-blueprint.md](./mod-architecture-blueprint.md)（裁决 9 / §3.4 两级注册机 / §3.5 设置页即注册表 / §3.7 数据生命周期）；
 > 领域主干落地形态见 VelarOS-Agent 仓 `docs/agent-mod-trunk.md`。本文只记 **Desktop 这一侧怎么接**。
 
-> **⚠️ 2026-07-29 进程拓扑判决：本文记的是当前接线现状，其中四处已被判取代，不得当作目标形态援引**
-> （判决与「为什么」见 [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)，
-> mod 侧影响见 [mod-architecture-blueprint.md §八](./mod-architecture-blueprint.md#八v6-修订2026-07-29-进程拓扑判决)）：
+> **2026-07-29 进程拓扑判决已于 P3b 落地**（判决与「为什么」见
+> [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)，mod 侧影响见
+> [mod-architecture-blueprint.md §八](./mod-architecture-blueprint.md#八v6-修订2026-07-29-进程拓扑判决)）。
+> 本文已按新拓扑重写，四处旧接线**均已退役，代码里不复存在**：
 >
-> 1. **§1 装配链的 `hostBridgeServer` / HostBridge**：能力 mod 改**进程内装载**，HostBridge 自进程**退役**。
-> 2. **§4 降级语义的 `hasCapability('velaros.agent')` 分叉**：**双执行路合一，Solo 即唯一**，该保险删除。
-> 3. **§5 的 `velaros.agent.mod.json` + Kernel ModStore**：折叠进**分节单文件 `velaros.mod.json`** 的
->    `agent` 节；**pack 管理 owner 从 Kernel 收归 Agent 主干 Loader**（两级注册机语义不变）。
-> 4. **§5「需要代码的能力走 Kernel sidecar + HostBridge」**：随 1/3 一并取代。
+> 1. **HostBridge（Unix socket）整链**：能力改**进程内装载**，桥连同 socket 文件、entry 探针一并删除。
+> 2. **`hasCapability('velaros.agent')` 双执行路分叉**：**Solo 即唯一执行路**，保险删除。
+> 3. **Kernel ModStore 的 `mods.*` RPC**：pack 发现 / 启停 / 安装 **收归本地 pack store**（单 owner）。
+> 4. **「需要代码的能力走 Kernel sidecar + HostBridge」**：随 1/3 一并取代。
+>
+> 仍待后续批次的一项：`velaros.agent.mod.json` 折叠进**分节单文件 `velaros.mod.json`** 的 `agent` 节。
 >
 > 未点名部分（宿主自述九轴、未接线轴诊断、builtin 投影同一性探针、设置页四态）**继续有效**。
 
-## 一、装配链（改了哪几处）
+## 一、装配链（P3b 单进程形态）
 
 ```
 Composition.createServiceBundle
-  ├ new DesktopKernelRuntime()                     // 版本轴：kernelRuntime.version
+  ├ new DesktopKernelRuntime()                     // 进程内 KernelModuleHost 门面；版本轴 .version
   ├ new DesktopAgentModRuntime({versions, reader}) // Loader 立即就位（seams/registry 可注入）
+  ├ new DesktopAgentModPackStore()                 // 本地 pack 清单/启停/安装的单 owner
   ├ createExecutionRuntime(…, agentModRuntime.seams)
   │    ├ promptRegistry = createBuiltInPromptRegistry()   // 显式持有（等价原默认注册表）
   │    ├ new ContextBuilder(promptRegistry, undefined, seams)   // turn-context:assemble
   │    └ new ExecutionService(…, { seams })                     // session:start / session:end
+  ├ kernelRuntime.registerModule(createDesktopModelKernelModule(modelAdapterRegistry))
+  ├ kernelRuntime.registerModule(createDesktopBrowserKernelModule(browserRuntime))
   ├ agentModRuntime.bindSinks({ tools, promptSegments })   // 投影落点
-  └ new DesktopModService(kernelRuntime, agentModRuntime)  // 设置页门面
+  ├ kernelRuntime.registerModule(createAgentKernelModule({ runtime: DesktopAgentCapabilityRuntime }))
+  └ new DesktopModService(agentModPackStore, agentModRuntime)  // 设置页门面
 
 MainServices.warmup
-  ├ hostBridgeServer.start() → kernelRuntime.setHostBridgeEndpoint
-  ├ kernelRuntime.start()
-  └ modService.assembleAgentAxis()   // listMods() → assembleAgentMods(loader 复用同一个)
+  ├ kernelRuntime.start()            // 三个能力模块 activate → ready（失败只降级，不 brick）
+  └ modService.assembleAgentAxis()   // packStore.list() → assembleAgentMods(loader 复用同一个)
 ```
 
-**为什么 Loader 构造与装载分离**：拦截 seam 派发器必须在 `ContextBuilder` / `ExecutionService`
-构造**之前**就位，而 pack 清单要等 Kernel 起来才有。因此构造期建空 Loader，warmup 期把 pack
-装进同一个 Loader；`assembleAgentMods({ loader })` 支持这条路径。
+三条要点：
+
+- **进程内装栈，无桥无子进程**：能力经 `@velaros-ai/core/kernel` 的 module host 注册，消费方
+  直取服务注册表（`getCapability(token)`）。曾经的 `velaros.model` / `velaros.browser`
+  socket handler 本体原样搬进 `kernel/CapabilityModules.ts`，operation 名与入参形状逐字不变。
+- **`velaros.agent` 能力仍在**：注入的实现就是本进程 `SoloExecutionService`。它服务的是「以 agent
+  身份执行一次」的 mod 消费者；**聊天不走它**——聊天直连 Solo（§4）。
+- **为什么 Loader 构造与装载分离**：拦截 seam 派发器必须在 `ContextBuilder` / `ExecutionService`
+  构造**之前**就位，而 pack 清单要读盘才有。因此构造期建空 Loader，warmup 期把 pack 装进同一个
+  Loader；`assembleAgentMods({ loader })` 支持这条路径，`activatePack()` 走同一入口做增量装载。
 
 ## 二、宿主自述（AgentModHostProfile）
 
@@ -69,26 +81,42 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 二次注册。等价性由构造级探针把守（工具名集合相等 + 载荷逐项 `===` 同一对象 + 段 id/顺序一致 +
 执行模式 id 一致）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
 （`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
-覆盖本文六条接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、Kernel 缺席降级、
-builtin 投影同一性）；不再是一次性构造探针。
+覆盖本文接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、
+builtin 投影同一性、mod 门面四态 + 进程内启停免重启）；不再是一次性构造探针。
+进程内 Kernel 组装本身另有一门 [`scripts/checks/kernelAssembly.mjs`](../scripts/checks/kernelAssembly.mjs)
+（`check:kernel-assembly`）：module host 起→三能力注册→调用→dispose，零 socket 零子进程。
 
 ## 四、降级语义
 
-- Kernel 不可达 / `mods.list` 失败 → `assembleWithoutKernel(reason)`：只装 builtin，
-  `degradedReason` 一路透到设置页；**不 brick 启动**。
+- pack 清单读不动 → `assembleDegraded(reason)`：只装 builtin，`degradedReason` 一路透到设置页；
+  **不 brick 启动**。
 - 零 pack → 同上（无诊断噪音）。
-- 聊天执行同理：只有 `kernelRuntime.hasCapability('velaros.agent')` 为真才走
-  `session.call(agent.execute)`，否则回落本进程 `SoloExecutionService`。
+- 能力模块 activate 失败 → `DesktopKernelRuntime.start()` 吞掉并留日志，`hasCapability` 随之为假；
+  只影响需要该能力的 mod，装配链照常走。
+- **聊天执行没有降级分支**：`SoloExecutionService` 是唯一执行路（kernel-contract §15.3
+  「双执行路径合一」）。旧的 `hasCapability('velaros.agent')` 分叉——先出进程再回旋到本进程 Solo——
+  已随 HostBridge 一并删除。
 
 ## 五、pack 布局与代码绑定
 
-pack 目录里必须有 `velaros.agent.mod.json`（读取端口住 `storage/kernel/AgentModPackStore.ts`，
-有界读取、不遍历、不写入）。**v1 不加载第三方代码绑定**：`tools` / `hooks` 是必需运行态载荷的轴，
-纯数据 pack 声明它们会被 Loader 拒载并给可读诊断（这是设计行为，不是 bug）；需要代码的能力走
-Kernel sidecar + HostBridge，不走进程内 import。
+pack 目录里必须有 `velaros.agent.mod.json`。读写端口住 `storage/kernel/AgentModPackStore.ts`：
+
+| 面 | 语义 |
+| --- | --- |
+| `list()` | 安装根 `storage/mods/<pack>/` 逐目录扫描 ∪ 注册表登记的外部目录；身份与版本现读 manifest 不缓存 |
+| `setEnabled(id, enabled)` | 只写 `storage/mods/mod-registry.json` 的停用位（默认启用） |
+| `installFromDirectory(dir)` | 校验有可读 manifest 后**原地登记**（不复制文件） |
+| `createDesktopAgentModPackReader()` | Loader 的有界 manifest 读取端口：不遍历、不写入、不加载第三方代码 |
+
+**v1 不加载第三方代码绑定**：`tools` / `hooks` 是必需运行态载荷的轴，纯数据 pack 声明它们会被
+Loader 拒载并给可读诊断（这是设计行为，不是 bug）。
 
 ## 六、设置页四态（蓝图 §3.5）
 
 `settings` 的 `mods` 标签是 `debugOnly`（开发者视图，不给普通用户强加 mod 心智）。
 每行展示：`active` / `partial`（附缺席轴）/ `rejected`（附可读原因）/ `inactive`（未装载或被停用），
-外加已生效轴、未接线轴、贡献条数。启停只改 Kernel ModStore 持久状态，`reloadRequired` 原样提示用户。
+外加已生效轴、未接线轴、贡献条数。
+
+**启停免重启（P3b）**：先落本地注册表持久位，再当场生效——停用走 `loader.deactivate(id)`
+（贡献摘除，数据按孤儿保全语义保留），启用走 `activatePack()` 增量装载进同一个 Loader。
+`reloadRequired` 因此收窄成「进程内没接住」的信号（拒载 / 不在清单里），只有那时才提示重启。

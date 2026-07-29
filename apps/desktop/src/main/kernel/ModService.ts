@@ -1,5 +1,9 @@
 import { Log } from '@velaros-ai/core'
-import type { KernelModPackDescriptor } from '@velaros-ai/kernel-client'
+
+import type {
+  DesktopAgentModPackRecord,
+  DesktopAgentModPackStore,
+} from '../storage/kernel/AgentModPackStore'
 
 import type {
   DesktopAgentModOverview,
@@ -7,9 +11,8 @@ import type {
   DesktopAgentModRuntime,
 } from './AgentModRuntime'
 import { DesktopAgentModPackProvidesId } from './AgentModRuntime'
-import type { DesktopKernelRuntime } from './Runtime'
 
-type DesktopModPack = KernelModPackDescriptor
+type DesktopModPack = DesktopAgentModPackRecord
 
 /** 一个 pack 在设置页的四态：加载 / 部分加载 / 拒载 / 未装载（含被停用）。 */
 type DesktopModStatus = 'active' | 'partial' | 'rejected' | 'inactive'
@@ -36,12 +39,12 @@ interface DesktopModPackView {
 }
 
 interface DesktopModOverview {
-  /** Kernel 可达且 pack 清单读到了。 */
-  kernelAvailable: boolean
-  /** Kernel 不可达或 Agent 轴未装载时的降级说明。 */
+  /** 本地 pack 清单读到了。 */
+  registryAvailable: boolean
+  /** 清单不可读或 Agent 轴未装载时的降级说明。 */
   degradedReason: Nullable<string>
   packs: readonly DesktopModPackView[]
-  /** 只随包不经 Kernel 的 mod（内置轴 mod 恒加载）。 */
+  /** 只随包不经注册表的 mod（内置轴 mod 恒加载）。 */
   bundled: readonly DesktopModPackView[]
   generation: number
 }
@@ -101,22 +104,22 @@ function toPackView(
 /**
  * mod 门面。
  *
- * 两级注册机在产品面收成一条视图：第一级（Kernel ModStore）负责 pack 的安装/启停/发现，
- * 第二级（Agent 领域 Loader）负责领域轴的装载结果。设置页只认这一份合并视图。
+ * 单 owner（kernel-contract §15.1 原则三）：pack 的发现 / 启停 / 安装住本地
+ * {@link DesktopAgentModPackStore}，领域轴的装载结果住 Agent 领域 Loader。
+ * 两级注册机语义不变，只是第一级从跨进程 Kernel ModStore 收回了本进程。
  */
 class DesktopModService {
   private readonly log = Log.tag('DesktopModService')
 
   public constructor(
-    private readonly kernelRuntime: DesktopKernelRuntime,
+    private readonly packStore: DesktopAgentModPackStore,
     private readonly agentModRuntime: DesktopAgentModRuntime
   ) {}
 
-  /** Kernel 报上来的原始 pack 清单；Kernel 不可达时返回空清单并留降级原因。 */
+  /** 本地 pack 清单；读不动时返回空清单并留降级原因。 */
   public async listPacks(): Promise<{ packs: readonly DesktopModPack[]; error: Nullable<string> }> {
     try {
-      const response = await this.kernelRuntime.client.listMods()
-      return { packs: response.packs, error: null }
+      return { packs: await this.packStore.list(), error: null }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       this.log.warn('mods.list_failed', { error: message })
@@ -124,14 +127,14 @@ class DesktopModService {
     }
   }
 
-  /** 设置页视图：Kernel pack 清单 × Agent 轴装载报告。 */
+  /** 设置页视图：本地 pack 清单 × Agent 轴装载报告。 */
   public async getOverview(): Promise<DesktopModOverview> {
     const { packs, error } = await this.listPacks()
     const agent = this.agentModRuntime.getOverview()
     const summaries = new Map(agent.mods.map((summary) => [summary.modId, summary]))
     const packIds = new Set(packs.map((pack) => pack.id))
     return {
-      kernelAvailable: error === null,
+      registryAvailable: error === null,
       degradedReason: error ?? agent.degradedReason,
       packs: packs.map((pack) => toPackView(pack, summaries.get(pack.id))),
       bundled: agent.mods
@@ -142,32 +145,41 @@ class DesktopModService {
   }
 
   /**
-   * 启停一个 pack。
+   * 启停一个 pack：持久位先落盘，领域贡献当场生效。
    *
-   * 启停只改 Kernel ModStore 的持久状态；领域轴的装载/摘除要等下一次装载，
-   * 因此 `reloadRequired` 一路透到 UI，不在这里假装热生效。
+   * 进程内单 owner 后启停不再需要重启——停用即摘除贡献（数据按孤儿保全语义保留，
+   * 蓝图 §3.7），启用即把该 pack 增量装进同一个 Loader。只有增量装载没成功
+   * （pack 不在清单里 / 拒载）才回 `reloadRequired`，让用户重启走完整装载。
    */
   public async setEnabled(
     id: string,
     enabled: boolean
   ): Promise<{ ok: boolean; reloadRequired: boolean }> {
-    const response = await this.kernelRuntime.client.setModEnabled(id, enabled)
-    // 停用即刻摘除本进程内的领域贡献；数据按孤儿保全语义保留（蓝图 §3.7）。
-    if (!enabled) this.agentModRuntime.deactivate(id)
-    return { ok: response.ok, reloadRequired: response.reloadRequired }
+    const ok = await this.packStore.setEnabled(id, enabled)
+    if (!enabled) {
+      this.agentModRuntime.deactivate(id)
+      return { ok, reloadRequired: false }
+    }
+    const { packs } = await this.listPacks()
+    const pack = packs.find((candidate) => candidate.id === id)
+    if (!pack) return { ok, reloadRequired: true }
+    const activated = await this.agentModRuntime.activatePack(pack)
+    return { ok, reloadRequired: !activated }
   }
 
   public async installFromDirectory(
     directory: string
   ): Promise<{ pack: DesktopModPack; reloadRequired: boolean }> {
-    const response = await this.kernelRuntime.client.installModFromDirectory(directory)
-    return { pack: response.pack, reloadRequired: response.reloadRequired }
+    const pack = await this.packStore.installFromDirectory(directory)
+    if (!pack.enabled) return { pack, reloadRequired: false }
+    const activated = await this.agentModRuntime.activatePack(pack)
+    return { pack, reloadRequired: !activated }
   }
 
-  /** Kernel 启动后的一次性装载：pack 清单 → Agent 领域 Loader。 */
+  /** 启动后的一次性装载：本地 pack 清单 → Agent 领域 Loader。 */
   public async assembleAgentAxis(): Promise<DesktopAgentModOverview> {
     const { packs, error } = await this.listPacks()
-    if (error !== null) return this.agentModRuntime.assembleWithoutKernel(error)
+    if (error !== null) return this.agentModRuntime.assembleDegraded(error)
     return this.agentModRuntime.assemble({ packs })
   }
 }
