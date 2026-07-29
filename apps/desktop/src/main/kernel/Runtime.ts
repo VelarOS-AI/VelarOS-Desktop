@@ -1,5 +1,15 @@
 import { Log } from '@velaros-ai/core'
-import type { CapabilityToken, KernelModuleDefinition } from '@velaros-ai/core/kernel/abi'
+import type {
+  CapabilityToken,
+  KernelCallableCapabilityService,
+  KernelModuleDefinition,
+  KernelModulePermissionRequest,
+  KernelPermissionDecision,
+} from '@velaros-ai/core/kernel/abi'
+import {
+  createCapabilityToken,
+  isKernelCallableCapabilityService,
+} from '@velaros-ai/core/kernel/abi'
 import { KernelModuleHost, type KernelModuleSnapshot } from '@velaros-ai/core/kernel/host'
 
 const DesktopKernelVersion = '0.3.0'
@@ -62,6 +72,40 @@ class DesktopKernelRuntime {
     token: CapabilityToken<TService>
   ): TService | undefined {
     return this.host.getOptionalService(token)
+  }
+
+  /**
+   * 按 id 取一个 **callable** 能力（能力 = 一张操作表）。
+   *
+   * 给的是 id 而不是 token：调用方是 mod 的声明式 `invoke-capability` 意图，manifest 里只有
+   * 字符串。token 在这里当场造（版本取默认 `1.0.0`，与注册侧一致），不匹配即视同未注册——
+   * 版本不合的能力不该被「近似命中」。
+   */
+  public resolveCallableCapability(
+    capabilityId: string
+  ): Nullable<KernelCallableCapabilityService> {
+    const service = this.getCapability(createCapabilityToken(capabilityId))
+    return isKernelCallableCapabilityService(service) ? service : null
+  }
+
+  /**
+   * Ring 0 权限判定的透传口 —— **默认 deny 的那一条**。
+   *
+   * host 侧从服务句柄反推提供方模块身份与 generation（调用方伪造不了），再交给注入的
+   * permission broker；Desktop 没有注入策略，因此地板行为是 `DenyAllKernelPermissionBroker`：
+   * 声明了权限位的操作一律拒，零权限位的操作无须申请。**这不是待办，是设计的地板**——
+   * 有了真实策略再往上加，绝不反过来先放行。
+   */
+  public async requestCapabilityPermission(
+    capabilityId: string,
+    request: KernelModulePermissionRequest
+  ): Promise<KernelPermissionDecision> {
+    const token = createCapabilityToken(capabilityId)
+    if (!this.getCapability(token)) return {
+        status: 'denied',
+        reason: `Capability "${capabilityId}" has no active provider`,
+      }
+    return this.host.requestCapabilityPermission(token, request)
   }
 
   public listModules(): readonly KernelModuleSnapshot[] {

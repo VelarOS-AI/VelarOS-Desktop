@@ -2092,7 +2092,7 @@ export const zhCNMessages = {
     planUpdateTitle: '计划已更新',
   },
   shell: {
-    contributionRendererPending: '「{source}」的面板使用了 {tier} 渲染档，当前版本尚未实装。',
+    contributionRendererUnavailable: '「{source}」的 {tier} 渲染档缺少来源标识，已跳过渲染。',
     t1UnsupportedNode: '当前版本不认识的卡片子件：{kind}',
   },
   capabilityAutoApproval: {

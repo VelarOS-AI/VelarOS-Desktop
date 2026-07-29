@@ -84,7 +84,8 @@ const IpcDefinitions = [
         services.appResourcePluginInstaller,
         services.configService,
         services.whisperTranscriptionService,
-        services.modService
+        services.modService,
+        services.modCapabilityBroker
       ),
   },
   {

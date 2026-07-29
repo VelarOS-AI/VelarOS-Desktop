@@ -418,6 +418,13 @@ export interface SystemModPackDescriptor {
   specifier: string
   /** provides 含 `velaros.agent`，即该 pack 走 Agent 领域 Loader。 */
   agentAxis: boolean
+  /**
+   * 信任级（领域 Loader 判定：`bundled-official` / `marketplace-signed` / `local-dev` …）。
+   *
+   * 未激活的 pack 为空串。壳按它判 T3 原生档的节点位（见 desktopModShellContracts 的
+   * `ModShellNativeTierTrustLevels`）——载荷级的放行早在主进程解析期判完，这一位是渲染侧的第二道。
+   */
+  trust: string
   status: SystemModStatus
   /** 已落地的贡献轴。 */
   activeAxes: readonly string[]

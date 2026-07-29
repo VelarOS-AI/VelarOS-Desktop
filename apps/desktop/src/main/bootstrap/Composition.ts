@@ -1,4 +1,5 @@
 import { createAgentKernelModule } from '@velaros-ai/agent'
+import { Log } from '@velaros-ai/core'
 import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
@@ -20,6 +21,7 @@ import {
   createDesktopBrowserKernelModule,
   createDesktopModelKernelModule,
 } from '../kernel/CapabilityModules'
+import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import { DesktopModService } from '../kernel/ModService'
 import { DesktopAgentCapabilityApiVersion, DesktopKernelRuntime } from '../kernel/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
@@ -342,11 +344,26 @@ class MainComposition {
       getCurrentCloudAccountSnapshot: account.getCurrentCloudAccountSnapshot,
     })
 
+    const modService = new DesktopModService(agentModPackStore, agentModRuntime)
+    // 壳 UI 贡献的 `invoke-capability` 出口（蓝图 10.4）：四个端口在这里绑到真实的进程内
+    // Kernel 与 mod 门面上——权限判定走 host 自己的 Ring 0 broker（未注入策略 = 默认 deny），
+    // 装配层不提供任何「临时放行」的替代实现。
+    const modCapabilityBroker: ModCapabilityBrokerPorts = {
+      resolveCapability: (capabilityId) => kernelRuntime.resolveCallableCapability(capabilityId),
+      requestPermission: (capabilityId, request) =>
+        kernelRuntime.requestCapabilityPermission(capabilityId, request),
+      resolveOrigin: async (modId) => modService.resolveShellCapabilityOrigin(modId),
+      audit: (entry) => {
+        Log.tag('ModCapabilityBroker').info('mod.capability_invocation', { ...entry })
+      },
+    }
+
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       kernelRuntime,
       agentModRuntime,
-      modService: new DesktopModService(agentModPackStore, agentModRuntime),
+      modService,
+      modCapabilityBroker,
       cloudAccountService: account.cloudAccountService,
       desktopUpdateService: account.desktopUpdateService,
       configService,

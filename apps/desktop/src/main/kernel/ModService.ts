@@ -33,6 +33,8 @@ interface DesktopModPackView {
   specifier: string
   /** 该 pack 是否属 Agent 轴（provides 含 `velaros.agent`）。 */
   agentAxis: boolean
+  /** 领域 Loader 判定的信任级；未激活为空串（T3 原生档的放行判据）。 */
+  trust: string
   status: DesktopModStatus
   /** 已落地的贡献轴。 */
   activeAxes: readonly string[]
@@ -82,6 +84,7 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
     provides: [DesktopAgentModPackProvidesId],
     specifier: summary.origin,
     agentAxis: true,
+    trust: summary.trust,
     status: summary.status === 'rejected' ? 'rejected' : summary.status,
     activeAxes: summary.activeAxes,
     absentAxes: summary.absentAxes,
@@ -109,6 +112,7 @@ async function toPackView(
     provides: pack.provides,
     specifier: pack.specifier,
     agentAxis,
+    trust: summary?.trust ?? '',
   }
   if (!summary) return {
       ...base,
@@ -129,8 +133,10 @@ async function toPackView(
   const parsed = active
     ? parseModUiSettings(pack.ui)
     : { declaration: null, diagnostics: [] as readonly string[] }
+  // 信任级从**激活态描述符**取（领域 Loader 判定的那一份），壳不自己发明信任级：
+  // T3 原生档与 code-handler 的放行与否在解析期就定，越权载荷因此根本不会被读出来。
   const parsedShell = active
-    ? parseModShellContributions(pack.ui)
+    ? parseModShellContributions(pack.ui, { trust: summary.trust })
     : { declaration: null, diagnostics: [] as readonly string[] }
   // T2 的 `entry` 在这一步才读盘（有界 + 越界拒载）：解析器保持纯函数，IO 只在门面这一层发生。
   const resolvedShell = await resolveModShellContributionAssets(parsedShell.declaration, {
@@ -233,6 +239,26 @@ class DesktopModService {
     if (!pack.enabled) return { pack, reloadRequired: false }
     const activated = await this.agentModRuntime.activatePack(pack)
     return { pack, reloadRequired: !activated }
+  }
+
+  /**
+   * 壳能力总线的发起方回查（{@link ModCapabilityBrokerPorts.resolveOrigin} 的实现）。
+   *
+   * 只认**领域 Loader 的激活报告**：停用 / 卸载后 mod 就从报告里消失，残留界面派发的意图
+   * 因此当场失去调用资格。同步查（进程内报告），不读盘——权限判定路径上不该有 IO 抖动。
+   */
+  public resolveShellCapabilityOrigin(
+    modId: string
+  ): Nullable<{ active: boolean; trust: string }> {
+    const summary = this.agentModRuntime
+      .getOverview()
+      .mods.find((candidate) => candidate.modId === modId)
+    if (!summary) return null
+
+    return {
+      active: summary.status === 'active' || summary.status === 'partial',
+      trust: summary.trust,
+    }
   }
 
   /** 启动后的一次性装载：本地 pack 清单 → Agent 领域 Loader。 */

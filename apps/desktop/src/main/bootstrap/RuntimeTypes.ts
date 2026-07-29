@@ -31,6 +31,7 @@ import type { VelarHookGuideRelay } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { DesktopAgentModRuntime } from '../kernel/AgentModRuntime'
+import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
 import type { DesktopModService } from '../kernel/ModService'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { ExecutionChatConfigResolver } from '../model/ExecutionChatConfig'
@@ -64,6 +65,8 @@ interface ServiceBundle {
   }
   /** mod 门面：本地 pack 管理 + Agent 轴装载报告。 */
   modService: DesktopModService
+  /** 壳 UI 贡献的能力调用端口束（Ring 0 permission broker 的那条唯一出口）。 */
+  modCapabilityBroker: ModCapabilityBrokerPorts
   /** Agent 领域 mod 装载器（两级注册机第二级的宿主侧）。 */
   agentModRuntime: DesktopAgentModRuntime
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */

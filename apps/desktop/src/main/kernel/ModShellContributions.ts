@@ -2,11 +2,16 @@ import { toOptional } from '@velaros-ai/core'
 import { z } from 'zod'
 
 import {
+  isModShellNativeTierTrusted,
   type ModShellActionItem,
   type ModShellCommand,
   ModShellCommandKinds,
   type ModShellDockItem,
+  ModShellNativeCommandKind,
+  ModShellNativeTierTrustLevels,
   type ModShellSidePanelItem,
+  type ModShellSlotId,
+  ModShellSlotIds,
   type ModShellWhenCondition,
   type ModT1Card,
   ModT1Densities,
@@ -20,11 +25,18 @@ import {
 } from '@velaros/ipc'
 
 /**
- * `velaros.mod.json` 的 **`ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards`** 解析器
- * —— 产品壳自有，kernel / agent 不参与（蓝图 §十 10.3 / 10.7）。
+ * `velaros.mod.json` 的 **`ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards` /
+ * `ui.slots`** 解析器 —— 产品壳自有，kernel / agent 不参与（蓝图 §十 10.3 / 10.5 / 10.7）。
  *
- * 前三根是**轴**（画在哪），`toolCards` 是聊天流里的自定义工具结果卡（10.7 缝合的渲染那一半）；
- * 三者的内容都走同一把**渲染档梯子**（T1 词表 / T2 沙箱 / T3 远程模块），本文件同时解析这两段。
+ * 前三根是**轴**（画在哪），`toolCards` 是聊天流里的自定义工具结果卡（10.7 缝合的渲染那一半），
+ * `slots` 是具名可替换槽位（换掉哪个内置件，10.5）；它们的内容都走同一把**渲染档梯子**
+ * （T1 词表 / T2 沙箱 / T3 原生模块），本文件同时解析这几段。
+ *
+ * **信任级门在这一层**（{@link ModShellParseOptions.trust}）：T3 原生档与 `code-handler` 命令
+ * 只对 `bundled-official` / `marketplace-signed` 放行。为什么门开在解析器而不是渲染侧：拒载点
+ * 越早，越权载荷越不会存在于任何一份下发数据里——渲染侧根本拿不到它，也就不需要在那边再判一次
+ * 「这份载荷该不该信」。trust 是**传进来的**（来自 mod 激活态描述符），解析器不自己判信任级，
+ * 因此仍是纯函数。
  *
  * 与 `ModUiSettings.ts` 同一文件族、同一套宽容解析铁律（ForgivingSchema 式：**形态宽容、
  * 语义零宽容**）：
@@ -35,12 +47,13 @@ import {
  *    的猜法**，丢弃 + 留可读诊断，绝不猜一个默认值蒙混过去（那会让 mod 作者永远发现不了拼写错误）；
  *  - 诊断进设置页的 mod 注册表（高级视图），不静默吞。
  *
- * 安全落点：解析器**只产出声明式意图**（四条闭集），永远不产出壳自身的 `builtin-callback`
- * 回调位，也不产出渲染节点——渲染档只留描述符（T1/T2/T3），谁能进渲染树由渲染侧的信任级门决定。
+ * 安全落点：解析器永远不产出壳自身的 `builtin-callback` 回调位，也不产出渲染节点——它只产出
+ * 10.4 的四条声明式意图，外加**过了信任级门的** `code-handler` 与 T3 描述符。谁能进渲染树因此
+ * 是一处可枚举的判定，不是散在渲染侧的若干 if。
  *
- * 本解析器产出的是**草案**（{@link ModShellContributionDeclarationDraft}）：T2 的 `entry`
- * （pack 目录内的相对路径）此时还没读盘。读盘是 IO，归 {@link ModShellAssets} 的解析器；
- * 本文件因此保持纯函数——构造级探针可以直驱它，不需要文件系统。
+ * 本解析器产出的是**草案**（{@link ModShellContributionDeclarationDraft}）：T2 的 `entry` 与 T3
+ * 的模块入口（都是 pack 目录内的相对路径）此时还没读盘。读盘是 IO，归 {@link ModShellAssets}
+ * 的解析器；本文件因此保持纯函数——构造级探针可以直驱它，不需要文件系统。
  */
 
 /** T2 载荷在解析期的两种形态：manifest 内联 HTML，或 pack 目录内的入口文件。 */
@@ -48,11 +61,37 @@ export type ModShellT2Source =
   | { kind: 'inline'; html: string }
   | { kind: 'entry'; path: string }
 
-/** 渲染档描述符（解析期草案形态；T2 尚未读盘）。 */
+/** T3 原生模块在解析期的草案：`entry` 是 pack 目录内的相对路径，尚未读盘。 */
+export interface ModShellNativeModuleDraft {
+  moduleId: string
+  exportName?: string
+  entry: string
+}
+
+/** 渲染档描述符（解析期草案形态；T2 / T3 载荷尚未读盘）。 */
 export type ModShellRendererDraft =
   | { tier: 't1'; card: ModT1Card }
   | { tier: 't2'; source: ModShellT2Source }
-  | { tier: 't3'; moduleId: string; exportName?: string }
+  | { tier: 't3'; module: ModShellNativeModuleDraft }
+
+/** 声明式意图（10.4 四条闭集）：manifest 形状与运行时形状逐字相同，无需草案位。 */
+export type ModShellDeclarativeCommand = Exclude<
+  ModShellCommand,
+  { kind: typeof ModShellNativeCommandKind }
+>
+
+/** 命令草案：`code-handler` 的模块尚未读盘，其余四条与运行时形状逐字相同。 */
+export type ModShellCommandDraft =
+  | ModShellDeclarativeCommand
+  | { kind: typeof ModShellNativeCommandKind; module: ModShellNativeModuleDraft }
+
+export type ModShellDockItemDraft = Omit<ModShellDockItem, 'command'> & {
+  command: ModShellCommandDraft
+}
+
+export type ModShellActionItemDraft = Omit<ModShellActionItem, 'command'> & {
+  command: ModShellCommandDraft
+}
 
 export type ModShellSidePanelItemDraft = Omit<ModShellSidePanelItem, 'renderer'> & {
   renderer: ModShellRendererDraft
@@ -63,11 +102,29 @@ export interface ModShellToolCardItemDraft {
   renderer: ModShellRendererDraft
 }
 
+export interface ModShellSlotItemDraft {
+  slotId: ModShellSlotId
+  module: ModShellNativeModuleDraft
+}
+
 export interface ModShellContributionDeclarationDraft {
-  dock: readonly ModShellDockItem[]
-  actions: readonly ModShellActionItem[]
+  dock: readonly ModShellDockItemDraft[]
+  actions: readonly ModShellActionItemDraft[]
   sidePanels: readonly ModShellSidePanelItemDraft[]
   toolCards: readonly ModShellToolCardItemDraft[]
+  slots: readonly ModShellSlotItemDraft[]
+}
+
+/**
+ * 解析选项 —— **信任级必须显式传入**，没有默认值。
+ *
+ * 为什么不给默认（哪怕是 fail-closed 的空串）：这是一道安全门，默认值会让「忘了接线」和
+ * 「这个 mod 确实不受信」在代码里长得一模一样。要求每个调用点写出它拿到的信任级，
+ * typecheck 就成了接线检查。
+ */
+export interface ModShellParseOptions {
+  /** mod 激活态描述符里的信任级（`bundled-official` / `marketplace-signed` / …）。 */
+  trust: string
 }
 
 export interface ModShellContributionsParseResult {
@@ -101,9 +158,12 @@ const OpenPanelCommandSchema = z.object({
   panelId: z.string().trim().min(1),
 })
 
+// `operation` 必填：callable capability 是一张操作表，「默认操作」没有正确的猜法——
+// 猜错的后果是调到另一个副作用上，这类错误必须在解析期就变成拒载 + 诊断。
 const InvokeCapabilityCommandSchema = z.object({
   kind: z.literal('invoke-capability'),
   capabilityId: z.string().trim().min(1),
+  operation: z.string().trim().min(1),
   input: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -123,17 +183,70 @@ function describeIssue(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** 解析命令；失败返回 null 并留诊断（命令是贡献的存在理由，没有它这条贡献就是死按钮）。 */
-function parseCommand(
+/**
+ * T3 放行判据 —— **一处算清，逐处引用**。
+ *
+ * `allowed` 由信任级算出（{@link isModShellNativeTierTrusted}），`trust` 只用于诊断正文：
+ * 拒载时告诉 mod 作者「你是什么信任级」，否则他只会看到一句「不支持 t3」而无从下手。
+ */
+interface ModShellNativeGate {
+  allowed: boolean
+  trust: string
+}
+
+function rejectNativeTier(what: string, where: string, gate: ModShellNativeGate): string {
+  return `${where} 的 ${what} 属 T3 原生档，限信任级 ${ModShellNativeTierTrustLevels.join(
+    ' / '
+  )}（当前 ${gate.trust || '未知'}），已跳过。`
+}
+
+/** T3 模块引用：`moduleId` 是身份（缓存键 / 审计），`entry` 是 pack 目录内的相对路径。 */
+function parseNativeModule(
+  raw: Record<string, unknown>,
+  what: string,
+  where: string,
+  gate: ModShellNativeGate,
+  diagnostics: string[]
+): Nullable<ModShellNativeModuleDraft> {
+  if (!gate.allowed) {
+    diagnostics.push(rejectNativeTier(what, where, gate))
+    return null
+  }
+  const moduleId = parseOptionalText(raw.moduleId)
+  if (!moduleId) {
+    diagnostics.push(`${where} 的 ${what} 缺少 moduleId，已跳过。`)
+    return null
+  }
+  const entry = parseOptionalText(raw.entry)
+  if (!entry) {
+    diagnostics.push(`${where} 的 ${what} 缺少 entry（pack 目录内的模块入口），已跳过。`)
+    return null
+  }
+
+  const exportName = parseOptionalText(raw.exportName)
+  return { moduleId, entry, ...(exportName === null ? {} : { exportName }) }
+}
+
+/**
+ * 声明式意图（10.4 四条闭集）；失败返回 null 并留诊断——命令是贡献的存在理由，
+ * 没有它这条贡献就是死按钮。
+ */
+function parseDeclarativeCommand(
   raw: unknown,
   where: string,
   diagnostics: string[]
-): Nullable<ModShellCommand> {
+): Nullable<ModShellDeclarativeCommand> {
   if (!isPlainRecord(raw)) {
     diagnostics.push(`${where} 的 command 不是对象，已跳过该项。`)
     return null
   }
   const kind = raw.kind
+  if (kind === ModShellNativeCommandKind) {
+    diagnostics.push(
+      `${where} 的 command 不接受 code-handler（代码 handler 只能挂在 ui.dock / ui.actions 的轴项上），已跳过该项。`
+    )
+    return null
+  }
   if (typeof kind !== 'string' || !CommandKindSet.has(kind)) {
     diagnostics.push(
       `${where} 的 command.kind「${String(kind)}」不在闭集 ${ModShellCommandKinds.join('|')} 内，已跳过该项。`
@@ -156,6 +269,26 @@ function parseCommand(
     diagnostics.push(`${where} 的 command 解析失败，已跳过该项：${describeIssue(error)}`)
     return null
   }
+}
+
+/**
+ * 轴项的命令位 —— 声明式意图 **或** T3 代码 handler。
+ *
+ * `code-handler` 只在这里收（dock / actions），且要过信任级门：T1 词表里的按钮永远只有声明式
+ * 意图（见 {@link parseDeclarativeCommand}）——一张能跑原生代码的 T1 卡就不是 T1 了，
+ * 档位判据（谁写渲染代码）会当场糊掉。
+ */
+function parseCommand(
+  raw: unknown,
+  where: string,
+  gate: ModShellNativeGate,
+  diagnostics: string[]
+): Nullable<ModShellCommandDraft> {
+  if (isPlainRecord(raw) && raw.kind === ModShellNativeCommandKind) {
+    const module = parseNativeModule(raw, 'code-handler', where, gate, diagnostics)
+    return module === null ? null : { kind: ModShellNativeCommandKind, module }
+  }
+  return parseDeclarativeCommand(raw, where, diagnostics)
 }
 
 function parseWhen(raw: unknown, where: string, diagnostics: string[]): Nullable<ModShellWhenCondition> {
@@ -233,14 +366,15 @@ function parseItemBase(
 function parseDockItem(
   raw: unknown,
   index: number,
+  gate: ModShellNativeGate,
   diagnostics: string[]
-): Nullable<ModShellDockItem> {
+): Nullable<ModShellDockItemDraft> {
   const parsed = parseItemBase(raw, 'dock', index, diagnostics)
   if (!parsed) return null
 
   const label = parseRequiredText(parsed.record.label, 'label', parsed.where, diagnostics)
   if (!label) return null
-  const command = parseCommand(parsed.record.command, parsed.where, diagnostics)
+  const command = parseCommand(parsed.record.command, parsed.where, gate, diagnostics)
   if (!command) return null
 
   return {
@@ -258,15 +392,16 @@ function parseDockItem(
 function parseActionItem(
   raw: unknown,
   index: number,
+  gate: ModShellNativeGate,
   diagnostics: string[]
-): Nullable<ModShellActionItem> {
+): Nullable<ModShellActionItemDraft> {
   const parsed = parseItemBase(raw, 'actions', index, diagnostics)
   if (!parsed) return null
 
   // tooltip 是图标按钮唯一的可读身份（按钮上没有文字），缺了就是一个无障碍黑洞。
   const tooltip = parseRequiredText(parsed.record.tooltip, 'tooltip', parsed.where, diagnostics)
   if (!tooltip) return null
-  const command = parseCommand(parsed.record.command, parsed.where, diagnostics)
+  const command = parseCommand(parsed.record.command, parsed.where, gate, diagnostics)
   if (!command) return null
 
   return {
@@ -408,7 +543,8 @@ function parseNode(raw: unknown, where: string, depth: number, diagnostics: stri
       }
     case 'textButton': {
       // 按钮的存在理由是它的动作：没有合法意图的按钮是死按钮，降级成占位比画出来更诚实。
-      const command = parseCommand(raw.command, where, diagnostics)
+      // 卡内按钮永不收 code-handler（gate 传 null）：T1 是零渲染代码档，动作也只能是声明式意图。
+      const command = parseDeclarativeCommand(raw.command, where, diagnostics)
       if (!command) return { kind: 'unsupported', declaredKind }
       return {
         kind: 'textButton',
@@ -453,12 +589,18 @@ function parseT1Card(raw: unknown, where: string, diagnostics: string[]): Nullab
   }
 }
 
-/** 解析渲染档；档位缺席 / 不在闭集 / 载荷缺失 一律丢弃该贡献（没有正确的猜法）。 */
+/**
+ * 解析渲染档；档位缺席 / 不在闭集 / 载荷缺失 一律丢弃该贡献（没有正确的猜法）。
+ *
+ * `gate` 为 null 表示该落点**结构性**不收 T3（工具卡：10.11 判决4 明令不放行，与信任级无关），
+ * 与「信任级不够」是两种拒载，诊断正文因此不同——mod 作者要能分清「换个信任级就行」和
+ * 「这个落点永远不行」。
+ */
 function parseRenderer(
   raw: unknown,
   where: string,
   diagnostics: string[],
-  options: { allowT3: boolean }
+  gate: Nullable<ModShellNativeGate>
 ): Nullable<ModShellRendererDraft> {
   if (!isPlainRecord(raw)) {
     diagnostics.push(`${where} 缺少 renderer（渲染档），已跳过。`)
@@ -483,16 +625,12 @@ function parseRenderer(
       return null
     }
     case 't3': {
-      if (!options.allowT3) {
-        diagnostics.push(`${where} 不支持 t3 渲染档（远程模块随 W3 落地），已跳过。`)
+      if (!gate) {
+        diagnostics.push(`${where} 的落点不接受 t3 渲染档（工具卡限 T1 / T2），已跳过。`)
         return null
       }
-      const moduleId = parseOptionalText(raw.moduleId)
-      if (!moduleId) {
-        diagnostics.push(`${where} 的 t3 渲染档缺少 moduleId，已跳过。`)
-        return null
-      }
-      return { tier: 't3', moduleId, exportName: toOptional(parseOptionalText(raw.exportName)) }
+      const module = parseNativeModule(raw, 't3 渲染档', where, gate, diagnostics)
+      return module === null ? null : { tier: 't3', module }
     }
     default:
       diagnostics.push(
@@ -505,6 +643,7 @@ function parseRenderer(
 function parseSidePanelItem(
   raw: unknown,
   index: number,
+  gate: ModShellNativeGate,
   diagnostics: string[]
 ): Nullable<ModShellSidePanelItemDraft> {
   const parsed = parseItemBase(raw, 'sidePanels', index, diagnostics)
@@ -512,9 +651,7 @@ function parseSidePanelItem(
 
   const title = parseRequiredText(parsed.record.title, 'title', parsed.where, diagnostics)
   if (!title) return null
-  const renderer = parseRenderer(parsed.record.renderer, parsed.where, diagnostics, {
-    allowT3: true,
-  })
+  const renderer = parseRenderer(parsed.record.renderer, parsed.where, diagnostics, gate)
   if (!renderer) return null
 
   return {
@@ -533,7 +670,8 @@ function parseSidePanelItem(
  *
  * 工具卡不进三轴注册表，也没有 `order` / `when` —— 它的显示位置由消息流里那次工具调用决定，
  * 可见性同理。给它加排序位或可见性条件是把「卡片在哪出现」的权力从会话记录挪给 manifest。
- * 渲染档限 T1/T2：T3 是同进程同渲染树，得走信任级门，那道门随 W3 落地。
+ * 渲染档限 T1/T2（10.11 判决4）：**与信任级无关的结构性不放行**——工具卡长在消息流里，
+ * 一个 mod 的原生件崩在那里等于把会话正文变成它的调试现场；想要原生 UI 走面板或槽位。
  */
 function parseToolCardItem(
   raw: unknown,
@@ -547,12 +685,53 @@ function parseToolCardItem(
   }
   const toolName = parseRequiredText(raw.toolName, 'toolName', where, diagnostics)
   if (!toolName) return null
-  const renderer = parseRenderer(raw.renderer, `ui.toolCards[${toolName}]`, diagnostics, {
-    allowT3: false,
-  })
+  const renderer = parseRenderer(raw.renderer, `ui.toolCards[${toolName}]`, diagnostics, null)
   if (!renderer) return null
 
   return { toolName, renderer }
+}
+
+/**
+ * `ui.slots` —— **具名可替换槽位**（10.5）。形状是 `{ <slotId>: <t3 渲染档> }`。
+ *
+ * 三条判定，全部拒载 + 诊断（拒载优先于静默降级）：
+ *  ① **槽位 id 必须在封闭清单内**：清单外的名字不是「暂不支持」，是「这一格永远不对外」；
+ *  ② **档位必须是 t3**：T1 拿不到宿主 props，T2 在 iframe 里换不掉内置件——槽位天然是原生档；
+ *  ③ **信任级门**：与 t3 渲染档同一道门（`parseRenderer` 内），不给槽位第二套信任语义。
+ *
+ * 单槽位单 owner 的**跨 mod** 冲突不在这里判：JSON 对象内不可能重复键，冲突只会发生在两个 mod
+ * 之间，那要看全量激活表，属渲染侧物化层（`materializeModSlotContributions`）。
+ */
+function parseSlots(
+  rawUi: Record<string, unknown>,
+  gate: ModShellNativeGate,
+  diagnostics: string[]
+): ModShellSlotItemDraft[] {
+  const rawSlots = rawUi.slots
+  if (rawSlots === undefined || rawSlots === null) return []
+  if (!isPlainRecord(rawSlots)) {
+    diagnostics.push('ui.slots 不是对象，已按空处理。')
+    return []
+  }
+
+  const slots: ModShellSlotItemDraft[] = []
+  for (const [slotId, rawRenderer] of Object.entries(rawSlots)) {
+    const where = `ui.slots[${slotId}]`
+    if (!(ModShellSlotIds as readonly string[]).includes(slotId)) {
+      diagnostics.push(
+        `${where} 的槽位 id 不在封闭清单 ${ModShellSlotIds.join(' / ')} 内，已跳过。`
+      )
+      continue
+    }
+    const renderer = parseRenderer(rawRenderer, where, diagnostics, gate)
+    if (!renderer) continue
+    if (renderer.tier !== 't3') {
+      diagnostics.push(`${where} 的槽位替换件必须是 t3 原生档（当前 ${renderer.tier}），已跳过。`)
+      continue
+    }
+    slots.push({ slotId: slotId as ModShellSlotId, module: renderer.module })
+  }
+  return slots
 }
 
 function parseAxis<TItem>(
@@ -589,13 +768,16 @@ function parseAxis<TItem>(
 const byId = (item: { id: string }): string => item.id
 
 /**
- * 从 manifest 的 `ui` 节解析壳 UI 贡献（三轴 + 工具卡）。
+ * 从 manifest 的 `ui` 节解析壳 UI 贡献（三轴 + 工具卡 + 槽位）。
  *
  * 入参是**原始未校验**的 `ui` 值（loader 从不碰它）；返回 `declaration: null` 表示这个 mod
  * 没有壳 UI 贡献——与「解析失败」不做区分是刻意的：从用户视角两者都是「界面上看不到这个 mod」，
  * 差别只在诊断里，而诊断有 mod 注册表页兜着（同 `parseModUiSettings` 的判决）。
  */
-export function parseModShellContributions(rawUiSection: unknown): ModShellContributionsParseResult {
+export function parseModShellContributions(
+  rawUiSection: unknown,
+  options: ModShellParseOptions
+): ModShellContributionsParseResult {
   const diagnostics: string[] = []
   if (rawUiSection === undefined || rawUiSection === null) return { declaration: null, diagnostics }
   if (!isPlainRecord(rawUiSection)) {
@@ -603,9 +785,31 @@ export function parseModShellContributions(rawUiSection: unknown): ModShellContr
     return { declaration: null, diagnostics }
   }
 
-  const dock = parseAxis(rawUiSection, 'dock', parseDockItem, byId, diagnostics)
-  const actions = parseAxis(rawUiSection, 'actions', parseActionItem, byId, diagnostics)
-  const sidePanels = parseAxis(rawUiSection, 'sidePanels', parseSidePanelItem, byId, diagnostics)
+  const gate: ModShellNativeGate = {
+    allowed: isModShellNativeTierTrusted(options.trust),
+    trust: options.trust,
+  }
+  const dock = parseAxis(
+    rawUiSection,
+    'dock',
+    (raw, index, itemDiagnostics) => parseDockItem(raw, index, gate, itemDiagnostics),
+    byId,
+    diagnostics
+  )
+  const actions = parseAxis(
+    rawUiSection,
+    'actions',
+    (raw, index, itemDiagnostics) => parseActionItem(raw, index, gate, itemDiagnostics),
+    byId,
+    diagnostics
+  )
+  const sidePanels = parseAxis(
+    rawUiSection,
+    'sidePanels',
+    (raw, index, itemDiagnostics) => parseSidePanelItem(raw, index, gate, itemDiagnostics),
+    byId,
+    diagnostics
+  )
   const toolCards = parseAxis(
     rawUiSection,
     'toolCards',
@@ -613,12 +817,14 @@ export function parseModShellContributions(rawUiSection: unknown): ModShellContr
     (item) => item.toolName,
     diagnostics
   )
+  const slots = parseSlots(rawUiSection, gate, diagnostics)
 
   if (
     dock.length === 0
     && actions.length === 0
     && sidePanels.length === 0
     && toolCards.length === 0
+    && slots.length === 0
   ) return { declaration: null, diagnostics }
-  return { declaration: { dock, actions, sidePanels, toolCards }, diagnostics }
+  return { declaration: { dock, actions, sidePanels, toolCards, slots }, diagnostics }
 }

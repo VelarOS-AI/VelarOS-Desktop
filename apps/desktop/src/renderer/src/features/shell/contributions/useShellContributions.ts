@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { Log } from '@velaros-ai/core'
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 
 import type { SystemModOverview } from '@velaros/ipc'
@@ -10,7 +11,26 @@ import {
 } from '@utils/shell/shellContributionEvents'
 import { rendererIpc } from '@/ipc'
 
-import type { ShellIntentPorts } from './shellContributionIntents'
+import { loadShellNativeModule } from './modNativeModuleLoader'
+import type {
+  ShellCapabilityInvocationRequest,
+  ShellCodeHandlerInvocation,
+  ShellIntentPorts,
+} from './shellContributionIntents'
+import { syncShellSlotRegistrations } from './shellSlotRegistry'
+
+const log = Log.tag('shell-contributions')
+
+/**
+ * T3 代码 handler 的签名：入参是**审计身份**，不是壳内部对象。
+ *
+ * 为什么不把端口 / store 递进去：handler 已经在渲染树里跑，想要什么自己拿得到；把壳内部对象
+ * 作为参数递出去等于把它冻结成生态契约，而这正是 10.5 要消灭的东西。
+ */
+type ShellCodeHandlerExport = (context: {
+  contributionId: string
+  modId: string
+}) => void | Promise<void>
 
 /**
  * 壳三轴的运行态接线：mod 快照 + 意图端口。
@@ -34,6 +54,9 @@ async function loadSharedModOverview(): Promise<void> {
   if (!result.ok) return
 
   sharedModOverview = result.data
+  // 槽位表跟着**快照**走，不跟着组件走：它是进程内单表，同步点只能有一个，否则某个宿主表面
+  // 没挂载时槽位就会停在上一份声明上（mod 停用了、替换件还在）。
+  syncShellSlotRegistrations(result.data)
   for (const notify of modOverviewSubscribers) notify()
 }
 
@@ -75,12 +98,14 @@ export function useShellModOverview(): Nullable<SystemModOverview> {
  * - `open-panel`：广播开面板请求，由拥有右侧栏的舞台接住（跨子树，见 shellContributionEvents）。
  * - `open-url`：`window.open` + noopener/noreferrer —— 主进程的窗口策略会把它交给系统浏览器
  *   （壳惯例，与浏览器地址栏的「在外部浏览器打开」同一条路）。
- * - `invoke-capability`：**刻意不提供端口**。能力调用必须经 Ring 0 permission broker，
- *   而 broker 的渲染进程出口随 W3（命令总线）落地；在那之前执行器一律 deny，
- *   **不给临时直连**——临时直连一旦存在，审计记录就永远缺一块。
+ * - `invoke-capability`：**唯一出口 = 主进程 broker 通道**（`rendererIpc.settings.invokeModCapability`）。
+ *   渲染层不解释权限、不缓存判定、不做「先跑起来」的降级：整条判定链（激活态回查 → 能力解析 →
+ *   操作元数据 → Ring 0 permission broker → invoke → 审计）都在主进程，本端口只是它的把手。
+ * - `code-handler`：T3 原生模块的函数导出。装载走与渲染档同一个模块装载器（同一份缓存、
+ *   同一条 Blob import 路），不为命令位另起一套装载。
  */
 export function useShellIntentPorts(overrides: ShellIntentPorts = {}): ShellIntentPorts {
-  const { sendPrompt, openPanel, invokeCapability, openUrl } = overrides
+  const { sendPrompt, openPanel, invokeCapability, openUrl, runCodeHandler } = overrides
 
   // 引用稳定：端口对象会进 `useMemo` 依赖（面板投影），每次渲染换新对象会让下游 memo 全失效。
   return useMemo(
@@ -88,9 +113,10 @@ export function useShellIntentPorts(overrides: ShellIntentPorts = {}): ShellInte
       sendPrompt: sendPrompt ?? dispatchShellPromptSubmission,
       openPanel: openPanel ?? requestShellPanelOpen,
       openUrl: openUrl ?? openShellExternalUrl,
-      ...(invokeCapability ? { invokeCapability } : {}),
+      invokeCapability: invokeCapability ?? invokeShellModCapability,
+      runCodeHandler: runCodeHandler ?? runShellNativeCodeHandler,
     }),
-    [invokeCapability, openPanel, openUrl, sendPrompt]
+    [invokeCapability, openPanel, openUrl, runCodeHandler, sendPrompt]
   )
 }
 
@@ -100,4 +126,65 @@ function dispatchShellPromptSubmission(prompt: string): void {
 
 function openShellExternalUrl(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+/**
+ * 能力调用的渲染侧把手。
+ *
+ * 只做三件事：把 origin 折成主进程要的形状、发一次 IPC、把非 ok 的判定写进日志。
+ * **不重试、不降级、不改判**——判定是主进程的，渲染层复述一遍就会出现第二套权限语义。
+ */
+async function invokeShellModCapability(request: ShellCapabilityInvocationRequest): Promise<void> {
+  const { capabilityId, operation, input, origin } = request
+  if (origin.modId === null) {
+    log.warn('shell_capability_missing_origin', { capabilityId, operation })
+    return
+  }
+
+  const result = await rendererIpc.settings.invokeModCapability({
+    capabilityId,
+    operation,
+    contributionId: origin.contributionId,
+    modId: origin.modId,
+    ...(input ? { input } : {}),
+  })
+  if (!result.ok) {
+    log.warn('shell_capability_invocation_failed', {
+      capabilityId,
+      operation,
+      modId: origin.modId,
+      error: result.error.message,
+    })
+    return
+  }
+  if (result.data.status !== 'ok') {
+    log.warn('shell_capability_invocation_rejected', {
+      capabilityId,
+      operation,
+      modId: origin.modId,
+      status: result.data.status,
+      reason: result.data.reason,
+    })
+  }
+}
+
+/** T3 代码 handler：装载模块 → 调用导出函数（入参是审计身份，不是壳内部对象）。 */
+async function runShellNativeCodeHandler(invocation: ShellCodeHandlerInvocation): Promise<void> {
+  const { module, origin } = invocation
+  if (origin.modId === null) {
+    log.warn('shell_code_handler_missing_origin', { moduleId: module.moduleId })
+    return
+  }
+  try {
+    const handler = await loadShellNativeModule<ShellCodeHandlerExport>(origin.modId, module)
+    await handler({ contributionId: origin.contributionId, modId: origin.modId })
+  } catch (error) {
+    // handler 崩溃是常态事件：留可读日志，界面照常——一个坏 handler 不许把壳带走。
+    log.warn('shell_code_handler_failed', {
+      moduleId: module.moduleId,
+      modId: origin.modId,
+      contributionId: origin.contributionId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
 }

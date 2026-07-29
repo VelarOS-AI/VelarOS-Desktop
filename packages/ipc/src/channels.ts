@@ -229,6 +229,8 @@ export enum IpcChannel {
   System_ListMods = 'system:list-mods',
   System_SetModEnabled = 'system:set-mod-enabled',
   System_InstallModFromDirectory = 'system:install-mod-from-directory',
+  /** 壳 UI 贡献的 `invoke-capability` 意图出口（唯一一条，必过 Ring 0 permission broker）。 */
+  System_InvokeModCapability = 'system:invoke-mod-capability',
   System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
   System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
   System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',

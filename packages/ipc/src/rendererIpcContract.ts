@@ -173,6 +173,8 @@ import type {
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   MicrophonePermissionStatus,
+  ModCapabilityInvocationRequest,
+  ModCapabilityInvocationResult,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
@@ -581,6 +583,15 @@ export interface RendererIpcMethodTable {
   installModFromDirectory: (
     request?: SystemInstallModFromDirectoryRequest
   ) => Promise<Result<SystemInstallModResult>>
+  /**
+   * 壳 UI 贡献的能力调用出口（蓝图 10.4 `invoke-capability`）。
+   *
+   * **唯一**一条：主进程侧必过 Ring 0 permission broker（默认 deny）并留审计。渲染层不得为了
+   * 「先跑起来」另开直连——临时直连一旦存在，审计记录就永远缺一块。
+   */
+  invokeModCapability: (
+    request: ModCapabilityInvocationRequest
+  ) => Promise<Result<ModCapabilityInvocationResult>>
   listSkills: (request?: SkillListRequest) => Promise<Result<SkillSummary[]>>
   readSkill: (request: SkillIdRequest) => Promise<Result<string>>
   deleteSkill: (request: SkillIdRequest) => Promise<Result<SkillSummary[]>>
@@ -1045,6 +1056,7 @@ export interface RendererIpcApi {
     | 'listMods'
     | 'setModEnabled'
     | 'installModFromDirectory'
+    | 'invokeModCapability'
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'

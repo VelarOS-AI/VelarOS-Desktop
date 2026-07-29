@@ -1,12 +1,14 @@
-import { toNullable, toOptional } from '@velaros-ai/core'
+import { toOptional } from '@velaros-ai/core'
 
 import type {
   ModShellActionItem,
   ModShellCommand,
   ModShellContributionDeclaration,
   ModShellDockItem,
+  ModShellNativeModule,
   ModShellRenderer,
   ModShellSidePanelItem,
+  ModShellSlotId,
   ModShellWhenCondition,
   SystemModOverview,
   SystemModPackDescriptor,
@@ -49,6 +51,8 @@ import {
 export interface ModShellContributionBinding {
   modId: string
   modName: string
+  /** 激活态描述符里的信任级（T3 节点位判据，随来源标注一路带到注册表）。 */
+  trust: string
   declaration: ModShellContributionDeclaration
 }
 
@@ -78,6 +82,7 @@ export function collectModShellContributionBindings(
     bindings.push({
       modId: pack.id,
       modName: pack.displayName || pack.id,
+      trust: pack.trust,
       declaration,
     })
   }
@@ -86,6 +91,11 @@ export function collectModShellContributionBindings(
 
 function buildContributionId(modId: string, itemId: string): string {
   return `mod.${modId}.${itemId}`
+}
+
+/** 来源标注（含信任级）：注册表的节点位校验与审计都读这一份，物化层不另造第二份。 */
+function toShellSource(binding: ModShellContributionBinding): ShellContributionSource {
+  return { modId: binding.modId, modName: binding.modName, trust: binding.trust }
 }
 
 /**
@@ -101,6 +111,7 @@ export function toShellCommand(command: ModShellCommand): ShellCommand {
   if (command.kind === 'invoke-capability') return {
       kind: 'invoke-capability',
       capabilityId: command.capabilityId,
+      operation: command.operation,
       input: command.input ? { ...command.input } : null,
     }
   return command
@@ -137,7 +148,7 @@ function materializeDockItem(
     label: item.label,
     order: item.order,
     command: toShellCommand(item.command),
-    source: { modId: binding.modId, modName: binding.modName },
+    source: toShellSource(binding),
     tooltip: item.tooltip,
     badge: item.badge,
     when: toOptional(toShellWhen(item.when)),
@@ -154,16 +165,20 @@ function materializeActionItem(
     tooltip: item.tooltip,
     order: item.order,
     command: toShellCommand(item.command),
-    source: { modId: binding.modId, modName: binding.modName },
+    source: toShellSource(binding),
     when: toOptional(toShellWhen(item.when)),
   })
 }
 
-/** 渲染档描述符归一：协议侧用可选字段，注册表侧一律 null 化（渲染侧不必判两种缺席）。 */
+/**
+ * 渲染档描述符归一。
+ *
+ * 三档的协议形状与注册表形状已经逐字相同（载荷在主进程解析完才下发），因此这里是**恒等透传**
+ * ——留这个函数是为了让「协议 → 注册表」有一个显式的归一点：哪天两侧形状真的分叉，
+ * 分叉点必须是一处可读的函数，而不是散在三个 materialize 里。
+ */
 function toShellRendererDescriptor(renderer: ModShellRenderer): ShellRendererDescriptor {
-  if (renderer.tier !== 't3') return renderer
-
-  return { tier: 't3', moduleId: renderer.moduleId, exportName: toNullable(renderer.exportName) }
+  return renderer
 }
 
 function materializeSidePanelItem(
@@ -174,10 +189,8 @@ function materializeSidePanelItem(
     id: buildContributionId(binding.modId, item.id),
     title: item.title,
     order: item.order,
-    // 渲染档只带**描述符**：T1 解析器与 T2 沙箱接线在 W2，T3 远程模块在 W3；
-    // W1 的渲染侧一律出「未实装渲染档」占位，绝不静默出一个空面板。
     renderer: toShellRendererDescriptor(item.renderer),
-    source: { modId: binding.modId, modName: binding.modName },
+    source: toShellSource(binding),
     label: item.label,
     iconId: item.iconId,
     when: toOptional(toShellWhen(item.when)),
@@ -236,10 +249,58 @@ export function materializeModToolCardContributions(
       if (byToolName.has(item.toolName)) continue
       byToolName.set(item.toolName, {
         toolName: item.toolName,
-        source: { modId: binding.modId, modName: binding.modName },
+        source: toShellSource(binding),
         renderer: toShellRendererDescriptor(item.renderer),
       })
     }
   }
   return [...byToolName.values()]
+}
+
+/** 一格槽位的当前 owner（替换件 + 它属于谁）。 */
+export interface ModShellSlotContribution {
+  slotId: ModShellSlotId
+  source: ShellContributionSource
+  module: ModShellNativeModule
+}
+
+export interface ModShellSlotResolution {
+  owners: readonly ModShellSlotContribution[]
+  /** 被争抢因而**整格回落官方**的槽位（可读诊断进日志 / mod 注册表页）。 */
+  conflicts: ReadonlyArray<{ slotId: ModShellSlotId; modIds: readonly string[] }>
+}
+
+/**
+ * **单槽位单 owner**（10.5 铁律2）—— 争抢的槽位**两边都不生效，整格回落官方实现**。
+ *
+ * 为什么不是工具卡那条「先到先得」：工具卡是**新增**一张卡（谁先来都只是多出一个东西），
+ * 槽位是**替换掉内置件**（谁赢，用户看到的产品核心就变成谁的）。先到先得在这里等于让
+ * pack 扫描顺序决定产品长相；而「争抢即回落官方」与加载顺序无关，可复现，且失败方向是安全的
+ * ——回落到我们自己的实现，永远不是空白。
+ */
+export function resolveModShellSlotContributions(
+  overview: Nullable<SystemModOverview>
+): ModShellSlotResolution {
+  const claims = new Map<ModShellSlotId, ModShellSlotContribution[]>()
+  for (const binding of collectModShellContributionBindings(overview)) {
+    for (const item of binding.declaration.slots) {
+      const claim: ModShellSlotContribution = {
+        slotId: item.slotId,
+        source: toShellSource(binding),
+        module: item.module,
+      }
+      claims.set(item.slotId, [...(claims.get(item.slotId) ?? []), claim])
+    }
+  }
+
+  const owners: ModShellSlotContribution[] = []
+  const conflicts: Array<{ slotId: ModShellSlotId; modIds: readonly string[] }> = []
+  for (const [slotId, slotClaims] of claims) {
+    if (slotClaims.length === 1 && slotClaims[0]) {
+      owners.push(slotClaims[0])
+      continue
+    }
+    conflicts.push({ slotId, modIds: slotClaims.map((claim) => claim.source.modId) })
+  }
+  return { owners, conflicts }
 }

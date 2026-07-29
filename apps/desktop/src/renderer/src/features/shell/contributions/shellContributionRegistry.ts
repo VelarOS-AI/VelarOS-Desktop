@@ -1,7 +1,11 @@
 import { AppError } from '@velaros-ai/core/error'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { ModT1Card } from '@velaros/ipc'
+import {
+  isModShellNativeTierTrusted,
+  type ModShellNativeModule,
+  type ModT1Card,
+} from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -37,6 +41,14 @@ export interface ShellContributionSource {
   modId: string
   /** 展示名（manifest `module.displayName`，缺省回落 id）。 */
   modName: string
+  /**
+   * 信任级（来自 mod 激活态描述符）。
+   *
+   * 渲染侧只用它判**节点位**这一件事（见 {@link buildShellContributionIndex} 校验③）：
+   * 载荷级的 T3 放行早在主进程解析期就判完了，这里是同一条判据在注册表边界上的第二道
+   * ——两侧都写死，任一侧改坏都不会漏。
+   */
+  trust: string
 }
 
 /**
@@ -110,15 +122,14 @@ export interface ShellActionContribution extends ShellContributionBase {
 /**
  * 渲染档描述符（10.1 三档梯）—— **右侧栏面板与聊天工具卡共用同一把梯子**。
  *
- * W2 实装 T1（声明式卡片 DSL，壳渲染）与 T2（沙箱 HTML，iframe）；T3（远程 React 模块）
- * 仍只留描述符位，渲染侧当场出「未实装渲染档」占位。**为什么档位从 W1 就先留位**：档位是
- * 贡献的一等属性，等实装时再补字段就会有一批已发布 mod 的 manifest 没有档位可判，只能猜——
- * 猜就是把信任级门变成默认放行。
+ * 三档全部实装：T1（声明式卡片 DSL，壳渲染）/ T2（沙箱 HTML，iframe）/ T3（原生 React 模块，
+ * 信任级门 + 逐贡献错误边界）。**为什么档位从 W1 就先留位**：档位是贡献的一等属性，等实装时
+ * 再补字段就会有一批已发布 mod 的 manifest 没有档位可判，只能猜——猜就是把信任级门变成默认放行。
  */
 export type ShellRendererDescriptor =
   | { tier: 't1'; card: ModT1Card }
   | { tier: 't2'; html: string }
-  | { tier: 't3'; moduleId: string; exportName: Nullable<string> }
+  | { tier: 't3'; module: ModShellNativeModule }
 
 export interface ShellSidePanelContribution extends ShellContributionBase {
   axis: 'sidePanel'
@@ -272,8 +283,10 @@ function hasNodeSlot(contribution: ShellContribution): boolean {
  * 四条校验，全部 fail-fast（拒载优先于静默降级，§3.4 C26）：
  *  ① 轴不符 —— 一个注册面只收自己轴的贡献，混轴是装配错误；
  *  ② id 重复 —— **单 id 单 owner**：后者胜会让用户看到的界面取决于加载顺序，不可复现；
- *  ③ mod 带节点位 —— `render` / `icon` 是 T3 档（同进程同渲染树），只有 bundled-official
- *     才有资格；mod 想要自定义 UI 走 T2 沙箱（10.1）；
+ *  ③ mod 带节点位 —— `render` / `icon` 是 T3 档（同进程同渲染树），**按信任级判**：
+ *     `bundled-official` / `marketplace-signed` 放行，其余拒载；mod 想要自定义 UI 走 T2 沙箱（10.1）。
+ *     （W1-W2 期这条是「只有 source===null 放行」，W3 起按信任级——判据从「是不是壳自己」
+ *     换成「够不够格」，与 T3 档同一道门。）
  *  ④ mod 带 builtin 回调意图 —— `builtin-callback` 是壳自身的回调位，manifest 解析器物理
  *     不产出它；出现即说明有人绕过声明式意图闭集（10.4）。
  */
@@ -294,10 +307,14 @@ export function buildShellContributionIndex<TContribution extends ShellContribut
       throw new AppError('VALIDATION', `壳贡献 id 重复：${contribution.id}（单 id 单 owner）`)
     }
     seenIds.add(contribution.id)
-    if (contribution.source !== null && hasNodeSlot(contribution)) {
+    if (
+      contribution.source !== null
+      && hasNodeSlot(contribution)
+      && !isModShellNativeTierTrusted(contribution.source.trust)
+    ) {
       throw new AppError(
         'VALIDATION',
-        `mod 贡献「${contribution.id}」不得直接提供渲染节点：T3 档限 bundled-official / marketplace-signed`
+        `mod 贡献「${contribution.id}」不得直接提供渲染节点：T3 档限 bundled-official / marketplace-signed（当前 ${contribution.source.trust || '未知'}）`
       )
     }
     if (contribution.axis !== 'sidePanel' && contribution.source !== null) {

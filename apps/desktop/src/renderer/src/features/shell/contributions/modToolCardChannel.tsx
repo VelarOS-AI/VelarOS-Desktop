@@ -168,11 +168,7 @@ export function ModToolCardRender({
     >
       <ShellRendererTierContent
         renderer={template.renderer}
-        origin={{
-          contributionId,
-          modId: template.source.modId,
-          modName: template.source.modName,
-        }}
+        origin={{ contributionId, modId: template.source.modId }}
         title={block.title ?? block.toolName}
         ports={ports}
         binding={buildModToolCardBindingContext(block)}

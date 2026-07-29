@@ -158,6 +158,8 @@ import type {
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   MicrophonePermissionStatus,
+  ModCapabilityInvocationRequest,
+  ModCapabilityInvocationResult,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
@@ -883,6 +885,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_InstallModFromDirectory]: IpcRequestContract<
     SystemInstallModFromDirectoryRequest,
     Result<SystemInstallModResult>
+  >
+  [IpcChannel.System_InvokeModCapability]: IpcRequestContract<
+    ModCapabilityInvocationRequest,
+    Result<ModCapabilityInvocationResult>
   >
   [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
     void,

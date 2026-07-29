@@ -1,3 +1,5 @@
+import type { ModShellNativeModule } from '@velaros/ipc'
+
 /**
  * 壳贡献的命令路由 —— **声明式意图闭集 + 一处收口的执行器**（蓝图 §十 10.4）。
  *
@@ -14,8 +16,8 @@
  *    物理不产出它，注册表索引再拦一道（见 registry 的校验④）。自食狗粮要求官方件走同一张
  *    注册表，而「切换文件树」这类纯壳内 UI 状态没有对应意图——给它硬造一条意图，才是把
  *    壳内部形状对外冻结成生态契约。
- *  - `code-handler`：T3 档的代码 handler 位。**W1 只留类型不实装**（W3 随远程模块装载一起
- *    落地），执行器当场回不可用而不是静默无响应。
+ *  - `code-handler`：T3 档的代码 handler 位。**信任级门在解析期**（未放行的 mod 物理产不出
+ *    这条命令），执行器这里只判宿主有没有装载出口；缺席回不可用而不是静默无响应。
  *
  * 执行器一处收口的意义：**UI 不是绕开权限门的后门**。任何贡献想产生副作用，只有经过这里，
  * 因此「哪些副作用可能发生」是可枚举的——端口缺席即失败关闭（fail-closed），不做尽力而为。
@@ -33,14 +35,25 @@ export type ShellDeclarativeIntentKind = (typeof ShellDeclarativeIntentKinds)[nu
 
 export type ShellDeclarativeIntent =
   | { kind: 'send-prompt'; prompt: string }
+  | {
+      kind: 'invoke-capability'
+      capabilityId: string
+      /** callable capability 的操作名（能力是一张操作表，没有「默认操作」）。 */
+      operation: string
+      input: Nullable<Record<string, unknown>>
+    }
   | { kind: 'open-panel'; panelId: string }
-  | { kind: 'invoke-capability'; capabilityId: string; input: Nullable<Record<string, unknown>> }
   | { kind: 'open-url'; url: string }
 
-/** T3 档的代码 handler 位：W1 留类型，W3 接远程模块装载。 */
+/**
+ * T3 档的代码 handler 位 —— 一个原生模块导出的函数。
+ *
+ * 只挂在**轴项**上（dock / actions），不进 T1 词表：一张能跑原生代码的声明式卡就不是 T1 了。
+ * 信任级门与 T3 渲染档是同一道（解析期判完，未放行的 mod 物理拿不到这条命令）。
+ */
 export interface ShellCodeHandlerCommand {
   kind: 'code-handler'
-  handlerId: string
+  module: ModShellNativeModule
 }
 
 /** 壳自身注册项的回调位（仅 builtin）。 */
@@ -56,8 +69,14 @@ export type ShellCommand =
 
 export interface ShellCapabilityInvocationRequest {
   capabilityId: string
+  operation: string
   input: Nullable<Record<string, unknown>>
   /** 谁发起的（贡献 id + 来源 mod），供 broker 审计。 */
+  origin: { contributionId: string; modId: Nullable<string> }
+}
+
+export interface ShellCodeHandlerInvocation {
+  module: ModShellNativeModule
   origin: { contributionId: string; modId: Nullable<string> }
 }
 
@@ -76,6 +95,8 @@ export interface ShellIntentPorts {
   invokeCapability?: (request: ShellCapabilityInvocationRequest) => void | Promise<void>
   /** 外链（交宿主 URL 策略，系统浏览器打开）。 */
   openUrl?: (url: string) => void
+  /** T3 代码 handler 的执行出口（装载 + 调用；缺席即该表面不装载原生模块）。 */
+  runCodeHandler?: (invocation: ShellCodeHandlerInvocation) => void | Promise<void>
 }
 
 export type ShellIntentOutcome =
@@ -133,11 +154,14 @@ export function executeShellCommand(
     }
     case 'invoke-capability': {
       const capabilityId = command.capabilityId.trim()
+      const operation = command.operation.trim()
       if (capabilityId.length === 0) return { status: 'rejected', reason: 'invoke-capability 的 capabilityId 为空' }
+      if (operation.length === 0) return { status: 'rejected', reason: 'invoke-capability 的 operation 为空' }
       // 端口缺席 = 默认 deny。能力调用**只有** broker 这一条出口，没有「先跑起来再说」的降级。
       if (!ports.invokeCapability) return { status: 'denied', reason: '能力调用必须经 permission broker，当前宿主未接线' }
       void ports.invokeCapability({
         capabilityId,
+        operation,
         input: command.input,
         origin,
       })
@@ -151,10 +175,15 @@ export function executeShellCommand(
       ports.openUrl(url.toString())
       return { status: 'executed' }
     }
-    case 'code-handler':
-      return {
-        status: 'unavailable',
-        reason: `T3 代码 handler「${command.handlerId}」随 W3 实装，当前壳不装载远程模块`,
-      }
+    case 'code-handler': {
+      // 端口缺席不是「默认 deny」而是「这个表面不装载原生模块」：信任级门在解析期已经判过，
+      // 到这里只剩宿主有没有这条出口。
+      if (!ports.runCodeHandler) return {
+          status: 'unavailable',
+          reason: `当前表面不装载 T3 原生模块（${command.module.moduleId}）`,
+        }
+      void ports.runCodeHandler({ module: command.module, origin })
+      return { status: 'executed' }
+    }
   }
 }

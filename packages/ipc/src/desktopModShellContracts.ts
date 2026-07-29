@@ -12,8 +12,12 @@
  * i18n：v1 的 `label` / `tooltip` / `title` 一律是**字面量**，不是 MessageKey——运行时 locale
  * 合并链按蓝图 §3.8 随 M5 落地。壳侧自有文案仍走编译期 MessageKey。
  *
- * 本文件分两段：**轴**（dock / actions / sidePanels / toolCards，画在哪）与**渲染档**
- * （T1 词表 / T2 沙箱 / T3 远程模块，怎么画）。两段正交，任一轴的内容渲染器都可以取任一档。
+ * 本文件分四段：**轴**（dock / actions / sidePanels / toolCards，画在哪）、**渲染档**
+ * （T1 词表 / T2 沙箱 / T3 原生模块，怎么画）、**具名可替换槽位**（换掉哪个内置件，10.5）、
+ * **能力调用总线**（副作用怎么出去，10.4）。轴与档正交，任一轴的内容渲染器都可以取任一档。
+ *
+ * **版本化**：槽位清单与每格槽位的 props 是**壳 API**（{@link ModShellSlotContractVersion}），
+ * 变更走契约评审 + `engines.shell` 兼容轴；三轴与渲染档词表同理由官方演进，mod 不能发明新词条。
  */
 
 /** 命令 = 声明式意图闭集（蓝图 10.4）。函数 / 回调永远不进 manifest。 */
@@ -26,11 +30,28 @@ export const ModShellCommandKinds = [
 
 export type ModShellCommandKind = (typeof ModShellCommandKinds)[number]
 
+/**
+ * T3 档的代码 handler 位（蓝图 10.4 末条：**代码 handler 仅 T3**）。
+ *
+ * 它**不是**声明式意图，因此不进 {@link ModShellCommandKinds}：那个闭集的定义性质是「可索引、
+ * 可权限审计、可在 headless 宿主上不激活」，而 handler 是真代码。解析器只在**信任级放行 T3**
+ * 时才产出它（`bundled-official` / `marketplace-signed`），与 `renderer.tier === 't3'` 同一道门
+ * ——handler 的信任级门与 T3 的信任级门不该有第二套语义。
+ */
+export const ModShellNativeCommandKind = 'code-handler'
+
 export type ModShellCommand =
   | { kind: 'send-prompt'; prompt: string }
+  | {
+      kind: 'invoke-capability'
+      capabilityId: string
+      /** callable capability 的操作名（能力是一张操作表，没有「默认操作」可猜）。 */
+      operation: string
+      input?: Readonly<Record<string, unknown>>
+    }
   | { kind: 'open-panel'; panelId: string }
-  | { kind: 'invoke-capability'; capabilityId: string; input?: Readonly<Record<string, unknown>> }
   | { kind: 'open-url'; url: string }
+  | { kind: typeof ModShellNativeCommandKind; module: ModShellNativeModule }
 
 /**
  * 可见性条件闭集（蓝图 10.3）：**只认已登记的条件键，不是谓词函数**。
@@ -77,20 +98,55 @@ export const ModShellRendererTiers = ['t1', 't2', 't3'] as const
 export type ModShellRendererTier = (typeof ModShellRendererTiers)[number]
 
 /**
+ * T3 原生档的信任级门（蓝图 10.1）—— **同进程同渲染树 = 没有隔离，只有责任**。
+ *
+ * 错误边界防的是 bug，防不了恶意；防恶意只能靠签名与审核，所以这道门是信任级而不是沙箱。
+ * 值域取自 mod 激活态描述符的 `trust`（领域 Loader 判定），壳不自己发明信任级。
+ */
+export const ModShellNativeTierTrustLevels = ['bundled-official', 'marketplace-signed'] as const
+
+export type ModShellNativeTierTrustLevel = (typeof ModShellNativeTierTrustLevels)[number]
+
+export function isModShellNativeTierTrusted(trust: string): boolean {
+  return (ModShellNativeTierTrustLevels as readonly string[]).includes(trust)
+}
+
+/**
+ * T3 原生模块（**已解析完的**装载载荷）。
+ *
+ * `source` 是模块 JS 正文：mod 在 manifest 里写 `entry`（pack 目录内的相对路径），由**主进程**
+ * 的有界读取（扩展名白名单 + 体积上限 + 目录包含）读成正文随快照下发——与 T2 的 `html` 逐字
+ * 同一条判决（10.11 判决5）：**不开渲染层读 pack 文件的 IPC**，第二条跨进程读盘通道 = 第二组
+ * 越界面，而最弱的那份决定实际水位。
+ *
+ * 装载机制（渲染侧）：`source` → Blob URL → 动态 `import()`。**不 eval 字符串**——`eval` /
+ * `new Function` 会把模块作用域摊进壳的词法环境，也让 CSP 无法区分「装了个 mod」与「注入了一段脚本」。
+ */
+export interface ModShellNativeModule {
+  /** 逻辑模块 id（装载缓存键 + 审计标识；不是路径）。 */
+  moduleId: string
+  /** 取哪个导出；缺省 `default`。 */
+  exportName?: string
+  /** 模块 JS 正文（主进程已读完）。 */
+  source: string
+}
+
+/**
  * 渲染档描述符 —— **右侧栏面板与聊天工具卡共用同一把梯子**（10.7 缝合判决：渲染只有三档梯，
  * 不为「自定义 entry 的渲染器」长出第四种渲染机制）。
  *  - `t1` = 声明式卡片 DSL（壳用 CardKit 词表渲染，mod 零渲染代码，任何信任级）；
  *  - `t2` = 沙箱 HTML（复用 `@velaros-ai/html-artifacts` 的 iframe 运行时，任何信任级）；
- *  - `t3` = 原生 React 远程模块（仅 bundled-official / marketplace-signed，W3 实装）。
+ *  - `t3` = 原生 React 模块（仅 bundled-official / marketplace-signed，见
+ *    {@link ModShellNativeTierTrustLevels}）。
  *
- * `t2.html` 是**已解析完的** HTML 正文：mod 可以在 manifest 里写 `entry`（pack 目录内的相对
- * 路径），由主进程的有界读取在解析后填成 `html`——渲染侧因此永远拿不到「还没读盘的载荷」，
- * 不必自己判两种缺席，也不需要第二条从渲染进程读 mod 文件的路。
+ * `t2.html` 与 `t3.module.source` 都是**已解析完的**载荷：mod 在 manifest 里写 `entry`
+ * （pack 目录内的相对路径），由主进程的有界读取在解析后填成正文——渲染侧因此永远拿不到
+ * 「还没读盘的载荷」，不必自己判两种缺席，也不需要第二条从渲染进程读 mod 文件的路。
  */
 export type ModShellRenderer =
   | { tier: 't1'; card: ModT1Card }
   | { tier: 't2'; html: string }
-  | { tier: 't3'; moduleId: string; exportName?: string }
+  | { tier: 't3'; module: ModShellNativeModule }
 
 /** 右侧栏选项卡。 */
 export interface ModShellSidePanelItem extends ModShellContributionBase {
@@ -112,13 +168,117 @@ export interface ModShellToolCardItem {
   renderer: ModShellRenderer
 }
 
-/** 一个 mod 的 `ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards` 解析结果。 */
+/* ───────────────────── 具名可替换槽位（蓝图 10.5 裁决四） ───────────────────── */
+
+/**
+ * 槽位契约版本 —— **壳 API 的一部分**（10.5 铁律1：封闭集合，由官方演进，兼容性走 `engines.shell`）。
+ *
+ * 变更这个数字的含义：下面的 {@link ModShellSlotIds} 或任一槽位的 props 形状变了。**它不是
+ * 版本号装饰**——每加一格槽位、每改一个 props 字段，壳就多冻结一处内部形状，因此改动走契约评审。
+ */
+export const ModShellSlotContractVersion = 1
+
+/**
+ * v1 槽位清单 —— **一份可以拒绝加长的清单**（10.5）。
+ *
+ * 「以我们为主体」的机械落点就是它：清单外的内置件不可替换，替换的唯一合法通道是这张表，
+ * 运行时打补丁（改原型 / 覆盖导出 / 拦截 render / 全局 registry 即时改写）一律禁止。
+ */
+export const ModShellSlotIds = ['message.markdown', 'message.codeBlock'] as const
+
+export type ModShellSlotId = (typeof ModShellSlotIds)[number]
+
+/**
+ * `message.markdown` 的 props 契约。
+ *
+ * 由 `MessageMarkdownBlock` / `StreamingTextBlock`（`@velaros-ai/ui` 的
+ * `conversation/blocks/MessageMarkdownBlocks.tsx`）的真实 props **收窄**而来：只留替换件真正需要
+ * 的两位，不透传 `TextBlock` 等内核类型——props 越宽，壳的内部形状被冻结得越多。
+ *
+ * 铁律（10.1 跨档铁律①）：替换件**不得自带揭示层**。`isStreaming` 只用来调整静态呈现
+ * （如尾标记 / 占位），不是让替换件自己做逐字动画——屏显节奏的唯一权威是 `ChatStreamPacer`。
+ */
+export interface ModShellMarkdownSlotProps {
+  /** 已按流式规则准备好的 markdown 正文。 */
+  text: string
+  /** 该消息是否仍在流式产出。 */
+  isStreaming: boolean
+}
+
+/**
+ * `message.codeBlock` 的 props 契约。
+ *
+ * 由 `useMessageMarkdownComponents(...)` 内的 `ExpandableCodeBlockFrame` /
+ * `RenderableHtmlCodeBlockFrame` 的真实入参收窄而来（高亮 / 图表 / 可运行是 mod 最想改的一格）。
+ */
+export interface ModShellCodeBlockSlotProps {
+  /** 代码围栏的语言标注（小写；无标注为空串）。 */
+  language: string
+  code: string
+  /** 该代码块是否仍在流式产出（尾块未闭合时为真）。 */
+  isStreaming: boolean
+}
+
+/** 槽位 id → props 契约（替换件的入参由此单源派生）。 */
+export interface ModShellSlotPropsById {
+  'message.markdown': ModShellMarkdownSlotProps
+  'message.codeBlock': ModShellCodeBlockSlotProps
+}
+
+/**
+ * 一条槽位替换声明。
+ *
+ * 替换件**只能是 T3**（10.5 铁律3）：槽位替换是往壳的渲染树里插一个内置件的替身，
+ * 声明式词表（T1）表达不了，沙箱（T2）又拿不到宿主 props——所以它天然是原生档，
+ * 也就天然吃 T3 的信任级门。
+ */
+export interface ModShellSlotItem {
+  slotId: ModShellSlotId
+  module: ModShellNativeModule
+}
+
+/** 一个 mod 的 `ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards` / `ui.slots` 解析结果。 */
 export interface ModShellContributionDeclaration {
   dock: readonly ModShellDockItem[]
   actions: readonly ModShellActionItem[]
   sidePanels: readonly ModShellSidePanelItem[]
   toolCards: readonly ModShellToolCardItem[]
+  slots: readonly ModShellSlotItem[]
 }
+
+/* ─────────────── invoke-capability broker 总线（蓝图 10.4 第三条意图） ─────────────── */
+
+/**
+ * 一次能力调用请求（渲染进程 → 主进程）。
+ *
+ * `origin` 是**审计身份**，不是授权凭据：主进程不拿它当许可证，而是拿它回查 mod 激活态与信任级
+ * ——渲染层能声明的东西，主进程一律重新判一遍。
+ */
+export interface ModCapabilityInvocationRequest {
+  capabilityId: string
+  operation: string
+  input?: Readonly<Record<string, unknown>>
+  /** 发起的贡献 id（`mod.<modId>.<itemId>`）。 */
+  contributionId: string
+  /** 发起 mod 的 id（壳自身的内置贡献不走这条总线）。 */
+  modId: string
+}
+
+/**
+ * 能力调用结果 —— **四态封闭**，每一态都对应一个明确的失败语义。
+ *
+ * 为什么不把失败折成一个 `ok: false`：`denied`（权限门拒了）与 `unavailable`（能力压根没注册）
+ * 对 mod 作者是两件完全不同的事，糊成一个布尔会让「我该去申请权限」和「这个宿主没这个能力」
+ * 无法区分。
+ */
+export type ModCapabilityInvocationResult =
+  | { status: 'ok'; result: unknown }
+  /** 权限门拒绝（含默认 deny：宿主没注入策略时的地板行为）。 */
+  | { status: 'denied'; reason: string }
+  /** 能力 / 操作在本宿主不存在（fail-closed，不猜近似操作）。 */
+  | { status: 'unavailable'; reason: string }
+  /** 能力自身执行失败（越界的是实现，不是权限）。 */
+  | { status: 'failed'; reason: string }
 
 /* ────────────────────────── T1 卡片 DSL（蓝图 10.2 词表） ─────────────────────────── */
 

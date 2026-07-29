@@ -2185,8 +2185,8 @@ export const enUSMessages = {
     planUpdateTitle: 'Plan updated',
   },
   shell: {
-    contributionRendererPending:
-      'The panel from "{source}" uses the {tier} rendering tier, which this build does not implement yet.',
+    contributionRendererUnavailable:
+      'The {tier} renderer from "{source}" has no source mod attribution, so it was skipped.',
     t1UnsupportedNode: 'Unsupported card element: {kind}',
   },
   capabilityAutoApproval: {

@@ -21,6 +21,8 @@ import { getCliConnectorService } from '../agent/connectors/cli'
 import type { ConfigService } from '../config/Service'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { ModCapabilityBrokerPorts } from '../kernel/ModCapabilityBroker'
+import { invokeModCapability } from '../kernel/ModCapabilityBroker'
 import type { DesktopModService } from '../kernel/ModService'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
@@ -51,7 +53,8 @@ class SystemIpc extends IpcEndpoint {
     private readonly appResourcePluginInstaller: AppResourcePluginInstaller,
     private readonly configService: ConfigService,
     private readonly whisperTranscriptionService: WhisperTranscriptionService,
-    private readonly modService: DesktopModService
+    private readonly modService: DesktopModService,
+    private readonly modCapabilityBroker: ModCapabilityBrokerPorts
   ) {
     super()
   }
@@ -133,6 +136,15 @@ class SystemIpc extends IpcEndpoint {
       }
       const result = await this.modService.installFromDirectory(directory)
       return { packId: result.pack.id, reloadRequired: result.reloadRequired }
+    })
+    // 壳 UI 贡献的 `invoke-capability` 出口（蓝图 10.4）：判定链整条在
+    // `invokeModCapability` 里，本处只做 IPC 边界的形状校验——把判定拆到两处，
+    // 「默认 deny」就会有两个版本。
+    this.handleResult(IpcChannel.System_InvokeModCapability, (_event, request) => {
+      if (!isString(request?.capabilityId) || !isString(request.operation)) {
+        throw new AppError('VALIDATION', 'Mod capability invocation requires capabilityId/operation')
+      }
+      return invokeModCapability(request, this.modCapabilityBroker)
     })
   }
 

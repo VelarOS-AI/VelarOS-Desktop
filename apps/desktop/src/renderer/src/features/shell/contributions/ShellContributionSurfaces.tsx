@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
 import { useI18n } from '@/i18n'
 
+import { ModNativeContent } from './ModNativeContent'
 import { ModSandboxFrame } from './ModSandboxFrame'
 import type { ModT1BindingContext } from './modT1CardBinding'
 import { renderShellContributionIcon } from './shellContributionIcons'
@@ -28,10 +29,12 @@ import { T1CardRenderer } from './T1CardRenderer'
  * 三条跨档铁律（蓝图 §10.1）在这里落地：
  *  ① 逐贡献错误边界：mod 崩溃是常态事件，一个坏贡献不许把头部 / 侧栏拖成白屏；
  *  ② 不得自带揭示层：本文件不含任何逐字动画（屏显节奏唯一权威是 `ChatStreamPacer`）；
- *  ③ 重件必 lazy：T2 沙箱经 `ModSandboxFrame` 动态 import 单独分 chunk，T3 随 W3 落地。
+ *  ③ 重件必 lazy：T2 沙箱经 `ModSandboxFrame`、T3 原生模块经 `ModNativeContent`，
+ *     两者都动态 import 单独分 chunk。
  *
- * 「谁能进渲染树」由注册表的节点位规则把门（`render` / `icon` 限 `source === null`）：
- * 本文件对 mod 贡献**只**渲染声明字段，不存在任何执行 mod 代码的分支。
+ * 「谁能进渲染树」由两道同源的门把守：注册表的节点位规则（`render` / `icon` 限壳自身或
+ * T3 信任级）与主进程解析期的 T3 载荷门。本文件不自己判信任级——它只按已判定的描述符分派，
+ * 判据留在两处会立刻变成两套。
  */
 
 const log = Log.tag('shell-contributions')
@@ -174,11 +177,11 @@ export function ShellDockContributionCell({
   )
 }
 
-/** 渲染档内容的来源标注（意图审计 + 未实装档的可读提示）。 */
+/** 渲染档内容的来源标注（意图审计 + T3 装载身份 + 不可用时的可读提示）。 */
 export interface ShellRendererOrigin {
   contributionId: string
+  /** 归属 mod；`null` = 壳自身（壳的件走 `render` 节点位，不走渲染档描述符）。 */
   modId: Nullable<string>
-  modName: Nullable<string>
 }
 
 interface ShellRendererTierContentProps {
@@ -197,8 +200,13 @@ interface ShellRendererTierContentProps {
  * 渲染档分派 —— **三档梯的唯一落点**（10.1）。
  *
  * 面板与工具卡共用这一个分派：两个落点各自造一份分派 = 两套档位语义，迟早漂移
- * （§8.4 收敛铁律）。T3 仍出占位——**占位不是降级，是诚实**：远程模块装载与信任级判定在 W3，
- * 在此之前渲染任何东西都等于假装档位已经生效。
+ * （§8.4 收敛铁律）。三档全部实装：
+ *  - T1 壳渲染（mod 零渲染代码）；
+ *  - T2 iframe 沙箱（机制性隔离，任何信任级）；
+ *  - T3 原生模块（信任级门在主进程解析期判完，这里只负责装载 + 错误边界降级）。
+ *
+ * T3 的边界降级目标是**空**：面板 / 工具卡里的原生件崩了就不显示，宿主表面照常
+ * （槽位档不同——那边降级回落官方实现，见 `ShellSlotOutlet`）。
  */
 export function ShellRendererTierContent({
   renderer,
@@ -222,15 +230,18 @@ export function ShellRendererTierContent({
   if (renderer.tier === 't2') return (
       <ModSandboxFrame html={renderer.html} title={title} fillHost={fillSandbox} />
     )
+  // 没有 modId 的 T3 是装配错误（壳自身的件走 `render` 节点位，不走描述符）：不猜一个身份
+  // 去装载——装载缓存键与审计都以 modId 为准，猜一个就等于让两个 mod 共用一份缓存。
+  if (origin.modId === null) return (
+      <div role="note">
+        {t('shell.contributionRendererUnavailable', {
+          source: origin.contributionId,
+          tier: renderer.tier,
+        })}
+      </div>
+    )
 
-  return (
-    <div role="note">
-      {t('shell.contributionRendererPending', {
-        source: origin.modName ?? origin.contributionId,
-        tier: renderer.tier,
-      })}
-    </div>
-  )
+  return <ModNativeContent module={renderer.module} modId={origin.modId} />
 }
 
 interface ShellSidePanelContentProps {
@@ -256,11 +267,7 @@ export function ShellSidePanelContent({
       ) : (
         <ShellRendererTierContent
           renderer={contribution.renderer}
-          origin={{
-            contributionId: contribution.id,
-            modId: contribution.source?.modId ?? null,
-            modName: contribution.source?.modName ?? null,
-          }}
+          origin={{ contributionId: contribution.id, modId: contribution.source?.modId ?? null }}
           title={contribution.title}
           ports={ports}
           fillSandbox
