@@ -157,6 +157,8 @@ import type {
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
+  MemoryDerivedIndexRebuildSummary,
+  MemoryStoreOverview,
   MicrophonePermissionStatus,
   ModCapabilityInvocationRequest,
   ModCapabilityInvocationResult,
@@ -842,6 +844,12 @@ export type IpcRequestContracts = {
     Result<MemoryTreeDiagnosticsSnapshot>
   >
   [IpcChannel.MemoryTree_RunDreamNow]: IpcRequestContract<void, Result<MemoryTreeDreamRunSummary>>
+
+  [IpcChannel.MemoryStore_GetOverview]: IpcRequestContract<void, Result<MemoryStoreOverview>>
+  [IpcChannel.MemoryStore_RebuildDerivedIndexes]: IpcRequestContract<
+    void,
+    Result<readonly MemoryDerivedIndexRebuildSummary[]>
+  >
 
   [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<ToolOverview>>
 

@@ -71,6 +71,7 @@ const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.ExternalAgent_GetStatus,
   IpcChannel.ExternalAgent_StartPairing,
   IpcChannel.MemoryTree_RunDreamNow,
+  IpcChannel.MemoryStore_RebuildDerivedIndexes,
   IpcChannel.Scheduler_CreateTask,
   IpcChannel.Scheduler_DeleteTask,
   IpcChannel.Scheduler_GenerateRule,

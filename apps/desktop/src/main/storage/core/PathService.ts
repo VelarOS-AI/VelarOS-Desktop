@@ -240,6 +240,23 @@ class StoragePathService extends Singleton {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
   }
 
+  /**
+   * 记忆派生索引目录（每个派生后端一个子目录）。
+   *
+   * 与知识库的 `getVectorDir()` 分开：那是知识切片的 LanceDB 领地，这里是记忆的派生物。
+   * 独立目录是 §3.7 `orphaned-but-preserved` 的落盘形态——「卸载派生索引」在文件系统上就是
+   * 删掉这一个目录，权威 markdown 与 SQLite 记忆树都不在其中。
+   */
+  public getMemoryDerivedIndexDir(backendId: string): string {
+    return this.ensureDir(
+      join(
+        this.getRootDir(),
+        StoragePaths.MEMORY_DERIVED_INDEX_DIR,
+        this.getSafeStorageSegment(backendId, 'backend')
+      )
+    )
+  }
+
   /** LanceDB 数据库目录。 */
   public getLanceDatabasePath(): string {
     return this.ensureDir(join(this.getVectorDir(), StoragePaths.LANCE_DATABASE_DIR))

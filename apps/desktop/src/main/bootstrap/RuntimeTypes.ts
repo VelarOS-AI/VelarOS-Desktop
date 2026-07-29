@@ -58,6 +58,8 @@ import type {
 import type { ProjectSurfaceService } from '../workspace/project/Service'
 import type { WorkspaceSandboxService, WorkspaceWritebackCoordinator } from '../workspace/sandbox'
 
+import type { DesktopMemoryStoreAssembly } from './composition/memory'
+
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
   /** 进程内 Kernel：能力模块 host 的生命周期（组装期注册 → warmup 期 start）。 */
@@ -97,6 +99,8 @@ interface ServiceBundle {
   knowledgeService: KnowledgeService
   /** 记忆库 mutation/query/maintenance。 */
   memoryService: MemoryService
+  /** 记忆后端的分层装配读数（跑在哪个后端上 / 在册后端 / 派生索引状态与重建）。 */
+  memoryStore: DesktopMemoryStoreAssembly
   /** 模型供应商配置与校验。 */
   modelService: ModelService
   /** 哈基米 OpenAI Realtime 语音配置和短期凭据签发。 */

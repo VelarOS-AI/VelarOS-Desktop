@@ -4,6 +4,7 @@ import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/core/utils/TurnContextFormat'
+import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { app } from 'electron'
 
@@ -27,6 +28,7 @@ import { DesktopAgentCapabilityApiVersion, DesktopKernelRuntime } from '../kerne
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
+import { createDesktopMemoryVectorBackend } from '../memory/VectorIndexBackend'
 import { ModelService } from '../model/Service'
 import { buildPetSoulContext } from '../pet/PetSoulContext'
 import { RealtimeAudioService } from '../realtimeAudio/Service'
@@ -162,11 +164,25 @@ class MainComposition {
     // Velar Hooks 事件总线：网关/HTTP 晚于 chat/scheduler 才接线，总线本身按原装配序此处构造。
     const velarHookRuntime = new VelarHookRuntime()
 
-    // Phase 6：记忆适配器（三端口一处 mount）。
-    const { memoryAdapter } = assembleMemoryAdapter({
+    // Phase 6：记忆适配器（三端口一处 mount）+ 后端分层装配（权威层 + 可摘的派生索引）。
+    //
+    // 派生索引在**宿主侧**构造：包内的嵌入端口是纯注入面（零 provider 假设），钥匙与向量模型
+    // 只有壳知道。嵌入没配好时它返回 null → 派生层为空 → 叠加体与纯权威层逐字等价。
+    const memoryVectorIndex = configService.systemConfig.memory.derivedIndexBackends.includes(
+      MemoryVectorBackendId
+    )
+      ? createDesktopMemoryVectorBackend({
+          configStore,
+          providerCollection: this.modelRuntime.providerCollection,
+          modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,
+          httpClient,
+        })
+      : null
+    const { memoryAdapter, memoryStore } = assembleMemoryAdapter({
       memoryRuntime,
       configService,
       workspaceRuntime,
+      derivedIndexBackends: memoryVectorIndex ? [memoryVectorIndex] : [],
     })
 
     // Phase 6.5：进程内 Kernel + Agent 领域 mod 装载器。
@@ -400,6 +416,7 @@ class MainComposition {
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: memoryAdapter.service,
+      memoryStore,
       modelService: new ModelService({
         websiteOrigin: deploymentConfiguration.websiteOrigin,
         modelAdapterRegistry: this.modelRuntime.modelAdapterRegistry,

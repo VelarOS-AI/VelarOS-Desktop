@@ -48,6 +48,12 @@ function createKnowledgeRuntime(
   })
 }
 
+/**
+ * 宿主唯一的**嵌入运行时解析**（provider / model / 凭据 / 是否可用）。
+ *
+ * 记忆的派生向量索引复用它而不是另开一份配置：BYOK 的钥匙、地址与向量模型只该有一处真相，
+ * 两份配置面意味着用户改了一处、另一处悄悄用着旧模型——而向量空间不可混算。
+ */
 function resolveKnowledgeEmbeddingRuntime(
   configStore: ConfigStore,
   providerCollection: ModelProviderCollection
@@ -112,4 +118,8 @@ function createKnowledgeEmbeddingRequestFactory(
   }
 }
 
-export { createKnowledgeRuntime }
+export {
+  createKnowledgeEmbeddingRequestFactory,
+  createKnowledgeRuntime,
+  resolveKnowledgeEmbeddingRuntime,
+}

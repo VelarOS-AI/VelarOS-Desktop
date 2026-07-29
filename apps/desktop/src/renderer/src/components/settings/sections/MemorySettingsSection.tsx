@@ -11,6 +11,7 @@ export function MemorySettingsSection(): ReactElement {
   const { t } = useI18n()
   const memory = useMemorySettings()
   const diagnostics = memory.diagnostics
+  const store = memory.storeOverview
   const disabled = !memory.config.enabled
 
   return (
@@ -144,6 +145,96 @@ export function MemorySettingsSection(): ReactElement {
                   })
                 : '—'}
             </span>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('settings.memoryBackendTitle')}
+        description={t('settings.memoryBackendDescription')}
+      >
+        <SettingsCard>
+          <SettingsRow
+            title={t('settings.memoryBackendActiveLabel')}
+            description={
+              store
+                ? t('settings.memoryBackendActiveSummary', {
+                    items: store.itemCount,
+                    pending: store.pendingCount,
+                  })
+                : undefined
+            }
+          >
+            <span>
+              {store
+                ? t('settings.memoryBackendActiveValue', {
+                    name: store.active.displayName,
+                    id: store.active.id,
+                    verbs: store.active.verbs.join(' · '),
+                  })
+                : '—'}
+            </span>
+          </SettingsRow>
+          <SettingsRow
+            title={t('settings.memoryBackendRegisteredLabel')}
+            description={t('settings.memoryBackendRegisteredHint')}
+          >
+            <span>
+              {store && store.registered.length > 0
+                ? store.registered
+                    .map(
+                      (backend) =>
+                        `${backend.id}（${
+                          backend.role === 'authority'
+                            ? t('settings.memoryBackendRoleAuthority')
+                            : t('settings.memoryBackendRoleDerived')
+                        }）`
+                    )
+                    .join(' · ')
+                : '—'}
+            </span>
+          </SettingsRow>
+          <SettingsRow
+            title={t('settings.memoryBackendDerivedLabel')}
+            description={t('settings.memoryBackendDerivedHint')}
+          >
+            <Inline gap="sm">
+              <span>
+                {!store || store.derived.length === 0
+                  ? t('settings.memoryBackendDerivedEmpty')
+                  : store.derived
+                      .map((index) =>
+                        [
+                          index.itemCount === null
+                            ? t('settings.memoryBackendDerivedUnknownCount', { name: index.id })
+                            : t('settings.memoryBackendDerivedValue', {
+                                name: index.id,
+                                items: index.itemCount,
+                              }),
+                          index.stale
+                            ? t('settings.memoryBackendDerivedStale')
+                            : t('settings.memoryBackendDerivedFresh'),
+                        ].join(' · ')
+                      )
+                      .join(' | ')}
+              </span>
+              {/* 权威层枚举不出来时重建必然失败，那就别给一个能按的按钮（读数照常展示）。 */}
+              {!!(store && store.derived.length > 0 && store.canRebuildDerivedIndexes) && (
+                <Button
+                  size="sm"
+                  variant={store.hasStaleDerivedIndex ? 'default' : 'outline'}
+                  disabled={memory.rebuilding}
+                  onClick={memory.rebuildDerivedIndexes}
+                >
+                  {memory.rebuilding
+                    ? t('settings.memoryBackendRebuildInProgress')
+                    : t('settings.memoryBackendRebuildAction')}
+                </Button>
+              )}
+              {!!(store && store.derived.length > 0 && !store.canRebuildDerivedIndexes) && (
+                <span>{t('settings.memoryBackendRebuildUnavailable')}</span>
+              )}
+            </Inline>
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>

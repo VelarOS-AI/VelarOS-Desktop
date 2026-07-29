@@ -73,6 +73,10 @@ export const DefaultSystemConfig: SystemConfig = {
     allowBatteryGrowth: false,
     automaticDeepRecallEnabled: true,
     capture: { chat: true, workspace: true, computerUse: true, execution: true },
+    // 权威层保持现状（内置树后端）；切 files-only 是另一批的事，不由配置默认值悄悄发生。
+    storeBackends: ['tree'],
+    // 开箱无派生索引：语义召回要花嵌入调用，缺席时 recall 退回权威层索引行匹配，功能面不缺。
+    derivedIndexBackends: [],
   },
   proactiveCompanion: {
     enabled: true,

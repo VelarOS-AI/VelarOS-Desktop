@@ -172,6 +172,8 @@ import type {
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
+  MemoryDerivedIndexRebuildSummary,
+  MemoryStoreOverview,
   MicrophonePermissionStatus,
   ModCapabilityInvocationRequest,
   ModCapabilityInvocationResult,
@@ -565,6 +567,10 @@ export interface RendererIpcMethodTable {
   // Memory Tree
   getMemoryTreeDiagnostics: () => Promise<Result<MemoryTreeDiagnosticsSnapshot>>
   runMemoryDreamNow: () => Promise<Result<MemoryTreeDreamRunSummary>>
+
+  // 记忆后端（只读诊断 + 派生索引手动重建；启停归 mod 生命周期）
+  getMemoryStoreOverview: () => Promise<Result<MemoryStoreOverview>>
+  rebuildMemoryDerivedIndexes: () => Promise<Result<readonly MemoryDerivedIndexRebuildSummary[]>>
 
   // Tools
   getToolOverview: () => Promise<Result<ToolOverview>>
@@ -1085,6 +1091,8 @@ export interface RendererIpcApi {
     | 'getKnowledgeDiagnostics'
     | 'getMemoryTreeDiagnostics'
     | 'runMemoryDreamNow'
+    | 'getMemoryStoreOverview'
+    | 'rebuildMemoryDerivedIndexes'
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'listDefaultEditors'

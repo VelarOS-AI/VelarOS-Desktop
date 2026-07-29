@@ -2462,6 +2462,35 @@ export const enUSMessages = {
     memoryRunFailed: 'Memory growth failed',
     memoryDiagnosticsFailed: 'Could not read memory status',
     memoryConfigSaveFailed: 'Could not save memory settings',
+    memoryBackendTitle: 'Memory backends',
+    memoryBackendDescription:
+      'Memory content lives in the authority layer; the semantic index is a detachable accelerator. Installing and removing them belongs to the mod lifecycle — this only shows the current assembly.',
+    memoryBackendActiveLabel: 'Active backend',
+    memoryBackendActiveValue: '{name} ({id}) · verbs {verbs}',
+    memoryBackendActiveSummary: '{items} memories · {pending} pending',
+    memoryBackendRegisteredLabel: 'Registered backends',
+    memoryBackendRegisteredHint:
+      'Every backend registered through the velaros.memory.store.<id> capability.',
+    memoryBackendRoleAuthority: 'Authority',
+    memoryBackendRoleDerived: 'Derived index',
+    memoryBackendDerivedLabel: 'Derived indexes',
+    memoryBackendDerivedHint:
+      'Holds pointers and vectors only, never a copy of the content — removing an index never touches a byte of the authority layer.',
+    memoryBackendDerivedEmpty:
+      'No derived index attached; recall falls back to the authority index lines.',
+    memoryBackendDerivedValue: '{name}: {items} entries',
+    memoryBackendDerivedUnknownCount: '{name}: reading unavailable',
+    memoryBackendDerivedStale: 'Rebuild needed',
+    memoryBackendDerivedFresh: 'Up to date',
+    memoryBackendRebuildAction: 'Rebuild index',
+    memoryBackendRebuildUnavailable:
+      'The current authority layer cannot be enumerated in full, so the index cannot be rebuilt yet.',
+    memoryBackendRebuildInProgress: 'Rebuilding…',
+    memoryBackendRebuildCompleted: 'Derived index rebuilt',
+    memoryBackendRebuildCompletedDescription:
+      'Indexed {indexed} entries and pruned {orphans} orphans.',
+    memoryBackendRebuildFailed: 'Could not rebuild the derived index',
+    memoryBackendOverviewFailed: 'Could not read memory backend status',
     workspaceSandboxEnabledLabel: 'Workspace sandbox',
     workspaceSandboxEnabledHint:
       'Allow the primary agent to run code changes in an isolated workspace before writing results back.',

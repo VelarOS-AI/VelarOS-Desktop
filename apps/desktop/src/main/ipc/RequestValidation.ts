@@ -506,6 +506,7 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Scheduler_TerminateRun]: single(RequiredStringSchema),
   [IpcChannel.Scheduler_UpdateTask]: single(ScheduledTaskUpdateRequestSchema),
   [IpcChannel.MemoryTree_RunDreamNow]: EmptyArgsSchema,
+  [IpcChannel.MemoryStore_RebuildDerivedIndexes]: EmptyArgsSchema,
   [IpcChannel.System_AddWorkspaceRoot]: single(SystemWorkspaceRootMutationRequestSchema),
   [IpcChannel.System_CaptureWorkspaceCheckpoint]: single(
     SystemCaptureWorkspaceCheckpointRequestSchema

@@ -28,6 +28,8 @@ export const StoragePaths = {
   AGENTS_DIR: 'agents',
   MODS_DIR: 'mods',
   MOD_REGISTRY_FILE: 'mod-registry.json',
+  /** 记忆派生索引根目录：派生物独占一格，卸载 = 整目录可删，权威内容一个字节不碰。 */
+  MEMORY_DERIVED_INDEX_DIR: 'memory-derived-index',
   CONTEXT_REPLAYS_DIR: 'context-replays',
 } as const
 

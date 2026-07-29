@@ -208,6 +208,10 @@ export enum IpcChannel {
   MemoryTree_GetDiagnostics = 'memory-tree:get-diagnostics',
   MemoryTree_RunDreamNow = 'memory-tree:run-dream-now',
 
+  // 记忆后端（分层装配的只读诊断面 + 派生索引手动重建）
+  MemoryStore_GetOverview = 'memory-store:get-overview',
+  MemoryStore_RebuildDerivedIndexes = 'memory-store:rebuild-derived-indexes',
+
   // Tools
   Tool_GetOverview = 'tool:get-overview',
 

@@ -115,6 +115,10 @@ export const PersistedMemoryConfigSchema = z
       })
       .partial()
       .optional(),
+    // 后端 id 是开放集合（mod 装什么就有什么），因此不做 enum 收敛：认不出的 id 在解析期
+    // 自然落空（= 那个后端没装），比在持久层把用户的选择抹掉好。
+    storeBackends: z.array(z.string()).optional(),
+    derivedIndexBackends: z.array(z.string()).optional(),
   })
   .partial()
 

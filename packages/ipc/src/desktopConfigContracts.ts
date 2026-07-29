@@ -160,6 +160,19 @@ export interface SystemMemoryConfig {
   allowBatteryGrowth: boolean
   automaticDeepRecallEnabled: boolean
   capture: SystemMemoryCaptureConfig
+  /**
+   * **权威层**后端 id 优先序（首个已注册的胜出）；一个都没注册时回落到内置树后端。
+   *
+   * 是优先序而不是单选：后端由 mod 装/卸，写死一个 id 会让「装的那个没起来」变成「记忆没了」。
+   */
+  storeBackends: string[]
+  /**
+   * **派生索引**后端 id（§九 9.2 的可摘加速器；空 = 纯权威层，与没有叠加编排逐字等价）。
+   *
+   * 与 {@link storeBackends} 分开是因为基数不同：权威层单选（谁是真相），派生层多选可空
+   * （装了几个加速器）。开箱为空——派生索引要花嵌入调用，成本不该由没要它的人默认承担。
+   */
+  derivedIndexBackends: string[]
 }
 export interface SystemProactiveCompanionConfig {
   enabled: boolean

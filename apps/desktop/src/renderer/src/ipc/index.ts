@@ -389,6 +389,8 @@ export const rendererIpc = {
     getKnowledgeDiagnostics: () => invokeIpc(IpcChannel.Knowledge_GetDiagnostics),
     getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.MemoryTree_GetDiagnostics),
     runMemoryDreamNow: () => invokeIpc(IpcChannel.MemoryTree_RunDreamNow),
+    getMemoryStoreOverview: () => invokeIpc(IpcChannel.MemoryStore_GetOverview),
+    rebuildMemoryDerivedIndexes: () => invokeIpc(IpcChannel.MemoryStore_RebuildDerivedIndexes),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
