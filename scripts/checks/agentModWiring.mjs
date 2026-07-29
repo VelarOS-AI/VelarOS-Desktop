@@ -57,6 +57,20 @@ function packDescriptor(id, specifier) {
   return { id, version: '1.0.0', enabled: true, provides: ['velaros.agent'], specifier, kind: 'user' }
 }
 
+// velaros.mod.json 分节信封（Platform P4 73c4247 起 loader 只认信封）：
+// module 节=窄 kernel descriptor（provides 用裸 id 宽容形态），agent 节=九轴 manifest 原样。
+function envelope(agentManifest) {
+  return {
+    module: {
+      id: agentManifest.id,
+      version: agentManifest.version,
+      apiVersion: 1,
+      provides: ['velaros.agent'],
+    },
+    agent: agentManifest,
+  }
+}
+
 function createProbeRuntime(fixturesByDirectory) {
   return new DesktopAgentModRuntime({
     versions: { velarosVersion: '0.3.0', agentApiVersion: '1.0.0', shellVersion: '1.0.0' },
@@ -130,10 +144,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   const capturedTools = {}
   const capturedPromptSegments = []
   const runtime = createProbeRuntime({
-    [LegalDirectory]: { manifest: LegalManifest, bindings: LegalBindings },
-    [IllegalDirectory]: { manifest: IllegalManifest },
-    [RequiredAxesDirectory]: { manifest: RequiredAxesManifest, bindings: RequiredAxesBindings },
-    [UnroutedDirectory]: { manifest: UnroutedManifest },
+    [LegalDirectory]: { manifest: envelope(LegalManifest), bindings: LegalBindings },
+    [IllegalDirectory]: { manifest: envelope(IllegalManifest) },
+    [RequiredAxesDirectory]: { manifest: envelope(RequiredAxesManifest), bindings: RequiredAxesBindings },
+    [UnroutedDirectory]: { manifest: envelope(UnroutedManifest) },
   })
   runtime.bindSinks({
     tools: (tools) => Object.assign(capturedTools, tools),
@@ -279,8 +293,8 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 // ─── ⑦：mod 门面四态视图 + 进程内启停免重启 ───────────────────────────────────
 {
   const runtime = createProbeRuntime({
-    [LegalDirectory]: { manifest: LegalManifest, bindings: LegalBindings },
-    [IllegalDirectory]: { manifest: IllegalManifest },
+    [LegalDirectory]: { manifest: envelope(LegalManifest), bindings: LegalBindings },
+    [IllegalDirectory]: { manifest: envelope(IllegalManifest) },
   })
   runtime.bindSinks({ tools: () => undefined, promptSegments: () => undefined })
 
