@@ -22,6 +22,7 @@
 | **VelarOS-Platform** | 契约层 + Kernel 库 + Agent 平台主干 + 能力 mod 列 + UI 组件 | **单版本火车**（整体一起发） | 它们是**同一个判决面**——一次架构裁决常常同时改契约、主干与能力包，分仓只会把它变成跨仓版本编舞 |
 | **velaros-apps** | Desktop / Workbench / Extension | 各产品自己的发布节奏（**是否合仓、何时合仓待后裁**） | 产品发版频率与平台不同步（热修一个 UI 不该拖动平台火车） |
 | **velaros-cloud** | 云服务、账号/席位、entitlement 核验 | 服务端节奏（持续部署） | 服务端与客户端天然异步；且 §13 铁律要求商业逻辑**物理上**不在 kernel 侧 |
+| &nbsp;&nbsp;↳ **VelarOS-Platform-API** | cloud 仓位的**新代实现**（2026-07-29 用户命名裁决）：Platform API + ZITADEL 身份 + 离线激活(EdDSA) + 遥测/MAU + 生成式 TS SDK（GPT 线独立开发，代码在其云端工作区待推送） | 服务端节奏 | 与桌面端 VelarOS-Platform 仓**同名撞车经裁决分流**：火车保名，后端取 `-API` 后缀；旧 VelarOS-Cloud（席位服务在跑）保持不动，由新代按其节奏接替（接替时机与 CloudAccountService 退役属产品裁决） |
 | **website** | 官网、定价与对外材料 | 内容节奏 | 内容改动与代码发布完全无关 |
 
 **四仓之外没有第五个终局仓。** 新领域一律是 Platform 里的**包**，不是新仓
