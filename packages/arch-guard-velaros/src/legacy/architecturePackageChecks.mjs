@@ -94,12 +94,11 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
 // 外部包按最终所有者从 GitHub Packages 私有 registry 消费。契约从 node_modules 安装副本解析；
 // 包源码纯度门归各独立仓自持，本仓不再要求 sibling checkout。
 const SIBLING_PACKAGE_REPOS = new Map([
-  ['@velaros-ai/agent-runtime', 'VelarOS-Kernel'],
+  ['@velaros-ai/agent-runtime', 'VelarOS-Agent'],
   ['@velaros-ai/cli', 'VelarOS-Capabilities'],
   ['@velaros-ai/computer-runtime', 'VelarOS-Capabilities'],
   ['@velaros-ai/computer-tools', 'VelarOS-Capabilities'],
   ['@velaros-ai/core', 'VelarOS-Kernel'],
-  ['@velaros-ai/kernel-protocol', 'VelarOS-Kernel'],
   ['@velaros-ai/model-runtime', 'VelarOS-Model'],
   ['@velaros-ai/office-tools', 'VelarOS-Capabilities'],
   ['@velaros-ai/system-tools', 'VelarOS-Capabilities'],
