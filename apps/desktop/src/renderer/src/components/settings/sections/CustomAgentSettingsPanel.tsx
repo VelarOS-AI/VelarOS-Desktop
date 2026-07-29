@@ -58,7 +58,8 @@ function CustomAgentCard(props: {
         <div className={styles.agentTitleRow}>
           <h3 className={styles.agentTitle}>{agent.name}</h3>
           <span className={styles.agentMeta}>{agent.baseLabel}</span>
-          <span className={styles.agentMeta}>{agent.updatedLabel}</span>
+          {!!agent.updatedLabel && <span className={styles.agentMeta}>{agent.updatedLabel}</span>}
+          <Badge variant="outline">{agent.sourceLabel}</Badge>
         </div>
         {!!agent.description && <p className={styles.agentDescription}>{agent.description}</p>}
       </div>
@@ -74,46 +75,51 @@ function CustomAgentCard(props: {
             <EyeIcon size={16} />
           </IconButton>
         </BubbleTooltip>
-        <BubbleTooltip content={t('settings.agentEditAction')}>
-          <IconButton
-            label={t('settings.agentEditAction')}
-            variant="ghost"
-            size="icon-sm"
-            onClick={onEdit}
-          >
-            <PencilSimpleIcon size={16} />
-          </IconButton>
-        </BubbleTooltip>
-        <BubbleTooltip content={t('settings.agentRevealAction')}>
-          <IconButton
-            label={t('settings.agentRevealAction')}
-            variant="ghost"
-            size="icon-sm"
-            onClick={onReveal}
-          >
-            <FolderOpenIcon size={16} />
-          </IconButton>
-        </BubbleTooltip>
-        {confirmingDelete ? (
-          <Button
-            size="sm"
-            variant="destructive"
-            onMouseLeave={() => setConfirmingDelete(false)}
-            onClick={onDelete}
-          >
-            {t('settings.agentDeleteConfirmAction')}
-          </Button>
-        ) : (
-          <BubbleTooltip content={t('settings.agentDeleteAction')}>
-            <IconButton
-              label={t('settings.agentDeleteAction')}
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              <TrashIcon size={16} />
-            </IconButton>
-          </BubbleTooltip>
+        {/* mod 贡献的 agent 只读：编辑/定位/删除都归 mod 那一个开关，本页不给第二套入口。 */}
+        {!!agent.manageable && (
+          <>
+            <BubbleTooltip content={t('settings.agentEditAction')}>
+              <IconButton
+                label={t('settings.agentEditAction')}
+                variant="ghost"
+                size="icon-sm"
+                onClick={onEdit}
+              >
+                <PencilSimpleIcon size={16} />
+              </IconButton>
+            </BubbleTooltip>
+            <BubbleTooltip content={t('settings.agentRevealAction')}>
+              <IconButton
+                label={t('settings.agentRevealAction')}
+                variant="ghost"
+                size="icon-sm"
+                onClick={onReveal}
+              >
+                <FolderOpenIcon size={16} />
+              </IconButton>
+            </BubbleTooltip>
+            {confirmingDelete ? (
+              <Button
+                size="sm"
+                variant="destructive"
+                onMouseLeave={() => setConfirmingDelete(false)}
+                onClick={onDelete}
+              >
+                {t('settings.agentDeleteConfirmAction')}
+              </Button>
+            ) : (
+              <BubbleTooltip content={t('settings.agentDeleteAction')}>
+                <IconButton
+                  label={t('settings.agentDeleteAction')}
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  <TrashIcon size={16} />
+                </IconButton>
+              </BubbleTooltip>
+            )}
+          </>
         )}
       </div>
     </SettingsCard>

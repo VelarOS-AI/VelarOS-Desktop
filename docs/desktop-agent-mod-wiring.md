@@ -68,14 +68,15 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 - `tools` → `ToolRegistry`（经 `tools/ModToolProvider.ts`，provider id `agent-mods`）；
 - `promptSegments` → `PromptRegistry`（ContextBuilder 那一份）；
 - `skills` → `AgentSkillRepository`（经 `agent/skills/ModSkillProvider.ts`，见 §八）；
+- `subAgentTypes` → 子 agent 类型表（经 `agent/sub-agents/`，见 §九）；
 - `hooks` → seam 派发器（已接线的调用点：`turn-context:assemble` / `session:*`；
   `tool-call:*` 的派发器尚未由 agent-runtime 的 loop 透传，属上游欠账）。
 
-其余五轴（toolCategories / subAgentTypes / executionModes / spaces / turnContextSources）
+其余四轴（toolCategories / executionModes / spaces / turnContextSources）
 外部 pack 贡献了也落不了地，因此**不静默吞**：装配层按 mod 记 `desktop.mod.axis-unrouted`
 诊断并在设置页显示「未接线轴」。
 
-**落点可以回诊断**：`DesktopAgentModSinks.skills` 的返回值是一批 `AgentModDiagnostic`，由
+**落点可以回诊断**：`DesktopAgentModSinks.skills` / `.subAgentTypes` 的返回值是一批 `AgentModDiagnostic`，由
 `applyAxis` 并进 overview。理由是「轴接住了」不等于「每条贡献都落了地」——缺绑定、档位降级、
 重名被盖住这些差额必须回到 mod 注册表页，否则 mod 作者只能靠猜。
 
@@ -87,7 +88,8 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 执行模式 id 一致）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
 （`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
 覆盖本文接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、
-builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线九组）；不再是一次性构造探针。
+builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线、subAgentTypes 轴接线共十组）；
+不再是一次性构造探针。
 进程内 Kernel 组装本身另有一门 [`scripts/checks/kernelAssembly.mjs`](../scripts/checks/kernelAssembly.mjs)
 （`check:kernel-assembly`）：module host 起→三能力注册→调用→dispose，零 socket 零子进程。
 
@@ -224,3 +226,76 @@ Desktop 补一条 `desktop.mod.skill-binding-missing` 诊断——上游是静�
 
 技能市场（`SkillMarketClient` / 市场页 / `dist-skills` 产物链）**原样保留**：市场统一到 mod 分发是
 蓝图 §8.4 里「插件市场 / AppResourcePlugin → 唯一安装器」那一行的事，属 P5 后续波。
+
+## 九、`subAgentTypes` 轴接线（P5 第二波，蓝图 §8.4 收敛表第二行）
+
+**判决**：自定义 agent 不是独立扩展系统，是 `agent` 节的一根轴。收敛的是**机制**（一张类型表、
+一条重名裁决、一套安全收窄），**不是用户心智**——agents 页照旧是 agents 页，用户不需要知道「mod」两个字。
+
+### 9.1 一张表三个来源，裁决顺序 内置 > 本地文件 > mod
+
+```
+CompositeSubAgentTypeProvider(
+  new DesktopSubAgentTypeProvider(),   // 来源①：内置类型表（宿主产品语义）
+  modSubAgentTypeProvider              // 来源②：激活 mod 的 subAgentTypes 轴贡献
+)
+        ↓ 类型表查不到时，派发器回落
+customAgentFileStore                   // 来源③：storage/agents/*.md（用户手写 / 市场装）
+```
+
+技能轴的组合器是上游 `AgentSkillRepository`；类型表这一侧上游只给了 `SubAgentTypeProvider` 接口
+（`list/get`，没有组合器），因此 Desktop 自持一个 `CompositeSubAgentTypeProvider`——**装配序即裁决**：
+
+- **内置排在前面且优先解析**：`edit` / `verify` 这些 id 背后是宿主的安全边界文案与写租约语义。
+  与内置同名的 mod 贡献在装载期就被丢弃，留 `desktop.mod.subagent-type-shadowed-by-builtin` 诊断。
+- **本地文件比 mod 靠后但更强**：派发器的解析顺序是「类型表 → 自定义 agent 仓库」，所以
+  `ModSubAgentTypeProvider` 把与本地文件同名的类型**摘出可见集**，让派发穿过去落到用户手写那份，
+  并留 `desktop.mod.subagent-type-shadowed-by-local-file` 诊断——同 id 时用户手写的赢，与技能轴一字不差。
+
+### 9.2 声明是权威，绑定只出正文
+
+| 字段 | 权威方 | 说明 |
+| --- | --- | --- |
+| `id` / `label` / `description` / `toolCategoryIds` / `readonlyDefault` | **manifest 声明** | mod 的代码改不了自己在宿主里的身份与能力面 |
+| `promptAppend` | 运行态绑定 | 绑定里**唯一**被采信的字段（子 agent 提示词正文） |
+| `workerType` / `roleId` / `routeCategory` / `workerPhase` | **宿主盖章** | 注入哪套角色提示词、走哪条模型路由、记哪个执行阶段全是宿主语义；声明 schema 里根本没这些字段，mod 类型一律钉在默认基座（`general`）的路由面上 |
+| `toolNames` / `resourceLeaseScope` | 剥除 / 按后果盖章 | 见 §9.3 |
+
+`description` **必填**：它是主 Agent 判断「何时该派它」的唯一依据，缺失即不落地
+（`desktop.mod.subagent-type-description-missing`）——与文件式自定义 agent 的既有防滥用闸门同一条。
+绑定里出现 `promptAppend` 之外的字段时留 `desktop.mod.subagent-type-binding-fields-ignored`，不静默。
+
+**本轴绑定可选**：与 `tools` / `hooks` 不同，`subAgentTypes` 不在上游 `PayloadRequiredAxes` 里，
+纯数据贡献（只声明能力面、不给提示词）合法，因此本轴没有「缺绑定拒载」这一项。
+
+### 9.3 安全收窄（两条关面 + 一条强制追加）
+
+- **`toolNames` 面不对 mod 开放**：它经 `allowedTools` 直喂工具注册表，绕开空间类别裁决那道闸；
+  内置类型全部 `toolNames: []`，对 mod 开放等于给它一条内置类型都没走过的通路。声明了就剥除并留
+  `desktop.mod.subagent-type-tool-names-dropped`；mod 想给子 agent 工具走「声明工具类别」这条既有闸门
+  （mod 自己贡献的工具落 `general` 类别，照样拿得到）。
+- **未知工具类别剥除**：只认 Desktop 已知类别，越界的留
+  `desktop.mod.subagent-type-tool-categories-dropped`；一条都不剩时回落基座类别。
+- **只读边界文案不可顶掉**：声明 `readonlyDefault` 的类型，宿主强制把 `ReadonlyWorkspaceBoundary`
+  追加在提示词**末尾**，mod 的正文替代不了、删不掉——与内置 `explore` / `verify` / `review` 同一条铁律。
+- **写租约按后果盖章**：拿到 `workspace-edit` 能力的类型强制领 `WorkspaceMutateLeaseScope`，
+  与内置 `edit` 同一条串行化不变量；mod 自报的租约作用域一律不采信。
+
+**不新开权限**：越权面之外的东西（工具类别、破坏性命令、模型选择、并发与熔断）一律走**既有闸门**——
+空间类别裁决、风险门控与审批网关、写租约串行化、`preCheckSubAgentDispatch` 的并发上限/嵌套禁止/连续失败熔断。
+声明 schema 里没有 `model` 字段，因此 mod 类型**碰不到模型选择**（那仍是会话当前选择 + 用户覆盖）。
+
+### 9.4 生命周期与来源标注
+
+类型轴投影是**整批重放**（与技能轴同一条）：停用一个 mod ⇒ 它的类型当场从可派发表、主 Agent 提示词
+清单与 agents 页消失（免重启）。`CustomAgent_*` 的载荷从 `CustomSubAgentDescriptor` 提到
+`DesktopCustomAgentDescriptor`（`packages/ipc/src/desktopCustomAgentContracts.ts`，多 `sourceModId` +
+`manageable`）：本地文件 agent 标「本地文件」可编辑/删除/定位文件，mod agent 标「来自 mod「x」」**只读**
+（生命周期归 mod 那一个开关，agents 页不给第二套入口）。主 Agent 提示词里的可派发清单同样两来源同列
+（`execution/Runtime.ts` 的 `RunContext` 回调）——用户装了什么，模型就知道能派什么。
+
+### 9.5 本刀不动的部分
+
+自定义 agent 市场（`CustomAgentMarketClient` / 市场页 / manifest 校验链）**原样保留**，与技能市场同批次
+（蓝图 §8.4「插件市场 → 唯一安装器」那一行）随 P5 后续波处理。文件式 agent 的 `base` 仍只认内置类型：
+让本地文件 agent 继承 mod 类型会造出「停用 mod 就废掉用户手写 agent」的跨来源依赖，本刀不开这个口子。

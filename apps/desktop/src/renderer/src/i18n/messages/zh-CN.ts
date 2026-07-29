@@ -2438,6 +2438,8 @@ export const zhCNMessages = {
     agentEditorSave: '保存',
     agentBaseLabel: 'base: {base}',
     agentUpdatedAt: '更新于 {date}',
+    agentSourceLocalFile: '本地文件',
+    agentSourceMod: '来自 mod「{mod}」',
     agentErrorFrontmatterName: 'frontmatter 缺少 name 字段',
     agentErrorFrontmatterDescription:
       'frontmatter 缺少 description 字段（它是主 Agent 判断何时派发的依据）',

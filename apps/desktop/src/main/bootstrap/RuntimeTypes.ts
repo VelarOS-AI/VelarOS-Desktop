@@ -23,6 +23,7 @@ import type { CustomAgentMarketClient } from '../agent/custom-agents/CustomAgent
 import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
+import type { ModSubAgentTypeProvider } from '../agent/sub-agents/ModSubAgentTypeProvider'
 import type { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
@@ -114,6 +115,8 @@ interface ServiceBundle {
   modSkillProvider: ModSkillProvider
   /** 文件式自定义子智能体仓库（storage/agents）。 */
   customAgentFileStore: CustomAgentFileStore
+  /** mod 子 agent 类型供应方（激活 mod 的 `subAgentTypes` 轴贡献；与文件式自定义 agent 同一张表）。 */
+  modSubAgentTypeProvider: ModSubAgentTypeProvider
   /** 自定义 agent 市场客户端（远端 manifest + 安装）。 */
   customAgentMarketClient: CustomAgentMarketClient
   /** 技能市场客户端（远端 manifest + 安装）。 */

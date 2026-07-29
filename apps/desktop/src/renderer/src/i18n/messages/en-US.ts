@@ -2569,6 +2569,8 @@ export const enUSMessages = {
     agentEditorSave: 'Save',
     agentBaseLabel: 'base: {base}',
     agentUpdatedAt: 'Updated {date}',
+    agentSourceLocalFile: 'Local file',
+    agentSourceMod: 'From mod “{mod}”',
     agentErrorFrontmatterName: 'Frontmatter is missing the name field',
     agentErrorFrontmatterDescription:
       'Frontmatter is missing the description field (the main agent relies on it to decide when to dispatch)',

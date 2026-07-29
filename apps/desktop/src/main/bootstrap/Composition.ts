@@ -123,6 +123,7 @@ class MainComposition {
       skillFileStore,
       modSkillProvider,
       customAgentFileStore,
+      modSubAgentTypeProvider,
       skillMarketClient,
       customAgentMarketClient,
     } = assembleSkillCatalog()
@@ -224,6 +225,8 @@ class MainComposition {
       },
       // 技能轴：整批重放（停用即该 mod 的技能从库中消失，免重启），回诊断进 mod 注册表页。
       skills: (records) => modSkillProvider.setContributions(records),
+      // 子 agent 类型轴：同一条整批重放语义（停用即该 mod 的类型不再可派发）。
+      subAgentTypes: (records) => modSubAgentTypeProvider.setContributions(records),
     })
     // 能力模块进程内注册（kernel-contract §15.2）：model / browser 的实现本体不变，
     // 只是从 HostBridge socket handler 换成进程内 module host 的 callable capability。
@@ -423,6 +426,7 @@ class MainComposition {
       skillFileStore,
       modSkillProvider,
       customAgentFileStore,
+      modSubAgentTypeProvider,
       customAgentMarketClient,
       skillMarketClient,
       appResourcePluginInstaller: account.appResourcePluginInstaller,

@@ -65,7 +65,6 @@ import type {
   ChatUpdateGoalLifecycleResponse,
   CliConnectorCatalog,
   CustomAgentMarketCatalog,
-  CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -149,6 +148,7 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
+  DesktopCustomAgentDescriptor,
   DesktopSkillSummary,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
@@ -783,19 +783,19 @@ export type IpcRequestContracts = {
   [IpcChannel.Skill_RevealInFolder]: IpcRequestContract<SkillIdRequest, Result<void>>
   [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<SkillMarketCatalog>>
   [IpcChannel.Skill_InstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
-  [IpcChannel.CustomAgent_List]: IpcRequestContract<void, Result<CustomSubAgentDescriptor[]>>
+  [IpcChannel.CustomAgent_List]: IpcRequestContract<void, Result<DesktopCustomAgentDescriptor[]>>
   [IpcChannel.CustomAgent_Read]: IpcRequestContract<CustomAgentIdRequest, Result<string>>
   [IpcChannel.CustomAgent_Save]: IpcRequestContract<
     CustomAgentSaveRequest,
-    Result<CustomSubAgentDescriptor>
+    Result<DesktopCustomAgentDescriptor>
   >
   [IpcChannel.CustomAgent_Delete]: IpcRequestContract<
     CustomAgentIdRequest,
-    Result<CustomSubAgentDescriptor[]>
+    Result<DesktopCustomAgentDescriptor[]>
   >
   [IpcChannel.CustomAgent_ImportFile]: IpcRequestContract<
     void,
-    Result<Nullable<CustomSubAgentDescriptor>>
+    Result<Nullable<DesktopCustomAgentDescriptor>>
   >
   [IpcChannel.CustomAgent_RevealInFolder]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
   [IpcChannel.CustomAgent_ListMarket]: IpcRequestContract<void, Result<CustomAgentMarketCatalog>>
@@ -1192,7 +1192,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>
-  [IpcChannel.CustomAgent_Changed]: IpcEventContract<CustomSubAgentDescriptor[]>
+  [IpcChannel.CustomAgent_Changed]: IpcEventContract<DesktopCustomAgentDescriptor[]>
   [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<CustomAgentMarketCatalog>
 }
 

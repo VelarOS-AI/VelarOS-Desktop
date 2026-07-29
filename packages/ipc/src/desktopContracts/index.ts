@@ -5,6 +5,7 @@ export type * from '../desktopChatContracts'
 export type * from '../desktopCloudContracts'
 export * from '../desktopCodeIntelligenceContracts'
 export type * from '../desktopConfigContracts'
+export type * from '../desktopCustomAgentContracts'
 export type * from '../desktopFlaggedTaskContracts'
 export type * from '../desktopHookContracts'
 // 值导出（领域闭集常量），故非 `export type *`。

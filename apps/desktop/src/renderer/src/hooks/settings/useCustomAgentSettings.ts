@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isPresent,toNullable, toOptional } from '@velaros-ai/core'
-import type {
-  CustomAgentMarketCatalog,
-  CustomAgentMarketEntry,
-  CustomSubAgentDescriptor,
-} from '@velaros-ai/core/types'
+import type { CustomAgentMarketCatalog, CustomAgentMarketEntry } from '@velaros-ai/core/types'
+
+import type { DesktopCustomAgentDescriptor } from '@velaros/ipc'
 
 import { useResult } from '@hooks/app/useResult'
 import type { MessageKey } from '@/i18n'
@@ -18,7 +16,12 @@ export interface CustomAgentCardViewModel {
   name: string
   description: string
   baseLabel: string
-  updatedLabel: string
+  /** 更新时间；来源不是本地文件（无落盘时间）时为空。 */
+  updatedLabel: Nullable<string>
+  /** 来源标注：本地文件 / 来自某个 mod。 */
+  sourceLabel: string
+  /** 是否可在本页管理（编辑 / 删除 / 定位文件）；mod 来源恒为 false。 */
+  manageable: boolean
 }
 
 export interface CustomAgentMarketCardViewModel {
@@ -100,18 +103,26 @@ function translateAgentError(error: Nullable<string>, t: Translate): string {
 }
 
 function buildCardViewModel(
-  agent: CustomSubAgentDescriptor,
+  agent: DesktopCustomAgentDescriptor,
   t: Translate,
   locale: string
 ): CustomAgentCardViewModel {
+  const sourceModId = agent.sourceModId
   return {
     id: agent.id,
     name: agent.name,
     description: agent.description,
     baseLabel: t('settings.agentBaseLabel', { base: agent.base }),
-    updatedLabel: t('settings.agentUpdatedAt', {
-      date: new Date(agent.updatedAt).toLocaleDateString(locale),
-    }),
+    // mod 贡献的 agent 正文随 mod 走，没有落盘时间可显示。
+    updatedLabel: sourceModId
+      ? null
+      : t('settings.agentUpdatedAt', {
+          date: new Date(agent.updatedAt).toLocaleDateString(locale),
+        }),
+    sourceLabel: sourceModId
+      ? t('settings.agentSourceMod', { mod: sourceModId })
+      : t('settings.agentSourceLocalFile'),
+    manageable: agent.manageable,
   }
 }
 
@@ -147,7 +158,7 @@ function buildMarketViewModel(
 export function useCustomAgentSettings(): UseCustomAgentSettingsReturn {
   const { t, locale } = useI18n()
   const { run, loading } = useResult()
-  const [descriptors, setDescriptors] = useState<CustomSubAgentDescriptor[]>([])
+  const [descriptors, setDescriptors] = useState<DesktopCustomAgentDescriptor[]>([])
   const [marketCatalog, setMarketCatalog] = useState<Nullable<CustomAgentMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
   const [previewState, setPreviewState] = useState<Nullable<{ title: string; content: string }>>(

@@ -51,10 +51,10 @@ import {
   createDesktopTeamModelRoutingPort,
   DesktopAgentCapabilityPorts,
   DesktopAgentSurfaceProfileProvider,
-  DesktopSubAgentTypeProvider,
 } from '../agent/DesktopAgentRuntimePolicy'
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 import { DesktopSkillRoleIds, modSkillProvider, skillFileStore } from '../agent/skills'
+import { desktopSubAgentTypeProvider, modSubAgentTypeProvider } from '../agent/sub-agents'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {
@@ -288,13 +288,20 @@ function createExecutionRuntime(
         return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options)
       }),
   })
-  const runContextHelper = new RunContext(contextBuilder, DesktopPromptFeaturePolicy, () =>
-    customAgentFileStore.listDescriptors().map((descriptor) => ({
+  // 主 Agent 提示词里的「可派发的自定义子智能体」清单：两来源同列（本地文件 + mod 贡献的类型），
+  // 与设置页看到的是同一份——用户装了什么，模型就知道能派什么。
+  const runContextHelper = new RunContext(contextBuilder, DesktopPromptFeaturePolicy, () => [
+    ...customAgentFileStore.listDescriptors().map((descriptor) => ({
       id: descriptor.id,
       description: descriptor.description,
       base: descriptor.base,
-    }))
-  )
+    })),
+    ...modSubAgentTypeProvider.listCatalog().map((entry) => ({
+      id: entry.id,
+      description: entry.description,
+      base: entry.base,
+    })),
+  ])
   const modelRouter = new TeamModelRouter(createDesktopTeamModelRoutingPort(modelRuntime))
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
@@ -358,7 +365,7 @@ function createExecutionRuntime(
     writeLeaseCoordinator,
     agentRuntimeConfigService,
     guidanceRelayRegistry,
-    new DesktopSubAgentTypeProvider(),
+    desktopSubAgentTypeProvider,
     DesktopAgentCapabilityPorts,
     backgroundJobManager,
     customAgentFileStore,

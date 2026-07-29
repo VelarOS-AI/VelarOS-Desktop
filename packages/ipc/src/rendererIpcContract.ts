@@ -61,7 +61,6 @@ import type {
   ChatUpdateGoalLifecycleResponse,
   CliConnectorCatalog,
   CustomAgentMarketCatalog,
-  CustomSubAgentDescriptor,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -166,6 +165,7 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
+  DesktopCustomAgentDescriptor,
   DesktopSkillSummary,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
@@ -603,15 +603,21 @@ export interface RendererIpcMethodTable {
   installSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
   onSkillsChanged: (listener: (skills: DesktopSkillSummary[]) => void) => () => void
   onSkillMarketChanged: (listener: (catalog: SkillMarketCatalog) => void) => () => void
-  listCustomAgents: () => Promise<Result<CustomSubAgentDescriptor[]>>
+  listCustomAgents: () => Promise<Result<DesktopCustomAgentDescriptor[]>>
   readCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<string>>
-  saveCustomAgent: (request: CustomAgentSaveRequest) => Promise<Result<CustomSubAgentDescriptor>>
-  deleteCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<CustomSubAgentDescriptor[]>>
-  importCustomAgentFile: () => Promise<Result<Nullable<CustomSubAgentDescriptor>>>
+  saveCustomAgent: (
+    request: CustomAgentSaveRequest
+  ) => Promise<Result<DesktopCustomAgentDescriptor>>
+  deleteCustomAgent: (
+    request: CustomAgentIdRequest
+  ) => Promise<Result<DesktopCustomAgentDescriptor[]>>
+  importCustomAgentFile: () => Promise<Result<Nullable<DesktopCustomAgentDescriptor>>>
   revealCustomAgentInFolder: (request: CustomAgentIdRequest) => Promise<Result<void>>
   listCustomAgentMarket: () => Promise<Result<CustomAgentMarketCatalog>>
   installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  onCustomAgentsChanged: (listener: (agents: CustomSubAgentDescriptor[]) => void) => () => void
+  onCustomAgentsChanged: (
+    listener: (agents: DesktopCustomAgentDescriptor[]) => void
+  ) => () => void
   onCustomAgentMarketChanged: (listener: (catalog: CustomAgentMarketCatalog) => void) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest

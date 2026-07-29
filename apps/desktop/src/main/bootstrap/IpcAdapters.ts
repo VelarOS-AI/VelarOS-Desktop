@@ -77,7 +77,11 @@ const IpcDefinitions = [
   {
     id: 'custom-agent',
     create: (services): IpcAdapter =>
-      new CustomAgentIpc(services.customAgentFileStore, services.customAgentMarketClient),
+      new CustomAgentIpc(
+        services.customAgentFileStore,
+        services.customAgentMarketClient,
+        services.modSubAgentTypeProvider
+      ),
   },
   {
     id: 'system',

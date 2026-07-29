@@ -275,8 +275,17 @@ class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider 
   }
 }
 
+/**
+ * 只读档的安全边界文案。
+ *
+ * 内置只读类型（explore / verify / review）与 mod 贡献的只读类型共用同一份：宿主强制追加，
+ * 贡献方的提示词替代不了、删不掉（`ModSubAgentTypeProvider` 的既有铁律）。
+ */
 const ReadonlyWorkspaceBoundary =
   '只读边界：不得创建、修改、删除或移动项目文件；命令仅用于观察，返回证据和建议。'
+
+/** 项目写租约作用域：拿到编辑能力的子 agent 一律领这把租约（写路径串行化的单一名字）。 */
+const WorkspaceMutateLeaseScope = 'workspace-mutate'
 
 const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
   {
@@ -305,7 +314,7 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
       'general',
     ],
     toolNames: [],
-    resourceLeaseScope: 'workspace-mutate',
+    resourceLeaseScope: WorkspaceMutateLeaseScope,
     readonlyDefault: false,
     promptAppend: null,
   },
@@ -423,4 +432,6 @@ export {
   DesktopSubAgentTypeIds,
   DesktopSubAgentTypeProvider,
   isDesktopSubAgentTypeId,
+  ReadonlyWorkspaceBoundary,
+  WorkspaceMutateLeaseScope,
 }
