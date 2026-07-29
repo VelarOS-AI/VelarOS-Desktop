@@ -8,14 +8,16 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const projectsRoot = path.dirname(root)
 const scope = '@velaros-ai/'
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'))
-const exists = async (file) => access(file).then(
-  () => true,
-  () => false
-)
-const entryExists = async (file) => lstat(file).then(
-  () => true,
-  () => false
-)
+const exists = async (file) =>
+  access(file).then(
+    () => true,
+    () => false
+  )
+const entryExists = async (file) =>
+  lstat(file).then(
+    () => true,
+    () => false
+  )
 const packageManifests = []
 
 for (const entry of await readdir(path.join(root, 'packages'), { withFileTypes: true })) {
@@ -50,19 +52,32 @@ for (const manifest of manifests) {
   }
 }
 
+// 理想架构迁移 P3a（2026-07-29）：VelarOS-Platform 是 host 无关包的唯一权威单仓。
+// 同名包同时存在于 Platform 与旧独立仓（Core/Agent/Kernel/Model/Memory/UI/…）时一律优先 Platform；
+// 旧仓仅作过渡回落，P6 完成拆仓收编后连同本常量一并删除。
+const canonicalRepoName = 'VelarOS-Platform'
+
 const available = new Map()
-const registerAvailablePackage = (manifest, directory) => {
+const registerAvailablePackage = (manifest, directory, repoName) => {
   if (!manifest.name?.startsWith(scope)) return
 
   const candidate = {
     directory,
+    repoName,
+    canonical: repoName === canonicalRepoName,
     version: manifest.version ?? '0.0.0',
   }
   const current = available.get(manifest.name)
-  if (
-    !current ||
-    current.version.localeCompare(candidate.version, undefined, { numeric: true }) < 0
-  ) {
+  if (!current) {
+    available.set(manifest.name, candidate)
+    return
+  }
+  // Platform 一票压过旧仓；旧仓之间才比版本号。
+  if (current.canonical !== candidate.canonical) {
+    if (candidate.canonical) available.set(manifest.name, candidate)
+    return
+  }
+  if (current.version.localeCompare(candidate.version, undefined, { numeric: true }) < 0) {
     available.set(manifest.name, candidate)
   }
 }
@@ -73,7 +88,7 @@ for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
   const rootManifestPath = path.join(siblingRoot, 'package.json')
   if (await exists(rootManifestPath)) {
     const manifest = await readJson(rootManifestPath)
-    registerAvailablePackage(manifest, siblingRoot)
+    registerAvailablePackage(manifest, siblingRoot, repo.name)
   }
 
   const siblingPackages = path.join(siblingRoot, 'packages')
@@ -82,7 +97,7 @@ for (const repo of await readdir(projectsRoot, { withFileTypes: true })) {
     const manifestPath = path.join(siblingPackages, entry.name, 'package.json')
     if (!entry.isDirectory() || !(await exists(manifestPath))) continue
     const manifest = await readJson(manifestPath)
-    registerAvailablePackage(manifest, path.dirname(manifestPath))
+    registerAvailablePackage(manifest, path.dirname(manifestPath), repo.name)
   }
 }
 
@@ -127,6 +142,17 @@ for (const item of packageManifests) {
   }
 }
 
+const fallbackNames = [...externalNames].filter((name) => !available.get(name)?.canonical)
+
 console.log(
   `Registered ${ownNames.size} local package(s); linked ${externalNames.size} external package(s).`
 )
+for (const name of [...externalNames].sort()) {
+  const candidate = available.get(name)
+  console.log(
+    `  ${name} -> ${candidate.repoName} (${path.relative(projectsRoot, candidate.directory)})`
+  )
+}
+if (fallbackNames.length > 0) {
+  console.log(`Legacy-repo fallback still in use for: ${fallbackNames.sort().join(', ')}`)
+}

@@ -26,7 +26,6 @@ import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chat
 import {
   chatStreamingStore,
   getChatStreamConsumer,
-  getChatStreamScopeId,
   isChatStreamActive,
   wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -188,7 +187,7 @@ export function useChatExecutionSendMessage({
       const sessionId = sourceSession.id
       const activeMemberSessionId = sourceSession.id
       const currentSession = sourceSession
-      const streamScopeId = getChatStreamScopeId(sessionId)
+      const streamScopeId = sessionId
       const normalizedText = submission.displayText.trim()
       const effectiveWorkspaceRoot =
         submission.workspaceRootOverride?.trim() || currentSession.rootPath

@@ -1,5 +1,4 @@
 import { trimmedStringOrEmpty } from '@velaros-ai/core'
-import { createChatStreamScopeKey } from '@velaros-ai/core/chat-stream'
 
 import {
   getDebugTraceStoreRevision,
@@ -22,7 +21,7 @@ export function readStableDebugTraceSnapshot<T>(
   cache: { current: Nullable<SnapshotCache<T>> }
 ): T {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
-  const scopeKey = createChatStreamScopeKey(normalizedSessionId)
+  const scopeKey = normalizedSessionId
   const storeRevision = getDebugTraceStoreRevision()
   if (
     cache.current &&

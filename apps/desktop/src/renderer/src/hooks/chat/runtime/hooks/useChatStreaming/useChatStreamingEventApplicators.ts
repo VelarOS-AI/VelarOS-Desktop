@@ -9,8 +9,6 @@ import {
 import { replayAcceptedPendingLogEntries } from '@hooks/chat/runtime/models/chatStreamingPendingReplay'
 import {
   getChatStreamConsumer,
-  getChatStreamScopeId,
-  readChatStreamSourceSessionIdFromScope,
   updateChatStreamScopeSession,
   wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -53,25 +51,13 @@ export function useChatStreamingEventApplicators({
         locale,
         markSessionStreaming: registry.markSessionStreaming,
         onPromptFeaturesEnabled: onPromptFeaturesEnabled
-          ? (features, streamScopeId) =>
-              onPromptFeaturesEnabled(
-                features,
-                readChatStreamSourceSessionIdFromScope(streamScopeId)
-              )
+          ? (features, streamScopeId) => onPromptFeaturesEnabled(features, streamScopeId)
           : undefined,
         onPromptFeaturesDisabled: onPromptFeaturesDisabled
-          ? (features, streamScopeId) =>
-              onPromptFeaturesDisabled(
-                features,
-                readChatStreamSourceSessionIdFromScope(streamScopeId)
-              )
+          ? (features, streamScopeId) => onPromptFeaturesDisabled(features, streamScopeId)
           : undefined,
         onRuntimeModelFallback: onRuntimeModelFallback
-          ? (runtimeModel, streamScopeId) =>
-              onRuntimeModelFallback(
-                runtimeModel,
-                readChatStreamSourceSessionIdFromScope(streamScopeId)
-              )
+          ? (runtimeModel, streamScopeId) => onRuntimeModelFallback(runtimeModel, streamScopeId)
           : undefined,
         setPendingClientRequest: registry.setPendingClientRequest,
         updateSession: updateChatStreamScopeSession,
@@ -95,7 +81,7 @@ export function useChatStreamingEventApplicators({
 
   const replayPendingLog = useMemoizedFn((sessionId: string): void => {
     // member=session：每个会话只有一个 scope（= sessionId）。
-    const streamScopeId = getChatStreamScopeId(sessionId)
+    const streamScopeId = sessionId
     const consumer = getChatStreamConsumer(streamScopeId)
     replayAcceptedPendingLogEntries({
       consumer,
@@ -107,7 +93,7 @@ export function useChatStreamingEventApplicators({
   })
 
   const applyStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
-    const streamScopeId = getChatStreamScopeId(snapshot.sourceSessionId)
+    const streamScopeId = snapshot.sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
     if (shouldDropLateStreamInput(consumer)) {

@@ -118,7 +118,6 @@
     "@velaros-ai/core": "^0.3.2",
     "@velaros-ai/html-artifacts": "^0.1.3",
     "@velaros/ipc": "workspace:*",
-    "@velaros-ai/kernel-sdk": "^0.2.2",
     "@velaros-ai/knowledge": "^0.3.5",
     "@velaros-ai/memory": "^0.3.5",
     "@velaros-ai/memory-adapter-kernel": "^0.3.5",

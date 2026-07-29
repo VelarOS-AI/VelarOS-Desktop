@@ -1,6 +1,6 @@
+import type { ChatStreamConsumer } from '@velaros-ai/agent-runtime/chat-stream'
+import { chatStreamProtocol } from '@velaros-ai/agent-runtime/chat-stream'
 import { isArray, isObject, isString } from '@velaros-ai/core'
-import type { ChatStreamConsumer } from '@velaros-ai/core/chat-stream'
-import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,

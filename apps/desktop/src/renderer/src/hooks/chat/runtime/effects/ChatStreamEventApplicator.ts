@@ -1,5 +1,5 @@
+import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros-ai/agent-runtime/chat-stream'
 import { isFalse, isPresent } from '@velaros-ai/core'
-import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   AppLocale,

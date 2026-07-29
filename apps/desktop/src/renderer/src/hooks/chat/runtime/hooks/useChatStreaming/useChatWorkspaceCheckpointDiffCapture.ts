@@ -8,7 +8,6 @@ import {
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import type { WithWorkspaceMutationLock } from '@hooks/chat/runtime/hooks/workspaceMutationLock'
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
-import { readChatStreamSourceSessionIdFromScope } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatMessageWorkspaceCheckpointDiff,
   ChatSession,
@@ -47,7 +46,8 @@ export function useChatWorkspaceCheckpointDiffCapture({
     (streamScopeId: string, completedSession: ChatSession): void => {
       const target = resolveWorkspaceCheckpointDiffTarget(completedSession)
       if (!target) return
-      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+      // member=session：stream scope key 即成员会话 id。
+      const sourceSessionId = streamScopeId
 
       if (isEmpty(target.before.roots)) {
         applyDiffState(sourceSessionId, target.messageId, {

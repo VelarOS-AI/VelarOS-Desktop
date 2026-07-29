@@ -9,8 +9,6 @@ import {
   chatStreamingStore,
   clearChatStreamDeferredTerminal,
   getChatStreamConsumer,
-  getChatStreamScopeId,
-  readChatStreamSourceSessionIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatMessageRunMarker,
@@ -67,7 +65,7 @@ export function useChatStreamingLifecycle({
   ): void => {
     const activeSessionId = options?.sessionId?.trim() || getActiveSessionId()
     const session = getChatState().sessions.find((entry) => entry.id === activeSessionId)
-    const streamScopeId = getChatStreamScopeId(activeSessionId)
+    const streamScopeId = activeSessionId
     const streamWorkspaceContextId =
       getSessionStreamWorkspaceContextId(streamScopeId) ??
       toNullable(session?.id?.trim() || null)
@@ -88,7 +86,7 @@ export function useChatStreamingLifecycle({
     typing.sealHtmlArtifactProtocol(streamScopeId)
     setPendingClientRequest(streamScopeId, null)
 
-    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const sourceSessionId = streamScopeId
     const markAborted = (targetSession: ChatSession): ChatSession => {
       const turnMeta = getRunMarkerTurnMeta(targetSession, 'aborted')
       const lastAssistantMessage = findLastAssistantMessage(targetSession)
@@ -154,7 +152,7 @@ export function useChatStreamingLifecycle({
     sessionId: string,
     options: PrepareSessionStreamStartOptions = {}
   ): void => {
-    const streamScopeId = getChatStreamScopeId(sessionId)
+    const streamScopeId = sessionId
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
     clearChatStreamDeferredTerminal(streamScopeId)
@@ -177,7 +175,7 @@ export function useChatStreamingLifecycle({
       }
 
       const sessions = getChatState().sessions
-      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+      const sourceSessionId = streamScopeId
       const sessionIndex = sessions.findIndex((entry) => entry.id === sourceSessionId)
       if (sessionIndex < 0) {
         continue

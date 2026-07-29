@@ -5,7 +5,6 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
-import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { translateMessage } from '@/i18n'
 import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
@@ -75,7 +74,7 @@ export function useChatExecutionResolveConfirmation({
           applyConfirmationResolveToSession(contextSession)
         )
       )
-      const streamScopeId = getChatStreamScopeId(sessionId)
+      const streamScopeId = sessionId
       const sessionFeatures = getChatState().sessions.find(
         (session) => session.id === sessionId
       )?.promptFeatures

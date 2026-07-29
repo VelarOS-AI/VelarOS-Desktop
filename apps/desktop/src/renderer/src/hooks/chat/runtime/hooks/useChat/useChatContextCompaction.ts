@@ -21,7 +21,6 @@ import {
   updateChatSession,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
-import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
@@ -90,7 +89,7 @@ export function useChatContextCompaction({
   const compactSessionContext = useMemoizedFn(
     async (sessionId: string): Promise<void> => {
       const trigger = 'auto' as const
-      const scopeId = getChatStreamScopeId(sessionId)
+      const scopeId = sessionId
       if (compactingScopeIdsRef.current.has(scopeId)) return
 
       compactingScopeIdsRef.current.add(scopeId)
@@ -330,7 +329,7 @@ export function useChatContextCompaction({
         compactionStatus === 'auto-armed' ||
         compactionStatus === 'compacting' ||
         compactionStatus === 'failed' ||
-        compactingScopeIdsRef.current.has(getChatStreamScopeId(session.id))
+        compactingScopeIdsRef.current.has(session.id)
       ) {
         continue
       }

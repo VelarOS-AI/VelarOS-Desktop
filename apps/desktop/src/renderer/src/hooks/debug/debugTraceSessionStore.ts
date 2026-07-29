@@ -1,5 +1,4 @@
 import { isFalse, trimmedStringOrEmpty } from '@velaros-ai/core'
-import { createChatStreamScopeKey } from '@velaros-ai/core/chat-stream'
 
 import { notifyDebugTracePersistence } from './debugTracePersistence'
 import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
@@ -27,7 +26,7 @@ function emit(): void {
 
 // member=session：debug trace 按 sessionId 唯一分区（scope key 即 sessionId）。
 function traceScopeKey(sessionId: string): string {
-  return createChatStreamScopeKey(sessionId.trim())
+  return sessionId.trim()
 }
 
 function getOrCreateSessionTraces(sessionId: string): SessionDebugTraces {

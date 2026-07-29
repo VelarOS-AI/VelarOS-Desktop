@@ -30,9 +30,9 @@ export interface UseChatStreamingOptions {
   ) => void
 }
 
-// 命名约定：`streamScopeId` = session + workspaceContextId 的复合 scope key（见
-// createChatStreamScopeKey）；`sessionId` = 裸 source session id。下面凡按流式 scope
-// 寻址的方法一律用 streamScopeId，避免把两者混用——这正是历史上反复回归的根源。
+// 命名约定：`streamScopeId` = 流式寻址用的 scope key；member=session 下它**恒等于**
+// `sessionId`（裸 source session id），内核侧的 ChatStreamScope 恒等转发层已删。下面凡按
+// 流式 scope 寻址的方法一律用 streamScopeId，避免把两者混用——这正是历史上反复回归的根源。
 export interface UseChatStreamingReturn {
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }

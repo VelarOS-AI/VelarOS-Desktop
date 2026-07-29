@@ -29,7 +29,6 @@ import {
   updateChatSession,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
-import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatFolder,
   ChatMessage,
@@ -267,7 +266,7 @@ export function useChatGatewayBridges({
       ? targetSession.messages
       : [...targetSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
-    const streamScopeId = getChatStreamScopeId(memberId)
+    const streamScopeId = memberId
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
     const config = event.config ?? {}
@@ -425,7 +424,7 @@ export function useChatGatewayBridges({
     (event: ChatHookResolveConfirmationEvent): void => {
       const sessionId = event.sessionId.trim()
       if (!sessionId) return
-      const streamScopeId = getChatStreamScopeId(sessionId)
+      const streamScopeId = sessionId
       const sessionFeatures = resolveHookTargetMemberSession(getChatState(), {
         sessionId,
       })?.promptFeatures

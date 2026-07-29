@@ -2,12 +2,8 @@
  * 模块级单例，存放跨热重载仍需保持的流式状态。
  */
 
+import { ChatStreamConsumer } from '@velaros-ai/agent-runtime/chat-stream'
 import type { StreamingMarkdownBlockBuffer } from '@velaros-ai/conversation-ui/markdown/streamingMarkdownFlush.utils'
-import {
-  ChatStreamConsumer,
-  createChatStreamScopeKey,
-  readChatStreamSourceSessionId,
-} from '@velaros-ai/core/chat-stream'
 import type {
   ChatStreamEventEnvelope,
   SerializedMessage,
@@ -85,21 +81,17 @@ if (import.meta.hot) {
   import.meta.hot.data.chatStreamingStore = store
 }
 
-// member=session：scope key 就是 sessionId 本身。
-export function getChatStreamScopeId(sessionId: string): string {
-  return createChatStreamScopeKey(sessionId)
-}
-
-export function readChatStreamSourceSessionIdFromScope(streamScopeId: string): string {
-  return readChatStreamSourceSessionId(streamScopeId)
-}
-
-/** 按 stream scope 更新其 source 成员会话（member=session：scope key 即会话 id）。 */
+/**
+ * 按 stream scope 更新其 source 成员会话。
+ *
+ * member=session：stream scope key **就是** 该成员会话的 sessionId 本身（内核侧的
+ * ChatStreamScope 恒等转发层已在 Platform P2 删除），因此这里直接按 id 写入。
+ */
 export function updateChatStreamScopeSession(
   streamScopeId: string,
   updater: (session: ChatSession) => ChatSession
 ): void {
-  updateChatSession(readChatStreamSourceSessionId(streamScopeId), updater)
+  updateChatSession(streamScopeId, updater)
 }
 
 /** 取消并清除某 scope 暂缓的终止事件（重开流/丢弃/中断时调用，避免陈旧 grace 定时器触发）。 */
@@ -111,7 +103,8 @@ export function clearChatStreamDeferredTerminal(streamScopeId: string): void {
 }
 
 export function getChatStreamConsumer(sessionId: string): ChatStreamConsumer {
-  const streamScopeId = getChatStreamScopeId(sessionId)
+  // member=session：scope key 即 sessionId。
+  const streamScopeId = sessionId
   let consumer = store.streamConsumers.get(streamScopeId)
   if (!consumer) {
     consumer = new ChatStreamConsumer(streamScopeId, { initialPhase: 'idle' })

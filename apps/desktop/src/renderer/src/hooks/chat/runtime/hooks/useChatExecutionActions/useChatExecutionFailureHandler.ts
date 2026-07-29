@@ -3,9 +3,6 @@ import type { AppLocale } from '@velaros-ai/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
-import {
-  readChatStreamSourceSessionIdFromScope,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import { applyExecutionFailureToSession } from '../../../state/session/chatExecutionActions'
 import { formatChatErrorMessage } from '../../../state/session/chatSessionState'
@@ -26,7 +23,8 @@ export function useChatExecutionFailureHandler({
 
     const appError = AppError.from(error, 'IPC')
     const message = formatChatErrorMessage(appError, locale)
-    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    // member=session：stream scope key 即成员会话 id。
+    const sourceSessionId = streamScopeId
 
     // member=session：直接对该成员会话写入执行失败。
     updateChatSession(sourceSessionId, (session) =>

@@ -1,6 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { isNumber, isString } from '@velaros-ai/core'
-import { createChatStreamScopeKey } from '@velaros-ai/core/chat-stream'
 
 import {
   clampDebugPanelWidth,
@@ -79,7 +78,7 @@ export function createDebugPanelScopeKey(sessionId?: LooseOptional<string>): str
   const normalizedSessionId = sessionId?.trim()
   if (!normalizedSessionId) return DEFAULT_DEBUG_PANEL_SCOPE_KEY
 
-  return createChatStreamScopeKey(normalizedSessionId)
+  return normalizedSessionId
 }
 
 function normalizeDebugPanelScopeKey(scope?: DebugPanelStoreScopeInput): string {

@@ -32,7 +32,6 @@ import {
   updateChatSession,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
-import { getChatStreamScopeId } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatFolderSurfaceScope,
   ChatMessage,
@@ -256,7 +255,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     currentSessionId: currentSession.id,
     runtimeStatus: currentSession.runtime.status,
     contextCompactionStatus: currentSession.runtime.contextCompaction.status,
-    activeWorkspaceContextStreamActive: isSessionStreaming(getChatStreamScopeId(currentSession.id)),
+    activeWorkspaceContextStreamActive: isSessionStreaming(currentSession.id),
     sendMessageRef,
     queueDrainVersion,
     setQueuedSubmissionsBySession: setQueuedChatSubmissionsBySession,

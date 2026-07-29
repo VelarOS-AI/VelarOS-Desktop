@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { ChatMessageHelper } from '@velaros-ai/agent-runtime'
-import { ExecutionEventBus } from '@velaros-ai/agent-runtime'
+import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent-runtime'
 import { type SoloExecutionService } from '@velaros-ai/agent-runtime'
 import type {
   BrowserPagePreviewFrame,
@@ -21,7 +21,6 @@ import {
   trimmedStringOrEmpty,
   truncate,
 } from '@velaros-ai/core'
-import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros-ai/core/error'
 import type {

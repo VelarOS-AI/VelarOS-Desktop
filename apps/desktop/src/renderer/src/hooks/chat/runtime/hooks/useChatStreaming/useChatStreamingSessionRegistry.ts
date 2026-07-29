@@ -13,9 +13,7 @@ import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatS
 import {
   chatStreamingStore,
   getChatStreamConsumer,
-  getChatStreamScopeId,
   isChatStreamActive,
-  readChatStreamSourceSessionIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import {
@@ -47,14 +45,12 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     )
   })
 
-  const getActiveStreamScopeId = useMemoizedFn((): string =>
-    getChatStreamScopeId(getActiveSessionId())
-  )
+  // member=session：stream scope key 即当前成员会话 id。
+  const getActiveStreamScopeId = useMemoizedFn((): string => getActiveSessionId())
 
   // member=session：stream 的目标工作区会话就是 scope key 编码的 source session 本身。
   const getSessionStreamWorkspaceContextId = useMemoizedFn(
-    (streamScopeId: string): Nullable<string> =>
-      readChatStreamSourceSessionIdFromScope(streamScopeId)
+    (streamScopeId: string): Nullable<string> => streamScopeId
   )
 
   const getSessionTextTail = useMemoizedFn((streamScopeId: string): string => {
@@ -84,7 +80,7 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
   // 传入的 flag——直接输出 artifact 稳定成功、读 skill(tool_map)后续流却降级成文本,就是这个
   // 竞态（真机复现）。这里从会话 promptFeatures 兜底派生,保证续流仍解析协议。
   const resolveSessionHtmlArtifactEnabled = useMemoizedFn((streamScopeId: string): boolean => {
-    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const sourceSessionId = streamScopeId
     const session = getChatState().sessions.find((entry) => entry.id === sourceSessionId)
     return !!session?.promptFeatures?.includes('html-artifact')
   })
@@ -143,7 +139,7 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     if (!streamWorkspaceContextId) return
 
     markSessionStreaming(streamScopeId, true)
-    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const sourceSessionId = streamScopeId
     updateChatSession(sourceSessionId, (session) => {
       const updateRecoveredSession = (targetSession: ChatSession): ChatSession => {
         if (targetSession.isStreaming && targetSession.runtime.status !== 'idle')

@@ -1,4 +1,4 @@
-import type { ChatStreamConsumer } from '@velaros-ai/core/chat-stream'
+import type { ChatStreamConsumer } from '@velaros-ai/agent-runtime/chat-stream'
 import type {
   ChatPromptFeatureId,
   ChatStreamDeltaEnvelope,
@@ -19,7 +19,6 @@ import {
   chatStreamingStore,
   clearChatStreamDeferredTerminal,
   getChatStreamConsumer,
-  getChatStreamScopeId,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -73,7 +72,7 @@ export function useChatStreamingListen({
   // 真正处理一个 stream 事件（不含暂缓逻辑）。终止事件的暂缓在 handleStreamEvent 里把关。
   const processStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event, sequence } = envelope
-    const streamScopeId = getChatStreamScopeId(sourceSessionId)
+    const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
     applyPromptFeatureSideEffectsEagerly(envelope)
 
@@ -154,7 +153,7 @@ export function useChatStreamingListen({
 
   const handleStreamDelta = useMemoizedFn((envelope: ChatStreamDeltaEnvelope): void => {
     const { sourceSessionId, text, sequence } = envelope
-    const streamScopeId = getChatStreamScopeId(sourceSessionId)
+    const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
     if (!isSessionActiveInAnySurface(sourceSessionId)) {
@@ -195,7 +194,7 @@ export function useChatStreamingListen({
 
   const handleStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event, sequence } = envelope
-    const streamScopeId = getChatStreamScopeId(sourceSessionId)
+    const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
     // 终止事件（end/done）抢先于尾部 delta 到达时（两条 IPC 通道抖动），暂缓收尾，

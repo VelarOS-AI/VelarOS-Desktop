@@ -3,7 +3,7 @@ import {
   ChatKernelSessionBridge,
   type KernelBackgroundJobManager,
 } from '@velaros-ai/agent-runtime'
-import { type ExecutionService } from '@velaros-ai/agent-runtime'
+import { chatStreamProtocol, type ExecutionService } from '@velaros-ai/agent-runtime'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewStreamEvent,
@@ -21,7 +21,6 @@ import {
   toNullable,
   toOptional,
 } from '@velaros-ai/core'
-import { chatStreamProtocol } from '@velaros-ai/core/chat-stream'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
 import type {

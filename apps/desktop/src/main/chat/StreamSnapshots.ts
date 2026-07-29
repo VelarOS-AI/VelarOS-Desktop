@@ -1,8 +1,5 @@
+import { ChatStreamSessionLog } from '@velaros-ai/agent-runtime'
 import { isEmpty } from '@velaros-ai/core'
-import { ChatStreamSessionLog } from '@velaros-ai/core/chat-stream'
-import {
-  createChatStreamScopeKey,
-} from '@velaros-ai/core/chat-stream'
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
@@ -55,7 +52,7 @@ class ChatStreamSnapshotStore {
    * 若 session 不存在则新建 ChatStreamSessionLog。
    */
   public start(sourceSessionId: string): void {
-    const scopeKey = createChatStreamScopeKey(sourceSessionId)
+    const scopeKey = sourceSessionId
     const existing = this.sessions.get(scopeKey)
     if (existing?.cleanupTimer) {
       existing.cleanupTimer.cancel()
@@ -123,7 +120,7 @@ class ChatStreamSnapshotStore {
    * 获取或懒创建 session；任何写入都会 cancel 已有 cleanupTimer（流仍在进行）。
    */
   private getOrCreate(sourceSessionId: string): ManagedSnapshotSession {
-    const scopeKey = createChatStreamScopeKey(sourceSessionId)
+    const scopeKey = sourceSessionId
     const existing = this.sessions.get(scopeKey)
     if (existing) {
       if (existing.cleanupTimer) {
@@ -143,7 +140,7 @@ class ChatStreamSnapshotStore {
   }
 
   private createCursorScopeKey(cursor: ChatStreamSnapshotCursor): string {
-    return createChatStreamScopeKey(cursor.sessionId)
+    return cursor.sessionId
   }
 
   private findSessionsForCursor(cursor: ChatStreamSnapshotCursor): ManagedSnapshotSession[] {
