@@ -5,7 +5,9 @@
 //
 // 产物供应用内插件市场运行时下载：
 //   - 生产：独立上传到私有 GitHub Release；Cloud 用只读凭据取得下载响应，Desktop 只访问 Cloud 鉴权接口
-//   - 本地验证：为 Cloud 的 VELAROS_PLUGIN_ARTIFACT_BASE 配置测试产物源，再由 Desktop 登录下载
+//   - 本地验证：为 Cloud 的 VELAROS_PLUGIN_ARTIFACT_BASE 配置测试产物源，再由 Desktop 登录下载。
+//     注意该环境变量**只属于 Cloud**：Desktop 侧不读任何 env，产物 base 是装配期注入的函数
+//     `artifactBase: () => cloudAccountService.getPluginArtifactBaseUrl()`。
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'

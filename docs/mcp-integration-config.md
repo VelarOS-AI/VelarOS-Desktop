@@ -37,7 +37,7 @@
 ```
 
 schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServerConfigSchema`）；
-运行时类型：`packages/core/src/types/system.ts`（`McpServerConfig`，`SystemConfig.mcpServers`）；
+运行时类型：`packages/ipc/src/desktopConfigContracts.ts`（`McpServerConfig`，`SystemConfig.mcpServers`）；
 归一化：`apps/desktop/src/main/config/Normalizer.ts`（`normalizeMcpServerConfigs`）。
 
 ## `system.mcpServers` 字段 schema

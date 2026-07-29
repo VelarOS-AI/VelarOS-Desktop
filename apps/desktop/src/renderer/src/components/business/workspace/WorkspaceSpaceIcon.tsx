@@ -2,6 +2,7 @@ import { type ReactElement } from 'react'
 import { type IconWeight } from '@phosphor-icons/react'
 import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros-ai/ui'
 
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@components/brand'
 
@@ -12,8 +13,9 @@ interface WorkspaceSpaceIconProps {
 }
 
 /**
- * 应用侧品牌端口绑定：向通用 `@velaros-ai/ui` `WorkspaceSpaceIcon` 注入宿主品牌图标
- * `ChromeBrowserIcon`（组件库不承载具体产品品牌资产，browser 分类图标经此端口提供）。
+ * 应用侧绑定层：把空间查成 descriptor 声明的图标语义名递给通用 `@velaros-ai/ui`
+ * `WorkspaceSpaceIcon`（组件库不认识空间枚举，图标名是唯一声明轴），并注入宿主品牌图标
+ * `ChromeBrowserIcon`（组件库不承载具体产品品牌资产，browser 图标名经此端口提供）。
  */
 export function WorkspaceSpaceIcon({
   space,
@@ -22,7 +24,7 @@ export function WorkspaceSpaceIcon({
 }: WorkspaceSpaceIconProps): ReactElement {
   return (
     <UiWorkspaceSpaceIcon
-      space={space}
+      iconName={getSpaceDescriptor(space).iconName}
       size={size}
       weight={weight}
       renderBrowserIcon={({ size: iconSize }) => <ChromeBrowserIcon size={iconSize} />}

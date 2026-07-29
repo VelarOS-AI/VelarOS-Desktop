@@ -6,10 +6,11 @@
 
 ## 单源结构（改后现状，2026-07-24 会师批落地）
 
-- **core 权威**：`@velaros-ai/core` 的 `src/spaces/spaceDescriptors.ts`（该包已随拆仓迁出至 kernel 仓
-  `../VelarOS-Kernel/packages/core/src/spaces/spaceDescriptors.ts`） —— `SpaceDescriptor` 九字段 +
-  `SpaceRegistry`（get/list/resolve）+ `buildWorkspaceSpaceRecord`。三预制（system/project/browser）
-  是唯一的空间差异面声明。
+- **权威**：`apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts` —— `SpaceDescriptor`
+  七字段（id / text 三件套 / iconName / binding / toolScope / memoryScope / turnContextSourceIds）+
+  `DesktopCapabilityScopeRegistry`（get/list/resolve）+ `buildWorkspaceSpaceRecord`。三预制
+  （system/project/browser）是唯一的空间差异面声明。空间是**产品词表**，故权威留在 Desktop 仓，
+  host 无关的 `packages/**` 只消费 descriptor 派生出的能力位/语义名，不认识空间枚举。
 - **renderer 视图层**：`apps/desktop/src/renderer/src/components/business/workspace/workspaceSpaceDescriptors.ts`
   从 core 注册表**派生**（不再平行手写文案表）：
   - `labelKey/hintKey/startTitleKey` = core `descriptor.text` 三件套（`MessageKey` 信任边界单点 cast）；
@@ -56,9 +57,9 @@
 
 ### 留守清单
 
-- `@velaros-ai/agent-runtime`（已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）的
-  `src/prompts/segments/workspace.ts`（switch ×3）：棘轮基线唯一剩余条目。
-  agent-runtime 提示词簇领地，且 B5（loop 批）在飞，非本批（renderer 会师批）领地，留给提示词簇批次。
+- ~~`agent-runtime` 的 `src/prompts/segments/workspace.ts`（switch ×3）~~：**已消解**。该包并入
+  `@velaros-ai/agent`（Platform 仓 `packages/agent/src/prompts/segments/`）时该文件一并退役，
+  棘轮基线现零条枚举分派条目。
 - 各处 `WorkspaceSpaceKind.X` **值用法**（创建默认值、`return WorkspaceSpaceKind.Browser`、
   `space: WorkspaceSpaceKind.Project` 传参）：棘轮不计（正是迁移终点形态），保留。
 - `getScheduledTaskSpace` / `inferTaskSpace` 的「未识别空间回退 Project」兜底：解析容错语义，

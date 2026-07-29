@@ -124,8 +124,6 @@ const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId
 const ConversationTurnContextSourceIds = new Set<
   NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId']
 >([
-  'workspace.editor-focus',
-  'workspace.editor-selection',
   'workspace.filesystem-touches',
   'workspace.project-roots',
   'task.lifecycle',

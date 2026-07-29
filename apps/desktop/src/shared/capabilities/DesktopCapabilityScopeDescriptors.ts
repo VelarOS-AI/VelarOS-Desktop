@@ -46,8 +46,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     toolScope: 'project',
     memoryScope: 'project-root',
     turnContextSourceIds: [
-      'workspace.editor-focus',
-      'workspace.editor-selection',
       'workspace.filesystem-touches',
       'workspace.project-roots',
       'task.lifecycle',

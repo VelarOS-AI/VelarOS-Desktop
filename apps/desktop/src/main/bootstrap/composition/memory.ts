@@ -1,6 +1,7 @@
 import { mountMemoryAdapter } from '@velaros-ai/memory/adapter-kernel'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { resolveTurnContextSourceScopes } from '@shared/capabilities/DesktopTurnContextPolicy'
 
 import type { ConfigService } from '../../config/Service'
 import { resolveDesktopMemoryHostScope } from '../../memory/DesktopMemoryScope'
@@ -36,7 +37,8 @@ export function assembleMemoryAdapter(deps: {
       isExecutionCaptureEnabled: () => configService.systemConfig.memory.capture.execution,
     },
     hostContext: {
-      turnContextScopes: Object.values(WorkspaceSpaceKind),
+      // gate2 的 scopes 与 gate1 的空间白名单同底反查，避免两处各自硬编码漂移。
+      turnContextScopes: resolveTurnContextSourceScopes('memory.recall'),
       resolveScope: ({ sessionId, workspaceRoot, contextId }) =>
         resolveDesktopMemoryHostScope({
           scope:

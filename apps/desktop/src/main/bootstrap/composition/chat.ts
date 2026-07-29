@@ -3,6 +3,8 @@ import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLed
 
 import { IpcChannel } from '@velaros/ipc'
 
+import { resolveTurnContextSourceScopes } from '@shared/capabilities/DesktopTurnContextPolicy'
+
 import { AgentPermissionPolicy } from '../../agent/AgentPermissionPolicy'
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
 import { ChatLedgerMirror, SessionLedgerReadAssembler } from '../../chat/ledger'
@@ -65,7 +67,12 @@ export function assembleChat(deps: {
   for (const source of workspaceRuntime.workspaceAgentSignals.createTurnContextSources()) {
     turnContextFanIn.register(source)
   }
-  turnContextFanIn.register(executionRuntime.backgroundJobManager.createTurnContextSource())
+  // 后台任务与空间无关：scopes 从空间 descriptor 的 gate1 白名单反查，两道门同底不会再漂。
+  turnContextFanIn.register(
+    executionRuntime.backgroundJobManager.createTurnContextSource(
+      resolveTurnContextSourceScopes('task.lifecycle')
+    )
+  )
   turnContextFanIn.register(executionRuntime.browserRuntime.createUserActivityTurnContextSource())
   turnContextFanIn.register(
     createProjectRootsSource({

@@ -7,11 +7,14 @@
 //  ② 能力注册表可查：hasCapability 对已注册能力为真、对未注册能力为假（旧「远端握手绑定」语义退役）；
 //  ③ agent 能力进程内可调：execute 一次桩调用，入参原样到达注入的 runtime，事件经 publish 回流；
 //  ④ model / browser 能力的 operation 面与旧 HostBridge handler 逐字一致（名字 + 入参 + 回参）；
-//  ⑤ dispose 幂等且把能力摘干净。
+//  ⑤ dispose 幂等且把能力摘干净；
+//  ⑥ kernel 后台任务的 turn-context 源经 Desktop FanIn 在三空间都投递（gate1 白名单与
+//     gate2 `source.scopes` 同底；曾因空间化重构降级成 `scopes: []` 而恒 false）。
 import assert from 'node:assert/strict'
 
-import { AgentCapability, createAgentKernelModule } from '@velaros-ai/agent'
+import { AgentCapability, createAgentKernelModule, KernelBackgroundJobManager } from '@velaros-ai/agent'
 
+import { ChatTurnContextFanIn } from '../../apps/desktop/src/main/chat/turncontext/FanIn.ts'
 import {
   createDesktopBrowserKernelModule,
   createDesktopModelKernelModule,
@@ -19,6 +22,8 @@ import {
   DesktopModelCapability,
 } from '../../apps/desktop/src/main/kernel/CapabilityModules.ts'
 import { DesktopKernelRuntime } from '../../apps/desktop/src/main/kernel/Runtime.ts'
+import { spaceRegistry } from '../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
+import { resolveTurnContextSourceScopes } from '../../apps/desktop/src/shared/capabilities/DesktopTurnContextPolicy.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -139,6 +144,54 @@ await runtime.dispose()
 step('⑤ dispose 幂等且能力摘干净', () => {
   assert.equal(runtime.hasCapability('velaros.agent'), false)
   assert.equal(runtime.getCapability(DesktopModelCapability), undefined)
+})
+
+// ⑥ kernel 后台任务 → Desktop turn-context FanIn 的投递接缝。
+const jobManager = new KernelBackgroundJobManager()
+const taskSource = jobManager.createTurnContextSource(
+  resolveTurnContextSourceScopes('task.lifecycle')
+)
+const turnContextFanIn = new ChatTurnContextFanIn()
+turnContextFanIn.register(taskSource)
+
+const turnContextSessionId = 'kernel-assembly-probe'
+const finishedJob = jobManager.start({
+  sessionId: turnContextSessionId,
+  kind: 'probe',
+  label: '探针任务',
+})
+jobManager.complete(finishedJob.id, { result: 'ok' })
+jobManager.start({ sessionId: turnContextSessionId, kind: 'probe', label: '仍在跑' })
+
+// 声明了 task.lifecycle 的空间 = gate1 白名单反查结果；断言不写死枚举，新空间自动纳入。
+const taskLifecycleSpaces = spaceRegistry
+  .list()
+  .map((descriptor) => descriptor.id)
+  .filter((space) => resolveTurnContextSourceScopes('task.lifecycle').includes(space))
+
+step('⑥ task.lifecycle 的 scopes 非空且与 gate1 白名单同底', () => {
+  assert.ok(taskLifecycleSpaces.length > 0, 'gate1 白名单里没有任何空间声明 task.lifecycle')
+  assert.deepEqual([...taskSource.scopes].sort(), [...taskLifecycleSpaces].sort())
+})
+
+step('⑥ 声明了 task.lifecycle 的每个空间都真的收到 delta 与 anchor（gate2 不再恒 false）', () => {
+  for (const space of taskLifecycleSpaces) {
+    const snapshot = turnContextFanIn.peek(turnContextSessionId, space, { includeModelOnly: true })
+    assert.deepEqual(
+      snapshot.deltas.map((delta) => delta.sourceId),
+      ['task.lifecycle'],
+      `空间 ${space} 没拿到 task.lifecycle delta`
+    )
+    assert.deepEqual(
+      snapshot.anchors.map((anchor) => anchor.key),
+      ['running-jobs'],
+      `空间 ${space} 没拿到运行中任务 anchor`
+    )
+  }
+})
+
+step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的静默态', () => {
+  assert.throws(() => jobManager.createTurnContextSource([]))
 })
 
 console.log(`OK: kernelAssembly 探针全绿，共 ${assertions} 个断言点。`)

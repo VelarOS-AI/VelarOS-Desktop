@@ -4,6 +4,7 @@ import {
   type WorkspaceSpaceStatusTone,
 } from '@velaros-ai/ui'
 
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChromeBrowserIcon } from '@components/brand'
 
@@ -14,13 +15,18 @@ interface WorkspaceSpaceStatusIconProps {
 }
 
 /**
- * 应用侧品牌端口绑定：向通用 `@velaros-ai/ui` `WorkspaceSpaceStatusIcon`（工作区图标 + 执行态色调）
- * 注入宿主品牌图标 `ChromeBrowserIcon`（browser 分类），供侧边栏行 / 定时任务列表等复用。
+ * 应用侧绑定层：把空间查成 descriptor 声明的图标语义名递给通用 `@velaros-ai/ui`
+ * `WorkspaceSpaceStatusIcon`（工作区图标 + 执行态色调），并注入宿主品牌图标
+ * `ChromeBrowserIcon`（browser 图标名），供侧边栏行 / 定时任务列表等复用。
  */
-export function WorkspaceSpaceStatusIcon(props: WorkspaceSpaceStatusIconProps): ReactElement {
+export function WorkspaceSpaceStatusIcon({
+  space,
+  ...rest
+}: WorkspaceSpaceStatusIconProps): ReactElement {
   return (
     <UiWorkspaceSpaceStatusIcon
-      {...props}
+      {...rest}
+      iconName={getSpaceDescriptor(space).iconName}
       renderBrowserIcon={({ size: iconSize }) => <ChromeBrowserIcon size={iconSize} />}
     />
   )
