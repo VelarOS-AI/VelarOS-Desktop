@@ -278,6 +278,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '构造级探针：校验设置页分区注册表（builtin 与 mod 同一机制）、mod ui.settings 声明物化、per-mod 配置分片与宽容解析。',
   },
+  'check:shell-contributions': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '构造级探针：校验壳 UI 三轴贡献注册表（Dock / 右侧按钮 / 右侧栏）、声明式意图路由、内置件自食狗粮等价与 mod 声明物化。',
+  },
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
