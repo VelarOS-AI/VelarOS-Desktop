@@ -16,6 +16,15 @@
 > 另：v5 及以下各处「Kernel 是独立共享**服务**」的进程形态表述，一律读作**进程内 Kernel 库**
 > （共享靠 `velaros serve` 部署模式，见 kernel-contract §15.3）。
 
+> **【2026-07-29 同日两项配套判决，均为「用既有轴装，零新机制」】**
+> ① **记忆后端 mod 化** —— 后端三档（`memory-files` bundled 恒装·权威层 / `memory-vector` 市场可选·
+> 派生索引 / `memory-tree` 未来档），向量库降位可选派生索引，卸载只删索引、权威内容零丢失，
+> 项目记忆随 git 住 `.velaros/memory/`。**不新增贡献轴**，走 capability token。全文见
+> **[§九 记忆后端 mod](#九记忆后端-mod2026-07-29-判决)**，上游 kernel-contract §15.7。
+> ② **设置页 mod 化** —— mod 经 `ui` 节 `ui.settings` 声明式贡献设置，产品壳解析、装了才出现、
+> 停用不清值；用户视图仍按功能领域组织。落 **[§3.5 的 2026-07-29 实施细则修订](#35-设置页--mod-注册表v2-缓和用户心智)**。
+> 二者**不改九轴、不改分节 manifest、不改 3.7 契约**。
+
 > **【v5 微内核终裁，覆盖 v3/v4 冲突口径】**：Kernel 是独立共享服务/微内核。Ring 0 仅包含
 > module host/lifecycle、protocol/RPC、generic session/run identity、capability registry、
 > permission broker、event stream、namespaced state、opaque `ScopeRef` / `ResourceRef`。
@@ -296,6 +305,33 @@ Kernel 生命周期：`register → activate → ready → suspend → dispose`�
 - 设置 tab 从硬编码 `SettingsTabRenderers` map → 注册表收集(壳级 bundled-only 轴)。
 - 单体 `PersistedConfigStoreSchema` 拆 **per-mod config schema 分片**,存储按 mod id 命名空间;拆分带**一次性迁移器**(复用 check:migrations 惯例),保留读旧格式兼容窗口。
 
+> **【2026-07-29 用户裁决:设置页 mod 化 —— §3.5 实施细则修订】**
+> 本块是上面两条的**实施细则**,不推翻 C6(不给普通用户强加 mod 心智)与裁决 6(settings 拆两档)。
+>
+> 1. **mod 声明式设置住 `ui` 节**:mod 在 `velaros.mod.json` 的 **`ui` 节**下声明 `ui.settings`
+>    (分组 + 字段清单;字段类型 `toggle`/`select`/`text`/`number` 等**声明式 DSL**);**schema 由产品壳
+>    定义与解析,不进通用协议**——kernel 与 Agent 主干对 `ui` 节保持不透明(§8.3「各 owner 只读各节」)。
+>    **为什么**:设置是「要索引 / 展示」的东西,按裁决 9 判据走声明贡献点;而字段怎么渲染是**壳的产品
+>    语义**,塞进通用协议就是把 UI 语义灌回内核(§8.3 分节信封的存在意义)。
+> 2. **装了才出现**:mod 的设置区**只在该 mod 激活时渲染**(partial-activation 感知);停用 / 卸载后
+>    设置值按 3.7 契约进 **orphaned-but-preserved**,**不静默清**。
+>    **为什么**:设置值是用户资产——「看不见」与「被删掉」必须是两件事。
+> 3. **重构方向 = 一套注册机制两类分区**:硬编码 `SettingsTabRenderers` map → 注册表收集,**builtin
+>    分区经同一注册机制注册**,与 mod 贡献分区**同构**;**用户视图仍按功能领域组织**——mod 设置**归入
+>    对应领域区并带来源标注**,mod 注册表是高级视图。
+>    **为什么**:builtin 走同一机制才是自食狗粮的验收线(裁决 6:删专有代码路径);「领域分区 + 来源
+>    标注」是同时满足「机制收敛」与「不强加 mod 心智」的唯一形状。
+> 4. **存储 = per-mod 命名空间分片**:配置落 `mods.<modId>.*` 分片,拆分带**一次性迁移器**
+>    (check:migrations 惯例);读取走**宽容解析**(ForgivingSchema 铁律)。
+>    **为什么**:单体 config schema 是跨 mod 共改热点;宽容解析保证缺字段 / 新字段不把设置页 brick。
+> 5. **实施时序**:**契约先行(本批,只落文档)** → **Desktop 设置页重构批**(押 **P7b 门复绿**后开工,
+>    与**记忆批一**同窗推进)。
+>    **为什么**:设置页是 mod 化第一处用户可见面,必须在门绿的窗口里改,且与在飞批次错开同一文件。
+>
+> **正名(非改判)**:3.2 `contributes.settingsSchema?`(混合轴)的落点正名为 `ui` 节的
+> **`ui.settings`**;裁决 6「settings 拆两档」(纯数据 schema 分片 = 外部 mod 可用 / 自定义渲染器 =
+> bundled-only)**语义一字不变**,只是归位到分节 manifest 的 `ui` 节。
+
 ### 3.6 质量门与生态认证(v2 现实化成本)
 - **构建期 arch-guard 新检查**(惯例:packages/arch-guard-velaros/.../checks/architecture/ 下 defineCheck 挂 architectureChecks 数组):
   - `modManifestIntegrity`:bundled mod manifest 过 schema + 贡献引用存在性 + engines 字段存在;
@@ -527,7 +563,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
   | --- | --- | --- |
   | `module` | **Kernel** | id/version/apiVersion/provides/requires/permissions/**isolation**/engines.velaros/trust |
   | `agent` | **Agent 主干** | 能力模块轴:tools / toolCategories / skills / subAgentTypes / executionModes / spaces / turnContextSources / promptSegments / hooks + budget + battery |
-  | `ui` | **产品壳** | 壳级轴:pages / settingsRenderers / surfaces / tours + engines.shell |
+  | `ui` | **产品壳** | 壳级轴:pages / settingsRenderers / surfaces / tours + engines.shell<br>【2026-07-29 补】+ **`ui.settings`**(声明式设置分组/字段 DSL,schema 由壳定义与解析,见 §3.5 修订) |
 
 - **各 owner 只读各节。** 「不透明信封」语义因此**变强**:不再是「kernel 透传 payload」,而是
   **kernel 根本不读那一节**。
@@ -575,6 +611,94 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 | 「`velaros.agent.mod.json` 是 pack 的 manifest 文件」 | Desktop 接线现状([desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) §5) | 折叠进 `velaros.mod.json` 的 `agent` 节(§8.3/8.4) |
 | 「skills / 自定义 agent / 插件市场 / pack 各自是独立扩展系统」 | 各自文档与现状实现 | **单一 mod 轴**:一格式、一安装器、一注册表(§8.4) |
 | 「Kernel 是独立共享**服务**」(v5 终裁横幅及全文各处) | 本文 v5 横幅、3.1 L0、裁决 2 | 形态 = **进程内 Kernel 库**;共享 = `velaros serve` 部署模式(kernel-contract §15.1/§15.3) |
+
+---
+
+## 九、记忆后端 mod(2026-07-29 判决)
+
+> **上游权威**:[kernel-contract.md](./kernel-contract.md) §15.7「记忆后端 mod 化」。本节只记该判决
+> 落到 **mod 龙骨**的部分:档位表 / 叠加语义 / 不加轴的理由 / 与 3.7 生命周期契约的对齐 / 实施批次。
+>
+> **性质**:**零轴变更**——九轴、分节单文件 manifest(§8.3)、两级注册机(3.4)、信任级(裁决 8)、
+> 3.7 数据生命周期契约**一字不改**。记忆后端是**第一个完全用既有轴装出来的能力域**,它的价值恰恰
+> 在于「没为它改任何机制」——这是 mod 龙骨够不够用的第一次真检验。
+
+### 9.1 三后端三档
+
+| 档 | mod | 分发 | 角色 | 依赖 | 缺席时 |
+| --- | --- | --- | --- | --- | --- |
+| **默认档** | `memory-files` | **bundled 恒装**(= 编译期依赖,走构建图不走安装器,见 kernel-contract §15.2) | **权威层**:markdown + frontmatter;索引常驻注入、全文按需读 | 零(无模型、无原生模块) | 不存在——恒装 |
+| **增强档** | `memory-vector` | **市场可选** | **派生索引**:语义召回增强 | 嵌入模型 + 向量库原生模块 | recall 退回文件索引 + 全文检索,**功能面不缺**只是召回变笨 |
+| **未来档** | `memory-tree` | 市场可选(未发布) | 加密树后端(Evidence / Dream / TreeDiff / 可证明擦除),WS3 资产归宿 | 模型(Dream / 抽取)+ 密钥体系 | 不存在——未发布 |
+
+- **默认档为什么是文件**:权威层有三条硬要求——人可读、可手改、可 diff 可版本化;向量库一条都不满足。
+- **为什么是「档」不是「三选一」**:三档**叠加**(见 9.2)。替换语义会逼用户在「语义召回」与
+  「数据可读可搬」之间二选一,而这两件事本来不冲突。
+- **memory-tree 的产品判决不变**:五物理根、Evidence 溯源、Dream、TreeDiff、crypto-shred
+  (密钥体系不可后补)全部原样成立;改的只有**宿主形态**——它从「记忆库本体」变成一个后端档。
+
+### 9.2 叠加语义(权威层恒在,派生层可摘)
+
+- **files = 权威层,恒在**:所有记忆内容的唯一真相住在文件里。
+- **vector 装后**:capture **双写**(文件权威 + 索引派生);recall **并联**(语义命中 → **回文件取全文**)。
+  **为什么回文件取全文**:让索引永远只持有指针与向量,不持有内容副本——否则「删索引」就变成了删内容。
+- **卸载 vector = 只删派生索引,权威内容零丢失**。
+  **为什么这条要写死**:它是 3.7 `orphaned-but-preserved` 的**标准案例**——派生物可以随 mod 走,
+  权威内容永远不随 mod 走。记忆是用户资产,不是缓存。
+
+### 9.3 为什么不开第十根轴
+
+- **裁决**:记忆后端经 **capability token**(`velaros.memory.store` 类)注册,走既有 mod 轴与
+  capability registry;契约层只留窄记忆端口(kernel-contract §7 三端口 + §8 六动词面),零实现假设。
+- **为什么**:§15.1 原则四「一种扩展机制」——为记忆开一根 `memoryBackends` 轴,下一个能力域就会
+  照抄,五套并行扩展系统按域重新长回来(§8.4 刚把它们收敛掉)。
+- **「没装就没有」的语义出处**:partial activation(3.4 v5 修订)已经定义了「轴无落点 → 缺席 +
+  诊断可见」;记忆后端缺席复用同一语义,**不新造降级词汇**。
+
+### 9.4 与 3.7 数据生命周期契约的对齐(逐条)
+
+| 3.7 动作 | 记忆后端的落法 | 为什么 |
+| --- | --- | --- |
+| **install** | 注册后端,不触碰任何既有记忆数据 | 装一个索引不该改动权威内容 |
+| **enable / disable** | disable `memory-vector` → 派生索引进 orphaned-but-preserved,权威文件零变化;重新 enable **重建即可** | 派生物天生可重建,不需要「复活」语义——这是它比一般孤儿数据更轻的地方 |
+| **uninstall** | 两段式照旧;`memory-vector` 的「清理数据」**删的只是索引**。`memory-files` 恒装,**不提供卸载路径** | 卸载权威层 = 删记忆本体,那不是卸载语义,是删数据,必须走记忆产品自己的擦除动词 |
+| **upgrade** | 索引 schema 变更走**重建**而非迁移 | 派生物的升级就是重建;为派生物写迁移器是白付成本 |
+| **ownerModId 归属索引** | 打在**派生索引**一侧;权威文件**不打 mod 标签** | 权威内容不属于任何 mod——一旦打上,卸载语义就又变回「数据跟着 mod 走」 |
+
+### 9.5 项目记忆随 git
+
+- **裁决**:项目根 `.velaros/memory/` = 团队共享记忆(随仓版本化、随 clone 分发);全局记忆仍住 userData。
+- **为什么**:团队记忆的分发渠道**就是仓库本身**,另造同步通道等于重造一次 git。
+- **与既有判决的关系**:这是空间化记忆(全局 / 项目 / 站点分作用域)在**存储落点**上的兑现,
+  **不是新作用域**;`.velaros/` 已是项目级声明目录的既有惯例(provider script / 项目级 agent)。
+
+### 9.6 产品默认与市场首样板
+
+- **新用户开箱 = files-only**;`memory-vector` 是**引导中的推荐安装项**。
+- **为什么让它当首样板**:市场链路需要一个真消费者才不是幻觉(裁决 6 自食狗粮),而
+  「可选 / 可卸 / 卸了不丢数据」的索引 mod 恰好**同时**验证安装链路与 3.7 生命周期契约。
+
+### 9.7 实施四批次
+
+| 批次 | 交付 | 完成判据 |
+| --- | --- | --- |
+| **P0'**(本批) | 判决并入契约文档:本节 + kernel-contract §15.7 + 记忆族文档接缝 + 索引 | 单源无二义;冲突处**显式标注取代**(9.8 / §15.6);**零代码** |
+| **批一** | `memory-files` 落地 + 记忆端口收窄到窄端口 | 新用户 files-only 全链路可用(capture / recall);**零嵌入依赖**;记忆内容人可读可手改 |
+| **批二** | `memory-vector` 作为市场 mod | 装卸往返验收:**卸载只删索引、权威内容零丢失**(3.7 硬验收) |
+| **批三** | 迁移:既有记忆数据 → files 权威层;旧向量地基退役 | 旧地基**物理删除**(绞杀者铁律:不留双脑);迁移后无残留双写路径 |
+
+- **与既有排期的接缝**:M0/M2c 的「memoryScope 收编推迟到**记忆重构 landing 后**」这条排序裁决
+  (见 3.3 / 四·M0 / 五·风险表)——**批三 landing 即为该前提达成**,此后 M2c 方可动 `memoryScope.ts`。
+- **不在本判决范围**:`@velaros-ai/knowledge` 的工作区知识向量层(kernel-contract §8 的 knowledge
+  降级判决对它原样成立);记忆树内部模型(五根 / 加密 / Dream)由记忆产品仓自持。
+
+### 9.8 被本节取代的表述
+
+| 被取代表述 | 出处 | 现判决 |
+| --- | --- | --- |
+| 「记忆库**本体 = 嵌入式记忆树引擎**」(memory-tree 即记忆后端本身) | kernel-contract §8「形态:双态一核」 | memory-tree = **未来后端档**;默认后端 = `memory-files`(§15.7 裁决四 / 9.1) |
+| 「记忆检索以 **SQLite + LanceDB 为底座**」(向量层是记忆地基) | kernel-evolution-plan §当前基础;coding-agent-v1-baseline §3(已冻结基线,不改只登记) | 向量层 = **可选派生索引**,住 `memory-vector` mod;不装则零嵌入依赖全功能(§15.7 裁决三) |
+| 「记忆域向量层是**产品内部件**(随记忆产品发行)」 | §8 knowledge 降级一条在记忆域的外推 | 记忆域向量层 = **独立可选 mod**;knowledge 自身向量层不在本判决范围(§15.7 裁决三) |
 
 ---
 

@@ -1,6 +1,12 @@
 # Memory / Knowledge
 
 > 本文描述 Desktop 宿主接入。产品愿景、冻结规范和后续演进统一从 [Memory 产品接入](../memory-product.md) 进入独立仓。
+>
+> **后端 mod 化定位（2026-07-29 判决，指针）**：本文描述的记忆树链路属于**未来后端档 `memory-tree`**；
+> 默认后端改判为 `memory-files`（bundled 恒装、权威层），向量索引降位为可选 mod `memory-vector`。
+> 本文正文（Evidence / Dream / Recall / 存储表）**不因判决重写**——改的是后端住在哪、怎么装，
+> 不是记忆树自身的模型。判决见 [kernel-contract §15.7](../kernel-contract.md#157-记忆后端-mod-化2026-07-29)
+> 与 [mod 蓝图 §九](../mod-architecture-blueprint.md#九记忆后端-mod2026-07-29-判决)。
 
 ## 模块边界
 
