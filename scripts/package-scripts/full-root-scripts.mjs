@@ -49,7 +49,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
     // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:settings-registry && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
@@ -100,6 +100,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:agent-mods', 'bun scripts/checks/agentModWiring.mjs'],
   // 构造级探针：进程内 Kernel 组装(module host 起→三能力注册→调用→dispose)，零 socket 零子进程。
   ['check:kernel-assembly', 'bun scripts/checks/kernelAssembly.mjs'],
+  // 构造级探针：设置页 mod 化四契约(注册表收集/声明物化/per-mod 分片存储/宽容解析)，零 Electron。
+  ['check:settings-registry', 'bun scripts/checks/settingsRegistryWiring.mjs'],
   // Memory 产品探针由其所属仓自持；跨仓验证必须显式提供仓库路径，不进入 Desktop 默认门禁。
   [
     'check:integration:memory',

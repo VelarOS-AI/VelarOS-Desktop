@@ -242,13 +242,22 @@ function checkSettingsPageRegistry(report) {
     )
   }
 
+  // 蓝图 §3.5(2026-07-29 实施细则修订第 3 条)：tab 内容从「一 tab 一渲染器」改为
+  // **分区注册表收集**——builtin 与 mod 贡献同一机制，一个 tab 渲染 N 条分区。
+  // 因此这里要的不再是 `definition.render`，而是「按注册表逐条分区渲染」。
   if (
     !rendererSettingsPageSource.includes('getVisibleSettingsTabDefinitions') ||
-    !rendererSettingsPageSource.includes('definition.render')
+    !rendererSettingsPageSource.includes('definition.contributions') ||
+    !rendererSettingsPageSource.includes('contribution.render')
   ) {
     settingsSection.add(
-      'SettingsPage 必须根据 pages/registry/settingsPageTabs.tsx 的定义渲染 tab。'
+      'SettingsPage 必须根据 pages/registry/settingsPageTabs.tsx 的定义逐条渲染注册表分区。'
     )
+  }
+
+  // 逐分区错误边界（§3.4 / §十 10.1 铁律 3）：一个 mod 的坏设置区不许把整页设置炸成白屏。
+  if (!rendererSettingsPageSource.includes('RenderErrorBoundary')) {
+    settingsSection.add('SettingsPage 必须给每条设置分区包错误边界，防止单个 mod 贡献拖垮整页。')
   }
 
   if (

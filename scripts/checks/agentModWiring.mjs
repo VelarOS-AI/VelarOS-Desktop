@@ -10,7 +10,9 @@
 //  ⑤ 零 pack / pack 清单读不动 → 只装 builtin，`degradedReason` 透出（P3b 起 pack 清单
 //     owner 是本地 pack store，「Kernel 缺席」这一降级源已随回旋镖拓扑退役）；
 //  ⑥ builtin 投影 ≡ 直连消费（工具载荷逐项 === 同一对象 / 段 id 顺序一致 / 执行模式 id 一致）；
-//  ⑦ mod 门面四态视图（本地清单 × 装载报告）+ 进程内启停免重启（P3b 单 owner）。
+//  ⑦ mod 门面四态视图（本地清单 × 装载报告）+ 进程内启停免重启（P3b 单 owner）；
+//  ⑧ 分节信封的 `ui` 节由产品壳解释：激活态才物化设置声明，停用即消失、落盘值不动
+//     （蓝图 §3.5 修订第 2 条「装了才出现」；DSL 本身的解析语义归 check:settings-registry）。
 //
 // 混装批次（①②③④在同一次 assemble 内一起装）顺带验证「一个 pack 拒载不牵连其余 pack」。
 import assert from 'node:assert/strict'
@@ -298,17 +300,32 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
   runtime.bindSinks({ tools: () => undefined, promptSegments: () => undefined })
 
-  const storeRecord = (id, specifier, enabled = true) => ({
+  const storeRecord = (id, specifier, enabled = true, ui = undefined) => ({
     id,
     kind: 'user',
+    displayName: `${id} pack`,
     version: '1.0.0',
     enabled,
     provides: ['velaros.agent'],
     specifier,
+    // pack store 把 manifest 的 `ui` 节原样搬出来交给壳（自己绝不解析）。
+    ui,
   })
   // 本地 pack store 的内存替身：list / setEnabled 就是 P3b 收归本地的那两件事。
+  const LegalUiSection = {
+    settings: {
+      groups: [
+        {
+          id: 'general',
+          title: 'Probe',
+          domain: 'memory',
+          fields: [{ type: 'toggle', key: 'flag', label: 'Flag', default: true }],
+        },
+      ],
+    },
+  }
   const packs = [
-    storeRecord('probe.legal', LegalDirectory),
+    storeRecord('probe.legal', LegalDirectory, true, LegalUiSection),
     storeRecord('probe.illegal', IllegalDirectory),
     storeRecord('probe.absent', '/virtual/probe-absent', false),
   ]
@@ -352,10 +369,28 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   const disabled = await modService.setEnabled('probe.legal', false)
+  step('⑧ 激活的 pack 物化出设置声明，来源名与领域随声明走', () => {
+    const view = findPack('probe.legal')
+    assert.equal(view.displayName, 'probe.legal pack')
+    assert.equal(view.settings.groups.length, 1)
+    assert.equal(view.settings.groups[0].domain, 'memory')
+  })
+
+  step('⑧ 拒载的 pack 不物化设置声明', () => {
+    assert.equal(findPack('probe.illegal').settings, null)
+  })
+
   step('⑦ 停用后 reloadRequired=false，装载表里已无该 mod', () => {
     assert.equal(disabled.ok, true)
     assert.equal(disabled.reloadRequired, false)
     assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), false)
+  })
+
+  const afterDisable = await modService.getOverview()
+  step('⑧ 停用后设置区消失（落盘值不在本层，按 §3.7 孤儿保全另行留存）', () => {
+    const view = afterDisable.packs.find((pack) => pack.id === 'probe.legal')
+    assert.equal(view.status, 'inactive')
+    assert.equal(view.settings, null)
   })
 
   const reenabled = await modService.setEnabled('probe.legal', true)
