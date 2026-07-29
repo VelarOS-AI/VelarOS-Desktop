@@ -934,6 +934,18 @@ T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投�
 | 「custom entry/message + **renderer**,渲染在壳层**须沙箱**」 | 裁决 9 ③ | **正名不改判**:沙箱 = T2 档;T1 天然免沙箱(零 mod 代码),T3 以信任级门 + 错误边界替代沙箱(10.7) |
 | (从未许可但需显式否决)「mod 可覆盖/打补丁内置组件」 | 无正式出处,属实施者常见遐想 | **显式禁止**;唯一通道 = 具名可替换槽位注册表,T3 限定(10.5) |
 
+### 10.10 W1 实现级判决补记(2026-07-29 落地时定形,升格为契约)
+
+W1 落地(shellContributionRegistry 一族)时把五处 10.1-10.4 留白的细节定了形,按「实现判决回灌契约」惯例登记,后续波次与 mod-dev 文档以此为准:
+
+1. **`when` 闭集五键**:`space[]`(析取)/`stageVisible`/`stageOpen`/`hasProjectStage`/`debugFeatures`(键间合取)。为什么:谓词函数=任意代码,闭集键才可静态审计与序列化。
+2. **`builtin-callback` 命令位限 `source===null`**(壳自身回调),解析器物理不产出 mod 侧同名+索引二次拦截。为什么:回调=任意代码,属 T3 语义,不能从声明口混入。
+3. **节点位(`render`/`icon` React 节点)= T3 档在 W1 的限定形式**,mod 声明带节点位即拒载;W3 放行时按信任级判,不按 source 判。为什么:W1 尚无信任级判定链,先窄后宽。
+4. **`open-url` 协议白名单 http(s)**,交宿主 URL 策略执行。为什么:意图集不能成为 file://、自定义 scheme 的逃逸口。
+5. **`send-prompt` 复用 T2 widget 的提示词投递通道**(HTML_PREVIEW_PROMPT_EVENT 同路)。为什么:不开第二条发送路,发送边界唯一(与披露/审计单点一致)。
+
+W1 已知未迁面(非欠账,10.6 范围外):BrowserHeaderControls 独立簇(与注册表共用宿主 div 可共存)、ChatSpaceSwitcher topbar 变体。
+
 ---
 
 ## 附录 A:v3→v4 修订历史
