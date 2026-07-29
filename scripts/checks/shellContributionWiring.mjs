@@ -51,6 +51,12 @@ function readSource(relativePath) {
   return readFileSync(fileURLToPath(new URL(`../../${relativePath}`, import.meta.url)), 'utf8')
 }
 
+/**
+ * 解析器的信任级入参：W3 起 `parseModShellContributions` 必须显式收信任级（T3 / code-handler
+ * 的门）。本组断言的是**轴**语义，因此统一喂放行档；不放行档的拒载断言在 shellRendererWiring。
+ */
+const parseUi = (ui, trust = 'bundled-official') => parseModShellContributions(ui, { trust })
+
 const noopCommand = { kind: 'builtin-callback', run: () => undefined }
 const openUrlCommand = { kind: 'open-url', url: 'https://example.com' }
 const modSource = { modId: 'acme', modName: 'Acme' }
@@ -263,7 +269,11 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     assert.equal(executeShellCommand({ kind: 'send-prompt', prompt: ' hi ' }, ports, origin).status, 'executed')
     assert.equal(executeShellCommand({ kind: 'open-panel', panelId: 'p' }, ports, origin).status, 'executed')
     assert.equal(
-      executeShellCommand({ kind: 'invoke-capability', capabilityId: 'velaros.fs', input: null }, ports, origin).status,
+      executeShellCommand(
+        { kind: 'invoke-capability', capabilityId: 'velaros.fs', operation: 'read', input: null },
+        ports,
+        origin
+      ).status,
       'executed'
     )
     assert.equal(executeShellCommand({ kind: 'open-url', url: 'https://example.com/a' }, ports, origin).status, 'executed')
@@ -286,7 +296,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
 
   step('③ invoke-capability 无 broker 端口 → denied（默认 deny，绝不旁路）', () => {
     const outcome = executeShellCommand(
-      { kind: 'invoke-capability', capabilityId: 'velaros.fs', input: null },
+      { kind: 'invoke-capability', capabilityId: 'velaros.fs', operation: 'read', input: null },
       { sendPrompt: () => undefined, openPanel: () => undefined, openUrl: () => undefined },
       origin
     )
@@ -301,10 +311,20 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     assert.equal(executeShellCommand({ kind: 'open-url', url: '不是 URL' }, ports, origin).status, 'rejected')
   })
 
-  step('③ T3 code-handler 留位不实装（W3），当场回不可用而非静默无响应', () => {
-    const outcome = executeShellCommand({ kind: 'code-handler', handlerId: 'h' }, {}, origin)
-    assert.equal(outcome.status, 'unavailable')
-    assert.match(outcome.reason, /W3/)
+  step('③ T3 code-handler：装载端口缺席 → unavailable；有端口即经同一执行器派发', () => {
+    const module = { moduleId: 'acme.actions', source: 'export default () => {}' }
+    const absent = executeShellCommand({ kind: 'code-handler', module }, {}, origin)
+    assert.equal(absent.status, 'unavailable')
+    assert.match(absent.reason, /acme\.actions/)
+
+    const calls = []
+    const outcome = executeShellCommand(
+      { kind: 'code-handler', module },
+      { runCodeHandler: (invocation) => calls.push(invocation.module.moduleId) },
+      origin
+    )
+    assert.equal(outcome.status, 'executed')
+    assert.deepEqual(calls, ['acme.actions'])
   })
 
   step('③ builtin-callback 直接执行（壳自身的回调位）', () => {
@@ -319,7 +339,19 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     assert.equal(executeShellCommand({ kind: 'send-prompt', prompt: '   ' }, ports, origin).status, 'rejected')
     assert.equal(executeShellCommand({ kind: 'open-panel', panelId: '' }, ports, origin).status, 'rejected')
     assert.equal(
-      executeShellCommand({ kind: 'invoke-capability', capabilityId: ' ', input: null }, ports, origin).status,
+      executeShellCommand(
+        { kind: 'invoke-capability', capabilityId: ' ', operation: 'read', input: null },
+        ports,
+        origin
+      ).status,
+      'rejected'
+    )
+    assert.equal(
+      executeShellCommand(
+        { kind: 'invoke-capability', capabilityId: 'velaros.fs', operation: '  ', input: null },
+        ports,
+        origin
+      ).status,
       'rejected'
     )
   })
@@ -515,6 +547,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     provides: ['velaros.agent'],
     specifier: '/virtual/acme',
     agentAxis: true,
+    trust: 'bundled-official',
     status: 'active',
     activeAxes: ['tools'],
     absentAxes: [],
@@ -553,7 +586,11 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   step('⑤ 三轴各自物化：id 落进 mod 命名空间、来源标注跟随 displayName', () => {
     const dock = materializeModShellDockContributions(overview)
     assert.deepEqual(dock.map((entry) => entry.id), ['mod.acme.notes.entry', 'mod.acme.partial.entry'])
-    assert.deepEqual(dock[0].source, { modId: 'acme.notes', modName: 'Acme Notes' })
+    assert.deepEqual(dock[0].source, {
+      modId: 'acme.notes',
+      modName: 'Acme Notes',
+      trust: 'bundled-official',
+    })
     assert.equal(dock[0].render, null)
     assert.deepEqual(dock[0].command, { kind: 'open-panel', panelId: 'mod.acme.notes.board' })
 
@@ -610,16 +647,16 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
 // ─── ⑥：宽容解析（形态宽容 × 语义零宽容） ────────────────────────────────────
 {
   step('⑥ 形态宽容：ui 缺席 / 非对象 / 轴非数组 → 无声明，不拒载', () => {
-    assert.equal(parseModShellContributions(undefined).declaration, null)
-    assert.equal(parseModShellContributions(null).declaration, null)
-    assert.equal(parseModShellContributions('nope').declaration, null)
-    const badAxis = parseModShellContributions({ dock: 'nope' })
+    assert.equal(parseUi(undefined).declaration, null)
+    assert.equal(parseUi(null).declaration, null)
+    assert.equal(parseUi('nope').declaration, null)
+    const badAxis = parseUi({ dock: 'nope' })
     assert.equal(badAxis.declaration, null)
     assert.ok(badAxis.diagnostics.some((line) => line.includes('ui.dock')))
   })
 
   step('⑥ 逐条隔离：一个坏项只丢它自己，同轴好项照常物化', () => {
-    const result = parseModShellContributions({
+    const result = parseUi({
       actions: [
         { id: 'ok', tooltip: 'OK', command: { kind: 'open-url', url: 'https://example.com' } },
         { id: 'noTooltip', command: { kind: 'open-url', url: 'https://example.com' } },
@@ -632,7 +669,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   })
 
   step('⑥ 语义零宽容：命令 kind 不在 10.4 闭集内一律丢弃 + 可读诊断', () => {
-    const result = parseModShellContributions({
+    const result = parseUi({
       dock: [
         { id: 'evil', label: 'E', command: { kind: 'eval', code: 'rm -rf /' } },
         { id: 'noCommand', label: 'N' },
@@ -645,7 +682,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   step('⑥ 解析器永远不产出 builtin-callback / 渲染节点（越权在源头就不存在）', () => {
     // 只看**声明**，不看诊断——诊断正文里当然会引用坏 kind 的字面量。
     const serialized = JSON.stringify(
-      parseModShellContributions({
+      parseUi({
         dock: [
           {
             id: 'a',
@@ -662,20 +699,20 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   })
 
   step('⑥ 面板渲染档：档位缺席 / 不在闭集 / 载荷缺失一律丢弃（没有正确的猜法）', () => {
-    const missing = parseModShellContributions({ sidePanels: [{ id: 'p', title: 'P' }] })
+    const missing = parseUi({ sidePanels: [{ id: 'p', title: 'P' }] })
     assert.equal(missing.declaration, null)
-    const unknownTier = parseModShellContributions({
+    const unknownTier = parseUi({
       sidePanels: [{ id: 'p', title: 'P', renderer: { tier: 't9' } }],
     })
     assert.ok(unknownTier.diagnostics.some((line) => line.includes('t9')))
-    const emptyHtml = parseModShellContributions({
+    const emptyHtml = parseUi({
       sidePanels: [{ id: 'p', title: 'P', renderer: { tier: 't2' } }],
     })
     assert.equal(emptyHtml.declaration, null)
   })
 
   step('⑥ 重复 id 先到先得 + 诊断（后者胜不可复现）', () => {
-    const result = parseModShellContributions({
+    const result = parseUi({
       actions: [
         { id: 'a', tooltip: '一', command: { kind: 'open-url', url: 'https://example.com/1' } },
         { id: 'a', tooltip: '二', command: { kind: 'open-url', url: 'https://example.com/2' } },
@@ -687,7 +724,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
   })
 
   step('⑥ order 缺省补 1000（默认排在 builtin 之后）；when 坏形状只丢条件不丢贡献', () => {
-    const result = parseModShellContributions({
+    const result = parseUi({
       actions: [
         { id: 'a', tooltip: 'A', when: 'nope', command: { kind: 'open-url', url: 'https://example.com' } },
       ],

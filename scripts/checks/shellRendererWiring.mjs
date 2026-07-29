@@ -14,18 +14,27 @@
 //  ④ textButton：命令过 10.4 意图闭集，经同一个执行器路由；`builtin-callback` 物理不可声明；
 //  ⑤ T2 载荷：inline / entry 两形态；越界路径 / 绝对路径 / 扩展名 / 体积上限 / 读失败一律拒载；
 //  ⑥ 工具卡通道：单工具单 owner、停用即消失、t3 不放行；未注册 / 模板缺席回落 ToolCallBlock；
-//  ⑦ 映射表等价：T1 词表 ↔ 渲染器 case ↔ CardKit 真组件，一一对应且不多不少。
+//  ⑦ 映射表等价：T1 词表 ↔ 渲染器 case ↔ CardKit 真组件，一一对应且不多不少；
+//  ⑧ T3 原生档：信任级门（非白名单信任级拒 t3 与 code-handler）、模块入口有界读取、
+//     导出解析、装载缓存键、装载机制红线（不 eval 字符串 / Blob import / 用完撤销）。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { ModT1NodeKinds } from '../../packages/ipc/src/desktopModShellContracts.ts'
+import {
+  ModShellNativeTierTrustLevels,
+  ModT1NodeKinds,
+} from '../../packages/ipc/src/desktopModShellContracts.ts'
 import {
   MaxModShellAssetBytes,
   resolveModPackAssetPath,
   resolveModShellContributionAssets,
 } from '../../apps/desktop/src/main/kernel/ModShellAssets.ts'
 import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/ModShellContributions.ts'
+import {
+  buildShellNativeModuleCacheKey,
+  resolveShellNativeModuleExport,
+} from '../../apps/desktop/src/renderer/src/features/shell/contributions/modNativeModuleLoader.ts'
 import {
   materializeModToolCardContributions,
   toShellCommand,
@@ -53,11 +62,14 @@ function readSource(relativePath) {
   return readFileSync(fileURLToPath(new URL(`../../${relativePath}`, import.meta.url)), 'utf8')
 }
 
+/**
+ * 解析入口的信任级入参（W3 起必填）：默认喂放行档，信任级门本身在 ⑧ 组逐条断言。
+ */
+const parseUi = (ui, trust = 'bundled-official') => parseModShellContributions(ui, { trust })
+
 /** 面板声明的最小骨架：只关心 renderer，其余字段固定。 */
-function parsePanelRenderer(renderer) {
-  const result = parseModShellContributions({
-    sidePanels: [{ id: 'p', title: 'P', renderer }],
-  })
+function parsePanelRenderer(renderer, trust) {
+  const result = parseUi({ sidePanels: [{ id: 'p', title: 'P', renderer }] }, trust)
   return {
     renderer: result.declaration?.sidePanels[0]?.renderer ?? null,
     diagnostics: result.diagnostics,
@@ -70,7 +82,9 @@ function parseCard(card) {
 
 const packRoot = '/virtual/mods/acme'
 
-console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工具卡通道）构造级探针')
+console.log(
+  'shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / T3 原生模块 / 工具卡通道）构造级探针'
+)
 
 // ─── ①：T1 词表解析 ──────────────────────────────────────────────────────────
 {
@@ -289,7 +303,7 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
         {
           kind: 'textButton',
           text: 'c',
-          command: { kind: 'invoke-capability', capabilityId: 'velaros.fs' },
+          command: { kind: 'invoke-capability', capabilityId: 'velaros.fs', operation: 'read' },
         },
         { kind: 'textButton', text: 'u', command: { kind: 'open-url', url: 'https://a.example' } },
       ],
@@ -323,7 +337,7 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
         {
           kind: 'textButton',
           text: 'c',
-          command: { kind: 'invoke-capability', capabilityId: 'velaros.fs' },
+          command: { kind: 'invoke-capability', capabilityId: 'velaros.fs', operation: 'read' },
         },
       ],
     })
@@ -373,10 +387,10 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
   })
 
   step('⑤ 路径解析：pack 目录内放行；越界 / 绝对路径 / 非白名单扩展名一律拒', () => {
-    const ok = resolveModPackAssetPath(packRoot, 'panels/board.html')
+    const ok = resolveModPackAssetPath(packRoot, 'panels/board.html', 'html')
     assert.equal(ok.ok, true)
     assert.equal(ok.path, `${packRoot}/panels/board.html`)
-    assert.equal(resolveModPackAssetPath(packRoot, './board.htm').ok, true)
+    assert.equal(resolveModPackAssetPath(packRoot, './board.htm', 'html').ok, true)
 
     for (const evil of [
       '../../../etc/passwd.html',
@@ -388,14 +402,14 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
       '',
       '   ',
     ]) {
-      const outcome = resolveModPackAssetPath(packRoot, evil)
+      const outcome = resolveModPackAssetPath(packRoot, evil, 'html')
       assert.equal(outcome.ok, false, `应拒载：${evil}`)
       assert.ok(outcome.reason.length > 0)
     }
   })
 
   step('⑤ 目录内的 `..` 回折不算越界（规范化后仍在 pack 内）', () => {
-    const outcome = resolveModPackAssetPath(packRoot, 'panels/../board.html')
+    const outcome = resolveModPackAssetPath(packRoot, 'panels/../board.html', 'html')
     assert.equal(outcome.ok, true)
     assert.equal(outcome.path, `${packRoot}/board.html`)
   })
@@ -403,7 +417,7 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
   await asyncStep('⑤ 资产解析：entry 读成 html；越界的贡献整条丢弃 + 诊断', async () => {
     const reads = []
     const resolved = await resolveModShellContributionAssets(
-      parseModShellContributions({
+      parseUi({
         sidePanels: [
           { id: 'ok', title: 'OK', renderer: { tier: 't2', entry: 'panels/board.html' } },
           { id: 'evil', title: 'E', renderer: { tier: 't2', entry: '../../secrets.html' } },
@@ -434,20 +448,20 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
       sidePanels: [{ id: 'p', title: 'P', renderer: { tier: 't2', entry } }],
     })
     const oversize = await resolveModShellContributionAssets(
-      parseModShellContributions(build('big.html')).declaration,
+      parseUi(build('big.html')).declaration,
       { packDirectory: packRoot, readAsset: async () => 'x'.repeat(MaxModShellAssetBytes + 1) }
     )
     assert.equal(oversize.declaration, null)
     assert.ok(oversize.diagnostics.some((line) => line.includes('字节上限')))
 
     const empty = await resolveModShellContributionAssets(
-      parseModShellContributions(build('empty.html')).declaration,
+      parseUi(build('empty.html')).declaration,
       { packDirectory: packRoot, readAsset: async () => '   \n' }
     )
     assert.equal(empty.declaration, null)
 
     const unreadable = await resolveModShellContributionAssets(
-      parseModShellContributions(build('gone.html')).declaration,
+      parseUi(build('gone.html')).declaration,
       {
         packDirectory: packRoot,
         readAsset: async () => {
@@ -459,22 +473,19 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
     assert.ok(unreadable.diagnostics.some((line) => line.includes('ENOENT')))
   })
 
-  await asyncStep('⑤ 非 T2 档不读盘（T1 / T3 原样透传）', async () => {
+  await asyncStep('⑤ T1 不读盘（声明式载荷已在 manifest 内，原样透传）', async () => {
     const resolved = await resolveModShellContributionAssets(
-      parseModShellContributions({
-        sidePanels: [
-          { id: 'a', title: 'A', renderer: { tier: 't1', card: { title: '卡' } } },
-          { id: 'b', title: 'B', renderer: { tier: 't3', moduleId: 'acme/panel' } },
-        ],
+      parseUi({
+        sidePanels: [{ id: 'a', title: 'A', renderer: { tier: 't1', card: { title: '卡' } } }],
       }).declaration,
       {
         packDirectory: packRoot,
-        readAsset: async () => assert.fail('非 T2 档不该触发读盘'),
+        readAsset: async () => assert.fail('T1 档不该触发读盘'),
       }
     )
     assert.deepEqual(
       resolved.declaration.sidePanels.map((panel) => panel.renderer.tier),
-      ['t1', 't3']
+      ['t1']
     )
   })
 }
@@ -496,6 +507,7 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
     provides: ['velaros.agent'],
     specifier: `/virtual/${id}`,
     agentAxis: true,
+    trust: 'bundled-official',
     status,
     activeAxes: ['tools'],
     absentAxes: [],
@@ -514,8 +526,8 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
   })
   const card = { tier: 't1', card: { title: '卡', body: [], actions: [] } }
 
-  step('⑥ 工具卡解析：toolName 是身份；t3 不放行（信任级门随 W3）', () => {
-    const parsed = parseModShellContributions({
+  step('⑥ 工具卡解析：toolName 是身份；t3 结构性不放行（与信任级无关）', () => {
+    const parsed = parseUi({
       toolCards: [
         { toolName: 'acme_search', renderer: card },
         { toolName: 'acme_remote', renderer: { tier: 't3', moduleId: 'acme/card' } },
@@ -528,10 +540,18 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
     )
     assert.ok(parsed.diagnostics.some((line) => line.includes('t3')))
     assert.ok(parsed.diagnostics.some((line) => line.includes('toolName')))
+    // 放行档信任级也照拒：工具卡的 T3 拒载是落点结构性的（10.11 判决4），不是信任级不够。
+    assert.equal(
+      parseUi(
+        { toolCards: [{ toolName: 'acme_remote', renderer: { tier: 't3', moduleId: 'm', entry: 'a.js' } }] },
+        'bundled-official'
+      ).declaration,
+      null
+    )
   })
 
   step('⑥ 同一 mod 内重复 toolName：先到先得 + 诊断（后者胜不可复现）', () => {
-    const parsed = parseModShellContributions({
+    const parsed = parseUi({
       toolCards: [
         { toolName: 'acme_search', renderer: { tier: 't2', html: '<p>1</p>' } },
         { toolName: 'acme_search', renderer: { tier: 't2', html: '<p>2</p>' } },
@@ -572,7 +592,11 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
     const cards = materializeModToolCardContributions(
       overview([pack('acme.a', toolCardDeclaration('acme_search', { tier: 't2', html: '<p>x</p>' }))])
     )
-    assert.deepEqual(cards[0].source, { modId: 'acme.a', modName: 'acme.a' })
+    assert.deepEqual(cards[0].source, {
+      modId: 'acme.a',
+      modName: 'acme.a',
+      trust: 'bundled-official',
+    })
     assert.deepEqual(cards[0].renderer, { tier: 't2', html: '<p>x</p>' })
   })
 
@@ -694,6 +718,176 @@ console.log('shellRendererWiring: 壳 UI 渲染档（T1 词表 / T2 沙箱 / 工
     assert.ok(
       !/dispatchEvent\(|postMessage\(|addEventListener\(/u.test(sandboxCode),
       '送 prompt 回传只走 HtmlPreviewFrame 既有的 HTML_PREVIEW_PROMPT_EVENT 通道（10.10 判决五：发送边界唯一），不许在挂载点另开一条'
+    )
+  })
+}
+
+// ─── ⑧：T3 原生档（信任级门 + 装载机制） ────────────────────────────────────
+{
+  const nativeRenderer = { tier: 't3', moduleId: 'acme.board', entry: 'panels/board.js' }
+  const nativePanel = (trust) =>
+    parseUi({ sidePanels: [{ id: 'p', title: 'P', renderer: nativeRenderer }] }, trust)
+
+  step('⑧ 信任级门：仅 bundled-official / marketplace-signed 放行 t3', () => {
+    for (const trust of ModShellNativeTierTrustLevels) {
+      const passed = nativePanel(trust)
+      assert.equal(passed.declaration.sidePanels[0].renderer.tier, 't3')
+      assert.deepEqual(passed.declaration.sidePanels[0].renderer.module, {
+        moduleId: 'acme.board',
+        entry: 'panels/board.js',
+      })
+    }
+    for (const trust of ['local-dev', 'unsigned', '']) {
+      const rejected = nativePanel(trust)
+      assert.equal(rejected.declaration, null, `信任级 ${trust} 不该放行 t3`)
+      assert.ok(rejected.diagnostics.some((line) => line.includes('T3 原生档')))
+    }
+  })
+
+  step('⑧ 信任级门同样管 code-handler（handler 与 t3 是同一道门）', () => {
+    const command = { kind: 'code-handler', moduleId: 'acme.actions', entry: 'actions.js' }
+    const passed = parseUi({ actions: [{ id: 'a', tooltip: 'A', command }] }, 'marketplace-signed')
+    assert.equal(passed.declaration.actions[0].command.kind, 'code-handler')
+    assert.equal(passed.declaration.actions[0].command.module.entry, 'actions.js')
+
+    const rejected = parseUi({ actions: [{ id: 'a', tooltip: 'A', command }] }, 'local-dev')
+    assert.equal(rejected.declaration, null)
+    assert.ok(rejected.diagnostics.some((line) => line.includes('T3 原生档')))
+  })
+
+  step('⑧ code-handler 永不进 T1 词表（一张能跑原生代码的卡就不是 T1 了）', () => {
+    const parsed = parseCard({
+      title: 'T',
+      body: [
+        {
+          kind: 'textButton',
+          text: 'x',
+          command: { kind: 'code-handler', moduleId: 'm', entry: 'a.js' },
+        },
+      ],
+    })
+    assert.equal(parsed.renderer.card.body[0].kind, 'unsupported')
+    assert.ok(parsed.diagnostics.some((line) => line.includes('code-handler')))
+  })
+
+  step('⑧ t3 声明缺 moduleId / entry 一律丢弃（没有正确的猜法）', () => {
+    for (const renderer of [
+      { tier: 't3', entry: 'a.js' },
+      { tier: 't3', moduleId: 'm' },
+      { tier: 't3' },
+    ]) {
+      assert.equal(parsePanelRenderer(renderer).renderer, null)
+    }
+  })
+
+  await asyncStep('⑧ 模块入口有界读取：白名单 .js/.mjs、越界 / 超限 / 空文件一律拒', async () => {
+    assert.equal(resolveModPackAssetPath(packRoot, 'panels/board.js', 'module').ok, true)
+    assert.equal(resolveModPackAssetPath(packRoot, 'panels/board.mjs', 'module').ok, true)
+    for (const evil of ['panels/board.html', '../../evil.js', '/abs/evil.js', 'panels/board']) {
+      assert.equal(
+        resolveModPackAssetPath(packRoot, evil, 'module').ok,
+        false,
+        `模块入口应拒载：${evil}`
+      )
+    }
+    // 反向：html 白名单不收 .js（两种载荷各有各的白名单，不共用一张表）。
+    assert.equal(resolveModPackAssetPath(packRoot, 'panels/board.js', 'html').ok, false)
+
+    const reads = []
+    const resolved = await resolveModShellContributionAssets(nativePanel().declaration, {
+      packDirectory: packRoot,
+      readAsset: async (path) => {
+        reads.push(path)
+        return 'export default () => null'
+      },
+    })
+    assert.deepEqual(reads, [`${packRoot}/panels/board.js`])
+    assert.deepEqual(resolved.declaration.sidePanels[0].renderer, {
+      tier: 't3',
+      module: { moduleId: 'acme.board', source: 'export default () => null' },
+    })
+
+    const oversize = await resolveModShellContributionAssets(nativePanel().declaration, {
+      packDirectory: packRoot,
+      readAsset: async () => 'x'.repeat(MaxModShellAssetBytes + 1),
+    })
+    assert.equal(oversize.declaration, null)
+    assert.ok(oversize.diagnostics.some((line) => line.includes('字节上限')))
+  })
+
+  await asyncStep('⑧ code-handler 的模块读不动 → 整条贡献丢弃（不留死按钮）', async () => {
+    const draft = parseUi(
+      {
+        actions: [
+          {
+            id: 'a',
+            tooltip: 'A',
+            command: { kind: 'code-handler', moduleId: 'm', entry: '../evil.js' },
+          },
+          { id: 'b', tooltip: 'B', command: { kind: 'open-url', url: 'https://a.example' } },
+        ],
+      },
+      'bundled-official'
+    ).declaration
+    const resolved = await resolveModShellContributionAssets(draft, {
+      packDirectory: packRoot,
+      readAsset: async () => assert.fail('越界路径不该到达读取端口'),
+    })
+    assert.deepEqual(
+      resolved.declaration.actions.map((item) => item.id),
+      ['b']
+    )
+    assert.ok(resolved.diagnostics.some((line) => line.includes('越出了 pack 目录')))
+  })
+
+  step('⑧ 导出解析：缺省 default、具名导出、非函数导出当场抛（不装一个空替换件）', () => {
+    const module = { moduleId: 'acme.board', source: '' }
+    const component = () => null
+    assert.equal(resolveShellNativeModuleExport({ default: component }, module), component)
+    assert.equal(
+      resolveShellNativeModuleExport({ Board: component }, { ...module, exportName: 'Board' }),
+      component
+    )
+    for (const namespace of [{}, { default: 42 }, null, 'nope']) {
+      assert.throws(() => resolveShellNativeModuleExport(namespace, module))
+    }
+  })
+
+  step('⑧ 装载缓存键带源码指纹：改了正文必须换键（否则升级要重启才生效）', () => {
+    const base = { moduleId: 'acme.board', source: 'export default () => 1' }
+    const key = buildShellNativeModuleCacheKey('acme', base)
+    assert.equal(key, buildShellNativeModuleCacheKey('acme', { ...base }))
+    assert.notEqual(key, buildShellNativeModuleCacheKey('acme', { ...base, source: 'export default () => 2' }))
+    assert.notEqual(key, buildShellNativeModuleCacheKey('other', base))
+    assert.notEqual(key, buildShellNativeModuleCacheKey('acme', { ...base, exportName: 'Board' }))
+  })
+
+  step('⑧ 装载机制红线：不 eval 字符串、Blob 动态 import、URL 用完即撤', () => {
+    const loaderSource = readSource(
+      'apps/desktop/src/renderer/src/features/shell/contributions/modNativeModuleLoader.ts'
+    )
+    const loaderCode = loaderSource.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
+    assert.ok(
+      !/\beval\(|new Function\(|document\.createElement\('script'\)/u.test(loaderCode),
+      '装载机制红线：不得 eval 字符串 / new Function / 注入 script 标签'
+    )
+    assert.ok(
+      /URL\.createObjectURL\(new Blob\(/u.test(loaderCode) && /await import\(/u.test(loaderCode),
+      'T3 必须经 Blob URL 动态 import（浏览器自己的模块管线）'
+    )
+    assert.ok(/URL\.revokeObjectURL\(/u.test(loaderCode), 'Blob URL 用完必须撤销，不给壳留泄漏')
+
+    const contentSource = readSource(
+      'apps/desktop/src/renderer/src/features/shell/contributions/ModNativeContent.tsx'
+    )
+    assert.ok(/lazy\(async \(\) =>/u.test(contentSource), 'T3 必须 lazy（重件必 lazy，10.1 铁律②）')
+    assert.ok(
+      /<Suspense fallback=\{fallback\}>/u.test(contentSource),
+      '装载期占位由调用点给（槽位传官方件，面板传 null）'
+    )
+    assert.ok(
+      !/RenderErrorBoundary/u.test(contentSource),
+      '挂载点不自带错误边界：降级目标是调用点的语义（空 / 官方件）'
     )
   })
 }

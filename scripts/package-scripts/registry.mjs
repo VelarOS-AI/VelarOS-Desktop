@@ -288,7 +288,13 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '构造级探针：校验壳 UI 渲染档（T1 卡片 DSL 词表映射与降级、结果字段绑定、T2 沙箱载荷越界拒载、mod 工具卡通道回落）。',
+      '构造级探针：校验壳 UI 渲染档（T1 卡片 DSL 词表映射与降级、结果字段绑定、T2 沙箱载荷越界拒载、T3 原生档信任级门与模块装载、mod 工具卡通道回落）。',
+  },
+  'check:shell-slots-broker': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '构造级探针：校验具名可替换槽位（封闭清单、单槽位单 owner、崩溃回落官方实现、禁运行时打补丁）与 invoke-capability broker 总线（fail-closed、默认 deny、逐次审计）。',
   },
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
