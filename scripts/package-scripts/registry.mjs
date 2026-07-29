@@ -284,6 +284,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '构造级探针：校验壳 UI 三轴贡献注册表（Dock / 右侧按钮 / 右侧栏）、声明式意图路由、内置件自食狗粮等价与 mod 声明物化。',
   },
+  'check:shell-renderers': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '构造级探针：校验壳 UI 渲染档（T1 卡片 DSL 词表映射与降级、结果字段绑定、T2 沙箱载荷越界拒载、mod 工具卡通道回落）。',
+  },
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

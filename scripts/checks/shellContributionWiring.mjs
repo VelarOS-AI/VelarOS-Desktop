@@ -564,7 +564,7 @@ console.log('shellContributionWiring: 壳 UI 三轴贡献构造级探针')
     assert.equal(anonymous[0].source.modName, 'acme.notes')
   })
 
-  step('⑤ 面板只带渲染档描述符，永不带渲染节点（W1 出占位）', () => {
+  step('⑤ 面板只带渲染档描述符，永不带渲染节点（渲染档由渲染侧分派）', () => {
     const panels = materializeModShellSidePanelContributions(overview)
     assert.equal(panels[0].render, null)
     assert.deepEqual(panels[0].renderer, { tier: 't2', html: '<p>hi</p>' })

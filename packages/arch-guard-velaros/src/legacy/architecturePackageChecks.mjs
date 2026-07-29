@@ -76,9 +76,10 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
     // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Capabilities,kernel 防线归 VelarOS-Kernel。
     // 两个构造级探针(agent-mods 两级注册机 / kernel-assembly 进程内组装)自 P3b 起进链；
     // settings-registry(设置页分区注册表 + per-mod 配置分片)随蓝图 §3.5 设置页 mod 化批进链。
-    // shell-contributions(壳 UI 三轴贡献注册表 + 意图路由)随蓝图 §十 10.6 壳 UI mod 化 W1 批进链。
+    // shell-contributions(壳 UI 三轴贡献注册表 + 意图路由)随蓝图 §十 10.6 壳 UI mod 化 W1 批进链；
+    // shell-renderers(T1 卡片 DSL 词表映射 + T2 沙箱越界防护 + 工具卡通道)随 W2 渲染档批进链。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && bun run lint && bun run typecheck',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   [
