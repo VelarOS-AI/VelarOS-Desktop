@@ -8,7 +8,7 @@
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrations.mjs`                    | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run scripts:run check:migrations` 调用。                                                     |
 | `scriptPurposeComments.mjs`         | 校验 `scripts` 下的 `.mjs` 或 `.js` 是否符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。由 `bun run scripts:run check:scripts` 调用。 |
-| `agentModWiring.mjs`                | 构造级探针：`DesktopAgentModRuntime`（两级注册机 Desktop 宿主面）接线契约——合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、builtin 投影同一性、mod 门面四态 + 进程内启停免重启、`skills` 轴接线（重名本地文件优先 / 停用即消失 / 诊断可见）。零 Electron、IO 全注入，`bun` 直驱源码（含 TS，不建产物）。由 `bun run scripts:run check:agent-mods` 调用；详见 [`docs/desktop-agent-mod-wiring.md`](../../docs/desktop-agent-mod-wiring.md)。 |
+| `agentModWiring.mjs`                | 构造级探针：`DesktopAgentModRuntime`（两级注册机 Desktop 宿主面）接线契约——合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、builtin 投影同一性、mod 门面四态 + 进程内启停免重启、`skills` 与 `subAgentTypes` 两轴接线（重名本地文件优先 / 停用即消失 / 安全收窄与诊断可见）。零 Electron、IO 全注入，`bun` 直驱源码（含 TS，不建产物）。由 `bun run scripts:run check:agent-mods` 调用；详见 [`docs/desktop-agent-mod-wiring.md`](../../docs/desktop-agent-mod-wiring.md)。 |
 | `kernelAssembly.mjs`                | 构造级探针：Desktop **进程内 Kernel 组装**（kernel-contract §15 库优先 / HostBridge 退役）——module host 起→`velaros.agent` / `velaros.model` / `velaros.browser` 注册→逐能力调用→dispose 幂等。零 Electron、零 socket、零子进程。由 `bun run scripts:run check:kernel-assembly` 调用。 |
 
 ## 架构检查在哪里

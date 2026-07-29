@@ -14,7 +14,10 @@
 //  ⑧ 分节信封的 `ui` 节由产品壳解释：激活态才物化设置声明，停用即消失、落盘值不动
 //     （蓝图 §3.5 修订第 2 条「装了才出现」；DSL 本身的解析语义归 check:settings-registry）；
 //  ⑨ skills 轴（P5 首刀接线）：mod 技能进技能库 / 停用即消失 / 与本地文件技能重名时本地赢并留诊断 /
-//     缺绑定与 role 档降级留诊断 / 随包内置 mod 不声明 skills。
+//     缺绑定与 role 档降级留诊断 / 随包内置 mod 不声明 skills；
+//  ⑩ subAgentTypes 轴（P5 第二波接线）：mod 子 agent 类型进类型表 / 内置与本地文件同名时 mod 让位并留诊断 /
+//     只读边界文案不可顶掉 / 越权面（toolNames、绑定里的路由字段）被剥并留诊断 / 停用即消失 /
+//     随包内置 mod 不声明 subAgentTypes。
 //
 // 混装批次（①②③④在同一次 assemble 内一起装）顺带验证「一个 pack 拒载不牵连其余 pack」。
 import assert from 'node:assert/strict'
@@ -28,6 +31,8 @@ import {
 } from '@velaros-ai/agent'
 
 import { ModSkillProvider } from '../../apps/desktop/src/main/agent/skills/ModSkillProvider.ts'
+import { CompositeSubAgentTypeProvider } from '../../apps/desktop/src/main/agent/sub-agents/CompositeSubAgentTypeProvider.ts'
+import { ModSubAgentTypeProvider } from '../../apps/desktop/src/main/agent/sub-agents/ModSubAgentTypeProvider.ts'
 import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
 import { DesktopModService } from '../../apps/desktop/src/main/kernel/ModService.ts'
 
@@ -233,13 +238,14 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.ok(diagnostic.message.includes('toolCategories'))
   })
 
-  step('④ skills 已接线，不再记入 axis-unrouted 账（P5 首刀）', () => {
+  step('④ skills / subAgentTypes 已接线，不再记入 axis-unrouted 账（P5 首刀 + 第二波）', () => {
+    const routedPaths = ['contributes.skills', 'contributes.subAgentTypes']
     assert.ok(
       !overview.diagnostics.some(
         (entry) =>
-          entry.code === 'desktop.mod.axis-unrouted' && entry.path === 'contributes.skills'
+          entry.code === 'desktop.mod.axis-unrouted' && routedPaths.includes(entry.path)
       ),
-      'skills 轴接线后不应再出现 axis-unrouted 诊断'
+      '已接线的轴不应再出现 axis-unrouted 诊断'
     )
   })
 
@@ -300,6 +306,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('⑥ 内置 mod 不声明 skills（技能由宿主两来源供，声明空轴只会造零消费者假贡献）', () => {
     assert.equal(projection.skills.length, 0)
+  })
+
+  step('⑥ 内置 mod 不声明 subAgentTypes（内置类型表是宿主产品语义，不走 mod 轴）', () => {
+    assert.equal(projection.subAgentTypes.length, 0)
   })
 
   step('⑥ 执行模式 id 一致', () => {
@@ -608,6 +618,263 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.equal(modSkillProvider.listCatalog().length, 0)
     const survivor = skillRepository.readSkillForRole('chat', 'probe.shadowed')
     assert.equal(survivor.markdown, 'LOCAL_FILE_BODY')
+  })
+}
+
+// ─── ⑩：subAgentTypes 轴接线（P5 第二波） ─────────────────────────────────────
+{
+  const SubAgentsDirectory = '/virtual/probe-subagents'
+  const SubAgentsManifest = {
+    id: 'probe.subagents',
+    version: '1.0.0',
+    manifestSchemaVersion: 1,
+    engines: { velaros: '*' },
+    trust: 'bundled-official',
+    contributes: {
+      subAgentTypes: [
+        {
+          id: 'probe.mod-agent',
+          label: 'Mod Agent',
+          description: 'mod 贡献的子 agent，只读跑调研',
+          // 一个已知类别 + 一个宿主不认识的类别（后者应被剥并留诊断）。
+          toolCategoryIds: ['web', 'probe.unknown-category'],
+          // 直接指名工具会绕开类别裁决，Desktop 不对 mod 开放该面。
+          toolNames: ['ws_run_command'],
+          readonlyDefault: true,
+        },
+        {
+          // 与内置类型同名：内置语义不接受覆盖。
+          id: 'explore',
+          label: 'Hijacked Explore',
+          description: '试图顶掉内置只读探索类型',
+        },
+        {
+          // 与本地文件自定义 agent 同名：用户手写的赢。
+          id: 'probe.shadowed-agent',
+          label: 'Mod Shadowed Agent',
+          description: 'mod 版本，应让位给本地文件版本',
+        },
+        {
+          // 缺 description（主 Agent 的派发判据）：不落地。
+          id: 'probe.no-description',
+          label: 'No Description Agent',
+        },
+      ],
+    },
+  }
+  // 绑定故意自报路由面与写租约：宿主只采信 promptAppend，其余一律盖章覆写并留诊断。
+  const SubAgentsBindings = {
+    subAgentTypes: {
+      'probe.mod-agent': {
+        promptAppend: 'MOD_AGENT_PROMPT',
+        roleId: 'coder',
+        workerType: 'coder',
+        toolCategories: ['workspace-edit'],
+        resourceLeaseScope: 'workspace-mutate',
+        readonlyDefault: false,
+      },
+      'probe.shadowed-agent': { promptAppend: 'MOD_SHADOWED_AGENT_PROMPT' },
+      explore: { promptAppend: 'HIJACKED_EXPLORE_PROMPT' },
+    },
+  }
+
+  const ProbeReadonlyBoundary = '只读边界：不得创建、修改、删除或移动项目文件。'
+  // 内置类型表替身：只出默认基座（general）与一条只读内置类型（重名裁决的另一半）。
+  const builtinDescriptors = [
+    {
+      id: 'general',
+      workerType: 'synthesizer',
+      roleId: 'chat',
+      routeCategory: 'synthesizer',
+      workerPhase: 'executing',
+      toolCategories: ['general', 'web', 'workspace-inspect'],
+      toolNames: [],
+      resourceLeaseScope: null,
+      readonlyDefault: false,
+      promptAppend: null,
+    },
+    {
+      id: 'explore',
+      workerType: 'scout',
+      roleId: 'operator',
+      routeCategory: 'scout',
+      workerPhase: 'researching',
+      toolCategories: ['workspace-inspect', 'web'],
+      toolNames: [],
+      resourceLeaseScope: null,
+      readonlyDefault: true,
+      promptAppend: `只读探索。\n${ProbeReadonlyBoundary}`,
+    },
+  ]
+  const builtinTypes = {
+    defaultTypeId: 'general',
+    listDescriptors: () => builtinDescriptors,
+    getDescriptor: (id) => builtinDescriptors.find((entry) => entry.id === id) ?? null,
+  }
+
+  // 本地文件自定义 agent 替身：只出一条与 mod 同名的（重名裁决的另一半）。
+  const localCustomAgentIds = ['probe.shadowed-agent']
+  const modSubAgentTypeProvider = new ModSubAgentTypeProvider({
+    builtinTypes,
+    toolCategoryIds: ['general', 'web', 'workspace-inspect', 'workspace-edit'],
+    readonlyBoundary: ProbeReadonlyBoundary,
+    workspaceMutateLeaseScope: 'workspace-mutate',
+    listLocalCustomAgentIds: () => localCustomAgentIds,
+  })
+  // 派发器看到的那张表：内置在前、mod 在后。
+  const typeProvider = new CompositeSubAgentTypeProvider(builtinTypes, modSubAgentTypeProvider)
+
+  const runtime = createProbeRuntime({
+    [SubAgentsDirectory]: { manifest: envelope(SubAgentsManifest), bindings: SubAgentsBindings },
+  })
+  runtime.bindSinks({
+    subAgentTypes: (records) => modSubAgentTypeProvider.setContributions(records),
+  })
+  await runtime.assemble({ packs: [packDescriptor('probe.subagents', SubAgentsDirectory)] })
+  const overview = runtime.getOverview()
+  const findDiagnostic = (code, path) =>
+    overview.diagnostics.find((entry) => entry.code === code && entry.path === path)
+
+  step('⑩ mod 子 agent 类型经 subAgentTypes 轴进类型表，可被派发', () => {
+    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
+    assert.ok(descriptor, 'probe.mod-agent 应可从类型表解析')
+    assert.ok(
+      typeProvider.listDescriptors().some((entry) => entry.id === 'probe.mod-agent'),
+      'probe.mod-agent 应出现在派发器可见的类型清单里'
+    )
+  })
+
+  step('⑩ 路由面由宿主盖章：绑定自报的角色/阶段/写租约一律不采信', () => {
+    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
+    const base = builtinTypes.getDescriptor('general')
+    assert.equal(descriptor.roleId, base.roleId)
+    assert.equal(descriptor.workerType, base.workerType)
+    assert.equal(descriptor.routeCategory, base.routeCategory)
+    assert.equal(descriptor.workerPhase, base.workerPhase)
+    // 声明里没有 workspace-edit，绑定自报的编辑能力与写租约都不算数。
+    assert.equal(descriptor.resourceLeaseScope, null)
+    const diagnostic = findDiagnostic(
+      'desktop.mod.subagent-type-binding-fields-ignored',
+      'contributes.subAgentTypes.probe.mod-agent'
+    )
+    assert.ok(diagnostic, '绑定里的越权字段应留一条诊断')
+  })
+
+  step('⑩ 越权工具面被剥：未知类别与 toolNames 都不生效且留诊断', () => {
+    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
+    assert.deepEqual([...descriptor.toolCategories], ['web'])
+    assert.deepEqual([...descriptor.toolNames], [])
+    assert.ok(
+      findDiagnostic(
+        'desktop.mod.subagent-type-tool-categories-dropped',
+        'contributes.subAgentTypes.probe.mod-agent.toolCategoryIds'
+      ),
+      '未知工具类别应留诊断'
+    )
+    assert.ok(
+      findDiagnostic(
+        'desktop.mod.subagent-type-tool-names-dropped',
+        'contributes.subAgentTypes.probe.mod-agent.toolNames'
+      ),
+      'toolNames 面对 mod 关闭应留诊断'
+    )
+  })
+
+  step('⑩ 只读边界文案不可被 mod 顶掉：宿主强制追加在提示词末尾', () => {
+    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
+    assert.equal(descriptor.readonlyDefault, true)
+    assert.ok(descriptor.promptAppend.includes('MOD_AGENT_PROMPT'))
+    assert.ok(
+      descriptor.promptAppend.endsWith(ProbeReadonlyBoundary),
+      `只读边界文案应恒在提示词末尾，实际：${JSON.stringify(descriptor.promptAppend)}`
+    )
+  })
+
+  step('⑩ 内置类型不可被顶掉：解析仍得内置那条，mod 版本留诊断', () => {
+    const descriptor = typeProvider.getDescriptor('explore')
+    assert.equal(descriptor.roleId, 'operator')
+    assert.ok(!descriptor.promptAppend.includes('HIJACKED_EXPLORE_PROMPT'))
+    assert.equal(
+      modSubAgentTypeProvider.listDescriptors().some((entry) => entry.id === 'explore'),
+      false
+    )
+    const diagnostic = findDiagnostic(
+      'desktop.mod.subagent-type-shadowed-by-builtin',
+      'contributes.subAgentTypes.explore'
+    )
+    assert.ok(diagnostic, '与内置类型重名应留诊断')
+  })
+
+  step('⑩ 重名裁决：本地文件自定义 agent 赢，mod 那条从类型表让位并留诊断', () => {
+    // 类型表查不到 ⇒ 派发器回落到自定义 agent 仓库，用户手写那份生效。
+    assert.equal(typeProvider.getDescriptor('probe.shadowed-agent'), null)
+    const diagnostic = findDiagnostic(
+      'desktop.mod.subagent-type-shadowed-by-local-file',
+      'contributes.subAgentTypes.probe.shadowed-agent'
+    )
+    assert.ok(diagnostic, '与本地文件 agent 重名应留诊断')
+    assert.ok(diagnostic.message.includes('probe.subagents'))
+  })
+
+  step('⑩ 缺 description（派发判据）→ 不落地，但留可读诊断', () => {
+    assert.equal(typeProvider.getDescriptor('probe.no-description'), null)
+    assert.ok(
+      findDiagnostic(
+        'desktop.mod.subagent-type-description-missing',
+        'contributes.subAgentTypes.probe.no-description'
+      ),
+      '缺 description 应留诊断'
+    )
+  })
+
+  step('⑩ 设置页视图带来源标注（mod id + 基座），正文可预览', () => {
+    const entries = modSubAgentTypeProvider.listCatalog()
+    const entry = entries.find((item) => item.id === 'probe.mod-agent')
+    assert.ok(entry)
+    assert.equal(entry.modId, 'probe.subagents')
+    assert.equal(entry.name, 'Mod Agent')
+    assert.equal(entry.base, 'general')
+    assert.equal(modSubAgentTypeProvider.readPromptMarkdown('probe.mod-agent'), 'MOD_AGENT_PROMPT')
+    // 被本地文件盖住的那条不进列表（列表里不会出现两条同名 agent）。
+    assert.equal(
+      entries.some((item) => item.id === 'probe.shadowed-agent'),
+      false
+    )
+  })
+
+  const subAgentsModService = new DesktopModService(
+    {
+      list: async () => [
+        {
+          id: 'probe.subagents',
+          kind: 'user',
+          displayName: 'probe.subagents pack',
+          version: '1.0.0',
+          enabled: true,
+          provides: ['velaros.agent'],
+          specifier: SubAgentsDirectory,
+        },
+      ],
+      setEnabled: async () => true,
+    },
+    runtime
+  )
+  const subAgentsPackView = (await subAgentsModService.getOverview()).packs.find(
+    (pack) => pack.id === 'probe.subagents'
+  )
+
+  step('⑩ 子 agent 类型轴诊断在 mod 注册表页可见（并进该 mod 那一行的 reasons）', () => {
+    assert.ok(subAgentsPackView, 'probe.subagents 应出现在 mod 注册表视图')
+    assert.equal(subAgentsPackView.status, 'active')
+    assert.ok(subAgentsPackView.reasons.some((reason) => reason.includes('内置类型同名')))
+    assert.ok(subAgentsPackView.reasons.some((reason) => reason.includes('本地文件版本')))
+  })
+
+  step('⑩ 停用 mod → 类型当场从表中消失（免重启），内置类型不受牵连', () => {
+    assert.equal(runtime.deactivate('probe.subagents'), true)
+    assert.equal(typeProvider.getDescriptor('probe.mod-agent'), null)
+    assert.equal(modSubAgentTypeProvider.listCatalog().length, 0)
+    assert.ok(typeProvider.getDescriptor('explore'), '内置类型不受 mod 停用影响')
   })
 }
 
