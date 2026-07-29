@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// 用途：构造级探针——校验 Desktop AgentModRuntime（两级注册机宿主侧接缝）六条接线契约；
+// 用途：构造级探针——校验 Desktop AgentModRuntime（两级注册机宿主侧接缝）与 mod 门面的接线契约；
 // 零 Electron、零真实文件系统，IO 全靠内存 fixture 注入，bun 直驱源码（含 TS）不建产物。
 //
 // 覆盖点（对齐 docs/desktop-agent-mod-wiring.md）：
@@ -7,8 +7,10 @@
 //  ② 非法 manifest（engines range 不可解析）拒载，给可读诊断；
 //  ③ requiredAxes 声明了但 contributes 未贡献该轴 → 拒载；
 //  ④ Desktop 未接线轴（如 skills）装载成功但记 `desktop.mod.axis-unrouted` 诊断；
-//  ⑤ Kernel 缺席 → 只装 builtin，`degradedReason` 透出；
-//  ⑥ builtin 投影 ≡ 直连消费（工具载荷逐项 === 同一对象 / 段 id 顺序一致 / 执行模式 id 一致）。
+//  ⑤ 零 pack / pack 清单读不动 → 只装 builtin，`degradedReason` 透出（P3b 起 pack 清单
+//     owner 是本地 pack store，「Kernel 缺席」这一降级源已随回旋镖拓扑退役）；
+//  ⑥ builtin 投影 ≡ 直连消费（工具载荷逐项 === 同一对象 / 段 id 顺序一致 / 执行模式 id 一致）；
+//  ⑦ mod 门面四态视图（本地清单 × 装载报告）+ 进程内启停免重启（P3b 单 owner）。
 //
 // 混装批次（①②③④在同一次 assemble 内一起装）顺带验证「一个 pack 拒载不牵连其余 pack」。
 import assert from 'node:assert/strict'
@@ -21,6 +23,7 @@ import {
 } from '@velaros-ai/agent-runtime'
 
 import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
+import { DesktopModService } from '../../apps/desktop/src/main/kernel/ModService.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -217,14 +220,14 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 }
 
-// ─── ⑤⑥：Kernel 缺席只装 builtin + 投影同一性 ─────────────────────────────────
+// ─── ⑤⑥：清单不可读只装 builtin + 投影同一性 ─────────────────────────────────
 {
-  const degradedReason = 'agentModWiring probe: kernel unreachable'
+  const degradedReason = 'agentModWiring probe: pack registry unreadable'
   const runtime = createProbeRuntime({})
-  await runtime.assembleWithoutKernel(degradedReason)
+  await runtime.assembleDegraded(degradedReason)
   const overview = runtime.getOverview()
 
-  step('⑤ Kernel 缺席只装 builtin，degradedReason 透出', () => {
+  step('⑤ 清单读不动只装 builtin，degradedReason 透出', () => {
     assert.equal(overview.assembled, true)
     assert.equal(overview.degradedReason, degradedReason)
     assert.equal(overview.mods.length, 1)
@@ -270,6 +273,89 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     const projectedModeIds = projection.executionModes.map((mode) => mode.id)
     assert.deepEqual(projectedModeIds, directModeIds)
     assert.ok(directModeIds.length > 0)
+  })
+}
+
+// ─── ⑦：mod 门面四态视图 + 进程内启停免重启 ───────────────────────────────────
+{
+  const runtime = createProbeRuntime({
+    [LegalDirectory]: { manifest: LegalManifest, bindings: LegalBindings },
+    [IllegalDirectory]: { manifest: IllegalManifest },
+  })
+  runtime.bindSinks({ tools: () => undefined, promptSegments: () => undefined })
+
+  const storeRecord = (id, specifier, enabled = true) => ({
+    id,
+    kind: 'user',
+    version: '1.0.0',
+    enabled,
+    provides: ['velaros.agent'],
+    specifier,
+  })
+  // 本地 pack store 的内存替身：list / setEnabled 就是 P3b 收归本地的那两件事。
+  const packs = [
+    storeRecord('probe.legal', LegalDirectory),
+    storeRecord('probe.illegal', IllegalDirectory),
+    storeRecord('probe.absent', '/virtual/probe-absent', false),
+  ]
+  let listFails = false
+  const packStore = {
+    list: async () => {
+      if (listFails) throw new Error('probe: pack registry unreadable')
+      return packs
+    },
+    setEnabled: async (id, enabled) => {
+      const pack = packs.find((candidate) => candidate.id === id)
+      if (pack) pack.enabled = enabled
+      return true
+    },
+    installFromDirectory: async () => packs[0],
+  }
+  const modService = new DesktopModService(packStore, runtime)
+
+  await modService.assembleAgentAxis()
+  const overview = await modService.getOverview()
+  const findPack = (id) => overview.packs.find((pack) => pack.id === id)
+
+  step('⑦ 四态视图：本地清单 × 装载报告合成一份（active / rejected / inactive）', () => {
+    assert.equal(overview.registryAvailable, true)
+    assert.equal(overview.degradedReason, null)
+    assert.equal(findPack('probe.legal').status, 'active')
+    assert.equal(findPack('probe.illegal').status, 'rejected')
+    // 停用的 pack 装不进 Loader，因此没有装载摘要 → inactive。
+    assert.equal(findPack('probe.absent').status, 'inactive')
+  })
+
+  step('⑦ bundled 列只出随包内置轴 mod（不与本地 pack 混列）', () => {
+    assert.deepEqual(
+      overview.bundled.map((pack) => pack.id),
+      [BuiltinAgentModId]
+    )
+  })
+
+  step('⑦ 启用态 pack 已进装载表（停用断言的前置事实）', () => {
+    assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), true)
+  })
+
+  const disabled = await modService.setEnabled('probe.legal', false)
+  step('⑦ 停用后 reloadRequired=false，装载表里已无该 mod', () => {
+    assert.equal(disabled.ok, true)
+    assert.equal(disabled.reloadRequired, false)
+    assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), false)
+  })
+
+  const reenabled = await modService.setEnabled('probe.legal', true)
+  step('⑦ 重新启用走增量装载，同样免重启', () => {
+    assert.equal(reenabled.reloadRequired, false)
+    assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), true)
+  })
+
+  listFails = true
+  const degraded = await modService.getOverview()
+  step('⑦ 清单读不动 → registryAvailable=false 且降级原因可读，页面照常渲染随包 mod', () => {
+    assert.equal(degraded.registryAvailable, false)
+    assert.ok(degraded.degradedReason.includes('unreadable'))
+    assert.ok(degraded.bundled.length > 0)
   })
 }
 

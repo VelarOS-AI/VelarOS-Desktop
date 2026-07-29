@@ -74,8 +74,9 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['release', 'node scripts/package-scripts/run.mjs release:one-click'],
   [
     // check:schemas 已整链退役(2026-07-24 B2):browser 防线归 VelarOS-Capabilities,kernel 防线归 VelarOS-Kernel。
+    // 两个构造级探针(agent-mods 两级注册机 / kernel-assembly 进程内组装)自 P3b 起进链。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && bun run lint && bun run typecheck',
   ],
   ['lint', 'eslint . --max-warnings=0'],
   [
