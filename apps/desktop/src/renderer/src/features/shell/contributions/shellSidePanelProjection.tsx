@@ -1,6 +1,7 @@
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
 
 import { renderShellContributionIcon } from './shellContributionIcons'
+import type { ShellIntentPorts } from './shellContributionIntents'
 import type { ShellSidePanelContribution } from './shellContributionRegistry'
 import { ShellSidePanelContent } from './ShellContributionSurfaces'
 
@@ -20,6 +21,8 @@ export interface ShellSidePanelProjectionContext {
   activePanelId: Nullable<string>
   onSelect: (panelId: string) => void
   onClose: (panelId: string) => void
+  /** T1 面板里 `textButton` 的意图出口；缺席即所有意图 unavailable（fail-closed）。 */
+  ports: ShellIntentPorts
 }
 
 export function projectShellSidePanelsToAuxiliaryTabs(
@@ -37,6 +40,6 @@ export function projectShellSidePanelsToAuxiliaryTabs(
     active: context.activePanelId === contribution.id,
     onSelect: () => context.onSelect(contribution.id),
     onClose: () => context.onClose(contribution.id),
-    content: <ShellSidePanelContent contribution={contribution} />,
+    content: <ShellSidePanelContent contribution={contribution} ports={context.ports} />,
   }))
 }

@@ -14,7 +14,7 @@
     "link:local": "node scripts/dev/link-local-packages.mjs",
     "build": "bun run check && electron-vite build",
     "release": "node scripts/package-scripts/run.mjs release:one-click",
-    "check": "node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && bun run lint && bun run typecheck",
+    "check": "node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && bun run lint && bun run typecheck",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web",
     "format": "prettier --write ."

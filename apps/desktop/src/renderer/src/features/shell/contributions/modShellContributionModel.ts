@@ -5,8 +5,8 @@ import type {
   ModShellCommand,
   ModShellContributionDeclaration,
   ModShellDockItem,
+  ModShellRenderer,
   ModShellSidePanelItem,
-  ModShellSidePanelRenderer,
   ModShellWhenCondition,
   SystemModOverview,
   SystemModPackDescriptor,
@@ -24,14 +24,16 @@ import {
   defineShellSidePanelContribution,
   FallbackShellContributionIconId,
   type ShellActionContribution,
+  type ShellContributionSource,
   type ShellContributionWhen,
   type ShellDockContribution,
+  type ShellRendererDescriptor,
   type ShellSidePanelContribution,
-  type ShellSidePanelRenderer,
 } from './shellContributionRegistry'
 
 /**
- * mod 壳 UI 声明的**物化层**：`ui.dock` / `ui.actions` / `ui.sidePanels` → 三轴注册项。
+ * mod 壳 UI 声明的**物化层**：`ui.dock` / `ui.actions` / `ui.sidePanels` → 三轴注册项；
+ * `ui.toolCards` → 聊天工具卡模板。
  *
  * 与 builtin 注册项走同一个 `defineShell*Contribution` 出口——两类贡献在注册表里没有任何结构
  * 差别，只有 `source`（来源标注）不同。这就是「一套注册机制，两类贡献」（蓝图 §10.6 / §3.5 同构）。
@@ -91,8 +93,11 @@ function buildContributionId(modId: string, itemId: string): string {
  *
  * 这里刻意不留任何「翻译」空间：解析器已经把闭集外的 kind 丢掉了，物化再翻一次就会出现
  * 第二处闭集定义，两边迟早漂移（§8.4 收敛铁律）。
+ *
+ * 导出是给 T1 卡片 DSL 的 `textButton` 用的：卡模板里的命令与三轴的命令必须归一到**同一个**
+ * 运行时形状，否则「按钮能干什么」就有了两套判定。
  */
-function toShellCommand(command: ModShellCommand): ShellCommand {
+export function toShellCommand(command: ModShellCommand): ShellCommand {
   if (command.kind === 'invoke-capability') return {
       kind: 'invoke-capability',
       capabilityId: command.capabilityId,
@@ -155,7 +160,7 @@ function materializeActionItem(
 }
 
 /** 渲染档描述符归一：协议侧用可选字段，注册表侧一律 null 化（渲染侧不必判两种缺席）。 */
-function toShellSidePanelRenderer(renderer: ModShellSidePanelRenderer): ShellSidePanelRenderer {
+function toShellRendererDescriptor(renderer: ModShellRenderer): ShellRendererDescriptor {
   if (renderer.tier !== 't3') return renderer
 
   return { tier: 't3', moduleId: renderer.moduleId, exportName: toNullable(renderer.exportName) }
@@ -171,7 +176,7 @@ function materializeSidePanelItem(
     order: item.order,
     // 渲染档只带**描述符**：T1 解析器与 T2 沙箱接线在 W2，T3 远程模块在 W3；
     // W1 的渲染侧一律出「未实装渲染档」占位，绝不静默出一个空面板。
-    renderer: toShellSidePanelRenderer(item.renderer),
+    renderer: toShellRendererDescriptor(item.renderer),
     source: { modId: binding.modId, modName: binding.modName },
     label: item.label,
     iconId: item.iconId,
@@ -201,4 +206,40 @@ export function materializeModShellSidePanelContributions(
   return collectModShellContributionBindings(overview).flatMap((binding) =>
     binding.declaration.sidePanels.map((item) => materializeSidePanelItem(binding, item))
   )
+}
+
+/**
+ * 自定义工具结果卡的物化项。
+ *
+ * 与三轴不同，它**不进注册表**：工具卡的位置与可见性由消息流里那次工具调用决定，不由 order /
+ * when 决定（见解析器同名判决）。因此这里只产出「工具名 → 模板 + 来源」，接线在
+ * `modToolCardChannel`。
+ */
+export interface ModToolCardContribution {
+  toolName: string
+  source: ShellContributionSource
+  renderer: ShellRendererDescriptor
+}
+
+/**
+ * **单工具单 owner**：两个 mod 声明同一个工具名 → 先到先得 + 后者丢弃。
+ *
+ * 为什么不是「后者胜」：那会让用户看到的卡取决于 pack 扫描顺序，不可复现（与三轴 id 冲突
+ * 同一条判决）。壳内置工具名的占用冲突不在这里判——那需要读 `ToolRenderRegistry`，属渲染层。
+ */
+export function materializeModToolCardContributions(
+  overview: Nullable<SystemModOverview>
+): readonly ModToolCardContribution[] {
+  const byToolName = new Map<string, ModToolCardContribution>()
+  for (const binding of collectModShellContributionBindings(overview)) {
+    for (const item of binding.declaration.toolCards) {
+      if (byToolName.has(item.toolName)) continue
+      byToolName.set(item.toolName, {
+        toolName: item.toolName,
+        source: { modId: binding.modId, modName: binding.modName },
+        renderer: toShellRendererDescriptor(item.renderer),
+      })
+    }
+  }
+  return [...byToolName.values()]
 }

@@ -13,6 +13,7 @@ import type {
   DesktopAgentModRuntime,
 } from './AgentModRuntime'
 import { DesktopAgentModPackProvidesId } from './AgentModRuntime'
+import { type ModShellAssetReader, resolveModShellContributionAssets } from './ModShellAssets'
 import { parseModShellContributions } from './ModShellContributions'
 import { parseModUiSettings } from './ModUiSettings'
 
@@ -51,10 +52,11 @@ interface DesktopModPackView {
    */
   settings: Nullable<ModSettingsDeclaration>
   /**
-   * 该 mod 声明的壳 UI 贡献（壳解析 `ui.dock` / `ui.actions` / `ui.sidePanels` 的结果）。
+   * 该 mod 声明的壳 UI 贡献（壳解析 `ui.dock` / `ui.actions` / `ui.sidePanels` / `ui.toolCards`
+   * 的结果，T2 渲染档的入口文件已在此前读成 HTML）。
    *
    * 与 {@link DesktopModPackView.settings} 同一条「装了才出现」语义：只有激活态（active /
-   * partial）才带声明；停用 / 拒载即为 null，三轴注册项随之从界面消失。
+   * partial）才带声明；停用 / 拒载即为 null，三轴注册项与工具卡随之从界面消失。
    */
   shellContributions: Nullable<ModShellContributionDeclaration>
 }
@@ -92,10 +94,11 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
   }
 }
 
-function toPackView(
+async function toPackView(
   pack: DesktopModPack,
-  summary: LooseOptional<DesktopAgentModPackSummary>
-): DesktopModPackView {
+  summary: LooseOptional<DesktopAgentModPackSummary>,
+  readAsset: ModShellAssetReader
+): Promise<DesktopModPackView> {
   const agentAxis = pack.provides.includes(DesktopAgentModPackProvidesId)
   const base = {
     id: pack.id,
@@ -129,6 +132,11 @@ function toPackView(
   const parsedShell = active
     ? parseModShellContributions(pack.ui)
     : { declaration: null, diagnostics: [] as readonly string[] }
+  // T2 的 `entry` 在这一步才读盘（有界 + 越界拒载）：解析器保持纯函数，IO 只在门面这一层发生。
+  const resolvedShell = await resolveModShellContributionAssets(parsedShell.declaration, {
+    packDirectory: pack.specifier,
+    readAsset,
+  })
   return {
     ...base,
     status,
@@ -136,9 +144,14 @@ function toPackView(
     absentAxes: summary.absentAxes,
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
-    reasons: [...summary.reasons, ...parsed.diagnostics, ...parsedShell.diagnostics],
+    reasons: [
+      ...summary.reasons,
+      ...parsed.diagnostics,
+      ...parsedShell.diagnostics,
+      ...resolvedShell.diagnostics,
+    ],
     settings: parsed.declaration,
-    shellContributions: parsedShell.declaration,
+    shellContributions: resolvedShell.declaration,
   }
 }
 
@@ -177,7 +190,12 @@ class DesktopModService {
     return {
       registryAvailable: error === null,
       degradedReason: error ?? agent.degradedReason,
-      packs: packs.map((pack) => toPackView(pack, summaries.get(pack.id))),
+      packs: await Promise.all(
+        packs.map((pack) =>
+          // 文件访问只从 storage 层出口（架构守卫机械拦截 kernel 层直连 node:fs）。
+          toPackView(pack, summaries.get(pack.id), (path) => this.packStore.readPackAsset(path))
+        )
+      ),
       bundled: agent.mods
         .filter((summary) => !packIds.has(summary.modId))
         .map((summary) => toBundledView(summary)),

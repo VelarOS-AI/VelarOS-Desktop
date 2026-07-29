@@ -1,6 +1,8 @@
 import { AppError } from '@velaros-ai/core/error'
 import type { ReactElement, ReactNode } from 'react'
 
+import type { ModT1Card } from '@velaros/ipc'
+
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import type { ShellCommand } from './shellContributionIntents'
@@ -21,7 +23,7 @@ import type { ShellCommand } from './shellContributionIntents'
  * （`scripts/checks/shellContributionWiring.mjs`）据此 bun 直驱注册表语义，不必把渲染树拖进来。
  *
  * 信任级落点（10.1）：`render` / `icon` 这类**节点位**只有 `source === null`（= 壳自身，
- * bundled-official）能用；mod 贡献只能交声明字段（T1）或渲染档描述符（T2/T3，W2/W3 实装）。
+ * bundled-official）能用；mod 贡献只能交声明字段（T1）或渲染档描述符（T2 沙箱 / T3 随 W3）。
  * 这条不变式在 {@link buildShellContributionIndex} 里 fail-fast，不靠约定。
  */
 
@@ -106,15 +108,15 @@ export interface ShellActionContribution extends ShellContributionBase {
 }
 
 /**
- * 右侧栏面板的渲染档描述符（10.1 三档梯）。
+ * 渲染档描述符（10.1 三档梯）—— **右侧栏面板与聊天工具卡共用同一把梯子**。
  *
- * W1 只落**描述符位**：三档的真实渲染器分别在 W2（T1 卡片 DSL / T2 沙箱）与 W3（T3 远程模块）
- * 实装，本批一律渲染「未实装渲染档」占位。**为什么先留位**：档位是贡献的一等属性，
- * 等实装时再补字段就会有一批已发布 mod 的 manifest 没有档位可判，只能猜——猜就是把信任级门
- * 变成默认放行。
+ * W2 实装 T1（声明式卡片 DSL，壳渲染）与 T2（沙箱 HTML，iframe）；T3（远程 React 模块）
+ * 仍只留描述符位，渲染侧当场出「未实装渲染档」占位。**为什么档位从 W1 就先留位**：档位是
+ * 贡献的一等属性，等实装时再补字段就会有一批已发布 mod 的 manifest 没有档位可判，只能猜——
+ * 猜就是把信任级门变成默认放行。
  */
-export type ShellSidePanelRenderer =
-  | { tier: 't1'; card: unknown }
+export type ShellRendererDescriptor =
+  | { tier: 't1'; card: ModT1Card }
   | { tier: 't2'; html: string }
   | { tier: 't3'; moduleId: string; exportName: Nullable<string> }
 
@@ -130,8 +132,8 @@ export interface ShellSidePanelContribution extends ShellContributionBase {
   closable: boolean
   /** 壳自身的面板内容（仅 `source === null`）。 */
   render: Nullable<() => ReactNode>
-  /** mod 的渲染档描述符；W1 恒渲染占位。 */
-  renderer: Nullable<ShellSidePanelRenderer>
+  /** mod 的渲染档描述符（T1 / T2 已实装，T3 出占位）。 */
+  renderer: Nullable<ShellRendererDescriptor>
 }
 
 export type ShellContribution =
@@ -194,7 +196,7 @@ export interface ShellSidePanelContributionInput {
   when?: ShellContributionWhen
   source?: ShellContributionSource
   render?: () => ReactNode
-  renderer?: ShellSidePanelRenderer
+  renderer?: ShellRendererDescriptor
 }
 
 /**

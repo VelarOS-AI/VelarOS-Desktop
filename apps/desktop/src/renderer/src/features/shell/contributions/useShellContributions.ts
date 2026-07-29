@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 
 import type { SystemModOverview } from '@velaros/ipc'
@@ -80,12 +80,18 @@ export function useShellModOverview(): Nullable<SystemModOverview> {
  *   **不给临时直连**——临时直连一旦存在，审计记录就永远缺一块。
  */
 export function useShellIntentPorts(overrides: ShellIntentPorts = {}): ShellIntentPorts {
-  return {
-    sendPrompt: dispatchShellPromptSubmission,
-    openPanel: requestShellPanelOpen,
-    openUrl: openShellExternalUrl,
-    ...overrides,
-  }
+  const { sendPrompt, openPanel, invokeCapability, openUrl } = overrides
+
+  // 引用稳定：端口对象会进 `useMemo` 依赖（面板投影），每次渲染换新对象会让下游 memo 全失效。
+  return useMemo(
+    () => ({
+      sendPrompt: sendPrompt ?? dispatchShellPromptSubmission,
+      openPanel: openPanel ?? requestShellPanelOpen,
+      openUrl: openUrl ?? openShellExternalUrl,
+      ...(invokeCapability ? { invokeCapability } : {}),
+    }),
+    [invokeCapability, openPanel, openUrl, sendPrompt]
+  )
 }
 
 function dispatchShellPromptSubmission(prompt: string): void {

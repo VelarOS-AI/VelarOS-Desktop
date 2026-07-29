@@ -194,6 +194,18 @@ class DesktopAgentModPackStore {
     return JSON.parse(raw)
   }
 
+  /**
+   * pack 目录内单个资产文件的**有界读取**（`ui` 节 T2 渲染档的 `entry` 用）。
+   *
+   * 这里只负责「把这个绝对路径读成文本」：**路径合法性不在这一层判**——包含性、扩展名白名单
+   * 与体积上限归 `main/kernel/ModShellAssets.ts` 的纯解析器（那样安全断言才能不依赖文件系统跑）。
+   * 之所以仍从这里出口：文件访问在本仓是 storage 层的专属职责（架构守卫机械拦截），
+   * 而 pack 目录本来就是这个 store 的地盘。
+   */
+  public async readPackAsset(absolutePath: string): Promise<string> {
+    return readFile(absolutePath, 'utf8')
+  }
+
   private async listInstalledDirectories(): Promise<readonly string[]> {
     try {
       const entries = await readdir(this.packsDirectory, { withFileTypes: true })

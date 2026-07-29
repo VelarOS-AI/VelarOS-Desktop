@@ -2187,6 +2187,7 @@ export const enUSMessages = {
   shell: {
     contributionRendererPending:
       'The panel from "{source}" uses the {tier} rendering tier, which this build does not implement yet.',
+    t1UnsupportedNode: 'Unsupported card element: {kind}',
   },
   capabilityAutoApproval: {
     title: 'Auto-approve enabled',

@@ -2093,6 +2093,7 @@ export const zhCNMessages = {
   },
   shell: {
     contributionRendererPending: '「{source}」的面板使用了 {tier} 渲染档，当前版本尚未实装。',
+    t1UnsupportedNode: '当前版本不认识的卡片子件：{kind}',
   },
   capabilityAutoApproval: {
     title: '已开启自动批准',

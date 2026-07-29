@@ -48,6 +48,7 @@ import {
   ShellActionBar,
   type ShellContributionConditionContext,
   type ShellSidePanelContribution,
+  useModToolCardRegistrations,
   useShellIntentPorts,
   useShellModOverview,
 } from '@/features/shell/contributions'
@@ -418,6 +419,9 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   const modShellOverview = useShellModOverview()
+  // 工具卡走 ToolRenderRegistry（不进三轴注册表），在这里跟着同一份快照同步：mod 启停后
+  // 聊天流里的自定义卡随之出现 / 回落，不需要重启（10.7 缝合的渲染那一半）。
+  useModToolCardRegistrations(modShellOverview)
   const modSidePanelContributions = useMemo(
     () => materializeModShellSidePanelContributions(modShellOverview),
     [modShellOverview]
@@ -600,11 +604,13 @@ export function ChatWorkspaceStageChrome({
         activePanelId: activeWorkspaceStageAuxiliaryTabId,
         onSelect: handleWorkspaceStageSidePanelSelect,
         onClose: handleWorkspaceStageSidePanelClose,
+        ports: shellIntentPorts,
       }),
     [
       activeWorkspaceStageAuxiliaryTabId,
       handleWorkspaceStageSidePanelClose,
       handleWorkspaceStageSidePanelSelect,
+      shellIntentPorts,
       workspaceStageSidePanelContributions,
     ]
   )

@@ -5,6 +5,8 @@ import type { ReactElement, ReactNode } from 'react'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell'
 import { useI18n } from '@/i18n'
 
+import { ModSandboxFrame } from './ModSandboxFrame'
+import type { ModT1BindingContext } from './modT1CardBinding'
 import { renderShellContributionIcon } from './shellContributionIcons'
 import {
   executeShellCommand,
@@ -15,8 +17,10 @@ import type {
   ShellActionContribution,
   ShellContribution,
   ShellDockContribution,
+  ShellRendererDescriptor,
   ShellSidePanelContribution,
 } from './shellContributionRegistry'
+import { T1CardRenderer } from './T1CardRenderer'
 
 /**
  * 三轴的渲染面 —— **注册表 → 屏幕**的唯一通道。
@@ -24,7 +28,7 @@ import type {
  * 三条跨档铁律（蓝图 §10.1）在这里落地：
  *  ① 逐贡献错误边界：mod 崩溃是常态事件，一个坏贡献不许把头部 / 侧栏拖成白屏；
  *  ② 不得自带揭示层：本文件不含任何逐字动画（屏显节奏唯一权威是 `ChatStreamPacer`）；
- *  ③ 重件必 lazy：T2/T3 渲染件随 W2/W3 落地时动态 import，W1 只出占位，不预支首屏预算。
+ *  ③ 重件必 lazy：T2 沙箱经 `ModSandboxFrame` 动态 import 单独分 chunk，T3 随 W3 落地。
  *
  * 「谁能进渲染树」由注册表的节点位规则把门（`render` / `icon` 限 `source === null`）：
  * 本文件对 mod 贡献**只**渲染声明字段，不存在任何执行 mod 代码的分支。
@@ -170,31 +174,97 @@ export function ShellDockContributionCell({
   )
 }
 
+/** 渲染档内容的来源标注（意图审计 + 未实装档的可读提示）。 */
+export interface ShellRendererOrigin {
+  contributionId: string
+  modId: Nullable<string>
+  modName: Nullable<string>
+}
+
+interface ShellRendererTierContentProps {
+  renderer: Nullable<ShellRendererDescriptor>
+  origin: ShellRendererOrigin
+  /** 沙箱 iframe 的无障碍标题。 */
+  title: string
+  ports: ShellIntentPorts
+  /** T1 绑定上下文；面板档没有数据上下文，传 null。 */
+  binding?: Nullable<ModT1BindingContext>
+  /** T2 沙箱铺满宿主（面板档 true，工具卡档 false 走内容高度）。 */
+  fillSandbox?: boolean
+}
+
+/**
+ * 渲染档分派 —— **三档梯的唯一落点**（10.1）。
+ *
+ * 面板与工具卡共用这一个分派：两个落点各自造一份分派 = 两套档位语义，迟早漂移
+ * （§8.4 收敛铁律）。T3 仍出占位——**占位不是降级，是诚实**：远程模块装载与信任级判定在 W3，
+ * 在此之前渲染任何东西都等于假装档位已经生效。
+ */
+export function ShellRendererTierContent({
+  renderer,
+  origin,
+  title,
+  ports,
+  binding = null,
+  fillSandbox = false,
+}: ShellRendererTierContentProps): Nullable<ReactElement> {
+  const { t } = useI18n()
+
+  if (!renderer) return null
+  if (renderer.tier === 't1') return (
+      <T1CardRenderer
+        card={renderer.card}
+        ports={ports}
+        origin={{ contributionId: origin.contributionId, modId: origin.modId }}
+        binding={binding}
+      />
+    )
+  if (renderer.tier === 't2') return (
+      <ModSandboxFrame html={renderer.html} title={title} fillHost={fillSandbox} />
+    )
+
+  return (
+    <div role="note">
+      {t('shell.contributionRendererPending', {
+        source: origin.modName ?? origin.contributionId,
+        tier: renderer.tier,
+      })}
+    </div>
+  )
+}
+
 interface ShellSidePanelContentProps {
   contribution: ShellSidePanelContribution
+  ports: ShellIntentPorts
 }
 
 /**
  * 右侧栏面板内容。
  *
- * 壳自身的面板直接渲染（worker 线程 / 技能预览）；mod 面板在 W1 一律出「未实装渲染档」占位——
- * **占位不是降级，是诚实**：T1 卡片 DSL 解析器与 T2 沙箱接线在 W2，T3 远程模块在 W3，
- * 在此之前渲染任何东西都等于假装档位已经生效。
+ * 壳自身的面板直接渲染（worker 线程 / 技能预览，T3 档的 bundled-official 形态）；mod 面板走
+ * 渲染档分派。面板档**没有绑定上下文**：它是常驻表面，不属于某一次工具调用——想读会话数据的
+ * 面板走 T2，别指望声明式模板去读运行时。
  */
-export function ShellSidePanelContent({ contribution }: ShellSidePanelContentProps): ReactElement {
-  const { t } = useI18n()
-
+export function ShellSidePanelContent({
+  contribution,
+  ports,
+}: ShellSidePanelContentProps): ReactElement {
   return (
     <ShellContributionBoundary contribution={contribution}>
       {contribution.render ? (
         contribution.render()
       ) : (
-        <div role="note">
-          {t('shell.contributionRendererPending', {
-            source: contribution.source?.modName ?? contribution.id,
-            tier: contribution.renderer?.tier ?? 'unknown',
-          })}
-        </div>
+        <ShellRendererTierContent
+          renderer={contribution.renderer}
+          origin={{
+            contributionId: contribution.id,
+            modId: contribution.source?.modId ?? null,
+            modName: contribution.source?.modName ?? null,
+          }}
+          title={contribution.title}
+          ports={ports}
+          fillSandbox
+        />
       )}
     </ShellContributionBoundary>
   )
