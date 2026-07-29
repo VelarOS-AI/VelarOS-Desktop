@@ -417,7 +417,8 @@ function createExecutionRuntime(
         runContextHelper,
         toolRegistry,
         executionSpanScopeFactory,
-        executionLimits
+        executionLimits,
+        toNullable(agentModSeams)
       ),
       queryLoop: new QueryLoop<ToolContext, ExecutionEventBus, CodingContextSignals>(
         runtimeHelper,
@@ -429,7 +430,8 @@ function createExecutionRuntime(
         getToolNamesForCategories,
         // 观测（#37 阶段 C 片 2）：子 Agent 委派产独立顶层 run span，落父会话同一执行 span 账本。
         executionSpanScopeFactory,
-        executionLimits
+        executionLimits,
+        toNullable(agentModSeams)
       ),
       primaryAgentProfile,
       subAgentDispatcher,
