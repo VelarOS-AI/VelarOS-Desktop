@@ -24,6 +24,7 @@ import { parseModShellContributions } from '../../apps/desktop/src/main/kernel/M
 import { resolveModShellSlotContributions } from '../../apps/desktop/src/renderer/src/features/shell/contributions/modShellContributionModel.ts'
 import {
   isShellSlotMounted,
+  readShellSlotComponent,
   readShellSlotOwner,
   ShellSlotHostMounts,
   syncShellSlotRegistrations,
@@ -177,13 +178,41 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
     assert.deepEqual(resolveModShellSlotContributions(null).owners, [])
   })
 
-  step('② 宿主缺席 = partial-activation：声明照常解析，但不进生效表', () => {
-    // v1 宿主一格都没挂（官方 markdown / 代码块住 @velaros-ai/ui 包内，产品壳无注入点）。
-    assert.deepEqual([...ShellSlotHostMounts], [])
+  step('② 宿主挂载 = 声明进生效表；未挂的格照旧 partial-activation', () => {
+    // 包侧开出两格替换槽后宿主全挂上（desktopConversationRenderSlots 装配点）。
+    assert.deepEqual([...ShellSlotHostMounts], [...ModShellSlotIds])
     syncShellSlotRegistrations(overview([pack('acme.a', [slot('message.markdown', 'acme.a')])]))
     for (const slotId of ModShellSlotIds) {
       assert.equal(isShellSlotMounted(slotId), ShellSlotHostMounts.includes(slotId))
       if (!isShellSlotMounted(slotId)) assert.equal(readShellSlotOwner(slotId), null)
+    }
+    assert.equal(readShellSlotOwner('message.markdown')?.source.modId, 'acme.a')
+    // 没人声明的那一格仍然空着：挂载不等于占位。
+    assert.equal(readShellSlotOwner('message.codeBlock'), null)
+  })
+
+  step('② 替换槽的「还没装载完」= 官方件，不是空白', () => {
+    syncShellSlotRegistrations(overview([pack('acme.a', [slot('message.markdown', 'acme.a')])]))
+    // owner 已在册，但同步组件表只在模块真装载完才有货；在那之前装配点必须交出 null
+    // （包侧 ReplaceableRenderSlot 据此渲染官方件）。
+    assert.ok(readShellSlotOwner('message.markdown'))
+    assert.equal(readShellSlotComponent('message.markdown'), null)
+    const registrySource = readSource(
+      'apps/desktop/src/renderer/src/features/shell/contributions/shellSlotRegistry.ts'
+    )
+    assert.ok(
+      /slotComponents\.clear\(\)/u.test(registrySource),
+      '全量重建必须连同步组件表一起清，否则停用的 mod 还在替换正文'
+    )
+    const slotsSource = readSource(
+      'apps/desktop/src/renderer/src/runtime/conversation/desktopConversationRenderSlots.tsx'
+    )
+    assert.ok(
+      /Replacement \? <Replacement \{\.\.\.props\} \/> : null/u.test(slotsSource),
+      '替换槽的缺席信号必须是同步 null（返回一个仍在装载的元素 = 正文空白）'
+    )
+    for (const slotId of ModShellSlotIds) {
+      assert.ok(slotsSource.includes(`'${slotId}'`), `装配点必须真的接上 ${slotId}`)
     }
   })
 

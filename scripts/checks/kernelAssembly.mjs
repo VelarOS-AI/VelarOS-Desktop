@@ -10,9 +10,17 @@
 //  ⑤ dispose 幂等且把能力摘干净；
 //  ⑥ kernel 后台任务的 turn-context 源经 Desktop FanIn 在三空间都投递（gate1 白名单与
 //     gate2 `source.scopes` 同底；曾因空间化重构降级成 `scopes: []` 而恒 false）。
+//  ⑦ 记忆后端的分层装配：`velaros.memory.store.<id>` token 族解析（权威单选 / 派生多选 / 枚举）、
+//     `derived: []` 与纯权威层逐字等价、叠加不产生第三个后端身份、装配好的叠加体原样递给适配器。
 import assert from 'node:assert/strict'
 
 import { AgentCapability, createAgentKernelModule, KernelBackgroundJobManager } from '@velaros-ai/agent'
+import {
+  listRegisteredMemoryStoreBackends,
+  resolveMemoryDerivedIndexBackends,
+  resolveMemoryStoreBackend,
+} from '@velaros-ai/memory/adapter-kernel'
+import { createLayeredMemoryStoreBackend } from '@velaros-ai/memory/backend'
 
 import { ChatTurnContextFanIn } from '../../apps/desktop/src/main/chat/turncontext/FanIn.ts'
 import {
@@ -22,6 +30,10 @@ import {
   DesktopModelCapability,
 } from '../../apps/desktop/src/main/kernel/CapabilityModules.ts'
 import { DesktopKernelRuntime } from '../../apps/desktop/src/main/kernel/Runtime.ts'
+import {
+  createDesktopMemoryStoreRegistry,
+  createResolvedMemoryStorePort,
+} from '../../apps/desktop/src/main/memory/StoreRegistry.ts'
 import { spaceRegistry } from '../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
 import { resolveTurnContextSourceScopes } from '../../apps/desktop/src/shared/capabilities/DesktopTurnContextPolicy.ts'
 
@@ -193,5 +205,112 @@ step('⑥ 声明了 task.lifecycle 的每个空间都真的收到 delta 与 anch
 step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的静默态', () => {
   assert.throws(() => jobManager.createTurnContextSource([]))
 })
+
+// ─── ⑦：记忆后端的分层装配（§九 9.2 权威层恒在、派生层可摘） ─────────────────
+{
+  /** 最小权威后端：只实现窄端口的三个必备动词，够解析与叠加用。 */
+  const authorityBackend = (id = 'probe-authority') => ({
+    descriptor: { id, role: 'authority', displayName: `Probe ${id}`, verbs: ['capture', 'recall', 'inspect'] },
+    capture: () => ({ evidence: { id: 'e1' } }),
+    captureBatch: () => ({ evidence: [], insertedCount: 0, treeVersion: 0 }),
+    recall: () => [],
+    getItem: () => null,
+    inspect: () => ({ backendId: id, itemCount: 7, pendingCount: 1, version: 3 }),
+  })
+
+  /** 最小派生索引：角色是解析期的安全判据，因此这一格必须是 `derived-index`。 */
+  const derivedBackend = (id = 'probe-vector') => ({
+    descriptor: { id, role: 'derived-index', displayName: `Probe ${id}`, verbs: ['recall', 'inspect'] },
+    indexVersion: { schema: 1, embedding: 'probe:model:8' },
+    isStale: () => true,
+    capture: () => {
+      throw new Error('派生索引不吃原始证据')
+    },
+    captureBatch: () => {
+      throw new Error('派生索引不吃原始证据')
+    },
+    recall: () => [],
+    getItem: () => null,
+    inspect: () => ({ backendId: id, itemCount: 2, pendingCount: 0, version: 1 }),
+    indexEvidence: async () => 0,
+    rebuild: async () => ({ indexedCount: 0, removedOrphanCount: 0, version: 'probe' }),
+    removePointers: async () => 0,
+    dropIndex: async () => {},
+  })
+
+  step('⑦ token 族解析：权威层单选跳过派生索引，派生层只收派生索引', () => {
+    const registry = createDesktopMemoryStoreRegistry()
+    registry.register(derivedBackend())
+    registry.register(authorityBackend())
+
+    // 优先序里点名了派生索引也不给：它不持内容，被当权威层用 = 静默丢数据。
+    assert.equal(resolveMemoryStoreBackend({ registry, preference: ['probe-vector'] }), undefined)
+    assert.equal(
+      resolveMemoryStoreBackend({ registry, preference: ['probe-vector', 'probe-authority'] })
+        ?.descriptor.id,
+      'probe-authority'
+    )
+    assert.deepEqual(
+      resolveMemoryDerivedIndexBackends(registry, ['probe-authority', 'probe-vector']).map(
+        (backend) => backend.descriptor.id
+      ),
+      ['probe-vector']
+    )
+    // 诊断面读的是同一张表，不另开一条枚举路。
+    assert.deepEqual(
+      listRegisteredMemoryStoreBackends(registry, registry.backendIds).map(
+        (descriptor) => descriptor.id
+      ),
+      ['probe-vector', 'probe-authority']
+    )
+  })
+
+  const bareAuthority = authorityBackend()
+  const bareLayered = createLayeredMemoryStoreBackend({ authority: bareAuthority, derived: [] })
+  const bareStats = await bareLayered.inspect()
+  const bareRebuild = await bareLayered.rebuildDerivedIndexes()
+
+  step('⑦ derived 为空 = 与纯权威层逐字等价（开箱不装索引的用户行为零变化）', () => {
+    assert.equal(bareLayered.descriptor.id, bareAuthority.descriptor.id)
+    assert.equal(bareLayered.descriptor.displayName, bareAuthority.descriptor.displayName)
+    assert.deepEqual([...bareLayered.derivedDescriptors], [])
+    assert.equal(bareLayered.hasStaleDerivedIndex(), false)
+    assert.deepEqual(bareStats, bareAuthority.inspect())
+    assert.deepEqual(bareRebuild, [])
+  })
+
+  const stackedAuthority = authorityBackend()
+  const stackedLayered = createLayeredMemoryStoreBackend({
+    authority: stackedAuthority,
+    derived: [derivedBackend()],
+  })
+  const stackedStats = await stackedLayered.inspect()
+
+  step('⑦ 叠加体不产生第三个身份，且叠加态经 inspect().details 可读', () => {
+    assert.equal(stackedLayered.descriptor.id, stackedAuthority.descriptor.id, '叠加不许铸一个新后端 id')
+    assert.deepEqual(
+      stackedLayered.derivedDescriptors.map((descriptor) => descriptor.id),
+      ['probe-vector']
+    )
+    assert.equal(stackedLayered.hasStaleDerivedIndex(), true)
+    assert.equal(stackedStats.details['derived:probe-vector'], 2)
+    assert.equal(stackedStats.details['derived:probe-vector:stale'], 'yes')
+  })
+
+  step('⑦ 装配好的叠加体经解析端口原样递给适配器（不会退化成裸权威层）', () => {
+    const layered = createLayeredMemoryStoreBackend({
+      authority: authorityBackend(),
+      derived: [derivedBackend()],
+    })
+    const port = createResolvedMemoryStorePort(layered)
+    assert.deepEqual([...port.preference], [layered.descriptor.id])
+    assert.equal(resolveMemoryStoreBackend(port), layered)
+    // 只有一格：问别的 id 一律落空，端口不会替适配器猜第二个后端。
+    assert.equal(
+      resolveMemoryStoreBackend({ registry: port.registry, preference: ['probe-vector'] }),
+      undefined
+    )
+  })
+}
 
 console.log(`OK: kernelAssembly 探针全绿，共 ${assertions} 个断言点。`)
