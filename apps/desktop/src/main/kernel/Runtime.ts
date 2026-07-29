@@ -64,11 +64,16 @@ export interface DesktopCapabilityCallInput {
   readonly callId?: string
 }
 
-function defaultKernelEntryPoint(): string {
+/**
+ * Kernel 入口只认显式配置：`VELAROS_KERNEL_ENTRY` 或组装期注入。
+ * 不做 sibling 仓兜底（check:sibling-sources 边界）；缺席时 start() 抛可读错误,
+ * 上层按「共享 Kernel 不可用」降级(本进程 Solo 回退,聊天不受影响)。
+ * 打包版经 kernel-updater 托管安装解析入口,属 kernel 迁移批接线。
+ */
+function defaultKernelEntryPoint(): string | undefined {
   const configured = process.env.VELAROS_KERNEL_ENTRY
   if (configured !== undefined && configured.trim().length > 0) return configured
-  const here = dirname(fileURLToPath(import.meta.url))
-  return resolve(here, '../../../../../../VelarOS-Kernel/dist/main.js')
+  return undefined
 }
 
 function defaultPackagesRoot(): string {
@@ -80,7 +85,7 @@ function defaultPackagesRoot(): string {
 
 class DesktopKernelRuntime {
   private readonly paths: KernelDaemonPaths
-  private readonly entryPoint: string
+  private readonly entryPoint: string | undefined
   private readonly packagesRoot: string
   private readonly workspaceRoot?: string
   private hostBridgeEndpoint?: string
@@ -122,10 +127,20 @@ class DesktopKernelRuntime {
   public async start(): Promise<KernelDaemonEndpointDescriptor> {
     if (this.connection !== undefined) return this.connection.descriptor
 
-    if (!kernelEntryPointExists(this.entryPoint)) {
+    if (this.entryPoint === undefined) {
+      log.warn('kernel.entry_not_configured', {
+        hint: 'Set VELAROS_KERNEL_ENTRY to a Kernel runtime entry (e.g. an installed dist/main.js); Desktop degrades to in-process execution until configured.',
+      })
+      throw new AppError(
+        'NOT_FOUND',
+        'Desktop Kernel entry point is not configured (set VELAROS_KERNEL_ENTRY)',
+      )
+    }
+    const entryPoint = this.entryPoint
+    if (!kernelEntryPointExists(entryPoint)) {
       log.warn('kernel.entry_missing', {
-        entryPoint: this.entryPoint,
-        hint: 'Build VelarOS-Kernel (`bun run build`) or set VELAROS_KERNEL_ENTRY',
+        entryPoint,
+        hint: 'Build the Kernel runtime at that path or update VELAROS_KERNEL_ENTRY',
       })
     }
 
@@ -134,7 +149,7 @@ class DesktopKernelRuntime {
       resolver: {
         resolveActiveVersion: async () => ({
           version: DesktopKernelVersion,
-          entryPoint: this.entryPoint,
+          entryPoint,
           env: {
             VELAROS_KERNEL_VERSION: DesktopKernelVersion,
             VELAROS_PACKAGES_ROOT: this.packagesRoot,
