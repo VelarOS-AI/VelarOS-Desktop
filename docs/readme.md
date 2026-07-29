@@ -26,10 +26,10 @@
 
 | 文档                                                                               | 用途                                               |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
-| [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/两面/冻结清单）   |
+| [kernel-contract.md](./kernel-contract.md)                                         | 内核宪章：边界唯一裁决依据（四环/冻结清单/§15 进程拓扑判决：库优先·唯一主干·四仓） |
 | [kernel-observability.md](./kernel-observability.md)                               | 执行 span 账本：可观测性收敛（旁账本/六裁决/阶段） |
-| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：孵化簇布局、拆仓触发条件、并行工作流 |
-| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（成交稿 v4）                 |
+| [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)                         | 生态仓库拓扑：四仓终局、迁移中间态去向表、发布纪律 |
+| [mod-architecture-blueprint.md](./mod-architecture-blueprint.md)                   | 万物皆 mod 贡献点架构（蓝图 v6：单 mod 轴/分节 manifest） |
 | [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md)                       | Desktop 侧 Agent mod 接线：宿主自述/投影落点/降级  |
 | [debt-census-2026-07.md](./debt-census-2026-07.md)                                 | 存量债务地图与数字看板（卫生波每批更新，只准降）   |
 | [package-extraction-map.md](./package-extraction-map.md)                           | 包抽取地图：抽取即清扫的包清单/批次/intake 标准    |
@@ -59,6 +59,13 @@
 Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolution-plan.md)。它定义演进目标，
 不能替代描述当前代码 owner 的架构地图。内核边界分歧以 [kernel-contract.md](./kernel-contract.md) 为准，
 仓库拆分与并行工作流以 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) 为准。
+
+> **2026-07-29 进程拓扑判决**：Kernel = **库优先、进程可选**（共享靠 `velaros serve` 部署模式，
+> 不靠 daemon）；Agent 平台是**唯一主干**；扩展机制**收敛为单一 mod 轴**；仓库终局**四个**
+> （Platform / apps / cloud / website，现存多仓是过渡态）；`@velaros-ai/core` **升格为 Kernel 库
+> 本体**，领域语义逐出 core。裁决全文与被取代表述清单见
+> [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)。本区块其余文档凡出现
+> 「Kernel Service / daemon / 按领域分仓」字样，除非明确指 serve 部署模式，一律按 §15 重读。
 
 ## 3. 工程规范
 

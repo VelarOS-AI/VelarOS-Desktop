@@ -12,7 +12,15 @@
 > （Durable Execution / Capability Registry / Policy Engine / Kernel API / Memory / Planner /
 > Observability 的内容定义），阶段排序以拓扑文档的工作流为准。
 >
-> **2026-07-25 微内核终裁（覆盖旧路线口径）**：Kernel 是独立共享服务，Ring 0 只包含 module
+> **2026-07-29 进程拓扑判决（最新，覆盖 07-25 的进程口径）**：Kernel 是**库优先、进程可选**——
+> `new Kernel()` 进程内装载是默认，共享靠 **`velaros serve` 部署模式**而非 daemon 形态。
+> 下文（含 07-25 横幅与各 Phase）凡出现「独立共享 Kernel Service / Local RPC 是默认绑定」，
+> 除非明确指 serve 部署模式，一律读作**进程内 Kernel 库**；Phase 内容定义与阶段目标本身**不变**。
+> 另三条同批判决：**Agent 平台是唯一主干**（无绕过主干的注入路）、**扩展机制收敛为单一 mod 轴**、
+> **仓库终局四个**（现存多仓是过渡态）；`@velaros-ai/core` 升格为 **Kernel 库本体**，领域语义逐出 core。
+> 裁决全文与被取代表述清单见 [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)。
+
+> **2026-07-25 微内核终裁（覆盖旧路线口径；其进程形态口径已被 §15 取代）**：Kernel 是独立共享服务，Ring 0 只包含 module
 > host/lifecycle、protocol/RPC、generic session/run identity、capability registry、permission
 > broker、event stream、namespaced state 与 opaque `ScopeRef` / `ResourceRef`。Agent、Model、
 > Workspace、Computer、System、Office、Browser、Memory 全是可注入模块；Desktop / Workbench

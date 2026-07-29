@@ -1,9 +1,20 @@
-# VelarOS「万物皆 Mod」架构总体重组 — 蓝图 v5
+# VelarOS「万物皆 Mod」架构总体重组 — 蓝图 v6
 
 > **文档血统**:本文 = 成交稿 v3(经两轮对抗评审、用户批准的定稿)忠实落仓 + 三轮 kernel 重生评审带来的 v4 修订。
 > v3 原文长期只存在于个人 plan 缓存(`cached-nibbling-feigenbaum.md`),从未落仓,违反本仓「团队知识一律写 docs/」的约定,并行开发实例看不到——本次落仓即为补齐。
 > **阅读约定**:v3 原有的 `【v2 …】`/`【v3 …】` 标注是两轮对抗评审的取证与裁判记录,原样保留;`【v4 修订】`/`【v4 新增】` 是本次基于三轮 kernel 重生评审的增补,**显式标注、不静默改写 v3 原意**。完整变更表见文末「附录 A:v3→v4 修订历史」。
 > **落仓关系**:本文落 `docs/mod-architecture-blueprint.md`,应挂进 `docs/readme.md` 第 2 区块「技术与架构」,与 [`kernel-evolution-plan.md`](./kernel-evolution-plan.md)(纵向分层)、[`kernel-contract.md`](./kernel-contract.md)(冻结契约清单)互相引用,三文互引不互相推翻。
+
+> **【v6 修订，2026-07-29 进程拓扑判决】**：上游判决 = [kernel-contract.md](./kernel-contract.md) §15。
+> 对本蓝图只有**三处改判**：① **mod 生命周期唯一 owner = Agent 平台主干的 Loader**（pack 管理从
+> Kernel 收归主干；**两级注册机语义不变**，只是第一级 owner 正名）；② **分节单文件 manifest**
+> `velaros.mod.json`（module / agent / ui 三节，各 owner 只读各节）；③ **五套扩展系统
+> （skills / 自定义 agent / 插件市场 / agent pack / 壳级扩展）收敛为单一 mod 轴**。
+> **其余全部沿用不重写**：两级注册机（3.4）、九轴、拦截 seam 与开放数据面（裁决 9）、
+> partial-activation 与 requiredAxes、engines 双轴、数据生命周期契约（3.7）、entitlement 轴（3.9）、
+> 语义治理（裁决 5）与信任级（裁决 8）**一字不改**。完整判决与「为什么」见 **[§八 v6 修订](#八v6-修订2026-07-29-进程拓扑判决)**。
+> 另：v5 及以下各处「Kernel 是独立共享**服务**」的进程形态表述，一律读作**进程内 Kernel 库**
+> （共享靠 `velaros serve` 部署模式，见 kernel-contract §15.3）。
 
 > **【v5 微内核终裁，覆盖 v3/v4 冲突口径】**：Kernel 是独立共享服务/微内核。Ring 0 仅包含
 > module host/lifecycle、protocol/RPC、generic session/run identity、capability registry、
@@ -467,6 +478,103 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 每完成 P1/P2/P3/M0 之一,单独提交并向用户汇报:改了什么、删了哪条旧路径、check 与 friction 结果、棘轮计数变化,以及**你对方案做了哪些偏离/改进及理由**(这部分对我最有价值)。M0 未过不要开始 M1(注册机)。
 边界:实现细节和局部设计你自己拍板往前推,不必事事请示;只有三类要先跟用户对齐——① 会改变架构方向或影响后续里程碑的大调整;② 真正需要产品所有者定的(命名口径最终词、记忆重构时序对齐窗口、方案第六节待裁决项);③ 门禁批准。除此之外保持能动性,别一遇分歧就停等,也别按你自己都觉得错的方向硬跑。
 ```
+
+---
+
+## 八、v6 修订(2026-07-29 进程拓扑判决)
+
+> **上游权威**:[kernel-contract.md](./kernel-contract.md) §15「进程拓扑判决」。本节只记该判决落到
+> **mod 龙骨**的部分,不重述上游五原则/五层。
+>
+> **性质**:三处定点改判 + 一次机制收敛,**不推翻任何 v3/v4/v5 的 mod 裁决**。凡本节未点名的,
+> 一律以原文为准。
+
+### 8.1 沿用不重写清单(先立不变量,防止「新判决」被扩大解释)
+
+以下全部**一字不改**,任何实施不得借 v6 之名改动它们:
+
+- **两级注册机(3.4)** 的两级结构、`discover → validate → resolve → activate → deactivate →
+  uninstall → migrate` 分发生命周期、拒载优先于静默降级(C26)。
+- **九轴**(tools / toolCategories / skills / subAgentTypes / executionModes / spaces /
+  turnContextSources / promptSegments / hooks)的轴集合与各轴语义。
+- **裁决 9 三件套**:声明贡献点 / 拦截 seam(约 15 钩子) / 开放数据面(custom entry·message +
+  renderer),含三者分工判据。
+- **partial-activation 与 `requiredAxes`**(v4 修订 2)、**engines 双轴**(`velaros` + `shell`)。
+- **3.7 mod 数据生命周期契约**(install/enable/disable/uninstall/upgrade 四态 + 孤儿
+  orphaned-but-preserved + ownerModId 归属索引 + 永不静默硬删 + 诊断面板四态)。
+- **3.9 entitlement 轴**(§13 商业模式判决不受进程拓扑判决影响)。
+- **裁决 5 语义治理**(`modId_` 下划线前缀 / 预算挂靠上下文治理 / 能力标签仲裁)与
+  **裁决 8 信任级**(bundled-official / marketplace-signed / local-dev)。
+
+### 8.2 改判一 —— mod 生命周期唯一 owner = Agent 主干 Loader
+
+- **裁决**:pack 的 **discover / validate / resolve / activate / deactivate / uninstall / migrate**
+  归 **Agent 平台主干的 Loader 一处**;**Kernel 保留** module ABI 的生命周期原语
+  (`register → activate → ready → suspend → dispose`)、isolation 轴与 health,**不再持有 pack 管理**。
+- **两级注册机语义不变**:仍是两级——第一级的 owner 从「Kernel Host 内的 mod-loader」**正名为
+  「Agent 主干 Loader」**,第二级(领域 owner module 解释自己的轴)与壳级轴不穿过内核,**一字不改**。
+- **为什么**:mod 生命周期是**一份状态**,两个 owner(Kernel 一份 pack 表 + 主干一份轴投影)必然
+  长出同步补丁;且 partial-activation 判定天然发生在主干——只有主干知道某轴接不接得住。
+- **对 v4 修订 1 动机的处置**:当初把 loader 下沉 kernel 的理由是「加载器困在 Desktop 壳里,
+  web 桥 / velaros serve / headless 就装不了任何 mod」。该动机**保留且仍成立**——在五层形态下由
+  **主干**满足(主干在 Kernel 之上、宿主之下,headless 与 serve 同样装它)。**动机不变,落点改判。**
+
+### 8.3 改判二 —— 分节单文件 manifest
+
+- **裁决**:一个 mod = **一个** `velaros.mod.json`,内分三节:
+
+  | 节 | 读者 | 内容 |
+  | --- | --- | --- |
+  | `module` | **Kernel** | id/version/apiVersion/provides/requires/permissions/**isolation**/engines.velaros/trust |
+  | `agent` | **Agent 主干** | 能力模块轴:tools / toolCategories / skills / subAgentTypes / executionModes / spaces / turnContextSources / promptSegments / hooks + budget + battery |
+  | `ui` | **产品壳** | 壳级轴:pages / settingsRenderers / surfaces / tours + engines.shell |
+
+- **各 owner 只读各节。** 「不透明信封」语义因此**变强**:不再是「kernel 透传 payload」,而是
+  **kernel 根本不读那一节**。
+- **与 3.2 的关系**:3.2 字段表的**内容不变**,只是分节归位;`manifestSchemaVersion`、
+  `requiredAxes`、`entitlements`、`locale` 等跨节元数据留在顶层。
+- **为什么分节**:防「加载器重新长成上帝对象」(v5 已点名的风险)的唯一机械防线是**读取权按节切**
+  ——只要某一方能读全表,它迟早开始解释别人的字段。
+- **为什么是单文件而不是三文件**:三文件会让「这个 mod 的完整声明是什么」失去单一答案,且
+  版本/签名/回滚要覆盖三份产物。**签名与版本覆盖单文件,读取权按节切**——两个目标不冲突。
+
+### 8.4 改判三 —— 五套扩展系统收敛为单一 mod 轴
+
+| 扩展系统 | 现状 | 轴归属 | 收敛时机 |
+| --- | --- | --- | --- |
+| **skills** | `storage/skills/*.md` 文件式独立系统,自有 descriptor / 按需注入 / 市场页 | `agent` 节 `skills` 轴 | 随 **M2c**「skills/connectors/插件闭集」批(该批原本就要把三 registry 归一) |
+| **自定义 agent** | 文件式 subagent 定义 + dispatch,独立定义面 | `agent` 节 `subAgentTypes` 轴 | 随 **M2c** 同批(与 skills 同一 registry 归一工位) |
+| **插件市场 / AppResourcePlugin** | 固定 id 闭集 + latest-only、无签名、无回滚的安装器 | **唯一安装器**(版本化寻址 + 签名 + 回滚)+ 唯一注册表 | 安装器基建随**第一个非 bundled 消费者**落地(v4 修订 3 的时点判决不变);id 闭集开放化随 **M2c** |
+| **agent pack** | `velaros.agent.mod.json` + Kernel ModStore 持久状态,自成一套 pack 面 | 折叠进分节单文件 `velaros.mod.json` 的 `agent` 节 | 随 **§8.3 落地批**——manifest 一分节,该系统即消失 |
+| **壳级扩展** (pages/settingsRenderers/surfaces/tours) | bundled-only,硬编码引用 → 注册表收集 | `ui` 节,产品壳注册表解释 | 沿用**裁决 6**:v1 bundled-only;外部 UI 扩展机制随 **M5** |
+
+- **为什么收敛**:五套并行系统 = 五份发现/校验/信任级/生命周期/孤儿语义,每加一个能力域成本 ×5,
+  且五份安全门里**最弱的那份**决定实际安全水位。
+- **收敛铁律(沿用 3.5)**:收敛的是**机制**(格式 / 安装器 / 注册表 / 生命周期),**不是用户心智**
+  ——技能页、市场页、设置分类按领域分视图**照旧**,普通用户不该被强加「mod」心智。
+
+### 8.5 关联裁决 —— core 升格为真内核(2026-07-29 用户裁决)
+
+上游 [kernel-contract.md](./kernel-contract.md) §15.4 裁决:`@velaros-ai/core` 就是 Kernel 库本体
+(core + kernel-sdk 契约面 + host 内部机器合并为**一个内核基础层一个身份**),且**领域语义逐出 core**
+(chat-stream 等迁 Agent 主干)。
+
+**对本蓝图的影响 = 零轴变更**:九轴、manifest 形状、注册机分级、seams 与数据生命周期契约**均不受影响**。
+唯一需要顺带对齐的是**裁决 3「领域协议各自冻结」名单里那些今天物理住在 core 的件**
+(ForgivingSchema、工具结果单信封等):它们的**冻结归属不变**(仍归各 owner module),但**物理落点**
+按 §15.4 的去留判据裁定——**认识领域词汇的出 core**,逐文件裁定是 P2 库化批的工位,不在本蓝图裁。
+**为什么写这一条**:防止实施者把"core 升格"误读为"ForgivingSchema 进内核冻结区"——它是**模型输入
+边界**的宽容原语,归属由判据决定,不由所在包决定。
+
+### 8.6 被 v6 取代的表述
+
+| 被取代表述 | 出处 | 现判决 |
+| --- | --- | --- |
+| 「注册机本体 + ModManifest schema + 内核级贡献轴归 kernel」 | 附录 A v4 修订 1、3.4 | pack 管理归 **Agent 主干 Loader**;Kernel 只留 module ABI 生命周期原语(§8.2) |
+| 「壳级轴对 kernel 是**不透明信封**,校验 + 按轴路由但不解释 payload」 | v4 修订 1、3.1 v5 修订 | 更强:壳级轴在 `ui` 节,**kernel 不读该节**(§8.3) |
+| 「`velaros.agent.mod.json` 是 pack 的 manifest 文件」 | Desktop 接线现状([desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) §5) | 折叠进 `velaros.mod.json` 的 `agent` 节(§8.3/8.4) |
+| 「skills / 自定义 agent / 插件市场 / pack 各自是独立扩展系统」 | 各自文档与现状实现 | **单一 mod 轴**:一格式、一安装器、一注册表(§8.4) |
+| 「Kernel 是独立共享**服务**」(v5 终裁横幅及全文各处) | 本文 v5 横幅、3.1 L0、裁决 2 | 形态 = **进程内 Kernel 库**;共享 = `velaros serve` 部署模式(kernel-contract §15.1/§15.3) |
 
 ---
 

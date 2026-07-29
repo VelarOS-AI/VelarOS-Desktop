@@ -3,6 +3,18 @@
 > 上游权威：[mod-architecture-blueprint.md](./mod-architecture-blueprint.md)（裁决 9 / §3.4 两级注册机 / §3.5 设置页即注册表 / §3.7 数据生命周期）；
 > 领域主干落地形态见 VelarOS-Agent 仓 `docs/agent-mod-trunk.md`。本文只记 **Desktop 这一侧怎么接**。
 
+> **⚠️ 2026-07-29 进程拓扑判决：本文记的是当前接线现状，其中四处已被判取代，不得当作目标形态援引**
+> （判决与「为什么」见 [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)，
+> mod 侧影响见 [mod-architecture-blueprint.md §八](./mod-architecture-blueprint.md#八v6-修订2026-07-29-进程拓扑判决)）：
+>
+> 1. **§1 装配链的 `hostBridgeServer` / HostBridge**：能力 mod 改**进程内装载**，HostBridge 自进程**退役**。
+> 2. **§4 降级语义的 `hasCapability('velaros.agent')` 分叉**：**双执行路合一，Solo 即唯一**，该保险删除。
+> 3. **§5 的 `velaros.agent.mod.json` + Kernel ModStore**：折叠进**分节单文件 `velaros.mod.json`** 的
+>    `agent` 节；**pack 管理 owner 从 Kernel 收归 Agent 主干 Loader**（两级注册机语义不变）。
+> 4. **§5「需要代码的能力走 Kernel sidecar + HostBridge」**：随 1/3 一并取代。
+>
+> 未点名部分（宿主自述九轴、未接线轴诊断、builtin 投影同一性探针、设置页四态）**继续有效**。
+
 ## 一、装配链（改了哪几处）
 
 ```

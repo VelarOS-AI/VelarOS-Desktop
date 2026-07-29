@@ -11,13 +11,24 @@
 > `mod-architecture-blueprint.md` 管**贡献点模型**（声明式 manifest 与 mod-loader）。
 > 四者冲突时，边界判决以本文为准，路线节奏以演进计划为准。
 
-> **2026-07-25 微内核终裁（覆盖旧口径）**：此前“Kernel 是纯库而不是服务”“Agent loop /
+> **2026-07-29 进程拓扑判决（最新，覆盖 07-25 终裁的进程口径）**：Kernel 的正式形态是
+> **库优先、进程可选**——`new Kernel()` 进程内装载是默认，`velaros serve` 是同一栈的部署模式，
+> 不是另一个内核。「Kernel = 独立共享服务 / daemon」作为**架构形态**的表述**自本判决起被取代**；
+> 07-25 终裁的其余内容（Ring 0 最小集、Agent 与上下文治理出核、能力全模块化、宿主只是装配者）
+> **原样成立**。全部裁决、五原则、五层与被取代表述清单见 **[§15 进程拓扑判决](#15-进程拓扑判决2026-07-29)**。
+> 这是最早三轮 kernel 评审「kernel = 纯库，不是 Local RPC 服务」判决的**回归与现代化**：只翻
+> 进程拓扑，不翻契约成果——module ABI / 九轴 / seams 全部保留。§13 商业模式判决不受影响。
+
+> **2026-07-25 微内核终裁（覆盖更旧口径；其进程形态一条已被 §15 取代）**：此前“Agent loop /
 > ToolRegistry / SessionStore 属于 Ring 0”“`agent-runtime` 改名就是 Kernel”以及执行协议包含
-> `bindWorkspace` 的表述，自本裁决起全部失效。Kernel 的正式产品形态是**独立共享 Kernel Service**，
-> 以 transport-neutral protocol + Local RPC + SDK 对外；Ring 0 只保留 module host/lifecycle、
+> `bindWorkspace` 的表述，自本裁决起全部失效。Ring 0 只保留 module host/lifecycle、
 > protocol/RPC、通用 session/run identity、capability registry、permission broker、event stream、
 > namespaced state 与不透明 `ScopeRef` / `ResourceRef`。Agent、Model、Workspace、Computer、System、
 > Office、Browser、Memory 全是可注入模块；Desktop、Workbench 与其他应用只是产品装配者。
+> ~~Kernel 的正式产品形态是独立共享 Kernel Service，以 transport-neutral protocol + Local RPC + SDK
+> 对外~~ —— **此句被 2026-07-29 §15 取代**：形态是库，transport-neutral protocol / RPC / SDK 降级为
+> `velaros serve` 部署模式的配件（保留不删）。本文下文一切 “Kernel Service” 字样，除非明确指
+> serve 模式，一律读作**进程内 Kernel 库**。
 >
 > 当前代码处于分阶段兼容迁移：新 protocol/SDK/Host 与首批注入端口先落地，旧包和旧直连随后按
 > 能力域逐项退出。本文描述的是目标边界；除非对应 import 棘轮、独立构建、运行测试和产品装配验证
@@ -27,20 +38,26 @@
 
 ## 1. 核心判决记录
 
-下列判决以 2026-07-25 微内核终裁为最高优先级。历史实证继续有效，但由历史实证推出的旧 Ring
-归属若与终裁冲突，以终裁为准。
+下列判决以 **2026-07-29 进程拓扑判决（§15）** 为最高优先级，其次是 2026-07-25 微内核终裁。
+历史实证继续有效，但由历史实证推出的旧 Ring 归属若与终裁冲突，以终裁为准；终裁的**进程形态**
+口径若与 §15 冲突，以 §15 为准。
 
-### 判决一：Kernel = 独立共享服务 + transport-neutral microkernel
+### 判决一：Kernel = 库优先的 transport-neutral microkernel（进程可选）
 
-- **裁决**：Kernel 是可独立启动、被多个官方产品共享的服务。核心实现保持 transport-neutral，
-  Local RPC 是 Desktop / Workbench 的默认绑定，SDK 允许测试与受控嵌入；这两种入口必须使用同一
-  模块 Host、权限门、事件流和状态语义，不能形成两颗内核。
-- **单写者**：Kernel Service 是所属数据根和运行账本的单写者。产品壳不得各自维护一份 Kernel
-  状态，再用同步补丁拼一致性。
-- **多产品**：web、CLI 或无界面消费者不要求 Electron，但它们连接的是同一份 protocol/SDK，
-  不是把 Agent、Workspace 或 Memory 重新编进“另一个 Kernel”。
+> **2026-07-29 修订**：本判决原标题「Kernel = 独立共享服务」及「Kernel 是可独立启动、被多个
+> 官方产品共享的**服务**」的形态表述**已被 §15 原则一取代**。共享不再靠 daemon，靠 `velaros serve`
+> **部署模式**。以下条目按新形态重述，单写者与多产品语义不变。
+
+- **裁决**：Kernel 是**库**——默认 `new Kernel()` 进程内装载，与宿主同生命周期；跨进程共享是
+  `velaros serve` 这一**部署模式**的产物，不是 Kernel 的架构形态。库入口与 serve 前脸必须使用
+  同一模块 Host、权限门、事件流和状态语义，**不能形成两颗内核**。
+- **单写者**：持有数据根的那**一个** Kernel 实例是所属数据根和运行账本的单写者（进程内装载时
+  即宿主进程自身）。产品壳不得各自维护一份 Kernel 状态，再用同步补丁拼一致性。
+- **多产品**：web、CLI 或无界面消费者不要求 Electron。**完整宿主**（Desktop / Workbench /
+  velaros serve）各自进程内装同一栈；**瘦客户端**（Extension / Web / 移动）经远程协议连一个完整
+  宿主——这是唯一必然跨进程点。二者都不是"把 Agent、Workspace 或 Memory 重新编进另一个 Kernel"。
 - **推论**：`requestSingleInstanceLock`、数据根 lockfile、endpoint discovery 和 schema version
-  gate 属于 Kernel Host/Service 部署层；它们不是 Desktop 产品协议。
+  gate 属于**部署层**（进程内装载时归宿主，serve 模式时归 serve 前脸）；它们不是 Desktop 产品协议。
 
 ### 判决二：Agent 与上下文治理整体出 Ring 0
 
@@ -91,6 +108,11 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
 
 ## 2. 四环分层
 
+> **2026-07-29 指称更新（裁决语义不变）**：四环仍是四环，**分的是职责不是进程**。Ring 0 读作
+> **Kernel 库**（不是 daemon）；Ring 1/2 能力模块默认**进程内装载**（isolation 轴另有声明时才
+> worker/remote）；Ring 3 收窄为 §15.2 的**宿主层**，只有「完整宿主」与「瘦客户端」两种角色。
+> 环的成员归属、入核判据与冻结区一条未改。
+
 **入核判据两条**（任何一项若违反，就出核）：
 
 1. **pi 判据**："if I don't need it, it won't be built"——某能力若存在**至少一个合法产品**不需要它，
@@ -98,13 +120,14 @@ friction 门、实测校准常数、孤儿自愈等故障抗体是几十小时�
 2. **churn 判据**：反复被重写的层不配进核。web 桥掉头杀掉的层（协议镜像 / ModelHost）永久出核，
    只保留所有能力模块共同需要的宿主机制与不透明契约。
 
-### Ring 0 —— Kernel Service 微内核（冻结区，改核是例外事件）
+### Ring 0 —— Kernel 库微内核（冻结区，改核是例外事件）
 
 Ring 0 的最小完整集只有：
 
 1. **module host / lifecycle**：descriptor 校验、确定性依赖解析，以及
    `register → activate → ready → suspend → dispose`；激活失败必须回滚。
-2. **protocol / RPC / SDK**：协议版本、握手、调用信封、错误与 transport binding。
+2. **protocol / 调用信封**：协议版本、握手、调用信封与错误形状。**RPC / transport binding 不是
+   Ring 0 的形态要求**——它只在 `velaros serve` 部署模式下被绑上去（§15.3），进程内装载时是直调。
 3. **generic session / run identity**：只标识生命周期与归属，不解释聊天、工作区或 Agent 回合。
 4. **capability registry**：`provides` / `requires` / 版本与健康状态；不内建具体 capability。
 5. **permission broker**：所有能力调用的集中授权检查，默认 deny，产品策略只能收紧或提供明确
@@ -112,6 +135,9 @@ Ring 0 的最小完整集只有：
 6. **event stream**：模块生命周期、能力调用、权限与运行状态的通用事件。
 7. **namespaced state**：模块隔离的状态命名空间与 storage projection 接口，不认识业务表。
 8. **opaque refs**：`ScopeRef` / `ResourceRef` 只携带 identity 与 owner；解释权属于提供它的模块。
+9. **isolation 轴 + health**（2026-07-29 明列，与 `mod-architecture-blueprint` 裁决 2#10 对齐）：
+   module descriptor 的 `isolation: in-process | worker | remote` 是**部署决策的唯一表达位**——
+   §15 原则一「进程可选」就落在这一格；默认 `in-process`，装配者选，Kernel 不预设。
 
 **明确不进 Ring 0**：Agent loop、tool registry/executor、Model、Workspace、Computer、System、
 Office、Browser、Memory、Knowledge、SessionStore 实现、上下文治理、提示词、MCP、hooks 产品命令、
@@ -247,11 +273,17 @@ manifest 声明（名字 / 分类 / 空间可见性 / 常驻性），空间由 d
 Ring 1 与 Ring 2 的区别是发布和部署生命周期，不是“能不能注入”：二者都必须是 Kernel SDK
 消费者，都不得被 Kernel 反向 import。
 
-### Ring 3 —— 产品装配者（shell）
+### Ring 3 —— 宿主层（产品装配者）
 
-Desktop Electron、Workbench、web 桥浏览器插件与其他应用只负责选模块、给配置、提供权限交互 UI，
-再通过 SDK/Local RPC 连接 Kernel Service。产品可以选择不同的 Agent/Workspace/Browser 组合，
-但不能自行复制 module host、权限门或共享状态成为第二真相。
+**2026-07-29 收窄为两种角色，没有第三种**（详见 §15.2）：
+
+- **完整宿主**（Desktop / Workbench / `velaros serve`）：进程内组装**同一栈**（契约 → Kernel 库 →
+  Agent 主干 → 能力 mod 列），并**声明自己支持哪些轴**；负责选模块、给配置、提供权限交互 UI。
+- **瘦客户端**（Extension / Web / 移动）：不装栈，经远程协议连一个完整宿主。这是架构里**唯一
+  必然的跨进程点**。
+
+产品可以选择不同的 Agent/Workspace/Browser 组合，但不能自行复制 module host、权限门或共享状态
+成为第二真相，也不得开第二条绕过 Agent 主干的能力注入路（§15 原则二）。
 
 ---
 
@@ -259,7 +291,8 @@ Desktop Electron、Workbench、web 桥浏览器插件与其他应用只负责选
 
 Kernel API 不再把 Agent 的“执行层 / 会话层”提升为内核分层。它只暴露两组正交、产品无关的契约：
 
-- **模块 ABI**：module descriptor、依赖解析、生命周期、service registration、health 与 dispose。
+- **模块 ABI**：module descriptor、依赖解析、生命周期、service registration、**isolation
+  （`in-process` / `worker` / `remote`，默认进程内）**、health 与 dispose。
 - **能力调用**：`callCapability`、permission decision、event subscription、namespaced state，以及
   `ScopeRef` / `ResourceRef` 的不透明传递。
 
@@ -495,6 +528,11 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 
 以下结构被本轮判决处决（绞杀者路线：新面先立、旧面后拆、每步过门）：
 
+> **2026-07-29 追加处决（详见 §15）**：`HostBridge` 自进程接线、`importSibling` / sibling 源码
+> 链接、`hasCapability` 双执行路分叉保险、五套并行扩展系统（skills / 自定义 agent / 插件市场 /
+> agent pack / 壳级扩展各自的安装与注册面）、`core` 里的领域语义（chat-stream 等）与恒等转发
+> 无聊函数。它们的取代物与「为什么」写在 §15，此处只登记处决事实。
+
 - **renderer 会话权威全套**：`ChatSendRequest` 全量 `messages[]` 契约、hooks `send_task` 回旋镖、
   `useChatStreamingListen` 的 pending 积压回放补丁链（在错误权威模型上打的补丁，权威搬家后整链拆除）。
   SessionStore 成唯一权威，所有前端降级为事件订阅 + 意图提交客户端。
@@ -522,15 +560,17 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    不相干含义）与一包多义（一个包装多个域）。已按此定案：`@velaros-ai/memory` 只装记忆树（knowledge
    劈出为独立包）；`ContextMemory*` 器官**直接改名**（如 `ContextWorkingSet*`），不靠文档注释
    澄清——名字本身就不该需要解释。
-2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成产品。Kernel Service 只装 module host
+2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成产品。Kernel 库只装 module host
    与共同机制，不提供 Agent/Workspace 的“默认全家桶”；Desktop / Workbench 的 composition root
-   选择模块。依赖方向由 arch-guard 锁死：产品 → 能力模块 → Kernel SDK/Protocol，Kernel 不反向
-   import 具体模块。
+   选择模块。依赖方向由 arch-guard 锁死：宿主 → 能力 mod → Agent 主干 → Kernel 库 → 契约层，
+   Kernel 不反向 import 具体模块。**（2026-07-29 指称更新：依赖方向语义不变，只是补上 §15.2 的
+   Agent 主干这一层——能力注入只有主干一条路，见 §15 原则二。）**
 3. **门面收口**：对外只保留**少数重要分区**（终局即 Kernel SDK/Protocol、Agent capability、
    Workspace capability、Memory、Browser、UI 等独立门面），内部原子是实现细节——不进公开
    文档、不背 semver 承诺、外部消费者禁止直依（arch-guard + publishConfig 双锁）。semver 纪律
    只压在门面上，原子在门面之内自由演化。内部复杂度不对外暴露，是"原子化不变成版本地狱"的
-   前提条件。
+   前提条件。**（2026-07-29 澄清：门面是**包**边界，不是**仓**边界——领域用包表达、住同一
+   workspace，仓库只表达发布节奏，见 §15 原则五。）**
 4. **类型朴素**（TypeScript 保留裁决，2026-07-23）：TS 是本仓在无单测层下的唯一静态防线与契约
    执法媒介（端口非空/协议快照/多实例并行咬合全靠它），**不去除**；代价控制靠纪律：禁类型体操，
    推断能兜住的不写注解，写不出朴素类型说明设计有问题——改设计，不加类型技巧。
@@ -602,6 +642,11 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 
 ## 14. 迁移总纲（详见 `ecosystem-repo-topology.md`）
 
+> **2026-07-29 指称更新**：本节的 WS1–WS4 能力边界与绞杀者纪律**一条未改**；变的只是终点仓形——
+> 拓扑终局从"按领域多仓"改判为**四仓**（Platform / apps / cloud / website，§15.5），现存多仓
+> 是**过渡态**。WS1 里的 `kernel-service` 作为**架构目标**已被 §15 取代，降级为 `velaros serve`
+> 部署模式的配件（保留不删）。
+
 **拆封后终局（2026-07-24 用户裁决）**：全部拆封完成后进入**各包区域自治**——每包独立并行地
 重构/优化/整理（自治 backlog 归包，workstreams.json owner 认领制）；**Desktop 终态 = 冻结蓝本（2026-07-24 修正）**：
 不删除、停止维护，冻结为**参考蓝本**——后续新产品各自以它为组装范本，用组件库
@@ -642,3 +687,170 @@ Kernel SDK/Protocol 与模块 capability protocol：
 跑机械拦截（把 codex WIP 暂存坑变成机械红）；②每簇一个 `workbenchProductBoundary` 式 import 方向棘轮
 （数值基线只降不升）；③跨簇消费只走 dist 产物 + 协议包版本，禁 src 深路径 import。
 **合流铁律**：任何簇进 main 主线合并点必过一次全量 friction——两实例各自绿不等于合起来绿。
+
+---
+
+## 15. 进程拓扑判决（2026-07-29）
+
+> **效力**：本节是**进程拓扑与扩展轴的最新裁决**，覆盖 2026-07-25 微内核终裁中"Kernel 的正式产品
+> 形态是独立共享 Kernel Service（daemon）"这一条**进程口径**。终裁其余内容——Ring 0 最小集、Agent 与
+> 上下文治理出核、能力全模块化、Desktop/Workbench 只是装配者——**原样成立**。
+>
+> **历史定位**：这是最早三轮 kernel 评审「**kernel = 纯库，不是 Local RPC 服务**」判决的**回归与
+> 现代化**。翻的只有进程拓扑一根轴；契约成果**全部保留**——codex 重建的 module ABI、九轴注册机、
+> seams 是资产不是债务，本判决继承它们，不重来。
+>
+> **不受影响**：§13 商业模式判决（kernel 内零商业逻辑 / entitlement 只是声明轴 / 校验在 Cloud）
+> 原样成立；§10 守护清单（行为资产、实测校准常数、故障抗体、验收仪器）原样成立。
+>
+> **边界**：本节只写**裁决与边界**，不写实施细节（那是 P1–P6 的事）。
+
+### 15.1 五原则
+
+#### 原则一 —— 库优先，进程可选
+
+- **裁决**：**进程边界是部署决策，不是架构决策。** Kernel 的形态是**库**：默认 `new Kernel()`
+  与宿主同进程同生命周期；跨进程只是把同一栈换个装法，不产生第二种内核。
+- **唯一必然跨进程点** = **瘦客户端 → 宿主的远程协议**。除此之外的任何进程拆分都必须是装配者的
+  部署选择，架构不得强制。
+- **承载位** = module ABI 的 **isolation 轴**（`in-process` / `worker` / `remote`，见 §2 Ring 0 第 9 项）：
+  换 isolation 值就换部署形态，descriptor 之外零改动。
+- **为什么**：进程边界一旦写进架构，序列化、握手、心跳、版本错位、启动竞态就从"某些部署的成本"
+  变成**所有消费者的强制税**；而真正需要跨进程的只有瘦客户端一种场景，不值得全栈买单。
+
+#### 原则二 —— Agent 平台唯一主干
+
+- **裁决**：所有产品都是「**组装 Agent 平台的宿主**」。能力进入产品只有主干一条路——主干的注册机
+  与 seams。**不存在绕过主干的能力注入路。**
+- **推论**：宿主不得自建第二条工具注册面、第二个上下文装配器、第二套会话权威来绕开主干；
+  §2「四通道一执行路」在新形态下读作**四通道一主干**。
+- **为什么**：双注入路 = 双脑，而双脑判定的代价已被真机实锤过（browser 空间「声明 space vs 运行态
+  推断」合取导致工具全隐身死锁）；只要注入面有第二条，行为就会分叉且无法机械拦截。
+
+#### 原则三 —— 每份状态单一 owner
+
+- **mod 生命周期**：唯一 owner = **Agent 平台主干的 Loader 一处**。pack 的发现 / 校验 / 装载 /
+  启停 **从 Kernel 收归主干**；Kernel 仍持有 module ABI 与生命周期原语（register→…→dispose），
+  但**不再持有 pack 管理**。
+- **会话权威**：主进程存储是唯一权威；**renderer 恒为投影**，永不升格为第二真相（§11 处决清单
+  「renderer 会话权威全套」由此得到最终形态确认）。
+- **为什么**：同一份状态两个 owner 必然长出同步补丁链，而补丁只会掩盖权威模型本身的错误——
+  renderer pending 积压回放补丁就是先例（真机实锤：从没被看的会话答案永不落盘）。
+
+#### 原则四 —— 一种扩展机制
+
+- **裁决**：**skills / 自定义 agent / 插件市场 / pack 全部收敛为 mod 轴。**
+- **一个包格式**：**分节单文件 `velaros.mod.json`**——`module` 节由 **Kernel** 读、`agent` 节由
+  **Agent 主干**读、`ui` 节由**产品壳**读；**各 owner 只读各节**，不解释别人的节（这既是
+  §12.1「一包一义」在 manifest 上的表达，也是防 giant manifest 复辟的机械形状）。
+- **一个安装器**（版本化寻址 + 签名 + 回滚）、**一个注册表**。
+- **用户 UI 仍按领域分视图**：技能页 / 市场页 / 设置分类照旧——**收敛的是机制，不是用户心智**
+  （与 `mod-architecture-blueprint` §3.5「不给普通用户强加 mod 心智」同一裁决）。
+- **为什么**：五套并行扩展系统 = 五份发现/校验/信任级/生命周期/孤儿语义，每加一个能力域成本 ×5，
+  且五份安全门里最弱的那份决定实际安全水位。
+
+#### 原则五 —— 仓界 = 发布节奏，不是领域
+
+- **裁决**：**领域用包表达**，包住在同一个 workspace；**仓库切分只表达发布节奏**。
+- **npm 发布只在里程碑发生**，服务对象是**外部 mod 开发者的 SDK**，不是内部消费——内部跨包走
+  workspace 直连，不走版本编舞。
+- **为什么**：按领域分仓把"一次判决改三个包"变成"跨三个仓的版本编舞 + 三次发布 + 三次对齐"；
+  领域边界靠 arch-guard 锁依赖方向就能机械执法，不需要物理仓来执法。
+
+### 15.2 五层
+
+```
+① 契约层        纯类型，零运行时
+② Kernel 库     new Kernel()：module host + capability registry + 权限 broker
+                + 事件流 + namespaced state + 数据根单写锁        —— 是库，不是进程
+③ Agent 平台主干 loop + 九轴注册机 + seams + 会话权威 + 上下文治理
+                + agent-protocol 数据面                          —— 唯一主干
+④ 能力 mod 列    workspace / browser / model / memory / office / computer
+                                                                 —— 默认进程内装载
+⑤ 宿主层        完整宿主：Desktop / Workbench / velaros serve（同栈组装 + 声明支持轴）
+                瘦客户端：Extension / Web / 移动（远程协议连宿主）
+                                                                 —— 只有这两种角色
+```
+
+**层间铁律**：
+
+- **依赖方向单向**：⑤ → ④ → ③ → ② → ①，反向 import 由 arch-guard 锁死。
+- **能力 mod 进程内装载**是默认；要隔离就在 descriptor 的 isolation 轴声明，不改架构。
+- **`bundled` = 编译期依赖**（不是运行时下载物）：随包能力就是普通依赖，走构建图，不走安装器。
+- **`HostBridge` 自进程退役**：进程内装载后，宿主与能力之间不需要桥——桥是跨进程的产物，
+  跨进程一退，桥就是纯开销。**为什么**：留着它就等于留着第二条注入路（违反原则二）。
+- **`importSibling` 退役**：sibling 源码链接是多仓过渡态的拐杖，四仓终局下同 workspace 直连。
+  **为什么**：sibling 链接让"哪份源码在跑"取决于本机目录布局，是不可复现的装配。
+- **完整宿主必须声明支持轴**（沿用 `mod-architecture-blueprint` §3.4 的 partial-activation 与
+  `requiredAxes` 语义，一字不改）：轴无落点 → 该轴缺席、mod 以 partial 态激活；命中 `requiredAxes`
+  → 拒载并给可读诊断。
+
+### 15.3 共享 = `velaros serve` 部署模式
+
+- **裁决**：多产品共享同一份运行时**不再靠 daemon 形态**，靠 **`velaros serve` 部署模式**：
+  **同一栈无头组装 + RPC 前脸**。serve 是完整宿主的一种，不是另一层架构。
+- **daemon 遗产降级保留（不删）**：kernel daemon 的 **RPC / launcher / updater** 降级为 **serve 模式的
+  配件**——它们是有效实现，只是不再是**架构形态**。**为什么**：这些是已验证的部署工程资产，
+  删掉等于把 serve 模式的成本重付一遍（§10「结构可炸，行为资产不许丢」同款判据）。
+- **`kernel-client` 收窄服务面**：只服务**瘦客户端**与 **serve 模式**；完整宿主进程内装载**不经
+  client**。**为什么**：让完整宿主走 client 就等于给自己强加远程语义的税（原则一）。
+- **双执行路径合一**：**Solo 即唯一执行路径**，`hasCapability` 分叉保险**删除**。
+  **为什么**：两条执行路 = 两套行为基线，而"保险"分支恰恰是最少被真机走到、最容易腐坏的一条；
+  单路不变量电池（§4）在合一后才是恒真式。
+
+### 15.4 core 升格为真内核（2026-07-29 用户裁决）
+
+- **裁决一 —— 一个身份**：`@velaros-ai/core` **不再是"共享工具 package"，它就是 Kernel 库本体**。
+  P2 库化时，**kernel-sdk 的契约面** + **daemon host 的内部机器**（module host / capability registry /
+  权限 broker / 事件流 / 状态命名空间）+ **core**（共享契约 / 错误 / 运行时工具）合并为**一个内核
+  基础层、一个身份**——**不是** "core + kernel-sdk + kernel internals" 三件并存。
+  **为什么**：三件并存就有三个"内核在哪"的答案，消费者按习惯各挑一件进，依赖方向立刻失去唯一
+  解释，arch-guard 也就无从执法。
+- **裁决二 —— 共享件归位**：散落各包的**真正跨域共享内容**（契约原语、错误类型、运行时工具）
+  **迁入内核基础层**。
+  **为什么**：跨域共享件散在各能力包里，等于每个包都成了别人的隐性依赖根；只有单一基础层才有
+  单一 semver 面与单一 breaking 面。
+- **裁决三 —— 反向纪律：领域语义逐出 core**：`chat-stream` 这类**聊天 / Agent 域**内容不属于内核
+  基础层，**迁去 Agent 平台主干**。
+  **为什么**：与既有语义词汇墙同一法理——内核一旦认识"聊天流""压缩""工具结果"，§2 的入核判据
+  （pi 判据：存在至少一个合法产品不需要它）当场失效，Ring 0 冻结区就名存实亡。
+- **裁决四 —— 代码卫生验收线**：**恒等转发类无聊函数一律清理，调用点内联**（点名先例：
+  `createChatStreamScopeKey(id) => id` 这类三连转发）。
+  **为什么**：§12.5 已定"无域语义的一行转发函数禁止——有含义才配有名字"；合并进内核基础层是
+  一次性清算窗口，此时不清算等于把噪音**焊进内核身份**，日后再动就是改核。
+- **形态归属**：内核基础层 = §15.2 的**第 ② 层（Kernel 库）**。**第 ① 层契约层（纯类型零运行时）
+  仍独立不合并**——契约是**类型**（瘦客户端与外部 mod 开发者的消费面），基础层是**实现**；
+  合并二者会把运行时拖进纯类型消费者。
+- **去留判据（逐文件裁定是 P2 的事，本文只给判据）**：**认识领域词汇的出核**——一件东西若其
+  类型或行为里出现"聊天/回合/工具结果/压缩/工作区/记忆"这类**域名词**，它就不属于内核基础层；
+  只认识"模块/能力/权限/事件/状态/引用/错误"的才留。
+  **为什么**：这是 §2 两条入核判据（pi 判据 + churn 判据）在文件粒度上的同一把尺，不是新标准。
+
+### 15.5 仓库终局四个
+
+| 仓 | 内容 | 节奏 |
+| --- | --- | --- |
+| **VelarOS-Platform** | 契约 + kernel + agent 主干 + 能力 mod + UI | **单版本火车**（一起发） |
+| **velaros-apps** | Desktop / Workbench / Extension | 各自产品节奏（**合并时机后裁**） |
+| **velaros-cloud** | 云服务与 entitlement 核验（§13） | 服务端节奏 |
+| **website** | 官网与对外材料 | 内容节奏 |
+
+- **现存多仓（Kernel / Capabilities / Model / Memory / UI / Agent / Core / Arch-Guard …）是过渡态**，
+  **P1 起并入 Platform**；切换后旧仓按既有惯例归档进 `_retired-repo-bundles`。
+- 拓扑细则、迁移中间态与归档惯例见 **[ecosystem-repo-topology.md](./ecosystem-repo-topology.md)**。
+
+### 15.6 被本节取代的表述（活引用须带标注）
+
+| 被取代表述 | 出处 | 取代日期 | 现判决 |
+| --- | --- | --- | --- |
+| 「Kernel 的正式产品形态是**独立共享 Kernel Service**」 | 本文顶部 07-25 终裁横幅、§1 判决一 | 2026-07-29 | 形态 = **库**；共享 = `velaros serve` 部署模式（§15.1 原则一 / §15.3） |
+| 「Ring 0 含 **protocol / RPC / SDK**（transport binding 是内核要求）」 | §2 Ring 0 第 2 项 | 2026-07-29 | Ring 0 只要 protocol/调用信封；**RPC 绑定属 serve 部署模式** |
+| 「Ring 3 = 通过 **SDK/Local RPC 连接 Kernel Service** 的 shell」 | §2 Ring 3 | 2026-07-29 | Ring 3 = **宿主层两角色**：完整宿主进程内装栈 / 瘦客户端连宿主（§15.2） |
+| 「**WS1 交付 kernel-service**（架构目标）」 | §14 WS1 | 2026-07-29 | `kernel-service` 降级为 **serve 模式配件**，保留不删（§15.3） |
+| 「Kernel Host 的 **mod-loader 拥有 pack 管理**」 | `mod-architecture-blueprint` v4 修订 1 / §3.4 | 2026-07-29 | pack 管理**收归 Agent 主干 Loader**；两级注册机语义不变（blueprint v6 修订） |
+| 「skills / 自定义 agent / 插件市场 / pack 是**并行的扩展系统**」 | 分散于 skills、插件市场、pack 各自文档 | 2026-07-29 | **全部收敛为 mod 轴**，一格式一安装器一注册表（§15.1 原则四） |
+| 「仓库**按领域分**（Kernel / Capabilities / Model / Memory / UI …各一仓）」 | `ecosystem-repo-topology` 全文 | 2026-07-29 | **四仓终局**，现存多仓是过渡态（§15.5） |
+| 「`HostBridge` / `importSibling` 是常设接线」 | `desktop-agent-mod-wiring` §5、各仓 sibling 链接 | 2026-07-29 | **均退役**（§15.2 层间铁律） |
+| 「`hasCapability('velaros.agent')` 决定走 kernel 还是 Solo」 | `desktop-agent-mod-wiring` §4 | 2026-07-29 | **双路合一**，Solo 即唯一，保险删除（§15.3） |
+| 「`@velaros-ai/core` 是**共享工具 package** / Core 与 Kernel 是两件东西」 | `ecosystem-repo-topology` 旧版、`package-extraction-map`、各包依赖描述 | 2026-07-29 | **core 就是 Kernel 库本体**；core + kernel-sdk 契约面 + host 内部机器 = **一个内核基础层一个身份**（§15.4） |
+| 「`chat-stream` 等领域语义住在 core」 | 现状实现 | 2026-07-29 | **领域语义逐出 core**，迁 Agent 平台主干（§15.4 裁决三） |
