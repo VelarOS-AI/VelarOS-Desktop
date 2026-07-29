@@ -119,8 +119,13 @@ class MainComposition {
     })
 
     // Phase 2：技能 / 自定义子智能体仓库与市场客户端。
-    const { skillFileStore, customAgentFileStore, skillMarketClient, customAgentMarketClient } =
-      assembleSkillCatalog()
+    const {
+      skillFileStore,
+      modSkillProvider,
+      customAgentFileStore,
+      skillMarketClient,
+      customAgentMarketClient,
+    } = assembleSkillCatalog()
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
@@ -217,6 +222,8 @@ class MainComposition {
         registeredModSegmentIds.clear()
         for (const id of nextIds) registeredModSegmentIds.add(id)
       },
+      // 技能轴：整批重放（停用即该 mod 的技能从库中消失，免重启），回诊断进 mod 注册表页。
+      skills: (records) => modSkillProvider.setContributions(records),
     })
     // 能力模块进程内注册（kernel-contract §15.2）：model / browser 的实现本体不变，
     // 只是从 HostBridge socket handler 换成进程内 module host 的 callable capability。
@@ -414,6 +421,7 @@ class MainComposition {
       flaggedTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       skillFileStore,
+      modSkillProvider,
       customAgentFileStore,
       customAgentMarketClient,
       skillMarketClient,

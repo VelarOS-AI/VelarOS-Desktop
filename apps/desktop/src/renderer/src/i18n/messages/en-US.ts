@@ -2532,6 +2532,8 @@ export const enUSMessages = {
     skillInstalledBadge: 'Installed',
     skillBuiltInBadge: 'Built in',
     skillOptionalEnhancementBadge: 'Optional enhancement',
+    skillSourceLocalFile: 'Local file',
+    skillSourceMod: 'From mod “{mod}”',
     skillSystemBoundBadge: 'System-bound',
     skillHiddenSectionTitle: 'System-bound skills',
     skillHiddenSectionDescription:

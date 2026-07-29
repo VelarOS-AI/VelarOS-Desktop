@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isFalse, isPresent,isUndefined, toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { SkillMarketCatalog, SkillMarketEntry, SkillSummary } from '@velaros-ai/core/types'
+import type { SkillMarketCatalog, SkillMarketEntry } from '@velaros-ai/core/types'
+
+import type { DesktopSkillSummary } from '@velaros/ipc'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useResult } from '@hooks/app/useResult'
@@ -20,7 +22,10 @@ export interface InstalledSkillCardViewModel {
   name: string
   description: string
   versionLabel: Nullable<string>
-  updatedLabel: string
+  /** 更新时间；来源不是本地文件（无落盘时间）时为空。 */
+  updatedLabel: Nullable<string>
+  /** 来源标注：本地文件 / 来自某个 mod；内置技能已由 updatedLabel 说明来历，此处为空。 */
+  sourceLabel: Nullable<string>
   userVisible: boolean
   enabled: boolean
   toggleable: boolean
@@ -87,35 +92,54 @@ function translateSkillError(error: Nullable<string>, t: Translate): string {
 }
 
 function filterVisibleSkillSummaries(
-  skills: readonly SkillSummary[],
+  skills: readonly DesktopSkillSummary[],
   options: { includeHidden: boolean }
-): SkillSummary[] {
+): DesktopSkillSummary[] {
   return skills.filter((skill) => options.includeHidden || isSkillVisibleInSettings(skill))
 }
 
-function isSystemBoundBuiltInSkill(skill: SkillSummary): boolean {
+function isSystemBoundBuiltInSkill(skill: DesktopSkillSummary): boolean {
   return skill.sourceKind === 'builtin' && skill.systemKind === 'system-bound'
 }
 
-function isOptionalBuiltInEnhancement(skill: SkillSummary): boolean {
+function isOptionalBuiltInEnhancement(skill: DesktopSkillSummary): boolean {
   return skill.sourceKind === 'builtin' && skill.systemKind === 'optional-enhancement'
 }
 
-function isSkillVisibleInSettings(skill: SkillSummary): boolean {
+function isSkillVisibleInSettings(skill: DesktopSkillSummary): boolean {
   if (skill.sourceKind === 'builtin') return isOptionalBuiltInEnhancement(skill)
   return !isFalse(skill.userVisible)
 }
 
-function isSkillToggleable(skill: SkillSummary): boolean {
+function isSkillToggleable(skill: DesktopSkillSummary): boolean {
   return !isSystemBoundBuiltInSkill(skill) && isDefaultEnabled(skill.toggleable)
 }
 
-function resolveSkillEnabled(skill: SkillSummary): boolean {
+function resolveSkillEnabled(skill: DesktopSkillSummary): boolean {
   return isSystemBoundBuiltInSkill(skill) || isDefaultEnabled(skill.enabled)
 }
 
+/** mod 技能没有落盘时间（正文随 mod 走），内置技能只说「系统内置」。 */
+function resolveUpdatedLabel(
+  skill: DesktopSkillSummary,
+  t: Translate,
+  locale: string
+): Nullable<string> {
+  if (skill.sourceKind === 'builtin') return t('settings.skillBuiltInBadge')
+  if (skill.sourceKind === 'plugin') return null
+  return t('settings.skillUpdatedAt', { date: new Date(skill.updatedAt).toLocaleDateString(locale) })
+}
+
+/** 来源标注：mod 技能标到具体 mod，本地文件技能标「本地文件」（停用哪个 mod 会带走什么，一眼可见）。 */
+function resolveSourceLabel(skill: DesktopSkillSummary, t: Translate): Nullable<string> {
+  if (skill.sourceKind === 'plugin')
+    return t('settings.skillSourceMod', { mod: skill.sourceModId ?? '' })
+  if (skill.sourceKind === 'global') return t('settings.skillSourceLocalFile')
+  return null
+}
+
 function buildInstalledViewModel(
-  skill: SkillSummary,
+  skill: DesktopSkillSummary,
   t: Translate,
   locale: string
 ): InstalledSkillCardViewModel {
@@ -126,12 +150,8 @@ function buildInstalledViewModel(
     name: skill.name,
     description: skill.description,
     versionLabel: skill.version ? t('settings.skillVersion', { version: skill.version }) : null,
-    updatedLabel:
-      skill.sourceKind === 'builtin'
-        ? t('settings.skillBuiltInBadge')
-        : t('settings.skillUpdatedAt', {
-            date: new Date(skill.updatedAt).toLocaleDateString(locale),
-          }),
+    updatedLabel: resolveUpdatedLabel(skill, t, locale),
+    sourceLabel: resolveSourceLabel(skill, t),
     userVisible: isSkillVisibleInSettings(skill),
     enabled,
     toggleable,
@@ -149,7 +169,7 @@ function buildInstalledViewModel(
 }
 
 function buildInstalledSkillViewModels(
-  skills: readonly SkillSummary[],
+  skills: readonly DesktopSkillSummary[],
   options: { includeHidden: boolean; locale: string; t: Translate }
 ): InstalledSkillCardViewModel[] {
   return filterVisibleSkillSummaries(skills, options).map((skill) =>
@@ -187,7 +207,7 @@ export function useSkillMarketplaceSettings(): UseSkillMarketplaceSettingsReturn
   const { t, locale } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { run, loading } = useResult()
-  const [installedSkills, setInstalledSkills] = useState<SkillSummary[]>([])
+  const [installedSkills, setInstalledSkills] = useState<DesktopSkillSummary[]>([])
   const [marketCatalog, setMarketCatalog] = useState<Nullable<SkillMarketCatalog>>(null)
   const [marketError, setMarketError] = useState<Nullable<string>>(null)
   const [previewState, setPreviewState] =

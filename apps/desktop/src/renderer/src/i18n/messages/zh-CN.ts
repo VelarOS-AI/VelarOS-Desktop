@@ -2404,6 +2404,8 @@ export const zhCNMessages = {
     skillInstalledBadge: '已安装',
     skillBuiltInBadge: '系统内置',
     skillOptionalEnhancementBadge: '可选增强',
+    skillSourceLocalFile: '本地文件',
+    skillSourceMod: '来自 mod「{mod}」',
     skillSystemBoundBadge: '系统绑定',
     skillHiddenSectionTitle: '系统绑定技能',
     skillHiddenSectionDescription: '这些技能由 VelarOS 维护，并与运行能力绑定，不能禁用或删除。',

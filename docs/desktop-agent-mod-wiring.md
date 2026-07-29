@@ -67,12 +67,17 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 
 - `tools` → `ToolRegistry`（经 `tools/ModToolProvider.ts`，provider id `agent-mods`）；
 - `promptSegments` → `PromptRegistry`（ContextBuilder 那一份）；
+- `skills` → `AgentSkillRepository`（经 `agent/skills/ModSkillProvider.ts`，见 §八）；
 - `hooks` → seam 派发器（已接线的调用点：`turn-context:assemble` / `session:*`；
   `tool-call:*` 的派发器尚未由 agent-runtime 的 loop 透传，属上游欠账）。
 
-其余六轴（toolCategories / skills / subAgentTypes / executionModes / spaces / turnContextSources）
+其余五轴（toolCategories / subAgentTypes / executionModes / spaces / turnContextSources）
 外部 pack 贡献了也落不了地，因此**不静默吞**：装配层按 mod 记 `desktop.mod.axis-unrouted`
 诊断并在设置页显示「未接线轴」。
+
+**落点可以回诊断**：`DesktopAgentModSinks.skills` 的返回值是一批 `AgentModDiagnostic`，由
+`applyAxis` 并进 overview。理由是「轴接住了」不等于「每条贡献都落了地」——缺绑定、档位降级、
+重名被盖住这些差额必须回到 mod 注册表页，否则 mod 作者只能靠猜。
 
 ## 三、内置行为零变化
 
@@ -82,7 +87,7 @@ tools / promptSegments / executionModes，少声明一轴它就变 `partial`，�
 执行模式 id 一致）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
 （`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
 覆盖本文接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、
-builtin 投影同一性、mod 门面四态 + 进程内启停免重启）；不再是一次性构造探针。
+builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线九组）；不再是一次性构造探针。
 进程内 Kernel 组装本身另有一门 [`scripts/checks/kernelAssembly.mjs`](../scripts/checks/kernelAssembly.mjs)
 （`check:kernel-assembly`）：module host 起→三能力注册→调用→dispose，零 socket 零子进程。
 
@@ -155,3 +160,67 @@ Loader 拒载并给可读诊断（这是设计行为，不是 bug）。
 注册表收集 / builtin 覆盖等价 / 声明物化与激活态 / 分片存储 / 宽容解析 / 迁移器六组；
 `ui` 节到设置视图的端到端接线由 `agentModWiring.mjs` 的 ⑧ 组把守。
 
+## 八、`skills` 轴接线（P5 首刀，蓝图 §8.4 收敛表第一行）
+
+**判决**：技能不是独立扩展系统，是 `agent` 节的一根轴。收敛的是**机制**（一个技能库、一套注入
+规则、一条重名裁决），**不是用户心智**——技能页照旧是技能页，用户不需要知道「mod」两个字。
+
+### 8.1 一个库两个来源
+
+```
+AgentSkillRepository([
+  modSkillProvider,                                  // 来源①：激活 mod 的 skills 轴贡献
+  new FileSkillProvider(skillFileStore, roleIds),    // 来源②：storage/skills/*.md（用户手写 / 市场装）
+])
+```
+
+装配序即**重名裁决**：技能库「后注册者覆盖先注册者」，本地文件排在后面 ⇒ **同 id 时用户手写的赢**。
+被盖住的那条不静默消失，`ModSkillProvider` 记 `desktop.mod.skill-shadowed-by-local-file` 诊断，
+在 mod 注册表页可见。技能设置页的列表按同一条裁决去重（mod 那条不进列表），因此列表里不会出现
+两条同名技能。
+
+### 8.2 声明是权威，绑定只出正文
+
+| 字段 | 权威方 | 说明 |
+| --- | --- | --- |
+| `id` / `name` / `description` / `skillKind` / `spaces` / `priority` | **manifest 声明** | mod 的代码改不了自己在宿主里的身份 |
+| `markdown` / `allowedTools` / `argumentHint` / `enabled` | 运行态绑定 | 正文与调用面 |
+| `sourceKind='plugin'` / `sourceId='agent-mods'` | **宿主盖章** | 技能库按 `sourceId` 回查供应方（资源读取路由），让 mod 自报会把路由指向不存在的供应方 |
+| `baseDir` / `resourcePaths` | 剥除 | 目录式捆绑资源 v1 不对 mod 开放，读不出来的指针不下发给模型 |
+
+**`role` 档不对 mod 开放**：`skillKind='role'` 是全文常驻注入档（每回合进系统提示），只留给宿主
+内置角色供应方；mod 声明 role 一律降级成 `capability`（指针 + 按需 `tool_read`）并留
+`desktop.mod.skill-kind-downgraded` 诊断。信任级今天 fail-closed 到随包官方，这条是**市场开闸后**
+的前置防线（蓝图 §C5 点名 mod 贡献的 skills 是 prompt injection 面）。
+
+**只写 manifest 不给绑定**：该技能不进库（上游 `projectAgentModSkills` 的既有语义），
+Desktop 补一条 `desktop.mod.skill-binding-missing` 诊断——上游是静默过滤，宿主这一层不许静默。
+
+**诊断落到哪**：`ModService.getOverview()` 把**点名了某个 mod** 的诊断并进该 mod 那一行的
+`reasons`，mod 注册表页逐条显示（去重，不与拒载原因重复）。分工是：轴账目（`activeAxes` /
+`unroutedAxes`）回答「哪根轴接住了」，`reasons` 回答「这根轴上哪条贡献没落地、为什么」。
+
+### 8.3 生命周期
+
+技能轴投影是**整批重放**：每次 `applyProjection()` 把当前激活 mod 的全部技能贡献重新灌给
+`ModSkillProvider`。因此停用一个 mod ⇒ 它的技能当场从技能库与技能页消失（免重启，与 §六 启停语义
+同一条）；`getVersion()` 随投影单调递增，技能库的版本缓存据此失效。
+
+### 8.4 为什么投影不用上游 `projectAgentModSkills()`
+
+上游那支只回运行态载荷，**modId 与 manifest 声明一并丢失**，而「这条技能来自哪个 mod」正是来源标注、
+重名诊断与降级诊断的必需事实。Desktop 因此直接投影 `snapshot.skills`（`AgentModAxisRecord<'skills'>`，
+含 modId + declaration + payload），归一化在技能域（`ModSkillProvider`）做。
+上游若补一支带归属的投影（例如 `projectAgentModSkillRecords`），这里可以换回去。
+
+### 8.5 技能页的来源标注
+
+`Skill_List` 的载荷从 `SkillSummary` 提到 `DesktopSkillSummary`（`packages/ipc/src/desktopSkillContracts.ts`，
+多一个可选 `sourceModId`）。设置页据此渲染来源徽章：本地文件技能标「本地文件」，mod 技能标
+「来自 mod「x」」并且**只读**（启停 / 删除 / 定位文件归 mod 生命周期那一个开关，技能页不给第二套入口，
+否则会长出「技能页停用了但 mod 还装着」的第二份真相）。
+
+### 8.6 本刀不动的部分
+
+技能市场（`SkillMarketClient` / 市场页 / `dist-skills` 产物链）**原样保留**：市场统一到 mod 分发是
+蓝图 §8.4 里「插件市场 / AppResourcePlugin → 唯一安装器」那一行的事，属 P5 后续波。

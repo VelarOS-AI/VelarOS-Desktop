@@ -64,7 +64,8 @@ function InstalledSkillCard(props: {
         <div className={styles.skillTitleRow}>
           <h3 className={styles.skillTitle}>{skill.name}</h3>
           {!!skill.versionLabel && <span className={styles.skillMeta}>{skill.versionLabel}</span>}
-          <span className={styles.skillMeta}>{skill.updatedLabel}</span>
+          {!!skill.updatedLabel && <span className={styles.skillMeta}>{skill.updatedLabel}</span>}
+          {!!skill.sourceLabel && <Badge variant="outline">{skill.sourceLabel}</Badge>}
           {!!skill.systemKindLabel && <Badge variant="secondary">{skill.systemKindLabel}</Badge>}
         </div>
         {!!skill.description && <p className={styles.skillDescription}>{skill.description}</p>}

@@ -1,6 +1,9 @@
 import { SkillFileStore } from '@velaros-ai/agent'
+import type { AgentRoleId } from '@velaros-ai/core/types'
 
 import { storagePathService } from '../../storage/core/PathService'
+
+import { ModSkillProvider } from './ModSkillProvider'
 
 /**
  * 桌面宿主绑定的技能文件仓库单例：技能目录指向 storage/skills。
@@ -11,4 +14,28 @@ import { storagePathService } from '../../storage/core/PathService'
  */
 export const skillFileStore = new SkillFileStore({
   skillsDir: () => storagePathService.getSkillsDir(),
+})
+
+/**
+ * 技能对哪些角色可见——**两个来源共用同一份**：本地文件技能与 mod 技能平权，
+ * 分不出「谁是二等公民」。改这里等于同时改两条来源的可见面。
+ */
+export const DesktopSkillRoleIds: readonly AgentRoleId[] = [
+  'primary-agent',
+  'chat',
+  'operator',
+  'architect',
+  'browser',
+  'coder',
+]
+
+/**
+ * mod 技能供应方单例（`skills` 轴的落点）。
+ *
+ * 与 {@link skillFileStore} 一样是**宿主装配层单例**：mod 投影（主进程 kernel 层）往里灌贡献，
+ * 技能库（执行 runtime）与技能 IPC（设置页）从里读——三方共用同一份，免去把技能集合在装配链上传来传去。
+ */
+export const modSkillProvider = new ModSkillProvider({
+  roleIds: DesktopSkillRoleIds,
+  listLocalSkillIds: () => skillFileStore.list().map((record) => record.id),
 })

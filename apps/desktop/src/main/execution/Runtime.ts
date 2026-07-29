@@ -54,7 +54,7 @@ import {
   DesktopSubAgentTypeProvider,
 } from '../agent/DesktopAgentRuntimePolicy'
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
-import { skillFileStore } from '../agent/skills'
+import { DesktopSkillRoleIds, modSkillProvider, skillFileStore } from '../agent/skills'
 import { SubAgentDispatcher } from '../agent/SubAgentDispatcher'
 import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayService'
 import type {
@@ -183,9 +183,11 @@ function createExecutionRuntime(
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
   const promptRegistry = createBuiltInPromptRegistry()
   const contextBuilder = new ContextBuilder(promptRegistry, undefined, toNullable(agentModSeams))
-  const skillRoleIds = ['primary-agent', 'chat', 'operator', 'architect', 'browser', 'coder']
+  // 技能库一个、来源两个。装配序即重名裁决：技能库「后注册者覆盖先注册者」，
+  // 因此本地文件技能排在 mod 技能**之后**——同 id 时用户手写的那份赢，mod 只留一条诊断。
   const skillRepository = new AgentSkillRepository([
-    new FileSkillProvider(skillFileStore, skillRoleIds),
+    modSkillProvider,
+    new FileSkillProvider(skillFileStore, DesktopSkillRoleIds),
   ])
   const contextHelper = new ToolContextBuilder(
     toolRegistry,

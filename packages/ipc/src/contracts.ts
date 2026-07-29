@@ -79,7 +79,6 @@ import type {
   SkillListRequest,
   SkillMarketCatalog,
   SkillSetEnabledRequest,
-  SkillSummary,
   ToolOverview,
 } from '@velaros-ai/core/types'
 import type {
@@ -150,6 +149,7 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
+  DesktopSkillSummary,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
   FlaggedTaskChangedEvent,
@@ -770,12 +770,15 @@ export type IpcRequestContracts = {
 
   [IpcChannel.Skill_List]: IpcRequestContract<
     LooseOptional<SkillListRequest>,
-    Result<SkillSummary[]>
+    Result<DesktopSkillSummary[]>
   >
   [IpcChannel.Skill_Read]: IpcRequestContract<SkillIdRequest, Result<string>>
-  [IpcChannel.Skill_Delete]: IpcRequestContract<SkillIdRequest, Result<SkillSummary[]>>
-  [IpcChannel.Skill_SetEnabled]: IpcRequestContract<SkillSetEnabledRequest, Result<SkillSummary[]>>
-  [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<SkillSummary>>>
+  [IpcChannel.Skill_Delete]: IpcRequestContract<SkillIdRequest, Result<DesktopSkillSummary[]>>
+  [IpcChannel.Skill_SetEnabled]: IpcRequestContract<
+    SkillSetEnabledRequest,
+    Result<DesktopSkillSummary[]>
+  >
+  [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<DesktopSkillSummary>>>
   [IpcChannel.Skill_ExportFile]: IpcRequestContract<SkillIdRequest, Result<boolean>>
   [IpcChannel.Skill_RevealInFolder]: IpcRequestContract<SkillIdRequest, Result<void>>
   [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<SkillMarketCatalog>>
@@ -1187,7 +1190,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
   [IpcChannel.System_CliConnectorsChanged]: IpcEventContract<CliConnectorCatalog>
-  [IpcChannel.Skill_Changed]: IpcEventContract<SkillSummary[]>
+  [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<SkillMarketCatalog>
   [IpcChannel.CustomAgent_Changed]: IpcEventContract<CustomSubAgentDescriptor[]>
   [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<CustomAgentMarketCatalog>

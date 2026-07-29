@@ -100,7 +100,9 @@ function toBundledView(summary: DesktopAgentModPackSummary): DesktopModPackView 
 async function toPackView(
   pack: DesktopModPack,
   summary: LooseOptional<DesktopAgentModPackSummary>,
-  readAsset: ModShellAssetReader
+  readAsset: ModShellAssetReader,
+  /** 领域 Loader 与落点回的、点名了本 mod 的诊断（缺绑定 / 档位降级 / 重名被盖住…）。 */
+  modDiagnostics: readonly string[]
 ): Promise<DesktopModPackView> {
   const agentAxis = pack.provides.includes(DesktopAgentModPackProvidesId)
   const base = {
@@ -151,10 +153,14 @@ async function toPackView(
     unroutedAxes: summary.unroutedAxes,
     contributionCount: summary.contributionCount,
     reasons: [
-      ...summary.reasons,
-      ...parsed.diagnostics,
-      ...parsedShell.diagnostics,
-      ...resolvedShell.diagnostics,
+      ...new Set([
+        ...summary.reasons,
+        // 装载成功 ≠ 每条贡献都落了地：轴级诊断与拒载原因同列，mod 作者不必猜。
+        ...modDiagnostics,
+        ...parsed.diagnostics,
+        ...parsedShell.diagnostics,
+        ...resolvedShell.diagnostics,
+      ]),
     ],
     settings: parsed.declaration,
     shellContributions: resolvedShell.declaration,
@@ -193,13 +199,26 @@ class DesktopModService {
     const agent = this.agentModRuntime.getOverview()
     const summaries = new Map(agent.mods.map((summary) => [summary.modId, summary]))
     const packIds = new Set(packs.map((pack) => pack.id))
+    const diagnosticsByMod = new Map<string, string[]>()
+    for (const diagnostic of agent.diagnostics) {
+      if (!diagnostic.modId) continue
+      diagnosticsByMod.set(diagnostic.modId, [
+        ...(diagnosticsByMod.get(diagnostic.modId) ?? []),
+        diagnostic.message,
+      ])
+    }
     return {
       registryAvailable: error === null,
       degradedReason: error ?? agent.degradedReason,
       packs: await Promise.all(
         packs.map((pack) =>
           // 文件访问只从 storage 层出口（架构守卫机械拦截 kernel 层直连 node:fs）。
-          toPackView(pack, summaries.get(pack.id), (path) => this.packStore.readPackAsset(path))
+          toPackView(
+            pack,
+            summaries.get(pack.id),
+            (path) => this.packStore.readPackAsset(path),
+            diagnosticsByMod.get(pack.id) ?? []
+          )
         )
       ),
       bundled: agent.mods

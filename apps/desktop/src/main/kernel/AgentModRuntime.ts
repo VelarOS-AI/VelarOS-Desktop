@@ -5,7 +5,6 @@ import type {
   AgentModPackReader,
   AgentModRegistrySnapshot,
   AgentModSeamDispatcher,
-  AgentSkillDefinition,
   ExecutionModeDescriptor,
   PromptSegmentDefinition,
   SubAgentTypeDescriptor,
@@ -17,7 +16,6 @@ import {
   BuiltinAgentModId,
   projectAgentModExecutionModes,
   projectAgentModPromptSegments,
-  projectAgentModSkills,
   projectAgentModSpaces,
   projectAgentModSubAgentTypes,
   projectAgentModToolCategories,
@@ -31,6 +29,8 @@ import type {
   AgentModTurnContextSourceContribution,
 } from '@velaros-ai/agent/protocol'
 import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
+
+import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
 
 /**
  * 两级注册机的宿主侧接缝（Desktop）。
@@ -62,17 +62,18 @@ const DesktopAgentModSupportedAxes: readonly AgentModContributionAxisName[] = [
 ]
 
 /**
- * v1 尚未接到 live 消费面的轴。
+ * 尚未接到 live 消费面的轴。
  *
- * 内置 mod 的这些贡献 Desktop 早已直连消费（类别表 / 执行模式表 / 技能仓库随包或随文件式供应方），
- * 但**外部 pack** 的同轴贡献目前无处落地：类别表与执行模式表是随包常量，技能与子 agent 类型
- * 需要运行态绑定，空间与 turn-context 源仍是 Desktop 硬编码枚举。
+ * 内置 mod 的这些贡献 Desktop 早已直连消费（类别表 / 执行模式表随包常量），
+ * 但**外部 pack** 的同轴贡献目前无处落地：子 agent 类型需要运行态绑定，
+ * 空间与 turn-context 源仍是 Desktop 硬编码枚举。
  * 声明支持是为了让内置 mod 保持 active；pack 一旦贡献这些轴，装配层补
  * `desktop.mod.axis-unrouted` 诊断在设置页显式告知，绝不静默吞掉。
+ *
+ * `skills` 已于 P5 首刀接线（→ `AgentSkillRepository` 的 mod 供应方），因此不在本表。
  */
 const DesktopAgentModUnroutedAxes: ReadonlySet<AgentModContributionAxisName> = new Set([
   'toolCategories',
-  'skills',
   'subAgentTypes',
   'executionModes',
   'spaces',
@@ -109,12 +110,17 @@ function createDesktopAgentModHostProfile(
 /**
  * 投影落点：装配层把 Desktop 既有注册面包成回调交进来。
  *
- * 只列 v1 真接得住的两轴（工具注册表 / 提示词段注册表）；其余轴见
+ * 只列真接得住的三轴（工具注册表 / 提示词段注册表 / 技能库）；其余轴见
  * {@link DesktopAgentModUnroutedAxes}，接住之前只报诊断不假装落地。
+ *
+ * 落点可以**回一批诊断**（如「声明了技能但没给绑定」）：轴的落地细节归各消费面裁，
+ * 但用户必须在 mod 注册表页看得见结论——因此诊断沿原路回到 overview，不留在消费面自娱自乐。
  */
 interface DesktopAgentModSinks {
   tools?(tools: Readonly<Record<string, VelaTool<any>>>): void
   promptSegments?(segments: readonly PromptSegmentDefinition[]): void
+  /** 回本次落地诊断（声明缺绑定 / role 档降级 / 与本地文件技能重名被盖住）。 */
+  skills?(records: readonly ModSkillContributionRecord[]): readonly AgentModDiagnostic[]
 }
 
 interface DesktopAgentModPackSummary {
@@ -151,7 +157,12 @@ interface DesktopAgentModProjection {
   tools: Readonly<Record<string, VelaTool<any>>>
   toolCategories: Readonly<Record<string, ToolCategoryDefinition>>
   promptSegments: readonly PromptSegmentDefinition[]
-  skills: readonly AgentSkillDefinition[]
+  /**
+   * 技能轴投影**保留贡献者身份**（modId + 声明 + 绑定），不用上游
+   * `projectAgentModSkills()`——那支只回运行态载荷，modId 与声明一并丢失，
+   * 而「这条技能来自哪个 mod」正是来源标注、重名裁决与诊断的必需事实。
+   */
+  skills: readonly ModSkillContributionRecord[]
   subAgentTypes: readonly SubAgentTypeDescriptor[]
   executionModes: readonly ExecutionModeDescriptor[]
   spaces: readonly AgentModSpaceContribution[]
@@ -182,7 +193,7 @@ function projectAgentModSnapshot(snapshot: AgentModRegistrySnapshot): DesktopAge
     tools: projectAgentModTools(snapshot),
     toolCategories: projectAgentModToolCategories(snapshot),
     promptSegments: projectAgentModPromptSegments(snapshot),
-    skills: projectAgentModSkills(snapshot),
+    skills: snapshot.skills,
     subAgentTypes: projectAgentModSubAgentTypes(snapshot),
     executionModes: projectAgentModExecutionModes(snapshot),
     spaces: projectAgentModSpaces(snapshot),
@@ -370,6 +381,10 @@ class DesktopAgentModRuntime {
     // 不牵连其余轴，也不把整次装载拖成失败。
     this.applyAxis('tools', () => this.sinks.tools?.(projection.tools))
     this.applyAxis('promptSegments', () => this.sinks.promptSegments?.(projection.promptSegments))
+    this.applyAxis('skills', () => {
+      // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
+      this.hostDiagnostics.push(...(this.sinks.skills?.(projection.skills) ?? []))
+    })
   }
 
   private applyAxis(axis: AgentModContributionAxisName, apply: () => void): void {

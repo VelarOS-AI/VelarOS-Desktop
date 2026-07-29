@@ -75,7 +75,6 @@ import type {
   SkillListRequest,
   SkillMarketCatalog,
   SkillSetEnabledRequest,
-  SkillSummary,
   ToolOverview,
 } from '@velaros-ai/core/types'
 import type {
@@ -167,6 +166,7 @@ import type {
   CloudSupportChatRequest,
   CloudSupportChatResponse,
   CloudWebsitePageTarget,
+  DesktopSkillSummary,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
@@ -592,16 +592,16 @@ export interface RendererIpcMethodTable {
   invokeModCapability: (
     request: ModCapabilityInvocationRequest
   ) => Promise<Result<ModCapabilityInvocationResult>>
-  listSkills: (request?: SkillListRequest) => Promise<Result<SkillSummary[]>>
+  listSkills: (request?: SkillListRequest) => Promise<Result<DesktopSkillSummary[]>>
   readSkill: (request: SkillIdRequest) => Promise<Result<string>>
-  deleteSkill: (request: SkillIdRequest) => Promise<Result<SkillSummary[]>>
-  setSkillEnabled: (request: SkillSetEnabledRequest) => Promise<Result<SkillSummary[]>>
-  importSkillFile: () => Promise<Result<Nullable<SkillSummary>>>
+  deleteSkill: (request: SkillIdRequest) => Promise<Result<DesktopSkillSummary[]>>
+  setSkillEnabled: (request: SkillSetEnabledRequest) => Promise<Result<DesktopSkillSummary[]>>
+  importSkillFile: () => Promise<Result<Nullable<DesktopSkillSummary>>>
   exportSkillFile: (request: SkillIdRequest) => Promise<Result<boolean>>
   revealSkillInFolder: (request: SkillIdRequest) => Promise<Result<void>>
   listSkillMarket: () => Promise<Result<SkillMarketCatalog>>
   installSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
-  onSkillsChanged: (listener: (skills: SkillSummary[]) => void) => () => void
+  onSkillsChanged: (listener: (skills: DesktopSkillSummary[]) => void) => () => void
   onSkillMarketChanged: (listener: (catalog: SkillMarketCatalog) => void) => () => void
   listCustomAgents: () => Promise<Result<CustomSubAgentDescriptor[]>>
   readCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<string>>
