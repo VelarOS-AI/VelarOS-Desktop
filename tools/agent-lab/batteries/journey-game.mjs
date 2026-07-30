@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
-// AI 游戏引擎 V0 连续旅程：同一 project 会话持续完成一款一屏平台跳跃游戏。
+// AI 游戏引擎 V1 连续旅程：先经统一 mod 门启用官方 game 包，再在同一 game 空间
+// 会话持续完成一款一屏平台跳跃游戏。
 //
 // 8 轮覆盖：创建声明工程 → 语义加实体 → 起跑/截图/查询 → 输入导致真实位移 →
 // 运行时报错出现后自修清零 → prefab 基底+实例补丁 → 按运行时实体 ID 精准调参 →
@@ -7,14 +8,34 @@
 //
 // 本脚本属于真机电池。只允许用户在 VelarOS app 已启动且愿意处理权限门时执行：
 //   bun tools/agent-lab/batteries/journey-game.mjs
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { assistantTranscriptMarker, diffDebugToolSnapshots, finalText, latestDebugToolSnapshot } from '../analyze.mjs'
-import { command, ensureBridgeAlive, getAssistantTranscriptMarker, waitForTranscript, waitIdle } from '../client.mjs'
+import {
+  assistantTranscriptMarker,
+  diffDebugToolSnapshots,
+  finalText,
+  latestDebugToolSnapshot,
+} from '../analyze.mjs'
+import {
+  command,
+  ensureBridgeAlive,
+  getAssistantTranscriptMarker,
+  waitForTranscript,
+  waitIdle,
+} from '../client.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '../../..')
@@ -40,19 +61,16 @@ function readJson(path) {
 
 function buildFixtureProject() {
   if (existsSync(PROJECT_ROOT) && lstatSync(PROJECT_ROOT).isSymbolicLink()) {
-    throw new Error(
-      `拒绝覆盖符号链接形式的 agent-lab fixture：${PROJECT_ROOT}`,
-    )
+    throw new Error(`拒绝覆盖符号链接形式的 agent-lab fixture：${PROJECT_ROOT}`)
   }
   if (existsSync(PROJECT_ROOT)) {
-    const hasOwnedSentinel = existsSync(PROJECT_SENTINEL)
-      && lstatSync(PROJECT_SENTINEL).isFile()
-      && !lstatSync(PROJECT_SENTINEL).isSymbolicLink()
-      && readFileSync(PROJECT_SENTINEL, 'utf8') === PROJECT_SENTINEL_CONTENT
+    const hasOwnedSentinel =
+      existsSync(PROJECT_SENTINEL) &&
+      lstatSync(PROJECT_SENTINEL).isFile() &&
+      !lstatSync(PROJECT_SENTINEL).isSymbolicLink() &&
+      readFileSync(PROJECT_SENTINEL, 'utf8') === PROJECT_SENTINEL_CONTENT
     if (!hasOwnedSentinel) {
-      throw new Error(
-        `拒绝覆盖没有有效 agent-lab 标记的目录：${PROJECT_ROOT}`,
-      )
+      throw new Error(`拒绝覆盖没有有效 agent-lab 标记的目录：${PROJECT_ROOT}`)
     }
   }
   rmSync(PROJECT_ROOT, { recursive: true, force: true })
@@ -224,10 +242,7 @@ function parseToolOutput(output) {
     }
     if (!current || typeof current !== 'object' || Array.isArray(current)) return current
     const keys = Object.keys(current)
-    if (
-      Object.hasOwn(current, 'value') &&
-      (keys.length === 1 || Object.hasOwn(current, 'type'))
-    ) {
+    if (Object.hasOwn(current, 'value') && (keys.length === 1 || Object.hasOwn(current, 'type'))) {
       current = current.value
       continue
     }
@@ -255,8 +270,7 @@ function extractToolResults(debugData) {
 function resultDelta(before, after) {
   const beforeIds = before.map((entry) => entry.id)
   const isPrefix =
-    after.length >= before.length &&
-    beforeIds.every((id, index) => id === after[index]?.id)
+    after.length >= before.length && beforeIds.every((id, index) => id === after[index]?.id)
   return isPrefix ? after.slice(before.length) : after
 }
 
@@ -320,17 +334,13 @@ function screenshotTruth(healthState) {
     : listFilesRecursively(ARTIFACT_ROOT).filter((path) => path.endsWith('.png'))
   const path = candidates.find((candidate) => {
     const fromRoot = relative(ARTIFACT_ROOT, candidate)
-    return (
-      fromRoot !== '..' &&
-      !fromRoot.startsWith('../') &&
-      existsSync(candidate)
-    )
+    return fromRoot !== '..' && !fromRoot.startsWith('../') && existsSync(candidate)
   })
   if (!path) return { ok: false, detail: '未在本工程 game-runtime 产物根找到截图' }
   const bytes = readFileSync(path)
-  const pngMagic = bytes.subarray(0, 8).equals(
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  )
+  const pngMagic = bytes
+    .subarray(0, 8)
+    .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
   return {
     ok: pngMagic && bytes.length > 2_048,
     detail: `${relative(PROJECT_ROOT, path)} ${bytes.length}bytes png=${pngMagic}`,
@@ -350,9 +360,7 @@ async function urlReachable(url) {
 function gameDevServerPort() {
   const project = readJson(join(PROJECT_ROOT, 'game.project.json'))
   const port = project?.dev?.server?.port
-  return Number.isInteger(port) && port > 0 && port <= 65_535
-    ? port
-    : 5173
+  return Number.isInteger(port) && port > 0 && port <= 65_535 ? port : 5173
 }
 
 function entityY(output) {
@@ -512,9 +520,7 @@ const Rounds = [
     message:
       '调用 game_stop 释放 dev server。然后不要重新 game_run、不要重读文件，凭本会话已经看到的内容回答：player 的 speed 参数是多少、这轮游戏里有哪些稳定实体 id？',
     groundTruth: async (answer, h) => {
-      const stopped = !(
-        await urlReachable(`http://127.0.0.1:${gameDevServerPort()}`)
-      )
+      const stopped = !(await urlReachable(`http://127.0.0.1:${gameDevServerPort()}`))
       return {
         ok:
           h.firedTools.includes('game_stop') &&
@@ -533,6 +539,24 @@ async function main() {
   mkdirSync(RUN_DIR, { recursive: true })
   buildFixtureProject()
   await ensureBridgeAlive()
+  const activation = await command({
+    kind: 'mod_op',
+    op: 'set_enabled',
+    modId: 'velaros.game',
+    enabled: true,
+  })
+  const activeGamePack = activation?.data?.overview?.packs?.find(
+    (pack) => pack?.id === 'velaros.game'
+  )
+  if (
+    !activation?.ok ||
+    !activeGamePack?.enabled ||
+    (activeGamePack.status !== 'active' && activeGamePack.status !== 'partial')
+  ) {
+    throw new Error(
+      `官方 game mod 启用失败：${JSON.stringify(activation?.error ?? activeGamePack)}`
+    )
+  }
   console.info(`▶ AI 游戏引擎旅程 会话=${SESSION} 工程=${PROJECT_ROOT}\n  归档 → ${RUN_DIR}`)
 
   const records = []
@@ -545,6 +569,7 @@ async function main() {
       kind: 'send_task',
       sessionId: SESSION,
       workspaceRoot: PROJECT_ROOT,
+      space: 'game',
       message: round.message,
     })
     if (!sent?.ok) {
