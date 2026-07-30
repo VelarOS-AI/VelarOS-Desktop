@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { isAbsolute, resolve } from 'node:path'
 
 import {
   isArray,
@@ -12,6 +13,7 @@ import {
   toNullable,
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros-ai/core/types'
 import {
   writeJsonFileAtomically,
@@ -33,13 +35,20 @@ const FolderRegistrySchemaVersion = 1
 class ChatFolderRegistryStore {
   private readonly log = Log.tag('ChatFolderRegistryStore')
 
+  constructor(
+    private readonly resolveRegistryPath: () => string = () =>
+      storagePathService.getChatFoldersRegistryPath()
+  ) {}
+
   public async save(snapshot: ChatFolderRegistrySnapshot): Promise<void> {
     const normalized = this.normalizeSnapshot(snapshot)
     if (!normalized) {
       this.log.warn('ignored invalid folder registry snapshot')
       return
     }
-    await writeJsonFileAtomically(storagePathService.getChatFoldersRegistryPath(), normalized, {
+    this.assertUniqueMemberOwnership(normalized)
+    this.assertExecutionBindingsImmutable(await this.loadAuthoritativeSnapshot(), normalized)
+    await writeJsonFileAtomically(this.resolveRegistryPath(), normalized, {
       trailingNewline: true,
     })
   }
@@ -51,20 +60,51 @@ class ChatFolderRegistryStore {
       this.log.warn('ignored invalid folder registry snapshot (sync)')
       return
     }
-    writeJsonFileAtomicallySync(storagePathService.getChatFoldersRegistryPath(), normalized, {
+    this.assertUniqueMemberOwnership(normalized)
+    this.assertExecutionBindingsImmutable(this.loadAuthoritativeSnapshotSync(), normalized)
+    writeJsonFileAtomicallySync(this.resolveRegistryPath(), normalized, {
       trailingNewline: true,
     })
   }
 
   public async load(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
-    const raw = await readFile(storagePathService.getChatFoldersRegistryPath(), 'utf-8').catch(
+    const raw = await readFile(this.resolveRegistryPath(), 'utf-8').catch(
       () => null
     )
     return raw ? this.parseSnapshot(raw) : null
   }
 
+  /** 主进程权威路由：只按 folders.json 的成员关系解析，renderer payload/space 均不参与。 */
+  public async resolveExecutionBinding(
+    memberSessionId: string
+  ): Promise<Nullable<NonNullable<ChatFolderRegistryEntry['executionBinding']>>> {
+    const snapshot = await this.loadAuthoritativeSnapshot()
+    const matches = snapshot?.folders.filter((entry) =>
+      entry.memberSessionIds.includes(memberSessionId)
+    )
+    if (!matches?.length) return null
+    if (matches.length > 1)
+      throw new AppError(
+        'INVARIANT',
+        'folders.json 中同一成员归属多个 folder，拒绝猜测执行体路由。',
+        undefined,
+        { memberSessionId, folderIds: matches.map((folder) => folder.id) }
+      )
+    return toNullable(matches[0]?.executionBinding)
+  }
+
+  /** 启用门关闭时的权威清单：所有 engine folder 成员都必须收敛 WAL，即使尚未创建 driver。 */
+  public async listEngineMemberSessionIds(): Promise<string[]> {
+    const snapshot = await this.loadAuthoritativeSnapshot()
+    if (!snapshot) return []
+    this.assertUniqueMemberOwnership(snapshot)
+    return snapshot.folders.flatMap((folder) =>
+      folder.executionBinding ? folder.memberSessionIds : []
+    )
+  }
+
   public loadSync(): Nullable<ChatFolderRegistrySnapshot> {
-    const path = storagePathService.getChatFoldersRegistryPath()
+    const path = this.resolveRegistryPath()
     if (!existsSync(path)) return null
     try {
       return this.parseSnapshot(readFileSync(path, 'utf-8'))
@@ -135,6 +175,8 @@ class ChatFolderRegistryStore {
 
     const id = trimmedStringOrEmpty(record.id)
     if (!id) return null
+    const executionBinding = this.normalizeExecutionBinding(record.executionBinding)
+    if (isPresent(record.executionBinding) && !executionBinding) return null
 
     const memberSessionIds = isArray(record.memberSessionIds)
       ? record.memberSessionIds.filter((memberId): memberId is string => isNonBlankString(memberId))
@@ -167,6 +209,7 @@ class ChatFolderRegistryStore {
       archivedAt: numberOrNull(record.archivedAt),
       archivedMembers,
       surfaceScope: this.normalizeSurfaceScope(record.surfaceScope),
+      executionBinding,
       createdAt: isNumber(record.createdAt) ? record.createdAt : Date.now(),
       updatedAt: isNumber(record.updatedAt) ? record.updatedAt : Date.now(),
       memberSessionIds,
@@ -182,6 +225,120 @@ class ChatFolderRegistryStore {
     const resourceId =
       trimmedStringOrEmpty(record.resourceId) || trimmedStringOrEmpty(record.projectRoot)
     return resourceId ? { surface: 'project', resourceId } : null
+  }
+
+  private normalizeExecutionBinding(
+    value: unknown
+  ): ChatFolderRegistryEntry['executionBinding'] {
+    const record = asRecord(value)
+    if (!record || record.kind !== 'engine') return undefined
+    if (record.engineId !== 'claude-code' && record.engineId !== 'codex') return undefined
+    const workspaceRoot = trimmedStringOrEmpty(record.workspaceRoot)
+    if (!workspaceRoot || !isAbsolute(workspaceRoot)) return undefined
+    return {
+      kind: 'engine',
+      engineId: record.engineId,
+      workspaceRoot: resolve(workspaceRoot),
+    }
+  }
+
+  private assertExecutionBindingsImmutable(
+    previous: Nullable<ChatFolderRegistrySnapshot>,
+    next: ChatFolderRegistrySnapshot
+  ): void {
+    if (!previous) return
+    this.assertUniqueMemberOwnership(previous)
+    const previousById = new Map(previous.folders.map((folder) => [folder.id, folder]))
+    for (const folder of next.folders) {
+      const before = previousById.get(folder.id)
+      if (!before) continue
+      const beforeBinding = JSON.stringify(before.executionBinding ?? null)
+      const nextBinding = JSON.stringify(folder.executionBinding ?? null)
+      if (beforeBinding !== nextBinding)
+        throw new AppError(
+          'VALIDATION',
+          'folder 执行体绑定创建后不可变；切换 Solo/引擎或更换引擎必须新建 folder。',
+          undefined,
+          { folderId: folder.id }
+        )
+    }
+
+    // 只锁 folder 还不够：renderer 若把一个既有 Solo 成员挪进 engine folder，仍能间接换执行体。
+    // 因此同一成员只要在前后快照都存在，它看到的执行体绑定也必须逐字不变。
+    const previousMemberBindings = this.memberExecutionBindings(previous)
+    const nextMemberBindings = this.memberExecutionBindings(next)
+    for (const [memberSessionId, beforeBinding] of previousMemberBindings) {
+      if (!nextMemberBindings.has(memberSessionId)) continue
+      const nextBinding = nextMemberBindings.get(memberSessionId)
+      if (JSON.stringify(beforeBinding) !== JSON.stringify(nextBinding))
+        throw new AppError(
+          'VALIDATION',
+          '既有会话不能跨 Solo/引擎边界或更换引擎绑定；请新建 folder。',
+          undefined,
+          { memberSessionId }
+        )
+    }
+  }
+
+  private assertUniqueMemberOwnership(snapshot: ChatFolderRegistrySnapshot): void {
+    const ownerByMember = new Map<string, string>()
+    for (const folder of snapshot.folders) {
+      for (const memberSessionId of folder.memberSessionIds) {
+        const owner = ownerByMember.get(memberSessionId)
+        if (owner)
+          throw new AppError(
+            'VALIDATION',
+            '同一成员会话只能属于一个 folder。',
+            undefined,
+            { memberSessionId, folderIds: [owner, folder.id] }
+          )
+        ownerByMember.set(memberSessionId, folder.id)
+      }
+    }
+  }
+
+  private memberExecutionBindings(
+    snapshot: ChatFolderRegistrySnapshot
+  ): Map<string, ChatFolderRegistryEntry['executionBinding']> {
+    const bindings = new Map<string, ChatFolderRegistryEntry['executionBinding']>()
+    for (const folder of snapshot.folders)
+      for (const memberSessionId of folder.memberSessionIds)
+        bindings.set(memberSessionId, folder.executionBinding)
+    return bindings
+  }
+
+  /**
+   * 执行路由/绑定写入使用的严格读：文件存在却不可读或损坏时必须 fail-closed，
+   * 不能把“权威源失效”降成“没有绑定”后误进 Solo。
+   */
+  private async loadAuthoritativeSnapshot(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
+    const path = this.resolveRegistryPath()
+    if (!existsSync(path)) return null
+    let raw: string
+    try {
+      raw = await readFile(path, 'utf-8')
+    } catch (error) {
+      throw new AppError('EXECUTION_FAILED', '无法读取 folders.json，已拒绝执行体路由。', error)
+    }
+    const snapshot = this.parseSnapshot(raw)
+    if (!snapshot)
+      throw new AppError('INVARIANT', 'folders.json 无效，已拒绝执行体路由。')
+    return snapshot
+  }
+
+  private loadAuthoritativeSnapshotSync(): Nullable<ChatFolderRegistrySnapshot> {
+    const path = this.resolveRegistryPath()
+    if (!existsSync(path)) return null
+    let raw: string
+    try {
+      raw = readFileSync(path, 'utf-8')
+    } catch (error) {
+      throw new AppError('EXECUTION_FAILED', '无法读取 folders.json，已拒绝执行体写入。', error)
+    }
+    const snapshot = this.parseSnapshot(raw)
+    if (!snapshot)
+      throw new AppError('INVARIANT', 'folders.json 无效，已拒绝执行体写入。')
+    return snapshot
   }
 }
 

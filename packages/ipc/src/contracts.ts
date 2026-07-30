@@ -11,7 +11,6 @@ import type {
 } from '@velaros-ai/browser/core/contracts'
 import type {
   BrowserPageNavigationResult,
-  BrowserPagePreviewFrame,
   BrowserPagePreviewStreamEvent,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
@@ -115,6 +114,10 @@ import type {
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
+import type {
+  AgentEngineProbeReport,
+  AgentEngineProbeRequest,
+} from './desktopAgentEngineContracts'
 import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
@@ -283,15 +286,7 @@ import type {
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
 } from './workspaceCheckpointContracts'
-import type {
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugSnapshotRequest,
-  ChatWorkspaceCrewEnvelopeRetryRequest,
-  ChatWorkspaceCrewInstanceCancelRequest,
-  ChatWorkspaceCrewPresenceSnapshotRequest,
-  ChatWorkspaceCrewSessionClearRequest,
-  ChatWorkspaceCrewSessionReconcileRequest,
-} from './workspaceCrewContracts'
+import type { ChatWorkspaceCrewBrowserPreviewRequest } from './workspaceCrewContracts'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -463,6 +458,10 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 }
 
 export type IpcRequestContracts = {
+  [IpcChannel.AgentEngine_Probe]: IpcRequestContract<
+    AgentEngineProbeRequest,
+    Result<AgentEngineProbeReport>
+  >
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>
@@ -602,39 +601,11 @@ export type IpcRequestContracts = {
     ChatContextRetrievalIndexDiagnosticsRequest,
     Result<Nullable<ChatContextRetrievalIndexDiagnostics>>
   >
-  [IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot]: IpcRequestContract<
-    ChatWorkspaceCrewPresenceSnapshotRequest,
-    Result<Nullable<Record<string, unknown>>>
-  >
-  [IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot]: IpcRequestContract<
-    ChatWorkspaceCrewDebugSnapshotRequest,
-    Result<Nullable<Record<string, unknown>>>
-  >
-  [IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview]: IpcRequestContract<
-    ChatWorkspaceCrewBrowserPreviewRequest,
-    Result<BrowserPagePreviewFrame>
-  >
   [IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream]: IpcRequestContract<
     ChatWorkspaceCrewBrowserPreviewRequest,
     Result<void>
   >
   [IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
-  [IpcChannel.Chat_CancelWorkspaceCrewInstance]: IpcRequestContract<
-    ChatWorkspaceCrewInstanceCancelRequest,
-    Result<Array<Record<string, unknown>>>
-  >
-  [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: IpcRequestContract<
-    ChatWorkspaceCrewEnvelopeRetryRequest,
-    Result<Record<string, unknown>>
-  >
-  [IpcChannel.Chat_ReconcileWorkspaceCrewSession]: IpcRequestContract<
-    ChatWorkspaceCrewSessionReconcileRequest,
-    Result<Array<Record<string, unknown>>>
-  >
-  [IpcChannel.Chat_ClearWorkspaceCrewSession]: IpcRequestContract<
-    ChatWorkspaceCrewSessionClearRequest,
-    Result<Array<Record<string, unknown>>>
-  >
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<SystemSessionRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>

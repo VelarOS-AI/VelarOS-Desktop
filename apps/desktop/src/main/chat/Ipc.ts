@@ -42,15 +42,7 @@ import type {
 } from '@velaros-ai/core/types'
 import { BrowserWindow } from 'electron'
 
-import type {
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugSnapshotRequest,
-  ChatWorkspaceCrewEnvelopeRetryRequest,
-  ChatWorkspaceCrewInstanceCancelRequest,
-  ChatWorkspaceCrewPresenceSnapshotRequest,
-  ChatWorkspaceCrewSessionClearRequest,
-  ChatWorkspaceCrewSessionReconcileRequest,
-} from '@velaros/ipc'
+import type { ChatWorkspaceCrewBrowserPreviewRequest } from '@velaros/ipc'
 import {
   type ChatGenerateSuggestionsRequest,
   type ChatLoadOlderMessagesRequest,
@@ -116,8 +108,11 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.Execution_HasPendingInteraction,
-      async (_event, payload: ExecutionHasPendingInteractionRequest) =>
-        this.chatService.handleHasPendingInteraction(payload)
+      async (event, payload: ExecutionHasPendingInteractionRequest) =>
+        this.chatService.handleHasPendingInteraction(
+          payload,
+          toNullable(BrowserWindow.fromWebContents(event.sender))
+        )
     )
 
     this.handleResult(
@@ -209,24 +204,6 @@ class ChatIpc extends IpcEndpoint {
     )
 
     this.handleResult(
-      IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot,
-      (_event, payload: ChatWorkspaceCrewPresenceSnapshotRequest) =>
-        this.chatService.handleGetWorkspaceCrewPresenceSnapshot(payload)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot,
-      (_event, payload: ChatWorkspaceCrewDebugSnapshotRequest) =>
-        this.chatService.handleGetWorkspaceCrewDebugSnapshot(payload)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview,
-      (_event, payload: ChatWorkspaceCrewBrowserPreviewRequest) =>
-        this.chatService.handleCaptureWorkspaceCrewBrowserPreview(payload)
-    )
-
-    this.handleResult(
       IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream,
       async (event, payload: ChatWorkspaceCrewBrowserPreviewRequest): Promise<void> => {
         const senderId = event.sender.id
@@ -258,30 +235,6 @@ class ChatIpc extends IpcEndpoint {
     this.handleResult(
       IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream,
       (event): Promise<void> => this.stopBrowserPreviewStream(event.sender.id)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_CancelWorkspaceCrewInstance,
-      (_event, payload: ChatWorkspaceCrewInstanceCancelRequest) =>
-        this.chatService.handleCancelWorkspaceCrewInstance(payload)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_RetryWorkspaceCrewEnvelope,
-      (_event, payload: ChatWorkspaceCrewEnvelopeRetryRequest) =>
-        this.chatService.handleRetryWorkspaceCrewEnvelope(payload)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_ReconcileWorkspaceCrewSession,
-      (_event, payload: ChatWorkspaceCrewSessionReconcileRequest) =>
-        this.chatService.handleReconcileWorkspaceCrewSession(payload)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_ClearWorkspaceCrewSession,
-      (_event, payload: ChatWorkspaceCrewSessionClearRequest) =>
-        this.chatService.handleClearWorkspaceCrewSession(payload)
     )
 
     this.handleResult(

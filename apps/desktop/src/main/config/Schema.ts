@@ -90,6 +90,7 @@ export const PersistedAdvancedRuntimeConfigSchema = z
     /** 旧配置迁移入口；当前权威字段是 system.memory.enabled。 */
     autoMemoryEnabled: z.boolean().optional(),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
+    agentEnginesEnabled: z.boolean().optional(),
     workspaceSandboxEnabled: z.boolean().optional(),
     systemNotificationsEnabled: z.boolean().optional(),
     systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),

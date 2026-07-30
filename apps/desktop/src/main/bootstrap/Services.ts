@@ -150,6 +150,7 @@ class MainServices {
     this.services.petProactiveCompanionService.dispose()
     await this.services.desktopUpdateService.dispose()
     await this.cloudAuthenticatedRuntime.disposeAsync()
+    await this.services.chatService.disposeEngineRuntime()
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()
     this.services.externalAgentBridgeService.dispose()
@@ -181,14 +182,12 @@ class MainServices {
     try {
       await this.services.cloudAccountService.getSnapshot()
     } catch (error) {
-      if (
-        !(
-          error instanceof AppError &&
-          (error.code === 'AUTH' ||
-            error.code === 'DEVICE_REVOKED' ||
-            error.code === 'SESSION_REPLACED')
-        )
-      ) {
+      if (!(
+        error instanceof AppError &&
+        (error.code === 'AUTH' ||
+          error.code === 'DEVICE_REVOKED' ||
+          error.code === 'SESSION_REPLACED')
+      )) {
         this.log.warn('Cloud session heartbeat failed', error)
       }
     } finally {

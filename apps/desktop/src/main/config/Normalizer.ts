@@ -843,6 +843,9 @@ class ConfigNormalizer {
         'system.advancedRuntime.runProfileOverride'
       ),
       maxConcurrentSubAgents: this.resolveMaxConcurrentSubAgents(input?.maxConcurrentSubAgents),
+      agentEnginesEnabled: isBoolean(input?.agentEnginesEnabled)
+        ? input.agentEnginesEnabled
+        : DefaultSystemConfig.advancedRuntime.agentEnginesEnabled,
       workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
         ? input.workspaceSandboxEnabled
         : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,

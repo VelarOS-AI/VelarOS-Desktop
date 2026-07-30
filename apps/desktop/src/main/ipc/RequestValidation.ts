@@ -35,6 +35,9 @@ const ScheduledTaskSpaceSchema = z.enum(WorkspaceSpaceKindValues)
 const ReasoningLevelSchema = z.enum(ReasoningLevelValues)
 const PromptFeaturesSchema = z.array(RequiredStringSchema).optional()
 const ExternalAgentDeviceRequestSchema = z.looseObject({ scope: z.literal('device') })
+const AgentEngineProbeRequestSchema = z.looseObject({
+  engineId: z.enum(['claude-code', 'codex']),
+})
 const RealtimeAudioProviderConfigSchema = z.looseObject({
   baseURL: z.string().max(2_048),
   model: z.string().max(300),
@@ -102,10 +105,6 @@ function withSession<Shape extends z.ZodRawShape>(
   }) as z.ZodObject<Shape & { sessionId: typeof RequiredStringSchema }>
 }
 
-const ReasonRequestSchema = withSession({
-  reason: OptionalStringSchema,
-})
-
 const ChatSessionPayloadSnapshotSchema = z.looseObject({
   sessionId: RequiredStringSchema,
   userMessages: UnknownRecordSchema,
@@ -145,20 +144,10 @@ const ChatGenerateSuggestionsRequestSchema = withSession({
   thinkingDepth: ReasoningLevelSchema.optional(),
 })
 
-const ChatWorkspaceCrewCancelRequestSchema = withSession({
-  instanceId: RequiredStringSchema,
-  reason: OptionalStringSchema,
-})
-
 const ChatWorkspaceCrewBrowserPreviewRequestSchema = withSession({
   instanceId: RequiredStringSchema,
   maxWidth: z.number().int().min(240).max(1_280).optional(),
   quality: z.number().int().min(35).max(90).optional(),
-})
-
-const ChatWorkspaceCrewRetryRequestSchema = withSession({
-  envelopeId: RequiredStringSchema,
-  reason: OptionalStringSchema,
 })
 
 const ExecutionProvideInputRequestSchema = withSession({
@@ -424,6 +413,7 @@ const CloudSupportChatRequestSchema = z.looseObject({
 })
 
 const IpcRequestArgSchemas = {
+  [IpcChannel.AgentEngine_Probe]: single(AgentEngineProbeRequestSchema),
   [IpcChannel.App_CheckForUpdates]: EmptyArgsSchema,
   [IpcChannel.App_DownloadUpdate]: EmptyArgsSchema,
   [IpcChannel.App_RestartToUpdate]: EmptyArgsSchema,
@@ -453,17 +443,10 @@ const IpcRequestArgSchemas = {
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: single(
     ChatPersistSessionPayloadsRequestSchema
   ),
-  [IpcChannel.Chat_CaptureWorkspaceCrewBrowserPreview]: single(
-    ChatWorkspaceCrewBrowserPreviewRequestSchema
-  ),
   [IpcChannel.Chat_StartWorkspaceCrewBrowserPreviewStream]: single(
     ChatWorkspaceCrewBrowserPreviewRequestSchema
   ),
   [IpcChannel.Chat_StopWorkspaceCrewBrowserPreviewStream]: EmptyArgsSchema,
-  [IpcChannel.Chat_CancelWorkspaceCrewInstance]: single(ChatWorkspaceCrewCancelRequestSchema),
-  [IpcChannel.Chat_ClearWorkspaceCrewSession]: single(ReasonRequestSchema),
-  [IpcChannel.Chat_ReconcileWorkspaceCrewSession]: single(ReasonRequestSchema),
-  [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: single(ChatWorkspaceCrewRetryRequestSchema),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.ExternalAgent_GetStatus]: single(SessionRequestSchema),

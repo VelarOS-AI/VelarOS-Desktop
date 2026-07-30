@@ -143,6 +143,8 @@ export interface SystemAppResourcePluginConfig {
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
   maxConcurrentSubAgents: number
+  /** 外部 Claude Code / Codex 会话总门；默认关闭。 */
+  agentEnginesEnabled: boolean
   workspaceSandboxEnabled: boolean
   systemNotificationsEnabled: boolean
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus

@@ -6,6 +6,11 @@ import { IpcChannel } from '@velaros/ipc'
 import { resolveTurnContextSourceScopes } from '@shared/capabilities/DesktopTurnContextPolicy'
 
 import { AgentPermissionPolicy } from '../../agent/AgentPermissionPolicy'
+import {
+  getEngineSessionLedger,
+  getEngineSessionService,
+} from '../../agent/engines'
+import { EngineExecutionCoordinator } from '../../chat/EngineExecutionCoordinator'
 import { ChatExecutionCoordinator } from '../../chat/ExecutionCoordinator'
 import { ChatLedgerMirror, SessionLedgerReadAssembler } from '../../chat/ledger'
 import { PureChatExecutionService } from '../../chat/PureChatExecutionService'
@@ -136,6 +141,13 @@ export function assembleChat(deps: {
     turnContextFanIn,
     memoryAdapter.evidenceBridge
   )
+  // 进程级唯一 owner：装配根显式登记 ledger/service，所有 surface 共享同一 driver 注册表与互斥。
+  const engineSessionLedger = getEngineSessionLedger()
+  const engineSessionService = getEngineSessionService()
+  const engineExecutionCoordinator = new EngineExecutionCoordinator(
+    engineSessionService,
+    () => configService.systemConfig.advancedRuntime.agentEnginesEnabled
+  )
   const chatService = new ChatService(
     executionRuntime.executionService,
     chatExecutionCoordinator,
@@ -152,11 +164,17 @@ export function assembleChat(deps: {
       velarHookRuntime,
       turnContextFanIn,
       memoryTurnRecall: memoryAdapter.turnRecall,
+      engineExecutionCoordinator,
       memoryEvidenceBridge: memoryAdapter.evidenceBridge,
       memorySuggestionSource: memoryRuntime.memoryDomainService,
       chatLedgerMirror,
       sessionLedgerReadAssembler,
     }
   )
-  return { chatService, turnContextFanIn }
+  return {
+    chatService,
+    turnContextFanIn,
+    engineSessionLedger,
+    engineSessionService,
+  }
 }

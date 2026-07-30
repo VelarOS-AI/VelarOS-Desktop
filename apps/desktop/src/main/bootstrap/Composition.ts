@@ -143,12 +143,8 @@ class MainComposition {
     })
 
     // Phase 2：技能 / 自定义子智能体仓库（市场客户端要等唯一安装器就位，见 Phase 12 之后）。
-    const {
-      skillFileStore,
-      modSkillProvider,
-      customAgentFileStore,
-      modSubAgentTypeProvider,
-    } = assembleSkillCatalog()
+    const { skillFileStore, modSkillProvider, customAgentFileStore, modSubAgentTypeProvider } =
+      assembleSkillCatalog()
 
     // Phase 3：工具注册表与内置工具引导器（执行 runtime / web 会话工具 / ToolService 共用同一份）。
     const { toolRegistry, toolBootstrap } = assembleTools(this.modelRuntime.providerScriptRegistry)
@@ -313,7 +309,12 @@ class MainComposition {
     })
 
     // Phase 10：聊天门面（环境回合上下文聚合 + 执行协调器 + ChatService）。
-    const { chatService, turnContextFanIn } = assembleChat({
+    const {
+      chatService,
+      turnContextFanIn,
+      engineSessionLedger,
+      engineSessionService,
+    } = assembleChat({
       executionRuntime,
       configService,
       workspaceRuntime,
@@ -338,19 +339,19 @@ class MainComposition {
           createDesktopAgentExecutionScope(workspaceRuntime),
           {
             buildConsumeTurnContextNote: (sessionId, space) => () => {
-                const snapshot = turnContextFanIn.peek(sessionId, space, {
-                  includeModelOnly: true,
-                })
-                if (snapshot.deltas.length === 0 && snapshot.overflowNotes.length === 0) return null
-                const block = renderTurnContextBlock({
-                  anchors: [],
-                  overflowNotes: snapshot.overflowNotes,
-                  deltas: snapshot.deltas,
-                })
-                if (!block) return null
-                turnContextFanIn.commit(sessionId, snapshot.observedThrough)
-                return `${TurnContextMidRunNoteLead}\n${block}`
-              },
+              const snapshot = turnContextFanIn.peek(sessionId, space, {
+                includeModelOnly: true,
+              })
+              if (snapshot.deltas.length === 0 && snapshot.overflowNotes.length === 0) return null
+              const block = renderTurnContextBlock({
+                anchors: [],
+                overflowNotes: snapshot.overflowNotes,
+                deltas: snapshot.deltas,
+              })
+              if (!block) return null
+              turnContextFanIn.commit(sessionId, snapshot.observedThrough)
+              return `${TurnContextMidRunNoteLead}\n${block}`
+            },
             bindBackgroundJobs: (sessionId) => {
               const jobs = executionRuntime.backgroundJobManager
               return {
@@ -366,8 +367,7 @@ class MainComposition {
                       : jobs.readOutputForSession.bind(jobs)
                   return reader(sessionId, record.jobId)
                 },
-                waitBackgroundJobs: async (input) =>
-                  jobs.waitForSession(sessionId, input as never),
+                waitBackgroundJobs: async (input) => jobs.waitForSession(sessionId, input as never),
                 cancelBackgroundJob: async (input) => {
                   const record = input as { jobId: string }
                   const job = jobs.cancelForSession(sessionId, record.jobId)
@@ -437,6 +437,8 @@ class MainComposition {
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
       chatService,
+      engineSessionLedger,
+      engineSessionService,
       externalAgentBridgeService,
       velarHookRuntime,
       velarHookCommandGateway,

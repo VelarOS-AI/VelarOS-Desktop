@@ -1,5 +1,6 @@
 import { CloudAccountIpc } from '../account/Ipc'
 import { CustomAgentIpc } from '../agent/custom-agents/Ipc'
+import { AgentEngineIpc } from '../agent/engines/Ipc'
 import { FlaggedTaskIpc } from '../agent/FlaggedTaskIpc'
 import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
@@ -53,6 +54,10 @@ const IpcDefinitions = [
     create: (services): IpcAdapter => new ChatIpc(services.chatService),
   },
   {
+    id: 'agent-engine',
+    create: (services): IpcAdapter => new AgentEngineIpc(services.engineSessionService),
+  },
+  {
     id: 'external-agent',
     create: (services): IpcAdapter =>
       new ExternalAgentBridgeIpc(services.externalAgentBridgeService),
@@ -69,11 +74,7 @@ const IpcDefinitions = [
   {
     id: 'skill',
     create: (services): IpcAdapter =>
-      new SkillIpc(
-        services.skillFileStore,
-        services.skillMarketClient,
-        services.modSkillProvider
-      ),
+      new SkillIpc(services.skillFileStore, services.skillMarketClient, services.modSkillProvider),
   },
   {
     id: 'custom-agent',

@@ -34,6 +34,9 @@ export enum IpcChannel {
   Account_OpenAccountPage = 'account:open-account-page',
   Account_SessionInvalidated = 'account:session-invalidated',
 
+  // 外部 Agent 引擎（不要使用已归浏览器扩展桥占用的 ExternalAgent 前缀）
+  AgentEngine_Probe = 'agent-engine:probe',
+
   // Chat
   Chat_Send = 'chat:send',
   Chat_StreamDelta = 'chat:stream-delta',
@@ -83,16 +86,9 @@ export enum IpcChannel {
   Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
   Chat_GetContextRetrievalIndexDiagnostics = 'chat:get-context-retrieval-index-diagnostics',
-  Chat_GetWorkspaceCrewPresenceSnapshot = 'chat:get-workspace-crew-presence-snapshot',
-  Chat_GetWorkspaceCrewDebugSnapshot = 'chat:get-workspace-crew-debug-snapshot',
-  Chat_CaptureWorkspaceCrewBrowserPreview = 'chat:capture-workspace-crew-browser-preview',
   Chat_StartWorkspaceCrewBrowserPreviewStream = 'chat:start-workspace-crew-browser-preview-stream',
   Chat_StopWorkspaceCrewBrowserPreviewStream = 'chat:stop-workspace-crew-browser-preview-stream',
   Chat_WorkspaceCrewBrowserPreviewEvent = 'chat:workspace-crew-browser-preview-event',
-  Chat_CancelWorkspaceCrewInstance = 'chat:cancel-workspace-crew-instance',
-  Chat_RetryWorkspaceCrewEnvelope = 'chat:retry-workspace-crew-envelope',
-  Chat_ReconcileWorkspaceCrewSession = 'chat:reconcile-workspace-crew-session',
-  Chat_ClearWorkspaceCrewSession = 'chat:clear-workspace-crew-session',
   /** 异步保存单个 session 完整状态到磁盘文件。 */
   Chat_SaveSessionState = 'chat:save-session-state',
   /** 删除单个成员 session 的聊天磁盘状态。 */

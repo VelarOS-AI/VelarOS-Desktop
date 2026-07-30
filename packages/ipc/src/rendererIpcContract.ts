@@ -7,7 +7,6 @@ import type {
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationOptions,
   BrowserPageNavigationResult,
-  BrowserPagePreviewFrame,
   BrowserPagePreviewStreamEvent,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
@@ -133,6 +132,10 @@ import type {
   SystemListCliConnectorsRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
+import type {
+  AgentEngineId,
+  AgentEngineProbeReport,
+} from './desktopAgentEngineContracts'
 import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
@@ -284,16 +287,10 @@ import type {
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
 } from './workspaceCheckpointContracts'
-import type {
-  ChatWorkspaceCrewBrowserPreviewRequest,
-  ChatWorkspaceCrewDebugSnapshotRequest,
-  ChatWorkspaceCrewEnvelopeRetryRequest,
-  ChatWorkspaceCrewInstanceCancelRequest,
-  ChatWorkspaceCrewSessionClearRequest,
-  ChatWorkspaceCrewSessionReconcileRequest,
-} from './workspaceCrewContracts'
+import type { ChatWorkspaceCrewBrowserPreviewRequest } from './workspaceCrewContracts'
 
 export interface RendererIpcMethodTable {
+  probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
@@ -417,15 +414,6 @@ export interface RendererIpcMethodTable {
   getChatContextRetrievalIndexDiagnostics: (
     input: string | ChatContextRetrievalIndexDiagnosticsRequest
   ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
-  getWorkspaceCrewPresenceSnapshot: (
-    sessionId: string
-  ) => Promise<Result<Nullable<Record<string, unknown>>>>
-  getWorkspaceCrewDebugSnapshot: (
-    request: ChatWorkspaceCrewDebugSnapshotRequest
-  ) => Promise<Result<Nullable<Record<string, unknown>>>>
-  captureWorkspaceCrewBrowserPreview: (
-    request: ChatWorkspaceCrewBrowserPreviewRequest
-  ) => Promise<Result<BrowserPagePreviewFrame>>
   startWorkspaceCrewBrowserPreviewStream: (
     request: ChatWorkspaceCrewBrowserPreviewRequest
   ) => Promise<Result<void>>
@@ -433,18 +421,6 @@ export interface RendererIpcMethodTable {
   onWorkspaceCrewBrowserPreviewEvent: (
     listener: (event: BrowserPagePreviewStreamEvent) => void
   ) => () => void
-  cancelWorkspaceCrewInstance: (
-    request: ChatWorkspaceCrewInstanceCancelRequest
-  ) => Promise<Result<Array<Record<string, unknown>>>>
-  retryWorkspaceCrewEnvelope: (
-    request: ChatWorkspaceCrewEnvelopeRetryRequest
-  ) => Promise<Result<Record<string, unknown>>>
-  reconcileWorkspaceCrewSession: (
-    request: ChatWorkspaceCrewSessionReconcileRequest
-  ) => Promise<Result<Array<Record<string, unknown>>>>
-  clearWorkspaceCrewSession: (
-    request: ChatWorkspaceCrewSessionClearRequest
-  ) => Promise<Result<Array<Record<string, unknown>>>>
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
   assessActiveContextGovernance: (
     request: ChatAssessActiveContextGovernanceRequest
@@ -635,12 +611,8 @@ export interface RendererIpcMethodTable {
   listCustomAgentMarket: () => Promise<Result<DesktopModMarketCatalog>>
   installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
   uninstallCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  onCustomAgentsChanged: (
-    listener: (agents: DesktopCustomAgentDescriptor[]) => void
-  ) => () => void
-  onCustomAgentMarketChanged: (
-    listener: (catalog: DesktopModMarketCatalog) => void
-  ) => () => void
+  onCustomAgentsChanged: (listener: (agents: DesktopCustomAgentDescriptor[]) => void) => () => void
+  onCustomAgentMarketChanged: (listener: (catalog: DesktopModMarketCatalog) => void) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
@@ -941,16 +913,9 @@ export interface RendererIpcApi {
     | 'persistChatSessionWorkspacePayloadsSync'
     | 'loadChatSessionWorkspacePayloads'
     | 'getChatContextRetrievalIndexDiagnostics'
-    | 'getWorkspaceCrewPresenceSnapshot'
-    | 'getWorkspaceCrewDebugSnapshot'
-    | 'captureWorkspaceCrewBrowserPreview'
     | 'startWorkspaceCrewBrowserPreviewStream'
     | 'stopWorkspaceCrewBrowserPreviewStream'
     | 'onWorkspaceCrewBrowserPreviewEvent'
-    | 'cancelWorkspaceCrewInstance'
-    | 'retryWorkspaceCrewEnvelope'
-    | 'reconcileWorkspaceCrewSession'
-    | 'clearWorkspaceCrewSession'
     | 'listActiveContext'
     | 'assessActiveContextGovernance'
     | 'applyActiveContextGovernance'
@@ -984,6 +949,7 @@ export interface RendererIpcApi {
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   > & {
+    agentEngine: RendererIpcMethodPick<'probeAgentEngine'>
     externalAgent: RendererIpcMethodPick<
       | 'getExternalAgentBridgeStatus'
       | 'startExternalAgentBridgePairing'

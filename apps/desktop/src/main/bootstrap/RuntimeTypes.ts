@@ -20,6 +20,10 @@ import type { AgentModelResolver } from '@velaros-ai/model'
 import type { CloudAccountService } from '../account/CloudAccountService'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import type { CustomAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
+import type {
+  EngineSessionLedger,
+  EngineSessionService,
+} from '../agent/engines'
 import type { FlaggedTaskService } from '../agent/FlaggedTaskService'
 import type { ModelRuntime } from '../agent/ModelRuntime'
 import type { ModSkillProvider } from '../agent/skills/ModSkillProvider'
@@ -82,6 +86,10 @@ interface ServiceBundle {
   configService: ConfigService
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
+  /** 外部引擎 turn WAL 的进程级唯一账本。 */
+  engineSessionLedger: EngineSessionLedger
+  /** 外部引擎 driver、互斥、审批与恢复的进程级唯一 owner。 */
+  engineSessionService: EngineSessionService
   /** 外部网页模型与本地工作区之间的 loopback 扩展桥。 */
   externalAgentBridgeService: ExternalAgentBridgeService
   /** Velar Hooks 事件总线，供内部 UI、脚本和 Codex adapter 观察执行链路。 */

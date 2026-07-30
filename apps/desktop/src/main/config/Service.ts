@@ -25,6 +25,9 @@ interface ConfigServiceOptions {
  */
 class ConfigService {
   private readonly log = Log.tag('ConfigService')
+  private readonly systemConfigListeners = new Set<
+    (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
+  >()
   private readonly isProviderScriptAvailable: (provider: ChatProviderId) => boolean
   private readonly configBindings: Record<ConfigKeyValue, ConfigBinding> = {
     [ConfigKey.CHAT]: {
@@ -68,10 +71,24 @@ class ConfigService {
   }
 
   set systemConfig(config: SystemConfig) {
+    const previous = this.configStore.store.system
     this.writeStore({
       ...this.configStore.store,
       system: config,
     })
+    const next = this.configStore.store.system
+    for (const listener of this.systemConfigListeners) {
+      void Promise.resolve(listener(previous, next)).catch((error) => {
+        this.log.error('system config listener failed', { error })
+      })
+    }
+  }
+
+  public onSystemConfigChanged(
+    listener: (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
+  ): () => void {
+    this.systemConfigListeners.add(listener)
+    return () => this.systemConfigListeners.delete(listener)
   }
 
   /** 读取用户停用的资源插件集合。 */
