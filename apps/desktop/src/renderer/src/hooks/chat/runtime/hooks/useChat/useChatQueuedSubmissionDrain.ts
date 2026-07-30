@@ -3,17 +3,10 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
-import type { ChatContextCompactionUiStatus } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 import { removeQueuedSubmission } from './pure'
-
-const BlockingContextCompactionStatuses = new Set<ChatContextCompactionUiStatus>([
-  'pending-after-run',
-  'auto-armed',
-  'compacting',
-])
 
 export function selectQueuedSubmissionsForSession(
   queue: Record<string, QueuedChatSubmission[]>,
@@ -28,20 +21,18 @@ export function shouldDrainQueuedSubmission(input: {
   isDraining: boolean
   activeWorkspaceContextStreamActive: boolean
   runtimeStatus: ChatRunStatus
-  contextCompactionStatus: ChatContextCompactionUiStatus
 }): boolean {
   if (!input.nextQueuedSubmission) return false
   if (input.isDraining) return false
   if (input.activeWorkspaceContextStreamActive) return false
-  if (ACTIVE_CHAT_RUN_STATUSES.has(input.runtimeStatus)) return false
-  return !BlockingContextCompactionStatuses.has(input.contextCompactionStatus)
+  // 排队提交只让运行态挡；上下文治理在 main 进程回合内完成，渲染层没有需要等的治理窗口。
+  return !ACTIVE_CHAT_RUN_STATUSES.has(input.runtimeStatus)
 }
 
 export function useChatQueuedSubmissionDrainEffect(params: {
   nextQueuedSubmission: Nullable<QueuedChatSubmission>
   currentSessionId: string
   runtimeStatus: ChatRunStatus
-  contextCompactionStatus: ChatContextCompactionUiStatus
   activeWorkspaceContextStreamActive: boolean
   sendMessageRef: MutableRefObject<(submission: ChatComposerSubmission) => Promise<void>>
   queueDrainVersion: number
@@ -52,7 +43,6 @@ export function useChatQueuedSubmissionDrainEffect(params: {
     nextQueuedSubmission,
     currentSessionId,
     runtimeStatus,
-    contextCompactionStatus,
     activeWorkspaceContextStreamActive,
     sendMessageRef,
     queueDrainVersion,
@@ -68,7 +58,6 @@ export function useChatQueuedSubmissionDrainEffect(params: {
       isDraining: isDrainingQueuedSubmissionRef.current,
       activeWorkspaceContextStreamActive,
       runtimeStatus,
-      contextCompactionStatus,
     })) return
     const queuedSubmission = nextQueuedSubmission
     if (!queuedSubmission) return
@@ -85,7 +74,6 @@ export function useChatQueuedSubmissionDrainEffect(params: {
   }, [
     currentSessionId,
     activeWorkspaceContextStreamActive,
-    contextCompactionStatus,
     runtimeStatus,
     nextQueuedSubmission,
     queueDrainVersion,

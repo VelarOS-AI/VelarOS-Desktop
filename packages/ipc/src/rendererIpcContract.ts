@@ -29,8 +29,6 @@ import type {
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
-  ChatCompactContextRequest,
-  ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
@@ -38,7 +36,6 @@ import type {
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
   ChatHookBridgePingEvent,
-  ChatHookCompactSessionEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
@@ -371,9 +368,6 @@ export interface RendererIpcMethodTable {
   generateChatSuggestions: (
     request: DesktopChatGenerateSuggestionsRequest
   ) => Promise<Result<DesktopChatGenerateSuggestionsResponse>>
-  compactChatContext: (
-    request: ChatCompactContextRequest
-  ) => Promise<Result<ChatCompactContextResponse>>
   turnContextPeek: (
     request: DesktopChatTurnContextPeekRequest
   ) => Promise<Nullable<DesktopTurnContextPeekSnapshot>>
@@ -513,7 +507,6 @@ export interface RendererIpcMethodTable {
   /** hook 桥活性 pong 回执：以同 nonce 回应 ping，证明桥监听真在消费事件。 */
   hookBridgePong: (payload: ChatHookBridgePingEvent) => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
-  onHookCompactSession: (cb: (event: ChatHookCompactSessionEvent) => void) => () => void
   onHookResolveConfirmation: (cb: (event: ChatHookResolveConfirmationEvent) => void) => () => void
   onHookArmHandoff: (cb: (event: ChatHookArmHandoffEvent) => void) => () => void
   onHookResolveHandoff: (cb: (event: ChatHookResolveHandoffEvent) => void) => () => void
@@ -911,7 +904,6 @@ export interface RendererIpcApi {
     | 'translateThinking'
     | 'summarizeSessionForHandoff'
     | 'generateChatSuggestions'
-    | 'compactChatContext'
     | 'turnContextPeek'
     | 'onTurnContextChanged'
     | 'listFlaggedTasks'
@@ -966,7 +958,6 @@ export interface RendererIpcApi {
     | 'onHookBridgePing'
     | 'hookBridgePong'
     | 'onHookProvideGuidance'
-    | 'onHookCompactSession'
     | 'onHookResolveConfirmation'
     | 'onHookArmHandoff'
     | 'onHookResolveHandoff'

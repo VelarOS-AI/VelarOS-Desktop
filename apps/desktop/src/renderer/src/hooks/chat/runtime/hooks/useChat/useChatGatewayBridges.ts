@@ -10,7 +10,6 @@ import { AppError,isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 import type {
   AppLocale,
   ChatHookArmHandoffEvent,
-  ChatHookCompactSessionEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
@@ -103,8 +102,6 @@ interface UseChatGatewayBridgesOptions {
   /** 切换选中成员时回放其后台流积压日志（与 UI 侧边栏点击同款,防看到陈旧消息）。 */
   flushSessionCache: (sessionId: string) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
-  /** hook compact_session 驱动的真实手动压缩入口（useChatContextCompaction 提供）。 */
-  compactSessionContext: (sessionId: string) => Promise<void>
 }
 
 export function useChatGatewayBridges({
@@ -115,7 +112,6 @@ export function useChatGatewayBridges({
   discardSessionStreamState,
   flushSessionCache,
   ensureSessionWorkspacePayloadsHydrated,
-  compactSessionContext,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
 
@@ -405,15 +401,6 @@ export function useChatGatewayBridges({
     bumpChatConversationVersion()
   })
 
-  /** hook compact_session：测试驱动——对目标会话跑一次内部压缩循环(手动压缩功能已移除)。 */
-  const handleHookCompactSession = useMemoizedFn((event: ChatHookCompactSessionEvent): void => {
-    const sessionId = event.sessionId.trim()
-    if (!sessionId) return
-    void compactSessionContext(sessionId).catch((error) => {
-      log.error('hook compact session failed', { error, sessionId })
-    })
-  })
-
   /**
    * hook resolve_confirmation：主进程 headless 放行确认后,让目标会话重新进入 streaming 态。
    * UI 点按钮走 useChatExecutionResolveConfirmation 会自己 prepare+markStreaming;hook 批准
@@ -488,20 +475,17 @@ export function useChatGatewayBridges({
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return
-    const unsubscribeCompact = rendererIpc.chat.onHookCompactSession(handleHookCompactSession)
     const unsubscribeArm = rendererIpc.chat.onHookArmHandoff(handleHookArmHandoff)
     const unsubscribeResolve = rendererIpc.chat.onHookResolveHandoff(handleHookResolveHandoff)
     const unsubscribeConfirm = rendererIpc.chat.onHookResolveConfirmation(
       handleHookResolveConfirmation
     )
     return () => {
-      unsubscribeCompact()
       unsubscribeArm()
       unsubscribeResolve()
       unsubscribeConfirm()
     }
   }, [
-    handleHookCompactSession,
     handleHookArmHandoff,
     handleHookResolveHandoff,
     handleHookResolveConfirmation,

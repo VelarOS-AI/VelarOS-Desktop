@@ -1,4 +1,4 @@
-import { ContextAttentionSessionRegistry } from '@velaros-ai/agent'
+import { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import type {
   ModelProviderCollection,
@@ -6,7 +6,10 @@ import type {
 } from '@velaros-ai/model'
 import { BrowserWindow, Notification } from 'electron'
 
-import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
+import {
+  createContextMigrationSinkFactory,
+  createDesktopContextRecordClassifier,
+} from '../../agent/context/ContextGovernanceWiring'
 import { ConfigService } from '../../config/Service'
 import { ConfigStore } from '../../config/Store'
 import { hasLegacyMemoryTreeData } from '../../memory/LegacyTreeDataProbe'
@@ -45,7 +48,7 @@ function createSystemNotificationService(configService: ConfigService): SystemNo
 /**
  * Phase 0 基础装配：配置读写与运行时共享的横向单例。
  *
- * 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到；注意力会话注册处与系统通知
+ * 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到；治理会话注册处与系统通知
  * 服务同在此基础阶段构造，供所有下游域共享同一份实例。
  */
 export function assembleConfigFoundation(
@@ -61,11 +64,16 @@ export function assembleConfigFoundation(
     isProviderScriptAvailable: (provider) => providerScriptRegistry.supportsProvider(provider),
   })
   const systemNotificationService = createSystemNotificationService(configService)
-  // 注意力路由内置常开；会话级粘滞/回学/回放状态收进本注册处实例（替代旧模块级全局 Map，
-  // 避免多宿主同进程装配串会话），由 ProviderRequestCompiler 与 ContextRetrievalService 共享同一份。
-  // 回放记录落盘给 context:replay / context:benchmark 用。
-  const contextAttentionSessions = new ContextAttentionSessionRegistry({
-    replayRecorderFactory: createContextAttentionReplayRecorderFactory(),
+  // 上下文治理 v2 的驻留账本之家：账本必须跨回合活着（编译器每轮新编译一次，若每轮重建账本，
+  // 驻留态向量 / faultCount / epoch 号全部归零，治理退化成"每轮重新想一遍"）。宿主级单实例，
+  // 由 ProviderRequestCompiler、ChatContextRetrievalService（fault 记账）与 hook 手动 epoch 共享。
+  //
+  // 配置是**薄透传**：钳制、缺省与默认值单源在 agent 包的 `resolveContextGovernanceConfig`，
+  // 壳这边不复制一份阈值——两份默认值迟早会漂移，而漂移的那一刻实验臂就失去可比性。
+  const contextGovernanceSessions = new ContextGovernanceSessionRegistry({
+    config: configService.systemConfig.contextGovernance,
+    classifier: createDesktopContextRecordClassifier(),
+    sinkFactory: createContextMigrationSinkFactory(),
   })
   // 环境回合上下文可见写入广播总线：各领域账本（workspace/browser/task）经此实例广播 append，
   // 聊天门面订阅后按会话防抖通知 renderer 重新 peek。状态收进实例（替代旧模块级全局 Set），
@@ -78,7 +86,7 @@ export function assembleConfigFoundation(
   return {
     configStore,
     configService,
-    contextAttentionSessions,
+    contextGovernanceSessions,
     turnContextAppendHub,
     systemNotificationService,
   }

@@ -110,11 +110,6 @@ export class MutableMirrorSidecar {
     return toNullable(this.byMessageId.get(messageId)?.fingerprint)
   }
 
-  /** 解析一组源消息 id → 其账本 entry id（recordCompaction 的 replacedEntryIds 恢复用）。 */
-  public entryIdsFor(messageId: string): Nullable<readonly string[]> {
-    return toNullable(this.byMessageId.get(messageId)?.entryIds)
-  }
-
   /** 登记一条新镜像消息（append 后调用）。 */
   public recordMessage(messageId: string, entryIds: string[], fingerprint: string): void {
     const record: MirrorSidecarMessage = { messageId, entryIds: [...entryIds], fingerprint }

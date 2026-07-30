@@ -177,10 +177,13 @@ function fullHookDebugTurn(turn: unknown): Record<string, unknown> {
 }
 
 /**
- * 会话级上下文治理投影（压缩/转交可观测性）：contextViews 每代压缩的前后 token、
- * runtime 的 contextCompaction/handoffSuggestion 状态机、usageTelemetry 供应方真值 token、
- * trace 里的 context-compaction 事件。全部是已落盘字段的只读摘要，供 headless 压测断言
- * ——不加这层投影，外部只能靠截图/间接 marker 猜「有没有压缩过」。
+ * 会话级上下文治理投影（治理/转交可观测性）：治理状态（epoch 代数、占用、本轮 epoch 是否应用、
+ * 转交布防）、handoffSuggestion 状态机、usageTelemetry 供应方真值 token。全部是已落盘字段的
+ * 只读摘要，供 headless 压测断言——不加这层投影，外部只能靠截图/间接 marker 猜「治理有没有动过」。
+ *
+ * v1 的 contextCompaction 状态机 / lastContextCompactionAt / context-compaction trace 三项已随
+ * 压缩管线一并退役：治理跑在 main 的轮边界，产物是 epoch 报告与迁移事件流，不再经渲染层状态机。
+ * 「治理有没有动过」现在看 `governance.epoch`（只在真应用了迁移时才推进代数）。
  */
 function projectHookSessionContextState(session: ChatHookSessionRecord): Record<string, unknown> {
   const runtime = isPlainObject(session.runtime) ? (session.runtime as Record<string, unknown>) : {}
@@ -188,7 +191,6 @@ function projectHookSessionContextState(session: ChatHookSessionRecord): Record<
     ? (session.contextViewStore as Record<string, unknown>)
     : {}
   const views = isArray(viewStore.views) ? viewStore.views : []
-  const trace = isArray(session.trace) ? session.trace : []
   const usageTelemetry = isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : []
   return {
     contextViews: views.map((view) => {
@@ -205,18 +207,14 @@ function projectHookSessionContextState(session: ChatHookSessionRecord): Record<
         tokenStats: record.tokenStats,
       }
     }),
-    contextCompaction: runtime.contextCompaction,
-    lastContextCompactionAt: runtime.lastContextCompactionAt,
     lastContextUsageEstimate: runtime.lastContextUsageEstimate,
+    // 治理状态直投：main 治理器逐轮推给渲染层的只读投影，headless 断言的唯一治理真值。
+    governance: isPlainObject(runtime.lastContextUsageEstimate)
+      ? (runtime.lastContextUsageEstimate as Record<string, unknown>).governance
+      : undefined,
     handoffSuggestion: runtime.handoffSuggestion,
     stickyDockItems: deepTruncateHookValue(runtime.stickyDockItems, 400),
     usageTelemetry: usageTelemetry.slice(-12),
-    compactionTrace: trace
-      .filter(
-        (entry) =>
-          isPlainObject(entry) && (entry as Record<string, unknown>).kind === 'context-compaction'
-      )
-      .slice(-12),
   }
 }
 

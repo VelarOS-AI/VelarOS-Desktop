@@ -1,5 +1,5 @@
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
-import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextCompactionTrigger, ChatContextEvidenceRecord, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextAttentionTraceEntry, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextEvidenceRecord, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextGovernanceState, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
 import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -75,46 +75,34 @@ export interface ChatRuntimeContextUsageEstimate {
   pressureKind: StreamContextUsagePressureKind
   ledger: StreamContextUsageLedgerEntry[]
   zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
-  reclaimAttempts?: number
   requestFingerprint?: unknown
-  attentionTrace?: StreamContextAttentionTraceEntry[]
-  attentionReplayRecord?: unknown
+  /**
+   * 治理状态投影(上下文治理 v2):main 进程的治理器是唯一权威,这里是它推给渲染层的**只读**投影。
+   *
+   * 渲染层因此不再自己判断"该压了吗/该转交了吗"——v1 把 80% 水位监视放在 React effect 里的
+   * 那条路已随治理回内核一并下线。转交卡的布防信号就是 `governance.handoffArmed`。
+   * 编译器未持有治理会话时缺席(而非伪造 armed:false):布防看门必须能分清"没信号"和"说别布防"。
+   */
+  governance?: LooseOptional<StreamContextGovernanceState>
   timestamp: number
-}
-
-export type ChatContextCompactionUiStatus =
-  'idle' | 'auto-armed' | 'pending-after-run' | 'compacting' | 'completed' | 'failed'
-
-export interface ChatRuntimeContextCompactionState {
-  status: ChatContextCompactionUiStatus
-  trigger?: LooseOptional<ChatContextCompactionTrigger>
-  requestedAt: Nullable<number>
-  startedAt: Nullable<number>
-  finishedAt: Nullable<number>
-  error: Nullable<string>
 }
 
 export type ChatHandoffSuggestionStatus = 'idle' | 'armed' | 'snoozed' | 'handed-off'
 
 /**
- * 会话转交建议运行态：跟踪压缩降级信号并驱动「建议开新会话续跑」卡片。
- * - compactionGenerations：本会话累计完成的压缩代数（不受视图存储裁剪影响）。
- * - lastCompactionSourceCount / runwaySamples：相邻两代压缩之间新增的消息量样本，判断压缩是否变频繁。
- * - snoozedAt*：用户拒绝时的代数/消息位点，供冷却重播判定。
+ * 会话转交建议运行态：跟踪治理器的转交信号并驱动「建议开新会话续跑」卡片。
+ *
+ * - governanceEpoch：最近见到的治理 epoch 代数（= 缓存被重建过几次），main 进程治理器权威。
+ *   v1 的 compactionGenerations / runwaySamples / lastCompactionAfterPercent 一族随渲染层
+ *   水位采样一并下线——判据现在整条来自流事件的 `governance`。
+ * - snoozedAt*：用户拒绝时的 epoch 代数/消息位点，供冷却重弹判定。
  * - armedCardId：当前布防中的卡片 id（去重、解析用）。
  * - handedOffToFolderId：已转交时的新会话 folder id。
  */
 export interface ChatSessionHandoffSuggestionState {
   status: ChatHandoffSuggestionStatus
-  compactionGenerations: number
-  lastCompactionSourceCount: Nullable<number>
-  /**
-   * 最近一代压缩产物自身的 estimatedAfter 百分比（治理窗口口径）——"压不下去"的结构性信号。
-   * 瞬时 lastContextUsageEstimate 会被注意力路由/回收阶梯持续泄压，测不出会话真实累积负担。
-   */
-  lastCompactionAfterPercent: Nullable<number>
-  runwaySamples: number[]
-  snoozedAtGenerations: Nullable<number>
+  governanceEpoch: number
+  snoozedAtEpoch: Nullable<number>
   snoozedAtMessageCount: Nullable<number>
   armedCardId: Nullable<string>
   handedOffToFolderId: Nullable<string>
@@ -160,10 +148,8 @@ export interface ChatRuntimeState {
   teamPhase: Nullable<TeamExecutionPhase>
   activeTurn: Nullable<number>
   completedTurns: number
-  isContextCompacting: boolean
-  contextCompaction: ChatRuntimeContextCompactionState
   handoffSuggestion: ChatSessionHandoffSuggestionState
-  lastContextCompactionAt: Nullable<number>
+  /** 上下文治理投影的唯一落点:占用率/压缩代数/转交布防都读 `governance` 子对象。 */
   lastContextUsageEstimate: Nullable<ChatRuntimeContextUsageEstimate>
   usageTelemetry: StreamUsageTelemetryPayload[]
   evidenceLedger: ChatContextEvidenceRecord[]
@@ -187,7 +173,6 @@ export interface ChatRuntimeState {
 export type ChatTraceEventKind =
   | 'run-start'
   | 'turn-context'
-  | 'context-compaction'
   | 'turn-start'
   | 'turn-end'
   | 'reconnecting'

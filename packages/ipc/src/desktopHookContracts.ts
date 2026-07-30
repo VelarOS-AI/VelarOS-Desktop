@@ -325,9 +325,13 @@ export interface VelarHookListSessionsData extends Record<string, unknown> {
 }
 
 /**
- * 测试驱动:对目标会话跑一次内部上下文压缩循环（compactSessionContext(sessionId)）。
- * 手动压缩功能已移除(2026-07-18 用户裁决:压缩由内部看门自治),本命令仅供 headless
- * 验证——走 renderer→main 全量视图压缩→renderer 落 contextViewStore→转交记账完整链路。
+ * 手动开一次治理 epoch（上下文治理 v2）。
+ *
+ * 语义与模型调 `distill_context` 完全一致——**请求开一次 epoch**：绕过水位触发线，但反空转、
+ * 尾保护、达标即停等器械纪律一条不减。手动不等于强拆，压不下去的出路是转交而非压尾。
+ *
+ * 就地在 main 进程做完（账本与治理器都住在那里），不再绕 renderer 跑压缩循环。返回 epoch
+ * 报告摘要；目标会话还没编译过（没有账本）时 `applied:false` + `reason:'no-ledger'`，不是错误。
  */
 export interface VelarHookCompactSessionCommand extends VelarHookBaseCommand {
   kind: 'compact_session'

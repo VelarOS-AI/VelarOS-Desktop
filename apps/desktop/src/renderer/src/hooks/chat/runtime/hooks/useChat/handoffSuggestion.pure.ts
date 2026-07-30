@@ -1,16 +1,16 @@
 /**
- * 会话转交（handoff）降级判定纯函数。
+ * 会话转交（handoff）布防判定 + 续跑简报稿。
  *
- * 目标信号：不是「压缩了固定 N 次」，而是「压缩收益在衰减」——即压缩越来越频繁
- * 且压完仍压不下去。两条同时成立才判定该提醒用户开新会话续跑：
- *  - 压不下去：最近一次压缩后的用量仍 ≥ HandoffPostCompactionPressurePercent；
- *  - 变频繁：相邻两代压缩之间新增的消息数（runway）在收缩。
+ * ## 判定信号的权威已经搬家（上下文治理 v2）
+ * v1 在渲染层自己采样"压缩 runway 是否在收缩"来猜降级——那是把治理决策放在 React effect 里，
+ * 且瞬时用量会被各条泄压路径持续拉低，"压不下去"几乎永远不成立。v2 的判据由 main 进程的治理器
+ * 给出（连续 N 次 epoch 节省率不足且 post-epoch 占用仍高），随流事件的 `governance.handoffArmed`
+ * 逐轮到达。本模块因此**只剩布防节奏**（去重 / snooze 冷却），不再自己算信号。
  *
- * runway 采样与代数计数由 useChatContextCompaction 在每次压缩完成时写入
- * session.runtime.handoffSuggestion（见 recordHandoffCompactionSample），本模块只做判定，
- * 不触碰运行时状态，方便单测。
+ * 卡片 id / 解析事件 / 简报稿三件仍在这里：它们属于卡 UI 与续跑链路，与判据换源无关。
  */
-import { isBlank, isNumber,last } from '@velaros-ai/core'
+import { isBlank, isNumber } from '@velaros-ai/core'
+import type { StreamContextGovernanceState } from '@velaros-ai/core/types'
 
 import type {
   ChatMessage,
@@ -29,30 +29,8 @@ export interface HandoffSuggestionResolveEventDetail {
   approved: boolean
 }
 
-/** 压完仍高于此用量百分比，视为「压不下去」。取 70：明显高于压缩目标水位，才算没救回来。 */
-/**
- * "压不下去"阈值——按**结构性信号**(最近一代压缩产物 estimatedAfter,治理窗口口径)校准:
- * 真机测得新会话首压 ≈20%,重负载会话渐近平台 ≈40-45%(压缩把旧料折成摘要,
- * estimatedAfter 收敛于"系统提示+近期窗口",永远到不了旧阈值 70)。35 干净分开两簇。
- */
-export const HandoffPostCompactionPressurePercent = 35
-
-/** 需要至少这么多代压缩，runway 趋势才有意义。 */
-export const HandoffMinCompactionGenerations = 2
-
-/** runway 采样最多保留的代数（够看清趋势即可，避免无限增长）。 */
-export const HandoffRunwaySampleLimit = 5
-
-/** 拒绝后再过这么多代压缩且仍降级，才重新布防卡片。 */
-export const HandoffReArmGenerationDelta = 1
-
-export interface HandoffDegradationSignal {
-  degraded: boolean
-  compactionGenerations: number
-  latestAfterPercent: number
-  runwayShrinking: boolean
-  reason: Nullable<string>
-}
+/** 拒绝后再过这么多个治理 epoch 且治理器仍说该转交，才重新布防卡片。 */
+export const HandoffReArmEpochDelta = 1
 
 /** 续跑简报总结输入的默认最大字符数（与主进程 HandoffBriefMaxChars 对齐留余量）。 */
 export const HandoffTranscriptMaxChars = 150_000
@@ -93,76 +71,25 @@ export function buildHandoffTranscript(
 }
 
 /**
- * runway 是否在收缩：最近一个 runway 明显小于此前若干代里的最大 runway。
- * 用「最新 < 0.75 × 此前最大」这种带余量的判据，避免正常波动误报。
- */
-export function isHandoffRunwayShrinking(runwaySamples: readonly number[]): boolean {
-  const samples = runwaySamples.filter((value) => Number.isFinite(value) && value >= 0)
-  if (samples.length < HandoffMinCompactionGenerations) return false
-
-  const latest = last(samples)
-  if (!isNumber(latest)) return false
-
-  const priorMax = Math.max(...samples.slice(0, -1))
-  if (priorMax <= 0) return false
-
-  return latest < priorMax * 0.75
-}
-
-/**
- * 追加一次 runway 采样：本次压缩覆盖的消息数减去上次压缩时的覆盖数 = 两代之间新增的消息量。
- * 首次压缩（无上次覆盖数）不产生 runway，只记录基线。
- */
-export function appendHandoffRunwaySample(
-  runwaySamples: readonly number[],
-  previousSourceCount: Nullable<number>,
-  currentSourceCount: number
-): number[] {
-  if (!isNumber(previousSourceCount)) return [...runwaySamples]
-
-  const runway = Math.max(0, currentSourceCount - previousSourceCount)
-  return [...runwaySamples, runway].slice(-HandoffRunwaySampleLimit)
-}
-
-/**
- * 判定会话是否已进入「上下文质量降级、建议转交」的状态。
- * latestAfterPercent 传入最近一次压缩后的估算用量百分比（取 tokenPercent/percent）。
- */
-export function resolveHandoffDegradationSignal(
-  handoff: ChatSessionHandoffSuggestionState,
-  latestAfterPercent: number
-): HandoffDegradationSignal {
-  const compactionGenerations = handoff.compactionGenerations
-  const runwayShrinking = isHandoffRunwayShrinking(handoff.runwaySamples)
-  const base: Omit<HandoffDegradationSignal, 'degraded' | 'reason'> = {
-    compactionGenerations,
-    latestAfterPercent,
-    runwayShrinking,
-  }
-
-  if (compactionGenerations < HandoffMinCompactionGenerations) return { ...base, degraded: false, reason: 'insufficient-generations' }
-  if (latestAfterPercent < HandoffPostCompactionPressurePercent) return { ...base, degraded: false, reason: 'pressure-recovered' }
-  if (!runwayShrinking) return { ...base, degraded: false, reason: 'runway-stable' }
-
-  return { ...base, degraded: true, reason: null }
-}
-
-/**
- * 结合当前 handoff 状态与降级信号，判断此刻是否应「布防」卡片。
- * - idle：降级即布防；
- * - snoozed：需再累积 HandoffReArmGenerationDelta 代压缩且仍降级才重弹；
- * - armed/handed-off：不重复布防。
+ * 此刻是否应「布防」转交卡。
+ *
+ * 判据本身不在这里算——`governance.handoffArmed` 是 main 进程治理器的判决，渲染层只决定节奏：
+ * - 治理状态缺席 → 不布防。缺席是"这轮没信号"（会话还没跑过 / 编译器当时没持有治理会话），
+ *   不是"治理器说别布防"；上游因此宁可让它 undefined 也不伪造 `handoffArmed:false`，
+ *   两者在这里同样不布防，但缺席永远不会被当成一条权威的否定信号缓存下来。
+ * - armed / handed-off → 不重复布防；
+ * - snoozed → 需再过 {@link HandoffReArmEpochDelta} 个 epoch 且治理器仍坚持，才重弹。
  */
 export function shouldArmHandoffSuggestion(
   handoff: ChatSessionHandoffSuggestionState,
-  signal: HandoffDegradationSignal
+  governance: LooseOptional<StreamContextGovernanceState>
 ): boolean {
-  if (!signal.degraded) return false
+  if (!governance?.handoffArmed) return false
   if (handoff.status === 'armed' || handoff.status === 'handed-off') return false
 
   if (handoff.status === 'snoozed') {
-    if (!isNumber(handoff.snoozedAtGenerations)) return true
-    return signal.compactionGenerations - handoff.snoozedAtGenerations >= HandoffReArmGenerationDelta
+    if (!isNumber(handoff.snoozedAtEpoch)) return true
+    return governance.epoch - handoff.snoozedAtEpoch >= HandoffReArmEpochDelta
   }
 
   return true

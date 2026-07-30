@@ -55,7 +55,6 @@ export interface UseChatReturn {
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<void>
-  restoreContextView: (viewId: string) => void
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
@@ -162,7 +161,6 @@ export interface ChatSessionListItem {
 type ChatContextActionSlice = Pick<
   UseChatReturn,
   | 'sendMessage'
-  | 'restoreContextView'
   | 'resolveConfirmation'
   | 'stopStreaming'
   | 'translateThinkingBlock'

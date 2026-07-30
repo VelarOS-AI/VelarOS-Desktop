@@ -103,7 +103,6 @@ export function repairOrphanStreamingClaim(session: ChatSession): ChatSession {
       status: 'completed',
       teamPhase: 'completed',
       activeTurn: null,
-      isContextCompacting: false,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,

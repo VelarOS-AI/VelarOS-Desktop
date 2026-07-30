@@ -42,7 +42,8 @@ export const StoragePaths = {
   MEMORY_SITE_SCOPES_DIR: 'sites',
   /** 记忆派生索引根目录：派生物独占一格，卸载 = 整目录可删，权威内容一个字节不碰。 */
   MEMORY_DERIVED_INDEX_DIR: 'memory-derived-index',
-  CONTEXT_REPLAYS_DIR: 'context-replays',
+  /** 驻留迁移事件日志（上下文治理 v2）：每会话一个 JSONL，可观测 + 离线重放的输入。 */
+  CONTEXT_MIGRATIONS_DIR: 'context-migrations',
 } as const
 
 export const MemoryConfig = {

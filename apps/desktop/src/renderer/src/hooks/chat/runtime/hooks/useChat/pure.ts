@@ -1,11 +1,7 @@
-import { isBlank, isEmpty, isNonBlankString, isNumber, last, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty, isNumber } from '@velaros-ai/core'
 import type { SessionLineageContext } from '@velaros-ai/core/types'
 
-import type {
-  ChatMessage,
-  ChatSession,
-  QueuedChatSubmission,
-} from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 export const PromptFeaturesDisabledEventName = 'velaros:prompt-features-disabled'
@@ -32,15 +28,6 @@ export function buildSessionLineageContext(
     activeCheckpointId,
     cutoffTimestamp,
   }
-}
-
-export interface LatestRunCompactionBoundary {
-  latestRunId: string
-  latestTurnId: string
-  sourceMessages: ChatMessage[]
-  sourceMessageCount: number
-  sourceLastMessageId: Nullable<string>
-  sourceLastMessageTimestamp: Nullable<number>
 }
 
 export function normalizeManualSessionTitle(title: string): Nullable<string> {
@@ -75,47 +62,4 @@ export function removeQueuedSubmission(
   }
 
   return nextBySession
-}
-
-export function resolveLatestRunCompactionBoundary(
-  messages: ChatMessage[]
-): Nullable<LatestRunCompactionBoundary> {
-  const latestUserIndex = findLastMessageIndex(
-    messages,
-    (message) => message.role === 'user' && message.guidanceStatus !== 'pending'
-  )
-  if (latestUserIndex < 0) return null
-
-  const latestUser = messages[latestUserIndex]
-  if (!isNonBlankString(latestUser.runId) || !isNonBlankString(latestUser.turnId)) return null
-
-  const latestRunId = latestUser.runId
-  const latestTurnId = latestUser.turnId
-  const latestRunStartIndex = messages.findIndex(
-    (message) => message.runId === latestRunId && message.turnId === latestTurnId
-  )
-  if (latestRunStartIndex <= 0) return null
-
-  const sourceMessages = messages.slice(0, latestRunStartIndex)
-  const sourceLastMessage = last(sourceMessages)
-
-  return {
-    latestRunId,
-    latestTurnId,
-    sourceMessages,
-    sourceMessageCount: sourceMessages.length,
-    sourceLastMessageId: toNullable(sourceLastMessage?.id),
-    sourceLastMessageTimestamp: toNullable(sourceLastMessage?.timestamp),
-  }
-}
-
-function findLastMessageIndex(
-  messages: ChatMessage[],
-  predicate: (message: ChatMessage) => boolean
-): number {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (predicate(messages[index])) return index
-  }
-
-  return -1
 }

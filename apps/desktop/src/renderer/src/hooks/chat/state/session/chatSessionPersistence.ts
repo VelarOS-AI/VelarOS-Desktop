@@ -583,18 +583,6 @@ function normalizeRestoredRuntime(
     ...defaultRuntime,
     ...(runtimeSpread as Partial<ChatSession['runtime']>),
     stickyDockItems,
-    contextCompaction: {
-      ...defaultRuntime.contextCompaction,
-      ...rawRuntime.contextCompaction,
-      // 手动压缩已移除:旧落盘可能带 trigger:'manual',一律归一为 'auto'。
-      trigger: rawRuntime.contextCompaction?.trigger ? 'auto' : null,
-      status:
-        rawRuntime.contextCompaction?.status === 'pending-after-run' ||
-        rawRuntime.contextCompaction?.status === 'compacting' ||
-        rawRuntime.contextCompaction?.status === 'auto-armed'
-          ? 'idle'
-          : (rawRuntime.contextCompaction?.status ?? defaultRuntime.contextCompaction.status),
-    },
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     evidenceLedger: isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
     handoffSuggestion: normalizeRestoredHandoffSuggestion(
@@ -615,7 +603,6 @@ function normalizeRestoredRuntime(
         ? null
         : (rawRuntime.teamPhase ?? defaultRuntime.teamPhase),
     activeTurn: null,
-    isContextCompacting: false,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,

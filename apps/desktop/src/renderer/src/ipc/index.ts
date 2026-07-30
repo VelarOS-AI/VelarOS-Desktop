@@ -196,7 +196,6 @@ export const rendererIpc = {
     summarizeSessionForHandoff: (request) =>
       invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
     generateChatSuggestions: (request) => invokeIpc(IpcChannel.Chat_GenerateSuggestions, request),
-    compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
     onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
     listFlaggedTasks: (sessionId) => invokeIpc(IpcChannel.Chat_FlaggedTaskList, { sessionId }),
@@ -275,7 +274,6 @@ export const rendererIpc = {
     onHookBridgePing: (listener) => onIpc(IpcChannel.Chat_HookBridgePing, listener),
     hookBridgePong: (payload) => invokeIpc(IpcChannel.Chat_HookBridgePong, payload),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
-    onHookCompactSession: (listener) => onIpc(IpcChannel.Chat_HookCompactSession, listener),
     onHookResolveConfirmation: (listener) =>
       onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),
     onHookArmHandoff: (listener) => onIpc(IpcChannel.Chat_HookArmHandoff, listener),

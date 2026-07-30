@@ -30,7 +30,6 @@ function clearPendingRuntimeState(): Pick<
   | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
-  | 'isContextCompacting'
   | 'connectionRetryAttempt'
   | 'connectionRetryMaxAttempts'
   | 'connectionRetryMessage'
@@ -41,7 +40,6 @@ function clearPendingRuntimeState(): Pick<
     awaitingConfirmationUserActionCards: [],
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
-    isContextCompacting: false,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,
@@ -80,14 +78,12 @@ export function createStoppedSession(
 
 export function clearConnectionRetryState(session: ChatSession): ChatSession {
   if (
-    !session.runtime.isContextCompacting &&
     !isPresent(session.runtime.connectionRetryAttempt) &&
     !isPresent(session.runtime.connectionRetryMaxAttempts) &&
     !isPresent(session.runtime.connectionRetryMessage)
   ) return session
 
   return createRuntimeUpdatedSession(session, {
-    isContextCompacting: false,
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,

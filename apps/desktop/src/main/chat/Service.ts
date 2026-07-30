@@ -32,8 +32,6 @@ import type {
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
-  ChatCompactContextRequest,
-  ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
@@ -382,15 +380,6 @@ class ChatService {
     space: WorkspaceSpaceKind
   }): Nullable<TurnContextPeekSnapshot> {
     return toNullable(this.turnContextFanIn?.peek(payload.sessionId, payload.space))
-  }
-
-  /**
-   * 手动或自动触发上下文压缩，返回 {@link ChatSessionContextView} 或 skippedReason。
-   */
-  public handleCompactContext(
-    payload: ChatCompactContextRequest
-  ): Promise<ChatCompactContextResponse> {
-    return this.executionCoordinator.compactContextView(payload)
   }
 
   /**

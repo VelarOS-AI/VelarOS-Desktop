@@ -283,6 +283,7 @@ class ConfigNormalizer {
       memory: this.normalizeMemoryConfig(input?.memory, input?.advancedRuntime?.autoMemoryEnabled),
       proactiveCompanion: this.normalizeProactiveCompanionConfig(input?.proactiveCompanion),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
+      contextGovernance: this.normalizeContextGovernanceConfig(input?.contextGovernance),
       mcpServers: this.normalizeMcpServerConfigs(input?.mcpServers),
     }
   }
@@ -809,6 +810,19 @@ class ConfigNormalizer {
       if (id.length > 0 && !ids.includes(id)) ids.push(id)
     }
     return ids
+  }
+
+  /**
+   * 归一化上下文治理配置——**薄透传，刻意什么都不做**。
+   *
+   * 别在这里补默认值或做区间校验：治理器的 `resolveContextGovernanceConfig` 已经是宽容解析
+   * （缺省回落 + 越界钳制 + 未知档位回落），在壳里再来一遍就是两处阈值，而两处阈值必然漂移。
+   * 缺席即 `{}`（= 全默认），用户写了什么就原样递给治理器由它裁决。
+   */
+  private normalizeContextGovernanceConfig(
+    input: NonNullable<PersistedSystemConfigInput>['contextGovernance']
+  ): SystemConfig['contextGovernance'] {
+    return input ?? {}
   }
 
   /** 归一化高级运行时控制。 */

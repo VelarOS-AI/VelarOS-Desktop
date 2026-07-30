@@ -36,13 +36,7 @@ type ChatRuntimeProgressFields = Pick<
 
 type ChatRuntimeContextFields = Pick<
   ChatRuntimeState,
-  | 'isContextCompacting'
-  | 'contextCompaction'
-  | 'handoffSuggestion'
-  | 'lastContextCompactionAt'
-  | 'lastContextUsageEstimate'
-  | 'usageTelemetry'
-  | 'evidenceLedger'
+  'handoffSuggestion' | 'lastContextUsageEstimate' | 'usageTelemetry' | 'evidenceLedger'
 >
 
 type ChatRuntimeConnectionFields = Pick<
@@ -102,11 +96,8 @@ const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
 
 export const createHandoffSuggestionState = (): ChatRuntimeState['handoffSuggestion'] => ({
   status: 'idle',
-  compactionGenerations: 0,
-  lastCompactionSourceCount: null,
-  lastCompactionAfterPercent: null,
-  runwaySamples: [],
-  snoozedAtGenerations: null,
+  governanceEpoch: 0,
+  snoozedAtEpoch: null,
   snoozedAtMessageCount: null,
   armedCardId: null,
   handedOffToFolderId: null,
@@ -114,17 +105,7 @@ export const createHandoffSuggestionState = (): ChatRuntimeState['handoffSuggest
 })
 
 const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
-  isContextCompacting: false,
-  contextCompaction: {
-    status: 'idle',
-    trigger: null,
-    requestedAt: null,
-    startedAt: null,
-    finishedAt: null,
-    error: null,
-  },
   handoffSuggestion: createHandoffSuggestionState(),
-  lastContextCompactionAt: null,
   lastContextUsageEstimate: null,
   usageTelemetry: [],
   evidenceLedger: [],

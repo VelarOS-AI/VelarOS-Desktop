@@ -67,15 +67,14 @@ import {
   toSidebarFolderGroups,
 } from './chatSessionListItems.pure'
 import { HandoffSuggestionCardIdPrefix } from './handoffSuggestion.pure'
-import { useChatContextCompaction } from './useChatContextCompaction'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
 import { useChatHandoffSuggestion } from './useChatHandoffSuggestion'
+import { useChatPromptFeatureCallbacks } from './useChatPromptFeatureCallbacks'
 import {
   selectQueuedSubmissionsForSession,
   useChatQueuedSubmissionDrainEffect,
 } from './useChatQueuedSubmissionDrain'
-import { useChatRuntimeModelSyncCallbacks } from './useChatRuntimeModelCallbacks'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatThinkingTranslation } from './useChatThinkingTranslation'
 import { useChatWorkspaceCrewRunProjectionSyncEffect } from './useChatWorkspaceCrewRunProjectionSync'
@@ -99,19 +98,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { execution, modelProvider } = useSystemConfig()
   const defaultRunStrategy = execution.defaultRunStrategy
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
-  const chatConfigRef = useLatest(chatConfig)
 
   const chat = useChatStore((state) => state.chat)
   const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy)
 
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
-  const { compactSessionContext, restoreContextView } = useChatContextCompaction({
-    ensureSessionWorkspacePayloadsHydrated,
-  })
-
-  const { syncFallbackRuntimeModel, emitPromptFeaturesEnabled, emitPromptFeaturesDisabled } =
-    useChatRuntimeModelSyncCallbacks({ chatConfigRef })
+  const { emitPromptFeaturesEnabled, emitPromptFeaturesDisabled } = useChatPromptFeatureCallbacks()
   const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const {
@@ -127,7 +120,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   } = useChatStreaming({
     locale,
     runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
-    onRuntimeModelFallback: syncFallbackRuntimeModel,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
     onPromptFeaturesDisabled: emitPromptFeaturesDisabled,
   })
@@ -185,7 +177,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     discardSessionStreamState,
     flushSessionCache,
     ensureSessionWorkspacePayloadsHydrated,
-    compactSessionContext,
   })
 
   const rewindToMessage = useCallback(
@@ -229,7 +220,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
               ...current.runtime.handoffSuggestion,
               status: 'snoozed',
               armedCardId: null,
-              snoozedAtGenerations: current.runtime.handoffSuggestion.compactionGenerations,
+              snoozedAtEpoch: current.runtime.handoffSuggestion.governanceEpoch,
               snoozedAtMessageCount: current.messages.length,
               updatedAt: Date.now(),
             }
@@ -254,7 +245,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     nextQueuedSubmission,
     currentSessionId: currentSession.id,
     runtimeStatus: currentSession.runtime.status,
-    contextCompactionStatus: currentSession.runtime.contextCompaction.status,
     activeWorkspaceContextStreamActive: isSessionStreaming(currentSession.id),
     sendMessageRef,
     queueDrainVersion,
@@ -289,7 +279,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const actionsValue = useMemo<ChatRuntimeActionsContextValue>(
     () => ({
       sendMessage,
-      restoreContextView,
       resolveConfirmation,
       stopStreaming,
       translateThinkingBlock,
@@ -333,7 +322,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       isLoadingOlderMessages,
       loadOlderMessages,
       resolveConfirmation,
-      restoreContextView,
       rewindToMessage,
       sendMessage,
       sessionActions.addWorkspaceToFolder,

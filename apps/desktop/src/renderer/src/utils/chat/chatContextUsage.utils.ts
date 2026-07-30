@@ -7,7 +7,6 @@ import {
 } from '@velaros-ai/core/utils/contextUsage'
 
 import type {
-  ChatContextCompactionUiStatus,
   ChatMessage,
   ChatRuntimeContextUsageEstimate,
   ChatTurnContextSnapshot,
@@ -19,7 +18,6 @@ export type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 
 export interface ChatContextUsageSnapshot extends ContextUsageEstimate {
   model: string
-  tone: ChatContextUsageTone
   isRuntimeBacked: boolean
   isEarlyEstimate: boolean
 }
@@ -47,22 +45,6 @@ export interface ChatContextUsageZoneRow {
   overBudgetTokens: number
   usagePercent: number
   pressureLabel: string
-}
-
-export type ChatContextUsageIndicatorStateLabelKey =
-  | 'topBar.contextUsagePendingAfterRun'
-  | 'topBar.contextUsageAutoArmed'
-  | 'topBar.contextUsageCompactingDetail'
-
-export interface ChatContextUsageIndicatorActionState {
-  isInteractive: false
-  stateLabelKey: Nullable<ChatContextUsageIndicatorStateLabelKey>
-}
-
-export interface ResolveChatContextUsageIndicatorActionStateInput {
-  percent: number
-  status: ChatContextCompactionUiStatus
-  isCompacting: boolean
 }
 
 const MinimumVisibleContextUsageRingPercent = 3
@@ -131,27 +113,8 @@ export function buildChatContextUsageSnapshot({
   return {
     ...usage,
     model,
-    tone: resolveChatContextUsageTone(usage.percent),
     isRuntimeBacked,
     isEarlyEstimate: !isRuntimeBacked,
-  }
-}
-
-export function resolveChatContextUsageIndicatorActionState({
-  status,
-  isCompacting,
-}: ResolveChatContextUsageIndicatorActionStateInput): ChatContextUsageIndicatorActionState {
-  const stateLabelKey = isCompacting
-    ? 'topBar.contextUsageCompactingDetail'
-    : status === 'pending-after-run'
-      ? 'topBar.contextUsagePendingAfterRun'
-      : status === 'auto-armed'
-        ? 'topBar.contextUsageAutoArmed'
-        : null
-
-  return {
-    isInteractive: false,
-    stateLabelKey,
   }
 }
 
@@ -175,7 +138,8 @@ function mapRuntimeContextUsageEstimate(
   }
 }
 
-function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
+/** 色阶按最终展示的占用率算——治理投影在场时展示的是治理占用率,配色必须跟着同一个数。 */
+export function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
   if (percent >= ContextUsageCompactionPercent) return 'danger'
 
   if (percent >= ContextUsageHighWatermarkPercent) return 'warning'

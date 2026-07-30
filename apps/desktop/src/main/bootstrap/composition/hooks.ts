@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import { isNonBlankString } from '@velaros-ai/core'
 
 import type { ChatService } from '../../chat/Service'
@@ -43,6 +44,7 @@ export function resolveVelarHookEndpointFilePath(): string {
  */
 export function assembleHooks(deps: {
   velarHookRuntime: VelarHookRuntime
+  contextGovernanceSessions: ContextGovernanceSessionRegistry
   chatService: ChatService
   scheduledTaskService: ScheduledTaskService
   appResourcePluginService: AppResourcePluginService
@@ -55,6 +57,7 @@ export function assembleHooks(deps: {
   const velarHookGuideRelay = new VelarHookGuideRelay()
   const velarHookCommandGateway = createDesktopHookCommandGateway({
     velarHookRuntime: deps.velarHookRuntime,
+    contextGovernanceSessions: deps.contextGovernanceSessions,
     chatService: deps.chatService,
     scheduledTaskService: deps.scheduledTaskService,
     appResourcePluginService: deps.appResourcePluginService,

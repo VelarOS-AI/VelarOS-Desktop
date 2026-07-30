@@ -171,8 +171,6 @@ export function DebugModuleSections({
             connectionRetryMessage: snapshot.runtime.connectionRetryMessage,
             lastRunStartedAt: snapshot.runtime.lastRunStartedAt,
             lastRunFinishedAt: snapshot.runtime.lastRunFinishedAt,
-            contextCompaction: snapshot.runtime.contextCompaction,
-            isContextCompacting: snapshot.runtime.isContextCompacting,
             lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
             usageTelemetry: snapshot.runtime.usageTelemetry,
             evidenceLedger: snapshot.runtime.evidenceLedger,

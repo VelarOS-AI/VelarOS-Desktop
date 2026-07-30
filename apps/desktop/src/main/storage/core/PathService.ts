@@ -151,9 +151,9 @@ class StoragePathService extends Singleton {
     return join(this.getRootDir(), `desktop-routing-${market}.json`)
   }
 
-  /** 注意力路由回放记录目录。 */
-  public getContextReplaysDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_REPLAYS_DIR))
+  /** 驻留迁移事件日志目录（上下文治理 v2）。 */
+  public getContextMigrationsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.CONTEXT_MIGRATIONS_DIR))
   }
 
   /** SQLite 数据库目录。 */

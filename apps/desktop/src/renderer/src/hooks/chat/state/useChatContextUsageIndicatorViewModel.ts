@@ -6,7 +6,7 @@ import {
   buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
   formatChatContextUsageRingProgress,
-  resolveChatContextUsageIndicatorActionState,
+  resolveChatContextUsageTone,
 } from '@utils/chat/chatContextUsage.utils'
 import { formatBadgePercent } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
@@ -14,13 +14,11 @@ import { useI18n } from '@/i18n'
 export interface ChatContextUsageIndicatorViewModel {
   hidden: boolean
   isIconOnly: boolean
-  isCompacting: boolean
   ariaLabel: string
   badgeLabel: string
   progressStyle: CSSProperties
   rootClassNameArgs: {
     tone: string
-    isCompacting: boolean
     isIconOnly: boolean
   }
   tooltip: {
@@ -60,9 +58,11 @@ export function useChatContextUsageIndicatorViewModel(
     ]
   )
   const isIconOnly = variant === 'icon'
-  const compactionStatus = currentSession.runtime.contextCompaction.status
-  const isManualCompacting = compactionStatus === 'compacting'
-  const isCompacting = isManualCompacting || currentSession.runtime.isContextCompacting
+  // 占用率的权威是 main 进程治理器推来的只读投影；没有治理会话（首轮、旧落盘）才回落本地估算。
+  const displayPercent =
+    currentSession.runtime.lastContextUsageEstimate?.governance?.occupancyPercent ??
+    usage?.percent ??
+    0
   const {
     tokenPercentLabel,
     usedTokenLabel,
@@ -78,36 +78,21 @@ export function useChatContextUsageIndicatorViewModel(
         governedPercentLabel: null,
         governedWindowLabel: null,
       }
-  const ringProgress = usage ? formatChatContextUsageRingProgress(usage.percent) : '0%'
-  const actionState = resolveChatContextUsageIndicatorActionState({
-    percent: usage?.percent ?? 0,
-    status: compactionStatus,
-    isCompacting,
-  })
-  const stateLabel = actionState.stateLabelKey ? t(actionState.stateLabelKey) : null
-  const stateAria = stateLabel ? `, ${stateLabel}` : ''
-  const ariaLabel = isCompacting
-    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens`
-    : `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${stateAria}`
+  const ringProgress = usage ? formatChatContextUsageRingProgress(displayPercent) : '0%'
+  const ariaLabel = `${t('topBar.contextUsage')}: ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
-  const badgeLabel = isCompacting
-    ? t('topBar.contextUsageCompactingShort')
-    : usage
-      ? formatBadgePercent(usage.percent)
-      : ''
+  const badgeLabel = usage ? formatBadgePercent(displayPercent) : ''
 
   return {
     hidden: !usage,
     isIconOnly,
-    isCompacting,
     ariaLabel,
     badgeLabel,
     progressStyle,
     rootClassNameArgs: {
-      tone: usage?.tone ?? 'normal',
-      isCompacting,
+      tone: usage ? resolveChatContextUsageTone(displayPercent) : 'normal',
       isIconOnly,
     },
     tooltip: {

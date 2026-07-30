@@ -1,4 +1,5 @@
 import {
+  compareStableStrings,
   type RegisteredTool,
   type ToolCapabilityPage,
   ToolCapabilityRegistry,
@@ -472,6 +473,14 @@ class ToolRegistry {
     return total
   }
 
+  /**
+   * 工具序确定性（上下文治理 v2 · P7）。
+   *
+   * 工具清单进的是 prompt 的**稳定前缀**，而缓存按前缀字节匹配——工具序漂一位，整条下游 KV
+   * 缓存全灭。所以这里的兜底比较必须是 locale 无关的 UTF-16 码元序：`localeCompare` 随 ICU
+   * 数据与系统 locale 变化，同一套工具在两台机器（甚至同机换 locale）上会排出不同顺序，
+   * 表现为"莫名其妙缓存命中率低"，且离线重放对不上账。
+   */
   private orderEntriesForAllowList(
     entries: Array<[string, ToolRegistryEntry]>,
     allowList?: string[]
@@ -490,12 +499,12 @@ class ToolRegistry {
         return leftResident ? -1 : 1
       }
 
-      if (!order) return left.localeCompare(right)
+      if (!order) return compareStableStrings(left, right)
 
       const leftIndex = order.get(left) ?? Number.MAX_SAFE_INTEGER
       const rightIndex = order.get(right) ?? Number.MAX_SAFE_INTEGER
       if (leftIndex !== rightIndex) return leftIndex - rightIndex
-      return left.localeCompare(right)
+      return compareStableStrings(left, right)
     })
   }
 

@@ -377,7 +377,6 @@ function LocalChatPage({
         lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
         contextView={session.contextView}
         contextViews={session.contextViewStore.views}
-        onRestoreContextView={execution.restoreContextView}
       />
     </Suspense>
   ))

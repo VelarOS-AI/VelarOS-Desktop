@@ -39,7 +39,6 @@ export interface UseAgentSurfaceSessionResult {
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
-    restoreContextView: ReturnType<typeof useChat>['restoreContextView']
     dismissStickyDockItem: ReturnType<typeof useChat>['dismissStickyDockItem']
   }
 }
@@ -123,7 +122,6 @@ export function useAgentSurfaceSessionFromRuntimeContext({
       resolveConfirmation: chat.chatRuntime.resolveConfirmation,
       rewindToMessage: chat.chatRuntime.rewindToMessage,
       translateThinkingBlock: chat.chatRuntime.translateThinkingBlock,
-      restoreContextView: chat.chatRuntime.restoreContextView,
       dismissStickyDockItem: chat.chatRuntime.dismissStickyDockItem,
     },
   }

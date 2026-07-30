@@ -148,6 +148,43 @@ export interface SystemAdvancedRuntimeConfig {
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode
 }
+/**
+ * 上下文治理 v2 配置面（设计 §7）。**薄透传**：本结构只声明形状，语义权威在 agent 包的
+ * `resolveContextGovernanceConfig`——缺省回落、越界钳制、未知档位回落全在那一处。
+ *
+ * 所以每个字段都是可选的，且这里**不写默认值**：壳复制一份阈值等于给同一个旋钮做两个刻度盘，
+ * 漂移的那一刻四条实验臂就失去可比性。用户没配 = 传 undefined = 吃 agent 包的默认。
+ *
+ * 类型是结构镜像而非 import：`@velaros/ipc` 不依赖 `@velaros-ai/agent`（契约包不拖执行期大包），
+ * 形状不一致会在装配点 `ContextGovernanceSessionRegistry({ config })` 当场类型报错。
+ */
+export interface SystemContextGovernanceConfig {
+  /** 治理窗口上限：G = min(模型窗口, cap)。 */
+  cap?: number
+  /** 尾保护轮数：最近若干轮对话恒以全文投影。 */
+  tailProtectTurns?: number
+  /** epoch 触发水位（占 G 的百分比）。 */
+  epochTriggerPercent?: number
+  /** epoch 目标水位（占 G 的百分比）。 */
+  epochTargetPercent?: number
+  /** 反空转：预计节省低于该百分比则跳过本次 epoch。 */
+  minEpochSavingPercent?: number
+  admission?: {
+    inlineMaxChars?: number
+    userInlineMaxChars?: number
+    excerptMaxChars?: number
+  }
+  instruments?: {
+    /** I1 规则骨架（免费、保关键场）。 */
+    skeleton?: boolean
+    /** I2 LLM 蒸馏档位：`off` | `aux` | `main` | `adaptive`。 */
+    distill?: string
+  }
+  /** 活动尾的 context-dashboard 块（模型本体感知）。 */
+  dashboard?: boolean
+  /** epoch 批处理开关（隐藏开关，缓存对照实验专用）。 */
+  epochBatching?: boolean
+}
 export interface SystemMemoryCaptureConfig {
   chat: boolean
   workspace: boolean
@@ -284,6 +321,7 @@ export interface SystemConfig {
   memory: SystemMemoryConfig
   proactiveCompanion: SystemProactiveCompanionConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
+  contextGovernance: SystemContextGovernanceConfig
   mcpServers: McpServerConfig[]
 }
 export interface RendererPreferences {

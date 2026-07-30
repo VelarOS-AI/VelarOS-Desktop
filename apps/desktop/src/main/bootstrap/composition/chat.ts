@@ -125,14 +125,11 @@ export function assembleChat(deps: {
     new ChatMessageHelper(),
     new AgentPermissionPolicy(),
     configService,
-    executionRuntime.agentModelResolver,
     executionRuntime.resolveExecutionChatConfig,
-    undefined,
     workspaceRuntime.workspaceRootService,
     velarHookRuntime,
     turnContextFanIn,
-    memoryAdapter.evidenceBridge,
-    chatLedgerMirror
+    memoryAdapter.evidenceBridge
   )
   const chatService = new ChatService(
     executionRuntime.executionService,

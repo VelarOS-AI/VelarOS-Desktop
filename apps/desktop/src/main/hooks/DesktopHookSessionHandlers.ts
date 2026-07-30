@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 
+import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import { isEmpty, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { UserActionCardResult } from '@velaros-ai/core/types'
@@ -26,6 +27,8 @@ import type { VelarHookRuntime } from './VelarHookRuntime'
 
 interface DesktopHookSessionHandlerDependencies {
   velarHookRuntime: VelarHookRuntime
+  /** 治理会话登记处：`compact_session` 的落点（手动开一次 epoch）。 */
+  contextGovernanceSessions: ContextGovernanceSessionRegistry
   chatService: ChatService
   scheduledTaskService: ScheduledTaskService
   windowRouter: DesktopHookWindowRouter
@@ -47,6 +50,7 @@ function createDesktopHookSessionAdapters(
 ): DesktopHookSessionAdapters {
   const {
     velarHookRuntime,
+    contextGovernanceSessions,
     chatService,
     scheduledTaskService,
     windowRouter,
@@ -306,16 +310,31 @@ function createDesktopHookSessionAdapters(
       return { created: true, taskId: task.id, name: task.name }
     },
     compactSession: async (command, authorization) => {
-      // 压缩看门/contextViewStore 记账都在 renderer——把驱动事件发给目标窗口，
-      // 测试驱动:由 renderer 走 compactSessionContext(sessionId) 内部压缩循环(手动压缩功能已移除)。
+      // 上下文治理 v2：手动开一次 epoch，**就地在 main 进程做完**。
+      //
+      // v1 这里要把事件发给 renderer 再由 React 跑压缩循环——治理住在渲染层的那条路已下线，
+      // 现在账本与治理器都在 main，绕窗口一圈只会引入一个"窗口没就绪就压不了"的假失败。
+      // 语义与模型调 distill_context 一致：请求开一次 epoch，反空转/尾保护/达标即停一条不减。
       const sessionId = command.sessionId.trim()
-      const { window } = await resolveAndFocusHookWindow(sessionId, {
-        waitBridgeReady: true,
-        assertCurrent: () => authorization.assertCurrent(),
-      })
       authorization.assertCurrent()
-      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookCompactSession, { sessionId })
-      return { dispatched: true, sessionId }
+      const report = await Promise.resolve(contextGovernanceSessions.requestEpoch(sessionId))
+      // 报告缺席 = 该会话还没编译过（没有账本）。这不是错误，是"没什么可压的"。
+      if (!report) return { dispatched: true, sessionId, applied: false, reason: 'no-ledger' }
+
+      return {
+        dispatched: true,
+        sessionId,
+        applied: report.applied,
+        epoch: report.epoch,
+        savingPercent: report.savingPercent,
+        beforePercent: report.beforePercent,
+        afterPercent: report.afterPercent,
+        trigger: report.trigger,
+        skipReason: report.skipReason,
+        reachedTarget: report.reachedTarget,
+        migrationCount: report.migrationCount,
+        byInstrument: report.byInstrument,
+      }
     },
     armHandoff: async (command, authorization) => {
       const sessionId = command.sessionId.trim()

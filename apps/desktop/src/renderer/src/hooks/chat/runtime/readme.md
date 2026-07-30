@@ -17,7 +17,6 @@ define shared DTOs, preload channels or main-process behavior.
 - `useChat/index.tsx`：瘦 Provider —— 装配动作集合（单一 `ChatRuntimeActionsContext`）
   并挂接副作用；对外门面 `useChat()` / `useChatSessionList()`（后者经值比较 selector
   订阅低频列表切片，流式 delta 不触发侧边栏重渲染）。
-- `useChat/useChatContextCompaction.ts`：上下文压缩控制器（执行主流程 + 两个看门 effect）。
 - `useChat/useChatGatewayBridges.ts`：velar-hooks send_task 与 dev gateway 会话桥接。
 - `useChat/useChatThinkingTranslation.ts`：思考过程翻译动作。
 - `useChat/useChatPromptFeatureCallbacks.ts`：执行模式（prompt features）开关的广播——

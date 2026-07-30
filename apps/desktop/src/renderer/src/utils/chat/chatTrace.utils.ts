@@ -47,12 +47,6 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
         detail: event.summary ?? translateMessage(locale, 'trace.turnContextDetail'),
         tone: 'neutral',
       }
-    case 'context-compaction':
-      return {
-        title: translateMessage(locale, 'trace.contextCompactionTitle'),
-        detail: event.summary ?? translateMessage(locale, 'trace.contextCompactionDetail'),
-        tone: 'running',
-      }
     case 'turn-start':
       return {
         title: translateMessage(locale, 'trace.turnStartTitle', { turn: event.turn ?? '?' }),
@@ -160,7 +154,6 @@ function liveTraceKindsPredicate(
   return (
     event.kind === 'tool-start' ||
     event.kind === 'tool-finish' ||
-    event.kind === 'context-compaction' ||
     event.kind === 'turn-context' ||
     event.kind === 'turn-start' ||
     event.kind === 'awaiting-confirmation' ||
@@ -219,8 +212,6 @@ export function getLiveTraceSummary(
             locale
           )}`
         : translateMessage(locale, 'trace.liveCompleted')
-    case 'context-compaction':
-      return translateMessage(locale, 'trace.liveCompacting')
     case 'turn-context':
       return latest.turn
         ? `${translateMessage(locale, 'status.phasePreparing')} · ${translateMessage(

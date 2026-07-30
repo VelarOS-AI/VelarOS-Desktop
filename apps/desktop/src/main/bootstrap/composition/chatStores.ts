@@ -1,6 +1,6 @@
 import {
   ChatContextRetrievalService,
-  type ContextAttentionSessionRegistry,
+  type ContextGovernanceSessionRegistry,
 } from '@velaros-ai/agent'
 
 import { SessionSearchService } from '../../chat/SessionSearchService'
@@ -17,16 +17,16 @@ import { ChatStateStore } from '../../storage/chat/StateStore'
  * 在执行 runtime 就绪后才装配。
  */
 export function assembleChatStores(deps: {
-  contextAttentionSessions: ContextAttentionSessionRegistry
+  contextGovernanceSessions: ContextGovernanceSessionRegistry
 }) {
-  const { contextAttentionSessions } = deps
+  const { contextGovernanceSessions } = deps
   const activeContextStore = new ActiveContextStore()
   const chatPayloadStore = new ChatPayloadStore()
   const chatStateStore = new ChatStateStore()
   const contextRetrievalService = new ChatContextRetrievalService(
     chatPayloadStore,
     createRetrievalStateStoreAdapter(chatStateStore),
-    contextAttentionSessions,
+    contextGovernanceSessions,
     new ChatContextRetrievalIndexFileStore()
   )
   const sessionSearchService = new SessionSearchService(chatStateStore)

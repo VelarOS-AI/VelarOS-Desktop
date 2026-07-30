@@ -32,8 +32,6 @@ import type {
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
-  ChatCompactContextRequest,
-  ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
@@ -41,7 +39,6 @@ import type {
   ChatGetGoalLifecycleResponse,
   ChatHookArmHandoffEvent,
   ChatHookBridgePingEvent,
-  ChatHookCompactSessionEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
@@ -537,10 +534,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
     DesktopChatGenerateSuggestionsRequest,
     Result<DesktopChatGenerateSuggestionsResponse>
-  >
-  [IpcChannel.Chat_CompactContext]: IpcRequestContract<
-    ChatCompactContextRequest,
-    Result<ChatCompactContextResponse>
   >
   [IpcChannel.Chat_TurnContextPeek]: IpcRequestContract<
     DesktopChatTurnContextPeekRequest,
@@ -1192,7 +1185,6 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookFocusSession]: IpcEventContract<ChatHookFocusSessionEvent>
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
-  [IpcChannel.Chat_HookCompactSession]: IpcEventContract<ChatHookCompactSessionEvent>
   [IpcChannel.Chat_HookResolveConfirmation]: IpcEventContract<ChatHookResolveConfirmationEvent>
   [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
   [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>

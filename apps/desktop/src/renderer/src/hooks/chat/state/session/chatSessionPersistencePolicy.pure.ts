@@ -155,12 +155,11 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     workspaceContext: buildWorkspaceContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
-    // 上下文治理状态机（压缩视图/转交建议）在会话空闲时也会变化（手动/hook 压缩、布防转交卡），
-    // 不入指纹则要等下一次 run 边沿才落盘——重启会丢转交代数/runway 记账与压缩视图。
+    // 转交建议在会话空闲时也会变化（治理器布防转交卡），不入指纹则要等下一次 run 边沿才落盘
+    // ——重启会丢转交代数与冷却记账。
     contextGovernance: {
       contextViewId: session.contextView?.id ?? null,
       contextViewCount: session.contextViewStore.views.length,
-      compactionStatus: session.runtime.contextCompaction.status,
       handoffStatus: session.runtime.handoffSuggestion.status,
       handoffGovernanceEpoch: session.runtime.handoffSuggestion.governanceEpoch,
       handoffArmedCardId: session.runtime.handoffSuggestion.armedCardId,

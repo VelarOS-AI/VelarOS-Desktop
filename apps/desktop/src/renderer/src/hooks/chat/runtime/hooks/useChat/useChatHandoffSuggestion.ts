@@ -2,20 +2,25 @@
  * 会话转交（handoff）建议控制器（从 useChat 拆出）。
  *
  * 职责：
- *  1. 降级看门 effect：只在会话空闲（run 结束）时评估「压缩收益衰减」信号，满足则布防一张
- *     渲染层自有的 UserActionCard 到 stickyDockItems（不进消息流、不触发模型）。
+ *  1. 布防看门 effect：只在会话空闲（run 结束）时读 main 进程治理器推来的转交信号
+ *     （流事件 `governance.handoffArmed`），满足则布防一张渲染层自有的 UserActionCard 到
+ *     stickyDockItems（不进消息流、不触发模型）。判据不在这里算——渲染层只决定布防节奏。
  *  2. 解析事件监听：卡片经 HandoffSuggestionResolveEventName 回传批准/拒绝——
  *     - 批准：辅助模型生成续跑简报 → 最佳努力写记忆 → 在同空间新建 folder+成员会话 →
  *       写转交种子（autorun）→ 旧会话标记 handed-off；
  *     - 拒绝：置 snoozed，冷却后（再累积若干代压缩且仍降级）才重弹。
  *
- * 触发时机严格遵循「不在执行中，只在收尾/空闲时」：看门跳过一切 busy / 压缩在途的会话。
+ * 触发时机严格遵循「不在执行中，只在收尾/空闲时」：看门跳过一切 busy 会话。
  */
 import { useEffect } from 'react'
-import { isBlank, isNonBlankString,isNumber, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { isBlank, isNonBlankString, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { AppLocale, UserActionCard } from '@velaros-ai/core/types'
+import type {
+  AppLocale,
+  StreamContextGovernanceState,
+  UserActionCard,
+} from '@velaros-ai/core/types'
 
 import { isRootBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -37,7 +42,6 @@ import {
   HandoffSuggestionCardIdPrefix,
   type HandoffSuggestionResolveEventDetail,
   HandoffSuggestionResolveEventName,
-  resolveHandoffDegradationSignal,
   shouldArmHandoffSuggestion,
 } from './handoffSuggestion.pure'
 import { writeSessionHandoffSeed } from './sessionHandoffStore'
@@ -50,25 +54,16 @@ interface UseChatHandoffSuggestionOptions {
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }
 
-function resolveLatestAfterPercent(session: ChatSession): number {
-  // 结构性信号优先：最近一代压缩产物自身的 estimatedAfter（压缩亲手压完剩下的负担）。
-  // 瞬时 lastContextUsageEstimate 被路由器/回收阶梯持续泄压（巨轮变陈旧即折叠、≥80% 即裁正文），
-  // 单看它"压不下去"几乎永远不成立——真机四次实验证实（69→29/290K字→33%）。
-  const structural = session.runtime.handoffSuggestion.lastCompactionAfterPercent
-  if (isNumber(structural)) return structural
-  const estimate = session.runtime.lastContextUsageEstimate
-  if (!estimate) return 0
-  return isNumber(estimate.tokenPercent) ? estimate.tokenPercent : estimate.percent
-}
-
-function isSessionCompactionSettled(session: ChatSession): boolean {
-  const status = session.runtime.contextCompaction.status
-  return (
-    !session.runtime.isContextCompacting &&
-    status !== 'compacting' &&
-    status !== 'pending-after-run' &&
-    status !== 'auto-armed'
-  )
+/**
+ * 本会话最近一次流事件带来的治理状态。
+ *
+ * 缺席（会话还没跑过、或编译器当时没持有治理会话）返回 undefined，而不是伪造一个
+ * `handoffArmed:false`——布防看门必须能分清"没信号"和"信号说别布防"。
+ */
+function readGovernanceState(
+  session: ChatSession
+): LooseOptional<StreamContextGovernanceState> {
+  return session.runtime.lastContextUsageEstimate?.governance
 }
 
 function buildHandoffSuggestionCard(locale: AppLocale, cardId: string): UserActionCard {
@@ -184,13 +179,13 @@ export function useChatHandoffSuggestion({
     for (const session of sessions) {
       if (isChatSessionBusy(session)) continue
       if (session.runtime.status === 'running') continue
-      if (!isSessionCompactionSettled(session)) continue
 
       const handoff = session.runtime.handoffSuggestion
-      const signal = resolveHandoffDegradationSignal(handoff, resolveLatestAfterPercent(session))
-      if (!shouldArmHandoffSuggestion(handoff, signal)) continue
+      const governance = readGovernanceState(session)
+      if (!shouldArmHandoffSuggestion(handoff, governance)) continue
 
-      const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:${signal.compactionGenerations}`
+      // 卡 id 带 epoch 号：同一代治理只弹一张，换代才是新卡（去重与"重弹"同一把尺子）。
+      const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:${governance!.epoch}`
       if (handoff.armedCardId === cardId) continue
 
       const card = buildHandoffSuggestionCard(localeRef.current, cardId)
@@ -203,6 +198,7 @@ export function useChatHandoffSuggestion({
             handoffSuggestion: {
               ...current.runtime.handoffSuggestion,
               status: 'armed',
+              governanceEpoch: governance!.epoch,
               armedCardId: cardId,
               updatedAt: Date.now(),
             },
@@ -235,7 +231,7 @@ export function useChatHandoffSuggestion({
           ...current.runtime.handoffSuggestion,
           status: 'snoozed',
           armedCardId: null,
-          snoozedAtGenerations: current.runtime.handoffSuggestion.compactionGenerations,
+          snoozedAtEpoch: current.runtime.handoffSuggestion.governanceEpoch,
           snoozedAtMessageCount: current.messages.length,
           updatedAt: Date.now(),
         },

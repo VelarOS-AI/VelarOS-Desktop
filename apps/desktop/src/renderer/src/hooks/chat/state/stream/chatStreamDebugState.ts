@@ -34,10 +34,6 @@ export function applyDebugPayloadToSession(
   return {
     ...session,
     updatedAt: Date.now(),
-    runtime: {
-      ...session.runtime,
-      isContextCompacting: false,
-    },
     turnContexts: appendTurnContext(session.turnContexts, payload, clientRequest),
     trace: appendTraceEvent(
       session.trace,

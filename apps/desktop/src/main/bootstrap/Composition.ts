@@ -121,11 +121,11 @@ class MainComposition {
   public createServiceBundle(): ServiceBundle {
     const deploymentConfiguration = this.deploymentConfiguration
 
-    // Phase 0：配置与横向基础单例（配置服务 / 注意力会话注册处 / 系统通知）。
+    // Phase 0：配置与横向基础单例（配置服务 / 治理会话注册处 / 系统通知）。
     const {
       configStore,
       configService,
-      contextAttentionSessions,
+      contextGovernanceSessions,
       turnContextAppendHub,
       systemNotificationService,
     } = assembleConfigFoundation(
@@ -178,7 +178,7 @@ class MainComposition {
       chatStateStore,
       contextRetrievalService,
       sessionSearchService,
-    } = assembleChatStores({ contextAttentionSessions })
+    } = assembleChatStores({ contextGovernanceSessions })
 
     // Velar Hooks 事件总线：网关/HTTP 晚于 chat/scheduler 才接线，总线本身按原装配序此处构造。
     const velarHookRuntime = new VelarHookRuntime()
@@ -239,7 +239,7 @@ class MainComposition {
       chatPayloadStore,
       contextRetrievalService,
       chatStateStore,
-      contextAttentionSessions,
+      contextGovernanceSessions,
       turnContextAppendHub,
       this.modelRuntime,
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
@@ -376,6 +376,7 @@ class MainComposition {
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
       velarHookRuntime,
+      contextGovernanceSessions,
       chatService,
       scheduledTaskService,
       appResourcePluginService: account.appResourcePluginService,

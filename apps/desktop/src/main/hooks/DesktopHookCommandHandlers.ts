@@ -1,3 +1,4 @@
+import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
 import type { BrowserWindow } from 'electron'
 
 import type { ChatService } from '../chat/Service'
@@ -16,6 +17,7 @@ import type { VelarHookRuntime } from './VelarHookRuntime'
 
 interface DesktopHookCommandGatewayDependencies {
   velarHookRuntime: VelarHookRuntime
+  contextGovernanceSessions: ContextGovernanceSessionRegistry
   chatService: ChatService
   scheduledTaskService: ScheduledTaskService
   appResourcePluginService: AppResourcePluginService
@@ -44,6 +46,7 @@ function createDesktopHookCommandGateway(
   return new VelarHookCommandGateway(deps.velarHookRuntime, {
     ...createDesktopHookSessionAdapters({
       velarHookRuntime: deps.velarHookRuntime,
+      contextGovernanceSessions: deps.contextGovernanceSessions,
       chatService: deps.chatService,
       scheduledTaskService: deps.scheduledTaskService,
       windowRouter,

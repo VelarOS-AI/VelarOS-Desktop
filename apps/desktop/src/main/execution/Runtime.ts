@@ -20,8 +20,8 @@ import {
   AgentRunner,
   AgentSkillRepository,
   type ChatContextRetrievalService,
-  type ContextAttentionSessionRegistry,
   ContextBuilder,
+  type ContextGovernanceSessionRegistry,
   createBuiltInPromptRegistry,
   type ExecutionEventBus,
   ExecutionService,
@@ -184,7 +184,7 @@ function createExecutionRuntime(
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
   chatStateStore: ChatStateStore,
-  contextAttentionSessions: ContextAttentionSessionRegistry,
+  contextGovernanceSessions: ContextGovernanceSessionRegistry,
   turnContextAppendHub: TurnContextAppendHub,
   modelRuntime: ModelRuntimeComposition,
   systemNotificationService?: Pick<SystemNotificationService, 'send'>,
@@ -220,7 +220,7 @@ function createExecutionRuntime(
   // Model is an injected capability owned by the product composition root.
   // Agent Runtime no longer imports or discovers a concrete provider registry.
   const runtimeHelper = new DesktopModelRuntime(modelRuntime.agentModelRuntime)
-  const turnHelper = new TurnRunner(toolRegistry, contextAttentionSessions)
+  const turnHelper = new TurnRunner(toolRegistry, contextGovernanceSessions)
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new PrimaryAgentProfile(
     {
@@ -395,21 +395,9 @@ function createExecutionRuntime(
     // D3：prompt 审计侧信道与 span 账本平行分区（<sessionId>.prompts.jsonl，系统提示词全文之家）。
     resolvePromptAuditPath: (sessionId) => storagePathService.getPromptAuditLedgerPath(sessionId),
   })
-  // Desktop 把注意力 outcome 映射成通用 capability observation；Kernel 只持有不透明能力元数据，
-  // 不解释 memory/attention 领域语义。失败隔离在 factory 内部，绝不伤回学热路径。
-  contextAttentionSessions.setOutcomeObserver({
-    recordContextAttentionOutcome: (sessionId, input) =>
-      executionSpanScopeFactory.recordCapabilitySpan(sessionId, {
-        name: 'attention-outcome',
-        capabilityId: 'velaros.desktop.context-attention',
-        operationId: 'outcome.recorded',
-        metadata: {
-          blockId: input.blockId,
-          found: input.found,
-          retainedUtility: input.retainedUtility,
-        },
-      }),
-  })
+  // 治理的回学信号不再走这条 capability observation 侧路：v2 的 outcome 就是**迁移事件流 + fault
+  // 记账**，两者都由治理器直接写进每会话 JSONL（`createContextMigrationSinkFactory`），比 v1 只记
+  // 路由打分严格更全，且天然可离线重放。这里刻意不留桥——同一份信号有两个出口就会有两份真相。
   // 工具上下文构建器适配到运行器端口：运行器只经窄端口装配，宿主域服务（system/workspace 等）对
   // 运行器不透明。此薄适配层把端口入参（Desktop BuildToolContextArgs 的超集）单向收窄回具体入参，
   // 令运行器无需把 Desktop 具体服务类型拖进内核契约（glue 层允许单次 as 桥接）。

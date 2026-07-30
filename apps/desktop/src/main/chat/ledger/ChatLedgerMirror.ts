@@ -1,10 +1,9 @@
 // 域：WS2 阶段 B 影子镜像适配器（主进程旁路观察者）。把「会话变更到达 main 的两条路」——renderer
-//     快照保存（Chat_SaveSessionState 一族）与 main 侧压缩产物——投影成 SessionStore 树形账本 entry
+//     快照保存（Chat_SaveSessionState 一族）——投影成 SessionStore 树形账本 entry
 //     追加，落进数据根隔离分区 storage/chat/ledger/，**不切权威、不改 renderer、不动现存三 store 写路径**。
 //
 // 身份模型（P0-1/P0-2 根因修复）：每会话一份 **sidecar**（`<sessionId>.mirror.json`，{@link MutableMirrorSidecar}）
-// 记录「已镜像消息 → 账本 entry id + 内容指纹」，开档加载重建 seen 集——**杜绝重启后整窗重投**（账本线性膨胀）
-// 与 recordCompaction 跨重启 replacedEntryIds 恒空。
+// 记录「已镜像消息 → 账本 entry id + 内容指纹」，开档加载重建 seen 集——**杜绝重启后整窗重投**（账本线性膨胀）。
 //
 // 铁律（宪章 §14 WS2「影子双跑 diff 一致才切写」+ 任务门）：
 //   - **观察者不得影响生产路径**：任何镜像失败只 Log，绝不抛（`mirrorSnapshot` 恒 resolve）；
@@ -49,22 +48,6 @@ import { type MirrorSidecarStore, MutableMirrorSidecar } from './mirrorSidecar'
 /** 默认最多同时持有的会话账本 handle 数（P2-7）：超出按 LRU 驱逐空闲会话，关句柄 + 持久化 sidecar；再触达惰性重开。 */
 const DEFAULT_MAX_OPEN_SESSIONS = 64
 
-/**
- * 压缩产物入账本的接收端口（宪章 §6 CompactionEntry「治理产物即会话数据」）。
- *
- * ContextViewCompactionService 生成压缩视图时经此端口把 summary 文本 + 被替换的源消息交给影子镜像，
- * 由镜像经 sidecar 解析成账本 entry id 并追加 CompactionEntry——现状「摘要文本不持久化」的缺口从源头堵上。
- */
-export interface ChatCompactionLedgerSink {
-  recordCompaction(input: {
-    sessionId: string
-    /** 压缩摘要正文（语义摘要 body 优先，回落规则摘要）。 */
-    summary: string
-    /** 被折叠的源消息 id（ChatMessage.id）；镜像据 sidecar 解析成账本 entry id。 */
-    replacedSourceMessageIds: readonly string[]
-  }): void
-}
-
 /** 一个打开的会话镜像：账本 handle + 其 sidecar 身份账（惰性开档时对账重建）。 */
 interface OpenSession {
   ledger: SessionLedger
@@ -93,7 +76,7 @@ export interface ChatLedgerMirrorTelemetry {
  * 数据根 locator 装配，harness 用确定性 locator 驱动「影子模式代码路径」。sidecar fs 默认从 locator 推导，
  * 可注入（harness/测试）。
  */
-export class ChatLedgerMirror implements ChatCompactionLedgerSink {
+export class ChatLedgerMirror {
   private readonly log = Log.tag('ChatLedgerMirror')
   private readonly store: SessionStore
   private readonly locator: SessionLedgerLocator
@@ -148,35 +131,6 @@ export class ChatLedgerMirror implements ChatCompactionLedgerSink {
       await this.ensureSessionInfoEntry(open, declaredSpaceId)
       await this.appendNewTerminalMessages(open, source.messages, sessionStreaming)
       await this.persistSidecar(open)
-    })
-  }
-
-  /** 压缩产物入账本：经 sidecar 解析被替换源消息→entry id，追加 CompactionEntry。恒不抛（fire-and-forget）。 */
-  public recordCompaction(input: {
-    sessionId: string
-    summary: string
-    replacedSourceMessageIds: readonly string[]
-  }): void {
-    if (!isNonBlankString(input.sessionId)) return
-    void this.enqueue(input.sessionId, async (open) => {
-      const replacedEntryIds: string[] = []
-      let unresolved = 0
-      for (const messageId of input.replacedSourceMessageIds) {
-        const ids = open.sidecar.entryIdsFor(messageId)
-        if (ids && ids.length > 0) replacedEntryIds.push(...ids)
-        else unresolved += 1
-      }
-      // 摘要必须落盘（本刀的核心）：即便 replacedEntryIds 全未解析，也追加以持久化 summary 文本。
-      await open.ledger.append({ type: 'compaction', summary: input.summary, replacedEntryIds })
-      open.sidecar.markDirty()
-      await this.persistSidecar(open)
-      if (unresolved > 0) {
-        this.log.warn('compaction entry: some replaced source messages not resolved in sidecar', {
-          sessionId: input.sessionId,
-          unresolved,
-          replacedEntryCount: replacedEntryIds.length,
-        })
-      }
     })
   }
 

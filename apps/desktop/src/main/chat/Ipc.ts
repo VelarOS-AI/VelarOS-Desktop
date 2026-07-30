@@ -12,7 +12,7 @@
  * | 类型 | 示例 | 说明 |
  * |------|------|------|
  * | `handleRaw` | `Chat_Send`, `Chat_Abort` | 无统一 `Result` 包装 |
- * | `handleResult` | `Chat_CompactContext`, `Chat_SearchSessions` | `Promise` 结果包装 `ok`/`error` |
+ * | `handleResult` | `Chat_SearchSessions` | `Promise` 结果包装 `ok`/`error` |
  * | `handleSync` | `Chat_SaveSessionStateSync` | `beforeunload` 同步落盘 |
  */
 import { toNullable } from '@velaros-ai/core'
@@ -22,7 +22,6 @@ import type {
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
-  ChatCompactContextRequest,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatGetGoalLifecycleRequest,
   ChatHookBridgePingEvent,
@@ -154,11 +153,6 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_GenerateSuggestions,
       (_event, payload: ChatGenerateSuggestionsRequest) =>
         this.chatService.handleGenerateSuggestions(payload)
-    )
-
-    this.handleResult(
-      IpcChannel.Chat_CompactContext,
-      (_event, payload: ChatCompactContextRequest) => this.chatService.handleCompactContext(payload)
     )
 
     this.handleRaw(IpcChannel.Chat_TurnContextPeek, (_event, payload: ChatTurnContextPeekRequest) =>

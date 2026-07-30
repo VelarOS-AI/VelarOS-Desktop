@@ -148,7 +148,6 @@ export function useChatStreamingLifecycle({
             status: 'aborted',
             teamPhase: null,
             activeTurn: null,
-            isContextCompacting: false,
             lastError: summary,
             lastRunFinishedAt: Date.now(),
             awaitingConfirmationExecutionId: null,

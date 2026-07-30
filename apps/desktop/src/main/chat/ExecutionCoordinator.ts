@@ -35,8 +35,6 @@ import { reasoningLevelToThinkingDepth } from '@velaros-ai/core/constants/typedF
 import { AppError } from '@velaros-ai/core/error'
 import type {
   AgentEvent,
-  ChatCompactContextRequest,
-  ChatCompactContextResponse,
   ChatSendContextView,
   SerializedMessage,
   StreamExecutionGraphPayload,
@@ -49,7 +47,6 @@ import {
 } from '@velaros-ai/core/utils/TurnContextFormat'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { MemoryEvidenceBridge } from '@velaros-ai/memory/adapter-kernel'
-import type { AgentModelResolver } from '@velaros-ai/model'
 import type { ModelMessage } from 'ai'
 import type { BrowserWindow } from 'electron'
 
@@ -70,11 +67,6 @@ import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
 import type { ChatTurnContextFanIn } from './turncontext/FanIn'
-import {
-  ContextViewCompactionService,
-  type ContextViewSemanticSummarizeFn,
-} from './ContextViewCompactionService'
-import type { ChatCompactionLedgerSink } from './ledger'
 import { type PureChatExecutionService } from './PureChatExecutionService'
 import { resolveChatRunPlan } from './RunPlan'
 import { ChatStreamBridge } from './StreamBridge'
@@ -89,7 +81,7 @@ interface ChatExecutionCoordinatorRunOptions {
 }
 
 /**
- * 聊天执行协调：run 链路 + context view 压缩。
+ * 聊天执行协调：run 链路。
  *
  * ## run 链路
  * ```
@@ -104,14 +96,11 @@ interface ChatExecutionCoordinatorRunOptions {
  * 曾经的 `hasCapability('velaros.agent')` 分叉走 Kernel 进程再回旋到本进程，
  * P3b 起随 HostBridge 一并退役。
  *
- * ## compact 链路
- * ```
- * ChatService.handleCompactContext → compactContextView → ContextViewCompactionService.compact
- * ```
+ * 压缩链路已随上下文治理 v2 下线：治理跑在 main 进程的**轮边界**（`ContextGovernanceSessionRegistry`），
+ * 不再有"壳请求压一次、服务重写整份历史视图"的往返。协调器只管跑，不管治理。
  */
 class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
-  private readonly contextViewCompaction: ContextViewCompactionService
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
@@ -119,9 +108,7 @@ class ChatExecutionCoordinator {
     private readonly messageHelper: ChatMessageHelper,
     private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
-    modelResolver: AgentModelResolver,
     private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
-    contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
     private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
     private readonly velarHookRuntime?: VelarHookRuntime,
     /** 环境回合上下文 fan-in；缺省时不做 mid-run 投递（如测试或纯聊天组合）。 */
@@ -131,18 +118,8 @@ class ChatExecutionCoordinator {
       | 'captureComputerUseObservation'
       | 'captureWorkspaceToolObservation'
       | 'captureExecutionObservation'
-    >,
-    /** 阶段 B 影子镜像压缩产物入账本端口；缺省时不写账本（旧 contextView 路径不变）。 */
-    compactionLedgerSink?: ChatCompactionLedgerSink
-  ) {
-    this.contextViewCompaction = new ContextViewCompactionService(
-      messageHelper,
-      configService,
-      modelResolver,
-      contextSemanticSummarizer,
-      compactionLedgerSink
-    )
-  }
+    >
+  ) {}
 
   public async run(
     window: BrowserWindow,
@@ -576,12 +553,6 @@ class ChatExecutionCoordinator {
     return []
   }
 
-  public compactContextView(
-    request: ChatCompactContextRequest
-  ): Promise<ChatCompactContextResponse> {
-    return this.contextViewCompaction.compact(request)
-  }
-
   public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
     return this.messageHelper.toModelMessages(messages)
   }
@@ -711,4 +682,3 @@ function appendInternalFollowUps(
 
 export { ChatExecutionCoordinator }
 export type { ChatExecutionCoordinatorRunOptions }
-export type { ContextViewSemanticSummarizeFn } from './ContextViewCompactionService'

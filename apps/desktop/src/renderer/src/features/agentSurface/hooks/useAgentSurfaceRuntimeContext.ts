@@ -25,7 +25,6 @@ type ChatRuntimePick = Pick<
   | 'runtime'
   | 'sendMessage'
   | 'startNewChat'
-  | 'restoreContextView'
   | 'stopStreaming'
   | 'currentSession'
   | 'selectOrCreateActiveSessionProjectWorkspaceContext'

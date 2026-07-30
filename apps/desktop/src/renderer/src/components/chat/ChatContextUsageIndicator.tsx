@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { GaugeIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
@@ -23,11 +23,10 @@ export function ChatContextUsageIndicator({
 
   if (vm.hidden) return null
 
-  const { tone, isCompacting, isIconOnly } = vm.rootClassNameArgs
+  const { tone, isIconOnly } = vm.rootClassNameArgs
   const rootClassName = cx(
     'root',
     `tone${tone[0].toUpperCase()}${tone.slice(1)}`,
-    isCompacting && 'compacting',
     isIconOnly && 'iconOnly'
   )
 
@@ -68,11 +67,7 @@ export function ChatContextUsageIndicator({
         <span className={styles.iconOrb} aria-hidden="true">
           <span className={styles.iconRing} />
           <span className={styles.iconCore}>
-            {vm.isCompacting ? (
-              <SpinnerGapIcon size={12} className={styles.spinIcon} weight="bold" />
-            ) : (
-              <GaugeIcon size={12} weight="bold" />
-            )}
+            <GaugeIcon size={12} weight="bold" />
           </span>
         </span>
         {!vm.isIconOnly && <Text className={styles.percent}>{vm.badgeLabel}</Text>}

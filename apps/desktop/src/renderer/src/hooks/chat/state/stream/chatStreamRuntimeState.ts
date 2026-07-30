@@ -6,7 +6,6 @@ import { applyAwaitingConfirmationState, applyAwaitingInputState } from './chatS
 import { applyErrorState, applyStreamErrorToSession } from './chatStreamFailureState'
 import {
   applyAbortedState,
-  applyContextCompactionState,
   applyContextUsageEstimateState,
   applyDoneState,
   applyPhaseState,
@@ -26,8 +25,10 @@ export function applyStreamStateToSession(
   switch (payload.kind) {
     case 'phase':
       return applyPhaseState(session, payload)
+    // agent 回合内的历史压缩仍会发这个事件，但治理状态的权威已整条搬进
+    // `context-usage-estimate` 的 governance 投影，渲染层不再自持压缩状态机——原样放行。
     case 'context-compaction':
-      return applyContextCompactionState(session, payload)
+      return { session }
     case 'usage-telemetry':
       return applyUsageTelemetryState(session, payload)
     case 'context-usage-estimate':

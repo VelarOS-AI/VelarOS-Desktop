@@ -1,7 +1,6 @@
-import { isNumber, isPresent, toNullable } from '@velaros-ai/core'
+import { isPresent, toNullable } from '@velaros-ai/core'
 import type {
   StreamAbortedPayload,
-  StreamContextCompactionPayload,
   StreamContextUsageEstimatePayload,
   StreamDonePayload,
   StreamPhasePayload,
@@ -35,40 +34,10 @@ export function applyPhaseState(
     session: createRuntimeUpdatedSession(session, {
       status: 'running',
       teamPhase: payload.teamPhase ?? session.runtime.teamPhase,
-      isContextCompacting: false,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
     }),
-  }
-}
-
-export function applyContextCompactionState(
-  session: ChatSession,
-  payload: StreamContextCompactionPayload
-): ChatStreamSessionUpdateResult {
-  const now = Date.now()
-  return {
-    session: appendSessionTrace(
-      createRuntimeUpdatedSession(session, {
-        status: 'running',
-        isContextCompacting: false,
-        contextCompaction: {
-          status: 'completed',
-          trigger: 'auto',
-          requestedAt: session.runtime.contextCompaction.requestedAt,
-          startedAt: session.runtime.contextCompaction.startedAt ?? now,
-          finishedAt: now,
-          error: null,
-        },
-        lastContextCompactionAt: now,
-      }),
-      'context-compaction',
-      {
-        turn: payload.turn,
-        summary: undefined,
-      }
-    ),
   }
 }
 
@@ -82,17 +51,6 @@ export function applyTurnStartState(
         status: 'running',
         teamPhase: 'executing',
         activeTurn: payload.turn ?? session.runtime.activeTurn,
-        isContextCompacting: false,
-        contextCompaction:
-          session.runtime.contextCompaction.status === 'compacting'
-            ? {
-                ...session.runtime.contextCompaction,
-                status: 'completed',
-                trigger: session.runtime.contextCompaction.trigger ?? 'auto',
-                finishedAt: Date.now(),
-                error: null,
-              }
-            : session.runtime.contextCompaction,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
         connectionRetryMessage: null,
@@ -143,8 +101,7 @@ export function applyContextUsageEstimateState(
     pressureKind,
     ledger,
     zoneDiagnostics,
-    reclaimAttempts,
-    attentionTrace,
+    governance,
     timestamp,
   } = payload
 
@@ -166,8 +123,7 @@ export function applyContextUsageEstimateState(
         pressureKind,
         ledger,
         zoneDiagnostics,
-        reclaimAttempts,
-        attentionTrace,
+        governance,
         timestamp,
       },
     }),
@@ -185,7 +141,6 @@ export function applyTurnEndState(
           session.runtime.teamPhase === 'executing' ? 'researching' : session.runtime.teamPhase,
         activeTurn: null,
         completedTurns: payload.turn ?? session.runtime.completedTurns,
-        isContextCompacting: false,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
         connectionRetryMessage: null,
@@ -202,12 +157,9 @@ export function applyReconnectingState(
   session: ChatSession,
   payload: StreamReconnectingPayload
 ): ChatStreamSessionUpdateResult {
-  const attempt = payload.attempt ?? session.runtime.connectionRetryAttempt ?? 1
-  const maxAttempts = isNumber(payload.maxAttempts)
-      ? payload.maxAttempts
-      : !isPresent(payload.maxAttempts)
-        ? null
-        : session.runtime.connectionRetryMaxAttempts
+  // 重连总次数可缺席（服务商没给上限时是无限重连）：缺席即 null，不沿用上一次的上限——
+  // 沿用会让 UI 显示「3/5」这种由两次不同重连拼出来的假进度。
+  const maxAttempts = toNullable(payload.maxAttempts)
   const errorMessage = payload.message?.trim() || null
 
   const reconnectingTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
@@ -222,9 +174,8 @@ export function applyReconnectingState(
     session: appendSessionTrace(
       createRuntimeUpdatedSession(session, {
         status: 'running',
-        isContextCompacting: false,
-        connectionRetryAttempt: attempt,
-        connectionRetryMaxAttempts: (toNullable(maxAttempts)),
+        connectionRetryAttempt: payload.attempt,
+        connectionRetryMaxAttempts: maxAttempts,
         connectionRetryMessage: errorMessage,
       }),
       'reconnecting',

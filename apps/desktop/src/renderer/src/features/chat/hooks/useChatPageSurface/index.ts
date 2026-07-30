@@ -58,7 +58,6 @@ export interface UseChatPageSurfaceResult {
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
-    restoreContextView: ReturnType<typeof useChat>['restoreContextView']
     isWorkspaceMutating: boolean
     dismissStickyDockItem: ReturnType<typeof useChat>['dismissStickyDockItem']
   }
@@ -142,7 +141,6 @@ export function useChatPageSurface({
       resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
       translateThinkingBlock: chatContext.chatRuntime.translateThinkingBlock,
-      restoreContextView: chatContext.chatRuntime.restoreContextView,
       isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
       dismissStickyDockItem: chatContext.chatRuntime.dismissStickyDockItem,
     },

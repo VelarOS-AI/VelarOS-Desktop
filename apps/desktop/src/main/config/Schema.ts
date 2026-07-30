@@ -99,6 +99,41 @@ export const PersistedAdvancedRuntimeConfigSchema = z
   })
   .partial()
 
+/**
+ * 上下文治理 v2 配置面（薄透传）。
+ *
+ * 全字段可选、无默认值、无区间校验——**钳制归治理器**（`resolveContextGovernanceConfig` 会把
+ * 越界值夹进合法区间而不是拒绝）。持久层再校验一遍等于两处阈值，且会把用户手滑的配置直接抹掉，
+ * 而不是钳到能用。`distill` 留 string 不收 enum 同理：认不出的档位在解析期回落默认档，
+ * 用户写的值原样留在盘上（换版本回来还认）。
+ */
+export const PersistedContextGovernanceConfigSchema = z
+  .object({
+    cap: z.number().optional(),
+    tailProtectTurns: z.number().optional(),
+    epochTriggerPercent: z.number().optional(),
+    epochTargetPercent: z.number().optional(),
+    minEpochSavingPercent: z.number().optional(),
+    admission: z
+      .object({
+        inlineMaxChars: z.number().optional(),
+        userInlineMaxChars: z.number().optional(),
+        excerptMaxChars: z.number().optional(),
+      })
+      .partial()
+      .optional(),
+    instruments: z
+      .object({
+        skeleton: z.boolean().optional(),
+        distill: z.string().optional(),
+      })
+      .partial()
+      .optional(),
+    dashboard: z.boolean().optional(),
+    epochBatching: z.boolean().optional(),
+  })
+  .partial()
+
 /** 记忆树无界面第一版运行配置。 */
 export const PersistedMemoryConfigSchema = z
   .object({
@@ -278,6 +313,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
   memory: PersistedMemoryConfigSchema.optional(),
   proactiveCompanion: PersistedProactiveCompanionConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
+  contextGovernance: PersistedContextGovernanceConfigSchema.optional(),
   // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。
   mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),
 })

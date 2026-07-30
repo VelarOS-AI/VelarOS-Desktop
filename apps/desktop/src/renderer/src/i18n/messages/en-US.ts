@@ -712,11 +712,6 @@ export const enUSMessages = {
     contextUsageThresholds:
       'Measured against the usable input window; automatic compaction starts at 80%.',
     contextUsageModel: 'Estimated against the {model} context window',
-    contextUsageCompactingShort: 'Compacting',
-    contextUsageCompactingDetail:
-      'Earlier turns are being folded down to make room for this request.',
-    contextUsagePendingAfterRun: 'Compaction will run after this task finishes',
-    contextUsageAutoArmed: 'Automatic 80% compaction is armed',
     contextUsageCostMeta: 'Source: {source} · confidence: {confidence}',
     contextUsageCostSourceProvider: 'provider usage',
     contextUsageCostSourceProviderCount: 'provider count',
@@ -1583,9 +1578,6 @@ export const enUSMessages = {
     turnStartDetail: 'The model is analyzing context and preparing the next step.',
     turnEndTitle: 'Finished turn {turn}',
     turnEndDetail: 'Tool execution and response generation finished for this turn.',
-    contextCompactionTitle: 'Compacting context',
-    contextCompactionDetail:
-      'Earlier turns are being folded into a summary before the next model request is sent.',
     reconnectingTitle: 'Connection lost, retrying',
     toolStartTitle: 'Tool started · {name}',
     toolStartDetail: 'The tool started running. See the input below for details.',
@@ -1601,7 +1593,6 @@ export const enUSMessages = {
     liveFailed: 'Failed',
     liveCompleted: 'Done',
     liveContext: 'Request assembled',
-    liveCompacting: 'Compacting',
     liveProcessing: 'Thinking',
     liveReconnecting: 'Retrying',
     liveError: 'Error',
@@ -3522,6 +3513,7 @@ export const enUSMessages = {
     categoryLabels: {
       general: 'General',
       browser: 'Browser automation',
+      game: 'AI game engine',
       memory: 'Memory',
       knowledge: 'Knowledge',
       office: 'Office documents',
@@ -3537,6 +3529,8 @@ export const enUSMessages = {
         'Lightweight general-purpose tools for everyday conversation, tool discovery, opening links, and global search.',
       browser:
         'Tools for entering a site workspace and reading or writing private browser artifacts for that site.',
+      game:
+        'Tools for semantic game-manifest editing, running web games, observing runtime state, and injecting gameplay input.',
       memory: 'Tools for searching and saving long-term context, preferences, and task notes.',
       knowledge:
         'Tools for searching indexed workspace knowledge, checking diagnostics, and syncing snapshots.',
