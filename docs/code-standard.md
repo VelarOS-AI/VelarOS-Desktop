@@ -739,6 +739,7 @@
 | A-15 | 依赖表诚实（§4.6） | **已有门（warn + 棘轮）** | `react-hooks/exhaustive-deps` 在 `eslint.config.mjs` 停在 **warn**（假阳性对 ref / 稳定函数有名，直接 error 会逼人写错代码）；硬门是 `check:hook-deps` → `scripts/checks/reactHookDeps.mjs`，存量逐文件记在 `scripts/checks/baselines/react-hook-deps.json`，**只准缩小**（清完要 `--update` 收紧）。配套改动：`lint` 从 `--max-warnings=0` 改 `--quiet`（只收 error），该探针**兼守**「eslint 配置里不许出现别的未登记 warn 级规则」，否则 `--quiet` 会把新规则静默吞掉。存量 49 条 / 28 文件，清理路线见 A-15 备注 |
 | A-16 | 死导出（只在本文件内用却 export） | **已有门（清单棘轮）** | `check:dead-exports` → `scripts/checks/deadExports.mjs`：标识符级全文索引，某导出名在**除自身文件外**全仓源码都不出现即计入。基线 `scripts/checks/baselines/dead-exports.json` **逐名单只准缩小**；逃生门 `// check:dead-export-ok <原因>`（形态照 `arch-guard:silent-catch-ok`）。存量 792 条 / 352 文件（main 317 / renderer 475）。**刻意不逐条删**：收益低且与并行实例频繁撞车，价值在"新写的代码不许再多一个" |
 | A-17 | `isObject` + `as Record` 惯用式（§1.4 / §1.6） | **已有门（软性计数）** | `velaros/code-style/prefer-is-plain-object-over-guarded-record-cast`：`isObject(x)` 只保证"非 null 的 object"（含数组 / Date / 类实例），所以之后必然还要 `x as Record<string, unknown>` 才能读字段——断言把 TS 踢出这一步。改用 `isPlainObject`（= `isRecord`，core 已有）直接收窄成 `Record<string, unknown>`，断言整条删掉。**不覆盖 `isObject` 的合法用法**（真要接受数组/类实例且之后没有 Record 断言的）。走 plugin 默认降级为 warning（软性计数门，避免误伤"断言目标不是 Record 形态"的边界写法） |
+| A-18 | 副作用排序（§2.9） | **可加门（AST，中成本）** | 检测同一函数体内「注册表 / 计数器 / 状态位写入」与其**后续** `await` 可失败调用的相对位置：写入在前、可失败调用在后 → 报。判据来源 = Q5c 一批 8 个 bug 里 **4 个同形态**（先写后验 ×2、先占后翻 ×1、先播后解析 ×1）。**假阳性面**：确实需要"先占位再校验"的乐观并发写法（应带幂等回滚注释豁免）。**为什么值得做**：这类错误 typecheck 与 lint **全盲**，只在异常路径现形，是本战役发现的最隐蔽形态 |
 
 **已有门（Q 战役扫码时直接引用，勿重复造）**
 
