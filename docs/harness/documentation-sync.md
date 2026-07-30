@@ -20,18 +20,25 @@
 
 | 变化 | 更新文档 |
 | --- | --- |
+| **内核/产品边界判决**（某能力归谁、某接口能不能动） | `docs/kernel-contract.md`（**新判决必须先并入它再落地**） |
+| **扩展点 / mod 轴 / 插件市场 / 设置贡献** | `docs/mod-architecture-blueprint.md` + `docs/desktop-agent-mod-wiring.md` |
+| **包归属、仓拓扑、发布节奏** | `docs/ecosystem-repo-topology.md` + `docs/package-extraction-map.md` |
+| 写码风格判决、门的口径 | `docs/code-standard.md`（分层细则再落 rules / js-ts-code-style / service-rules / renderer-rules） |
 | 所有层都要遵守的新硬规则 | `docs/rules.md` |
 | main / preload / IPC / shared 边界规则 | `docs/service-rules.md` |
-| renderer 日常命令、别名、持久化摘要、CI 对齐说明 | `docs/frontend-development.md` |
-| renderer 组件、hooks、样式规则 | `docs/renderer-rules.md` |
+| renderer 日常命令、别名、持久化摘要 | `docs/frontend-development.md` |
+| renderer 组件、hooks、样式规则 | `docs/renderer-rules.md`、`docs/frontend/css-standard.md` |
 | 工程组织、目录职责、分层原则 | `docs/engineering.md` |
 | 当前真实主路径 | `docs/architecture-map.md` |
 | AI 修改流程、上下文恢复、防偏离规则 | `docs/harness/*.md` |
-| 后端瘦身、迁移阶段、重构禁区 | `docs/refactor/backend-refactor-plan.md` |
-| 某个代码模块行为变化 | `docs/modules/<module>.md` |
+| 某个代码模块行为变化 | `docs/modules/<module>.md`（**必须同时挂进 `docs/modules/readme.md`**，有机械门） |
 | 已解决的非直觉问题 | `docs/gotchas.md` |
 | 产品定位或路线变化 | `docs/product.md`、`docs/kernel-evolution-plan.md` |
 | 专题功能行为变化 | 对应专题文档，例如 `chat-session-persistence.md` |
+| **新建了一份文档** | 必须同时挂进 `docs/readme.md` 索引，并写清"什么时候该读它" |
+
+> **不要往历史档里写新内容**：`docs/refactor/**`、`docs/superpowers/**`、`docs/maintenance/**` 与
+> `docs/archive/readme.md` 登记的点状归档文档都是**历史材料**，只解释过去，不承接新判决。
 
 ## 不需要同步的情况
 
@@ -40,7 +47,7 @@
 - 纯格式化。
 - 变量名局部优化，未改变职责。
 - 单个 bug fix，行为与既有文档一致。
-- 测试断言补强，未改变模块行为。
+- 门禁断言补强（check 链 / agent-lab 电池），未改变模块行为。
 - UI 文案微调，未改变交互规则。
 - 只解释局部算法、局部分支或临时变量含义的短注释，且不形成长期规则。
 
@@ -53,7 +60,7 @@
 - `不负责` 是否需要补充。
 - `主流程` 是否改变。
 - `扩展点` 是否改变。
-- `测试锚点` 是否需要增加。
+- `验证入口` 是否仍准确（本仓无单测层，验证 = check 链检查或 agent-lab 电池）。
 - `文档同步触发点` 是否覆盖本次变化。
 
 新增模块时复制 [module-doc-template.md](./module-doc-template.md) 的结构。

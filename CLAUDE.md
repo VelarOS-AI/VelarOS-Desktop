@@ -7,7 +7,7 @@
 ```bash
 bun tools/agent-lab/run.mjs              # 列套件
 bun tools/agent-lab/run.mjs friction     # 摩擦回归门(默认门,三大空间连续旅程,基线=零调用失败)
-bun tools/agent-lab/run.mjs quick        # PR 级(=friction)
+bun tools/agent-lab/run.mjs quick        # PR 级(=friction+chaos)
 bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 app)
 ```
 
@@ -17,7 +17,7 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 ## 质量门策略
 
 质量保障两层,没有第三层:
-1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已随拆仓归 VelarOS-Kernel/VelarOS-Capabilities 各仓自持,本仓 `check:schemas` 已退役。)
+1. **构建期检查**(`bun run check`):组件库图鉴/架构守卫(arch-guard **70 条注册检查**,含 `docs/*` 三门:死链/文件名小写/模块索引)/脚本规范/迁移/lint/typecheck。重要规则一律内置成检查,不写易腐的单测。(schema 完整性检查已归 **VelarOS-Platform 各域自持**,本仓 `check:schemas` 已退役。)**注意口径**:CI 的 PR 门只跑 `lint` + `check:architecture:verify` + `typecheck`,全链在 nightly。
 2. **agent-lab 真机跑分**(见上)。
 
 仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。
@@ -28,11 +28,19 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 ## 文档约定
 
-**团队知识一律写 `docs/`(或工具目录内 README)并挂进 docs/readme.md 索引**。每个人/每个 AI 实例的 `.claude` 文件夹互不相通——私有记忆只能当个人工作缓存,任何别人可能需要的结论、坑、决策必须落仓库文档,否则等于没写。
+**团队知识一律写 `docs/`(或工具目录内 README)并挂进 [docs/readme.md](docs/readme.md) 索引**。每个人/每个 AI 实例的 `.claude` 文件夹互不相通——私有记忆只能当个人工作缓存,任何别人可能需要的结论、坑、决策必须落仓库文档,否则等于没写。
+
+- **索引 = 可信入口**:docs/readme.md 按「第一次阅读 / 契约与判决 / 架构与模块 / 工程规范 / 领域专题 / 历史档」分区,每行一句话说清**什么时候该读它**。新文档不挂索引 = 没人找得到,等于没写。
+- **活文档 vs 历史档**:`docs/archive/readme.md` 是历史档注册表。**历史档(含 `docs/superpowers/`、`docs/maintenance/`、`docs/refactor/`)的路径与包名不修实**——那是当时的事实,改掉等于伪造历史;活文档必须与代码同步修实。
+- **改代码要同步哪份文档**看 [docs/harness/documentation-sync.md](docs/harness/documentation-sync.md);模块文档必须挂进 `docs/modules/readme.md`(arch-guard `docs/module-docs-index` 门机械拦截)。
 
 ## 重生后的裁决依据(关键词:内核边界 / 分簇 / 提交纪律)
 
-代码分两半:Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 批 0b 平移而来,路径示例一律用 `apps/desktop/src/...`)与 host 无关的 `packages/**` 簇。九大装配件 + 32 工具实体已吸收进 `@velaros-ai/agent-runtime`(loop / 执行三件套 / dispatch / tool-library)。改前先对齐现实:
+代码分两半:Electron 宿主壳 `apps/desktop/src/**`(旧 `src/` 批 0b 平移而来,路径示例一律用 `apps/desktop/src/...`)与 host 无关的能力包——**全部住 `../VelarOS-Platform/packages/**` 单仓**(本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`)。九大装配件 + tool-library 的 18 个通用工具实体已吸收进 `@velaros-ai/agent`(loop / 执行三件套 / dispatch / tool-library)。
+
+> **包名对照(2026-07-29 并仓时合包改名,旧名已全部不存在)**:`agent-runtime`→`agent`、`agent-protocol`→`agent/protocol`、`browser-{core,runtime,tools,composition}`→`browser/{core,runtime,tools,composition}`、`computer-{runtime,tools}`→`computer/{runtime,tools}`、`model-runtime`→`model`、`knowledge`→`memory/knowledge`、`memory-adapter-kernel`→`memory/adapter-kernel`、`conversation-ui`→`ui/conversation`、`kernel-{protocol,sdk,host}`→`core/kernel{/protocol,,/host}`、`kernel-service`→`kernel-serve`。全表见 [docs/ecosystem-repo-topology.md](docs/ecosystem-repo-topology.md) §2。
+
+改前先对齐现实:
 
 - **边界唯一裁决 = [docs/kernel-contract.md](docs/kernel-contract.md)**:某能力属内核还是产品、某接口可不可动,以它为准(四环分层 / §12 九条法 / 处决清单);它没覆盖的新判决须先并入本文再落地。纵向路线看 kernel-evolution-plan,仓库拓扑看 ecosystem-repo-topology。
 - **抽取即清扫**:有价值的代码重构成新包入库,跨界过九条法审查(脏代码进不了包);包外残留 = 污染区,随壳整体摘除,不投入清扫。抽取地图见 [docs/package-extraction-map.md](docs/package-extraction-map.md)。

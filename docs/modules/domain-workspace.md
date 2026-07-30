@@ -6,7 +6,7 @@
 - Main workspace storage：`apps/desktop/src/main/workspace/storage/**`
 - 聊天页轻量项目面 backend：`apps/desktop/src/main/workspace/project/**`
 - Desktop 产品级 Workspace Crew 会话与调试投影：`apps/desktop/src/main/workspace/crew/**`
-- Workspace 是 Capabilities 仓中的独立包：`../VelarOS-Capabilities/packages/workspace/src/**`；可选 Agent 工具适配从
+- Workspace 是 **VelarOS-Platform 单仓**里的能力包：`../VelarOS-Platform/packages/capabilities/workspace/src/**`；可选 Agent 工具适配从
   `@velaros-ai/workspace/agent` 导入，不存在第二个 `workspace-agent-tools` 包。main 侧只保留产品装配与
   code-intelligence：`apps/desktop/src/main/tools/collections/workspace/**`
 

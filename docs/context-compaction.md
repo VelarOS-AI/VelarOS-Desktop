@@ -21,13 +21,13 @@
 
 ## 入口
 
-> 包位置提醒：本文下方 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
-> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+> 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构。
 
 压缩流程的主入口有两处：
 
-- `packages/agent-runtime/src/agent/QueryLoop.ts`
-- `packages/agent-runtime/src/agent/SoloLoop.ts`
+- `packages/agent/src/agent/QueryLoop.ts`
+- `packages/agent/src/agent/SoloLoop.ts`
 
 两条链路都会在真正发起模型调用前执行同一套 `prepareHistory()` 流程：
 
@@ -38,8 +38,8 @@
 
 核心实现集中在：
 
-- `packages/agent-runtime/src/agent/history/compaction.ts`
-- `packages/agent-runtime/src/agent/ContextPipelineFactory.ts`
+- `packages/agent/src/agent/history/compaction.ts`
+- `packages/agent/src/agent/ContextPipelineFactory.ts`
 - `packages/core/src/utils/contextUsage.ts`
 
 **手动压缩功能已移除（2026-07-18 用户裁决：压缩由内部看门自治，不暴露用户触发入口）。**
@@ -431,7 +431,7 @@ Active context 是长期计划、需求和决策的保留层，不随聊天历�
 
 根治（两层,均已落地）:
 
-1. `CompactionSummaryInstruction`（packages/agent-runtime/src/agent/history/contextOSMessage.ts）
+1. `CompactionSummaryInstruction`（packages/agent/src/agent/history/contextOSMessage.ts）
    追加统计红线——警示随压缩摘要旅行,正好出现在记忆变有损的现场;
 2. `runtime.recompute-statistics` 提示词段（prompts/segments/task.ts,由 PromptState 的
    `hasCompactedContext` 门控,检测历史中的 CompactionSummaryMarker）——只在已压缩会话注入,

@@ -2,11 +2,12 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/system-tools` 位于
-> `../VelarOS-Capabilities/packages/system-tools`。
+> 包位置提醒：`@velaros-ai/system-tools` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/capabilities/system-tools`）；下文 `packages/**` 路径指该仓内结构，
+> 本仓 `packages/` 下不含其源码。
 
 - Main system runtime/domain/service/storage：`apps/desktop/src/main/system/**`
-- System tools package：`packages/system-tools/src/**`
+- System tools package：`packages/capabilities/system-tools/src/**`
 - Project scoring helper：`apps/desktop/src/main/system/domain/ProjectScoring.ts`
 
 ## 职责
@@ -33,7 +34,7 @@
 - `apps/desktop/src/main/system/service/SystemBrowserService.ts`
 - `apps/desktop/src/main/system/service/WorkspaceGit.ts`
 - `apps/desktop/src/main/system/Ipc.ts`
-- `packages/system-tools/src/Collection.ts`
+- `packages/capabilities/system-tools/src/Collection.ts`
 
 ## 验证锚点
 

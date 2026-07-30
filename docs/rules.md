@@ -16,7 +16,7 @@
 - 所有函数必须写返回类型
 - AI 写代码时必须同时检查是否需要补代码注释：非显而易见的业务规则、权限判断、状态迁移、平台差异、临时桥接和安全边界要写简短解释；自解释代码不要写复述实现的噪音注释
 - React hooks 不使用 `React.useXxx` 形式，统一直接导入后调用
-- 业务日志默认使用全局 `Log.tag(...)`
+- 业务日志默认使用 `Log.tag(...)`（`Log` 是 `@velaros-ai/core` 的**具名导出，需 import**；只有纯类型别名 `Nullable` / `LooseOptional` 是 ambient 全局）
 - 日志扩展统一走 transport，不在业务代码里手写文件落盘或远端上报
 - 新增或修改第三方导入前，先确认符号未标记 `@deprecated`
 - 遇到实现明显复杂、脆弱或属于通用基础能力时，优先评估成熟库，不重复手写长期维护成本高的底层实现
@@ -29,9 +29,10 @@
 
 ## 本地自测文件
 
-- 临时或探索性的测试文件统一写在 `src/test/**`
-- `src/test/**` 是本地开发自测目录，不属于项目长期维护测试套件，不要求评审、维护或 CI 覆盖，也不提交到仓库
-- 需要长期防回归的测试不要放在 `src/test/**`；应迁移到对应 package 或模块拥有的测试位置，并随代码一起维护和提交
+- **本仓不设单测层**（`tests/` 已整体退役，见 [code-standard.md](./code-standard.md) §6.1）：质量门只有两层——
+  构建期 `bun run check` 链 + `tools/agent-lab` 真机跑分。需要长期防回归的规则**做成 check 链检查或
+  agent-lab 场景**，不要新建测试目录。
+- 临时探索脚本写进 `scratchpad/`（共享白名单内，不进产品目录、不提交）。
 
 ## 命名与文件名
 
@@ -42,10 +43,16 @@
 - 事件回调统一使用 `on` 前缀
 - `docs/**` 文件名统一小写
 
-## 原型扩展与脚本规则
+## 原语与脚本规则
 
-- 应用运行时代码优先使用 `src/shared/extensions.ts` 提供的原型扩展
-- 独立脚本默认不用这些扩展，除非显式加载；脚本里优先使用原生 JS 写法
+- **原型扩展机制已处决**：`apps/desktop/src/shared/extensions.ts` 与 `@velaros-ai/core/extensions`
+  **已不存在**（全局原型污染入口按 [kernel-contract.md](./kernel-contract.md) §11 处决清单拔除）。
+- 运行时原语（`AppError` / `Log` / `guard` / `toNullable` / `toOptional` / `isPresent` / `isString` …）
+  一律**具名 import** 自 `@velaros-ai/core`（或其 `/error`、`/logger` 等子路径）。
+- **只有纯类型别名是 ambient 全局**：`Nullable<T>` / `LooseOptional<T>` / `Nullish` / `PlainObject`
+  （`types/velaros-globals.d.ts`），零 import 直接用。
+- 独立脚本（`scripts/**`）不接入任何 VelarOS 原语或 `globalThis` helper，优先原生 JS 写法
+  （门：`check:scripts`）。
 
 ## Git 规则
 

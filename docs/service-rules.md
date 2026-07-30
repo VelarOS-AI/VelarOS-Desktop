@@ -2,10 +2,10 @@
 
 > 本文件约束 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC 和共享协议边界。模块职责见 [modules/readme.md](./modules/readme.md)。
 >
-> 包位置提醒：Core、Agent 与 Kernel 四包位于 `../VelarOS-Kernel`；Workspace、Browser、Computer、
-> System、Office、CLI 位于 `../VelarOS-Capabilities`；Model 位于 `../VelarOS-Model`。Memory / Knowledge /
-> Adapter 位于 `../VelarOS-Memory/packages/<pkg>`，本仓只保留 `packages/ipc` 与架构门。详见
-> [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
+> 包位置提醒：`@velaros-ai/*` 全部住 **VelarOS-Platform 单仓**（单版本火车，整体一起发）——
+> `core` / `agent` / `model` / `memory` / `browser` / `computer` / `ui` 在 `../VelarOS-Platform/packages/<pkg>`，
+> `workspace` / `system-tools` / `office-tools` / `cli` 在 `../VelarOS-Platform/packages/capabilities/<pkg>`。
+> 本仓只保留 `packages/ipc` 与架构门。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ## 命名与文件名
 
@@ -44,7 +44,7 @@
 - tool 不持有长期业务状态。
 - tool 默认按功能分类组织，不直接把整包工具一次性暴露给模型。
 - agent runtime 不直接依赖 renderer 视图状态。
-- main 的 `AgentRunner` 只做宿主装配；通用 loop/helper 进入 `packages/agent-runtime`。
+- main 的 `AgentRunner` 只做宿主装配；通用 loop/helper 进入 `@velaros-ai/agent`。
 
 ## 归属速查
 
@@ -54,11 +54,11 @@
 | 跨端常量、DTO、纯工具                           | `apps/desktop/src/shared/**`、`packages/core/**` 或对应能力 package                                            |
 | Electron IPC、窗口/session 解析                 | `apps/desktop/src/main/*/Ipc.ts`、`apps/desktop/src/preload/**`                                                             |
 | 应用服务编排                                    | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` |
-| 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**`                                                                   |
-| 模型 provider/gateway/resolver                  | `../VelarOS-Model/packages/model-runtime/src/**`                                                  |
-| memory/knowledge domain/storage/tools           | `../VelarOS-Memory/packages/{memory,knowledge}/src/**`                                  |
-| browser runtime                                 | `../VelarOS-Capabilities/packages/browser-runtime/src/**`                                         |
-| workspace/system/office/computer 工具            | `../VelarOS-Capabilities/packages/<pkg>/src/**`                                                   |
-| browser 工具与运行时                            | `../VelarOS-Capabilities/packages/browser-<pkg>/src/**`                                           |
+| 通用 agent loop/history/tool policy/team helper | `packages/agent/src/**`                                                                   |
+| 模型 provider/gateway/resolver                  | `../VelarOS-Platform/packages/model/src/**`                                                  |
+| memory/knowledge domain/storage/tools           | `../VelarOS-Platform/packages/memory/src/**`（knowledge = `src/knowledge/**`）              |
+| workspace/system/office/cli 工具                 | `../VelarOS-Platform/packages/capabilities/<pkg>/src/**`                                     |
+| computer 工具与运行时                            | `../VelarOS-Platform/packages/computer/src/{runtime,tools}/**`                               |
+| browser 工具与运行时                            | `../VelarOS-Platform/packages/browser/src/{core,runtime,tools,composition}/**`               |
 | 文件、命令、数据库等 main 基础设施              | `apps/desktop/src/main/storage/**` 或 feature storage                                                          |
 | 页面、组件、hooks、渲染状态                     | `apps/desktop/src/renderer/src/**`                                                                             |

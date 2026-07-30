@@ -4,8 +4,8 @@
 > 目标：让主 Agent 用确定性控制流组织一级子 Agent，并对结构化结果执行
 > `filter`、`dedupe`、多数票和有界循环；编排层不得获得新的执行权限。
 >
-> 包位置提醒：下文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
-> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+> 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构。
 
 ## 1. 设计结论
 
@@ -70,7 +70,7 @@ worker/background-job 事件治理。
 ```text
 run_agent_workflow tool
   -> AgentWorkflowCoordinator             apps/desktop/src/main/agent
-      -> AgentWorkflowRuntime              packages/agent-runtime/workflow
+      -> AgentWorkflowRuntime              packages/agent/src/workflow
           -> dispatch port
               -> SubAgentDispatcher        apps/desktop/src/main/agent
                   -> AgentRunner.query
@@ -92,7 +92,7 @@ run_agent_workflow tool
 
 ### 4.2 解释器
 
-`packages/agent-runtime/src/workflow/AgentWorkflowRuntime.ts` 是纯运行时：
+`packages/agent/src/workflow/AgentWorkflowRuntime.ts` 是纯运行时：
 
 - 不 import `node:fs`、`node:net`、`node:process`、`node:child_process`、Electron 或动态模块。
 - 只消费已校验、深拷贝后的 JSON 数据和一个 `dispatch(call)` capability。
@@ -123,9 +123,9 @@ run_agent_workflow tool
 新建：
 
 - `packages/core/src/types/agentWorkflow.ts`：IR、结果和结构化输出契约。
-- `packages/agent-runtime/src/sub-agent/StructuredOutput.ts`：有界 schema 编译、解析和修复提示。
-- `packages/agent-runtime/src/workflow/AgentWorkflowRuntime.ts`：无宿主权限的纯 IR 解释器。
-- `packages/agent-runtime/src/agent/runner/AgentWorkflowCoordinator.ts`：解释器到 Dispatcher 的唯一 bridge。
+- `packages/agent/src/sub-agent/StructuredOutput.ts`：有界 schema 编译、解析和修复提示。
+- `packages/agent/src/workflow/AgentWorkflowRuntime.ts`：无宿主权限的纯 IR 解释器。
+- `packages/agent/src/agent/runner/AgentWorkflowCoordinator.ts`：解释器到 Dispatcher 的唯一 bridge。
 - `run_agent_workflow` 工具及 ForgivingSchema 参数面。
 
 约束变化：
@@ -332,9 +332,10 @@ Workflow 真机回归继续放在同一条 Project 连续旅程，不增加 `tes
   的自然语言汇报。
 - `--segment workflow-stability` 在一个新建 Project 会话里连续运行上述两轮；每次 report 都把
   已识别的外部异常写入 `modelIssues`，同时保留原始失败摘要和“为何可忽略”的理由。
-- `check:schemas` 另用纯 IR fake dispatch 确定性制造第 3 个 reviewer 失败，锁定
+- 当时的 `check:schemas` 另用纯 IR fake dispatch 确定性制造第 3 个 reviewer 失败，锁定
   `failure_policy=collect` 下 parallel=`partial`、run=`partial`，但两份合法票仍让
   `majority_vote(quorum=2)` 返回 `decided/approve`；不依赖真实 provider 随机断连来覆盖降级分支。
+  **该门已随 `check:schemas` 整链在本仓退役（2026-07-24 B2），降级分支目前只由真机旅程覆盖。**
 
 定向实跑记录：
 

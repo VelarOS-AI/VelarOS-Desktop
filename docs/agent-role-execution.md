@@ -6,8 +6,9 @@
 > 角色升级路由图 / 角色 `modelPreferences` 全部是已死系统（多数从未上线），叙述已删除；
 > 需要考古看 git 历史。
 >
-> **包位置提醒**：`@velaros-ai/agent-runtime`、`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
-> Kernel 源码由独立私有仓 `VelarOS-AI/VelarOS-Kernel` 持有；下文链接直接指向该仓，不要求同级检出。
+> **包位置提醒**：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构，
+> `apps/desktop/**` 指本仓。
 
 ## 一句话现状
 
@@ -25,19 +26,19 @@
   （见 [agent-surface-profiles.md](./agent-surface-profiles.md)）。
 - 提示词段 = 技能仓库按 `primary-agent` 键合并的技能 Markdown。
 
-实现：[PrimaryAgentProfile.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/PrimaryAgentProfile.ts)。
+实现：`packages/agent/src/agent/PrimaryAgentProfile.ts`。
 
 ### 2. 子 Agent（QueryLoop）——恒锁定角色解析
 
 `dispatch_agent` → `SubAgentDispatcher`（查类型描述符表得 `roleId`）→ `QueryLoop.execute` →
 `roleEngine.resolve({ lockedRoleId })`。全仓**唯一** `roleEngine.resolve` 调用点在
-[QueryLoop.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/QueryLoop.ts)，且**恒携带 lockedRoleId**
+`packages/agent/src/agent/QueryLoop.ts`，且**恒携带 lockedRoleId**
 （派发器传描述符表的 `roleId`；无显式合约时 LoopRuntime 兜 `'operator'`）。
 
 - 角色定义注册表：内置五角色 `chat / operator / architect / browser / coder`
-  （[RoleRegistry.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/RoleRegistry.ts)），每份定义 =
+  （`packages/agent/src/agent/RoleRegistry.ts`），每份定义 =
   默认工具面 + 职责文案 + workflow 类型 + 技能提示词段。
-- 锁定解析：[RoleRouter.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/agent/RoleRouter.ts) 的
+- 锁定解析：`packages/agent/src/agent/RoleRouter.ts` 的
   `resolveLockedAgentRole`——查 roleMap、返回角色 + 主 workflow + routeNote，仅此而已。
   B4 已删除从不触发的死分支：「未锁定 → 初始角色」「工作区策略不满足 → 保守回退」
   （无任何角色声明 `workspacePolicy: 'require'`，策略检查恒真；`lockedRoleId` 恒有值恒命中）。
@@ -49,19 +50,22 @@
 
 ## SubAgentTypeDescriptor 单表（B4）
 
-「一个内置子 agent 类型是什么」只有一张表：
-[packages/core/src/constants/subAgent.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/core/src/constants/subAgent.ts) 的
-`SubAgentTypeDescriptors`（`getSubAgentTypeDescriptor(id)` 查询）。每个内置类型一份描述符：
+「一个内置子 agent 类型是什么」只有一张表：Agent 主干只定义 `SubAgentTypeDescriptor` 形状与
+`SubAgentTypeProvider` 端口（`packages/agent/src/sub-agent/SubAgentTypeRegistry.ts`，主干自身无内置
+worker 分类学），**内置目录由宿主注入**——Desktop 的那张表是
+`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSubAgentDescriptors`
+（经 `DesktopSubAgentTypeProvider.getDescriptor(id)` 查询；mod 贡献的类型由
+`CompositeSubAgentTypeProvider` 与内置目录并列）。每个内置类型一份描述符：
 
 | 字段 | 含义 | 消费点 |
 | --- | --- | --- |
-| `id` | 类型身份键（12 内置：explore/edit/verify/general/browser/shell/review/ci/experiment/office/recipe/memory） | 全链 |
+| `id` | 类型身份键（Desktop 内置 7 种：explore/edit/verify/general/browser/shell/review） | 全链 |
 | `workerType` | 团队模型矩阵 worker 轴 | `TeamModelRouter.resolve` 第一参数 |
 | `roleId` | 子 Agent 锁定角色 | QueryLoop 角色解析 / worker 事件投影 |
 | `routeCategory` | 模型路由分类 | 派发 `input.routeCategory` 缺省时的类型默认值 |
 | `workerPhase` | worker 线程状态相位 | worker 事件投影 |
 | `toolCategories` / `toolNames` | 类型默认工具面 / 固定小面白名单 | 工具裁剪与指令拼装 |
-| `writeScope` | 写租约 scope（null = 只读派发） | `WriteLeaseCoordinator` |
+| `resourceLeaseScope` | 写租约 scope（null = 只读派发） | `WriteLeaseCoordinator` |
 | `readonlyDefault` | 未显式指定 readonly 时的默认 | 只读模式解析 |
 | `promptAppend` | 类型专属提示词追加段 | 派发指令拼装 |
 
@@ -73,7 +77,7 @@ switch 中转、`mapSubAgentWorkerPhase` switch，以及散落的只读默认 / 
 **自定义 agent（文件式）机制不变**：`storage/agents/<slug>.md` 声明 `base`（内置类型之一），
 路由 / 角色 / 相位 / 写租约全部沿用 base 描述符，只覆盖工具分类与只读默认，正文提示词追加在
 base `promptAppend` 之后（安全边界文案先行）。解析器：
-[SubAgentTypeRegistry.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
+`packages/agent/src/sub-agent/SubAgentTypeRegistry.ts`
 （描述符 → 派发链视图 `ResolvedSubAgentTypeConfig` 的唯一转换器）。
 
 ## 执行生命周期（指针）
@@ -93,7 +97,7 @@ completed / failed），root task + plan 面是活的；delegated-task 委派执
 
 ## 规则
 
-- 新增内置子 agent 类型只改 `SubAgentTypeDescriptors` 一处；禁止在派发链任何位置重新长出
-  按类型的 switch / 平行映射表。
+- 新增内置子 agent 类型只改宿主的描述符目录（Desktop = `DesktopSubAgentDescriptors`）一处；禁止在
+  派发链任何位置重新长出按类型的 switch / 平行映射表。
 - 角色能力白名单化不变：子 Agent 工具面 = 描述符工具面 ∩ 授权子集 ∩ 环境可用集。
 - 不要给主 surface 重新引入角色路由；执行身份差异走 surface profile 与空间描述符表达。

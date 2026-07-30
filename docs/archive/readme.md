@@ -35,9 +35,11 @@
 | [../agent-pipeline-review.md](../agent-pipeline-review.md) | 点时评审 | [../modules/agent-runtime.md](../modules/agent-runtime.md) |
 | [../design-debt-audit.md](../design-debt-audit.md) | 点时设计债审计 | [../design-principles.md](../design-principles.md) |
 | [../tool-layer-audit.md](../tool-layer-audit.md) | 点时工具审计 | [../modules/tools.md](../modules/tools.md) |
-| Memory 仓 `memory-tree-review-prompt.md` | 评审提示词 | [../memory-product.md](../memory-product.md) |
-| Memory 仓 `memory-tree-third-round-review.md` | 已处理的第三轮评审 | [../memory-product.md](../memory-product.md) |
-| Memory 仓 `memory-tree-fifth-round-review.md` | 已处理的第五轮评审 | [../memory-product.md](../memory-product.md) |
+| [../multi-workspace-crew-runtime.md](../multi-workspace-crew-runtime.md) | broker / priority-mailbox / correlation-future 分布式协议层已于 2026-07 编排收敛中移除；正文保留作历史决策记录（QD，2026-07-30 补登记） | [../workspace-collaboration-coordinator.md](../workspace-collaboration-coordinator.md)、[../agent-role-execution.md](../agent-role-execution.md) |
+| [../ai-memory-template-spec.md](../ai-memory-template-spec.md) | 自述"待删除的历史字段规范"：`session/task/project/user` kind 已被 `fact/preference/feedback/reference/procedure` + 正交 scope 取代，正文保留只为解释旧代码、并留下"不得复活"的判决（QD，2026-07-30 补登记） | [../memory-product.md](../memory-product.md) |
+| Platform 仓 `memory-tree-review-prompt.md` | 评审提示词 | [../memory-product.md](../memory-product.md) |
+| Platform 仓 `memory-tree-third-round-review.md` | 已处理的第三轮评审 | [../memory-product.md](../memory-product.md) |
+| Platform 仓 `memory-tree-fifth-round-review.md` | 已处理的第五轮评审 | [../memory-product.md](../memory-product.md) |
 
 ## 保留但不归档的历史型文档
 
@@ -59,3 +61,16 @@
 4. 有更准确的现行文档承接信息。
 
 删除前先在提交说明中写明替代文档，避免知识随文件一起消失。
+
+## 已物理删除
+
+| 文档 | 删除日期 | 理由 | 承接入口 |
+| --- | --- | --- | --- |
+| `docs/harness/current-handoff.md` | 2026-07-30（QD 文档总清理） | 一次性架构快照，正文描述的「按领域拆七仓 + 私有 registry 版本化消费」形态已被 2026-07-29 四仓判决整体反转，零决策史价值（结论本身已作废，不是"当时这么定的"）；`docs/harness/readme.md` 的目录清单从未收录它，全仓零引用 | [../architecture-map.md](../architecture-map.md)、[../ecosystem-repo-topology.md](../ecosystem-repo-topology.md)、[../package-extraction-map.md](../package-extraction-map.md) |
+
+## 阅读历史档的一条纪律
+
+**历史档里的路径与包名不修实。** `docs/archive/**` 与四个目录级历史材料（superpowers/plans、
+superpowers/specs、maintenance、refactor）里出现的 `../VelarOS-Kernel/...`、`@velaros-ai/agent-runtime`
+一类写法是**当时的事实**，改掉等于伪造历史。读它们时按
+[ecosystem-repo-topology.md §2 旧名对照表](../ecosystem-repo-topology.md) 换算即可。

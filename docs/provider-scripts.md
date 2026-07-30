@@ -1,8 +1,8 @@
 # `.velaros/dev.json` Provider Script（本地开发扩展）
 
 VelarOS 支持在**不改动应用本体**的前提下，从 `.velaros/dev.json` 注入自定义模型 provider 脚本。这套机制走
-`packages/model-runtime/src/ProviderScriptRegistry.ts`（`@velaros-ai/model-runtime` 已随拆仓迁出至 kernel 仓
-`../VelarOS-Kernel/packages/model-runtime`）。
+`packages/model/src/ProviderScriptRegistry.ts`（`@velaros-ai/model` 住 **VelarOS-Platform 单仓**：
+`../VelarOS-Platform/packages/model`）。
 
 ## 加载位置与顺序
 

@@ -2,6 +2,13 @@
 
 > 状态：设计基线。本文定义 VelarOS 多 AI 场景的长期架构，不要求一次性全部落地。
 > 目标是先把边界说清楚，再逐步把 Memory 管理台、Workbench AI、Dev Console 和未来 Browser Control 从聊天页里解耦出来。
+>
+> **部分取代（2026-07-30）**：**`dev-workbench` / Dev Console surface 整条已从产品移除**
+> （平级页、后端账本、worktree、dev 会话 kind、`features/devWorkbench` 全删；`/workbench` IDE 与聊天页
+> 内嵌编辑器保留）。下文所有 `dev-workbench` profile、`developerContext='dev-workbench'` 映射、
+> `dev-workbench-run` collector 与相关 Phase 条目**仅作决策史**，不要照它接线。
+> 另：本仓**不设单测层**（`tests/` 已整体退役，见 CLAUDE.md「质量门策略」），下文「后端单元测试 /
+> 前端测试」清单里的 `*.test.ts` 一律不适用，规则要锁请做成 check 链检查或 agent-lab 场景。
 
 ## 背景
 

@@ -44,8 +44,11 @@
 
 > **仓拓扑现况（写路径前必读）**：`@velaros-ai/*` 的唯一权威源是 **`../VelarOS-Platform`**
 > （`scripts/dev/link-local-packages.mjs` 里写死 `canonicalRepoName = 'VelarOS-Platform'`）。
-> 旧的 `../VelarOS-Kernel` / `-Capabilities` / `-Memory` / `-Model` / `-UI` **已不在磁盘上**——
-> 仓内多份文档、`workstreams.json`、`registry.mjs` 仍在引用这些死路径（见附录 B.3）。
+> 旧的 `../VelarOS-Kernel` / `-Capabilities` / `-Memory` / `-Model` / `-UI` / `-Agent` / `-Core`
+> **已不在磁盘上**（2026-07-29 并入 Platform 并 bundle 归档）。并仓同时**合包改名**——包名对照表
+> 见 [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。**docs/ 与 `workstreams.json`
+> 的死路径已于 QD 文档总清理（2026-07-30）清零**；`scripts/package-scripts/registry.mjs` 的注释与
+> `probe:memory` 描述仍留旧仓名（脚本簇欠账，见附录 B.3）。
 > 代码侧禁引 sibling 源码（`门：check:sibling-sources`）。
 
 ### 0.3 优先级（冲突怎么办）
@@ -767,5 +770,5 @@ arch-guard 侧现共 **69 条**注册检查：14 条 architecture + 5 条 bridge
 | 文件行数上限 | 直觉上"应设" | **不设全仓硬闸**：全仓无任何行数门，14+ 文件超 1000 行且最大两个是 i18n locale 表。改为 800 行**信号** + 建议只对新增文件设棘轮（§3.5 / A-7）。 |
 | 单测层 | Desktop"不设单测层" vs Platform 有 `tests/**/maintained` + `probe:*` | **按仓分档**（§6.1）：Desktop 判决**不外溢** Platform。 |
 | `check:schemas` | 部分文档仍列在本仓 check 链 | **已退役**（2026-07-24 拆仓硬切）：schema 完整性门归 Platform 各域自持（`check:*-schemas`）。 |
-| sibling 仓路径 | CLAUDE.md（`../VelarOS-Kernel/.../ForgivingSchema.ts`）、`workstreams.json`、`scripts/package-scripts/registry.mjs`、service-rules.md / renderer-rules.md / agent-execution-hardening.md 的"包位置提醒"均指向 `../VelarOS-Kernel`、`-Capabilities`、`-Memory`、`-Model`、`-UI` | **全部是死路径**：磁盘上只有 `../VelarOS-Platform`（唯一权威单仓）。ForgivingSchema 真身 = `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`。CLAUDE.md 已随本文修正一处；其余属 Q 系列顺手清扫面（无门覆盖，因为 docs/ 在 arch-guard 扫描面外）。 |
-| arch-guard 规则数 | `packages/arch-guard-velaros/README.md` 写"39 条 code-style"，并列 `prefer-prototype-extensions` | **实况 43 条**，`prefer-prototype-extensions` 已改名 `prefer-emptiness-helpers`，`forbid-double-as-any` 是 legacy opt-in **未注册**。以 `src/index.ts` 注册数组为准，README 待修。 |
+| sibling 仓路径 | CLAUDE.md（`../VelarOS-Kernel/.../ForgivingSchema.ts`）、`workstreams.json`、`scripts/package-scripts/registry.mjs`、service-rules.md / renderer-rules.md / agent-execution-hardening.md 的"包位置提醒"均指向 `../VelarOS-Kernel`、`-Capabilities`、`-Memory`、`-Model`、`-UI` | **全部是死路径**：磁盘上只有 `../VelarOS-Platform`（唯一权威单仓）。ForgivingSchema 真身 = `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`。**已处置（QD 文档总清理，2026-07-30）**：CLAUDE.md、`workstreams.json` 与 `docs/**` 活文档全部修实为 Platform 路径 + 合包新名；`docs/archive/**` 与已归档目录（superpowers / maintenance / refactor）**刻意不动**——路径是历史事实。**剩余欠账**：`scripts/package-scripts/registry.mjs` 第 28 行注释与 `probe:memory` 描述仍写旧仓名（脚本簇领地，无门覆盖，因为 docs/ 与注释都在 arch-guard 路径检查面外）。 |
+| arch-guard 规则数 | `packages/arch-guard-velaros/README.md` 写"39 条 code-style"，并列 `prefer-prototype-extensions` | **实况（2026-07-30 实测 `velarosPlugin({}).checks`）：注册总数 70 条**，其中 `velaros/code-style/*` **43 条**、`docs/*` 3 条（link-integrity / path-lowercase / module-docs-index）、其余为架构与领域边界检查。`prefer-prototype-extensions` 已改名 `prefer-emptiness-helpers`，`forbid-double-as-any` 是 legacy opt-in **未注册**。以 `src/index.ts` 注册数组为准，README 待修。**注意口径**：这 70 是"注册检查数"，不等于 grep 命中数，也不等于会报违规的检查数（一次全量跑只有 ~28 个检查产出违规）。 |

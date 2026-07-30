@@ -20,6 +20,11 @@
 
 ## Profile 等级
 
+> **实况校正（2026-07-30）**：`RunProfileId` 现在只有 **`compact` / `balanced` / `expanded` 三档**
+> （`@velaros-ai/core/types` 的 `runProfile.ts`），**`tiny` 档已删除**——下表 `tiny` 行、`< 128000` 解析行
+> 与「Tiny Global Tools」一节均为决策史，实际低窗口模型落 `compact`。各档具体预算数值以
+> `packages/agent/src/agent/RuntimeProfiles.ts` 的 `RunProfileDefinitions` 为准（下表数值为旧版留档）。
+
 | Profile    | 用户文案 | 适用对象                           | 默认行为                                                      | 工具/提示词                                                                                |
 | ---------- | -------- | ---------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `tiny`     | 极简     | 低于 128k 上下文模型               | fast + preset tools + solo + 实验关                           | 64k schema chars，12 个工具软护栏，12k prompt chars                                        |
@@ -105,7 +110,13 @@ Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分
 
 `auto` 会在运行时按模型上下文窗口解析成具体档位，并应用该档位的内部默认值。
 
-## 实验能力
+## 实验能力（已退役，留档）
+
+> **本节整体被取代**：`ExperimentalRunFeatureDefinitions` 这套「实验能力开关」在代码里**已不存在**
+> （`team` / `orchestrator` 两项：实验编排器 2026-07 整体移除，多 Agent 编排现走 `dispatch_agent`
+> 与 `run_agent_workflow`，见 [workflow-orchestration.md](./workflow-orchestration.md)）。
+> 现存的「实验」轴只剩 `expanded` 档位本身受云端 `experimentalFeatures` entitlement 门控。
+> 下文保留作决策史。
 
 实验能力会显著增加上下文、步骤数或调度复杂度，因此需要明确进入“实验模式”：
 
@@ -116,12 +127,13 @@ Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分
 
 ## 代码结构
 
-核心定义集中在 `packages/core/src/constants/runProfiles.ts`（`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
-`../VelarOS-Kernel/packages/core`），每个 profile 只分三层：
+核心定义集中在 `packages/agent/src/agent/RuntimeProfiles.ts` 的 `RunProfileDefinitions`
+（`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**：`../VelarOS-Platform/packages/agent`；类型在
+`@velaros-ai/core/types` 的 `RunProfileDefinition`。旧的 `packages/core/src/constants/runProfiles.ts` 已不存在），
+每个 profile 只分三层：
 
 - `budget`：工具 schema 字符数、工具数量软护栏和系统提示词长度上限。
-- `defaults`：运行策略、工具参数复杂度、Solo/Team、编排默认值。
-- `ExperimentalRunFeatureDefinitions`：实验能力与所需运行模式。
+- `defaults`：运行策略（thinkingDepth）、工具表面 profile、模型请求策略默认值。
 - `automaticToolCategories`：运行时自动启用的非插件工具类别。
 
 前端只保留运行模式入口；执行入口和模型运行时通过 `resolveRunProfilePolicyForRuntime` 派生 `defaults`、`budget` 和 `automaticToolCategories`。新增维度时优先扩展这三层或新增同级分层，不把字段散落到 UI 和执行入口。

@@ -5,7 +5,8 @@
 config 文件。这里给出 config 文件里模型分配相关字段的 schema、改文件即生效的机制，以及
 server host 复用同一 config 机制的说明。
 
-> 包位置提醒：下文 `packages/core/**` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/core`。
+> 包位置提醒：`@velaros-ai/core` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/core`）；
+> 下文 `packages/core/**` 路径指该仓内结构。
 
 ## 一句话政策
 
@@ -53,7 +54,7 @@ schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfig
 
 按任务 id 索引的后台辅助模型配置。任务 id 见 `AuxiliaryModelTaskId`
 (`packages/core/src/types/system.ts`)。默认全部 `provider: "chat-config"`
-(`packages/core/src/constants/config.ts` 的 `createDefaultAuxiliaryModelConfigs`)。
+(`apps/desktop/src/shared/constants/config.ts` 的 `createDefaultAuxiliaryModelConfigs`)。
 
 ```jsonc
 "auxiliaryModels": {
@@ -102,7 +103,7 @@ schema 权威源:`apps/desktop/src/main/config/Schema.ts`(`PersistedSystemConfig
 ### `system.teamModelMatrix`
 
 子 Agent(团队 worker)按思考档位(`fast`/`balanced`/`deep`)× worker 类型的模型路由。
-默认矩阵见 `packages/core/src/constants/team.ts`(`createDefaultTeamModelMatrix`):`fast`
+默认矩阵见 `apps/desktop/src/shared/constants/team.ts`(`createDefaultTeamModelMatrix`):`fast`
 档全部 `"chat-config"`,`balanced`/`deep` 档部分 worker 用 `"auto"`(由派发器按能力自动选)。
 这是子 Agent 的路由语义,不属于「辅助任务 follow main」范畴,默认值维持不动。
 

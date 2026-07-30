@@ -21,8 +21,8 @@
 
 ## 入口
 
-> 包位置提醒：本文引用的 `packages/core/**`、`packages/agent-runtime/**` 已随拆仓迁出至 kernel 仓
-> `../VelarOS-Kernel/packages/<pkg>`。
+> 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{core,agent}`）；下文 `packages/**` 路径指该仓内结构。
 
 压缩逻辑集中在：
 
@@ -163,7 +163,7 @@
 
 主进程把 `SerializedMessage` 转成模型消息时走：
 
-- `packages/agent-runtime/src/chat/messages.ts`
+- `packages/agent/src/chat/messages.ts`
 
 规则：
 
@@ -208,7 +208,7 @@
 
 ### 截断观测
 
-发生聚合截断时，`packages/agent-runtime/src/agent/history/sanitize.ts` 会通过 `logRuntime.tag('HistorySanitize')` warn 一次，附：
+发生聚合截断时，`packages/agent/src/agent/history/sanitize.ts` 会通过 `logRuntime.tag('HistorySanitize')` warn 一次，附：
 
 ```text
 truncatedCount        本轮被折叠的 tool-result 条数

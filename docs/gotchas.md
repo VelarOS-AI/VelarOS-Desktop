@@ -107,10 +107,13 @@
 - **根因**：`better-sqlite3` 的 statement 虽然比 `node:sqlite` 更稳定，但不会从 SQL 本身推导出仓储层的业务结构
 - **解决**：仓储层继续在边界处做一次显式收窄；动态数据库边界可以直接使用 `any` 承接，再收窄到业务 row 类型，不要把数据库库层的宽类型继续传到业务代码
 
-### 独立 Node 脚本不会自动加载 `@shared/extensions`
-- **现象**：在 `scripts/*.mjs` 里调用 `.unique()`、`.isEmpty` 之类的原型扩展会直接报错
-- **根因**：这些扩展只会在主进程或渲染进程显式 `import '@shared/extensions'` 后生效，独立脚本默认没有加载
-- **解决**：守门脚本优先使用原生 JS 写法，不要依赖项目运行时注入的原型扩展
+### 原型扩展机制已整体处决（历史坑，现已无从触发）
+- **现象（历史）**：在 `scripts/*.mjs` 里调用 `.unique()`、`.isEmpty` 之类的原型扩展会直接报错
+- **根因（历史）**：这些扩展只在主进程/渲染进程显式 `import '@shared/extensions'` 后生效，独立脚本没有加载
+- **现状**：`apps/desktop/src/shared/extensions.ts` 与 `@velaros-ai/core/extensions` **均已不存在**
+  （全局原型污染入口按 kernel-contract §11 处决清单拔除）。运行时原语一律具名 import 自
+  `@velaros-ai/core`；`types/velaros-globals.d.ts` 只剩纯类型别名。守门脚本仍旧只用原生 JS 写法
+  （门：`check:scripts`）。
 
 ### `@lancedb/lancedb` 需要显式安装 `apache-arrow`
 - **现象**：只装 `@lancedb/lancedb` 时，类型检查或运行时容易遇到 Arrow 相关类型/依赖问题
@@ -200,8 +203,8 @@
 
 ### `bun test` 曾静默加载 stale `dist/`，绕过 src 改动
 
-- **现象**：改完 `packages/agent-runtime/src/...` 后 typecheck / `bun run dev` 都正常生效，运行时也确认行为已变；但 `bun test` 跑出来的"行为锁"完全不感知改动——某个明知会失败的硬期断言（如 `assert.equal(getRetryDelayMs(1), 3000)` 在指数退避+jitter 后理应失败）依然 pass。
-- **根因**：`@velaros-ai/agent-runtime` 在 workspace 内通过 `node_modules/@velaros-ai/agent-runtime` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
+- **现象**：改完 `packages/agent/src/...` 后 typecheck / `bun run dev` 都正常生效，运行时也确认行为已变；但 `bun test` 跑出来的"行为锁"完全不感知改动——某个明知会失败的硬期断言（如 `assert.equal(getRetryDelayMs(1), 3000)` 在指数退避+jitter 后理应失败）依然 pass。
+- **根因**：`@velaros-ai/agent` 在 workspace 内通过 `node_modules/@velaros-ai/agent` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
 - **错误排查方向**：不要先按"测试用例本身写错了"、"`assert` 行为有特殊语义"或"bun:test 缺陷"来排。先确认 bun 实际加载的是哪一份代码。
 - **解决**：根 `tsconfig.json` 的 `paths` 必须为每个 workspace 包都加 alias 指向其 `src/index.ts`；当前验证以 `bun run typecheck` 和 `bun run scripts:run check:architecture` 为主。
 - **冒烟办法**：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log('keys:', Object.keys(Mod).length, 'has X:', Mod.X !== undefined)`，X 是你刚加的新导出名。如果 `has X: false` 就说明 bun 在跑 dist。

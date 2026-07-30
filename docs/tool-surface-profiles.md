@@ -36,12 +36,14 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 | `direct` | 较强模型、工程任务 | 暴露当前主 schema，允许细粒度参数 | Workspace edit operations、完整搜索参数 |
 | `expert` | 需要 escape hatch 的强模型 | 暴露结构化表单、script、batch、底层句柄 | 自定义 JSON 表单、脚本执行、复杂事务 |
 
-默认映射：
+默认映射（`RunProfileDefinitions[*].defaults.toolSurfaceProfile`，
+`packages/agent/src/agent/RuntimeProfiles.ts`）：
 
-- `tiny -> preset`
 - `compact -> guided`
 - `balanced -> direct`
 - `expanded -> expert`
+- ~~`tiny -> preset`~~：`tiny` 档已删除（`RunProfileId` 现为三档，见
+  [run-profiles.md](./run-profiles.md)）；`preset` surface 本身仍在，只是不再有 profile 默认映射到它。
 
 ## 外层控制
 

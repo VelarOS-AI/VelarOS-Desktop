@@ -1,18 +1,18 @@
 # Prompt Architecture
 
-> 包位置提醒：本文 `packages/agent-runtime/**`、`packages/core/**` 已随拆仓迁出至 kernel 仓
-> `../VelarOS-Kernel/packages/<pkg>`，本仓 `packages/` 下已不含其源码。
+> 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构。
 
-VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packages/agent-runtime/src/agent/PromptState.ts` 共同装配，main 侧只负责把当前宿主上下文传入 agent runtime。
+VelarOS 的 system prompt 由 `packages/agent/src/prompts/**` 和 `packages/agent/src/agent/PromptState.ts` 共同装配，main 侧只负责把当前宿主上下文传入 agent runtime。
 
 ## 入口
 
-- `packages/agent-runtime/src/prompts/catalog.ts`：内置身份、品牌语气和角色 prompt。
-- `packages/agent-runtime/src/prompts/registry.ts`：注册、排序、条件跳过和 override。
-- `packages/agent-runtime/src/prompts/segments.ts`：标准 prompt segment 工厂。
-- `packages/agent-runtime/src/agent/ContextBuilder.ts`：组合稳定段和动态段。
-- `packages/agent-runtime/src/agent/PromptState.ts`：运行态 facts、工具索引提示、browser/plan/widget hints、recent tool failure 摘要。
-- `packages/agent-runtime/src/agent/run-context/RunContext.ts`：main 侧准备 memory/knowledge/workspace/system 信号。
+- `packages/agent/src/prompts/catalog.ts`：内置身份、品牌语气和角色 prompt。
+- `packages/agent/src/prompts/registry.ts`：注册、排序、条件跳过和 override。
+- `packages/agent/src/prompts/segments/`（`runtime.ts` / `shared.ts` / `task.ts`）：标准 prompt segment 工厂。
+- `packages/agent/src/agent/ContextBuilder.ts`：组合稳定段和动态段。
+- `packages/agent/src/agent/PromptState.ts`：运行态 facts、工具索引提示、browser/plan/widget hints、recent tool failure 摘要。
+- `packages/agent/src/agent/run-context/RunContext.ts`：main 侧准备 memory/knowledge/workspace/system 信号。
 
 ## 段类型
 
@@ -26,7 +26,7 @@ VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packa
 - `bootstrap`：只用于识别当前环境、当前工作区职责、用户目标与下一步方向。保留品牌/身份、当前工作区合同、可申请插件、界面语言，以及当前空间最小只读工具；不采集或装配技能索引、完整工具协议、编码信号、项目规则、跨项目代理、记忆治理等执行上下文。
 - `operational`：工具返回后的同一次执行续轮、已有对话续聊、已选 Skill/能力、目标模式、定时任务和无人值守任务直接使用完整上下文。
 
-`packages/agent-runtime/src/agent/ContextPhase.ts` 是阶段判定源头；`PromptState` 负责按阶段采集事实，`SoloRunPlanPreparer` 负责按阶段裁剪实际发送给 provider 的工具 schema。轻量首轮不是能力缺失：需要执行时应先使用一个最相关的只读检查、计划、澄清、插件申请或 `tool_map`，下一次 provider 请求自动恢复完整上下文。
+`packages/agent/src/agent/ContextPhase.ts` 是阶段判定源头；`PromptState` 负责按阶段采集事实，`SoloRunPlanPreparer` 负责按阶段裁剪实际发送给 provider 的工具 schema。轻量首轮不是能力缺失：需要执行时应先使用一个最相关的只读检查、计划、澄清、插件申请或 `tool_map`，下一次 provider 请求自动恢复完整上下文。
 
 每个 turn 的 `contextPhaseTelemetry` 会进入调试面板、结构化下载包和 hooks debug 投影，统一展示阶段、判定原因、system prompt 字符数、实际工具数、工具 schema 字符数和估算 token。调试时必须同时检查首轮体积和工具续轮是否切回 `operational`。
 
@@ -38,14 +38,15 @@ VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packa
 
 ## Prompt Feature Manifest
 
-Prompt Feature 的规范源头是 `packages/core/src/constants/promptFeatures.ts`。它定义 feature 顺序、菜单文案 key、Office 子 feature、feature 到工具分类的映射，以及由工具分类反推默认 feature 的逻辑。
+Prompt Feature 的规范源头是 `apps/desktop/src/shared/capabilities/DesktopPromptFeatures.ts`。它定义 feature 顺序、菜单文案 key、Office 子 feature、feature 到工具分类的映射，以及由工具分类反推默认 feature 的逻辑。
 
 运行时边界：
 
-- `packages/agent-runtime` 只保留可注入的 `RuntimePromptFeaturePolicy` 合同，不直接拥有 Desktop 的 feature manifest。
-- `apps/desktop/src/main/agent/PromptFeaturePolicy.ts` 把 core manifest 注入 agent runtime。
-- `packages/core/src/constants/promptFeatures.ts` 是 renderer 兼容 re-export，不能再维护第二份数组。
-- 单工具的 prompt feature gate 由 `packages/core/src/constants/toolMetadataCatalog.ts` 维护；不要在 prompt 片段、renderer 菜单或 runtime 里硬编码工具名白名单。
+- `packages/core/src/constants/promptFeatures.ts` 只把 feature id 当**不透明 id** 归一化（去重 + 丢空白），不认识任何具体 feature 语义。
+- `packages/agent` 只保留可注入的 `RuntimePromptFeaturePolicy` 合同，不直接拥有 Desktop 的 feature manifest。
+- `apps/desktop/src/main/agent/PromptFeaturePolicy.ts` 把 Desktop manifest 适配成该合同注入 Agent 主干。
+- renderer 与 main 共用 `@shared/capabilities/DesktopPromptFeatures` 这一份清单，不能再维护第二份数组。
+- 单工具的 prompt feature gate 也由 `DesktopPromptFeatures.ts`（`getDesktopRequiredPromptFeatureForTool`）维护；不要在 prompt 片段、renderer 菜单或 Agent 主干里硬编码工具名白名单。
 
 计划能力也走同一条 feature 线，但当前可见计划优先写入 goal 的 `steps` 字段，而不是新增一套会话状态。输入框里识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户进入可审查计划流程；模型先产出简洁 steps 并等待用户确认，确认后再开始读写、执行命令或调用高影响工具。旧 `update_plan` / `get_plan` 工具保留为历史兼容和调试路径，不再作为默认 resident 入口。
 

@@ -5,13 +5,22 @@
 > 方法：五路独立只读普查，按宪章 §12（命名与包组织原则，八条法，2026-07-23 裁决）逐条比对代码。所有数字经 `wc -l` / `grep -c` / AST-lite 括号匹配定量；热区按文件级密度排序；行号基于当前工作树快照。
 > 口径铁律：本文只记**存量**。新代码由宪章 §12 八条法 + arch-guard 棘轮 + 规格红线拦截（见 §7 免疫声明）。五路均为只读普查，未编辑任何文件，工作树 1000+ 未提交改动未触碰。
 >
-> **包位置提醒**（2026-07-24 拆仓单源硬切后追记）：本文数字与 `file:line` 定位基于 2026-07-23 快照时的
-> monorepo 布局。此后 `packages/agent-runtime`、`packages/core`、`packages/model-runtime`、`packages/workspace`、
-> `packages/system-tools`、`packages/office-tools`、`packages/computer-tools`、`packages/computer-runtime`、
-> `packages/cli`、`packages/kernel-protocol` 已整体迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`；
-> `packages/browser-runtime`、`packages/browser-core`、`packages/browser-tools`、`packages/browser-composition`
-> 已迁出至 browser 仓 `../VelarOS-Browser/packages/<pkg>`。下文这些包内的 `file:line` 引用已不在本仓可达，
-> 现由各自 sibling 仓自持后续卫生波；本文数字本身未重新核算，只做位置说明，不代表这些债务已清。
+> **包位置提醒**（2026-07-30 按 Platform 单仓实况重写，取代 07-24 的「迁出至 kernel / browser 仓」旧口径）：
+>
+> 1. **本文全部数字与 `file:line` 定位基于 2026-07-23 快照，此后未重新核算。** 下文只把**包路径**换算到
+>    今天的真实位置，行号仍是快照期行号；路径可达不代表债务仍在，路径失效也不代表债务已清——两者都要
+>    重跑普查才算数。
+> 2. 快照之后发生的**不是**「迁出至 kernel / browser 仓」，而是 **2026-07-29 平台侧七仓整体并入
+>    VelarOS-Platform 单仓 + 合包改名**：`agent-runtime` → `@velaros-ai/agent`；`model-runtime` →
+>    `@velaros-ai/model`；`browser-core` / `-runtime` / `-tools` / `-composition` → `@velaros-ai/browser`
+>    的 `./core` `./runtime` `./tools` `./composition` 分区；`computer-*` → `@velaros-ai/computer`；
+>    `knowledge` / `memory-adapter-kernel` → `@velaros-ai/memory` 的 subpath；`kernel-protocol` →
+>    `@velaros-ai/core/kernel/protocol`；`workspace` / `system-tools` / `office-tools` / `cli` 包名不变但落
+>    `packages/capabilities/<name>`。全表见
+>    [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2。
+> 3. **`../VelarOS-Kernel`、`../VelarOS-Browser` 一类 sibling 路径已不在磁盘上，是死路径。** 真身一律在
+>    `../VelarOS-Platform/packages/**`，下文定位已改指该处；本仓 `packages/` 下只剩 `ipc` 与
+>    `arch-guard-velaros`（这两个的路径按字面读）。这些包的后续卫生波由 Platform 单仓自持。
 
 ---
 
@@ -19,11 +28,11 @@
 
 | 类别 | 总量（单位） | 最重灾 top3（真债权重） | 宪章条款 | 清扫波次 |
 |---|---|---|---|---|
-| 一 · 类型判定堆与 `as` 滥用 | **1551**（as 断言：40 `as unknown as` + 1511 bare `as`） | `chat/ExecutionCoordinator.ts`（11 bare + 4 双cast，in-zone 最集中）· `execution/Solo.ts`（10 + 4）· `model-runtime/ProviderScriptRegistry.ts`（15 + 3） | §12.5 边界收敛类型 | **#13** 内联判定堆归位 + `as` 白名单守卫 |
-| 二 · 缺席值乱象 + 转换器分裂 | **203**（25 内联 `?? undefined` + 134 值位 `\| undefined` 声明 + 44 重名转换器） | `model-runtime/AgentModelResolver.ts`（2× `toNullable ?? undefined` 往返）· `workspace/core/workspace.ts`（14 值位 `\| undefined`）· `ipc/contracts.ts`（9 契约级 `Req \| undefined`） | §12.6 缺席值单一 / §12.7 转换器单源 | **#14** 缺席值统一 + 转换器单源（+ **#16** Nullable 类型面） |
+| 一 · 类型判定堆与 `as` 滥用 | **1551**（as 断言：40 `as unknown as` + 1511 bare `as`） | `chat/ExecutionCoordinator.ts`（11 bare + 4 双cast，in-zone 最集中）· `execution/Solo.ts`（10 + 4）· `model/ProviderScriptRegistry.ts`（15 + 3） | §12.5 边界收敛类型 | **#13** 内联判定堆归位 + `as` 白名单守卫 |
+| 二 · 缺席值乱象 + 转换器分裂 | **203**（25 内联 `?? undefined` + 134 值位 `\| undefined` 声明 + 44 重名转换器） | `model/AgentModelResolver.ts`（2× `toNullable ?? undefined` 往返）· `workspace/core/workspace.ts`（14 值位 `\| undefined`）· `ipc/contracts.ts`（9 契约级 `Req \| undefined`） | §12.6 缺席值单一 / §12.7 转换器单源 | **#14** 缺席值统一 + 转换器单源（+ **#16** Nullable 类型面） |
 | 三 · 文件按语法形态堆积 | **42**（35 形态名文件 + 8 确认杂物箱 + 47 巨型文件的多主题子集） | `core/types/system.ts`（3009L/408 导出，按 scope 收纳约 20 域）· `tools/collections/workspace/KernelToolShared.ts`（1293L 8 主题杂物箱）· `tools/collections/builtin/Categories.ts`（2123L 主导出埋 @310） | §12.7 文件按域组织 | **#14** 文件组织清扫 |
 | 四 · 大对象与状态 | **1038**（arch-guard 全仓聚合：0E / 864W / 174I） | `useChat/chatContext.tsx`（`UseChatReturn` 51 成员扁平总线，棘轮盲区）· `core/utils/BrowserLoginDetection.ts`（40，跨文件重复 39）· `scheduler/ScheduledTaskRepository.ts`（32，调度簇最密） | §12.8 对象与状态纪律 | **#15** 状态单源与大对象分片（renderer 重灾区） |
-| 五 · 防御性代码与死代码 | **1585**（312 吞异常点 + 979 死导出候选 + 134 陈旧构建产物 + 160 其他） | `packages/core/src`（134 陈旧构建产物全在此）· `src/renderer/src/hooks`（266 死导出 + 最热吞异常文件 `useBrowserPageStageActions.ts`）· `src/main/tools/collections`（149 死导出） | §12.5 / §12.6（防御 cast/nullish 面）+ 构建产物 | **#12**（构建产物）+ **未排面**（312 吞异常 / 979 死导出无专任覆盖） |
+| 五 · 防御性代码与死代码 | **1585**（312 吞异常点 + 979 死导出候选 + 134 陈旧构建产物 + 160 其他） | `../VelarOS-Platform/packages/core/src`（134 陈旧构建产物全在此）· `src/renderer/src/hooks`（266 死导出 + 最热吞异常文件 `useBrowserPageStageActions.ts`）· `src/main/tools/collections`（149 死导出） | §12.5 / §12.6（防御 cast/nullish 面）+ 构建产物 | **#12**（构建产物）+ **未排面**（312 吞异常 / 979 死导出无专任覆盖） |
 
 **五路粗和 = 4419**（单位异构，不是去重后的独立债务面，详见 §7 末尾数字口径）。
 
@@ -41,12 +50,12 @@
 
 ### 热区排名
 
-1. `packages/memory/src/memory-tree/Repository.ts` — 43 bare `as`（多为 SQLite `.get()/.all() as Row[]`，better-sqlite3 无泛型 → §12.5 白名单边界，**非真债**）。
-2. `packages/agent-runtime/src/agent/history/sanitize.ts` — 40 bare `as` + 2 双cast（IPC/history part → `Record<string,unknown>` 解析边界；**仅那 2 处双cast 是债**）。
+1. `../VelarOS-Platform/packages/memory/src/memory-tree/Repository.ts` — 43 bare `as`（多为 SQLite `.get()/.all() as Row[]`，better-sqlite3 无泛型 → §12.5 白名单边界，**非真债**）。
+2. `../VelarOS-Platform/packages/agent/src/agent/history/sanitize.ts` — 40 bare `as` + 2 双cast（IPC/history part → `Record<string,unknown>` 解析边界；**仅那 2 处双cast 是债**）。
 3. `src/renderer/.../chatSessionPersistence.ts` — 37 bare `as`（restore/parse 边界，无 zod 兜底）。
 4. `src/main/chat/ExecutionCoordinator.ts` — 11 bare `as` + **4 `as unknown as Record<string,unknown>`**（信任区内 erase-then-reshape，真债最集中）。
 5. `src/main/execution/Solo.ts` — 10 bare `as` + **4 `as unknown as Array<…>`**（in-zone 双cast）。
-6. `packages/model-runtime/src/ProviderScriptRegistry.ts` — 15 bare `as` + **3 `as unknown as ProviderScriptDefinition`**（模型脚本→契约走双cast 而非 zod）。
+6. `../VelarOS-Platform/packages/model/src/ProviderScriptRegistry.ts` — 15 bare `as` + **3 `as unknown as ProviderScriptDefinition`**（模型脚本→契约走双cast 而非 zod）。
 
 真债权重与 raw-count 权重不同：raw 领头（Repository / sanitize / chatSessionPersistence）大半是白名单边界；**真债最集中在 4-6 名**（execution / provider / history 链）。
 
@@ -54,9 +63,9 @@
 
 - `src/main/chat/ExecutionCoordinator.ts:315,407,432,437` — `as unknown as Record<string,unknown>` ×4，§12.5 明禁的信任区内双cast。
 - `src/main/execution/Solo.ts:137,158,167` — `as unknown as Array<…>` ×3，强转数组绕编译器。
-- `packages/model-runtime/src/ProviderScriptRegistry.ts:481,494,497` — `as unknown as ProviderScriptDefinition`（应走 zod）。
-- `packages/agent-runtime/src/agent/SoloRunPlanPreparer.ts:720,721` — `as unknown as PromptStatePreparedToolCategories['enabled'/'all']`（泛型逃逸）。
-- `packages/core/src/utils/ForgivingSchema.ts:27,42` — `as unknown as z.ZodType<…>`（宽容 schema kit 自身双cast）。
+- `../VelarOS-Platform/packages/model/src/ProviderScriptRegistry.ts:481,494,497` — `as unknown as ProviderScriptDefinition`（应走 zod）。
+- `../VelarOS-Platform/packages/agent/src/agent/SoloRunPlanPreparer.ts:720,721` — `as unknown as PromptStatePreparedToolCategories['enabled'/'all']`（泛型逃逸）。
+- `../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts:27,42` — `as unknown as z.ZodType<…>`（宽容 schema kit 自身双cast）。
 - 决策堆最高复制：message `.role` 102 次 / 仅 6 字面量，无单源守卫；`.status` 生命周期 305 次（running×40 / completed×30 / failed×20 / pending×19）散落全仓。
 
 ### 执法缺口
@@ -84,19 +93,19 @@
 ### 热区排名
 
 1. `src/renderer/src` — 145 值位 `| undefined` + 5 处 `?? undefined`（最大 renderer 面）。
-2. `packages/agent-runtime/src` — 60 `| undefined` + churn 枢纽（9 文件同调两向转换器：ContextSemanticSummarizer / SoloLoop / StreamTurn / Executor / SubAgentSessionStore…）。
-3. `packages/model-runtime/src` — 最脏单点 `AgentModelResolver.ts`（一个文件 2 处显式往返）+ `toPositiveInteger` 同包两义。
-4. `packages/workspace/src/core/workspace.ts` — 14 处值携带 `| undefined`。
+2. `../VelarOS-Platform/packages/agent/src` — 60 `| undefined` + churn 枢纽（9 文件同调两向转换器：ContextSemanticSummarizer / SoloLoop / StreamTurn / Executor / SubAgentSessionStore…）。
+3. `../VelarOS-Platform/packages/model/src` — 最脏单点 `AgentModelResolver.ts`（一个文件 2 处显式往返）+ `toPositiveInteger` 同包两义。
+4. `../VelarOS-Platform/packages/capabilities/workspace/src/core/workspace.ts` — 14 处值携带 `| undefined`。
 5. `normalizeText` 跨包扩散 — 8 处定义（5 function + 3 inline arrow）散在 memory / agent-runtime / browser-runtime / workbench / src/main 五处，契约互斥（`Nullable<string>` vs `string` vs `+maxChars`）。
 
 ### 最坏示例（file:line）
 
-- `packages/model-runtime/src/AgentModelResolver.ts:312 & :443` — `reasoningLevel: toNullable(x) ?? undefined`，同文件两次 null 化再 undefined 化，§12.6 点名往返链。
+- `../VelarOS-Platform/packages/model/src/AgentModelResolver.ts:312 & :443` — `reasoningLevel: toNullable(x) ?? undefined`，同文件两次 null 化再 undefined 化，§12.6 点名往返链。
 - `src/renderer/.../useChat/useChatHandoffSuggestion.ts:260` — `provider: toNullable(session.selectedProvider) ?? undefined`（第三处显式往返）。
-- `packages/model-runtime/src/ProviderScriptContextWindow.ts:18` vs `ProviderScriptRegistry.ts:715` — 同包两个 `toPositiveInteger`，返回 `number|undefined` vs `Nullable<number>` 互斥。
-- `packages/memory/src/memory-tree/Sanitizer.ts:50` vs `src/main/hooks/VelarHookSessionCatalog.ts:15` — `normalizeText` 8 定义之二，返回缺席型互斥。
+- `../VelarOS-Platform/packages/model/src/ProviderScriptContextWindow.ts:18` vs `ProviderScriptRegistry.ts:715` — 同包两个 `toPositiveInteger`，返回 `number|undefined` vs `Nullable<number>` 互斥。
+- `../VelarOS-Platform/packages/memory/src/memory-tree/Sanitizer.ts:50` vs `src/main/hooks/VelarHookSessionCatalog.ts:15` — `normalizeText` 8 定义之二，返回缺席型互斥。
 - `src/main/scheduler/AgentTaskRunner.ts:386-390` — 连续 3 行 provider/model/reasoningLevel `?? undefined`。
-- `packages/agent-runtime/src/agent/history/sanitize.ts:1150-1151` — toolCallId/toolName `?? undefined`。
+- `../VelarOS-Platform/packages/agent/src/agent/history/sanitize.ts:1150-1151` — toolCallId/toolName `?? undefined`。
 - `packages/ipc/src/contracts.ts:499,503,608,756` — `IpcRequestContract<Req | undefined>` 契约级请求缺席（9 处）。
 
 ### 执法缺口
@@ -121,18 +130,18 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 ### 热区排名
 
-1. `packages/core/src/types/system.ts` — 3009L / 408 导出，横跨约 20 个不相干配置域（chat provider / agent role / openrouter / model request / knowledge / browser / notification / speech / screen-recording / git…），以 scope 名 `system` 收纳而非域。**本仓头号 §12.7 违规**，连同镜像 `system.d.ts`（2601L）+ barrel `index.ts`（1487L/155 导出）。
+1. `../VelarOS-Platform/packages/core/src/types/system.ts` — 3009L / 408 导出，横跨约 20 个不相干配置域（chat provider / agent role / openrouter / model request / knowledge / browser / notification / speech / screen-recording / git…），以 scope 名 `system` 收纳而非域。**本仓头号 §12.7 违规**，连同镜像 `system.d.ts`（2601L）+ barrel `index.ts`（1487L/155 导出）。
 2. `src/main/tools/collections/workspace/KernelToolShared.ts` — 1293L `Shared` 杂物箱，8 子主题（描述格式化 / 参数描述串 / preflight 建议 / 危险路径 / capabilities 常量 / 排除预设 / 文件树 / symbol schema）交错，type/const/function 全程无序。
 3. `src/main/tools/collections/builtin/Categories.ts` — 2123L，主导出 `buildToolDiscoveryCards` 埋在 @310，违反「imports→类型→常量→主导出→私有辅助」固定次序。
-4. `packages/system-tools/src/Helpers.ts` — 353L，混 project-context / dev-environment / global-search / system-overview 四子工具共享位。
-5. `packages/workspace/src/types/common.ts` — 65L 混装 JsonValue / RiskLevel / Range·OffsetRange·Diagnostic / DiffResult / WorkspaceStatus / TrustSource·TrustLabel 六不相干域。
+4. `../VelarOS-Platform/packages/capabilities/system-tools/src/Helpers.ts` — 353L，混 project-context / dev-environment / global-search / system-overview 四子工具共享位。
+5. `../VelarOS-Platform/packages/capabilities/workspace/src/types/common.ts` — 65L 混装 JsonValue / RiskLevel / Range·OffsetRange·Diagnostic / DiffResult / WorkspaceStatus / TrustSource·TrustLabel 六不相干域。
 
 ### 最坏示例（file:line）
 
-- `packages/core/src/types/system.ts:1` — 3009L/408 导出，伪装成「系统配置域」的多域垃圾桶；拆仓前 §12.7 清理第一目标，且是全簇共改点，并行防踩踏收益最高。
+- `../VelarOS-Platform/packages/core/src/types/system.ts:1` — 3009L/408 导出，伪装成「系统配置域」的多域垃圾桶；拆仓前 §12.7 清理第一目标，且是全簇共改点，并行防踩踏收益最高。
 - `src/main/tools/collections/workspace/KernelToolShared.ts:43` — 既是形态名、又多主题、又乱序，三病叠加。
-- `packages/core/src/logger/helpers.ts:172` — logger 域里混入通用 `isPromiseLike`/`filterDefined`/`getGlobalProcess`，misplaced 通用工具应外迁。
-- `packages/agent-runtime/src/prompts/segments/shared.ts:145` — 315L：RuntimePromptSnapshot 类型族 + PromptSegmentPriority 常量 + 标签 helper + 段工厂四关切拼在形态名下。
+- `../VelarOS-Platform/packages/core/src/logger/helpers.ts:172` — logger 域里混入通用 `isPromiseLike`/`filterDefined`/`getGlobalProcess`，misplaced 通用工具应外迁。
+- `../VelarOS-Platform/packages/agent/src/prompts/segments/shared.ts:145` — 315L：RuntimePromptSnapshot 类型族 + PromptSegmentPriority 常量 + 标签 helper + 段工厂四关切拼在形态名下。
 
 ### 撞名判定（承接宪章 §12 存量清理点）
 
@@ -158,9 +167,9 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 ### 热区排名（arch-guard 违规密度）
 
-1. `packages/core/src/utils/BrowserLoginDetection.ts` — 40（39 与 `BrowserScreenshotEngine.ts` 跨文件重复）。
-2. `packages/browser-runtime/src/BrowserScreenshotEngine.ts` — 39（跨文件重复）。
-3. `packages/agent-runtime/src/workflow/AgentWorkflowRuntime.ts` — 33（raw-type-guards 14 + strict-literal 13，最坏非 renderer 文件）。
+1. `packages/core/src/utils/BrowserLoginDetection.ts`（**快照期路径，现已迁至 `../VelarOS-Platform/packages/browser/src/core/BrowserLoginDetection.ts`**）— 40（39 与 `BrowserScreenshotEngine.ts` 跨文件重复；两文件现同住 `@velaros-ai/browser`）。
+2. `../VelarOS-Platform/packages/browser/src/runtime/BrowserScreenshotEngine.ts` — 39（跨文件重复）。
+3. `../VelarOS-Platform/packages/agent/src/workflow/AgentWorkflowRuntime.ts` — 33（raw-type-guards 14 + strict-literal 13，最坏非 renderer 文件）。
 4. `src/main/scheduler/ScheduledTaskRepository.ts` — 32（raw-type-guards 14 + nullish-churn 11）。
 5. `src/main/scheduler/*` 簇 — 60+ 合计，全仓最密单目录。
 
@@ -170,7 +179,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 - `src/renderer/.../useStandaloneWorkbenchPageModel.tsx:1` — 1192 行 page-model hook 返回约 20 顶层域，经 context 下发（虽多按域分组但体量巨大）。
 - `src/renderer/.../sidebarSessionList.shared.ts:132` — `SidebarSessionListControl`（15 字段整桶）透传 Sidebar→SidebarSessionList→SidebarSessionRowControl→SidebarSessionRow = 4-5 跳（§12.8 整桶透传，非按域投影）。
 - `src/renderer/.../chatTypes.ts:524/526/562` — **三名一物**：`activeFolderId`（权威）/ `activeSessionId`（投影名，~8 接口）/ `PersistedChatState.activeSessionId`（落盘名）+ `surfaceActiveFolderIds` 平行指针 Map（folder+session 重写遗留命名漂移，属命名单源问题，非独立可变副本）。
-- `packages/core/src/types/scheduledTask.ts:1` — 28 处 prefer-loose-optional：扁平类型按时间生长追加可选字段（§12.8 按时间生长）。
+- `packages/core/src/types/scheduledTask.ts:1`（**快照期路径，现已重构**：该文件在 Platform `packages/core` 下已不存在，`ScheduledTask` 类型现落本仓 `packages/ipc/src/desktopScheduledTaskContracts.ts`；条目保留待重新核算）— 28 处 prefer-loose-optional：扁平类型按时间生长追加可选字段（§12.8 按时间生长）。
 
 ### 状态实况备注
 
@@ -180,10 +189,10 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 ### 分波建议（4 波）
 
-- **W1**：type-guard / nullish / comparison 微规则——机械可 autofix，~500 命中（scheduler + agent-runtime + core），逐目录 `check:architecture:fix`。
+- **W1**：type-guard / nullish / comparison 微规则——机械可 autofix，~500 命中（scheduler + `@velaros-ai/agent` + `@velaros-ai/core`），逐目录 `check:architecture:fix`。
 - **W2**：prefer-loose-optional + emptiness / error-logging ~300 命中，半机械。
 - **W3（结构，需判断，本波核心）**：拆 `UseChatReturn` 扁平总线为 state/actions 切片 + 修 `activeSessionId↔activeFolderId` 命名单源 + 退役 `surfaceActiveFolderIds` 重复。
-- **W4**：跨文件重复 41 对（core↔browser-runtime BrowserLoginDetection、markdown 块）抽共享。
+- **W4**：跨文件重复 41 对（BrowserLoginDetection 与 BrowserScreenshotEngine 这对现已同住 `@velaros-ai/browser` 的 `./core` 与 `./runtime` 分区、markdown 块）抽共享。
 - **注**：object-assembly detector fire 0 → 结构性大对象工作对棘轮隐形，由人工评审驱动。
 
 ---
@@ -195,13 +204,13 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 - **总量 = 1585**。四类构成：
   - **① 吞异常面 = 312 点**（占 686 个 try/catch 的 ~21%）：30 空 catch（21 未标注 + 9 已 bless）+ 115 只 log 不改控制流 + 167 空 promise `.catch(()=>{})`。
   - **② 防御 cast/nullish 面**（经典「同值多次判空」实为低量，仅 6 候选多为 React 误报）：73 `X && X.` 同基守卫 + 34 `?? undefined` + 41 `as unknown as` + 16 `as any`。
-  - **③ 陈旧构建产物 = 134**（44 `.js` + 44 `.js.map` + 46 `.d.ts`）**100% 在 `packages/core/src`**（其构建本应 emit 到 `dist/`；in-src emit 是旧配置遗留纯陈债 = 任务 #12）。
+  - **③ 陈旧构建产物 = 134**（44 `.js` + 44 `.js.map` + 46 `.d.ts`）**100% 在 `../VelarOS-Platform/packages/core/src`**（其构建本应 emit 到 `dist/`；in-src emit 是旧配置遗留纯陈债 = 任务 #12）。
   - **④ 死导出 = 979 候选**（3459 具名导出的 ~28%）：112 真未引用（全仓 grep 9/9 抽验，高置信）+ 867 过度导出（内部用、export 关键字是死面，68 为 React `*Props`）+ 6 整文件死（5 确认零引用含文件名，dynamic-import-safe）。
   - **⑤ @deprecated 产品标记 = 15**（8 文件，git blame 集中 2026-07-14 ~9 天，均为刻意迁移垫片，非陈年积压）。
 
 ### 热区排名
 
-1. `packages/core/src` — 134 陈旧构建产物全在此（`types/` 各 24-26 个 .js/.js.map/.d.ts，`constants/` 8，`logger/` 6，`utils/` 5）。
+1. `../VelarOS-Platform/packages/core/src` — 134 陈旧构建产物全在此（`types/` 各 24-26 个 .js/.js.map/.d.ts，`constants/` 8，`logger/` 6，`utils/` 5）。
 2. `src/renderer/src/hooks` — 266 死导出候选，且最热吞异常文件 `hooks/chat/browser/useBrowserPageStageActions.ts`（5 处 empty+logonly）。
 3. `src/renderer/src/components` — 211 死导出候选（含 2 整文件死 debug 文件）。
 4. `src/main/tools/collections` — 149 死导出候选（`ToolSpaceSchemas.ts` + `ContextRetrieval.ts` + `KernelToolShared.ts` 导出 ~15 个未引用 `z.infer` Input 类型）。
@@ -209,7 +218,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 ### 最坏示例（file:line）
 
-- `packages/core/src/types/tool.js`（+ `.js.map` + `.d.ts` 与 `tool.ts` 并列）— 134 陈旧产物代表。
+- `packages/core/src/types/tool.js`（+ `.js.map` + `.d.ts` 与 `tool.ts` 并列）— 134 陈旧产物代表。**快照期路径**：Platform `packages/core/src` 下今天只剩合法的手写 ambient `velaros-globals.d.ts`，该 `.js`/`.js.map`/`.d.ts` 已不在树上；条目保留待重新核算。
 - `src/main/chat/Service.ts` — 4 处只 log 不改控制流的 catch（因 logging 算「handled」而过 arch-guard）。
 - `src/renderer/.../useBrowserPageStageActions.ts:73,94,182,681` — 4 处未标注空 catch（最热吞异常文件）。
 - `src/renderer/.../debug/context/ContextOSLiveDashboard.tsx` — 整文件死（唯一导出全仓零引用）。
@@ -287,7 +296,7 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 - **以上五路普查的全部数字，均为八条法生效前的存量。** 本文是存量地图，不是新代码许可证。
 - **新代码的免疫由机械门承担，不靠人格权威**（宪章 §10「机械门替代人格权威」原则）：
   - 净新违规由 **arch-guard 棘轮**拦截（数值基线只降不升）——已生效面：architecture-boundary ×7、legacy ×5、`require-error-logging` + `.arch-guard/baseline.json`、`forbidRawRuntimeTypeGuards`(error)、四条缺席值 error 级检查。
-  - 契约/schema 完整性由 **`check:schemas` 保形快照**拦截。
+  - ~~契约/schema 完整性由 `check:schemas` 保形快照拦截~~ —— **该门已于 2026-07-24 随拆仓整链退役**（`scripts/package-scripts/full-root-scripts.mjs`），schema 保形快照改由 Platform 单仓各包自持；本仓这一层免疫**当前缺席**。
   - 行为契约由 **agent-lab 六套件 + friction 门**锁死。
 - **免疫的已知缺口（本图的行动前提）**：以下裸面**当前无棘轮**，新代码可绕过八条法悄悄增长，必须在对应卫生波**先立门再清存量**——
   1. `as unknown as` / bare `as`：§12.5 零容忍却零执法（波 #13-W1 先补 error 级 check）。

@@ -2,12 +2,13 @@
 
 ## 模块范围
 
-> 包位置提醒：本页 `packages/browser-*` 均位于 `../VelarOS-Capabilities/packages/<pkg>`，保持独立包与独立版本；
-> `packages/agent-runtime/**` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`。
+> 包位置提醒：`@velaros-ai/browser`（`./core` `./runtime` `./tools` `./composition` 四个 subpath 分区）与
+> `@velaros-ai/agent` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/{browser,agent}`）；
+> 下文 `packages/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- Browser runtime package：`packages/browser-runtime/src/**`
-- Browser tools package：`packages/browser-tools/src/**`
-- Browser renderer composition package：`packages/browser-composition/src/**`
+- Browser runtime package：`packages/browser/src/runtime/**`
+- Browser tools package：`packages/browser/src/tools/**`
+- Browser renderer composition package：`packages/browser/src/composition/**`
 - Main auto snapshot bridge：`apps/desktop/src/main/BrowserSnapshot.ts`
 - System browser façade：`apps/desktop/src/main/system/service/SystemBrowserService.ts`
 
@@ -49,7 +50,7 @@
 - `browser_get_network_request` 和 `browser_get_network_response_body` 基于已捕获的 CDP requestId 读取请求/响应详情和响应体，适合调试 API 返回、状态码、headers、postData 和截断后的 body；内嵌 WebView 当前不提供该能力。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
-- `@velaros-ai/browser-composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
+- `@velaros-ai/browser/composition` 只把受控页面投影为 renderer-neutral 的 active、activation token、
   page 元数据和宿主 render boundary；它不拥有 Electron、WebView、CDP、IPC 或 Chat。
 
 ## 开源参考取舍
@@ -74,20 +75,20 @@
 
 ## 入口文件
 
-- `packages/browser-core/src/BrowserPageDriver.ts`（host 无关 driver 契约）
-- `packages/browser-runtime/src/ElectronWebContentsBrowserPageDriver.ts`（Electron webview driver 实现）
-- `packages/browser-core/src/CdpBrowserPageDriver.ts`
-- `packages/browser-core/src/CdpExternalBrowserLauncher.ts`
-- `packages/browser-core/src/CdpWebSocketTransport.ts`
-- `packages/browser-runtime/src/ElectronBrowserRuntime.ts`
-- `packages/browser-core/src/BrowserActivityCoordinator.ts`
-- `packages/browser-runtime/src/BrowserSessionManager.ts`
-- `packages/browser-runtime/src/BrowserPageWaiter.ts`
-- `packages/browser-core/src/BrowserWorkspaceArtifactManager.ts`
-- `packages/agent-runtime/src/agent/run-context/BrowserActionPolicy.ts`
-- `packages/browser-tools/src/Collection.ts`
-- `packages/browser-tools/src/Recipe.tool.ts`
-- `packages/browser-composition/src/BrowserCompositionProvider.tsx`
+- `packages/browser/src/core/BrowserPageDriver.ts`（host 无关 driver 契约）
+- `packages/browser/src/runtime/ElectronWebContentsBrowserPageDriver.ts`（Electron webview driver 实现）
+- `packages/browser/src/core/CdpBrowserPageDriver.ts`
+- `packages/browser/src/core/CdpExternalBrowserLauncher.ts`
+- `packages/browser/src/core/CdpWebSocketTransport.ts`
+- `packages/browser/src/runtime/ElectronBrowserRuntime.ts`
+- `packages/browser/src/core/BrowserActivityCoordinator.ts`
+- `packages/browser/src/runtime/BrowserSessionManager.ts`
+- `packages/browser/src/runtime/BrowserPageWaiter.ts`
+- `packages/browser/src/core/BrowserWorkspaceArtifactManager.ts`
+- `packages/browser/src/core/BrowserActionPolicy.ts`
+- `packages/browser/src/tools/Collection.ts`
+- `packages/browser/src/tools/Recipe.tool.ts`
+- `packages/browser/src/composition/BrowserCompositionProvider.tsx`
 - `apps/desktop/src/renderer/src/runtime/browser/desktopBrowserCompositionAdapter.ts`
 - `apps/desktop/src/main/BrowserSnapshot.ts`
 - `apps/desktop/src/main/system/service/SystemBrowserService.ts`

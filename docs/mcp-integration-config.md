@@ -5,8 +5,9 @@
 近期主通道）。给出数据根 config 文件里 MCP 服务器声明的 schema、改文件即生效语义、审批策略，
 以及适配器结构。**客户端设置 UI 不暴露 MCP**（控制面收口，后续 mod 化走插件市场 / 设置贡献轴）。
 
-> 包位置提醒：下文 `packages/core/**`、`packages/agent-runtime/**` 已随拆仓迁出至 kernel 仓
-> `../VelarOS-Kernel/packages/<pkg>`。
+> 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{core,agent}`）；下文 `packages/**` 路径指该仓内结构
+> （`packages/ipc/**` 例外，那是本仓路径）。
 
 ## 一句话
 
@@ -89,7 +90,7 @@ schema 权威源：`apps/desktop/src/main/config/Schema.ts`（`PersistedMcpServe
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 适配器（host 无关） | `packages/agent-runtime/src/tool-library/mcp/` | 连接（`McpClientConnection`，stdio）、翻译（`translateMcpTool`：inputSchema→zod、名字前缀、审批 + 调用 + 结果翻译）、结果信封（`mcpCallResult`） |
+| 适配器（host 无关） | `packages/agent/src/tool-library/mcp/` | 连接（`McpClientConnection`，stdio）、翻译（`translateMcpTool`：inputSchema→zod、名字前缀、审批 + 调用 + 结果翻译）、结果信封（`mcpCallResult`） |
 | 装配（desktop） | `apps/desktop/src/main/tools/mcp/` | `McpToolProvider`（`ToolProvider` kind:`'mcp'`）、`McpServerManager`（读 config → 连接 → 注册 → 生命周期）；由 `ToolService` 持有并在 warmup/dispose 驱动 |
 
 翻译要点：
@@ -118,13 +119,16 @@ MCP server（`echo-server.mjs`，两个工具覆盖只读 / 写两种 riskClass�
 > `VelaTool` 并以相同签名调用其 `execute`，即验证标准单执行路 + `ApprovalPort` 门控，不重复搭建
 > 编排层（并发 / 物化 / 事件）——那些非适配器代码。
 
-## 设计注释：MCP-server-as-能力包（随 mod-loader 批实现，未落地）
+## 设计注释：MCP-server-as-能力包（随 mod 轴批实现，未落地）
 
-终局形态下，MCP 服务器应可作为 **mod manifest 的一个贡献轴**声明，而非只走数据根 config 文件：
+终局形态下，MCP 服务器应可作为 **mod manifest 的一个贡献轴**声明，而非只走数据根 config 文件。
+该轴已于 2026-07-30 登记为 `velaros.mod.json` **`agent` 节的第十轴 `mcpServers`**（判决与安全约束
+见 [mod-architecture-blueprint.md §8.4](./mod-architecture-blueprint.md#84-改判三--五套扩展系统收敛为单一-mod-轴)）：
 
-- mod manifest 增加一条 `mcpServers` 贡献点，形状与本文 `McpServerConfig` 对齐（name/command/args/
+- manifest 的 `mcpServers` 贡献点形状与本文 `McpServerConfig` 对齐（name/command/args/
   env/cwd/enabled/autoApprove），外加 mod 元信息（来源、entitlement、签名）。
-- mod-loader 的 `discover → validate → resolve → activate` 流程在 activate 阶段复用本适配器
+- **Loader = Agent 主干**（pack 的发现 / 校验 / 装载 / 启停已从 Kernel 收归主干，kernel-contract §15.1
+  原则三）：`discover → validate → resolve → activate` 流程在 activate 阶段复用本适配器
   （`McpClientConnection` + `translateMcpTool`）拉起 server 并注册 provider；deactivate 走
   `McpServerManager.stop` 等价路径卸载。
 - 与数据根 config 通道并存：config 文件通道是「用户手工声明」，mod 通道是「能力包携带声明」，

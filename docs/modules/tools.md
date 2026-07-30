@@ -2,22 +2,19 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/agent-runtime` 与 `@velaros-ai/core` 位于
-> `../VelarOS-Kernel`；Workspace、Browser、System、Office、Computer
-> 工具位于 `../VelarOS-Capabilities`；
-> `@velaros-ai/browser-tools` 位于
-> `../VelarOS-Capabilities/packages/browser-tools`；Memory / Knowledge 工具位于
-> `../VelarOS-Memory/packages/{memory,knowledge}`。下文 `packages/**` 路径均指对应 sibling 仓内结构。
+> 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core`、Browser / Computer / Memory（含 Knowledge 分区），
+> 以及 `packages/capabilities/` 下的 Workspace、System、Office、CLI，全住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/**`）；下文 `packages/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
 - Main 注册与装配壳：`apps/desktop/src/main/tools/**`（collections 为装配壳 + 宿主专属工具）
-- Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent-runtime/src/tool-library/**`
-- 通用工具策略：`packages/agent-runtime/src/tools/**`
-- Browser 工具：`packages/browser-tools/src/**`
-- Workspace 工具实体：`@velaros-ai/workspace/agent`（产品壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
-- System 工具：`packages/system-tools/src/**`
-- Memory 工具：`../VelarOS-Memory/packages/memory/src/tools/memory/**`
-- Knowledge 工具：`../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**`
-- Office 工具：`packages/office-tools/src/**`
+- Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent/src/tool-library/**`
+- 通用工具策略：`packages/agent/src/tools/**`
+- Browser 工具：`packages/browser/src/tools/**`
+- Workspace 工具实体：`@velaros-ai/workspace/agent`（`packages/capabilities/workspace/src/agent-runtime/**`；产品壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
+- System 工具：`packages/capabilities/system-tools/src/**`
+- Memory 工具：`packages/memory/src/tools/memory/**`
+- Knowledge 工具：`packages/memory/src/knowledge/tools/knowledge/**`
+- Office 工具：`packages/capabilities/office-tools/src/**`
 
 ## 职责
 
@@ -33,39 +30,43 @@
 - `apps/desktop/src/main/tools/ToolCollections.ts`
 - `apps/desktop/src/main/tools/ToolTypes.ts`
 - `apps/desktop/src/main/tools/ToolContextTypes.ts`
-- `packages/core/src/constants/toolCategories.ts`
-- `packages/core/src/constants/toolMetadataCatalog.ts`
-- `packages/core/src/constants/promptFeatures.ts`
-- `packages/agent-runtime/src/tools/registry.ts`
-- `packages/agent-runtime/src/tools/ExecutionPolicy.ts`
-- `packages/agent-runtime/src/tools/Executor.ts`
+- `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`（Desktop 工具分类定义与 `toolOs` 状态）
+- `apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy.ts`（空间可见性与虚拟分类展开）
+- `apps/desktop/src/shared/capabilities/DesktopPromptFeatures.ts`（prompt feature 目录与 feature ↔ category 映射）
+- `packages/agent/src/tool-library/builtin/Categories.ts`
+- `packages/agent/src/tools/registry.ts`
+- `packages/agent/src/tools/ExecutionPolicy.ts`
+- `packages/agent/src/tools/Executor.ts`
 
 ## 工具来源
 
 | 分类                                    | 来源                                                              |
 | --------------------------------------- | ----------------------------------------------------------------- |
 | general / widget / rich output          | `apps/desktop/src/main/tools/collections/**`                      |
-| browser                                 | `packages/browser-tools/src/Collection.ts`                        |
+| browser                                 | `packages/browser/src/tools/Collection.ts`                        |
 | workspace inspect/edit/execute/refactor | `apps/desktop/src/main/tools/collections/workspace/Collection.ts` |
-| system-control                          | `packages/system-tools/src/Collection.ts`                         |
-| memory / recall                         | `../VelarOS-Memory/packages/memory/src/tools/memory/**`           |
-| knowledge                               | `../VelarOS-Memory/packages/knowledge/src/tools/knowledge/**`     |
-| office                                  | `packages/office-tools/src/index.ts`                              |
+| system-control                          | `packages/capabilities/system-tools/src/Collection.ts`            |
+| memory / recall                         | `packages/memory/src/tools/memory/**`                             |
+| knowledge                               | `packages/memory/src/knowledge/tools/knowledge/**`                |
+| office                                  | `packages/capabilities/office-tools/src/index.ts`                 |
 
 ## 统一配置源头
 
 工具系统的“配置表”不再分散在 main、runtime、renderer 各处：
 
-- 分类、默认启用项和 workspace 虚拟 bundle：`packages/core/src/constants/toolCategories.ts`。
-- 工具暴露优先级、profile 裁剪、renderer 图标语义、专用 render、prompt feature gate、事务/写副作用编排标记：`packages/core/src/constants/toolMetadataCatalog.ts`。
-- Prompt Feature manifest、Office 子 feature、feature -> category 映射、category -> 默认 feature 映射：`packages/core/src/constants/promptFeatures.ts`。
-- Workspace 工具名：`packages/core/src/constants/workspaceToolNames.ts`。
+Q5 mod 化之后，`@velaros-ai/core` 只保留不透明原语（`packages/core/src/types/tool.ts` 的 `ToolCategoryDefinition` / `ToolExposurePolicy`、`packages/core/src/constants/promptFeatures.ts` 的 id 归一化），**具体目录归产品与能力包所有**：
 
-`apps/desktop/src/shared/constants/**` 只能作为 renderer 兼容出口或展示层派生，不再成为第二套配置事实。新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、用什么图标/卡片展示、受哪个 prompt feature gate 控制”，先维护 core metadata。
+- 分类定义与 `toolOs` 默认状态：`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`；包内注入分类见 `packages/agent/src/tool-library/builtin/Categories.ts`。
+- 空间可见性、虚拟分类展开、分类覆盖：`apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy.ts`、`DesktopToolCategoryOverrides.ts`；常驻集在 `DesktopResidentTools.ts`。
+- Prompt Feature 目录、Office 子 feature、feature ↔ category 映射：`apps/desktop/src/shared/capabilities/DesktopPromptFeatures.ts`。
+- 单工具暴露策略：工具 descriptor 自带的 `exposure` 字段，由所属 collection/package 声明。
+- Workspace 工具名：`packages/capabilities/workspace/src/workspace-tool-names.ts`。
+
+新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、受哪个 prompt feature gate 控制”，先维护上述目录，不要在 renderer 或 runtime 里另起第二套名单。
 
 ## Capability Registry
 
-工具系统的后端能力目录由 `packages/agent-runtime/src/tools/capability-registry.ts` 维护。它是注册表之上的只读策略视图，负责把工具、类别、插件能力、可见性、驻留状态和不可用原因整理成统一 capability/page 数据。
+工具系统的后端能力目录由 `packages/agent/src/tools/capability-registry.ts` 维护。它是注册表之上的只读策略视图，负责把工具、类别、插件能力、可见性、驻留状态和不可用原因整理成统一 capability/page 数据。
 
 `apps/desktop/src/main/tools/ToolRegistry.ts` 仍负责 provider 生命周期、override/restore 和 runtime tool lookup；模型可见性、类别概览和 Tool Space page 数据优先通过 Capability Registry 派生。
 
@@ -125,7 +126,7 @@ Prompt build 从 filtered enabled categories 派生 `enabledToolNames` 时必须
 
 ### ToolOS v2 分类状态
 
-ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心分类事实来源仍是 `packages/core/src/constants/toolCategories.ts`，每个分类都有 `toolOs.domain` 和 `toolOs.defaultState`：
+ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。分类事实来源是宿主注入的分类表（Desktop 在 `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`），形状由 `packages/core/src/types/tool.ts` 的 `ToolCategoryDefinition` 约束，每个分类都有 `toolOs.domain` 和 `toolOs.defaultState`：
 
 - `resident`：默认驻留，可以直接调用。
 - `loadable`：可通过 `tool_replace` 换入/启用；旧 `requires_approval` 只作为内部 gate，不再是 AI 主分类状态。
@@ -167,8 +168,8 @@ ToolRegistry.toAiTools(ctx, allowList)
 ## 扩展点
 
 - 新增工具：在对应 package 或 main collection 定义 schema/execute/permission，并加入 `ToolCollectionsByCategory`。
-- 新增分类：改 `packages/core/src/constants/toolCategories.ts`、必要的 `toolMetadataCatalog.ts`、`ToolCollections.ts`、角色策略和测试。
-- 新增工具展示/裁剪语义：优先改 `packages/core/src/constants/toolMetadataCatalog.ts`，不要在 renderer 或 runtime 再加硬编码名单。
+- 新增分类：改 `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的分类表，再按需同步 `DesktopToolSpacePolicy.ts`、`ToolCollections.ts` 和角色策略。
+- 新增工具展示/裁剪语义：优先改工具 descriptor 的 `exposure` 与所属分类定义，不要在 renderer 或 runtime 再加硬编码名单。
 - 新增工具上下文能力：改 `apps/desktop/src/main/agent/context/ToolContext.ts` 和对应 `*Tools.ts` helper。
 
 ## 工具说明规范

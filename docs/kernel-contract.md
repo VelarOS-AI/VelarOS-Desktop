@@ -203,6 +203,8 @@ velaros-hooks 属于 Agent/产品能力模块的正式命令面，hookCommands �
 - descriptor 声明式）的产品兑现：
 
 * **Desktop**：注入全三空间；未来可注入自定义工作区或更多空间（空间市场方向）。
+  **2026-07-30 追加 game 空间**（第四预制空间，见 §16.2）：第一阶段**只 Desktop 注入**，
+  Workbench / 浏览器插件 / `velaros serve` 均不注入。
 * **Workbench**：专门做项目的**增强项目工作区**（IDE 级设施独占），可能再注入**浏览器工作区的
   简化版**（子集能力包——descriptor 组装天然支持子集）。
 * **浏览器插件**：注入**日常（system）工作区** + 保留**轻量写代码编辑能力**（project 空间的
@@ -327,8 +329,8 @@ Agent 模块可以在自身 capability 下提供 `runTurn`、会话六动词、�
 
 - **机制（Ring 0，不可旁路）**：任意 capability 调用在 dispatch 前进入 permission broker；
   destructive 调用无已解析 approval decision 即拒绝执行。旧 Agent `ApprovalPort` **已落地**
-  （2026-07-23，`@velaros-ai/core` 的 `src/tool-contract/approval.ts`，
-  已迁出至 kernel 仓 `../VelarOS-Kernel/packages/core/src/tool-contract/approval.ts`）：
+  （2026-07-23，`@velaros-ai/core` 的 `src/tool-contract/approval.ts`，现址
+  `../VelarOS-Platform/packages/core/src/tool-contract/approval.ts`）：
   两动词 `awaitConfirmationDecision(message, abortSignal?, options) → ApprovalDecision` +
   终止型 `awaitConfirmation(…) → void`（拒绝抛 PERMISSION）；风险分类复用
   `ToolConfirmationDecisionOptions`（approvalRisk / riskScope / requireManualApproval），未造平行
@@ -344,7 +346,7 @@ Agent 模块可以在自身 capability 下提供 `runTurn`、会话六动词、�
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
 **现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros-ai/workspace`
-（Capabilities 仓内独立包 `../VelarOS-Capabilities/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
+（`../VelarOS-Platform/packages/capabilities/workspace`）的 `approval-context.ts` `withApprovalContext` 的
 AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
 上线即摩擦电池全红。
@@ -405,8 +407,9 @@ Agent 消费者之间的稳定契约，不是所有 Kernel 模块必须理解的
 ### 工具契约演化垫片
 
 工具定义契约新增 `migrateInput(oldSchemaHash, input)` 迁移点（pi `prepareArguments` 教训）：会话一旦
-树形化成长寿命资产，恢复旧会话时新旧 schema 桥接是一等公民问题。现有 `check:schemas` 保形基线只防
-退化，不解决桥接。
+树形化成长寿命资产，恢复旧会话时新旧 schema 桥接是一等公民问题。现有 schema 保形基线只防
+退化，不解决桥接（保形门 = Platform 各域自持的 `check:*-schemas` + `baselines/`；本仓 `check:schemas`
+已于 2026-07-24 退役）。
 
 ### wire 形状裁决记录（kernel-protocol v0 落地时，2026-07-23）
 
@@ -453,7 +456,7 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
 > 适配器归属翻转——**一条未改**。被改判的只有两条**宿主形态**表述，已在 §15.6 登记：
 > ① 「本体 = 嵌入式记忆树引擎」→ memory-tree 降为**未来后端档**，默认后端 = `memory-files`；
 > ② 「向量层是产品**内部**件」→ 记忆域向量层改由**独立可选 mod** `memory-vector` 承载
-> （`@velaros-ai/knowledge` 的向量层不在本次判决范围内，本节 knowledge 降级判决对它原样成立）。
+> （`@velaros-ai/memory/knowledge` 的向量层不在本次判决范围内，本节 knowledge 降级判决对它原样成立）。
 > 判决全文见 [§15.7](#157-记忆后端-mod-化2026-07-29)。
 
 - **形态**：双态一核。本体 = 嵌入式引擎（in-process 库，像 SQLite/DuckDB），打开一个 `memoryDataRoot`
@@ -465,8 +468,10 @@ memory-tree 第六轮模型 DDL **永不进协议包**。三端口之外一定�
   （crypto-shred，`ContentKeyService` 必须进第一版实现，**密钥体系不可后补、禁"先明文后加密"伪分期**）。
 - **BYO-Model 端口**：Dream / Sanitize / SemanticExtraction / embedding 全走 ModelProvider 端口，
   产品零模型依赖；缺席时 recall 降级 FTS + 树路径、dream 停摆。
-- **适配器归属翻转**：`@velaros-ai/memory-adapter-kernel` 归**记忆产品仓**（数据库驱动随数据库发行），
-  内含 EvidenceBridge / TurnRecallCoordinator / DreamScheduler / 工具族注册。
+- **适配器归属翻转**：三端口接线归**记忆域自己**（数据库驱动随数据库发行），内含 EvidenceBridge /
+  TurnRecallCoordinator / DreamScheduler / 工具族注册。**物理形态已随四仓判决改写**：原独立包
+  `@velaros-ai/memory-adapter-kernel` 现为 `@velaros-ai/memory/adapter-kernel` 分区
+  （`../VelarOS-Platform/packages/memory/src/adapter-kernel`）；归属判决不变，只是不再各自发版。
 - **knowledge 降级**：LanceDB 向量层 = 产品内部可选派生索引（optional peer + 动态加载缺席降级 FTS），
   不是平级"域"。
 - **时机**：架构现在独立（立边界不立公开 API），市场现在不独立——**先修 memory-tree P0 砖化再产品化**。
@@ -516,8 +521,8 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 
 破坏性重建授权不覆盖以下资产。搬目录 / 换结构可以，删断言 = 自废验收能力。
 
-- **验收仪器**：agent-lab 六套件电池 + friction 门 + `baselines/` 快照 + `check:schemas` 保形快照。
-  电池断言的是**行为契约**不是结构。
+- **验收仪器**：agent-lab 六套件电池 + friction 门（Desktop 侧）+ Platform 的 `baselines/` 快照与
+  `check:*-schemas` 保形门。电池断言的是**行为契约**不是结构。
 - **实测校准常数**（几十小时真机实验数据，**只准被新实验推翻，不准被新架构删除**，迁移时原样带走、
   禁"顺手重估"）：
   - 治理窗口 `min(模型窗口, 200K)`
@@ -572,6 +577,10 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    不相干含义）与一包多义（一个包装多个域）。已按此定案：`@velaros-ai/memory` 只装记忆树（knowledge
    劈出为独立包）；`ContextMemory*` 器官**直接改名**（如 `ContextWorkingSet*`），不靠文档注释
    澄清——名字本身就不该需要解释。
+   > **2026-07-30 物理形态注记**：四仓判决后 knowledge 的**发布单元**并入 `@velaros-ai/memory`，
+   > 表达为 `./knowledge` **subpath 分区**（`packages/memory/src/knowledge`）。一包一义的**语义
+   > 边界照旧**——分区各持单一概念、门面各自收口、arch-guard 锁跨分区依赖方向；改的只是
+   > 「发布单元 = 火车」而不是「概念边界」（§15 原则五：仓/包界表达发布节奏，不表达领域）。
 2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成产品。Kernel 库只装 module host
    与共同机制，不提供 Agent/Workspace 的“默认全家桶”；Desktop / Workbench 的 composition root
    选择模块。依赖方向由 arch-guard 锁死：宿主 → 能力 mod → Agent 主干 → Kernel 库 → 契约层，
@@ -688,9 +697,9 @@ Kernel SDK/Protocol 与模块 capability protocol：
 - **WS2 Agent 能力化**（最危险）：AgentRunner、ToolRegistry/Executor、Agent session、上下文治理
   迁入 Agent capability；Workspace/Computer/Model 直依改成显式注入。renderer 降级为 Agent
   capability 客户端，`ChatSendRequest` 增量意图化。影子双跑 diff 一致才切写，chaos 电池每步必过。
-- **WS3 memory-tree 落地**（已完成并迁至 `../VelarOS-Memory`）：`@velaros-ai/memory` 完成 S0–S8，
-  `@velaros-ai/knowledge` 独立承载工作区知识，`@velaros-ai/memory-adapter-kernel` 是唯一三端口接线；Desktop
-  不再拥有产品源码、DDL 单源、CLI 或探针。
+- **WS3 memory-tree 落地**（已完成；2026-07-29 起随四仓判决住 `../VelarOS-Platform/packages/memory`）：
+  `@velaros-ai/memory` 完成 S0–S8，`./knowledge` 分区承载工作区知识，`./adapter-kernel` 是唯一三端口
+  接线；Desktop 不再拥有产品源码、DDL 单源、CLI 或探针。
 - **WS4 能力模块化**：Workspace、Computer、System、Office、Browser、Memory 分别注册 module；
   Desktop / Workbench 各自建立 composition profile。压缩、ContextAttentionRouter、turn-context
   等归 Agent/Context 模块，`CompactionEntry` 进入 Agent protocol，不进 Kernel protocol。
@@ -780,7 +789,7 @@ Kernel SDK/Protocol 与模块 capability protocol：
                 + 事件流 + namespaced state + 数据根单写锁        —— 是库，不是进程
 ③ Agent 平台主干 loop + 九轴注册机 + seams + 会话权威 + 上下文治理
                 + agent-protocol 数据面                          —— 唯一主干
-④ 能力 mod 列    workspace / browser / model / memory / office / computer
+④ 能力 mod 列    workspace / browser / model / memory / office / computer / game（§16.1）
                                                                  —— 默认进程内装载
 ⑤ 宿主层        完整宿主：Desktop / Workbench / velaros serve（同栈组装 + 声明支持轴）
                 瘦客户端：Extension / Web / 移动（远程协议连宿主）
@@ -871,7 +880,7 @@ Kernel SDK/Protocol 与模块 capability protocol：
 | 「`chat-stream` 等领域语义住在 core」 | 现状实现 | 2026-07-29 | **领域语义逐出 core**，迁 Agent 平台主干（§15.4 裁决三） |
 | 「记忆库**本体 = 嵌入式记忆树引擎**」（memory-tree 即记忆后端本身） | §8「形态：双态一核」一条 | 2026-07-29 | memory-tree 降为**未来后端档**；默认后端 = `memory-files`，后端整体 mod 化（§15.7 裁决四） |
 | 「记忆检索以 **SQLite + LanceDB 为底座**」（向量层是记忆地基） | `kernel-evolution-plan` §当前基础、`coding-agent-v1-baseline` §3（已冻结基线） | 2026-07-29 | 向量层 = **可选派生索引**，住独立可选 mod `memory-vector`；不装则零嵌入依赖全功能（§15.7 裁决三） |
-| 「记忆域向量层是**产品内部件**（随记忆产品发行）」 | §8「knowledge 降级」一条在记忆域的外推 | 2026-07-29 | 记忆域向量层 = **独立可选 mod**；`@velaros-ai/knowledge` 自身的向量层**不在本判决范围**，§8 原判不变（§15.7 裁决三） |
+| 「记忆域向量层是**产品内部件**（随记忆产品发行）」 | §8「knowledge 降级」一条在记忆域的外推 | 2026-07-29 | 记忆域向量层 = **独立可选 mod**；`@velaros-ai/memory/knowledge` 自身的向量层**不在本判决范围**，§8 原判不变（§15.7 裁决三） |
 
 ### 15.7 记忆后端 mod 化（2026-07-29）
 
@@ -936,3 +945,155 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 判决全文、词表与真实代码对照、槽位清单与实施波次见
 [mod-architecture-blueprint.md §十](./mod-architecture-blueprint.md#十壳-ui-贡献轴族2026-07-29-判决)。
+
+---
+
+## 16. 游戏能力域与 game 空间判决（2026-07-30）
+
+> **定位**：品牌第三产品 = **AI 游戏引擎**（类 Godot 极简、开发全委托 AI、人只保留 debug 必要的
+> 可视化，右侧复用定制版聊天、复用组件库风格）。护城河 = **AI 闭环质量（写→跑→看→修）**，
+> 不是引擎功能面。本节只写**归属与边界**两条判决（能力域立包 / game 空间），不写实施细节
+> （运行时投影细节、场景清单字段、工具族参数、路线波次归第一阶段方案文档）。
+>
+> **第一阶段全线 web-only**：所有产品只押浏览器技术栈——游戏一律是 web 游戏、浏览器即引擎；
+> 迁原生是做大之后才谈的事，本判决不为它预留结构。
+>
+> **不受影响**：§15 五原则五层、§4 permission broker 默认 deny、§10 守护清单、§13 商业模式
+> 判决全部原样成立；本节**零 Ring 0 变更、零新增 Kernel protocol 字段、零新增 mod 贡献轴**。
+>
+> **实现者能动性 mandate**：本节及其下游方案是**方向参考，实现者的一手判断更高**——觉得别扭
+> 就按自己的思路改，除安全铁律（§4 / §10）外皆可推翻；推翻后须按本文首条程序把新判决并回本文。
+
+### 16.1 游戏能力域立包（2026-07-30）
+
+- **裁决一 —— 能力 mod 列新增 game 包簇，四包一门面**：游戏域**严格照 browser 先例**切四个分区，
+  逐个过 §12.1「一包一义」：
+  - `@velaros-ai/game-core`：域模型 + **场景/资产声明式清单 schema** + 契约，**零渲染依赖**。
+  - `@velaros-ai/game-runtime`：**Phaser 4 投影** + dev server 集成 + **debug overlay**。
+  - `@velaros-ai/game-tools`：`game_*` 工具族（v0 六件套 `game_scene_edit` / `game_run` /
+    `game_stop` / `game_screenshot` / `game_query_state` / `game_input`）。**V0 断言边界已追裁
+    （2026-07-30）**：保持 query 只读，不增加 `game_assert`；模型与验收电池直接基于同一份结构化
+    query 结果判断。只有多个真实产品消费者共同需要断言 DSL 时再重议，测试便利本身不构成扩工具面理由。
+  - `@velaros-ai/game-composition`：装配门面，**对外唯一入口**（§12.3 门面收口：宿主只 import
+    composition，另三个是实现细节，不背 semver、外部消费者禁直依）。
+
+  **四个分区名与门面收口是判决；物理形态已裁定（2026-07-30 追裁）= 单发布包 + 分区
+  subpath exports，照 browser 现役形态**：新建单包 `@velaros-ai/game`，导出 `./core` /
+  `./runtime` / `./tools` / `./composition`，源码分层
+  `../VelarOS-Platform/packages/game/src/{core,runtime,tools,composition}`（先例
+  `@velaros-ai/browser` v0.2.6 即此形态）；上列四名是**分区身份**，不是独立 npm 包名。
+  **为什么**：Platform 单版本火车下四个独立包只有 `link:local` 联调与版本对齐成本、没有独立
+  发布收益；分层边界与门面收口靠 subpath + check 链锁，一样硬。**拆包条件**：某分区出现真实的
+  独立外部消费者（如第三方只依赖 core 校验清单）时再拆——单包拆多包是机械动作，反向合并不是。
+  发布节奏一律随 Platform **单版本火车**（§15.5），不给 game 另开。
+
+- **裁决二 —— 归 Platform 仓，不新增仓**：游戏域是**能力包**，落 `../VelarOS-Platform/packages/`。
+  「四仓之外没有第五个终局仓，新领域一律是 Platform 里的包」（§15 原则五 /
+  [ecosystem-repo-topology](./ecosystem-repo-topology.md) §1 与 §3 过渡期纪律第 1 条）对游戏域
+  **原样适用**。**为什么**：游戏域一次判决常同时改场景 schema、运行时投影与工具族，分仓即把它
+  变成跨仓版本编舞。
+
+- **裁决三 —— 渲染器无关是 core 的入包条件**：`game-core` 的场景清单 schema **自 v0 起渲染器
+  无关**（同一声明层将来投影 Phaser / Babylon 双后端）；`game-runtime` 第一阶段**只做 Phaser 4
+  投影**，**Babylon 是已锁定的未来第二投影**（3D 不进第一阶段，只锁选型不开工）。**否决**
+  Godot 外挂与自研渲染 / 物理；Godot 只留作远期「毕业导出」方向。
+  **为什么**：投影层可换、声明层不可换——渲染器词汇一旦渗进 core，换后端就等于改核（与 §15.7
+  裁决一「契约层只留窄端口、零实现假设」同一把尺）。
+
+  **形状铁律**：玩法逻辑 = **TS 代码**（吃 LLM 先验）；场景 / 资产 = **声明式清单**（基底 + 补丁
+  + 继承、扁平分块、**稳定人类可读 slug id**，**禁生成式数字引用**——Unity YAML 的 GUID 间接层
+  是反面教材）。§10「UX 铁律直接写进执行层工具定义契约」（可引用句柄 / 钳制不拒绝 / strip 不 strict /
+  缺参给默认 / 字段无歧义推断 action）**延续到场景 schema 与 `game_*` 入参**，不在游戏域另立宽容
+  标准。
+
+  **V0-1 机械门澄清（2026-07-30）**：已裁定物理形态是单包四 subpath，因此四分区共享一份
+  `package.json`；V0-3 加 `phaser` 依赖后，不能再用“包 manifest 不含 Phaser”证明 core 纯净。
+  权威判据改为 `packages/game/src/core/**` 的**导入图零 Phaser/Babylon**，并机械锁四分区依赖方向
+  `core → runtime/tools → composition`（禁止反向）。Platform
+  `scripts/capabilities/check-arch-boundaries.mjs` 已实现该门。这个澄清不放宽裁决三，反而把不可执行的
+  假门换成与单包物理现实一致的真门。
+
+- **裁决四 —— 走既有通道，不开新轴**：`game_*` 经 **Agent 主干唯一注入路**进宿主（§15 原则二
+  「四通道一主干」），bundled-official 用裸名（`game_` 是域前缀约定，不是 mod 前缀）；
+  turn-context 三源 `game.runtime-errors` / `game.selection` / `game.scene-state` 走既有
+  turn-context 源轴（§2 八源协议的同一根轴，**不是新源类学**）；工具专属卡走既有正门
+  `ToolRenderRegistry`——**不加 render-slot、不动 ContentBlock 闭集**（§15.8 同一法理：UI 语义
+  不得顺手灌回通用协议）。
+
+  **V0 过渡宿主边界追裁（2026-07-30）**：第四空间尚未落地时，`game` 工具类别挂在
+  system/project 会话，browser 空间明确 deny；运行页面由 game composition 按 project session
+  派生独立 BrowserRuntime page session。它复用 BrowserRuntime 的页面/截图/受控求值能力，但
+  **不复用 browser 空间的 site binding，也不改 browser 当前站点**。为什么：game 同时需要项目根
+  文件身份与页面控制，把它塞进 browser 空间会制造 root/site 双 binding；让 project 会话冒充
+  browser 当前页则制造双所有者。V1 game 空间落地后，这个 page session 迁入 game 舞台，领域端口不变。
+
+- **裁决五 —— debug overlay 住 game-runtime，壳只是 webview**：dev 模式自带 overlay（碰撞体 /
+  实体边界 / 日志 / 点选实体上报 selection）**做进 `game-runtime` 包**，不做进任何宿主壳。
+  **为什么**：overlay 是引擎能力不是产品界面——它必须随包走到任何宿主（webview / 将来的独立
+  宿主 / 云预览）；留在壳里就是给第二个宿主重写一遍。
+
+- **商业口径（与 §13 一致，零新增）**：引擎 + 编辑器**免费**；收费面只有 Cloud 托管发布（游戏 =
+  URL 分享）/ 云资产生成 / 模板与 remix 市场。**kernel 与 game 包内零商业逻辑**——entitlement
+  只声明，核验在 Cloud。
+
+### 16.2 game 空间（2026-07-30）
+
+- **裁决一 —— 产品形态第一阶段 = Desktop 第四空间，不做独立宿主 app、不新增仓**：第三产品
+  **不走 Workbench 独立化先例**——§2「Workbench 独立 IDE 化」是**重 IDE 产品**的判决，
+  **不外推**到游戏域。形态 = Desktop 的 **game 空间**：中央舞台 = **webview 跑游戏 dev server**，
+  右侧**复用 Desktop 现成富聊天**。
+  **为什么**：富聊天渲染面今天只活在 Desktop（`apps/desktop/src/renderer/src/features/chat/surfaces/**`，
+  尚未包化），独立宿主会当场撞上 Workbench 今天的同一缺口（聊天面只有极简 fallback）；
+  **能力域包先行、壳后置**——将来拆独立宿主或换后端只动壳、不动包。**富聊天包化债因此推迟，
+  不是取消**（§14 聊天页收割验收线一字不改）。
+
+- **裁决二 —— 宿主×空间按需注入矩阵加 game 一行**：第一阶段 **只注入 Desktop**；Workbench /
+  浏览器插件 / `velaros serve` 不注入。矩阵行文见 §2「宿主×空间按需注入矩阵」；该矩阵的铁律
+  （**任何宿主不得把空间集烧死成编译期封闭枚举，注入轴保持开放可拓展**）对 game 原样适用。
+
+- **裁决三 —— descriptor 语义定调**（单源 =
+  `apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`）：
+  - `binding: 'root'` —— 绑游戏项目目录，免费继承 project 骨架（工作区文件能力 / goal mode /
+    项目根同步）；**不新增 identityStrategy**（新身份策略是内核演进，不在本判决范围）。
+  - `toolScope: 'game'` —— **专属 game 类别，不沿用 `'project'`**：
+    `apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy.ts` 的类别归属按 scope→空间
+    映射判定，沿用 project 会在 `activeSpace='game'` 时被判 space-mismatch 拒掉；专属类别同时
+    是 `game_*` 工具族的正确家。
+  - `memoryScope: 'project-root'` —— 复用既有值，`apps/desktop/src/main/memory/DesktopMemoryScope.ts`
+    零改动。
+  - `turnContextSourceIds` —— 三源 `game.runtime-errors` / `game.selection` / `game.scene-state`
+    + 既有 `task.lifecycle` / `memory.recall`。
+
+- **裁决四 —— 第一阶段作内置第四预制空间，mod 化留待注册轴开放**：game 空间与 system /
+  project / browser 同档，是**第四份官方预制 descriptor**；**mod 化注册排在 §2 空间三阶段的
+  ③「注册轴开放」之后**——今天 Desktop 对外部 pack 的 `spaces` 与 `turnContextSources` 两轴
+  仍 unrouted（硬证据：`apps/desktop/src/main/kernel/AgentModRuntime.ts` 的
+  `DesktopAgentModUnroutedAxes`）。**为什么**：把第三产品压在未接线的轴上，等于让产品排期给
+  基建排期背书；「硬编码枚举 → 预制声明 → 注册轴开放」这条路三预制空间自己走过一遍，game 走同一条。
+
+- **裁决五 —— 「零分派点改动」在 game 上不成立，预算必须留真代码**：§2 空间可组装的机械定义
+  在 game 上有**五处**实测缺口，**当作真代码预算，不当声明糖**：
+  ① `apps/desktop/src/shared/capabilities/DesktopCapabilityScopes.ts` 的 `WorkspaceSpaceKind`
+  扩值 + descriptor 单源的 `SpaceToolScope` 扩 `'game'`；
+  ② `DesktopToolSpacePolicy.ts` 的 `ToolSpaceCategoryScope` 与 `categoryScopeToWorkspaceSpace`
+  加 game 映射 + 新类别规则；
+  ③ `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 四处 `activeSpace === Scope.Project`
+  别名硬分派（`hasProjectWorkspace` ×3 / `allowSubAgents`，import 别名逃过
+  `noEnumDispatchRegression` 棘轮）改 `binding === 'root'` 查表——**顺手还债**；
+  ④ 空间切换器 `apps/desktop/src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel.ts`
+  与 `ChatSpaceSwitcher.tsx` 的三项硬编码数组 + 6 值 action 闭集扩第四段；
+  ⑤ 中央舞台挂载 `apps/desktop/src/renderer/src/features/chat/surfaces/ChatWorkspaceStageChrome.tsx`
+  ——舞台不按空间分派而按「有没有项目根」三元分派，game 是 `binding='root'` 会默认落进项目舞台，
+  必须插显式空间判断（拍板时的侦察口径是「四处」，本处为落地前核实新增）。
+  **为什么**：登记缺口是为了不让「新增空间 = 一份 descriptor」变成排期谎言；③ 是棘轮漏网的
+  存量违规，借本批消掉。
+
+- **验收（§10 验收仪器同款纪律）**：`tools/agent-lab/batteries/` 加 **journey-game** 连续旅程
+  电池（形态铁律：同一会话持续推进一个任务，不写散装单测）；旅程断言的是 **AI 闭环
+  （写→跑→看→修）**，不是引擎功能面。**journey-game 常设独立套件，不并入 `friction` 默认门
+  （2026-07-30 追裁）**：改游戏链路必过 journey-game；`friction` 保持三空间、门时长不涨。
+  并入仅在 V1 落地且 journey-game 连续稳定（两周零假红）后重议，默认不并——不稳定的新电池
+  进默认门只会污染「基线 = 零调用失败」的信噪比。
+
+- **不做清单（第一阶段封口，防功能面蔓延）**：不自研渲染 / 物理；3D 不进第一阶段；无可视化
+  脚本；无时间线动画编辑器；不追平 Godot 功能面；不兼容 Unity / Godot 工程；无 Steam / 原生导出。

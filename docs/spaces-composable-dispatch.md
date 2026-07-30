@@ -57,8 +57,8 @@
 
 ### 留守清单
 
-- ~~`agent-runtime` 的 `src/prompts/segments/workspace.ts`（switch ×3）~~：**已消解**。该包并入
-  `@velaros-ai/agent`（Platform 仓 `packages/agent/src/prompts/segments/`）时该文件一并退役，
+- ~~旧 `agent-runtime` 的 `src/prompts/segments/workspace.ts`（switch ×3）~~：**已消解**。该包并入
+  `@velaros-ai/agent`（VelarOS-Platform 单仓 `packages/agent/src/prompts/segments/`）时该文件一并退役，
   棘轮基线现零条枚举分派条目。
 - 各处 `WorkspaceSpaceKind.X` **值用法**（创建默认值、`return WorkspaceSpaceKind.Browser`、
   `space: WorkspaceSpaceKind.Project` 传参）：棘轮不计（正是迁移终点形态），保留。

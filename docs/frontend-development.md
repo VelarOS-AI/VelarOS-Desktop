@@ -1,7 +1,7 @@
 # 前端开发规范（速查）
 
-> **范围**：`apps/desktop/src/renderer/**`、`@velaros-ai/ui`（已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`），
-> 以及 renderer 对 `apps/desktop/src/shared/**` 的消费方式。
+> **范围**：`apps/desktop/src/renderer/**`、`@velaros-ai/ui`（住 **VelarOS-Platform 单仓**，
+> `../VelarOS-Platform/packages/ui`），以及 renderer 对 `apps/desktop/src/shared/**` 的消费方式。
 > **硬性细则**：[renderer-rules.md](./renderer-rules.md)。**模块地图**：[modules/renderer.md](./modules/renderer.md)。
 
 ## 必读顺序
@@ -23,7 +23,7 @@
 | `bun run scripts:run dev:vite-main`             | 兼容回退：使用原始 Electron Vite main/preload 构建链路                                                                                                                                                        |
 | `bun run scripts:run dev:main-build`            | 只跑 fast main/preload 构建，用于测速或验证产物                                                                                                                                                               |
 | `bun run scripts:run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
-| `bun run --cwd ../VelarOS-UI dev`              | 启动 UI 仓唯一的完整组件目录（默认 `http://127.0.0.1:5173/`），不启动 Electron 主窗口                                                                                                                        |
+| `bun run --cwd ../VelarOS-Platform dev`              | 启动 Platform 仓唯一的完整组件目录（默认 `http://127.0.0.1:5173/`），不启动 Electron 主窗口                                                                                                                  |
 | `bun run scripts:run typecheck:web`             | Renderer + `@velaros-ai/ui` + 相关 shared（`tsconfig.web.json`）                                                                                                                                      |
 | `bun run scripts:run check:architecture`        | 导入边界、IPC、业务组件 catalog、settings 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`）                   |
 
@@ -42,15 +42,15 @@
 
 ## 聊天状态与持久化（摘要）
 
-- 会话正文与渲染状态的 **权威存储** 为主进程写入的 **`{sessionWorkspaceDir}/chat-state-v1.json`**（见 `apps/desktop/src/main/storage/chat/StateStore.ts`）。
+- 会话正文与渲染状态的 **权威存储** 为主进程写入的 **`storage/chat/sessions/<memberId>/archive/manifest.json` + `messages/` chunks**（见 `apps/desktop/src/main/storage/chat/StateStore.ts`）。
 - Renderer 侧 `createInitialState()` **只同步返回占位状态**；真实会话列表由 `loadAllSessionsFromDisk()` 等异步路径注入（见 `useChatDiskHydrate` 与 `chatSessionPersistence.ts`）。
 - **不再**使用浏览器 `localStorage` / `sessionStorage` 保存整份会话列表；仅有少量全局 UI 提示类 key 可能仍用 `localStorage`。
-- 大 payload（工具结果摘要、需回放的用户 `serialized` 等）走 workspace 下的 `.velaros-chat-payloads.json` 等机制，详见 [chat-session-persistence.md](./chat-session-persistence.md)。
+- 大 payload（工具结果摘要、需回放的用户 `serialized` 等）卸载到会话存档区 `archive/payloads/**`（`PayloadStore`），详见 [chat-session-persistence.md](./chat-session-persistence.md)。
 
 ## 组件库
 
 - Desktop 不再包含组件库路由、fixture、预览 runtime 或生成脚本。
-- 完整组件目录及 API/文档质量门由 sibling 仓 `../VelarOS-UI` 自持；运行 `bun run --cwd ../VelarOS-UI dev`。
+- 完整组件目录及 API/文档质量门由 `../VelarOS-Platform`（Platform 单仓的 `ui` 包）自持；运行 `bun run --cwd ../VelarOS-Platform dev`。
 
 ## 开发调试（CSS / DOM）
 

@@ -6,8 +6,8 @@
 > 通用规则见 [rules.md](./rules.md)，工程组织说明见 [engineering.md](./engineering.md)。  
 > Renderer 模块说明见 [modules/renderer.md](./modules/renderer.md)，AI 修改流程见 [harness/readme.md](./harness/readme.md)。
 >
-> 包位置提醒：下文 `packages/ui/**` 已随拆仓迁出至 ui 仓 `../VelarOS-UI/packages/ui`，本仓 `packages/` 下
-> 已不含其源码，改动需去该 sibling 仓。
+> 包位置提醒：`@velaros-ai/ui` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/ui`，单版本火车）；
+> 下文 `packages/ui/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码，改动需去 Platform 仓。
 
 ## 命名与文件名
 
@@ -67,12 +67,12 @@
 
 ## 组件目录与可见性
 
-- 完整组件目录已迁至 sibling `../VelarOS-UI`，Desktop 不再维护平行页面、fixture 或生成结果
-- 单独浏览组件目录使用 `bun run --cwd ../VelarOS-UI dev`，默认地址为 `http://127.0.0.1:5173/`
-- 新增长期共享 UI 能力时，在 UI 仓补公开出口、示例、适用/禁止场景与 Props/API；Desktop 只保留宿主组合与运行时接线
+- 完整组件目录已迁至 `../VelarOS-Platform`（`packages/ui`），Desktop 不再维护平行页面、fixture 或生成结果
+- 单独浏览组件目录使用 `bun run --cwd ../VelarOS-Platform dev`，默认地址为 `http://127.0.0.1:5173/`
+- 新增长期共享 UI 能力时，在 Platform 的 `ui` 包补公开出口、示例、适用/禁止场景与 Props/API；Desktop 只保留宿主组合与运行时接线
 - `bun run scripts:run check:architecture` 继续检查 `active` 业务 catalog 条目的组件文件、domain 出口、根公开出口和 README
 - `bun run scripts:run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
-- 跨产品复用的组件能力不能只隐藏在 Desktop 源码里；应迁入 UI 仓并提供公开出口和可读示例
+- 跨产品复用的组件能力不能只隐藏在 Desktop 源码里；应迁入 Platform 的 `ui` 包并提供公开出口和可读示例
 
 ## 视觉域与 token
 
@@ -91,9 +91,10 @@
 - React hooks 直接具名导入使用，例如 `useState`、`useEffect`、`useRef`；不要写 `React.useState`、`React.useEffect` 这类调用
 - 渲染层内部的“可选值 / 缺省态”优先使用 `undefined` 表达，不在同一条前端接口上混用 `null | undefined`
 - 只有在 React / DOM API 或 `shared` 合同已经明确要求 `null` 时，才保留 `null`
-- 可选 prop / 可选字段不要写 `cond ? value : undefined` 或 `value ?? undefined`；优先用全局 `optionalWhen` / `toOptional`，归一到 `null` 时用 `toNullable`
-- 运行时类型判断优先用全局语义 guard（如 `isString`、`isBoolean`、`isNonBlankString`、`isPresent`），避免在 renderer 业务代码里散写 raw `typeof` / loose nullish 比较
-- 空字符串 / 空数组判断优先使用项目原型扩展（如 `isBlank`、`isEmpty`），三值 boolean / null 边界用 `isTrue` / `isNull`，不要在业务表达式里散写 `trim().length` 或 strict literal comparison
+- **运行时原语一律具名 import 自 `@velaros-ai/core`**（`optionalWhen` / `optionalWhenLazy` / `toNullable` / `isPresent` / `isBlank` / `guard` / `Log` / `AppError` …）。ambient 全局**只有纯类型别名** `Nullable` / `LooseOptional` 两个，不存在「全局运行时函数」或「原型扩展」（`shared/extensions.ts` 与 `core/extensions` 均已不存在）。
+- 可选 prop / 可选字段不要写 `cond ? value : undefined` 或 `value ?? undefined`；优先用 `optionalWhen` / `toOptional`，归一到 `null` 时用 `toNullable`
+- 运行时类型判断优先用语义 guard（如 `isString`、`isBoolean`、`isNonBlankString`、`isPresent`），避免在 renderer 业务代码里散写 raw `typeof` / loose nullish 比较
+- 空字符串 / 空数组判断优先使用 `isBlank`、`isEmpty`，三值 boolean / null 边界用 `isTrue` / `isNull`，不要在业务表达式里散写 `trim().length` 或 strict literal comparison
 - 单属性可选对象字段用 `optionalWhen`，纯透传 helper 用别名导出；不要为了局部装配长期保留 conditional spread 或 trivial wrapper
 - 渲染层不再使用 `useReactive`
 - 多状态聚合优先使用 `useSetState`；需要恢复初始值时使用 `useResetState`

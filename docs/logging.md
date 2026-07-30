@@ -1,12 +1,13 @@
 # VelarOS Desktop 日志手册
 
 > 本文件只记录日志系统的用法、约定和扩展方式。  
-> 日志实现位于 `@velaros-ai/core` 的 [packages/core/src/logger/index.ts](https://github.com/VelarOS-AI/VelarOS-Kernel/blob/main/packages/core/src/logger/index.ts)，
-> 并拆分在 `packages/core/src/logger/` 目录下；该包已迁入独立私有 Kernel 仓。
+> 日志实现位于 `@velaros-ai/core` 的 [packages/core/src/logger/index.ts](https://github.com/VelarOS-AI/VelarOS-Platform/blob/main/packages/core/src/logger/index.ts)，
+> 并拆分在 `packages/core/src/logger/` 目录下；该包住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/core`）。
 
 ## 目标
 
-VelarOS Desktop 当前使用的是一套全局注入的结构化日志运行时，风格参考 `MineCraftWeb`。
+VelarOS Desktop 当前使用的是一套结构化日志运行时（`@velaros-ai/core` 具名导出，非全局注入）。
 
 这套日志的目标是：
 
@@ -18,11 +19,17 @@ VelarOS Desktop 当前使用的是一套全局注入的结构化日志运行时�
 
 ## 默认用法
 
-### 1. 直接使用全局 `Log`
+### 1. 具名导入 `Log`
 
-应用运行时会自动把 `Log` 注入到 `globalThis`。
+`Log` 是 `@velaros-ai/core` 的**具名导出**（`export { Log } from './logger'`），调用点显式 import。
+它**不是**全局注入——运行时全局注入已随 `core/extensions` 一并处决，`types/velaros-globals.d.ts`
+现在只剩纯类型别名（`Nullable` / `LooseOptional` / `Nullish` / `PlainObject`）。
 
 默认写法：
+
+```ts
+import { Log } from '@velaros-ai/core'
+```
 
 ```ts
 const log = Log.tag('MemoryService')
@@ -222,7 +229,7 @@ const log = Log.tag('ModuleName')
 - `LoggerFactory`
 - `loggerManager`
 
-但这是兼容出口，不是新的首选写法。后续代码优先直接使用全局 `Log`。
+但这是兼容出口，不是新的首选写法。后续代码优先直接 import `Log`。
 
 ### 3. `scope` 命名规则
 

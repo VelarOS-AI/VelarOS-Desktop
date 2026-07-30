@@ -7,8 +7,8 @@
 ## 单一起搏权威
 
 屏显节奏只有一个权威：**状态层的 `ChatStreamPacer`**
-（`@velaros-ai/conversation-ui` 的 `src/stream/chatStreamPacer.ts`，该包已随拆仓迁出至 ui 仓
-`../VelarOS-UI/packages/conversation-ui/src/stream/chatStreamPacer.ts`）。
+（`@velaros-ai/ui/conversation` 的 `stream/chatStreamPacer.ts`，该包住 **VelarOS-Platform 单仓**：
+`../VelarOS-Platform/packages/ui/src/conversation/stream/chatStreamPacer.ts`）。
 
 - 思考 / 正文 / 工具 / 结构事件归并成单条块 FIFO，按全局 sequence 排序，每帧只吐队首块
   （字符预算见 `streamPaceBudget.ts`，16–160 字符/帧）。

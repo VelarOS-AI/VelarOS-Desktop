@@ -6,6 +6,10 @@
 > 边界裁决以 [kernel-contract.md](./kernel-contract.md) 为准；本文只做「能力对齐 + 对齐后哪些实现该删该重写」。
 > 进度口径：**已完成面 vs 待办如实标注**。F5 主控已就 9 个裁决点全部拍板（全采纳本文推荐）。
 > 证据路径省略公共前缀 `packages/` / `apps/`。
+>
+> 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构，
+> `apps/**` 指本仓。历史批记里的 `agent-runtime` 即今天的 `@velaros-ai/agent`。
 
 ---
 
@@ -62,7 +66,8 @@
   中转。提示词组装本身已对齐（SegmentRegistry 单 assembler）。判决=角色层收缩为单 agent-type 轴（B4，D5）。
 - **上下文治理**：能力形态已足够（多级压缩/语义摘要/MMU 回学/distill 折叠/注意力路由），标杆无更强对应物；
   唯一形态问题是编排层重复，归 Loop 合并解决。
-- **工具库**：契约已对齐（ForgivingSchema 七原语 / 宽容铁律 / check:schemas 保形 / per-host 投影）。无动作。
+- **工具库**：契约已对齐（ForgivingSchema 七原语 / 宽容铁律 / 快照保形 / per-host 投影）。无动作。
+  （保形门原走本仓 `check:schemas`，该链已于 2026-07-24 B2 在本仓退役，现由 Platform 仓自持。）
 - **hooks / 生命周期**：velaros-hooks 是外部命令面，非标杆运行时生命周期钩子；后者由宪章 §5（15 钩子拓扑）
   锁定，属 kernel 重生主线，不在本文重复立项。
 - **可观测**：已对齐（#37，独立顶层 run span + turn/model/tool span + prompt 审计侧信道 + usage 四字段）。
@@ -160,8 +165,8 @@
 
 - **`SubAgentDispatcher.ts` 内嵌 `\0` 字节**（约偏移 29321）曾致被 grep/ugrep 判 binary、`--ignore-files`
   包装下检索静默失败；侦察须 `command grep` / `rg -a`。（已可正常 grep，若复现须单独核查修复。）
-- **core dist 重建**：`approval.ts` 是 `@velaros-ai/core/tool-contract` 门面导出，agent-runtime 从 dist 解析——
-  改 approval.ts 后须 `bun run build`（core）再 typecheck agent-runtime，否则新导出不可见。
+- **core dist 重建**：`approval.ts` 是 `@velaros-ai/core/tool-contract` 门面导出，`@velaros-ai/agent` 从 dist 解析——
+  改 approval.ts 后须 `bun run build`（core）再 typecheck agent，否则新导出不可见。
 - S9 riskScope 单源在 approval.ts；三个产出方（`tool-library/workspace/Execute.tool.ts`、system-tools
   `Primitive.tool.ts` / `atomic/WorkspaceBoundary.ts`）仍发字面串，新增危险 riskScope 必须回 approval.ts 登记。
 - **B2 落地记（2026-07-24）**：
@@ -177,15 +182,17 @@
     SoloLoop 本地 `withSessionRuntimeContext` 已删。字节等价（sessionId runtimeContext 注入 + 原始
     modelRequestOptions 透传）已由构造级探针锁住。
   - **core dist 重建**：新增 `SubAgentUsage` / `SubAgentTaskResult.usage` / `SubAgentTaskRequest`… 等 core 类型后，
-    agent-runtime 从 dist 解析 core，须先 `bun run --cwd ../VelarOS-Kernel/packages/core build` 再 typecheck agent-runtime
-    （`@velaros-ai/core`、`@velaros-ai/agent-runtime` 均已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/<pkg>`）。
+    `@velaros-ai/agent` 从 dist 解析 core，须先 `bun run --cwd ../VelarOS-Platform/packages/core build`
+    再 typecheck agent。
   - effort **不进** resume identity/持久化（thin：非上下文形状定义项，resume 时按当次请求或 frontmatter 重解析）。
 - **B4 落地记（2026-07-24）**：
-  - **单表家在 core**：`SubAgentTypeDescriptors` 落
-    `@velaros-ai/core` 的 `src/constants/subAgent.ts`（已迁出至 kernel 仓
-    `../VelarOS-Kernel/packages/core/src/constants/subAgent.ts`；镜像 `SpaceDescriptor` 先例：声明式单源 + 查询函数
+  - **单表家在 core**（B4 当时形态，**已被后续宿主注入化取代**：描述符目录现由宿主提供，Desktop 那份是
+    `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSubAgentDescriptors`，
+    `packages/core/src/constants/subAgent.ts` 已不存在——见
+    [agent-role-execution.md](./agent-role-execution.md)）：`SubAgentTypeDescriptors` 当时落
+    `@velaros-ai/core` 的 `src/constants/subAgent.ts`（镜像 `SpaceDescriptor` 先例：声明式单源 + 查询函数
     `getSubAgentTypeDescriptor`；`Record<SubAgentTypeId, …>` 键保证 12 类型编译期齐全）。工具面两张
-    Record（`SubAgentToolCategoriesByType` / `SubAgentToolNamesByType`）连同 agent-runtime 侧
+    Record（`SubAgentToolCategoriesByType` / `SubAgentToolNamesByType`）连同 Agent 主干侧
     `SubAgentTypeToWorkerType` / `mapTeamWorkerRole` / `mapTeamWorkerRouteCategory` /
     `mapSubAgentWorkerPhase` / 只读默认 / 写租约 / 提示词面五张散表全部吸收进描述符后删除
     （全部零外部消费者，`team/index.ts` 的 legacy 再导出块一并摘除）。planner/intake 两 workerType
@@ -206,5 +213,5 @@
     叠加，单表 ≡ 旧三套映射逐字节，golden 快照取自改动前实现）+ RoleRouter 活路径/死路径/
     resolve 形状 30 项 + B1 dispatch 三探针复跑，全绿；typecheck node+web / lint / arch verify
     领地零新 error，`.arch-guard/baseline.json` 零改动。
-  - **坑**：core 常量改动后必须 `bun run --cwd ../VelarOS-Kernel/packages/core build` 重建 dist，agent-runtime 才看得到
-    新导出（B2 已记，B4 再次踩实）。
+  - **坑**：core 常量改动后必须 `bun run --cwd ../VelarOS-Platform/packages/core build` 重建 dist，
+    `@velaros-ai/agent` 才看得到新导出（B2 已记，B4 再次踩实）。

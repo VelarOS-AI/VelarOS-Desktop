@@ -18,6 +18,15 @@
 > 除非明确指 serve 部署模式，一律读作**进程内 Kernel 库**；Phase 内容定义与阶段目标本身**不变**。
 > 另三条同批判决：**Agent 平台是唯一主干**（无绕过主干的注入路）、**扩展机制收敛为单一 mod 轴**、
 > **仓库终局四个**（现存多仓是过渡态）；`@velaros-ai/core` 升格为 **Kernel 库本体**，领域语义逐出 core。
+>
+> **同批记忆后端判决**：下文「当前基础」章节的「记忆检索以 SQLite + LanceDB 为底座」已被
+> [§15.7](./kernel-contract.md#157-记忆后端-mod-化2026-07-29) 取代——向量层降位为**可选派生索引 mod**
+> `memory-vector`，默认后端 = `memory-files`（bundled 恒装、权威层），`memory-tree` 是**未来档**。
+> 凡本文出现「LanceDB / 向量层是记忆地基」「记忆库本体 = 记忆树引擎」字样，一律按 §15.7 重读。
+>
+> **2026-07-30 实况**：平台侧七仓已并入 **VelarOS-Platform 单仓**并归档；文中 `packages/<name>` 一律
+> 指 `../VelarOS-Platform/packages/**`，旧包名对照见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。
 > 裁决全文与被取代表述清单见 [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)。
 
 > **2026-07-25 微内核终裁（覆盖旧路线口径；其进程形态口径已被 §15 取代）**：Kernel 是独立共享服务，Ring 0 只包含 module

@@ -343,8 +343,8 @@ Kernel 生命周期：`register → activate → ready → suspend → dispose`�
 - **构建期 arch-guard 新检查**(惯例:packages/arch-guard-velaros/.../checks/architecture/ 下 defineCheck 挂 architectureChecks 数组):
   - `modManifestIntegrity`:bundled mod manifest 过 schema + 贡献引用存在性 + engines 字段存在;
   - `noEnumDispatchRegression`:**【v2 C29/C44 定义机械口径】** 计数 = 对 `WorkspaceSpaceKind.System|Project|Browser` 成员的直接文本引用数(AST 精确匹配,排除 .d.ts/注释/测试),基线锁定、棘轮只减不增;迁移期允许显式 `// space-dispatch-migrated` 标记豁免已收敛点,避免误伤日常开发变噪音;
-  - check:schemas 扩展:mod 工具 schema 进哈希基线。
-  - **【v5 补】** 拆仓后，Kernel module/capability envelope 进 `kernel-protocol` 快照；
+  - schema 快照基线扩展:mod 工具 schema 进 Platform `baselines/` 哈希基线(本仓 `check:schemas` 已退役,基线归 Platform 各域自持)。
+  - **【v5 补】** 拆仓后，Kernel module/capability envelope 进 `@velaros-ai/core/kernel/protocol` 快照；
     turnContextSources、custom entry/message 等进入其 owner module 的协议快照，不能混成一个基线。
 - **真机认证(成本现实化,C5/C30/C49)**:friction 电池 ~45min + BYOK token + LLM 非确定性,**不可能**做到「每 mod × 每内核版本全量跑」。认证模型改为:
   - bundled 官方 mod:随主 friction 门跑(既有流程);
@@ -699,7 +699,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 
 - **与既有排期的接缝**:M0/M2c 的「memoryScope 收编推迟到**记忆重构 landing 后**」这条排序裁决
   (见 3.3 / 四·M0 / 五·风险表)——**批三 landing 即为该前提达成**,此后 M2c 方可动 `memoryScope.ts`。
-- **不在本判决范围**:`@velaros-ai/knowledge` 的工作区知识向量层(kernel-contract §8 的 knowledge
+- **不在本判决范围**:`@velaros-ai/memory/knowledge` 的工作区知识向量层(kernel-contract §8 的 knowledge
   降级判决对它原样成立);记忆树内部模型(五根 / 加密 / Dream)由记忆产品仓自持。
 
 ### 9.8 被本节取代的表述
@@ -797,7 +797,7 @@ lockfile 格式 + 官方默认整合包(= 当前完整产品形态,最好的自�
 T1 的 DSL **不发明新视觉语汇**,它是既有零件盒的**数据化投影**。词表是**封闭集合、由官方演进**
 (沿用 §3.2「贡献点是封闭集合,mod 不能发明新贡献点」)。
 
-**物理落点**:零件盒住 `@velaros-ai/ui`(源码在 sibling 仓 `VelarOS-Platform/packages/ui/src/`),
+**物理落点**:零件盒住 `@velaros-ai/ui`(源码在 `../VelarOS-Platform/packages/ui/src/`),
 不在 Desktop renderer 内——写 mod-dev 文档时按包名引用,不按 Desktop 路径引用。
 
 | DSL 词条(建议名) | 真实组件 | 真实 props / 封闭枚举 |

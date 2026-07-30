@@ -2,10 +2,10 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
-> `packages/agent-runtime/**` 路径均指该仓内结构。
+> 包位置提醒：`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/agent`）；
+> 下文 `packages/agent/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- 代码目录：`packages/agent-runtime/src/reminders/**`
+- 代码目录：`packages/agent/src/reminders/**`
 - 上游：`SoloLoop`、`QueryLoop`、`AutoVerification`、`CodingSessionTracker`
 - 下游：agent history / model follow-up turn
 
@@ -23,10 +23,10 @@
 
 ## 入口文件
 
-- `packages/agent-runtime/src/reminders/scheduler.ts`
-- `packages/agent-runtime/src/reminders/producers.ts`
-- `packages/agent-runtime/src/reminders/renderers.ts`
-- `packages/agent-runtime/src/reminders/types.ts`
+- `packages/agent/src/reminders/scheduler.ts`（`RuntimeReminderScheduler`：producer 注册与消费）
+- `packages/agent/src/reminders/types.ts`（trigger、scope、`RuntimeReminderProducer` 契约）
+- `packages/agent/src/agent/runner/host-ports.ts` 的 `reminderProducers`：宿主注入 producer 的端口
+- `packages/agent/src/coding/AutoVerification.ts` 的 `tickLoopReminders`：loop 侧唯一消费入口
 
 ## 常见风险
 

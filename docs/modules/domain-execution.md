@@ -2,14 +2,14 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/agent-runtime` 已随拆仓迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`，下文
-> `packages/agent-runtime/**` 路径均指该仓内结构。
+> 包位置提醒：`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/agent`）；
+> 下文 `packages/agent/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- Execution service / runtime / event bus（执行三件套本体，已入包）：`packages/agent-runtime/src/kernel/execution/**`（`ExecutionService.ts`、`SoloExecutionService.ts`、`ManagedExecutionRunner.ts`、`ExecutionEventBus.ts`）
+- Execution service / runtime / event bus（执行三件套本体，已入包）：`packages/agent/src/kernel/execution/**`（`ExecutionService.ts`、`SoloExecutionService.ts`、`ManagedExecutionRunner.ts`、`ExecutionEventBus.ts`）
 - Main execution 宿主装配：`apps/desktop/src/main/execution/Runtime.ts`、`domain/KernelExecutionFacade.ts`、`sandbox/**`
 - Sub-agent dispatch host：`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
-- 通用 execution helpers：`packages/agent-runtime/src/execution/**`
-- 通用 team routing helpers：`packages/agent-runtime/src/team/**`
+- 通用 execution helpers：`packages/agent/src/execution/**`
+- 通用 team routing helpers：`packages/agent/src/team/**`
 
 ## 职责
 
@@ -28,18 +28,18 @@
 
 ## 入口文件
 
-- `packages/agent-runtime/src/kernel/execution/ExecutionService.ts`
-- `packages/agent-runtime/src/kernel/execution/ExecutionEventBus.ts`
+- `packages/agent/src/kernel/execution/ExecutionService.ts`
+- `packages/agent/src/kernel/execution/ExecutionEventBus.ts`
 - `apps/desktop/src/main/execution/Runtime.ts`
-- `packages/agent-runtime/src/kernel/execution/SoloExecutionService.ts`
-- `packages/agent-runtime/src/kernel/execution/ExecutionInteractionFacade.ts`
-- `packages/agent-runtime/src/kernel/execution/ToolExecutionApiFactory.ts`
+- `packages/agent/src/kernel/execution/SoloExecutionService.ts`
+- `packages/agent/src/kernel/execution/ExecutionInteractionFacade.ts`
+- `packages/agent/src/kernel/execution/ToolExecutionApiFactory.ts`
 - `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`
-- `packages/agent-runtime/src/execution/Records.ts`
-- `packages/agent-runtime/src/execution/Store.ts`
-- `packages/agent-runtime/src/execution/Interactions.ts`
-- `packages/agent-runtime/src/execution/SessionGuard.ts`
-- `packages/agent-runtime/src/execution/state-machine.ts`
+- `packages/agent/src/execution/Records.ts`
+- `packages/agent/src/execution/Store.ts`
+- `packages/agent/src/execution/Interactions.ts`
+- `packages/agent/src/execution/SessionGuard.ts`
+- `packages/agent/src/execution/state-machine.ts`
 
 ## 主流程
 

@@ -1,7 +1,8 @@
 # Desktop 侧 Agent mod 接线（两级注册机的宿主面）
 
 > 上游权威：[mod-architecture-blueprint.md](./mod-architecture-blueprint.md)（裁决 9 / §3.4 两级注册机 / §3.5 设置页即注册表 / §3.7 数据生命周期）；
-> 领域主干落地形态见 VelarOS-Agent 仓 `docs/agent-mod-trunk.md`。本文只记 **Desktop 这一侧怎么接**。
+> 领域主干落地形态见 Platform 仓 `../VelarOS-Platform/docs/agent/agent-mod-trunk.md`；
+> 外部 mod 开发者面见 `../VelarOS-Platform/docs/mod-dev/`。本文只记 **Desktop 这一侧怎么接**。
 
 > **2026-07-29 进程拓扑判决已于 P3b 落地**（判决与「为什么」见
 > [kernel-contract.md §15](./kernel-contract.md#15-进程拓扑判决2026-07-29)，mod 侧影响见

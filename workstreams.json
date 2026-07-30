@@ -16,41 +16,40 @@
   },
   "clusters": {
     "kernel": {
-      "description": "已拆至独立仓 VelarOS-Kernel：Core、Agent 与五个通用 Kernel host/protocol 包只存在于该仓，本仓默认经私有 registry 的版本化包消费；需要源码联调时显式运行 bun run link:local。Kernel 代码改动在其独立仓完成并通过自持门禁。",
-      "futureRepo": "VelarOS-Kernel（已建仓）",
+      "description": "本仓零源码：内核基础层与 Agent 主干（@velaros-ai/core、@velaros-ai/agent 及其 protocol / chat-stream 分区、kernel-serve、kernel-client）住 VelarOS-Platform 单仓（../VelarOS-Platform/packages/{core,agent,kernel-serve,kernel-client}）。旧的 VelarOS-Kernel / VelarOS-Core / VelarOS-Agent 仓已于 2026-07-29 并入 Platform 并 bundle 归档，路径已不在磁盘上。Desktop 只经发布包消费；改动在 Platform 完成并过其自持门禁。",
+      "futureRepo": "VelarOS-Platform（单版本火车）",
       "owner": "",
       "globs": []
     },
     "memory": {
-      "description": "已拆至独立仓 VelarOS-Memory：三包只存在于该仓，Desktop 经私有 registry 的版本化包消费并只保留宿主接线。",
-      "futureRepo": "VelarOS-Memory（已建仓）",
+      "description": "本仓零源码：记忆域合成单包 @velaros-ai/memory（含 ./knowledge、./adapter-kernel、./files、./vector、./backend 分区）住 ../VelarOS-Platform/packages/memory。旧 VelarOS-Memory 仓已于 2026-07-29 并入 Platform 并归档。Desktop 只保留宿主接线。",
+      "futureRepo": "VelarOS-Platform（单版本火车）",
       "owner": "",
       "globs": []
     },
     "browser": {
-      "description": "Browser 与 Workspace 已并入独立仓 VelarOS-Capabilities：Browser 四包及 Workspace 包仍保持独立发布边界，本仓只经私有 registry 消费版本化包；能力实现改动统一在 Capabilities 仓完成并通过自持门禁。网页 agent 扩展位于 VelarOS-Extension。",
-      "futureRepo": "VelarOS-Capabilities（已建仓）",
+      "description": "本仓零源码：@velaros-ai/browser（./core ./runtime ./tools ./composition 分区）与 @velaros-ai/workspace 住 ../VelarOS-Platform/packages/browser 与 packages/capabilities/workspace。旧 VelarOS-Capabilities 仓已于 2026-07-29 并入 Platform 并归档。网页 agent 扩展仍在独立仓 VelarOS-Extension。",
+      "futureRepo": "VelarOS-Platform（单版本火车）",
       "owner": "",
       "globs": []
     },
     "workbench": {
-      "description": "已拆至 sibling 独立仓 VelarOS-Workbench：Workbench IDE 产品源码只存在于该仓；Desktop 不再消费其包，只自持聊天页轻量项目侧栏。",
-      "futureRepo": "VelarOS-Workbench（已建仓）",
+      "description": "本仓零源码：Workbench IDE 产品住 sibling 独立仓 VelarOS-Workbench（终局归 velaros-apps）；Desktop 不消费其包，只自持聊天页轻量项目侧栏与内嵌编辑器。",
+      "futureRepo": "velaros-apps",
       "owner": "",
       "globs": []
     },
     "ui": {
-      "description": "已拆至独立仓 VelarOS-UI：两包只存在于该仓，本仓经私有 registry 的版本化包消费。组件图鉴留在 Desktop，但只读取 @velaros-ai/ui 发布包内的版本化构建元数据，不探测相邻源码仓。",
-      "futureRepo": "VelarOS-UI（已建仓）",
+      "description": "本仓零源码：@velaros-ai/ui 合成单包（primitives / product / conversation / styles / i18n 分区）住 ../VelarOS-Platform/packages/ui。旧 VelarOS-UI 仓已于 2026-07-29 并入 Platform 并归档。组件图鉴留在 Desktop，但只读取发布包内的版本化构建元数据，不探测相邻源码仓。",
+      "futureRepo": "VelarOS-Platform（单版本火车）",
       "owner": "",
       "globs": []
     },
     "desktop": {
-      "description": "终局根仓残余 = velaros-desktop 参考产品：Electron renderer 壳 + main 宿主（窗口 / 托盘 / safeStorage / updater / pet / onboarding）+ webview 内嵌浏览引擎 + IPC 传输层 + 打包资产 + 内嵌构建配置。批 0b 之后 src/ 平移为 apps/desktop/src/。",
-      "futureRepo": "velaros-desktop（根仓残余）",
+      "description": "终局根仓残余 = velaros-desktop 参考产品：Electron renderer 壳 + main 宿主（窗口 / 托盘 / safeStorage / updater / pet / onboarding）+ webview 内嵌浏览引擎 + IPC 传输层 + 打包资产 + 内嵌构建配置。批 0b 之后源码全在 apps/desktop/src/（根 src/ 已不存在）。",
+      "futureRepo": "velaros-apps",
       "owner": "",
       "globs": [
-        "src/**",
         "apps/desktop/**",
         "packages/ipc/**",
         "dev/**",

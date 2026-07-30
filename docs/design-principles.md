@@ -24,7 +24,9 @@
 
 ## 6. 记忆能力只从同一根基生长
 
-项目记忆、任务记忆、用户画像、兴趣、偏好、方法、主动建议和跨产品 AI 身份，都必须建立在 [Memory 产品接入](./memory-product.md) 指向的独立仓统一模型之上，并通过确定性投影产出版本化的 TreeSnapshot / TreeDiff。
+项目记忆、任务记忆、用户画像、兴趣、偏好、方法、主动建议和跨产品 AI 身份，都必须建立在 [Memory 产品接入](./memory-product.md) 指向的统一记忆模型（`@velaros-ai/memory`，住 Platform 单仓）之上，经三端口消费，不绕过端口直连后端。
+
+> **2026-07-29 后端形态注记**：记忆后端已 mod 化三档——`memory-files`（默认权威层）/ `memory-vector`（可选派生索引）/ `memory-tree`（未来档）。「确定性投影产出版本化 TreeSnapshot / TreeDiff」是 **memory-tree 这一档**的能力，不是所有后端的当下现状；本原则要约束的是「只从同一根基生长」，不是「必须有树」。见 [kernel-contract.md §15.7](./kernel-contract.md#157-记忆后端-mod-化2026-07-29)。
 
 不得新增与其平行的画像库、项目大摘要、独立长期记忆缓存、前端临时关系真相或 surface 私有召回模型。新语义应扩展统一模型；旧能力迁移完成后删除兼容路径并增加防回潮测试。
 

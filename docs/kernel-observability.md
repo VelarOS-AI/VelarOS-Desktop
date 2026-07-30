@@ -6,6 +6,11 @@
 > 与分阶段规划。**阶段 B（生产接线 + wire 契约 + 落仓）已完成**；未做的收敛/退役统一标注「阶段 C」。
 >
 > 边界分歧以 [kernel-contract.md](./kernel-contract.md) 为准；本文未覆盖的新判决须先并入宪章再落地。
+>
+> 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构。
+> observability 契约的真身是 **`@velaros-ai/agent/protocol/observability`**
+> （`packages/agent/src/protocol/observability.ts`），**不在 `@velaros-ai/core` 的 kernel protocol 面**。
 
 ---
 
@@ -14,7 +19,7 @@
 agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记录环形缓冲 / 主进程内存 / 独立 JSONL 文件树）
 收敛为 **一个 `ExecutionSpan` 模型 + 一条执行账本（旁账本，与会话账本并列成脊柱）**。span 覆盖
 `run/turn/model/tool/memory/policy` 六类、带 `token/cost/latency` 指标；三消费面（get_debug / agent-lab /
-未来 UI 执行时间线）终局改读同一账本。**span 数据契约作为独立 schema 追加进 `@velaros-ai/kernel-protocol`，
+未来 UI 执行时间线）终局改读同一账本。**span 数据契约作为独立 schema 追加进 `@velaros-ai/agent/protocol`，
 与 `SessionEntrySchema` 并列，绝不改会话 entry 类型学。**
 
 ---
@@ -47,7 +52,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 
 ## 2. span 模型
 
-### 2.1 形状（契约单源 = `@velaros-ai/kernel-protocol`）
+### 2.1 形状（契约单源 = `@velaros-ai/agent/protocol`）
 
 判别联合 `ExecutionSpan`（判别字段 `category`，贴 `SessionEntrySchema` 的 `type` 惯例），六变体：
 
@@ -60,11 +65,13 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
   （宪章 §11 四指标，缺席一律 `null`，宪章 §12.6）。
 - **只落已完成 span**：进行中 span 驻 recorder 内存，收敛才组装 + `ExecutionSpanSchema.parse` + 落盘。读侧无半态。
 
-契约定义在 `@velaros-ai/kernel-protocol` 的 `src/observability.ts`（已随拆仓迁出至 kernel 仓
-`../VelarOS-Kernel/packages/kernel-protocol/src/observability.ts`；`z.strictObject` + `z.discriminatedUnion('category')`，
-与 `session.ts` 的 `SessionEntrySchema` **并列独立、纯追加**）；实现域 `packages/agent-runtime/src/kernel/observability/`
-（`@velaros-ai/agent-runtime` 同已迁出至 kernel 仓）的装配件直引其门面，不本地再定义（单源契约）。协议快照锁
-原 `check:schemas` 防线④已随拆仓退役（2026-07-24 B2），改由 kernel 仓自持基线。
+契约定义在 `@velaros-ai/agent/protocol` 的 `observability.ts`（真身
+`../VelarOS-Platform/packages/agent/src/protocol/observability.ts`；`z.strictObject` + `z.discriminatedUnion('category')`，
+与同目录 `session.ts` 的 `SessionEntrySchema` **并列独立、纯追加**）；实现域 `packages/agent/src/kernel/observability/`
+的装配件直引其门面，不本地再定义（单源契约）。协议快照锁原 `check:schemas` 防线④在**本仓已退役**
+（2026-07-24 B2），改由 Platform 仓自持基线（`baselines/kernel/kernel-wire-schema-snapshot.json`）。
+**注意**：Platform 的 `check:schemas` 只覆盖 `@velaros-ai/core` 的 kernel wire 面；observability 契约随并仓
+迁入 `@velaros-ai/agent/protocol` 后**当前不在该快照覆盖内**（是否补一条 agent 面快照锁待裁）。
 
 ### 2.2 execution span 树 vs 会话 entry 树
 
@@ -94,7 +101,7 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 
 ### 2.4 Ring 归属
 
-- **Ring0（执行微核）**：仅 **span 数据契约**（`ExecutionSpan` schema，在 kernel-protocol）+ **产 span 的接缝**
+- **Ring0（执行微核）**：仅 **span 数据契约**（`ExecutionSpan` schema，在 `@velaros-ai/agent/protocol`）+ **产 span 的接缝**
   （执行三件套 / loop 的 open/end span 调用点）。接缝在核否则观测面可被旁路致盲区；但 schema 是数据形状不是实现。
 - **Ring1（官方治理/装配）**：`ExecutionSpanRecorder`、`ExecutionSpanLedger`（落盘实现）、span scope 端口默认实现
   `LedgerExecutionSpanScopeFactory`、span 树投影、保留/轮转策略、get_debug 装配。web 桥零观测消费（pi 判据出核），
@@ -119,16 +126,18 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 ## 4. 阶段规划与完成面
 
 ### 阶段 A（已完成）—— 薄垂直切片存在证明
-`packages/agent-runtime/src/kernel/observability/`（kernel 仓）立住 span 模型 + recorder + 旁账本写入器 + 树投影，证明
+`packages/agent/src/kernel/observability/` 立住 span 模型 + recorder + 旁账本写入器 + 树投影，证明
 「工具调用 span 从执行侧发出 → 旁账本落盘 → 读回装配 span 树」链路可行（往返字节保真 / 崩溃尾行容忍 /
 孤儿容忍 / 双收敛守卫）。
 
 ### 阶段 B（已完成）—— 生产接线 + wire 契约 + 落仓
 
-1. **wire 契约**：`kernel-protocol/src/observability.ts` 新增 `ExecutionSpanSchema` 及六变体（与 `SessionEntrySchema`
-   并列独立、纯追加，不动 `session.ts`）；注册进 `schema-snapshot.ts`；重生 dist 快照 + 定向更新
-   `baselines/kernel-protocol-schema-snapshot.json`（纯增 8 条，protocolVersion 不变，其他条目不动）。
-   agent-runtime observability 装配件改为直引 kernel-protocol 门面（单源契约，删除本地 `execution-span.ts` 定义）。
+1. **wire 契约**：协议 observability 门面（当时名 `kernel-protocol/src/observability.ts`，并仓后真身
+   `packages/agent/src/protocol/observability.ts`）新增 `ExecutionSpanSchema` 及六变体（与 `SessionEntrySchema`
+   并列独立、纯追加，不动 `session.ts`）；当时注册进 `schema-snapshot.ts`，重生 dist 快照 + 定向更新彼时的
+   `baselines/kernel-protocol-schema-snapshot.json`（纯增 8 条，protocolVersion 不变，其他条目不动）——
+   该基线文件路径**已随并仓作废**，现基线在 `../VelarOS-Platform/baselines/kernel/kernel-wire-schema-snapshot.json`。
+   Agent 主干 observability 装配件改为直引协议门面（单源契约，删除本地 `execution-span.ts` 定义）。
 
 2. **生产接线（D6 端口纪律）**：新增生产侧 scope 端口 `execution-span-scope.ts`（`ExecutionSpanScopeFactory` →
    `RunSpanScope` → `TurnSpanScope`(含 `ToolSpanOpener`) → `ModelSpanHandle`/`ToolSpanHandle`）+ 账本落盘默认实现
@@ -203,8 +212,8 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
    子 Agent 自己的 turn 下；父侧 dispatch 工具的 tool span 仍留在父 run 树（片 1 已产），父/子靠 sessionId 关联。
 3. **run span 可辨识标注（schema 纯追加可选）**：`RunSpanSchema` 追加 `agentName`（子 Agent 身份/角色，主 Agent
    根 run 用 null）+ `dispatchSource`（派发来源父角色，主 Agent 用 null）两个 `nullable` 字段。**纯追加、
-   protocolVersion 不变（v1）**；`check:schemas` 快照 + `baselines/kernel-protocol-schema-snapshot.json` 定向
-   重生（仅 `RunSpan` + `ExecutionSpan` 两条 entry 变，纯增，browser 面零动）。get_debug 投影的 `ExecutionSpanDebugRun`
+   protocolVersion 不变（v1）**；当时的 `check:schemas` 快照 + `baselines/kernel-protocol-schema-snapshot.json`
+   定向重生（仅 `RunSpan` + `ExecutionSpan` 两条 entry 变，纯增，browser 面零动）——该门与基线路径今已作废，见 §2.1。get_debug 投影的 `ExecutionSpanDebugRun`
    随之带 agentName/dispatchSource，逐轮投影补 `runId` 令摊平 turns 归属回 run（父/子可辨识）。
 4. **验证仪器**：`scratchpad/verify-span-subagent.mjs`（28/28）——父会话一次 dispatch 两子 Agent → 同文件三棵
    run 树（父1子2）落盘读回，断言三 run 独立顶层/共享 sessionId/agentName·dispatchSource 可辨识、子树 model/tool
@@ -222,7 +231,7 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
    时 no-op。**铁律落实**：审计侧信道**绝不进会话账本**，且 span 账本里无提示词全文（探针断言）。get_debug
    **full 档**按 fingerprint 关联带出 `turns[].promptAudit`（Service 读 sidecar → `projectExecutionSpanDebug`
    的 `promptAudit` 入参；sidecar 缺失/损坏 best-effort 缺席，fallback 语义）。记录是**本地运行时形状、不进
-   wire**（不注册 kernel-protocol 快照）。**脱敏裁决点（先保守）**：提示词全文可能含密钥态内容——当前
+   wire**（不注册协议快照）。**脱敏裁决点（先保守）**：提示词全文可能含密钥态内容——当前
    **全文原样落盘**，因访问面只有**本机 debug**（get_debug/agent-lab 均本地文件不出机）；若将来审计文件要
    出机，按 memory `Sanitizer` 同源思路加密钥态裁剪层——列为片 4+ 裁决点。
 2. **D4 outcome 回学镜像**：注意力 outcome 回学的**运行时 LRU 机制零动**（内存 `OutcomeRecorder` 仍是
@@ -233,8 +242,8 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
    `operation:'recall'`、`ref=blockId`、`found`、新字段 `retainedUtility`）落**同一会话执行账本**。get_debug
    投影新增 top-level `attentionOutcomes`（会话级 memory span，与 turn 子 memory span 区分）。
 3. **schema 追加面**：`MemorySpanSchema` 追加 `retainedUtility`（`z.number().nullable()`，纯追加可选，仅
-   outcome 镜像有值）。**protocolVersion 不变（v1）**；快照 + baseline 定向重生（仅 `MemorySpan` + `ExecutionSpan`
-   两条 entry 变，纯增，browser 面零动）。prompt 审计记录**不进 wire**（本地侧信道形状）。
+   outcome 镜像有值）。**protocolVersion 不变（v1）**；当时的快照 + baseline 定向重生（仅 `MemorySpan` +
+   `ExecutionSpan` 两条 entry 变，纯增，browser 面零动）。prompt 审计记录**不进 wire**（本地侧信道形状）。
 4. **验证仪器**：`scratchpad/verify-span-audit-mirror.mjs`（29/29）——D3 prompt 侧信道落盘读回字节保真 +
    fingerprint 关联 model span + full 投影按指纹挂 promptAudit + compact/fallback/no-op；D4 镜像 span 落盘
    （parentSpanId=null / ref / found / retainedUtility）+ `attentionOutcomes` 投影 + registry 端到端
@@ -251,7 +260,7 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
 - **D3 脱敏层**（裁决点）：审计文件若要出机，按 memory `Sanitizer` 同源加密钥态裁剪。
 - **C5 replay 离线 CLI 改读账本投影**；**C7 StreamSnapshots 持久重放侧靠账本补位**。
 - **保留/轮转策略**：对齐 C5 的 2MB/24 文件先例给执行账本 + prompt 审计侧信道接裁剪轮转。
-- **UI 执行时间线**（Ring3）：conversation-ui/@velaros-ai/ui 组装件读 span 树渲染时间线，走壳层沙箱边界。
+- **UI 执行时间线**（Ring3）：`@velaros-ai/ui/conversation` 组装件读 span 树渲染时间线，走壳层沙箱边界。
 
 ---
 
@@ -271,7 +280,9 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
 - **阶段 C 片 3 D3+D4**（`scratchpad/verify-span-audit-mirror.mjs`，29/29）：D3 prompt 侧信道落盘读回字节
   保真 + fingerprint 关联 + full 投影挂 promptAudit + compact/fallback/no-op + 铁律（全文不进 span 账本）；
   D4 镜像 memory span（parentSpanId=null/ref/found/retainedUtility）+ attentionOutcomes 投影 + registry 端到端。
-- **协议快照锁**：`check:schemas` 防线④ 对 `baselines/kernel-protocol-schema-snapshot.json` 保形。
+- **协议快照锁**：本仓 `check:schemas` 防线④已退役；快照锁归 Platform 仓自持
+  （`bun run --cwd ../VelarOS-Platform check:schemas` 比对 `baselines/kernel/kernel-wire-schema-snapshot.json`）。
+  该快照当前只覆盖 `@velaros-ai/core` 的 kernel wire 面，**span 契约不在其覆盖内**（见 §2.1 注意）。
 - span 账本消费面的行为门（friction / agent-lab）在 get_debug `turns` 整段迁 span（片 4+，退役面耦合 WS2）
   完成后接入；片 1 的 additive `executionSpans` 段（片 3 起 full 档带 promptAudit）已随 get_debug 归档自动被
   agent-lab 捕获，可先做双源核对。

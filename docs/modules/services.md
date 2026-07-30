@@ -6,13 +6,13 @@
 
 - Chat：`apps/desktop/src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
 - Config：`apps/desktop/src/main/config/Service.ts`
-- Knowledge：`../VelarOS-Memory/packages/knowledge/src/**`（产品域）、`apps/desktop/src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
-- Memory：`../VelarOS-Memory/packages/memory/src/**`（产品域）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
-- Model：`apps/desktop/src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model-runtime` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/model-runtime`）
+- Knowledge：`../VelarOS-Platform/packages/memory/src/knowledge/**`（产品域）、`apps/desktop/src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
+- Memory：`../VelarOS-Platform/packages/memory/src/**`（产品域）、`apps/desktop/src/main/memory/Runtime.ts`（宿主接入）
+- Model：`apps/desktop/src/main/model/Service.ts`、`packages/model/src/ModelRequestService.ts`、`packages/model/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
 - System：`apps/desktop/src/main/system/service/**`
 - Tools：`apps/desktop/src/main/tools/Service.ts`
 - 聊天页项目面：`apps/desktop/src/main/workspace/project/Service.ts`
-- Solo/sub-agent execution：`packages/agent-runtime/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros-ai/agent-runtime` 已迁出至 kernel 仓 `../VelarOS-Kernel/packages/agent-runtime`）、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
+- Solo/sub-agent execution：`packages/agent/src/kernel/execution/{SoloExecutionService,ExecutionService}.ts`（`@velaros-ai/agent` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/agent`）、`apps/desktop/src/main/agent/SubAgentDispatcher.ts`
 
 ## 职责
 
@@ -20,7 +20,7 @@
 - 做请求级编排、配置读取、事件桥接。
 - 暴露可单测方法。
 - 聚合多个 domain/runtime 能力，但不拥有底层状态。
-- 需要发起辅助模型请求时，只能调用 `packages/model-runtime/src/ModelRequestService.ts` 暴露的具体接口方法，业务 service 不直接调用 AI SDK，也不调用底层 transport。
+- 需要发起辅助模型请求时，只能调用 `packages/model/src/ModelRequestService.ts` 暴露的具体接口方法，业务 service 不直接调用 AI SDK，也不调用底层 transport。
 
 ## 不负责
 

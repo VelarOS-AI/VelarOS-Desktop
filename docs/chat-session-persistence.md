@@ -2,6 +2,10 @@
 
 > 本文描述 **renderer 可见的** 聊天状态如何落盘与恢复；工具结果压缩策略仍见 [tool-result-compaction.md](./tool-result-compaction.md)。  
 > 前端日常命令与目录规范见 [frontend-development.md](./frontend-development.md)。
+>
+> 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
+> （`../VelarOS-Platform/packages/{core,agent}`）；下文 `packages/**` 路径指该仓内结构，
+> `apps/desktop/**` 指本仓。
 
 ## 存储分层
 
@@ -21,13 +25,18 @@
 
 从磁盘恢复的会话若带 `serializedStoredInWorkspace` / `resultStoredInWorkspace` 等标记，仍按原规则从 `.velaros-chat-payloads.json` 回填（见下文「Workspace payload」）。
 
-## Workspace payload（`.velaros-chat-payloads.json`）
+## Workspace payload（卸载大字段）
+
+> **落点已变（与下文旧描述不符处以此为准）**：大字段不再写工作区里的 `.velaros-chat-payloads.json`
+> 单文件，而是落**会话存档区** `storage/chat/sessions/<memberId>/archive/payloads/`
+> （`messages/user|assistant/<sha256>.json` + `tools/<sha256>.json`，按 blob 增量写、空快照删目录，
+> 见 `PayloadStore.ts` 头部布局注释）。下文凡出现 `.velaros-chat-payloads.json` 均按此读。
 
 格式版本、字段与「哪些消息会把 `serialized` / 工具结果卸到文件」仍由以下模块定义：
 
 - `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
-- `packages/core/src/constants/workspaceVisibility.ts`（`@velaros-ai/core` 已随拆仓迁出至 kernel 仓
-  `../VelarOS-Kernel/packages/core`）
+- ~~`packages/core/src/constants/workspaceVisibility.ts`~~ —— **该模块已不存在**（全仓零消费者，仅
+  `packages/arch-guard-velaros` 的直连白名单里还留着一条死条目）。
 - `apps/desktop/src/main/storage/chat/PayloadStore.ts`
 
 当前 JSON 形状以文件内实现为准。
@@ -52,12 +61,20 @@
 
 ## 对模型与工作区的隔离
 
-`.velaros-chat-payloads.json` 仍通过 visibility 规则对工作区工具「隐形」，避免被当作普通工作区文件暴露给模型（见 `workspaceVisibility.ts` 与相关 main store）。
+> **本节已被实况取代（2026-07-30 核实）**：`.velaros-chat-payloads.json` 与
+> `packages/core/src/constants/workspaceVisibility.ts` **均已不存在**。payload 落点早已迁出工作区，
+> 住会话存档区 `storage/chat/sessions/<memberId>/archive/payloads/**`——**隔离靠物理落点，
+> 不靠 visibility 规则**，工作区工具根本扫不到它。原先那套「文件在工作区里但对工具隐形」的
+> 机制是当年落点选错的补丁，随落点迁移一并消失。
+
+**现行隔离形态**：大字段 payload 与会话状态一起住主进程管理的存档区，不进任何工作区根；
+工作区工具只看得见用户真实项目文件。
 
 ## 设计原则（三句话）
 
 1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准。**
-2. **大字段走 workspace payload 文件**，减轻内存与序列化体积。
+2. **大字段走存档区 payload blob**（`archive/payloads/{messages/user,messages/assistant,tools,artifacts/widgets}`，
+   由 `apps/desktop/src/main/storage/chat/PayloadStore.ts` 独占管理），减轻内存与序列化体积。
 3. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
 
 ## WS2 阶段 B：会话账本影子镜像（双轨、非权威）
@@ -137,8 +154,7 @@
 
 ## 会话账本引擎硬化（P1/P3 修复批）
 
-`SessionStore`/`SessionLedger`（`@velaros-ai/agent-runtime` 的 `src/kernel/session-store/`，已随拆仓迁出至 kernel 仓
-`../VelarOS-Kernel/packages/agent-runtime/src/kernel/session-store/`）随 P0 批一并硬化：
+`SessionStore`/`SessionLedger`（`@velaros-ai/agent` 的 `packages/agent/src/kernel/session-store/`）随 P0 批一并硬化：
 
 - **尾行修复改 `ftruncate`（P1-3）**：开档检出半截尾行时，改 `truncateLedgerToEntryCount`（`completeLineByteLength` 字节级
   定位最后完整行 + `ftruncate` + `fsync`）——**只缩短文件、不触已提交字节**。旧「读全量 → `writeFile` 整文件重写」崩在

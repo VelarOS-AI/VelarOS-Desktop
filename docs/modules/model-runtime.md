@@ -2,13 +2,13 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/model-runtime` 位于独立仓 `../VelarOS-Model/packages/model-runtime`，下文
-> `packages/model-runtime/**` 路径均指该仓内结构。
+> 包位置提醒：`@velaros-ai/model` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/model`）；
+> 下文 `packages/model/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- 可独立包：`packages/model-runtime/src/**`
+- Platform 包：`packages/model/src/**`
 - Main façade：`apps/desktop/src/main/model/Service.ts`、`apps/desktop/src/main/model/Ipc.ts`
-- Backend auxiliary request boundary：`packages/model-runtime/src/ModelRequestService.ts`
-- AI SDK transport：`packages/model-runtime/src/AiSdkModelRequestTransport.ts`
+- Backend auxiliary request boundary：`packages/model/src/ModelRequestService.ts`
+- AI SDK transport：`packages/model/src/AiSdkModelRequestTransport.ts`
 - Main bridge：`apps/desktop/src/main/agent/ModelRuntime.ts`
 - 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
 - 下游：AI SDK provider、注入式 provider script、第三方模型 API
@@ -33,20 +33,20 @@
 
 ## 入口文件
 
-- `packages/model-runtime/src/AgentModelRuntime.ts`
-- `packages/model-runtime/src/AgentModelResolver.ts`
-- `packages/model-runtime/src/ModelAdapterRegistry.ts`
-- `packages/model-runtime/src/ProviderScriptRegistry.ts`
-- `packages/model-runtime/src/ModelRequestService.ts`：后端辅助模型请求的服务层入口。外部只能调用具体方法，例如 `translateThinkingText`、`generateGitCommitMessage`、`createChatQaMemoryDraft`、`curateMemoryDrafts`、`planSubAgentGuidanceRelay`、`requestToolAllocatorAdvice`、`summarizeContextSemantics`、`openAgentStreamTurn`、`openAgentQueryTurn`。
-- `packages/model-runtime/src/AiSdkModelRequestTransport.ts`：唯一直接适配 AI SDK `generateText` / `streamText` / structured output 的传输层。
-- `packages/model-runtime/src/*ModelAdapter.ts`
+- `packages/model/src/AgentModelRuntime.ts`
+- `packages/model/src/AgentModelResolver.ts`
+- `packages/model/src/ModelAdapterRegistry.ts`
+- `packages/model/src/ProviderScriptRegistry.ts`
+- `packages/model/src/ModelRequestService.ts`：后端辅助模型请求的服务层入口。外部只能调用具体方法，例如 `translateThinkingText`、`generateGitCommitMessage`、`createChatQaMemoryDraft`、`curateMemoryDrafts`、`planSubAgentGuidanceRelay`、`requestToolAllocatorAdvice`、`summarizeContextSemantics`、`openAgentStreamTurn`、`openAgentQueryTurn`。
+- `packages/model/src/AiSdkModelRequestTransport.ts`：唯一直接适配 AI SDK `generateText` / `streamText` / structured output 的传输层。
+- `packages/model/src/*ModelAdapter.ts`
 - `apps/desktop/src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
 
 ## 主流程
 
 ```text
 AgentRunner / TeamModelRouter / MemoryService
-  -> AgentModelResolver / modelAdapterRegistry        packages/model-runtime
+  -> AgentModelResolver / modelAdapterRegistry        packages/model
   -> provider adapter
   -> AI SDK model factory / embedding request
   -> ModelRequestService named methods / embeddings
@@ -57,8 +57,8 @@ AgentRunner / TeamModelRouter / MemoryService
 ```text
 业务服务
   -> AgentModelResolver 解析模型
-  -> packages/model-runtime/src/ModelRequestService.ts 具体接口方法
-  -> packages/model-runtime/src/AiSdkModelRequestTransport.ts
+  -> packages/model/src/ModelRequestService.ts 具体接口方法
+  -> packages/model/src/AiSdkModelRequestTransport.ts
   -> AI SDK generateText / streamText
   -> 原始 stream、结构化对象或完整文本返回业务服务
 ```

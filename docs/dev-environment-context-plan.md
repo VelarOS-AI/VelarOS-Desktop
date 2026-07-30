@@ -4,8 +4,8 @@
 
 让 VelarOS Desktop 从“依赖用户先给出工作区路径再工作”，升级到“可以基于本机开发现场主动判断当前最相关项目、运行态和风险”。
 
-> 包位置提醒：本文引用的 Core 与 Agent 位于 `../VelarOS-Kernel`，System Tools 位于
-> `../VelarOS-Capabilities`；本仓 `packages/` 下已不含其源码。
+> 包位置提醒：本文引用的 Core 与 Agent 位于 `../VelarOS-Platform`，System Tools 位于
+> `../VelarOS-Platform`；本仓 `packages/` 下已不含其源码。
 
 这次规划优先服务两个产品能力：
 
@@ -431,7 +431,7 @@ macOS 第一版建议命令：
 
 - `summarize_current_dev_environment`
 - `diagnose_dev_runtime`
-- 在 `packages/agent-runtime/src/agent/run-context/RunContext.ts` 注入“当前开发现场摘要”
+- 在 `packages/agent/src/agent/run-context/RunContext.ts` 注入“当前开发现场摘要”
 
 ## 配置与设置页建议
 
