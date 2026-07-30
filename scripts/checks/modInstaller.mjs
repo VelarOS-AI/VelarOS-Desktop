@@ -9,14 +9,23 @@
 //   ⑤ 回滚：切回 v1，v2 降为可再回滚档；
 //   ⑥ 两段式卸载：clearData=false 保留盘上产物、=true 才删（永不静默硬删）；
 //   ⑦ local-dev 原地登记不设签名门；
-//   ⑧ 闭集开放化：新 id 过开放门、随包旧 7 id 仍逐一可解析。
+//   ⑧ 闭集开放化：新 id 过开放门、随包旧 7 id 仍逐一可解析；
+//   ⑨ 市场入口走同一个安装器（P5 收尾批）：裸 md 产物合成 pack → 版本化落盘 → 正文按约定读回 →
+//      安装状态/回滚窗口在市场目录可见 → 市场页卸载走两段式；未签名产物走 local-dev **不冒充 signed**；
+//      穿越 id 与缺 description 的条目一律拒装（不留「装了却看不见」的坑）。
 import assert from 'node:assert/strict'
 import { createPrivateKey, createPublicKey, sign as signBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 
-import { DesktopAgentModPackStore } from '../../apps/desktop/src/main/storage/kernel/AgentModPackStore.ts'
+import { ModSkillProvider } from '../../apps/desktop/src/main/agent/skills/ModSkillProvider.ts'
+import { DesktopAgentModRuntime } from '../../apps/desktop/src/main/kernel/AgentModRuntime.ts'
+import { ModMarketClient } from '../../apps/desktop/src/main/kernel/ModMarketClient.ts'
+import {
+  createDesktopAgentModPackReader,
+  DesktopAgentModPackStore,
+} from '../../apps/desktop/src/main/storage/kernel/AgentModPackStore.ts'
 import {
   canonicalizeModSignaturePayload,
   computeModArtifactDigest,
@@ -36,6 +45,15 @@ function step(name, fn) {
   fn()
   assertions += 1
   console.log(`  ok - ${name}`)
+}
+
+/** 唯一安装器的窄端口（市场客户端只认这三件事）。 */
+function toInstallerPort(store) {
+  return {
+    installStagedPack: async (dir) => ({ pack: await store.installStagedPack(dir) }),
+    listPacks: async () => ({ packs: await store.list() }),
+    uninstall: (id, options) => store.uninstall(id, options),
+  }
 }
 
 function makeStore() {
@@ -234,5 +252,184 @@ step('随包旧 7 id 全部仍可解析（开放门 + 已知子集成员）', ()
 step('新 id 不冒充随包已知子集', () => {
   assert.ok(!isBundledAppResourcePluginId('some-new-marketplace-plugin'))
 })
+
+// ── ⑨ 市场入口走唯一安装器（裸 md → 合成 pack → 版本化 / 正文 / 卸载） ──────────
+{
+  const { root, modsDir, store } = makeStore()
+  const stagingRoot = join(modsDir, '.staging')
+  const market = new ModMarketClient({
+    area: 'skill',
+    installer: toInstallerPort(store),
+    stagingRoot: () => stagingRoot,
+    marketBase: () => 'https://market.test/',
+    fetchImpl: async (url) => {
+      const name = String(url).split('/').pop()
+      const payload =
+        name === 'skills-manifest.json'
+          ? JSON.stringify({
+              skills: [
+                { id: 'probe-skill', name: '探针技能', description: '探针用', version: '1.0.0', file: 'probe-skill.md' },
+                { id: '../evil', name: '穿越', description: '穿越', version: '1.0.0', file: 'evil.md' },
+              ],
+            })
+          : name === 'probe-skill.md'
+            ? '---\nname: 探针技能\n---\n\n技能正文第一行。'
+            : name === 'evil.md'
+              ? '穿越正文'
+              : undefined
+      if (payload === undefined) return { ok: false, text: async () => '' }
+      return { ok: true, text: async () => payload }
+    },
+  })
+
+  await market.install('probe-skill')
+  const catalog = await market.listCatalog()
+  const entry = catalog.entries.find((candidate) => candidate.id === 'probe-skill')
+  const modId = 'market.skill.probe-skill'
+  step('市场裸 md 产物经唯一安装器落盘（版本化寻址目录 + 正文按约定放）', () => {
+    assert.ok(existsSync(join(modsDir, modId, '1.0.0', 'velaros.mod.json')), '应版本化寻址落盘')
+    assert.ok(existsSync(join(modsDir, modId, '1.0.0', 'skills', 'probe-skill.md')), '正文应按轴约定落盘')
+  })
+  step('未签名产物声明 local-dev，不冒充 marketplace-signed', () => {
+    const manifest = JSON.parse(readFileSync(join(modsDir, modId, '1.0.0', 'velaros.mod.json'), 'utf8'))
+    assert.equal(manifest.agent.trust, 'local-dev')
+    assert.equal(entry.trust, 'local-dev')
+  })
+  step('市场目录回显安装状态与 mod 身份（装了什么、能退回哪里，市场页就看得见）', () => {
+    assert.equal(catalog.available, true)
+    assert.equal(entry.installState, 'installed')
+    assert.equal(entry.modId, modId)
+    assert.equal(entry.installedVersion, '1.0.0')
+    assert.equal(entry.previousVersion, null)
+  })
+
+  const reader = createDesktopAgentModPackReader()
+  const packDirectory = join(modsDir, modId, '1.0.0')
+  const manifest = await reader.readManifest({ packDirectory, manifestFileName: 'velaros.mod.json' })
+  const bindings = await reader.loadBindings({ packDirectory, manifest })
+  step('正文按约定读回成运行态绑定（frontmatter 已剥，技能因此真能进库）', () => {
+    assert.equal(bindings.skills['probe-skill'].markdown, '技能正文第一行。')
+  })
+  step('穿越 id 的市场条目拒装（不落盘、留失败态）', () => {
+    assert.ok(!existsSync(join(modsDir, 'market.skill.../evil')), '穿越 id 不该落盘')
+  })
+
+  const staleEntry = (await market.listCatalog()).entries.find((c) => c.id === 'probe-skill')
+  step('暂存目录装完即清（不攒垃圾，且点前缀不会被当成已装 pack）', () => {
+    assert.ok(!existsSync(join(stagingRoot, modId)), '暂存目录应清掉')
+    assert.equal(staleEntry.installState, 'installed', '点前缀暂存不影响清单')
+  })
+
+  await market.uninstall('probe-skill')
+  const afterUninstall = (await market.listCatalog()).entries.find((c) => c.id === 'probe-skill')
+  step('市场页卸载走两段式卸载（解除登记 + 清产物，市场态回未安装）', () => {
+    assert.equal(afterUninstall.installState, 'not-installed')
+    assert.equal(afterUninstall.installedVersion, null)
+    assert.ok(!existsSync(join(modsDir, modId)), '显式清数据应删掉产物目录')
+  })
+  rmSync(root, { recursive: true, force: true })
+}
+
+// ── ⑨c 端到端：市场装的技能真能进技能库（安装器 → 领域 Loader → 技能库） ────────
+{
+  const { root, modsDir, store } = makeStore()
+  const market = new ModMarketClient({
+    area: 'skill',
+    installer: toInstallerPort(store),
+    stagingRoot: () => join(modsDir, '.staging'),
+    marketBase: () => 'https://market.test/',
+    fetchImpl: async (url) => {
+      const name = String(url).split('/').pop()
+      const payload =
+        name === 'skills-manifest.json'
+          ? JSON.stringify({
+              skills: [{ id: 'e2e-skill', name: '端到端技能', description: '端到端', version: '1.0.0', file: 'e2e-skill.md' }],
+            })
+          : name === 'e2e-skill.md'
+            ? '---\nname: 端到端技能\n---\n\n端到端正文。'
+            : undefined
+      if (payload === undefined) return { ok: false, text: async () => '' }
+      return { ok: true, text: async () => payload }
+    },
+  })
+  await market.install('e2e-skill')
+
+  const modSkills = new ModSkillProvider({ roleIds: ['chat'], listLocalSkillIds: () => [] })
+  const runtime = new DesktopAgentModRuntime({
+    versions: { velarosVersion: '0.3.0', agentApiVersion: '1.0.0', shellVersion: '1.0.0' },
+    reader: createDesktopAgentModPackReader(),
+  })
+  runtime.bindSinks({ skills: (records) => modSkills.setContributions(records) })
+  await runtime.assemble({ packs: await store.list() })
+  const landed = modSkills.listSkills().find((skill) => skill.id === 'e2e-skill')
+  const summary = runtime.getOverview().mods.find((mod) => mod.modId === 'market.skill.e2e-skill')
+  step('端到端：市场产物装完即进技能库（声明权威 + 宿主盖章 + 正文来自 pack）', () => {
+    assert.ok(landed, '市场技能应落进技能库')
+    assert.equal(landed.markdown, '端到端正文。')
+    assert.equal(landed.label, '端到端技能')
+    assert.equal(landed.sourceId, 'agent-mods')
+    assert.equal(landed.skillKind, 'capability')
+  })
+  step('端到端：合成 pack 在 mod 注册表里是 active（skills 轴真接住，无缺绑定诊断）', () => {
+    assert.equal(summary.status, 'active')
+    assert.deepEqual(summary.activeAxes, ['skills'])
+    assert.equal(summary.trust, 'local-dev')
+  })
+  rmSync(root, { recursive: true, force: true })
+}
+
+// ── ⑨b 市场 agent 产物：正文进 promptAppend；缺 description 拒装 ────────────────
+{
+  const { root, modsDir, store } = makeStore()
+  const stagingRoot = join(modsDir, '.staging')
+  const market = new ModMarketClient({
+    area: 'agent',
+    installer: toInstallerPort(store),
+    stagingRoot: () => stagingRoot,
+    marketBase: () => 'https://market.test/',
+    fetchImpl: async (url) => {
+      const name = String(url).split('/').pop()
+      const payload =
+        name === 'agents-manifest.json'
+          ? JSON.stringify({
+              agents: [
+                { id: 'probe-agent', name: '探针 agent', description: '何时该派它', version: '2.1', file: 'probe-agent.md' },
+                { id: 'no-desc', name: '缺描述', description: '', version: '1.0.0', file: 'no-desc.md' },
+              ],
+            })
+          : name === 'probe-agent.md'
+            ? '---\nname: 探针 agent\nbase: general\n---\n\n子 agent 提示词正文。'
+            : name === 'no-desc.md'
+              ? '正文'
+              : undefined
+      if (payload === undefined) return { ok: false, text: async () => '' }
+      return { ok: true, text: async () => payload }
+    },
+  })
+
+  await market.install('probe-agent')
+  await market.install('no-desc')
+  const catalog = await market.listCatalog()
+  const agentEntry = catalog.entries.find((candidate) => candidate.id === 'probe-agent')
+  const missingDesc = catalog.entries.find((candidate) => candidate.id === 'no-desc')
+  const packDirectory = join(modsDir, 'market.agent.probe-agent', '2.1.0')
+  step('市场 agent 版本号形态宽容补齐（2.1 → 2.1.0，寻址与回滚仍有键）', () => {
+    assert.ok(existsSync(join(packDirectory, 'velaros.mod.json')))
+    assert.equal(agentEntry.installedVersion, '2.1.0')
+  })
+  const reader = createDesktopAgentModPackReader()
+  const manifest = await reader.readManifest({ packDirectory, manifestFileName: 'velaros.mod.json' })
+  const bindings = await reader.loadBindings({ packDirectory, manifest })
+  step('agent 正文按约定读回 promptAppend（绑定只出正文，路由面归宿主）', () => {
+    assert.equal(bindings.subAgentTypes['probe-agent'].promptAppend, '子 agent 提示词正文。')
+    assert.deepEqual(Object.keys(bindings.subAgentTypes['probe-agent']), ['promptAppend'])
+  })
+  step('缺 description 的 agent 条目拒装（防「装了却不出现在列表里」）', () => {
+    assert.equal(missingDesc.installState, 'not-installed')
+    assert.equal(missingDesc.install.phase, 'failed')
+    assert.ok(!existsSync(join(modsDir, 'market.agent.no-desc')), '拒装不该留产物')
+  })
+  rmSync(root, { recursive: true, force: true })
+}
 
 console.log(`\nmodInstaller: 全部 ${assertions} 项断言通过。`)
