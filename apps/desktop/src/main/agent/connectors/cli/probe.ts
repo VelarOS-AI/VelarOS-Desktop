@@ -1,12 +1,12 @@
 import { formatCliError } from './errors'
-import type { CliCommandResult, CliConnectorDefinition, CliProbeResult, CliRunner } from './types'
+import type { CliCommandResult, CliProbeResult, CliProbeTarget, CliRunner } from './types'
 
 function combineOutput(result: CliCommandResult): string {
   return result.stdout || result.stderr ? `${result.stdout}${result.stderr}` : ''
 }
 
 async function runProbeCommand(
-  definition: CliConnectorDefinition,
+  definition: CliProbeTarget,
   runner: CliRunner,
   args: readonly string[],
   timeoutMs?: number
@@ -44,7 +44,7 @@ async function runProbeCommand(
  * - ready：装了且已鉴权。
  */
 export async function probeCliConnector(
-  definition: CliConnectorDefinition,
+  definition: CliProbeTarget,
   runner: CliRunner
 ): Promise<CliProbeResult> {
   const versionArgs = definition.probe?.versionArgs ?? ['--version']

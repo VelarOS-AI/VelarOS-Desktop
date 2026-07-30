@@ -17,10 +17,11 @@ const DEFAULT_CLI_TIMEOUT_MS = 60_000
  * 基座用登录 shell 抓到的真实环境（含用户 PATH），再叠加 connector 声明的 env。
  * value 显式缺省时删除该键。
  */
-async function buildSpawnEnv(
+export async function getCliSpawnEnv(
   extra?: Record<string, string | undefined>
 ): Promise<NodeJS.ProcessEnv> {
-  const merged: NodeJS.ProcessEnv = await shellEnvService.getShellEnv()
+  // ShellEnv 返回缓存快照；调用方叠加/删除键时必须改副本，不能污染后续 CLI 的进程环境。
+  const merged: NodeJS.ProcessEnv = { ...(await shellEnvService.getShellEnv()) }
   if (!extra) return merged
 
   for (const [key, value] of Object.entries(extra)) {
@@ -53,7 +54,7 @@ export const runCliCommand: CliRunner = async (
     })
   }
 
-  const env = await buildSpawnEnv(request.env)
+  const env = await getCliSpawnEnv(request.env)
   const timers = new TimerScope({ name: 'CliRunner.runCliCommand' })
 
   return new Promise<CliCommandResult>((resolve, reject) => {

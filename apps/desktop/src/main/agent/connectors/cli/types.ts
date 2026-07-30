@@ -65,6 +65,17 @@ export interface CliConnectorDefinition {
   capabilities?: readonly string[]
 }
 
+/**
+ * 探针只需要「怎么把这个可执行文件起起来」这几格。
+ *
+ * 单独立出来是给**非工具型消费者**复用探针层用的（外部 agent 引擎：有 executable/probe/setup，
+ * 但不暴露成 agent 工具，因此没有 `toolName`）。`CliConnectorDefinition` 结构上就是它的超集。
+ */
+export type CliProbeTarget = Pick<
+  CliConnectorDefinition,
+  'id' | 'executable' | 'defaultCwd' | 'defaultEnv' | 'probe'
+>
+
 /** 单次 CLI 命令请求。 */
 export interface CliCommandRequest {
   connectorId?: string
