@@ -131,13 +131,6 @@ function scanMessageBlocks(messages, problems) {
 
 function scanRuntime(session, problems) {
   const runtime = session?.runtime ?? {}
-  const compaction = runtime.contextCompaction ?? {}
-  if (compaction.status === 'compacting') {
-    problems.push(problem('compaction-stuck', 'warn', 'contextCompaction 以 compacting 态落盘(压缩中断?)', { startedAt: compaction.startedAt }))
-  }
-  if (compaction.status === 'failed' && compaction.error && !/no-reduction|没有可压缩|之前没有可压缩/.test(compaction.error)) {
-    problems.push(problem('compaction-failed', 'warn', `上下文压缩失败: ${compaction.error}`, {}))
-  }
   if (
     (runtime.status === 'awaiting-confirmation' && !runtime.awaitingConfirmationExecutionId) ||
     (runtime.status === 'awaiting-input' && !runtime.awaitingInputExecutionId)
