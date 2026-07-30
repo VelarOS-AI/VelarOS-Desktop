@@ -275,7 +275,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     enabled: isDiskSessionHydrated,
   })
 
-  // @arch-guard:suspend velaros/code-style/prefer-meaningful-use-memo 理由：Context value 需要引用稳定；Provider 随 store 每次变更重渲染，不缓存会击穿全部动作消费方。
+  // @arch-guard:suspend code-style/prefer-meaningful-use-memo 理由：Context value 需要引用稳定；Provider 随 store 每次变更重渲染，不缓存会击穿全部动作消费方。
   const actionsValue = useMemo<ChatRuntimeActionsContextValue>(
     () => ({
       sendMessage,

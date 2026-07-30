@@ -506,7 +506,7 @@ function toProjectableMessages(messages: readonly unknown[]): ProjectableChatMes
 
 /** 布尔归一：只认严格布尔 true（快照/块字段是 unknown，防御性从严）。 */
 function readBoolean(value: unknown): boolean {
-  // @arch-guard:suspend velaros/code-style/forbid-redundant-strict-literal-comparison 理由：value 是 unknown，需判定是否恰为布尔 true，!!value 会把 "false"/1 等非布尔真值误判为 true
+  // @arch-guard:suspend code-style/forbid-redundant-strict-literal-comparison 理由：value 是 unknown，需判定是否恰为布尔 true，!!value 会把 "false"/1 等非布尔真值误判为 true
   return value === true
 }
 

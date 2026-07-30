@@ -14,7 +14,7 @@ const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])
 let browserAddressLog: Nullable<ReturnType<typeof Log.tag>> = null
 
 function getBrowserAddressLog(): Nullable<ReturnType<typeof Log.tag>> {
-  // @arch-guard:suspend velaros/code-style/forbid-redundant-strict-literal-comparison 理由：该纯工具可在未加载全局日志器的测试环境中执行。
+  // @arch-guard:suspend code-style/forbid-redundant-strict-literal-comparison 理由：该纯工具可在未加载全局日志器的测试环境中执行。
   if (Log === undefined) return null
 
   browserAddressLog ??= Log.tag('browser-address-utils')
