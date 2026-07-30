@@ -31,7 +31,7 @@
 - Feature IPC handler 放在 `apps/desktop/src/main/*/Ipc.ts`；system 当前使用 `apps/desktop/src/main/system/Ipc.ts`。
 - Service 不新增 `ipcMain.handle`。
 - IPC adapter 继承 `IpcEndpoint`（`apps/desktop/src/main/ipc/Base.ts`），底层统一走 `@electron-toolkit/typed-ipc`。
-- preload 侧 Electron IPC 原语统一走 `@electron-toolkit/preload` 的 `electronAPI.ipcRenderer`。
+- preload 侧 Electron IPC 原语统一走手写窄桥 `createRendererIpcBridge`（`apps/desktop/src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload` 的通用 `electronAPI`。
 - 主进程 IPC adapter 的创建和注册顺序由 `apps/desktop/src/main/bootstrap/IpcAdapters.ts` 维护。
 - preload 只做安全桥接。
 - renderer 不直接依赖 `main`。

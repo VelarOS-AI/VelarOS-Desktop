@@ -26,7 +26,7 @@
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
 - Feature IPC 就地放在 `apps/desktop/src/main/*/Ipc.ts`；system 当前也收口在 `apps/desktop/src/main/system/Ipc.ts`。
 - 通用基类是 `apps/desktop/src/main/ipc/Base.ts`，底层注册使用 `@electron-toolkit/typed-ipc`。
-- preload 侧调用统一使用 `@electron-toolkit/preload`。
+- preload 侧走手写窄桥 `apps/desktop/src/preload/IpcBridge.ts`，不用 `@electron-toolkit/preload`（其通用 `electronAPI` 暴露裸 `ipcRenderer`，绕过 channel 白名单；`architectureIpcChecks.mjs` 拦回潮）。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
 - preload 只做安全桥接，不承载业务规则。
 
