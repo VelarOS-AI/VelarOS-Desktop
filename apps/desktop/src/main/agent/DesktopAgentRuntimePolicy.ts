@@ -46,6 +46,7 @@ const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
   category('general', 'General', '通用对话、计划、交互和产物工具。', 'agent', 'resident'),
   category('web', 'Web', '公开网页搜索与读取。', 'network'),
   category('browser', 'Browser', '浏览器页面观察和操作。', 'browser'),
+  category('game', 'Game', '声明式游戏工程编辑、运行、观察与输入验证。', 'game'),
   category('memory', 'Memory', '长期记忆检索与管理。', 'memory'),
   category('knowledge', 'Knowledge', '知识库检索与索引。', 'knowledge'),
   category('office', 'Office', '文档、表格、演示和 PDF 产物。', 'office'),
@@ -96,7 +97,15 @@ const DesktopAgentCapabilityPorts: AgentRuntimeCapabilityPorts = {
       },
     },
     ...(
-      ['memory', 'knowledge', 'office', 'system-control', 'computer-control', 'scheduling'] as const
+      [
+        'game',
+        'memory',
+        'knowledge',
+        'office',
+        'system-control',
+        'computer-control',
+        'scheduling',
+      ] as const
     ).map((categoryId) => ({
       descriptor: {
         id: `velaros.${categoryId}`,
@@ -326,6 +335,9 @@ const DesktopSubAgentDescriptors: readonly SubAgentTypeDescriptor[] = [
     workerPhase: 'verifying',
     toolCategories: ['workspace-inspect', 'workspace-execute', 'general'],
     toolNames: [],
+    // `resourceLeaseScope: null` 是**判决不是遗漏**（2026-07-30 复核）：早期设计让 verify 与 edit
+    // 共享写租约以保证串行，那个前提是 verify 会写盘；现在它的类别里根本没有 workspace-edit，
+    // 加上 readonlyDefault 与提示词边界，它写不了盘。只读者持写锁只会白白阻塞真正的写者。
     resourceLeaseScope: null,
     readonlyDefault: true,
     promptAppend: `验证模式：运行能证明结果的检查并报告命令证据；不要修改项目文件。\n${ReadonlyWorkspaceBoundary}`,
