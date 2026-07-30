@@ -68,12 +68,10 @@
 | 文档 | 什么时候该读它 |
 | --- | --- |
 | [agent-role-execution.md](./agent-role-execution.md) | 动角色、执行边界或子 agent 派发时 |
-| [agent-surface-profiles.md](./agent-surface-profiles.md) | 要给 Chat / Workbench / Browser 等场景做能力隔离时 |
 | [agent-execution-hardening.md](./agent-execution-hardening.md) | **写新工具、动 agent 链路、或想合并"看起来重复"的代码之前**：八条宽容铁律 + 单源契约清单 + 否决判决存档 + 坑清单 |
 | [agent-chain-upgrade.md](./agent-chain-upgrade.md) | 想看 agent 链路对齐升级的能力对标、形态债与分批 B0-B6 时 |
 | [prompt-architecture.md](./prompt-architecture.md) | 要改系统提示词的组成、段优先级或 owner 时 |
 | [spaces-composable-dispatch.md](./spaces-composable-dispatch.md) | 加新空间、或发现空间判定有第二个脑子时（分派点查表化 + 判定单源） |
-| [tool-surface-profiles.md](./tool-surface-profiles.md) | 要按产品场景收敛工具面时 |
 | [run-profiles.md](./run-profiles.md) | 要调 Run Profile（聊天页 `+` 菜单总开关）的预算与运行策略时 |
 | [workflow-orchestration.md](./workflow-orchestration.md) | 要动声明式 IR 多 Agent Workflow 编排与其安全边界时 |
 | [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) | **Desktop 侧怎么接 mod**：宿主自述 / 投影落点 / 降级 / `ui.settings` 设置分区注册表 / 唯一安装器与市场入口 / MCP 轴化判决 |
@@ -219,7 +217,9 @@
 旧基线（coding-agent-v1-baseline）、已实施方案（tool-layer-simplification-plan /
 chat-shell-refactor-plan / workspace-kernel-desktop-refactor）、被取代的设计
 （multi-workspace-crew-runtime / ai-memory-template-spec / desktop-runtime /
-solo-coding-workflow-orchestrator-v3 / context-attention-router-research-brief）。
+solo-coding-workflow-orchestrator-v3 / context-attention-router-research-brief）、
+**原始设计稿**（agent-surface-profiles / tool-surface-profiles —— 机制部分落地但形态与正文差异过大，
+顶部横幅逐条列了「仍成立 vs 已取代」，接线以代码为准）。
 
 **保留但不归档的历史型文档**（仍承担现行职责）：
 

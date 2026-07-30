@@ -1,6 +1,39 @@
 # Tool Surface Profiles
 
-> 状态：已收敛为 Run Profile 的内部机制。Agent Surface 决定“这个场景能做什么”；Run Profile 决定本轮预算、运行策略和工具参数复杂度。Tool Surface Profile 仍作为底层 schema adapter 存在，但不再是用户或模型可单独切换的外层模式。
+> # ⚠️ 设计史（2026-07-30 归档，QD 三段）
+>
+> **本文不是当前实现，不要照它接线。** Tool Surface 已收敛成 Run Profile 的内部 schema adapter：
+> 机制骨架还在跑，但正文的模型侧控制面、类型形状与「已落地切片」第二阶段都不成立。逐条修实的成本
+> 高于价值，故整体降级为设计史，登记见 [archive/readme.md](./archive/readme.md)。
+> **接线一律以代码为准**：`../VelarOS-Platform/packages/agent/src/tools/ExecutionPolicy.ts`（surface
+> 解析与 fallback）+ `apps/desktop/src/main/tools/ToolRegistry.ts`（`toAiTools` 侧选择）+
+> `../VelarOS-Platform/packages/agent/src/agent/RuntimeProfiles.ts`（档位默认映射）。
+> 用户可见档位的现行事实见 [run-profiles.md](./run-profiles.md)。
+>
+> ## 仍成立的部分
+>
+> - **三条正交轴**（能力域 / 风险授权 / 表面复杂度）的切分，以及「表面复杂度不得做成第二套外层
+>   控制面」这条判决——现行形态正是这么收的。
+> - **根因判断**：「只改 `toAiTools` 不改执行链路 = 看起来能用、实际执行端校验失败」。现行代码确实
+>   让注册表与 `ToolExecutionPolicy` 共读同一个 `ctx.codingSession.getToolSurfaceProfile()`。
+> - **Surface fallback 表**、「没有 `surfaces` 的工具保持现状」、「`normalize` 只做参数转换不得有
+>   副作用」——仍是 `ExecutionPolicy` 里 surface 解析的实际规则。
+> - **Schema 遥测**：`currentProfile` / `currentSerializedChars` / baseline `direct` /
+>   `savedChars` 仍在产出（`../VelarOS-Platform/packages/agent/src/agent/SoloLoopTelemetryBuilder.ts`），
+>   调试面与上下文水位读的是这份真实值。
+>
+> ## 已被取代的部分（逐条，附现行落点）
+>
+> | 正文内容 | 现状 | 现行落点 |
+> | --- | --- | --- |
+> | `type ToolSurfaceProfileId = 'preset' \| 'guided' \| 'direct' \| 'expert'` | 已改 opaque `string` + `ToolSurfaceProfileDefinition`（id/label/description）；四个名字仍是档位默认值里实际在用的取值，但不再是封闭联合 | `../VelarOS-Platform/packages/core/src/types/tool.ts` |
+> | 默认映射含 `tiny -> preset` | `tiny` 档已删除；现行三档 `compact -> guided` / `balanced -> direct` / `expanded -> expert` | `RunProfileDefinitions`（`../VelarOS-Platform/packages/agent/src/agent/RuntimeProfiles.ts`），说明见 [run-profiles.md](./run-profiles.md) |
+> | 模型侧保留 `switch_run_profile`，「预算或参数复杂度不够时申请更高运行模式」 | **该工具不存在**（全仓零命中）。`setRunProfile` 只从 renderer composer draft 调用，即只有用户能切档；模型侧自助升降档链路从未落地 | `useChatComposerDraftState.ts` → `CodingSessionTracker.setRunProfile` |
+> | `+` 菜单五项 `Auto / Minimal / Light / Balanced / Experimental` | 现为 `auto` + 三档（文案：轻量 / 均衡 / 实验模式） | [run-profiles.md](./run-profiles.md) |
+> | 「已落地切片」第二阶段：Workspace / Browser / Office 高频工具接入分层 | **未落地**。全仓只有 `show_user_action_cards` 一个工具声明 `surfaces` | `apps/desktop/src/main/tools/collections/builtin/UserActionCard.tool.ts`（唯一一处） |
+> | `velaros_workspace_prepare_edit` 的三档 surface | 工具本身已不存在，工作区编辑收敛为 `ws_edit` 单入口 | [modules/tools.md](./modules/tools.md) |
+> | 「测试」章的必须覆盖清单 | 本仓**不设单测层**（`tests/` 已整体退役） | CLAUDE.md「质量门策略」：规则做成 check 链检查或 agent-lab 场景 |
+> | 「UI 接入计划」「开放问题」两章 | 计划态内容，未按文推进 | —— |
 
 ## 背景
 

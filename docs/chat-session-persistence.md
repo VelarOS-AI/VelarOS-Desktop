@@ -1,81 +1,162 @@
 # 聊天会话持久化手册
 
 > 本文描述 **renderer 可见的** 聊天状态如何落盘与恢复；工具结果压缩策略仍见 [tool-result-compaction.md](./tool-result-compaction.md)。  
-> 前端日常命令与目录规范见 [frontend-development.md](./frontend-development.md)。
+> 前端日常命令与目录规范见 [frontend-development.md](./frontend-development.md)，发布基线与迁移规则见
+> [storage-schema.md](./storage-schema.md)。
+>
+> 前三节（盘上布局 / 写路径 / 读路径）**2026-07-30 按代码逐条重写**，事实来源：
+> `apps/desktop/src/main/storage/chat/{StateStore,PayloadStore,FolderRegistryStore,ActiveContextStore}.ts`、
+> `apps/desktop/src/main/storage/core/PathService.ts`、
+> `apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts`。
 >
 > 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{core,agent}`）；下文 `packages/**` 路径指该仓内结构，
 > `apps/desktop/**` 指本仓。
 
-## 存储分层
+## 盘上布局：三分区与 folders.json 注册表
 
-当前实现是 **主进程磁盘为权威**，浏览器存储 **不承担** 整份会话列表：
+**主进程磁盘是唯一权威**，Chromium 存储不承担整份会话列表。布局（`storagePathService`，
+`apps/desktop/src/main/storage/core/PathService.ts`；目录名常量在
+`apps/desktop/src/shared/constants/storage.ts` 的 `StoragePaths`）：
 
-1. **每会话完整状态**：`storage/chat/sessions/<id>/archive/manifest.json` + `messages/` chunks。由 preload 调主进程 **异步或同步** 写入（关键会话结构变化、流式结束、unmount、`beforeunload` 等时机），内容为 renderer 拆分后的 session metadata + timeline windows。
-2. **Workspace payload 附件**：`.velaros-chat-payloads.json`（大字段卸载、hydration），规则仍集中在 `chatSessionWorkspacePayloads.ts` 与主进程 `PayloadStore`。
-3. **localStorage**：仅保留少量 **非会话权威** 的提示/抑制类 key（例如自动审批条相关的 suppress flag），**不**再保存 `velaros-desktop.chat.sessions.*` 式的整库会话列表。
+```text
+storage/chat/
+  folders.json                       ← folder（虚拟文件夹）注册表，唯一落盘真值
+  sessions/<memberSessionId>/        ← 成员会话容器；目录名 = sessionId 做文件名安全清洗，不是 hash
+    archive/                         ← ① app 私有存档区（模型执行根之外）
+      manifest.json                  ←   会话元数据 + timeline/chunk 索引
+      messages/<hash(timelineKey)>/00000000.json …  ←  每 64 条一个 chunk
+      payloads/                      ←   ChatPayloadStore 独占（见下）
+      worker-threads-v1.json         ←   子 agent 线程摘要
+      worker-thread-details/         ←   每线程一份，按需加载
+      active-context-v1.json         ←   ActiveContextStore（plan / decision / requirement）
+      context-retrieval-index.json   ←   ContextRetrievalIndexStore
+    workspace/                       ← ② system 空间执行根（模型可见 scratch）
+    browser/<site>/                  ← ③ 浏览器空间每站点一个 workspace
+  ledger/<sessionId>.jsonl           ← WS2 影子账本 + <sessionId>.mirror.json sidecar
+  execution-spans/<sessionId>.jsonl  ← 执行观测旁账本 + <sessionId>.prompts.jsonl
+```
 
-设计目标仍是：不把超大工具结果和完整历史塞进 Chromium 存储；重启后由磁盘完整恢复。
+### folder 与 member session 的关系
 
-## Renderer 启动与恢复路径
+`folders.json`（`FolderRegistryStore.ts`，schema v1）是 folder 的**唯一落盘真值**：`title` /
+`titleManuallyEdited` / `isPinned` / `sidebarOrder` / `archivedAt` / `archivedMembers` /
+`surfaceScope` / `memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
+**成员会话的 `manifest.json` 不反范式复制这些字段**——folder 元数据改动只重写注册表一张表，不触碰任何
+成员目录。注册表缺失或解析失败时 `load()` 返回 `null`，renderer 回落到「按成员的 `folderId` 分组重建」
+的兜底路径，不让 folder 结构损坏拖死会话恢复。
 
-1. **`createInitialState()`**（`chatSessionPersistence.ts`）同步返回不含会话的空 `ChatState`，用于首帧渲染。
-2. **`loadStartupSessionFromDisk()`** 先只恢复活跃会话；**`loadAllSessionsFromDisk()`** 再扫描其余 `manifest.json` 与 message chunks。解析后由 `restoreSessionFromDisk()` 归一化临时 runtime 与流式状态。
-3. Hydration hook（`useChatDiskHydrate.ts`）在用户代码路径中合并磁盘结果与当前默认策略。
+首屏活跃会话也由注册表给出：`loadActiveMemberSessionId()` 从 `activeFolderId` 找到活跃 folder，跳过
+`archivedMembers` 里的成员，返回可见的活跃成员 sessionId；活跃 folder 不可用时按顺序找第一个未归档
+folder 的第一个可见成员。
 
-从磁盘恢复的会话若带 `serializedStoredInWorkspace` / `resultStoredInWorkspace` 等标记，仍按原规则从 `.velaros-chat-payloads.json` 回填（见下文「Workspace payload」）。
+### 三分区是物理隔离，不是规则隔离
 
-## Workspace payload（卸载大字段）
+`archive/` 在 system 执行根 `workspace/` **之外**，工作区工具根本扫不到它——不需要任何可见性白名单。
+历史上那套「文件写在工作区里、再靠 `workspaceVisibility` 规则对工具隐形」的补丁（`.velaros-chat-payloads.json`
++ `packages/core/src/constants/workspaceVisibility.ts`）随落点迁移一并消失，**两者今天都不存在**。
 
-> **落点已变（与下文旧描述不符处以此为准）**：大字段不再写工作区里的 `.velaros-chat-payloads.json`
-> 单文件，而是落**会话存档区** `storage/chat/sessions/<memberId>/archive/payloads/`
-> （`messages/user|assistant/<sha256>.json` + `tools/<sha256>.json`，按 blob 增量写、空快照删目录，
-> 见 `PayloadStore.ts` 头部布局注释）。下文凡出现 `.velaros-chat-payloads.json` 均按此读。
+删除会话 = `rm -r` 整个成员容器（`ChatStateStore.deleteSession`），三分区一并移除。
 
-格式版本、字段与「哪些消息会把 `serialized` / 工具结果卸到文件」仍由以下模块定义：
+`localStorage` 只留少量**非会话权威**的抑制/提示类 key（如
+`velaros-desktop.chat.suppress-capability-auto-approval-notice.v1`、
+`velaros-desktop.chat.session-workspaces.v1`），不再保存整库会话列表。
 
-- `apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
-- ~~`packages/core/src/constants/workspaceVisibility.ts`~~ —— **该模块已不存在**（全仓零消费者，仅
-  `packages/arch-guard-velaros` 的直连白名单里还留着一条死条目）。
-- `apps/desktop/src/main/storage/chat/PayloadStore.ts`
+### payload blob 的物理落点
 
-当前 JSON 形状以文件内实现为准。
+大字段由 `ChatPayloadStore.ts`（schema v3 blob 布局）独占管理，落在 `archive/payloads/` 下四个
+按内容类型分的子目录，文件名是 `sha256(记录键)`：
 
-### 写入链路（摘要）
+| 子目录 | 存什么 | 键 |
+| --- | --- | --- |
+| `messages/user/` | 用户消息的 `serialized` | messageId |
+| `messages/assistant/` | assistant 消息的 `serialized` | messageId |
+| `tools/` | 工具结果 payload | toolCallId 或 `ctx-payload:` 内容寻址 ref |
+| `artifacts/widgets/` | widget artifact 版本 | artifact key |
 
-1. 用户消息、等待交互状态、检查点 / 分支结构变化：`useChatPersistence.ts` 会基于轻量 fingerprint 立即调用 `saveSessionToDisk`，避免 HMR 或重启发生在模型流结束前导致当前轮次丢失。
-2. 工具流结束：`chatStreamToolState.ts` 等更新内存态 `result` / `serializedResult` / trace。
-3. `useChatPersistence.ts`：在 **流式结束**、**unmount**、**beforeunload** 时继续调用 `saveSessionToDisk` / `saveSessionToDiskSync`，并调用 `persistChatSessionWorkspacePayloads*` 写入 payload 快照。
-4. `stripSessionForStorage()` 等逻辑在会话对象中打标并剥离大字段，避免完整状态 JSON 膨胀；主进程只负责按 session 落盘权威文件。
+分工一句话：**`ChatStateStore` 存可见 transcript 与会话元数据，`ChatPayloadStore` 存超大/可重放的
+payload**。哪些字段会被卸载由 renderer 侧
+`apps/desktop/src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts` 决定，
+盘上形状以 `PayloadStore.ts` 为准。
 
-### Hydration（摘要）
+## 写路径：写队列、并发写序与落盘时机
 
-- `sessionNeedsWorkspacePayloadHydration()` 判断是否需要从 workspace 文件补齐用户 `serialized` 或工具 `serializedResult` / trace 展示字段。
-- `rendererIpc.chat.loadChatSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 完成回填。
-- 发送给模型前仍通过 `ensureSessionWorkspacePayloadsHydrated` 等保证历史轮次可序列化（见 `useChatExecutionActions` 与 `serializeMessages`）。
+### renderer 侧：唯一写盘路径 + 四个独立时机
+
+`apps/desktop/src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 是 renderer 侧
+**唯一写盘路径**（会话 / folder 注册表 / payload 三样都从这里出去）。它**订阅 zustand store，不写在
+React effect 里**：流式结束这类关键落点必须在状态变更那一刻判定，等到下一次渲染提交才判会漏掉「组件此刻
+没挂载」的后台会话——并发跑多个会话时「跑完但从没被看过的会话答案不落盘」就是这么来的。
+
+四个时机各自独立判定，**不能合并**：
+
+1. **结构变化即时写**——`planImmediateChatSessionPersistence` 的轻量指纹（新消息、等待交互、检查点 /
+   分支结构、workspace context、子 agent run）。这类变更不可重建，HMR 或重启发生在模型流结束前就会丢。
+2. **流式下降沿**（`isStreaming` true→false）——一次 run 的最终答案，同时刷 payload 快照。
+3. **folder 注册表指纹变化**——只比 `activeFolderId` + `folders` 元数据，与会话内容分表重写。
+4. **卸载 / `beforeunload` 兜底**——前者异步全量，后者**必须同步**（渲染进程即将销毁，异步 IPC 送不达），
+   走 `saveSessionStateSync` / `saveFolderRegistryToDiskSync` / `persistChatSessionWorkspacePayloadsSync`。
+
+**关键不变量：磁盘水合完成前只登记指纹基线，不写盘。** 三个判定都以 `diskSessionHydrated` 为闸——水合前
+内存里只有空壳/占位会话，此时任何一次「变化」都会把空状态覆盖回磁盘（最坏失败模式：用户历史被清空）。
+未水合期间只更新基线并记 `changedBeforeHydration`，水合完成后补写一次。
+
+### 主进程侧：每会话一条串行写链
+
+`ChatStateStore` 与 `ChatPayloadStore` **各自**持一张 `sessionWriteQueues: Map<sessionId, Promise>`，
+所有异步保存经 `runSerializedSessionWrite(sessionId, fn)` 入队：**同一会话的多次保存严格串行，不同会话
+并行**。队列链上前序 rejection 被吞掉只为让队列续跑（两处都带 `arch-guard:silent-catch-ok` 豁免注释），
+错误由各自的 awaiter 上报，不会静默。`saveSessionSync` 走同一套逻辑的同步 IO，**不入队**——它只在
+`beforeunload` 触发，此时已没有后续异步写会与之竞争。
+
+### 写放大控制（每层都先比指纹再落笔）
+
+- **manifest**：`manifestContentFingerprint` 相同 → early return，一个字节都不写。
+- **message chunk**：每 chunk 64 条，内容 SHA256 记在 `manifest.chunks[].hash`，hash 不变直接 skip；
+  不再被引用的 timeline 目录整体删除。
+- **worker threads**：摘要文件与详情目录各比一次 JSON hash，只重写变的那一半。
+- **payload blob**：逐 blob 比 JSON 字符串，相同则 skip；snapshot 里不再引用的 blob 文件删除；四表全空
+  时 `rm -r` 整个 `payloads/` 并尝试 `rmdir` 空的 `archive/`。
+- **防误删**：空 timeline 快照盖到已有消息上时直接忽略并 `warn`（`shouldIgnoreDestructiveEmptySave`）。
+- **原子写**：`manifest.json` / `folders.json` / worker-threads / 各 payload blob 一律走
+  `writeJsonFileAtomically(Sync)`（`@velaros-ai/core/utils/FilePersistence`）。
+
+## 读路径：启动、水合与分页
+
+1. **首帧**：`createInitialState()`（`chatSessionPersistence.ts`）同步返回不含会话的空 `ChatState`。
+2. **首屏活跃会话**：`folders.json` → `loadActiveMemberSessionId()` → `loadStartupSessionState()`
+   **按 sessionId 直读那一份 manifest**。这里有一条 PERF GUARD 注释钉死：**不许**为了定位一个 manifest
+   去 map 全部成员目录，否则首屏前会解析本地全部会话（数百份 manifest 时卡数秒）。
+3. **后台补全**：`loadAllSessionsFromDisk()` → `loadAllSessions()` 扫 `sessions/` 全部成员目录，
+   `Promise.allSettled` 逐份 rehydrate；单份 manifest 解析失败只记 `error`，不拖垮全量。
+4. **窗口策略**：每条 entry 只带 timeline 尾部窗口——**≤80 条给全量，否则尾部 60 条 + `messagePaging`**。
+   向上翻页走 `loadOlderMessages(beforeIndex, count)`，**对齐到 user 消息边界**，避免把
+   assistant/tool 轮次从中间截断。
+5. **归一化**：`restoreSessionFromDisk()` 清空流式临时 runtime、关掉 `isStreaming`。重启后**没有「续跑」
+   这回事**，只有把在途状态对账成终态。timeline key 缺 `activeBranchId` 时统一回落
+   `DEFAULT_ACTIVE_BRANCH_ID`（`= 'main'`，与落盘前缀 `main-<createdAt>` 兼容）。
+6. **payload 水合**：`sessionNeedsWorkspacePayloadHydration()` 判断是否需要补齐用户 `serialized` 或工具
+   `serializedResult` / trace 展示字段 → `rendererIpc.chat.loadChatSessionWorkspacePayloads` →
+   `applyWorkspacePayloadSnapshotToSession()` 回填。发送给模型前再由
+   `ensureSessionWorkspacePayloadsHydrated` 兜一次，保证历史轮次可序列化。
+   > 消息上的标记字段仍叫 `serializedStoredInWorkspace` / `resultStoredInWorkspace`——**这是历史字段名，
+   > 不是落点**。真实落点见上文 `archive/payloads/**`。
+7. **hydration hook**：`useChatDiskHydrate.ts` 在用户代码路径中合并磁盘结果与当前默认策略，并翻起
+   `diskSessionHydrated` 闸（写路径的三个判定都等它）。
 
 ## 发送给模型的链路（不变更语义处从略）
 
 - Renderer：`serializeMessages()` 优先复用 `message.serialized`；工具消息只带已完成块的 `serializedResult`。
 - Main：`ChatMessageHelper` 等将 tool-call / tool-result整成 provider 历史；缺 `serializedResult` 时按实现报错而不回退原始大结果。
 
-## 对模型与工作区的隔离
+## 设计原则（四句话）
 
-> **本节已被实况取代（2026-07-30 核实）**：`.velaros-chat-payloads.json` 与
-> `packages/core/src/constants/workspaceVisibility.ts` **均已不存在**。payload 落点早已迁出工作区，
-> 住会话存档区 `storage/chat/sessions/<memberId>/archive/payloads/**`——**隔离靠物理落点，
-> 不靠 visibility 规则**，工作区工具根本扫不到它。原先那套「文件在工作区里但对工具隐形」的
-> 机制是当年落点选错的补丁，随落点迁移一并消失。
-
-**现行隔离形态**：大字段 payload 与会话状态一起住主进程管理的存档区，不进任何工作区根；
-工作区工具只看得见用户真实项目文件。
-
-## 设计原则（三句话）
-
-1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准。**
-2. **大字段走存档区 payload blob**（`archive/payloads/{messages/user,messages/assistant,tools,artifacts/widgets}`，
-   由 `apps/desktop/src/main/storage/chat/PayloadStore.ts` 独占管理），减轻内存与序列化体积。
-3. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
+1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准**；renderer 与 Chromium 存储都不是权威。
+2. **folder 结构与会话内容分表**：`folders.json` 是 folder 的唯一真值，成员 manifest 不复制它的字段。
+3. **大字段走存档区 payload blob**（`archive/payloads/{messages/user,messages/assistant,tools,artifacts/widgets}`，
+   由 `apps/desktop/src/main/storage/chat/PayloadStore.ts` 独占管理），减轻内存与序列化体积；
+   **隔离靠物理落点，不靠可见性规则**。
+4. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
 
 ## WS2 阶段 B：会话账本影子镜像（双轨、非权威）
 

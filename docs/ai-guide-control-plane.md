@@ -107,7 +107,8 @@ workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退�
 ## S4 编排器落地配方（给下一步实现）
 
 1. `AgentSurfaceId` union + `AgentSurfaceProfiles` 加 `guide`（最小上下文收集、禁子 agent、
-   禁记忆自治）；参考 `docs/agent-surface-profiles.md`。
+   禁记忆自治）；落点是 `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的
+   `DesktopSurfaceProfiles`（`docs/agent-surface-profiles.md` 已降级为设计史，只解释由来）。
 2. `AuxiliaryModelTaskId` 加 `guideOrchestrator`（默认 chat-config，跟随当前配置服务商；
    这是「先静态起手、确认模型可用后再 AI 接管」的根本原因）。
 3. 新建 guide 工具族（main 侧 native tools，直调 gateway 适配器，不走 HTTP）：

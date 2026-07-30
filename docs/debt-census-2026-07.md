@@ -26,6 +26,10 @@
 
 ## 0. 总表
 
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
+
 | 类别 | 总量（单位） | 最重灾 top3（真债权重） | 宪章条款 | 清扫波次 |
 |---|---|---|---|---|
 | 一 · 类型判定堆与 `as` 滥用 | **1551**（as 断言：40 `as unknown as` + 1511 bare `as`） | `chat/ExecutionCoordinator.ts`（11 bare + 4 双cast，in-zone 最集中）· `execution/Solo.ts`（10 + 4）· `model/ProviderScriptRegistry.ts`（15 + 3） | §12.5 边界收敛类型 | **#13** 内联判定堆归位 + `as` 白名单守卫 |
@@ -41,6 +45,10 @@
 ---
 
 ## 1. 类型判定堆与 `as` 滥用（§12.5）→ 波 #13
+
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
 
 ### 数字
 
@@ -84,6 +92,10 @@
 
 ## 2. 缺席值乱象 + 转换器分裂（§12.6 缺席值单一 / §12.7 转换器单源）→ 波 #14（+ #16）
 
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
+
 ### 数字
 
 - **精确债务 = 203**：25 内联 `?? undefined` 真违规 + 134 非可选 prop/param 声明位值携带 `| undefined` + 44 组重名转换器（≥2 个真 function 定义）。
@@ -123,6 +135,10 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 
 ## 3. 文件按语法形态堆积（§12.7 文件按域组织，不按形态堆积）→ 波 #14
 
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
+
 ### 数字
 
 - **精确债务 = 42**：35 形态名文件中约 24 个是合法单域契约文件（`tool-contract/types.ts`、`logger/types.ts`、`connectors/cli/types.ts` 等，§12.7 明确认可域契约）；真杂物箱 8 确认 + 3 轻度/错置；巨型文件 >1000L 共 47（排除生成物/i18n），其中真多主题巨物 5 个。
@@ -158,6 +174,10 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 ---
 
 ## 4. 大对象与状态（§12.8 对象与状态纪律）→ 波 #15
+
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
 
 ### 数字
 
@@ -198,6 +218,10 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 ---
 
 ## 5. 防御性代码与死代码 → 波 #12（构建产物）+ 未排面
+
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
 
 ### 数字
 
@@ -241,6 +265,10 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 ---
 
 ## 6. 数字看板（机械追踪基线表）
+
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
 
 以下为**可机械复算**的基线值（复现命令见表末）。**卫生波每完成一批，此表数字更新一次，只准降。** 无棘轮项标注「⚠ 无门」——那是可涨的裸面，清理前须先补基线/立门（详见各类执法缺口）。
 
@@ -290,6 +318,10 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 ---
 
 ## 7. 新增代码免疫声明
+
+> **本节路径口径**：所有 `file:line` 里的 `src/**` 按**批 0b 平移前**的旧布局读——现行位置是
+> `apps/desktop/src/**`；`packages/*` 已换算到 `../VelarOS-Platform/packages/**`。对照表见
+> [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。行号是 2026-07-23 快照期行号，未重新核算。
 
 **宪章 §12「命名与包组织原则」八条法已于 2026-07-23 生效**（一包一义 / 组合式装配 / 门面收口 / 类型朴素 / 边界收敛类型 / 缺席值单一 / 文件按域组织 / 对象与状态纪律）。
 

@@ -23,7 +23,8 @@
 
 - 身份恒为 `primary-agent`（`AgentRoleId` 在这里只是**提示词段 / 技能仓库的键**，不是路由目标）。
 - 工具面 = 当前 surface 实际注册的全量工具，按空间 / browser mode / hidden 集收窄
-  （见 [agent-surface-profiles.md](./agent-surface-profiles.md)）。
+  （现行实现见 `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSurfaceProfiles`；
+  设计由来见已归档的 [agent-surface-profiles.md](./agent-surface-profiles.md)，**是设计史不是现状**）。
 - 提示词段 = 技能仓库按 `primary-agent` 键合并的技能 Markdown。
 
 实现：`packages/agent/src/agent/PrimaryAgentProfile.ts`。

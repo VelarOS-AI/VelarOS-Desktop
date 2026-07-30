@@ -1,14 +1,39 @@
 # Agent Surface Profiles
 
-> 状态：设计基线。本文定义 VelarOS 多 AI 场景的长期架构，不要求一次性全部落地。
-> 目标是先把边界说清楚，再逐步把 Memory 管理台、Workbench AI、Dev Console 和未来 Browser Control 从聊天页里解耦出来。
+> # ⚠️ 设计史（2026-07-30 归档，QD 三段）
 >
-> **部分取代（2026-07-30）**：**`dev-workbench` / Dev Console surface 整条已从产品移除**
-> （平级页、后端账本、worktree、dev 会话 kind、`features/devWorkbench` 全删；`/workbench` IDE 与聊天页
-> 内嵌编辑器保留）。下文所有 `dev-workbench` profile、`developerContext='dev-workbench'` 映射、
-> `dev-workbench-run` collector 与相关 Phase 条目**仅作决策史**，不要照它接线。
-> 另：本仓**不设单测层**（`tests/` 已整体退役，见 CLAUDE.md「质量门策略」），下文「后端单元测试 /
-> 前端测试」清单里的 `*.test.ts` 一律不适用，规则要锁请做成 check 链检查或 agent-lab 场景。
+> **本文不是当前实现，不要照它接线。** 正文是 Agent Surface 机制的**原始设计稿**：概念分层与
+> 判据仍有参考价值，但落地形态与正文差得很远（八字段 profile 收成三字段、五个预置 surface 只活下来三个、
+> Phase 4-6 未执行）。逐条修实的成本高于价值，故整体降级为设计史，登记见
+> [archive/readme.md](./archive/readme.md)。**接线一律以代码为准**：
+> `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts`（契约）+
+> `apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`（Desktop 实现）。
+>
+> ## 仍成立的部分
+>
+> - **核心判据本身落地了**：「一个 AI 场景 = 一份显式的运行边界声明」已是现行形状——`agentSurfaceId`
+>   是 send request 的正式字段，surface 在 `ChatExecutionCoordinator` 之前被 resolve 成运行策略。
+> - **工具边界的形状**：「专用场景不继承聊天页全量能力」「不拆第二套 `ToolRegistry`，profile 只决定
+>   可见与可申请范围」两条被现行 `AgentSurfaceToolPolicy` 逐字实现（`baseCategories` /
+>   `allowedCategories` / `includePromptFeatureCategories` / `restoreApprovedCategories` /
+>   `hiddenToolNames`）。
+> - **产品红线**：「不给模型真实删除记忆的工具，模型侧删除一律映射为归档」仍然有效。
+> - **前端复用原则**：「复用消息流 / composer / 工具卡片等展示原子，但不复用聊天页整套页面 hook」——
+>   `apps/desktop/src/renderer/src/features/agentSurface/` 就是这个形状。
+>
+> ## 已被取代的部分（逐条，附现行落点）
+>
+> | 正文内容 | 现状 | 现行落点 |
+> | --- | --- | --- |
+> | 「request 逐步从 `developerContext` 迁到 `agentSurfaceId`」的迁移叙事 | **迁移已完成**，无剩余分支 | `AgentDeveloperContext = never`（`../VelarOS-Platform/packages/core/src/types/agent.ts`，注释：「迁移期字段已清空；新场景只使用 AgentSurfaceId」） |
+> | `AgentSurfaceId` 五枚举（`chat`/`memory-manager`/`workbench-ai`/`dev-workbench`/`browser-control`） | 类型已是 opaque `string`；Desktop 实际只注册 **三个** profile：`chat` / `browser-control` / `scheduled-task`（正文从未提过后者） | `DesktopSurfaceProfiles`（`apps/desktop/src/main/agent/DesktopAgentRuntimePolicy.ts`） |
+> | 八字段 `AgentSurfaceProfile`（`sessionNamespace` / `defaultPromptProfile` / `contextPolicy` / `memoryPolicy` / `modelPolicy` / `uiPolicy` / `unsupportedBehavior`） | 实际是**三字段** `{ id, toolPolicy, allowSubAgents }`；上下文 / 记忆 / 模型 / UI 策略没有进 profile，仍归各自 owner | `../VelarOS-Platform/packages/agent/src/agent/runner/AgentSurfaceProfile.ts` |
+> | `AgentSurfaceRegistry` 作为运行时内建注册表 | **判决反转**：runtime 明确不发注册表、不发内建 profile、不发兜底 surface，改由产品实现 `AgentSurfaceProfileProvider`。本仓同名导出只是转发垫片 | 同上（`AgentSurfaceProfileProvider`）+ `apps/desktop/src/main/agent/AgentSurfaceProfile.ts`（垫片） |
+> | 「预置 Profile」章的 **Memory Manager** 一节 | 从未落地，全仓零 `memory-manager` 命中 | 记忆链路见 [memory-product.md](./memory-product.md) |
+> | 「预置 Profile」章的 **Workbench AI** 一节 | 无 profile 条目；`workbench-ai` 只作为一个 surface id 字符串出现在工作区根判定里 | [workbench-product-architecture.md](./workbench-product-architecture.md)（Workbench 已住独立仓） |
+> | 「预置 Profile」章的 **Dev Console** 一节 + 所有 `dev-workbench` / `developerContext='dev-workbench'` / `dev-workbench-run` collector | **整条产品能力已移除**（平级页、后端账本、worktree、dev 会话 kind、`features/devWorkbench` 全删；`/workbench` IDE 与聊天页内嵌编辑器保留） | 无承接（能力不存在） |
+> | 迁移计划 Phase 2 / 4（Memory 管理台收口与接入）、Phase 5（Workbench AI 接入）、Phase 6（清理旧分支） | 未执行且不再排期；Phase 1 后端地基与 `agentSurfaceId` 迁移已落 | —— |
+> | 「后端单元测试 / Renderer 测试」清单里的 `*.test.ts` | 本仓**不设单测层**（`tests/` 已整体退役） | CLAUDE.md「质量门策略」：规则做成 check 链检查或 agent-lab 场景 |
 
 ## 背景
 
