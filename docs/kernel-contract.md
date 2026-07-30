@@ -346,7 +346,7 @@ Agent 模块可以在自身 capability 下提供 `runTurn`、会话六动词、�
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
 **现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros-ai/workspace`
-（`../VelarOS-Platform/packages/capabilities/workspace`）的 `approval-context.ts` `withApprovalContext` 的
+（`../VelarOS-Platform/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
 AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
 上线即摩擦电池全红。

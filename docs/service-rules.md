@@ -3,8 +3,9 @@
 > 本文件约束 `apps/desktop/src/main/**`、`apps/desktop/src/preload/**`、IPC 和共享协议边界。模块职责见 [modules/readme.md](./modules/readme.md)。
 >
 > 包位置提醒：`@velaros-ai/*` 全部住 **VelarOS-Platform 单仓**（单版本火车，整体一起发）——
-> `core` / `agent` / `model` / `memory` / `browser` / `computer` / `ui` 在 `../VelarOS-Platform/packages/<pkg>`，
-> `workspace` / `system-tools` / `office-tools` / `cli` 在 `../VelarOS-Platform/packages/capabilities/<pkg>`。
+> 一律在 `../VelarOS-Platform/packages/<pkg>` 平铺（`core` / `agent` / `model` / `memory` / `browser` /
+> `computer` / `ui` / `game` / `workspace` / `system-tools` / `office-tools` / `cli` …，
+> 原 `capabilities/` 分组已于 2026-07-30 取消）。
 > 本仓只保留 `packages/ipc` 与架构门。详见 [ecosystem-repo-topology.md](./ecosystem-repo-topology.md)。
 
 ## 命名与文件名
@@ -57,7 +58,7 @@
 | 通用 agent loop/history/tool policy/team helper | `packages/agent/src/**`                                                                   |
 | 模型 provider/gateway/resolver                  | `../VelarOS-Platform/packages/model/src/**`                                                  |
 | memory/knowledge domain/storage/tools           | `../VelarOS-Platform/packages/memory/src/**`（knowledge = `src/knowledge/**`）              |
-| workspace/system/office/cli 工具                 | `../VelarOS-Platform/packages/capabilities/<pkg>/src/**`                                     |
+| workspace/system/office/cli 工具                 | `../VelarOS-Platform/packages/<pkg>/src/**`                                     |
 | computer 工具与运行时                            | `../VelarOS-Platform/packages/computer/src/{runtime,tools}/**`                               |
 | browser 工具与运行时                            | `../VelarOS-Platform/packages/browser/src/{core,runtime,tools,composition}/**`               |
 | 文件、命令、数据库等 main 基础设施              | `apps/desktop/src/main/storage/**` 或 feature storage                                                          |

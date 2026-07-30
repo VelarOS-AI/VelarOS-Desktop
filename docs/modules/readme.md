@@ -4,7 +4,7 @@
 >
 > **包位置提醒**：下表与各模块文档里的 `packages/<pkg>/**` 一律住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/**`）——Core、Agent、Model、Memory（含 `knowledge` / `adapter-kernel`
-> 分区）、Browser、Computer、UI，以及 `packages/capabilities/` 下的 Workspace、System、Office、CLI；
+> 分区）、Browser、Computer、UI，以及 `packages/` 下的 Workspace、System、Office、CLI；
 > 它们按 **Platform 单版本火车**整体发布，不再各自发版。下文 `packages/**` 路径指该仓内结构，本仓
 > `packages/` 下不含其源码，只保留 `packages/ipc` 与 `packages/arch-guard-velaros`；Workbench 仍是
 > sibling 仓 `../VelarOS-Workbench`。详见
@@ -20,7 +20,7 @@
 | Agent runtime       | `apps/desktop/src/main/agent/**`、`packages/agent/src/**`                                                     | [agent-runtime.md](./agent-runtime.md)     |
 | Agent reminders     | `packages/agent/src/reminders/**`                                                                             | [agent-reminders.md](./agent-reminders.md) |
 | Team agent          | `apps/desktop/src/main/agent/SubAgentDispatcher.ts`、`packages/agent/src/{kernel/dispatch,sub-agent,team}/**` | [team-agent.md](./team-agent.md)           |
-| 工具系统            | `apps/desktop/src/main/tools/**`、`packages/agent/src/tool-library/**`、`packages/capabilities/*-tools/src/**` | [tools.md](./tools.md)                     |
+| 工具系统            | `apps/desktop/src/main/tools/**`、`packages/agent/src/tool-library/**`、`packages/*-tools/src/**` | [tools.md](./tools.md)                     |
 | 模型运行时          | `apps/desktop/src/main/model/**`、`packages/model/src/**`                                                     | [model-runtime.md](./model-runtime.md)     |
 | 事件总线            | `packages/agent/src/kernel/execution/ExecutionEventBus.ts`                                                    | [events.md](./events.md)                   |
 
@@ -29,9 +29,9 @@
 | 模块               | 代码范围                                                                                                                                                                   | 文档                                                     |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Execution          | `apps/desktop/src/main/execution/**`、`packages/agent/src/{kernel/execution,execution}/**`                                                                         | [domain-execution.md](./domain-execution.md)             |
-| Workspace          | `apps/desktop/src/main/workspace/domain/**`、`apps/desktop/src/main/workspace/storage/**`、`../VelarOS-Platform/packages/capabilities/workspace/src/**` | [domain-workspace.md](./domain-workspace.md)             |
+| Workspace          | `apps/desktop/src/main/workspace/domain/**`、`apps/desktop/src/main/workspace/storage/**`、`../VelarOS-Platform/packages/workspace/src/**` | [domain-workspace.md](./domain-workspace.md)             |
 | Memory / Knowledge | `apps/desktop/src/main/{memory,knowledge}/**`、`../VelarOS-Platform/packages/memory/src/**`（含 `knowledge/`、`adapter-kernel/` 分区）                                            | [domain-memory.md](./domain-memory.md)                   |
-| System             | `apps/desktop/src/main/system/**`、`packages/capabilities/system-tools/src/**`                                                                                             | [domain-system.md](./domain-system.md)                   |
+| System             | `apps/desktop/src/main/system/**`、`packages/system-tools/src/**`                                                                                             | [domain-system.md](./domain-system.md)                   |
 | Browser runtime    | `packages/browser/src/runtime/**`、`packages/browser/src/core/**`、`packages/browser/src/tools/**`、`packages/browser/src/composition/**`                                  | [infrastructure-browser.md](./infrastructure-browser.md) |
 | Storage            | `apps/desktop/src/main/storage/**`、feature storage 子目录                                                                                                                 | [storage.md](./storage.md)                               |
 | Shared contracts   | `apps/desktop/src/shared/**`、`packages/core/src/**`                                                                                                                       | [shared-contracts.md](./shared-contracts.md)             |

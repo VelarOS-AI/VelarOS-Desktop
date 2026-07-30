@@ -3,18 +3,18 @@
 ## 模块范围
 
 > 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core`、Browser / Computer / Memory（含 Knowledge 分区），
-> 以及 `packages/capabilities/` 下的 Workspace、System、Office、CLI，全住 **VelarOS-Platform 单仓**
+> 以及 Workspace、System、Office、CLI（原 `packages/capabilities/` 子目录，2026-07-30 已提至顶层），全住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/**`）；下文 `packages/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
 - Main 注册与装配壳：`apps/desktop/src/main/tools/**`（collections 为装配壳 + 宿主专属工具）
 - Generic 工具实体（builtin/workspace/context/network/richOutput，32 个已入包）：`packages/agent/src/tool-library/**`
 - 通用工具策略：`packages/agent/src/tools/**`
 - Browser 工具：`packages/browser/src/tools/**`
-- Workspace 工具实体：`@velaros-ai/workspace/agent`（`packages/capabilities/workspace/src/agent-runtime/**`；产品壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
-- System 工具：`packages/capabilities/system-tools/src/**`
+- Workspace 工具实体：`@velaros-ai/workspace/agent`（`packages/workspace/src/agent-runtime/**`；产品壳在 `apps/desktop/src/main/tools/collections/workspace/**`）
+- System 工具：`packages/system-tools/src/**`
 - Memory 工具：`packages/memory/src/tools/memory/**`
 - Knowledge 工具：`packages/memory/src/knowledge/tools/knowledge/**`
-- Office 工具：`packages/capabilities/office-tools/src/**`
+- Office 工具：`packages/office-tools/src/**`
 
 ## 职责
 
@@ -45,10 +45,10 @@
 | general / widget / rich output          | `apps/desktop/src/main/tools/collections/**`                      |
 | browser                                 | `packages/browser/src/tools/Collection.ts`                        |
 | workspace inspect/edit/execute/refactor | `apps/desktop/src/main/tools/collections/workspace/Collection.ts` |
-| system-control                          | `packages/capabilities/system-tools/src/Collection.ts`            |
+| system-control                          | `packages/system-tools/src/Collection.ts`            |
 | memory / recall                         | `packages/memory/src/tools/memory/**`                             |
 | knowledge                               | `packages/memory/src/knowledge/tools/knowledge/**`                |
-| office                                  | `packages/capabilities/office-tools/src/index.ts`                 |
+| office                                  | `packages/office-tools/src/index.ts`                 |
 
 ## 统一配置源头
 
@@ -60,7 +60,7 @@ Q5 mod 化之后，`@velaros-ai/core` 只保留不透明原语（`packages/core/
 - 空间可见性、虚拟分类展开、分类覆盖：`apps/desktop/src/shared/capabilities/DesktopToolSpacePolicy.ts`、`DesktopToolCategoryOverrides.ts`；常驻集在 `DesktopResidentTools.ts`。
 - Prompt Feature 目录、Office 子 feature、feature ↔ category 映射：`apps/desktop/src/shared/capabilities/DesktopPromptFeatures.ts`。
 - 单工具暴露策略：工具 descriptor 自带的 `exposure` 字段，由所属 collection/package 声明。
-- Workspace 工具名：`packages/capabilities/workspace/src/workspace-tool-names.ts`。
+- Workspace 工具名：`packages/workspace/src/workspace-tool-names.ts`。
 
 新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、受哪个 prompt feature gate 控制”，先维护上述目录，不要在 renderer 或 runtime 里另起第二套名单。
 

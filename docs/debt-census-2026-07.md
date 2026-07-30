@@ -16,7 +16,7 @@
 >    的 `./core` `./runtime` `./tools` `./composition` 分区；`computer-*` → `@velaros-ai/computer`；
 >    `knowledge` / `memory-adapter-kernel` → `@velaros-ai/memory` 的 subpath；`kernel-protocol` →
 >    `@velaros-ai/core/kernel/protocol`；`workspace` / `system-tools` / `office-tools` / `cli` 包名不变但落
->    `packages/capabilities/<name>`。全表见
+>    `packages/<name>`。全表见
 >    [ecosystem-repo-topology.md](./ecosystem-repo-topology.md) §2。
 > 3. **`../VelarOS-Kernel`、`../VelarOS-Browser` 一类 sibling 路径已不在磁盘上，是死路径。** 真身一律在
 >    `../VelarOS-Platform/packages/**`，下文定位已改指该处；本仓 `packages/` 下只剩 `ipc` 与
@@ -107,7 +107,7 @@
 1. `src/renderer/src` — 145 值位 `| undefined` + 5 处 `?? undefined`（最大 renderer 面）。
 2. `../VelarOS-Platform/packages/agent/src` — 60 `| undefined` + churn 枢纽（9 文件同调两向转换器：ContextSemanticSummarizer / SoloLoop / StreamTurn / Executor / SubAgentSessionStore…）。
 3. `../VelarOS-Platform/packages/model/src` — 最脏单点 `AgentModelResolver.ts`（一个文件 2 处显式往返）+ `toPositiveInteger` 同包两义。
-4. `../VelarOS-Platform/packages/capabilities/workspace/src/core/workspace.ts` — 14 处值携带 `| undefined`。
+4. `../VelarOS-Platform/packages/workspace/src/core/workspace.ts` — 14 处值携带 `| undefined`。
 5. `normalizeText` 跨包扩散 — 8 处定义（5 function + 3 inline arrow）散在 memory / agent-runtime / browser-runtime / workbench / src/main 五处，契约互斥（`Nullable<string>` vs `string` vs `+maxChars`）。
 
 ### 最坏示例（file:line）
@@ -149,8 +149,8 @@ arch-guard 四检查（`forbid-nullish-coalescing-defaults` / `forbid-nullish-ch
 1. `../VelarOS-Platform/packages/core/src/types/system.ts` — 3009L / 408 导出，横跨约 20 个不相干配置域（chat provider / agent role / openrouter / model request / knowledge / browser / notification / speech / screen-recording / git…），以 scope 名 `system` 收纳而非域。**本仓头号 §12.7 违规**，连同镜像 `system.d.ts`（2601L）+ barrel `index.ts`（1487L/155 导出）。
 2. `src/main/tools/collections/workspace/KernelToolShared.ts` — 1293L `Shared` 杂物箱，8 子主题（描述格式化 / 参数描述串 / preflight 建议 / 危险路径 / capabilities 常量 / 排除预设 / 文件树 / symbol schema）交错，type/const/function 全程无序。
 3. `src/main/tools/collections/builtin/Categories.ts` — 2123L，主导出 `buildToolDiscoveryCards` 埋在 @310，违反「imports→类型→常量→主导出→私有辅助」固定次序。
-4. `../VelarOS-Platform/packages/capabilities/system-tools/src/Helpers.ts` — 353L，混 project-context / dev-environment / global-search / system-overview 四子工具共享位。
-5. `../VelarOS-Platform/packages/capabilities/workspace/src/types/common.ts` — 65L 混装 JsonValue / RiskLevel / Range·OffsetRange·Diagnostic / DiffResult / WorkspaceStatus / TrustSource·TrustLabel 六不相干域。
+4. `../VelarOS-Platform/packages/system-tools/src/Helpers.ts` — 353L，混 project-context / dev-environment / global-search / system-overview 四子工具共享位。
+5. `../VelarOS-Platform/packages/workspace/src/types/common.ts` — 65L 混装 JsonValue / RiskLevel / Range·OffsetRange·Diagnostic / DiffResult / WorkspaceStatus / TrustSource·TrustLabel 六不相干域。
 
 ### 最坏示例（file:line）
 

@@ -73,12 +73,12 @@ Workbench 产品代码已迁至 sibling 仓 `../VelarOS-Workbench`；Desktop 只
 | `@velaros-ai/agent`         | `packages/agent`       | agent loop、history、prompt、执行三件套、dispatch、team、tool-library、tool executor policy |
 | `@velaros-ai/core/kernel/protocol`       | `packages/core/src/kernel/protocol`       | transport 无关内核契约：执行信封、契约租约、会话 entry 类型学、schema 快照、握手            |
 | `@velaros-ai/model`         | `packages/model`        | `/contracts` 类型、`/catalog` 纯目录查询与 Node 侧 model runtime                            |
-| `@velaros-ai/workspace`             | `packages/capabilities/workspace` | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
-| `@velaros-ai/system-tools`          | `packages/capabilities/system-tools` | system-control tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用            |
-| `@velaros-ai/office-tools`          | `packages/capabilities/office-tools` | office/document tools                                                                       |
+| `@velaros-ai/workspace`             | `packages/workspace` | workspace 独立包；`/contracts` 浏览器契约 + 根能力 + `/agent` 可选适配                      |
+| `@velaros-ai/system-tools`          | `packages/system-tools` | system-control tools；`/contracts` 与 `/platform-compatibility` 可供 browser 使用            |
+| `@velaros-ai/office-tools`          | `packages/office-tools` | office/document tools                                                                       |
 | `@velaros-ai/computer/tools`        | `packages/computer/src/tools` | 桌面控制（computer-use）工具（插件式，运行态门控）                                          |
 | `@velaros-ai/computer/runtime`      | `packages/computer/src/runtime` | 桌面控制运行时                                                                              |
-| `@velaros-ai/cli`                   | `packages/capabilities/cli` | CLI 入口                                                                                    |
+| `@velaros-ai/cli`                   | `packages/cli` | CLI 入口                                                                                    |
 | `@velaros-ai/core`                  | `packages/core`       | 内核基础层：契约原语 / 错误 / 运行时工具 / ForgivingSchema + `./kernel` 分区                |
 | `@velaros-ai/memory`                | `packages/memory`       | `/contracts` 跨进程类型 + memory tree、storage、tools                                       |
 | `@velaros-ai/memory/knowledge`             | `packages/memory/src/knowledge`       | `/contracts` 跨进程类型 + knowledge 索引、检索与同步                                        |

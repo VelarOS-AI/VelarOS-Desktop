@@ -18,11 +18,11 @@
 | 应用服务编排 | `apps/desktop/src/main/{chat,config,execution,knowledge,memory,model,system,tools,workspace}/**` |
 | Execution 生命周期/状态机 | `apps/desktop/src/main/execution/**`、`packages/agent/src/execution/**` |
 | Agent loop/history/tool policy/team helper | `packages/agent/src/**`，main 装配在 `apps/desktop/src/main/agent/**` |
-| LLM 可见工具契约 | `apps/desktop/src/main/tools/**`、`packages/browser/src/tools/**`、`packages/computer/src/tools/**`、`packages/capabilities/{system-tools,office-tools}/src/**` |
+| LLM 可见工具契约 | `apps/desktop/src/main/tools/**`、`packages/browser/src/tools/**`、`packages/computer/src/tools/**`、`packages/{system-tools,office-tools}/src/**` |
 | 模型 provider/gateway | `packages/model/src/**` |
 | Browser runtime | `../VelarOS-Platform/packages/browser/src/runtime/**` |
 | Memory / Knowledge | `../VelarOS-Platform/packages/memory/src/**`（`./knowledge`、`./adapter-kernel` 是同包分区）；Desktop façade 在 `apps/desktop/src/main/{memory,knowledge}/**` |
-| Workspace domain/storage / 聊天页轻量项目侧栏 | `apps/desktop/src/main/workspace/**`、`../VelarOS-Platform/packages/capabilities/workspace/src/**`；完整 Workbench 只在 `../VelarOS-Workbench` |
+| Workspace domain/storage / 聊天页轻量项目侧栏 | `apps/desktop/src/main/workspace/**`、`../VelarOS-Platform/packages/workspace/src/**`；完整 Workbench 只在 `../VelarOS-Workbench` |
 | Renderer | `apps/desktop/src/renderer/src/**` |
 
 ## 修改流程

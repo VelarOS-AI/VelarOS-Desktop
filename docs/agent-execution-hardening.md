@@ -24,7 +24,7 @@
 以下每一处都曾双份/多份维护并**实际发生过漂移 bug**(一边修了 bug 另一边没修)。权威定义已收敛,文件内有警示注释;想复制前先看这张表:
 
 > 包位置提醒：下表所有 `packages/**` 路径都住 **VelarOS-Platform 单仓**——
-> `../VelarOS-Platform/packages/{browser,core,agent}` 与 `packages/capabilities/system-tools`。
+> `../VelarOS-Platform/packages/{browser,core,agent}` 与 `packages/system-tools`。
 > 2026-07-29 并仓时发生**合包改名**（`browser-tools` → `browser/src/tools`、
 > `agent-runtime` → `agent`），旧名对照见
 > [ecosystem-repo-topology.md §2](./ecosystem-repo-topology.md)。

@@ -40,7 +40,7 @@
 职责单一与门面纪律（[kernel-contract.md](./kernel-contract.md) §12 一包一义 / 组合式装配 /
 门面收口），只是不再各自发版：
 
-**包身份现状（2026-07-30 核对磁盘，`VelarOS-Platform/packages/*` + `packages/capabilities/*`）**：
+**包身份现状（2026-07-30 核对磁盘，`VelarOS-Platform/packages/*` 全部平铺，原 `capabilities/` 分组已取消）**：
 并仓时**多包合成单包 + subpath 分区**，旧的连字符包名（`browser-core` / `model-runtime` /
 `conversation-ui` …）已全部不存在，引用一律用下表右列。
 
@@ -110,7 +110,7 @@ Release-Archive；**任何文档里出现 `../VelarOS-Kernel`、`../VelarOS-Capa
 | VelarOS-Kernel | core、agent-protocol、agent-runtime、kernel-protocol、kernel-sdk、kernel-host、kernel-service | → **Platform**（core + kernel-sdk + host 内部机器**合并为内核基础层** `@velaros-ai/core`；agent-runtime → `@velaros-ai/agent`；kernel-service → `@velaros-ai/kernel-serve`） | **已归档 2026-07-29**（`_retired-repo-bundles/VelarOS-Kernel-20260729.bundle`） |
 | VelarOS-Agent | Agent 主干实验面 | → **Platform**（Agent 主干层；**接收从 core 逐出的领域语义** `@velaros-ai/agent/chat-stream`） | **已归档 2026-07-29** |
 | VelarOS-Core | 共享原语 | → **Platform**（**内核基础层本体**，不是"契约层的工具包"——见 kernel-contract §15.4） | **已归档 2026-07-29** |
-| VelarOS-Capabilities | workspace、browser 四包、computer/system/office、cli | → **Platform**（`packages/capabilities/*` + 合包后的 `@velaros-ai/browser` / `@velaros-ai/computer`） | **已归档 2026-07-29** |
+| VelarOS-Capabilities | workspace、browser 四包、computer/system/office、cli | → **Platform**（`packages/{workspace,system-tools,office-tools,cli}` + 合包后的 `@velaros-ai/browser` / `@velaros-ai/computer`） | **已归档 2026-07-29** |
 | VelarOS-Model | model-runtime | → **Platform**（`@velaros-ai/model`） | **已归档 2026-07-29** |
 | VelarOS-Memory | memory、knowledge、memory-adapter-kernel | → **Platform**（合成单包 `@velaros-ai/memory` + `./knowledge` `./adapter-kernel` subpath） | **已归档 2026-07-29** |
 | VelarOS-UI | ui、conversation-ui | → **Platform**（合成单包 `@velaros-ai/ui` + `./conversation` subpath） | **已归档 2026-07-29** |

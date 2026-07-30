@@ -44,8 +44,8 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `packages/agent`（Platform） / `@velaros-ai/agent`                 | `src/index.ts`                                                   | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool execution policy | Electron / main service                              |
 | `packages/core/src/kernel/protocol`（Platform） / `@velaros-ai/core/kernel/protocol` | `index.ts`                     | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                            | 实现、Electron、记忆表形状                           |
 | `packages/model`（Platform） / `@velaros-ai/model`                 | `src/index.ts`                                                   | 模型解析、provider adapter、请求路由与 embedding factory                                         | prompt / tool schema                                 |
-| `packages/capabilities/workspace`（Platform） / `@velaros-ai/workspace` | `src/index.ts`、`src/agent-runtime/index.ts`（= `/agent` 子入口） | Workspace 事务内核与 `/agent` 可选适配（`ws_*` 工具实体住 `src/agent-runtime/**`）；保持独立包 | Electron / Desktop 状态 |
-| `packages/computer`（Platform，`./runtime` `./tools`） / `packages/capabilities/{system-tools,office-tools,cli}`（Platform） | `src/index.ts` | 可注入的设备、系统与 Office 能力 | Agent loop / 产品状态 |
+| `packages/workspace`（Platform） / `@velaros-ai/workspace` | `src/index.ts`、`src/agent-runtime/index.ts`（= `/agent` 子入口） | Workspace 事务内核与 `/agent` 可选适配（`ws_*` 工具实体住 `src/agent-runtime/**`）；保持独立包 | Electron / Desktop 状态 |
+| `packages/computer`（Platform，`./runtime` `./tools`） / `packages/{system-tools,office-tools,cli}`（Platform） | `src/index.ts` | 可注入的设备、系统与 Office 能力 | Agent loop / 产品状态 |
 | `apps/desktop/src/main/tools/`                                     | `ToolCollections.ts`、`ToolRegistry.ts`                          | 工具注册、分类、AI SDK 转换、collection 装配壳                                                   | generic 工具实体（已入包）、长期业务状态             |
 | `packages/browser/src/tools`（Platform） / `@velaros-ai/browser/tools` | `Collection.ts`                                              | browser 工具集合                                                                                 | browser session 实现                                 |
 | `packages/browser/src/{runtime,core}`（Platform） / `@velaros-ai/browser/runtime`、`/core` | `runtime/ElectronBrowserRuntime.ts` / `core/CdpBrowserRuntime.ts` | 内嵌 WebView / 外部 CDP browser session、脚本构建、artifact 管理（host 无关半壁在 `./core` 分区） | LLM 工具 schema、renderer IPC 权限准入               |
@@ -159,12 +159,12 @@ generic 工具实体已入包 `packages/agent/src/tool-library/**`（实体在 `
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | builtin / widget / rich output          | `packages/agent/src/tool-library/builtin/**`（包内实体）+ `apps/desktop/src/main/tools/collections/{builtin,richOutput}/**` 与 `collections/Widget.tool.ts`（装配壳 + 宿主专属实体）        |
 | browser                                 | `packages/browser/src/tools/**`                                                                                                                  |
-| workspace inspect/edit/execute/refactor | `packages/capabilities/workspace/src/agent-runtime/**`（实体，经 `@velaros-ai/workspace/agent`）+ `apps/desktop/src/main/tools/collections/workspace/**`（壳 + code-intelligence） |
-| system-control                          | `packages/capabilities/system-tools/src/**`                                                                                                      |
+| workspace inspect/edit/execute/refactor | `packages/workspace/src/agent-runtime/**`（实体，经 `@velaros-ai/workspace/agent`）+ `apps/desktop/src/main/tools/collections/workspace/**`（壳 + code-intelligence） |
+| system-control                          | `packages/system-tools/src/**`                                                                                                      |
 | computer-control（插件式）              | `packages/computer/src/tools/**`（运行态三重门控）                                                                                               |
 | memory / recall                         | `packages/memory/src/**`                                                                                                                         |
 | knowledge                               | `packages/memory/src/knowledge/**`                                                                                                               |
-| office                                  | `packages/capabilities/office-tools/src/**`                                                                                                      |
+| office                                  | `packages/office-tools/src/**`                                                                                                      |
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent/src/tools/**`。执行层门面 `apps/desktop/src/main/execution/domain/KernelExecutionFacade.ts`（内核宪章 §3 执行层）复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（web 桥 / 外部 agent，见 `apps/desktop/src/main/external-agent/**`）的单条工具执行路径，形状走 `@velaros-ai/core/kernel/protocol`。
 
