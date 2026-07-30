@@ -1,4 +1,4 @@
-import { isObject, isPresent, isString, toNullable } from '@velaros-ai/core'
+import { isObject, isPresent, isString, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { CapabilityAutoApprovalNotice, StreamWorkerThreadChatEvent, StreamWorkerThreadPayload, TextBlock, ThinkingBlock, ToolCallBlock, UserActionCard } from '@velaros-ai/core/types'
 import { serializeToolResultForRecall } from '@velaros-ai/core/utils/toolResultSerialization'
 
@@ -34,10 +34,10 @@ function projectCapabilityTarget(
     case 'project':
       return { kind: 'project', rootPath: resourceId }
     case 'browser': {
-      const browserSessionId =
-        typeof target.metadata?.browserSessionId === 'string'
-          ? target.metadata.browserSessionId
-          : undefined
+      const browserSessionId = optionalWhen(
+        isString(target.metadata?.browserSessionId),
+        target.metadata?.browserSessionId as string
+      )
       return { kind: 'browser-site', browserUrl: resourceId, browserSessionId }
     }
     case 'system':
@@ -47,16 +47,15 @@ function projectCapabilityTarget(
   }
 }
 
-function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
-  if (!isPresent(value) || value.length <= WorkerThreadOutputMaxChars) return value
+/** 子 agent 的输出与工具进度共用同一截断口径（两份不同的上限会让同一段文本在两处显示不一致）。 */
+function limitWorkerThreadText(value: string): string {
+  if (value.length <= WorkerThreadOutputMaxChars) return value
 
   return `${value.slice(0, WorkerThreadOutputMaxChars - WorkerThreadOutputTruncatedSuffix.length).trimEnd()}${WorkerThreadOutputTruncatedSuffix}`
 }
 
-function limitToolProgress(value: string): string {
-  if (value.length <= WorkerThreadOutputMaxChars) return value
-
-  return `${value.slice(0, WorkerThreadOutputMaxChars - WorkerThreadOutputTruncatedSuffix.length).trimEnd()}${WorkerThreadOutputTruncatedSuffix}`
+function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
+  return isPresent(value) ? limitWorkerThreadText(value) : value
 }
 
 function formatWorkerThreadRuntimeState(
@@ -288,7 +287,7 @@ function applyToolProgress(
       changed = true
       return {
         ...block,
-        progress: limitToolProgress(`${block.progress ?? ''}${event.chunk}`),
+        progress: limitWorkerThreadText(`${block.progress ?? ''}${event.chunk}`),
       } satisfies ToolCallBlock
     })
 

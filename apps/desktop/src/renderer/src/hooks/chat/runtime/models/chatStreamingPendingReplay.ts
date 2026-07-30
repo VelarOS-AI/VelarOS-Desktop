@@ -3,7 +3,7 @@ import type { ChatStreamConsumer, ChatStreamLogEntry } from '@velaros-ai/agent/c
 interface ReplayAcceptedPendingLogEntriesOptions {
   consumer: Pick<ChatStreamConsumer, 'drainPending'>
   finalizePendingStop: (sessionId: string) => void
-  flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
+  flushPendingTextDelta: (sessionId: string) => void
   replayLogEntry: (sessionId: string, entry: ChatStreamLogEntry) => void
   sessionId: string
 }
@@ -18,6 +18,6 @@ export function replayAcceptedPendingLogEntries({
   for (const entry of consumer.drainPending()) {
     replayLogEntry(sessionId, entry)
   }
-  flushPendingTextDelta(sessionId, true)
+  flushPendingTextDelta(sessionId)
   finalizePendingStop(sessionId)
 }

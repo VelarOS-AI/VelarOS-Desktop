@@ -41,6 +41,32 @@ interface UseChatStreamingListenOptions {
  */
 const DeferredTerminalGraceMs = 1_500
 
+/**
+ * 域：IPC 流事件的**入口分流器**——「这条事件属于哪种会话状态、该交给谁」的唯一判定点。
+ * 它不改会话状态（那是应用器的事），也不排节奏（那是起搏器的事）。
+ *
+ * ## 四种去向（分类判据，不是流程）
+ *  1. **没有任何 surface 在看的会话** → 只入 consumer 的积压日志；直到终止事件到达才
+ *     `replayPendingLog` 就地 drain + 收尾落盘。**这是并发会话的答案不丢的唯一保证**：
+ *     不在此收尾，答案只会在用户下次切回该会话时才回放，headless / 后台 run 永久丢失
+ *     （只临时驻留主进程 2 分钟 TTL 快照）。
+ *  2. **等待用户交互的会话** → 按序直写（`*InOrder`）。此时没有流式节奏可言，直写才能让
+ *     确认卡与其后的内容保持顺序。
+ *  3. **已停但可恢复的会话**（断连后重新有事件）→ 先 `markSessionRecoveredStreaming` 把
+ *     UI 拉回流式，再走直播路径；不可恢复则只吃掉序号不落状态。
+ *  4. **前台活跃流** → 交起搏器帧队列。**起搏器是唯一的顺序与写入权威**（揭示层唯一权威，
+ *     见 docs/frontend/chat-stream-serial-rendering.md）——这一层禁止自行写会话。
+ *
+ * ## 两个必须理解的时序设计
+ *  - **终止事件暂缓（deferred terminal）**：`delta` 与 `event` 是两条 IPC 通道，终止事件可能
+ *    先于尾部 delta 到达。此时若直接收尾，随后的尾部 delta 会被判为「非流式的迟到输入」丢弃，
+ *    用户看到的最后一句被截断。因此有序号缺口时先把终止事件挂起，等缺口补齐或 grace 超时再放。
+ *    前台/后台一视同仁——后台同样要等缺口补齐才 drain，否则回放出的答案本身就是截断的。
+ *    **用户主动中止不暂缓**：那种情况下缺口是预期的（尾包不会再来），暂缓只会平添 1.5s 卡顿。
+ *  - **prompt-feature 副作用到达即应用，不进帧队列**：帧队列按阅读速度放帧，main 侧 run 结束时
+ *    renderer 可能还在放前面的帧；紧随其后的 hook send 会读到未剥除的会话模式并复活它
+ *    （方案批准后本该自动退出方案模式）。副作用幂等，提早应用无害；帧内的第二次应用是无害重放。
+ */
 export function useChatStreamingListen({
   registry,
   pacer,
@@ -55,13 +81,7 @@ export function useChatStreamingListen({
     markSessionRecoveredStreaming,
   } = registry
 
-  // listen 只负责「按会话状态分类」，一律把执行交给起搏器：streaming 走帧队列（enqueue*），
-  // awaiting / 已停会话走按序直写（*InOrder）。起搏器是唯一的顺序 + 写入权威。
-
-  // prompt-feature 副作用（如方案批准 → 自动退出方案模式）到达即应用，不随帧队列节流：
-  // 帧队列按阅读速度放帧，main 侧 run 已结束时 renderer 可能还在放前面的帧——紧随其后的
-  // hook send 会读到未剥除的会话模式并复活它。副作用幂等，提早应用无害；帧内的第二次
-  // 应用（ChatStreamEventApplicator，兼顾快照恢复路径）是无害重放。
+  // 见文件头「prompt-feature 副作用到达即应用」。
   const applyPromptFeatureSideEffectsEagerly = (envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event } = envelope
     if (event.type !== 'tool-result') return
@@ -79,9 +99,7 @@ export function useChatStreamingListen({
     if (!isSessionActiveInAnySurface(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingEvent(sequence ?? 0, event)
-      // 后台会话（当前没有任何 surface 在看）跑完时，仍须把最终回答提交进会话并落盘：
-      // 否则积压的流日志只会在下次切到该会话时才回放，headless / 并发会话的答案会永久丢失
-      // （只临时驻留在主进程 2 分钟 TTL 的快照里）。终止事件到达即 drain + 回放，就地收尾。
+      // 后台会话就地收尾（见文件头去向 1）——不在这里 drain，答案就永远等不到落盘。
       if (isTerminalStreamEvent(event)) replayPendingLog(sourceSessionId)
       return
     }
@@ -197,9 +215,7 @@ export function useChatStreamingListen({
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
-    // 终止事件（end/done）抢先于尾部 delta 到达时（两条 IPC 通道抖动），暂缓收尾，
-    // 等缺口 delta 补齐或 grace 超时再重放；否则尾部 delta 会被当作非 streaming 迟到输入丢弃。
-    // 前台/后台会话一视同仁：后台会话同样要在缺口补齐后才 drain 回放，避免截断最终回答。
+    // 终止事件暂缓（见文件头「时序设计」第一条）；用户已中止时不暂缓——缺口是预期的。
     if (
       isTerminalStreamEvent(event) &&
       !consumer.wasUserAborted &&

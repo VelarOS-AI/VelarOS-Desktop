@@ -6,14 +6,10 @@ import { genId } from '../session/chatSessionState'
 
 type ChatMessageRunScope = Pick<ChatMessage, 'runId' | 'turnId'>
 
-function isNonBlank(value: unknown): value is string {
-  return isNonBlankString(value)
-}
-
 function resolveLatestRunScope(session: ChatSession): ChatMessageRunScope {
   const latest = [...session.messages]
     .reverse()
-    .find((message) => isNonBlank(message.runId) && isNonBlank(message.turnId))
+    .find((message) => isNonBlankString(message.runId) && isNonBlankString(message.turnId))
 
   return {
     runId: latest?.runId,
@@ -21,11 +17,13 @@ function resolveLatestRunScope(session: ChatSession): ChatMessageRunScope {
   }
 }
 
-function applyRunScope(
-  session: ChatSession,
-  message: ChatMessage
-): ChatMessage {
-  if (isNonBlank(message.runId) && isNonBlank(message.turnId)) return message
+/**
+ * 补齐消息的 run/turn 归属：**新块必须落在当前 run 上**，否则它在历史里成为无归属孤儿，
+ * 回退（按 run 切分）与 run 标记（按 runId 聚合）都会漏掉它。
+ * 已带完整归属的消息原样返回——上游显式指定的 scope 优先于这里的推断。
+ */
+function applyRunScope(session: ChatSession, message: ChatMessage): ChatMessage {
+  if (isNonBlankString(message.runId) && isNonBlankString(message.turnId)) return message
 
   const scope = resolveLatestRunScope(session)
   return {

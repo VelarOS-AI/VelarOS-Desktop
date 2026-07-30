@@ -12,10 +12,7 @@ import {
   applyConfirmationResolveToSession,
   applyStalePendingInteractionNoticeToSession,
 } from '../../../state/session/chatExecutionActions'
-import {
-  getActiveSession,
-  updateSessionWorkspaceContext,
-} from '../../../state/session/chatSessionState'
+import { getActiveSession } from '../../../state/session/chatSessionState'
 import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'
 
 interface UseChatExecutionResolveConfirmationParams {
@@ -62,18 +59,12 @@ export function useChatExecutionResolveConfirmation({
       if (reconciled.runtime.status !== 'awaiting-confirmation') {
         const notice = translateMessage(locale, 'chat.stalePendingInteraction')
         updateChatSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, (contextSession) =>
-            applyStalePendingInteractionNoticeToSession(contextSession, notice)
-          )
+          applyStalePendingInteractionNoticeToSession(session, notice)
         )
         return
       }
 
-      updateChatSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(session, (contextSession) =>
-          applyConfirmationResolveToSession(contextSession)
-        )
-      )
+      updateChatSession(sessionId, applyConfirmationResolveToSession)
       const streamScopeId = sessionId
       const sessionFeatures = getChatState().sessions.find(
         (session) => session.id === sessionId

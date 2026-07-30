@@ -344,13 +344,8 @@ type RestoredRuntimeContextUsageEstimate = NonNullable<
 >
 type RestoredRuntimeContextUsageEstimateSource = RestoredRuntimeContextUsageEstimate['source']
 type RestoredRuntimeContextUsagePressureKind = RestoredRuntimeContextUsageEstimate['pressureKind']
-type RestoredRuntimeContextAttentionTraceEntry = NonNullable<
-  RestoredRuntimeContextUsageEstimate['attentionTrace']
->[number]
-
 const RuntimeContextUsageEstimateSources = new Set<RestoredRuntimeContextUsageEstimateSource>([
   'provider-request-compiler',
-  'context-view-compaction',
 ])
 const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePressureKind>([
   'none',
@@ -359,10 +354,6 @@ const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePres
   'tool-schema',
   'mixed',
 ])
-const RuntimeContextAttentionTraceActions = new Set<
-  RestoredRuntimeContextAttentionTraceEntry['action']
->(['inline', 'summarize', 'handle', 'drop', 'skip', 'estimate', 'retain'])
-
 function isRuntimeContextUsageEstimateSource(
   value: unknown
 ): value is RestoredRuntimeContextUsageEstimateSource {
@@ -416,33 +407,6 @@ function normalizeRuntimeContextUsageLedgerEntry(
   }
 }
 
-function normalizeRuntimeContextAttentionTraceEntry(
-  value: unknown
-): Nullable<RestoredRuntimeContextAttentionTraceEntry> {
-  if (!value || !isObject(value)) return null
-
-  const record = value as Record<string, unknown>
-  if (
-    !isString(record.stage) ||
-    !isString(record.action) ||
-    !RuntimeContextAttentionTraceActions.has(
-      record.action as RestoredRuntimeContextAttentionTraceEntry['action']
-    ) ||
-    !isString(record.target) ||
-    !isString(record.reason)
-  )
-    return null
-
-  return {
-    stage: record.stage,
-    action: record.action as RestoredRuntimeContextAttentionTraceEntry['action'],
-    target: record.target,
-    reason: record.reason,
-    score: optionalWhen(isFiniteNumber, record.score),
-    metadata: isObject(record.metadata) ? (record.metadata as Record<string, unknown>) : undefined,
-  }
-}
-
 function normalizeRuntimeContextUsageEstimate(
   value: unknown
 ): ChatSession['runtime']['lastContextUsageEstimate'] {
@@ -481,7 +445,6 @@ function normalizeRuntimeContextUsageEstimate(
     source,
     pressureKind,
     ledger,
-    attentionTrace,
     timestamp,
   } = record as {
     turn: Nullable<number>
@@ -497,7 +460,6 @@ function normalizeRuntimeContextUsageEstimate(
     source: RestoredRuntimeContextUsageEstimateSource
     pressureKind: RestoredRuntimeContextUsagePressureKind
     ledger: unknown[]
-    attentionTrace?: unknown[]
     timestamp: number
   }
 
@@ -516,9 +478,8 @@ function normalizeRuntimeContextUsageEstimate(
     source,
     pressureKind,
     ledger: ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
-    attentionTrace: isArray(attentionTrace)
-      ? attentionTrace.map(normalizeRuntimeContextAttentionTraceEntry).filter(isPresent)
-      : undefined,
+    // 治理状态刻意**不还原**:它是"本轮编译时的治理判决",跨重启复活一份陈旧的 handoffArmed
+    // 只会让转交卡凭一条上辈子的信号布防。下一轮流事件到达时自然带上新的。
     timestamp,
   }
 }
@@ -593,15 +554,10 @@ function normalizeRestoredHandoffSuggestion(
 
   return {
     status,
-    compactionGenerations: isNumber(source.compactionGenerations)
-      ? Math.max(0, Math.floor(source.compactionGenerations))
+    governanceEpoch: isNumber(source.governanceEpoch)
+      ? Math.max(0, Math.floor(source.governanceEpoch))
       : 0,
-    lastCompactionSourceCount: numberOrNull(source.lastCompactionSourceCount),
-    lastCompactionAfterPercent: numberOrNull(source.lastCompactionAfterPercent),
-    runwaySamples: isArray(source.runwaySamples)
-      ? source.runwaySamples.filter((value): value is number => isNumber(value)).slice(-8)
-      : [],
-    snoozedAtGenerations: numberOrNull(source.snoozedAtGenerations),
+    snoozedAtEpoch: numberOrNull(source.snoozedAtEpoch),
     snoozedAtMessageCount: numberOrNull(source.snoozedAtMessageCount),
     armedCardId: null,
     handedOffToFolderId: isNonBlankString(source.handedOffToFolderId)
@@ -1301,14 +1257,6 @@ function pushTimeline(
 
 export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
   return !!toNullable(folderId?.trim())
-}
-
-/** 迁移期 shim：在成员会话上原地应用更新（成员即工作区，不再有容器内 context 维度）。 */
-export function updateSessionWorkspaceContext(
-  session: ChatSession,
-  updater: (session: ChatSession) => ChatSession
-): ChatSession {
-  return updater(session)
 }
 
 /** 更新指定成员会话（成员即视图，不再有容器投影）。 */

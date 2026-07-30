@@ -1,9 +1,4 @@
-import type {
-  AppLocale,
-  ChatPromptFeatureId,
-  SerializedMessage,
-  StreamTurnContextPayload,
-} from '@velaros-ai/core/types'
+import type { AppLocale, ChatPromptFeatureId, SerializedMessage } from '@velaros-ai/core/types'
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 
@@ -16,10 +11,6 @@ export interface PrepareSessionStreamStartOptions {
 export interface UseChatStreamingOptions {
   locale: AppLocale
   runWorkspaceMutationQueued: WithWorkspaceMutationLock
-  onRuntimeModelFallback?: (
-    runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
-    sessionId: string,
-  ) => void
   onPromptFeaturesEnabled?: (
     features: ChatPromptFeatureId[],
     sessionId: string,
@@ -58,15 +49,12 @@ export interface UseChatStreamingReturn {
 export interface ChatStreamingSessionRegistry {
   getActiveSessionId: () => string
   isSessionActiveInAnySurface: (sessionId: string) => boolean
-  getSessionStreamWorkspaceContextId: (streamScopeId: string) => Nullable<string>
-  getSessionTextTail: (streamScopeId: string) => string
   getPendingStreamState: (streamScopeId: string) => PendingStreamSessionState
   isSessionStreaming: (streamScopeId: string) => boolean
   isSessionAwaitingInteraction: (streamScopeId: string) => boolean
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   markSessionRecoveredStreaming: (streamScopeId: string) => void
   acceptStreamSequence: (streamScopeId: string, sequence?: number) => boolean
-  cancelPendingTextFlush: (streamScopeId: string) => void
   clearPendingStreamState: (streamScopeId: string) => void
   getPendingClientRequest: (streamScopeId: string) => Nullable<SerializedMessage[]>
   setPendingClientRequest: (

@@ -57,7 +57,6 @@ import {
   getActiveSession,
   makeTextBlock,
   serializeMessages,
-  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import {
   appendCheckpoint,
@@ -179,15 +178,14 @@ export function useChatExecutionSendMessage({
       submission: ChatComposerSubmission,
       options?: { sessionId?: LooseOptional<string> }
     ): Promise<void> => {
+      // 目标会话：显式 sessionId（hook / 后台 surface 投递）优先，缺席才落到当前活跃会话。
+      // 显式 id 找不到时**刻意**回落活跃会话而非静默丢弃：投递失败比发错会话更难被用户察觉。
       const targetSessionId = toNullable(options?.sessionId?.trim())
-      const sourceSession =
+      const currentSession =
         (targetSessionId
           ? getChatState().sessions.find((session) => session.id === targetSessionId)
           : null) ?? getActiveSession(getChatState())
-      const sessionId = sourceSession.id
-      const activeMemberSessionId = sourceSession.id
-      const currentSession = sourceSession
-      const streamScopeId = sessionId
+      const sessionId = currentSession.id
       const normalizedText = submission.displayText.trim()
       const effectiveWorkspaceRoot =
         submission.workspaceRootOverride?.trim() || currentSession.rootPath
@@ -213,17 +211,15 @@ export function useChatExecutionSendMessage({
       const orphanStreamClaim =
         !hasStaleStreamClaim(currentSession) &&
         !isChatStreamActive(sessionId) &&
-        !chatStreamingStore.streamSessions.has(streamScopeId)
+        !chatStreamingStore.streamSessions.has(sessionId)
 
       const sessionForStreamingChecks = orphanStreamClaim
         ? repairOrphanStreamingClaim(currentSession)
         : currentSession
 
       if (orphanStreamClaim) {
-        discardSessionStreamState(streamScopeId)
-        updateChatSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, repairOrphanStreamingClaim)
-        )
+        discardSessionStreamState(sessionId)
+        updateChatSession(sessionId, repairOrphanStreamingClaim)
       }
 
       const activeWorkspaceContextStreamActive = isChatStreamActive(sessionId)
@@ -231,10 +227,8 @@ export function useChatExecutionSendMessage({
         activeWorkspaceContextStreamActive && hasStaleStreamClaim(sessionForStreamingChecks)
 
       if (streamClaimIsStale) {
-        discardSessionStreamState(streamScopeId)
-        updateChatSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, clearInactiveStreamingFlag)
-        )
+        discardSessionStreamState(sessionId)
+        updateChatSession(sessionId, clearInactiveStreamingFlag)
       }
 
       if (
@@ -265,9 +259,7 @@ export function useChatExecutionSendMessage({
             message: serializedGuidance,
           })
           updateChatSession(sessionId, (session) =>
-            updateSessionWorkspaceContext(session, (contextSession) =>
-              applyGuidanceAcceptedToSession(contextSession, message)
-            )
+            applyGuidanceAcceptedToSession(session, message)
           )
           return
         }
@@ -299,16 +291,14 @@ export function useChatExecutionSendMessage({
         }
 
         updateChatSession(sessionId, (session) =>
-          updateSessionWorkspaceContext(session, (contextSession) =>
-            applyAwaitingInputSubmitToSession(contextSession, userMessage)
-          )
+          applyAwaitingInputSubmitToSession(session, userMessage)
         )
         prepareSessionStreamStart(sessionId, {
           htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(
             sessionForStreamingChecks.promptFeatures
           ),
         })
-        markSessionStreaming(streamScopeId, true)
+        markSessionStreaming(sessionId, true)
 
         try {
           await provideChatExecutionInput({
@@ -316,7 +306,7 @@ export function useChatExecutionSendMessage({
             answer: normalizedText,
           })
         } catch (error) {
-          handleExecutionFailureForSession(streamScopeId, error)
+          handleExecutionFailureForSession(sessionId, error)
         }
         return
       }
@@ -357,29 +347,24 @@ export function useChatExecutionSendMessage({
         // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
         htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
       })
-      markSessionStreaming(streamScopeId, true)
+      markSessionStreaming(sessionId, true)
       updateChatSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(session, (contextSession) =>
-          applyOptimisticUserMessageToSession(
-            { ...contextSession, promptFeatures: effectivePromptFeatures },
-            userMessage
-          )
+        applyOptimisticUserMessageToSession(
+          { ...session, promptFeatures: effectivePromptFeatures },
+          userMessage
         )
       )
 
-      const activeWorkspaceContext = [currentSession].find(
-        (context) => context.id === activeMemberSessionId
-      )
       try {
         await prepareWorkspaceForOutboundMessage(sessionId, {
           ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
           activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
-          activeWorkspaceContextBrowserSiteUrl: activeWorkspaceContext?.browserSiteUrl,
+          activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
           activeWorkspaceContextSpace: sessionSpace,
           workspaceRootApi: rendererIpc.workspace,
         })
       } catch (error) {
-        handleExecutionFailureForSession(streamScopeId, error)
+        handleExecutionFailureForSession(sessionId, error)
         return
       }
 
@@ -401,7 +386,7 @@ export function useChatExecutionSendMessage({
           })
         )
       } catch (error) {
-        handleExecutionFailureForSession(streamScopeId, error)
+        handleExecutionFailureForSession(sessionId, error)
         return
       }
 
@@ -413,14 +398,11 @@ export function useChatExecutionSendMessage({
       }
 
       updateChatSession(sessionId, (session) =>
-        updateSessionWorkspaceContext(session, (contextSession) =>
-          applySendStartToSession(contextSession, nextMessages, submission.summary)
-        )
+        applySendStartToSession(session, nextMessages, submission.summary)
       )
-      setPendingClientRequest(streamScopeId, requestPayload)
+      setPendingClientRequest(sessionId, requestPayload)
 
-      updateChatSession(sessionId, (current) =>
-        updateSessionWorkspaceContext(current, (session) => {
+      updateChatSession(sessionId, (session) => {
           const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
             id: checkpointId,
             label: checkpointLabel,
@@ -444,9 +426,8 @@ export function useChatExecutionSendMessage({
             effectiveWorkspaceRoot ||
             session.workspaceSourceRoot ||
             toNullable(first(checkpointCapture.snapshot.roots)?.root)
-          return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
-        })
-      )
+        return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
+      })
 
       void sendChatExecutionRequest({
         sessionId,
@@ -475,8 +456,8 @@ export function useChatExecutionSendMessage({
         developerContext: toNullable(submission.developerContext),
         turnContextReceipt: toNullable(turnContextFreeze?.turnContext.receipt),
       }).catch((error) => {
-        setPendingClientRequest(streamScopeId, null)
-        handleExecutionFailureForSession(streamScopeId, error)
+        setPendingClientRequest(sessionId, null)
+        handleExecutionFailureForSession(sessionId, error)
       })
     }
   )

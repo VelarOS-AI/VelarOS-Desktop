@@ -43,6 +43,30 @@ import type {
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
 
+/**
+ * 域：**宿主会话模型 ⇄ 会话 UI 包契约**的唯一转换层（跨层接缝）。
+ *
+ * ## 谁拥有什么
+ *  - 宿主（desktop）拥有会话数据的全型：字段更多、枚举更宽（可能来自新版主进程或插件）。
+ *  - `@velaros-ai/ui/conversation` 拥有渲染契约：闭集枚举 + 只包含渲染需要的字段。
+ * 两侧**独立演进**，所以边界必须有一层显式投影；组件里直接消费宿主类型 = 把包锁死在宿主版本上。
+ *
+ * ## 投影方向：白名单过滤，不是断言
+ * 每个闭集（工具分类 / 执行阶段 / 角色 / 权限 / 卡片图标 / turn-context 来源）都配一张 `Set` +
+ * 谓词：**不认识的值一律丢弃或回落**（图标回落 `info`，未知来源的 chip 整条剔除），而不是 cast
+ * 进去。判据是失败方向：包侧对未知枚举没有兜底分支，混进去会在渲染期抛错炸整条消息；丢弃只损失
+ * 一个装饰。**新增枚举值时必须同时更新这里的 Set**，否则新值会静默消失（这是本文件唯一的定期维护点）。
+ *
+ * ## 逆投影（`restore*`）为什么存在
+ * 包内分发器把块/消息交回宿主槽位件渲染时，宿主件要的是全型。逆投影只做**字段改名的回搬**
+ * （如 `resultStoredInWorkspace` ⇄ `resultStoredExternally`），**不重建被过滤掉的枚举值**——
+ * 那些信息在投影时已经丢了。因此逆投影件只能用于渲染，不能拿去写回会话状态。
+ *
+ * ## 与起搏器的配合（易踩）
+ * 起搏器排队的是**投影后**的事件，应用时却要宿主全型。那条路径靠 `useChatStreamPacer` 的
+ * WeakMap 记住来源，不走这里的逆投影——不要在那里改用 `restore*`，会静默丢字段。
+ */
+
 const ConversationPromptFeatureIds = new Set<ConversationPromptFeatureId>([
   'plan',
   'proposal',

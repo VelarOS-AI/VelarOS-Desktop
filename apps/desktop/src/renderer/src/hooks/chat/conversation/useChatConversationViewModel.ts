@@ -71,7 +71,7 @@ export interface UseChatConversationViewModelReturn {
   setFollowLocked: (locked: boolean) => void
 }
 
-export function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): boolean {
+function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): boolean {
   const lastBlock = last(message?.blocks ?? [])
   return message?.role === 'assistant' && lastBlock?.type === 'thinking' && !isBlank(lastBlock.text)
 }
@@ -85,11 +85,19 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
   return null
 }
 
-export function resolveChatConversationScrollScopeKey(session: Pick<ChatSession, 'id'>): string {
-  // member=session：会话即工作区，滚动 scope key 就是 sessionId。
-  return session.id
-}
-
+/**
+ * 域：把会话运行态**组装成会话面板的单一 view model**，并挂上滚动跟随策略。
+ *
+ * ## 两个 key 是滚动行为的全部判据（改它们等于改滚动手感）
+ *  - `scrollKey`：**"内容长高了"的指纹**。它把每一处会引起高度变化的量（消息数、最后一块的
+ *    类型与长度、排队消息、坞项、等待交互文案、子 agent 线程…）拼成一个字符串；变了就意味着
+ *    "如果用户正跟随底部，应当继续跟到底"。少拼一项 = 那类内容更新时不自动跟随（表现为流式
+ *    输出跑到视窗外）；拼进易变但不影响高度的量 = 每帧都判定一次跟随，滚动被抢。
+ *  - `autoScrollResetKey`：**"用户开始了新一轮"的指纹**（最后一条外发消息）。只有它变化才
+ *    解除用户手动上滚造成的跟随锁定——否则用户翻历史时会被流式内容一直拽回底部。
+ *
+ * 具体的跟随/钉底判定权威在 `useScrollToBottom`：**scroll 事件是唯一权威**，本层只提供判据 key。
+ */
 export function useChatConversationViewModel({
   activeWorkspaceRoot,
   billingModel,
@@ -109,18 +117,15 @@ export function useChatConversationViewModel({
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
   const { catalog: pricingCatalog } = useModelPricing()
-  const stableBillingModel = {
-    provider: billingModel.provider,
-    model: billingModel.model,
-  }
-  const stableWorkspaceRoots = workspaceRoots.length === 0 ? EmptyWorkspaceRoots : workspaceRoots
+  // 空数组归一到模块级常量：空工作区在每次渲染都造新数组会让下游按引用比较的 memo 全部失效。
+  const stableWorkspaceRoots = isEmpty(workspaceRoots) ? EmptyWorkspaceRoots : workspaceRoots
   const lastMessage = last(messages)
   const lastBlock = last(lastMessage?.blocks ?? [])
   const lastQueuedMessage = last(queuedMessages)
   const lastOutboundMessage = findLastUserMessage(queuedMessages) ?? findLastUserMessage(messages)
   const lastStickyDockItem = last(runtime.stickyDockItems)
   const lastAwaitingConfirmationUserActionCard = last(runtime.awaitingConfirmationUserActionCards)
-  const scrollScopeKey = resolveChatConversationScrollScopeKey(currentSession)
+  const scrollScopeKey = currentSession.id
   const scrollKey = [
     scrollScopeKey,
     messages.length,
@@ -220,7 +225,7 @@ export function useChatConversationViewModel({
     activeWorkspaceRoot,
     workspaceSourceRoot: currentSession.workspaceSourceRoot,
     workspaceRoots: stableWorkspaceRoots,
-    billingModel: stableBillingModel,
+    billingModel,
     pricingCatalog,
   }
   const conversationPaginationState = {

@@ -91,5 +91,5 @@ export function applyStreamErrorToSession(session: ChatSession, message: string)
     }
   )
 
-  return markRunningToolCallsFinishedOnInterrupt(traceSession, message ?? session.runtime.lastError ?? '')
+  return markRunningToolCallsFinishedOnInterrupt(traceSession, message)
 }

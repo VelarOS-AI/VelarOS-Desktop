@@ -1,14 +1,24 @@
 /**
- * 聊天全局 store（zustand vanilla）：ChatState、会话版本、磁盘水合标记与排队投递的唯一持有者。
+ * 域：聊天状态的**唯一权威**（zustand vanilla，模块级）——ChatState、会话版本、磁盘水合标记、
+ * 排队投递、占位会话。**所有写入必须经这里的 action**，禁止在别处改会话对象或数组。
  *
- * 状态放模块级 store 而非 Provider 组件里：
- *  - 副作用与流式事件路径直接 `getChatState()` / action 函数，不再层层穿 `stateRef`；
- *  - 跨 HMR 天然保留（store 实例挂 hot.data），取代旧 chatProviderHmrState 快照机制；
- *  - React 端经 `useChatStore(selector)` 按需订阅。
+ * ## 为什么是模块级 store 而不是 Provider state
+ *  - 流式事件与 IPC 副作用是**渲染树之外**的写入方，它们直接 `getChatState()` / action 调用，
+ *    不必层层穿 `stateRef`（旧形态：上帝 Provider + ref 穿透，改一处要动十几个文件）；
+ *  - 跨 HMR 天然保留（store 实例挂 `hot.data`），取代旧的手工快照恢复；
+ *  - React 端按 selector 订阅，流式 delta 不会击穿只关心列表结构的消费方。
  *
- * 占位会话不变式由 store 内部维护：没有当前 active folder 时 `placeholder` 存在。
- * 占位 folder+成员用于渲染右侧欢迎页，未实体化前不进入 `chat.folders`；
- * 用户向占位会话写入时由 {@link updateChatSession} 实体化为真实对话。
+ * ## 占位会话不变式（改动前必须理解）
+ * **没有活跃 folder ⇔ `placeholder` 非 null**。占位 folder+成员用来渲染右侧欢迎页，但**不进入**
+ * `chat.folders`——否则空会话会污染侧边栏与落盘。用户第一次向占位会话写入时，`updateChatSession`
+ * 就地把它**实体化**成真实对话（进 folder、成为活跃成员）。
+ * 这个不变式由 `reconcilePlaceholder` 在**每次 setState 后**重建；任何绕过 action 的直接写入都会
+ * 让它失效，表现为欢迎页与真实会话同时存在或都不存在。
+ *
+ * ## 引用稳定性是性能契约
+ * `updateChatSession` 在 updater 返回同一引用时**原样返回旧 state**（不产生新对象），
+ * `reconcilePlaceholder` 亦然。上游据此用引用比较做订阅裁剪——破坏它不会有功能错，
+ * 但会让每条 delta 触发全树重渲染。
  */
 import { isEmpty,isFunction } from '@velaros-ai/core'
 import type { Dispatch, SetStateAction } from 'react'

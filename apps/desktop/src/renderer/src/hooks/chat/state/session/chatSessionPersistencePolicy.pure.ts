@@ -152,7 +152,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
     crewAgentRuns: buildCrewAgentRunsFingerprint(session),
-    workspaceContexts: [session].map(buildWorkspaceContextFingerprint),
+    workspaceContext: buildWorkspaceContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
     // 上下文治理状态机（压缩视图/转交建议）在会话空闲时也会变化（手动/hook 压缩、布防转交卡），
@@ -162,9 +162,8 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
       contextViewCount: session.contextViewStore.views.length,
       compactionStatus: session.runtime.contextCompaction.status,
       handoffStatus: session.runtime.handoffSuggestion.status,
-      handoffGenerations: session.runtime.handoffSuggestion.compactionGenerations,
+      handoffGovernanceEpoch: session.runtime.handoffSuggestion.governanceEpoch,
       handoffArmedCardId: session.runtime.handoffSuggestion.armedCardId,
-      handoffRunwaySampleCount: session.runtime.handoffSuggestion.runwaySamples.length,
     },
     // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。
     nextStepSuggestionCache: session.nextStepSuggestionCache,

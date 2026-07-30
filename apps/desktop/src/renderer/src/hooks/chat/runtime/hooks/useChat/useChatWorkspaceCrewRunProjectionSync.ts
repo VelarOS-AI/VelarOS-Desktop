@@ -6,29 +6,22 @@ import { applyWorkspaceCrewDebugSnapshotToSession } from '@hooks/chat/runtime/ip
 import { updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
-export function selectWorkspaceCrewProjectionSessionIds({
+/**
+ * 需要拉取子 agent 运行投影的会话：当前活跃、正在流式、或已有 crew 运行记录。
+ * 其余会话**刻意不拉**——投影是逐会话一次 IPC，全量拉会在会话多时把主进程压垮。
+ */
+function selectWorkspaceCrewProjectionSessionIds({
   activeSessionId,
   sessions,
 }: {
   activeSessionId: string
   sessions: readonly ChatSession[]
 }): string[] {
-  return sessions.flatMap((session) => {
-    const hasWorkspaceContextCrewRuns = [session].some(
-      (context) => !isEmpty(context.crewAgentRuns)
-    )
-    const hasStreamingWorkspaceContext = [session].some(
-      (context) => context.isStreaming
-    )
-    if (
-      session.id === activeSessionId ||
-      session.isStreaming ||
-      hasStreamingWorkspaceContext ||
-      !isEmpty(session.crewAgentRuns) ||
-      hasWorkspaceContextCrewRuns
-    ) return [session.id]
-    return []
-  })
+  return sessions.flatMap((session) =>
+    session.id === activeSessionId || session.isStreaming || !isEmpty(session.crewAgentRuns)
+      ? [session.id]
+      : []
+  )
 }
 
 export function useChatWorkspaceCrewRunProjectionSyncEffect({

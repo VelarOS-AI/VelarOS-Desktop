@@ -1,5 +1,22 @@
 /**
- * 模块级单例，存放跨热重载仍需保持的流式状态。
+ * 域：流式子系统的**可变状态本体**（模块级单例，跨热重载保留）。
+ *
+ * ## 为什么是模块级可变 Map，而不是 React state
+ * 这里装的是「一条 IPC 流当前进行到哪」——每秒几十次增量、且必须在组件挂载之前/之后都存在：
+ *  - 走 React state 会让每个 delta 触发一次 setState 与提交，节奏权威（起搏器）就失效了；
+ *  - 走 React state 还会在 HMR / 组件重挂时丢掉半条流的缓冲，历史上表现为热更后消息半截定格。
+ * 因此可变状态住模块级，**渲染态另有权威**（会话数据在 chatStore）。两者的分界是硬的：
+ * 这里只放"传输中的中间物"，任何用户可见的最终内容都必须落进 chatStore 才算数。
+ *
+ * ## 成员的所有权
+ *  - `streamConsumers`：每 scope 一个 `ChatStreamConsumer`——序号受理、积压日志、用户中止标记、
+ *    lifecycle 的唯一持有者。**`isChatStreamActive` 是"IPC 流是否还在"的 SSOT**，会话上的
+ *    `isStreaming` 只是渲染态，可能残留。
+ *  - `streamSessions`：每 scope 的正文/协议缓冲（未提交内容）。
+ *  - `deferredTerminals`：因序号缺口暂缓的终止事件 + 其 grace 定时器（见 useChatStreamingListen）。
+ *    **取消定时器与删表项必须同时发生**（`clearChatStreamDeferredTerminal`），漏一个就会有陈旧
+ *    定时器给已收敛的会话再收一次尾。
+ *  - `timers`：本模块所有定时器的作用域（禁裸 setTimeout，见 code-standard §4.4）。
  */
 
 import { ChatStreamConsumer } from '@velaros-ai/agent/chat-stream'

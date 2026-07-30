@@ -95,7 +95,7 @@ export function useChatPageComposerSurface(
     void rendererIpc.workspace.openPath(params.currentSession.id, filePath)
   }
 
-  const baseControl = buildChatPageComposerControl({
+  const control = buildChatPageComposerControl({
     capabilities: params.composerCapabilities,
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
@@ -115,8 +115,6 @@ export function useChatPageComposerSurface(
     },
     wiring,
   })
-  const control = baseControl
-
   return {
     addBrowserElementSelection: wiring.composerDraft.addBrowserElementSelection,
     clearBrowserElementSelections: wiring.composerDraft.clearBrowserElementSelections,

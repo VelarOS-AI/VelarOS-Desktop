@@ -29,13 +29,8 @@ interface UseChatStreamingTypingFlushOptions {
 }
 
 export interface ChatStreamingTypingFlushApi {
-  applyTextDeltaToSession: (
-    streamScopeId: string,
-    pending: PendingStreamSessionState,
-    text: string
-  ) => void
   finalizePendingStop: (streamScopeId: string) => void
-  flushPendingTextDelta: (streamScopeId: string, immediate?: boolean) => void
+  flushPendingTextDelta: (streamScopeId: string) => void
   /** 把一段正文增量应用到 session（htmlArtifact 感知）。供起搏器逐块吐字。 */
   applyTextChunk: (streamScopeId: string, text: string) => void
   /**
@@ -47,6 +42,23 @@ export interface ChatStreamingTypingFlushApi {
   appendPendingText: (streamScopeId: string, text: string) => void
 }
 
+/**
+ * 域：正文缓冲的**释放**与一条流的**终态收口**（renderer 侧最后一段状态机）。
+ *
+ * ## 收尾状态机（`finalizePendingStop`；改顺序会破什么）
+ * 一次正常结束会到两个独立信号：`state:done`（带 run 结果 payload）与 `end`（IPC 流关闭）。
+ * 它们的到达顺序不保证，且中间还可能压着未释放的正文。所以收尾按三道闸推进：
+ *  1. **缓冲未空 → 不收尾**：先把 markdown 块缓冲释放成正文（`pendingMarkdownBlock`），
+ *     还有残余就直接返回，等下一次调用。跳过这道闸 = 最后一段回答被终态覆盖丢失。
+ *  2. **done 与 end 必须齐**：只到一个的一方登记 pending 标记后返回。只凭 `done` 收尾会在
+ *     尾包仍在路上时把会话置为已完成；只凭 `end` 收尾则丢掉 run 结果（turn 统计/完成标记）。
+ *  3. 收尾时先封 html-artifact 协议，再写终态、停流、清缓冲，最后回调 `onRunCompleted`
+ *     （工作区 diff 采集与 CodeGraph 同步挂在这里，必须拿到**已收敛**的会话）。
+ *
+ * ## 为什么正文只经 `applyTextDeltaToSession` 一个出口
+ * 它同时维护 `emittedTextTail`（markdown 块判定所依赖的已吐尾巴）与协议解析状态。绕开它直接
+ * 拼消息文本，块判定与协议解析就会与真实已渲染内容错位。
+ */
 export function useChatStreamingTypingFlush({
   registry,
   onRunCompleted,
@@ -128,7 +140,7 @@ export function useChatStreamingTypingFlush({
   })
 
   /** 一次性把 pending 文本全部释放到 session（终止 / replay / await / 起搏器 forceDrain 用）。 */
-  const flushPendingTextDelta = useMemoizedFn((streamScopeId: string, _immediate = true): void => {
+  const flushPendingTextDelta = useMemoizedFn((streamScopeId: string): void => {
     const pending = getPendingStreamState(streamScopeId)
 
     if (isPresent(pending.textFlushFrame)) {
@@ -167,11 +179,10 @@ export function useChatStreamingTypingFlush({
   const appendPendingText = useMemoizedFn((streamScopeId: string, text: string): void => {
     if (!text) return
     getPendingStreamState(streamScopeId).pendingTextDelta += text
-    flushPendingTextDelta(streamScopeId, true)
+    flushPendingTextDelta(streamScopeId)
   })
 
   return {
-    applyTextDeltaToSession,
     finalizePendingStop,
     flushPendingTextDelta,
     applyTextChunk,

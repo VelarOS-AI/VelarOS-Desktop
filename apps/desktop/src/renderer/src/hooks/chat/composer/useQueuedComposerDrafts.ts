@@ -53,7 +53,7 @@ function createQueuedComposerDraftId(): string {
   return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-export function getQueuedComposerDraftScopeValue(
+function getQueuedComposerDraftScopeValue(
   valuesByScope: Readonly<Record<string, string>>,
   scopeId: string
 ): Nullable<string> {
@@ -61,7 +61,7 @@ export function getQueuedComposerDraftScopeValue(
   return isNonBlankString(value) ? value : null
 }
 
-export function setQueuedComposerDraftScopeValue(
+function setQueuedComposerDraftScopeValue(
   valuesByScope: Readonly<Record<string, string>>,
   scopeId: string,
   value: Nullable<string>
@@ -79,11 +79,34 @@ export function setQueuedComposerDraftScopeValue(
   return next
 }
 
+export interface QueuedComposerDraftsApi {
+  drafts: QueuedComposerDraft[]
+  enqueueDraft: (input: EnqueueQueuedComposerDraftInput) => void
+  isDraining: boolean
+  moveDraft: (id: string, direction: 'up' | 'down') => void
+  removeDraft: (id: string) => void
+  runDraftNow: (id: string) => Promise<void>
+  takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
+  updateDraft: (id: string, value: string) => void
+}
+
+/**
+ * 域：**流式期间排队的输入草稿**（按 scope 分组，一个 scope = 一个会话/面板）。
+ *
+ * ## 三个 id 是同一队列的三种状态（缺一会卡死）
+ *  - 队首 draft：待发；`drainingDraftId`：正在投递中（互斥闸，防连点重复发）；
+ *    `blockedDraftId`：投递被拒（如预检未过）——**必须记住它**，否则泄洪 effect 会立刻重试同一条，
+ *    形成无限投递循环。用户编辑/移动/新增草稿都会清掉 blocked 标记，等于「用户已处理，可再试」。
+ *
+ * ## scope 切换的竞态
+ * 投递是异步的，期间用户可能切到别的会话。所有异步回调回来后都要比对 `scopeIdRef.current`：
+ * 不一致就**只解锁不写状态**，否则会把 A 会话的投递结果写进 B 会话的队列。
+ */
 export function useQueuedComposerDrafts({
   isRunBlocked,
   scopeId,
   submitDraft,
-}: UseQueuedComposerDraftsOptions) {
+}: UseQueuedComposerDraftsOptions): QueuedComposerDraftsApi {
   const [draftsByScope, setDraftsByScope] = useState<Record<string, QueuedComposerDraft[]>>({})
   const [drainingDraftIdsByScope, setDrainingDraftIdsByScope] = useState<Record<string, string>>({})
   const [blockedDraftIdsByScope, setBlockedDraftIdsByScope] = useState<Record<string, string>>({})

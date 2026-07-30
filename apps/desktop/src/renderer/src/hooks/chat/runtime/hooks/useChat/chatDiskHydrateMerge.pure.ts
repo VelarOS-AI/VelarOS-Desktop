@@ -16,30 +16,27 @@ function hasLiveRuntime(session: Pick<ChatSession, 'isStreaming' | 'runtime'>): 
   }
 }
 
-function hasLiveWorkspaceContext(session: ChatSession): boolean {
-  return [session].some((context) => hasLiveRuntime(context))
-}
-
-function hasWorkspaceContextContent(session: ChatSession): boolean {
-  return [session].some((context) => !isEmpty(context.messages))
-}
-
 function hasInMemoryContentOrLiveRun(session: ChatSession): boolean {
   return (
     (isNonBlankString(session.id) && isNonBlankString(session.folderId)) ||
     !isEmpty(session.messages) ||
-    hasWorkspaceContextContent(session) ||
-    hasLiveWorkspaceContext(session)
+    hasLiveRuntime(session)
   )
 }
 
+/**
+ * 水合冲突的裁决：**内存里活着的 run 永远赢**——磁盘那份是这次 run 开始前的旧照片，
+ * 用它覆盖等于把正在流式的回答抹掉。
+ * 反向的一条：内存空而磁盘有消息时让磁盘赢（启动期的空壳会话不许覆盖历史）。
+ * 两条之外按 updatedAt 比新旧。
+ */
 function shouldKeepInMemorySession(
   inMemorySession: ChatSession,
   diskSession: ChatSession
 ): boolean {
   if (hasLiveRuntime(inMemorySession)) return true
-  if (hasLiveWorkspaceContext(inMemorySession)) return true
   if (isEmpty(inMemorySession.messages) && !isEmpty(diskSession.messages)) return false
+
   return inMemorySession.updatedAt > diskSession.updatedAt
 }
 

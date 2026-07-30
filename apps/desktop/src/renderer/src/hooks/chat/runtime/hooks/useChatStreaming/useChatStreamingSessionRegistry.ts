@@ -16,14 +16,29 @@ import {
   isChatStreamActive,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  getActiveSession,
-  updateSessionWorkspaceContext,
-} from '@hooks/chat/state/session/chatSessionState'
+import { getActiveSession } from '@hooks/chat/state/session/chatSessionState'
 import { createHtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 
+/**
+ * 域：流式子系统的**寻址与状态查询登记处**——「这个 scope 现在算不算在流、目标会话是谁、
+ * 它的 pending 缓冲在哪」的唯一答案来源。本层只查/只标记，不解释事件、不排节奏。
+ *
+ * ## 为什么所有查询都现算，不缓存
+ * 全部方法都从 `getChatState()` / `chatStreamingStore` **当场**读取：流事件是异步到达的，
+ * 任何跨渲染缓存的会话引用都可能已经被切换/删除/回退改写。这也是这些方法必须用
+ * `useMemoizedFn`（引用恒定、内部读最新）而不是 `useCallback`+依赖表的原因——它们被塞进
+ * 起搏器与应用器的 `useMemo` 依赖表，引用一变就重建整条流式管线。
+ *
+ * ## 关键不变量（改这些会破什么）
+ *  - **scope key 恒等于成员会话 id**（member=session）。曾经存在的 scope↔会话映射层已删；
+ *    再引入一层映射就会重演「中断算出错配 scope、流卡在准备中」的历史 bug。
+ *  - **`isSessionStreaming` 的权威是 consumer lifecycle**，不是会话上的 `isStreaming` 标记：
+ *    后者是渲染态、可能残留；IPC 是否还在推流只有 consumer 知道。
+ *  - **pending 缓冲随取随建**（`getPendingStreamState`）：ReAct 续流会在同一 run 内多次建缓冲，
+ *    因此 html-artifact 解析开关每次都要从会话 promptFeatures 兜底重派生，不能只信首帧入参。
+ */
 export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry {
   const s = chatStreamingStore
 
@@ -45,23 +60,10 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     )
   })
 
-  // member=session：stream scope key 即当前成员会话 id。
-  const getActiveStreamScopeId = useMemoizedFn((): string => getActiveSessionId())
-
-  // member=session：stream 的目标工作区会话就是 scope key 编码的 source session 本身。
-  const getSessionStreamWorkspaceContextId = useMemoizedFn(
-    (streamScopeId: string): Nullable<string> => streamScopeId
-  )
-
   const getSessionTextTail = useMemoizedFn((streamScopeId: string): string => {
-    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
-    if (!streamWorkspaceContextId) return ''
-
-    // 成员即工作区会话：直接按 streamWorkspaceContextId 找成员会话。
     const messages =
-      getChatState().sessions.find((entry) => entry.id === streamWorkspaceContextId)?.messages ??
-      []
-    const lastAssistantMessage = (messages ?? [])
+      getChatState().sessions.find((entry) => entry.id === streamScopeId)?.messages ?? []
+    const lastAssistantMessage = messages
       .slice()
       .reverse()
       .find((message) => message.role === 'assistant')
@@ -111,12 +113,7 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
   )
 
   const isSessionAwaitingInteraction = useMemoizedFn((streamScopeId: string): boolean => {
-    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
-    if (!streamWorkspaceContextId) return false
-
-    const targetSession = getChatState().sessions.find(
-      (entry) => entry.id === streamWorkspaceContextId
-    )
+    const targetSession = getChatState().sessions.find((entry) => entry.id === streamScopeId)
     return !!targetSession && isAwaitingInteractionRunStatus(targetSession.runtime.status)
   })
 
@@ -135,34 +132,24 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     const consumer = getChatStreamConsumer(streamScopeId)
     if (!consumer.mayRecoverFromDisconnect) return
 
-    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
-    if (!streamWorkspaceContextId) return
-
     markSessionStreaming(streamScopeId, true)
-    const sourceSessionId = streamScopeId
-    updateChatSession(sourceSessionId, (session) => {
-      const updateRecoveredSession = (targetSession: ChatSession): ChatSession => {
-        if (targetSession.isStreaming && targetSession.runtime.status !== 'idle')
-          return targetSession
+    updateChatSession(streamScopeId, (session): ChatSession => {
+      // 已经在流式且 run 未回到 idle 的会话不再重写：断连恢复是补状态，不是重启 run。
+      if (session.isStreaming && session.runtime.status !== 'idle') return session
 
-        return {
-          ...targetSession,
-          isStreaming: true,
-          updatedAt: Date.now(),
-          runtime: {
-            ...targetSession.runtime,
-            status: 'running',
-            teamPhase: targetSession.runtime.teamPhase ?? 'creating-task',
-            lastRunStartedAt: targetSession.runtime.lastRunStartedAt ?? Date.now(),
-            lastRunFinishedAt: null,
-            lastError: null,
-          },
-        }
+      return {
+        ...session,
+        isStreaming: true,
+        updatedAt: Date.now(),
+        runtime: {
+          ...session.runtime,
+          status: 'running',
+          teamPhase: session.runtime.teamPhase ?? 'creating-task',
+          lastRunStartedAt: session.runtime.lastRunStartedAt ?? Date.now(),
+          lastRunFinishedAt: null,
+          lastError: null,
+        },
       }
-
-      return updateSessionWorkspaceContext(session,
-        updateRecoveredSession
-      )
     })
   })
 
@@ -200,36 +187,35 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     }
   )
 
+  // 两个 ref 形状的读写口：`.current` 每次求值都重新解析「当前活跃会话」，因此持有它的
+  // 调用方不会读到切换会话前的陈旧作用域（旧实现持快照值，切会话后写错会话）。
   const streamingRef: { current: boolean } = {
     get current() {
-      return isSessionStreaming(getActiveStreamScopeId())
+      return isSessionStreaming(getActiveSessionId())
     },
     set current(value: boolean) {
-      markSessionStreaming(getActiveStreamScopeId(), value)
+      markSessionStreaming(getActiveSessionId(), value)
     },
   }
 
   const pendingClientRequestRef: { current: Nullable<SerializedMessage[]> } = {
     get current() {
-      return getPendingClientRequest(getActiveStreamScopeId())
+      return getPendingClientRequest(getActiveSessionId())
     },
     set current(value: Nullable<SerializedMessage[]>) {
-      setPendingClientRequest(getActiveStreamScopeId(), value)
+      setPendingClientRequest(getActiveSessionId(), value)
     },
   }
 
   return {
     getActiveSessionId,
     isSessionActiveInAnySurface,
-    getSessionStreamWorkspaceContextId,
-    getSessionTextTail,
     getPendingStreamState,
     isSessionStreaming,
     isSessionAwaitingInteraction,
     markSessionStreaming,
     markSessionRecoveredStreaming,
     acceptStreamSequence,
-    cancelPendingTextFlush,
     clearPendingStreamState,
     getPendingClientRequest,
     setPendingClientRequest,

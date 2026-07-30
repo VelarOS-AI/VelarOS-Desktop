@@ -270,7 +270,8 @@ export function markRunningToolCallsFinishedOnInterrupt(
             ...block,
             isRunning: false,
             finishedAt,
-            error: optionalWhen(!(block.error || !detail), detail),
+            // 已有 error 不覆盖；中断说明为空时也不写——写空串会把「被中断」误显示成「失败」。
+            error: optionalWhen(!block.error && !!detail, detail),
           }
         })
       ),

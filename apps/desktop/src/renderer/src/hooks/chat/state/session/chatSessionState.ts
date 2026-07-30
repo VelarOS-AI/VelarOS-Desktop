@@ -71,7 +71,6 @@ export {
   unarchiveFolderMemberInChatState,
   updateActiveSession,
   updateSession,
-  updateSessionWorkspaceContext,
 } from './chatSessionPersistence'
 export {
   appendAssistantRaw,

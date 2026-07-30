@@ -41,7 +41,12 @@ export function buildWidgetArtifactKey(
   return `${ref.artifactId}@${ref.versionId}`
 }
 
-export function createWidgetArtifactVersion(input: {
+/**
+ * 从一次 `show_widget` 工具结果里提炼可独立存档的制品版本。
+ * **只认已成功收尾的调用**（无 error、非运行中）：运行中的 widget_code 是半截 HTML，
+ * 存进制品库会得到一个永远打不开的版本。
+ */
+function createWidgetArtifactVersion(input: {
   sessionId: string
   messageId: string
   block: ToolCallBlock
@@ -80,13 +85,6 @@ export function attachWidgetArtifactSnapshot(
     },
     widgetArtifactSnapshot: artifact,
   }
-}
-
-export function stripWidgetArtifactSnapshot(block: ToolCallBlock): ToolCallBlock {
-  if (!block.widgetArtifactSnapshot) return block
-
-  const { widgetArtifactSnapshot: _widgetArtifactSnapshot, ...rest } = block
-  return rest
 }
 
 export function hydrateWidgetArtifactSnapshot(
