@@ -1,0 +1,289 @@
+# 上下文治理 v2：驻留账本设计（Residency Ledger）
+
+> 2026-07-30 定稿。取代 v1 机制堆（审计底账见
+> [context-governance-validation-plan.md](./context-governance-validation-plan.md)）。
+> 用户裁决：单一实现不留双链；对照组=本引擎的退化配置；只认生产可用+实际数据。
+> 设计依据：v1 八路代码审计 + 六路 2025-2026 文献/生产实践调研（来源清单见 §10）。
+
+## 0. 一句话
+
+**会话上下文 = 一本只追加的记录账本；发给模型的 prompt = 账本在「驻留状态」下的确定性投影；
+全部治理 = 唯一治理器（Governor）对每条记录做驻留态迁移。** v1 的十二个机制收敛为
+一个状态机 + 三档压缩器械 + 一个调度策略。
+
+## 1. v1 为什么必须重造（而不是修补）
+
+审计结论（详见 validation-plan §2-4）归结为四个结构病：
+
+1. **五条重叠的压缩/截断路径**（三层序列化、microCompaction、聚合预算、语义摘要、路由
+   summarize 动作），各自触发、各自阈值、互不知情——没有任何一处能回答"这条记录现在为
+   什么在/不在上下文里"。
+2. **视图重写式压缩是缓存毁灭者**。压缩管线整体重建历史视图 → 前缀字节变化 → KV 缓存
+   全灭。生产数据：agent 负载 input:output ≈ 100:1，prefill 占 85-95% 算力，90% 缓存命中
+   可消除 ~83% prefill 成本（10 倍差价）。v1 在最贵的维度上是负优化。
+3. **治理决策在错误的进程**：80% 水位监视和压缩触发住在 renderer 的 React effect 里。
+4. **学习回路断链**：路由 outcome 落盘目录为空；所有阈值手拍且不可实验（无策略开关面）。
+
+修补=在五条路径上再加协调层，第六个机制。重造=一条路径。
+
+## 2. 设计原则（每条都有证据编号，见 §10）
+
+- **P1 账本只追加**。历史记录一旦写入永不改写；一切状态变化（降级、摘要、召回提升）都是
+  **新追加的记录**或延迟到 epoch 边界的批量投影重建。依据：缓存按前缀字节匹配，单字节
+  变化毁掉整条下游缓存 [C1][C2]；append-only 不是风格偏好，是缓存物理学。
+- **P2 每条记录唯一驻留态**。INLINE / EXCERPT / SUMMARIZED / EVICTED / EXPIRED 五态
+  单向降级 + 追加式提升；任何时刻"上下文里有什么"= 驻留态向量，可打印、可 diff、可回放。
+  依据：生产系共识 = 分层清除级联（机械清除→摘要→跨会话记忆）[P1][P2]；VISTA 证明把
+  上下文状态暴露成可寻址块本身就 +28pp [A1]。
+- **P3 机械优先，LLM 按需**。三档器械：I0 逐出（免费、可召回）→ I1 规则骨架（免费、
+  保关键场）→ I2 LLM 蒸馏（花钱、只在值得时）。依据：压缩老化研究显示 LLM 摘要最先
+  丢数字/路径/专名——这些恰恰该用规则抽取而非信任 LLM [R1]；Anthropic 生产级联同序
+  （clear 先行、compact 殿后）[P1]。
+- **P4 epoch 批处理，不逐轮打扰**。轮与轮之间投影严格只追加（缓存全命中）；降级/摘要
+  积累为 pending，只在 **epoch 边界**（预算压力或模型声明的阶段边界）一次性应用——每
+  epoch 恰好一次缓存重建，摊销成本。依据：TokenPilot 保守批处理拿到 61-87% 成本削减 [C3]；
+  Cognition Cat 证明阶段边界触发优于溢出触发（35K 稳态跑 500+ 轮）[P3]。
+- **P5 摘要必带无损指针**。任何 SUMMARIZED/EVICTED 记录都能被 recall_context 按 ID 取回
+  原文（直到冷归档 GC）；召回即 **fault 事件**（缺页中断），fault 率是策略好坏的核心信号。
+  依据：LCM 无损 DAG 优于有损摘要 [R2]；这也天然修复 v1 断掉的 outcome 回学。
+- **P6 治理约束不入压缩流**。权限判决、用户纠正、安全规则类记录 PINNED，最低只降到
+  EXCERPT，永不被摘要吞掉。依据：governance decay——压缩会无声吞掉护栏，事后一致性
+  违规 [R3]。
+- **P7 确定性序列化**。稳定段禁时间戳/随机序（占位符化），JSON 键排序、工具清单顺序
+  钉死。依据：非确定序列化=无声缓存失效 [C2][C3]。
+- **P8 测量原生**。每次迁移都是带因果和 token 差的事件；epoch 报告自动进 scoreboard；
+  Governor 给定（账本、策略、预算）完全确定 → 真实账本可离线重放做反事实实验（零 app
+  成本调参）。依据：无遥测=调参靠猜 [P2]；这是论文实验章的地基。
+
+## 3. 数据模型
+
+```ts
+// VelarOS-Platform 仓 packages/agent（@velaros-ai/agent），src/agent/context/residency/
+// （设计初稿写的 VelarOS-Kernel/agent-runtime 已随四仓判决并入 Platform，B0 落地时修正）
+interface ContextRecord {
+  id: string                    // 单调有序，稳定
+  kind: 'user' | 'assistant' | 'tool-call' | 'tool-result'
+      | 'env-delta'             // turn-context 注入
+      | 'summary'               // I1/I2 产物，携 memberIds（无损指针）
+      | 'governance'            // 权限判决/用户纠正/安全规则 → 默认 PINNED
+  residency: 'INLINE' | 'EXCERPT' | 'SUMMARIZED' | 'EVICTED' | 'EXPIRED'
+  pinned: boolean               // P6：最低降到 EXCERPT
+  bytes: { full: number; excerpt: number }   // token 估算的输入
+  anchors: string[]             // 规则抽取的关键场：路径/命令/数字/标识符
+  refetchable: boolean          // 文件读/页面快照类：可重取 → I0 优先逐出
+  memberIds?: string[]          // summary 专用
+  faultCount: number            // 被召回次数（学习信号）
+}
+```
+
+- **全保真层沿用现有 PayloadStore**（v1 资产，不动）：EXPIRED 之前任何记录原文可取。
+- **投影**：`project(ledger, residencyVector, budget) → ModelMessage[]`，纯函数、确定性。
+  布局：`[稳定前缀: system+工具清单+治理规则] → [账本投影: 账本序] → [活动尾: 近期轮
+  全文 + context-dashboard + turn-context 块]`。dashboard 在尾部（动态内容不入前缀）。
+
+## 4. 治理器（Governor）
+
+跑在 **kernel 执行层的轮边界**（main 进程内，renderer 只读展示）。两个钩子：
+
+**A. 准入（append 时，缓存安全）**：新记录进账本即定初始驻留——
+- 工具结果 > `admission.inlineMaxChars`（默认 24K 字符，沿用现值）→ 直接 EXCERPT
+  （头尾摘录 + 句柄，即今天的蒸馏信封，语义不变）。
+- 同工具同目标的旧快照类记录（browser inspect/observe/query 族）→ 旧的标 pending-EVICT
+  （语义去重：相似而过时的内容比无关内容更毒 [R4]）。
+- 规则抽 anchors 立刻做，存记录元数据（后续骨架/验证共用）。
+
+**B. epoch 边界（唯一的缓存重建点）**：触发 =
+`projected > epochTriggerPercent × G`（G = min(模型窗口, cap 200K)，默认 70%）
+**或** 模型调用 `distill_context` 声明阶段完成（保留该工具，语义升格为"请求开 epoch"[P3][R5]）。
+反空转：预计节省 < `minEpochSavingPercent`（默认 10%，[P1] 同款）则跳过并记录。
+
+epoch 内按序执行，直到 `projected ≤ epochTargetPercent × G`（默认 40%）：
+1. **I0 逐出**：pending-EVICT + refetchable 且陈旧 + 尾保护区（`tailProtectTurns`，默认 2 轮
+   对话）外的低 anchor 密度记录 → EVICTED（一行墓碑 + ID）。
+2. **I1 规则骨架**：被降级段落生成 skeleton summary 记录（目标/决策/文件/命令/未决/验证
+   六场沿用 v1 格式——那个格式是好的），anchors 逐字并入，零 LLM。
+3. **I2 LLM 蒸馏**（仅 `instruments.distill ≠ 'off'`）：对 I1 后仍超预算且**叙事密度高、
+   anchor 密度低**的段落，按当前任务目标做条件化蒸馏 [R6]，锚点验证沿用 v1（拒收回落
+   I1 骨架）。模型档位：`'aux'`（默认）| `'main'` | `'adaptive'`（论文 RQ3：只在
+   I1 骨架预计不足以达标时才花这一跳）。
+4. 重建投影（本 epoch 唯一一次缓存失效），epoch 报告落 scoreboard。
+
+**C. fault 处理**：recall_context 命中非 INLINE 记录 → 记 fault（记录年龄/降级器械/当时策略），
+需要重新驻留时**在尾部追加新副本**而非改写历史（提升也缓存安全）。faultCount 进准入与
+epoch 排序的分数（简单、可解释的 outcome 回学，替代 v1 断链的 spans）。
+
+**转交信号**：连续 2 个 epoch 节省率 < minEpochSaving 且 post-epoch 占用 > 35% → 布防
+handoff 卡（比 v1 的 runway 采样干净；35% 阈值留作扫参对象）。
+
+## 5. 模型在环的三个位置（不多不少）
+
+1. **context-dashboard**（每轮活动尾一小块，稳定格式）：epoch 号、预算占用、各驻留态记录
+   数、最大持仓 top3、pending 数。给模型本体感知 [A1]，也是它调 distill_context 的依据。
+2. **distill_context**：模型声明阶段边界=请求 epoch（agent 自控压缩有效性有实证 [R5][P3]）。
+3. **I2 蒸馏器**：目标条件化摘要（默认辅助模型）。
+LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须机械、免费、确定（[A2]：高频
+决策上 LLM 反而更差且贵）。
+
+## 6. 生死簿（v1 → v2，单一实现裁决的落实）
+
+| v1 部件 | 判决 |
+|---|---|
+| ContextViewCompactionService 12 段管线 + 视图重写 | **死**，Governor + 投影替代 |
+| renderer 触发（useChatContextCompaction 水位 effect） | **死**，治理回 kernel 轮边界；renderer 只读 |
+| microCompaction / sanitize 聚合预算 / 三层截断特例 | **死**，全部成为准入规则与 I0/I1 策略行（单配置） |
+| 注意力路由逐轮全量打分 + 独立 replay | **死**，打分逻辑并入 epoch 排序；replay 由迁移事件日志继承（更全） |
+| 证据账本独立子系统 | **死**，pinned 属性 + anchors 元数据吸收 |
+| 主模型当默认摘要器 | **死**，I2 默认辅助模型，档位显式配置 |
+| v1 runway 采样转交数学 | **死**，epoch 节省率信号替代（卡 UI/hook 面 arm/resolve 不动） |
+| recall_context / PayloadStore 全保真 / 分页 | **活**，升格为 fault 处理器与冷存 |
+| distill_context | **活**，语义升格为 epoch 请求 |
+| 六字段骨架摘要格式 / 锚点验证 | **活**，进 I1/I2 |
+| turn-context 协议全套 | **活**，不属治理层，原样（其记录进账本为 env-delta） |
+| handoff 卡/种子/简报链路 | **活**，仅换触发信号源 |
+
+## 7. 配置面（实验臂=预设，同一引擎）
+
+```jsonc
+"contextGovernance": {
+  "cap": 200000,
+  "tailProtectTurns": 2,
+  "epochTriggerPercent": 70,
+  "epochTargetPercent": 40,
+  "minEpochSavingPercent": 10,
+  "admission": { "inlineMaxChars": 24000 },
+  "instruments": { "skeleton": true, "distill": "aux" },  // off|aux|main|adaptive
+  "dashboard": true
+}
+```
+预设：`A0-truncation`（skeleton off, distill off——朴素基线）/ `A1-mechanical`（+骨架）/
+`A2-distill-always`（distill=aux 每 epoch 必蒸）/ `A3-adaptive`（论文主臂）。另
+`epochBatching:false` 隐藏开关做逐轮 vs 批处理的缓存对照（RQ2 专用）。
+
+## 8. 实施序（用户裁决：实施阶段只走 check 链，电池/friction 门待明确开闸）
+
+- **V2-B0 账本与投影**：Record/账本/投影纯函数 + 准入规则 + PayloadStore 对接；确定性
+  序列化整改（P7）。**已交付**（Platform 仓 `6eb75d9`，纪要与裁决见 §11）。
+- **V2-B1 Governor（Platform 侧）**：GovernanceEpoch 状态机 + I0/I1 + dashboard 尾块 +
+  编译器切换（ProviderRequestCompiler → 摄入+投影单口）+ P7-1/2/3 修复 + Platform 侧死亡
+  名单清扫；check 链全绿。**已交付**（`329c56f`，净 -5776 行；治理未触发时出口===入口有
+  断言锁；补充裁决：distill 默认 'off' 至 B2、distill_context 信号从账本结构读、动态层尾块
+  role:user、模型请求的 epoch 对免费器械不受达标即停约束；compaction/microCompaction/
+  EvidenceLedger 有存活消费者转 B1b；已知窗口期=送核门失去回收阶梯二次挽救，B1b 优先接
+  handoffSignal 收口）。
+- **V2-B1b 壳接线（Desktop 侧）**：依赖升版 + 删壳侧死亡名单（CompactionService/renderer
+  触发）+ 配置/召回 fault/转交信号接线 + ToolRegistry 工具序确定性核验。**已交付**（见 §12）。
+- **V2-B2 I2 与自适应**：辅助模型蒸馏 + 锚点验证迁移 + adaptive 档 + 转交信号换源。
+- **V2-B3 测量电池**：journey-governance（多针多深度 + 顺序探针 + 干扰项 [E1]、fault 率、
+  cache_read_input_tokens 实测缓存命中、编造探针）；四臂 × N≥3 首轮矩阵。
+- **V2-B4 离线重放**：真实账本 + 策略反事实重放 → 扫参（epochTrigger/Target、
+  tailProtect、adaptive 阈值），真机只验证离线选出的前沿点。
+
+## 9. 论文映射
+
+- RQ1 统一驻留治理 vs 机制堆/朴素基线（M1-M6，validation-plan §5 度量沿用）。
+- RQ2 epoch 批处理的缓存经济学（命中率实测 + $/任务；100:1 与 10 倍差价背景 [C1][C4]）。
+- RQ3 何时值得一次 LLM 蒸馏（adaptive vs always vs never——用户核心假设）。
+- RQ4 fault 率作为离线策略评估器（离线重放预测真机结果的效度）。
+- 对外基准：LongMemEval-S 可本地跑 [E2]，走 serve headless 适配（B4 后评估可行性）。
+
+## 10. 证据索引
+
+[C1] Manus KV 缓存课（10 倍差价/100:1/稳定前缀）· [C2] 前缀字节匹配与确定性序列化
+(sankalp.bearblog.dev/how-prompt-caching-works, hidekazu-konishi.com) · [C3] TokenPilot
+arXiv:2606.17016（前缀稳定+生命周期逐出，61-87% 成本削减）· [C4] arXiv:2601.06007
+（500+ 会话实证：缓存 41-80% 省费，工具结果排除在缓存段外更优）
+[P1] Anthropic context-editing/compaction API（clear_at_least 反空转、summary ≤ min(5%,12K)、
+连续 2 次 <10% 停）· [P2] appscale/production 2026 共识（硬门+软触发混合）· [P3] Cognition
+Cat arXiv:2512.22087（阶段边界触发、35K 稳态 500 轮、4.2 次自控压缩/轨迹）
+[R1] AgingBench arXiv:2605.26302（压缩老化：数字/专名先死）· [R2] LCM arXiv:2605.04050
+（无损指针 DAG）· [R3] governance decay arXiv:2606.22528 · [R4] Chroma context-rot
+（语义相似分心物 > 长度）· [R5] Focus arXiv:2601.07190（agent 自控压缩 22.7% 省且成功率
+不降）· [R6] RECOMP（目标条件化压缩）
+[A1] VISTA arXiv:2606.30005（上下文本体感知 +28pp）· [A2] A-mem 开销测量与 2026 混合
+门控共识 · [E1] Sequential-NIAH/SubtleMemory（顺序与精度探针）· [E2] LongMemEval
+(github.com/xiaowu0162/longmemeval)
+
+## 11. B0 落地纪要与设计裁决（2026-07-30）
+
+**落地位置**：`VelarOS-Platform/packages/agent/src/agent/context/residency/`（11 文件 + 20 断言
+测试，提交 `6eb75d9`）。实现者（Opus）偏离全部采纳，其中三条上升为设计修订：
+
+- **驻留态不住记录上**：记录只带 `admittedResidency`（准入判决，不可变）；当前驻留态与
+  faultCount 由账本独立维护，唯一变更通道 `migrate()`/`recordFault()`。§3 的字段图据此重读。
+- **工具类记录降级 = 结构墓碑**：tool-call/result 必须成对进 provider（孤儿即锁死会话），
+  SUMMARIZED/EVICTED 只换正文为墓碑信封、保留消息壳与 toolCallId；仅叙事类记录可真隐藏。
+- **领域工具名单不进 agent 包**：refetchable/去重走结构信号（参数中的 URL/路径定位符）+
+  `ContextRecordClassifier` 注入端口，能力包提供语义。
+
+**P7 存量审计**（B1 修复清单）：P7-1 `prompts/catalog.ts` datetime 段以第二条 system 消息插在
+稳定前缀与历史之间，每请求变字节 → 整段历史逐轮踢出缓存（v2「动态内容进活动尾」的实证）；
+P7-2 十余处无参 `localeCompare` 决定 prompt 字节序（段排序/工具序/图鉴正文）；P7-3
+`prefix-shape.ts stableHash` 不排序键；P7-4 诊断路径 Date.now/random（B4 重放阻碍）；另
+Desktop `ToolRegistry.toAiTools` 工具序需 B1b 核验。
+
+**六项裁决**（对应 B0 报告未决问题）：
+1. `excerptMaxChars` 切换期保持 == `inlineMaxChars`（行为对齐优先），列为 B3/B4 扫参对象。
+2. v1 的 48K 超长 user 消息安全阀在 B1 并入准入层（kind 感知规则，语义对齐 v1）。
+3. I1 骨架**复制**v1 六字段格式实现进 residency（禁 import 死刑模块）。
+4. 治理 epoch 命名 `GovernanceEpoch`（`kernel/context-epoch.ts` 是请求陈旧守卫，无关）。
+5. 尾保护维持投影级硬不变量，不设旁路；极端压力的出路是 handoff，不是压尾。
+6. EXPIRED/冷归档 GC 不进 B1，随 PayloadStore 宿主接线另起批次。
+
+## 12. B1b 落地纪要（2026-07-30，Desktop 壳接线）
+
+**依赖形态**：Desktop 的 `node_modules/@velaros-ai/*` 是指向 VelarOS-Platform 工作树的 symlink，
+包 exports 指向 `dist`——所以 Platform 侧改动要到达 Desktop，必须 `bun run --cwd packages/<pkg> build`
+重建 dist（改 src 不够）。无镜像同步脚本，无需发版。
+
+**注册表换心**：`ContextAttentionSessionRegistry` → `ContextGovernanceSessionRegistry`，同一注入位
+（`bootstrap/composition/config.ts`），三处消费同一实例：`TurnRunner`（编译期治理）、
+`ChatContextRetrievalService`（召回 fault 记账）、`compact_session` hook（手动 epoch）。
+- 配置走 `systemConfig.contextGovernance` **薄透传**：Desktop 侧 Schema/Normalizer 不做钳制、
+  不写默认值，全部回落 agent 包的 `resolveContextGovernanceConfig`（两处阈值必然漂移，
+  漂移的那一刻四条实验臂失去可比性）。`SystemContextGovernanceConfig` 在 `@velaros/ipc` 里是
+  **结构镜像**而非 import：契约包不依赖 `@velaros-ai/agent`；形状不一致在装配点当场类型报错。
+- 迁移事件汇：每会话一个 JSONL 落 `storage/context-migrations/`（`context-replays` 目录随注意力
+  路由一并退役）。这条流严格覆盖 v1 replay——记的是每一次驻留态变化（带因果与 token 差）+ 每一次
+  fault，也是 B4 离线重放的输入。
+- classifier（`ContextGovernanceWiring.ts`）：浏览器快照三工具族（inspect/observe/query）
+  = 可重取 + 去重；文件读族（read/ws_read）= 可重取**不去重**（连读同一文件多半意味着中间改过它，
+  判为"过时快照"会吞掉 edit 前后的对照证据）。其余不表态，回落 agent 包的结构信号。
+
+**转交布防换源**（事件→renderer→卡，无新 IPC 面）：
+`ProviderRequestCompiler.governanceHandoff`（编译器恒解析出治理会话，故恒非空）→
+`ProviderTurnRequestHelper` 把 `governance` 挂上 context-usage-estimate 流事件 →
+renderer `applyContextUsageEstimateState` 存进 `session.runtime.lastContextUsageEstimate.governance` →
+`useChatHandoffSuggestion` 读 `governance.handoffArmed` 布防。渲染层只决定**布防节奏**
+（去重 / snooze 冷却按 epoch 代数），判据整条在 main。治理状态**不参与会话还原**：
+跨重启复活一条陈旧的 handoffArmed 会让卡凭上辈子的信号布防，下一轮流事件自然带新的。
+
+**`compact_session` hook 语义**：不再发事件给 renderer 跑 React 压缩循环，改就地
+`registry.requestEpoch(sessionId)`，返回 epoch 报告摘要（applied/epoch/savingPercent/
+before-after/skipReason/migrationCount/byInstrument）。账本与治理器都在 main，绕窗口一圈只会引入
+"窗口没就绪就压不了"的假失败。报告缺席 = 该会话没编译过（没有账本），不是错误。
+
+**工具序确定性（P7-3 Desktop 项）**：`ToolRegistry.orderEntriesForAllowList` 的两处
+`localeCompare` → `compareStableStrings`（UTF-16 码元序）。工具清单进 prompt 稳定前缀，
+`localeCompare` 随 ICU 数据与 locale 变化，同机换 locale 都可能排出不同字节序。
+
+### 12.1 未决：Platform 两文件删除被**前提证伪**，未执行
+
+计划中 B1b 收尾要删 `history/compaction.ts` + `history/microCompaction.ts`，前提写的是
+「Desktop 清扫完成后无消费者」。实测**阻塞方全在 Platform 内部，与 Desktop 无关**：
+
+1. `compaction.ts` 导出的 `repairHistoryStructureForProvider`（结构/孤儿修复，判决为"一行不动"）
+   被**活**的 `providerRequest/stages/historySanitizeStage.ts` 与 `history/request.ts` 消费。
+2. `compaction.ts` 的 `HistoryHelper` 被 `LoopHistory.ts`（`AgentLoopHistoryManager`）全量消费，
+   而后者由**活**的 `SoloLoop.ts` 与 `QueryLoop.ts` 实例化。B1 已切断触发——两个 loop 现在只调
+   `buildContextUsageOptions`，而该方法根本不碰 `historyHelper`——但机器整套仍编译在内。
+   连带 Desktop `execution/Runtime.ts` 的 `new AgentHistoryHelper()` 注入也已是**盲肠**。
+3. `microCompaction.ts` 有三个与 Desktop 无关的活消费者：`OversizedUserTextSafetyValveChars`
+   → `ProviderSendRequest.ts`；`UserTextPayloadReference` → `UserTextPayloadPlanner.ts`；
+   `isFailureLikeToolResultValue` → `sanitize.ts`。
+
+所以两文件都不能整删，`isFailureLikeToolResultValue` 的搬家也就没有收益（它的家还活着）。
+**正确的下一批**是先清 `LoopHistory.ts` 的死压缩层及其卫星
+（`SoloContextDegradeActionExecutor` / `SoloPromptHistoryPreparer` / `SemanticSummarizeBuilder` /
+`ContextSemanticSummarizer`），拆掉 SoloStreamLoop/QueryLoop/Desktop Runtime 的盲肠 historyHelper
+注入——那之后这两个文件才会塌缩成 `repairHistoryStructureForProvider` + microCompaction 三个幸存者。
+这是一批改动活 loop 路径的独立清扫，且本批禁跑电池/真机，故未在 B1b 内动手。
