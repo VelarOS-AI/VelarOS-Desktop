@@ -403,7 +403,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return true
     },
-    [bumpConversationVersion, persistProjectBindingWorkspace]
+    [bumpConversationVersion, persistProjectBindingWorkspace, resolveWorkspaceBaseTitle]
   )
 
   const reorderSidebarFolderGroups = useCallback((orderedFolderIds: readonly string[]): void => {
@@ -477,7 +477,12 @@ export function useChatSessionActions({
       if (existing) flushSessionCache(existing.id)
       return true
     },
-    [bumpConversationVersion, flushSessionCache, persistProjectBindingWorkspace]
+    [
+      bumpConversationVersion,
+      flushSessionCache,
+      persistProjectBindingWorkspace,
+      resolveWorkspaceBaseTitle,
+    ]
   )
 
   const selectOrCreateActiveSessionBrowserWorkspaceContext = useCallback(
@@ -516,7 +521,7 @@ export function useChatSessionActions({
       }
       return true
     },
-    [bumpConversationVersion, flushSessionCache]
+    [bumpConversationVersion, flushSessionCache, resolveWorkspaceBaseTitle]
   )
 
   const selectOrCreateActiveSessionSystemWorkspaceContext = useCallback((): boolean => {
@@ -534,7 +539,7 @@ export function useChatSessionActions({
     bumpConversationVersion()
     if (existing) flushSessionCache(existing.id)
     return true
-  }, [bumpConversationVersion, flushSessionCache])
+  }, [bumpConversationVersion, flushSessionCache, resolveWorkspaceBaseTitle])
 
   /**
    * 在指定 folder（不必是当前活跃 folder）上新增一个工作区成员并切过去：原子地激活该 folder +
@@ -642,7 +647,7 @@ export function useChatSessionActions({
       }
       return true
     },
-    [bumpConversationVersion, flushSessionCache]
+    [bumpConversationVersion, flushSessionCache, resolveWorkspaceBaseTitle]
   )
 
   const setSessionGoalMode = useCallback(

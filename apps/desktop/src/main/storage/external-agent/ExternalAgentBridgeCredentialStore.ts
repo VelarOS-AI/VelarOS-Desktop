@@ -104,15 +104,10 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
     if (!isPlainObject(value)) {
       throw new AppError('SECURITY', '网页 Agent 桥设备凭据格式无效。')
     }
-    const record = value as Record<string, unknown>
-    if (
-      record.schemaVersion !== 1 ||
-      !isNonBlankString(record.token) ||
-      !isObject(record.binding)
-    ) {
+    const binding = value.binding
+    if (value.schemaVersion !== 1 || !isNonBlankString(value.token) || !isPlainObject(binding)) {
       throw new AppError('SECURITY', '网页 Agent 桥设备凭据版本无效。')
     }
-    const binding = record.binding as Record<string, unknown>
     if (
       !isNonBlankString(binding.id) ||
       !isNonBlankString(binding.provider) ||
@@ -134,7 +129,7 @@ export class ExternalAgentBridgeCredentialStore implements ExternalAgentBridgeCr
     }
     return {
       schemaVersion: 1,
-      token: record.token.trim(),
+      token: value.token.trim(),
       binding: {
         id: binding.id.trim(),
         provider: binding.provider.trim(),

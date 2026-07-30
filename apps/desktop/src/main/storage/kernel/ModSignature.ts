@@ -1,6 +1,6 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 
-import { isArray, isObject, isString } from '@velaros-ai/core'
+import { isArray, isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 /**
@@ -66,15 +66,12 @@ type ModSignatureVerdict =
 /** 规范化 JSON：键排序后序列化，签发/验签两侧字节一致（照抄 CloudOfflineRuntime 的判据）。 */
 function canonicalValue(value: unknown): unknown {
   if (isArray(value)) return value.map(canonicalValue)
-  if (isObject(value)) {
-    const record = value as Record<string, unknown>
-    return Object.fromEntries(
-      Object.keys(record)
-        .filter((key) => record[key] !== undefined)
+  if (isPlainObject(value)) return Object.fromEntries(
+      Object.keys(value)
+        .filter((key) => value[key] !== undefined)
         .sort()
-        .map((key) => [key, canonicalValue(record[key])])
+        .map((key) => [key, canonicalValue(value[key])])
     )
-  }
   return value
 }
 
@@ -98,21 +95,18 @@ export function computeModArtifactDigest(entries: readonly ModArtifactEntry[]): 
 }
 
 function isModSignatureFile(value: unknown): value is ModSignatureFile {
-  if (!isObject(value)) return false
-  const record = value as Record<string, unknown>
-  const payload = record.payload
-  const attestation = record.attestation
-  if (!isObject(payload) || !isObject(attestation)) return false
-  const p = payload as Record<string, unknown>
-  const a = attestation as Record<string, unknown>
+  if (!isPlainObject(value)) return false
+  const payload = value.payload
+  const attestation = value.attestation
+  if (!isPlainObject(payload) || !isPlainObject(attestation)) return false
   return (
-    isString(p.modId) &&
-    isString(p.version) &&
-    isString(p.artifactDigest) &&
-    a.algorithm === 'ed25519' &&
-    isString(a.keyId) &&
-    isString(a.publicKeySpki) &&
-    isString(a.signature)
+    isString(payload.modId) &&
+    isString(payload.version) &&
+    isString(payload.artifactDigest) &&
+    attestation.algorithm === 'ed25519' &&
+    isString(attestation.keyId) &&
+    isString(attestation.publicKeySpki) &&
+    isString(attestation.signature)
   )
 }
 

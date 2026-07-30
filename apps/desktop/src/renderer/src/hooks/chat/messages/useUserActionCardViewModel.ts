@@ -167,7 +167,9 @@ export function useUserActionCardViewModel({
       }
       timeoutStartedAtRef.current = null
     }
-  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, timers])
+    // sessionId 必须在依赖表里：超时结算写的是 markUserActionCardTimedOut/Consumed 的
+    // 「会话 + 卡」落盘 key，闭包一旦停在上一个会话就会把结算记到别人头上（与 1f50cec7b 同类）。
+  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, sessionId, timers])
 
   const isConsumed = isUserActionCardConsumed(sessionId, card)
   const isTimedOut = isUserActionCardTimedOut(sessionId, card.id)

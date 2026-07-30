@@ -1,6 +1,6 @@
 import { readFile, rm } from 'node:fs/promises'
 
-import { isBlank, isEmpty, isObject, isString } from '@velaros-ai/core'
+import { isBlank, isEmpty, isObject, isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
@@ -79,12 +79,11 @@ export class RealtimeAudioCredentialStore {
   }
 
   #readState(value: unknown): RealtimeAudioCredentialStateV2 {
-    if (!isObject(value)) throw new AppError('SECURITY', '实时语音凭据文件格式无效。')
-    const record = value as Record<string, unknown>
-    if (record.schemaVersion !== 2 || !isObject(record.apiKeys)) {
+    if (!isPlainObject(value)) throw new AppError('SECURITY', '实时语音凭据文件格式无效。')
+    const storedKeys = value.apiKeys
+    if (value.schemaVersion !== 2 || !isPlainObject(storedKeys)) {
       throw new AppError('SECURITY', '实时语音凭据文件版本无效。')
     }
-    const storedKeys = record.apiKeys as Record<string, unknown>
     return {
       schemaVersion: 2,
       apiKeys: {

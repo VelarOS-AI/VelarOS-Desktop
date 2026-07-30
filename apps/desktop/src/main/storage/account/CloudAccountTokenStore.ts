@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import { promisify } from 'node:util'
 
-import { isObject, isString,Log } from '@velaros-ai/core'
+import { isObject, isPlainObject, isString,Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
@@ -90,18 +90,17 @@ async function deriveMachineDeviceId(): Promise<Nullable<string>> {
 }
 
 function isCloudPasswordSession(value: unknown): value is CloudPasswordSession {
-  if (!isObject(value)) return false
-  const record = value as Record<string, unknown>
-  if (!isObject(record.account)) return false
-  const account = record.account as Record<string, unknown>
+  if (!isPlainObject(value)) return false
+  const account = value.account
+  if (!isPlainObject(account)) return false
   return (
     isString(account.id) &&
     isString(account.displayName) &&
     isString(account.email) &&
-    isString(record.accessToken) &&
-    isString(record.accessExpiresAt) &&
-    isString(record.refreshToken) &&
-    isString(record.refreshExpiresAt)
+    isString(value.accessToken) &&
+    isString(value.accessExpiresAt) &&
+    isString(value.refreshToken) &&
+    isString(value.refreshExpiresAt)
   )
 }
 
@@ -287,32 +286,26 @@ export class CloudAccountTokenStore {
   }
 
   #readCurrentState(value: unknown): Nullable<CloudAccountLocalState> {
-    if (!isObject(value)) return null
-    const envelope = value as Record<string, unknown>
-    if (envelope.schemaVersion !== 3) return null
-    if (!isString(envelope.deviceId) || !this.#isDeviceId(envelope.deviceId)) {
+    if (!isPlainObject(value)) return null
+    if (value.schemaVersion !== 3) return null
+    if (!isString(value.deviceId) || !this.#isDeviceId(value.deviceId)) {
       throw new AppError('SECURITY', 'VelarOS 设备身份文件无效。')
     }
     return {
       schemaVersion: 3,
-      deviceId: envelope.deviceId.trim().toLowerCase(),
-      session: isCloudPasswordSession(envelope.session) ? envelope.session : null,
-      offlineRuntime: this.#isOfflineRuntime(envelope.offlineRuntime)
-        ? envelope.offlineRuntime
-        : null,
+      deviceId: value.deviceId.trim().toLowerCase(),
+      session: isCloudPasswordSession(value.session) ? value.session : null,
+      offlineRuntime: this.#isOfflineRuntime(value.offlineRuntime) ? value.offlineRuntime : null,
     }
   }
 
   #readLegacyState(value: unknown): LegacyCloudAccountLocalState {
     if (isCloudPasswordSession(value)) return { session: value, offlineRuntime: null }
-    if (!isObject(value)) return this.#emptyLegacyState()
-    const envelope = value as Record<string, unknown>
-    if (envelope.schemaVersion !== 2) return this.#emptyLegacyState()
+    if (!isPlainObject(value)) return this.#emptyLegacyState()
+    if (value.schemaVersion !== 2) return this.#emptyLegacyState()
     return {
-      session: isCloudPasswordSession(envelope.session) ? envelope.session : null,
-      offlineRuntime: this.#isOfflineRuntime(envelope.offlineRuntime)
-        ? envelope.offlineRuntime
-        : null,
+      session: isCloudPasswordSession(value.session) ? value.session : null,
+      offlineRuntime: this.#isOfflineRuntime(value.offlineRuntime) ? value.offlineRuntime : null,
     }
   }
 
@@ -321,18 +314,17 @@ export class CloudAccountTokenStore {
   }
 
   #isOfflineRuntime(value: unknown): value is CloudOfflineRuntimeCache {
-    if (!isObject(value)) return false
-    const runtime = value as Record<string, unknown>
-    if (!isObject(runtime.snapshot) || !isObject(runtime.offlineLease)) return false
-    const trustedLeaseKey = runtime.trustedLeaseKey
+    if (!isPlainObject(value)) return false
+    if (!isPlainObject(value.snapshot) || !isPlainObject(value.offlineLease)) return false
+    const trustedLeaseKey = value.trustedLeaseKey
     return (
-      Number.isSafeInteger(runtime.consumedActiveSeconds) &&
-      (runtime.consumedActiveSeconds as number) >= 0 &&
-      isObject(trustedLeaseKey) &&
-      isString((trustedLeaseKey as Record<string, unknown>).keyId) &&
-      isString((trustedLeaseKey as Record<string, unknown>).publicKeySpki) &&
-      isString(runtime.cachedAt) &&
-      isString(runtime.endpoint)
+      Number.isSafeInteger(value.consumedActiveSeconds) &&
+      (value.consumedActiveSeconds as number) >= 0 &&
+      isPlainObject(trustedLeaseKey) &&
+      isString(trustedLeaseKey.keyId) &&
+      isString(trustedLeaseKey.publicKeySpki) &&
+      isString(value.cachedAt) &&
+      isString(value.endpoint)
     )
   }
 }

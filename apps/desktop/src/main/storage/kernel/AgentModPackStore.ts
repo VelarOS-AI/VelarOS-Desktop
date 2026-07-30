@@ -3,7 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type { AgentModPackDescriptorLike, AgentModPackReader } from '@velaros-ai/agent'
 import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
-import { isArray, isObject, isPlainObject, isString, Log } from '@velaros-ai/core'
+import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { storagePathService } from '../core/PathService'
@@ -111,7 +111,7 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
   // 要不要过签名门，后者是设置页「来自 <mod>」的来源标注。**不能从 module 节取 displayName**：
   // 那一节的 schema 是 strictObject（上游信封校验），多一个字段整包就拒载。
   const agentSection = (raw as Record<string, unknown>).agent
-  const agent = isObject(agentSection) ? (agentSection as Record<string, unknown>) : {}
+  const agent: Record<string, unknown> = isPlainObject(agentSection) ? agentSection : {}
   const trust = agent.trust
   const displayName = agent.displayName
   return {
@@ -545,15 +545,14 @@ class DesktopAgentModPackStore {
   ): Record<string, DesktopAgentModInstallEntry> {
     const out: Record<string, DesktopAgentModInstallEntry> = {}
     for (const [id, value] of Object.entries(raw)) {
-      if (!isObject(value)) continue
-      const entry = value as Record<string, unknown>
-      if (!isString(entry.activeVersion)) continue
+      if (!isPlainObject(value)) continue
+      if (!isString(value.activeVersion)) continue
       out[id] = {
-        activeVersion: entry.activeVersion,
-        ...(isString(entry.previousVersion) ? { previousVersion: entry.previousVersion } : {}),
-        trust: isString(entry.trust) ? entry.trust : 'local-dev',
-        ...(isString(entry.keyId) ? { keyId: entry.keyId } : {}),
-        installedAt: isString(entry.installedAt) ? entry.installedAt : '',
+        activeVersion: value.activeVersion,
+        ...(isString(value.previousVersion) ? { previousVersion: value.previousVersion } : {}),
+        trust: isString(value.trust) ? value.trust : 'local-dev',
+        ...(isString(value.keyId) ? { keyId: value.keyId } : {}),
+        installedAt: isString(value.installedAt) ? value.installedAt : '',
       }
     }
     return out
