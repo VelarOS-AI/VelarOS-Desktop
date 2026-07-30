@@ -150,14 +150,29 @@ LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须
   "epochTriggerPercent": 70,
   "epochTargetPercent": 40,
   "minEpochSavingPercent": 10,
-  "admission": { "inlineMaxChars": 24000 },
+  "admission": { "inlineMaxChars": 24000, "userInlineMaxChars": 48000, "excerptMaxChars": 24000 },
   "instruments": { "skeleton": true, "distill": "aux" },  // off|aux|main|adaptive
+  "distillation": {                      // B2 起：I2 的成本护栏与 adaptive 判据
+    "maxSegmentsPerEpoch": 1,            // 每 epoch 规划几段（并发恒 1，多的排队）
+    "maxInputChars": 48000,              // 单次输入上限（v1 MaxSummarizerInputChars）
+    "targetChars": 2400,                 // 产物正文目标长度
+    "timeoutMs": 45000,                  // 超时即回落 I1 骨架
+    "maxRequiredAnchors": 24,            // 必须逐字保留的锚点条数上限
+    "minSegmentChars": 4000,             // 段落进蒸馏的最小字符数
+    "adaptive": {                        // 只有 distill=adaptive 才读这四项
+      "minShortfallPercent": 5,          // ① 机械跑完距目标还差几个百分点
+      "minNarrativeChars": 8000,         // ② 段落叙事字符量下限
+      "maxAnchorDensityPerKiloChar": 6,  // ② 锚点密度上限（**必须 > I0 的 2**，见 §14）
+      "minSavingToCostRatio": 1.5,       // ③ 摊销后节省 / 一次调用成本
+      "amortizationRequests": 5          // ③ 摊销窗口：到下个 epoch 前还要发几次请求
+    }
+  },
   "dashboard": true
 }
 ```
 预设：`A0-truncation`（skeleton off, distill off——朴素基线）/ `A1-mechanical`（+骨架）/
-`A2-distill-always`（distill=aux 每 epoch 必蒸）/ `A3-adaptive`（论文主臂）。另
-`epochBatching:false` 隐藏开关做逐轮 vs 批处理的缓存对照（RQ2 专用）。
+`A2-distill-always`（distill=aux：**机械器械没达标就花这一跳**）/ `A3-adaptive`（论文主臂：
+再过上面三道判据）。另 `epochBatching:false` 隐藏开关做逐轮 vs 批处理的缓存对照（RQ2 专用）。
 
 ## 8. 实施序（用户裁决：实施阶段只走 check 链，电池/friction 门待明确开闸）
 
@@ -174,7 +189,8 @@ LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须
   触发）+ 配置/召回 fault/转交信号接线 + ToolRegistry 工具序确定性核验。**已交付**（见 §12）。
 - **V2-B1c LoopHistory 死层清批**：救命逻辑（结构自愈）整器官平移 + v1 压缩机器从活的执行循环
   整台停机 + 缺页降级阶梯换成 `govern-epoch` + 两仓零残留核查。**已交付**（见 §13）。
-- **V2-B2 I2 与自适应**：辅助模型蒸馏 + 锚点验证迁移 + adaptive 档 + 转交信号换源。
+- **V2-B2 I2 与自适应**：辅助模型蒸馏 + 锚点验证迁移 + adaptive 档。**已交付**（见 §14；
+  转交信号换源已在 B1b 完成，本批不涉及）。
 - **V2-B3 测量电池**：journey-governance（多针多深度 + 顺序探针 + 干扰项 [E1]、fault 率、
   cache_read_input_tokens 实测缓存命中、编造探针）；四臂 × N≥3 首轮矩阵。
 - **V2-B4 离线重放**：真实账本 + 策略反事实重放 → 扫参（epochTrigger/Target、
@@ -338,3 +354,63 @@ JSON 解析。I2 蒸馏器要用同形状的东西，实现时从提交历史取
 仍在采集证据进 `toolContext.evidenceLedger`，但唯一读者（v1 压缩后的 pinned 证据回灌）已随本批
 消失（召回索引读的是另一条 `sessionContextSnapshot.evidenceLedger` 端口）。§6 生死簿判它死，
 处决它要连 Executor 采集面一起拆，属独立一批。
+
+## 14. B2 落地纪要（2026-07-30，I2 蒸馏 + adaptive 档）
+
+**形态：异步规划、下一边界落地。** epoch 同步只跑 I0+I1；蒸馏在 epoch **之后**规划、在回合之外
+异步跑，产物排队等**下一个 epoch 边界**才应用。回合永远不 await 蒸馏（v1 的内联阻塞是死因之一），
+而"慢一个 epoch 落地"不是妥协——P4 本来就要求降级批量落在边界上，每 epoch 恰好一次缓存重建。
+规划不放进 `runGovernanceEpoch`：那个函数必须保持纯（B4 离线重放的前提），而规划要问"有没有
+蒸馏器 / 有没有在飞的请求"这类运行态。分工是 `distill.ts`（纯：选段/判据/验证/产物拼装）+
+`distillRunner.ts`（异步：并发 1、超时、回落）+ `ContextGovernanceSession`（把两者接起来）。
+
+**三条实验臂的判决（RQ3 的操作化）**：四档共用一条前置——**机械器械（I0+I1）跑完仍达不到
+`epochTargetPercent` 才谈得上花这一跳**；达标了就没有对照物，也就没有"值不值"可言。在此之上
+`aux`/`main` 无条件花（A2），`adaptive` 再过三道判据（A3）。这条前置同时让"拒收回落骨架"变得安全：
+段落是在规划期就被判定非折不可的，回落只是换个更差但免费的摘要去代表它。
+
+**adaptive 判据的两处实现裁决**：
+1. **锚点密度上限默认 6，不是 2**。I0 的低密度档（`LowAnchorDensityPerKiloChar = 2`）在 I2 规划
+   之前就把密度 < 2 的叙事逐出并折进骨架了——能活到 I2 面前的段落密度必然 ≥ 2。两条阈值取同一个
+   数等于把 I2 永久关死。I2 吃的是 (2, 6] 这条"中等锚点的散文"带。
+2. **收益必须先摊销再和成本比**。节省是每次请求都省的经常性收益，调用成本是一次性支出且输入里
+   本来就装着整个段落——不摊销直接比，比值恒 < 1，判据会退化成"永远不值得"。所以引入
+   `amortizationRequests`（默认 5 = 预计到下个 epoch 前还要发几次请求），判据是
+   `每轮节省 × 摊销窗口 ≥ 一次调用成本 × minSavingToCostRatio`。
+
+**锚点验证的两处升级（相对 v1）**：v1 是对**规则摘要**再跑一遍正则抽锚点，用一个有损产物去校验
+另一个有损产物；v2 直接读**记录元数据**的 anchors 并集（准入期抽好的单源）。另外 v1 只在事后校验
+（模型已经把路径丢了才发现），v2 把 `requiredAnchors` 写进请求提示词，事前约束 + 事后验证两道都在。
+两条护栏兜底：并集截到 `maxRequiredAnchors`（否则几十条锚点必然拒收，I2 一次都落不了地），
+而**产物里的锚点行与召回指针行一律由规则机械生成**——模型只负责叙事正文，硬事实不交给它记。
+
+**"替换骨架摘要"未实现（对移交说明的偏离）**：I2 的段落是**仍然驻留**的叙事记录，不是已被 I1
+折过的段落。理由是算术：骨架上限 3200 字符，产物目标 2400 字符，替换掉能省约 200 token——判据 ③
+永远过不了，那条路只会是一次永不触发的代码。回落语义仍然兑现（拒收/超时/异常一律用同一批成员的
+I1 骨架填产物槽位），只是"回落"发生在产物**生成**时而不是**替换**时。
+
+**代数护栏**：账本一旦整本重建（历史前缀分叉）`ledgerGeneration + 1`，在途与待落地的产物全部作废。
+记录 id 是按序号发的，重建后同一个 `ctx-r000003` 已经指向另一条消息——把上一段历史的摘要贴到这一段
+上，比不摘要糟得多。
+
+**默认档切 'aux'**（主控既定裁决）。安全性来自"没注入蒸馏器就退化成纯机械"：`DefaultContext-
+GovernanceConfig` 开档，但 headless / 测试 / 无模型环境下规划期记 `no-distiller` 并跳过，
+不会静默假装蒸馏过。另：未知档位字符串回落**默认档**而非 `off`——把手滑的配置解释成"关掉治理"
+比解释成"用默认策略"危险。
+
+**Desktop 侧模型解析**：复用设置页既有的 `contextSummarizer`（"上下文语义压缩摘要模型"），而不是
+新开 `auxiliaryModels.contextDistill`——同一件事有两处设置，用户改了不生效的那处就是下一个 bug。
+顺带把它**接活**：v1 的实际接线里 `createSemanticHistorySummarizer` 从未传过 `resolveCandidate`，
+这项设置一直是空挂的。回落决策链从被删的 `resolveSummarizerLanguageModel` 取回并升级——原来的
+"缺密钥/解析异常一律回落主模型"语义，现在由 `resolveBackgroundModelRuntime`（自
+`AuxiliaryModelRuntime` 抽出的共用决策链）承担，与其余后台任务同一条路。`distill: 'main'` 档跳过
+设置项直接用主对话模型。
+
+**B3 的度量接口**：① `compact_session` hook 结果新增 `distill`（本次 epoch 的 I2 分账 + 会话累计
+accepted/rejected/timedOut/failed/staleDropped + adaptive 三判据取值）与 `recentEpochs`（近 8 次
+epoch 的紧凑投影）——**水位触发**的 epoch 不经任何 hook，只透出手动那一次等于把最常见的一类 epoch
+变成盲区；② 迁移事件 JSONL 里 I1 与 I2 的成员迁移因果分别是 `skeleton` / `distill`，器械可分；
+③ 摘要记录的文本头 `[context-skeleton` / `[context-distill` 同样可分。
+
+**遗留**：I0 的 `LowAnchorDensityPerKiloChar`、`StaleRefetchableTurnDistance` 仍是 `GovernanceEpoch.ts`
+里的硬编码常量。B4 扫参若要动 I0 的选段行为，这两个得先进配置面。

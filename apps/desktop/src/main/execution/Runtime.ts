@@ -64,6 +64,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { cloudSessionAccess } from '../account/CloudSessionAccess'
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
+import { createDesktopContextDistiller } from '../agent/context/ContextDistillerWiring'
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import {
@@ -223,6 +224,17 @@ function createExecutionRuntime(
   // Agent Runtime no longer imports or discovers a concrete provider registry.
   const runtimeHelper = new DesktopModelRuntime(modelRuntime.agentModelRuntime)
   const turnHelper = new TurnRunner(toolRegistry, contextGovernanceSessions)
+  // 上下文治理 v2 · I2 蒸馏器的**唯一**注入点（B2）。
+  //
+  // 注册表在装配 Phase 0 就造好，那时模型运行时还不存在——所以蒸馏器是**晚绑**进去的，
+  // 而不是构造参数。晚绑立刻对已存在的会话生效（会话持有的是解析函数，不是实例）；
+  // 一直不注入也只是让治理退化成纯机械（规划期记 `no-distiller`），不会静默假装蒸馏过。
+  contextGovernanceSessions.setDistiller(
+    createDesktopContextDistiller({
+      configService,
+      modelResolver: modelRuntime.agentModelResolver,
+    })
+  )
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new PrimaryAgentProfile(
     {

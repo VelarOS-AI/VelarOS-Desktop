@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 
-import type { ContextGovernanceSessionRegistry } from '@velaros-ai/agent'
+import type { ContextGovernanceSessionRegistry, GovernanceEpochReport } from '@velaros-ai/agent'
 import { isEmpty, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { UserActionCardResult } from '@velaros-ai/core/types'
@@ -24,6 +24,25 @@ import { type DesktopHookWindowRouter, normalizeHookText } from './DesktopHookWi
 import { velarHookBridgePing } from './VelarHookBridgeReady'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { VelarHookRuntime } from './VelarHookRuntime'
+
+/** `compact_session` 回传多少条历史 epoch 摘要（B3 只需要近况，全量在迁移事件 JSONL 里）。 */
+const MaxHookEpochReports = 8
+
+/** epoch 报告 → hook 可见的紧凑投影（丢掉 headless 用不上的绝对 token 与时刻字段）。 */
+function projectEpochReportForHook(report: GovernanceEpochReport): Record<string, unknown> {
+  return {
+    epoch: report.epoch,
+    applied: report.applied,
+    trigger: report.trigger,
+    skipReason: report.skipReason,
+    savingPercent: report.savingPercent,
+    beforePercent: report.beforePercent,
+    afterPercent: report.afterPercent,
+    reachedTarget: report.reachedTarget,
+    byInstrument: report.byInstrument,
+    distill: report.distill,
+  }
+}
 
 interface DesktopHookSessionHandlerDependencies {
   velarHookRuntime: VelarHookRuntime
@@ -334,6 +353,15 @@ function createDesktopHookSessionAdapters(
         reachedTarget: report.reachedTarget,
         migrationCount: report.migrationCount,
         byInstrument: report.byInstrument,
+        // I2 分账（B2）：B3 测量电池按这块读接受/拒收/超时与 adaptive 判据取值 —— RQ3 的因变量
+        // 全在这里，不透出来就只能靠事后翻 JSONL 反推。
+        distill: report.distill,
+        // 历次 epoch 摘要（B2）：**水位触发**的 epoch 不经任何 hook，报告只活在治理器内存里。
+        // 只透出手动这一次，等于把三条实验臂里最常见的那类 epoch 变成盲区。
+        recentEpochs: contextGovernanceSessions
+          .epochReports(sessionId)
+          .slice(-MaxHookEpochReports)
+          .map(projectEpochReportForHook),
       }
     },
     armHandoff: async (command, authorization) => {
