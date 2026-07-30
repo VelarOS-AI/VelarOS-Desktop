@@ -2050,7 +2050,6 @@ export const enUSMessages = {
     phaseSynthesizing: 'Synthesizing',
     phaseWaitingConfirmation: 'Awaiting confirmation',
     phaseCompleted: 'Completed',
-    contextCompacting: 'Compacting context',
     turn: 'Turn {count}',
     totalTurns: '{count} turns',
     elapsedSeconds: '{seconds}s',

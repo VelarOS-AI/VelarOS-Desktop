@@ -12,10 +12,13 @@
 //     直接把宿主对象递进去会让未知扩展字段污染 loop 合约。
 //
 // ## 组织
-//  工具上下文与注册表 → 历史/回合/运行上下文助手 → 两个 loop → AgentRunner →
+//  工具上下文与注册表 → 回合/运行上下文助手 → 两个 loop → AgentRunner →
 //  ExecutionService（会话互斥与持久化）+ SoloExecutionService（Coordinator 的入口）。
+//
+//  上下文治理只有一个注入位：`contextGovernanceSessions`（宿主级单实例）同时喂 `TurnRunner`
+//  （编译期治理）与两个 loop（缺页降级时强开 epoch）。v1 的 `AgentHistoryHelper` 注入已随
+//  压缩机器整台拆除——loop 层不再改写历史。
 import {
-  AgentHistoryHelper,
   type AgentModSeamDispatcher,
   AgentRunner,
   AgentSkillRepository,
@@ -216,7 +219,6 @@ function createExecutionRuntime(
   if (systemNotificationService) {
     contextHelper.attachSystemNotificationService(systemNotificationService)
   }
-  const historyHelper = new AgentHistoryHelper()
   // Model is an injected capability owned by the product composition root.
   // Agent Runtime no longer imports or discovers a concrete provider registry.
   const runtimeHelper = new DesktopModelRuntime(modelRuntime.agentModelRuntime)
@@ -427,7 +429,7 @@ function createExecutionRuntime(
       primaryAgentStreamLoop: new SoloStreamLoop<ToolContext, ExecutionEventBus>(
         runtimeHelper,
         turnHelper,
-        historyHelper,
+        contextGovernanceSessions,
         runContextHelper,
         toolRegistry,
         executionSpanScopeFactory,
@@ -437,7 +439,7 @@ function createExecutionRuntime(
       queryLoop: new QueryLoop<ToolContext, ExecutionEventBus, CodingContextSignals>(
         runtimeHelper,
         turnHelper,
-        historyHelper,
+        contextGovernanceSessions,
         runContextHelper,
         roleEngine,
         toolRegistry,

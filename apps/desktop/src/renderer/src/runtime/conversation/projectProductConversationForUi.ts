@@ -679,9 +679,6 @@ export function projectConversationRuntimeForUi(
         : null,
     activeTurn: runtime.activeTurn,
     completedTurns: runtime.completedTurns,
-    // UI 包的状态条仍留着 v1 压缩视觉的两个入参；渲染层已无压缩状态机，恒为「没在压」。
-    isContextCompacting: false,
-    lastContextCompactionAt: null,
     lastError: runtime.lastError,
     connectionRetryAttempt: runtime.connectionRetryAttempt,
     connectionRetryMaxAttempts: runtime.connectionRetryMaxAttempts,

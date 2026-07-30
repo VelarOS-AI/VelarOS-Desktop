@@ -172,6 +172,8 @@ LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须
   handoffSignal 收口）。
 - **V2-B1b 壳接线（Desktop 侧）**：依赖升版 + 删壳侧死亡名单（CompactionService/renderer
   触发）+ 配置/召回 fault/转交信号接线 + ToolRegistry 工具序确定性核验。**已交付**（见 §12）。
+- **V2-B1c LoopHistory 死层清批**：救命逻辑（结构自愈）整器官平移 + v1 压缩机器从活的执行循环
+  整台停机 + 缺页降级阶梯换成 `govern-epoch` + 两仓零残留核查。**已交付**（见 §13）。
 - **V2-B2 I2 与自适应**：辅助模型蒸馏 + 锚点验证迁移 + adaptive 档 + 转交信号换源。
 - **V2-B3 测量电池**：journey-governance（多针多深度 + 顺序探针 + 干扰项 [E1]、fault 率、
   cache_read_input_tokens 实测缓存命中、编造探针）；四臂 × N≥3 首轮矩阵。
@@ -266,7 +268,7 @@ before-after/skipReason/migrationCount/byInstrument）。账本与治理器都�
 `localeCompare` → `compareStableStrings`（UTF-16 码元序）。工具清单进 prompt 稳定前缀，
 `localeCompare` 随 ICU 数据与 locale 变化，同机换 locale 都可能排出不同字节序。
 
-### 12.1 未决：Platform 两文件删除被**前提证伪**，未执行
+### 12.1 B1b 移交：Platform 两文件删除被**前提证伪**（已由 B1c 执行，见 §13）
 
 计划中 B1b 收尾要删 `history/compaction.ts` + `history/microCompaction.ts`，前提写的是
 「Desktop 清扫完成后无消费者」。实测**阻塞方全在 Platform 内部，与 Desktop 无关**：
@@ -287,3 +289,52 @@ before-after/skipReason/migrationCount/byInstrument）。账本与治理器都�
 `ContextSemanticSummarizer`），拆掉 SoloStreamLoop/QueryLoop/Desktop Runtime 的盲肠 historyHelper
 注入——那之后这两个文件才会塌缩成 `repairHistoryStructureForProvider` + microCompaction 三个幸存者。
 这是一批改动活 loop 路径的独立清扫，且本批禁跑电池/真机，故未在 B1b 内动手。
+
+## 13. B1c 落地纪要（2026-07-30，LoopHistory 死层清批）
+
+**前提修正**：B1b 报告说「两个 loop 现在只调 `buildContextUsageOptions`」——**不成立**。B1 从未
+触过 `SoloLoop`/`QueryLoop`/`LoopHistory`：`prepareHistory`（规则压缩 + 结构清洗）、
+`semanticCompact`、75% 预摘要预热、`emergencyCompact`、`dropHistoryToFallback` 全部仍在活的回合
+路径上被调用，与 B1 的编译期账本投影**并行改写同一份历史**。所以本批不是「拆编译在活路径里的
+死层」，是**把还在跑的第二条治理链路整台停机**。
+
+**救命逻辑整器官平移**：`repairHistoryStructureForProvider`（孤儿 tool-result / 缺结果 tool-call 组
+的结构自愈，"4 次 mid-tool-call 中止 0 brick" 的唯一保障）从 `history/compaction.ts` 迁至新文件
+`history/repair.ts`，逐字不动；`isFailureLikeToolResultValue` 迁 `history/sanitize.ts`（唯一活消费者
+就在那），`UserTextPayloadReference` 同迁（它是 `SanitizeModelHistoryOptions` 的一部分），
+`OversizedUserTextSafetyValveChars` 迁 `context/UserTextPayloadPlanner.ts`。新增 4 条断言测试把
+「损坏历史 → 修复 → provider 校验通过」钉死（v1 时代这条路径零测试覆盖）。
+
+**loop 层剩下什么**：`LoopHistory.ts` → `LoopContextUsage.ts`（`AgentLoopContextUsageManager`），
+只余两件与治理无关的事——组装 `EstimateContextUsageOptions`、MMU 校准闭环（`estimateUsage` →
+`recordActualUsage`）。`context-compaction` 流事件整条停发并从协议删除
+（`StreamContextCompactionPayload` / `ChatRuntimeEvents.contextCompaction` /
+`ALL_STREAM_RUNTIME_STATE_KINDS` / 端口 `emitContextCompaction` / Desktop no-op case / UI
+`isContextCompacting`+`lastContextCompactionAt` 一并清）。
+
+**缺页降级阶梯换器械**（本批唯一行为改判，非纯删除）：v1 六级梯里的 `semantic-compact` /
+`compact-soft` / `compact-hard` 是压缩机器的三个档位，机器拆了就没有实现；`drop-history`（只留
+最近一条 user 消息）按 §11 裁决 5 删除——尾保护是投影级硬不变量，极端压力的出路是转交不是压尾。
+三档收敛为**一级 `govern-epoch`** = `registry.requestEpoch(sessionId)`（语义与 `distill_context` /
+`compact_session` 完全一致：绕水位触发线，反空转/尾保护/达标即停一条不减）。新梯：
+solo = `govern-epoch` → `narrow-tools` → `surrender`；query = `govern-epoch` → `surrender`。
+两个 loop 的第三个构造参数因此从 `AgentHistoryHelper` 换成 `ContextGovernanceSessionRegistry`
+（Desktop 装配点同一位置直接换实参，治理注入位全仓收敛为一个）。
+
+**删除清单**（两仓 grep 逐个证明零消费者）：Platform `agent/LoopHistory.ts`、
+`agent/SoloPromptHistoryPreparer.ts`、`agent/SemanticSummarizeBuilder.ts`、
+`agent/ContextSemanticSummarizer.ts`、`agent/ContextRetrievalPlanner.ts`、
+`agent/ContextPipelineFactory.ts`、`agent/ContextPipelineThresholds.ts`、
+`agent/history/compaction.ts`、`agent/history/microCompaction.ts`、
+`agent/history/SemanticPreSummaryCache.ts`。另 `contextViewActive`（其唯一作用是关掉刚被删的
+conversation 级 fold）从 KernelToolContext / host-ports / AgentRunner / Desktop ToolContext 拔除。
+
+**B2 需要重建、本批一并删掉的资产**：`ContextSemanticSummarizer` 里的辅助模型解析
+（`resolveSummarizerLanguageModel`，缺密钥/解析异常一律 fallback 主模型）+ 摘要系统提示词 +
+JSON 解析。I2 蒸馏器要用同形状的东西，实现时从提交历史取回参考（本批之前的 `HEAD`），
+不要凭空重写 fallback 决策。
+
+**遗留（本批不动，转后批）**：`ContextEvidenceLedger` 现在是**只写不读**——`tools/Executor.ts`
+仍在采集证据进 `toolContext.evidenceLedger`，但唯一读者（v1 压缩后的 pinned 证据回灌）已随本批
+消失（召回索引读的是另一条 `sessionContextSnapshot.evidenceLedger` 端口）。§6 生死簿判它死，
+处决它要连 Executor 采集面一起拆，属独立一批。

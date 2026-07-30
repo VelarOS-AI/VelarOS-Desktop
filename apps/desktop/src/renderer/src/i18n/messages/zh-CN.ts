@@ -1967,7 +1967,6 @@ export const zhCNMessages = {
     phaseSynthesizing: '整理结果中',
     phaseWaitingConfirmation: '等待确认',
     phaseCompleted: '已完成',
-    contextCompacting: '压缩上下文中',
     turn: '第 {count} 轮',
     totalTurns: '共 {count} 轮',
     elapsedSeconds: '{seconds}秒',

@@ -79,6 +79,7 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { BrowserToolContext, type WorkspaceCrewBrowserLeaseToolGate } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
+import { DesktopGameToolContext } from './GameTools'
 import { SystemToolContext } from './SystemTools'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
 import { WorkspaceToolContext } from './WorkspaceTools'
@@ -189,10 +190,9 @@ interface BuildToolContextArgs {
   cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
-  /** Context OS runtime evidence ledger，供 LoopHistory rehydration。 */
+  /** Context OS runtime evidence ledger（召回索引构建的证据源之一）。 */
   sessionContext?: {
     evidenceLedger?: readonly ChatContextEvidenceRecord[]
-    contextViewActive?: boolean
   }
 }
 
@@ -222,6 +222,8 @@ class ToolContextBuilder {
     private readonly computerContextHelper = new ComputerToolContext(),
     /** 系统工具上下文构建辅助。 */
     private readonly systemContextHelper = new SystemToolContext(),
+    /** 游戏能力上下文构建辅助；内部按 session 保留 dev server/page 生命周期。 */
+    private readonly gameContextHelper = new DesktopGameToolContext(),
     private readonly contextPayloadStore = new ChatContextPayloadStoreAdapter(chatPayloadStore)
   ) {}
 
@@ -523,6 +525,15 @@ class ToolContextBuilder {
       systemNotificationService: this.systemNotificationService,
       hostSandbox: args.hostSandbox,
       allowBackgroundCommands: !args.config.unattended,
+    })
+    const game = this.gameContextHelper.buildGame({
+      abortSignal: args.abortController.signal,
+      approval,
+      browserActionPolicy: toOptional(args.config.browserActionPolicy),
+      browserRuntime: args.browserRuntime,
+      sessionId,
+      system,
+      workspace,
     })
     const computer = this.computerContextHelper.buildComputer({
       abortSignal: args.abortController.signal,
@@ -835,6 +846,7 @@ class ToolContextBuilder {
       workspaceSandbox: args.workspaceSandbox,
       hostSandbox: args.hostSandbox,
       browser,
+      game,
       system,
       scheduling: this.schedulingApi,
       computer,
@@ -848,7 +860,6 @@ class ToolContextBuilder {
       execution,
       evidenceLedger: args.sessionContext?.evidenceLedger,
       runtimeEvidence,
-      contextViewActive: args.sessionContext?.contextViewActive,
       listTools,
       listToolCategories,
       ...optionalApis,
