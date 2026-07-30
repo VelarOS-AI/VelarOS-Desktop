@@ -10,7 +10,7 @@
  * 探针、真实产流、审批、中止与 reattach 都经方言适配器；driver 只持有同一条会话的
  * CLI/SDK 进程生命周期。Claude Code 现有稳定的 `auth status`，因此探针可区分未登录与就绪。
  */
-import { isPresent } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/core'
 
 import {
   type CliConnectorSetupStep,
@@ -45,9 +45,9 @@ function toSetupGuidance(
   return {
     action,
     title: step.title,
-    description: step.description ?? null,
+    description: toNullable(step.description),
     commands,
-    documentationUrl: step.documentationUrl ?? null,
+    documentationUrl: toNullable(step.documentationUrl),
     nextSteps: step.nextSteps ? [...step.nextSteps] : [],
   }
 }
@@ -97,8 +97,8 @@ export class EngineDriver {
       executable: this.descriptor.connector.executable,
       status: probe.status,
       ready: probe.status === 'ready',
-      versionOutput: isPresent(probe.versionOutput) ? probe.versionOutput : null,
-      error: isPresent(probe.error) ? probe.error : null,
+      versionOutput: toNullable(probe.versionOutput),
+      error: toNullable(probe.error),
       guidance: resolveGuidance(this.descriptor, probe),
     }
   }

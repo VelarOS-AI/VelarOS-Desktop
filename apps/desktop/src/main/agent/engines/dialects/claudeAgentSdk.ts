@@ -10,7 +10,15 @@ import {
   query,
   type SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import { isPlainObject, isString, toOptional } from '@velaros-ai/core'
+import {
+  isArray,
+  isPlainObject,
+  isPresent,
+  isString,
+  stringifyPretty,
+  toNullable,
+  toOptional,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { getCliSpawnEnv } from '../../connectors/cli'
@@ -40,7 +48,7 @@ function approvalKind(toolName: string): EngineApprovalKind {
 
 function stringifyDetail(value: unknown): Nullable<string> {
   try {
-    const serialized = JSON.stringify(value, null, 2)
+    const serialized = stringifyPretty(value)
     return serialized.length > 4_000 ? `${serialized.slice(0, 3_999)}…` : serialized
   } catch {
     return null
@@ -53,7 +61,7 @@ function messageSessionId(message: SDKMessage): Nullable<string> {
 
 function contentBlocks(message: SDKMessage): readonly unknown[] {
   if (!('message' in message) || !isPlainObject(message.message)) return []
-  return Array.isArray(message.message.content) ? message.message.content : []
+  return isArray(message.message.content) ? message.message.content : []
 }
 
 function persistedAssistantText(messages: Awaited<ReturnType<typeof getSessionMessages>>): string {
@@ -63,7 +71,7 @@ function persistedAssistantText(messages: Awaited<ReturnType<typeof getSessionMe
     .filter((message) => message.type === 'assistant' && isPlainObject(message.message))
     .flatMap((message) => {
       const content = isPlainObject(message.message) ? message.message.content : undefined
-      return Array.isArray(content)
+      return isArray(content)
         ? content.flatMap((block) =>
             isPlainObject(block) && block.type === 'text' && isString(block.text)
               ? [block.text]
@@ -191,7 +199,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
                 input,
                 toolUseId: options.toolUseID,
                 requestId: options.requestId,
-                blockedPath: options.blockedPath ?? null,
+                blockedPath: toNullable(options.blockedPath),
               },
               requestedAt: Date.now(),
             }
@@ -284,8 +292,12 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
           seq: this.nextSeq(),
           type: 'tool-done',
           toolCallId: block.tool_use_id,
-          result: block.content ?? message.tool_use_result ?? null,
-          error: block.is_error === true ? stringifyDetail(block.content) ?? '工具执行失败。' : undefined,
+          result: isPresent(block.content)
+            ? block.content
+            : toNullable(message.tool_use_result),
+          error: block.is_error
+            ? stringifyDetail(block.content) ?? '工具执行失败。'
+            : undefined,
         })
       }
       return

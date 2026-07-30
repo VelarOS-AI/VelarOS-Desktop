@@ -19,7 +19,7 @@
  * driver / dialect 的真实产流、审批与 reattach 均从这里进入；这里仍只持有会话级编排，
  * 不解释 Claude / Codex 方言载荷。
  */
-import { Log } from '@velaros-ai/core'
+import { isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { getEngineDescriptor } from './descriptors'
@@ -81,7 +81,25 @@ export class EngineSessionService {
   public async getLatestTurn(
     velarSessionId: string
   ): Promise<Nullable<EngineTurnWalRecord>> {
-    return (await this.ledger.listTurns(velarSessionId)).at(-1) ?? null
+    return toNullable((await this.ledger.listTurns(velarSessionId)).at(-1))
+  }
+
+  /**
+   * 恢复前置事务：先把 running 判成 orphaned，再清掉旧进程 resolver 对应的审批。
+   *
+   * 协调器会在查询确认卡前 await 本方法，因而“旧卡还在、原生协议尚未重发”的窗口不会漏给 UI。
+   */
+  public async prepareReattach(
+    velarSessionId: string
+  ): Promise<Nullable<EngineTurnWalRecord>> {
+    await this.ledger.markRunningTurnsOrphaned(velarSessionId)
+    const turns = await this.ledger.listTurns(velarSessionId)
+    const record = turns.filter((turn) => turn.state === 'orphaned').at(-1)
+    if (!record) return null
+    await this.ledger.updateTurn(velarSessionId, record.turnSeq, {
+      pendingApprovals: [],
+    })
+    return record
   }
 
   /** 跑一轮；WAL、互斥和检查点都在会话层收口，方言只负责产流。 */
@@ -160,7 +178,7 @@ export class EngineSessionService {
       settledState = request.signal.aborted ? 'aborted' : 'failed'
       throw error
     } finally {
-      if (openedTurnSeq !== null)
+      if (isPresent(openedTurnSeq))
         await this.settleTurn(
           request.velarSessionId,
           openedTurnSeq,
@@ -225,9 +243,7 @@ export class EngineSessionService {
     workspaceRoot: string
     signal: AbortSignal
   }): AsyncGenerator<EngineStreamItem> {
-    await this.ledger.markRunningTurnsOrphaned(input.velarSessionId)
-    const turns = await this.ledger.listTurns(input.velarSessionId)
-    const record = turns.filter((turn) => turn.state === 'orphaned').at(-1)
+    const record = await this.prepareReattach(input.velarSessionId)
     if (!record) return
 
     if (!record.engineSessionId) {
@@ -240,10 +256,6 @@ export class EngineSessionService {
 
     const driver = this.acquireDriver(input.velarSessionId, record.engineId)
     this.beginExclusiveRun(input.velarSessionId)
-    // 旧进程的 resolver 一律失效：先清卡；只有原生协议重发（Codex）才能重新落成可操作审批。
-    await this.ledger.updateTurn(input.velarSessionId, record.turnSeq, {
-      pendingApprovals: [],
-    })
     let terminalState: Extract<EngineTurnState, 'completed' | 'aborted' | 'failed'> =
       record.engineId === 'claude-code' ? 'aborted' : 'failed'
     let lastEventSeq = record.lastEventSeq
@@ -365,7 +377,7 @@ export class EngineSessionService {
   /** 续跑句柄 = 最近一条有 engineSessionId 的 turn；没有则首轮（null）。 */
   private async resolveResumeHandle(velarSessionId: string): Promise<Nullable<string>> {
     const turns = await this.ledger.listTurns(velarSessionId)
-    return turns.findLast((turn) => !!turn.engineSessionId)?.engineSessionId ?? null
+    return toNullable(turns.findLast((turn) => !!turn.engineSessionId)?.engineSessionId)
   }
 
   /** 终态落账。落账失败只记不抛：`finally` 里再抛会吃掉真正的失败原因。 */

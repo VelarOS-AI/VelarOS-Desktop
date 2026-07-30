@@ -3,8 +3,9 @@
  *
  * 传输相关性在 CodexAppServerClient；WAL/互斥/终态帧在 service/coordinator。
  */
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isArray, isString, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type {
   EngineApprovalKind,
@@ -38,12 +39,8 @@ function readString(record: Record<string, unknown>, key: string): Nullable<stri
   return isString(record[key]) ? record[key] : null
 }
 
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return isPlainObject(value) ? value : null
-}
-
 function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
+  return isArray(value) ? value : []
 }
 
 function threadFromResult(result: unknown): Nullable<Record<string, unknown>> {
@@ -57,7 +54,7 @@ function turnFromResult(result: unknown): Nullable<Record<string, unknown>> {
 }
 
 function latestTurn(thread: Record<string, unknown>): Nullable<Record<string, unknown>> {
-  return asArray(thread.turns).map(asRecord).filter(Boolean).at(-1) ?? null
+  return toNullable(asArray(thread.turns).map(asRecord).filter(Boolean).at(-1))
 }
 
 function turnText(turn: Record<string, unknown>): string {
@@ -92,7 +89,7 @@ function approvalTitle(method: string, params: Record<string, unknown>): string 
     return 'Codex 请求修改工作区文件'
   const command = params.command
   if (isString(command)) return `Codex 请求执行：${command}`
-  if (Array.isArray(command)) return `Codex 请求执行：${command.join(' ')}`
+  if (isArray(command)) return `Codex 请求执行：${command.join(' ')}`
   return 'Codex 请求执行命令'
 }
 

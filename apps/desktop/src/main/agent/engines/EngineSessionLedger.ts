@@ -28,7 +28,15 @@
  *  4. **写失败必须抛**：WAL 写不进去还继续跑，等于关掉了崩溃恢复却假装它在。启动期降级的例外
  *     不适用于这里——这是运行路径上的不变量。
  */
-import { isArray, isNumber, isPlainObject, isString, Log } from '@velaros-ai/core'
+import {
+  isArray,
+  isNumber,
+  isPlainObject,
+  isPresent,
+  isString,
+  Log,
+  toNullable,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { createEngineTurnWalStore } from '../../storage/agent/engineTurnWalStore'
@@ -224,13 +232,13 @@ export class EngineSessionLedger {
     turnSeq: number
   ): Promise<Nullable<EngineTurnWalRecord>> {
     const { records } = await this.readWal(velarSessionId)
-    return records.find((record) => record.turnSeq === turnSeq) ?? null
+    return toNullable(records.find((record) => record.turnSeq === turnSeq))
   }
 
   /** 当前仍标记为 running 的那一轮（正常情况下最多一条：一次发送一次 run）。 */
   public async findRunningTurn(velarSessionId: string): Promise<Nullable<EngineTurnWalRecord>> {
     const { records } = await this.readWal(velarSessionId)
-    return records.filter((record) => record.state === 'running').at(-1) ?? null
+    return toNullable(records.filter((record) => record.state === 'running').at(-1))
   }
 
   /** 尚未收敛到终态的 turn；关门/用户中止必须把 running 与 orphaned 一起终结。 */
@@ -297,16 +305,15 @@ export class EngineSessionLedger {
 
     const next: EngineTurnWalRecord = {
       ...current,
-      ...(patch.engineSessionId === undefined ? {} : { engineSessionId: patch.engineSessionId }),
-      ...(patch.lastEventSeq === undefined ? {} : { lastEventSeq: patch.lastEventSeq }),
-      ...(patch.deliveredTextChars === undefined
-        ? {}
-        : { deliveredTextChars: patch.deliveredTextChars }),
-      ...(patch.state === undefined ? {} : { state: patch.state }),
-      ...(patch.pendingApprovals === undefined
-        ? {}
-        : { pendingApprovals: patch.pendingApprovals }),
     }
+    if ('engineSessionId' in patch)
+      next.engineSessionId = toNullable(patch.engineSessionId)
+    if (isPresent(patch.lastEventSeq)) next.lastEventSeq = patch.lastEventSeq
+    if (isPresent(patch.deliveredTextChars))
+      next.deliveredTextChars = patch.deliveredTextChars
+    if (isPresent(patch.state)) next.state = patch.state
+    if (isPresent(patch.pendingApprovals))
+      next.pendingApprovals = patch.pendingApprovals
 
     if (lineCount >= WAL_COMPACTION_LINE_THRESHOLD) {
       const folded = records.map((record) => (record.turnSeq === turnSeq ? next : record))
