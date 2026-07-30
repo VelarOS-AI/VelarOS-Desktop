@@ -14,4 +14,4 @@ async function executeLanguageServiceAction(
   return withCodeGraphSource('language-service', await tool.execute(args, ctx))
 }
 
-export { executeLanguageServiceAction, withCodeGraphSource }
+export { executeLanguageServiceAction }

@@ -895,7 +895,7 @@ class ConfigNormalizer {
   }
 
   /** 用 JSON 序列化比较配置是否变化。 */
-  private serializeValue(value: any): string {
+  private serializeValue(value: unknown): string {
     return JSON.stringify(value)
   }
 

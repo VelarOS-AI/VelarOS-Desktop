@@ -1,5 +1,6 @@
 import { assertSafeHttpFetchUrl, safeFetch } from '@velaros-ai/agent'
 import { isEmpty, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ProviderScriptRegistryPort } from '@velaros-ai/model'
 
@@ -88,7 +89,7 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
   )
 
   if (!response.ok) {
-    throw new Error(`Fetch URL failed (${response.status})`)
+    throw new AppError('NETWORK', `Fetch URL failed (${response.status})`)
   }
 
   const contentType = response.headers.get('content-type') || ''

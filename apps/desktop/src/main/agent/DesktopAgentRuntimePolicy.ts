@@ -429,7 +429,6 @@ export {
   createDesktopTeamModelRoutingPort,
   DesktopAgentCapabilityPorts,
   DesktopAgentSurfaceProfileProvider,
-  DesktopSubAgentTypeIds,
   DesktopSubAgentTypeProvider,
   isDesktopSubAgentTypeId,
   ReadonlyWorkspaceBoundary,

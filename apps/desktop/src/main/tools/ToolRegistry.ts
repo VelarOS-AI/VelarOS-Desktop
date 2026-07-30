@@ -63,6 +63,15 @@ const HistoryCompatibleToolDescriptionPrefix =
  * - 按 provider 注册/卸载工具。
  * - 根据当前 ToolContext 做可见性和权限过滤。
  * - 把 VelaTool 转成 AI SDK ToolSet，供模型调用。
+ *
+ * ## 两条不变量（改动前先看）
+ * - **工具名全局唯一 + 覆盖走 LIFO 栈**：同名重注册**默认拒绝**（`throwImplicitOverrideError`，
+ *   fail-closed），只有显式 `override` 才放行；被顶掉的旧条目压进 `overriddenRegistry` 栈而非丢弃，
+ *   卸载新 provider 时 `restoreLatestOverriddenTool` 逐层弹栈恢复。这条栈存在的全部理由是让
+ *   「装/卸插件工具」可逆——直接覆盖会让卸载后原内置工具永久消失。
+ * - **回合快照只读**：`captureTurnCapabilitySnapshot` 产出的实例带 `turnSnapshotSource`，任何写
+ *   方法经 `assertMutableRegistry` 拒绝。回合内工具面必须冻结，写只允许发生在活的注册表上，
+ *   否则一次回合中途的注册会让同一回合的能力面漂移。
  */
 class ToolRegistry {
   private readonly log = Log.tag('ToolRegistry')

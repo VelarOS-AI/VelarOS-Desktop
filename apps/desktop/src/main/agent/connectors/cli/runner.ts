@@ -30,12 +30,6 @@ async function buildSpawnEnv(
   return merged
 }
 
-function buildNonZeroMessage(result: CliCommandResult): string {
-  if (result.timedOut) return `CLI 命令超时：${result.executable}`
-  if (result.aborted) return `CLI 命令被取消：${result.executable}`
-  return `CLI 命令退出码非零（${result.exitCode}）：${result.executable}`
-}
-
 /**
  * 以 argv 方式执行一个 CLI 命令。
  *
@@ -223,5 +217,3 @@ export async function runInstallShellCommand(
     })
   })
 }
-
-export { buildNonZeroMessage }

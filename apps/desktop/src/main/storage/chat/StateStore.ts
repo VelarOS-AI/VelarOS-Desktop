@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
-  branchTimelineKey as branchTimelineKeyOf,
+  branchTimelineKey,
   DEFAULT_ACTIVE_BRANCH_ID,
   isArray,
   isBlank,
@@ -541,7 +541,7 @@ class ChatStateStore {
   ): TimelineSaveInput[] {
     // 每个 session 只有一条线性主线 timeline（branch:{activeBranchId}）。
     const allowedTimelineKeys = new Set<string>([
-      this.branchTimelineKey(this.resolveActiveBranchId(session)),
+      branchTimelineKey(this.resolveActiveBranchId(session)),
     ])
     return timelines.filter((timeline) => allowedTimelineKeys.has(timeline.key))
   }
@@ -625,7 +625,7 @@ class ChatStateStore {
   ): SessionManifest {
     const metadata = this.stripMessagesFromSession(session)
     const sessionId = readStringScalar(session.id) ?? ''
-    const activeTimelineKey = this.branchTimelineKey(this.resolveActiveBranchId(session))
+    const activeTimelineKey = branchTimelineKey(this.resolveActiveBranchId(session))
     return {
       version: SessionStateSchemaVersion,
       savedAt: Date.now(),
@@ -1328,7 +1328,7 @@ class ChatStateStore {
   }
 
   /** 单条 timeline ref 字段校验。 */
-  private normalizeTimelineRef(value: any): MessageTimelineRef[] {
+  private normalizeTimelineRef(value: unknown): MessageTimelineRef[] {
     const record = asRecord(value)
     if (
       !record ||
@@ -1347,7 +1347,7 @@ class ChatStateStore {
   }
 
   /** 单条 chunk ref 字段校验。 */
-  private normalizeChunkRef(value: any): MessageChunkRef[] {
+  private normalizeChunkRef(value: unknown): MessageChunkRef[] {
     const record = asRecord(value)
     if (
       !record ||
@@ -1555,7 +1555,7 @@ class ChatStateStore {
   ): Nullable<MessageTimelineRef> {
     const normalizedBranchId = branchId?.trim()
     if (normalizedBranchId)
-      return this.resolveTimelineRefByKey(manifest, this.branchTimelineKey(normalizedBranchId))
+      return this.resolveTimelineRefByKey(manifest, branchTimelineKey(normalizedBranchId))
     return toNullable(
       this.resolveTimelineRefByKey(manifest, manifest.activeTimelineKey) ?? manifest.timelines[0]
     )
@@ -1567,11 +1567,6 @@ class ChatStateStore {
     key: string
   ): Nullable<MessageTimelineRef> {
     return toNullable(manifest.timelines.find((timeline) => timeline.key === key))
-  }
-
-  /** 线性主线 timeline 使用 `branch:` 前缀（派生自 core 单源，P3-11）。 */
-  private branchTimelineKey(branchId: string): string {
-    return branchTimelineKeyOf(branchId)
   }
 
   /** timeline key 哈希后作为 messages/ 下子目录名，避免非法字符。 */

@@ -93,7 +93,7 @@ class ConfigStore {
   }
 
   /** 配置损坏时把现有 settings.json 备份；备份失败不影响主流程。 */
-  private backupCurrentSettings(originalError: any): void {
+  private backupCurrentSettings(originalError: unknown): void {
     try {
       const currentPath = join(this.configDir, 'settings.json')
       if (!existsSync(currentPath)) return

@@ -4,7 +4,7 @@ import BetterSqlite3 from 'better-sqlite3'
 import { MemoryConfig } from '@shared/constants/storage'
 
 import { StorageMigrations } from '../migrations'
-import { MigrationManager, type MigrationStatus } from '../migrations/MigrationManager'
+import { MigrationManager } from '../migrations/MigrationManager'
 
 import { storagePathService } from './PathService'
 import { Singleton } from './Singleton'
@@ -59,13 +59,6 @@ class DatabaseManager extends Singleton {
     this.instance.close()
     this.instance = null
     log.info('local database closed')
-  }
-
-  /** 查看当前迁移状态。 */
-  public getMigrationStatus(): Nullable<MigrationStatus> {
-    if (!this.instance) return null
-    const migrationManager = new MigrationManager(this.instance, StorageMigrations)
-    return migrationManager.getStatus()
   }
 
   /** 配置 SQLite 连接参数。 */
