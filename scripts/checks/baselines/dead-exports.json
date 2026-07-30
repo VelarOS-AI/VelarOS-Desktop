@@ -23,9 +23,7 @@
   ],
   "apps/desktop/src/main/agent/connectors/cli/types.ts": [
     "CliAuthStatus",
-    "CliConnectorProbe",
-    "CliConnectorSetup",
-    "CliConnectorSetupCommand"
+    "CliConnectorProbe"
   ],
   "apps/desktop/src/main/agent/context/SystemTools.ts": [
     "BuildSystemToolContextArgs"
@@ -388,9 +386,6 @@
     "ProposalStatus",
     "isProposalArtifact"
   ],
-  "apps/desktop/src/main/tools/collections/builtin/TimedToolCall.tool.ts": [
-    "timedToolCallTools"
-  ],
   "apps/desktop/src/main/tools/collections/builtin/UserActionCard.ts": [
     "BuildCardFormResult",
     "BuildUserActionCardsError",
@@ -473,18 +468,6 @@
     "SoftwareReleaseArtifactRole",
     "SoftwareReleaseSignatureStatus"
   ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewBrowserLease.ts": [
-    "WorkspaceCrewBrowserActivityCoordinator",
-    "WorkspaceCrewBrowserDriverKind",
-    "WorkspaceCrewBrowserLeaseCoordinator",
-    "WorkspaceCrewBrowserLeaseCoordinatorOptions",
-    "WorkspaceCrewBrowserLeaseCoordinatorSnapshot",
-    "WorkspaceCrewBrowserLeaseHandle",
-    "WorkspaceCrewBrowserLeaseRequest",
-    "WorkspaceCrewBrowserLeaseSnapshot",
-    "WorkspaceCrewBrowserYieldRequest",
-    "WorkspaceCrewBrowserYieldRequestInput"
-  ],
   "apps/desktop/src/main/workspace/crew/WorkspaceCrewContracts.ts": [
     "WorkspaceArtifactHandle",
     "WorkspaceCrewExecutionTaskStatus",
@@ -506,20 +489,10 @@
     "WorkspaceEnvelopeLedgerOptions",
     "WorkspaceEnvelopeLedgerSubmitResult"
   ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewExecutionBridge.ts": [
-    "WorkspaceCrewDelegateExecutionInput"
-  ],
   "apps/desktop/src/main/workspace/crew/WorkspaceCrewInstanceRegistry.ts": [
     "SetWorkspaceInstanceStatusOptions",
     "WorkspaceInstanceRegistryOptions",
     "groupAgentRunsByWorkspace"
-  ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewRuntime.ts": [
-    "RegisterWorkspaceCrewInstanceInput",
-    "RetryWorkspaceCrewEnvelopeOptions",
-    "WorkspaceCrewRootService",
-    "WorkspaceCrewRuntime",
-    "WorkspaceCrewRuntimeOptions"
   ],
   "apps/desktop/src/main/workspace/domain/PreviewCache.ts": [
     "TransactionPreviewEntry"
@@ -1271,9 +1244,6 @@
   "apps/desktop/src/renderer/src/hooks/settings/useSettingsPageModel.ts": [
     "SettingsPageModel"
   ],
-  "apps/desktop/src/renderer/src/hooks/settings/useSettingsTabTableViewportLayout.ts": [
-    "SettingsTabTableViewportLayout"
-  ],
   "apps/desktop/src/renderer/src/hooks/settings/useSkillMarketplaceSettings.ts": [
     "SkillPreviewViewModel",
     "UseSkillMarketplaceSettingsReturn",
@@ -1294,16 +1264,9 @@
     "UseSidebarSessionSearchOptions",
     "UseSidebarSessionSearchResult"
   ],
-  "apps/desktop/src/renderer/src/hooks/ui/useBlockWheelScroll.ts": [
-    "useBlockWheelScroll"
-  ],
   "apps/desktop/src/renderer/src/hooks/ui/useDisclosurePresence.ts": [
     "DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS",
     "DisclosurePresenceState"
-  ],
-  "apps/desktop/src/renderer/src/hooks/ui/useDismissOnWindowInteract.ts": [
-    "UseDismissOnWindowInteractOptions",
-    "useDismissOnWindowInteract"
   ],
   "apps/desktop/src/renderer/src/hooks/ui/useDraggableOverlay.ts": [
     "DraggableOverlayPosition"
@@ -1329,9 +1292,6 @@
   ],
   "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceGitActions.ts": [
     "WorkspaceGitActions"
-  ],
-  "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceGitLineStats.ts": [
-    "UseWorkspaceGitLineStatsOptions"
   ],
   "apps/desktop/src/renderer/src/hooks/workspace/useWorkspaceGitSummaries.ts": [
     "UseWorkspaceGitSummariesOptions"
@@ -1392,9 +1352,6 @@
   ],
   "apps/desktop/src/renderer/src/utils/browser/browserAddress.utils.ts": [
     "resolveBrowserSearchFallbackUrl"
-  ],
-  "apps/desktop/src/renderer/src/utils/browser/browserSessionPartition.utils.ts": [
-    "SharedBrowserWebviewPartition"
   ],
   "apps/desktop/src/renderer/src/utils/chat/chatComposerLimits.ts": [
     "ChatComposerImageMaxBytesPerFile",

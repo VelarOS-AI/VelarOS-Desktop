@@ -140,8 +140,8 @@ const commonRules = {
     {
       groups: [
         // Side-effect imports 在插件内以 \\u0000 为前缀参与匹配（见 eslint-plugin-simple-import-sort）。
-        // 扩展入口须全局最先；勿删此组以免 autofix 把 @shared/extensions 排到 ./ 相对 import 之后。
-        ['^\\u0000@shared/extensions$', '^\\u0000@velaros-ai/core/extensions$'],
+        // 扩展入口须全局最先；勿删此组以免 autofix 把扩展装载排到 ./ 相对 import 之后。
+        ['^\\u0000@velaros-ai/core/extensions$'],
         ['^\\u0000dotenv/'],
         ['^\\u0000'],
         ['^node:'],
@@ -355,13 +355,7 @@ export default [
   },
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: [
-      'apps/desktop/src/main/index.ts',
-      'apps/desktop/src/main/workspace/workbench/LanguageServiceWorker.ts',
-      'apps/desktop/src/renderer/src/main.tsx',
-      'apps/desktop/src/shared/extensions.ts',
-      'src/test/setup/bunExtensions.ts',
-    ],
+    ignores: ['apps/desktop/src/main/index.ts', 'apps/desktop/src/renderer/src/main.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -370,12 +364,7 @@ export default [
             {
               name: '@velaros-ai/core/extensions',
               message:
-                '原型扩展由各进程入口统一装载（src/main/index.ts、src/renderer/src/main.tsx）；业务与库包勿 side-effect 导入。',
-            },
-            {
-              name: '@shared/extensions',
-              message:
-                '勿直接导入 @shared/extensions；由上述应用入口统一加载（测试目录除外）。',
+                '原型扩展由各进程入口统一装载（apps/desktop/src/main/index.ts、apps/desktop/src/renderer/src/main.tsx）；业务与库包勿 side-effect 导入。',
             },
           ],
         },

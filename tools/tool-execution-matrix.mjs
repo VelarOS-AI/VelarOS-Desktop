@@ -19,7 +19,7 @@ function printHelp() {
       'VelarOS agent tool execution matrix',
       '',
       'Usage:',
-      '  bun --conditions=source scripts/tool-execution-matrix.mjs [--json] [--fail-on-issues]',
+      '  bun --conditions=source tools/tool-execution-matrix.mjs [--json] [--fail-on-issues]',
       '',
       'Options:',
       '  --json            Print a JSON envelope.',
@@ -482,15 +482,15 @@ function createMatrixCases(runners, cwd) {
         'call',
         'ws_list_files',
         '--args-json',
-        '{"path":"scripts","recursive":false,"maxFiles":30}',
+        '{"path":"scripts/tools","recursive":false,"maxFiles":30}',
       ],
       expectedExitCode: 0,
       expectedKind: 'velaros.workspaceCli.tools.call',
       validate: expectResult(
         (result) =>
-          Array.isArray(result) && result.some((entry) => entry.path === 'scripts/tool-catalog-audit.mjs'),
+          Array.isArray(result) && result.some((entry) => entry.path === 'scripts/tools/tool-catalog-audit.mjs'),
         'unexpected_ws_list_files_output',
-        'ws_list_files did not include scripts/tool-catalog-audit.mjs.'
+        'ws_list_files did not include scripts/tools/tool-catalog-audit.mjs.'
       ),
     },
     {

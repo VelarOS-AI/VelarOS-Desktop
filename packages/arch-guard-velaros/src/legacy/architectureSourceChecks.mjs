@@ -94,7 +94,6 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
   'apps/desktop/src/main/workspace/domain/',
   'apps/desktop/src/main/workspace/project/',
   'apps/desktop/src/main/workspace/storage/',
-  'apps/desktop/src/main/execution/devWorkbench/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'apps/desktop/src/main/bootstrap/FileLog.ts',
@@ -104,11 +103,6 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'apps/desktop/src/main/agent/context/ContextGovernanceWiring.ts',
   'apps/desktop/src/main/agent/custom-agents/CustomAgentFileStore.ts',
   'apps/desktop/src/main/agent/skills/LegacySkillMigration.ts',
-  // 项目技能 provider 只扫描已注册项目根下的 .velaros/skills，并在读取前校验枚举资源。
-  'apps/desktop/src/main/agent/skills/ProjectSkillProvider.ts',
-  'apps/desktop/src/main/agent/skills/SkillFileStore.ts',
-  'apps/desktop/src/main/agent/skills/SkillMarketClient.ts',
-  'apps/desktop/src/main/chat/contextRetrieval/ReferenceReader.ts',
   'apps/desktop/src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
   'apps/desktop/src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
   'apps/desktop/src/main/config/Store.ts',
@@ -116,9 +110,6 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'apps/desktop/src/main/resources/LanguageGrammarInstaller.ts',
   'apps/desktop/src/main/resources/languageGrammarProtocol.ts',
   'apps/desktop/src/main/system/service/SystemService.ts',
-  'apps/desktop/src/main/tools/collections/builtin/WaitForObservation.ts',
-  'apps/desktop/src/main/tools/collections/builtin/WaitForObservationObservers.ts',
-  'apps/desktop/src/main/tools/collections/builtin/WaitForObservation.tool.ts',
   'apps/desktop/src/main/tools/collections/richOutput/Artifacts.ts',
   'apps/desktop/src/main/tools/collections/richOutput/Artifacts.tool.ts',
   'apps/desktop/src/main/workspace/Runtime.ts',
