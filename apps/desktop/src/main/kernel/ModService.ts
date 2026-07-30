@@ -180,7 +180,10 @@ class DesktopModService {
 
   public constructor(
     private readonly packStore: DesktopAgentModPackStore,
-    private readonly agentModRuntime: DesktopAgentModRuntime
+    private readonly agentModRuntime: DesktopAgentModRuntime,
+    private readonly lifecycle: {
+      onDisabled?: (modId: string) => void | Promise<void>
+    } = {}
   ) {}
 
   /** 本地 pack 清单；读不动时返回空清单并留降级原因。 */
@@ -272,6 +275,7 @@ class DesktopModService {
     const ok = await this.packStore.setEnabled(id, enabled)
     if (!enabled) {
       this.agentModRuntime.deactivate(id)
+      await this.lifecycle.onDisabled?.(id)
       return { ok, reloadRequired: false }
     }
     const { packs } = await this.listPacks()
@@ -324,6 +328,7 @@ class DesktopModService {
   ): Promise<DesktopAgentModUninstallResult> {
     await this.packStore.setEnabled(id, false)
     this.agentModRuntime.deactivate(id)
+    await this.lifecycle.onDisabled?.(id)
     return this.packStore.uninstall(id, options)
   }
 

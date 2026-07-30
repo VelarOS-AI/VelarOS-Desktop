@@ -228,6 +228,12 @@ export enum IpcChannel {
   Model_ListProviderModels = 'model:list-provider-models',
   Model_ValidateProviderRuntime = 'model:validate-provider-runtime',
 
+  // AI Game Engine
+  Game_GetRuntimeState = 'game:get-runtime-state',
+  Game_AttachRuntimePage = 'game:attach-runtime-page',
+  Game_DetachRuntimePage = 'game:detach-runtime-page',
+  Game_RuntimeStateChanged = 'game:runtime-state-changed',
+
   // System
   System_GetOverview = 'system:get-overview',
   System_ListMods = 'system:list-mods',

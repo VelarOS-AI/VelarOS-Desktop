@@ -25,6 +25,7 @@ import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpac
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import { GameWorkspaceSpace, isGameModActive } from '@/features/game/gameModActivation'
 import {
   buildChatSpaceDockContributions,
   getShellContributionSpaceIconId,
@@ -86,6 +87,10 @@ export function ChatSpaceSwitcher({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const shellIntentPorts = useShellIntentPorts()
   const modShellOverview = useShellModOverview()
+  const gameModActive = isGameModActive(modShellOverview)
+  const enabledGatedSpaces = [
+    ...(gameModActive ? [GameWorkspaceSpace] : []),
+  ]
 
   useEffect(() => {
     const closeWorkspaceMenus = (): void => {
@@ -115,6 +120,7 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
+    enabledGatedSpaces,
   })
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
@@ -123,6 +129,7 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
+    enabledGatedSpaces,
   })
   const menuActionsForSpace = (space: WorkspaceSpaceKind): ChatSpaceSwitcherMenuAction[] =>
     menuActions.filter((action) => action.space === space)
@@ -152,8 +159,13 @@ export function ChatSpaceSwitcher({
         void setSystemWorkspaceActive()
         return
       case 'root':
-        if (!item.targetPath) return
         onCloseBrowserStartPage?.()
+        if (getWorkspaceSpaceDescriptor(item.space).availability === 'gated') {
+          if (item.targetContextId) onSelectWorkspaceContext?.(item.targetContextId)
+          else onAddWorkspace?.(item.space)
+          return
+        }
+        if (!item.targetPath) return
         openProjectTarget(item.targetPath)
         return
       case 'site':
@@ -178,6 +190,12 @@ export function ChatSpaceSwitcher({
         void setSystemWorkspaceActive()
         return
       case 'project-root':
+        if (getWorkspaceSpaceDescriptor(action.space).availability === 'gated') {
+          onCloseBrowserStartPage?.()
+          if (action.targetContextId) onSelectWorkspaceContext?.(action.targetContextId)
+          else onAddWorkspace?.(action.space)
+          return
+        }
         if (!action.targetPath) return
         onCloseBrowserStartPage?.()
         openProjectTarget(action.targetPath)
@@ -206,6 +224,10 @@ export function ChatSpaceSwitcher({
         // （旧流程把根挂在切换前的活跃成员上，导致右侧页面不切换。）
         onCloseBrowserStartPage?.()
         onAddWorkspace?.(WorkspaceSpaceKind.Project)
+        return
+      case 'add-game':
+        onCloseBrowserStartPage?.()
+        onAddWorkspace?.(GameWorkspaceSpace)
         return
     }
   }
@@ -249,7 +271,8 @@ export function ChatSpaceSwitcher({
         const isAddAction =
           action.kind === 'add-system' ||
           action.kind === 'add-project' ||
-          action.kind === 'add-browser'
+          action.kind === 'add-browser' ||
+          action.kind === 'add-game'
 
         return (
           <Button

@@ -27,6 +27,7 @@ import type {
   AgentModTurnContextSourceContribution,
 } from '@velaros-ai/agent/protocol'
 import type { ToolCategoryDefinition } from '@velaros-ai/core/types'
+import { GameModId } from '@velaros-ai/game/composition'
 
 import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
 import type { ModSubAgentTypeContributionRecord } from '../agent/sub-agents/ModSubAgentTypeProvider'
@@ -117,7 +118,7 @@ function createDesktopAgentModHostProfile(
  * 但用户必须在 mod 注册表页看得见结论——因此诊断沿原路回到 overview，不留在消费面自娱自乐。
  */
 interface DesktopAgentModSinks {
-  tools?(tools: Readonly<Record<string, VelaTool<any>>>): void
+  tools?(tools: Readonly<Record<string, VelaTool<any, any>>>): void
   promptSegments?(segments: readonly PromptSegmentDefinition[]): void
   /** 回本次落地诊断（声明缺绑定 / role 档降级 / 与本地文件技能重名被盖住）。 */
   skills?(records: readonly ModSkillContributionRecord[]): readonly AgentModDiagnostic[]
@@ -158,7 +159,7 @@ interface DesktopAgentModOverview {
 }
 
 interface DesktopAgentModProjection {
-  tools: Readonly<Record<string, VelaTool<any>>>
+  tools: Readonly<Record<string, VelaTool<any, any>>>
   toolCategories: Readonly<Record<string, ToolCategoryDefinition>>
   promptSegments: readonly PromptSegmentDefinition[]
   /**
@@ -212,9 +213,19 @@ function projectAgentModSnapshot(snapshot: AgentModRegistrySnapshot): DesktopAge
 
 /** 该 mod 声明了哪些「Desktop v1 还接不住」的轴。 */
 function listUnroutedAxes(
+  modId: string,
   axes: readonly AgentModContributionAxisName[]
 ): readonly AgentModContributionAxisName[] {
-  return axes.filter((axis) => DesktopAgentModUnroutedAxes.has(axis))
+  const routedByOfficialGameAdapter = new Set<AgentModContributionAxisName>([
+    'toolCategories',
+    'spaces',
+    'turnContextSources',
+  ])
+  return axes.filter(
+    (axis) =>
+      DesktopAgentModUnroutedAxes.has(axis) &&
+      !(modId === GameModId && routedByOfficialGameAdapter.has(axis))
+  )
 }
 
 /**
@@ -262,14 +273,24 @@ class DesktopAgentModRuntime {
     return this.loader.seams
   }
 
+  /** Synchronous activation truth for policy, context and shell gates. */
+  public isModActive(modId: string): boolean {
+    return this.loader
+      .getReport()
+      .activated.some(
+        (state) =>
+          state.modId === modId && (state.status === 'active' || state.status === 'partial')
+      )
+  }
+
   /**
    * 装载一批本地 pack（内置 mod 恒加载）。
    *
    * `packs` 缺省或为空即只装 builtin：零 pack 时 Desktop 行为与旧直连逐项一致。
    */
-  public async assemble(input: { packs?: readonly AgentModPackDescriptorLike[] } = {}): Promise<
-    DesktopAgentModOverview
-  > {
+  public async assemble(
+    input: { packs?: readonly AgentModPackDescriptorLike[] } = {}
+  ): Promise<DesktopAgentModOverview> {
     const packs = (input.packs ?? []).filter((pack) =>
       pack.provides.includes(DesktopAgentModPackProvidesId)
     )
@@ -339,7 +360,7 @@ class DesktopAgentModRuntime {
       activeAxes: state.activeAxes,
       absentAxes: state.absentAxes,
       unroutedAxes:
-        state.modId === BuiltinAgentModId ? [] : listUnroutedAxes(state.activeAxes),
+        state.modId === BuiltinAgentModId ? [] : listUnroutedAxes(state.modId, state.activeAxes),
       contributionCount: state.contributionCount,
       reasons: [],
     }))
@@ -420,7 +441,7 @@ class DesktopAgentModRuntime {
     this.hostDiagnostics.length = 0
     for (const state of this.loader.getReport().activated) {
       if (state.modId === BuiltinAgentModId) continue
-      for (const axis of listUnroutedAxes(state.activeAxes)) {
+      for (const axis of listUnroutedAxes(state.modId, state.activeAxes)) {
         this.hostDiagnostics.push({
           code: 'desktop.mod.axis-unrouted',
           message: `mod「${state.modId}」的 ${axis} 轴已装载，但 Desktop 目前没有把该轴接到消费面，本次不生效。`,

@@ -87,6 +87,7 @@ const ConversationToolCategoryIds = new Set<ConversationToolCategoryId>([
   'general',
   'web',
   'browser',
+  'game',
   'memory',
   'knowledge',
   'office',
@@ -154,6 +155,9 @@ const ConversationTurnContextSourceIds = new Set<
   'browser.manual-activity',
   'browser.current-page',
   'memory.recall',
+  'game.runtime-errors',
+  'game.selection',
+  'game.scene-state',
 ])
 
 const ConversationUserActionCardIcons = new Set<ConversationUserActionCardIcon>([

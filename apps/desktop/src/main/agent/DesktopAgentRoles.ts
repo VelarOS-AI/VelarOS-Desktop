@@ -42,6 +42,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
       'general',
       'web',
       'browser',
+      'game',
       'memory',
       'knowledge',
       'office',
@@ -85,6 +86,7 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
       'general',
       'memory',
       'knowledge',
+      'game',
       'workspace-inspect',
       'workspace-edit',
       'workspace-execute',
@@ -102,7 +104,8 @@ const DesktopRoleTemplates: readonly DesktopRoleTemplate[] = [
 class DesktopAgentRoleProvider implements AgentRoleDescriptorProvider {
   constructor(
     private readonly skillRepository: AgentSkillRepository,
-    private readonly toolBindings: AgentRoleToolBindings
+    private readonly toolBindings: AgentRoleToolBindings,
+    private readonly isGameModActive: () => boolean = () => false
   ) {}
 
   public listRoles(context: AgentRoleDescriptorProviderContext): readonly AgentRoleDefinition[] {
@@ -111,7 +114,10 @@ class DesktopAgentRoleProvider implements AgentRoleDescriptorProvider {
       label: template.label,
       description: template.description,
       builtIn: true,
-      toolNames: this.buildToolNames(template.categories, template.include),
+      toolNames: this.buildToolNames(
+        template.categories.filter((categoryId) => categoryId !== 'game' || this.isGameModActive()),
+        template.include
+      ),
       workflowTypes: [template.workflowType],
       responsibilities: [...template.responsibilities],
       expectedOutputKind: template.expectedOutputKind,

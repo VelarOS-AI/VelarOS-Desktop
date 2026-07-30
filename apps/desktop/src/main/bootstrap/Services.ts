@@ -140,6 +140,7 @@ class MainServices {
 
   /** 窗口关闭时清理浏览器会话，会话级 browser/page 资源不能跨窗口残留。 */
   public disposeBrowserSessions(): void {
+    void this.services.executionRuntime.contextHelper.disposeAllGameSessions()
     this.services.executionRuntime.browserRuntime.closeAllSessions()
   }
 

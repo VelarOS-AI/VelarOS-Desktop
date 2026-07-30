@@ -24,6 +24,7 @@ import {
   renderTurnContextBlock,
   TurnContextMidRunNoteLead,
 } from '@velaros-ai/core/utils/TurnContextFormat'
+import { createGameBundledModDefinition, GameModId } from '@velaros-ai/game/composition'
 import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { app } from 'electron'
@@ -217,15 +218,20 @@ class MainComposition {
     // ContextBuilder / ExecutionService；真正的 pack 装载（IO）留到 MainServices.warmup
     // 调 `modService.assembleAgentAxis()` 触发（pack 清单 owner 是本地 pack store）。
     const kernelRuntime = new DesktopKernelRuntime()
+    const bundledAgentModPacks = [createGameBundledModDefinition()]
     const agentModRuntime = new DesktopAgentModRuntime({
       versions: {
         velarosVersion: kernelRuntime.version,
         agentApiVersion: DesktopAgentCapabilityApiVersion,
         shellVersion: app.getVersion(),
       },
-      reader: createDesktopAgentModPackReader(),
+      reader: createDesktopAgentModPackReader(bundledAgentModPacks),
     })
-    const agentModPackStore = new DesktopAgentModPackStore()
+    const agentModPackStore = new DesktopAgentModPackStore(
+      undefined,
+      undefined,
+      bundledAgentModPacks
+    )
 
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
@@ -244,7 +250,8 @@ class MainComposition {
       this.modelRuntime,
       // 通知服务唯一注入点：runtime 工厂内部自行 attach 到 contextHelper。
       systemNotificationService,
-      agentModRuntime.seams
+      agentModRuntime.seams,
+      () => agentModRuntime.isModActive(GameModId)
     )
     // mod 投影落点：工具注册表与提示词段注册表。内置轴 mod 的贡献 Desktop 已直连消费，
     // 这里只落 pack 贡献（投影与直连逐项等价，载荷对象同一性由 Loader 保证）。
@@ -369,10 +376,15 @@ class MainComposition {
                 },
               }
             },
-          },
+          }
         ),
       })
     )
+    const modService = new DesktopModService(agentModPackStore, agentModRuntime, {
+      onDisabled: (modId) =>
+        modId === GameModId ? executionRuntime.contextHelper.disposeAllGameSessions() : undefined,
+    })
+
     // Phase 11：Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookGuideRelay, velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
       velarHookRuntime,
@@ -382,6 +394,7 @@ class MainComposition {
       appResourcePluginService: account.appResourcePluginService,
       appResourcePluginInstaller: account.appResourcePluginInstaller,
       configService,
+      modService,
       getOfficialPluginAccess: account.getOfficialPluginAccess,
       desktopActions: this.desktopActions,
     })
@@ -397,7 +410,6 @@ class MainComposition {
       getCurrentCloudAccountSnapshot: account.getCurrentCloudAccountSnapshot,
     })
 
-    const modService = new DesktopModService(agentModPackStore, agentModRuntime)
     // 两个市场，一个安装器：市场只管清单 / 下载 / 校验和，落盘全部走 modService.installStagedPack
     // （版本化寻址 + 一档回滚 + 两段式卸载）。构造放在 modService 之后是**依赖方向**的要求。
     const { skillMarketClient, customAgentMarketClient } = assembleModMarkets(modService)
@@ -485,6 +497,8 @@ class MainComposition {
       executionRuntime: {
         browserRuntime: executionRuntime.browserRuntime,
         agentModelResolver: executionRuntime.agentModelResolver,
+        contextHelper: executionRuntime.contextHelper,
+        gameTurnContext: executionRuntime.gameTurnContext,
         dispose: executionRuntime.dispose,
       },
     }

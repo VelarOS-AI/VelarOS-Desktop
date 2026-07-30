@@ -4,6 +4,7 @@ import type { ChatPromptFeatureId } from '@velaros-ai/core/types'
 import type { RunProfileSelectionId } from '@velaros-ai/core/types'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
+import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { ScheduledTaskSchedule } from './desktopScheduledTaskContracts'
 
 export type VelarHookEventKind =
@@ -44,6 +45,7 @@ export type VelarHookCommandKind =
   | 'resolve_handoff'
   | 'create_scheduled_task'
   | 'plugin_op'
+  | 'mod_op'
   | 'navigate_page'
   | 'config_op'
   | 'guide_op'
@@ -124,6 +126,8 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   kind: 'send_task'
   message: string
   workspaceRoot?: string
+  /** 新建成员的显式产品空间；game 与 project 共用项目根绑定语义。 */
+  space?: DesktopCapabilityScope
   /**
    * 目标 folder（对话）id。给了且该 folder 存在时，把本次 sessionId 作为**新成员**追加进该
    * folder（一 folder 多工作区成员）；省略则按现状新建独立 folder + 单成员。
@@ -409,15 +413,24 @@ export interface VelarHookPluginOpCommand {
   enabled?: boolean
 }
 
+/**
+ * Agent-lab control-plane handle for the product mod registry. It must call the same ModService
+ * activation path as Settings; this is not a second loader and cannot install or bypass signatures.
+ */
+export interface VelarHookModOpCommand {
+  kind: 'mod_op'
+  id?: string
+  source?: string
+  sessionId?: string
+  metadata?: Record<string, unknown>
+  op: 'list' | 'set_enabled'
+  modId?: string
+  enabled?: boolean
+}
+
 /** 主窗口可导航页面 id（与 renderer 页面注册表一致；主进程侧映射到 hash 路径）。 */
 export type VelarHookNavigatePageId =
-  | 'chat'
-  | 'workbench'
-  | 'tasks'
-  | 'archive'
-  | 'profile'
-  | 'token-usage'
-  | 'settings'
+  'chat' | 'workbench' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
 
 /**
  * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带
@@ -507,8 +520,7 @@ export interface VelarHookGuideOpCommand {
 
 /** 主进程 → renderer 的引导气泡推送载荷。 */
 export type OnboardingGuideCommandEvent =
-  | { kind: 'show'; bubbleId: string; bubble: VelarHookGuideBubbleInput }
-  | { kind: 'hide' }
+  { kind: 'show'; bubbleId: string; bubble: VelarHookGuideBubbleInput } | { kind: 'hide' }
 
 /**
  * 桌面宠物调试命令：open 召唤（幂等，已开则前置）、close 收回、say 向实时语音会话
@@ -569,6 +581,7 @@ export type VelarHookCommand =
   | VelarHookResolveHandoffCommand
   | VelarHookCreateScheduledTaskCommand
   | VelarHookPluginOpCommand
+  | VelarHookModOpCommand
   | VelarHookNavigatePageCommand
   | VelarHookConfigOpCommand
   | VelarHookGuideOpCommand

@@ -37,6 +37,7 @@ interface VelarHookCommandAdapters {
   resolveHandoff: VelarHookCommandAdapter<'resolve_handoff'>
   createScheduledTask: VelarHookCommandAdapter<'create_scheduled_task'>
   pluginOp: VelarHookCommandAdapter<'plugin_op'>
+  modOp: VelarHookCommandAdapter<'mod_op'>
   navigatePage: VelarHookCommandAdapter<'navigate_page'>
   configOp: VelarHookCommandAdapter<'config_op'>
   guideOp: VelarHookCommandAdapter<'guide_op'>
@@ -125,6 +126,7 @@ class VelarHookCommandGateway {
     if (
       command.kind === 'list_sessions' ||
       command.kind === 'plugin_op' ||
+      command.kind === 'mod_op' ||
       command.kind === 'navigate_page' ||
       command.kind === 'config_op' ||
       command.kind === 'guide_op' ||
@@ -188,6 +190,8 @@ class VelarHookCommandGateway {
         return this.adapters.createScheduledTask(command, authorization)
       case 'plugin_op':
         return this.adapters.pluginOp(command, authorization)
+      case 'mod_op':
+        return this.adapters.modOp(command, authorization)
       case 'navigate_page':
         return this.adapters.navigatePage(command, authorization)
       case 'config_op':
@@ -211,6 +215,16 @@ class VelarHookCommandGateway {
           code: 'INVALID_PLUGIN_ID',
           message: 'pluginId is required for install/set_enabled.',
         }
+      return null
+    }
+
+    if (command.kind === 'mod_op') {
+      if (command.op !== 'list' && command.op !== 'set_enabled')
+        return { code: 'INVALID_OP', message: 'op must be list or set_enabled.' }
+      if (command.op === 'set_enabled' && !this.isNonBlank(command.modId))
+        return { code: 'INVALID_MOD_ID', message: 'modId is required for set_enabled.' }
+      if (command.op === 'set_enabled' && !isBoolean(command.enabled))
+        return { code: 'INVALID_ENABLED', message: 'enabled must be a boolean.' }
       return null
     }
 
@@ -331,6 +345,15 @@ class VelarHookCommandGateway {
       case 'provide_guidance':
         if (!this.isNonBlank(command.message))
           return { code: 'INVALID_MESSAGE', message: 'message is required.' }
+        if (
+          command.kind === 'send_task' &&
+          isPresent(command.space) &&
+          !['system', 'project', 'browser', 'game'].includes(command.space)
+        )
+          return {
+            code: 'INVALID_SPACE',
+            message: 'space is not a known Desktop capability scope.',
+          }
         return null
       case 'provide_input':
         if (!this.isNonBlank(command.answer))

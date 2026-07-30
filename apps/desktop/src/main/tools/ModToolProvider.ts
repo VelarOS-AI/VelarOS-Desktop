@@ -19,9 +19,9 @@ class ModToolProvider implements ToolProvider {
   public readonly label = 'Agent mods'
   public readonly override = true
 
-  private tools: Readonly<Record<string, VelaTool<any>>> = {}
+  private tools: Readonly<Record<string, VelaTool<any, any>>> = {}
 
-  public setTools(tools: Readonly<Record<string, VelaTool<any>>>): void {
+  public setTools(tools: Readonly<Record<string, VelaTool<any, any>>>): void {
     this.tools = tools
   }
 

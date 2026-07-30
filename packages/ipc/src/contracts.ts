@@ -248,6 +248,12 @@ import type {
   VelarHookSnapshot,
 } from './desktopContracts'
 import type {
+  GameRuntimePagePresentationRequest,
+  GameRuntimeSessionRequest,
+  GameRuntimeState,
+  GameRuntimeStateChangedEvent,
+} from './desktopGameContracts'
+import type {
   ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
   ExternalAgentBridgeSessionRequest,
@@ -518,6 +524,19 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Account_OpenWebsitePage]: IpcRequestContract<CloudWebsitePageTarget, Result<void>>
   [IpcChannel.Account_OpenAccountPage]: IpcRequestContract<CloudAccountPageTarget, Result<void>>
+
+  [IpcChannel.Game_GetRuntimeState]: IpcRequestContract<
+    GameRuntimeSessionRequest,
+    Result<GameRuntimeState>
+  >
+  [IpcChannel.Game_AttachRuntimePage]: IpcRequestContract<
+    GameRuntimePagePresentationRequest,
+    Result<GameRuntimeState>
+  >
+  [IpcChannel.Game_DetachRuntimePage]: IpcRequestContract<
+    GameRuntimeSessionRequest,
+    Result<GameRuntimeState>
+  >
 
   [IpcChannel.Chat_Send]: IpcRequestContract<DesktopChatSendRequest, void>
   [IpcChannel.Chat_HookBridgeReady]: IpcRequestContract<void, void>
@@ -1209,6 +1228,7 @@ export type IpcEventContracts = {
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
   [IpcChannel.CustomAgent_Changed]: IpcEventContract<DesktopCustomAgentDescriptor[]>
   [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
+  [IpcChannel.Game_RuntimeStateChanged]: IpcEventContract<GameRuntimeStateChangedEvent>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string

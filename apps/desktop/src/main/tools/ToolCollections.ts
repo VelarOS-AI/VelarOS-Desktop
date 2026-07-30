@@ -2,6 +2,7 @@ import { browserTools } from '@velaros-ai/browser/tools'
 import { computerTools } from '@velaros-ai/computer/tools'
 import { AppError } from '@velaros-ai/core/error'
 import type { ToolCategoryId } from '@velaros-ai/core/types'
+import { createGameCapability } from '@velaros-ai/game/composition'
 import { memoryTools } from '@velaros-ai/memory'
 import { knowledgeTools } from '@velaros-ai/memory/knowledge'
 import { officeTools } from '@velaros-ai/office-tools'
@@ -27,6 +28,7 @@ import type { ToolContext, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
 type ToolCollection = Record<string, AnyVelaTool>
+const gameToolNames = createGameCapability().descriptor.toolNames
 
 /**
  * 桌面控制（computer-control）是插件式能力，运行态可用需同时满足三件事：
@@ -67,6 +69,9 @@ const ToolCollectionsByCategory = {
   // Web 工具携带产品注入的 ProviderScriptRegistry，由 BuiltinProvider 在装配时创建。
   web: {},
   browser: browserTools,
+  // Runtime tools arrive through the bundled-official game mod. Keep the category
+  // catalog empty here so disabling the mod removes the executable registrations.
+  game: {},
   memory: memoryTools,
   knowledge: knowledgeTools,
   office: officeTools,
@@ -104,6 +109,7 @@ Object.entries(ToolCollectionsByCategory).forEach(([categoryId, tools]) => {
 })
 ToolCategoryNameSets.web.add('web_search')
 ToolCategoryNameSets.web.add('web_read')
+for (const toolName of gameToolNames) ToolCategoryNameSets.game.add(toolName)
 
 /** category -> 排序后的 toolName 列表，保证 UI/日志输出稳定。 */
 const ToolCategoryToolNames = Object.fromEntries(

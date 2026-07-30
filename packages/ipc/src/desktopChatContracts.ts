@@ -22,8 +22,8 @@ export interface ChatSendRequest extends Omit<
   'provider' | 'resourceId' | 'scope'
 > {
   workspaceRoot?: LooseOptional<string>
-  provider?: ChatProviderId
   space?: DesktopCapabilityScope
+  provider?: ChatProviderId
 }
 
 export interface ChatTranslateThinkingRequest extends Omit<
@@ -75,6 +75,7 @@ export interface ChatHookSendTaskEvent extends Omit<
   'capabilityContext' | 'config'
 > {
   workspaceRoot?: LooseOptional<string>
+  space?: DesktopCapabilityScope
   folderId?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
   config?: VelarHookSendTaskConfig

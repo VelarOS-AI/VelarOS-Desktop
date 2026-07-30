@@ -446,6 +446,12 @@ export const rendererIpc = {
     onCustomAgentMarketChanged: (listener) => onIpc(IpcChannel.CustomAgent_MarketChanged, listener),
   },
   workspace: {
+    game: {
+      getGameRuntimeState: (request) => invokeIpc(IpcChannel.Game_GetRuntimeState, request),
+      attachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_AttachRuntimePage, request),
+      detachGameRuntimePage: (request) => invokeIpc(IpcChannel.Game_DetachRuntimePage, request),
+      onGameRuntimeStateChanged: (listener) => onIpc(IpcChannel.Game_RuntimeStateChanged, listener),
+    },
     getSystemOverview: (sessionId) => invokeIpc(IpcChannel.System_GetOverview, { sessionId }),
     listProjectDirectory: (request) =>
       invokeIpc(IpcChannel.Workspace_ProjectListDirectory, request),

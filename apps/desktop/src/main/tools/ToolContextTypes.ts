@@ -10,6 +10,7 @@ import type {
   KernelToolContext,
   ToolCodingSessionApi,
 } from '@velaros-ai/agent'
+import type { GameCapability } from '@velaros-ai/game/composition'
 import type { WorkspaceReadFileResult } from '@velaros-ai/workspace'
 import type {
   WorkspaceToolCodingSessionApi,
@@ -147,6 +148,8 @@ export interface DesktopToolContextExtensions {
   knowledge: ToolKnowledgeApi
   /** 浏览器 API。 */
   browser: ToolBrowserApi
+  /** 当前项目会话的游戏清单、运行时与语义编辑能力。 */
+  game: GameCapability['toolApi']
   /** 定时任务管理 API；后台/测试上下文未注入 scheduler 时为空。 */
   scheduling?: ToolSchedulingApi
   /** 桌面控制（Computer Use）API。 */

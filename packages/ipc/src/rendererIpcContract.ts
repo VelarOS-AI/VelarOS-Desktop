@@ -239,6 +239,12 @@ import type {
   VelarHookSnapshot,
 } from './desktopContracts'
 import type {
+  GameRuntimePagePresentationRequest,
+  GameRuntimeSessionRequest,
+  GameRuntimeState,
+  GameRuntimeStateChangedEvent,
+} from './desktopGameContracts'
+import type {
   SystemInstallModFromDirectoryRequest,
   SystemInstallModResult,
   SystemModOverview,
@@ -355,6 +361,13 @@ export interface RendererIpcMethodTable {
   onCloudAccountSessionInvalidated: (
     listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
   ) => () => void
+
+  getGameRuntimeState: (request: GameRuntimeSessionRequest) => Promise<Result<GameRuntimeState>>
+  attachGameRuntimePage: (
+    request: GameRuntimePagePresentationRequest
+  ) => Promise<Result<GameRuntimeState>>
+  detachGameRuntimePage: (request: GameRuntimeSessionRequest) => Promise<Result<GameRuntimeState>>
+  onGameRuntimeStateChanged: (listener: (event: GameRuntimeStateChangedEvent) => void) => () => void
 
   // Chat
   sendChat: (request: DesktopChatSendRequest) => Promise<void>
@@ -1038,7 +1051,14 @@ export interface RendererIpcApi {
     | 'performWorkspaceGitFileAction'
     | 'switchWorkspaceGitBranch'
     | 'generateWorkspaceGitCommitMessage'
-  >
+  > & {
+    game: RendererIpcMethodPick<
+      | 'getGameRuntimeState'
+      | 'attachGameRuntimePage'
+      | 'detachGameRuntimePage'
+      | 'onGameRuntimeStateChanged'
+    >
+  }
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'
     | 'launchExternalBrowserPage'

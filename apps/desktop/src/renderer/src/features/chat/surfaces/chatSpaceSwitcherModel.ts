@@ -1,5 +1,5 @@
 // 域：空间切换器的**纯投影模型**（当前 folder 有哪些空间/工作区、各自什么状态）。两个出口：
-//  - `resolveChatSpaceSwitcherItems` —— 顶部**分类段**（固定三段：日常/项目/网页），标题是分类名，不随成员变；
+//  - `resolveChatSpaceSwitcherItems` —— 顶部**分类段**（基础三段 + 已启用的门控空间），标题是分类名，不随成员变；
 //  - `resolveChatSpaceSwitcherMenuActions` —— 各段下拉里的**逐成员条目** + 末尾唯一的「添加工作区」。
 //
 // ## 判据（改这些会破什么）
@@ -35,6 +35,7 @@ export type ChatSpaceSwitcherMenuActionKind =
   | 'add-system'
   | 'add-project'
   | 'add-browser'
+  | 'add-game'
 
 export interface ChatSpaceSwitcherWorkspaceContextSummary {
   id: string
@@ -95,6 +96,7 @@ interface ResolveChatSpaceSwitcherItemsInput {
     | 'workspaceRoots'
   >
   t: (key: MessageKey) => string
+  enabledGatedSpaces?: readonly WorkspaceSpaceKind[]
 }
 
 function spaceLabelKey(kind: WorkspaceSpaceKind): MessageKey {
@@ -136,19 +138,22 @@ function listProjectWorkspaceContexts(
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
   return (
     currentSession?.workspaceContexts?.filter(
-      (context) => isRootBoundSpace(context.space)
+      (context) => getWorkspaceSpaceDescriptor(context.space).toolScope === 'project'
     ) ?? []
   )
+}
+
+function listWorkspaceContextsForSpace(
+  currentSession: LooseOptional<ChatSpaceSwitcherSessionContext>,
+  space: WorkspaceSpaceKind
+): ChatSpaceSwitcherWorkspaceContextSummary[] {
+  return currentSession?.workspaceContexts?.filter((context) => context.space === space) ?? []
 }
 
 function listSystemWorkspaceContexts(
   currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
-  return (
-    currentSession?.workspaceContexts?.filter(
-      (context) => isUnboundSpace(context.space)
-    ) ?? []
-  )
+  return currentSession?.workspaceContexts?.filter((context) => isUnboundSpace(context.space)) ?? []
 }
 
 function getWorkspaceContextLabel(
@@ -195,6 +200,7 @@ function pushBrowserSiteAction(
 
 export function resolveChatSpaceSwitcherItems({
   currentSession,
+  enabledGatedSpaces = [],
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherItem[] {
@@ -233,7 +239,7 @@ export function resolveChatSpaceSwitcherItems({
   // 具体工作区的名称在各自下拉里逐项展示。detail 为分类定位说明，用于悬浮提示。
   const projectLabel = t(spaceLabelKey(WorkspaceSpaceKind.Project))
   const browserLabel = t(spaceLabelKey(WorkspaceSpaceKind.Browser))
-  return [
+  const items: ChatSpaceSwitcherItem[] = [
     {
       space: WorkspaceSpaceKind.System,
       label: t(spaceLabelKey(WorkspaceSpaceKind.System)),
@@ -259,10 +265,30 @@ export function resolveChatSpaceSwitcherItems({
       targetContextId: toOptional(activeBrowserWorkspaceContext?.id),
     },
   ]
+  for (const space of enabledGatedSpaces) {
+    if (!isRootBoundSpace(space)) continue
+    const contexts = listWorkspaceContextsForSpace(currentSession, space)
+    const activeContext = activeWorkspaceContext?.space === space ? activeWorkspaceContext : null
+    const firstContext = contexts[0]
+    items.push({
+      space,
+      label: t(spaceLabelKey(space)),
+      detail: t(spaceHintKey(space)),
+      active: !!activeContext,
+      disabled: !!activeContext,
+      targetPath:
+        toOptional(activeContext?.rootPath) ??
+        toOptional(firstContext?.rootPath) ??
+        toOptional(workspace.activeRootEntry?.path),
+      targetContextId: toOptional(activeContext?.id ?? firstContext?.id),
+    })
+  }
+  return items
 }
 
 export function resolveChatSpaceSwitcherMenuActions({
   currentSession,
+  enabledGatedSpaces = [],
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
@@ -351,5 +377,34 @@ export function resolveChatSpaceSwitcherMenuActions({
     active: false,
     disabled: workspace.isMutating,
   })
+  for (const space of enabledGatedSpaces) {
+    if (!isRootBoundSpace(space)) continue
+    listWorkspaceContextsForSpace(currentSession, space).forEach((context) => {
+      const active = context.id === activeMemberSessionId
+      actions.push({
+        kind: 'project-root',
+        space,
+        label: getWorkspaceContextLabel(
+          context,
+          context.rootPath ? getWorkspaceLabel(context.rootPath) : t(spaceLabelKey(space))
+        ),
+        detail: t(spaceHintKey(space)),
+        active,
+        disabled: active,
+        targetPath: toOptional(context.rootPath),
+        targetContextId: context.id,
+      })
+    })
+    if (getWorkspaceSpaceDescriptor(space).toolScope === 'game') {
+      actions.push({
+        kind: 'add-game',
+        space,
+        label: t('workspace.add'),
+        detail: t('workspace.add'),
+        active: false,
+        disabled: workspace.isMutating,
+      })
+    }
+  }
   return actions
 }

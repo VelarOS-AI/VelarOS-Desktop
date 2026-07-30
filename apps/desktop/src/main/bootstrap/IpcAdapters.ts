@@ -5,6 +5,7 @@ import { SkillIpc } from '../agent/skills/Ipc'
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
 import { ExternalAgentBridgeIpc } from '../external-agent/Ipc'
+import { GameIpc } from '../game/Ipc'
 import { VelarHooksIpc } from '../hooks/Ipc'
 import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
@@ -82,6 +83,10 @@ const IpcDefinitions = [
         services.customAgentMarketClient,
         services.modSubAgentTypeProvider
       ),
+  },
+  {
+    id: 'game',
+    create: (services): IpcAdapter => new GameIpc(services.executionRuntime.contextHelper),
   },
   {
     id: 'system',

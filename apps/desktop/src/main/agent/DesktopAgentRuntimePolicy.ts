@@ -12,9 +12,9 @@ import type { AgentSurfaceId, ToolCategoryDefinition, ToolCategoryId } from '@ve
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 
+import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
   resolveWorkspaceSpaceKind,
-  WorkspaceSpaceKind as Scope,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
@@ -31,6 +31,20 @@ import {
 import { getToolNamesForCategories, ToolCategoryToolNames } from '../tools/ToolCollections'
 
 const AllDesktopToolCategoryIds = Object.keys(ToolCategoryToolNames) as ToolCategoryId[]
+
+/**
+ * 「这个空间有项目工作区吗」——查 descriptor 的 `binding` 语义，不按空间枚举判等。
+ *
+ * 空间可组装（宪章 §2）：新增绑根空间自动继承项目类别的可用性判定，本文件零改动。
+ * 改回 `space === Project` 会让每个新空间都要来这里补一笔，正是棘轮要清掉的形状。
+ */
+function hasProjectWorkspace(space: WorkspaceSpaceKind): boolean {
+  return getSpaceDescriptor(space).binding === 'root'
+}
+
+function allowsSubAgentsInSpace(space: WorkspaceSpaceKind): boolean {
+  return hasProjectWorkspace(space)
+}
 
 function category(
   id: ToolCategoryId,
@@ -60,8 +74,10 @@ const DesktopToolCategories: readonly ToolCategoryDefinition[] = [
   category('code-intelligence', 'Code intelligence', '项目符号和依赖关系分析。', 'workspace'),
 ]
 
-const DesktopAgentCapabilityPorts: AgentRuntimeCapabilityPorts = {
-  extensions: [
+function createDesktopAgentCapabilityPorts(
+  isGameModActive: () => boolean = () => false
+): AgentRuntimeCapabilityPorts {
+  const extensions: AgentRuntimeCapabilityPorts['extensions'] = [
     {
       descriptor: {
         id: 'velaros.desktop.general',
@@ -113,62 +129,79 @@ const DesktopAgentCapabilityPorts: AgentRuntimeCapabilityPorts = {
         categories: DesktopToolCategories.filter(({ id }) => id === categoryId),
       },
     })),
-  ],
-  scopePolicy: {
-    resolveScopeId: (facts) => resolveWorkspaceSpaceKind(facts.scopeId),
-    decideCategory: (categoryId, facts) => {
-      const activeSpace = resolveWorkspaceSpaceKind(facts.scopeId)
-      const decision = canUseToolCategoryInSpace(categoryId, {
-        activeSpace,
-        hasProjectWorkspace: activeSpace === Scope.Project,
-      })
-      return decision.allowed
-        ? { allowed: true }
-        : {
+  ]
+  return {
+    get extensions() {
+      return isGameModActive()
+        ? extensions
+        : extensions.filter(({ descriptor }) => descriptor.id !== 'velaros.game')
+    },
+    scopePolicy: {
+      resolveScopeId: (facts) => resolveWorkspaceSpaceKind(facts.scopeId),
+      decideCategory: (categoryId, facts) => {
+        if (categoryId === 'game' && !isGameModActive()) return {
             allowed: false,
-            reasonCode: decision.reason ?? 'scope-denied',
-            message: `能力类别 ${categoryId} 不属于当前 ${activeSpace} 作用域。`,
+            reasonCode: 'mod-disabled',
+            message: '游戏能力尚未启用。',
           }
-    },
-    expandCategoryIds: expandToolSpaceCategoryList,
-    getDefaultCategoryIds: (facts) =>
-      getDefaultToolCategoriesForSpace(resolveWorkspaceSpaceKind(facts.scopeId)),
-    getResidency: (facts) => {
-      const scope = resolveWorkspaceSpaceKind(facts.scopeId)
-      const defaultCategories = getDefaultToolCategoriesForSpace(scope)
-      return {
-        residentToolNames: [
-          ...new Set([
-            ...ResidentControlToolNames,
-            ...getToolNamesForCategories(defaultCategories),
-          ]),
-        ],
-        excludedToolNames: getToolNamesForCategories(
-          AllDesktopToolCategoryIds.filter(
-            (categoryId) =>
-              !canUseToolCategoryInSpace(categoryId, {
-                activeSpace: scope,
-                hasProjectWorkspace: scope === Scope.Project,
-              }).allowed
-          )
+        const activeSpace = resolveWorkspaceSpaceKind(facts.scopeId)
+        const decision = canUseToolCategoryInSpace(categoryId, {
+          activeSpace,
+          hasProjectWorkspace: hasProjectWorkspace(activeSpace),
+        })
+        return decision.allowed
+          ? { allowed: true }
+          : {
+              allowed: false,
+              reasonCode: decision.reason ?? 'scope-denied',
+              message: `能力类别 ${categoryId} 不属于当前 ${activeSpace} 作用域。`,
+            }
+      },
+      expandCategoryIds: expandToolSpaceCategoryList,
+      getDefaultCategoryIds: (facts) =>
+        getDefaultToolCategoriesForSpace(resolveWorkspaceSpaceKind(facts.scopeId)).filter(
+          (categoryId) => categoryId !== 'game' || isGameModActive()
         ),
-      }
+      getResidency: (facts) => {
+        const scope = resolveWorkspaceSpaceKind(facts.scopeId)
+        const defaultCategories = getDefaultToolCategoriesForSpace(scope).filter(
+          (categoryId) => categoryId !== 'game' || isGameModActive()
+        )
+        return {
+          residentToolNames: [
+            ...new Set([
+              ...ResidentControlToolNames,
+              ...getToolNamesForCategories(defaultCategories),
+            ]),
+          ],
+          excludedToolNames: getToolNamesForCategories(
+            AllDesktopToolCategoryIds.filter(
+              (categoryId) =>
+                (categoryId === 'game' && !isGameModActive()) ||
+                !canUseToolCategoryInSpace(categoryId, {
+                  activeSpace: scope,
+                  hasProjectWorkspace: hasProjectWorkspace(scope),
+                }).allowed
+            )
+          ),
+        }
+      },
     },
-  },
-  delegationPolicy: {
-    blockedToolNames: [
-      'dispatch_agent',
-      'run_agent_workflow',
-      'create_goal',
-      'update_goal',
-      'update_plan',
-      'request_confirmation',
-      'show_user_action_cards',
-      'read_background_job_output',
-      'wait_background_jobs',
-      'cancel_background_job',
-    ],
-  },
+    delegationPolicy: {
+      blockedToolNames: [
+        'dispatch_agent',
+        'run_agent_workflow',
+        'create_goal',
+        'update_goal',
+        'update_plan',
+        'request_confirmation',
+        'show_user_action_cards',
+        'read_background_job_output',
+        'wait_background_jobs',
+        'cancel_background_job',
+      ],
+    },
+  }
 }
 
 const ChatProfile: AgentSurfaceProfile = {
@@ -228,20 +261,24 @@ function uniqueCategories(categories: readonly ToolCategoryId[]): ToolCategoryId
 function filterCategoriesForScope(
   categories: readonly ToolCategoryId[],
   scope: WorkspaceSpaceKind,
-  allowedCategories: LooseOptional<readonly ToolCategoryId[]>
+  allowedCategories: LooseOptional<readonly ToolCategoryId[]>,
+  isGameModActive: () => boolean
 ): ToolCategoryId[] {
   return expandToolSpaceCategoryList(categories).filter(
     (categoryId) =>
+      (categoryId !== 'game' || isGameModActive()) &&
       (!allowedCategories || allowedCategories.includes(categoryId)) &&
       canUseToolCategoryInSpace(categoryId, {
         activeSpace: scope,
-        hasProjectWorkspace: scope === Scope.Project,
+        hasProjectWorkspace: hasProjectWorkspace(scope),
       }).allowed
   )
 }
 
 /** Desktop 的产品 Surface 策略；不含 Workbench 语义。 */
 class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider {
+  public constructor(private readonly isGameModActive: () => boolean = () => false) {}
+
   public resolve(input: ResolveAgentSurfaceInput): AgentSurfaceProfile {
     const surfaceId = input.agentSurfaceId ?? 'chat'
     return DesktopSurfaceProfiles.get(surfaceId) ?? ChatProfile
@@ -253,9 +290,16 @@ class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider 
     const promptFeatures = input.profile.toolPolicy.includePromptFeatureCategories
       ? filterDesktopPromptFeaturesForScope(input.promptFeatures, activeSpace)
       : []
-    const defaultCategories = getDefaultToolCategoriesForSpace(activeSpace)
+    const defaultCategories = getDefaultToolCategoriesForSpace(activeSpace).filter(
+      (categoryId) => categoryId !== 'game' || this.isGameModActive()
+    )
     const restoredApprovedCategories = input.profile.toolPolicy.restoreApprovedCategories
-      ? filterCategoriesForScope(input.previousApprovedCategories, activeSpace, allowedCategories)
+      ? filterCategoriesForScope(
+          input.previousApprovedCategories,
+          activeSpace,
+          allowedCategories,
+          this.isGameModActive
+        )
       : []
     const initialToolCategories = uniqueCategories(
       filterCategoriesForScope(
@@ -266,7 +310,8 @@ class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider 
           ...restoredApprovedCategories,
         ],
         activeSpace,
-        allowedCategories
+        allowedCategories,
+        this.isGameModActive
       )
     )
 
@@ -279,7 +324,7 @@ class DesktopAgentSurfaceProfileProvider implements AgentSurfaceProfileProvider 
       initialPromptFeatures: promptFeatures,
       restoredApprovedCategories,
       allowedToolCategories: allowedCategories ? [...allowedCategories] : undefined,
-      allowSubAgents: input.profile.allowSubAgents && activeSpace === Scope.Project,
+      allowSubAgents: input.profile.allowSubAgents && allowsSubAgentsInSpace(activeSpace),
     }
   }
 }
@@ -438,8 +483,8 @@ function createDesktopTeamModelRoutingPort(
 
 export {
   AllDesktopToolCategoryIds,
+  createDesktopAgentCapabilityPorts,
   createDesktopTeamModelRoutingPort,
-  DesktopAgentCapabilityPorts,
   DesktopAgentSurfaceProfileProvider,
   DesktopSubAgentTypeProvider,
   isDesktopSubAgentTypeId,

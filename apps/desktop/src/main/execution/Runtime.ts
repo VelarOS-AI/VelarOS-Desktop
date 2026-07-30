@@ -51,6 +51,7 @@ import { toNullable } from '@velaros-ai/core'
 import type { ExecutionRecord } from '@velaros-ai/core/types'
 import type { TurnContextAppendHub } from '@velaros-ai/core/utils/TurnContextLedger'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { GameTurnContextCoordinator } from '@velaros-ai/game/composition'
 import type { ModelRuntimeComposition } from '@velaros-ai/model/node'
 import { BrowserWindow, dialog } from 'electron'
 
@@ -68,8 +69,8 @@ import { createDesktopContextDistiller } from '../agent/context/ContextDistiller
 import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { customAgentFileStore } from '../agent/custom-agents/CustomAgentFileStore'
 import {
+  createDesktopAgentCapabilityPorts,
   createDesktopTeamModelRoutingPort,
-  DesktopAgentCapabilityPorts,
   DesktopAgentSurfaceProfileProvider,
 } from '../agent/DesktopAgentRuntimePolicy'
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
@@ -197,7 +198,8 @@ function createExecutionRuntime(
    *
    * 缺省不注入时全链 no-op，上下文组装与会话生命周期逐字节不变。
    */
-  agentModSeams?: AgentModSeamDispatcher
+  agentModSeams?: AgentModSeamDispatcher,
+  isGameModActive: () => boolean = () => false
 ): ExecutionRuntime {
   const executionLimits = resolveAgentExecutionLimits(readAgentExecutionLimitOverrides())
   // 提示词段注册表显式持有（等价于 ContextBuilder 的默认注册表），供 mod 装载后追加声明段。
@@ -216,6 +218,15 @@ function createExecutionRuntime(
     contextRetrievalService,
     skillRepository
   )
+  const gameTurnContext = new GameTurnContextCoordinator(turnContextAppendHub)
+  contextHelper.configureGameRuntime({
+    isActive: isGameModActive,
+    turnContext: gameTurnContext,
+  })
+  const removeGameSessionDeleteListener =
+    systemRuntime.systemDomainService.addSessionDeleteListener((sessionId) =>
+      contextHelper.disposeGameSession(sessionId)
+    )
   // 通知服务单一注入点：随参数进来就地 attach，装配方不再额外调用 setter（收掉双注入）。
   if (systemNotificationService) {
     contextHelper.attachSystemNotificationService(systemNotificationService)
@@ -235,7 +246,7 @@ function createExecutionRuntime(
       modelResolver: modelRuntime.agentModelResolver,
     })
   )
-  const roleEngine = new AgentRoleEngine(skillRepository)
+  const roleEngine = new AgentRoleEngine(skillRepository, isGameModActive)
   const primaryAgentProfile = new PrimaryAgentProfile(
     {
       getSkillMarkdownForRole: (roleId, selectedSkillIds, promptFeatures, capabilityScope) =>
@@ -390,13 +401,14 @@ function createExecutionRuntime(
       })
     },
   })
+  const desktopAgentCapabilityPorts = createDesktopAgentCapabilityPorts(isGameModActive)
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,
     writeLeaseCoordinator,
     agentRuntimeConfigService,
     guidanceRelayRegistry,
     desktopSubAgentTypeProvider,
-    DesktopAgentCapabilityPorts,
+    desktopAgentCapabilityPorts,
     backgroundJobManager,
     customAgentFileStore,
     executionLimits
@@ -483,7 +495,7 @@ function createExecutionRuntime(
       },
     },
     {
-      capabilityPorts: DesktopAgentCapabilityPorts,
+      capabilityPorts: desktopAgentCapabilityPorts,
       executionLimitOverrides: executionLimits,
       configService: agentRuntimeConfigService,
       toolRegistry,
@@ -495,7 +507,7 @@ function createExecutionRuntime(
         externalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
         normalizeResourceId: normalizeWorkspaceRelativePath,
       },
-      surfaceProfileProvider: new DesktopAgentSurfaceProfileProvider(),
+      surfaceProfileProvider: new DesktopAgentSurfaceProfileProvider(isGameModActive),
     }
   )
   subAgentDispatcher.bindAgentRunner(agentRunner)
@@ -540,7 +552,10 @@ function createExecutionRuntime(
     computerRuntime,
     browserRuntime,
     backgroundJobManager,
+    gameTurnContext,
     dispose: () => {
+      removeGameSessionDeleteListener()
+      void contextHelper.disposeAllGameSessions()
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       computerRuntime.dispose()

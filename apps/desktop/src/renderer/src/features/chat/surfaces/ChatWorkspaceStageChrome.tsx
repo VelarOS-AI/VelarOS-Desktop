@@ -44,7 +44,7 @@ import {
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
@@ -60,6 +60,8 @@ import {
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
+import { useGameToolCardRegistrations } from '@/features/game/gameToolCardChannel'
 import {
   buildWorkspaceStageActionContributions,
   defineShellSidePanelContribution,
@@ -86,6 +88,11 @@ import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 const LazyChatProjectWorkspaceStage = lazy(async () =>
   import('@/features/chat/surfaces/ChatProjectWorkspaceStage').then((module) => ({
     default: module.ChatProjectWorkspaceStage,
+  }))
+)
+const LazyGameWorkspaceStage = lazy(async () =>
+  import('@/features/game/GameWorkspaceStage').then((module) => ({
+    default: module.GameWorkspaceStage,
   }))
 )
 const LazyChatSkillPreviewPanel = lazy(async () =>
@@ -286,6 +293,7 @@ type ChatWorkspaceStageChromeChildren =
   ReactNode | ((actions: ChatWorkspaceStageFileActions) => ReactNode)
 
 interface ChatWorkspaceStageChromeProps {
+  activeWorkspaceSpace: WorkspaceSpaceKindValue
   children: ChatWorkspaceStageChromeChildren
   debugOpen: boolean
   isSystemWorkspaceActive?: boolean
@@ -309,6 +317,7 @@ interface ChatWorkspaceStageChromeProps {
 }
 
 export function ChatWorkspaceStageChrome({
+  activeWorkspaceSpace,
   children,
   debugOpen,
   isSystemWorkspaceActive = false,
@@ -373,9 +382,7 @@ export function ChatWorkspaceStageChrome({
   const workspaceStageHadVisibleContentRef = useRef(false)
   const selectedWorkerThreadAutoOpenRef = useRef<Nullable<string>>(null)
   const selectedWorkerThreadOpenRequestKeyRef = useRef(workerThreadOpenRequestKey)
-  const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
-  const workspaceStageKey = `${sessionId}:${workspaceRootPath ?? 'system'}`
   const conversationMessages = useMemo(
     () => projectProductConversationMessagesForUi(messages),
     [messages]
@@ -441,16 +448,18 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   const modShellOverview = useShellModOverview()
+  const gameModActive = isGameModActive(modShellOverview)
+  const hasGameStage = gameModActive && isGameWorkspaceSpace(activeWorkspaceSpace)
+  const hasProjectStage = !!workspaceRootPath && !hasGameStage
+  const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
   // 工具卡走 ToolRenderRegistry（不进三轴注册表），在这里跟着同一份快照同步：mod 启停后
   // 聊天流里的自定义卡随之出现 / 回落，不需要重启（10.7 缝合的渲染那一半）。
   useModToolCardRegistrations(modShellOverview)
+  useGameToolCardRegistrations(modShellOverview)
   const modSidePanelContributions = useMemo(
     () => materializeModShellSidePanelContributions(modShellOverview),
     [modShellOverview]
   )
-  const activeWorkspaceSpace = workspaceRootPath
-    ? WorkspaceSpaceKind.Project
-    : toNullable(optionalWhen(hasSystemFileStage, WorkspaceSpaceKind.System))
   /**
    * 面板可见性的求值上下文**不含**面板自己带来的舞台可见性——否则「面板的 when 依赖舞台可见，
    * 而舞台可见性又取决于有没有面板」就成了循环。这里的 `stageVisible` 只算官方落点
@@ -458,7 +467,11 @@ export function ChatWorkspaceStageChrome({
    */
   const sidePanelConditionContext: ShellContributionConditionContext = {
     space: activeWorkspaceSpace,
-    stageVisible: hasProjectStage || hasSystemFileStage || builtinSidePanelContributions.length > 0,
+    stageVisible:
+      hasGameStage ||
+      hasProjectStage ||
+      hasSystemFileStage ||
+      builtinSidePanelContributions.length > 0,
     stageOpen: isWorkspaceStageOpen,
     hasProjectStage,
     debugFeatures: debugFeaturesEnabled,
@@ -637,7 +650,7 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   const hasWorkspaceStage =
-    hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
+    hasGameStage || hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
   const workspaceStageHasPendingEditorTabs =
@@ -648,10 +661,17 @@ export function ChatWorkspaceStageChrome({
   const workspaceStageHasVisibleContent =
     workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
   const shouldMountWorkspaceStage =
-    isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
+    hasGameStage || isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
   } as CSSProperties)
+
+  useEffect(() => {
+    if (!hasGameStage) return
+    setActivatedWorkspaceStageKey(workspaceStageKey)
+    setIsWorkspaceStageExpanded(false)
+    setIsWorkspaceStageOpen(true)
+  }, [hasGameStage, workspaceStageKey])
 
   const openWorkspaceStage = useCallback(
     (options: { revealProjectFiles?: boolean } = {}): void => {
@@ -1022,7 +1042,9 @@ export function ChatWorkspaceStageChrome({
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {!shouldMountWorkspaceStage ? null : workspaceRootPath ? (
+                {!shouldMountWorkspaceStage ? null : hasGameStage ? (
+                  <LazyGameWorkspaceStage sessionId={sessionId} />
+                ) : workspaceRootPath ? (
                   <LazyChatProjectWorkspaceStage
                     key={workspaceStageKey}
                     sessionId={sessionId}

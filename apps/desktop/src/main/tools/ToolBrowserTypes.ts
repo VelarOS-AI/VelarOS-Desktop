@@ -31,6 +31,7 @@ import type {
   BrowserListPageResourcesResult,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
+  BrowserNavigationHistoryRestore,
   BrowserNetworkControlOptions,
   BrowserNetworkControlResult,
   BrowserNetworkRequestDetailsOptions,
@@ -105,6 +106,14 @@ export interface ToolBrowserRuntimeApi {
   showPage: (
     sessionId: string,
     context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageWindowState>
+  /** Rebind the same managed page session to a renderer-owned webview. */
+  presentPage?: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    webContentsId: number,
+    navigationHistory?: BrowserNavigationHistoryRestore,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageWindowState>
   /** 隐藏 session 页面，但不销毁底层状态。 */

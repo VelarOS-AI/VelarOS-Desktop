@@ -346,7 +346,7 @@ Agent 模块可以在自身 capability 下提供 `runTurn`、会话六动词、�
 （VelarOS 是消费级桌面，破坏性命令硬门化是用户已裁决 `e5189559`，在此端口上表达，不在内核枚举 UI）。
 
 **现行两处雷点点名处决**：`Execute.tool.ts:279` 的 `ctx.execution!` 非空断言，与 `@velaros-ai/workspace`
-（`../VelarOS-Platform/packages/workspace`）的 `approval-context.ts` `withApprovalContext` 的
+（`../VelarOS-Platform/packages/capabilities/workspace`）的 `approval-context.ts` `withApprovalContext` 的
 AsyncLocalStorage null 陷阱。迁移期须审计所有
 `buildToolContext` 调用点（尤其 `WebConversationToolService` 的 null execution 路径），否则默认 deny
 上线即摩擦电池全红。
@@ -1049,14 +1049,22 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 ### 16.2 game 空间（2026-07-30）
 
-- **裁决一 —— 产品形态第一阶段 = Desktop 第四空间，不做独立宿主 app、不新增仓**：第三产品
-  **不走 Workbench 独立化先例**——§2「Workbench 独立 IDE 化」是**重 IDE 产品**的判决，
-  **不外推**到游戏域。形态 = Desktop 的 **game 空间**：中央舞台 = **webview 跑游戏 dev server**，
-  右侧**复用 Desktop 现成富聊天**。
-  **为什么**：富聊天渲染面今天只活在 Desktop（`apps/desktop/src/renderer/src/features/chat/surfaces/**`，
-  尚未包化），独立宿主会当场撞上 Workbench 今天的同一缺口（聊天面只有极简 fallback）；
-  **能力域包先行、壳后置**——将来拆独立宿主或换后端只动壳、不动包。**富聊天包化债因此推迟，
-  不是取消**（§14 聊天页收割验收线一字不改）。
+- **裁决一 —— 终局 = 独立 game 应用（类 Workbench）；第一阶段 = Desktop game 空间孵化
+  （2026-07-30 用户裁决）**：第三产品的**既定终局产品形态是独立应用**（Workbench 同款：独立仓/
+  独立宿主，共享 Platform 包）；但**现在不拆**——第一阶段以 Desktop 的 **game 空间**孵化：中央
+  舞台 = **webview 跑游戏 dev server**，右侧**复用 Desktop 现成富聊天**。**拆出条件 = 富会话
+  渲染面包化完成**（该债由此从「无限期推迟」升级为**拆出前置、排期内**；§14 聊天页收割验收线
+  一字不改）。
+  **为什么先孵化**：富聊天渲染面今天只活在 Desktop（`apps/desktop/src/renderer/src/features/chat/surfaces/**`，
+  尚未包化），今天拆独立宿主会当场撞上 Workbench 的同一缺口（聊天面只有极简 fallback）——
+  不让第一版产品带着残聊天出生。
+  **薄壳可拆铁律**（防孵化期长出耦合，机械判据三条，参照「Workbench 与项目工作区共用一套能力」
+  的模式）：① Desktop 只许 import `@velaros-ai/game/composition`（门面收口的宿主面；建议在
+  arch-guard 落检查，与 capabilityOwnershipBoundary 同族）；② Desktop 侧游戏代码只许三类——
+  端口适配（process / page / documents host）、注册行（工具类别 / 常驻 / 角色 / descriptor /
+  卡片注册）、舞台 UI 组件——**任何游戏领域判断一律进包**；③ 拆出演练判据：新宿主提供同三类
+  端口 + 复制舞台组件，Desktop 删 game 空间即净退场（参照 workbench 摘除先例），做不到即耦合
+  已发生、当缺陷修。
 
 - **裁决二 —— 宿主×空间按需注入矩阵加 game 一行**：第一阶段 **只注入 Desktop**；Workbench /
   浏览器插件 / `velaros serve` 不注入。矩阵行文见 §2「宿主×空间按需注入矩阵」；该矩阵的铁律
@@ -1108,3 +1116,20 @@ Kernel SDK/Protocol 与模块 capability protocol：
 
 - **不做清单（第一阶段封口，防功能面蔓延）**：不自研渲染 / 物理；3D 不进第一阶段；无可视化
   脚本；无时间线动画编辑器；不追平 Godot 功能面；不兼容 Unity / Godot 工程；无 Steam / 原生导出。
+
+### 16.3 交付形态：mod 包，不默认常驻（2026-07-30 用户裁决）
+
+- **裁决 —— 游戏能力不作为 Desktop 默认存在**：以 **mod 包**形态交付——装了/启用了才有，停用
+  即消失。第一阶段 = **bundled-official mod pack**（代码随 Desktop 编译，身份/启停/回落走既有
+  mod 体系；**默认不启用**，由市场/设置一键启用；启停免重启，停用回落零痕迹，数据按 mod 体系
+  孤儿保全纪律处理）。
+- **启用门统一**：工具类别注入、常驻集、角色模板、game 空间可见性（切换器第四段）、舞台挂载、
+  工具专属卡注册——**全部以 game mod 激活为唯一前提**；mod 未启用时任何用户面不得出现 game
+  痕迹。
+- **轴现实与演进**：今天 `spaces` / `turnContextSources` 两轴对 pack 尚 unrouted（§2 空间三阶段
+  的③未开），故第一阶段 game 空间 descriptor 仍是内置预制、**可用性受 mod 启停门控**（预制声明
+  + 启停门，不是硬编码常驻）；阶段③注册轴开放时，game 空间与 turn-context 三源的注册**迁入
+  manifest**——**game 是空间轴 mod 化的第一个真消费者**，以产品倒逼基建。
+- **定位**：game = 「万物皆 mod」的旗舰示范——第三产品整体以 mod 形态存在，证明产品级能力可以
+  完整 mod 化。**与 §16.2 薄壳可拆铁律同构**：mod 停用就是可拆性的日常演练（一次微型「删空间
+  净退场」），两者共用同一判据（领域零散落、只 import composition）。

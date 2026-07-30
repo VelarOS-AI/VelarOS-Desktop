@@ -5,6 +5,7 @@ import type { AgentModPackDescriptorLike, AgentModPackReader } from '@velaros-ai
 import { AgentModPackProvidesId, VelarosModManifestFileName } from '@velaros-ai/agent/protocol'
 import { isArray, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import type { GameBundledModDefinition } from '@velaros-ai/game/composition'
 
 import { storagePathService } from '../core/PathService'
 
@@ -77,6 +78,8 @@ interface DesktopAgentModInstallEntry {
 }
 
 interface DesktopAgentModRegistryFile {
+  /** 默认关闭的随包官方 pack 中，被用户显式启用的 id。 */
+  enabled?: readonly string[]
   /** 显式停用的 pack id；缺省即启用。 */
   disabled?: readonly string[]
   /** 原地登记的外部 pack 目录绝对路径（local-dev）。 */
@@ -132,14 +135,42 @@ function readManifestIdentity(raw: unknown, packDirectory: string): DesktopAgent
  * 不该被迫等于装一段代码，因此纯数据 pack 的正文走「按轴放 markdown」这条通道，
  * 而不是让市场产物携带 JS 入口。
  */
-function createDesktopAgentModPackReader(): AgentModPackReader {
+function createDesktopAgentModPackReader(
+  bundledPacks: readonly GameBundledModDefinition[] = []
+): AgentModPackReader {
+  const bundledBySpecifier = new Map(bundledPacks.map((pack) => [pack.specifier, pack]))
   return {
     readManifest: async ({ packDirectory, manifestFileName }) => {
+      const bundled = bundledBySpecifier.get(packDirectory)
+      if (bundled)
+        return {
+          module: {
+            id: bundled.id,
+            version: '0.1.0',
+            apiVersion: 1,
+            provides: ['velaros.game', AgentModPackProvidesId],
+            requires: [],
+            optionalRequires: [],
+            permissions: [],
+            isolation: 'in-process',
+          },
+          agent: bundled.manifest,
+          ui: null,
+        }
       const raw = await readFile(join(packDirectory, manifestFileName), 'utf8')
       return JSON.parse(raw)
     },
-    loadBindings: ({ packDirectory, manifest }) =>
-      loadModPackTextBindings({ packDirectory, envelope: manifest }),
+    loadBindings: ({ packDirectory, manifest }) => {
+      const bundled = bundledBySpecifier.get(packDirectory)
+      if (bundled) {
+        /*
+         * 官方 game pack 已在 composition 出口给出 Agent mod 运行态绑定的同形结构。
+         * Desktop 这里只负责把随包定义交给通用 reader，不另建一套绑定或装载支路。
+         */
+        return bundled.bindings
+      }
+      return loadModPackTextBindings({ packDirectory, envelope: manifest })
+    },
   }
 }
 
@@ -157,16 +188,34 @@ class DesktopAgentModPackStore {
 
   public constructor(
     private readonly packsDirectory: string = storagePathService.getModPacksDir(),
-    private readonly registryPath: string = storagePathService.getModRegistryPath()
+    private readonly registryPath: string = storagePathService.getModRegistryPath(),
+    private readonly bundledPacks: readonly GameBundledModDefinition[] = []
   ) {}
 
   /** 全量清单：managed 安装 ∪ legacy 平铺 ∪ external 登记，逐个现读 manifest 取身份。 */
   public async list(): Promise<readonly DesktopAgentModPackRecord[]> {
     const registry = await this.readRegistry()
+    const enabled = new Set(registry.enabled ?? [])
     const disabled = new Set(registry.disabled ?? [])
     const installed = registry.installed ?? {}
     const records = new Map<string, DesktopAgentModPackRecord>()
     this.quarantine = new Map()
+
+    // ⓪ 用户可启停的随包官方 pack。它与已安装 pack 共用 descriptor/reader/loader 路径，
+    // 默认启用状态由包自身声明。
+    for (const pack of this.bundledPacks) {
+      records.set(pack.id, {
+        id: pack.id,
+        kind: 'system',
+        version: '0.1.0',
+        displayName: 'VelarOS AI Game Engine',
+        enabled: pack.defaultEnabled ? !disabled.has(pack.id) : enabled.has(pack.id),
+        provides: [AgentModPackProvidesId],
+        specifier: pack.specifier,
+        trust: 'bundled-official',
+        ui: null,
+      })
+    }
 
     // ① managed 安装：注册表驱动，寻址 <id>/<activeVersion>/。
     for (const [id, entry] of Object.entries(installed)) {
@@ -197,10 +246,23 @@ class DesktopAgentModPackStore {
 
   public async setEnabled(id: string, enabled: boolean): Promise<boolean> {
     const registry = await this.readRegistry()
+    const explicitlyEnabled = new Set(registry.enabled ?? [])
     const disabled = new Set(registry.disabled ?? [])
-    if (enabled) disabled.delete(id)
-    else disabled.add(id)
-    await this.writeRegistry({ ...registry, disabled: [...disabled] })
+    const bundled = this.bundledPacks.find((pack) => pack.id === id)
+    if (bundled?.defaultEnabled === false) {
+      if (enabled) explicitlyEnabled.add(id)
+      else explicitlyEnabled.delete(id)
+      disabled.delete(id)
+    } else if (enabled) {
+      disabled.delete(id)
+    } else {
+      disabled.add(id)
+    }
+    await this.writeRegistry({
+      ...registry,
+      enabled: [...explicitlyEnabled],
+      disabled: [...disabled],
+    })
     return true
   }
 
@@ -343,6 +405,9 @@ class DesktopAgentModPackStore {
     id: string,
     options: { clearData?: boolean } = {}
   ): Promise<DesktopAgentModUninstallResult> {
+    if (this.bundledPacks.some((pack) => pack.id === id)) {
+      throw new AppError('VALIDATION', `随包官方 mod「${id}」只能停用，不能卸载`)
+    }
     const clearData = !!options.clearData
     const registry = await this.readRegistry()
     const installed = { ...(registry.installed ?? {}) }
@@ -526,6 +591,9 @@ class DesktopAgentModPackStore {
       const record: unknown = JSON.parse(raw)
       if (!isPlainObject(record)) return {}
       return {
+        ...(isArray(record.enabled)
+          ? { enabled: record.enabled.filter((id): id is string => isString(id)) }
+          : {}),
         ...(isArray(record.disabled)
           ? { disabled: record.disabled.filter((id): id is string => isString(id)) }
           : {}),
@@ -563,6 +631,7 @@ class DesktopAgentModPackStore {
   private async writeRegistry(registry: DesktopAgentModRegistryFile): Promise<void> {
     await mkdir(this.packsDirectory, { recursive: true })
     const clean: DesktopAgentModRegistryFile = {
+      ...(registry.enabled && registry.enabled.length > 0 ? { enabled: registry.enabled } : {}),
       ...(registry.disabled && registry.disabled.length > 0 ? { disabled: registry.disabled } : {}),
       ...(registry.external && registry.external.length > 0 ? { external: registry.external } : {}),
       ...(registry.installed && Object.keys(registry.installed).length > 0

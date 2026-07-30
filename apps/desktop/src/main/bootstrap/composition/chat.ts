@@ -89,6 +89,11 @@ export function assembleChat(deps: {
     })
   )
   turnContextFanIn.register(memoryAdapter.turnRecall.createTurnContextSource())
+  for (const source of executionRuntime.gameTurnContext.createSources(
+    resolveTurnContextSourceScopes('game.selection')
+  )) {
+    turnContextFanIn.register(source)
+  }
   // 可见 delta 写入 → 按会话防抖广播；模型专用 source 不触发 renderer 通知。
   const turnContextChangedBroadcaster = new TurnContextChangedBroadcaster((sessionId) =>
     typedIpc.renderer.broadcast(IpcChannel.Chat_TurnContextChanged, { sessionId })

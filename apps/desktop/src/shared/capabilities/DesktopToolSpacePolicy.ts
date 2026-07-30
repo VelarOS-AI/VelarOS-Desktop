@@ -1,9 +1,9 @@
 import type { ToolCategoryId } from '@velaros-ai/core/types'
 
 import { getSpaceDescriptor } from './DesktopCapabilityScopeDescriptors'
-import { WorkspaceSpaceKind as Scope,type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
+import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
-type ToolSpaceCategoryScope = 'shared' | 'system' | 'project' | 'browser' | 'virtual'
+type ToolSpaceCategoryScope = 'shared' | 'system' | 'project' | 'browser' | 'game' | 'virtual'
 type ToolSpaceCategoryTier = 'resident' | 'space-base' | 'space-extension' | 'on-demand'
 type ToolSpaceCategoryDenyReason =
   'space-mismatch' | 'space-denied' | 'missing-project-workspace' | 'virtual-category'
@@ -44,6 +44,7 @@ const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   'general',
   'web',
   'browser',
+  'game',
   'memory',
   'knowledge',
   'office',
@@ -75,6 +76,11 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
   browser: {
     categoryId: 'browser',
     scope: 'browser',
+    tier: 'space-base',
+  },
+  game: {
+    categoryId: 'game',
+    scope: 'game',
     tier: 'space-base',
   },
   memory: {
@@ -161,6 +167,8 @@ function categoryScopeToWorkspaceSpace(
       return Scope.Project
     case 'browser':
       return Scope.Browser
+    case 'game':
+      return Scope.Game
     default:
       return null
   }

@@ -76,6 +76,8 @@ const ScheduledTaskToolNamesByScope = {
   system: ScheduledTaskSystemToolNames,
   project: ScheduledTaskProjectToolNames,
   browser: ScheduledTaskBrowserToolNames,
+  // Game tools require a live, user-approved runtime and are not granted to unattended tasks.
+  game: [],
 } as const satisfies Record<SpaceToolScope, readonly string[]>
 
 const ScheduledTaskPlanToolNames = ['update_plan', 'get_plan'] as const

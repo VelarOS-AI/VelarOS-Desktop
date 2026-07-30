@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 
 import type { ChatService } from '../chat/Service'
 import type { ConfigService } from '../config/Service'
+import type { DesktopModService } from '../kernel/ModService'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
@@ -23,6 +24,7 @@ interface DesktopHookCommandGatewayDependencies {
   appResourcePluginService: AppResourcePluginService
   appResourcePluginInstaller: AppResourcePluginInstaller
   configService: ConfigService
+  modService: DesktopModService
   guideRelay: VelarHookGuideRelay
   /** 控制面 op 内测门控（official/administrator）。 */
   controlPlaneAccess: () => boolean
@@ -57,6 +59,7 @@ function createDesktopHookCommandGateway(
       appResourcePluginService: deps.appResourcePluginService,
       appResourcePluginInstaller: deps.appResourcePluginInstaller,
       configService: deps.configService,
+      modService: deps.modService,
       contextGovernanceSessions: deps.contextGovernanceSessions,
       guideRelay: deps.guideRelay,
       controlPlaneAccess: deps.controlPlaneAccess,

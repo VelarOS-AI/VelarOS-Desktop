@@ -28,11 +28,11 @@ const desktopRoleToolBindings: AgentRoleToolBindings = {
  * 用桌面工具集绑定构造内核引擎，保持既有 `new AgentRoleEngine(skillRepository)` 调用面不变。
  */
 class AgentRoleEngine extends AgentRoleEngineCore {
-  constructor(skillRepository: AgentSkillRepository) {
+  constructor(skillRepository: AgentSkillRepository, isGameModActive: () => boolean = () => false) {
     super(
       skillRepository,
       desktopRoleToolBindings,
-      new DesktopAgentRoleProvider(skillRepository, desktopRoleToolBindings)
+      new DesktopAgentRoleProvider(skillRepository, desktopRoleToolBindings, isGameModActive)
     )
   }
 }

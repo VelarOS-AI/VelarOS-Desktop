@@ -2,9 +2,11 @@ import { isString } from '@velaros-ai/core'
 
 import {
   buildWorkspaceSpaceRecord,
+  type SpaceAvailability,
   type SpaceBinding,
   type SpaceDescriptor,
   spaceRegistry,
+  type SpaceToolScope,
 } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { MessageKey } from '@/i18n'
@@ -25,6 +27,10 @@ export interface WorkspaceSpaceDescriptor {
   startTitleKey: MessageKey
   /** 成员绑定语义（root|site|none）——空间身份判定的查表出口。 */
   binding: SpaceBinding
+  /** 产品入口暴露档——切换器据此区分常设空间与启用后才出现的空间。 */
+  availability: SpaceAvailability
+  /** 工具作用域——renderer 的产品语义分派不再反向依赖具体枚举值。 */
+  toolScope: SpaceToolScope
   /**
    * 是否具备工作区文件级能力（文件变更汇总 / 回退选文件）——绑定项目根（binding=root）
    * 的空间为真。host 无关的会话壳按此能力位分派，不再散写项目枚举判等。
@@ -51,6 +57,8 @@ function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescr
     hintKey: toMessageKey(descriptor.text.hintKey),
     startTitleKey: toMessageKey(descriptor.text.startTitleKey),
     binding: descriptor.binding,
+    availability: descriptor.availability,
+    toolScope: descriptor.toolScope,
     supportsWorkspaceFiles: descriptor.binding === 'root',
     supportsGoalMode: descriptor.binding !== 'none',
   }
@@ -60,9 +68,14 @@ export const WORKSPACE_SPACE_DESCRIPTORS: Readonly<
   Record<WorkspaceSpaceKind, WorkspaceSpaceDescriptor>
 > = buildWorkspaceSpaceRecord(projectViewDescriptor)
 
-/** 工作区分类在切换器与添加菜单里的固定展示顺序（跟随 core 注册表顺序）。 */
+/**
+ * 工作区分类在切换器与添加菜单里的固定展示顺序（跟随 core 注册表顺序）。
+ *
+ * 只列 `availability: 'default'` 的空间：受启用门控的空间默认不出现在任何
+ * 「用户可新建」入口。查表用 {@link WORKSPACE_SPACE_DESCRIPTORS}（全集），本表只管展示。
+ */
 export const WORKSPACE_SPACE_ORDER: readonly WorkspaceSpaceKind[] = spaceRegistry
-  .list()
+  .listDefaultAvailable()
   .map((descriptor) => descriptor.id)
 
 export function getWorkspaceSpaceDescriptor(kind: WorkspaceSpaceKind): WorkspaceSpaceDescriptor {

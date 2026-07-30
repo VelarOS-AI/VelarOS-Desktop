@@ -336,6 +336,7 @@ function LocalChatPage({
   ) : (
     <Suspense fallback={chatPane}>
       <LazyChatWorkspaceStageChrome
+        activeWorkspaceSpace={session.space}
         debugOpen={debug.open}
         isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
         messages={session.messages}

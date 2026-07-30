@@ -20,6 +20,7 @@ import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
 
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { DesktopModService } from '../kernel/ModService'
 import type { AppResourcePluginInstaller } from '../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { SystemRuntimeDesktopActions } from '../system/Runtime'
@@ -34,6 +35,7 @@ interface DesktopHookControlPlaneHandlerDependencies {
   appResourcePluginService: AppResourcePluginService
   appResourcePluginInstaller: AppResourcePluginInstaller
   configService: ConfigService
+  modService: DesktopModService
   /**
    * 治理会话登记处：`governance_op` 的落点，也是 `config_op` 写 `contextGovernance` 后的推送目标。
    *
@@ -51,7 +53,7 @@ interface DesktopHookControlPlaneHandlerDependencies {
 
 type DesktopHookControlPlaneAdapters = Pick<
   VelarHookCommandAdapters,
-  'pluginOp' | 'navigatePage' | 'configOp' | 'governanceOp' | 'guideOp' | 'petOp'
+  'pluginOp' | 'modOp' | 'navigatePage' | 'configOp' | 'governanceOp' | 'guideOp' | 'petOp'
 >
 
 /**
@@ -65,6 +67,7 @@ function createDesktopHookControlPlaneAdapters(
     appResourcePluginService,
     appResourcePluginInstaller,
     configService,
+    modService,
     contextGovernanceSessions,
     guideRelay,
     controlPlaneAccess,
@@ -113,6 +116,18 @@ function createDesktopHookControlPlaneAdapters(
   }
 
   return {
+    modOp: async (command) => {
+      if (command.op === 'list') return { overview: await modService.getOverview() }
+      const modId = command.modId?.trim()
+      if (!modId) throw new AppError('VALIDATION', 'modId is required for set_enabled.')
+      const activation = await modService.setEnabled(modId, command.enabled === true)
+      return {
+        modId,
+        enabled: command.enabled === true,
+        ...activation,
+        overview: await modService.getOverview(),
+      }
+    },
     pluginOp: async (command) => {
       // headless 插件市场运维:list 直读目录;install 后台起安装(状态轮询 list 观察,
       // 与 renderer IPC 同语义);set_enabled 走 AppResourcePluginService.setEnabled 单源

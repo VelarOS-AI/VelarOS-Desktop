@@ -3,10 +3,15 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import { isPresent,optionalWhen } from '@velaros-ai/core'
-import type { ChatPromptFeatureId, ChatSuggestionItem, TurnContextDelta } from '@velaros-ai/core/types'
+import { isPresent, optionalWhen } from '@velaros-ai/core'
+import type {
+  ChatPromptFeatureId,
+  ChatSuggestionItem,
+  TurnContextDelta,
+} from '@velaros-ai/core/types'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type {
+  ChatInputCommentMentions,
   ChatInputManualTestPromptOption,
   ChatInputSkillDetailHandler,
 } from '@velaros-ai/ui/conversation/composer'
@@ -119,6 +124,23 @@ export function buildChatPageComposerControl({
   promptFeatureAvailability,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
+  const gameSelectionDeltas =
+    turnContextDeltas?.filter((delta) => delta.sourceId === 'game.selection') ?? []
+  const gameSelectionMentions: ChatInputCommentMentions | undefined =
+    gameSelectionDeltas.length > 0
+      ? {
+          available: gameSelectionDeltas.map((delta) => ({
+            id: delta.id,
+            label: delta.label,
+            body: delta.summaryText,
+          })),
+          selectedIds: gameSelectionDeltas.map((delta) => delta.id),
+          onToggleSelected: (id, selected) => {
+            if (!selected) wiring.composerDraft.dismissTurnContextDelta(id)
+          },
+          onDelete: wiring.composerDraft.dismissTurnContextDelta,
+        }
+      : undefined
   const { draft } = wiring.composerDraft
   const isRunActive = resolveChatPageComposerRunActive({
     isStreaming: wiring.isStreaming,
@@ -201,8 +223,11 @@ export function buildChatPageComposerControl({
         resourceAvailabilityResolved: promptFeatureAvailability?.resourceAvailabilityResolved,
         localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
         turnContextDeltas: turnContextDeltas
-          ? projectTurnContextDeltasForConversationUi(turnContextDeltas)
+          ? projectTurnContextDeltasForConversationUi(
+              turnContextDeltas.filter((delta) => delta.sourceId !== 'game.selection')
+            )
           : undefined,
+        commentMentions: gameSelectionMentions,
         onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
         lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
         promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),

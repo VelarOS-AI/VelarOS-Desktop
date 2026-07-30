@@ -37,6 +37,7 @@ import type {
 } from '@velaros-ai/core/types'
 import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition'
 import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
 import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
@@ -77,7 +78,7 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { BrowserToolContext, type WorkspaceCrewBrowserLeaseToolGate } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
-import { DesktopGameToolContext } from './GameTools'
+import { type DesktopGameStageSnapshot, DesktopGameToolContext } from './GameTools'
 import { SystemToolContext } from './SystemTools'
 import { resolveUnattendedConfirmationRejection } from './UnattendedToolPolicy'
 import { WorkspaceToolContext } from './WorkspaceTools'
@@ -278,6 +279,38 @@ class ToolContextBuilder {
     systemNotificationService: Pick<SystemNotificationService, 'send'>
   ): void {
     this.systemNotificationService = systemNotificationService
+  }
+
+  public configureGameRuntime(input: {
+    isActive: () => boolean
+    turnContext: GameTurnContextCoordinator
+  }): void {
+    this.gameContextHelper.setActivationResolver(input.isActive)
+    this.gameContextHelper.setTurnContextCoordinator(input.turnContext)
+  }
+
+  public getGameStageSnapshot(sessionId: string): DesktopGameStageSnapshot {
+    return this.gameContextHelper.getStageSnapshot(sessionId)
+  }
+
+  public attachGameStage(sessionId: string, webContentsId: number): Promise<void> {
+    return this.gameContextHelper.attachStage(sessionId, webContentsId)
+  }
+
+  public detachGameStage(sessionId: string): Promise<void> {
+    return this.gameContextHelper.detachStage(sessionId)
+  }
+
+  public subscribeGameStage(listener: (snapshot: DesktopGameStageSnapshot) => void): () => void {
+    return this.gameContextHelper.subscribeStage(listener)
+  }
+
+  public disposeGameSession(sessionId: string): Promise<void> {
+    return this.gameContextHelper.disposeSession(sessionId)
+  }
+
+  public disposeAllGameSessions(): Promise<void> {
+    return this.gameContextHelper.disposeAll()
   }
 
   private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {

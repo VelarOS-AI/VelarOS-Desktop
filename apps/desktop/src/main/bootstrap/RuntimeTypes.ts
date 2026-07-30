@@ -10,6 +10,7 @@ import type { ExecutionService } from '@velaros-ai/agent'
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
+import type { GameTurnContextCoordinator } from '@velaros-ai/game/composition'
 import type { MemoryDomain } from '@velaros-ai/memory'
 import type { MemoryService } from '@velaros-ai/memory/adapter-kernel'
 import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
@@ -139,7 +140,10 @@ interface ServiceBundle {
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
   executionService: ExecutionService
   /** 执行 runtime：窗口关闭只清会话，主进程退出才永久释放。 */
-  executionRuntime: Pick<ExecutionRuntime, 'browserRuntime' | 'agentModelResolver' | 'dispose'>
+  executionRuntime: Pick<
+    ExecutionRuntime,
+    'browserRuntime' | 'agentModelResolver' | 'contextHelper' | 'gameTurnContext' | 'dispose'
+  >
 }
 
 /** 工作区 runtime：所有文件、命令、Git、项目扫描都依赖这里的 session/root 上下文。 */
@@ -198,6 +202,7 @@ interface ExecutionRuntime {
   computerRuntime: ComputerSidecarManager
   browserRuntime: ElectronBrowserRuntime
   backgroundJobManager: KernelBackgroundJobManager
+  gameTurnContext: GameTurnContextCoordinator
   dispose: () => void
 }
 

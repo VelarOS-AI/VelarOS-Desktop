@@ -85,6 +85,12 @@ export function useShellModOverview(): Nullable<SystemModOverview> {
   useEventListener(ShellModContributionsChangedEventName, () => {
     refreshSharedModOverview(true)
   })
+  // The local hook control plane can toggle a mod through the same main-process ModService while
+  // Settings is not mounted. Window focus is the external-control rendezvous: refresh once so the
+  // game space/stage/card gates observe that official activation without adding a second loader.
+  useEventListener('focus', () => {
+    refreshSharedModOverview(true)
+  })
 
   return overview
 }

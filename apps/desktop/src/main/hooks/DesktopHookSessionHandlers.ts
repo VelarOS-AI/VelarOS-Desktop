@@ -58,6 +58,7 @@ interface DesktopHookSessionHandlerDependencies {
 type DesktopHookSessionAdapters = Omit<
   VelarHookCommandAdapters,
   | 'pluginOp'
+  | 'modOp'
   | 'navigatePage'
   | 'configOp'
   | 'governanceOp'
@@ -103,6 +104,7 @@ function createDesktopHookSessionAdapters(
         sessionId,
         workspaceRoot:
           toOptional(normalizeHookText(command.workspaceRoot)) ?? toOptional(projectRoot),
+        space: toOptional(command.space),
         folderId: toOptional(normalizeHookText(command.folderId)),
         browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
         messageId: command.id?.trim() || `hook:${randomUUID()}`,

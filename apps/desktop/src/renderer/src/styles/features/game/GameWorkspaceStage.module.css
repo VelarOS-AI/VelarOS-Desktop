@@ -1,0 +1,44 @@
+.root {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  background: var(--game-stage-surface, var(--background));
+}
+
+.header {
+  @apply flex items-center justify-between gap-4 border-b px-4 py-3;
+  border-color: var(--game-stage-border, var(--border));
+}
+
+.title {
+  @apply text-sm font-semibold;
+  color: var(--game-stage-foreground, var(--foreground));
+}
+
+.subtitle {
+  @apply mt-0.5 max-w-[44rem] truncate text-xs text-muted-foreground;
+}
+
+.status {
+  @apply rounded-full px-2 py-1 text-[11px] font-medium;
+  color: var(--game-status-foreground, var(--foreground));
+  background: var(--game-status-background, var(--muted));
+}
+
+.viewport {
+  @apply relative flex min-h-0 flex-1 overflow-hidden;
+  background: var(--game-viewport-background, #080b12);
+}
+
+.webview {
+  @apply h-full w-full flex-1;
+}
+
+.empty {
+  @apply m-auto max-w-md px-8 text-center text-sm text-muted-foreground;
+}
+
+.error {
+  @apply absolute inset-x-4 bottom-4 rounded-md border px-3 py-2 text-xs;
+  border-color: var(--destructive);
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+}

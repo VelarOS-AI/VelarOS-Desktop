@@ -1,10 +1,19 @@
 import { AppError } from '@velaros-ai/core/error'
 
-import { WorkspaceSpaceKind as Scope,type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
+import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 export type SpaceBinding = 'root' | 'site' | 'none'
-export type SpaceToolScope = 'system' | 'project' | 'browser'
+export type SpaceToolScope = 'system' | 'project' | 'browser' | 'game'
 export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
+
+/**
+ * 空间在产品入口（启动页选择器、侧栏「添加工作区」菜单）的暴露档。
+ *
+ * `gated` = 随包能力但**默认不出现**，由启用门决定何时可见（判决口径「默认不出现 /
+ * 启用才可见 / 停用净退场」）。可见性刻意与枚举合法性分离：gated 空间仍是合法的
+ * 持久化与 IPC 取值，门关上不会把已存在的会话变成非法数据。
+ */
+export type SpaceAvailability = 'default' | 'gated'
 
 export interface SpaceDescriptor {
   id: WorkspaceSpaceKind
@@ -18,6 +27,7 @@ export interface SpaceDescriptor {
   toolScope: SpaceToolScope
   memoryScope: SpaceMemoryScopeKind
   turnContextSourceIds: readonly string[]
+  availability: SpaceAvailability
 }
 
 const descriptors: readonly SpaceDescriptor[] = [
@@ -33,6 +43,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     toolScope: 'system',
     memoryScope: 'system',
     turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
+    availability: 'default',
   },
   {
     id: Scope.Project,
@@ -51,6 +62,7 @@ const descriptors: readonly SpaceDescriptor[] = [
       'task.lifecycle',
       'memory.recall',
     ],
+    availability: 'default',
   },
   {
     id: Scope.Browser,
@@ -69,14 +81,47 @@ const descriptors: readonly SpaceDescriptor[] = [
       'task.lifecycle',
       'memory.recall',
     ],
+    availability: 'default',
+  },
+  {
+    id: Scope.Game,
+    text: {
+      labelKey: 'workspace.gameRoot',
+      hintKey: 'workspace.gameRootHint',
+      startTitleKey: 'workspace.gameStartTitle',
+    },
+    // V1 不扩跨包图标闭集，先复用项目根图标语义。
+    iconName: 'folder-open',
+    binding: 'root',
+    toolScope: 'game',
+    memoryScope: 'project-root',
+    turnContextSourceIds: [
+      'game.runtime-errors',
+      'game.selection',
+      'game.scene-state',
+      'task.lifecycle',
+      'memory.recall',
+    ],
+    availability: 'gated',
   },
 ]
 
 class DesktopCapabilityScopeRegistry {
   private readonly byId = new Map(descriptors.map((descriptor) => [descriptor.id, descriptor]))
 
+  /** 全集（含 gated）。查表、反查、按空间建 Record 一律用它——合法值不随门开合变。 */
   public list(): readonly SpaceDescriptor[] {
     return descriptors
+  }
+
+  /**
+   * 默认暴露给用户的空间（产品入口列表用）。
+   *
+   * 「能被用户新建」与「是合法空间值」是两件事：入口列表读本方法，数据面读 {@link list}。
+   * 两者混用会让启用门一关就把存量会话打成非法值。
+   */
+  public listDefaultAvailable(): readonly SpaceDescriptor[] {
+    return descriptors.filter((descriptor) => descriptor.availability === 'default')
   }
 
   public get(id: WorkspaceSpaceKind): SpaceDescriptor {

@@ -11,6 +11,7 @@ import { createDesktopHookCommandGateway } from '../../hooks/DesktopHookCommandH
 import { VelarHookGuideRelay } from '../../hooks/VelarHookGuideRelay'
 import { VelarHookHttpServer } from '../../hooks/VelarHookHttpServer'
 import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
+import type { DesktopModService } from '../../kernel/ModService'
 import type { AppResourcePluginInstaller } from '../../resources/AppResourcePluginInstaller'
 import type { AppResourcePluginService } from '../../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../../scheduler/ScheduledTaskService'
@@ -50,6 +51,7 @@ export function assembleHooks(deps: {
   appResourcePluginService: AppResourcePluginService
   appResourcePluginInstaller: AppResourcePluginInstaller
   configService: ConfigService
+  modService: DesktopModService
   /** 控制面 op 内测门控（official/administrator）。 */
   getOfficialPluginAccess: () => boolean
   desktopActions: SystemRuntimeDesktopActions
@@ -63,6 +65,7 @@ export function assembleHooks(deps: {
     appResourcePluginService: deps.appResourcePluginService,
     appResourcePluginInstaller: deps.appResourcePluginInstaller,
     configService: deps.configService,
+    modService: deps.modService,
     guideRelay: velarHookGuideRelay,
     // 控制面 op 家族（导航/配置/引导气泡/宠物）内测门控：official/administrator。
     controlPlaneAccess: deps.getOfficialPluginAccess,
