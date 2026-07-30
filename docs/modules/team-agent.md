@@ -74,7 +74,7 @@ ChatExecutionCoordinator
 
 - 默认最多 **4** 个并发子 Agent（semaphore，`advancedRuntime.maxConcurrentSubAgents` 可配；见 `packages/agent/src/kernel/dispatch/concurrency.ts`）。
 - 单次执行有派发次数安全阀（见 `packages/agent/src/kernel/dispatch/SubAgentDispatcher.ts`）。
-- **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①子 Agent 软期限（`subAgentSoftDeadlineMs`）；②轮次软线（`subAgentMaxTurns` 减 `AgentTurnCapWindDownMargin`，隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；整次执行墙钟到 `standardExecutionWallClockTimeoutMs`（目标模式用 `goalExecutionWallClockTimeoutMs`）才硬中断整条链路。目标模式的完成/受阻判定由父 Solo 收尾门和 `get_goal` / `create_goal` / `update_goal` 生命周期工具负责，不会关闭子 Agent 软上限。中断权在父线程，人类只控制父。
+- **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①子 Agent 软期限（`subAgentSoftDeadlineMs`）；②轮次软线（`subAgentMaxTurns` 减 `AgentTurnCapWindDownMargin`，隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；整次执行墙钟到 `standardExecutionWallClockTimeoutMs`（目标模式用 `goalExecutionWallClockTimeoutMs`）才硬中断整条链路。目标模式的完成/受阻判定由父 Solo 收尾门和 `get_goal` / `create_goal` / `update_goal` 生命周期工具负责；父模型确认存在真实阻碍时可自行标记目标受阻，不需要多轮审计，也不会关闭子 Agent 软上限。中断权在父线程，人类只控制父。
 - 上述阈值的默认值单源在 `packages/agent/src/agent/ExecutionLimits.ts` 的 `DefaultAgentExecutionLimits`（Desktop 可由 `apps/desktop/src/main/EnvSchema.ts` 的环境变量覆盖），不要在本文写死分钟数/轮数。
 - Workspace 文件写入仍由 workspace kernel per-file queue 协调；非 workspace 写范围使用 `WriteLeaseCoordinator`。
 

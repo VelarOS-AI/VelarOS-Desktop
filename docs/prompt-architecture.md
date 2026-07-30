@@ -50,7 +50,7 @@ Prompt Feature 的规范源头是 `apps/desktop/src/shared/capabilities/DesktopP
 
 计划能力也走同一条 feature 线，但当前可见计划优先写入 goal 的 `steps` 字段，而不是新增一套会话状态。输入框里识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户进入可审查计划流程；模型先产出简洁 steps 并等待用户确认，确认后再开始读写、执行命令或调用高影响工具。旧 `update_plan` / `get_plan` 工具保留为历史兼容和调试路径，不再作为默认 resident 入口。
 
-目标模式不是 prompt feature，也不复用旧 plan 协议。目标模式打开后，`get_goal` / `create_goal` / `update_goal` 是常驻 general control tools；目标状态存入 session active-context artifact，并统一承载 `objective / steps / constraints`。Solo 收尾门在目标缺失或仍 active 时继续执行，只有 `update_goal({status:"complete"})` 或阻塞审计达标后的 `update_goal({status:"blocked"})` 成功后才允许完成。
+目标模式不是 prompt feature，也不复用旧 plan 协议。目标模式打开后，`get_goal` / `create_goal` / `update_goal` 是常驻 general control tools；目标状态存入 session active-context artifact，并统一承载 `objective / steps / constraints`。Solo 收尾门在目标缺失或仍 active 时继续执行，只有 `update_goal({status:"complete"})` 或模型确认存在真实阻碍后自主调用 `update_goal({status:"blocked"})` 成功时才允许完成；受阻不再要求多轮审计。
 
 ## 执行流程段
 
