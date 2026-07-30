@@ -1,3 +1,23 @@
+// 域：Desktop 主进程**装配根**（谁在什么时候被造出来、按什么顺序接线）。
+//
+// **为什么需要这份导览**：本文件里的顺序不是风格，是硬约束——四处「谁必须早于谁」一旦调换
+// 就是静默失效（不报错、不崩溃，只是某条链从此不工作）。新增装配时先读这四条。
+//
+// ## 四条顺序约束（改了会破什么）
+//  1. **seam 派发器早于执行栈**：`agentModRuntime.seams` 必须在 `createExecutionRuntime` 之前
+//     就位——ContextBuilder 与 loop 在构造期就把它捕获；晚到 = mod 的上下文/会话钩子静默失效。
+//  2. **mod 注册表在 Composition 期，不在 kernel host start 期**：`KernelModuleHost` 的服务只在
+//     `start()` 的 activate 里注册，而 start 在 warmup、晚于记忆适配器装配。把后端注册表挂到
+//     host 上 = 永远解析不到任何后端（曾实际踩到，见 memory 分层装配判决）。
+//  3. **能力模块 `registerModule` 全部早于 `start()`**：host 只从 registered 态启动；start 之后
+//     注册的模块这一生都不会被 activate。
+//  4. **`bindSinks` 早于首次装载**：投影落点未绑定时装载 = 贡献算出来了但无人接收。
+//
+// ## 组织
+//  - 前段：存储/配置/系统服务等无依赖单件；
+//  - 中段：执行栈（工具注册表 → 执行运行时 → agent 能力 runtime）；
+//  - 后段：进程内 Kernel（能力模块注册 → mod 服务 → IPC 面）。
+//  - **进程内装栈**（kernel-contract §15：完整宿主不经 kernel-client、不拉 daemon）。
 import { createAgentKernelModule } from '@velaros-ai/agent'
 import { Log } from '@velaros-ai/core'
 import {

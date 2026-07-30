@@ -1,3 +1,15 @@
+// 域：聊天执行协调器（renderer 的一次「发送」→ agent 执行 → 流事件回到 renderer 的**唯一通路**）。
+//
+// **为什么是唯一通路**：这里曾经有两条——本进程 Solo 执行与经共享 Kernel 的远端 session 调用，
+// 靠 `hasCapability` 分叉。P3b 进程合一后远端路整条退役（回旋镖拓扑：本进程发出去、绕 daemon
+// 与 socket 再回到本进程执行）。**不要再加第二条执行路**：双路意味着每个功能都要在两条路上
+// 都正确，而漂移只在真机长跑暴露（历史事故清单见 kernel-contract §15.3）。
+//
+// ## 关键不变量（改这些会破什么）
+//  - **流事件按协议投递、不许旁路**（`chatStreamProtocol`）：渲染层的落盘与回放都以协议帧为
+//    准；旁路发事件 = 后台会话跑完的答案永不落盘（历史事故：并发会话丢答案）。
+//  - **一次发送一次 run**：互斥由 ExecutionService 持有，本层不自行排队（两处排队 = 顺序打架）。
+//  - **中止/失败也要走完终态帧**：否则 renderer 停在「执行中」，且历史留下未收敛片段。
 import type { ChatMessageHelper } from '@velaros-ai/agent'
 import { chatStreamProtocol, ExecutionEventBus } from '@velaros-ai/agent'
 import { type SoloExecutionService } from '@velaros-ai/agent'

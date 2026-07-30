@@ -1,3 +1,18 @@
+// 域：Desktop 自持的能力模块（model / browser 两个 callable capability 的进程内注册）。
+//
+// **来历（决定了它长这样）**：这两块的实现本体原是 HostBridge 的 socket handler——Kernel 跑在
+// 独立进程时，它需要回调宿主才能用到 model/browser。P3b 进程合一后 socket 信封整层退役，
+// **handler 本体原样搬进这里包成 `defineKernelModule`**：operation 名、入参形状、权限元数据
+// （如 `browser:control`）逐字保持不变。
+//
+// ## 关键不变量（改这些会破什么）
+//  - **operation 面是契约**：mod 与 kernel-client 侧按名字调用；改名/改入参 = 破坏已发布的能力面。
+//  - **权限元数据必须与实际副作用相称**：`getOperationMetadata` 返回的 permissions 是 broker
+//    判定的唯一依据；漏声明 = 该操作实际不过门。
+//  - **能力实现不认识 mod**：谁在调用由 broker 判定，本层只管做事——这里加 mod 白名单 = 把
+//    授权逻辑复制成第二份。
+//  - **缺席优于假成功**：宿主没有对应运行时（如 browser 未装配）时不注册该模块，让 broker
+//    如实回 `unavailable`；注册一个恒抛的空壳会让调用方拿到「失败」而不是「没这能力」。
 import { AppError } from '@velaros-ai/core/error'
 import {
   createCapabilityToken,

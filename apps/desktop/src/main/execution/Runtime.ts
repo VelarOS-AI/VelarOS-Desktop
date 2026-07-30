@@ -1,3 +1,19 @@
+// 域：Desktop 侧**执行栈装配**（把 Platform 的 agent 主干零件组装成能跑的 AgentRunner 与两个
+// 执行服务）。本文件几乎全是接线，判决都在「用哪个实现、按什么顺序注入」上。
+//
+// ## 三处必须知道的接线判据（改了会破什么）
+//  1. **两个 loop 都要收 `agentModSeams`**：`SoloStreamLoop` 与 `QueryLoop` 的构造末参。
+//     ToolExecutor 每轮新建，seam 派发器只能沿装配链透传——漏传即 mod 的工具钩子静默失效
+//     （不报错，只是钩子永不触发；这条已立为 Platform 侧判据）。
+//  2. **`promptRegistry` 显式持有**：等价于 ContextBuilder 的默认注册表，但显式化是为了让 mod
+//     装载后能往里追加声明段；改回默认注册表 = mod 的 promptSegments 轴无落点。
+//  3. **模型运行时经 `DesktopModelRuntime` 剥壳**：Model 包返回的角色运行时不带 Kernel 运行档
+//     语义，这里把宿主的 `modelSelection`/`modelRuntimeContext` 收窄回上游期望的形状；
+//     直接把宿主对象递进去会让未知扩展字段污染 loop 合约。
+//
+// ## 组织
+//  工具上下文与注册表 → 历史/回合/运行上下文助手 → 两个 loop → AgentRunner →
+//  ExecutionService（会话互斥与持久化）+ SoloExecutionService（Coordinator 的入口）。
 import {
   AgentHistoryHelper,
   type AgentModSeamDispatcher,
