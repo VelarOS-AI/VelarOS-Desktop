@@ -39,8 +39,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['context:replay', 'bun --conditions=source scripts/context/contextAttentionReplay.mjs'],
-  ['context:benchmark', 'bun --conditions=source scripts/context/contextAttentionBenchmark.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['session-ledger-lab', 'bun --conditions=source tools/session-ledger-lab/run.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],

@@ -21,13 +21,12 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
-// 注：Kernel/Capabilities/UI/Memory/Model 簇的包（agent-runtime、core、model-runtime、workspace、system-tools、
-// office-tools、computer-tools、computer-runtime、cli、kernel-protocol、browser-runtime、
-// browser-core、browser-tools、browser-composition、ui、conversation-ui、memory、knowledge、
-// memory-adapter-kernel）已随拆仓单源硬切迁出至 sibling 仓
-// VelarOS-Kernel / VelarOS-Capabilities / VelarOS-UI / VelarOS-Memory / VelarOS-Model。Desktop 默认
-// 只消费私有 registry 的正式版本；`link:local` 仅是显式源码联调入口。本仓 packages/ 目录下已不存在
-// 这些包的 package.json，collectPackageJsonFiles()
+// 注：内核 / Agent / 能力 / 模型 / 记忆 / UI 各域的包（@velaros-ai/{core,agent,browser,computer,
+// model,memory,ui,workspace,system-tools,office-tools,cli,kernel-serve,kernel-client}）已随拆仓
+// 单源硬切迁出；2026-07-29 并仓后统一住 ../VelarOS-Platform/packages/**（旧的 VelarOS-Kernel /
+// -Agent / -Core / -Capabilities / -Model / -Memory / -UI 七仓已 bundle 归档，路径不在磁盘上）。
+// Desktop 默认只消费私有 registry 的正式版本；`link:local` 仅是显式源码联调入口。本仓 packages/
+// 目录下已不存在这些包的 package.json，collectPackageJsonFiles()
 // 不会再枚举到它们，故此处不再登记对应角色说明——登记了也是死条目。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
@@ -177,18 +176,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 scripts/package-scripts/full-root-scripts.mjs 中登记的完整 root 命令。',
   },
-  'context:replay': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '汇总 context attention route-only replay JSONL，输出 token、保留率和 validator 指标。',
-  },
-  'context:benchmark': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '运行 context attention benchmark manifest，校验 token、保留率、validator 和 case 期望。',
-  },
   'analyze:tools': {
     category: CATEGORY_LABELS.maintenance,
     audience: AUDIENCE_LABELS.packageMaintainer,
@@ -311,7 +298,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.packageMaintainer,
     summary:
-      '显式指定 VelarOS-Memory checkout 后运行其自持完整门禁；不属于 Desktop 默认检查。',
+      '显式指定 VelarOS-Platform checkout 后运行其记忆域自持的完整门禁；不属于 Desktop 默认检查。',
   },
   lint: {
     category: CATEGORY_LABELS.quality,

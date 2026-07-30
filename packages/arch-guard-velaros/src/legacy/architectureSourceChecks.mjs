@@ -99,7 +99,9 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'apps/desktop/src/main/bootstrap/FileLog.ts',
   'apps/desktop/src/main/BrowserWorkspaceFileAccess.ts',
-  'apps/desktop/src/main/agent/context/ContextAttentionReplayWiring.ts',
+  // 驻留迁移事件日志：每会话一个 JSONL，有界追加 + 滚动上限，路径全部由 storage 层的
+  // PathService 推导（本文件只做 append/prune，不自行拼数据根）。
+  'apps/desktop/src/main/agent/context/ContextGovernanceWiring.ts',
   'apps/desktop/src/main/agent/custom-agents/CustomAgentFileStore.ts',
   'apps/desktop/src/main/agent/skills/LegacySkillMigration.ts',
   // 项目技能 provider 只扫描已注册项目根下的 .velaros/skills，并在读取前校验枚举资源。
