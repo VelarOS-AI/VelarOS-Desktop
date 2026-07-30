@@ -1,6 +1,12 @@
 # Run Profiles
 
-> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`dispatch_agent`）在所有 profile 下默认可用；实验编排由 `expanded` 默认开启，并只在实验档位作为内置默认行为。
+> 状态：Run Profile 是聊天页 `+` 菜单里的总开关。子 Agent 并行派发（`dispatch_agent`）在所有 profile 下默认可用。
+
+> **档位曾有第四档 `tiny`，已删除（本文不再描述它）。** `tiny` 试图用「低于 128k 上下文就换一套
+> 极简工具集」把预算档、工具表面档、启动工具白名单三件事挤进一个名字，实测很差：它同时改预算、
+> 改可见工具集与改参数复杂度，出问题时无法定位是哪一层导致的，且低窗口模型在 `compact` 下表现更好。
+> 三概念已拆开——预算归 `RunProfileDefinitions.budget`，工具表面归 `toolSurfaceProfile`，
+> 常驻工具集归各空间的 resident tool 清单。低窗口模型现在一律落 `compact`。
 
 ## 背景
 
@@ -20,42 +26,32 @@
 
 ## Profile 等级
 
-> **实况校正（2026-07-30）**：`RunProfileId` 现在只有 **`compact` / `balanced` / `expanded` 三档**
-> （`@velaros-ai/core/types` 的 `runProfile.ts`），**`tiny` 档已删除**——下表 `tiny` 行、`< 128000` 解析行
-> 与「Tiny Global Tools」一节均为决策史，实际低窗口模型落 `compact`。各档具体预算数值以
-> `packages/agent/src/agent/RuntimeProfiles.ts` 的 `RunProfileDefinitions` 为准（下表数值为旧版留档）。
+`RunProfileId` 只有 **`compact` / `balanced` / `expanded` 三档**（`@velaros-ai/core/types` 的
+`runProfile.ts`）。下表数值取自 `packages/agent/src/agent/RuntimeProfiles.ts` 的
+`RunProfileDefinitions`，那里是唯一事实来源。
 
-| Profile    | 用户文案 | 适用对象                           | 默认行为                                                      | 工具/提示词                                                                                |
-| ---------- | -------- | ---------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `tiny`     | 极简     | 低于 128k 上下文模型               | fast + preset tools + solo + 实验关                           | 64k schema chars，12 个工具软护栏，12k prompt chars                                        |
-| `compact`  | 轻量     | 128k-192k 上下文模型               | fast + guided tools + solo + 实验关                           | 140k schema chars，36 个工具软护栏，40k prompt chars                                       |
-| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档         | balanced + direct tools + solo + 实验关                       | 240k schema chars，96 个工具软护栏，140k prompt chars                                      |
-| `expanded` | 实验模式 | 1M+ 上下文模型或显式选择的终极形态 | deep + expert tools + solo，默认开启实验编排，Team 可手动开启 | run-profile 层不限制工具数量、schema chars 或 prompt chars，并自动启用 `web` / `knowledge` |
+| Profile    | 用户文案 | 适用对象                   | 默认行为                | 工具/提示词预算                                       |
+| ---------- | -------- | -------------------------- | ----------------------- | ----------------------------------------------------- |
+| `compact`  | 轻量     | 低于 192k 上下文模型       | fast + guided tools     | 220k schema chars，64 个工具软护栏，80k prompt chars   |
+| `balanced` | 均衡     | 192k-1M 上下文模型的稳定档 | balanced + direct tools | 360k schema chars，160 个工具软护栏，220k prompt chars |
+| `expanded` | 实验模式 | 1M+ 上下文模型或显式选择   | deep + expert tools     | 三项预算全为 `null`：run-profile 层不限制              |
+
+> 三档的 `automaticToolCategories` 目前**都是空数组**——run profile 自身不自动启用任何工具类别
+> （包括 `expanded`）。常驻工具集由各空间的 resident tool 清单决定，不由档位决定。
 
 用户侧默认选择是 `auto`，运行时再按模型上下文窗口解析成实际 profile：
 
-- `contextWindow < 128000`：`tiny`
-- `contextWindow < 192000`：`compact`
-- `contextWindow >= 1000000`：`expanded`
+- `contextWindow < 192000`：`compact`（阈值常量 `BalancedContextWindowThreshold`）
+- `contextWindow >= 1000000`：`expanded`（`ExpandedContextWindowThreshold`）
 - 其他：`balanced`
 
-运行时优先使用 provider 返回的 `contextWindow`；缺省时按模型名回查 catalog；模型未知时使用 128k 兜底，因此不会因为缺少窗口元数据直接进入大档位。`balanced` 是 200k/400k 等常见强模型的稳定档，目标是保留绝大多数上下文与工具能力，同时仍保留硬预算，避免大模型场景下无界膨胀。`expanded` 允许在 1M+ 上下文模型自动进入，也可以由用户或模型显式选择；它代表完全放开的实验形态，允许更高不确定性。
+运行时优先使用 provider 返回的 `contextWindow`；缺省时按模型名回查 catalog；模型未知时使用 128k 兜底（`UnknownContextWindowFallback`，落 `compact`），因此不会因为缺少窗口元数据直接进入大档位。`balanced` 是 200k/400k 等常见强模型的稳定档，目标是保留绝大多数上下文与工具能力，同时仍保留硬预算，避免大模型场景下无界膨胀。`expanded` 允许在 1M+ 上下文模型自动进入，也可以由用户或模型显式选择；它代表完全放开的实验形态，允许更高不确定性。
 
 用户或模型显式选择具体 profile 时，优先于自动判断；重新选择 `auto` 会恢复自动判断。
 
 选择 Profile 是唯一的外层运行策略入口。插件、技能、风险确认等仍是独立能力/安全开关；运行策略、工具参数复杂度和编排默认值由 Profile 内置派生，不再作为并列会话开关。
 
 **Team 模式变更：** 旧版静态 DAG Team 已从主路径移除。复杂任务由主 Agent 通过 `dispatch_agent` 工具按需并行派发子 Agent；详见 [team-agent.md](./modules/team-agent.md)。
-
-## Tiny Global Tools
-
-`tiny` 不承担复杂执行，不注入大段工具链说明，不默认暴露 workspace、browser、office、shell、插件或专家入口。它只保留少量高频控制工具；复杂工具以 ContextOS 工具页摘要存在，需要时通过轻量工具目录查询和换入：
-
-- ToolOS 内核：`tool_map` / `tool_replace`
-- 基础工作区与命令入口：`read` / `list` / `grep` / `bash` / `get_project_info` / `ws_edit`
-- 目标模式入口：`get_goal` / `create_goal` / `update_goal`
-
-复杂任务需要项目、命令、浏览器或插件时，先用 `tool_map` 查询工具页状态、完整工具名索引和 activation 信息；需要一类能力或某个 loadable 工具时，用 `tool_replace` 换入目标页，下一轮 AI SDK tools 再真实暴露目标工具和完整参数 schema。主模型路径不暴露隐藏读页和反射代理入口。
 
 ## Runtime 流程
 
@@ -97,14 +93,14 @@ Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分
 
 工具参数复杂度已经收敛为 Run Profile 的内部默认行为：
 
-- `Run Profile` 控制“总量和运行策略”：工具数量、系统提示词长度、低优先级上下文裁剪、运行策略、工具参数复杂度、Solo/Team 和编排默认值。
-- 四个具体运行档位按位置内置对应四个工具参数复杂度：`tiny -> preset`、`compact -> guided`、`balanced -> direct`、`expanded -> expert`。
+- `Run Profile` 控制“总量和运行策略”：工具数量、系统提示词长度、低优先级上下文裁剪、运行策略、工具参数复杂度。
+- 三个运行档位各内置一个工具参数复杂度：`compact -> guided`、`balanced -> direct`、`expanded -> expert`
+  （`RunProfileDefinitions[*].defaults.toolSurfaceProfile`；`preset` 档随 `tiny` 一起退役）。
 - 用户和模型不再单独切换工具参数复杂度；需要更强或更省的工具表面时，统一切换运行模式。
 
 因此外层组合被简化为单个运行模式选择，例如：
 
-- `tiny`：低于 128k 上下文时的基础档，保留启动盘和常用路由提示。
-- `compact`：128k-192k 上下文的轻量档，保留常用能力并适度压缩。
+- `compact`：低于 192k 上下文的轻量档，保留常用能力并适度压缩。
 - `balanced`：192k-1M 上下文的稳定档，保留绝大多数内容但仍有硬预算。
 - `expanded`：1M+ 或显式实验档，完全放开预算并使用高级工具参数复杂度。
 
