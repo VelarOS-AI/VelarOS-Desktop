@@ -69,3 +69,6 @@ tools/agent-lab/scoreboard/history.jsonl
 
 # electron-vite 加载配置时的临时编译产物（崩溃残留）
 electron.vite.config.*.mjs
+
+# 临时探索脚本与一次性截图产物（docs/rules.md「本地自测文件」：写进 scratchpad/，不提交）
+scratchpad/

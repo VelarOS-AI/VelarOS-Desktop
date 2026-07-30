@@ -85,6 +85,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '启动 Vite main 进程开发路径。',
   },
+  'link:local': {
+    category: CATEGORY_LABELS.install,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '把 @velaros-ai/* 依赖临时指向相邻 VelarOS-Platform 源码，用于跨仓联调。',
+  },
   build: {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
