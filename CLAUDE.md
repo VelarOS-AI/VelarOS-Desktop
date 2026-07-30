@@ -22,6 +22,10 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 仓库**不设单测层**(tests/ 已整体退役:产品演化快,临时测试很快过时);不要新建测试目录,需要锁的规则做成 check 链检查或 agent-lab 场景。
 
+## 代码写法标准(关键词:怎么写 / 风格 / 扫码 / 门在哪)
+
+写码、评审、Q 系列扫码的共同尺子 = [docs/code-standard.md](docs/code-standard.md):三条不可协商 + TS/错误/函数/React/注释/门/提交八章判决;**附录 A = 每条规则「已有门 / 可加门(带落点) / 靠评审」的路线图**,附录 B = 与既有文档的关系和冲突裁定(缺席值分档、`any` 不是禁令、`!` 是 house style、不设行数硬闸等)。分层细则仍在 rules.md / js-ts-code-style.md / service-rules.md / renderer-rules.md,与总纲冲突时按附录 B。
+
 ## 文档约定
 
 **团队知识一律写 `docs/`(或工具目录内 README)并挂进 docs/readme.md 索引**。每个人/每个 AI 实例的 `.claude` 文件夹互不相通——私有记忆只能当个人工作缓存,任何别人可能需要的结论、坑、决策必须落仓库文档,否则等于没写。
@@ -36,7 +40,6 @@ bun tools/agent-lab/clean.mjs --apply    # 清理测试会话垃圾(需先停 ap
 
 ## Agent 链路开发约定
 
-- 新工具参数用宽容原语拼(`@velaros-ai/core` 的 `src/utils/ForgivingSchema.ts`,该包已迁出至 kernel 仓
-  `../VelarOS-Kernel/packages/core/src/utils/ForgivingSchema.ts`),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
+- 新工具参数用宽容原语拼(`@velaros-ai/core` 的 `src/utils/ForgivingSchema.ts`;真身在 **`../VelarOS-Platform/packages/core/src/utils/ForgivingSchema.ts`** —— `@velaros-ai/*` 的唯一权威源是 VelarOS-Platform 单仓,旧的 `../VelarOS-Kernel` / `-Capabilities` / `-Memory` / `-Model` / `-UI` 路径**已不在磁盘上**),铁律与单源契约清单见 [docs/agent-execution-hardening.md](docs/agent-execution-hardening.md)。
 - 合并"看起来重复"的代码前读该文档的否决判决与坑清单(io:'input'/export-from 作用域/core dist 重建等)。
 - 可能有并行开发实例(codex)在同仓工作:提交前必查 `git diff --cached --name-only`(它会把 WIP 暂存进 index,簇所有权门会拦跨簇);共改文件用 hunk 级过滤 + `--no-verify`。

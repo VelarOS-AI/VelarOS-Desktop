@@ -9,7 +9,8 @@
 2. [architecture-map.md](./architecture-map.md)：当前真实运行路径和代码 owner。
 3. [modules/readme.md](./modules/readme.md)：按模块找到入口、职责和验证要求。
 4. [rules.md](./rules.md)：全仓库硬规则。
-5. 按任务继续读对应专题文档。
+5. [code-standard.md](./code-standard.md)：代码写法标准（判决 + 可机械化清单），写码/评审/扫码的共同尺子。
+6. 按任务继续读对应专题文档。
 
 ## 1. 产品
 
@@ -21,6 +22,7 @@
 | [history.md](./history.md)                                                   | 历史总览 | 产品和技术如何演进到今天                                    |
 | [design-principles.md](./design-principles.md)                               | 现行     | 新增机制前的减法与所有权原则                                |
 | [memory-product.md](./memory-product.md)                                     | 产品接入 | 独立 Memory 仓、三包边界、权威规范入口、Desktop 宿主职责与**后端 mod 化定位**(memory-tree = 未来后端档) |
+| [game-engine-phase1-blueprint.md](./game-engine-phase1-blueprint.md)         | 开工入口 | 第三产品 AI 游戏引擎第一阶段交接主文档：定位/13 条定案/包簇架构/game 空间接入机械清单/聊天定制通道/V0-V2 实施序/journey-game 验收 |
 
 ## 2. 技术与架构
 
@@ -39,6 +41,8 @@
 | [agent-role-execution.md](./agent-role-execution.md)                               | 角色、执行和派发边界                               |
 | [agent-surface-profiles.md](./agent-surface-profiles.md)                           | Chat、Workbench、Browser 等专用场景的隔离          |
 | [spaces-composable-dispatch.md](./spaces-composable-dispatch.md)                   | 空间可组装：分派点查表化与空间判定单源（会师记录） |
+| [game-scene-manifest-v0.md](./game-scene-manifest-v0.md)                           | 游戏能力域：场景清单格式 v0 草案（LLM diff 友好/渲染器无关边界/补丁继承/宽容解析/演进规则） |
+| [game-tools-v0.md](./game-tools-v0.md)                                             | 游戏能力域：game_* 工具族 v0 草案（六件套/断言机制两方案/turn-context 三源/与 browser 族边界/journey-game 断言） |
 | [workflow-orchestration.md](./workflow-orchestration.md)                           | 声明式 IR 多 Agent Workflow 编排与安全边界         |
 | [agent-chain-upgrade.md](./agent-chain-upgrade.md)                                 | Agent 链路对齐升级：能力对标/形态债/9 裁决/分批 B0-B6 |
 | [context-management-architecture.md](./context-management-architecture.md)         | 上下文治理架构                                     |
@@ -85,6 +89,7 @@ Kernel 与 AI 应用生态主路线见 [kernel-evolution-plan.md](./kernel-evolu
 
 | 文档                                                                                     | 用途                                                             |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [code-standard.md](./code-standard.md)                                                   | **代码写法标准（总纲）**：三条不可协商 + TS/错误/函数/React/注释/门/提交八章判决，附录 A 可机械化清单（门扩展路线图）、附录 B 与既有文档的关系与冲突裁定 |
 | [rules.md](./rules.md)                                                                   | 全仓库硬规则                                                     |
 | [js-ts-code-style.md](./js-ts-code-style.md)                                             | JS/TS、缺席值和数据重组规则                                      |
 | [service-rules.md](./service-rules.md)                                                   | main、preload、IPC、shared 边界                                  |
