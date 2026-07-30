@@ -247,6 +247,12 @@ export default [
     rules: {
       ...commonRules,
       'react-hooks/rules-of-hooks': 'error',
+      // exhaustive-deps 处在「warn + 基线棘轮」阶段（docs/code-standard.md 附录 A-15）：
+      // 它抓到过两个真 bug（1f50cec7b 漏 sessionId 跨会话串台、81f959ce2 同类闭包），必须开；
+      // 但它对 ref / 稳定函数的假阳性有名，直接 error 会逼人写错代码，所以停在 warn。
+      // 硬门不在 `bun run lint`（该命令 --quiet 只收 error），而在 `check:hook-deps` 基线探针：
+      // 存量违规逐文件记在 scripts/checks/baselines/react-hook-deps.json，只准缩小不准增长。
+      'react-hooks/exhaustive-deps': 'warn',
       'no-undef': 'off',
       'no-array-constructor': 'off',
       'no-implied-eval': 'off',
@@ -299,6 +305,21 @@ export default [
           varsIgnorePattern: '^_',
         },
       ],
+    },
+  },
+  {
+    files: [
+      'scratchpad/game-engine-phaser4-spike/**/*.ts',
+      'scratchpad/game-runtime-phaser-projection-spike/**/*.ts',
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: [
+          './scratchpad/game-engine-phaser4-spike/tsconfig.json',
+          './scratchpad/game-runtime-phaser-projection-spike/tsconfig.json',
+        ],
+        tsconfigRootDir: rootDir,
+      },
     },
   },
   {

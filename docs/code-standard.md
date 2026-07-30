@@ -456,7 +456,29 @@
 > **判据**：跨档三铁律之一 + 设置页先例（逐分区 `RenderErrorBoundary`，坏分区降级不拖垮整页）。
 > `现行`
 
-### 4.6 组件规模与拆分判据
+### 4.6 依赖表必须诚实（闭包会持有过期身份）
+
+> **规则**：`useEffect` / `useCallback` / `useMemo` 的依赖表**列全回调体真正用到的外部值**。
+> 要刻意少订阅（只跟某几个字段走）、或目标本来就稳定（ref / store action），**写
+> `// eslint-disable-next-line react-hooks/exhaustive-deps -- <原因>` 显式声明**，不许靠"忘了写"
+> 造成的沉默。
+> **判据**：漏依赖不是性能问题，是**身份问题**——闭包停在上一次渲染，于是拿旧身份去写新数据。
+> 两个真 bug 都是这么来的：
+> - `1f50cec7b`：`ChatCommandConsoleSurface.handleHumanCommandSubmit` 依赖表漏 `sessionId`，
+>   而回调体内用它做授权与定位——切会话后拿**上一个会话的 id** 跑当前会话的命令（跨会话串台）。
+> - `81f959ce2`：`flushAllPendingText` 绕过 store 单写路径，靠"beforeunload 紧随其后读到同一
+>   引用"碰巧生效——同一类闭包时序赌博，赌输就是**数据丢失**。
+>
+> **风险判据**（决定该修还是该棘轮）：依赖项参与**身份判定 / 授权 / 路由 / 落盘 key**的，一律
+> 当 bug 修；纯展示派生值的进棘轮分批清。
+> **假阳性口径**（允许 disable，但必须写原因）：① 目标是 ref（`*Ref`、`*Latest`），它本来就不该
+> 触发重跑；② 只挂一次的 mount effect（`[]`）；③ 刻意细粒度订阅 `obj.a`、`obj.b` 而规则要整个
+> `obj`；④ store action / dispatch 等结构上稳定的函数。
+> **反例**：为了消警告把 ref 塞进依赖表——那会让 effect 每帧 detach/attach（浏览器舞台附着链的
+> 已知踩坑）。
+> `新立` `门：check:hook-deps 基线棘轮（规则本体 warn，见附录 A-15）`
+
+### 4.7 组件规模与拆分判据
 
 > **规则**：以**职责边界**拆分，不以行数拆分；页面只做路由/组合，长期逻辑进 `features/**` 或
 > 业务 hook。大型 hook 先把共享类型、持久化、trace 拼装、stream reducer 拆出去。
@@ -580,9 +602,13 @@
 >
 > **链路实况（立门前必须知道它跑在哪）**：
 >
-> - `bun run check` = **12 个门 + lint + typecheck**，`&&` 串联、fail-fast：`check:architecture` /
+> - `bun run check` = **14 个门 + lint + typecheck**，`&&` 串联、fail-fast：`check:architecture` /
 >   `check:scripts` / `check:migrations` / `check:sibling-sources` / `check:renderer-model` + 七个
->   构造级探针。
+>   构造级探针 + 两条棘轮探针（`check:hook-deps` / `check:dead-exports`，附录 A-15/A-16）。
+> - `lint` 自 QG 补门批起是 `eslint . --quiet`（只收 error）——因为唯一的 warn 级规则
+>   `react-hooks/exhaustive-deps` 走基线棘轮而不是零警告纪律。**别把 `--max-warnings=0` 改回来**：
+>   那会让 49 条存量违规当场把全链打红。零警告纪律没丢，它搬进了 `check:hook-deps`（该探针断言
+>   eslint 配置里不许出现别的未登记 warn 规则）。
 > - 命令字符串单源 = `scripts/package-scripts/full-root-scripts.mjs`（根 `package.json` 只留少数
 >   入口，经 `scripts/package-scripts/run.mjs` 派发）；中文说明表 = `registry.mjs`。**新门要同时
 >   登记这两处**，否则 `bun run scripts:help` 报"还没有登记中文说明"。
@@ -600,6 +626,18 @@
 > **判据**：棘轮让"新代码免疫"与"存量偿还"解耦——不必等清完存量才立门。
 > **配套铁律**：新增豁免不是清扫的合法出口；往 baseline 追加条目要在 commit message 说明理由。
 > `现行`
+>
+> **三种棘轮载体（选哪种看违规的形状）**：
+>
+> | 载体 | 形态 | 适用 | 实例 |
+> | --- | --- | --- | --- |
+> | `.arch-guard/baseline.json` | fingerprint 逐条 | arch-guard 能表达的 AST 规则 | `forbid-double-cast-bridge` |
+> | `scripts/checks/baselines/*.json` | 逐文件计数 / 逐名单 | 需要跑外部引擎（eslint）或跨全仓索引的 | `react-hook-deps.json`（计数）、`dead-exports.json`（名单） |
+> | 软性计数门 | 无基线，plugin 默认降 warning | 存量大且假阳性风险高、只求"新增可见" | `forbid-swallowed-errors`、`prefer-is-plain-object-over-guarded-record-cast` |
+>
+> **棘轮必须双向咬合**：只拦增长不管缩小，基线就会永远停在最初那个数。两条 `scripts/checks`
+> 棘轮都在"实际违规少于基线"时**也报红**，逼你跑 `--update` 收紧（照 eslint
+> `--prune-suppressions` 的判据）。
 
 ### 6.5 行为门 = agent-lab friction
 
@@ -676,15 +714,19 @@
 | A-8 | 转换器单源（§3.7） | **可加门** | 检查"同一对类型间存在 ≥2 个转换函数"（按函数签名的入/出类型名配对）；debt-census 记 44 个重名转换器可当首批基线 |
 | A-9 | TODO 带批次（§5.5） | **可加门（零违规可直接 error）** | eslint `no-warning-comments` 定制或 code-style 检查：`TODO` 必须匹配 `TODO\[[^\]]+\]:`，`FIXME` 一律红。实况 7/7 已合规、FIXME 0，落地即零豁免 |
 | A-10 | 引用稳定性（§4.4） | **靠评审** | 需要跨渲染比较引用，静态不可判；靠 review 与 profiling。（相关但不同的已有门：`prefer-meaningful-use-memo` 拦"返回字面量却挂长依赖表"的假 memo） |
-| A-11 | 判据类条款（§0.1、§1.1、§3.8、§4.6） | **靠评审** | "类型朴素""职责边界拆分""新增机制先证明"本质是设计判断；机械化会退化成行数/复杂度代理指标，代价高于收益 |
+| A-11 | 判据类条款（§0.1、§1.1、§3.8、§4.7） | **靠评审** | "类型朴素""职责边界拆分""新增机制先证明"本质是设计判断；机械化会退化成行数/复杂度代理指标，代价高于收益 |
 | A-12 | 门自身的登记完整性（§6.3） | **可加门（低成本）** | `check:scripts` 或新增小检查：断言 `full-root-scripts.mjs` 的 `check:*` 键集合 ⊆ `registry.mjs` 说明表键集合。**当前缺 3 条**（`check:agent-mods` / `check:kernel-assembly` / `check:mod-installer`）——这正是"门骗一层安全感"的同族问题 |
 | A-13 | 文档链接与索引完整性 | **已有门** | `generic/docs/markdown-link-integrity`（死链）、`docs/markdown-path-lowercase`（文件名小写）、`docs/module-docs-index`（`docs/modules/readme.md` 索引齐）。**本文自身受这三条约束**，改链接后跑 `check:architecture` |
 | A-14 | 复杂核心的导览注释（§5.3b） | **靠评审**（弱机械化候选） | 可机械化的只有**存在性**：为登记在册的「核心文件清单」断言文件头有导览段（≥N 行注释且含不变量/所有权关键词）。**刻意不做强门**：注释质量无法机械判定，硬门只会催生凑字数注释——比没注释更坏（它让读者信任一段没信息的文字）。清单驱动、随 Q 战役各批把自己领地的核心文件登记进去 |
+| A-15 | 依赖表诚实（§4.6） | **已有门（warn + 棘轮）** | `react-hooks/exhaustive-deps` 在 `eslint.config.mjs` 停在 **warn**（假阳性对 ref / 稳定函数有名，直接 error 会逼人写错代码）；硬门是 `check:hook-deps` → `scripts/checks/reactHookDeps.mjs`，存量逐文件记在 `scripts/checks/baselines/react-hook-deps.json`，**只准缩小**（清完要 `--update` 收紧）。配套改动：`lint` 从 `--max-warnings=0` 改 `--quiet`（只收 error），该探针**兼守**「eslint 配置里不许出现别的未登记 warn 级规则」，否则 `--quiet` 会把新规则静默吞掉。存量 49 条 / 28 文件，清理路线见 A-15 备注 |
+| A-16 | 死导出（只在本文件内用却 export） | **已有门（清单棘轮）** | `check:dead-exports` → `scripts/checks/deadExports.mjs`：标识符级全文索引，某导出名在**除自身文件外**全仓源码都不出现即计入。基线 `scripts/checks/baselines/dead-exports.json` **逐名单只准缩小**；逃生门 `// check:dead-export-ok <原因>`（形态照 `arch-guard:silent-catch-ok`）。存量 792 条 / 352 文件（main 317 / renderer 475）。**刻意不逐条删**：收益低且与并行实例频繁撞车，价值在"新写的代码不许再多一个" |
+| A-17 | `isObject` + `as Record` 惯用式（§1.4 / §1.6） | **已有门（软性计数）** | `velaros/code-style/prefer-is-plain-object-over-guarded-record-cast`：`isObject(x)` 只保证"非 null 的 object"（含数组 / Date / 类实例），所以之后必然还要 `x as Record<string, unknown>` 才能读字段——断言把 TS 踢出这一步。改用 `isPlainObject`（= `isRecord`，core 已有）直接收窄成 `Record<string, unknown>`，断言整条删掉。**不覆盖 `isObject` 的合法用法**（真要接受数组/类实例且之后没有 Record 断言的）。走 plugin 默认降级为 warning（软性计数门，避免误伤"断言目标不是 Record 形态"的边界写法） |
 
 **已有门（Q 战役扫码时直接引用，勿重复造）**
 
-arch-guard 侧现共 **69 条**注册检查：14 条 architecture + 5 条 bridged legacy + **43 条
-`velaros/code-style/*`** + 1 条 prompts + 6 条 generic policy（README 写"39 条 code-style"已陈旧）。
+arch-guard 侧现共 **71 条**注册检查（`bun run check:architecture:list` 为准）：14 条 architecture +
+5 条 bridged legacy + **44 条 `velaros/code-style/*`** + 1 条 prompts + 6 条 generic policy
+（README 写"39 条 code-style"已陈旧）。另有 `scripts/checks/*.mjs` 侧的构造级探针与棘轮（§6.2）。
 下表只列与本文条款直接对应的：
 
 | 本文条款 | 规则 ID / 门 | severity |
@@ -692,7 +734,7 @@ arch-guard 侧现共 **69 条**注册检查：14 条 architecture + 5 条 bridge
 | §1.3 双 cast | `velaros/code-style/forbid-double-cast-bridge` | error（零豁免） |
 | §1.5 缺席值（八条一族） | `forbid-undefined-coalescing`、`forbid-explicit-undefined-union`、`forbid-nullish-churn`、`prefer-optional-when-over-conditional-undefined`、`prefer-is-present-loose-nullish`、`prefer-loose-optional`、`forbid-single-property-conditional-spread`、`prefer-double-bang-over-nullish-false` | 前两条 pin 到 error（后者 9 条 baseline，仅覆盖非可选 prop/参数位），其余 warning |
 | §1.5 禁 `globalThis.X` | `forbid-global-this-velaros-globals`、`forbid-manual-core-extensions-import` | warning 级家族 |
-| §1.6 守卫单源 | `forbid-raw-runtime-type-guards` + 11 条 `prefer-*-guard` 归一检查（`prefer-is-plain-object-*`、`prefer-is-finite-number-guard`、`prefer-is-non-blank-string-guard`、`prefer-semantic-guard-helpers`、`prefer-boolean-literal-guards`、`prefer-emptiness-helpers`、`forbid-redundant-strict-literal-comparison` …） | `forbid-raw-runtime-type-guards` error，其余 warning |
+| §1.6 守卫单源 | `forbid-raw-runtime-type-guards` + 12 条 `prefer-*-guard` 归一检查（`prefer-is-plain-object-over-object-array-guard`、**`prefer-is-plain-object-over-guarded-record-cast`（A-17，守卫后仍断言）**、`prefer-is-finite-number-guard`、`prefer-is-non-blank-string-guard`、`prefer-semantic-guard-helpers`、`prefer-boolean-literal-guards`、`prefer-emptiness-helpers`、`forbid-redundant-strict-literal-comparison` …） | `forbid-raw-runtime-type-guards` error，其余 warning |
 | §1.7 闭集不回潮 | `velaros/no-enum-dispatch-regression`（棘轮） | error |
 | §1.9 导入/导出面 | `velaros/source-layer-boundaries`、`velaros/publishable-package-boundaries`、`velaros/renderer-portable-package-boundary`、`velaros/shared-core-single-source` | error |
 | §2.1 错误信封 | `prefer-app-error-message` | warning |
@@ -707,6 +749,8 @@ arch-guard 侧现共 **69 条**注册检查：14 条 architecture + 5 条 bridge
 | §3.x 显式转换 | `canonical-coercion`（前端 `!!`/`+`、后端 `Boolean()`/`Number()`；禁 `new Boolean/Number/String`） | warning |
 | §4.1 大对象/扁平总线 | `velaros/object-assembly`（bridged legacy） | error |
 | §4.4 定时器 | `forbid-raw-timers`（须 `TimerScope`/`useTimerScope`） | warning |
+| §4.6 依赖表诚实 | eslint `react-hooks/exhaustive-deps` + `check:hook-deps` 基线棘轮（A-15） | warn + 探针 error |
+| §6.4 死导出棘轮 | `check:dead-exports`（`scripts/checks/deadExports.mjs`，A-16） | 探针 error |
 | §4.x JSX 形态 | `prefer-conditional-jsx-and`、`prefer-boolean-data-attributes`（两条 pin 到 error）、`forbid-class-name-join-arrays`、`prefer-meaningful-use-memo` | 前两条 error |
 | §4.x renderer 样式/注册表 | `velaros/renderer-styles`、`velaros/renderer-registries` | error |
 | §5.1 中文注释 | `require-chinese-comments` | warning |
