@@ -7,6 +7,13 @@ import type { ReactElement } from 'react'
 import { useMemorySettings } from '@hooks/settings/useMemorySettings'
 import { useI18n } from '@/i18n'
 
+/**
+ * 权威层后端 id。这两个是**产品语义**（记忆内容住在文件里 vs 住在记忆树里），
+ * 界面据此换文案；派生索引与第三方后端一律走通用展示，不进这张表。
+ */
+const FilesBackendId = 'files'
+const TreeBackendId = 'tree'
+
 export function MemorySettingsSection(): ReactElement {
   const { t } = useI18n()
   const memory = useMemorySettings()
@@ -175,6 +182,23 @@ export function MemorySettingsSection(): ReactElement {
                 : '—'}
             </span>
           </SettingsRow>
+          {/*
+            权威层住在哪，是文件记忆唯一要讲清楚的事：它的卖点就是「人可读、可手改、可 diff」，
+            而一个找不到文件夹的文件后端等于没有这个卖点。存量用户被钉在记忆树上时换另一段
+            文案——那一段必须如实说明「为什么没自动搬」以及「手动切会发生什么」。
+          */}
+          {store?.active.id === FilesBackendId && (
+            <SettingsRow
+              title={t('settings.memoryBackendAuthorityLayoutLabel')}
+              description={t('settings.memoryBackendAuthorityLayoutHint')}
+            />
+          )}
+          {store?.active.id === TreeBackendId && (
+            <SettingsRow
+              title={t('settings.memoryBackendLegacyTreeLabel')}
+              description={t('settings.memoryBackendLegacyTreeHint')}
+            />
+          )}
           <SettingsRow
             title={t('settings.memoryBackendRegisteredLabel')}
             description={t('settings.memoryBackendRegisteredHint')}

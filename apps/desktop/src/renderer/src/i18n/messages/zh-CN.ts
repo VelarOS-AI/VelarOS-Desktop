@@ -2346,6 +2346,12 @@ export const zhCNMessages = {
     memoryBackendActiveLabel: '当前后端',
     memoryBackendActiveValue: '{name}（{id}）· 动词 {verbs}',
     memoryBackendActiveSummary: '记忆 {items} 条 · 待整理 {pending} 条',
+    memoryBackendAuthorityLayoutLabel: '记忆内容住在哪',
+    memoryBackendAuthorityLayoutHint:
+      '文件记忆按作用域分两处：全局与站点记忆在应用数据目录的 memory/ 下，项目记忆在各项目仓库的 .velaros/memory/ 下。都是 markdown + MEMORY.md 索引，可以直接翻看、手改、随 git 走。',
+    memoryBackendLegacyTreeLabel: '你的记忆在记忆树里',
+    memoryBackendLegacyTreeHint:
+      '这台机器上已有记忆树数据，权威层因此保持记忆树不变——升级不会改动它，一条也不会隐藏。新安装默认使用文件记忆；把已有记忆树内容搬进文件记忆的导出功能还没做，在那之前不要手动切换：切了以后树里的记忆会从召回里消失（数据仍在，切回来即可）。',
     memoryBackendRegisteredLabel: '已注册后端',
     memoryBackendRegisteredHint: '经 velaros.memory.store.<id> 能力注册的全部后端档。',
     memoryBackendRoleAuthority: '权威层',

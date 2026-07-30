@@ -2468,6 +2468,12 @@ export const enUSMessages = {
     memoryBackendActiveLabel: 'Active backend',
     memoryBackendActiveValue: '{name} ({id}) · verbs {verbs}',
     memoryBackendActiveSummary: '{items} memories · {pending} pending',
+    memoryBackendAuthorityLayoutLabel: 'Where your memories live',
+    memoryBackendAuthorityLayoutHint:
+      'File memory is split by scope: global and per-site memories live under memory/ in the app data directory, while project memories live in each repository under .velaros/memory/. Everything is markdown plus a MEMORY.md index — readable, hand-editable, and versionable with git.',
+    memoryBackendLegacyTreeLabel: 'Your memories live in the memory tree',
+    memoryBackendLegacyTreeHint:
+      'This machine already holds memory-tree data, so the authority layer stays on the memory tree — upgrading never touches it and never hides a single entry. New installations default to file memory. Exporting existing tree content into file memory is not built yet, so do not switch by hand before then: tree memories would drop out of recall (the data stays, and switching back restores it).',
     memoryBackendRegisteredLabel: 'Registered backends',
     memoryBackendRegisteredHint:
       'Every backend registered through the velaros.memory.store.<id> capability.',

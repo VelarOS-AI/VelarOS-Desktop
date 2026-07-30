@@ -38,6 +38,7 @@ import type {
 import type { ToolAvailabilityScope } from '@velaros-ai/core/types'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { MemoryDomain, MemoryScopeId } from '@velaros-ai/memory'
+import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeSearchResult } from '@velaros-ai/memory/knowledge'
 import type { WorkspaceVerificationPlan } from '@velaros-ai/workspace'
 
@@ -134,8 +135,16 @@ interface BuildToolContextArgs {
     getEnabledToolCategories: () => ToolCategoryId[]
     getResolution: () => AgentRoleResolution
   }
-  /** 记忆领域服务。 */
+  /** 记忆领域服务（树档自己的治理面：树状态/完整性/Dream/证据可用性）。 */
   memoryDomainService: MemoryDomain
+  /**
+   * 本次装配选中的记忆权威后端。
+   *
+   * 记忆工具的四个动词（写入/召回/读单条/归档）走它，**不走 domain**：domain 恒等于 SQLite
+   * 记忆树，而权威层出厂已是文件后端。两者分叉的后果不是报错，是「模型记下的」和「自动记住的」
+   * 各写各的库、互相召不回——一个看起来在工作的分裂产品。
+   */
+  memoryStoreBackend: MemoryStoreBackend
   /** 知识领域服务。 */
   knowledgeDomainService: KnowledgeDomain
   /** 系统设置里禁用的工具名。 */
@@ -543,15 +552,34 @@ class ToolContextBuilder {
     const memory = {
       // 工具只入队 Evidence，不在调用内同步触发 Dream：整理交给后台调度器（受「后台记忆生长」
       // 开关门控）和下一次会话采集的批量续跑，避免 save_memory 绕过开关并阻塞工具调用。
-      captureEvidence: (input) => args.memoryDomainService.captureEvidence(input, false),
-      recall: (query, options) => args.memoryDomainService.recall(query, options),
-      getClaim: (claimId) => args.memoryDomainService.getClaim(claimId),
+      // 走 captureBatch 而不是 capture，正是为了带上 `consolidate: false`——窄端口只在批量
+      // 动词上暴露这个选项，单条 capture 会落回后端默认（树档默认即时整理）。
+      captureEvidence: async (input) => {
+        const batch = await args.memoryStoreBackend.captureBatch([input], { consolidate: false })
+        const evidence = batch.evidence[0]
+        if (!evidence) throw new AppError('INTERNAL', '记忆写入未返回证据记录。')
+        return { evidence, inserted: batch.insertedCount > 0 }
+      },
+      recall: (query, options) => args.memoryStoreBackend.recall(query, options),
+      getClaim: (claimId) => args.memoryStoreBackend.getItem(claimId),
       getTreeState: () => args.memoryDomainService.getTreeState(),
       getTreeStateAtVersion: (version) => args.memoryDomainService.getTreeStateAtVersion(version),
       verifyTreeIntegrity: () => args.memoryDomainService.verifyTreeIntegrity(),
       getDiagnostics: () => args.memoryDomainService.getDiagnostics(),
       runDream: (options) => args.memoryDomainService.runDream(options),
-      forgetClaim: (claimId) => args.memoryDomainService.forgetClaim(claimId),
+      forgetClaim: (claimId) => {
+        // 归档是可选动词：后端没声明就如实说不支持，不静默当成「已归档」——那会让用户以为
+        // 一条记忆退出了召回，其实它还在。
+        const backend = args.memoryStoreBackend
+        const erase = backend.erase?.bind(backend)
+        if (!erase) {
+          throw new AppError(
+            'VALIDATION',
+            `当前记忆后端不支持归档记忆：${backend.descriptor.id}`
+          )
+        }
+        return erase(claimId)
+      },
       setEvidenceEligibility: (evidenceId, state) =>
         args.memoryDomainService.setEvidenceEligibility(evidenceId, state),
       setSessionEvidenceEligibility: (sessionId, state) =>

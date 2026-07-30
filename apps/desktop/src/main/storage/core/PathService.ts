@@ -166,6 +166,16 @@ class StoragePathService extends Singleton {
     return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
   }
 
+  /**
+   * 数据库文件是否已经存在（**不创建、不打开**）。
+   *
+   * 「这台机器以前跑过吗」是一个存量判据，配置迁移要用它决定搬迁方向。存在性检查归存储层
+   * ——main 下的持久化文件访问只在 `storage/` 里发生，别处拿这个布尔就够了。
+   */
+  public hasDatabaseFile(): boolean {
+    return existsSync(this.getDatabasePath())
+  }
+
   /** 文件变更快照持久化路径。 */
   public getFileChangeSnapshotPath(): string {
     return join(this.getRootDir(), StoragePaths.FILE_CHANGE_SNAPSHOT_FILE)
@@ -238,6 +248,30 @@ class StoragePathService extends Singleton {
   /** 向量存储目录。 */
   public getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
+  }
+
+  /**
+   * 记忆权威层的**全局面**目录（`memory-files` 的 userData 落点，§九 9.5 双轨之一）。
+   *
+   * 刻意**不预建目录**：权威层是用户资产，空目录会让「我的记忆在哪」多出一个什么都没有的
+   * 答案。目录由后端首次写入时物化（`MemoryFilesIo.ensureDirectory`），项目面同理。
+   */
+  public getMemoryAuthorityDir(): string {
+    return join(this.getRootDir(), StoragePaths.MEMORY_DIR)
+  }
+
+  /**
+   * 站点面记忆目录（浏览器空间按 origin 分格）。
+   *
+   * 站点记忆没有「仓根」可住，只能落在全局面根下；分格而不是并进全局池，是为了保住
+   * 「站点记忆只在该站点召回」这条与树后端逐字一致的可见性规则。
+   */
+  public getMemorySiteScopeDir(origin: string): string {
+    return join(
+      this.getMemoryAuthorityDir(),
+      StoragePaths.MEMORY_SITE_SCOPES_DIR,
+      this.getSafeStorageSegment(origin, 'site')
+    )
   }
 
   /**

@@ -28,6 +28,16 @@ export const StoragePaths = {
   AGENTS_DIR: 'agents',
   MODS_DIR: 'mods',
   MOD_REGISTRY_FILE: 'mod-registry.json',
+  /**
+   * 记忆权威层（`memory-files`）的全局面根目录。
+   *
+   * 里面是 `MEMORY.md` 索引 + `entries/*.md` 正文——**人可读、可手改、可 diff**，这正是
+   * 权威层选文件的理由（§九 9.1）。与 {@link MEMORY_DERIVED_INDEX_DIR} 分开摆：那一格删了
+   * 只是丢加速器，这一格是用户资产。
+   */
+  MEMORY_DIR: 'memory',
+  /** 站点面记忆的容器（每个 origin 一个子目录）；住在全局面根下，便于用户一处翻阅。 */
+  MEMORY_SITE_SCOPES_DIR: 'sites',
   /** 记忆派生索引根目录：派生物独占一格，卸载 = 整目录可删，权威内容一个字节不碰。 */
   MEMORY_DERIVED_INDEX_DIR: 'memory-derived-index',
   CONTEXT_REPLAYS_DIR: 'context-replays',

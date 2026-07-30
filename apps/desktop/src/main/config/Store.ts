@@ -8,7 +8,7 @@ import ElectronStoreImport from 'electron-store'
 import { dataRootSchemaGuard } from '../storage/core/DataRootSchemaGuard'
 import { storagePathService } from '../storage/core/PathService'
 
-import { runConfigMigrations } from './migrations'
+import { type ConfigMigrationEnvironment,runConfigMigrations } from './migrations'
 import { ConfigStoreNormalizer, type ConfigStoreShape } from './Normalizer'
 import { type PersistedConfigStoreInput,PersistedConfigStoreSchema } from './Schema'
 
@@ -31,7 +31,14 @@ class ConfigStore {
   private readonly electronStore: ElectronStoreImport<PersistedConfigStoreInput>
   private readonly normalizer: ConfigStoreNormalizer
 
-  constructor(providerCollection: ModelProviderCollection) {
+  constructor(
+    providerCollection: ModelProviderCollection,
+    /**
+     * 迁移可读的环境事实（磁盘上有没有旧数据之类）。配置层自己不去读数据库：
+     * 那会把「读一次配置」变成「顺手唤醒存储层」，而配置在启动里读得比谁都早。
+     */
+    private readonly migrationEnvironment: ConfigMigrationEnvironment
+  ) {
     this.normalizer = new ConfigStoreNormalizer(providerCollection)
     this.configDir = storagePathService.getConfigDir()
     this.electronStore = new ElectronStoreCtor<PersistedConfigStoreInput>({
@@ -80,7 +87,7 @@ class ConfigStore {
    * （数据根代际门因此照样管得住迁移写入）。
    */
   private runMigrations(parsed: PersistedConfigStoreInput): PersistedConfigStoreInput {
-    const { store, applied } = runConfigMigrations(parsed)
+    const { store, applied } = runConfigMigrations(parsed, this.migrationEnvironment)
     if (applied.length > 0) this.log.info('config migrations applied', { applied })
     return store
   }

@@ -21,7 +21,7 @@ import { resolveApplicationEdition } from '../ApplicationIdentity'
 import type {
   ExecutionRuntime,
   KnowledgeRuntime,
-  MemoryRuntime,
+  ResolvedMemoryRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 } from '../RuntimeTypes'
@@ -35,7 +35,7 @@ export function assembleExternalAgent(deps: {
   executionRuntime: ExecutionRuntime
   toolRegistry: ToolRegistry
   configService: ConfigService
-  memoryRuntime: MemoryRuntime
+  memoryRuntime: ResolvedMemoryRuntime
   knowledgeRuntime: KnowledgeRuntime
   systemRuntime: SystemRuntime
   workspaceRuntime: WorkspaceRuntime
@@ -59,6 +59,7 @@ export function assembleExternalAgent(deps: {
     toolRegistry,
     configService,
     memoryDomainService: memoryRuntime.memoryDomainService,
+    memoryStoreBackend: memoryRuntime.memoryStoreBackend,
     knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
     systemDomainService: systemRuntime.systemDomainService,
     workspaceRootService: workspaceRuntime.workspaceRootService,

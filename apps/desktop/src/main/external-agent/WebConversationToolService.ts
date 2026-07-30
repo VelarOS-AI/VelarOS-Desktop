@@ -11,6 +11,7 @@ import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import { isArray, isPlainObject, isString, isTrue, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { MemoryDomain } from '@velaros-ai/memory'
+import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain } from '@velaros-ai/memory/knowledge'
 
 import {
@@ -81,6 +82,7 @@ interface WebConversationToolServiceOptions {
   toolRegistry: ToolRegistry
   configService: ConfigService
   memoryDomainService: MemoryDomain
+  memoryStoreBackend: MemoryStoreBackend
   knowledgeDomainService: KnowledgeDomain
   systemDomainService: SystemDomainService
   workspaceRootService: WorkspaceRootService
@@ -258,6 +260,7 @@ export class WebConversationToolService {
       },
       disabledToolNames: systemConfig.disabledToolNames,
       memoryDomainService: this.options.memoryDomainService,
+      memoryStoreBackend: this.options.memoryStoreBackend,
       knowledgeDomainService: this.options.knowledgeDomainService,
       systemDomainService: this.options.systemDomainService,
       workspaceRootService: this.options.workspaceRootService,

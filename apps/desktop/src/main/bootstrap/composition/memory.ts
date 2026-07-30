@@ -14,17 +14,20 @@ import {
   type MemoryDerivedIndexBackend,
   resolveAuthorityEnumeration,
 } from '@velaros-ai/memory/backend'
+import { createMemoryFilesBackend, createNodeMemoryFilesIo } from '@velaros-ai/memory/files'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { resolveTurnContextSourceScopes } from '@shared/capabilities/DesktopTurnContextPolicy'
 
 import type { ConfigService } from '../../config/Service'
 import { resolveDesktopMemoryHostScope } from '../../memory/DesktopMemoryScope'
+import { createDesktopMemoryFilesScopeRoots } from '../../memory/FilesScopeRoots'
 import { createDesktopMemoryHostIdleSignal } from '../../memory/HostIdleSignal'
 import {
   createDesktopMemoryStoreRegistry,
   createResolvedMemoryStorePort,
 } from '../../memory/StoreRegistry'
+import { storagePathService } from '../../storage/core/PathService'
 import type { MemoryRuntime, WorkspaceRuntime } from '../RuntimeTypes'
 
 const log = Log.tag('memory-store')
@@ -65,6 +68,7 @@ export function assembleMemoryAdapter(deps: {
   const storeAssembly = assembleMemoryStore({
     memoryRuntime,
     configService,
+    workspaceRuntime,
     derivedIndexBackends: deps.derivedIndexBackends ?? [],
   })
 
@@ -115,22 +119,36 @@ export function assembleMemoryAdapter(deps: {
  *
  * **`derived: []` 与纯权威层逐字等价**：叠加体在没有派生索引时每个动词都是权威层的直转发
  * （包侧 `probe:vector` 锁了这条），所以开箱不装向量索引的用户拿到的行为与本批之前一模一样。
+ *
+ * 出厂权威层是 `files`（§九 9.6）；树后端仍然在册且**永远在册**——存量用户由配置迁移 002
+ * 钉在它上面，树数据零删除零隐藏。两档同时注册，切换因此只是改一个 id，不动一个字节。
  */
 function assembleMemoryStore(deps: {
   memoryRuntime: MemoryRuntime
   configService: ConfigService
+  workspaceRuntime: WorkspaceRuntime
   derivedIndexBackends: readonly MemoryDerivedIndexBackend[]
 }): {
   port: ReturnType<typeof createResolvedMemoryStorePort>
   assembly: DesktopMemoryStoreAssembly
 } {
-  const { memoryRuntime, configService, derivedIndexBackends } = deps
+  const { memoryRuntime, configService, workspaceRuntime, derivedIndexBackends } = deps
   const memoryConfig = configService.systemConfig.memory
 
   // 内置树后端既是**在册的一档**（id `tree`），也是优先序全部落空时的兜底——同一个实例，
   // 不造第二个：两个包着同一个 domain 的后端对象会让「记忆跑在哪个后端上」有两个答案。
   const treeBackend = createMemoryTreeStoreBackend(memoryRuntime.memoryDomainService)
+  // 文件后端（出厂权威层）：IO 与作用域根都由宿主注入，包内对 userData 与仓根零假设。
+  // roots 传函数——项目/站点根随会话与导航变化，后端每次读写重新求值，不必重建。
+  const filesBackend = createMemoryFilesBackend({
+    io: createNodeMemoryFilesIo(),
+    roots: createDesktopMemoryFilesScopeRoots(workspaceRuntime.workspaceRootService, {
+      global: () => storagePathService.getMemoryAuthorityDir(),
+      site: (origin) => storagePathService.getMemorySiteScopeDir(origin),
+    }),
+  })
   const registry = createDesktopMemoryStoreRegistry()
+  registry.register(filesBackend)
   registry.register(treeBackend)
   for (const backend of derivedIndexBackends) registry.register(backend)
 

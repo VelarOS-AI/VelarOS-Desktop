@@ -62,6 +62,7 @@ import { assembleTools } from './composition/tools'
 import type {
   KnowledgeRuntime,
   MemoryRuntime,
+  ResolvedMemoryRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
@@ -184,6 +185,13 @@ class MainComposition {
       workspaceRuntime,
       derivedIndexBackends: memoryVectorIndex ? [memoryVectorIndex] : [],
     })
+    // 记忆工具（save_memory / search_memories / …）与自动采集必须落在同一个权威层上：
+    // 建工具上下文的两处装配件（执行 runtime / 网页会话桥）从此收这个带后端的 runtime，
+    // 而不是只带 SQLite 树领域服务的裸 memoryRuntime。
+    const resolvedMemoryRuntime: ResolvedMemoryRuntime = {
+      ...memoryRuntime,
+      memoryStoreBackend: memoryStore.store,
+    }
 
     // Phase 6.5：进程内 Kernel + Agent 领域 mod 装载器。
     //
@@ -205,7 +213,7 @@ class MainComposition {
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
       systemRuntime,
-      memoryRuntime,
+      resolvedMemoryRuntime,
       knowledgeRuntime,
       configService,
       toolRegistry,
@@ -256,7 +264,7 @@ class MainComposition {
       executionRuntime,
       toolRegistry,
       configService,
-      memoryRuntime,
+      memoryRuntime: resolvedMemoryRuntime,
       knowledgeRuntime,
       systemRuntime,
       workspaceRuntime,

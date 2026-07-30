@@ -60,7 +60,7 @@ import { SubAgentGuidanceRelayService } from '../agent/SubAgentGuidanceRelayServ
 import type {
   ExecutionRuntime,
   KnowledgeRuntime,
-  MemoryRuntime,
+  ResolvedMemoryRuntime,
   SystemRuntime,
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'
@@ -160,7 +160,7 @@ function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): voi
 function createExecutionRuntime(
   workspaceRuntime: WorkspaceRuntime,
   systemRuntime: SystemRuntime,
-  memoryRuntime: MemoryRuntime,
+  memoryRuntime: ResolvedMemoryRuntime,
   knowledgeRuntime: KnowledgeRuntime,
   configService: ConfigService,
   toolRegistry: ToolRegistry,
@@ -402,6 +402,7 @@ function createExecutionRuntime(
       contextHelper.buildToolContext({
         ...args,
         memoryDomainService: memoryRuntime.memoryDomainService,
+        memoryStoreBackend: memoryRuntime.memoryStoreBackend,
         knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
         systemDomainService: systemRuntime.systemDomainService,
         workspaceRootService: workspaceRuntime.workspaceRootService,

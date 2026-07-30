@@ -9,6 +9,7 @@ import { BrowserWindow, Notification } from 'electron'
 import { createContextAttentionReplayRecorderFactory } from '../../agent/context/ContextAttentionReplayWiring'
 import { ConfigService } from '../../config/Service'
 import { ConfigStore } from '../../config/Store'
+import { hasLegacyMemoryTreeData } from '../../memory/LegacyTreeDataProbe'
 import { appResourceRuntime } from '../../resources/AppResourceRuntime'
 import { storagePathService } from '../../storage/core/PathService'
 import { SystemNotificationService } from '../../system/notifications/SystemNotificationService'
@@ -52,7 +53,10 @@ export function assembleConfigFoundation(
   providerScriptRegistry: Pick<ProviderScriptRegistryPort, 'supportsProvider'>
 ) {
   // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
-  const configStore = new ConfigStore(providerCollection)
+  // 迁移环境事实在此注入：配置层只声明「我需要知道有没有旧记忆数据」，怎么问磁盘是记忆域的事。
+  const configStore = new ConfigStore(providerCollection, {
+    hasLegacyMemoryTreeData,
+  })
   const configService = new ConfigService(configStore, providerCollection, {
     isProviderScriptAvailable: (provider) => providerScriptRegistry.supportsProvider(provider),
   })

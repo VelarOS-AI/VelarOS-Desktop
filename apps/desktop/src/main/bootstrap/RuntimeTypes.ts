@@ -13,6 +13,7 @@ import type { ElectronBrowserRuntime } from '@velaros-ai/browser/runtime'
 import type { ComputerSidecarManager } from '@velaros-ai/computer/runtime'
 import type { MemoryDomain } from '@velaros-ai/memory'
 import type { MemoryService } from '@velaros-ai/memory/adapter-kernel'
+import type { MemoryStoreBackend } from '@velaros-ai/memory/backend'
 import type { KnowledgeDomain, KnowledgeVectors } from '@velaros-ai/memory/knowledge'
 import type { AgentModelResolver } from '@velaros-ai/model'
 
@@ -158,6 +159,18 @@ interface MemoryRuntime {
   memoryDomainService: MemoryDomain
 }
 
+/**
+ * 记忆 runtime + **本次装配选中的权威后端**。
+ *
+ * 装配期才知道权威层是谁（`storeBackends` 优先序单选），因此它不能进 {@link MemoryRuntime}
+ * ——那是启动早期就造好的树领域服务。凡是要给模型建工具上下文的装配件收这个类型：记忆工具
+ * （save_memory / search_memories / get_memory / archive_memory）必须落在与自动采集**同一个**
+ * 权威层上，否则「模型记下的」和「自动记住的」会各写各的，谁也召回不到谁。
+ */
+interface ResolvedMemoryRuntime extends MemoryRuntime {
+  memoryStoreBackend: MemoryStoreBackend
+}
+
 /** 知识 runtime：项目文档/代码片段索引与向量库。 */
 interface KnowledgeRuntime {
   knowledgeDomainService: KnowledgeDomain
@@ -188,6 +201,7 @@ export type {
   ExecutionRuntime,
   KnowledgeRuntime,
   MemoryRuntime,
+  ResolvedMemoryRuntime,
   ServiceBundle,
   SystemRuntime,
   WorkspaceRuntime,
