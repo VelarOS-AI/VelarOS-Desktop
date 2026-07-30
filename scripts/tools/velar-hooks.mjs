@@ -45,7 +45,10 @@ Usage:
   node scripts/tools/velar-hooks.mjs bubble hide
   node scripts/tools/velar-hooks.mjs pet open [--locale en-US] [--onboarding] | pet close | pet say [--no-repeat] <message>  # 召唤/收回/模拟用户语音
   node scripts/tools/velar-hooks.mjs schedule-create --name N --prompt P --schedule-json '<JSON>'  # 直通创建定时任务
-  node scripts/tools/velar-hooks.mjs compact --session ID                                      # 测试驱动:跑一次内部上下文压缩循环（手动压缩功能已移除,headless 验证压缩链路）
+  node scripts/tools/velar-hooks.mjs governance status [--session ID]                          # 治理生效配置+实验臂反查（+该会话 epoch 账）
+  node scripts/tools/velar-hooks.mjs governance set-arm A3-adaptive [--overrides-json '<JSON>'] # 切实验臂（落盘+推给运行中治理器；只对新会话生效）
+  node scripts/tools/velar-hooks.mjs governance reset                                          # 治理配置清回全默认
+  node scripts/tools/velar-hooks.mjs compact --session ID                                    # 测试驱动:跑一次内部上下文压缩循环（手动压缩功能已移除,headless 验证压缩链路）
   node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
   node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
 
@@ -390,6 +393,37 @@ async function main() {
           op: sub,
           key: requireFlag(flags, 'key'),
           patch: sub === 'patch' ? JSON.parse(requireFlag(flags, 'json')) : undefined,
+        }),
+        null,
+        2
+      )
+    )
+    return
+  }
+
+  if (command === 'governance') {
+    // 上下文治理实验臂控制（B3 测量矩阵）：
+    //   governance status [--session ID]                      # 生效配置 + 反查臂名 + 该会话 epoch 账
+    //   governance set-arm A3-adaptive [--overrides-json '<JSON>'] [--invalidate-session ID]
+    //   governance reset [--invalidate-session ID]            # 清回全默认
+    // 注意：切臂只对**新会话**生效（半程换配置会让同一本账本前后两套规则治理）。
+    const sub = rest[0]
+    if (sub !== 'status' && sub !== 'set-arm' && sub !== 'reset') {
+      throw new Error(
+        "用法: governance status [--session ID] | governance set-arm <臂名> [--overrides-json '<JSON>'] | governance reset"
+      )
+    }
+    const overridesJson = flags['overrides-json']
+    console.log(
+      JSON.stringify(
+        await postHookCommand({
+          kind: 'governance_op',
+          source: 'codex',
+          op: sub === 'set-arm' ? 'set_arm' : sub,
+          arm: sub === 'set-arm' ? rest[1] : undefined,
+          overrides: overridesJson ? JSON.parse(overridesJson) : undefined,
+          sessionId: flags.session,
+          invalidateSessionId: flags['invalidate-session'],
         }),
         null,
         2

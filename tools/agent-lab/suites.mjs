@@ -30,6 +30,13 @@ export const Suites = {
     entries: ['batteries/journey-context.mjs'],
     minutes: 20,
   },
+  governance: {
+    label: '上下文治理测量',
+    desc: '论文口径测量仪(非门):11 轮事故复盘旅程压过 ≥2 个 epoch,量多针保持率/顺序保持/fault 率/蒸馏接受率/编造率/缓存命中;实验臂用 --arm 切,四臂靠跑四次拼矩阵',
+    kind: 'batteries',
+    entries: ['batteries/journey-governance.mjs'],
+    minutes: 45,
+  },
   game: {
     label: 'AI 游戏引擎旅程',
     desc: '单会话构建并验证一屏 2D 游戏:声明编辑/运行截图/输入位移/错误自修清零/prefab 补丁/停服回引',
@@ -76,5 +83,10 @@ export const Suites = {
 /** PR 级快速信心集(约 60 分钟):摩擦门三旅程 + 混沌韧性(用户实际会踩的 bug 类都在这两套里)。 */
 export const QuickSet = ['friction', 'chaos']
 
-/** 全量跑分(约 3.5 小时):产品大版本前或按需。 */
-export const FullSet = Object.keys(Suites)
+/**
+ * 全量跑分(约 3.5 小时):产品大版本前或按需。
+ *
+ * `governance` 刻意不在里面:它是**测量仪不是门**(因变量没有及格线),而且一次矩阵要跑四遍,
+ * 混进全量跑分只会让全量跑分变成一次论文实验。按需 `run.mjs governance` 单跑。
+ */
+export const FullSet = Object.keys(Suites).filter((name) => name !== 'governance')

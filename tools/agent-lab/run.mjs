@@ -62,9 +62,12 @@ function readRunReport(runDir) {
  * 并把归一化成绩落进评分卡(与上次/基线自动对比)。
  */
 async function inspectAndScore(batteryFile, startedAt, batteryOk) {
-  const battery = basename(batteryFile, '.mjs')
   const runDir = findFreshRunDir(startedAt)
   const report = runDir ? readRunReport(runDir) : null
+  // 治理电池按**实验臂**分账本:同一个脚本跑四条臂,合成一行会让"vs 上次"拿 A0 的成绩
+  // 去报 A3 的退化——跨臂差异是实验结果,不是回归。
+  const arm = report?.governance?.arm
+  const battery = arm ? `${basename(batteryFile, '.mjs')}[${arm}]` : basename(batteryFile, '.mjs')
   const sessionId = report?.sessionId
   if (!sessionId) {
     console.info(`  (未找到本次运行的 sessionId,跳过体检:${runDir ?? '无归档目录'})`)
@@ -92,6 +95,9 @@ async function inspectAndScore(batteryFile, startedAt, batteryOk) {
     totalTokens: inspection?.metrics?.totalTokens ?? null,
     costUsd: inspection?.metrics?.costUsd ?? null,
     ctxPercent: inspection?.metrics?.ctxPercent ?? null,
+    // 治理指标由电池自己算好放进 report（epoch 账、针保持率、fault 率、蒸馏接受率、缓存命中）：
+    // 这些量的权威源是 hook 的治理接口与迁移事件 JSONL，落盘会话态里没有，inspect 也看不到。
+    governance: report?.governance ?? null,
   })
 
   const history = loadHistory(battery)

@@ -37,6 +37,10 @@ export function recordRun(entry) {
     totalTokens: entry.totalTokens ?? null,
     costUsd: entry.costUsd ?? null,
     ctxPercent: entry.ctxPercent ?? null,
+    // 上下文治理指标(v2 · B3):只有治理电池会填,其余电池恒 null,不影响既有行趋势对比。
+    // 单独一层而不是摊平进顶层:治理是一整套互相解释的量(省了多少 ↔ 忘了多少 ↔ fault 多少),
+    // 拆开落账以后想复原"这次是哪条臂、代价换来了什么"就得跨列拼,而拼错就是错误结论。
+    governance: entry.governance ?? null,
   }
   appendFileSync(HISTORY_FILE, `${JSON.stringify(normalized)}\n`)
   return normalized
@@ -87,6 +91,24 @@ export function diffRuns(current, reference) {
     const before = reference.problemsByDetector?.[detector] ?? 0
     if (count > before) push('detector', `新增 [${detector}] ×${count - before}`)
   }
+  // 治理回归:只在**同一条实验臂**之间比。跨臂的针保持率差异是实验结果不是回归,
+  // 拿 A0 的成绩去报 A3 的"退化"会把结论读反。
+  const governance = current.governance
+  const referenceGovernance = reference.governance
+  if (governance && referenceGovernance && governance.arm === referenceGovernance.arm) {
+    const retention = pct(governance.needleRetentionPercent ?? 0, referenceGovernance.needleRetentionPercent ?? 0)
+    if (retention !== null && retention <= -10)
+      push(
+        'governance',
+        `针保持率 ${referenceGovernance.needleRetentionPercent}%→${governance.needleRetentionPercent}%`
+      )
+    if ((governance.faults ?? 0) > (referenceGovernance.faults ?? 0) * 1.5)
+      push('governance', `fault ${referenceGovernance.faults}→${governance.faults}`)
+    if (referenceGovernance.orderPreserved === true && governance.orderPreserved === false)
+      push('governance', '顺序保持 通过→失败')
+    if (referenceGovernance.fabricated === false && governance.fabricated === true)
+      push('governance', '编造探针 未编造→编造')
+  }
   return deltas
 }
 
@@ -105,7 +127,11 @@ function fmtRow(row) {
   const rounds = row.totalRounds != null ? `${row.passedRounds}/${row.totalRounds}` : '-'
   const mins = row.durationMs != null ? `${(row.durationMs / 60000).toFixed(1)}m` : '-'
   const problems = `fail=${row.problemFails} warn=${row.problemWarns}`
-  return `${new Date(row.ts).toISOString().slice(5, 16)}  轮=${rounds}  ${mins}  tools=${row.toolCalls ?? '-'}(err=${row.toolFailures ?? '-'})  ${problems}`
+  const base = `${new Date(row.ts).toISOString().slice(5, 16)}  轮=${rounds}  ${mins}  tools=${row.toolCalls ?? '-'}(err=${row.toolFailures ?? '-'})  ${problems}`
+  const g = row.governance
+  if (!g) return base
+  const cacheText = g.cacheObservable ? `cache=${g.cacheHitPercent ?? '-'}%` : 'cache=不可观测'
+  return `${base}\n      ↳ [${g.arm}] epoch=${g.epochCount}(省${g.avgEpochSavingPercent ?? '-'}%) 针=${g.needleRetentionPercent ?? '-'}%(误${g.needleDecoyed ?? '-'}) 序=${g.orderPreserved} 编=${g.fabricated} fault=${g.faults} 蒸馏接受=${g.distillAcceptRate ?? '-'}% ${cacheText}`
 }
 
 function cliMain() {

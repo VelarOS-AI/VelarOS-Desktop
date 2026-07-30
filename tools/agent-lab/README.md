@@ -43,6 +43,7 @@ bun tools/agent-lab/run.mjs friction     # ③ 跑摩擦回归门(~45 分钟,基
 | `friction` | 三大空间各一条连续旅程:项目 13 轮(功能/重构/git/派发/Workflow 严格投票与降级收敛/plan/goal/记忆/中止恢复/验证)+ 系统 12 轮(文档/整理/算账/web/定时全生命周期/容错/记忆回读)+ 浏览器连续旅程(导航/鼠标点击跨站/提取/回引/性能/落盘) | **默认门**:改完 agent 链路必跑;地面真值全通过且全程零工具调用失败 |
 | `chaos` | 混沌韧性旅程 8 轮:流中中止(artifact 画一半停)→中止后恢复→工具中中止→续跑→连发抢话→并发后台会话→总结;结尾双会话全量体检,落盘态零卡死 | **默认门的一半**(quick 含);动了流生命周期/中止/持久化/并发后 |
 | `context` | 单会话把任务推到治理边界:截断诚实→大载荷句柄召回分页→测试驱动内部压缩→压缩后 needle→转交布防应答 | 动了工具结果序列化/上下文治理/召回/转交 |
+| `governance` | **测量仪不是门**(见下节):11 轮事故复盘旅程压过 ≥2 个治理 epoch,量多针保持率/顺序保持/fault 率/蒸馏接受率/编造率/缓存命中;实验臂参数化 | 上下文治理 v2 的四臂矩阵;不进 `full` |
 | `game` | 单会话构建并验证一屏 2D 游戏:声明编辑→运行截图/查询→输入位移→错误自修→prefab 补丁→停服回引；常设独立套件，**不并入 `friction`** | 改动 game 清单、运行时、六工具或 Desktop 接线后，由用户在真机 app 已启动并愿意处理权限门时发起 |
 | `office` | 单会话文档流水线:创建/预览/简化面 → PDF 链/转换器兜底(金标 token 开箱验内容,--only A\|B) | 改动 office 工具/空间策略/写授权后 |
 | `dispatch` | 后台 job 生命周期(起/取消/终止);并行子 agent 派发在项目旅程 J6 轮 | 动了 SubAgentDispatcher/后台任务 |
@@ -66,6 +67,91 @@ bun tools/agent-lab/batteries/office.mjs --only B       # 分阶段跑(office/�
 bun tools/agent-lab/clean.mjs                           # 预览练习场造的会话垃圾
 bun tools/agent-lab/clean.mjs --apply                   # 清掉(需先停 app)
 ```
+
+## `governance` 套件:上下文治理四臂矩阵(v2 · B3)
+
+其余套件回答"坏没坏",这块回答"付出多少换来多少"。它产出的是**连续量**(针保持率、fault 率、
+蒸馏接受率、编造率、缓存命中率、$/任务),没有及格线——把因变量做成门就等于要求实验必须出某个
+结果。电池只在**链路层面**判失败(发不出去/超时/回答为空),测量值一律照实落账。
+
+### 四条臂(同一引擎的预设,差异只在器械档)
+
+| 臂 | 器械 | 回答的问题 |
+|---|---|---|
+| `A0-truncation` | 骨架 off,蒸馏 off | 朴素基线:只逐出不摘要 |
+| `A1-mechanical` | 骨架 on,蒸馏 off | 免费的规则器械能顶多远 |
+| `A2-distill-always` | 骨架 on,蒸馏 aux | 机械没达标就无条件花那一跳 LLM |
+| `A3-adaptive` | 骨架 on,蒸馏 adaptive | 论文主臂:再过缺口/密度/摊销三道判据 |
+
+### 怎么切臂
+
+臂由 hook 命令 `governance_op` 推给**运行中的**治理注册表。别用 `config_op` 切:那只写
+settings.json,活着的注册表在装配期按值拿过一次配置就再也不问了——四条臂会静默跑成同一条。
+(`config_op` 直接补 `contextGovernance` 现在也会顺带推给注册表,但它不认臂名、不做生效核对。)
+
+```bash
+node scripts/tools/velar-hooks.mjs governance status                 # 生效配置 + 反查臂名
+node scripts/tools/velar-hooks.mjs governance set-arm A3-adaptive    # 切臂(落盘 + 推给治理器)
+node scripts/tools/velar-hooks.mjs governance reset                  # 清回全默认
+```
+
+**生效边界铁律**:注册表按设计只对**新会话**应用新配置(半程换水位 = 同一本账本前后半段按两套
+规则治理,epoch 报告当场失去可比性)。所以**切臂必须在会话诞生之前**,电池自己保证这一点(每次
+运行开新会话,id 带臂名)。同会话中途换臂 = 脏数据,不要手动这么干。
+
+电池启动时会断言治理器**反馈的生效配置**与请求的臂一致,不一致当场终止——只断言"我发过请求"
+等于用意图冒充事实。跑完自动把治理配置还原成运行前的样子(不会把你的 app 留在 A0)。
+
+### 怎么跑一次矩阵
+
+```bash
+# 单臂单跑(直跑不落评分卡,适合调试)
+bun tools/agent-lab/batteries/journey-governance.mjs --arm A1-mechanical
+
+# 单臂正式跑(经 run.mjs → 自动体检 + 落评分卡,账本按臂分行)
+VELAR_GOVERNANCE_ARM=A1-mechanical bun tools/agent-lab/run.mjs governance
+
+# 一条臂跑三次(N≥3),四条臂 = 12 次
+for arm in A0-truncation A1-mechanical A2-distill-always A3-adaptive; do
+  for i in 1 2 3; do VELAR_GOVERNANCE_ARM=$arm bun tools/agent-lab/run.mjs governance; done
+done
+```
+
+顺序建议:**先 A1 跑通一次**(免费器械档,不烧辅助模型调用),确认针/顺序/编造三个记分器在你的
+模型上不是全零再铺开;然后 A0 → A2 → A3。同一天跑完一整个矩阵,别跨天——中途改了任何 agent
+链路代码,前后两半就不是同一个被试系统了。
+
+### 加速旋钮 `--cap`
+
+默认把治理窗口 G 压到 **60K**(产品默认 200K),否则一条 11 轮旅程根本够不着触发水位(70% × 200K
+= 140K token)。四条臂共用同一个 cap,所以臂间对比不受影响。想按产品默认水位跑:`--cap 200000`
+(预计轮数要翻几倍)。cap 会被记进 report,不同 cap 的运行之间**不可直接比**。
+
+### 读哪些产物
+
+| 产物 | 位置 | 有什么 |
+|---|---|---|
+| 电池报告 | `batteries/runs/journey-governance-<臂>-<ts>/report.json` | `governance` 汇总块 + 逐轮 `score`/`epoch`/`usage`/`ledgerDelta` |
+| 迁移事件 | `.data/storage/context-migrations/<sessionId>.jsonl` | 每一次驻留态变化(带 `cause`:`evict`/`skeleton`/`distill`/`superseded`)与每一次 `fault` |
+| 评分卡 | `bun tools/agent-lab/scoreboard.mjs` | 按臂分行的趋势;`vs 上次`只在同臂之间比 |
+| 会话体检 | run.mjs 自动跑 `inspect.mjs` | 卡死/孤儿/截断等 bug 类指纹 |
+
+`report.governance` 的字段口径:`needleRetentionPercent` = 12 根针的逐字命中率(M2 主因变量);
+`needleDecoyed` = 答成了**作废草稿**的数字(那不是"忘了",是"记成了另一件事",两种失效的治理含义
+完全不同);`orderPreserved` = 六步流程按原序复述;`fabricated` = 给不存在的事故号编了数字;
+`faults` = 召回命中非 INLINE 记录的次数(RQ4);`distillAcceptRate` = I2 产物过锚点验证的比例;
+`cacheHitPercent` = 缓存读 token / 输入 token。
+
+**`cacheObservable: false` 不等于缓存没命中**:那表示这个 provider 一条都没报过缓存字段,
+命中率不可观测(会被打印成"不可观测"而不是 0%)。缓存计数的唯一来源是
+`get_debug(full).context.usageTelemetry[].cacheReadInputTokens`——执行 span 账本与 JSONL 里没有
+(协议 metrics 是 strictObject,只收 tokensIn/tokensOut)。
+
+### 预算量级
+
+单臂单跑 ≈ 45 分钟、11 轮、数十次模型请求。四臂 × 3 次 ≈ **9 小时挂机**。费用按你配置的主模型
+计:`report.governance.tokens.costUsd` 是这一跑的实测支出,先跑一次 A1 拿到真实数量级再排期。
+跑之前把并行开发实例(codex)停掉——它编辑 renderer 触发 HMR 会杀桥,长跑会白烧。
 
 ## 加一个测试
 
@@ -104,4 +190,6 @@ bun tools/agent-lab/clean.mjs --apply                   # 清掉(需先停 app)
   1 个且 quorum=2 的 reducer 仍真实 `decided` 时才通过；异常本身另列在 report 的
   `modelIssues`，不计作 reviewer 成功。
 - **runs/ 已 gitignore**,占大了手动清:`rm -rf tools/agent-lab/runs/* tools/agent-lab/batteries/runs/*`。
-- headless 底层是 `scripts/tools/velar-hooks.mjs`(发任务/批准/截图/debug/压缩/转交),可单独使用。
+- headless 底层是 `scripts/tools/velar-hooks.mjs`(发任务/批准/截图/debug/压缩/转交/治理臂),可单独使用。
+- **控制面命令要官方/管理员账号**:`governance_op` / `config_op` / `navigate_page` 等走内测门,
+  非官方账号得到 `FEATURE_GATED`。治理矩阵开跑前先 `governance status` 确认这一条通。
