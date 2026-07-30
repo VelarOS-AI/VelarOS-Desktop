@@ -70,8 +70,13 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 与同目录 `session.ts` 的 `SessionEntrySchema` **并列独立、纯追加**）；实现域 `packages/agent/src/kernel/observability/`
 的装配件直引其门面，不本地再定义（单源契约）。协议快照锁原 `check:schemas` 防线④在**本仓已退役**
 （2026-07-24 B2），改由 Platform 仓自持基线（`baselines/kernel/kernel-wire-schema-snapshot.json`）。
-**注意**：Platform 的 `check:schemas` 只覆盖 `@velaros-ai/core` 的 kernel wire 面；observability 契约随并仓
-迁入 `@velaros-ai/agent/protocol` 后**当前不在该快照覆盖内**（是否补一条 agent 面快照锁待裁）。
+**已裁的欠账（2026-07-30 主控）**：Platform 的 `check:schemas` 只覆盖 `@velaros-ai/core` 的 kernel wire 面；
+observability 契约随并仓迁入 `@velaros-ai/agent/protocol` 后**不在任何快照覆盖内**。
+**裁决：该补，且属工程批不属文档批。** 落点=Platform `scripts/agent/` 下比照 kernel 那条建 agent 面
+快照锁，把 `ExecutionSpanSchema` 一族纳入基线（`baselines/agent/`）。
+**为什么必须补**：span 是**落盘格式**——读侧(调试面板/账本回放)按它解析历史文件，schema 悄悄变形
+不会在编译期报错，只会让旧账本读不出来或读出错值，而这类损坏往往在需要排查线上问题时才发现。
+kernel wire 面当初立快照锁就是这个理由，agent 面同理。
 
 ### 2.2 execution span 树 vs 会话 entry 树
 

@@ -577,10 +577,21 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
    不相干含义）与一包多义（一个包装多个域）。已按此定案：`@velaros-ai/memory` 只装记忆树（knowledge
    劈出为独立包）；`ContextMemory*` 器官**直接改名**（如 `ContextWorkingSet*`），不靠文档注释
    澄清——名字本身就不该需要解释。
-   > **2026-07-30 物理形态注记**：四仓判决后 knowledge 的**发布单元**并入 `@velaros-ai/memory`，
-   > 表达为 `./knowledge` **subpath 分区**（`packages/memory/src/knowledge`）。一包一义的**语义
-   > 边界照旧**——分区各持单一概念、门面各自收口、arch-guard 锁跨分区依赖方向；改的只是
-   > 「发布单元 = 火车」而不是「概念边界」（§15 原则五：仓/包界表达发布节奏，不表达领域）。
+   > **2026-07-30 物理形态注记（主控裁：这不是与本条的冲突）**：四仓判决后 knowledge 的**发布
+   > 单元**并入 `@velaros-ai/memory`，表达为 `./knowledge` **subpath 分区**
+   > （`packages/memory/src/knowledge`）。
+   >
+   > **为什么不冲突**：一包一义约束的是**概念边界与依赖方向**，不是发布单元的粒度。判据看三件
+   > 事是否仍然成立——① `./knowledge` 在 exports 面上仍是**独立门面**（消费者写
+   > `@velaros-ai/memory/knowledge`，拿不到记忆树内部）；② arch-guard 的
+   > `memoryProductBoundary` 仍锁 memory ⇄ knowledge **双向禁 import**（P7b 后扫描口径从「包名」
+   > 改为「dist 子树」，规则本身一条未松）；③ 两个概念各自可被单独消费与单独理解。
+   > 三条都成立，所以改的只是「发布单元 = 火车」，不是「概念边界」（§15 原则五：仓/包界表达
+   > 发布节奏，不表达领域）。
+   >
+   > **真正会破这条的是什么**：把两个概念的类型/实现互相 import 成一坨（那时门会红），或者
+   > 让 `./knowledge` 不再有独立 exports 入口而只能从 memory 根导出里翻出来。发布单元合并本身
+   > 不是。
 2. **组合式装配**：原子包各持单一职责，经依赖树**组合**成产品。Kernel 库只装 module host
    与共同机制，不提供 Agent/Workspace 的“默认全家桶”；Desktop / Workbench 的 composition root
    选择模块。依赖方向由 arch-guard 锁死：宿主 → 能力 mod → Agent 主干 → Kernel 库 → 契约层，
