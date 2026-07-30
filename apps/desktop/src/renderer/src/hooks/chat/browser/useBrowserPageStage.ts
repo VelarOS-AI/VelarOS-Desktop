@@ -1,3 +1,17 @@
+// 域：浏览器舞台的**装配根**（把附着、动作、视口、用户脚本面拼成一个可用的舞台）。
+//
+// ## 组织（三块，各自单一职责，读的顺序）
+//  1. `useBrowserPageStageAttachment` —— 页面附着与重试（竞态防线见其文件头）；
+//  2. `useBrowserPageStageActions` —— 导航/交互/截图等动作面（1452 行，本目录最大件）；
+//  3. 本文件 —— 尺寸与视口同步、生命周期编排、把上面两块的能力面暴露给舞台组件。
+//
+// ## 关键不变量（改这些会破什么）
+//  - **视口同步用 `useLayoutEffect` 不是 `useEffect`**：webContents 的贴合区域必须在浏览器
+//    绘制前算完，否则用户会看到一帧错位（内容先按旧尺寸画一次再跳）。
+//  - **附着与导航单向**：本层只在会话/scope 变化时请求附着，绝不因为「URL 看起来不对」去补
+//    一次导航——那正是历史上页面闪烁振荡的起点（见 attachment 文件头）。
+//  - **舞台可以不存在**：browser 空间未绑站点时舞台为空是**正常态**，不是错误态；这里的每
+//    条路径都要能在「没有 webContents」时安静返回（曾有过「未绑站点即报错刷屏」的回归）。
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   BrowserAutomationMode,

@@ -1,3 +1,21 @@
+// 域：浏览器舞台的**页面附着**（把主进程里的 webContents 挂到当前会话的舞台上）。
+//
+// **为什么这么绕**：附着是一个「跨进程 + 跨会话切换 + 可重试」的三重竞态点。历史事故是页面
+// **持续闪烁**——用陈旧 context 去 attach，attach 又反过来强拉 `loadURL`，两边互相触发形成
+// 振荡。所以本文件的形态全部围绕一件事：**永远不要基于过期事实发起或完成一次 attach**。
+//
+// ## 三道防线（改这些会破什么）
+//  1. **`attachKey` 去重**（scope + webContentsId + url 三元组）：
+//     - 与 `pendingAttachKeyRef` 相同 → 同一次 attach 正在飞，直接返回（防重入）；
+//     - 与 `lastAttachKeyRef` 相同 → 已经是这个状态，**不重复 attach**（这条就是防闪烁的核心：
+//       没有它，每次渲染都会重新 attach 一遍，而 attach 会改 URL，改 URL 又触发渲染）。
+//  2. **完成时回查身份**：`await` 回来后必须重新比对 `sessionIdRef` / `scopeIdRef`——用户在这
+//     几百毫秒里可能已经切了会话，把结果写进新会话的舞台就是串台。
+//  3. **重试有限且可取消**（`attachRetryTimerRef` / `attachRetryAttemptsRef`）：主进程的
+//     webContents 可能还没就绪；无限重试会在页面永久不可用时变成后台风扇。
+//
+// **attach 只做附着，不做导航**：URL 由用户/工具驱动，附着方向单向。让 attach 去"顺便纠正
+// URL"正是当初振荡的起点。
 import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
 import type {
   BrowserAutomationMode,
