@@ -11,13 +11,17 @@
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
-//  ⑥ 一次性迁移器：游标推进、幂等、既有 mods 载荷原样保全。
+//  ⑥ 一次性迁移器：游标推进、幂等、既有 mods 载荷原样保全；
+//  ⑦ 权威层默认翻转的存量语义（§九 9.6/9.7）：新装落文件后端、存量按**磁盘数据事实**钉回
+//     记忆树、非出厂值一字不动、幂等、只碰 storeBackends 一格。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { MemoryStoreAuthorityConfigMigration } from '../../apps/desktop/src/main/config/migrations/ConfigMigration002MemoryStoreAuthority.ts'
 import { runConfigMigrations, LatestConfigSchemaVersion } from '../../apps/desktop/src/main/config/migrations/index.ts'
 import { ConfigService } from '../../apps/desktop/src/main/config/Service.ts'
+import { DefaultSystemConfig } from '../../apps/desktop/src/shared/constants/config.ts'
 import { parseModUiSettings } from '../../apps/desktop/src/main/kernel/ModUiSettings.ts'
 import {
   collectModSettingsGroupBindings,
@@ -501,24 +505,98 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
 // ─── ⑥：一次性迁移器 ─────────────────────────────────────────────────────────
 {
+  /** 干净新装：磁盘上没有任何树记忆（本组不关心这条事实，给一个确定值即可）。 */
+  const freshInstall = { hasLegacyMemoryTreeData: () => false }
+
   step('⑥ 老配置补建 mods 容器并推进游标', () => {
-    const { store, applied } = runConfigMigrations({ system: {} })
+    const { store, applied } = runConfigMigrations({ system: {} }, freshInstall)
     assert.deepEqual(store.mods, {})
     assert.equal(store.configSchemaVersion, LatestConfigSchemaVersion)
     assert.ok(applied.length > 0)
   })
 
   step('⑥ 幂等：跑过的迁移不重跑（重跑 = 复活已删数据）', () => {
-    const first = runConfigMigrations({ system: {} })
-    const second = runConfigMigrations(first.store)
+    const first = runConfigMigrations({ system: {} }, freshInstall)
+    const second = runConfigMigrations(first.store, freshInstall)
     assert.deepEqual(second.applied, [])
     assert.deepEqual(second.store, first.store)
   })
 
   step('⑥ 既有 mods 载荷原样保全（回滚时不许清空不认识的 mod 值）', () => {
     const payload = { 'future.mod': { unknownField: 'keep-me' } }
-    const { store } = runConfigMigrations({ mods: payload })
+    const { store } = runConfigMigrations({ mods: payload }, freshInstall)
     assert.deepEqual(store.mods, payload)
+  })
+}
+
+// ─── ⑦：权威层默认翻转的存量语义（002）─────────────────────────────────────────
+//
+// 这一组守的是**默认值一翻就可能把存量用户的记忆整体隐身**那条风险（蓝图 §3.7 / §九 9.7）：
+// 判据必须是磁盘上有没有树数据，而不是配置里写了什么。
+{
+  const freshInstall = { hasLegacyMemoryTreeData: () => false }
+  const legacyInstall = { hasLegacyMemoryTreeData: () => true }
+  const readBackends = (store) => store.system?.memory?.storeBackends
+
+  step('⑦ 新装（无树数据）落在文件权威层', () => {
+    const { store } = runConfigMigrations({ system: {} }, freshInstall)
+    assert.deepEqual(readBackends(store), ['files'])
+    assert.equal(DefaultSystemConfig.memory.storeBackends[0], 'files')
+  })
+
+  step('⑦ 存量（有树数据）当场钉回记忆树——默认翻转伤不到它', () => {
+    const { store } = runConfigMigrations({ system: {} }, legacyInstall)
+    assert.deepEqual(readBackends(store), ['tree'])
+  })
+
+  step('⑦ 老默认值 ["tree"] 视作出厂值，按数据事实接管', () => {
+    const pinned = runConfigMigrations(
+      { system: { memory: { storeBackends: ['tree'] } } },
+      legacyInstall
+    )
+    assert.deepEqual(readBackends(pinned.store), ['tree'])
+    const flipped = runConfigMigrations(
+      { system: { memory: { storeBackends: ['tree'] } } },
+      freshInstall
+    )
+    assert.deepEqual(readBackends(flipped.store), ['files'])
+  })
+
+  step('⑦ 非出厂值一字不动（用户选择 / mod 后端 / 未来版本写下的）', () => {
+    for (const chosen of [['files'], ['vault', 'files'], []]) {
+      const { store } = runConfigMigrations(
+        { system: { memory: { storeBackends: chosen } } },
+        legacyInstall
+      )
+      assert.deepEqual(readBackends(store), chosen)
+    }
+  })
+
+  step('⑦ 幂等：同一事实重跑结果不变（两档各一次）', () => {
+    for (const environment of [freshInstall, legacyInstall]) {
+      const first = MemoryStoreAuthorityConfigMigration.migrate({ system: {} }, environment)
+      const second = MemoryStoreAuthorityConfigMigration.migrate(first, environment)
+      assert.deepEqual(second, first)
+    }
+  })
+
+  step('⑦ 记忆域其余配置零附带改动（只碰 storeBackends 一格）', () => {
+    const before = {
+      system: {
+        memory: { enabled: false, derivedIndexBackends: ['vector'], capture: { chat: false } },
+        disabledToolNames: ['keep_me'],
+      },
+    }
+    const { store } = runConfigMigrations(before, legacyInstall)
+    assert.equal(store.system.memory.enabled, false)
+    assert.deepEqual(store.system.memory.derivedIndexBackends, ['vector'])
+    assert.deepEqual(store.system.memory.capture, { chat: false })
+    assert.deepEqual(store.system.disabledToolNames, ['keep_me'])
+  })
+
+  step('⑦ 权威层单选：钉的是单元素数组（多元素只是回落序，读起来像两个后端在用）', () => {
+    const { store } = runConfigMigrations({ system: {} }, legacyInstall)
+    assert.equal(readBackends(store).length, 1)
   })
 }
 

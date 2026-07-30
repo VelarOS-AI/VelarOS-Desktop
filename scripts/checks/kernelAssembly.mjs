@@ -11,7 +11,9 @@
 //  ⑥ kernel 后台任务的 turn-context 源经 Desktop FanIn 在三空间都投递（gate1 白名单与
 //     gate2 `source.scopes` 同底；曾因空间化重构降级成 `scopes: []` 而恒 false）。
 //  ⑦ 记忆后端的分层装配：`velaros.memory.store.<id>` token 族解析（权威单选 / 派生多选 / 枚举）、
-//     `derived: []` 与纯权威层逐字等价、叠加不产生第三个后端身份、装配好的叠加体原样递给适配器。
+//     `derived: []` 与纯权威层逐字等价、叠加不产生第三个后端身份、装配好的叠加体原样递给适配器；
+//  ⑧ 文件权威层的作用域根对应关系（§九 9.5 双轨）：三空间的 scopeId 各有一条根、项目面落仓内
+//     `.velaros/memory`、共享池标 system 而非 global、函数式重求值（换项目不重建后端）。
 import assert from 'node:assert/strict'
 
 import { AgentCapability, createAgentKernelModule, KernelBackgroundJobManager } from '@velaros-ai/agent'
@@ -21,6 +23,7 @@ import {
   resolveMemoryStoreBackend,
 } from '@velaros-ai/memory/adapter-kernel'
 import { createLayeredMemoryStoreBackend } from '@velaros-ai/memory/backend'
+import { scopeTypeForScopeId, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/memory'
 
 import { ChatTurnContextFanIn } from '../../apps/desktop/src/main/chat/turncontext/FanIn.ts'
 import {
@@ -30,11 +33,14 @@ import {
   DesktopModelCapability,
 } from '../../apps/desktop/src/main/kernel/CapabilityModules.ts'
 import { DesktopKernelRuntime } from '../../apps/desktop/src/main/kernel/Runtime.ts'
+import { resolveDesktopMemoryScope } from '../../apps/desktop/src/main/memory/DesktopMemoryScope.ts'
+import { createDesktopMemoryFilesScopeRoots } from '../../apps/desktop/src/main/memory/FilesScopeRoots.ts'
 import {
   createDesktopMemoryStoreRegistry,
   createResolvedMemoryStorePort,
 } from '../../apps/desktop/src/main/memory/StoreRegistry.ts'
 import { spaceRegistry } from '../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
+import { WorkspaceSpaceKind as Scope } from '../../apps/desktop/src/shared/capabilities/DesktopCapabilityScopes.ts'
 import { resolveTurnContextSourceScopes } from '../../apps/desktop/src/shared/capabilities/DesktopTurnContextPolicy.ts'
 
 let assertions = 0
@@ -309,6 +315,79 @@ step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的�
     assert.equal(
       resolveMemoryStoreBackend({ registry: port.registry, preference: ['probe-vector'] }),
       undefined
+    )
+  })
+}
+
+// ─── ⑧：文件权威层的作用域根对应关系（§九 9.5 双轨） ───────────────────────────
+//
+// 守的是本批最阴的一条失效：文件后端按 `scopeId` 找根，**找不到就回落第一个可写根**。少给一条
+// 根不报错，只会让那个空间的记忆静默写进共享池，然后在它自己的空间里再也召回不到。因此这一组
+// 拿真实的 `resolveDesktopMemoryScope`（空间 → scopeId 的唯一映射）反查根表，逐空间对齐。
+{
+  const directories = {
+    global: () => '/userData/storage/memory',
+    site: (origin) => `/userData/storage/memory/sites/${origin.replace(/[^\w.-]+/gu, '-')}`,
+  }
+  const source = { activeRoot: null, siteUrl: null }
+  const rootSource = {
+    getActiveRootPath: () => source.activeRoot,
+    getBrowserSiteContext: () => (source.siteUrl ? { url: source.siteUrl } : null),
+  }
+  const readRoots = createDesktopMemoryFilesScopeRoots(rootSource, directories)
+  const findRoot = (roots, scopeId) => roots.find((root) => root.scopeId === scopeId)
+
+  step('⑧ 三空间的 scopeId 各有一条根（少一条 = 该空间记忆静默流进共享池）', () => {
+    source.activeRoot = '/repos/velaros'
+    source.siteUrl = 'https://example.com/docs?q=1'
+    const roots = readRoots()
+
+    for (const [space, input] of [
+      [Scope.System, {}],
+      [Scope.Project, { activeProjectRoot: '/repos/velaros' }],
+      [Scope.Browser, { browserModeActive: true, browserSiteUrl: 'https://example.com/docs?q=1' }],
+    ]) {
+      const scopeId = resolveDesktopMemoryScope({ scope: space, ...input })
+      const root = findRoot(roots, scopeId)
+      assert.ok(root, `空间 ${space} 的作用域 ${scopeId} 没有对应的记忆根`)
+      assert.equal(root.scopeType, scopeTypeForScopeId(scopeId), `${scopeId} 的 scopeType 与包侧判据不一致`)
+    }
+  })
+
+  step('⑧ 项目面落仓内 .velaros/memory（随 git 走），全局/站点面落 userData', () => {
+    source.activeRoot = '/repos/velaros'
+    source.siteUrl = 'https://example.com'
+    const roots = readRoots()
+    assert.equal(findRoot(roots, 'project:/repos/velaros').directory, '/repos/velaros/.velaros/memory')
+    assert.equal(findRoot(roots, 'system').directory, '/userData/storage/memory')
+    assert.ok(findRoot(roots, 'site:https://example.com').directory.startsWith('/userData/storage/memory/sites/'))
+  })
+
+  step('⑧ 共享池标 system 而非 global（global 型根会并入每一次召回）', () => {
+    source.activeRoot = null
+    source.siteUrl = null
+    const [globalRoot, ...rest] = readRoots()
+    assert.equal(globalRoot.scopeId, SYSTEM_MEMORY_SCOPE)
+    assert.equal(globalRoot.scopeType, 'system')
+    // 共享池必须是第一条：文件后端的写入回落取「第一个可写根」。
+    assert.deepEqual(rest, [])
+  })
+
+  step('⑧ 函数式重求值：换项目/换站点不必重建后端', () => {
+    source.activeRoot = '/repos/a'
+    source.siteUrl = null
+    assert.ok(findRoot(readRoots(), 'project:/repos/a'))
+    source.activeRoot = '/repos/b'
+    assert.equal(findRoot(readRoots(), 'project:/repos/a'), undefined)
+    assert.ok(findRoot(readRoots(), 'project:/repos/b'))
+  })
+
+  step('⑧ 站点 URL 解析不动时不造根（等价于「不在浏览器空间」，不写一个坏目录）', () => {
+    source.activeRoot = null
+    source.siteUrl = 'not-a-url'
+    assert.deepEqual(
+      readRoots().map((root) => root.scopeId),
+      [SYSTEM_MEMORY_SCOPE]
     )
   })
 }
