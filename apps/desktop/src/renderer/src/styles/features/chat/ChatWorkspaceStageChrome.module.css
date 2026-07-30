@@ -33,6 +33,10 @@
   flex: 0 0 var(--chat-workspace-rail-width, clamp(24rem, 40vw, 35rem));
 }
 
+.engineChatRail {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+}
+
 .content[data-has-stage='false'] .chatRail {
   flex: 1 1 auto;
 }

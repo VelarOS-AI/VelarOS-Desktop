@@ -5,6 +5,7 @@ import type {
   ExecutionPendingInteractionSnapshot,
 } from '@velaros-ai/core/types'
 
+import { hasWorkspaceSpaceToolScope } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   applyRestoredPendingInteraction,
   clearRestoredPendingInteraction,
@@ -33,10 +34,16 @@ async function readPendingInteractionFromMain(
 export async function reconcileSessionPendingInteractionWithMain(
   session: ChatSession
 ): Promise<ChatSession> {
-  if (!sessionNeedsPendingInteractionReconcile(session)) return session
+  const persistedInteraction = sessionNeedsPendingInteractionReconcile(session)
+  // WAL 可能已落审批、renderer 确认帧却尚未发出就崩溃。引擎空间在恢复时主动查一次；
+  // 这里只决定“要不要查”，执行体判定仍由主进程 folders.json 权威完成。
+  const shouldProbeEngineWal = hasWorkspaceSpaceToolScope(session.space, 'engine')
+  if (!persistedInteraction && !shouldProbeEngineWal) return session
 
   const kind: ExecutionPendingInteractionKind =
-    session.runtime.status === 'awaiting-input' ? 'input' : 'confirmation'
+    persistedInteraction && session.runtime.status === 'awaiting-input'
+      ? 'input'
+      : 'confirmation'
   const interaction = await readPendingInteractionFromMain(session.id, kind)
 
   return interaction

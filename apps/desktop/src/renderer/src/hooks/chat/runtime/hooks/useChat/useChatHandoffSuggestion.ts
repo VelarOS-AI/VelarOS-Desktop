@@ -48,6 +48,12 @@ import { writeSessionHandoffSeed } from './sessionHandoffStore'
 
 const log = Log.tag('use-chat-handoff-suggestion')
 
+function isEngineSession(session: ChatSession): boolean {
+  return getChatState().folders.some(
+    (folder) => folder.id === session.folderId && !!folder.executionBinding
+  )
+}
+
 interface UseChatHandoffSuggestionOptions {
   locale: AppLocale
   sessionActions: UseChatSessionActionsReturn
@@ -106,7 +112,7 @@ export function forceArmHandoffSuggestionForActiveSession(locale: AppLocale): bo
 /** 按 sessionId 的 forceArm 变体：供 hook arm_handoff 驱动（目标会话不必是当前活跃会话）。 */
 export function forceArmHandoffSuggestionForSession(sessionId: string, locale: AppLocale): boolean {
   const session = toNullable(getChatState().sessions.find((entry) => entry.id === sessionId))
-  if (!session) return false
+  if (!session || isEngineSession(session)) return false
 
   const cardId = `${HandoffSuggestionCardIdPrefix}${session.id}:debug-${Date.now()}`
   const card = buildHandoffSuggestionCard(locale, cardId)
@@ -177,6 +183,8 @@ export function useChatHandoffSuggestion({
   // 降级看门：仅评估空闲、压缩已结算的会话；满足条件则布防一张 sticky 卡片。
   useEffect(() => {
     for (const session of sessions) {
+      // 外部引擎自管上下文与压缩；即使调试态残留了治理信号也禁止进入 Solo handoff。
+      if (isEngineSession(session)) continue
       if (isChatSessionBusy(session)) continue
       if (session.runtime.status === 'running') continue
 
@@ -271,7 +279,7 @@ export function useChatHandoffSuggestion({
     const source = toNullable(
       getChatState().sessions.find((entry) => entry.id === sourceSessionId)
     )
-    if (!source) return
+    if (!source || isEngineSession(source)) return
 
     const brief = await generateHandoffBrief(source)
     const actions = sessionActionsRef.current

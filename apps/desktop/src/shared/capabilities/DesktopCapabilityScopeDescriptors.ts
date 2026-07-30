@@ -3,7 +3,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 export type SpaceBinding = 'root' | 'site' | 'none'
-export type SpaceToolScope = 'system' | 'project' | 'browser' | 'game'
+export type SpaceToolScope = 'system' | 'project' | 'browser' | 'game' | 'engine'
 export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
 
 /**
@@ -102,6 +102,27 @@ const descriptors: readonly SpaceDescriptor[] = [
       'task.lifecycle',
       'memory.recall',
     ],
+    availability: 'gated',
+  },
+  {
+    id: Scope.Engine,
+    text: {
+      labelKey: 'workspace.engineRoot',
+      hintKey: 'workspace.engineRootHint',
+      startTitleKey: 'workspace.engineStartTitle',
+    },
+    // 图标语义名是 @velaros-ai/ui 的闭集（desktop | folder-open | browser）。engine 绑项目根，
+    // 借用 folder-open 而不是往组件库塞新名字——新图标要改跨仓闭集，留给引擎 UI 批一起做。
+    iconName: 'folder-open',
+    binding: 'root',
+    // 专属工具档且**类别为空集**：外部引擎自带全套工具与上下文，Velar 侧零注入
+    // （机械表达在 DesktopToolSpacePolicy 的 VelarToolFreeSpaceToolScopes）。
+    toolScope: 'engine',
+    memoryScope: 'project-root',
+    // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
+    // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
+    turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
+    // 启用门落地前恒 gated：判决口径「默认不出现」。
     availability: 'gated',
   },
 ]

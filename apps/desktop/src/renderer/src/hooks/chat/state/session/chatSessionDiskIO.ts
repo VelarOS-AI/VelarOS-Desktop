@@ -58,6 +58,7 @@ export function serializeFolderRegistry(state: ChatState): ChatFolderRegistrySna
       archivedAt: folder.archivedAt,
       archivedMembers: folder.archivedMembers.map((entry) => ({ ...entry })),
       surfaceScope: folder.surfaceScope,
+      executionBinding: folder.executionBinding,
       createdAt: folder.createdAt,
       updatedAt: folder.updatedAt,
       memberSessionIds: [...folder.memberSessionIds],

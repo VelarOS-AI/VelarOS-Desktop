@@ -259,6 +259,17 @@ export function SystemSettingsSection(): ReactElement {
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
         <SettingsCard aria-label={settings.advancedRuntime.title}>
           <SettingsRow
+            title={settings.advancedRuntime.agentEnginesEnabled.label}
+            description={settings.advancedRuntime.agentEnginesEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.agentEnginesEnabled.value}
+              onCheckedChange={settings.advancedRuntime.agentEnginesEnabled.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
             title={settings.advancedRuntime.permissionConfirmationMode.label}
             description={settings.advancedRuntime.permissionConfirmationMode.hint}
           >

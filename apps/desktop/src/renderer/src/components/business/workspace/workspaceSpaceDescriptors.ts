@@ -1,4 +1,4 @@
-import { isString } from '@velaros-ai/core'
+import { isString, toNullable } from '@velaros-ai/core'
 
 import {
   buildWorkspaceSpaceRecord,
@@ -60,7 +60,7 @@ function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescr
     availability: descriptor.availability,
     toolScope: descriptor.toolScope,
     supportsWorkspaceFiles: descriptor.binding === 'root',
-    supportsGoalMode: descriptor.binding !== 'none',
+    supportsGoalMode: descriptor.binding !== 'none' && descriptor.toolScope !== 'engine',
   }
 }
 
@@ -80,6 +80,27 @@ export const WORKSPACE_SPACE_ORDER: readonly WorkspaceSpaceKind[] = spaceRegistr
 
 export function getWorkspaceSpaceDescriptor(kind: WorkspaceSpaceKind): WorkspaceSpaceDescriptor {
   return WORKSPACE_SPACE_DESCRIPTORS[kind]
+}
+
+/** 该空间是否属于指定工具作用域；业务分派必须查描述符，不得反向依赖枚举值。 */
+export function hasWorkspaceSpaceToolScope(
+  kind: WorkspaceSpaceKind,
+  toolScope: SpaceToolScope
+): boolean {
+  return getWorkspaceSpaceDescriptor(kind).toolScope === toolScope
+}
+
+/** 列出指定工具作用域内受启用门控制的空间，用于按能力开门而非硬编码枚举。 */
+export function listGatedWorkspaceSpacesByToolScope(
+  toolScope: SpaceToolScope
+): readonly WorkspaceSpaceKind[] {
+  return spaceRegistry
+    .list()
+    .filter(
+      (descriptor) =>
+        descriptor.availability === 'gated' && descriptor.toolScope === toolScope
+    )
+    .map((descriptor) => descriptor.id)
 }
 
 /** 空间绑定语义（root|site|none）——身份判定统一从这里查表。 */
@@ -108,5 +129,5 @@ export function isUnboundSpace(kind: WorkspaceSpaceKind): boolean {
  */
 export function resolveWorkspaceSpaceKind(value: unknown): Nullable<WorkspaceSpaceKind> {
   if (!isString(value)) return null
-  return spaceRegistry.resolve(value)?.id ?? null
+  return toNullable(spaceRegistry.resolve(value)?.id)
 }

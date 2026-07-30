@@ -26,6 +26,7 @@ import {
   canUseToolCategoryInSpace,
   expandToolSpaceCategoryList,
   getDefaultToolCategoriesForSpace,
+  isVelarToolFreeSpace,
 } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { getToolNamesForCategories, ToolCategoryToolNames } from '../tools/ToolCollections'
@@ -42,8 +43,12 @@ function hasProjectWorkspace(space: WorkspaceSpaceKind): boolean {
   return getSpaceDescriptor(space).binding === 'root'
 }
 
+/**
+ * 子 agent 派发的空间前提：绑项目根（派工需要共同的写作用域）**且**该空间确实注入 Velar 工具。
+ * 后半条不是冗余——`dispatch_agent` 本身就是 Velar 工具，工具零注入的空间里根本派不出去。
+ */
 function allowsSubAgentsInSpace(space: WorkspaceSpaceKind): boolean {
-  return hasProjectWorkspace(space)
+  return hasProjectWorkspace(space) && !isVelarToolFreeSpace(space)
 }
 
 function category(
@@ -164,6 +169,14 @@ function createDesktopAgentCapabilityPorts(
         ),
       getResidency: (facts) => {
         const scope = resolveWorkspaceSpaceKind(facts.scopeId)
+        // 工具零注入空间（engine）：常驻集也必须清空。ResidentControlToolNames 是无条件叠加的，
+        // 不在这里短路就会在「Velar 工具零注入」上留一个控制工具口子。
+        if (isVelarToolFreeSpace(scope))
+          return {
+            residentToolNames: [],
+            excludedToolNames: getToolNamesForCategories(AllDesktopToolCategoryIds),
+          }
+
         const defaultCategories = getDefaultToolCategoriesForSpace(scope).filter(
           (categoryId) => categoryId !== 'game' || isGameModActive()
         )

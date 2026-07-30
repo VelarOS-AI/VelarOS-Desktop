@@ -14,6 +14,8 @@ export const WorkspaceSpaceKind = {
   System: 'system',
   /** VelarOS AI 游戏引擎项目空间（仅在对应 mod 激活时可见）。 */
   Game: 'game',
+  /** 外部 agent 引擎空间（Claude Code / Codex 等以执行体身份接管一条会话）。 */
+  Engine: 'engine',
 } as const
 
 export type WorkspaceSpaceKind = (typeof WorkspaceSpaceKind)[keyof typeof WorkspaceSpaceKind]

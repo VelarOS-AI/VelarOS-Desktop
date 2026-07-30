@@ -2,12 +2,14 @@ import { type ReactElement, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { Log } from '@velaros-ai/core'
 
-import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getWorkspaceSpaceDescriptor,
+  listGatedWorkspaceSpacesByToolScope,
   WORKSPACE_SPACE_ORDER,
   WorkspaceSpaceIcon,
 } from '@components/business/workspace'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
 import { readOnboardingProfile } from '@/features/onboarding/model/onboardingProfileStore'
@@ -19,7 +21,7 @@ import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
 const log = Log.tag('chat-empty-placeholder')
 
 interface ChatEmptyPlaceholderProps {
-  onLaunchWorkspace: (space: WorkspaceSpaceKind) => Promise<void>
+  onLaunchWorkspace: (space: WorkspaceSpaceKindValue) => Promise<void>
 }
 
 /**
@@ -30,13 +32,21 @@ export function ChatEmptyPlaceholder({
   onLaunchWorkspace,
 }: ChatEmptyPlaceholderProps): ReactElement {
   const { t } = useI18n()
-  const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
+  const { advancedRuntime } = useSystemConfig()
+  const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
   const recommendedWorkspaceSpace = useTourStore((state) =>
     state.status === 'running' ? readOnboardingProfile()?.primaryInterest : null
   )
 
-  const launchWorkspace = async (space: WorkspaceSpaceKind): Promise<void> => {
+  const visibleSpaces = [
+    ...WORKSPACE_SPACE_ORDER,
+    ...(advancedRuntime.config.agentEnginesEnabled
+      ? listGatedWorkspaceSpacesByToolScope('engine')
+      : []),
+  ]
+
+  const launchWorkspace = async (space: WorkspaceSpaceKindValue): Promise<void> => {
     if (launchingSpace) return
     setLaunchingSpace(space)
     setLaunchFailed(false)
@@ -68,7 +78,7 @@ export function ChatEmptyPlaceholder({
             aria-label={t('workspace.launchAriaLabel')}
             data-tour-id="workspace-launcher-options"
           >
-            {WORKSPACE_SPACE_ORDER.map((space) => {
+            {visibleSpaces.map((space) => {
               const descriptor = getWorkspaceSpaceDescriptor(space)
               const isLaunching = launchingSpace === space
               const recommended = recommendedWorkspaceSpace === space

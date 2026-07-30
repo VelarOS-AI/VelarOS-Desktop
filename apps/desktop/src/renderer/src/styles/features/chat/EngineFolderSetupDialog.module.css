@@ -1,0 +1,68 @@
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.section {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.engineGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.engineChoice,
+.folderChoice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 11px 13px;
+  color: var(--text-primary);
+  text-align: left;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.engineChoice:hover,
+.folderChoice:hover {
+  border-color: var(--border-strong);
+}
+
+.engineChoice[data-selected='true'] {
+  background: color-mix(in srgb, var(--accent-primary) 9%, var(--surface-secondary));
+  border-color: var(--accent-primary);
+}
+
+.check {
+  margin-left: auto;
+  color: var(--accent-primary);
+}
+
+.folderPath,
+.folderPlaceholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folderPlaceholder,
+.hint {
+  color: var(--text-tertiary);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}

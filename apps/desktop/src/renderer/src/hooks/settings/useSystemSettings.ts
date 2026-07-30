@@ -164,6 +164,12 @@ export interface UseSystemSettingsReturn {
   }
   advancedRuntime: {
     title: string
+    agentEnginesEnabled: {
+      label: string
+      hint: string
+      value: boolean
+      onChange: (value: boolean) => void
+    }
     workspaceSandboxEnabled: {
       label: string
       hint: string
@@ -540,6 +546,14 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     },
     advancedRuntime: {
       title: t('settings.advancedRuntimeLabel'),
+      agentEnginesEnabled: {
+        label: t('settings.agentEnginesEnabledLabel'),
+        hint: t('settings.agentEnginesEnabledHint'),
+        value: advancedRuntime.agentEnginesEnabled,
+        onChange: (agentEnginesEnabled) => {
+          updateAdvancedRuntimeConfig({ agentEnginesEnabled })
+        },
+      },
       workspaceSandboxEnabled: {
         label: t('settings.workspaceSandboxEnabledLabel'),
         hint: t('settings.workspaceSandboxEnabledHint'),

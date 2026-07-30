@@ -5,11 +5,14 @@ import { Result } from '@velaros-ai/core/result'
 import type { AppLocale } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
+import type { AgentEngineId } from '@velaros/ipc'
+
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
+  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
@@ -20,6 +23,7 @@ import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionI
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import { chatStore, getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type {
+  ChatFolderExecutionBinding,
   ChatFolderSurfaceScope,
   ChatSession,
   ChatSessionKind,
@@ -142,6 +146,10 @@ interface UseChatSessionActionsOptions {
 
 export interface UseChatSessionActionsReturn {
   startNewChat: (options?: StartNewChatOptions) => string
+  startNewEngineFolder: (
+    engineId: AgentEngineId,
+    workspaceRoot: string
+  ) => Promise<string>
   startNewFolder: (kind: ChatSessionKind) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSessionKind) => void
@@ -284,6 +292,60 @@ export function useChatSessionActions({
   const startNewChat = useCallback(
     (options?: StartNewChatOptions): string => startNewSession('chat', options),
     [startNewSession]
+  )
+
+  const startNewEngineFolder = useCallback(
+    async (engineId: AgentEngineId, workspaceRoot: string): Promise<string> => {
+      const normalizedRoot = workspaceRoot.trim()
+      if (!normalizedRoot)
+        throw new AppError('VALIDATION', '外部引擎工作区目录不能为空。')
+
+      const executionBinding: ChatFolderExecutionBinding = {
+        kind: 'engine',
+        engineId,
+        workspaceRoot: normalizedRoot,
+      }
+      const engineName = engineId === 'codex' ? 'Codex' : 'Claude Code'
+      const { folder, session } = createFreshFolder({
+        kind: 'chat',
+        space: WorkspaceSpaceKind.Engine,
+        projectRef: normalizedRoot,
+        title: `${engineName} · ${getWorkspaceLabel(normalizedRoot)}`,
+        executionBinding,
+      })
+      const nextChatState = activateFolderInChatState(
+        {
+          ...getChatState(),
+          folders: [folder, ...getChatState().folders],
+          sessions: sortSessions([session, ...getChatState().sessions]),
+        },
+        folder.id
+      )
+      setChatState(nextChatState)
+      bumpConversationVersion()
+      // 先把不可变绑定同步落进 folders.json，之后发送才能被主进程权威路由接受。
+      if (chatStore.getState().diskSessionHydrated) saveFolderRegistryToDiskSync(nextChatState)
+
+      try {
+        Result.unwrap(
+          await rendererIpc.workspace.addWorkspaceRoot(session.id, normalizedRoot)
+        )
+        void syncWorkspaceRootForSelectedWorkspaceContext(
+          session.id,
+          normalizedRoot,
+          rendererIpc.workspace
+        )
+      } catch (error) {
+        log.warn('外部引擎工作区根挂载失败，保留绑定并显示探针引导', {
+          error,
+          engineId,
+          workspaceRoot: normalizedRoot,
+        })
+      }
+      flushSessionCache(session.id)
+      return folder.id
+    },
+    [bumpConversationVersion, flushSessionCache]
   )
 
   const startNewFolder = useCallback(
@@ -558,6 +620,7 @@ export function useChatSessionActions({
     ): Promise<boolean> => {
       const folder = getChatState().folders.find((entry) => entry.id === folderId)
       if (!folder || !canSelectSessionWorkspaceContext(folderId)) return false
+      if (folder.executionBinding || hasWorkspaceSpaceToolScope(space, 'engine')) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
       // 空间可组装（宪章 §2）：创建/同步行为按绑定语义分派（site→URL / root→目录 / none→系统）。
@@ -1003,6 +1066,7 @@ export function useChatSessionActions({
 
   return {
     startNewChat,
+    startNewEngineFolder,
     startNewFolder,
     clearActiveSessionSelection,
     ensureSessionKind,

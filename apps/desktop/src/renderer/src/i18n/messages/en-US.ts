@@ -759,6 +759,24 @@ export const enUSMessages = {
     gameRoot: 'Game',
     gameRootHint: 'Build, run, and inspect the game bound to this project',
     gameStartTitle: 'Start a game workspace',
+    engineRoot: 'External agent',
+    engineRootHint: 'Let an external coding agent own this project session',
+    engineStartTitle: 'Start an external agent workspace',
+    engineSetupTitle: 'New external agent workspace',
+    engineSetupDescription:
+      'Choose the engine and the only project folder it may work in. This binding cannot be changed later.',
+    engineSelectLabel: 'Agent engine',
+    engineFolderLabel: 'Project folder',
+    engineChooseFolder: 'Choose a project folder',
+    engineBindingHint:
+      'The engine and folder are fixed for this conversation. To switch either one, create a new conversation.',
+    engineCreate: 'Create workspace',
+    engineCreating: 'Creating…',
+    engineProbeChecking: 'Checking the external agent…',
+    engineReady: '{name} is ready',
+    engineProbeFailed: '{name} is unavailable',
+    engineProbeFailedHint: 'Check the local CLI installation, then try again.',
+    engineProbeRetry: 'Check again',
     openProject: 'Open existing project',
     createProject: 'New project',
     projectNameDialogTitle: 'Project name',
@@ -2206,7 +2224,8 @@ export const enUSMessages = {
     marketUninstallAction: 'Uninstall',
     marketUninstallingLabel: 'Uninstalling…',
     modSettingsSource: 'From {mod}',
-    contributionRenderFailed: 'Settings section from "{source}" failed to render and was skipped: {reason}',
+    contributionRenderFailed:
+      'Settings section from "{source}" failed to render and was skipped: {reason}',
     pluginMarketplaceTitle: 'Plugin marketplace',
     pluginMarketplaceDescription:
       'Built-in optional enhancement plugins, integrated from open-source projects. Without a download the built-in fallback applies; download and enable to unlock the full enhancement, and disable any time to fall back.',
@@ -2377,6 +2396,9 @@ export const enUSMessages = {
     advancedRuntimeLabel: 'Advanced runtime',
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
+    agentEnginesEnabledLabel: 'External agent engines',
+    agentEnginesEnabledHint:
+      'Allow project sessions that are owned by Claude Code or Codex.',
     runProfileOverrideLabel: 'Experimental runProfile override',
     runProfileOverrideHint:
       'Leave on automatic unless you are debugging tool budgets or context budgets.',
@@ -3505,8 +3527,7 @@ export const enUSMessages = {
         'Lightweight general-purpose tools for everyday conversation, tool discovery, opening links, and global search.',
       browser:
         'Tools for entering a site workspace and reading or writing private browser artifacts for that site.',
-      game:
-        'Tools for semantic game-manifest editing, running web games, observing runtime state, and injecting gameplay input.',
+      game: 'Tools for semantic game-manifest editing, running web games, observing runtime state, and injecting gameplay input.',
       memory: 'Tools for searching and saving long-term context, preferences, and task notes.',
       knowledge:
         'Tools for searching indexed workspace knowledge, checking diagnostics, and syncing snapshots.',

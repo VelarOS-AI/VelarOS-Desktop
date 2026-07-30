@@ -4,7 +4,11 @@ import type { Result } from '@velaros-ai/core/result'
 import type { SkillListRequest } from '@velaros-ai/core/types'
 
 import type { ChatConfig } from '@velaros/ipc'
-import { type SystemConfig, type SystemOpenPathOptions, type SystemWorkspaceRootAddOptions } from '@velaros/ipc'
+import {
+  type SystemConfig,
+  type SystemOpenPathOptions,
+  type SystemWorkspaceRootAddOptions,
+} from '@velaros/ipc'
 import { ConfigKey } from '@velaros/ipc'
 import {
   IpcChannel,
@@ -186,6 +190,10 @@ export const rendererIpc = {
       onIpc(IpcChannel.System_BrowserViewportChanged, listener),
   },
   chat: {
+    agentEngine: {
+      probeAgentEngine: (engineId) =>
+        invokeIpc(IpcChannel.AgentEngine_Probe, { engineId }),
+    },
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),
     abortChat: (input) =>
       invokeIpc(
@@ -367,8 +375,7 @@ export const rendererIpc = {
     revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
     listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
     installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
-    uninstallSkillFromMarket: (request) =>
-      invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
+    uninstallSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
     reindexKnowledge: (options?) => invokeIpc(IpcChannel.Knowledge_Reindex, options),
@@ -410,8 +417,7 @@ export const rendererIpc = {
     revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
     listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
     installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
-    uninstallSkillFromMarket: (request) =>
-      invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
+    uninstallSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
   },

@@ -1,0 +1,94 @@
+.compact,
+.card {
+  flex: none;
+  margin: 12px 14px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 11px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  background: var(--surface-secondary);
+}
+
+.compact[data-ready='true'] {
+  color: var(--status-success);
+}
+
+.workspace {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px;
+  background: var(--surface-secondary);
+}
+
+.icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning) 12%, transparent);
+  border-radius: 9px;
+  place-items: center;
+}
+
+.body {
+  min-width: 0;
+}
+
+.body strong {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.body p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.commandRow {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.commandRow code {
+  overflow: auto;
+  padding: 7px 9px;
+  color: var(--text-primary);
+  background: var(--surface-primary);
+  border-radius: 7px;
+}
+
+.body .nextStep {
+  color: var(--text-tertiary);
+}
+
+.spin {
+  animation: engine-readiness-spin 900ms linear infinite;
+}
+
+@keyframes engine-readiness-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

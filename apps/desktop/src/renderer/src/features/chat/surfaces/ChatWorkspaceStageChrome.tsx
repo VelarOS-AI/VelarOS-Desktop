@@ -44,13 +44,15 @@ import {
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 import type { WorkspaceRootEntry } from '@velaros-ai/workspace/contracts'
 
-import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
+import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
+import { hasWorkspaceSpaceToolScope } from '@components/business/workspace/workspaceSpaceDescriptors'
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
+import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import { useEventListener } from '@hooks/generic'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import {
@@ -60,6 +62,7 @@ import {
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { EngineReadinessCard } from '@/features/chat/surfaces/EngineReadinessCard'
 import { isGameModActive, isGameWorkspaceSpace } from '@/features/game/gameModActivation'
 import { useGameToolCardRegistrations } from '@/features/game/gameToolCardChannel'
 import {
@@ -450,7 +453,14 @@ export function ChatWorkspaceStageChrome({
   const modShellOverview = useShellModOverview()
   const gameModActive = isGameModActive(modShellOverview)
   const hasGameStage = gameModActive && isGameWorkspaceSpace(activeWorkspaceSpace)
-  const hasProjectStage = !!workspaceRootPath && !hasGameStage
+  const engineBinding = useChatStore(
+    (state) =>
+      state.chat.folders.find((folder) => folder.memberSessionIds.includes(sessionId))
+        ?.executionBinding ?? null
+  )
+  const hasEngineSession =
+    hasWorkspaceSpaceToolScope(activeWorkspaceSpace, 'engine') && !!engineBinding
+  const hasProjectStage = !!workspaceRootPath && !hasGameStage && !hasEngineSession
   const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
   // 工具卡走 ToolRenderRegistry（不进三轴注册表），在这里跟着同一份快照同步：mod 启停后
   // 聊天流里的自定义卡随之出现 / 回落，不需要重启（10.7 缝合的渲染那一半）。
@@ -718,7 +728,19 @@ export function ChatWorkspaceStageChrome({
     onOpenFileChange: handleChatRailFileChangeOpen,
     onReviewFileChanges: handleChatRailFileChangesReview,
   }
-  const chatRail = isFunction(children) ? children(chatRailFileActions) : children
+  const conversationRail = isFunction(children) ? children(chatRailFileActions) : children
+  const chatRail =
+    hasEngineSession && engineBinding ? (
+      <div className={styles.engineChatRail}>
+        <EngineReadinessCard
+          engineId={engineBinding.engineId}
+          workspaceRoot={engineBinding.workspaceRoot}
+        />
+        {conversationRail}
+      </div>
+    ) : (
+      conversationRail
+    )
 
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))

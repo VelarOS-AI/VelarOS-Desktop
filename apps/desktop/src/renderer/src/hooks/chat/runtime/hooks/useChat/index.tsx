@@ -33,6 +33,7 @@ import {
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
 import type {
+  ChatFolderExecutionBinding,
   ChatFolderSurfaceScope,
   ChatMessage,
   ChatSession,
@@ -278,6 +279,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       rewindToMessage,
       dismissStickyDockItem,
       startNewChat: sessionActions.startNewChat,
+      startNewEngineFolder: sessionActions.startNewEngineFolder,
       startNewFolder: sessionActions.startNewFolder,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
       ensureSessionKind: sessionActions.ensureSessionKind,
@@ -334,6 +336,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       sessionActions.selectSession,
+      sessionActions.startNewEngineFolder,
       sessionActions.setSessionGoalMode,
       sessionActions.setSidebarFolderPinned,
       sessionActions.setSidebarFolderMemberPinned,
@@ -390,10 +393,16 @@ function hasSelectedChatFolderForSurface(
 
 function selectChatSessionListStateSlice(
   state: ChatStoreState,
-  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>
+  surfaceScope?: LooseOptional<ChatFolderSurfaceScope>,
+  includeEngineFolders = true
 ): ChatSessionListStateSlice {
-  const items = aggregateFolderListItems(state.chat.sessions, state.chat.folders)
-  const allFolderGroups = toSidebarFolderGroups(state.chat.sessions, state.chat.folders)
+  const folders = includeEngineFolders
+    ? state.chat.folders
+    : state.chat.folders.filter((folder) => !folder.executionBinding)
+  const visibleFolderIds = new Set(folders.map((folder) => folder.id))
+  const sessions = state.chat.sessions.filter((session) => visibleFolderIds.has(session.folderId))
+  const items = aggregateFolderListItems(sessions, folders)
+  const allFolderGroups = toSidebarFolderGroups(sessions, folders)
   const activeFolderId = getActiveFolderIdForSurface(state.chat, surfaceScope)
   const activeSession = getCurrentChatSessionForSurface(state, surfaceScope)
   return {
@@ -414,9 +423,15 @@ function useChatSessionList(
   options: ChatSurfaceSelectionOptions = {}
 ): ChatSessionListContextValue & ChatContextSessionActionSlice {
   const actions = useRequiredChatActions()
+  const { advancedRuntime } = useSystemConfig()
   const listSlice = useStoreWithEqualityFn(
     chatStore,
-    (state) => selectChatSessionListStateSlice(state, options.surfaceScope),
+    (state) =>
+      selectChatSessionListStateSlice(
+        state,
+        options.surfaceScope,
+        advancedRuntime.config.agentEnginesEnabled
+      ),
     areChatSessionListStateSlicesEqual
   )
 
@@ -440,6 +455,7 @@ export interface ChatAppShellSlice {
   currentSessionSpace: ChatSession['space']
   currentSessionRootPath: Nullable<string>
   currentSessionWorkspaceVersion: number
+  currentFolderExecutionBinding: Nullable<ChatFolderExecutionBinding>
   /** 当前会话是否已有对话内容（消息或分页历史）。 */
   hasStartedChatSession: boolean
   hasConversation: boolean
@@ -478,6 +494,7 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
     currentSessionSpace: currentSession.space,
     currentSessionRootPath: currentSession.rootPath,
     currentSessionWorkspaceVersion: currentSession.workspaceVersion,
+    currentFolderExecutionBinding: toNullable(folder?.executionBinding),
     hasStartedChatSession:
       !isEmpty(currentSession.messages) || (currentSession.messagePaging?.totalCount ?? 0) > 0,
     hasConversation: hasActiveFolder,
@@ -500,6 +517,8 @@ function areChatAppShellSlicesEqual(left: ChatAppShellSlice, right: ChatAppShell
     left.currentSessionSpace === right.currentSessionSpace &&
     left.currentSessionRootPath === right.currentSessionRootPath &&
     left.currentSessionWorkspaceVersion === right.currentSessionWorkspaceVersion &&
+    JSON.stringify(left.currentFolderExecutionBinding) ===
+      JSON.stringify(right.currentFolderExecutionBinding) &&
     left.hasStartedChatSession === right.hasStartedChatSession &&
     left.hasConversation === right.hasConversation &&
     left.conversationVersion === right.conversationVersion &&

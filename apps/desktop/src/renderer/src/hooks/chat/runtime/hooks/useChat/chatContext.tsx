@@ -9,6 +9,8 @@ import type { StreamExecutionGraphPayload, UserActionCardResult } from '@velaros
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type React from 'react'
 
+import type { AgentEngineId } from '@velaros/ipc'
+
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
@@ -74,6 +76,10 @@ export interface UseChatReturn {
     options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
   startNewChat: (options?: StartNewChatOptions) => string
+  startNewEngineFolder: (
+    engineId: AgentEngineId,
+    workspaceRoot: string
+  ) => Promise<string>
   startNewFolder: (kind: ChatSessionKind) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
@@ -170,6 +176,7 @@ type ChatContextActionSlice = Pick<
 type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
   | 'startNewChat'
+  | 'startNewEngineFolder'
   | 'startNewFolder'
   | 'clearActiveSessionSelection'
   | 'ensureSessionKind'

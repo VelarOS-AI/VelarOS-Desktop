@@ -1,5 +1,5 @@
 import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
-import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextEvidenceRecord, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextGovernanceState, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatAttachmentMeta, ChatContextEvidenceRecord, ChatFolderRegistryEntry, ChatPromptFeatureId, ChatSessionContextView, ChatSessionContextViewStore, ChatSuggestionItem, RunProfileSelectionId, SerializedMessage, StreamAssistantRawPayload, StreamContextGovernanceState, StreamContextUsageEstimateSource, StreamContextUsageLedgerEntry, StreamContextUsagePressureKind, StreamContextUsageZoneDiagnostic, StreamExecutionGraphPayload, StreamTurnContextPayload, StreamUsageTelemetryPayload, StreamWorkerThreadPayload, ToolSurfaceProfileId, UserActionCard } from '@velaros-ai/core/types'
 import type { ReasoningLevel, TeamExecutionPhase, ThinkingDepth } from '@velaros-ai/core/types'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -30,6 +30,9 @@ export type ChatRunStatus =
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 export type ChatSessionKind = 'chat'
+export type ChatFolderExecutionBinding = NonNullable<
+  ChatFolderRegistryEntry['executionBinding']
+>
 export interface ChatFolderSurfaceScope {
   /** 产品表面 id；Desktop 不再枚举 Workbench。 */
   surface: string
@@ -435,6 +438,8 @@ export interface ChatFolder {
   }>
   /** null = 普通聊天；非空 = 特定产品 surface 私有会话，不进入普通聊天列表。 */
   surfaceScope: Nullable<ChatFolderSurfaceScope>
+  /** folder 级不可变执行体声明；null = Velar Solo。 */
+  executionBinding: Nullable<ChatFolderExecutionBinding>
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */

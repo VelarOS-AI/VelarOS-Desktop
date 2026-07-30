@@ -160,6 +160,7 @@ export function deriveFoldersFromSessions(
       archivedAt: null,
       archivedMembers: [],
       surfaceScope: null,
+      executionBinding: null,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
@@ -211,6 +212,7 @@ export function restoreFoldersFromRegistry(
       entry.memberSessionIds
     ),
     surfaceScope: normalizeChatFolderSurfaceScope(entry.surfaceScope),
+    executionBinding: toNullable(entry.executionBinding),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     memberSessionIds: [...entry.memberSessionIds],
@@ -808,6 +810,7 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
+
 /**
  * 归一化多根工作区快照。旧版单根 `workspaceRef`（`{kind:'git'|'unsupported'}`）无 root 路径，
  * 无法可靠还原，统一兜底为空快照（仅对话）。新版 `workspaceSnapshot.roots[{root,commitId}]` 校验后保留。
@@ -1203,6 +1206,12 @@ export function moveSidebarFolderMember(
   const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
   if (!movingSession || !sourceFolder || !targetFolder) return state
   if (sourceFolder.kind !== targetFolder.kind || movingSession.kind !== targetFolder.kind)
+    return state
+  // 执行体边界不可拖动合并：engine/solo 或不同 engine/root 的成员绝不跨 folder。
+  if (
+    JSON.stringify(sourceFolder.executionBinding) !==
+    JSON.stringify(targetFolder.executionBinding)
+  )
     return state
 
   const sourceMemberIds = sourceFolder.memberSessionIds.filter((id) => id !== memberSessionId)

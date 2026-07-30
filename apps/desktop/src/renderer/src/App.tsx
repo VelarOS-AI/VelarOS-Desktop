@@ -9,9 +9,12 @@ import { Result } from '@velaros-ai/core/result'
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
+import type { AgentEngineId } from '@velaros/ipc'
+
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getWorkspaceSpaceBinding,
+  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { Sidebar, TopBar } from '@components/shell'
@@ -45,11 +48,15 @@ import { scheduleChatConversationPanePreload } from './features/chat/hooks/useCh
 import { shouldPresentBrowserWorkspaceStage } from './features/chat/models/browserWorkspacePresentation'
 import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlaceholder'
 import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
+import { EngineFolderSetupDialog } from './features/chat/surfaces/EngineFolderSetupDialog'
 import { ProjectWorkspaceSetupPlaceholder } from './features/chat/surfaces/ProjectWorkspaceSetupPlaceholder'
 import { DynamicGuideHost, TourHost } from './features/onboarding'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
-import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
+import {
+  useRendererPreferences,
+  useSystemConfig,
+} from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import {
   dispatchOnboardingProjectBound,
@@ -94,6 +101,9 @@ function MainApp(): ReactElement {
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const { advancedRuntime } = useSystemConfig()
+  const agentEnginesEnabled = advancedRuntime.config.agentEnginesEnabled
+  const [engineSetupOpen, setEngineSetupOpen] = useState(false)
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
@@ -175,6 +185,10 @@ function MainApp(): ReactElement {
   }, [])
   const launchWorkspace = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
+      if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+        setEngineSetupOpen(true)
+        return
+      }
       // 空间可组装（宪章 §2）：启动行为按绑定语义分派——none 直接开聊，root 先建未绑定成员，
       // site 建成员后翻开起始页。
       const binding = getWorkspaceSpaceBinding(space)
@@ -234,6 +248,10 @@ function MainApp(): ReactElement {
   // 顶部切换器「+」在当前 folder 新增一个工作区；项目先进入选择页，浏览器直接进入起始页。
   const addWorkspaceToActiveFolder = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
+      if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+        setEngineSetupOpen(true)
+        return
+      }
       // 与 launchWorkspace 同款：按绑定语义分派（root 先建未绑定成员，site 建后翻起始页）。
       const binding = getWorkspaceSpaceBinding(space)
       if (binding === 'root') {
@@ -255,6 +273,12 @@ function MainApp(): ReactElement {
     },
     [chatShellActions.addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
+  const createEngineFolder = useCallback(
+    async (engineId: AgentEngineId, workspaceRoot: string): Promise<void> => {
+      await chatShellActions.startNewEngineFolder(engineId, workspaceRoot)
+    },
+    [chatShellActions.startNewEngineFolder]
+  )
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
@@ -264,6 +288,18 @@ function MainApp(): ReactElement {
     // 侧边栏展开状态属于用户偏好；浏览器布局装载/卸载不能替用户改写它。
     setBrowserLayoutActive(active)
   }, [])
+
+  useEffect(() => {
+    // 关门净退场的 renderer 一半：主进程已强制 abort/WAL 收敛；界面退回普通新会话。
+    if (agentEnginesEnabled) return
+    setEngineSetupOpen(false)
+    if (!chatShellSession.currentFolderExecutionBinding) return
+    chatShellActions.startNewChat()
+  }, [
+    agentEnginesEnabled,
+    chatShellActions.startNewChat,
+    chatShellSession.currentFolderExecutionBinding,
+  ])
 
   useEffect(() => {
     if (previousPageTransitionSignalRef.current === pageTransitionSignal) return
@@ -470,6 +506,11 @@ function MainApp(): ReactElement {
         <TourHost />
         <DynamicGuideHost />
       </RenderErrorBoundary>
+      <EngineFolderSetupDialog
+        open={agentEnginesEnabled && engineSetupOpen}
+        onOpenChange={setEngineSetupOpen}
+        onConfirm={createEngineFolder}
+      />
     </GlobalMessageProvider>
   )
 }

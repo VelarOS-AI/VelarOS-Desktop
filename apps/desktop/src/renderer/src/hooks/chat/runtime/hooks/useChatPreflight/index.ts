@@ -13,6 +13,7 @@ import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { UseChatPreflightReturn } from '@hooks/chat/runtime/hooks/useChatPreflight/types'
 import { useProviderPreflightValidation } from '@hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation'
+import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 
@@ -21,6 +22,12 @@ export type { UseChatPreflightReturn } from '@hooks/chat/runtime/hooks/useChatPr
 export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflightReturn {
   const { config } = useChatConfig()
   const { currentSession } = useChat()
+  const hasEngineBinding = useChatStore((state) =>
+    state.chat.folders.some(
+      (folder) =>
+        folder.id === currentSession.folderId && !!folder.executionBinding
+    )
+  )
   const { validateProviderPreflight } = useProviderPreflightValidation()
 
   const [preflightNotice, setPreflightNotice] = useState<UseChatPreflightReturn['preflightNotice']>()
@@ -33,6 +40,7 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
 
   const validateBeforeSend = useCallback(async (): Promise<boolean> => {
     if (runtimeStatus === 'awaiting-input' || runtimeStatus === 'awaiting-confirmation') return true
+    if (hasEngineBinding) return true
 
     const result = await validateProviderPreflight()
 
@@ -42,7 +50,7 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
     setPreflightFocus(result.focus)
     setPreflightNoticeKey((value) => value + 1)
     return false
-  }, [runtimeStatus, validateProviderPreflight])
+  }, [hasEngineBinding, runtimeStatus, validateProviderPreflight])
 
   useEffect(() => {
     clearPreflightNotice()

@@ -21,6 +21,7 @@ import {
 } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceDescriptor,
+  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
@@ -36,6 +37,7 @@ export type ChatSpaceSwitcherMenuActionKind =
   | 'add-project'
   | 'add-browser'
   | 'add-game'
+  | 'add-engine'
 
 export interface ChatSpaceSwitcherWorkspaceContextSummary {
   id: string
@@ -127,9 +129,7 @@ function listBrowserWorkspaceContexts(
   currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
   return (
-    currentSession?.workspaceContexts?.filter(
-      (context) => isSiteBoundSpace(context.space)
-    ) ?? []
+    currentSession?.workspaceContexts?.filter((context) => isSiteBoundSpace(context.space)) ?? []
   )
 }
 
@@ -398,6 +398,16 @@ export function resolveChatSpaceSwitcherMenuActions({
     if (getWorkspaceSpaceDescriptor(space).toolScope === 'game') {
       actions.push({
         kind: 'add-game',
+        space,
+        label: t('workspace.add'),
+        detail: t('workspace.add'),
+        active: false,
+        disabled: workspace.isMutating,
+      })
+    }
+    if (hasWorkspaceSpaceToolScope(space, 'engine')) {
+      actions.push({
+        kind: 'add-engine',
         space,
         label: t('workspace.add'),
         detail: t('workspace.add'),
