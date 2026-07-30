@@ -1,10 +1,20 @@
 import { randomUUID } from 'node:crypto'
 
-import { toOptional } from '@velaros-ai/core'
+import {
+  ContextGovernancePresetNames,
+  ContextGovernancePresets,
+  type ContextGovernanceSessionRegistry,
+  resolveContextGovernanceArmName,
+} from '@velaros-ai/agent'
+import { isPlainObject, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 
-import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
+import {
+  buildMainSettingsWindowRoute,
+  IpcChannel,
+  type SystemContextGovernanceConfig,
+} from '@velaros/ipc'
 
 import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
 
@@ -24,6 +34,13 @@ interface DesktopHookControlPlaneHandlerDependencies {
   appResourcePluginService: AppResourcePluginService
   appResourcePluginInstaller: AppResourcePluginInstaller
   configService: ConfigService
+  /**
+   * 治理会话登记处：`governance_op` 的落点，也是 `config_op` 写 `contextGovernance` 后的推送目标。
+   *
+   * 装配期注册表按值拿过一次配置就再也不问 ConfigService 了，所以"写盘"与"生效"必须在同一个
+   * handler 里成对发生——只写盘的那条路会让实验臂静默失效，四条臂跑成同一条。
+   */
+  contextGovernanceSessions: ContextGovernanceSessionRegistry
   /** 动态引导气泡应答中继（guide_op）。 */
   guideRelay: VelarHookGuideRelay
   /** 控制面 op（navigate_page/config_op/guide_op/pet_op）的内测门控判定。 */
@@ -34,7 +51,7 @@ interface DesktopHookControlPlaneHandlerDependencies {
 
 type DesktopHookControlPlaneAdapters = Pick<
   VelarHookCommandAdapters,
-  'pluginOp' | 'navigatePage' | 'configOp' | 'guideOp' | 'petOp'
+  'pluginOp' | 'navigatePage' | 'configOp' | 'governanceOp' | 'guideOp' | 'petOp'
 >
 
 /**
@@ -48,11 +65,34 @@ function createDesktopHookControlPlaneAdapters(
     appResourcePluginService,
     appResourcePluginInstaller,
     configService,
+    contextGovernanceSessions,
     guideRelay,
     controlPlaneAccess,
     desktopActions,
     resolveHookTargetWindow,
   } = deps
+  /**
+   * 治理配置的唯一写入口：落盘 + 推给运行中的注册表，两步不可拆。
+   *
+   * 拆开就有两种失败态：只写盘 = 本次进程内永不生效（静默跑错臂）；只推注册表 = 重启后静默
+   * 回默认（一次崩溃就把矩阵的后半段污染成另一条臂）。返回**注册表反馈的生效配置**而不是入参，
+   * 因为宽容解析会钳制越界值——调用方要断言的是"治理器现在按什么跑"，不是"我发过什么"。
+   */
+  const applyContextGovernance = (
+    input: SystemContextGovernanceConfig,
+    invalidateSessionId?: Nullable<string>
+  ): Record<string, unknown> => {
+    configService.systemConfig = { ...configService.systemConfig, contextGovernance: input }
+    const effective = contextGovernanceSessions.configure(input)
+    // 注册表按设计只对新会话应用新配置；点名的会话丢掉全部治理状态即可就地生效。
+    const invalidated = normalizeHookText(invalidateSessionId)
+    if (invalidated) contextGovernanceSessions.invalidateSession(invalidated)
+    return {
+      effective,
+      arm: resolveContextGovernanceArmName(effective),
+      invalidatedSessionId: invalidated ?? null,
+    }
+  }
   /** 控制面 op 内测门（official/administrator）；未达标直接判失败，不泄漏能力面。 */
   const assertControlPlaneAccess = (): void => {
     if (!controlPlaneAccess()) {
@@ -122,10 +162,68 @@ function createDesktopHookControlPlaneAdapters(
       }
 
       if (command.op === 'patch') {
-        configService.systemConfig = { ...configService.systemConfig, ...command.patch }
+        const patch = command.patch ?? {}
+        configService.systemConfig = { ...configService.systemConfig, ...patch }
         authorization.assertCurrent()
+        // 治理配置补丁必须额外推给运行中的注册表：它装配期按值拿过一次就不再问 ConfigService，
+        // 只写盘的补丁要等下次启动才生效——对跑分而言那就是一份静默错臂的数据。
+        if (isPlainObject(patch.contextGovernance)) {
+          contextGovernanceSessions.configure(
+            patch.contextGovernance as SystemContextGovernanceConfig
+          )
+        }
       }
       return { key: 'system', patched: command.op === 'patch', config: configService.systemConfig }
+    },
+    governanceOp: async (command, authorization) => {
+      // 上下文治理实验臂控制（B3）：status 只读，set_arm/reset 落盘并推给运行中的治理器。
+      assertControlPlaneAccess()
+      const presets = [...ContextGovernancePresetNames]
+      if (command.op === 'status') {
+        const effective = contextGovernanceSessions.governanceConfig()
+        const sessionId = normalizeHookText(command.sessionId)
+        return {
+          op: 'status',
+          presets,
+          effective,
+          arm: resolveContextGovernanceArmName(effective),
+          // 会话切片只在点名时给：治理状态是 per-session 的，没有 sessionId 就没有"哪个会话"可答。
+          session: sessionId
+            ? {
+                sessionId,
+                epochs: contextGovernanceSessions.epochReports(sessionId),
+                handoff: contextGovernanceSessions.handoffSignal(sessionId),
+              }
+            : null,
+        }
+      }
+
+      if (command.op === 'reset') {
+        const applied = applyContextGovernance({}, command.invalidateSessionId)
+        authorization.assertCurrent()
+        return { op: 'reset', presets, ...applied }
+      }
+
+      const requested = command.arm!.trim()
+      const preset = presets.find((name) => name === requested)
+      if (!preset) {
+        throw new AppError(
+          'VALIDATION',
+          `Unknown context-governance arm "${requested}". Known arms: ${presets.join(', ')}.`
+        )
+      }
+
+      // 覆盖与预设做顶层浅合并，且**预设的 instruments 最后写**：overrides 是 B4 的阈值扫参面，
+      // 让它改掉器械档就等于改掉臂身份，同一个 set_arm 请求会产出一条名不副实的数据。
+      const applied = applyContextGovernance(
+        {
+          ...(command.overrides as SystemContextGovernanceConfig | undefined),
+          ...ContextGovernancePresets[preset],
+        },
+        command.invalidateSessionId
+      )
+      authorization.assertCurrent()
+      return { op: 'set_arm', presets, requestedArm: preset, ...applied }
     },
     guideOp: async (command, authorization) => {
       // 动态引导气泡：show 推送到主窗口（窗口先行聚焦），wait_result 挂起等用户应答，hide 清场。

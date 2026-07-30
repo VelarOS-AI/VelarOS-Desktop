@@ -190,7 +190,11 @@ class ChatHookInspectionService {
       // legacy 转录权威：turnContexts 未随会话落盘则为空——此时 hook 如实返回 0。
       // 执行指标/结构改由 executionSpans（span 账本）承载，转录内容仍靠此段（D3 prompt 审计侧信道前）。
       turns: turns.slice(-limit).map((turn) => project(turn)),
-      context: projectHookSessionContextState(session),
+      // full=true 是"把这一轮的全部可观测性交出来"的既有语义，用量遥测同样按它放宽窗口
+      // （运行态最多保留 200 条，取满即等于全量）。
+      context: projectHookSessionContextState(session, {
+        usageTelemetryLimit: payload.full ? 200 : 12,
+      }),
       // 执行观测段数据源：'spans'=读到 span 旁账本；'legacy'=账本缺失回落旧通道。
       source: spanProjection ? 'spans' : 'legacy',
       executionSpans: toNullable(spanProjection),

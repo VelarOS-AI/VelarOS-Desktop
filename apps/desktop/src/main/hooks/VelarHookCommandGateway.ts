@@ -32,6 +32,7 @@ interface VelarHookCommandAdapters {
   waitForIdle: VelarHookCommandAdapter<'wait_for_idle'>
   listSessions: VelarHookCommandAdapter<'list_sessions'>
   compactSession: VelarHookCommandAdapter<'compact_session'>
+  governanceOp: VelarHookCommandAdapter<'governance_op'>
   armHandoff: VelarHookCommandAdapter<'arm_handoff'>
   resolveHandoff: VelarHookCommandAdapter<'resolve_handoff'>
   createScheduledTask: VelarHookCommandAdapter<'create_scheduled_task'>
@@ -177,6 +178,8 @@ class VelarHookCommandGateway {
         return this.adapters.listSessions(command, authorization)
       case 'compact_session':
         return this.adapters.compactSession(command, authorization)
+      case 'governance_op':
+        return this.adapters.governanceOp(command, authorization)
       case 'arm_handoff':
         return this.adapters.armHandoff(command, authorization)
       case 'resolve_handoff':
@@ -228,6 +231,19 @@ class VelarHookCommandGateway {
         return { code: 'INVALID_KEY', message: 'key must be chat or system.' }
       if (command.op === 'patch' && !isPlainObject(command.patch))
         return { code: 'INVALID_PATCH', message: 'patch object is required for op=patch.' }
+      return null
+    }
+
+    // governance_op 是治理实验臂控制命令，sessionId 可选（给了就走统一寻址，读该会话的 epoch 账）。
+    // 预设名的合法性由 handler 对 ContextGovernancePresets 单源核对——臂名单住在 agent 包，
+    // 在网关复制一份必然漂移，而漂移的表现是"切了个不存在的臂却没人报错"。
+    if (command.kind === 'governance_op') {
+      if (command.op !== 'status' && command.op !== 'set_arm' && command.op !== 'reset')
+        return { code: 'INVALID_OP', message: 'op must be status, set_arm or reset.' }
+      if (command.op === 'set_arm' && !this.isNonBlank(command.arm))
+        return { code: 'INVALID_ARM', message: 'arm is required for op=set_arm.' }
+      if (isPresent(command.overrides) && !isPlainObject(command.overrides))
+        return { code: 'INVALID_OVERRIDES', message: 'overrides must be an object.' }
       return null
     }
 

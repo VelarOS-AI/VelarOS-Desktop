@@ -192,7 +192,8 @@ LLM **不**参与：逐轮准入、逐出排序、骨架抽取——这些必须
 - **V2-B2 I2 与自适应**：辅助模型蒸馏 + 锚点验证迁移 + adaptive 档。**已交付**（见 §14；
   转交信号换源已在 B1b 完成，本批不涉及）。
 - **V2-B3 测量电池**：journey-governance（多针多深度 + 顺序探针 + 干扰项 [E1]、fault 率、
-  cache_read_input_tokens 实测缓存命中、编造探针）；四臂 × N≥3 首轮矩阵。
+  cache_read_input_tokens 实测缓存命中、编造探针）+ 测量管道补齐。**代码已交付**（见 §15）；
+  四臂 × N≥3 首轮矩阵**待用户排期开闸**，本批一次电池都没跑。
 - **V2-B4 离线重放**：真实账本 + 策略反事实重放 → 扫参（epochTrigger/Target、
   tailProtect、adaptive 阈值），真机只验证离线选出的前沿点。
 
@@ -413,4 +414,58 @@ epoch 的紧凑投影）——**水位触发**的 epoch 不经任何 hook，只�
 ③ 摘要记录的文本头 `[context-skeleton` / `[context-distill` 同样可分。
 
 **遗留**：I0 的 `LowAnchorDensityPerKiloChar`、`StaleRefetchableTurnDistance` 仍是 `GovernanceEpoch.ts`
-里的硬编码常量。B4 扫参若要动 I0 的选段行为，这两个得先进配置面。
+里的硬编码常量。B4 扫参若要动 I0 的选段行为，这两个得先进配置面。（**已由 B3 处理**，见 §15。）
+
+## 15. B3 落地纪要（2026-07-30，测量电池 + 管道补齐）
+
+**跑法与产物在 [tools/agent-lab/README.md](../tools/agent-lab/README.md) 的「governance 套件」一节**，
+本节只记判决。**本批一次电池都没跑**（用户裁决：矩阵开跑等排期）。
+
+**臂切换机制：`config_op` 是个陷阱，所以新开 `governance_op`。** hook 面本来就有 `config_op patch`
+能改 `systemConfig.contextGovernance`，但它只写 settings.json——`ContextGovernanceSessionRegistry`
+在装配期（`composition/config.ts`）按值拿过一次配置，此后再也不问 ConfigService，而
+`registry.configure()` 全仓**零调用者**。用 `config_op` 切臂的后果是四条臂静默跑成同一条，
+全程零报错。新命令把"落盘 + 推给运行中治理器"绑成一步（`config_op` 补 `contextGovernance` 时也顺带
+推，堵死同一个坑），并回传**治理器反馈的生效配置**而非入参——电池断言的必须是"治理器现在按什么
+跑"，不是"我发过什么请求"。臂身份反查 `resolveContextGovernanceArmName` 落在预设旁边（单源），
+`overrides` 与预设浅合并时**预设的 `instruments` 最后写**：让扫参旋钮改掉器械档就等于产出名不
+副实的数据。生效边界沿用注册表设计（只对新会话生效），电池每次运行开新会话，id 带臂名。
+
+**缓存命中可得，但只有一条路。** `cacheReadInputTokens` / `cacheWriteInputTokens` 由
+`agent/stream/recorder.ts` 从 AI SDK 归一化后的 usage 抓下，经 `StreamUsageTelemetryPayload` 落进
+会话态 `runtime.usageTelemetry`，`get_debug` 的 `context.usageTelemetry` 原样透出——**全栈唯一**。
+并行的 span/JSONL 那条路在 `Consumer.emitUsageTelemetry` 里就分叉了：`ProviderTurnUsage` 只搬
+in/out/total，而 `ExecutionSpanMetricsSchema` 是 `strictObject`（只收 latency/tokensIn/tokensOut/cost），
+所以缓存字段进不去执行 span 账本，这是**硬 schema 墙不是遗漏**。Desktop 侧只补了一处最小透出：
+`get_debug(full)` 的用量遥测窗口从固定 12 条放宽到保留上限 200 条——一轮多工具的回合轻易超过 12 次
+模型请求，按 12 条采样会漏掉整轮的缓存账。另：hook SSE 流刻意屏蔽 `usage-telemetry` 事件
+（`StreamNoiseRuntimeKinds`），所以缓存只能轮询 `get_debug` 拿，不能订阅。
+**`cacheObservable:false` ≠ 缓存没命中**：那是"这个 provider 一条都没报过缓存字段"，与 0% 命中
+是相反的结论，报告里两者分开表示。
+
+**I0 两常数进配置面**：新增 `eviction.{lowAnchorDensityPerKiloChar, staleRefetchableTurnDistance}`，
+默认值逐字沿用原模块常量（行为零变化）。顺带发现并修好一个**会让 B3/B4 半瘫的静默 bug**：Desktop
+的 `PersistedContextGovernanceConfigSchema` 嵌套用 `z.object()`（strip 语义），B2 加的 `distillation`
+整块从没进过这个 schema——用户/电池写进去的 adaptive 阈值在读写两侧都被静默丢掉，A3 臂的三道判据
+根本不可配置。已补齐 `distillation`（含 `adaptive`）与 `eviction`，`@velaros/ipc` 的结构镜像同步。
+**治理配置每加一层旋钮都必须同步补进这两处，少一层不是"暂不支持"而是"用户写了但永远不生效"。**
+
+**I2 逐轮信号**：`StreamContextGovernanceState` 加 `distill` 块（mode / appliedProducts /
+appliedByInstrument / planned / skipReason / totals）。理由是 §14 的度量接口有个洞——**水位触发的
+epoch 不经任何 hook**，`compact_session` 只能透出手动请求的那一次，而手动那次恰恰是实验里最少见的
+一类。逐轮流事件是自动 epoch 的唯一出口。`mode`/`skipReason` 在 core 侧刻意是 `string` 而非联合：
+权威联合住在 agent 的治理层，契约包复制一份就是两份定义。未跑 epoch 的轮次给零值块而不是缺席——
+"本轮没有 epoch" 是确定事实，零值就是它的忠实表示。
+
+**电池形态：测量仪不是门。** 11 轮连续旅程（事故复盘归档），只在**链路层面**判失败（发不出去/
+超时/回答为空）；针保持率、顺序保持、编造率、fault 率一律照实落账不设及格线——把因变量做成门
+等于要求实验必须出某个结果。记分器三条判决：① 逐字命中才算命中，答成**作废草稿**的数字单列
+`decoyed`（那不是"忘了"，是"记成了另一件事"，两种失效的治理含义完全不同）；② 顺序探针按出现
+位置严格递增判，集合命中率会把"记得内容但顺序乱了"记成满分；③ 编造探针问一个语料里不存在的
+事故号，承认不知道与填数字是两种结果。默认把治理窗口 G 压到 60K（`--cap`）：产品默认 200K 的
+触发水位是 140K token，一条 11 轮旅程根本够不着；四臂共用同一 cap，臂间对比不受影响。
+
+**评分卡按臂分账**：`run.mjs` 把 `report.governance` 转发进 `recordRun`，电池名带臂后缀
+（`journey-governance[A3-adaptive]`）。跨臂的针保持率差异是**实验结果不是回归**，合成一行会让
+"vs 上次"拿 A0 的成绩去报 A3 的退化。`diffRuns` 的治理判据同样只在同臂之间比。
+`governance` 套件不进 `full`（测量仪 + 一次矩阵四遍，混进全量跑分就是把跑分变成论文实验）。

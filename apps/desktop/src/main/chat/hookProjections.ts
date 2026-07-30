@@ -185,7 +185,10 @@ function fullHookDebugTurn(turn: unknown): Record<string, unknown> {
  * 压缩管线一并退役：治理跑在 main 的轮边界，产物是 epoch 报告与迁移事件流，不再经渲染层状态机。
  * 「治理有没有动过」现在看 `governance.epoch`（只在真应用了迁移时才推进代数）。
  */
-function projectHookSessionContextState(session: ChatHookSessionRecord): Record<string, unknown> {
+function projectHookSessionContextState(
+  session: ChatHookSessionRecord,
+  options: { usageTelemetryLimit?: number } = {}
+): Record<string, unknown> {
   const runtime = isPlainObject(session.runtime) ? (session.runtime as Record<string, unknown>) : {}
   const viewStore = isPlainObject(session.contextViewStore)
     ? (session.contextViewStore as Record<string, unknown>)
@@ -214,7 +217,10 @@ function projectHookSessionContextState(session: ChatHookSessionRecord): Record<
       : undefined,
     handoffSuggestion: runtime.handoffSuggestion,
     stickyDockItems: deepTruncateHookValue(runtime.stickyDockItems, 400),
-    usageTelemetry: usageTelemetry.slice(-12),
+    // 供应方真值 token（含 `cacheReadInputTokens` / `cacheWriteInputTokens`——**全栈唯一**能观测
+    // 缓存命中的地方，见 §RQ2）。默认只给近 12 条控体积；`full` 请求给到整个保留窗口，因为
+    // 一轮多工具的回合轻易超过 12 次模型请求，按 12 条采样会漏掉整轮的缓存账。
+    usageTelemetry: usageTelemetry.slice(-Math.max(1, options.usageTelemetryLimit ?? 12)),
   }
 }
 

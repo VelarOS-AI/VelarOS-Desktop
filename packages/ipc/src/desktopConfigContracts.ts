@@ -180,6 +180,29 @@ export interface SystemContextGovernanceConfig {
     /** I2 LLM 蒸馏档位：`off` | `aux` | `main` | `adaptive`。 */
     distill?: string
   }
+  /** I0 机械逐出的选段阈值。 */
+  eviction?: {
+    /** 低锚密度阈值（每千字符）；必须低于 `distillation.adaptive.maxAnchorDensityPerKiloChar`。 */
+    lowAnchorDensityPerKiloChar?: number
+    /** 可重取记录落后当前轮多少轮才算陈旧。 */
+    staleRefetchableTurnDistance?: number
+  }
+  /** I2 蒸馏的成本护栏与 adaptive 判据（档位在 `instruments.distill`）。 */
+  distillation?: {
+    maxSegmentsPerEpoch?: number
+    maxInputChars?: number
+    targetChars?: number
+    timeoutMs?: number
+    maxRequiredAnchors?: number
+    minSegmentChars?: number
+    adaptive?: {
+      minShortfallPercent?: number
+      minNarrativeChars?: number
+      maxAnchorDensityPerKiloChar?: number
+      minSavingToCostRatio?: number
+      amortizationRequests?: number
+    }
+  }
   /** 活动尾的 context-dashboard 块（模型本体感知）。 */
   dashboard?: boolean
   /** epoch 批处理开关（隐藏开关，缓存对照实验专用）。 */

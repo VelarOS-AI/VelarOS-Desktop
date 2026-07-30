@@ -129,6 +129,36 @@ export const PersistedContextGovernanceConfigSchema = z
       })
       .partial()
       .optional(),
+    eviction: z
+      .object({
+        lowAnchorDensityPerKiloChar: z.number().optional(),
+        staleRefetchableTurnDistance: z.number().optional(),
+      })
+      .partial()
+      .optional(),
+    // 嵌套 object 是 strip 语义：这里没列的键会在读写两侧被静默丢掉。所以治理配置每加一层
+    // 旋钮都必须同步补进来——少一层不是"暂不支持"，是"用户写了但永远不生效"。
+    distillation: z
+      .object({
+        maxSegmentsPerEpoch: z.number().optional(),
+        maxInputChars: z.number().optional(),
+        targetChars: z.number().optional(),
+        timeoutMs: z.number().optional(),
+        maxRequiredAnchors: z.number().optional(),
+        minSegmentChars: z.number().optional(),
+        adaptive: z
+          .object({
+            minShortfallPercent: z.number().optional(),
+            minNarrativeChars: z.number().optional(),
+            maxAnchorDensityPerKiloChar: z.number().optional(),
+            minSavingToCostRatio: z.number().optional(),
+            amortizationRequests: z.number().optional(),
+          })
+          .partial()
+          .optional(),
+      })
+      .partial()
+      .optional(),
     dashboard: z.boolean().optional(),
     epochBatching: z.boolean().optional(),
   })

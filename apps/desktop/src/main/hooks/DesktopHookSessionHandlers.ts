@@ -57,7 +57,13 @@ interface DesktopHookSessionHandlerDependencies {
 
 type DesktopHookSessionAdapters = Omit<
   VelarHookCommandAdapters,
-  'pluginOp' | 'navigatePage' | 'configOp' | 'guideOp' | 'petOp' | 'resolveSessionId'
+  | 'pluginOp'
+  | 'navigatePage'
+  | 'configOp'
+  | 'governanceOp'
+  | 'guideOp'
+  | 'petOp'
+  | 'resolveSessionId'
 >
 
 /**

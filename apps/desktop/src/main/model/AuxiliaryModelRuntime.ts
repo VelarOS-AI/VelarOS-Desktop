@@ -143,9 +143,5 @@ function resolveAuxiliaryModelRuntime({
 }
 
 export { resolveAuxiliaryModelRuntime, resolveBackgroundModelRuntime }
-export type {
-  BackgroundModelSelection,
-  ResolveAuxiliaryModelRuntimeInput,
-  ResolveBackgroundModelRuntimeInput,
-  ResolvedAuxiliaryModelRuntime,
-}
+// 只导出真被别处消费的那一个：另外三个是本文件内部的形状（B2 遗留的空导出，dead-exports 门红）。
+export type { ResolveAuxiliaryModelRuntimeInput }

@@ -57,6 +57,7 @@ function createDesktopHookCommandGateway(
       appResourcePluginService: deps.appResourcePluginService,
       appResourcePluginInstaller: deps.appResourcePluginInstaller,
       configService: deps.configService,
+      contextGovernanceSessions: deps.contextGovernanceSessions,
       guideRelay: deps.guideRelay,
       controlPlaneAccess: deps.controlPlaneAccess,
       desktopActions: deps.desktopActions,
