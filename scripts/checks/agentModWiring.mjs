@@ -369,6 +369,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       return true
     },
     installFromDirectory: async () => packs[0],
+    listQuarantine: () => new Map(),
   }
   const modService = new DesktopModService(packStore, runtime)
 
@@ -595,6 +596,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
         },
       ],
       setEnabled: async () => true,
+      listQuarantine: () => new Map(),
     },
     runtime
   )
@@ -856,6 +858,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
         },
       ],
       setEnabled: async () => true,
+      listQuarantine: () => new Map(),
     },
     runtime
   )
