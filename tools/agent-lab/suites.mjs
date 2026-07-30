@@ -30,6 +30,13 @@ export const Suites = {
     entries: ['batteries/journey-context.mjs'],
     minutes: 20,
   },
+  game: {
+    label: 'AI 游戏引擎旅程',
+    desc: '单会话构建并验证一屏 2D 游戏:声明编辑/运行截图/输入位移/错误自修清零/prefab 补丁/停服回引',
+    kind: 'batteries',
+    entries: ['batteries/journey-game.mjs'],
+    minutes: 30,
+  },
   office: {
     label: 'Office 回归门',
     desc: '单会话文档流水线:创建/预览/简化面 → PDF 链/转换器兜底;金标 token 开箱验内容;--only A|B 分阶段跑',

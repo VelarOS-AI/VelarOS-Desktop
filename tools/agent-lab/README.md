@@ -22,7 +22,7 @@ client.mjs / analyze.mjs  核心基建(hook 通信/信号抽取)
 inspect.mjs               全量异常扫描器(磁盘面/内核面/注册表面;--all-sessions 离线横扫)
 scoreboard.mjs            评分卡(历史账本+基线回归对比)
 batteries/                旅程电池(单会话多轮编排,自包含可单独 bun 直跑)
-clean.mjs                 会话垃圾清扫器(schema 完整性检查已随拆仓归 VelarOS-Kernel/VelarOS-Capabilities 各仓自持)
+clean.mjs                 会话垃圾清扫器(schema 完整性检查已随拆仓归 VelarOS-Platform 各域自持)
 runs/ scoreboard/history.jsonl   输出归档与本机账本(gitignore)
 ```
 
@@ -43,6 +43,7 @@ bun tools/agent-lab/run.mjs friction     # ③ 跑摩擦回归门(~45 分钟,基
 | `friction` | 三大空间各一条连续旅程:项目 13 轮(功能/重构/git/派发/Workflow 严格投票与降级收敛/plan/goal/记忆/中止恢复/验证)+ 系统 12 轮(文档/整理/算账/web/定时全生命周期/容错/记忆回读)+ 浏览器连续旅程(导航/鼠标点击跨站/提取/回引/性能/落盘) | **默认门**:改完 agent 链路必跑;地面真值全通过且全程零工具调用失败 |
 | `chaos` | 混沌韧性旅程 8 轮:流中中止(artifact 画一半停)→中止后恢复→工具中中止→续跑→连发抢话→并发后台会话→总结;结尾双会话全量体检,落盘态零卡死 | **默认门的一半**(quick 含);动了流生命周期/中止/持久化/并发后 |
 | `context` | 单会话把任务推到治理边界:截断诚实→大载荷句柄召回分页→测试驱动内部压缩→压缩后 needle→转交布防应答 | 动了工具结果序列化/上下文治理/召回/转交 |
+| `game` | 单会话构建并验证一屏 2D 游戏:声明编辑→运行截图/查询→输入位移→错误自修→prefab 补丁→停服回引；常设独立套件，**不并入 `friction`** | 改动 game 清单、运行时、六工具或 Desktop 接线后，由用户在真机 app 已启动并愿意处理权限门时发起 |
 | `office` | 单会话文档流水线:创建/预览/简化面 → PDF 链/转换器兜底(金标 token 开箱验内容,--only A\|B) | 改动 office 工具/空间策略/写授权后 |
 | `dispatch` | 后台 job 生命周期(起/取消/终止);并行子 agent 派发在项目旅程 J6 轮 | 动了 SubAgentDispatcher/后台任务 |
 | `coverage` | 四期连续马拉松横扫工具面 + 代码智能 | 定期,或加删工具后 |
