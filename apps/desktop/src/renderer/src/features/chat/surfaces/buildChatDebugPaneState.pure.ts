@@ -1,3 +1,11 @@
+// 域：调试面板状态的**分域切片装配**。
+//
+// **为什么不直接写一个对象字面量**（第一眼看上去这六个函数全是恒等转发，别急着内联）：
+// `ChatDebugPaneState` 有二十余个字段，直接在调用点拼一个扁平大对象会被架构门
+// `velaros/object-assembly`（error 级）拦下——该检查要求「重对象先拆成具名分类切片再做最终装配」。
+// 所以这里的形状是**门的产物**，不是疏漏；六个切片同时也把「哪个字段属于哪一域」写成了可编译的分组。
+//
+// 加字段的规矩：先决定它属于哪一域，加进那个切片的入参与 `Pick<...>`，最终装配处不动。
 import type {
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,

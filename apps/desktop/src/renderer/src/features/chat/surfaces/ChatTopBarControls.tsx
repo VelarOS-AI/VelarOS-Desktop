@@ -43,13 +43,11 @@ export function ChatTopBarControls({
   onSelectWorkspaceContext,
   onAddWorkspace,
 }: ChatTopBarControlsProps): Nullable<ReactElement> {
-  if (!enabled) return null
+  // `actions` 区的按钮由各舞台外壳经 portal 投进宿主 div（见 chatTopBarControlsHost），
+  // 本组件只负责 `dock` 区的空间切换器；两个区共用一份 props 面是历史形状。
+  if (!enabled || region === 'actions' || !showWorkspaceSwitcher) return null
 
-  if (region === 'actions') return null
-
-  if (region === 'dock' && !showWorkspaceSwitcher) return null
-
-  if (region === 'dock') return (
+  return (
     <div className={styles.spaceDockControls}>
       <ChatSpaceSwitcher
         currentSession={currentSession}
@@ -67,6 +65,4 @@ export function ChatTopBarControls({
       />
     </div>
   )
-
-  return null
 }

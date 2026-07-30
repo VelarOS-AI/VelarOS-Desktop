@@ -22,7 +22,6 @@ import {
   retryWorkspaceCrewEnvelope as retryWorkspaceCrewEnvelopeWithMain,
 } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 import {
-  createWorkspaceCrewDebugSelectionKey,
   getSelectedWorkspaceCrewDebugScope,
   selectWorkspaceCrewDebugScopeForSession,
   subscribeWorkspaceCrewDebugScopeSelection,
@@ -248,9 +247,7 @@ export function useChatDebugPaneModel({
   useEffect(
     () =>
       subscribeWorkspaceCrewDebugScopeSelection((selection) => {
-        const expectedKey = createWorkspaceCrewDebugSelectionKey(sessionId)
-        const selectionKey = createWorkspaceCrewDebugSelectionKey(selection.sessionId)
-        if (selectionKey !== expectedKey) return
+        if (selection.sessionId !== sessionId) return
         setSelectedWorkspaceCrewDebugScope(selection.scope)
       }),
     [sessionId]

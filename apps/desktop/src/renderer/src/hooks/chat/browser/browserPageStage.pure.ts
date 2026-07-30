@@ -1,6 +1,17 @@
 /**
  * 浏览器页面舞台的纯逻辑层：缩放 clamp、注入脚本常量、元素选择器消息解析与归一化。
  * 全部为无副作用纯函数/常量，从 useBrowserPageStageActions 抽出以收敛 god-hook。
+ *
+ * ## 这里是**页面 → 宿主的信任边界**（§1.8 边界解析一次）
+ * `normalizeBrowserElementSelection*` 与 `readBrowserZoomInputAction` 的入参来自**目标网页**：
+ * 页面里任何脚本都能往 console 里写同样的前缀、塞任意形状的 JSON。所以这一层的形状是刻意的：
+ *  - 入参一律 `any`（真·动态边界，编一个假类型只会骗下游），出参一律是收窄后的契约类型；
+ *  - **缺字段给默认值、坏字段丢弃，绝不抛**——一个恶意/异常页面不该让拾取器整体失效；
+ *  - `readPickerStringMap` 截断到 24 个键：属性表来自页面，不设上限等于让页面决定我们的内存与渲染量。
+ * 归一化之后的值才允许进 React 状态。**不要在 hook 里直接消费 `JSON.parse` 的结果绕过这层。**
+ *
+ * `BrowserPageZoomWheelConsolePrefix` 是**旧桥接的前缀**，只出现在读取侧：webview 里可能还挂着上个版本
+ * 注入的桥（新桥注入时会 dispose 它，但 dispose 之前的事件仍会到）。新代码一律用 `...InputConsolePrefix`。
  */
 import type {
   BrowserElementSelection,
@@ -36,7 +47,7 @@ const log = Log.tag('browser-page-stage-pure')
 
 export type BrowserElementSelectionBase = Omit<BrowserElementSelection, 'interactionSteps'>
 
-export function clampPageZoomFactor(value: number | undefined, fallback = 1): number {
+export function clampPageZoomFactor(value: LooseOptional<number>, fallback = 1): number {
   if (!isNumber(value)) return fallback
 
   return Math.min(
@@ -45,7 +56,7 @@ export function clampPageZoomFactor(value: number | undefined, fallback = 1): nu
   )
 }
 
-export function clampPageZoomStep(value: number | undefined): number {
+function clampPageZoomStep(value: LooseOptional<number>): number {
   if (!isNumber(value)) return BrowserPageZoomDefaultStep
 
   return Math.min(Math.max(Math.round(value * 100) / 100, 0.05), 0.5)

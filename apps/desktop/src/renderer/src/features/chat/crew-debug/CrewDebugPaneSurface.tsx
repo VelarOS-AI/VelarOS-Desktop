@@ -1,3 +1,11 @@
+// 域：crew 调试面的**渲染层**（零业务判断：状态全部来自 `buildCrewDebugPaneState` 的纯投影）。
+//
+// **`data-crew-debug-*` 属性是对外契约，不是样式钩子**：agent-lab 与 hooks 自驱测试按这些属性定位与断言
+// （选择实例/运行/信封、读计数、点重试与停止）。改名 = 悄悄弄坏一批电池，改前先搜测试侧引用。
+// 这也是本文件几乎不带 className 的原因——它是**诊断投影**，不是产品界面。
+//
+// **动作全部是可选回调**：没传 `onXxx` 就不渲染对应按钮（只读查看档），不做 disabled 假按钮——
+// 「按钮在但点了没反应」在诊断面里比「按钮不在」更误导。
 import { ArrowClockwiseIcon, StopCircleIcon } from '@phosphor-icons/react'
 import { isEmpty,isPresent } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'

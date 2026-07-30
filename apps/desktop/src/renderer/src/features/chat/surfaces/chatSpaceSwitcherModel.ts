@@ -1,3 +1,16 @@
+// 域：空间切换器的**纯投影模型**（当前 folder 有哪些空间/工作区、各自什么状态）。两个出口：
+//  - `resolveChatSpaceSwitcherItems` —— 顶部**分类段**（固定三段：日常/项目/网页），标题是分类名，不随成员变；
+//  - `resolveChatSpaceSwitcherMenuActions` —— 各段下拉里的**逐成员条目** + 末尾唯一的「添加工作区」。
+//
+// ## 判据（改这些会破什么）
+//  - **`active` 一律由「活跃成员会话」决定，不由持久化的 projectRef 决定**（Folder+Session 模型 §12.6 修正）：
+//    `currentSession.id` 就是当前活跃成员 id，拿它和各成员 id 比。`projectRef` 只剩一个用途——
+//    没有任何活跃根时给项目段一个标签回落。把它拿回来参与 active 判断会让"切走了但段还亮着"复发。
+//  - **`disabled === active`**：已经在这个工作区就不该再点一次（点了会重跑一次进入流程）。
+//    这不是样式选择，是防重入。
+//  - **空分类不列占位项**：某类一个成员都没有时下拉里只有「添加」，不再列一个"空的分类入口"——
+//    重复入口是历史 bug 的来源（同 host 不同 URL 列出多条浏览器项）。
+//  - **浏览器条目按成员 id 去重，不按 URL**：一个浏览器成员 = 一个工作区，URL 只是它当前停的页。
 import { toNullable, toOptional } from '@velaros-ai/core'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'

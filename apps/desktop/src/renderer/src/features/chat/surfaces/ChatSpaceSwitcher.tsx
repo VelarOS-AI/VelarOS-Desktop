@@ -67,23 +67,6 @@ interface ChatSpaceSwitcherProps {
   onOpenBrowserStartPage?: () => void
 }
 
-function normalizeMenuActionText(value: string): string {
-  return value.trim().replace(/\s+/gu, ' ')
-}
-
-function resolveChatSpaceSwitcherMenuActionPresentation(action: ChatSpaceSwitcherMenuAction): {
-  label: string
-  detail: Nullable<string>
-} {
-  const label = normalizeMenuActionText(action.label)
-  const detail = normalizeMenuActionText(action.detail)
-
-  return {
-    label: action.label,
-    detail: label !== detail ? action.detail : null,
-  }
-}
-
 export function ChatSpaceSwitcher({
   currentSession,
   refreshKey,
@@ -262,7 +245,6 @@ export function ChatSpaceSwitcher({
     >
       {actions.map((action) => {
         const disabled = action.disabled
-        const presentation = resolveChatSpaceSwitcherMenuActionPresentation(action)
         // 仅添加动作保留 + 图标；已有工作区条目去掉左图标与右侧分类标志。
         const isAddAction =
           action.kind === 'add-system' ||
@@ -293,7 +275,7 @@ export function ChatSpaceSwitcher({
                 <PlusIcon size={12} weight="bold" />
               </span>
             )}
-            <span className={menu.classes.itemLabel}>{presentation.label}</span>
+            <span className={menu.classes.itemLabel}>{action.label}</span>
             {action.active && <CheckIcon className={styles.menuCheck} size={12} weight="bold" />}
           </Button>
         )

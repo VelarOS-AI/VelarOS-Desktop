@@ -1,5 +1,6 @@
 import { isEmpty, stringifyPretty } from '@velaros-ai/core'
 import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros-ai/core/types'
+import type { ReactElement } from 'react'
 
 import { WorkerThreadEditorPanel } from '@components/chat/conversation/worker-threads/WorkerThreadEditorPanel'
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
@@ -63,7 +64,7 @@ function renderWorkspaceCrewRunDetail({
   sessionId: string
   t: I18nContextValue['t']
   workerThreads: readonly ChatWorkerThread[]
-}) {
+}): ReactElement {
   const runWorkerThreads = resolveCrewRunWorkerThreads(detail, workerThreads)
 
   return (
@@ -103,7 +104,7 @@ export function ChatDebugPaneSurface({
   contextView = null,
   contextViews = [],
   onRestoreContextView,
-}: ChatDebugPaneSurfaceProps) {
+}: ChatDebugPaneSurfaceProps): ReactElement {
   const { t } = useI18n()
   const debugPaneModel = useChatDebugPaneModel({
     open,

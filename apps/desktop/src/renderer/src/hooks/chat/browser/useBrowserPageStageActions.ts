@@ -1,3 +1,33 @@
+// 域：浏览器舞台的**动作面**（导航 / 截图 / 元素拾取 / 视口 / 缩放 / 退出）。装配根见 useBrowserPageStage。
+//
+// ## 组织（读的顺序）
+//  1. **注入脚本模板**（本文件前 3/4 是两段发到页面里跑的 JS 字符串）：缩放输入桥 + 元素拾取器；
+//  2. **动作 hook 本体**（`useBrowserPageStageActions`）：每个动作一段 `useMemoizedFn`；
+//  3. **宿主侧输入监听 effect**：与注入脚本对称的另一条缩放输入路径。
+//
+// ## 并发与时序（本文件最贵的一类 bug 都在这里）
+//  - **每个 async 动作都要用 `isCurrentBrowserStageScope(targetSessionId, targetScopeId)` 回查身份**：
+//    动作发起时把 (sessionId, scopeId) 抄进局部量，`await` 回来后与最新 ref 比对；用户在这几百毫秒里
+//    可能已切了会话/站点，把结果写进去就是串台。**新加动作必须照抄这个形状**——包括 `finally` 里的
+//    `setIsXxx(false)`，那一步同样不能写进别人的舞台。
+//  - **视口设置是"附着 → 设置"两段**，且第一次 not-ready 会**清 `lastAttachKeyRef` 重来一轮**
+//    （`for attempt < 2`）：主进程 webContents 可能刚重建，附着缓存还指着旧的。两次都失败才请求
+//    带 loading 的重附着，不弹错——这是正常的重建窗口，不是故障。
+//  - **退出会把附着缓存整组清空**（`resetStageAfterExit`）：留着旧 attachKey 会让下一次进站直接命中
+//    去重、永远不附着。
+//
+// ## 页面注入的信任边界（安全）
+//  两段脚本都在**目标页面**的上下文里跑，结果经 `console` 前缀消息回传。页面里的任何脚本都能伪造这些
+//  前缀，所以回传值一律经 `normalizeBrowserElementSelection` / `readBrowserZoomInputAction` 归一
+//  （见 browserPageStage.pure）——**不要在这里直接消费 `JSON.parse` 的结果**。
+//  影响面止于「一次伪造的选择/缩放动作」，不含任何权限提升，因此选择的是归一化而非签名。
+//
+// ## 非显然的妥协
+//  - **缩放输入有两条路**：注入脚本里的（页面内 wheel/键盘）与宿主 effect 里的（webview 元素上的
+//    wheel/键盘）。两份看似重复的节流逻辑必须都在——BrowserView 模式下拿不到页面事件，webview 模式下
+//    页面又会先吃掉事件；靠 `BrowserPageZoomInputDedupeMs` 去重两路的重复触发。
+//  - **`isBrowserPageNotReadyError` 按错误文案匹配**：主进程该错误目前没有稳定 code，只能认消息。
+//    主进程一旦改这句文案，这里的重试链会静默退化成"弹一次错"——给该错误定 code 是欠账（§2.1）。
 import {
   type Dispatch,
   type MutableRefObject,
@@ -1213,9 +1243,7 @@ export function useBrowserPageStageActions({
     try {
       return clampPageZoomFactor(await Promise.resolve(webview.getZoomFactor()))
     } catch (error) {
-      Log.tag('useBrowserPageStageActions').debug('读取浏览器缩放比例失败，使用本地记录', {
-        error,
-      })
+      log.debug('读取浏览器缩放比例失败，使用本地记录', { error })
       return pageZoomFactorRef.current
     }
   })
@@ -1281,9 +1309,7 @@ export function useBrowserPageStageActions({
         webview.executeJavaScript(buildBrowserPageZoomInputBridgeScript(), true)
       )
     } catch (error) {
-      Log.tag('useBrowserPageStageActions').debug('注入浏览器缩放输入桥接失败', {
-        error,
-      })
+      log.debug('注入浏览器缩放输入桥接失败', { error })
     }
   })
 

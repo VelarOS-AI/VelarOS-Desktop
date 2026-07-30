@@ -1,3 +1,23 @@
+// 域：**crew 调试快照 → 面板视图状态的纯投影**（唯一入口 `buildCrewDebugPaneState`）。
+//
+// ## 这是**只读投影**，不是模型
+//  主进程递来的 `CrewDebugSnapshot` 是唯一事实；本文件只做「按当前 scope 裁剪 + 派生计数 + 建索引」，
+//  一律返回新对象、不改入参、不发起任何 IO。因此它可以被面板和「下载诊断包」两条路各跑一次而结果一致
+//  （下载包正是这么实现的——不另写一份裁剪逻辑，避免两份口径漂移）。
+//
+// ## 组织（读的顺序）
+//  1. `filterInstances / filterRuns / filterEnvelopes / filterEvents` —— 四个维度各自按 scope 收敛；
+//     **四个 switch 都对 `selectedScope.kind` 闭集穷举**，新增 scope 档时编译器会在这四处同时喊红
+//     （这是刻意的：少接一处 = 该档下某个维度静默变空，比编译错难查得多）。
+//  2. `select*ForScope` + `build*Detail` —— 选中项的详情面。
+//  3. `buildEventBuckets` —— 事件按三个 id 建桶，供面板 O(1) 取用。
+//
+// ## 安全门（改它会破什么）
+//  `sanitizeCrewDebugPayloadForRenderer` 在事件进入渲染层**之前**递归剔除 `transcript|history|messages`
+//  一族键：crew 事件的 payload 是各实例的原始上下文，整段带进 DOM 既会被诊断包导出（用户可能外发），
+//  也会进 devtools。**门开在这一层而不是主进程**，是因为同一份快照在主进程还要用于恢复/重试；
+//  这里是"给人看"的最后一跳。放宽这个正则等于放宽导出面。
+//  注意：信封的 `payloadSummary.promptPreview` **不经此门**——它本身就是主进程截断过的摘要字段。
 import { isArray, isObject, toNullable } from '@velaros-ai/core'
 
 import type {
@@ -311,28 +331,27 @@ function filterEnvelopes(snapshot: CrewDebugSnapshot): CrewDebugEnvelopeEntry[] 
   }
 }
 
-function filterEvents(snapshot: CrewDebugSnapshot): CrewDebugEvent[] {
-  const events = snapshot.events.filter((event) => {
-    switch (snapshot.selectedScope.kind) {
-      case 'crew':
-        return true
-      case 'instance': {
-        const { instanceId } = snapshot.selectedScope
-        return event.instanceId === instanceId
-      }
-      case 'run': {
-        const { runId } = snapshot.selectedScope
-        return event.runId === runId
-      }
-      case 'envelope': {
-        const { envelopeId } = snapshot.selectedScope
-        return event.envelopeId === envelopeId
-      }
-    }
-    return false
-  })
+/** 谓词写成具名函数（而不是内联进 filter）：这样 switch 的闭集穷举由编译器兜住，不必写不可达的兜底 return。 */
+function isCrewDebugEventInScope(
+  event: CrewDebugEvent,
+  scope: CrewDebugSnapshot['selectedScope']
+): boolean {
+  switch (scope.kind) {
+    case 'crew':
+      return true
+    case 'instance':
+      return event.instanceId === scope.instanceId
+    case 'run':
+      return event.runId === scope.runId
+    case 'envelope':
+      return event.envelopeId === scope.envelopeId
+  }
+}
 
-  return events.map(sanitizeCrewDebugEventForRenderer)
+function filterEvents(snapshot: CrewDebugSnapshot): CrewDebugEvent[] {
+  return snapshot.events
+    .filter((event) => isCrewDebugEventInScope(event, snapshot.selectedScope))
+    .map(sanitizeCrewDebugEventForRenderer)
 }
 
 function pushEventBucket(

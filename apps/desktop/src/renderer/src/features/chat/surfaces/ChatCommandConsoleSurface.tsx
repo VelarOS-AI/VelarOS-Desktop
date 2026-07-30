@@ -1,3 +1,19 @@
+// 域：**命令台浮窗**（把会话里所有命令类工具调用与用户手敲的命令并列成一条时间线，并接一个输入行）。
+//
+// ## 两条命令来源（合流成同一种行，来源只体现在图标与 id 前缀上）
+//  1. **agent**：从转录里筛 `tool-call` 块投影而来（`collectCommandConsoleEntries`），
+//     是**只读派生**——没有本地状态，转录变它就变；`isRunning` 兼看块自身与后台任务表。
+//  2. **human**：本组件自己发起的 `runProjectCommand`，用 `console-<ts>-<rand>` 作 runId 兼 toolCallId，
+//     全生命周期存在 `humanCommandEntries` 里。
+//
+// ## 时序（改这些会破什么）
+//  - **stdout/stderr 是流式增量，结果是一次性快照**：`onProjectCommandOutput` 按 runId 往行里追加分片，
+//    命令结束后再用返回值整体覆盖 stdout/stderr。所以订阅必须**先于**发起命令注册（这里挂在
+//    mount 期的 effect 上、依赖表为空），否则前几个分片会丢。`stream === 'system'` 的分片不入正文。
+//  - **`sessionId` 必须进 submit 回调的依赖表**：命令是按会话授权与定位的，漏了它会拿上一个会话的
+//    id 去跑当前会话的命令（曾经就是这么错的）。切会话的 effect 会清空本地行，但闭包不会自己更新。
+//  - **行的 key 带运行态**：`running → idle` 时 key 变化会重挂该行，从而让 `defaultOpen={isRunning}`
+//    重新求值——命令跑完自动收起详情。要保持"跑完仍展开"的话得改的是这个 key，不是 defaultOpen。
 import {
   type CSSProperties,
   type FormEvent,
@@ -9,7 +25,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 import {
   ArrowUpIcon,
   RobotIcon,
@@ -62,7 +77,6 @@ import { resolveChatCommandConsoleProjectRoot } from './chatCommandConsoleProjec
 
 import styles from '@/styles/features/chat/ChatCommandConsole.module.css'
 
-const DefaultTopBarHostId = 'chat-workspace-stage-topbar-controls'
 const ManualCommandTimeoutMs = 60_000
 const ManualCommandOutputChars = 12_000
 
@@ -88,9 +102,6 @@ interface ChatCommandConsoleSurfaceProps {
   open: boolean
   sessionId: string
   sessionRootPath: Nullable<string>
-  topBarHost?: LooseOptional<HTMLElement>
-  topBarHostId?: string
-  showTrigger?: boolean
   onOpenChange: (open: boolean) => void
 }
 
@@ -399,9 +410,6 @@ export function ChatCommandConsoleSurface({
   open,
   sessionId,
   sessionRootPath,
-  topBarHost = null,
-  topBarHostId = DefaultTopBarHostId,
-  showTrigger = true,
   onOpenChange,
 }: ChatCommandConsoleSurfaceProps): ReactElement {
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
@@ -415,7 +423,6 @@ export function ChatCommandConsoleSurface({
     boundaryRef: dragBoundaryRef,
     margin: 12,
   })
-  const [resolvedTopBarHost, setResolvedTopBarHost] = useState<Nullable<HTMLElement>>(null)
   const runningEntryRef = useRef<Nullable<HTMLDivElement>>(null)
   const [humanCommandInput, setHumanCommandInput] = useState('')
   const [humanCommandRunId, setHumanCommandRunId] = useState<Nullable<string>>(null)
@@ -442,6 +449,7 @@ export function ChatCommandConsoleSurface({
     }
   }, [dragStyle])
 
+  // 依赖表必须保持为空：订阅要早于任何一次发起，重挂会漏掉重挂窗口内的输出分片。
   useEffect(
     () =>
       rendererIpc.workspace.onProjectCommandOutput((event: WorkspaceProjectCommandOutputEvent) => {
@@ -478,20 +486,6 @@ export function ChatCommandConsoleSurface({
     setHumanCommandRunId(null)
     setHumanCommandEntries([])
   }, [sessionId])
-
-  useEffect(() => {
-    if (!showTrigger) {
-      setResolvedTopBarHost(null)
-      return
-    }
-
-    if (topBarHost) {
-      setResolvedTopBarHost(topBarHost)
-      return
-    }
-
-    setResolvedTopBarHost(document.getElementById(topBarHostId))
-  }, [showTrigger, topBarHost, topBarHostId])
 
   useEffect(() => {
     if (!open || !runningEntryId) return undefined
@@ -602,27 +596,11 @@ export function ChatCommandConsoleSurface({
         setHumanCommandRunId((current) => (current === runId ? null : current))
       }
     },
-    [commandProjectRoot, humanCommandInput, humanCommandRunId, messageLatest, tLatest]
-  )
-
-  const topBarButton = (
-    <IconButton
-      variant="ghost"
-      size="icon-sm"
-      className={styles.topBarButton}
-      title={t('commandConsole.title')}
-      label={t('commandConsole.title')}
-      aria-pressed={open}
-      data-active={open}
-      onClick={() => onOpenChange(!open)}
-    >
-      <TerminalWindowIcon size={18} />
-    </IconButton>
+    [commandProjectRoot, humanCommandInput, humanCommandRunId, messageLatest, sessionId, tLatest]
   )
 
   return (
     <>
-      {showTrigger && resolvedTopBarHost ? createPortal(topBarButton, resolvedTopBarHost) : null}
       {open && (
         <section
           ref={panelRef}

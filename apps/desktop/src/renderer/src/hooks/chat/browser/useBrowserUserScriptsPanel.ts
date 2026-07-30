@@ -49,7 +49,7 @@ function mapBrowserUserScriptRecord(
         : script.lastRun?.status === 'error'
           ? 'error'
           : 'skipped',
-    lastInjectedAt: lastRunOnCurrentPage ? script.lastRun?.finishedAt : undefined,
+    lastInjectedAt: optionalWhen(lastRunOnCurrentPage, script.lastRun?.finishedAt),
     lastError: optionalWhen(
       script.lastRun?.status === 'error' || script.lastRun?.status === 'unsupported',
       toOptional(script.lastRun?.error)
@@ -58,7 +58,7 @@ function mapBrowserUserScriptRecord(
   }
 }
 
-export function mapBrowserUserScriptsOverview(
+function mapBrowserUserScriptsOverview(
   overview: BrowserUserScriptOverview,
   currentUrlOverride?: LooseOptional<string>
 ): BrowserUserScriptsOverview {

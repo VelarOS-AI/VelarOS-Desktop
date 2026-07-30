@@ -1,3 +1,9 @@
+// 域：crew 调试诊断包（用户点「下载」导出的 JSON）。
+//
+// **刻意复用 `buildCrewDebugPaneState` 而不是另裁一份**：导出内容必须与用户当时看到的面板**逐字段一致**，
+// 否则「按截图报的 bug」和「按诊断包分析的结论」会对不上。同时也就自动继承了那边的脱敏门。
+// 只有 runs 另做一次瘦身（丢掉 `artifactRefs` 这类只在界面上有用的引用），所以有 `CrewDebugDownloadRunSummary`。
+// `schemaVersion` 是给未来解析器的：改字段含义要升它，加字段不用。
 import {
   buildCrewDebugPaneState,
   type CrewDebugEnvelopeDetail,
@@ -83,5 +89,5 @@ function buildCrewDebugDownloadPackage(
   }
 }
 
-export { buildCrewDebugDownloadPackage, CrewDebugDownloadSchemaVersion }
-export type { CrewDebugDownloadPackage, CrewDebugDownloadRunSummary }
+export { buildCrewDebugDownloadPackage }
+export type { CrewDebugDownloadPackage }

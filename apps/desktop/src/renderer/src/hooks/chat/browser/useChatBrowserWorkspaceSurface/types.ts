@@ -31,5 +31,3 @@ export interface ChatBrowserWorkspaceSurfaceModel {
   stage: BrowserPageStageController
   webviewPartition: string
 }
-
-export type UseChatBrowserWorkspaceSurfaceReturn = ChatBrowserWorkspaceSurfaceModel

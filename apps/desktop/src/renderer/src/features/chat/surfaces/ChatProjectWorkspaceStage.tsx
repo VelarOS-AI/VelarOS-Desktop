@@ -6,6 +6,23 @@
  * 预览拓展面（office 等二进制内嵌预览）走 System_ReadLocalAttachmentFile 拿字节,
  * 降级链兜底 System_OpenPath 系统默认应用打开。
  * 禁止 import @velaros-ai/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归独立产品。
+ *
+ * ## 选项卡模型（两类，来源不同、生命周期不同）
+ *  - **内容页签**（本组件自有）：file / diff / preview 三种 kind，id 里带 projectRoot 以免跨根同名文件互相覆盖；
+ *  - **辅助页签**（`auxiliaryTabs`，由外壳注册表投影下来）：本组件只负责"选中它时把内容页签让位"
+ *    （`activeAuxiliaryTab` 存在时 `activeContentTabId` 传 null），不拥有它们的状态。
+ *  两者**同一时刻只有一个激活**，这是 `activeAuxiliaryTab ? null : ...` 这组三元的全部含义。
+ *
+ * ## 打开文件的降级链（失败方向：降级成占位，不整块消失）
+ *  预览渲染器命中 → 走附件字节通道（读失败也建 preview 卡，卡内提示 + 交给系统默认应用）；
+ *  否则读项目文件 → 失败时若来自改动清单，退回改动快照的 after 内容并标 `virtual`（快照卡不可重读磁盘）。
+ *
+ * ## 时序（改这些会破什么）
+ *  - **外部改动重读只重读"当前激活的真实磁盘文件"**：`filesChangedCount` 自增后静默 `focus:false` 重读，
+ *    `virtual`（快照）卡与预览卡明确跳过——它们没有对应的磁盘真值，重读只会把内容换成不相干的东西。
+ *  - **自动打开按 `${root}:${path}` 去重**（`lastAutoOpenedPathRef`）：同一路径被请求两次不重复打开，
+ *    但仍要调 `onRequestedWorkspacePathConsumed`，否则上游的"待打开路径"永远消费不掉、effect 反复触发。
+ *  - **git 装饰是尽力而为**：失败清空装饰而不是报错，且用 `cancelled` 标志防止过期响应覆盖新根的装饰。
  */
 import {
   type CSSProperties,
@@ -31,7 +48,6 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import type { ChatWorkspaceStageSessionChangeEntry } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
 import { CodeViewerCodePane } from '@/features/codeViewer/CodeViewerCodePane'
 import { CodeViewerDiffPane } from '@/features/codeViewer/CodeViewerDiffPane'
 import { CodeViewerFileTree } from '@/features/codeViewer/CodeViewerFileTree'
@@ -82,8 +98,6 @@ interface ChatProjectWorkspaceStageProps {
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
   requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
   requestedWorkspacePath?: LooseOptional<string>
-  /** 会话改动清单投影;轻量查看器不再渲染改动侧栏,保留 props 面以稳住舞台契约。 */
-  sessionChangeEntries: ChatWorkspaceStageSessionChangeEntry[]
   sessionId: string
   workspaceRootPath: string
 }
@@ -131,7 +145,6 @@ export function ChatProjectWorkspaceStage({
   requestedFileChangeEntry = null,
   requestedReviewFileChangeEntries = null,
   requestedWorkspacePath = null,
-  // sessionChangeEntries 有意不消费：props 面契约保留,改动清单现由聊天 diff 卡承载。
   sessionId,
   workspaceRootPath,
 }: ChatProjectWorkspaceStageProps): ReactElement {
@@ -178,7 +191,7 @@ export function ChatProjectWorkspaceStage({
 
     if (activeContentTabIdLatest.current !== tabId) return
 
-    const neighbor = remaining[Math.min(Math.max(closedIndex, 0), remaining.length - 1)] ?? null
+    const neighbor = toNullable(remaining[Math.min(Math.max(closedIndex, 0), remaining.length - 1)])
     setActiveContentTabId(neighbor ? neighbor.id : null)
   })
 

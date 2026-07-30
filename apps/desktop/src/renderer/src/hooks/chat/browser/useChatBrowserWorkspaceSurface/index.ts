@@ -22,13 +22,7 @@ import { createChatSessionWebviewPartition } from '@utils/browser/browserSession
 export type {
   ChatBrowserWorkspaceSurfaceModel,
   UseChatBrowserWorkspaceSurfaceOptions,
-  UseChatBrowserWorkspaceSurfaceReturn,
 } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface/types'
-
-export function resolveChatBrowserWorkspaceSurfaceScopeId(sessionId: string): string {
-  // member=session：会话即工作区，浏览器表面 scope key 就是 sessionId。
-  return sessionId
-}
 
 export function useChatBrowserWorkspaceSurface({
   browserContext,
@@ -42,7 +36,8 @@ export function useChatBrowserWorkspaceSurface({
   const {
     browser: { config: browserConfig },
   } = useSystemConfig()
-  const browserSurfaceScopeId = resolveChatBrowserWorkspaceSurfaceScopeId(sessionId)
+  // member=session：会话即工作区，浏览器表面的 scope key 就是 sessionId（不再有第二级分区）。
+  const browserSurfaceScopeId = sessionId
   const browserSiteUrls = useMemo(
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]

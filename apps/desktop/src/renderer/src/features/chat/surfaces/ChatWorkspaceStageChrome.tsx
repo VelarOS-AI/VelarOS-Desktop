@@ -1,3 +1,26 @@
+// 域：**会话页工作区外壳**（左聊天列 + 右舞台的容器；舞台内容本身归 Project/System 舞台组件）。
+//
+// ## 组织（三块，各自独立，读的顺序）
+//  1. **面板注册与投影**（`buildChatWorkspaceStageSidePanelContributions` → `resolveVisibleShellContributions`
+//     → `projectShellSidePanelsToAuxiliaryTabs`）：官方页签（worker 线程 / 技能预览）与 mod 贡献的
+//     侧面板走同一张注册表、同一份排序、同一个错误边界；选中/关闭由投影统一挂上，**不写在页签对象里**。
+//  2. **尺寸与拖拽**（`clampWorkspaceStage*Width` / `syncWorkspaceStageLayout` / `usePointerResize`）：
+//     聊天列宽与文件面板宽两根轴，各自 clamp，随容器 ResizeObserver 重算。
+//  3. **贡献点装配**（`buildWorkspaceStageActionContributions` + `materializeModShellActionContributions`）：
+//     右上按钮区经 portal 投进 App 的宿主 div，官方按钮与 mod 按钮同源同序。
+//
+// ## 关键不变量（改这些会破什么）
+//  - **可见性求值不能自指**：`sidePanelConditionContext.stageVisible` 只算**官方落点**
+//    （项目区/系统文件区/官方页签），**不含 mod 面板带来的可见性**——否则「面板的 when 依赖舞台可见，
+//    而舞台可见性又取决于有没有面板」成环。mod 面板能否让舞台出现由下面的 `hasWorkspaceStage` 决定。
+//  - **`workspaceStageSidePanelContributions` 的依赖表列的是 context 的字段而不是 context 对象**：
+//    该对象每次渲染都是新引用，挂对象会让 memo 恒失效。加字段时记得同步这张表。
+//  - **自动关闭是一次性边沿**（`workspaceStageHadVisibleContentRef`）：舞台只在「曾经有内容 → 现在没内容」
+//    这一次跳变时自动收起；不是「没内容就收起」。否则用户手动打开的空舞台会被立刻关掉。
+//  - **宽度镜像 ref 是刻意的**：指针拖拽回调需要在同一帧读到最新宽度，state 在下一帧才到；
+//    所以 setState 与 ref 同写。读时一律用 ref，别改成读 state（会拖出橡皮筋）。
+//  - **面板 id 即分派键**：`worker-thread:` / `skill:` 前缀决定关闭走哪条状态（worker 线程有 opened/closed
+//    两个集合，mod 面板只有 closed 集合，因为它的"在不在"由 `when` 判定）。
 import {
   type CSSProperties,
   lazy,
@@ -37,7 +60,6 @@ import {
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
 import {
   buildWorkspaceStageActionContributions,
   defineShellSidePanelContribution,
@@ -428,7 +450,7 @@ export function ChatWorkspaceStageChrome({
   )
   const activeWorkspaceSpace = workspaceRootPath
     ? WorkspaceSpaceKind.Project
-    : (optionalWhen(hasSystemFileStage, WorkspaceSpaceKind.System) ?? null)
+    : toNullable(optionalWhen(hasSystemFileStage, WorkspaceSpaceKind.System))
   /**
    * 面板可见性的求值上下文**不含**面板自己带来的舞台可见性——否则「面板的 when 依赖舞台可见，
    * 而舞台可见性又取决于有没有面板」就成了循环。这里的 `stageVisible` 只算官方落点
@@ -614,9 +636,8 @@ export function ChatWorkspaceStageChrome({
       workspaceStageSidePanelContributions,
     ]
   )
-  const hasWorkspaceStageControls =
+  const hasWorkspaceStage =
     hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
-  const hasWorkspaceStage = hasWorkspaceStageControls
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
   const workspaceStageHasPendingEditorTabs =
@@ -628,8 +649,6 @@ export function ChatWorkspaceStageChrome({
     workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
   const shouldMountWorkspaceStage =
     isWorkspaceStageOpen || activatedWorkspaceStageKey === workspaceStageKey
-  const activeWorkspacePath = requestedWorkspacePath
-  const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
   } as CSSProperties)
@@ -727,6 +746,12 @@ export function ChatWorkspaceStageChrome({
     setActiveWorkspaceStageAuxiliaryTabId(null)
   }, [activeWorkspaceStageAuxiliaryTabId, workspaceStageAuxiliaryTabIds])
 
+  /**
+   * 舞台自动收起 —— **边沿触发，不是电平触发**。
+   *
+   * 只有「本次打开期间确实出现过内容」之后内容全部消失（关掉最后一个页签、改动清单被消费完）
+   * 才收起。写成「没内容就收起」会让用户手动点开的空舞台在同一帧被关掉，也会让还在加载的舞台闪一下。
+   */
   useEffect(() => {
     if (!isWorkspaceStageOpen) {
       workspaceStageHadVisibleContentRef.current = false
@@ -806,6 +831,10 @@ export function ChatWorkspaceStageChrome({
     isWorkspaceStageFilePanelInlineRef.current = isWorkspaceStageFilePanelInline
   }, [isWorkspaceStageFilePanelInline])
 
+  /**
+   * 布局重算：容器宽 → 聊天列 clamp，舞台宽 → 文件面板 clamp 与内联/覆盖判定。
+   * 每处 setState 都同时写回镜像 ref——拖拽回调在同一帧要读到新值，state 要到下一帧才可见。
+   */
   const syncWorkspaceStageLayout = useCallback((): void => {
     const containerWidth = contentRef.current?.getBoundingClientRect().width ?? window.innerWidth
     const stageWidth = stagePaneRef.current?.getBoundingClientRect().width ?? 0
@@ -998,7 +1027,7 @@ export function ChatWorkspaceStageChrome({
                     key={workspaceStageKey}
                     sessionId={sessionId}
                     workspaceRootPath={workspaceRootPath}
-                    activeWorkspacePath={activeWorkspacePath}
+                    activeWorkspacePath={requestedWorkspacePath}
                     auxiliaryTabs={workspaceStageAuxiliaryTabs}
                     requestedFileChangeEntry={pendingFileChangeEntry}
                     requestedReviewFileChangeEntries={pendingReviewFileChangeEntries}
@@ -1009,7 +1038,6 @@ export function ChatWorkspaceStageChrome({
                       isFilePanelOpen: isWorkspaceStageFilePanelOpen,
                       onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
                     }}
-                    sessionChangeEntries={sessionChangeEntries}
                     onFileActionsChange={setStageFileActions}
                     onRequestedFileChangeConsumed={() => setPendingFileChangeEntry(null)}
                     onRequestedReviewFileChangesConsumed={() =>

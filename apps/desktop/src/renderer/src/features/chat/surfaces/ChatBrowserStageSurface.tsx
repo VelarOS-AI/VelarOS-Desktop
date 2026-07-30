@@ -1,12 +1,25 @@
 /**
- * 浏览器联动聊天外壳组合树：
+ * 域：**浏览器空间的会话页外壳**（主区 = 浏览器舞台或全宽聊天，侧区 = 调试面板 / 覆盖面 / 联动聊天）。
  *
+ * 组合树：
  *   ChatBrowserStageSurface
  *   ├─ 浏览器工作区舞台或聊天面板
  *   ├─ 浏览器联动聊天面板或调试面板
  *   ├─ 浏览器联动聊天浮窗
  *   ├─ 浏览器舞台工具条控件
  *   └─ 聊天窗口网格
+ *
+ * ## 侧区是一条**优先级链**，不是并列开关（改顺序会改产品行为）
+ *   `debugPane`（调试档独占） > 覆盖面 + 联动聊天的组合 > 只有覆盖面 > 只有联动聊天 > 空。
+ *   `sidePane` / `sidePaneClassName` / `resolvedSidePaneStyle` 三条链**必须同序**：三者错位的表现是
+ *   「面板画对了但宽度/圆角是另一档的」。加新侧区时三处一起加，别只加渲染。
+ *
+ * ## 其他不变量
+ *  - **主区不存在时不回落空白**：浏览器主区被折叠（`browserMainPaneOpen=false`）时主区换成全宽聊天，
+ *    而不是让页面空着——浏览器空间未绑站点是正常态（见 useBrowserPageStage 文件头）。
+ *  - **顶栏按钮走 portal**：本组件不拥有顶栏 DOM，宿主 div 由 App 提供（`chatTopBarControlsHost`），
+ *    找不到宿主时静默不投（挂载顺序不保证）。
+ *  - **侧栏宽度镜像 ref**：拖拽回调要在同一帧读到新宽度，state 下一帧才到。
  */
 
 import {
@@ -439,7 +452,6 @@ export function ChatBrowserStageSurface({
       />
     </Suspense>
   ))
-  const browserSidePane = browserSidePaneContent
   const browserSidePaneOverride = optionalWhenLazy(showBrowserSidePaneOverride, () => (
     <div
       className={StyleUtils.cx(cx('browserSidePaneOverrideSlot'), sidePaneOverrideClassName)}
@@ -449,7 +461,7 @@ export function ChatBrowserStageSurface({
     </div>
   ))
   const browserCompositeSidePane = optionalWhenLazy(
-    showBrowserSidePaneOverride && browserSidePane,
+    showBrowserSidePaneOverride && browserSidePaneContent,
     () => (
       <>
         {browserSidePaneOverride}
@@ -462,21 +474,21 @@ export function ChatBrowserStageSurface({
     debugPane ??
     browserCompositeSidePane ??
     (showBrowserSidePaneOverride ? sidePaneOverride : null) ??
-    browserSidePane
+    browserSidePaneContent
   const sidePaneClassName = debugPane
     ? layout.sidePaneClassName
     : browserCompositeSidePane
       ? chatWindowStyles.browserCompositeSidePaneSlot
       : showBrowserSidePaneOverride
         ? sidePaneOverrideClassName
-        : browserSidePane
+        : browserSidePaneContent
           ? chatWindowStyles.browserResizableSidePane
           : layout.sidePaneClassName
   const sidePaneStyle = optionalWhenLazy(!debugPane, () =>
     optionalWhen(showBrowserSidePaneOverride, sidePaneOverrideStyle)
   )
   const resolvedSidePaneStyle =
-    !debugPane && (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePane))
+    !debugPane && (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePaneContent))
       ? ({
           '--browser-side-chat-width': `${browserSideChatWidth}px`,
         } as CSSProperties)
