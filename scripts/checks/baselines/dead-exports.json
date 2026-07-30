@@ -468,32 +468,6 @@
     "SoftwareReleaseArtifactRole",
     "SoftwareReleaseSignatureStatus"
   ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewContracts.ts": [
-    "WorkspaceArtifactHandle",
-    "WorkspaceCrewExecutionTaskStatus",
-    "WorkspaceCrewLeaseSnapshot",
-    "WorkspaceEnvelopeConstraints",
-    "WorkspaceEnvelopePriority",
-    "WorkspaceEnvelopeToolScope",
-    "WorkspaceEnvelopeVerb",
-    "WorkspaceInstancePresence",
-    "WorkspaceRunKind"
-  ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewDebugProjection.ts": [
-    "BuildCrewDebugSnapshotInput",
-    "sanitizeCrewDebugEvent",
-    "sanitizeCrewDebugPayload"
-  ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewEnvelopeLedger.ts": [
-    "WorkspaceCrewDebugEventInput",
-    "WorkspaceEnvelopeLedgerOptions",
-    "WorkspaceEnvelopeLedgerSubmitResult"
-  ],
-  "apps/desktop/src/main/workspace/crew/WorkspaceCrewInstanceRegistry.ts": [
-    "SetWorkspaceInstanceStatusOptions",
-    "WorkspaceInstanceRegistryOptions",
-    "groupAgentRunsByWorkspace"
-  ],
   "apps/desktop/src/main/workspace/domain/PreviewCache.ts": [
     "TransactionPreviewEntry"
   ],
@@ -727,22 +701,6 @@
   ],
   "apps/desktop/src/renderer/src/contexts/globalMessageToasterLayout.ts": [
     "GlobalMessageToasterLayout"
-  ],
-  "apps/desktop/src/renderer/src/features/chat/crew-debug/buildCrewDebugDownloadPackage.pure.ts": [
-    "CrewDebugDownloadPackage"
-  ],
-  "apps/desktop/src/renderer/src/features/chat/crew-debug/buildCrewDebugPaneState.pure.ts": [
-    "CrewDebugPaneState",
-    "CrewDebugPaneSummary"
-  ],
-  "apps/desktop/src/renderer/src/features/chat/crew-debug/CrewDebugPaneSurface.tsx": [
-    "CrewDebugPaneSurfaceProps"
-  ],
-  "apps/desktop/src/renderer/src/features/chat/crew-debug/crewDebugSelectionStore.ts": [
-    "WorkspaceCrewDebugScopeSelection"
-  ],
-  "apps/desktop/src/renderer/src/features/chat/crew-debug/crewDebugTypes.ts": [
-    "CrewDebugDeadlineFutureSnapshot"
   ],
   "apps/desktop/src/renderer/src/features/chat/hooks/useChatDebugPaneModel.ts": [
     "ChatDebugPaneModel"
@@ -1098,9 +1056,6 @@
   "apps/desktop/src/renderer/src/hooks/chat/runtime/ipc/chatAttachmentIpcEffects.ts": [
     "RestoredLocalAttachmentFile"
   ],
-  "apps/desktop/src/renderer/src/hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure.ts": [
-    "projectWorkspaceCrewRunsFromDebugSnapshot"
-  ],
   "apps/desktop/src/renderer/src/hooks/chat/runtime/models/chatSessionRenamePolicy.ts": [
     "WorkspaceSessionRenameTarget"
   ],
@@ -1111,7 +1066,6 @@
     "ChatHandoffSuggestionStatus",
     "ChatRuntimeContextUsageEstimateSource",
     "ChatSessionHeadSnapshot",
-    "ChatWorkspaceCrewArtifactRef",
     "ConversationBranch",
     "StickyDockPlanUpdateItem",
     "StickyDockUserActionCardItem",
@@ -1342,13 +1296,9 @@
     "getPageFromPath"
   ],
   "apps/desktop/src/renderer/src/utils/app/sidebarSessionPane.utils.ts": [
-    "SidebarCrewAgentRunGroup",
-    "SidebarCrewAgentRunRecord",
-    "SidebarCrewBrowserPreviewTarget",
     "SidebarSessionFolderGroupVisibilityCandidate",
     "SidebarSessionFolderGroupVisibilityMemberCandidate",
-    "SidebarSessionPaneState",
-    "resolveCrewAgentRunSidebarGroups"
+    "SidebarSessionPaneState"
   ],
   "apps/desktop/src/renderer/src/utils/browser/browserAddress.utils.ts": [
     "resolveBrowserSearchFallbackUrl"
