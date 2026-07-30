@@ -47,7 +47,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     // scripts/check-schemas.mjs,①sys/②IR/④协议快照已随 kernel 簇归 VelarOS-Kernel(K2)；
     // 组件目录及其 API/文档门已随 UI 簇归 VelarOS-UI。
     'check',
-    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && bun run lint && bun run typecheck',
+    'node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:hook-deps && node scripts/package-scripts/run.mjs check:dead-exports && bun run lint && bun run typecheck',
   ],
   [
     // workspace preflight 与组件目录门分别由 VelarOS-Kernel / VelarOS-UI 自持。
@@ -108,13 +108,21 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:shell-renderers', 'bun scripts/checks/shellRendererWiring.mjs'],
   // 构造级探针：具名可替换槽位(封闭清单/单 owner/崩溃回落官方)+ invoke-capability broker 总线(默认 deny/审计)。
   ['check:shell-slots-broker', 'bun scripts/checks/shellSlotBrokerWiring.mjs'],
+  // 棘轮探针：react-hooks/exhaustive-deps 存量清单只准缩小（规则本体停在 warn，硬门在这里）。
+  ['check:hook-deps', 'bun scripts/checks/reactHookDeps.mjs'],
+  ['check:hook-deps:update', 'bun scripts/checks/reactHookDeps.mjs --update'],
+  // 棘轮探针：只在本文件内用却 export 的死导出清单只准缩小。
+  ['check:dead-exports', 'bun scripts/checks/deadExports.mjs'],
+  ['check:dead-exports:update', 'bun scripts/checks/deadExports.mjs --update'],
   // Memory 产品探针由其所属仓自持；跨仓验证必须显式提供仓库路径，不进入 Desktop 默认门禁。
   [
     'check:integration:memory',
     'node scripts/integration/runMemoryRepositoryCheck.mjs',
   ],
-  ['lint', 'eslint . --max-warnings=0'],
-  ['lint:fix', 'eslint . --fix --max-warnings=0'],
+  // --quiet：只收 error。唯一的 warn 级规则 react-hooks/exhaustive-deps 走 check:hook-deps 棘轮，
+  // 该探针同时守着「不许再出现别的未登记 warn 规则」，避免 --quiet 把新规则静默吞掉。
+  ['lint', 'eslint . --quiet'],
+  ['lint:fix', 'eslint . --fix --quiet'],
   ['typecheck:node', 'tsc --noEmit -p tsconfig.node.json --composite false'],
   ['typecheck:web', 'tsc --noEmit -p tsconfig.web.json --composite false'],
   [

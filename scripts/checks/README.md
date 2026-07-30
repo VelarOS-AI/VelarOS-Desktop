@@ -9,6 +9,8 @@
 | `migrations.mjs`                    | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run scripts:run check:migrations` 调用。                                                     |
 | `scriptPurposeComments.mjs`         | 校验 `scripts` 下的 `.mjs` 或 `.js` 是否符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。由 `bun run scripts:run check:scripts` 调用。 |
 | `agentModWiring.mjs`                | 构造级探针：`DesktopAgentModRuntime`（两级注册机 Desktop 宿主面）接线契约——合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、builtin 投影同一性、mod 门面四态 + 进程内启停免重启、`skills` 与 `subAgentTypes` 两轴接线（重名本地文件优先 / 停用即消失 / 安全收窄与诊断可见）。零 Electron、IO 全注入，`bun` 直驱源码（含 TS，不建产物）。由 `bun run scripts:run check:agent-mods` 调用；详见 [`docs/desktop-agent-mod-wiring.md`](../../docs/desktop-agent-mod-wiring.md)。 |
+| `reactHookDeps.mjs`                 | 棘轮：`react-hooks/exhaustive-deps` 存量违规逐文件比对 `baselines/react-hook-deps.json`，**只准缩小**（缩小了也红，逼你 `--update` 收紧）；兼守「eslint 配置里不许出现别的未登记 warn 级规则」——因为 `lint` 走 `--quiet` 只收 error。由 `bun run scripts:run check:hook-deps` 调用；判据见 [`docs/code-standard.md`](../../docs/code-standard.md) §4.6 与附录 A-15。 |
+| `deadExports.mjs`                   | 棘轮：只在本文件内用却 `export` 的死导出清单（renderer + main 扫描面，使用面索引覆盖全仓），比对 `baselines/dead-exports.json` **只准缩小**。逃生门 `// check:dead-export-ok <原因>`。由 `bun run scripts:run check:dead-exports` 调用；判据见附录 A-16。 |
 | `kernelAssembly.mjs`                | 构造级探针：Desktop **进程内 Kernel 组装**（kernel-contract §15 库优先 / HostBridge 退役）——module host 起→`velaros.agent` / `velaros.model` / `velaros.browser` 注册→逐能力调用→dispose 幂等。零 Electron、零 socket、零子进程。由 `bun run scripts:run check:kernel-assembly` 调用。 |
 
 ## 架构检查在哪里

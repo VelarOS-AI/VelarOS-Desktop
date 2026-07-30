@@ -31,6 +31,7 @@ import { preferEarlyReturn } from './preferEarlyReturn'
 import { preferEmptinessHelpers } from './preferEmptinessHelpers'
 import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
 import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
+import { preferIsPlainObjectOverGuardedRecordCast } from './preferIsPlainObjectOverGuardedRecordCast'
 import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
 import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
 import { preferJsonStringifyPretty } from './preferJsonStringifyPretty'
@@ -72,6 +73,7 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidRedundantIsNullAfterObjectGuard,
   preferAppErrorMessage,
   preferJsonStringifyPretty,
+  preferIsPlainObjectOverGuardedRecordCast,
   preferIsPlainObjectOverObjectArrayGuard,
   preferIsFiniteNumberGuard,
   preferIsNonBlankStringGuard,
@@ -135,6 +137,7 @@ export {
   preferEmptinessHelpers,
   preferIsFiniteNumberGuard,
   preferIsNonBlankStringGuard,
+  preferIsPlainObjectOverGuardedRecordCast,
   preferIsPlainObjectOverObjectArrayGuard,
   preferIsPresentLooseNullish,
   preferJsonStringifyPretty,

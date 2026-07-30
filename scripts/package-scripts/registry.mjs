@@ -294,6 +294,28 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '真实打包 Model 浏览器入口，阻止 renderer 引入 Node 专属子路径或内建模块。',
   },
+  'check:hook-deps': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '棘轮：react-hooks/exhaustive-deps 存量违规逐文件比对基线，只准缩小；兼守 lint --quiet 的未登记 warn 规则。',
+  },
+  'check:hook-deps:update': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '清理完依赖表违规后收紧 react-hooks/exhaustive-deps 基线。',
+  },
+  'check:dead-exports': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '棘轮：只在本文件内用却 export 的死导出清单比对基线，只准缩小（renderer + main 扫描面）。',
+  },
+  'check:dead-exports:update': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '清理完死导出后收紧 dead-exports 基线。',
+  },
   'check:integration:memory': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.packageMaintainer,
