@@ -707,7 +707,20 @@
 > 用精确 pathspec，不 `git add -A`。
 > **判据**：可能有并行实例（codex）在同仓工作，它会把 WIP 暂存进 index，且 pre-commit 钩子会
 > 整文件重暂存。
-> `现行`
+> **不够——精确 pathspec 挡不住竞态**：并行实例是**持续**往 index 写的，你 `git add` 到
+> `git commit` 之间那几秒它照样能塞进来，而无 pathspec 的 `git commit` 吃的是**整个索引**。
+> 真踩过：一笔本该只含 5 个 docs 文件的提交卷走了对方 30+ 件 game 引擎在飞代码（其中构建是红的）。
+> `git commit --only <paths>` 也不是解——它按 **工作树**内容重取那些路径，会把对方刚写进同一文件
+> 的 hunk 一起带走。
+> **两条真正管用的**：① 提交前把「暂存集必须逐字等于我的清单」写成硬闸，不符就中止（它当场
+> 拦下过一次）；② 对方写得太频繁时改用**临时索引**——`GIT_INDEX_FILE=<tmp> git read-tree HEAD`
+> 后只 `git add` 自己的件，`git write-tree` + `git commit-tree` + `git update-ref HEAD`。
+> 真索引一个字节不碰，对方的暂存状态原样保留，竞态窗口归零（代价：pre-commit 钩子不跑，
+> 簇所有权要自己核）。
+> **已经卷错了怎么办**：`git reset --soft HEAD~1` 再 `git reset`（混合）。工作树零损失，
+> 对方只丢暂存状态不丢代码。**别用 `git stash`**——并发写盘期间 stash 的 push/pop 是在拿对方
+> 未落盘的工作成果赌命。
+> `现行` `门：velaros/workstream-ownership 只在钩子跑时生效，临时索引路径下须手工核簇`
 
 ### 7.3 commit message 形态
 
